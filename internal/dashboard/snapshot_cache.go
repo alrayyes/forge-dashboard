@@ -24,6 +24,10 @@ type cachedRepoRows struct {
 	PullRequests []PullRequest `json:"pullRequests"`
 	Issues       []Issue       `json:"issues"`
 	MainBranch   *MainBranch   `json:"mainBranch,omitempty"`
+	// Stamp is the Source's mark of these rows, absent on a repo that was not
+	// read whole.
+	Stamp *RepoStamp  `json:"stamp,omitempty"`
+	Pulls []savedPull `json:"pulls,omitempty"`
 }
 
 // restoreSnapshot loads what the last run saved and shows it as the current
@@ -44,7 +48,8 @@ func (a *Aggregator) restoreSnapshot(ctx context.Context) {
 			continue
 		}
 
-		newest, repos := addSavedRows(&snap, forge, rows)
+		newest, saved := addSavedRows(&snap, forge, rows)
+		repos := len(saved)
 		if repos == 0 {
 			continue
 		}
@@ -64,6 +69,7 @@ func (a *Aggregator) restoreSnapshot(ctx context.Context) {
 			StaleSince: &newest,
 		})
 		a.lastGood[forge] = newest
+		a.offerStamps(src, saved, newest)
 		a.rememberSaved(forge, rows)
 		if newest.After(snap.GeneratedAt) {
 			snap.GeneratedAt = newest
@@ -80,8 +86,9 @@ func (a *Aggregator) restoreSnapshot(ctx context.Context) {
 
 // addSavedRows decodes one forge's saved rows into snap, stamping each repo
 // and main branch with when it was fetched. It returns the newest fetch time
-// and how many repos were readable; a row that can't be decoded is skipped.
-func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.Time, repos int) {
+// and what each readable repo held; a row that can't be decoded is skipped.
+func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.Time, saved map[string]cachedRepoRows) {
+	saved = make(map[string]cachedRepoRows, len(rows))
 	for _, row := range rows {
 		var payload cachedRepoRows
 		if err := json.Unmarshal(row.Payload, &payload); err != nil {
@@ -89,6 +96,8 @@ func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.T
 
 			continue
 		}
+		restorePulls(payload.PullRequests, payload.Pulls)
+		saved[row.Repo] = payload
 		fetched := row.FetchedAt.UTC()
 		payload.Repo.StaleSince = &fetched
 		if payload.MainBranch != nil {
@@ -98,13 +107,12 @@ func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.T
 		snap.Repos = append(snap.Repos, payload.Repo)
 		snap.PullRequests = append(snap.PullRequests, payload.PullRequests...)
 		snap.Issues = append(snap.Issues, payload.Issues...)
-		repos++
 		if fetched.After(newest) {
 			newest = fetched
 		}
 	}
 
-	return newest, repos
+	return newest, saved
 }
 
 // saveSnapshot stores the rows of every forge that was read in full this
@@ -112,8 +120,10 @@ func addSavedRows(snap *Snapshot, forge Forge, rows []CachedRepo) (newest time.T
 // stored is written, and a repo no longer tracked is removed. A forge that
 // failed keeps its earlier rows.
 //
-// A repo that did not change keeps the fetch time it was stored with, so its
-// rows never look newer than they are. The forge's own time of its last full
+// A repo that was not written keeps the fetch time it was stored with, so its
+// rows never look newer than they are. A repo with a stamp is written again
+// when it is read again, even with the same rows, since the stamp carries the
+// time of that read; one skipped as unchanged keeps its stamp and is not. The forge's own time of its last full
 // read is stored on every pass that made one, so after a restart the forge's
 // age is that, not the age of the last change. A pass that held the old rows, or
 // could not read every repo, leaves the stored time as it was.
@@ -209,6 +219,23 @@ func snapshotRows(snap Snapshot, forge Forge) []CachedRepo {
 	return out
 }
 
+// setRepo keeps r and, when its rows were read whole, its stamp. Rows carried
+// over from an earlier refresh are not what a stamp describes.
+func (rows *cachedRepoRows) setRepo(r Repo) {
+	rows.Repo = r
+	if r.ReadStamp.Token != "" && r.StaleSince == nil && r.FailingSince == nil {
+		stamp := r.ReadStamp
+		rows.Stamp = &stamp
+	}
+}
+
+func (rows *cachedRepoRows) addPull(pr PullRequest) {
+	rows.PullRequests = append(rows.PullRequests, pr)
+	if saved, ok := savedPullOf(pr); ok {
+		rows.Pulls = append(rows.Pulls, saved)
+	}
+}
+
 // fetchTime is when r was really fetched: its own stale time when it was
 // carried over, else the snapshot's.
 func fetchTime(r Repo, generated time.Time) time.Time {
@@ -236,14 +263,13 @@ func rowsByRepo(snap Snapshot, forge Forge) (map[string]*cachedRepoRows, map[str
 	fetchedAt := map[string]time.Time{}
 	for _, r := range snap.Repos {
 		if r.Forge == forge {
-			rowsFor(r.FullName).Repo = r
+			rowsFor(r.FullName).setRepo(r)
 			fetchedAt[r.FullName] = fetchTime(r, snap.GeneratedAt)
 		}
 	}
 	for _, pr := range snap.PullRequests {
 		if pr.Forge == forge {
-			rows := rowsFor(pr.Repo)
-			rows.PullRequests = append(rows.PullRequests, pr)
+			rowsFor(pr.Repo).addPull(pr)
 		}
 	}
 	for _, issue := range snap.Issues {

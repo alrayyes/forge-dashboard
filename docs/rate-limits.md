@@ -59,7 +59,9 @@ refresh tries again.
   [Conditional requests](#conditional-requests)). The answers are kept in the
   database too, so after a restart the first refresh still sends the saved
   ETags, and an unchanged read is answered `304` again. The GraphQL
-  query isn't cached, so a restart still pays for one of those. The last
+  query isn't cached, but on GitHub a restart soon after the last refresh only
+  reads the repos that moved (see
+  [Catching up after a restart](#catching-up-after-a-restart)). The last
   snapshot, the webhook checks and the time each webhook delivery last arrived
   are kept as well. Until the first refresh succeeds the page shows the saved
   snapshot marked stale.
@@ -849,13 +851,49 @@ skipped repo.
 
 Always a full pass:
 
-- the first refresh after a start, because the remembered answers live in
-  memory only;
+- the first refresh after a start that has nothing saved to
+  [catch up from](#catching-up-after-a-restart);
 - every sixth refresh that fetched anything, as a safety net for a change the
   probe can't see;
 - a refresh you ask for with Refresh now, and any refresh while you have one
   pending;
 - a refresh where the probe itself failed.
+
+### Catching up after a restart
+
+The probe's answer for each repo is saved in the database with that repo's saved
+rows, in the same row, so the two can't disagree. When the server starts, its
+first scheduled refresh probes the account and reads only the repos that moved.
+Nothing is listed or read for the rest.
+
+A saved answer is used only when all of this holds. Otherwise the repo is read.
+
+- The saved board was last read an hour ago or less. With an older one, every
+  repo is read.
+- The repo itself was read three hours ago or less, so restarting often can't
+  put a read off forever.
+- The same token or App installation saved it.
+- The repo's webhook is still confirmed, as for any skipped repo.
+- Its saved CI has nothing left to finish. Every pull request passed or has no
+  checks, none has checks still to come or waits for approval, and the main
+  branch passed, with nothing left running, waiting or held, or has none.
+  Anything running, failed, cancelled or unknown is
+  read again, since a check that finished or was rerun while the server was
+  down moves nothing the probe reads. "No checks" on a change made in the ten
+  minutes before the read doesn't count as settled.
+- The earlier run read the repo whole. A failed or partial read saves no answer.
+
+One known gap: a main branch that reads "none" can have a run still queued, with
+no check to show for it. That repo can be skipped, and the run shows at the next
+full pass.
+
+What this can miss: a rerun or a scheduled run on a commit that had passed, a
+new advisory or a release, if it happened while the server was down. Those show
+at the next full pass, at the latest the sixth refresh. After an upgrade, a repo
+that wasn't read again also lacks any field the new version added until then.
+
+Forgejo has no such probe here, so a Forgejo account is read in full at every
+start. So is a GitHub account with no webhook set up.
 
 The webhook check still runs for a skipped repo, as the same conditional
 request it always was, so a repo that loses its webhook is noticed and fetched

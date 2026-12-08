@@ -112,7 +112,8 @@ type Aggregator struct {
 	updateRequests map[string]*updateEntry
 	fetchSeq       atomic.Uint64
 	// passes counts the refreshes that fetched since the last full pass, so every
-	// fullPassEvery-th one, and the first after a start, is full (see notePass).
+	// fullPassEvery-th one is full, and so is the first after a start unless it
+	// catches up (see notePass).
 	passes atomic.Uint64
 	now    func() time.Time
 	// after and debounce hold back the scoped refresh a webhook delivery
@@ -171,6 +172,9 @@ type Aggregator struct {
 	// on. A coalesced run executes its leader's closure, so whether a run may
 	// be held at the reserve is decided per call from this, not per closure.
 	userRefreshes atomic.Int32
+	// catchUp is set when a Source took back saved stamps, which lets the first
+	// refresh after a start skip repos.
+	catchUp atomic.Bool
 	// waitingPeople counts those of them that somebody is looking at, which is
 	// all but the queued runner's. A pass with one of these ends at the user
 	// deadline.
