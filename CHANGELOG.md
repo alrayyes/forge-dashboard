@@ -1,5 +1,28 @@
 # Changelog
 
+## [14.26.0](https://github.com/alrayyes/forge-dashboard/compare/v14.25.0...v14.26.0) (2026-12-08)
+
+
+### Features
+
+* **api:** refresh issues when a GitHub milestone changes ([#6279](https://github.com/alrayyes/forge-dashboard/issues/6279)) ([4686e92](https://github.com/alrayyes/forge-dashboard/commit/4686e92c1cd86c88b1ca044cd4a67f810baa64d9)), closes [#6245](https://github.com/alrayyes/forge-dashboard/issues/6245)
+* send Dependabot commands as the signed-in GitHub user ([#6270](https://github.com/alrayyes/forge-dashboard/issues/6270)) ([f96bfe9](https://github.com/alrayyes/forge-dashboard/commit/f96bfe934ec1f531af4c38ae4a939292c19cfdd8))
+* show a repository as private once GitHub's deliveries are proven ([#6271](https://github.com/alrayyes/forge-dashboard/issues/6271)) ([90d469f](https://github.com/alrayyes/forge-dashboard/commit/90d469f42743b0a1a1dad068425197a2b0b3a17d))
+* **web:** remove the username from the header ([#6287](https://github.com/alrayyes/forge-dashboard/issues/6287)) ([974c314](https://github.com/alrayyes/forge-dashboard/commit/974c31491a8444ce47ef0740815b91a429fb971e))
+
+
+### Bug Fixes
+
+* **api:** follow an avatar redirect to Gravatar or Libravatar ([#6301](https://github.com/alrayyes/forge-dashboard/issues/6301)) ([2c18e78](https://github.com/alrayyes/forge-dashboard/commit/2c18e78edef19649726740357912197ed17b3007)), closes [#6299](https://github.com/alrayyes/forge-dashboard/issues/6299)
+* **api:** group superseded runs by workflow, not run name ([#6294](https://github.com/alrayyes/forge-dashboard/issues/6294)) ([dde5c89](https://github.com/alrayyes/forge-dashboard/commit/dde5c89895de1f57970122add2b1c40e73739223))
+* report a GitHub REST reply that isn't JSON as unknown ([#6254](https://github.com/alrayyes/forge-dashboard/issues/6254)) ([ea4334a](https://github.com/alrayyes/forge-dashboard/commit/ea4334ab17809186d7dd67f95b09d9a9a4cc365c)), closes [#6049](https://github.com/alrayyes/forge-dashboard/issues/6049)
+* return to the page you were on after signing in again ([#6276](https://github.com/alrayyes/forge-dashboard/issues/6276)) ([1cb08cb](https://github.com/alrayyes/forge-dashboard/commit/1cb08cb7d68a6df386718632155ff8a6593dbd92)), closes [#6215](https://github.com/alrayyes/forge-dashboard/issues/6215)
+* **web:** count cancelled pull requests in the Insights CI chart ([#6296](https://github.com/alrayyes/forge-dashboard/issues/6296)) ([aa6f81d](https://github.com/alrayyes/forge-dashboard/commit/aa6f81d7324a29e6419d473dca5348a07b840d5e))
+* **web:** drop a release row's false promise ([#6306](https://github.com/alrayyes/forge-dashboard/issues/6306)) ([70b6755](https://github.com/alrayyes/forge-dashboard/commit/70b67559896601dc97e7702b053cb5231138c343))
+* **web:** hide the repository badge on phones ([#6307](https://github.com/alrayyes/forge-dashboard/issues/6307)) ([10418af](https://github.com/alrayyes/forge-dashboard/commit/10418afd2faeb634fccb82ffb88d5cce8d6773d3))
+* **web:** nest dialog text headings correctly ([#6304](https://github.com/alrayyes/forge-dashboard/issues/6304)) ([de3ef1d](https://github.com/alrayyes/forge-dashboard/commit/de3ef1d3385152bee04c3830c5ac83088d714c88))
+* **web:** open check output at the first error ([#6298](https://github.com/alrayyes/forge-dashboard/issues/6298)) ([e40b125](https://github.com/alrayyes/forge-dashboard/commit/e40b125ce4717fb0b26beeb6f3c839cbbfaaa1fc))
+
 ## [14.25.0](https://github.com/alrayyes/forge-dashboard/compare/v14.24.0...v14.25.0) (2026-12-08)
 
 
