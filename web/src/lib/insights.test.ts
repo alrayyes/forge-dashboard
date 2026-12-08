@@ -1,7 +1,14 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import type { FilterableItem } from './filters';
-import { AGE_BUCKETS, bucketAges, bucketForAge, rankByRepo } from './insights';
+import {
+  AGE_BUCKETS,
+  bucketAges,
+  bucketForAge,
+  CI_STATES,
+  countByCi,
+  rankByRepo,
+} from './insights';
 
 // The Insights page's aggregation rules, with no browser: which age bucket an
 // item falls into, and how repos are ranked. The page only draws the answers.
@@ -148,5 +155,25 @@ describe('rankByRepo', () => {
 
   test('nothing to rank is an empty list, not a crash on the first row', () => {
     expect(rankByRepo([])).toEqual({ top: [], maxCount: 0, remaining: 0 });
+  });
+});
+
+describe('countByCi', () => {
+  test('every CI status the API has gets a bar, so the bars add up to the total', () => {
+    const items = (
+      ['success', 'failure', 'pending', 'cancelled', 'none'] as const
+    ).map((ci) => item({ ci }));
+
+    const counts = countByCi(items);
+
+    expect(counts.cancelled).toBe(1);
+    expect(CI_STATES.reduce((sum, s) => sum + counts[s.key], 0)).toBe(
+      items.length,
+    );
+  });
+
+  test('a failure that only waits for approval counts as running', () => {
+    const counts = countByCi([item({ ci: 'failure', failingCi: false })]);
+    expect([counts.pending, counts.failure]).toEqual([1, 0]);
   });
 });
