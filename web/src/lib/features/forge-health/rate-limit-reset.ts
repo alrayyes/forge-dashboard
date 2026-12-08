@@ -3,8 +3,11 @@
 // again at the reset time, drop any lock a 429 left behind, read the snapshot
 // and say so once. That read confirms: if the forge still reports an exhausted
 // budget with a later reset, the actions lock again.
+//
+// A running-low row goes at its reset too (#6344). Nothing was locked for it,
+// so that one is only drawn again.
 import type { ActionState } from '../../data/wire.js';
-import { isRateLimited, msUntilReset } from '../../rate-limit.js';
+import { isRateLimited, isRunningLow, msUntilReset } from '../../rate-limit.js';
 import {
   computeRateLimitAlerts,
   type RateLimitAlert,
@@ -29,16 +32,31 @@ export function createRateLimitReset(deps: {
   function schedule() {
     stop();
     let soonest: number | null = null;
+    const spent: number[] = [];
     for (const f of deps.forges() ?? []) {
       for (const limit of f.rateLimits ?? []) {
-        if (!isRateLimited(limit)) continue;
+        const exhausted = isRateLimited(limit);
+        if (!exhausted && !isRunningLow(limit)) continue;
+        if (exhausted) spent.push(Date.parse(limit.resetsAt));
         const wait = msUntilReset(limit.resetsAt);
         if (wait !== null && (soonest === null || wait < soonest))
           soonest = wait;
       }
     }
     if (soonest === null) return;
-    timer = setTimeout(onReset, soonest);
+    timer = setTimeout(() => {
+      if (spent.some((at) => at <= Date.now())) onReset();
+      else redraw();
+      schedule();
+    }, soonest);
+  }
+
+  function redraw() {
+    deps.redraw(
+      computeRateLimitAlerts(deps.forges()).filter(
+        (a) => Date.parse(a.resetsAt) > Date.now(),
+      ),
+    );
   }
 
   function onReset() {
@@ -49,16 +67,11 @@ export function createRateLimitReset(deps: {
           delete state[key];
       }
     }
-    deps.redraw(
-      computeRateLimitAlerts(deps.forges()).filter(
-        (a) => Date.parse(a.resetsAt) > Date.now(),
-      ),
-    );
+    redraw();
     // The server blocks a row's actions as it answers (#6348), so only a new
     // read gives them back. Say so once it has; a failed one is left to the
     // poll.
     void deps.read().then(deps.done, () => {});
-    schedule();
   }
 
   return { schedule, stop };
