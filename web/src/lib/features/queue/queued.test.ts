@@ -23,6 +23,13 @@ describe('actions queued for a rate limit reset', () => {
     expect(queueableAction(row(true, [{ action: 'merge' }]))).toBeNull();
   });
 
+  test('an action blocked only by the rate limit can still be queued', () => {
+    const blocked = (code: string) =>
+      row(true, [{ action: 'update_branch', blocked: { code } }]);
+    expect(queueableAction(blocked('rate_limited'))).toBe('update_branch');
+    expect(queueableAction(blocked('conflict'))).toBeNull();
+  });
+
   test('what each status says', () => {
     expect(queuedText(queued('queued'))).toBe('Update branch queued for soon');
     expect(queuedText(queued('done'))).toBe('Update branch done');

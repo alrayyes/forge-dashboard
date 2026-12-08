@@ -45,7 +45,16 @@ export type RowClaim = {
 };
 
 function carriedOver(lock: LockInfo | null): boolean {
-  return lock?.code === 'forge_unreachable' || lock?.code === 'forge_starting';
+  return (
+    lock?.code === 'forge_unreachable' ||
+    lock?.code === 'forge_starting' ||
+    lock?.code === 'rate_limit_refused'
+  );
+}
+
+// The server's words for it too (internal/dashboard/row_claim.go).
+function refusedAnswer(since?: string): string {
+  return `The forge's rate limit refused the last read, so this may be an earlier answer${since ? ` from ${since}` : ''}.`;
 }
 
 export function rowClaim({
@@ -62,7 +71,10 @@ export function rowClaim({
   const when = since ? ` from ${since}` : '';
 
   if (earlier) {
-    const answer = `The forge isn't answering yet, so this may be an earlier answer${when}, and no action can run until it does.`;
+    const answer =
+      lock?.code === 'rate_limit_refused'
+        ? refusedAnswer(since)
+        : `The forge isn't answering yet, so this may be an earlier answer${when}, and no action can run until it does.`;
     return {
       state: 'carried_over',
       actionsOpen,

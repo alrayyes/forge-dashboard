@@ -136,6 +136,22 @@ describe('dependabotButtonDecision', () => {
     ).toEqual({ kind: 'locked', lock: 'Already asked.', printNote: false });
   });
 
+  test("a rate limit block is left to the forge-wide lock, which knows if it's over", () => {
+    const serverEntry = () => ({
+      blocked: { code: 'rate_limited', message: 'The budget is spent.' },
+    });
+    // Spent: the forge is read-only, so no button on every row.
+    const proactive = () => ({ reason: 'Spent.', code: 'rate_limited' });
+    expect(dependabotButtonDecision(input({ serverEntry, proactive }))).toEqual(
+      { kind: 'hidden' },
+    );
+    // Lifted: the snapshot's block is out of date.
+    expect(dependabotButtonDecision(input({ serverEntry }))).toEqual({
+      kind: 'button',
+      queued: false,
+    });
+  });
+
   test('the forge-wide lock and the server entry are looked up only for an idle action', () => {
     let asked = 0;
     let looked = 0;

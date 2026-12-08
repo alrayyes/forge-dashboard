@@ -196,14 +196,28 @@ unreachable, and no `low` banner repeats it. Once the reset has passed it says t
 limit has reset. With no spent or low budget to show, it makes no claim either
 way and keeps the status page link.
 
-When both the REST and the GraphQL budget are spent, the forge goes read-only.
-When only REST is spent, Merge, Update branch, the bot rebases, and Close are
+A spent budget locks only the actions it blocks. When both the REST and the
+GraphQL budget are spent, the forge goes read-only. When only REST is spent,
+Merge, Update branch, Close, the bot rebases, and the pipeline actions are
 unavailable, and Enable auto-merge still works. When only GraphQL is spent, only
-Enable auto-merge is unavailable. The controls that can't work aren't drawn, a
-**Why?** under the banner explains the limit, and **What still works** lists
-what you can still do. Other forges are unaffected. The controls come back at
-the reset, with a toast. See [Pull request actions](pull-request-actions.md) for
-the details.
+Enable auto-merge and Cancel auto-merge are unavailable, and an armed row shows
+an auto-merge chip in place of the toggle. A forge that holds no
+auto-merge of its own, such as Forgejo, spends REST for every action.
+
+The same holds when a refresh is refused for the rate limit. The rows stay
+marked as an earlier answer, and the actions that still have budget stay open. A
+forge that doesn't answer at all, or refuses without reporting a budget, locks
+every action. Nothing queued or armed runs unattended on those earlier rows.
+
+The API says the same: each forge's `actionLock` names the locked actions, the
+reason and the first reset, and a locked pull request action is `blocked` with
+the code `rate_limited`.
+
+The controls that can't work aren't drawn, a **Why?** under the banner explains
+the limit, and **What still works** lists what you can still do. Other forges
+are unaffected. At the reset the page reads the dashboard again, and the
+controls come back with a toast. See
+[Pull request actions](pull-request-actions.md) for the details.
 
 The data stays visible. The dashboard keeps the last pull requests, issues and
 repos it fetched, marked stale, and the live control's updated time says how old

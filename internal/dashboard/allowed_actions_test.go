@@ -547,7 +547,7 @@ func TestAllowedActionsOn_ForgeThatCantBeAsked(t *testing.T) {
 	for _, forge := range []dashboard.Forge{dashboard.ForgeGitHub, dashboard.ForgeForgejo} {
 		pr := ghPR(func(p *dashboard.PullRequest) { p.Forge = forge; p.Behind = true })
 		down.Forge = forge
-		actions := dashboard.AllowedActionsOn(pr, nil, down)
+		actions := dashboard.AllowedActionsOn(pr, nil, time.Now(), down)
 		require.NotEmpty(t, actions)
 		for _, a := range actions {
 			require.NotNil(t, a.Blocked, "%s %s", forge, a.Action)
@@ -563,7 +563,7 @@ func TestAllowedActionsOn_ForgeThatCantBeAsked(t *testing.T) {
 
 		pr := ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeConflicting })
 		found := false
-		for _, a := range dashboard.AllowedActionsOn(pr, nil, down) {
+		for _, a := range dashboard.AllowedActionsOn(pr, nil, time.Now(), down) {
 			if a.Action == dashboard.ActionMerge {
 				found = true
 				require.NotNil(t, a.Blocked)
@@ -576,6 +576,6 @@ func TestAllowedActionsOn_ForgeThatCantBeAsked(t *testing.T) {
 		t.Parallel()
 
 		pr := ghPR(nil)
-		assert.Equal(t, dashboard.AllowedActions(pr, nil), dashboard.AllowedActionsOn(pr, nil, dashboard.ForgeHealth{Reachable: true}))
+		assert.Equal(t, dashboard.AllowedActions(pr, nil), dashboard.AllowedActionsOn(pr, nil, time.Now(), dashboard.ForgeHealth{Reachable: true}))
 	})
 }

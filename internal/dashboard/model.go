@@ -758,6 +758,9 @@ type ForgeHealth struct {
 	// Capabilities is what this forge can do, filled in when a response is
 	// built (WithCapabilities), so no refresh path has to set it.
 	Capabilities ForgeCapabilities `json:"capabilities"`
+	// ActionLock is which actions can't run, and why; absent when none are.
+	// Filled in when a response is built (WithActionLocks).
+	ActionLock *ActionLock `json:"actionLock,omitempty"`
 	// rowsHeld marks rows kept from an earlier read because this one failed,
 	// while the forge is still shown as it was (holdUpstreamError).
 	rowsHeld bool
@@ -937,6 +940,14 @@ type Repo struct {
 	// pullsUnread marks a repo whose pull requests the last read of the forge
 	// could not fetch, so any on show are older and none says nothing.
 	pullsUnread bool
+	// missedOutage marks a read older than a failure that was not unknown.
+	missedOutage bool
+}
+
+// ReadSinceFailure reports a repo with no stale mark whose read no outage has
+// followed.
+func (r Repo) ReadSinceFailure() bool {
+	return r.StaleSince == nil && !r.missedOutage
 }
 
 // Snapshot matches components.schemas.Dashboard — the whole body

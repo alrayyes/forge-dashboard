@@ -828,8 +828,9 @@ for (const width of [1191, 1280, 1440]) {
   }
 }
 
-// #4971: the one action holds while the forge's budget is spent, and while an
-// action is queued. What else there is to press is in the dialog.
+// #4971: the one action holds while an action is queued. While the forge's
+// budgets are spent there is none to hold (#6348). What else there is to press
+// is in the dialog.
 const BEHIND_ARMED = VARIANTS.find(
   (v) => v.name === 'a branch behind its base',
 )!.pr;
@@ -842,14 +843,26 @@ test('a rate limited armed row offers no queue button, the dialog does', async (
     0,
     new Date(Date.now() + 20 * 60_000).toISOString(),
   );
-  await open(page, 1280, [pr(7, BEHIND_ARMED)], '/pull-requests.html', [
+  // What the server sends with both budgets spent.
+  const { blocked } = BLOCKED('rate_limited');
+  const limited = (action: string) => ({ action, blocked });
+  const armed = {
+    ...BEHIND_ARMED,
+    allowedActions: [
+      BLOCKED('behind'),
+      limited('close'),
+      limited('update_branch'),
+      limited('cancel_auto_merge'),
+    ],
+  };
+  await open(page, 1280, [pr(7, armed)], '/pull-requests.html', [
     forgeHealth('github', { restBudget: spent, graphqlBudget: spent }),
   ]);
   const row = page.locator('#pr-rows > .row');
-  await expect(row.locator('.status-cell button.row-action')).toHaveCount(1);
-  await expect(
-    row.getByRole('button', { name: 'Auto-merge', exact: true, pressed: true }),
-  ).toBeVisible();
+  // Cancel auto-merge spends a spent budget, so the chip says it is armed.
+  await expect(row.getByText('Auto-merge on')).toBeVisible();
+  await expect(row.locator('.status-cell button.row-action')).toHaveCount(0);
+  await expect(row.locator('.status-cell .row-action-locked')).toHaveCount(0);
   await row.locator("button[id^='details-trigger-']").click();
   await expect(
     page.getByRole('dialog').getByRole('button', { name: /^Queue update for/ }),

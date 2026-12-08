@@ -46,7 +46,7 @@ func buildMainBranchesResponse(generatedAt time.Time, forges []dashboard.ForgeHe
 
 	return mainBranchesResponse{
 		GeneratedAt: generatedAt,
-		Forges:      dashboard.WithCapabilities(forges),
+		Forges:      dashboard.WithActionLocks(dashboard.WithCapabilities(forges), time.Now()),
 		Branches:    rows,
 	}
 }

@@ -60,3 +60,26 @@ test('marks a forge starting when every one of its hosts is', () => {
   expect(b.starting).toBeFalsy();
   expect(c.starting).toBe(true);
 });
+
+test('a refresh counts as refused only with budgets reported, on any host', () => {
+  const refused = {
+    forge: 'github',
+    reachable: false,
+    errorKind: 'rate_limited',
+  };
+  const budgets = [
+    {
+      name: 'rest',
+      limit: 5000,
+      remaining: 0,
+      resetsAt: '2026-10-22T12:00:00Z',
+    },
+  ];
+  const down = { ...refused, errorKind: 'unreachable' };
+
+  expect(noticeForges(['github'], [refused])[0].refused).toBeUndefined();
+  expect(
+    noticeForges(['github'], [down, { ...refused, rateLimits: budgets }])[0]
+      .refused,
+  ).toBe(true);
+});

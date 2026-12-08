@@ -12,6 +12,7 @@ export {
   computeRateLimitAlerts,
   type RateLimitAlert,
 } from './rate-limit-banner.js';
+export { createRateLimitReset } from './rate-limit-reset.js';
 export { default as UnreachableBanner } from './UnreachableBanner.svelte';
 export {
   type DownForge,

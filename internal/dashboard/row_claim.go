@@ -1,6 +1,9 @@
 package dashboard
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // ClaimKind is what a row is about to claim: a conflict flag, any other fact
 // the forge reports (behind, checks, merge status, auto-merge), or whether a
@@ -13,9 +16,8 @@ const (
 	// ClaimState is any other fact the forge reports.
 	ClaimState ClaimKind = "state"
 	// ClaimAction is whether a control may be offered. It differs from
-	// ClaimState in nothing today: both read the forge's health the same way.
-	// The kinds are kept apart so a rule that needs one (a spent budget only
-	// closes actions, never says the data is old) has a place to land.
+	// ClaimState in one case: a read refused for the rate limit leaves the
+	// rows old but the controls open, for ActionLockOf to close by budget.
 	ClaimAction ClaimKind = "action"
 )
 
@@ -39,7 +41,7 @@ type RowClaim struct {
 	// Since is when the rows on show were read, when known.
 	Since *time.Time
 	// ActionsOpen is false while the forge can't be asked. A spent request
-	// budget is a separate question (RateLimitedUntil), not a claim about the
+	// budget is a separate question (ActionLockOf), not a claim about the
 	// data's age.
 	ActionsOpen bool
 	// Reason says why the claim is not confirmed; empty when it is.
@@ -54,7 +56,12 @@ type RowClaim struct {
 // (web/src/lib/row-claim.ts) is the same rule.
 func ClaimOf(kind ClaimKind, h ForgeHealth, answered bool) RowClaim {
 	if !h.Reachable || h.Starting || h.NeverRead() {
-		return carriedOver(h.StaleSince)
+		claim := carriedOver(h.StaleSince)
+		if kind == ClaimAction && refusedForBudget(h) {
+			claim.ActionsOpen, claim.Reason = true, refusedWords
+		}
+
+		return claim
 	}
 	if kind == ClaimConflict && !answered {
 		return RowClaim{
@@ -65,6 +72,14 @@ func ClaimOf(kind ClaimKind, h ForgeHealth, answered bool) RowClaim {
 	}
 
 	return RowClaim{State: ClaimConfirmed, ActionsOpen: true}
+}
+
+// refusedForBudget is true when the forge answered that a request budget is
+// spent and says which budgets it has. With no figures there is nothing to
+// tell which actions would still go through, so they all stay locked.
+func refusedForBudget(h ForgeHealth) bool {
+	return h.ErrorKind == ForgeErrorRateLimited && !h.Starting && !h.NeverRead() &&
+		(h.RateLimitREST != nil || h.RateLimitGraphQL != nil)
 }
 
 // ClaimOfRow is ClaimOf for a row that carries its own since-time (a main
@@ -79,34 +94,40 @@ func ClaimOfRow(kind ClaimKind, since *time.Time) RowClaim {
 	return ClaimOf(kind, ForgeHealth{Reachable: true}, true)
 }
 
-// ForgeHealthOf is the health a row of kind forge is judged by when the
-// snapshot holds one entry per host. A row names its forge kind, not its host,
-// so one host that answers keeps the claim open, as the web's lock does. A kind
-// with no entry says nothing against its rows.
-func ForgeHealthOf(forges []ForgeHealth, forge Forge) ForgeHealth {
-	var first *ForgeHealth
-	for i := range forges {
-		if forges[i].Forge != forge {
-			continue
+// HostsOf is the health entries a row of kind forge is judged by: the snapshot
+// holds one per host, and a row names its forge kind, not its host.
+func HostsOf(forges []ForgeHealth, forge Forge) []ForgeHealth {
+	var hosts []ForgeHealth
+	for _, h := range forges {
+		if h.Forge == forge {
+			hosts = append(hosts, h)
 		}
-		if ClaimOf(ClaimState, forges[i], true).State == ClaimConfirmed {
-			return forges[i]
-		}
-		if first == nil {
-			first = &forges[i]
-		}
-	}
-	if first == nil {
-		return ForgeHealth{Forge: forge, Reachable: true}
 	}
 
-	return *first
+	return hosts
+}
+
+// HostsForReadRepo is hosts as they judge a row of a repository that carries no
+// stale mark. After a full refresh that failed for an unknown reason, such a
+// repository has been read since, so that failure no longer says its rows are
+// old (#6364). Spent budgets still count, and any other failure stands.
+func HostsForReadRepo(hosts []ForgeHealth) []ForgeHealth {
+	out := slices.Clone(hosts)
+	for i := range out {
+		if out[i].ErrorKind == ForgeErrorUnknown && !out[i].Starting && !out[i].NeverRead() {
+			out[i].Reachable = true
+		}
+	}
+
+	return out
 }
 
 // carriedOverWords is the web's sentence for a carried-over row with no
 // since-time (web/src/lib/row-claim.ts), word for word. The since-time travels
 // in RowClaim.Since, not in the text.
 const carriedOverWords = "Showing data. The forge isn't answering yet, so this may be an earlier answer, and no action can run until it does."
+
+const refusedWords = "The forge's rate limit refused the last read, so this may be an earlier answer."
 
 func carriedOver(since *time.Time) RowClaim {
 	return RowClaim{

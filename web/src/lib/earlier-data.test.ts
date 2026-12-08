@@ -4,6 +4,8 @@ import {
   earlierDataNotice,
   earlierForges,
   isEarlierData,
+  isEarlierRow,
+  isSaidAbove,
 } from './earlier-data';
 
 const ago = () => '10m ago';
@@ -167,6 +169,49 @@ describe('earlierDataNotice', () => {
   test("the banner's line does not repeat the forge or the age", () => {
     expect(EARLIER_DATA_BANNER_LINE).toBe(
       'Rows marked Earlier data may be an earlier answer, and no action can run on them while this lasts.',
+    );
+  });
+});
+
+describe('after a rate-limited refresh (#6348)', () => {
+  const forges = [
+    {
+      forge: 'github',
+      reachable: false,
+      errorKind: 'rate_limited' as const,
+      rateLimits: [
+        {
+          name: 'rest' as const,
+          limit: 5000,
+          remaining: 0,
+          resetsAt: '2030-01-01T00:00:00Z',
+        },
+      ],
+    },
+  ];
+
+  test('rows with no forge_unreachable status are still earlier data', () => {
+    const row = { forge: 'github', status: { code: 'rate_limited' } };
+    expect(isEarlierRow(row, forges)).toBe(true);
+    expect(earlierForges([row], forges)).toEqual(['github']);
+    expect(isEarlierRow(row, [{ forge: 'github', reachable: true }])).toBe(
+      false,
+    );
+  });
+
+  test('no row prints the rate-limit sentence of its own', () => {
+    expect(isSaidAbove({ code: 'rate_limited' })).toBe(true);
+    expect(isSaidAbove({ code: 'forge_unreachable' })).toBe(true);
+    expect(isSaidAbove({ code: 'conflict' })).toBe(false);
+  });
+
+  test('the notice does not say no action can run', () => {
+    const says = earlierDataNotice(
+      [{ label: 'GitHub', staleSince: '2026-10-22T11:00:00Z', refused: true }],
+      () => '1h ago',
+    );
+    expect(`${says.before}${says.age?.text}${says.after}`).toBe(
+      "GitHub's rate limit refused the last read, so rows marked Earlier data may be an earlier answer from 1h ago.",
     );
   });
 });
