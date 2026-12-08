@@ -1,5 +1,5 @@
-// Folds a default branch's job facts into the one status and the four counts
-// its pill draws. The server sends what each job did (status and conclusion,
+// Folds a default branch's job facts into the one status and the counts its
+// pill draws. The server sends what each job did (status and conclusion,
 // see Check); what that adds up to is decided here, once, so a pill and the
 // pipeline dialog that lists the same jobs cannot disagree. No DOM here.
 //
