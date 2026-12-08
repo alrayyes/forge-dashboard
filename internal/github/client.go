@@ -3469,7 +3469,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// has each repo's stamp from before the fetch and can skip the unchanged.
 	plan := c.planRefresh(ctx)
 	since := c.issueState.since()
-	if plan.partial() {
+	if plan.partial() || c.unreadSinceRestore(plan) {
 		since = c.issueState.sinceFor(namesOf(plan.changed))
 	}
 
@@ -3523,10 +3523,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
 	advisories := <-advisoriesDone
-	for _, r := range tracked {
-		fullName := r.Owner.Login + "/" + r.Name
-		result.Repos = append(result.Repos, repoFrom(fullName, r, probes[fullName], c.appAuthenticated))
-	}
+	result.Repos = c.repoRows(tracked, probes)
 	c.appendFetched(ctx, &result, fetched, issuesByRepo, advisories)
 
 	return result
