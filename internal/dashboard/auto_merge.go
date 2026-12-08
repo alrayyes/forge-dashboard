@@ -157,11 +157,18 @@ func (a *Aggregator) autoMergeNow(ctx context.Context, pr PullRequest) {
 	}
 
 	slog.Info("auto-merge: merging", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number)
-	if err := merger.MergePullRequest(ctx, owner, name, pr.Number); err != nil {
+	if err := merger.MergePullRequest(ctx, owner, name, pr.Number, pr.HeadSHA); err != nil {
 		if ctx.Err() != nil {
 			// Cut off, not refused: the outcome is unknown, so no failure is shown.
 			a.autoMerge.interrupted(pr)
 			slog.Warn("auto-merge: merge cut off, trying again later", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
+
+			return
+		}
+		if errors.Is(err, ErrHeadMoved) {
+			// A push beat the merge: the new commits' checks decide.
+			a.autoMerge.interrupted(pr)
+			slog.Info("auto-merge: head moved, trying again later", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number)
 
 			return
 		}

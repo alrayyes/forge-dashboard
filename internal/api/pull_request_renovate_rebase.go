@@ -19,7 +19,7 @@ func handlePullRequestRenovateRebase(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionRenovateRebase, t.req.Forge, t.req.FullName, t.req.Number) {
+		if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionRenovateRebase, t.req.Forge, t.req.FullName, t.req.Number, "") {
 			return
 		}
 		src, creds, ok := forgeSource(w, r, deps, t.req.Forge)
@@ -60,7 +60,7 @@ func handlePullRequestRenovateRebaseCancel(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionCancelRenovateRebase, t.req.Forge, t.req.FullName, t.req.Number) {
+		if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionCancelRenovateRebase, t.req.Forge, t.req.FullName, t.req.Number, "") {
 			return
 		}
 		src, _, ok := forgeSource(w, r, deps, t.req.Forge)

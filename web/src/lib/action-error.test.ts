@@ -107,6 +107,7 @@ describe('every ActionError.code the spec lists', () => {
     dependabot_unavailable: 'locked',
     rerun_unsupported: 'locked',
     not_open: 'failed',
+    head_moved: 'failed',
     permission: 'locked',
     rate_limited: 'locked',
     forge_error: 'failed',

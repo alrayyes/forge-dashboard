@@ -177,7 +177,7 @@ func TestGitHubState_MergeUsesAMethodTheRepoAllows(t *testing.T) {
 			title := fmt.Sprintf("method-%d", time.Now().UnixNano())
 			number := openPR(t, tc.base, title, nil)
 
-			err := client.MergePullRequest(t.Context(), fixtureOwner, fixtureRepo, number)
+			err := client.MergePullRequest(t.Context(), fixtureOwner, fixtureRepo, number, "")
 			if tc.known != "" {
 				require.Error(t, err, "now merges, remove the known ticket %s", tc.known)
 				t.Logf("known, %s: %v", tc.known, err)

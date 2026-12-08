@@ -15,11 +15,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/exec"
@@ -450,7 +452,7 @@ func TestForgejoClient_ActionsOnFinishedPullRequests_AgainstARealInstance(t *tes
 		"closed": {2, closed, dashboard.ActionAlreadyClosed},
 	} {
 		t.Run(name, func(t *testing.T) {
-			mergeErr := client.MergePullRequest(ctx, "testadmin", "doodads", tc.number)
+			mergeErr := client.MergePullRequest(ctx, "testadmin", "doodads", tc.number, "")
 			require.Error(t, mergeErr)
 			t.Logf("merge %s: %v", name, mergeErr)
 			require.Equal(t, tc.want, dashboard.ClassifyActionRefusalFor(dashboard.PullRequestActionMerge, mergeErr, &tc.state).Code)
@@ -469,6 +471,39 @@ func TestForgejoClient_ActionsOnFinishedPullRequests_AgainstARealInstance(t *tes
 			require.Equal(t, tc.want, dashboard.ClassifyActionRefusalFor(dashboard.PullRequestActionClose, closeErr, &tc.state).Code)
 		})
 	}
+}
+
+// TestForgejoClient_MergeWithAnExpectedHead_AgainstARealInstance proves that
+// Forgejo itself holds a merge to head_commit_id.
+func TestForgejoClient_MergeWithAnExpectedHead_AgainstARealInstance(t *testing.T) {
+	ctx := t.Context()
+
+	baseURL, container := startForgejo(t)
+	token := createAdminToken(t, container)
+	fixture := &forgejoFixture{baseURL: baseURL, token: token}
+	client := forgejo.NewClient(baseURL, token, "")
+
+	fixture.createRepo(t, "gizmos")
+	fixture.createPullRequestWithStatus(t, "testadmin", "gizmos", "Add widget.txt", "success")
+	prs, err := client.ListOpenPullRequests(ctx, "testadmin", "gizmos", "testadmin/gizmos")
+	require.NoError(t, err)
+	require.Len(t, prs, 1)
+	head := prs[0].HeadSHA
+	require.NotEmpty(t, head)
+
+	err = client.MergePullRequest(ctx, "testadmin", "gizmos", 1, strings.Repeat("0", 40))
+
+	require.ErrorIs(t, err, dashboard.ErrHeadMoved)
+	state, err := client.ReadPullRequestState(ctx, "testadmin", "gizmos", 1)
+	require.NoError(t, err)
+	require.False(t, state.Merged)
+	require.False(t, state.Closed)
+
+	// The head it is on merges, so the refusal was about the commit named.
+	// Forgejo may still be working out mergeability, hence the retry.
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.NoError(c, client.MergePullRequest(ctx, "testadmin", "gizmos", 1, head))
+	}, 30*time.Second, time.Second)
 }
 
 // TestForgejoClient_ScheduledMerge_AgainstARealInstance proves the timeline

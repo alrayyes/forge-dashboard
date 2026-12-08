@@ -66,7 +66,7 @@ type actingInstallation struct {
 	status  *dashboard.ProviderStatus
 }
 
-func (a actingInstallation) MergePullRequest(context.Context, string, string, int) error {
+func (a actingInstallation) MergePullRequest(context.Context, string, string, int, string) error {
 	return assertedError(a.id)
 }
 
@@ -120,8 +120,8 @@ func twoActing(t *testing.T) *github.Multi {
 func TestMulti_WritesGoToTheInstallationThatOwnsTheRepo(t *testing.T) {
 	m := twoActing(t)
 
-	require.EqualError(t, m.MergePullRequest(t.Context(), "acme", "b", 1), "two")
-	require.EqualError(t, m.MergePullRequest(t.Context(), "alice", "a", 1), "one")
+	require.EqualError(t, m.MergePullRequest(t.Context(), "acme", "b", 1, ""), "two")
+	require.EqualError(t, m.MergePullRequest(t.Context(), "alice", "a", 1, ""), "one")
 	require.EqualError(t, m.CommentPullRequest(t.Context(), "acme", "b", 1, "hi"), "two:hi")
 	assert.Equal(t, dashboard.BranchDeletionOutcome("two"), m.DeletePullRequestBranch(t.Context(), "acme", "b", 1).Outcome)
 }
@@ -146,7 +146,7 @@ func TestMulti_AnInstallationWithoutTheCapabilityRefuses(t *testing.T) {
 	m := github.NewMulti([]github.Member{{ID: 7, Source: fakeInstallation{answered("a/b", 1)}}})
 	m.Fetch(t.Context())
 
-	err := m.MergePullRequest(t.Context(), "a", "b", 1)
+	err := m.MergePullRequest(t.Context(), "a", "b", 1, "")
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "installation 7")
@@ -194,7 +194,7 @@ func TestMulti_RefreshPendingWithNoMembersFailsEveryRef(t *testing.T) {
 func TestMulti_WritesToARepoNoInstallationHasReportedAreRefused(t *testing.T) {
 	m := twoActing(t)
 
-	err := m.MergePullRequest(t.Context(), "stranger", "repo", 1)
+	err := m.MergePullRequest(t.Context(), "stranger", "repo", 1, "")
 	require.ErrorIs(t, err, github.ErrUnknownRepository)
 	require.ErrorIs(t, m.CommentPullRequest(t.Context(), "stranger", "repo", 1, "hi"), github.ErrUnknownRepository)
 	require.ErrorIs(t, m.CloseIssue(t.Context(), "stranger", "repo", 1), github.ErrUnknownRepository)

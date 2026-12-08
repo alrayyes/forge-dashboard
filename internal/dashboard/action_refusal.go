@@ -36,6 +36,8 @@ const (
 	// is wrong with the request and asking again may work.
 	ActionForgeError ActionCode = "forge_error"
 	ActionStacked    ActionCode = "stacked"
+	// ActionHeadMoved: the head is not the commit the caller asked to merge.
+	ActionHeadMoved ActionCode = "head_moved"
 	// ActionStatusUnknown: the forge hasn't said yet whether the pull request
 	// merges. It passes by itself, so a client can show it as a wait (#4666).
 	ActionStatusUnknown ActionCode = "status_unknown"
@@ -228,6 +230,9 @@ func classifyActionRefusal(action PullRequestAction, actionErr error, state *Pul
 	// "check your token" would send the user the wrong way.
 	if r, ok := refusalFromFinishedState(action, state); ok {
 		return r
+	}
+	if errors.Is(actionErr, ErrHeadMoved) {
+		return HeadMovedRefusal()
 	}
 	if r, ok := refusalFromWorkflowChange(action, actionErr, state); ok {
 		return r

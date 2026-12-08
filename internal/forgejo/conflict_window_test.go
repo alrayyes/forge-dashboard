@@ -237,7 +237,7 @@ func TestConflictMemory_ARefusedMergeNamingAConflictIsConfirmedAtOnce(t *testing
 	s := newConflictServer(t)
 	s.pull(t)
 	s.refuseWith(http.StatusConflict, gitConflictBody)
-	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 
 	pr := s.pull(t)
 	assert.Equal(t, dashboard.MergeConflicting, pr.MergeStatus)
@@ -279,7 +279,7 @@ func TestConflictMemory_AConflictWithNoFilesIsStillConfirmed(t *testing.T) {
 	s := newConflictServer(t)
 	s.pull(t)
 	s.refuseWith(http.StatusConflict, `{"Style":"merge","StdOut":"CONFLICT (rename/rename): a.txt renamed to b.txt and c.txt","StdErr":"","Err":{}}`)
-	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 
 	pr := s.pull(t)
 	assert.Equal(t, "confirmed", confirmed(pr))
@@ -292,7 +292,7 @@ func TestConflictMemory_ARefusalThatNamesNoConflictIsNotRemembered(t *testing.T)
 	s := newConflictServer(t)
 	s.pull(t)
 	s.refuseWith(http.StatusMethodNotAllowed, `{"message":"Please try again later"}`)
-	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 
 	assert.Equal(t, dashboard.MergeChecking, s.status(t))
 }
@@ -303,7 +303,7 @@ func TestConflictMemory_ANewHeadDropsIt(t *testing.T) {
 	s := newConflictServer(t)
 	s.pull(t)
 	s.refuseWith(http.StatusConflict, gitConflictBody)
-	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 	s.set(func(s *conflictServer) { s.head = "h2" })
 
 	pr := s.pull(t)
@@ -318,7 +318,7 @@ func TestConflictMemory_ABasePushDropsIt(t *testing.T) {
 	s := newConflictServer(t)
 	s.pull(t)
 	s.refuseWith(http.StatusConflict, gitConflictBody)
-	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 	s.set(func(s *conflictServer) { s.base = "b2" })
 
 	assert.Equal(t, dashboard.MergeChecking, s.status(t))
@@ -330,7 +330,7 @@ func TestConflictMemory_AFlagThatTurnsTrueDropsIt(t *testing.T) {
 	s := newConflictServer(t)
 	s.pull(t)
 	s.refuseWith(http.StatusConflict, gitConflictBody)
-	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 	s.set(func(s *conflictServer) { s.mergeable = true })
 	s.pull(t)
 	s.set(func(s *conflictServer) { s.mergeable = false })
@@ -346,7 +346,7 @@ func TestConflictMemory_A409ThatNamesNoConflictIsNotRemembered(t *testing.T) {
 	s := newConflictServer(t)
 	s.pull(t)
 	s.refuseWith(http.StatusConflict, `{"message":"Head out of date"}`)
-	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 
 	assert.Equal(t, dashboard.MergeChecking, s.status(t))
 }
@@ -365,7 +365,7 @@ func TestConflictMemory_A409ThatOnlyMentionsTheWordIsNotRemembered(t *testing.T)
 			s := newConflictServer(t)
 			s.pull(t)
 			s.refuseWith(http.StatusConflict, body)
-			require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+			require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 
 			pr := s.pull(t)
 			assert.Equal(t, dashboard.MergeChecking, pr.MergeStatus)
@@ -380,7 +380,7 @@ func TestConflictMemory_AClosedPullRequestDropsIt(t *testing.T) {
 	s := newConflictServer(t)
 	s.pull(t)
 	s.refuseWith(http.StatusConflict, gitConflictBody)
-	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7))
+	require.Error(t, s.client.MergePullRequest(t.Context(), "o", "r", 7, ""))
 	s.set(func(s *conflictServer) { s.listed = false })
 	s.pull(t)
 	s.set(func(s *conflictServer) { s.listed = true })

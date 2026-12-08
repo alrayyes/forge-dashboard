@@ -361,7 +361,7 @@ func TestMergePullRequest_RateLimitedWithRetryAfterSeconds_CarriesResetsAt(t *te
 	srv := rateLimitedForgejo(t, "30")
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -376,7 +376,7 @@ func TestMergePullRequest_RateLimitedWithRetryAfterDate_CarriesResetsAt(t *testi
 	srv := rateLimitedForgejo(t, reset.Format(http.TimeFormat))
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -390,7 +390,7 @@ func TestMergePullRequest_RateLimitedWithoutRetryAfter_HasNoResetsAt(t *testing.
 	srv := rateLimitedForgejo(t, "")
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -403,7 +403,7 @@ func TestMergePullRequest_RetryAfterGarbage_HasNoResetsAt(t *testing.T) {
 	srv := rateLimitedForgejo(t, "soon")
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -416,7 +416,7 @@ func TestMergePullRequest_RateLimited_ClassifiesAsRateLimitedWithResetsAt(t *tes
 	srv := rateLimitedForgejo(t, "30")
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 	got := dashboard.ClassifyActionRefusal(err, nil)
 
 	assert.Equal(t, dashboard.ActionRateLimited, got.Code)
@@ -1064,7 +1064,7 @@ func TestMergePullRequest_UsesTheRepoSOwnDefaultMergeStyle(t *testing.T) {
 
 	client := forgejo.NewClient(srv.URL, "test-token", "")
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	require.NotNil(t, mergeBody)
@@ -1088,7 +1088,7 @@ func TestMergePullRequest_FallsBackToMergeStyleWhenTheRepoReportsNone(t *testing
 
 	client := forgejo.NewClient(srv.URL, "test-token", "")
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "merge", mergeBody["Do"])
@@ -1109,7 +1109,7 @@ func TestMergePullRequest_NotMergeable_ClassifiesAsForgeErrorConflict(t *testing
 
 	client := forgejo.NewClient(srv.URL, "test-token", "")
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.Error(t, err)
 	var clientErr *dashboard.ClientError
@@ -1144,7 +1144,7 @@ func TestMergePullRequest_NotMergeable_SurfacesForgesOwnMessage(t *testing.T) {
 
 	client := forgejo.NewClient(srv.URL, "test-token", "")
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "the changes on this branch are already on the target branch")
@@ -1162,7 +1162,7 @@ func TestMergePullRequest_RepoLookupFails_PropagatesTheError(t *testing.T) {
 
 	client := forgejo.NewClient(srv.URL, "test-token", "")
 
-	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := client.MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.Error(t, err)
 	var clientErr *dashboard.ClientError
@@ -1849,7 +1849,7 @@ func TestMergePullRequest_AlreadyMergedWithEmptyMessage_NeverSurfacesRawJSON(t *
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5)
+	err := forgejo.NewClient(srv.URL, "test-token", "").MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
 
 	require.Error(t, err)
 	var clientErr *dashboard.ClientError

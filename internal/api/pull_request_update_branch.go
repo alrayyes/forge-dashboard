@@ -18,7 +18,7 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionUpdateBranch, t.req.Forge, t.req.FullName, t.req.Number) {
+		if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionUpdateBranch, t.req.Forge, t.req.FullName, t.req.Number, "") {
 			return
 		}
 		src, _, ok := forgeSource(w, r, deps, t.req.Forge)

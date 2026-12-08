@@ -200,13 +200,13 @@ func (m *Multi) RewriteWebhookSecret(ctx context.Context, owner, name, targetURL
 }
 
 // MergePullRequest implements dashboard.PullRequestMerger.
-func (m *Multi) MergePullRequest(ctx context.Context, owner, name string, number int) error {
+func (m *Multi) MergePullRequest(ctx context.Context, owner, name string, number int, expectedHeadSHA string) error {
 	t, err := routeWrite[dashboard.PullRequestMerger](m, owner, name)
 	if err != nil {
 		return err
 	}
 
-	return t.MergePullRequest(ctx, owner, name, number)
+	return t.MergePullRequest(ctx, owner, name, number, expectedHeadSHA)
 }
 
 // ReadPullRequestState implements dashboard.PullRequestStateReader.

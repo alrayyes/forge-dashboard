@@ -48,7 +48,7 @@ func writeActionRefusal(ctx context.Context, w http.ResponseWriter, src any, act
 
 	refusal := dashboard.ClassifyActionRefusalFor(action, actionErr, state)
 	status := clientErrorStatus(actionErr)
-	if refusal.Code == dashboard.ActionAlreadyMerged || refusal.Code == dashboard.ActionAlreadyClosed || refusal.Code == dashboard.ActionNotReopenable {
+	if refusal.Code == dashboard.ActionAlreadyMerged || refusal.Code == dashboard.ActionAlreadyClosed || refusal.Code == dashboard.ActionNotReopenable || refusal.Code == dashboard.ActionHeadMoved {
 		status = http.StatusConflict
 	}
 	writeRefusal(w, status, refusal, actionErr, "action", string(action), "repo", owner+"/"+name, "number", number)
@@ -60,7 +60,12 @@ func writeActionRefusal(ctx context.Context, w http.ResponseWriter, src any, act
 // message the board shows and reports true, so the caller never asks the
 // forge. A pull request the board doesn't hold is left to the forge, which
 // has the final say either way.
-func refuseIfNotAllowed(ctx context.Context, w http.ResponseWriter, deps Deps, action dashboard.ActionName, forge, fullName string, number int) bool {
+//
+// expectedHead is the commit the caller asked to act on, or empty. When the
+// board is on another one, its reason is about commits the caller never saw,
+// so the answer is that the branch changed. The board never refuses for that
+// alone: it can be the one that is behind.
+func refuseIfNotAllowed(ctx context.Context, w http.ResponseWriter, deps Deps, action dashboard.ActionName, forge, fullName string, number int, expectedHead string) bool {
 	pr, found := deps.Service.FindPullRequest(dashboard.Forge(forge), fullName, number)
 	if !found {
 		return false
@@ -70,27 +75,33 @@ func refuseIfNotAllowed(ctx context.Context, w http.ResponseWriter, deps Deps, a
 	// shows too when its own read fails.
 	renovateAuthors, _ := deps.SettingsStore.RenovateAuthors(ctx)
 
+	refusal, blocked := blockedByBoard(action, pr, renovateAuthors)
+	if !blocked {
+		return false
+	}
+	if dashboard.HeadMoved(expectedHead, pr.HeadSHA) {
+		refusal = dashboard.HeadMovedRefusal()
+	}
+	writeJSON(w, http.StatusConflict, actionErrorBody{Error: refusal.Message, Code: string(refusal.Code), Message: refusal.Message})
+
+	return true
+}
+
+// blockedByBoard says whether pr's allowed actions rule action out, and why.
+func blockedByBoard(action dashboard.ActionName, pr dashboard.PullRequest, renovateAuthors []string) (dashboard.ActionRefusal, bool) {
 	for _, a := range dashboard.AllowedActions(pr, renovateAuthors) {
 		if a.Action != action {
 			continue
 		}
 		if a.Blocked == nil {
-			return false
+			return dashboard.ActionRefusal{}, false
 		}
-		writeJSON(w, http.StatusConflict, actionErrorBody{
-			Error:   a.Blocked.Message,
-			Code:    string(a.Blocked.Code),
-			Message: a.Blocked.Message,
-		})
 
-		return true
+		return dashboard.ActionRefusal{Code: a.Blocked.Code, Message: a.Blocked.Message}, true
 	}
 
 	// Not offered at all: nothing a person could do about it from here.
-	refusal := notOfferedRefusal(action, pr)
-	writeJSON(w, http.StatusConflict, actionErrorBody{Error: refusal.Message, Code: string(refusal.Code), Message: refusal.Message})
-
-	return true
+	return notOfferedRefusal(action, pr), true
 }
 
 // notOfferedRefusal says why an action isn't on a pull request's list at all,

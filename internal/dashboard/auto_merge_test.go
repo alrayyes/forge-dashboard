@@ -23,11 +23,14 @@ type fakeAutoMergeSource struct {
 	mergeErr error
 	state    dashboard.PullRequestState
 	stateErr error
+
+	expectedHeads []string
 }
 
-func (f *fakeAutoMergeSource) MergePullRequest(_ context.Context, owner, name string, number int) error {
+func (f *fakeAutoMergeSource) MergePullRequest(_ context.Context, owner, name string, number int, head string) error {
 	f.mergeMu.Lock()
 	defer f.mergeMu.Unlock()
+	f.expectedHeads = append(f.expectedHeads, head)
 	f.merged = append(f.merged, owner+"/"+name+"#"+strconv.Itoa(number))
 
 	return f.mergeErr
