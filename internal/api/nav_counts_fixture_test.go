@@ -38,6 +38,11 @@ type navCountsFixture struct {
 	PullRequests []navCountsContribution `json:"pullRequests"`
 }
 
+// buildNavCounts is what the server sends as navCounts.
+func buildNavCounts(pullRequests []pullRequestView) navCounts {
+	return buildCountsByKind(pullRequests, 0).byPage()
+}
+
 // contributionOf runs the server's own buildNavCounts on the one item and reads
 // the answer back through its JSON, so a renamed field changes the table.
 func contributionOf(t *testing.T, counts navCounts) (page, state string, behind int) {
@@ -98,7 +103,7 @@ func buildNavCountsFixture(t *testing.T) []byte {
 			"UPDATE_FIXTURES=1 go test ./internal/api -run TestNavCountsFixture.",
 	}
 	for _, view := range navCountsFixtureViews() {
-		page, state, behind := contributionOf(t, buildNavCounts([]pullRequestView{view}, 0))
+		page, state, behind := contributionOf(t, buildNavCounts([]pullRequestView{view}))
 		file.PullRequests = append(file.PullRequests, navCountsContribution{
 			Kind: string(view.Kind), CI: string(view.CI), Draft: view.Draft, Hidden: view.Hidden,
 			BehindBase: view.Behind, Empty: view.Empty, Page: page, State: state, Behind: behind,

@@ -43,9 +43,9 @@ type liveFacts struct {
 type liveVariant struct {
 	Variant      string    `json:"variant"`
 	PullRequest  liveFacts `json:"pullRequest"`
-	PullRequests pageCount `json:"pullRequests"`
-	Releases     pageCount `json:"releases"`
-	Bots         pageCount `json:"bots"`
+	PullRequests kindCount `json:"pullRequests"`
+	Releases     kindCount `json:"releases"`
+	Bots         kindCount `json:"bots"`
 }
 
 type liveCase struct {
@@ -130,7 +130,7 @@ func liveVariants(t *testing.T, c liveCase) []liveVariant {
 		var facts liveFacts
 		require.NoError(t, json.Unmarshal(raw, &facts))
 
-		counts := buildNavCounts([]pullRequestView{view}, 0)
+		counts := buildNavCounts([]pullRequestView{view})
 		out = append(out, liveVariant{
 			Variant: v.name, PullRequest: facts,
 			PullRequests: counts.PullRequests, Releases: counts.Releases, Bots: counts.Bots,

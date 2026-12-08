@@ -7625,9 +7625,11 @@ components:
           hideDependencyDashboard,
           ignoredTitlesSet,
           navCounts,
+          countsByKind,
           repos,
           hiddenDrafts,
           hiddenDraftsByPage,
+          hiddenDraftsByKind,
           hiddenPullRequests,
           autoMerged,
           queuedActions,
@@ -7653,6 +7655,8 @@ components:
           $ref: "#/components/schemas/Dashboard/properties/ignoredTitlesSet"
         navCounts:
           $ref: "#/components/schemas/NavCounts"
+        countsByKind:
+          $ref: "#/components/schemas/CountsByKind"
         repos:
           $ref: "#/components/schemas/Dashboard/properties/repos"
         webhookOriginProblem:
@@ -7661,6 +7665,8 @@ components:
           $ref: "#/components/schemas/Dashboard/properties/hiddenDrafts"
         hiddenDraftsByPage:
           $ref: "#/components/schemas/HiddenDraftCounts"
+        hiddenDraftsByKind:
+          $ref: "#/components/schemas/HiddenDraftsByKind"
         hiddenPullRequests:
           $ref: "#/components/schemas/Dashboard/properties/hiddenPullRequests"
         autoMerged:
@@ -9726,7 +9732,7 @@ components:
           format: uri
           description: The milestone's page on its forge.
 
-    NavPullRequestCount:
+    PullRequestCount:
       type: object
       required: [total, running, failed, passed, cancelled, noChecks, behind]
       description: |
@@ -9776,10 +9782,10 @@ components:
           minimum: 0
           description: |
             How many of the `passed` ones are behind their base branch, with
-            something left to merge. Counted on the Bots page only, so
-            `0` on the others. Beside `passed`, not part of the sum.
+            something left to merge. Counted for `dependency` pull
+            requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
 
-    NavIssueCount:
+    IssueCount:
       type: object
       required: [total]
       properties:
@@ -9791,9 +9797,49 @@ components:
             `openIssueCount`. Issues have no failing state, so there is no
             `failed`.
 
+    CountsByKind:
+      type: object
+      description: |
+        The board's numbers by the data they count, so a client decides where
+        each is shown. Pull requests are grouped by their `kind`, and leave out
+        ignored repos, drafts and hidden pull requests whatever `includeDrafts`
+        and `includeHidden` ask for. Always present, with zeros when there is
+        nothing. Main branches aren't counted: a client counts the rows.
+      required: [regular, dependency, release, issues]
+      properties:
+        regular:
+          $ref: "#/components/schemas/PullRequestCount"
+        dependency:
+          $ref: "#/components/schemas/PullRequestCount"
+        release:
+          $ref: "#/components/schemas/PullRequestCount"
+        issues:
+          $ref: "#/components/schemas/IssueCount"
+
+    HiddenDraftsByKind:
+      type: object
+      description: |
+        How many draft pull requests the board left out, by `kind`. Always
+        present, with zeros when there is nothing hidden or the request set
+        `includeDrafts=true`.
+      required: [regular, dependency, release]
+      properties:
+        regular:
+          type: integer
+          minimum: 0
+        dependency:
+          type: integer
+          minimum: 0
+        release:
+          type: integer
+          minimum: 0
+
     NavCounts:
       type: object
       description: |
+        `countsByKind` under older names, kept while an open page still reads
+        them. A new client reads `countsByKind`.
+
         The numbers behind the navigation badges, counted from what the
         board shows by default, so they match each page when it opens. Pull
         requests leave out ignored repos, draft pull requests and hidden pull
@@ -9809,18 +9855,21 @@ components:
       required: [pullRequests, issues, releases, bots]
       properties:
         pullRequests:
-          $ref: "#/components/schemas/NavPullRequestCount"
+          $ref: "#/components/schemas/PullRequestCount"
         issues:
-          $ref: "#/components/schemas/NavIssueCount"
+          $ref: "#/components/schemas/IssueCount"
         releases:
-          $ref: "#/components/schemas/NavPullRequestCount"
+          $ref: "#/components/schemas/PullRequestCount"
         bots:
-          $ref: "#/components/schemas/NavPullRequestCount"
+          $ref: "#/components/schemas/PullRequestCount"
 
     HiddenDraftCounts:
       type: object
       required: [pullRequests, releases, bots]
       description: |
+        `hiddenDraftsByKind` under older names, kept while an open page still
+        reads them. A new client reads `hiddenDraftsByKind`.
+
         How many draft pull requests the board left out, per page that lists
         them: release pull requests under `releases`, Dependabot and Renovate
         under `bots`, the rest under `pullRequests`, the same split as
@@ -9850,10 +9899,12 @@ components:
           openIssueCount,
           firstRefreshDone,
           navCounts,
+          countsByKind,
           mainBranchPage,
           repos,
           hiddenDrafts,
           hiddenDraftsByPage,
+          hiddenDraftsByKind,
           autoMerged,
           queuedActions,
           readIntervalSeconds,
@@ -9928,6 +9979,8 @@ components:
             lacks it should treat a missing flag as true (loaded).
         navCounts:
           $ref: "#/components/schemas/NavCounts"
+        countsByKind:
+          $ref: "#/components/schemas/CountsByKind"
         mainBranchPage:
           $ref: "#/components/schemas/MainBranches"
           description: |
@@ -9974,6 +10027,11 @@ components:
             `hiddenDrafts` split by the page that lists each draft, so a page
             reads its own number and never shows a Show drafts button for
             drafts that belong on another page.
+        hiddenDraftsByKind:
+          $ref: "#/components/schemas/HiddenDraftsByKind"
+          description: |
+            `hiddenDrafts` split by pull request `kind`, so a client works out
+            where each draft would show.
         hiddenPullRequests:
           type: integer
           minimum: 0

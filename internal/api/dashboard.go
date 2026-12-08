@@ -89,8 +89,10 @@ type dashboardResponse struct {
 	IgnoredTitlesSet        bool `json:"ignoredTitlesSet"`
 	// NavCounts is each nav badge's total and failed number (#1315), counted
 	// from the lists above so they always agree with the pages.
-	NavCounts navCounts    `json:"navCounts"`
-	Repos     []repoStatus `json:"repos"`
+	NavCounts navCounts `json:"navCounts"`
+	// CountsByKind is NavCounts named after the data (#5256).
+	CountsByKind countsByKind `json:"countsByKind"`
+	Repos        []repoStatus `json:"repos"`
 	// WebhookOriginProblem is why no hook can be created while the public
 	// origin stays as it is (#4682), stated once instead of on every repo.
 	WebhookOriginProblem string `json:"webhookOriginProblem,omitempty"`
@@ -105,6 +107,8 @@ type dashboardResponse struct {
 	// page shows its Show drafts button only when it has a draft to reveal
 	// (#3704). Always serialized.
 	HiddenDraftsByPage hiddenDraftCounts `json:"hiddenDraftsByPage"`
+	// HiddenDraftsByKind is HiddenDraftsByPage named after the data (#5256).
+	HiddenDraftsByKind hiddenDraftsByKind `json:"hiddenDraftsByKind"`
 	// HiddenPullRequests is how many pull requests the user hid that are still
 	// open and not expired (#841). Always serialized. With includeHidden they
 	// are in PullRequests, marked hidden, and still counted here.
@@ -569,6 +573,8 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	// read yet. The short read interval still follows the real flag.
 	shown := (done || len(snap.Forges) > 0) && !emptyUnread(snap)
 
+	counts := buildCountsByKind(pullRequests, openIssues)
+
 	return dashboardResponse{
 		GeneratedAt:    snap.GeneratedAt,
 		Forges:         dashboard.WithCapabilities(snap.Forges),
@@ -582,12 +588,14 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 		SettingsHiddenIssueCount: settingsHidden,
 		HideDependencyDashboard:  filter.hideHousekeeping,
 		IgnoredTitlesSet:         filter.titlesSet,
-		NavCounts:                buildNavCounts(pullRequests, openIssues),
+		NavCounts:                counts.byPage(),
+		CountsByKind:             counts,
 		MainBranchPage:           buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches),
 		Repos:                    repos,
 		WebhookOriginProblem:     webhookOriginProblem(repos, deps.PublicOrigin),
 		HiddenDrafts:             hiddenDrafts.total(),
-		HiddenDraftsByPage:       hiddenDrafts,
+		HiddenDraftsByPage:       hiddenDrafts.byPage(),
+		HiddenDraftsByKind:       hiddenDrafts,
 
 		HiddenPullRequests: hiddenPullRequests,
 		AutoMerged:         board.autoMerged(),
@@ -817,7 +825,7 @@ func webhookOriginProblem(repos []repoStatus, origin string) string {
 // pullRequestViews leaves out the pull requests of ignored repos, then the ones
 // the user hid unless view.includeHidden, then the drafts unless
 // view.includeDrafts. It says how many it hid of each of the last two.
-func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardView) (views []pullRequestView, hiddenDrafts hiddenDraftCounts, hiddenPullRequests int) {
+func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardView) (views []pullRequestView, hiddenDrafts hiddenDraftsByKind, hiddenPullRequests int) {
 	out := make([]pullRequestView, 0, len(prs))
 	for _, pr := range prs {
 		if b.ignored[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)].PRs {

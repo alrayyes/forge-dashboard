@@ -219,4 +219,6 @@ func TestSubjectFeed_BoardFactsSentOnlyWhenTheyChange(t *testing.T) {
 	require.NoError(t, json.Unmarshal(events[0].data, &b))
 	assert.InDelta(t, 2, b["hiddenDrafts"], 0)
 	assert.NotContains(t, b, "pullRequests")
+	assert.Contains(t, b, "countsByKind")
+	assert.Contains(t, b, "hiddenDraftsByKind")
 }

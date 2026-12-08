@@ -46,10 +46,12 @@ type boardEvent struct {
 	HideDependencyDashboard  bool                     `json:"hideDependencyDashboard"`
 	IgnoredTitlesSet         bool                     `json:"ignoredTitlesSet"`
 	NavCounts                navCounts                `json:"navCounts"`
+	CountsByKind             countsByKind             `json:"countsByKind"`
 	Repos                    []repoStatus             `json:"repos"`
 	WebhookOriginProblem     string                   `json:"webhookOriginProblem,omitempty"`
 	HiddenDrafts             int                      `json:"hiddenDrafts"`
 	HiddenDraftsByPage       hiddenDraftCounts        `json:"hiddenDraftsByPage"`
+	HiddenDraftsByKind       hiddenDraftsByKind       `json:"hiddenDraftsByKind"`
 	HiddenPullRequests       int                      `json:"hiddenPullRequests"`
 	AutoMerged               []autoMergedView         `json:"autoMerged"`
 	QueuedActions            []dashboard.QueuedAction `json:"queuedActions"`
@@ -63,8 +65,9 @@ func boardOf(r dashboardResponse) boardEvent {
 		FirstRefreshDone: r.FirstRefreshDone, OpenIssueCount: r.OpenIssueCount,
 		SettingsHiddenIssueCount: r.SettingsHiddenIssueCount,
 		HideDependencyDashboard:  r.HideDependencyDashboard, IgnoredTitlesSet: r.IgnoredTitlesSet,
-		NavCounts: r.NavCounts, Repos: r.Repos, WebhookOriginProblem: r.WebhookOriginProblem,
+		NavCounts: r.NavCounts, CountsByKind: r.CountsByKind, Repos: r.Repos, WebhookOriginProblem: r.WebhookOriginProblem,
 		HiddenDrafts: r.HiddenDrafts, HiddenDraftsByPage: r.HiddenDraftsByPage,
+		HiddenDraftsByKind: r.HiddenDraftsByKind,
 		HiddenPullRequests: r.HiddenPullRequests, AutoMerged: r.AutoMerged,
 		QueuedActions: r.QueuedActions, ReadIntervalSeconds: r.ReadIntervalSeconds,
 		RecentlyStarted: r.RecentlyStarted,

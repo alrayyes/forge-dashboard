@@ -21,9 +21,9 @@ import type { PullRequestFold } from './pr-fold';
 // the ones with no pipeline, so its six parts (failed, passed, cancelled,
 // running, awaiting approval, none) add up to the total; the other pages
 // carry `noChecks` instead.
-export type NavCount = Retyped<'NavIssueCount', { total: number }> &
+export type NavCount = Retyped<'IssueCount', { total: number }> &
   Retyped<
-    'NavPullRequestCount',
+    'PullRequestCount',
     {
       total: number;
       failed: number;
