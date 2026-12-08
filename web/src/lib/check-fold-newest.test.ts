@@ -10,6 +10,7 @@ import type { Check } from './pipeline-checks';
 type FixtureCheck = {
   name: string;
   runName?: string;
+  workflow?: string;
   runNumber?: number;
   runAttempt?: number;
   runId?: number;
@@ -29,6 +30,7 @@ const toCheck = (f: FixtureCheck): Check => ({
   status: 'completed',
   conclusion: f.jobConclusion ?? 'success',
   runName: f.runName,
+  workflow: f.workflow,
   runNumber: f.runNumber,
   runAttempt: f.runAttempt,
   runId: f.runId,
@@ -84,6 +86,16 @@ describe('newestRuns', () => {
     ];
 
     expect(newestRuns(checks)).toHaveLength(2);
+  });
+
+  test('a cancelled run says nothing of another workflow with its title', () => {
+    const checks = [
+      { ...job('a', 'failure', 'Release', 1), workflow: 'build' },
+      { ...job('b', 'cancelled', 'Release', 2), workflow: 'build' },
+      { ...job('c', 'success', 'Release', 2), workflow: 'publish' },
+    ];
+
+    expect(newestRuns(checks).map((c) => c.name)).toEqual(['a', 'b', 'c']);
   });
 
   test('without a run conclusion, a run with one job that finished is newest', () => {

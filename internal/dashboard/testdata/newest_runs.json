@@ -166,5 +166,51 @@
       }
     ],
     "keep": ["unit@ci#1.0", "lint@ci#1.0"]
+  },
+  {
+    "name": "two workflows sharing a run title are not one",
+    "checks": [
+      {
+        "name": "test",
+        "runName": "Release 1.2",
+        "workflow": "build",
+        "runNumber": 5,
+        "runAttempt": 1,
+        "runId": 10,
+        "jobConclusion": "failure"
+      },
+      {
+        "name": "test",
+        "runName": "Release 1.2",
+        "workflow": "publish",
+        "runNumber": 6,
+        "runAttempt": 1,
+        "runId": 20
+      }
+    ],
+    "keep": ["test@Release 1.2#5.1", "test@Release 1.2#6.1"]
+  },
+  {
+    "name": "one workflow with two run titles is one",
+    "checks": [
+      {
+        "name": "test",
+        "runName": "Deploy a",
+        "workflow": "deploy",
+        "runNumber": 5,
+        "runAttempt": 1,
+        "runId": 10,
+        "jobConclusion": "failure"
+      },
+      {
+        "name": "test",
+        "runName": "Deploy b",
+        "workflow": "deploy",
+        "runNumber": 6,
+        "runAttempt": 1,
+        "runId": 20
+      }
+    ],
+    "keep": ["test@Deploy b#6.1"]
   }
 ]
