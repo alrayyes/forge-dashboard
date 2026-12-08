@@ -5753,8 +5753,8 @@
       dialogs: () => bulkDialogs,
       key: prKey,
       say: (kind, line) => bulkDialogs?.say(kind, line),
-      // A run's rows raise no toast or announcement unless they fail; the
-      // run's own line reports them (#6190).
+      notify: feedback.notify,
+      // A run's rows are silent unless they fail (#6190).
       quietly: (send) => feedback.quietly(send),
       focusElsewhere: () => focusFilterBar(),
       redraw: () => keepFocusAcross(renderPRBoard),

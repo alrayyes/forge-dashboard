@@ -1954,15 +1954,15 @@ no job ran: "Failing on an external CI, or no job ran. It can't be rerun from
 here."
 
 The dialog then has two groups: `Will rerun (3)` and `Can't rerun (2)`, each
-pull request with its forge, repository, number and title, and the left-out
-ones with their reason. Cancel is focused. `Rerun` sends the first group one
-after another, through the same `POST /api/v1/pull-requests/rerun-checks` the
-row's button sends. The button reads `Rerunning 2 of 3` as it goes. A refused
-rerun is listed in the same dialog, reopened when the run ends, as
-`owner/repo #12: reason`; it keeps its failure on its row, and the others carry
-on. Showing it there leaves the list where it was. A screen reader hears
-`Rerun queued for 3.` or `Rerun queued for 2 of 3. 1 refused.` when the run
-ends.
+pull request with its forge, repository, number and title, and the left-out ones
+with their reason. Cancel is focused. `Rerun` sends the first group one after
+another, through the same `POST /api/v1/pull-requests/rerun-checks` the row's
+button sends. The button reads `Rerunning 2 of 3` as it goes. A refused rerun
+keeps its failure on its row, and the others carry on. When the run ends a
+notice that stays until dismissed offers `View details`, which opens the dialog
+with each one as `owner/repo #12: reason`. Nothing opens by itself. A screen
+reader hears `Rerun queued for 3.` or `Rerun queued for 2 of 3. 1 refused.` when
+the run ends.
 
 A row you rerun by hand while the run is going, before the run reaches it, is
 skipped. It is left out of the end message and the run's refused list, so a

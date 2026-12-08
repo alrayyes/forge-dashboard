@@ -189,8 +189,11 @@ for (const [name, path, rows] of [
       );
       expect(posts).toEqual([1, 4]);
       // The run's line is on the page by now (#6190). The refusal is told in
-      // the dialog, so no row moves any further.
+      // a dialog, so no row moves any further.
       const rowTop = (await page.locator('.row').first().boundingBox())?.y;
+      // Nothing opens by itself; the notice offers the refusals (#6192).
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: 'View details' }).click();
       const refusal = page.getByRole('dialog', {
         name: 'Rerun queued for 1 of 2. 1 refused.',
       });
