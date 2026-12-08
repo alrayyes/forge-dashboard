@@ -44,11 +44,11 @@ func TestApply_AnUntrustedPushMarksNothing(t *testing.T) {
 	assert.False(t, eff.wrote)
 }
 
-func TestApply_ATrustedPushToABaseBranchMarksNothing(t *testing.T) {
+func TestApply_APushTrustedForHeadsMarksNoBase(t *testing.T) {
 	t.Parallel()
 	after, _ := apply(pushBoard(), pushArrived("main", true), applyNow)
 
-	assert.Empty(t, rechecking(after), "nothing marks on a base push yet")
+	assert.Empty(t, rechecking(after), "trust in heads says nothing of bases")
 }
 
 func TestApply_APushMarkIsClearedByTheNextCompleteRead(t *testing.T) {

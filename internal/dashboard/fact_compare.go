@@ -368,6 +368,11 @@ type FactComparisonCount struct {
 // of a head, so they don't count towards it.
 const factPushHead FactKind = "pushHead"
 
+// factPushBase counts only the pushes compared with a pull request's base
+// commit, which is the only comparison that backs marking the pull requests
+// that target a branch.
+const factPushBase FactKind = "pushBase"
+
 // recordComparisons counts what reads said of facts. Each difference is logged
 // with what each side said, so it can be looked into. The caller flushes
 // a.comparisons after releasing mu.
@@ -375,8 +380,10 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 	if len(compared) == 0 {
 		return
 	}
-	for _, c := range pushHeadOutcomes(compared) {
-		a.comparisons.add(a.credentialFor(c.Fact.Forge), comparisonKey{c.Fact.Forge, factPushHead}, "", c.Differs)
+	for kind, base := range map[FactKind]bool{factPushHead: false, factPushBase: true} {
+		for _, c := range pushOutcomes(compared, base) {
+			a.comparisons.add(a.credentialFor(c.Fact.Forge), comparisonKey{c.Fact.Forge, kind}, "", c.Differs)
+		}
 	}
 	for _, c := range compared {
 		for i, key := range comparisonKeys(c) {
@@ -404,14 +411,14 @@ const factReviewVerdict FactKind = "reviewVerdict"
 // open ones, apart from FactReview.
 const factReviewThread FactKind = "reviewThread"
 
-// pushHeadOutcomes reduces the comparisons of pushes with pull request heads to
-// one per push: a push that reaches many pull requests is one piece of evidence,
-// and it differed if any of them did.
-func pushHeadOutcomes(compared []Comparison) []Comparison {
+// pushOutcomes reduces the comparisons of pushes with pull request heads, or
+// with their base commits, to one per push: a push that reaches many pull
+// requests is one piece of evidence, and it differed if any of them did.
+func pushOutcomes(compared []Comparison, base bool) []Comparison {
 	var out []Comparison
 	at := map[Fact]int{}
 	for _, c := range compared {
-		if c.Fact.Kind != FactPush || c.Row != ItemPullRequest || c.Base {
+		if c.Fact.Kind != FactPush || c.Row != ItemPullRequest || c.Base != base {
 			continue
 		}
 		i, seen := at[c.Fact]
@@ -450,9 +457,14 @@ func (a *Aggregator) FactComparisons(forge Forge, kind FactKind) FactComparisonC
 }
 
 // trusted says whether the record so far proves forge's pushes reliable enough
-// to mark a pull request.
+// to mark a pull request by its head.
 func (l *comparisonLog) trusted(forge Forge) bool {
 	return l.proven(forge, factPushHead)
+}
+
+// basesProven says the same of what forge's pushes say of base branches.
+func (l *comparisonLog) basesProven(forge Forge) bool {
+	return l.proven(forge, factPushBase)
 }
 
 // verdictsProven says whether the record so far shows forge's review verdicts

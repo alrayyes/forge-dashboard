@@ -178,10 +178,16 @@ func (a *Aggregator) proves(f Fact) bool {
 	}
 }
 
+// provesBases says whether the record shows f, a push, reliable enough to make
+// the pull requests that target its branch doubtful. The caller holds a.mu.
+func (a *Aggregator) provesBases(f Fact) bool {
+	return f.Kind == FactPush && f.Commit != "" && a.comparisons.basesProven(f.Forge)
+}
+
 // Report takes a fact in and says what needs fetching because of it.
 func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
-	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.proves(f)}, time.Now())
+	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.proves(f), baseTrusted: a.provesBases(f)}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
@@ -203,6 +209,9 @@ type factArrived struct {
 	// trusted says the record proves facts of this kind and forge reliable
 	// enough to show.
 	trusted bool
+	// baseTrusted is the same for what a push says of the pull requests that
+	// have the branch as their base, which has a record of its own.
+	baseTrusted bool
 	// noteOnly says a delivery brought the fact: it is remembered to be compared
 	// with the next read, and sets and fetches nothing.
 	noteOnly bool
@@ -256,10 +265,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 		delete(b.settled, settledKey(f.Forge, f.Repo, f.Number))
 	}
 
-	if c.marks() && b.markRechecking(c, reached, at) {
-		eff.wrote = true
-	}
-	if f.Kind == FactPush && c.trusted && b.markRechecking(c, b.headsOf(f), at) {
+	if b.markDoubtful(c, reached, at) {
 		eff.wrote = true
 	}
 
