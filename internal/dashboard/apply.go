@@ -42,6 +42,10 @@ type board struct {
 	// whose rows are old ones, so a scoped read of those parts stays welcome.
 	fullSeq map[Forge]uint64
 	unread  map[repoKey]unreadRepo
+	// skipped names the repos that refresh did not ask about, being unchanged or
+	// out of reach, so it answers no doubt about their rows. They are not unread:
+	// that would change which scoped reads openParts accepts.
+	skipped map[repoKey]bool
 
 	// lastGood is when each forge last fetched successfully, so a failed
 	// refresh can carry its data over and say how old it is (#922).
@@ -107,10 +111,11 @@ type board struct {
 	// shownComments is the newest comment a proven delivery gave each pull
 	// request, kept for the same reason and so a repeat is not shown again.
 	shownComments map[string]pendingFact
-	// rechecking is the pull requests a trusted fact made doubtful, keyed by
-	// pullRequestKey, until a later read replaces them. A check, a push to a
-	// pull request's head or base branch and a review that states a verdict
-	// set it, once the forge's comparisons of that kind are proven.
+	// rechecking is the pull requests and main branches a trusted fact made
+	// doubtful, keyed by pullRequestKey (number 0 for a main branch), until a
+	// later read replaces them. A check, a push to a pull request's head or base
+	// branch and a review that states a verdict set it, once the forge's
+	// comparisons of that kind are proven; only a check marks a main branch.
 	rechecking map[string]recheck
 	// stacks is what merged out of stacks that still have an open pull request.
 	// Its slice is replaced, never edited, so clone needs no copy of it.
@@ -125,6 +130,7 @@ func newBoard() board {
 		branchSeq:     make(map[repoKey]uint64),
 		fullSeq:       make(map[Forge]uint64),
 		unread:        make(map[repoKey]unreadRepo),
+		skipped:       make(map[repoKey]bool),
 		lastGood:      make(map[Forge]time.Time),
 		fullRead:      make(map[Forge]time.Time),
 		freshest:      make(map[Forge]time.Time),
@@ -147,6 +153,7 @@ func (b board) clone() board {
 	b.branchSeq = maps.Clone(b.branchSeq)
 	b.fullSeq = maps.Clone(b.fullSeq)
 	b.unread = maps.Clone(b.unread)
+	b.skipped = maps.Clone(b.skipped)
 	b.lastGood = maps.Clone(b.lastGood)
 	b.fullRead = maps.Clone(b.fullRead)
 	b.freshest = maps.Clone(b.freshest)
@@ -503,6 +510,9 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
 	b.keepStatedVisibilities(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
+	for _, r := range c.forges {
+		b.noteSkipped(r, readForges)
+	}
 	b.dropHeldAfterFull(c, at)
 	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
 		for _, r := range c.forges {
@@ -544,6 +554,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	b.snap = snap
 	b.keepStatedVisibilities(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
+	b.noteSkipped(c.read, readForges)
 	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })
 	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) { return c.read.answerOf(p, c.seq) })
 
@@ -609,6 +620,18 @@ func (b *board) noteFullRead(seq uint64, readForges map[Forge]bool, unread map[r
 		}
 	}
 	maps.Copy(b.unread, next)
+}
+
+// noteSkipped replaces what is known of the repos r's forge skipped, if it was
+// read at all.
+func (b *board) noteSkipped(r forgeRead, readForges map[Forge]bool) {
+	if !readForges[r.forge] {
+		return
+	}
+	maps.DeleteFunc(b.skipped, func(key repoKey, _ bool) bool { return key.forge == r.forge })
+	for _, name := range r.result.Unchanged {
+		b.skipped[repoKey{r.forge, name}] = true
+	}
 }
 
 // pullsOpenFrom is the seq from which a read may still write key's pull

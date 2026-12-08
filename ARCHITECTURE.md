@@ -146,8 +146,17 @@ One Go binary serves all of it. `web/` builds to static files that
   last per repository is kept a day so a redelivery isn't counted again, and so
   is a pair dropped unseen at one time: after a read has passed them, no
   statement of either side or any older is compared on its own. Forgejo sends
-  no such delivery, so it states none. The other repository deliveries state
-  nothing to compare, and the repository is still fetched for all of them.
+  no such delivery, so it states none.
+  A GitHub `repository` delivery with the action `archived` states that the
+  forge's listing will no longer have the repository, because archived ones
+  aren't tracked. It is remembered, only for a repository the board lists, and
+  compared with whether the next complete read of the forge that began after it
+  still lists it (`internal/dashboard/fact_archive.go`). A scoped read never
+  answers for it, nor does a read where a GitHub App installation failed and
+  the repository is missing. A later `unarchived` delivery forgets it and states
+  nothing of its own. It changes no row, and the delivery still starts a full
+  refresh, so it is recorded before that read begins. The other repository
+  deliveries state nothing to compare.
   An edit of a pull request's or an issue's title is remembered the same way
   (`internal/dashboard/fact_title.go`). A GitHub or Forgejo `pull_request` or
   `issues` delivery with the action `edited` whose `changes` name the title
@@ -313,6 +322,8 @@ One Go binary serves all of it. `web/` builds to static files that
   stored pull request's head commit sets its `rechecking` flag and has that pull
   request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
   are never set from it, as a row holds counts and not the checks behind them.
+  A main branch row whose tip the fact names is marked and fetched the same way,
+  and only a read of that row ends its mark.
   The CI pill draws the flag as a quiet cue and keeps its values
   (`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`).
 - **A linked issue's state** is a fact the server sends (`state` on each
@@ -840,6 +851,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   branch update (`createAutoUpdate`): the checkbox in the dialog and the write
   behind it, where the last click wins, and the accepted choice drawn over
   reads that predate it. The page passes its lists and what redraws them.
+  `web/src/lib/features/actions/auto-merge-choice.ts` does the same for an
+  accepted Enable or Cancel auto-merge (`createAutoMergeChoice`), so the row and
+  the dialog don't wait for the forced re-read.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

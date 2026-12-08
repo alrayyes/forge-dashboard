@@ -137,8 +137,16 @@ var webhookHandlings = dashboard.EventHandlings{
 		Reason: "A tag, push or repository ruleset fetches nothing: it rules nothing a row shows.",
 	},
 	{
-		Event: "repository", Actions: []string{"archived", "deleted", "renamed", "transferred", "unarchived"},
+		Event: "repository", Actions: []string{"deleted", "renamed", "transferred"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
+	},
+	{
+		Event: "repository", Actions: []string{"archived"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository, dashboard.FactArchived},
+	},
+	{
+		Event: "repository", Actions: []string{"unarchived"},
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository, dashboard.FactUnarchived},
 	},
 	{
 		Event: "repository", Actions: []string{"created", "edited"},
