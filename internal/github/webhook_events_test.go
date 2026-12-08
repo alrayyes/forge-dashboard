@@ -93,9 +93,15 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		rule         = "translated branchRule"
 		repositories = "translated repository"
 		everything   = "refetched repository"
+		milestoned   = "refetched issueChanged"
 		visibility   = "translated visibility"
 	)
 	want := map[string]string{
+		"milestone.closed":                      milestoned,
+		"milestone.created":                     milestoned,
+		"milestone.deleted":                     milestoned,
+		"milestone.edited":                      milestoned,
+		"milestone.opened":                      milestoned,
 		"pull_request.assigned":                 changed,
 		"pull_request.auto_merge_disabled":      changed,
 		"pull_request.auto_merge_enabled":       changed,
@@ -223,6 +229,7 @@ func sampleBody(event, action string) string {
 		"dependabot_alert":            `"alert":{"security_advisory":{}}`,
 		"branch_protection_rule":      `"rule":{"name":"main"}`,
 		"repository_ruleset":          `"repository_ruleset":{"target":"branch"}`,
+		"milestone":                   `"milestone":{"number":1}`,
 		"workflow_run":                `"workflow_run":{"status":"completed","conclusion":"action_required","head_sha":"abcdef1","head_branch":"b","head_repository":{"full_name":"o/r"}}`,
 		"repository":                  `"sender":{}`,
 		"installation":                `"installation":{"id":1}`,
@@ -330,4 +337,13 @@ func TestUndeclaredDeliveryFetchesAsBefore(t *testing.T) {
 		require.NotNil(t, d.Installation)
 		assert.Equal(t, dashboard.InstallationUnchanged, d.Installation.Kind)
 	})
+}
+
+// A hook made before milestones were read lacks the event, so it is repaired.
+func TestAHookWithoutTheMilestoneEventIsIncomplete(t *testing.T) {
+	t.Parallel()
+
+	before := slices.DeleteFunc(slices.Clone(githubWebhookEvents), func(e string) bool { return e == "milestone" })
+
+	assert.False(t, dashboard.WebhookCoversEvents(before, githubWebhookEvents))
 }

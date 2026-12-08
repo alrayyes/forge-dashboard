@@ -28,6 +28,27 @@ type issueState struct {
 	// (keyed by fullName), so a repo this client stops tracking doesn't
 	// linger here forever.
 	issuesByRepo map[string][]dashboard.Issue
+	// reads is the newest read of each repo on its own, and readCount numbers
+	// them, so a poll can tell which ones were saved while it ran.
+	reads     map[string]singleRead
+	readCount uint64
+	// lastPollStarted is when the newest poll to have saved began.
+	lastPollStarted time.Time
+}
+
+// singleRead is a read of every open issue of one repo.
+type singleRead struct {
+	number    uint64
+	startedAt time.Time
+	issues    []dashboard.Issue
+}
+
+// readsSoFar is what a poll notes as it begins, for commit.
+func (s *issueState) readsSoFar() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.readCount
 }
 
 // since returns the value to send as the issues connection's own
@@ -98,7 +119,15 @@ func (s *issueState) previousIssues(fullName string) ([]dashboard.Issue, bool) {
 // missed). fetchedNames are the repos the poll read and fetched their open
 // issues: those replace the old ones and move to pollStartedAt. Every other repo in tracked
 // keeps what it had, and anything not tracked any more is dropped.
-func (s *issueState) commit(pollStartedAt time.Time, fetchedNames []string, fetched map[string][]dashboard.Issue, tracked []string) {
+//
+// A repo read on its own while the poll ran (after readsBefore) takes that read
+// instead, whichever of the two began first: the poll may have merged onto the
+// rows the read replaced. Its earlier time makes the next poll ask again for
+// whatever changed since.
+//
+// It returns the repos whose read began before the poll did: the board takes
+// the poll's rows over those, so they have to be fetched again.
+func (s *issueState) commit(pollStartedAt time.Time, readsBefore uint64, fetchedNames []string, fetched map[string][]dashboard.Issue, tracked []string) (overlapped []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -109,6 +138,15 @@ func (s *issueState) commit(pollStartedAt time.Time, fetchedNames []string, fetc
 	times := make(map[string]time.Time, len(tracked))
 	issues := make(map[string][]dashboard.Issue, len(tracked))
 	for _, name := range tracked {
+		if read, ok := s.reads[name]; ok && read.number > readsBefore {
+			times[name] = read.startedAt
+			issues[name] = read.issues
+			if read.startedAt.Before(pollStartedAt) {
+				overlapped = append(overlapped, name)
+			}
+
+			continue
+		}
 		if wasFetched[name] {
 			// A repo whose reconciliation failed has no entry in fetched, so it
 			// is forgotten and the next poll reads it from scratch.
@@ -119,13 +157,55 @@ func (s *issueState) commit(pollStartedAt time.Time, fetchedNames []string, fetc
 
 			continue
 		}
-		if at, ok := s.fetchedAt[name]; ok {
+		if at, known := s.fetchedAt[name]; known {
 			times[name] = at
 			issues[name] = s.issuesByRepo[name]
 		}
 	}
 	s.fetchedAt = times
 	s.issuesByRepo = issues
+	s.lastPollStarted = later(s.lastPollStarted, pollStartedAt)
+
+	return overlapped
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+
+	return a
+}
+
+// refreshed saves a read of every open issue of one repo, begun at startedAt.
+// An edit to a milestone changes no issue's updatedAt, so a since-filtered poll
+// never reports it: without this the next one would merge onto the old rows and
+// put them back. So the read is saved even over a poll that began after it, and
+// the repo's time goes back to startedAt. A repo no poll has saved gets no time
+// of its own here, or that alone would make the first poll ask only for what
+// changed since.
+//
+// It reports whether a poll that began after startedAt had already saved,
+// whether or not it read this repo.
+func (s *issueState) refreshed(startedAt time.Time, fullName string, issues []dashboard.Issue) (overtaken bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if newer, ok := s.reads[fullName]; ok && newer.startedAt.After(startedAt) {
+		return false
+	}
+	overtaken = s.lastPollStarted.After(startedAt)
+	if s.reads == nil {
+		s.reads = make(map[string]singleRead)
+	}
+	s.readCount++
+	s.reads[fullName] = singleRead{number: s.readCount, startedAt: startedAt, issues: issues}
+
+	if _, known := s.fetchedAt[fullName]; known {
+		s.fetchedAt[fullName] = startedAt
+		s.issuesByRepo[fullName] = issues
+	}
+
+	return overtaken
 }
 
 // mergeIssueDelta combines prev (fullName's last known full open-issue

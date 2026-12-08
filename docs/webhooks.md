@@ -98,6 +98,7 @@ request or a comment but never to that pull request's checks finishing.
 | ----------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | A pull request opening, closing, or its labels/reviewers changing                               | Pull requests                                      | Pull Request                                                                            |
 | An issue opening or closing                                                                     | Issues                                             | Issue                                                                                   |
+| A milestone being renamed, given a new due date, closed or deleted                              | Milestones                                         | none: waits for the next poll                                                           |
 | A comment on an issue or a pull request, which also moves "Last activity"                       | Issue comments                                     | Issue Comment, Pull Request Comment                                                     |
 | A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment |
 | A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                             |
@@ -140,6 +141,11 @@ Forgejo has no event for a Dependabot-style advisory or a branch rule. It sends
 which the hook subscribes to, but a Forgejo row shows no release, so the
 delivery is acknowledged and nothing is fetched. A repository event isn't
 added there.
+
+Forgejo has no event for editing a milestone
+([its hook event types](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go)
+only cover putting an issue in one or taking it out), so an edit there shows at
+the next poll.
 
 ## Deliveries that fetch nothing
 

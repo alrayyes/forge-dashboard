@@ -81,6 +81,10 @@ var webhookHandlings = dashboard.EventHandlings{
 		Event: "issues", Actions: []string{"reopened"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactIssueReopened},
 	},
+	{
+		Event: "milestone", Actions: []string{"closed", "created", "deleted", "edited", "opened"},
+		Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactIssueChanged},
+	},
 	{Event: "status", Handling: dashboard.HandlingRefetched, Reaches: []dashboard.FactKind{dashboard.FactCheck}},
 	{
 		Event: "check_run", Actions: []string{"completed", "created", "requested_action", "rerequested"},
