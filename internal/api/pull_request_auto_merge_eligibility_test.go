@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,10 +23,14 @@ type autoMergeCountingSource struct {
 	fakeConfiguredSource
 	enables  atomic.Int32
 	disables atomic.Int32
+	refuse   atomic.Bool
 }
 
 func (s *autoMergeCountingSource) DisableAutoMerge(context.Context, string, string, int) error {
 	s.disables.Add(1)
+	if s.refuse.Load() {
+		return errors.New("refused")
+	}
 
 	return nil
 }
