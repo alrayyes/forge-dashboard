@@ -22,19 +22,29 @@ export function updatedText(iso: string | null, nowMs: number): string {
 // The forges' health as far as this control reads it.
 export type CausedForges = readonly { cause?: ForgeCause }[];
 
-// "Live" is only true while no forge shows rows held from an earlier read.
-// Paused comes first: it is what the user asked for. A start-up outranks a
-// slow forge.
-export function liveStatus(paused: boolean, forges: CausedForges = []): string {
+// "Live" is only true while updates arrive and no forge shows rows held from an
+// earlier read. Paused comes first: it is what the user asked for. Then a page
+// nothing reaches, whose forge health is old too. A start-up outranks a slow
+// forge.
+export function liveStatus(
+  paused: boolean,
+  forges: CausedForges = [],
+  notUpdating = false,
+): string {
   if (paused) return 'Paused';
+  if (notUpdating) return 'Not updating';
   if (forges.some((f) => f.cause === 'starting')) return 'Starting up';
   if (forges.some((f) => f.cause === 'slow')) return 'Slow to answer';
   return 'Live';
 }
 
 // Whether the status dot says the rows are held.
-export function isHeld(paused: boolean, forges: CausedForges): boolean {
-  return !paused && forges.some((f) => f.cause !== undefined);
+export function isHeld(
+  paused: boolean,
+  forges: CausedForges,
+  notUpdating = false,
+): boolean {
+  return !paused && (notUpdating || forges.some((f) => f.cause !== undefined));
 }
 
 // The name holds the visible word (WCAG 2.5.3) and says what it acts on.

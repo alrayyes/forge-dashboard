@@ -4,6 +4,7 @@
   // page owns what pausing and refreshing do; this draws them. The ids stay
   // because the dashboard wires the two buttons itself.
   import { onMount } from "svelte";
+  import { FRESH, isNotUpdating, type Freshness } from "#lib/freshness.js";
   import {
     isHeld,
     liveStatus,
@@ -19,6 +20,7 @@
     onrefresh,
     refreshing = false,
     forges = [],
+    freshness = FRESH,
   }: {
     paused: boolean;
     updatedAt: string | null;
@@ -29,18 +31,54 @@
     refreshing?: boolean;
     // The forges' health: a cause on any of them means the rows aren't live.
     forges?: CausedForges;
+    // When the page last heard from the server, and since when the stream has
+    // been down (#6135).
+    freshness?: Freshness;
   } = $props();
 
   let now = $state(Date.now());
+  // The clock stands still while the tab is hidden, so what the control says
+  // can't flap on throttled timers (#6135). Coming back, a page that was
+  // updating gets the full wait again.
+  let seenSince = $state(0);
   onMount(() => {
-    const timer = setInterval(() => (now = Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (!document.hidden) now = Date.now();
+    }, 1000);
+    const returned = () => {
+      if (document.hidden) return;
+      // Read before the clock moves: stale follows it.
+      const wasUpdating = !stale;
+      now = Date.now();
+      if (wasUpdating) seenSince = now;
+    };
+    document.addEventListener("visibilitychange", returned);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", returned);
+    };
   });
 
   const updated = $derived(updatedText(updatedAt, now));
   const pause = $derived(pauseLabel(paused));
-  const status = $derived(liveStatus(paused, forges));
-  const held = $derived(isHeld(paused, forges));
+  const stale = $derived(isNotUpdating(freshness, now, seenSince));
+  const status = $derived(liveStatus(paused, forges, stale));
+  const held = $derived(isHeld(paused, forges, stale));
+
+  // Said once on each change, and not at all on a page that never stopped.
+  let announced = $state("");
+  let wasStale = false;
+  $effect(() => {
+    // The control says "Paused" then, so the line says nothing else.
+    if (paused) {
+      wasStale = false;
+      announced = "";
+      return;
+    }
+    if (stale === wasStale) return;
+    wasStale = stale;
+    announced = stale ? "Not updating" : "Updates resumed";
+  });
 </script>
 
 <div
@@ -50,10 +88,12 @@
   role="group"
   aria-label="Live updates"
 >
-  <span class="live-status">
-    <span class="live-dot" aria-hidden="true"></span>{status}
+  <span class="live-text">
+    <span class="live-status">
+      <span class="live-dot" aria-hidden="true"></span>{status}
+    </span>
+    {#if updated}<span class="live-updated">{updated}</span>{/if}
   </span>
-  {#if updated}<span class="live-updated">{updated}</span>{/if}
   <button
     type="button"
     class="live-pause"
@@ -90,3 +130,7 @@
     </svg>
   </button>
 </div>
+<!-- Always mounted, so it is empty before it speaks (WCAG 4.1.3). -->
+<span class="sr-only" data-testid="live-stale-status" role="status">
+  {announced}
+</span>
