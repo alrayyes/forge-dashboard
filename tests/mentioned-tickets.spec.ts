@@ -122,11 +122,13 @@ const prDialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Pull request details/ });
 const issueDialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Issue details/ });
+// By keyboard: a click leaves the pointer where a pill then renders, and its
+// dwell starts before the test does (#6371).
 const openPullRequest = (page: Page) =>
   page
     .getByRole('button', { name: /Pull request 1/ })
     .first()
-    .click();
+    .press('Enter');
 const openIssue = (page: Page) =>
   page.locator('#issue-rows .row').first().locator('button.title').click();
 
@@ -339,9 +341,12 @@ test.describe('the pull request dialog', () => {
     });
     const pill = untrackedPill(page);
 
-    const box = (await pill.boundingBox()) as { x: number; y: number };
-    await page.mouse.move(box.x + 2, box.y + 2);
-    await page.mouse.move(box.x + 2, box.y - 400);
+    // On and off in one task: two mouse moves can be further apart than the
+    // dwell on a busy runner, which is a rest, not a sweep.
+    await pill.evaluate((el) => {
+      for (const type of ['pointerover', 'pointerout'])
+        el.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+    });
     await page.waitForTimeout(400);
     expect(asked).toBe(0);
 

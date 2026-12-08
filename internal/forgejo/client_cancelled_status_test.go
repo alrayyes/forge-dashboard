@@ -417,7 +417,7 @@ func TestListOpenPullRequests_ARunningJobOfARunListedByCommitSHACountsAsRunning(
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Running: 1, Waiting: 1}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Running: 1, Waiting: 1, Queued: 1}, got.Checks)
 }
 
 // A run with more jobs than one page: a status that points past the first page

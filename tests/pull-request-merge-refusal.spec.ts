@@ -138,6 +138,25 @@ test.describe('a refused merge explains itself from the server code', () => {
     await expect(toast).toHaveAttribute('data-kind', 'success');
     await expect(row.locator('.row-feedback')).toHaveCount(0);
     await expect(page.locator('#error-banner')).toHaveCount(0);
+    // The confirm button is gone, so focus is on the row's title (#6189).
+    await expect(row.locator("button[id^='details-trigger-']")).toBeFocused();
+  });
+
+  test('a merge that succeeds leaves focus on the row title while the forge still lists it', async ({
+    page,
+  }) => {
+    await mockBoard(page, [makePR()]);
+    await mockRefresh(page, [makePR()]);
+    await page.route('**/api/v1/pull-requests/merge', (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await page.goto('/pull-requests.html');
+
+    const row = await confirmMerge(page);
+
+    await expect(page.locator('#feedback-toasts')).toContainText('Merged.');
+    await expect(row.getByRole('button', { name: 'Merge' })).toBeVisible();
+    await expect(row.locator("button[id^='details-trigger-']")).toBeFocused();
   });
 
   test('already_merged: the row drops off straight away when the refresh shows it gone', async ({

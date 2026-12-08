@@ -185,7 +185,8 @@ test.describe('dashboard page', () => {
     // the top of the page. Repeating "Rate limit exceeded." and a raw
     // error disclosure here on top of that is noise, not a second
     // source of detail — reported live, the text served no purpose once
-    // the banner shipped.
+    // the banner shipped. With no budget to show, the unreachable banner
+    // says the limit stopped the read, not that GitHub is down (#6344).
     await page.route('**/api/v1/dashboard*', (route) =>
       route.fulfill({
         status: 200,
@@ -212,9 +213,11 @@ test.describe('dashboard page', () => {
     await landOnPullRequests(page);
 
     const healthArea = page.locator('#forge-health');
-    await expect(page.locator('#unreachable-banner')).toContainText(
-      'GitHub is unreachable.',
+    const banner = page.locator('#unreachable-banner');
+    await expect(banner).toContainText(
+      "GitHub's rate limit stopped the last read.",
     );
+    await expect(banner).not.toContainText('unreachable');
     await expect(healthArea).not.toContainText('Rate limit exceeded');
     await expect(healthArea.locator('details.forge-health-detail')).toHaveCount(
       0,
@@ -3054,6 +3057,11 @@ test.describe('dashboard page', () => {
 });
 
 test.describe('login page', () => {
+  // A signed-in visit is sent past the login page.
+  test.beforeEach(async ({ context }) => {
+    await context.clearCookies();
+  });
+
   test('has no axe-core violations at desktop width, and none and no horizontal scroll at phone width', async ({
     page,
   }) => {

@@ -26,6 +26,7 @@
     bucketAges,
     CI_STATES,
     countByCi,
+    filteredOutNote,
     rankByRepo,
   } from "#lib/insights.js";
   import {
@@ -147,6 +148,39 @@
       Filters.matchesFilters(item, false, chartFilters(), issueFilters()),
     ),
   );
+
+  // Whether the filters or the forges left a chart empty (#6202). The
+  // Dependency Dashboard checkbox is not counted: it is a standing choice.
+  const hasIssues = $derived(
+    lastSnapshot.issues.some((item) =>
+      Filters.matchesFilters(item, false, {}, issueFilters()),
+    ),
+  );
+  const filteredNote = $derived(
+    filteredOutNote(
+      { total: lastSnapshot.pullRequests.length, shown: prItems.length },
+      { total: hasIssues ? 1 : 0, shown: issueItems.length },
+    ),
+  );
+  const noPulls = $derived(
+    lastSnapshot.pullRequests.length > 0
+      ? "No pull requests match your filters."
+      : "No open pull requests.",
+  );
+  const noIssues = $derived(
+    hasIssues ? "No issues match your filters." : "No open issues.",
+  );
+
+  // Only what scopes these charts: the list pages' own filters stay.
+  function clearFilters() {
+    for (const key of ["forge", "repo", "title", "author", "label"])
+      setSharedControl(sharedState, key, "");
+    if (titleBox) titleBox.value = "";
+    updateSharedFilterOptions();
+    Filters.saveState(sharedState);
+    // The button goes with the note, so focus moves to what it cleared.
+    filterBarEl?.focus();
+  }
 
   const ciCounts = $derived(countByCi(prItems));
 
@@ -477,6 +511,20 @@
       color: var(--ink-3);
       margin: 0 0 16px;
     }
+    .filtered-note {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .filtered-note p {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--ink);
+    }
+    .filtered-note:has(button) {
+      margin-bottom: 18px;
+    }
     .empty-state {
       font-size: 0.78125rem;
       color: var(--ink-3);
@@ -556,6 +604,8 @@
       flex-direction: column;
       gap: 8px;
       margin: 0 0 8px;
+      padding: 0;
+      list-style: none;
     }
     .rank-row {
       display: grid;
@@ -771,6 +821,7 @@
       class="filter-bar"
       role="search"
       aria-label="Filter Insights charts"
+      tabindex="-1"
       bind:this={filterBarEl}
     >
       <!-- Hidden until the snapshot says more than one forge is in scope, so a
@@ -853,6 +904,16 @@
     {/if}
   </div>
 
+  <!-- Always in the page, so a screen reader hears the note arrive. -->
+  <div class="filtered-note">
+    <p role="status">{awaiting ? "" : filteredNote}</p>
+    {#if !awaiting && filteredNote}
+      <button type="button" class="clear-filters" onclick={clearFilters}>
+        Clear filters
+      </button>
+    {/if}
+  </div>
+
   <div class="card" aria-busy={awaiting ? "true" : undefined}>
     <h2>CI status</h2>
     <p class="hint">
@@ -865,9 +926,10 @@
     {:else if readFailedEmpty}
       <p class="empty-state">Data unavailable</p>
     {:else if prItems.length === 0}
-      <p class="empty-state" id="ci-status-empty">No open pull requests.</p>
+      <p class="empty-state" id="ci-status-empty">{noPulls}</p>
     {:else}
-      <div class="ci-bars" id="ci-status-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="ci-bars" id="ci-status-chart" aria-hidden="true">
         {#each CI_STATES as state (state.key)}
           {@const count = ciCounts[state.key]}
           {@const pct = prItems.length > 0 ? (count / prItems.length) * 100 : 0}
@@ -923,27 +985,31 @@
         {:else if readFailedEmpty}
           <p class="empty-state">Data unavailable</p>
         {:else if prRepoRanking.top.length === 0}
-          <p class="empty-state" id="repo-pr-ranking-empty">
-            No open pull requests.
-          </p>
+          <p class="empty-state" id="repo-pr-ranking-empty">{noPulls}</p>
         {:else}
-          <div class="rank-list" id="repo-pr-ranking">
+          <!-- list-style: none drops list semantics in WebKit without the role. -->
+          <ul
+            class="rank-list"
+            id="repo-pr-ranking"
+            role="list"
+            aria-labelledby="repo-pr-ranking-heading"
+          >
             {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              <div class="rank-row">
+              <li class="rank-row">
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
                 </span>
                 <span class="rank-count">{entry.count}</span>
-                <div class="rank-track">
+                <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
                     style={`width: ${prRepoRanking.maxCount > 0 ? (entry.count / prRepoRanking.maxCount) * 100 : 0}%`}
                   ></div>
                 </div>
-              </div>
+              </li>
             {/each}
-          </div>
+          </ul>
           {#if prRepoRanking.remaining > 0}
             <p class="rank-more" id="repo-pr-ranking-more">
               +{prRepoRanking.remaining} more
@@ -958,27 +1024,31 @@
         {:else if readFailedEmpty}
           <p class="empty-state">Data unavailable</p>
         {:else if issueRepoRanking.top.length === 0}
-          <p class="empty-state" id="repo-issue-ranking-empty">
-            No open issues.
-          </p>
+          <p class="empty-state" id="repo-issue-ranking-empty">{noIssues}</p>
         {:else}
-          <div class="rank-list" id="repo-issue-ranking">
+          <!-- list-style: none drops list semantics in WebKit without the role. -->
+          <ul
+            class="rank-list"
+            id="repo-issue-ranking"
+            role="list"
+            aria-labelledby="repo-issue-ranking-heading"
+          >
             {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              <div class="rank-row">
+              <li class="rank-row">
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
                 </span>
                 <span class="rank-count">{entry.count}</span>
-                <div class="rank-track">
+                <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
                     style={`width: ${issueRepoRanking.maxCount > 0 ? (entry.count / issueRepoRanking.maxCount) * 100 : 0}%`}
                   ></div>
                 </div>
-              </div>
+              </li>
             {/each}
-          </div>
+          </ul>
           {#if issueRepoRanking.remaining > 0}
             <p class="rank-more" id="repo-issue-ranking-more">
               +{issueRepoRanking.remaining} more
@@ -1001,9 +1071,10 @@
     {:else if readFailedEmpty}
       <p class="empty-state">Data unavailable</p>
     {:else if prItems.length === 0}
-      <p class="empty-state" id="pr-age-empty">No open pull requests.</p>
+      <p class="empty-state" id="pr-age-empty">{noPulls}</p>
     {:else}
-      <div class="age-bars" id="pr-age-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="age-bars" id="pr-age-chart" aria-hidden="true">
         {#each AGE_BUCKETS as bucket (bucket.key)}
           {@const count = prAgeHistogram.counts[bucket.key]}
           {@const pct =
@@ -1051,9 +1122,10 @@
     {:else if readFailedEmpty}
       <p class="empty-state">Data unavailable</p>
     {:else if issueItems.length === 0}
-      <p class="empty-state" id="issue-age-empty">No open issues.</p>
+      <p class="empty-state" id="issue-age-empty">{noIssues}</p>
     {:else}
-      <div class="age-bars" id="issue-age-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="age-bars" id="issue-age-chart" aria-hidden="true">
         {#each AGE_BUCKETS as bucket (bucket.key)}
           {@const count = issueAgeHistogram.counts[bucket.key]}
           {@const pct =

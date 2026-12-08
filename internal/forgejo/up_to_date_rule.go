@@ -40,6 +40,7 @@ func (c *Client) requiresUpToDate(ctx context.Context, owner, name, base string)
 	rules, resp, err := c.sdk.ListBranchProtections(owner, name, opt)
 	var required *bool
 	if err != nil {
+		warnUnreadable(ctx, protPath, resp, err)
 		slog.Debug("forgejo branch protections unreadable, up-to-date rule stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
 	} else {
 		c.recordRequest(ctx, http.MethodGet, protPath, resp.StatusCode, requestlog.OutcomeSuccess)

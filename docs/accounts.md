@@ -48,6 +48,8 @@ A signed-out visit to a page, or a session that ends while you're on one, goes
 to the sign-in page with that page's path and query in `?next=`. The card says
 which page you'll return to. Only the dashboard's own pages are followed;
 anything else in `next` leads to the front page. Signing out sets no `next`.
+If you're already signed in, the sign-in page sends you straight on, and signing
+in leaves it out of the back history.
 The only `#section` carried over is Settings' `#connections`.
 
 If the session ends while you're at a forge connecting it, the forge's redirect

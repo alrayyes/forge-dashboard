@@ -2,6 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './server-fixture';
 
 test.describe('passkey login', { tag: '@smoke' }, () => {
+  // A signed-in visit is sent past the login page.
+  test.beforeEach(async ({ context }) => {
+    await context.clearCookies();
+  });
+
   test('has no axe-core violations at desktop width', async ({ page }) => {
     await page.goto('/login.html');
 

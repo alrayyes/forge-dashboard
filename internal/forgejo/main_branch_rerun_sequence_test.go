@@ -71,7 +71,7 @@ func TestReadMainBranch_ARerunSequenceMovesThePillAndTheDialogTogether(t *testin
 
 	mid, midChecks := read(t, 1)
 	assert.Equal(t, dashboard.MainBranchRunning, mid.Status, "no failed job is left, so the row is running")
-	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Running: 1, Waiting: 1}, mid.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Running: 1, Waiting: 1, Queued: 1}, mid.Checks)
 	assert.Equal(t, map[string]int64{"lint": 1, "build": 2, "deploy": 2}, attempts(midChecks))
 
 	after, afterChecks := read(t, 2)

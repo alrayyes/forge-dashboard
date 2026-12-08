@@ -138,7 +138,7 @@ golangci-lint fmt          # the fixer; `run` stays the check
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
 bun run lint:forges        # no new line in web/src decides from a forge's name
-bun run lint:dashboard-size # Dashboard.svelte is no longer than its baseline
+bun run lint:dashboard-size # Dashboard.svelte is no longer than at the merge base
 bun run format:check       # bun run lint:md, lint:api, lint:prose, lint:mechanics too
 ```
 
@@ -621,13 +621,13 @@ skipped without a word.
   file can't have one; when lines go, run
   `bun scripts/check-forge-names.ts --update` to lower the baseline.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
-  `bun run lint:dashboard-size` compares its line count (`wc -l`) with
-  `scripts/dashboard-size-baseline.json`. It is a ratchet, not a cap: the split
-  has no line limit, so the number is whatever the file is today. A longer
-  file fails: extract a job instead of adding to it. A shorter one fails too,
-  until you run `bun scripts/check-dashboard-size.ts --update` and commit the
-  lower baseline. `--update` refuses to raise the baseline: if a merge from
-  `main` changed the count upwards, re-sync with `--update --allow-grow`.
+  `bun run lint:dashboard-size` compares its line count (`wc -l`) with the
+  count at the merge base with the base branch. It is a ratchet, not a cap: the
+  split has no line limit, and no number is committed. A change that leaves the
+  file longer fails: extract a job instead of adding to it. CI passes the pull
+  request's base branch in `DASHBOARD_SIZE_BASE_REF`, so a stacked one is held
+  to its parent. Without it, as in the hooks, the base is `origin/main`. The
+  check needs that branch and the history back to the merge base.
 - `cmd/forge-dashboard` is the composition root: reads environment
   variables, wires the auth service, the settings store, and the
   dashboard service, and serves the API and static files. The

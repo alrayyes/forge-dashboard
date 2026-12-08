@@ -51,6 +51,11 @@ type CheckCounts struct {
 	Running int `json:"running"`
 	Waiting int `json:"waiting"`
 	Failed  int `json:"failed"`
+	// Queued is how many of the Waiting ones are known not to have started. It
+	// is inside Waiting, as Skipped is inside Passed. A wait the forge says
+	// nothing more about, such as a pending commit status or a required check
+	// nothing has reported, is not in it.
+	Queued int `json:"queued,omitempty"`
 	// Unknown is how many checks are in a state the server cannot grade: a
 	// status or conclusion the forge added after this code was written. It is
 	// none of the others, so a check nobody can name is not hidden in a count
@@ -163,6 +168,10 @@ type Check struct {
 	// State is the server's own one-word reading of the job, which decides
 	// rerun, cancel and the main branch counts. It is not on the wire.
 	State CheckState `json:"-"`
+	// KnownQueued is the forge's own word that a queued job has not started,
+	// which CheckCounts.Queued tallies. Set for Forgejo default branches only.
+	// It is not on the wire.
+	KnownQueued bool `json:"-"`
 	// WaitingFor is why a queued job has not started, set for Forgejo jobs
 	// only. Matches components.schemas.Check.waitingFor.
 	WaitingFor WaitingFor `json:"waitingFor,omitempty"`
@@ -860,8 +869,11 @@ const (
 // "which," including a repo with nothing open at all right now. Matches
 // components.schemas.Repo.
 type Repo struct {
-	Forge    Forge  `json:"forge"`
-	FullName string `json:"fullName"`
+	// ReadStamp is the Source's mark of what the repo looked like when this
+	// refresh's rows were read, saved with them. Server-side only.
+	ReadStamp RepoStamp `json:"-"`
+	Forge     Forge     `json:"forge"`
+	FullName  string    `json:"fullName"`
 	// URL is the repo's own page on its forge, for linking out — GitHub's
 	// is always github.com/<fullName> (this app has no GitHub Enterprise
 	// support to point elsewhere); Forgejo's comes straight from the

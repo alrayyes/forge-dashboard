@@ -270,11 +270,12 @@ behind one waiting for auto-update needs it
 ## The unreachable banner's age
 
 The unreachable banner says how old the rows on screen are ("Showing data from
-14:32, 3 hours ago"). That age keeps counting once a second without a refresh, so
-you can tell how stale the data is during an outage. With both forges down it
-counts from the oldest data. A screen reader isn't told again as it counts: the
-banner's live region is rewritten only when the banner itself changes (a forge,
-its error, its stale time or the time zone).
+14:32, 3 hours ago"). For a failed full refresh with newer reads it is the age
+of the last complete read. That age keeps counting once a second without a
+refresh, so you can tell how stale the data is during an outage. With both
+forges down it counts from the oldest data. A screen reader isn't told again as
+it counts: the banner's live region is rewritten only when the banner itself
+changes (a forge, its error, its stale time or the time zone).
 
 At 320px with the text at 400% the banner's sentence and its Status page and
 Retry controls break inside a long word instead of running past the screen, so
@@ -338,9 +339,10 @@ installation that couldn't be read.
 
 ## Troubleshooting a false unreachable banner
 
-The banner says a forge is unreachable when its fetch failed with no answer, and
-also when it was silent past the three minutes too often. The server log tells
-the two apart. Look for these lines:
+The banner says a forge is unreachable when its fetch failed with no answer (or
+says only the last full refresh failed, as said earlier), and also when it was silent
+past the three minutes too often. The server log tells the two apart. Look for
+these lines:
 
 - `fetch finished` with `outcome=ok` (Debug level) is a fetch that answered, with
   its `duration`. Compare it to the deadline to see how close a healthy forge
@@ -402,6 +404,14 @@ installations fail, the forge still answers and carries `failedInstallations`
 instead, so there is no `staleSince` and no count. The unreachable banner says,
 per forge, how many repositories show older data and when the freshest read was,
 and leaves out whichever fact is absent.
+
+A forge whose `errorKind` is `unknown` and whose `freshestReadAt` is later than
+`staleSince` isn't called unreachable. The banner says its last full refresh
+failed, and gives both the time of the last complete read and of the freshest
+one. The forge's health chip, where it has one, and what a screen reader hears
+say "full refresh failed" too. With nothing read since, or with a known error
+kind, they still say the forge is unreachable. The forge's controls stay off
+either way.
 
 When every forge has a `failure` and they were recorded within three minutes of
 each other, the dashboard response also carries `sharedFailure`, so a page can
@@ -613,6 +623,10 @@ with no filter, "1 of 12 pull requests" when a filter narrows it. The Failing
 pill filters to failing pull requests, and All clears it. How many repositories
 are tracked is a quiet line under the Insights heading. A page with nothing open
 says so, even when its nav item is hidden.
+
+When the filters on Insights leave no pull requests or no issues to chart while
+some are open, the page says so, announces it, and offers **Clear filters**,
+which empties the filters on that page and no others.
 
 On a phone the numbers sit on top of each tab's icon. An item's accessible name
 says

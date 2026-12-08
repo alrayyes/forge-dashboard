@@ -185,7 +185,9 @@ values.
         button={renovateFix || dependabotFix || updateFix ? fixButton : undefined}
       />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || mergeAction || close || renovate || dependabot || update}<div
       class="row-action-bar"
-    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate}<RenovateButton offer={renovate} />{/if}{#if dependabot}<DependabotButton offer={dependabot} />{/if}{#if update}<UpdateBranchButton
+    >{#if update?.secondary}<UpdateBranchButton
+          offer={update}
+        />{/if}{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate}<RenovateButton offer={renovate} />{/if}{#if dependabot}<DependabotButton offer={dependabot} />{/if}{#if update && !update.secondary}<UpdateBranchButton
           offer={update}
         />{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
