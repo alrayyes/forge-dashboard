@@ -73,6 +73,8 @@ type Deps struct {
 	// FederatedAvatars replaces the federated avatar hosts and their proxy.
 	// Only tests set it.
 	FederatedAvatars *FederatedAvatars
+	// FederatedAvatarsOff keeps the server off those hosts (#5058).
+	FederatedAvatarsOff bool
 	// ImageConcurrency is how many image fetches may run upstream at once,
 	// ImageQueueWait how long another waits for a slot before a 503, and
 	// ImageCacheTTL how long a fetched image is reused. Zero means the

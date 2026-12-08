@@ -135,6 +135,28 @@ func TestImages_RefusesAnAvatarRedirectTheFederatedProxyWouldNotFetch(t *testing
 	}
 }
 
+// Switched off, neither a federated address nor a redirect to one reaches the
+// federated hosts (#5058).
+func TestImages_FederatedAvatarsOffMakesNoRequestToThoseHosts(t *testing.T) {
+	t.Parallel()
+	federated, seen := authRecorder(t)
+	forge := redirectingForge(t, federated.URL+"/avatar/a")
+	srv, cookie := imagesServer(t, forge, federatedAt(federated), federatedOff)
+
+	assert.Equal(t, http.StatusForbidden, imageStatus(t, srv, cookie, federated.URL+"/avatar/a", "avatar"), "the address itself")
+	assert.Equal(t, http.StatusForbidden, imageStatus(t, srv, cookie, forge.URL+"/avatar/a", "avatar"), "a redirect to it")
+	assert.Empty(t, seen())
+}
+
+func TestImages_FederatedAvatarsOffStillLoadsASavedInstanceOnThatList(t *testing.T) {
+	t.Parallel()
+	forge, seen := authRecorder(t)
+	srv, cookie := imagesServer(t, forge, federatedAt(forge), federatedOff)
+
+	assert.Equal(t, http.StatusOK, imageStatus(t, srv, cookie, forge.URL+"/avatars/a", "avatar"))
+	assert.Equal(t, []string{"token " + imagesToken}, seen())
+}
+
 // Once handed off, a further redirect is the federated proxy's to judge: it
 // follows one on its own list and refuses one off it, with no token on either
 // (#6299).
@@ -166,3 +188,5 @@ func TestImages_AfterTheHandOffTheFederatedProxyJudgesTheNextRedirect(t *testing
 	assert.Equal(t, []string{""}, listedSeen(), "followed once, with no token")
 	assert.Empty(t, unlistedSeen())
 }
+
+func federatedOff(d *api.Deps) { d.FederatedAvatarsOff = true }

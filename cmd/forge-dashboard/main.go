@@ -430,6 +430,8 @@ func run() error {
 		APIStats:       apistats.New(),
 		AppContext:     ctx,
 		StartedAt:      processStart,
+		// Whether avatars on Gravatar and Libravatar are left alone.
+		FederatedAvatarsOff: federatedAvatarsOff(os.Getenv("FEDERATED_AVATARS"), slog.Default()),
 		// The env var buildAuth already requires for WebAuthn's RPOrigins; see
 		// Deps.PublicOrigin.
 		PublicOrigin: envOr("RP_ORIGIN", "http://localhost:8080"),
@@ -917,6 +919,23 @@ func newAdvisoryScanner(setting string, log *slog.Logger) forgejo.AdvisoryScanne
 	}
 
 	return nil
+}
+
+// federatedAvatarsOff reports whether FEDERATED_AVATARS keeps the server from
+// fetching avatars on Gravatar and Libravatar. They are fetched when it is
+// unset, on, true or 1. A value that is neither that nor a plain no (off,
+// false, 0) was still meant to change something, so it also turns them off, and
+// logs a warning.
+func federatedAvatarsOff(setting string, log *slog.Logger) bool {
+	switch strings.ToLower(strings.TrimSpace(setting)) {
+	case "", "on", "true", "1":
+		return false
+	case "off", "false", "0":
+	default:
+		log.Warn("FEDERATED_AVATARS is not understood, so Gravatar and Libravatar avatars are off: use on or off", "value", setting)
+	}
+
+	return true
 }
 
 // schemaPinger is /readyz's database check: the connection answers and the

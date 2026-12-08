@@ -927,7 +927,8 @@ can't fire a tracking pixel when the dialog opens.
   Gravatar or Libravatar (`gravatar.com`, `secure.gravatar.com`,
   `seccdn.libravatar.org`, `cdn.libravatar.org`), fetched through a separate
   HTTPS-only proxy with no token and no private addresses. The forge's proxy
-  hands that one a redirect to those hosts, for an avatar only. An avatar on any
+  hands that one a redirect to those hosts, for an avatar only.
+  `FEDERATED_AVATARS=off` takes that proxy out of both paths. An avatar on any
   other third-party host shows the initial instead.
 - The page holds none of these rules. `web/src/lib/image-source.ts` turns any
   absolute web address into a request and names the item; the server decides
