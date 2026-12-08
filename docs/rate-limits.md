@@ -203,7 +203,8 @@ the code `rate_limited`.
 
 The controls that can't work aren't drawn, a **Why?** under the banner explains
 the limit, and **What still works** lists what you can still do. Other forges
-are unaffected. The controls come back at the reset, with a toast. See
+are unaffected. At the reset the page reads the dashboard again, and the
+controls come back with a toast. See
 [Pull request actions](pull-request-actions.md) for the details.
 
 The data stays visible. The dashboard keeps the last pull requests, issues and

@@ -361,36 +361,55 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     page,
   }) => {
     await page.clock.install({ time: new Date() });
-    // The rows carry the server's own block until the next snapshot (#6348).
+    // The server works the actions out at each read (#6348): while the budget
+    // is spent they come blocked, and a blocked action is never primary.
     const blocked = {
       code: 'rate_limited',
-      message: 'GitHub API rate limit reached.',
+      message:
+        "The forge's API rate limit is reached. Try again once it resets.",
     };
-    const body = JSON.stringify(
-      dashboardBody({
-        generatedAt: new Date().toISOString(),
-        forges: [github({ restBudget: spent(1), graphqlBudget: spent(1) })],
-        // One row behind its base and one not: each offers its own write.
-        pullRequests: [
-          makePR({
-            allowedActions: [{ action: 'update_branch', blocked }],
-          }),
-          makePR({
-            number: 43,
-            behind: false,
-            allowedActions: [{ action: 'merge', primary: true, blocked }],
-          }),
-        ],
-        issues: [],
+    // One row behind its base and one not: each offers its own write.
+    const body = (spentNow: boolean) =>
+      JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          // No poll of its own before the reset, or it would fetch the rows.
+          readIntervalSeconds: 300,
+          forges: [
+            spentNow
+              ? github({ restBudget: spent(1), graphqlBudget: spent(1) })
+              : github({ restBudget: plenty(), graphqlBudget: plenty() }),
+          ],
+          pullRequests: [
+            makePR({
+              allowedActions: [
+                spentNow
+                  ? { action: 'update_branch', blocked }
+                  : { action: 'update_branch', primary: true },
+              ],
+            }),
+            makePR({
+              number: 43,
+              behind: false,
+              allowedActions: [
+                spentNow
+                  ? { action: 'merge', blocked }
+                  : { action: 'merge', primary: true },
+              ],
+            }),
+          ],
+          issues: [],
+        }),
+      );
+    const first = body(true);
+    const after = body(false);
+    let reads = 0;
+    await page.route('**/api/v1/dashboard*', (route: Route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: reads++ === 0 ? first : after,
       }),
     );
-    // Only the first read answers, so what returns is the page's own doing.
-    let answered = false;
-    await page.route('**/api/v1/dashboard*', (route: Route) => {
-      if (answered) return;
-      answered = true;
-      return route.fulfill({ contentType: 'application/json', body });
-    });
     await page.goto('/pull-requests.html');
 
     const rows = page.locator('#pr-rows .row');

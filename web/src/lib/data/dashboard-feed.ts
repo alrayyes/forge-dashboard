@@ -224,9 +224,10 @@ export function createDashboardFeed<S>(
   }
 
   // One read, applied and returned, for a caller that wants the data itself.
-  async function read(): Promise<S> {
+  // `background` is the page reading on its own, with nobody asking.
+  async function read(background = false): Promise<S> {
     const seq = ++requestSeq;
-    const data = await readSnapshot();
+    const data = await readSnapshot(undefined, background);
     deliver(data, false, seq);
     return data;
   }

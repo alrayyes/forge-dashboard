@@ -361,7 +361,6 @@
     spentLimit,
   } from "#lib/forge-lock.js";
   import { LockRedraw } from "#lib/lock-redraw.js";
-  import { liftRateLimitBlocks } from "#lib/lifted-blocks.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
   import type { Loose } from "#lib/data/api.js";
 
@@ -7944,7 +7943,7 @@
     // ---- automatic re-enable at the reset time (#732) ----
     // Locked actions derive from the clock (isRateLimited), so all a timer
     // has to do is draw the board again at the reset time, drop any lock a
-    // 429 left behind, and say so once. The next snapshot then confirms:
+    // 429 left behind, read the snapshot and say so once. That read confirms:
     // if the forge still reports an exhausted budget with a later reset,
     // the actions lock again.
     let rateLimitResetTimer: number | undefined;
@@ -7973,17 +7972,23 @@
             delete state[key];
         }
       }
-      liftRateLimitBlocks(dashboard.pulls, dashboard.forges);
       rateLimitAlerts = computeRateLimitAlerts(dashboard.forges).filter(
         (a) => Date.parse(a.resetsAt) > Date.now(),
       );
       renderRateLimitBanner();
       renderPRBoard();
-      feedback.notify({
-        title: "Rate limit",
-        message: "Rate limit reset, actions available again",
-        announce: "Rate limit reset, actions available again",
-      });
+      // The server blocks a row's actions as it answers (#6348), so only a
+      // new read gives them back. Say so once it has; a failed one is left
+      // to the poll.
+      void feed.read(true).then(
+        () =>
+          feedback.notify({
+            title: "Rate limit",
+            message: "Rate limit reset, actions available again",
+            announce: "Rate limit reset, actions available again",
+          }),
+        () => {},
+      );
       scheduleRateLimitReset();
     }
 
