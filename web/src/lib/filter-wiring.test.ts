@@ -8,7 +8,6 @@ import {
   setGroupBy,
   setHideDependencyDashboard,
   setHideTitleRegex,
-  setPaused,
   setQuickPill,
   setSegment,
   setSharedControl,
@@ -120,20 +119,6 @@ describe('setHideTitleRegex', () => {
 });
 
 describe('the view and layout controls', () => {
-  test('pausing keeps the choice over a saved copy', () => {
-    const s = state();
-    setPaused(s, true);
-    applyServerState(s, { view: { paused: '' } });
-    expect(s.view.paused).toBe('1');
-  });
-
-  test('resuming keeps the choice over a saved copy', () => {
-    const s = state({ view: { paused: '1' } });
-    setPaused(s, false);
-    applyServerState(s, { view: { paused: '1' } });
-    expect(s.view.paused).toBe('');
-  });
-
   test('the drafts choice wins over a saved copy', () => {
     const s = state();
     setDrafts(s, true);

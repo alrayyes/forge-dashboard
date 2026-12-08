@@ -600,7 +600,7 @@ test.describe('stable rows: choices the server saves', () => {
     await openInitial(page, initial);
   });
 
-  test('Pause live updates stops everything from applying, and the choice persists', async ({
+  test('Pause live updates stops everything from applying, and a reload starts live', async ({
     page,
   }) => {
     const live = page.locator('.live-control');
@@ -615,12 +615,7 @@ test.describe('stable rows: choices the server saves', () => {
       'Failed',
     );
 
-    await page.reload();
-    await expect(page.locator('.live-control')).toContainText('Paused');
-
     // Resuming applies what waited.
-    await push(page, [makePR(3), makePR(1, { ci: 'failure' }), initial[1]]);
-    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
     await page
       .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
       .click();
@@ -628,6 +623,13 @@ test.describe('stable rows: choices the server saves', () => {
     await expect(
       page.locator('#pr-rows .row', { hasText: 'Pull request 1' }),
     ).toContainText('Failed');
+
+    // A pause is the page's own, so it does not outlive a reload.
+    await live.getByRole('button', { name: 'Pause live updates' }).click();
+    await expect(live).toContainText('Paused');
+    await page.reload();
+    await expect(live).toContainText('Live');
+    await expect(live).not.toContainText('Paused');
   });
 
   test('the sort control orders rows and a snapshot never re-sorts them', async ({

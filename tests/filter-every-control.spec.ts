@@ -450,13 +450,6 @@ function combined(board: Board): Control[] {
       show: (page) => expect.poll(() => pickedLabels(page)).toEqual([label]),
     },
     ...(issues ? [] : [toggle('Show drafts', '#show-drafts-toggle', 'drafts')]),
-    {
-      name: 'Pause live updates',
-      stored: [{ group: 'view', key: 'paused', value: '1' }],
-      set: (page) => page.locator('#pause-updates-button').click(),
-      show: (page) =>
-        expect(page.locator('.live-control')).toContainText('Paused'),
-    },
     ...(issues ? issueOnly : []),
   ];
 }
