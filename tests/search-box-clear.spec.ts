@@ -94,7 +94,7 @@ async function openInsights(page: Page) {
 async function showInsightsFilters(page: Page) {
   const filters = page.getByRole('button', { name: 'Filters', exact: true });
   const title = page.locator('input[data-col="title"]');
-  await expect(filters.or(title)).toBeVisible();
+  await expect(filters.or(title).filter({ visible: true })).toBeVisible();
   if (await filters.isVisible()) await filters.click();
   await expect(title).toBeVisible();
 }
