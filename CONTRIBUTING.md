@@ -105,11 +105,15 @@ each job runs when its area is set:
 | ---------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                   | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod`                                                       |
 | `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `lefthook.yml`          | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
-| `image`    | Go, web, or Docker changes                                                                               | `docker`, `e2e`                                                                                                                |
+| `image`    | Go, web, or Docker changes                                                                               | `docker`, `e2e`, `screenshots-script`                                                                                          |
 | `hadolint` | `Dockerfile*`, `.dockerignore`                                                                           | `dockerfile`                                                                                                                   |
 | `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh` | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
 | `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                 | `api`, `api-security`                                                                                                          |
 | `release`  | `.goreleaser.yml`                                                                                        | `goreleaser`                                                                                                                   |
+
+`screenshots-script` runs the release's own `scripts/capture-screenshots.ts`
+and throws the images away, so a selector gone stale fails the pull request
+rather than the release.
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
@@ -221,8 +225,8 @@ running. Extra arguments go to Playwright
 (`./tests/run-local.sh tests/auth.spec.ts --workers=2`).
 
 CI runs the browser jobs (the e2e shards, Lighthouse on pushes to `main` only,
-the Storybook scan, the Storybook screenshots, the component tests, and the
-release screenshots) in our own image,
+the Storybook scan, the Storybook screenshots, the component tests,
+`screenshots-script`, and the release screenshots) in our own image,
 `ghcr.io/alrayyes/ci-playwright:<version>`, built from Playwright's official
 image with bun added. It already holds the browsers, bun, node, git, `gh`, and
 ImageMagick, so no job downloads a browser, installs bun, or runs apt. The tag

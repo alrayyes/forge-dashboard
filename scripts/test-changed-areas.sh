@@ -64,6 +64,10 @@ check "web" "scripts/check-release-type.sh"
 check "web" "scripts/e2e-fixture/build.sh"
 check "go" "scripts/memory-bench/seed.go"
 
+# The screenshots-script job runs the release's capture script on a pull
+# request, through a package.json name the search below can't see (#6286).
+check "web image e2e" "scripts/capture-screenshots.ts"
+
 # Every script the build or a browser job names must still run them, so the
 # list in changed-areas.sh can't fall behind.
 used=$(
@@ -71,7 +75,7 @@ used=$(
     cat Dockerfile playwright.config.ts lighthouserc.json web/package.json
     grep -E '"build(:web)?":' package.json
     git grep -h '\.\./scripts/' -- tests
-    awk '/^  [a-z0-9-]+:$/ { job = $1 } job ~ /^(docker|e2e-shard|e2e|lighthouse):$/' .github/workflows/ci.yml
+    awk '/^  [a-z0-9-]+:$/ { job = $1 } job ~ /^(docker|e2e-shard|e2e|lighthouse|screenshots-script):$/' .github/workflows/ci.yml
   } | grep -vE '^[[:space:]]*(#|//)' |
     grep -oE 'scripts/[a-z0-9-]+(\.(sh|ts|js))?' |
     sed -E '/\.(sh|ts|js)$/!s/$/.ts/' | sort -u

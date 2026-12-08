@@ -440,6 +440,49 @@ jobs:
           # below pass on a partial one.
           if-no-files-found: error
 
+  # The release's screenshots job runs scripts/capture-screenshots.ts only after
+  # a release is cut, and under continue-on-error, so a selector gone stale
+  # there broke main without failing any pull request (#6286). This runs the
+  # same script against the same kind of binary and throws the images away.
+  # Searching the source for the selectors would not do: the text it clicked
+  # was still there, only no longer the button's name.
+  screenshots-script:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    # The release's job has the same steps and the same limit.
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:357c76f9c947edd4425a6c0c92eb9abc2d7f2a6b0b76091c3aa5f4500634056b
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: the image's bun is the one package.json names
+        run: bash scripts/check-image-bun.sh
+      - run: bun install --frozen-lockfile
+      - run: bun run build:web
+      - run: go build -o forge-dashboard ./cmd/forge-dashboard
+      - name: run the release's screenshot capture against a real binary
+        env:
+          ADDR: ":8080"
+          GITHUB_TOKEN: ""
+          FORGEJO_URL: ""
+          FORGEJO_TOKEN: ""
+          DB_PATH: "./tmp-screenshots-data/forge-dashboard.db"
+          RP_ID: "localhost"
+          RP_ORIGIN: "http://localhost:8080"
+        run: |
+          ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          export ENCRYPTION_KEY
+          ./forge-dashboard &
+          echo $! > server.pid
+          npx wait-on http://localhost:8080/healthz
+          bun run capture-screenshots
+          kill "$(cat server.pid)"
+
   # Lighthouse, not Playwright/axe-core again: performance and best-practices
   # budgets, which axe-core and no other check here covers. Only those two
   # categories run (lighthouserc.json). Accessibility is left out on purpose:
@@ -986,6 +1029,7 @@ jobs:
         dockerfile,
         docker,
         e2e,
+        screenshots-script,
         lighthouse,
         prose,
         prose-tiers,
