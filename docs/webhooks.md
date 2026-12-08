@@ -409,6 +409,14 @@ repository is public. Two different answers at one time leave the repository
 private until a read. Either way the delivery still has the repository fetched.
 Forgejo sends no such delivery.
 
+GitHub's `archived` delivery of a repository the board lists is remembered too,
+and compared with the next complete read of the forge that began after it, which
+should no longer list the repository. It changes nothing on the board; the full
+refresh the delivery starts does that. A read of only some repositories never
+answers, nor does one that lacks the repository because a GitHub App
+installation failed. A later `unarchived` delivery forgets the archive and is not
+compared itself.
+
 An edit that changes the title of a pull request or an issue is remembered the
 same way, on GitHub and on Forgejo: the `edited` delivery names the new title
 and the subject's update time, and a delivery that doesn't change the title, or

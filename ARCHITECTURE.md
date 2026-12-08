@@ -146,8 +146,17 @@ One Go binary serves all of it. `web/` builds to static files that
   last per repository is kept a day so a redelivery isn't counted again, and so
   is a pair dropped unseen at one time: after a read has passed them, no
   statement of either side or any older is compared on its own. Forgejo sends
-  no such delivery, so it states none. The other repository deliveries state
-  nothing to compare, and the repository is still fetched for all of them.
+  no such delivery, so it states none.
+  A GitHub `repository` delivery with the action `archived` states that the
+  forge's listing will no longer have the repository, because archived ones
+  aren't tracked. It is remembered, only for a repository the board lists, and
+  compared with whether the next complete read of the forge that began after it
+  still lists it (`internal/dashboard/fact_archive.go`). A scoped read never
+  answers for it, nor does a read where a GitHub App installation failed and
+  the repository is missing. A later `unarchived` delivery forgets it and states
+  nothing of its own. It changes no row, and the delivery still starts a full
+  refresh, so it is recorded before that read begins. The other repository
+  deliveries state nothing to compare.
   An edit of a pull request's or an issue's title is remembered the same way
   (`internal/dashboard/fact_title.go`). A GitHub or Forgejo `pull_request` or
   `issues` delivery with the action `edited` whose `changes` name the title
@@ -313,6 +322,8 @@ One Go binary serves all of it. `web/` builds to static files that
   stored pull request's head commit sets its `rechecking` flag and has that pull
   request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
   are never set from it, as a row holds counts and not the checks behind them.
+  A main branch row whose tip the fact names is marked and fetched the same way,
+  and only a read of that row ends its mark.
   The CI pill draws the flag as a quiet cue and keeps its values
   (`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`).
 - **A linked issue's state** is a fact the server sends (`state` on each
@@ -357,6 +368,8 @@ One Go binary serves all of it. `web/` builds to static files that
   `ActiveFilters.svelte` is the phone's chips for what is filtered, and
   `active-filters.ts` what each says and clears; the page redraws them only when
   what they show changes, and says how to clear its controls.
+  `filter-sheet.ts` is that sheet: it moves the controls into it and back, and
+  writes the counts the page gives it.
   `title-rule.ts` is the Issues page's "Hide titles matching (regex)" rule: it
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
@@ -679,8 +692,9 @@ and the cost are in
   is — a personal API token (Settings → API tokens),
   `Authorization: Bearer <token>` — not a separate credential system. Its
   tools so far are `get_dashboard`, which mirrors `GET /api/v1/dashboard`
-  exactly (it takes no arguments, and the old `owner` argument is
-  refused), and `get_main_branches`, which mirrors
+  (it takes no arguments, and the old `owner` argument is refused;
+  it leaves out the main branch runs and the older `mainBranchPage` name),
+  and `get_main_branches`, which mirrors
   `GET /api/v1/main-branches` (default-branch CI status and open dependency
   advisories, no forge budget), and
   `get_pull_request_details`, which mirrors `GET /api/v1/pull-requests/details`

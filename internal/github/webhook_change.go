@@ -443,6 +443,12 @@ func (p *webhookBody) addRepositoryChange(c *dashboard.RepoChange, body []byte) 
 	if relists(p.Action, body) {
 		c.Relisted = true
 		addFact(c, dashboard.FactRepository, "", "")
+		switch p.Action {
+		case "archived":
+			addFact(c, dashboard.FactArchived, "", "")
+		case "unarchived":
+			addFact(c, dashboard.FactUnarchived, "", "")
+		}
 
 		return true
 	}

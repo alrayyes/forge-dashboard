@@ -141,6 +141,10 @@ compared with a read, respectively, have agreed twenty times with none
 differing. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery.
 
+A trusted check delivery that names the tip of a repository's main branch sets
+the same flag on that row, keeps its status and counts, and has the branch read
+again. The page does not draw it on a main branch row yet.
+
 The comparison counts are saved in the database, so a restart keeps them, and so
 does a settings save that leaves the connection as it was. They belong to the
 connection: another token or app starts from zero, and disconnecting the forge
@@ -308,10 +312,11 @@ a forge that was only slow.
 
 When a forge's reply arrives whole and can't be read, say a proxy's HTML page
 with a 200, the log also has `forge reply could not be decoded`. It carries the
-forge, method, path, status, content type and body length, and nothing the reply
-said. You get it whether a refresh, an action or opening a row made the request.
-A few lookups that fall back quietly, such as a branch's protection rules, don't
-write it.
+forge, method, path, status, content type (cut at 128 bytes) and body length,
+and nothing else the reply said. You get it whether a refresh, an action or
+opening a row made the request, and for lookups that fall back quietly.
+Signing in and connecting an account write it too, except for the request that
+trades a code or a refresh token for an access token.
 
 ## When a forge is slow
 
@@ -657,6 +662,12 @@ e2e specs takes the same rule from a table the Go tests generate. They count
 what each page shows when it opens. Pull requests leave out ignored repos,
 drafts and hidden ones (even while Show drafts or Show hidden is on). They
 are always present, zero when nothing is there.
+
+The same numbers are also sent as `countsByKind`, grouped by the pull request's
+`kind` (`regular`, `dependency`, `release`) plus `issues`, and the hidden draft
+counts as `hiddenDraftsByKind`. These name the data, so a client decides which
+page shows which kind. The web app still reads `navCounts` and
+`hiddenDraftsByPage`.
 
 The Branches badge isn't in `navCounts`. The page counts the default branches
 in `mainBranchPage`, the same rows the Main branches page lists, so the badge

@@ -4,7 +4,7 @@
 //
 // There is no counting rule here (#1341). Which page a pull request lands on and
 // which number it raises comes from tests/generated/nav-counts.json, which a Go
-// test builds by running the server's own buildNavCounts on every kind, CI state,
+// test builds by running the server's own counting (buildCountsByKind) on every kind, CI state,
 // draft and hidden combination, and fails on when the rule or a field name
 // changes and the file isn't regenerated. All this adds up what the table says.
 import { forgeHealth } from './forge-health-helper';

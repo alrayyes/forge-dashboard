@@ -104,6 +104,9 @@ func pullSettled(pr PullRequest, settledBefore time.Time) bool {
 }
 
 func mainBranchSettled(b MainBranch, settledBefore time.Time) bool {
+	if b.Rechecking {
+		return false
+	}
 	switch b.Status {
 	case MainBranchPassed:
 		// A row can read passed with a run still queued or running, which

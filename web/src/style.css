@@ -727,16 +727,23 @@ section.board {
 }
 /* The clip is for the rounded corners, and it also cut off the CI pill's
    popover where it hangs past the last row (#6341). It is lifted only while a
-   popover is open; min-width stands in for what the clip gave a flex item. */
-section.board:has(.ci-pill[data-tip-open]) {
+   popover is open; min-width stands in for what the clip gave a flex item.
+   A locked button's reason is cut off the same way (#6408). */
+section.board:has(
+  :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
+) {
   overflow: visible;
   min-width: 0;
 }
 /* The last row keeps the card's corners while the clip is off. */
-section.board:has(.ci-pill[data-tip-open])
+section.board:has(
+    :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
+  )
   :is(#pr-rows, #issue-rows)
   > :last-child,
-section.board:has(.ci-pill[data-tip-open])
+section.board:has(
+    :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
+  )
   #pr-rows
   > .stack-group:last-child
   > .stack-member:last-child
@@ -2693,6 +2700,13 @@ select.col-filter {
   position: relative;
   z-index: 1;
   display: inline-flex;
+}
+/* Every locked control is its own layer, so the reason can't rise above the
+   next row's by itself: the control it belongs to rises, with the group
+   around it, and stays under the sticky banner (#6408). */
+.row-action-locked:is(:hover, :focus-within),
+.row-action-group:has(.row-action-locked:is(:hover, :focus-within)) {
+  z-index: 4;
 }
 .row-action-locked .row-action {
   cursor: default;

@@ -335,19 +335,21 @@ func TestMCP_GetDashboard_LeavesOutTheRunFacts(t *testing.T) {
 	session := connectMCP(t, srvURL, createAPIToken(t, srvURL, cookie))
 
 	var branches []any
+	var content map[string]any
 	require.Eventually(t, func() bool {
 		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_dashboard"})
 		if err != nil || result.IsError {
 			return false
 		}
-		content, _ := plainStructured(t, result).(map[string]any)
-		page, _ := content["mainBranchPage"].(map[string]any)
-		branches, _ = page["branches"].([]any)
+		content, _ = plainStructured(t, result).(map[string]any)
+		section, _ := content["mainBranches"].(map[string]any)
+		branches, _ = section["branches"].([]any)
 
 		return len(branches) == 1
 	}, pollBudget, 10*time.Millisecond)
 
 	assert.NotContains(t, branches[0], "runs")
+	assert.NotContains(t, content, "mainBranchPage", "the rows are sent once")
 }
 
 // The page reads the runs from the dashboard too, so GET /api/v1/dashboard keeps

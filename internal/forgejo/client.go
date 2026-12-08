@@ -878,7 +878,7 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	// conflict, or the empty-commit case above) reports Forgejo's own
 	// reason instead of a bare status code.
 	if _, resp, err := c.rawRequest(ctx, http.MethodPost, mergePath, bytes.NewReader(mergeBody)); err != nil {
-		if c.headMovedSince(owner, name, number, expectedHeadSHA) {
+		if c.headMovedSince(ctx, owner, name, number, expectedHeadSHA) {
 			// Not remembered as a conflict: it says nothing about the new head.
 			return fmt.Errorf("%w: %w", dashboard.ErrHeadMoved, c.forgejoError(ctx, http.MethodPost, mergePath, resp, err))
 		}
@@ -893,12 +893,14 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 // headMovedSince says whether the head is no longer expected. Forgejo answers
 // 409 for that and for other conflicts alike, so the head itself is read. A
 // failed read leaves the forge's own reason standing.
-func (c *Client) headMovedSince(owner, name string, number int, expected string) bool {
+func (c *Client) headMovedSince(ctx context.Context, owner, name string, number int, expected string) bool {
 	if expected == "" {
 		return false
 	}
-	pr, _, err := c.sdk.GetPullRequest(owner, name, int64(number))
+	pr, resp, err := c.sdk.GetPullRequest(owner, name, int64(number))
 	if err != nil || pr.Head == nil {
+		warnUnreadable(ctx, fmt.Sprintf("/repos/%s/%s/pulls/%d", owner, name, number), resp, err)
+
 		return false
 	}
 

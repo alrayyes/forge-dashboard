@@ -19,7 +19,7 @@ func TestBuildNavCounts_HeldForApprovalIsNotFailed(t *testing.T) {
 	mixed.CI, mixed.AwaitingWorkflowApproval = dashboard.CIFailure, true
 	failed.CI = dashboard.CIFailure
 
-	counts := buildNavCounts([]pullRequestView{held, mixed, failed}, 0)
+	counts := buildNavCounts([]pullRequestView{held, mixed, failed})
 
 	assert.Equal(t, 3, counts.PullRequests.Total)
 	assert.Equal(t, 2, counts.PullRequests.Failed)
@@ -36,7 +36,7 @@ func TestBuildNavCounts_CancelledOnlyIsItsOwnPart(t *testing.T) {
 	var cancelled pullRequestView
 	cancelled.CI = dashboard.CICancelled
 
-	counts := buildNavCounts([]pullRequestView{cancelled}, 0)
+	counts := buildNavCounts([]pullRequestView{cancelled})
 
 	assert.Equal(t, 1, counts.PullRequests.Total)
 	assert.Equal(t, 1, counts.PullRequests.Cancelled)
@@ -74,7 +74,7 @@ func TestBuildNavCounts_GreenBotPullRequestsBehindAreCounted(t *testing.T) {
 		bot(dashboard.CIPending, true, false),
 		person,
 		draft,
-	}, 0)
+	})
 
 	assert.Equal(t, 2, counts.Bots.Behind)
 	assert.Equal(t, 4, counts.Bots.Passed, "behind is beside passed, not taken out of it")

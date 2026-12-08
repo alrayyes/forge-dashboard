@@ -41,6 +41,12 @@ func TestWebhookChange(t *testing.T) {
 	}
 	relisted := change(fact(dashboard.FactRepository, "", ""))
 	relisted.Relisted = true
+	stated := func(kind dashboard.FactKind) dashboard.RepoChange {
+		c := change(fact(dashboard.FactRepository, "", ""), fact(kind, "", ""))
+		c.Relisted = true
+
+		return c
+	}
 	run := func(status, conclusion, head string) string {
 		return `{"action":"x","workflow_run":{"status":"` + status + `","conclusion":"` + conclusion + `","head_sha":"` + sha +
 			`","head_branch":"feature","head_repository":{"full_name":"` + head + `"}},` + repo + `}`
@@ -65,8 +71,8 @@ func TestWebhookChange(t *testing.T) {
 		"edited protection rule": {`{"action":"edited","rule":{"name":"scratch"},` + repo + `}`, ruled("", "scratch")},
 		"repository renamed":     {`{"action":"renamed","changes":{},"sender":{},"organization":{},"installation":{},"enterprise":{},` + repo + `}`, relisted},
 		"repository transferred": {`{"action":"transferred",` + repo + `}`, relisted},
-		"repository archived":    {`{"action":"archived",` + repo + `}`, relisted},
-		"repository unarchived":  {`{"action":"unarchived",` + repo + `}`, relisted},
+		"repository archived":    {`{"action":"archived",` + repo + `}`, stated(dashboard.FactArchived)},
+		"repository unarchived":  {`{"action":"unarchived",` + repo + `}`, stated(dashboard.FactUnarchived)},
 		"repository deleted":     {`{"action":"deleted",` + repo + `}`, relisted},
 		"branch ruleset":         {`{"action":"edited","repository_ruleset":{"target":"branch"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "", ""))},
 		"tag ruleset":            {`{"action":"edited","repository_ruleset":{"target":"tag"},` + repo + `}`, change()},

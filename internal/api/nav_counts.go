@@ -2,12 +2,12 @@ package api
 
 import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 
-// pageCount is one nav item's numbers (#1315, #1439, #1458, #3241): how many
-// items its page lists, and how many of those have checks running, failing,
+// kindCount is one kind of pull request's numbers (#1315, #1439, #1458,
+// #3241): how many there are, and how many of those have checks running, failing,
 // passed or cancelled, or none at all. A pull request held for workflow
 // approval is in Total only, so the six need not add up. Matches
 // components.schemas.NavPullRequestCount.
-type pageCount struct {
+type kindCount struct {
 	Total   int `json:"total"`
 	Running int `json:"running"`
 	Failed  int `json:"failed"`
@@ -21,69 +21,78 @@ type pageCount struct {
 	// Behind counts the green bot pull requests whose base has moved on, so
 	// a stale one doesn't sit unnoticed (#4282). It sits beside Passed, not
 	// in place of it, so it is the one number that is not a part of Total.
-	// Only the Bots page counts it.
+	// Only dependency pull requests are counted.
 	Behind int `json:"behind"`
 }
 
-// issueCount is the Issues item's number. Issues have no failing state, so it
+// issueCount is how many issues are open. Issues have no failing state, so it
 // carries no failed field. Matches components.schemas.NavIssueCount.
 type issueCount struct {
 	Total int `json:"total"`
 }
 
-// navCounts is what the nav badges the server decides show (#1315), so a client
-// needs one read of the snapshot it already has, and the stream keeps the
-// numbers live. The Branches badge isn't here: the client tallies the main
-// branch rows the snapshot carries (#2886). Matches components.schemas.NavCounts.
-type navCounts struct {
-	PullRequests pageCount  `json:"pullRequests"`
-	Issues       issueCount `json:"issues"`
-	Releases     pageCount  `json:"releases"`
-	Bots         pageCount  `json:"bots"`
+// countsByKind is the board's numbers by the data they count (#5256): the
+// client decides where each kind is shown. Matches
+// components.schemas.CountsByKind.
+type countsByKind struct {
+	Regular    kindCount  `json:"regular"`
+	Dependency kindCount  `json:"dependency"`
+	Release    kindCount  `json:"release"`
+	Issues     issueCount `json:"issues"`
 }
 
-// buildNavCounts counts what each page shows when it opens. Pull requests leave
+// navCounts is countsByKind under the names of the web app's pages, kept while
+// an open page still reads them (#5256). The Branches badge isn't here: the
+// client tallies the main branch rows the snapshot carries (#2886). Matches
+// components.schemas.NavCounts.
+type navCounts struct {
+	PullRequests kindCount  `json:"pullRequests"`
+	Issues       issueCount `json:"issues"`
+	Releases     kindCount  `json:"releases"`
+	Bots         kindCount  `json:"bots"`
+}
+
+// byPage names the counts as navCounts does.
+func (c countsByKind) byPage() navCounts {
+	return navCounts{PullRequests: c.Regular, Issues: c.Issues, Releases: c.Release, Bots: c.Dependency}
+}
+
+// buildCountsByKind counts what the board shows by default. Pull requests leave
 // out ignored repos, drafts and hidden ones, and are split by kind; issues
 // leave out the housekeeping ones and what the user's own settings hide
 // (#1630). Show drafts and Show hidden change the list a request gets, not the
-// badge, so it doesn't jump when a toggle flips. A pull request is running when
-// its CI is pending, failed when it is failing and passed when it succeeded;
-// one whose only failure is workflow runs held for approval is in none of the
-// four. A pull request is cancelled when its only non-passing runs were
-// cancelled (#3967), and one with no checks counts as such (#3241).
-func buildNavCounts(pullRequests []pullRequestView, openIssues int) navCounts {
-	var counts navCounts
+// counts, so a badge doesn't jump when a toggle flips. A pull request is
+// running when its CI is pending, failed when it is failing and passed when it
+// succeeded; one whose only failure is workflow runs held for approval is in
+// none of the four. A pull request is cancelled when its only non-passing runs
+// were cancelled (#3967), and one with no checks counts as such (#3241).
+func buildCountsByKind(pullRequests []pullRequestView, openIssues int) countsByKind {
+	var counts countsByKind
 	for _, pr := range pullRequests {
 		if pr.Draft || pr.Hidden {
 			continue
 		}
-		page := &counts.PullRequests
-		switch pageOfKind(pr.Kind) {
-		case pageReleases:
-			page = &counts.Releases
-		case pageBots:
-			page = &counts.Bots
-		}
-		page.Total++
+		count := counts.of(pr.Kind)
+		count.Total++
 		switch pr.CI {
 		case dashboard.CIPending:
-			page.Running++
+			count.Running++
 		case dashboard.CIFailure:
 			// Held runs read as failing but nothing failed: someone has to
 			// approve them, so they count in the total only (#1933). A job
 			// that really failed beside a held run still counts as failed.
 			if dashboard.IsFailingCI(pr.PullRequest) {
-				page.Failed++
+				count.Failed++
 			}
 		case dashboard.CISuccess:
-			page.Passed++
+			count.Passed++
 			if pr.countsAsBehind() {
-				page.Behind++
+				count.Behind++
 			}
 		case dashboard.CICancelled:
-			page.Cancelled++
+			count.Cancelled++
 		case dashboard.CINone:
-			page.NoChecks++
+			count.NoChecks++
 		}
 	}
 	counts.Issues.Total = openIssues
@@ -104,48 +113,53 @@ func (pr pullRequestView) countsAsBehind() bool {
 		pr.IsOutOfDate()
 }
 
-// hiddenDraftCounts is how many drafts the board left out, per page that lists
-// them (#3704). Matches components.schemas.HiddenDraftCounts.
+// of is the count a kind of pull request adds to. Anything that is neither a
+// release nor a dependency update counts as regular.
+func (c *countsByKind) of(kind dashboard.PullRequestKind) *kindCount {
+	switch kind {
+	case dashboard.KindRelease:
+		return &c.Release
+	case dashboard.KindDependency:
+		return &c.Dependency
+	default:
+		return &c.Regular
+	}
+}
+
+// hiddenDraftsByKind is how many drafts the board left out, by kind (#3704,
+// #5256). Matches components.schemas.HiddenDraftsByKind.
+type hiddenDraftsByKind struct {
+	Regular    int `json:"regular"`
+	Dependency int `json:"dependency"`
+	Release    int `json:"release"`
+}
+
+// add counts one hidden draft of kind.
+func (c *hiddenDraftsByKind) add(kind dashboard.PullRequestKind) {
+	switch kind {
+	case dashboard.KindRelease:
+		c.Release++
+	case dashboard.KindDependency:
+		c.Dependency++
+	default:
+		c.Regular++
+	}
+}
+
+func (c hiddenDraftsByKind) total() int {
+	return c.Regular + c.Dependency + c.Release
+}
+
+// byPage names the counts as hiddenDraftsByPage does.
+func (c hiddenDraftsByKind) byPage() hiddenDraftCounts {
+	return hiddenDraftCounts{PullRequests: c.Regular, Releases: c.Release, Bots: c.Dependency}
+}
+
+// hiddenDraftCounts is hiddenDraftsByKind under the names of the web app's
+// pages, kept while an open page still reads them (#5256). Matches
+// components.schemas.HiddenDraftCounts.
 type hiddenDraftCounts struct {
 	PullRequests int `json:"pullRequests"`
 	Releases     int `json:"releases"`
 	Bots         int `json:"bots"`
-}
-
-// add counts one hidden draft of kind on the page that lists that kind.
-func (c *hiddenDraftCounts) add(kind dashboard.PullRequestKind) {
-	switch pageOfKind(kind) {
-	case pageReleases:
-		c.Releases++
-	case pageBots:
-		c.Bots++
-	default:
-		c.PullRequests++
-	}
-}
-
-func (c hiddenDraftCounts) total() int {
-	return c.PullRequests + c.Releases + c.Bots
-}
-
-type listingPage int
-
-const (
-	pagePullRequests listingPage = iota
-	pageReleases
-	pageBots
-)
-
-// pageOfKind is the one place that says which page lists a kind of pull
-// request, shared by the nav counts and the hidden draft counts so they can't
-// drift apart.
-func pageOfKind(kind dashboard.PullRequestKind) listingPage {
-	switch kind {
-	case dashboard.KindRelease:
-		return pageReleases
-	case dashboard.KindDependency:
-		return pageBots
-	default:
-		return pagePullRequests
-	}
 }

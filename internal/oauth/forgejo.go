@@ -2,16 +2,15 @@ package oauth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"golang.org/x/oauth2"
 )
@@ -352,7 +351,7 @@ func readAccount(ctx context.Context, instance, accessToken string) (string, err
 	var body struct {
 		Login string `json:"login"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAccountBody)).Decode(&body); err != nil || body.Login == "" {
+	if err := decode(ctx, dashboard.ForgeForgejo, "/api/v1/user", resp, maxAccountBody, &body); err != nil || body.Login == "" {
 		return "", fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 
