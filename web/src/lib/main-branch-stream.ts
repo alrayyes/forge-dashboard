@@ -19,10 +19,12 @@ export type StreamSource = {
 
 const CLOSED = 2;
 const RETRY_MIN_MS = 2000;
+const RETRY_MAX_MS = 30000;
 // A stream that has not opened by then sits behind something that buffers it.
 const CONNECT_MS = 30000;
-// Streams in a row that never opened, after which the page stops trying, as
-// the other pages do.
+// Streams in a row that never opened, after which the page stops making the
+// fallback read. It keeps reopening: with no poll, nothing else would bring
+// the page back (#6135).
 const FAILURE_LIMIT = 5;
 
 type Follow = {
@@ -33,6 +35,8 @@ type Follow = {
   // The stream opened again after being down: read the page once, for what
   // changed in the gap.
   onUp: () => void;
+  // The stream errored or did not open (true), or opened (false) (#6135).
+  onStream?: (down: boolean) => void;
   schedule?: (fn: () => void, ms: number) => () => void;
 };
 
@@ -54,12 +58,13 @@ function scheduleTimeout(fn: () => void, ms: number): () => void {
 // Opens the stream and hands each page to onPage. A stream that closed (the
 // server answers 404 until it runs a refresh for the user, and EventSource
 // never retries a non-200) is opened again after a wait that doubles, from 2s,
-// and starts over once a connection opens. Returns the cleanup.
+// up to 30s, and starts over once a connection opens. Returns the cleanup.
 export function followMainBranchPage({
   open = openDashboardStream,
   onPage,
   onDown,
   onUp,
+  onStream,
   schedule = scheduleTimeout,
 }: Follow): () => void {
   let source: StreamSource | null = null;
@@ -81,6 +86,7 @@ export function followMainBranchPage({
     }, CONNECT_MS);
     next.onopen = () => {
       cancelWatchdog();
+      onStream?.(false);
       retryMs = RETRY_MIN_MS;
       failures = 0;
       if (wasDown) onUp();
@@ -101,6 +107,7 @@ export function followMainBranchPage({
       // Not closed means the browser is retrying on its own. It reopens the
       // same stream, so the gap still needs a catch-up read on open.
       if (next.readyState !== CLOSED) {
+        onStream?.(true);
         wasDown = true;
         return;
       }
@@ -112,11 +119,11 @@ export function followMainBranchPage({
   function fail(from: StreamSource) {
     if (from !== source || stopped) return;
     wasDown = true;
+    onStream?.(true);
     failures++;
-    onDown();
-    if (failures >= FAILURE_LIMIT) return;
+    if (failures <= FAILURE_LIMIT) onDown();
     cancelRetry = schedule(connect, retryMs);
-    retryMs *= 2;
+    retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
   }
 
   connect();

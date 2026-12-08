@@ -1,0 +1,48 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import LiveControl from './LiveControl.svelte';
+
+// A hidden tab can't be arranged from a story: it takes a stand-in clock and a
+// stand-in for document.hidden (#6135).
+let hidden = false;
+
+function setHidden(next: boolean) {
+  hidden = next;
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  hidden = false;
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => hidden,
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  Reflect.deleteProperty(document, 'hidden');
+});
+
+test('a tab back from a long spell hidden gets the full wait again', async () => {
+  const screen = await render(LiveControl, {
+    paused: false,
+    updatedAt: null,
+    onpause: () => {},
+    freshness: { heardAt: Date.now(), downSince: null },
+  });
+  const word = () =>
+    screen.container.querySelector('.live-status')?.textContent?.trim();
+
+  setHidden(true);
+  await vi.advanceTimersByTimeAsync(300_000);
+  setHidden(false);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(word()).toBe('Live');
+  expect(screen.container.querySelector('[role=status]')?.textContent).toBe('');
+
+  // Still nothing heard once the wait is over in view.
+  await vi.advanceTimersByTimeAsync(61_000);
+  expect(word()).toBe('Not updating');
+});

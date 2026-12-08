@@ -67,6 +67,10 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
   // The time of the rows on screen. A failed refresh leaves it where it was.
   liveUpdatedAt = $state<string | null>(null);
   #heldUpdatedAt: string | null = null;
+  // The same, left out while the newest snapshot has no time of its own.
+  get knownUpdatedAt() {
+    return this.refreshedKnown ? this.liveUpdatedAt : null;
+  }
 
   forges = $state.raw<F[]>([]);
   // The server's word that it restarted in the last few minutes.

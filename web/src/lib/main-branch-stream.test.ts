@@ -169,16 +169,47 @@ describe('followMainBranchPage', () => {
     expect(watchdog?.live).toBe(false);
   });
 
-  test('gives up after five streams in a row fail to open', () => {
+  // #6135: this page has no poll to start the stream again, so giving up would
+  // leave it behind for good.
+  test('keeps trying, no further apart than 30 seconds', () => {
     const h = harness();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
       h.sources[i].fail();
       h.retries()
         .findLast((t) => t.live)
         ?.fn();
     }
-    expect(h.sources).toHaveLength(5);
-    expect(h.retries().some((t) => t.live)).toBe(false);
+    expect(h.sources).toHaveLength(9);
+    expect(h.retries().map((t) => t.ms)).toEqual([
+      2000, 4000, 8000, 16000, 30000, 30000, 30000, 30000,
+    ]);
+    // The fallback read stops after five.
     expect(h.down()).toBe(5);
+  });
+});
+
+// #6135
+describe('followMainBranchPage, whether the stream is down', () => {
+  test('says so on each error and open, retried by the browser or not', () => {
+    const downs: boolean[] = [];
+    const sources: FakeSource[] = [];
+    const stop = followMainBranchPage({
+      open: () => {
+        const source = new FakeSource();
+        sources.push(source);
+        return source;
+      },
+      onPage: () => {},
+      onDown: () => {},
+      onUp: () => {},
+      onStream: (down) => downs.push(down),
+      schedule: () => () => {},
+    });
+    sources[0].onopen?.();
+    sources[0].onerror?.();
+    sources[0].onopen?.();
+    sources[0].fail();
+    expect(downs).toEqual([false, true, false, true]);
+    stop();
   });
 });

@@ -47,6 +47,8 @@ function harness(opts: { noEventSource?: boolean } = {}) {
   const applied: [Snapshot, boolean | undefined, number | undefined][] = [];
   const failures: [string, boolean, () => void][] = [];
   const restarts: boolean[] = [];
+  const heard: number[] = [];
+  const downs: boolean[] = [];
   const state = { draftsQuery: '', forges: true, expired: 0 };
   const Source = class extends FakeSource {
     constructor(url: string) {
@@ -91,6 +93,8 @@ function harness(opts: { noEventSource?: boolean } = {}) {
       streamUrl: (url) => `${url}#viewer`,
       attachStream: () => {},
       restarting: (on) => restarts.push(on),
+      heard: () => heard.push(now),
+      streamDown: (down) => downs.push(down),
     },
     env,
   );
@@ -126,6 +130,8 @@ function harness(opts: { noEventSource?: boolean } = {}) {
     applied,
     failures,
     restarts,
+    heard,
+    downs,
     sources,
     listenerNames: (i: number) => [...sources[i].listeners.keys()],
     timers,
@@ -588,5 +594,40 @@ describe('the restarting event', () => {
     const h = await open();
     h.sources[0].onopen?.();
     expect(h.restarts).toEqual([]);
+  });
+});
+
+// #6135: the live control needs to know when nothing arrives.
+describe('what the page hears about the connection', () => {
+  test('says each answered read was heard, and no failed one', async () => {
+    const h = harness({ noEventSource: true });
+    h.feed.start();
+    await h.answer();
+    expect(h.heard.length).toBe(1);
+    await h.toNextPoll();
+    await h.refuse();
+    expect(h.heard.length).toBe(1);
+  });
+
+  test('says the stream is down on an error and up on open', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    const source = h.sources[0];
+    // The browser retrying by itself counts: nothing arrives meanwhile.
+    source.onerror?.();
+    expect(h.downs).toEqual([true]);
+    source.onopen?.();
+    expect(h.downs).toEqual([true, false]);
+    source.fail();
+    expect(h.downs).toEqual([true, false, true]);
+  });
+
+  test('a stream event that changes nothing is still heard', async () => {
+    const h = harness();
+    h.feed.start();
+    await h.answer();
+    h.sources[0].emit('board', {});
+    expect(h.heard.length).toBe(2);
   });
 });

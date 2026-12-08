@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
-  import { expect, fn, userEvent, within } from "storybook/test";
+  import { expect, fn, userEvent, waitFor, within } from "storybook/test";
   import LiveControl from "./LiveControl.svelte";
 
   const { Story } = defineMeta({
@@ -36,6 +36,7 @@
 
 <script lang="ts">
   let paused = $state(false);
+  let freshness = $state({ heardAt: 0, downSince: null });
 </script>
 
 <!-- Live: the status word, the age of the snapshot, Pause, and refresh, in
@@ -62,7 +63,9 @@
     );
     // Status, time, Pause, refresh: in that order.
     await expect(
-      [...live.children].map((c) => c.getAttribute("class")?.split(" ")[0]),
+      [...live.querySelectorAll(".live-status, .live-updated, button")].map(
+        (c) => c.getAttribute("class")?.split(" ")[0],
+      ),
     ).toEqual(["live-status", "live-updated", "live-pause", "live-refresh"]);
 
     const pause = within(live).getByRole("button", {
@@ -221,6 +224,83 @@
     await expect(live.classList.contains("held")).toBe(true);
     await expectNoViolations(canvasElement, "light");
     await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- Nothing has arrived for longer than two read intervals (#6135): the word
+     changes, the dot turns amber and one polite line says so. -->
+<Story
+  name="Not updating"
+  args={{
+    paused: false,
+    updatedAt: ago(300),
+    freshness: { heardAt: Date.now() - 300_000, downSince: null },
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    const live = control(canvasElement);
+    await expect(live.querySelector(".live-status")?.textContent?.trim()).toBe(
+      "Not updating",
+    );
+    await expect(live.classList.contains("held")).toBe(true);
+    await expect(within(canvasElement).getByRole("status").textContent).toBe(
+      "Not updating",
+    );
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- Updates arrive again: Live comes back by itself, and is said once. -->
+<Story
+  asChild
+  name="Updates resume"
+  beforeEach={() => {
+    freshness = { heardAt: Date.now() - 300_000, downSince: null };
+  }}
+  play={async ({ canvasElement }) => {
+    const live = control(canvasElement);
+    const word = () =>
+      live.querySelector(".live-status")?.textContent?.trim() ?? "";
+    await expect(word()).toBe("Not updating");
+    await userEvent.click(
+      within(live).getByRole("button", { name: "Pause live updates" }),
+    );
+    await waitFor(() => expect(word()).toBe("Live"));
+    await expect(within(canvasElement).getByRole("status").textContent).toBe(
+      "Updates resumed",
+    );
+  }}
+>
+  <!-- Pause stands in for the next answer from the server. -->
+  <LiveControl
+    paused={false}
+    updatedAt={ago(5)}
+    {freshness}
+    onpause={() => (freshness = { heardAt: Date.now(), downSince: null })}
+    {onrefresh}
+  />
+</Story>
+
+<!-- Paused wins on screen, so the line says nothing the control does not
+     show. -->
+<Story
+  name="Paused while nothing arrives"
+  args={{
+    paused: true,
+    updatedAt: ago(300),
+    freshness: { heardAt: Date.now() - 300_000, downSince: null },
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("Paused");
+    await expect(within(canvasElement).getByRole("status").textContent).toBe(
+      "",
+    );
   }}
 />
 

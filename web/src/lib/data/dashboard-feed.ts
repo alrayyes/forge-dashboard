@@ -59,6 +59,10 @@ export type FeedPage<S> = {
   // The server said it is restarting (true), or the stream is back (false).
   // Called only when that changes. A page that doesn't care leaves it out.
   restarting?(on: boolean): void;
+  // The server answered, by a read or on the stream (#6135).
+  heard?(intervalSeconds: number): void;
+  // The stream errored (true), or opened (false).
+  streamDown?(down: boolean): void;
 };
 
 // Wraps the drawing a forced read causes, to keep focus where it is.
@@ -72,7 +76,9 @@ export function createDashboardFeed<S>(
   let stopped = false;
   // The newest snapshot handed to the page, which a stream event is applied to.
   let current: S | undefined;
+  const heard = () => page.heard?.(readIntervalMs / 1000);
   const deliver = (data: S, userAsked?: boolean, startedSeq?: number) => {
+    heard();
     current = data;
     page.apply(data, userAsked, startedSeq);
   };
@@ -272,6 +278,7 @@ export function createDashboardFeed<S>(
     eventSource = source;
     page.attachStream(source);
     source.onopen = () => {
+      page.streamDown?.(false);
       setRestarting(false);
       streamRetryMs = STREAM_RETRY_MS;
       streamFailures = 0;
@@ -279,7 +286,9 @@ export function createDashboardFeed<S>(
     source.onerror = () => {
       // CONNECTING means the browser is retrying on its own. CLOSED means it
       // gave up, as it does for any non-200 answer.
-      if (source !== eventSource || source.readyState !== Source.CLOSED) return;
+      if (source !== eventSource) return;
+      page.streamDown?.(true);
+      if (source.readyState !== Source.CLOSED) return;
       streamFailures++;
       env.clearTimeout(streamTimer);
       streamTimer = env.setTimeout(() => {
@@ -314,6 +323,7 @@ export function createDashboardFeed<S>(
           const base = current as unknown as StreamSnapshot;
           const next = change(base, data as never);
           if (next !== base) deliver(next as unknown as S);
+          else heard();
         } catch {
           /* as above */
         }

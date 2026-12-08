@@ -48,6 +48,7 @@
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
+  import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
     BackendStatusError,
@@ -387,6 +388,9 @@
   // While the page is paused (#3699) a page that arrives is held, the newest
   // one, and drawn on Resume. A refresh the user asked for is drawn at once.
   let paused = $state(false);
+  // This page has no poll, so only a stream that is down says updates stopped
+  // (#6135).
+  const connection = createConnection();
   // A refresh the user asked for is running, or failed (#3699).
   let pauseNote = $state("");
   let refreshing = $state(false);
@@ -615,6 +619,7 @@
       onPage: (page) => apply(page),
       onDown: () => load(),
       onUp: () => load(),
+      onStream: connection.hooks.streamDown,
     });
   });
 </script>
@@ -1015,6 +1020,7 @@
     <div class="mb-header-controls">
       <LiveControl
         forges={quietRestart(data?.forges)}
+        freshness={connection.freshness}
         {paused}
         updatedAt={pending ? null : (data?.generatedAt ?? null)}
         onpause={togglePause}
