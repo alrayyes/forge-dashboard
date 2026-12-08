@@ -143,7 +143,7 @@ description, and the pop-up. A chip stays for what the toggle can't show:
 `Merging` (a merge under way) and `Stopped` (it needs a person). There is no
 locked Merge and no dashed placeholder. Where an armed pull request is behind
 and Update branch or a bot's rebase is listed, the row draws that button,
-outlined, left of the toggle, whatever auto-merge waits for, and beside a
+outlined, right of the toggle, whatever auto-merge waits for, and beside a
 `Merging` or `Stopped` chip too. A blocked one is locked with its reason.
 Dependabot's is the rebase alone, with no Recreate menu. A confirmed conflict
 (its warning stands alone) and an action already queued are the exceptions. The
@@ -1019,8 +1019,10 @@ in. An armed wait has no chip of its own. What it waits for
 (`Waiting for CI`, `Waiting for parent`, `Rate limited`, `Waiting for ready`,
 `Waiting for forge`), the line that goes with it and the server's sentence are
 the toggle's tooltip and a block at the top of the pop-up. The toggle is a
-secondary button, with an outlined `Update branch`, or bot rebase, left of it
-on a behind pull request; Merge, Recreate and Close are in the pop-up,
+secondary button, with an outlined `Update branch`, or bot rebase, right of it
+on a behind pull request. Armed or not, the toggle comes first on the row, on
+screen and in Tab order, and the action button follows it;
+Merge, Recreate and Close are in the pop-up,
 and so are the
 queue button while the forge is rate limited and the Cancel for an update
 already queued. An Update branch the forge refuses leaves its reason on the

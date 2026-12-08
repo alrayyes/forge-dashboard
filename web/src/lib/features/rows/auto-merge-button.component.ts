@@ -244,3 +244,19 @@ test('goes, and its bar with it, when nothing is offered', () => {
   expect(button()).toBeNull();
   expect(find('.row-action-bar')).toBeNull();
 });
+
+const action = () => ({ kind: 'open' as const, press: () => {} });
+
+test.each([
+  ['an armed Update branch', { update: { ...action(), secondary: true } }],
+  ['an unarmed Update branch', { update: action() }],
+  ['a board-built control ahead', { built: { leading: [built('lead')] } }],
+])('is first in the action bar, with %s', (_, over) => {
+  const { draw, find } = setup();
+
+  draw(row(1, { autoMerge: toggle(), ...(over as object) }));
+
+  const bar = [...find('.row-action-bar').children];
+  expect(bar).toHaveLength(2);
+  expect(bar[0]?.classList).toContain('row-action-toggle');
+});

@@ -357,8 +357,8 @@ for (const variant of VARIANTS) {
     const update = variant.update === true;
     const { rebase } = variant;
     await expect(buttons).toHaveCount(update || rebase ? 2 : 1);
-    await expect(buttons.last()).toHaveAccessibleName('Auto-merge');
-    await expect(buttons.last()).toContainText('Auto-merge');
+    await expect(buttons.first()).toHaveAccessibleName('Auto-merge');
+    await expect(buttons.first()).toContainText('Auto-merge');
     await expect(
       row.getByRole('button', { name: 'Update branch', exact: true }),
     ).toHaveCount(update ? 1 : 0);

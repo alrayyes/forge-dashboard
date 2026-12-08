@@ -51,14 +51,14 @@ values.
     armed: boolean;
     /** The board has at least one action to put in the bar. */
     actions: boolean;
-    /** The bar's Enable auto-merge or Cancel, ahead of the rest. */
+    /** The bar's auto-merge toggle, always first in it (#6429). */
     autoMerge: AutoMergeOffer | null;
     /** The bar's Renovate control. */
     renovate: RenovateOffer | null;
-    /** The bar's Merge, first in it, where the server makes it the row's one
+    /** The bar's Merge, where the server makes it the row's one
      * control or it is locked with none. */
     mergeAction: MergeOffer | null;
-    /** The bar's Close, first in it, where the server makes it the row's one control. */
+    /** The bar's Close, where the server makes it the row's one control. */
     close: CloseOffer | null;
     /** The Renovate control that clears the status block's warning. */
     renovateFix: RenovateOffer | null;
@@ -119,7 +119,7 @@ values.
   }: Props = $props();
 
   const mergeState = $derived(mergeParts(merge));
-  // A bot's rebase on an armed row sits left of the toggle (#6380).
+  // A bot's rebase on an armed row is outlined, after the toggle (#6380).
   const secondaryBot = $derived(
     dependabot?.kind === "single" && dependabot.secondary ? dependabot : null,
   );
@@ -189,9 +189,9 @@ values.
         button={renovateFix || dependabotFix || updateFix ? fixButton : undefined}
       />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || mergeAction || close || renovate || dependabot || update}<div
       class="row-action-bar"
-    >{#if update?.secondary}<UpdateBranchButton
+    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if update?.secondary}<UpdateBranchButton
           offer={update}
-        />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} />{/if}{#if update && !update.secondary}<UpdateBranchButton
+        />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} />{/if}{#if update && !update.secondary}<UpdateBranchButton
           offer={update}
         />{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
