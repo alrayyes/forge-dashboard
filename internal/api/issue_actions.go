@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/alrayyes/forge-dashboard/internal/apistats"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
@@ -16,6 +18,9 @@ import (
 // allowed-actions list and no re-read to explain a refusal, so a refusal is
 // classified from the forge's own answer alone (permission, rate limit,
 // forge down).
+
+// issueRereadTimeout bounds the read an accepted reopen or comment starts.
+const issueRereadTimeout = 30 * time.Second
 
 // maxIssueCommentLen is GitHub's own comment limit, which Forgejo's is not
 // below. Counted in characters, like the spec's maxLength.
@@ -33,6 +38,9 @@ func handleIssueClose(deps Deps) http.HandlerFunc {
 	return handleIssueStateAction(deps, "doesn't support closing issues", "issue close failed",
 		func(ctx context.Context, c dashboard.IssueCloser, owner, name string, number int) error {
 			return c.CloseIssue(ctx, owner, name, number)
+		},
+		func(_ context.Context, deps Deps, t actionTarget) {
+			deps.Service.MarkIssueClosed(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
 		})
 }
 
@@ -41,10 +49,18 @@ func handleIssueReopen(deps Deps) http.HandlerFunc {
 	return handleIssueStateAction(deps, "doesn't support reopening issues", "issue reopen failed",
 		func(ctx context.Context, c dashboard.IssueReopener, owner, name string, number int) error {
 			return c.ReopenIssue(ctx, owner, name, number)
+		},
+		func(ctx context.Context, deps Deps, t actionTarget) {
+			// A close held the issue off the board.
+			deps.Service.Unsettle(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
+			rereadIssueRepo(ctx, deps, t)
 		})
 }
 
-func handleIssueStateAction[C any](deps Deps, unsupported, logMessage string, call func(ctx context.Context, c C, owner, name string, number int) error) http.HandlerFunc {
+func handleIssueStateAction[C any](deps Deps, unsupported, logMessage string,
+	call func(ctx context.Context, c C, owner, name string, number int) error,
+	done func(ctx context.Context, deps Deps, t actionTarget),
+) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		t, ok := readActionTarget(w, r)
 		if !ok {
@@ -64,6 +80,7 @@ func handleIssueStateAction[C any](deps Deps, unsupported, logMessage string, ca
 
 			return
 		}
+		done(r.Context(), deps, t)
 
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -106,9 +123,21 @@ func handleIssueComment(deps Deps) http.HandlerFunc {
 
 			return
 		}
+		rereadIssueRepo(r.Context(), deps, t)
 
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// rereadIssueRepo reads the issue's repo again without holding up the answer.
+// The read outlives the request. A forge that can't read one repo on its own
+// shows the change at its next pass.
+func rereadIssueRepo(ctx context.Context, deps Deps, t actionTarget) {
+	ctx, cancel := context.WithTimeout(apistats.WithKind(context.WithoutCancel(ctx), apistats.KindUserAction), issueRereadTimeout)
+	go func() {
+		defer cancel()
+		deps.Service.RefreshRepo(ctx, dashboard.Forge(t.req.Forge), t.owner, t.name, t.req.FullName)
+	}()
 }
 
 // refuseIssueAction answers a refused issue write with the shared ActionError.
