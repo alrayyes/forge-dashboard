@@ -356,7 +356,7 @@ unreachable-forge.spec.ts,13.514,15,4,C,,9.9
 unreachable-incident.spec.ts,8.387,5,2,C,,5.0
 unreachable-once.spec.ts,16.274,1,1,A,,0.0
 unreachable-stream-fresh.spec.ts,1.647,2,0,C,,1.6
-update-all.spec.ts,12.985,23,7,C,web/src/lib/update-all.test.ts,9.0
+update-all.spec.ts,12.985,23,8,C,web/src/lib/update-all.test.ts,8.5
 update-branch-on-row.spec.ts,9.156,13,5,C,,5.6
 update-branch-request.spec.ts,3.947,8,0,C,,3.9
 upstream-error-banner.spec.ts,2.288,2,1,A,,1.1
