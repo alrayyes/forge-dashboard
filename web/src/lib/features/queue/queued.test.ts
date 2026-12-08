@@ -1,0 +1,40 @@
+import { describe, expect, test } from 'bun:test';
+import type { PullRequestItem, QueuedActionItem } from '#lib/data/wire.js';
+import { queueableAction, queuedText, resetsInText } from './queued.js';
+
+const row = (behind: boolean, allowedActions: unknown[]) =>
+  ({ behind, allowedActions }) as unknown as PullRequestItem;
+const queued = (status: string, message?: string) =>
+  ({
+    action: 'update_branch',
+    status,
+    message,
+    runAt: 'soon',
+  }) as unknown as QueuedActionItem;
+
+describe('actions queued for a rate limit reset', () => {
+  test('only a usable action on a pull request that is behind', () => {
+    const offered = [
+      { action: 'update_branch', blocked: { code: 'x' } },
+      { action: 'renovate_rebase' },
+    ];
+    expect(queueableAction(row(true, offered))).toBe('renovate_rebase');
+    expect(queueableAction(row(false, offered))).toBeNull();
+    expect(queueableAction(row(true, [{ action: 'merge' }]))).toBeNull();
+  });
+
+  test('what each status says', () => {
+    expect(queuedText(queued('queued'))).toBe('Update branch queued for soon');
+    expect(queuedText(queued('done'))).toBe('Update branch done');
+    expect(queuedText(queued('skipped'))).toBe(
+      'Update branch skipped: it no longer applied',
+    );
+    expect(queuedText(queued('failed', 'no'))).toBe('Update branch failed: no');
+  });
+
+  test('minutes to the reset, rounded up and never negative', () => {
+    const inMs = (ms: number) => new Date(Date.now() + ms).toISOString();
+    expect(resetsInText(inMs(90_000))).toBe('Resets in 2m');
+    expect(resetsInText(inMs(-90_000))).toBe('Resetting now');
+  });
+});
