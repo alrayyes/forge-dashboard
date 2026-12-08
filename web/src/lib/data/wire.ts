@@ -189,13 +189,10 @@ export type ActionState = {
   // #982): which pull request it is on, and what lets a snapshot without
   // a botRequest or updateRequest end the wait. A snapshot only counts once the server has the request
   // (`posted`) and the fetch started after that (`seq`, #691).
-  // `restored` marks one this page only learned of from a snapshot: no
-  // click of this page's own is mid-way, so it doesn't hold the board.
   queued?: {
     prKey: string;
     posted: boolean;
     seq: number;
-    restored?: boolean;
   };
 };
 
