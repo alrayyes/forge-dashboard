@@ -133,6 +133,7 @@
       display: inline-block;
       padding: 6px 0;
       min-height: 24px;
+      min-width: 44px;
       color: var(--accent);
       font-size: 0.875rem;
     }
