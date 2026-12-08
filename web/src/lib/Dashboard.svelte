@@ -7818,9 +7818,9 @@
         announceAutoMerged(data.autoMerged ?? []);
         // The nav counts both kinds of pull request from the full list.
         setNavCounts(
-          data.navCounts,
+          data.countsByKind,
           data.firstRefreshDone,
-          data.mainBranchPage?.branches,
+          data.mainBranches?.branches,
           false,
           data.pullRequests ?? [],
         );

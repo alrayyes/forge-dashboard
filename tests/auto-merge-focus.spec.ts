@@ -3,7 +3,7 @@ import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #3279: Disarm, Cancel auto-merge and Enable auto-merge kept a native
@@ -142,7 +142,7 @@ for (const sc of scenarios) {
                 pullRequests: [current],
                 issues: [],
                 openIssueCount: 0,
-                navCounts: navCountsFor([current], 0),
+                ...countFields(navCountsFor([current], 0)),
               }),
             ),
           }),
@@ -314,7 +314,7 @@ for (const kind of ['merge', 'close'] as const) {
               pullRequests: [current],
               issues: [],
               openIssueCount: 0,
-              navCounts: navCountsFor([current], 0),
+              ...countFields(navCountsFor([current], 0)),
             }),
           ),
         }),
@@ -394,7 +394,7 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
           pullRequests: [current],
           issues: [],
           openIssueCount: 0,
-          navCounts: navCountsFor([current], 0),
+          ...countFields(navCountsFor([current], 0)),
         }),
       ),
     });

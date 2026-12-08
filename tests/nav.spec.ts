@@ -2,7 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // Coverage for issue #269: one persistent nav, shared markup, present and
@@ -106,13 +110,13 @@ test.describe('persistent top nav', () => {
             openIssueCount: 1,
             // With counts, every name opens with its numbers (#1944), so the
             // checks below must not lean on the name starting with the page.
-            navCounts: {
+            ...countFields({
               pullRequests: { total: 15, failed: 2, passed: 10, running: 3 },
               issues: { total: 1 },
               releases: { total: 1, failed: 0, passed: 1 },
               bots: { total: 1, failed: 0, passed: 1 },
-            },
-            mainBranchPage: mainBranchPageFor(12, 3),
+            }),
+            ...branchFields(mainBranchPageFor(12, 3)),
           }),
         ),
       }),

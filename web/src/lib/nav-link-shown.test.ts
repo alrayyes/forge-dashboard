@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { NavCounts, ServerNavCounts } from './nav-counts.svelte';
+import type { NavCounts, ServerCounts } from './nav-counts.svelte';
 import { nextNavCounts } from './nav-counts-next';
 import { navLinkShown } from './nav-link-shown';
 
@@ -41,12 +41,12 @@ describe('navLinkShown', () => {
 
 // The two rules together: what is drawn after a snapshot that says nothing
 // about the counts (#4276, #4318).
-describe('a snapshot with no navCounts', () => {
-  const raw: ServerNavCounts = {
-    pullRequests: count(3),
+describe('a snapshot with no countsByKind', () => {
+  const raw: ServerCounts = {
+    regular: count(3),
     issues: { total: 0 },
-    releases: count(0),
-    bots: count(2),
+    release: count(0),
+    dependency: count(2),
   };
   const drawn = (counts: NavCounts | null) => ({
     pulls: navLinkShown(counts?.pullRequests ?? null, false),

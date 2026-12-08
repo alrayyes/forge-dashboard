@@ -8,7 +8,7 @@ import type { ForgeHealthEntry } from '#lib/forge-lock.js';
 import type { LinkedPullRequest } from '#lib/linked-pull-requests.js';
 import type { MainBranch } from '#lib/main-branches.js';
 import type { MentionedIssue } from '#lib/mentioned-issues.js';
-import type { ServerNavCounts } from '#lib/nav-counts.svelte.js';
+import type { ServerCounts } from '#lib/nav-counts.svelte.js';
 import type { Retyped, Schema } from './api.js';
 import type * as Filters from './repo-ref.js';
 
@@ -139,7 +139,7 @@ export type DashboardSnapshot = Pick<Schema<'Dashboard'>, 'generatedAt'> &
       | 'firstRefreshDone'
       | 'settingsHiddenIssueCount'
       | 'hiddenDrafts'
-      | 'hiddenDraftsByPage'
+      | 'hiddenDraftsByKind'
       | 'hiddenPullRequests'
       | 'hideDependencyDashboard'
       | 'ignoredTitlesSet'
@@ -151,9 +151,9 @@ export type DashboardSnapshot = Pick<Schema<'Dashboard'>, 'generatedAt'> &
       forges: Forge[];
       pullRequests: PullRequestItem[];
       issues: IssueItem[];
-      navCounts?: ServerNavCounts;
+      countsByKind?: ServerCounts;
       // Only the rows are read, for the Branches nav badge.
-      mainBranchPage?: { branches: MainBranch[] };
+      mainBranches?: { branches: MainBranch[] };
       repos?: Filters.RepoRef[];
       autoMerged?: ServerAutoMerged[];
       queuedActions?: QueuedActionItem[];

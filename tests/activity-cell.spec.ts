@@ -1,6 +1,11 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  draftFields,
+  navCountsFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // Pull requests, Bots and Issues rows show who it is from and one dated line
@@ -121,15 +126,15 @@ async function open(page: Page, url: string, width: number) {
         pullRequests: PULLS,
         issues: ISSUES,
         openIssueCount: ISSUES.length,
-        navCounts: navCountsFor(PULLS, ISSUES.length),
+        ...countFields(navCountsFor(PULLS, ISSUES.length)),
         repos: [],
         hiddenDrafts: 0,
-        hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
-        mainBranchPage: {
+        ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
+        ...branchFields({
           generatedAt: new Date().toISOString(),
           forges: [],
           branches: [],
-        },
+        }),
         autoMerged: [],
         queuedActions: [],
         readIntervalSeconds: 60,

@@ -1,7 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // In the Issues and Pull requests filter bar the custom pick triggers
@@ -41,7 +41,7 @@ async function open(page: Page, path: string, width: number) {
           pullRequests: [item(1, 'alrayyes/app'), item(2, 'alrayyes/api')],
           issues: [item(1, 'alrayyes/app'), item(2, 'alrayyes/api')],
           openIssueCount: 2,
-          navCounts: navCountsFor([], 0),
+          ...countFields(navCountsFor([], 0)),
           firstRefreshDone: true,
         }),
       ),

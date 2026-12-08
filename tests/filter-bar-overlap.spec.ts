@@ -1,7 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // A long repository name in the Repository filter stays inside its own box:
@@ -39,7 +39,7 @@ async function open(page: Page, path: string, width: number) {
           pullRequests: [item(1, LONG), item(2, 'alrayyes/app')],
           issues: [item(1, LONG), item(2, 'alrayyes/app')],
           openIssueCount: 2,
-          navCounts: navCountsFor([], 0),
+          ...countFields(navCountsFor([], 0)),
           firstRefreshDone: true,
         }),
       ),

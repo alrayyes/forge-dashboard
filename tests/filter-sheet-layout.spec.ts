@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #3693: on a phone the Filters sheet lays the Refs segment out as one
@@ -106,7 +106,7 @@ async function open(
           openIssueCount: issues.length,
           repos: [],
           hiddenDrafts: 0,
-          navCounts: navCountsFor(prs as never, issues.length),
+          ...countFields(navCountsFor(prs as never, issues.length)),
         }),
       ),
     }),

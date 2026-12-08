@@ -22,11 +22,7 @@ export type Snapshot<F, P, I> = {
   hideDependencyDashboard?: boolean;
   ignoredTitlesSet?: boolean;
   settingsHiddenIssueCount?: number;
-  hiddenDraftsByPage?: {
-    pullRequests?: number;
-    releases?: number;
-    bots?: number;
-  };
+  hiddenDraftsByKind?: Partial<Schema<'HiddenDraftsByKind'>>;
   hiddenPullRequests?: number;
 };
 
@@ -144,14 +140,11 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
       data,
       startedSeq,
     );
-    // The server counts the drafts each page lists, so a page reads its own.
-    const drafts = data.hiddenDraftsByPage;
+    // The server counts the drafts of each kind; a page reads the kind it lists.
     this.hiddenDrafts =
-      (kind === 'release'
-        ? drafts?.releases
-        : kind === 'dependency'
-          ? drafts?.bots
-          : drafts?.pullRequests) ?? 0;
+      data.hiddenDraftsByKind?.[
+        kind === 'release' || kind === 'dependency' ? kind : 'regular'
+      ] ?? 0;
     this.hiddenPullRequests = data.hiddenPullRequests ?? 0;
     page.counted(pulls);
     const botChanged = page.settle(pulls, startedSeq);

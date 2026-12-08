@@ -4,7 +4,7 @@ import { pushChecks, serveChecks } from './checks-feed-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { closeStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // A row that reads its live jobs says what CI is doing before the next
@@ -68,7 +68,7 @@ async function serve(
           forges: [forgeHealth('github')],
           pullRequests: state.pullRequests,
           issues: state.issues ?? [],
-          navCounts: navCountsFor(state.pullRequests, 0),
+          ...countFields(navCountsFor(state.pullRequests, 0)),
         }),
       ),
     }),

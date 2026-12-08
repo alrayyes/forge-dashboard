@@ -2,7 +2,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The Branches page reads its list once and then every 60 seconds, so a first
@@ -70,7 +70,7 @@ async function serve(page: Page, server: Server) {
           repos: [],
           hiddenDrafts: 0,
           firstRefreshDone: server.done,
-          navCounts: navCountsFor([], 0),
+          ...countFields(navCountsFor([], 0)),
         }),
       ),
     }),

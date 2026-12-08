@@ -373,7 +373,7 @@ One ticket per group, each doing moves with its own mutation proof:
   layout, which has no stories, so the rule that decides whether a link is drawn
   moved into `navLinkShown` and a unit test holds it. A link is drawn once its
   count is known and above zero, and the page you are on keeps its own. The same
-  test runs a snapshot with no `navCounts` through `nextNavCounts` and the rule:
+  test runs a snapshot with no `countsByKind` through `nextNavCounts` and the rule:
   with none ever known no count link is drawn, and with counts known the links
   stay, minus the ones at zero. Two tests are gone (a snapshot that never carries
   `navCounts`, and a later one that drops them). The other tests stay, since
