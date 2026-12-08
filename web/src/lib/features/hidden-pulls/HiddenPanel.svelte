@@ -47,8 +47,7 @@
             aria-haspopup="dialog"
             onclick={() => hidden.show(pr, idOf(pr))}
           >
-            {pr.repo} #{pr.number}
-            {pr.title}
+            {`${pr.repo} #${pr.number} ${pr.title}`}
           </button>
           <span class="hidden-prs-when">{comesBack(pr.hiddenUntil)}</span>
           <button
