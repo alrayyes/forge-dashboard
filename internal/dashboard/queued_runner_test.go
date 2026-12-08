@@ -78,7 +78,7 @@ func (s *queueSource) SetPullRequestBody(_ context.Context, _, _ string, number 
 	return s.record("body #" + strconv.Itoa(number))
 }
 
-func (s *queueSource) MergePullRequest(context.Context, string, string, int) error {
+func (s *queueSource) MergePullRequest(context.Context, string, string, int, string) error {
 	return s.record("MERGE")
 }
 

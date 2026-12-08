@@ -130,7 +130,7 @@ func armAppHeldAutoMerge(w http.ResponseWriter, r *http.Request, deps Deps, t ac
 
 		return
 	}
-	if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionAutoMerge, forge, t.req.FullName, t.req.Number) {
+	if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionAutoMerge, forge, t.req.FullName, t.req.Number, "") {
 		return
 	}
 	// Merging later needs a Forgejo token to merge with.
