@@ -486,3 +486,27 @@ test.describe('the pinned controls stay clear of the unreachable banner (#3720)'
     });
   }
 });
+
+// Reads since the failure mean the forge answers (#6364).
+test('a failed full refresh with newer reads is not called unreachable', async ({
+  page,
+}) => {
+  const partial = down({
+    errorKind: 'unknown',
+    freshestReadAt: new Date(Date.now() - 60_000).toISOString(),
+    staleRepoCount: 2,
+  });
+  await mockDashboard(page, [partial], [makePR(1)]);
+  await page.goto('/pull-requests.html');
+
+  const banner = page.locator('#unreachable-banner');
+  await expect(banner).toContainText("GitHub's last full refresh failed.");
+  await expect(banner).toContainText(
+    /The last complete read was at .+\. The freshest read was .+\./,
+  );
+  await expect(banner).not.toContainText('unreachable');
+  await expect(page.locator('#forge-health-live')).toHaveText(
+    'GitHub full refresh failed',
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

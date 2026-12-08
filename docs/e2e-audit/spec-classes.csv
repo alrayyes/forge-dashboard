@@ -352,7 +352,7 @@ transient-failure-clears.spec.ts,7.371,9,3,C,,4.9
 unknown-check-pill.spec.ts,6.969,5,2,C,,4.2
 unreachable-age-tick.spec.ts,2.825,2,1,A,,1.4
 unreachable-banner-height.spec.ts,6.344,1,1,A,web/src/lib/features/forge-health/unreachable-banner.test.ts,0.0
-unreachable-forge.spec.ts,13.514,14,3,C,,10.6
+unreachable-forge.spec.ts,13.514,15,4,C,,9.9
 unreachable-incident.spec.ts,8.387,5,2,C,,5.0
 unreachable-once.spec.ts,16.274,1,1,A,,0.0
 unreachable-stream-fresh.spec.ts,1.647,2,0,C,,1.6

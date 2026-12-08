@@ -496,3 +496,54 @@ describe('bannerCopy', () => {
     });
   });
 });
+
+describe('a failed full refresh with newer reads is not an outage (#6364)', () => {
+  const freshest = '2026-01-01T07:30:00Z';
+  const partial: DownForge = {
+    ...gh,
+    errorKind: 'unknown',
+    freshestReadAt: freshest,
+  };
+
+  test('says the full refresh failed and gives both times', () => {
+    const c = bannerCopy([{ ...partial, staleRepoCount: 43 }], fmt);
+    expect(c.headline).toBe("GitHub's last full refresh failed.");
+    expect(c.detail).toBe(
+      `The last complete read was at T(${gh.staleSince}), A(${gh.staleSince}). The freshest read was T(${freshest}). Something went wrong talking to it.`,
+    );
+    expect(c.age?.since).toBe(gh.staleSince);
+    expect(c.older).toEqual(['GitHub: 43 repositories show older data.']);
+  });
+
+  test.each([
+    ['nothing was read since', { freshestReadAt: gh.staleSince }],
+    ['the server says nothing of it', { freshestReadAt: undefined }],
+    ['the failure has a known kind', { errorKind: 'unreachable' }],
+  ])('keeps the unreachable wording when %s', (_, change) => {
+    const c = bannerCopy([{ ...partial, ...change }], fmt);
+    expect(c.headline).toBe('GitHub is unreachable.');
+    expect(c.detail).toStartWith('Showing data from ');
+  });
+
+  test('beside a forge that does not answer, each is dated on its own', () => {
+    const c = bannerCopy([partial, fj], fmt);
+    expect(c.headline).toBe(
+      "Forgejo is unreachable. GitHub's last full refresh failed.",
+    );
+    expect(c.detail).toBe(
+      `Showing data from T(${fj.staleSince}), A(${fj.staleSince}). GitHub's last complete read was at T(${gh.staleSince}), and its freshest read was T(${freshest}). Something went wrong talking to it. Retrying automatically.`,
+    );
+    expect(c.age?.since).toBe(fj.staleSince);
+  });
+
+  test('two such forges share the headline', () => {
+    const other: DownForge = {
+      ...fj,
+      errorKind: 'unknown',
+      freshestReadAt: freshest,
+    };
+    expect(bannerCopy([partial, other], fmt).headline).toBe(
+      'The last full refresh of GitHub and Forgejo failed.',
+    );
+  });
+});
