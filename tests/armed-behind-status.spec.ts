@@ -319,3 +319,51 @@ test('a behind stacked child says so by its button, armed or not (#6339)', async
   ).toBeVisible();
   await expect(outOfDate).toHaveCount(0);
 });
+
+// #6429: the toggle is left of the row's button, armed or not, so two rows
+// never put the pair in opposite order.
+test('the Auto-merge toggle comes before Update branch, armed or not, on a phone, a tablet and a desktop (#6429)', async ({
+  page,
+}) => {
+  const unarmed = {
+    ...armedRunning(),
+    autoMergeEnabled: false,
+    autoMerge: undefined,
+    allowedActions: [
+      ...(armedRunning().allowedActions as MockPR[]).slice(0, 3),
+      { action: 'auto_merge' },
+    ],
+  };
+  for (const width of [390, 768, 1280]) {
+    for (const [state, pr] of [
+      ['armed', armedRunning()],
+      ['unarmed', unarmed],
+    ] as const) {
+      const where = `${state} at ${width}px`;
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, pr);
+      const toggle = row(page).getByRole('button', { name: 'Auto-merge' });
+      const update = row(page).getByRole('button', {
+        name: 'Update branch',
+        exact: true,
+      });
+      await expect(update, where).toBeVisible();
+
+      // Side by side, or stacked where the column is too narrow for both.
+      const first = (await toggle.boundingBox())!;
+      const second = (await update.boundingBox())!;
+      if (Math.abs(first.y - second.y) < first.height / 2)
+        expect(first.x, where).toBeLessThan(second.x);
+      else expect(first.y, where).toBeLessThan(second.y);
+
+      await toggle.focus();
+      await page.keyboard.press('Tab');
+      await expect(update, where).toBeFocused();
+
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations, where).toEqual([]);
+    }
+  }
+});
