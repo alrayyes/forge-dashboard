@@ -2346,8 +2346,8 @@ paths:
         after the close. Both are a 409 with a plain-words `message` that
         says what to do next.
 
-        On success the pull request is listed on the board again from the
-        next refresh.
+        On success the server reads the repository again, which lists the
+        pull request on the board.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -2420,8 +2420,8 @@ paths:
         Asks the forge to rerun the failed jobs of the Actions workflow
         runs on the pull request's head commit, and nothing that passed. It
         answers once the forge has queued them, not when they finish, so a
-        client shows a queued state and lets the next refresh carry the
-        result.
+        client shows a queued state. The server marks the pull request
+        `rechecking` and reads it again.
 
         A pull request offers it as a `rerun_checks` entry in
         `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -2548,6 +2548,10 @@ paths:
         only running check is an external one (on Forgejo, a pending commit
         status too) still offers it, and the checks list then has no `runId`
         to send.
+
+        On success the server reads again what the repository shows as
+        running or waiting, marking those pull requests `rechecking`, or
+        the whole repository when it shows nothing running.
 
         It is never queued for a rate-limit reset. After the reset the run may
         be a different one, started by a newer push, and a cancel can't be
@@ -8813,6 +8817,7 @@ components:
             is being read again. A check delivery sets it, and so does a push
             to the pull request's head or base branch or a review that states
             a verdict, once the forge's comparisons of that kind are proven.
+            A rerun or cancel accepted from this app sets it too.
             Those values are not guessed from the delivery; a client
             shouldn't present them as final. A fact only; the client decides
             how to say it. Left out when false, and ends when the read

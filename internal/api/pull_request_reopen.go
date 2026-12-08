@@ -19,10 +19,11 @@ func handlePullRequestReopen(deps Deps) http.HandlerFunc {
 		call: func(ctx context.Context, c dashboard.PullRequestReopener, owner, name string, number int) error {
 			return c.ReopenPullRequest(ctx, owner, name, number)
 		},
-		// The close held the pull request off the board; the next refresh
-		// lists it again.
+		// The close held the pull request off the board. Lift that, then read
+		// its repository so it is listed again.
 		settle: func(deps Deps, t actionTarget) {
 			deps.Service.Unsettle(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
+			rereadPullRequest(deps, t)
 		},
 	})
 }
