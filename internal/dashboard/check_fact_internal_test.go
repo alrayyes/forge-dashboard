@@ -354,3 +354,86 @@ func TestCheckLedger_CountsOneFactOnceHoweverOftenAReadMeetsIt(t *testing.T) {
 	l.compare(f.Forge, f.Repo, f.Commit, []Check{read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "success" })}, began, began)
 	assert.Equal(t, 2, l.comparisons().count(ForgeGitHub, FactCheck).Agreed)
 }
+
+func statusFact(id int64, status CheckStatus, conclusion CheckConclusion) CheckFact {
+	return checkFact(func(f *CheckFact) {
+		f.Source, f.Name, f.RunID, f.Attempt = CheckSourceStatus, "cover", 0, 0
+		f.CheckID, f.Status, f.Conclusion = id, status, conclusion
+	})
+}
+
+func TestCheckLedger_CommitStatusesStoreTheSameInAnyOrder(t *testing.T) {
+	t.Parallel()
+
+	inOrder := []CheckFact{
+		statusFact(1, CheckStatusInProgress, ""),
+		statusFact(2, CheckStatusCompleted, "failure"),
+		statusFact(3, CheckStatusInProgress, ""),
+	}
+	want := (&checkLedger{}).fill(inOrder, t0)
+	require.Equal(t, []CheckFact{inOrder[2]}, want, "the newest status of a name stands")
+
+	for seed := range uint64(20) {
+		shuffled := append(slices.Clone(inOrder), inOrder...)
+		r := rand.New(rand.NewPCG(seed, 1)) //nolint:gosec // a seeded shuffle for a test, not a secret
+		r.Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
+
+		assert.Equal(t, want, (&checkLedger{}).fill(shuffled, t0), "seed %d", seed)
+	}
+}
+
+func TestCheckLedger_ComparesACommitStatusOnlyWithAStatus(t *testing.T) {
+	t.Parallel()
+
+	failed := Check{Name: "cover", Status: CheckStatusCompleted, Conclusion: "failure"}
+	passedRun := Check{Name: "cover", Status: CheckStatusInProgress, JobID: 8}
+	compare := func(f CheckFact, read Check) []CheckDisagreement {
+		var l checkLedger
+		l.record(f, t0)
+
+		return l.compare(ForgeGitHub, "o/r", "abc1234", []Check{read}, t0.Add(time.Second), t0.Add(2*time.Second))
+	}
+	status := statusFact(1, CheckStatusCompleted, "success")
+
+	got := compare(status, failed)
+	require.Len(t, got, 1)
+	assert.Equal(t, "conclusion", got[0].Field)
+	assert.Equal(t, FactCheck, got[0].Kind)
+
+	assert.Empty(t, compare(status, passedRun), "a check run of the same name is another thing")
+	app := checkFact(func(f *CheckFact) {
+		f.Source, f.Name, f.RunID, f.Attempt, f.CheckID = "app:codecov", "cover", 0, 0, 8
+		f.Status, f.Conclusion = CheckStatusCompleted, "success"
+	})
+	assert.Empty(t, compare(app, failed), "a status is not the app's check run")
+}
+
+// A status shares its record with no check run until it has one of its own: its
+// outcome must not make check runs trusted, or untrusted.
+func TestCheckLedger_ACommitStatusIsNoEvidenceForCheckRuns(t *testing.T) {
+	t.Parallel()
+
+	var l checkLedger
+	for i := range trustedAgreements {
+		f := statusFact(int64(i+1), CheckStatusCompleted, "success")
+		f.Name = fmt.Sprint("s", i)
+		l.record(f, t0)
+		l.compare(ForgeGitHub, "o/r", "abc1234",
+			[]Check{{Name: f.Name, Status: CheckStatusCompleted, Conclusion: "success"}}, t0.Add(time.Second), t0.Add(time.Second))
+	}
+
+	assert.False(t, l.trusted(ForgeGitHub))
+
+	for i := range trustedAgreements {
+		name := fmt.Sprint("job", i)
+		l.record(checkFact(func(f *CheckFact) { f.Name, f.Status, f.Conclusion = name, CheckStatusCompleted, "success" }), t0)
+		l.compare(ForgeGitHub, "o/r", "abc1234",
+			[]Check{{Name: name, RunID: 9, Status: CheckStatusCompleted, Conclusion: "success"}}, t0.Add(time.Second), t0.Add(time.Second))
+	}
+	l.record(statusFact(99, CheckStatusCompleted, "success"), t0)
+	found := l.compare(ForgeGitHub, "o/r", "abc1234",
+		[]Check{{Name: "cover", Status: CheckStatusCompleted, Conclusion: "failure"}}, t0.Add(time.Second), t0.Add(time.Second))
+
+	require.Len(t, found, 1)
+	assert.True(t, l.trusted(ForgeGitHub))
+}

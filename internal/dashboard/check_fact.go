@@ -45,6 +45,10 @@ type CheckFact struct {
 	Conclusion CheckConclusion `json:"conclusion,omitempty"`
 }
 
+// CheckSourceStatus is the Source of a commit status: a check with no run and no
+// job, which a read lists by name alone.
+const CheckSourceStatus = "status"
+
 type checkFactKey struct {
 	forge                                Forge
 	repo, commit, source, name, starting string
@@ -277,10 +281,10 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 				Kind: FactCheck, Forge: forge, Repo: repo, Commit: commit, Name: c.Name,
 				Field: field, Fact: factSaid, Read: readSaid, SameVersion: same, At: at,
 			})
-			if same {
+			if same && f.Source != CheckSourceStatus {
 				l.add(forge, field, true)
 			}
-		case says(f, c):
+		case f.Source != CheckSourceStatus && says(f, c):
 			l.agree(key, forge)
 		}
 	}
@@ -343,7 +347,7 @@ func (l *checkLedger) matching(forge Forge, repo, commit string, c Check, began 
 	for k, v := range l.held {
 		f := v.CheckFact
 		if f.Forge != forge || f.Repo != repo || !sameCommit(f.Commit, commit) || f.Name != c.Name ||
-			f.RunID != c.RunID || !v.at.Before(began) {
+			f.RunID != c.RunID || !v.at.Before(began) || !sameSort(f, c) {
 			continue
 		}
 		if !ok || f.newer(best) {
@@ -352,6 +356,17 @@ func (l *checkLedger) matching(forge Forge, repo, commit string, c Check, began 
 	}
 
 	return bestKey, best, ok
+}
+
+// sameSort reports whether f and c can be the same check where their names and
+// lack of a run don't say: a read gives a commit status no job id, and another
+// app's check run one. Their ids don't order against each other.
+func sameSort(f CheckFact, c Check) bool {
+	if f.Source == CheckSourceStatus {
+		return c.JobID == 0
+	}
+
+	return f.CheckID == 0 || c.JobID != 0
 }
 
 // disagreements is what was recorded and is not a day old at at.

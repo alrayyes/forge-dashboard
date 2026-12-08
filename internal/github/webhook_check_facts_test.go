@@ -123,3 +123,68 @@ func TestReadDelivery_CheckFactsKeepNoPayloadShape(t *testing.T) {
 	assert.NotContains(t, string(b), "html_url")
 	assert.NotContains(t, string(b), "head_sha")
 }
+
+func statusBody(t *testing.T, with map[string]any) string {
+	t.Helper()
+
+	body := map[string]any{
+		"id": 501, "context": "codecov/patch", "state": "success", "sha": factSHA,
+		"target_url": "https://app.codecov.io/x",
+		"repository": map[string]any{"name": "r", "full_name": "o/r", "owner": map[string]any{"login": "o"}},
+	}
+	for k, v := range with {
+		if v == nil {
+			delete(body, k)
+
+			continue
+		}
+		body[k] = v
+	}
+	b, err := json.Marshal(body)
+	require.NoError(t, err)
+
+	return string(b)
+}
+
+func TestReadDelivery_CommitStatusBecomesACheckFact(t *testing.T) {
+	t.Parallel()
+
+	for state, want := range map[string]struct {
+		status     dashboard.CheckStatus
+		conclusion dashboard.CheckConclusion
+	}{
+		"pending": {dashboard.CheckStatusInProgress, ""},
+		"success": {dashboard.CheckStatusCompleted, "success"},
+		"failure": {dashboard.CheckStatusCompleted, "failure"},
+		"error":   {dashboard.CheckStatusCompleted, "failure"},
+	} {
+		t.Run(state, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, []dashboard.CheckFact{{
+				Forge: dashboard.ForgeGitHub, Repo: "o/r", Commit: "aaaaaaa000000000000000000000000000000000",
+				Source: dashboard.CheckSourceStatus, Name: "codecov/patch", CheckID: 501,
+				Status: want.status, Conclusion: want.conclusion,
+			}}, delivery("status", statusBody(t, map[string]any{"state": state})).CheckFacts)
+		})
+	}
+}
+
+func TestReadDelivery_NoCheckFactFromAThinStatus(t *testing.T) {
+	t.Parallel()
+
+	for name, with := range map[string]map[string]any{
+		"no id":             {"id": nil},
+		"no context":        {"context": nil},
+		"no state":          {"state": nil},
+		"a state not known": {"state": "sideways"},
+		"no commit":         {"sha": nil},
+		"not a commit":      {"sha": "nope"},
+		"no repository":     {"repository": nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Empty(t, delivery("status", statusBody(t, with)).CheckFacts)
+		})
+	}
+}

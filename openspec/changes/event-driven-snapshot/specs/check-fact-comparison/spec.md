@@ -15,14 +15,22 @@ The fact SHALL carry the attempt and how far the check got, and SHALL NOT carry
 a payload shape or an event name. A field the delivery does not say SHALL stay
 empty. A body that cannot carry a whole fact SHALL give none.
 
-For now only GitHub `check_run` deliveries are translated into facts. That
-delivery does not carry the starting event, so it is filled in from a
+For now only GitHub `check_run` and `status` deliveries are translated into
+facts. A `check_run` delivery does not carry the starting event, so it is filled in from a
 `workflow_run` delivery of the same repository and run, whichever of the two
 arrives first. It stays empty while no such delivery has been seen. What
 started a run is bounded by age and count like the facts.
 A check that belongs to no run, such as another app's, is told apart from its
 rerun by the forge's id for the check, and a rerun with a greater id replaces
 the earlier one.
+A commit status belongs to no run either. Each post of one has its own id, and
+the greater id replaces the earlier post. A status fact SHALL be compared only
+with a status a read lists, never with a check run of the same name.
+
+#### Scenario: Commit status
+
+- **WHEN** a signed delivery reports a commit status
+- **THEN** the fact names the commit, the status's context and how far it got
 
 #### Scenario: Workflow job
 
@@ -88,7 +96,8 @@ attempts SHALL NOT count against them. Until then, and after any such
 difference, they SHALL be untrusted. The record is saved, so a restart
 keeps it, and another connection starts from zero. No other kind of fact is
 trusted by this rule. No comparisons had been recorded when this was written, so
-no kind started trusted.
+no kind started trusted. Commit status facts SHALL NOT count either way: their
+disagreements are recorded, but they are no evidence about check runs.
 
 #### Scenario: Enough agreement
 

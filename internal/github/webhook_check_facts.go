@@ -59,6 +59,36 @@ func readCheckFacts(body []byte) []dashboard.CheckFact {
 	}}
 }
 
+// readStatusFacts is what a status body says about its commit status, in the
+// words a read of the same status gives. Each post of a status has its own,
+// greater id, which orders them. A body that names no id, context, known state,
+// commit or repository gives none.
+func readStatusFacts(body []byte) []dashboard.CheckFact {
+	var p struct {
+		ID         int64  `json:"id"`
+		Context    string `json:"context"`
+		State      string `json:"state"`
+		SHA        string `json:"sha"`
+		Repository struct {
+			FullName string `json:"full_name"`
+		} `json:"repository"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil || p.ID <= 0 || p.Context == "" ||
+		p.Repository.FullName == "" || !isCommitSHA(p.SHA) {
+		return nil
+	}
+	status, conclusion := dashboard.StatusFacts(checkStateFromCombinedState(p.State), "")
+	if status == dashboard.CheckStatusUnknown {
+		return nil
+	}
+
+	return []dashboard.CheckFact{{
+		Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, Commit: strings.ToLower(p.SHA),
+		Source: dashboard.CheckSourceStatus, Name: p.Context, CheckID: p.ID,
+		Status: status, Conclusion: conclusion,
+	}}
+}
+
 // readRunStart is what a workflow_run body says started its run: the event a
 // check_run of the same run leaves out. Nil unless the body names the
 // repository, the run and the event.

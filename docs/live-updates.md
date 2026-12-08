@@ -126,8 +126,11 @@ pull request's checks (the panel's, or the MCP tool's). Where the read describes
 the same run attempt differently, the server records which field differed
 (`status` or `conclusion`) and logs it. A fact that is only behind the read is
 not a disagreement. A read that says the same as a fact is counted, once per
-fact. Until twenty reads have agreed and none of the same attempt has differed
-on this connection, nothing is shown from these facts: the panel, the rows
+fact. A GitHub commit status delivery is compared the same way, with the
+status of that name only, and counts towards no trust either way.
+
+Until twenty reads have agreed and none of the same attempt has differed on this
+connection, nothing is shown from these facts: the panel, the rows
 and the stream read as they did without them. After that, a delivery that names
 a pull request's head commit sets that row's `rechecking` flag and has the pull
 request read again. A push to a pull request's head branch and a review that
