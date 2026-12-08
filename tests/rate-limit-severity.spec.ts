@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -251,3 +252,45 @@ test.describe('a low rate limit banner stays put while the count moves (#1791)',
     expect(same).toBe(false);
   });
 });
+
+// #6349: a budget that is only running low blocks nothing, so its box takes
+// the warning colours; a spent one keeps the critical ones.
+for (const scheme of ['light', 'dark'] as const) {
+  for (const width of [390, 768, 1280]) {
+    test.describe(`the banner's colours at ${width}px in ${scheme} (#6349)`, () => {
+      test.use({ viewport: { width, height: 844 }, colorScheme: scheme });
+
+      for (const [state, remaining, tone] of [
+        ['low', 100, 'warning'],
+        ['spent', 0, 'critical'],
+      ] as const) {
+        test(`a ${state} budget is boxed as ${tone}`, async ({ page }) => {
+          await open(page, {
+            graphqlBudget: rateLimit(5000, remaining, FUTURE()),
+          });
+          const banner = page.locator('#rate-limit-banner');
+          await expect(banner).toBeVisible();
+          const colours = await banner.evaluate((el, name) => {
+            const token = el.appendChild(document.createElement('i'));
+            token.style.color = `var(--${name})`;
+            token.style.backgroundColor = `var(--${name}-bg)`;
+            const want = getComputedStyle(token);
+            const wanted = [want.backgroundColor, want.color];
+            token.remove();
+            const got = getComputedStyle(el);
+            return {
+              wanted,
+              got: [got.backgroundColor, got.borderTopColor],
+            };
+          }, tone);
+          expect(colours.got).toEqual(colours.wanted);
+
+          const results = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .analyze();
+          expect(results.violations).toEqual([]);
+        });
+      }
+    });
+  }
+}
