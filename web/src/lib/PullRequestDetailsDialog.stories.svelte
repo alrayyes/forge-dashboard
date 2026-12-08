@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import axe from "axe-core";
   import { expect, userEvent, waitFor } from "storybook/test";
   import { mockFetch } from "../../.storybook/mock-fetch";
   import type {
@@ -506,6 +507,42 @@
         document.querySelector("dialog.image-lightbox[open]"),
       ).not.toBeNull(),
     );
+  }}
+>
+  {@render opener(PULL_REQUEST)}
+</Story>
+
+<!-- Headings written in a description or a comment sit under the dialog's own
+     h3 sections, at the size they had (#6184). -->
+<Story
+  asChild
+  name="Headings in the text"
+  beforeEach={() =>
+    mockFetch([
+      {
+        match: ROUTE,
+        body: {
+          ...DETAILS,
+          description: body("# A\n\n## B\n\n### C"),
+          comments: [comment("c1", "alrayyes", "# D\n\n<h2>E</h2>")],
+          commentCount: 1,
+        },
+      },
+    ])}
+  play={async ({ canvasElement }) => {
+    await opened(canvasElement);
+    const dialog = document.querySelector("dialog[open]") as HTMLElement;
+    const tags = () =>
+      [...dialog.querySelectorAll<HTMLElement>(".markdown [class^=md-h]")].map(
+        (h) => `${h.tagName} ${h.textContent?.trim()}`,
+      );
+    await waitFor(() =>
+      expect(tags()).toEqual(["H4 A", "H5 B", "H6 C", "H4 D", "H5 E"]),
+    );
+    const result = await axe.run(dialog, {
+      runOnly: { type: "rule", values: ["heading-order"] },
+    });
+    await expect(result.violations).toEqual([]);
   }}
 >
   {@render opener(PULL_REQUEST)}
