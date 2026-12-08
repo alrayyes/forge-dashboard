@@ -73,24 +73,22 @@ func (s *stampingSource) restoredNames() []string {
 	return slices.Collect(maps.Keys(s.restored))
 }
 
-// savedAt is real time: a refresh stamps what it saves with the wall clock.
-var savedAt = time.Now().UTC()
-
 // restartAfter saves what first reports and starts a second run
-// down after it.
+// down after it. Time is real, and read per test: a refresh stamps what it
+// saves with the wall clock.
 func restartAfter(t *testing.T, first *stampingSource, down time.Duration) (*dashboard.Aggregator, *stampingSource) {
 	t.Helper()
 	cache := &memSnapshotCache{}
 	dashboard.NewAggregator([]dashboard.Source{first}, dashboard.WithSnapshotCache(cache)).Refresh(t.Context())
-	second := newStampingSource(savedAt)
+	second := newStampingSource(time.Now().UTC())
 
 	return dashboard.NewAggregator([]dashboard.Source{second}, dashboard.WithSnapshotCache(cache),
-		dashboard.WithClock(func() time.Time { return savedAt.Add(down) })), second
+		dashboard.WithClock(func() time.Time { return time.Now().UTC().Add(down) })), second
 }
 
 func TestAggregator_AfterARestart_TheFirstRefreshOnlyCatchesUp(t *testing.T) {
 	t.Parallel()
-	agg, src := restartAfter(t, newStampingSource(savedAt), time.Minute)
+	agg, src := restartAfter(t, newStampingSource(time.Now().UTC()), time.Minute)
 
 	agg.Refresh(dashboard.BackgroundForTest(t.Context()))
 
@@ -103,7 +101,7 @@ func TestAggregator_AfterARestart_TheFirstRefreshOnlyCatchesUp(t *testing.T) {
 
 func TestAggregator_AfterARestart_AUsersRefreshReadsEverything(t *testing.T) {
 	t.Parallel()
-	agg, src := restartAfter(t, newStampingSource(savedAt), time.Minute)
+	agg, src := restartAfter(t, newStampingSource(time.Now().UTC()), time.Minute)
 
 	agg.Refresh(t.Context())
 
@@ -112,14 +110,14 @@ func TestAggregator_AfterARestart_AUsersRefreshReadsEverything(t *testing.T) {
 
 func TestAggregator_AfterARestart_SavedRowsThatCannotBeTrustedAreReadAgain(t *testing.T) {
 	t.Parallel()
-	recent := savedAt.Add(-time.Minute)
+	recent := time.Now().UTC().Add(-time.Minute)
 	for name, tc := range map[string]struct {
 		change func(*stampingSource)
 		down   time.Duration
 	}{
 		"board too old":           {down: 2 * time.Hour},
 		"saved in the future":     {down: -time.Hour},
-		"repo read too long ago":  {change: func(s *stampingSource) { s.readAt = savedAt.Add(-4 * time.Hour) }},
+		"repo read too long ago":  {change: func(s *stampingSource) { s.readAt = time.Now().UTC().Add(-4 * time.Hour) }},
 		"pull request CI running": {change: func(s *stampingSource) { s.pr.CI = dashboard.CIPending }},
 		"pull request CI failed":  {change: func(s *stampingSource) { s.pr.CI = dashboard.CIFailure }},
 		"pull request CI stopped": {change: func(s *stampingSource) { s.pr.CI = dashboard.CICancelled }},
@@ -140,7 +138,7 @@ func TestAggregator_AfterARestart_SavedRowsThatCannotBeTrustedAreReadAgain(t *te
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			first := newStampingSource(savedAt)
+			first := newStampingSource(time.Now().UTC())
 			if tc.change != nil {
 				tc.change(first)
 			}
@@ -160,7 +158,7 @@ func TestAggregator_AfterARestart_SavedRowsThatCannotBeTrustedAreReadAgain(t *te
 
 func TestAggregator_AfterARestart_ServerOnlyFactsOfASkippedRowSurvive(t *testing.T) {
 	t.Parallel()
-	first := newStampingSource(savedAt)
+	first := newStampingSource(time.Now().UTC())
 	first.pr.BaseSHA = "abc"
 	first.pr.RenovateRebaseRequested = true
 	first.pr.FailingOnlyForApproval = true
