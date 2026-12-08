@@ -1,0 +1,40 @@
+import type { AutoUpdate } from '#lib/auto-update.js';
+import type { Loose } from '#lib/data/api.js';
+import { goToSignIn } from '#lib/data/sign-in.js';
+import type { PullRequestItem } from '#lib/data/wire.js';
+
+export function imposeChoice(
+  au: AutoUpdate,
+  enabled: boolean | null,
+): AutoUpdate {
+  return enabled === null
+    ? { ...au, source: 'repo' }
+    : { ...au, enabled, source: 'pullRequest' };
+}
+
+export function postAutoUpdate(
+  item: PullRequestItem,
+  enabled: boolean | null,
+): Promise<boolean> {
+  return fetch('/api/v1/pull-requests/auto-update', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      forge: item.forge,
+      fullName: item.repo,
+      number: item.number,
+      enabled,
+    } satisfies Loose<'PullRequestAutoUpdateRequest', { forge: string }>),
+  })
+    .then((res) => {
+      if (res.status === 401) {
+        goToSignIn();
+        return false;
+      }
+      return res.status === 204;
+    })
+    .catch(() => false);
+}

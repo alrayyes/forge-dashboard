@@ -111,3 +111,25 @@ export function createRowCells(
     },
   };
 }
+export {
+  captureScrollAnchor,
+  dedupeRetryButtons,
+  lockedRenovate,
+  oneLineList,
+  rowKeyOf,
+  type ScrollAnchor,
+  unlessRetrySaid,
+} from './row-dom.js';
+export {
+  autoUpdateChip,
+  CI_LABELS,
+  CI_SLOT_GLYPHS,
+  conflictShown,
+  earlierWhyId,
+  holderNote,
+  liveUpdateBranch,
+  onePage,
+  relativeTime,
+  SEGMENTED_CI,
+  unconfirmedConflict,
+} from './row-values.js';
