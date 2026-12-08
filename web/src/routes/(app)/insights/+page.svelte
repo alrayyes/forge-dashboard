@@ -35,6 +35,7 @@
     type RateLimitBudget,
     rateLimitSeverity,
   } from "#lib/rate-limit.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // GitHub tracks REST and GraphQL as two independent budgets (#361). The
   // page draws one block for each, in this order, from the forge's list.
@@ -389,7 +390,7 @@
     if (state === "pending") return;
     untrack(() => {
       if (state === "failed") {
-        if (status === 401) window.location.href = "/login.html";
+        if (status === 401) goToSignIn();
         return;
       }
       if (!data) return;

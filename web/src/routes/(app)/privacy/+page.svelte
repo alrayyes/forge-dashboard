@@ -105,8 +105,9 @@
       </li>
       <li>
         The server fetches avatars from Gravatar and Libravatar when a forge
-        gives such an address. They receive the avatar hash in the address, and
-        the server's IP address and <span class="mono">User-Agent</span>.
+        gives such an address or redirects to one. They receive the avatar hash
+        in the address, and the server's IP address and
+        <span class="mono">User-Agent</span>.
       </li>
       <li>
         When GitHub can't be reached, the server reads GitHub's public status
