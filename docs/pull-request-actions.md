@@ -1242,13 +1242,13 @@ the button, so a row on a phone doesn't grow sideways.
 
 Dependabot only honours these commands from a user with push access, and
 it ignores GitHub App accounts whatever permissions the App holds.
-So when you've connected a GitHub App, the commands go out with your saved
-personal access token instead, and the comment shows up as you. The linked
-GitHub account doesn't stand in for it there. With no installation, reads and
-commands go out as the linked account and the buttons work. With an
-App and no saved token, both buttons are locked with that explanation
-and the background pass below skips Dependabot pull requests, rather than
-posting comments Dependabot would only refuse.
+So when you've connected a GitHub App, the commands go out as you: with your
+saved personal access token, or with your linked GitHub account when no token
+is saved. With no installation, reads and commands go out as the linked account
+and the buttons work. With an App, no saved token and no usable linked account,
+both buttons are locked with a reason that names both ways to unlock them, and
+the background pass below skips Dependabot pull requests, rather than posting
+comments Dependabot would only refuse.
 
 A repo with a behind pull request can also be brought up to date without a
 click at all, by enabling auto-update-branch for it in Settings. The Update branch
@@ -1298,9 +1298,10 @@ request. With only Auto-update on, nothing changes. A choice made on a single
 pull request still wins: a bot pull request switched off stays put. The
 setting is off by default. `POST /api/v1/repos/rebase-bots/enable` and
 `/disable` set it, and `rebaseBots` on each repo in `GET /api/v1/dashboard`
-reports it. With a GitHub App installation and no saved personal access
-token the switch is locked, for the same reason the Dependabot buttons
-are. The lock covers the whole switch, so Renovate pull requests wait too.
+reports it. With a GitHub App installation, no saved personal access token
+and no usable linked GitHub account, the switch is locked, for the same reason
+the Dependabot buttons are. The lock covers the whole switch, so Renovate pull
+requests wait too.
 
 Each pull request can also have its own say, whatever its repo does. Every
 pull request in `GET /api/v1/dashboard` carries its own state under
@@ -1505,7 +1506,12 @@ person to copy with Ctrl+C (Cmd+C on a Mac).
 
 A failed check's excerpt is drawn by the same log view as its full output:
 numbered lines, a copy button per line, formatted lines, the `Timestamps` and
-`Wrap lines` switches and `Expand`. Opening the full output swaps the text in
+`Wrap lines` switches. A failed or timed-out check with a job has `Open full
+log` as its main action, which reads the log and opens it in the wide dialog
+described below; any other log has `Expand` beside the switches instead. Every
+view of a log opens at its first error line, with a few lines above it, and says
+"First error on line N. M error lines." With no error line it opens at the end.
+Opening the full output swaps the text in
 that view, and the switches keep their setting. While the output is open and
 loaded, the `Copy output` button under the excerpt is hidden, since the view
 has one `Copy` button of its own (named "Copy output: {check}"). The `Failed
@@ -1549,17 +1555,17 @@ shows empty, and a copy that hangs still lets it go after two seconds. In
 forced colours the copied row gets an outline in the system highlight.
 
 Beside `Timestamps`, a `Wrap lines` switch (on by default) lets a long line keep
-its length: off, the one log area scrolls sideways. The `Expand` button in the
-same row opens the log in a wide modal dialog, up to 960px, titled with the
-check name. It shows the same log with both switches, `Copy log`, `Close` and
-`Open run on {forge}`. Escape, `Close` and the header's close button shut it and
-give focus back to `Expand`, and so does a click in the backdrop. A click in the
-margins around the log, or a text selection released there, does not. Tab
-stays inside it and the page behind is inert. The panel stays 420px wide with
-its scroll position, and the two switches are one setting for both, so a change
-in the dialog is still there in the panel. The log is the only scroll area in
-the dialog, except on a screen under 480px tall (a phone on its side, text at
-400%), where the dialog scrolls as one.
+its length: off, the one log area scrolls sideways. `Expand`, or `Open full
+log`, opens the log in a wide modal dialog, up to 960px, titled with the check
+name. It shows the same log with both switches, `Copy log`, `Close` and `Open
+run on {forge}`. Escape, `Close` and the header's close button shut it and give
+focus back to the button that opened it, and so does a click in the backdrop. A
+click in the margins around the log, or a text selection released there, does
+not. Tab stays inside it and the page behind is inert. The panel stays 420px
+wide with its scroll position, and the two switches are one setting for both, so
+a change in the dialog is still there in the panel. The log is the only scroll
+area in the dialog, except on a screen under 480px tall (a phone on its side,
+text at 400%), where the dialog scrolls as one.
 
 On GitHub, each failed Actions job also carries how long it ran, the step that
 failed and an excerpt: up to 20 lines of its log as plain text, with

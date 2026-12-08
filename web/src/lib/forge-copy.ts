@@ -69,7 +69,7 @@ export function pageDescription(view: PageView): string {
 export function appConnectionCopy(forge: string) {
   const n = name(forge);
   return {
-    dependabotNeedsToken: `Dependabot needs a personal access token when a ${n} App is connected.`,
+    dependabotNeedsToken: `Dependabot ignores commands from a ${n} App. Connect your ${n} account or save a personal access token.`,
   };
 }
 

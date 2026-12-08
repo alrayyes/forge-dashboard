@@ -9,6 +9,8 @@ import {
   copyLog,
   copyPending,
   copyStatus,
+  errorSummary,
+  groupJsonBlocks,
   type LogResult,
   lineCopyText,
   loadRunLog,
@@ -793,5 +795,28 @@ describe('rovingLine', () => {
     expect(rovingLine(3, 'a', 10)).toBeNull();
     expect(rovingLine(3, 'Enter', 10)).toBeNull();
     expect(rovingLine(0, 'ArrowDown', 0)).toBeNull();
+  });
+});
+
+// A failed log opens at its first error and says where that is (#6160).
+describe('errorSummary', () => {
+  test('names the first error line and counts the error lines', () => {
+    const lines = parseLogLines('a\nb\nerror: one\nc\nerror: two');
+    expect(errorSummary(lines)).toBe('First error on line 3. 2 error lines.');
+  });
+
+  test('says line, not lines, for one', () => {
+    expect(errorSummary(parseLogLines('error: one'))).toBe(
+      'First error on line 1. 1 error line.',
+    );
+  });
+
+  test('uses the number the view shows after JSON is gathered', () => {
+    const lines = groupJsonBlocks(parseLogLines('{\n}\nerror: one'));
+    expect(errorSummary(lines)).toBe('First error on line 3. 1 error line.');
+  });
+
+  test('says nothing without an error line', () => {
+    expect(errorSummary(parseLogLines('a\nwarning: b'))).toBeNull();
   });
 });

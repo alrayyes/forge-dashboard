@@ -177,7 +177,7 @@ const cleanEnv = (): Record<string, string | undefined> =>
   );
 
 type Repo = Record<string, string>;
-const lines = (image: string, count = 5) =>
+const lines = (image: string, count = 6) =>
   Array.from({ length: count }, () => line(image));
 const defaults = (): Repo => ({
   'package.json': JSON.stringify({
@@ -254,7 +254,7 @@ describe('the rewrite step', () => {
     expect(r.status).toBe(0);
   });
 
-  test('moves all six image lines and reports the version', () => {
+  test('moves all seven image lines and reports the version', () => {
     const r = runRewrite(defaults());
     expect(r.status).toBe(0);
     expect(r.ci).toBe(ciWith(lines(NEW)));
@@ -266,7 +266,7 @@ describe('the rewrite step', () => {
     const files = defaults();
     files['.github/workflows/ci.yml'] = ciWith([
       line(OLD, ' # keep me'),
-      ...lines(OLD, 4),
+      ...lines(OLD, 5),
     ]);
     const r = runRewrite(files);
     expect(r.status).toBe(0);
@@ -285,7 +285,7 @@ describe('the rewrite step', () => {
 
   test('fails on an extra image line', () => {
     const files = defaults();
-    files['.github/workflows/ci.yml'] = ciWith(lines(OLD, 6));
+    files['.github/workflows/ci.yml'] = ciWith(lines(OLD, 7));
     const r = runRewrite(files);
     expect(r.status).not.toBe(0);
     expect(r.changed).toBe('');
@@ -300,7 +300,7 @@ describe('the rewrite step', () => {
   test('fails on an image line the sed would skip', () => {
     const files = defaults();
     files['.github/workflows/ci.yml'] = ciWith([
-      ...lines(OLD, 4),
+      ...lines(OLD, 5),
       `      image: "${OLD}"\n`,
     ]);
     const r = runRewrite(files);
