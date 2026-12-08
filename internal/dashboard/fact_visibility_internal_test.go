@@ -34,10 +34,10 @@ func readVisibility(seq uint64, v Visibility) fullRead {
 	})
 }
 
-// visibilityOf is what the board's row of repo says.
-func visibilityOf(b board, repo string) Visibility {
+// visibilityOf is what the board's row of o/a says.
+func visibilityOf(b board) Visibility {
 	for _, r := range b.snap.Repos {
-		if r.Forge == ForgeGitHub && r.FullName == repo {
+		if r.Forge == ForgeGitHub && r.FullName == "o/a" {
 			return r.Visibility
 		}
 	}
@@ -63,8 +63,8 @@ func TestApply_AProvenPrivatizationChangesTheRepositoryRowInPlace(t *testing.T) 
 	got, eff := apply(before, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8, trusted: true}, applyNow)
 
 	assert.True(t, eff.wrote)
-	assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"))
-	assert.Equal(t, VisibilityPublic, visibilityOf(before, "o/a"), "the board it came from is left as it was")
+	assert.Equal(t, VisibilityPrivate, visibilityOf(got))
+	assert.Equal(t, VisibilityPublic, visibilityOf(before), "the board it came from is left as it was")
 	assert.Empty(t, before.statedVisibility, "and so is what it holds against reads")
 	require.Len(t, got.pending, 1, "it is still compared with the next read")
 }
@@ -73,7 +73,7 @@ func TestApply_AnUnprovenVisibilityIsShownNowhere(t *testing.T) {
 	got, eff := apply(shownBoard(VisibilityPublic), factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8}, applyNow)
 
 	assert.False(t, eff.wrote)
-	assert.Equal(t, VisibilityPublic, visibilityOf(got, "o/a"))
+	assert.Equal(t, VisibilityPublic, visibilityOf(got))
 	assert.Empty(t, got.statedVisibility)
 }
 
@@ -88,7 +88,7 @@ func TestApply_ADeliveryNeverTurnsARepositoryPublic(t *testing.T) {
 		"with no time that can be read": {seen(VisibilityPublic, 0)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			assert.NotEqual(t, VisibilityPublic, visibilityOf(shownBoard(VisibilityPrivate, fs...), "o/a"))
+			assert.NotEqual(t, VisibilityPublic, visibilityOf(shownBoard(VisibilityPrivate, fs...)))
 		})
 	}
 }
@@ -99,10 +99,10 @@ func TestApply_AnUnorderablePairLeavesARepositoryNotPublic(t *testing.T) {
 	for name, order := range map[string][]Fact{"private first": {private, public}, "public first": {public, private}} {
 		t.Run(name, func(t *testing.T) {
 			b := shownBoard(VisibilityPublic, order...)
-			assert.Equal(t, VisibilityPrivate, visibilityOf(b, "o/a"))
+			assert.Equal(t, VisibilityPrivate, visibilityOf(b))
 
 			got, _ := apply(b, readVisibility(5, VisibilityPublic), applyNow)
-			assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"), "against a read begun before it too")
+			assert.Equal(t, VisibilityPrivate, visibilityOf(got), "against a read begun before it too")
 		})
 	}
 }
@@ -115,7 +115,7 @@ func TestApply_ThePrivateHalfOfAPairIsShownAfterThePublicHalfWasCompared(t *test
 	got, eff := apply(b, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 7, trusted: true}, applyNow)
 
 	assert.True(t, eff.wrote)
-	assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"))
+	assert.Equal(t, VisibilityPrivate, visibilityOf(got))
 	assert.Empty(t, got.pending, "it can't be put in order, so it isn't compared")
 }
 
@@ -151,7 +151,7 @@ func TestApply_AReadBegunBeforeAShownPrivatizationDoesNotUndoIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got, _ := apply(shownBoard(VisibilityPublic, seen(VisibilityPrivate, thenUnix)), read, applyNow)
 
-			assert.Equal(t, VisibilityPrivate, visibilityOf(got, "o/a"))
+			assert.Equal(t, VisibilityPrivate, visibilityOf(got))
 		})
 	}
 }
@@ -159,7 +159,7 @@ func TestApply_AReadBegunBeforeAShownPrivatizationDoesNotUndoIt(t *testing.T) {
 func TestApply_AReadBegunAfterAPrivatizationIsBelieved(t *testing.T) {
 	b, _ := apply(shownBoard(VisibilityPublic, seen(VisibilityPrivate, thenUnix)), readVisibility(6, VisibilityPublic), applyNow)
 
-	assert.Equal(t, VisibilityPublic, visibilityOf(b, "o/a"))
+	assert.Equal(t, VisibilityPublic, visibilityOf(b))
 	assert.Empty(t, b.statedVisibility)
 }
 
@@ -169,7 +169,7 @@ func TestApply_ALaterPublicizationIsNotHeldPrivate(t *testing.T) {
 
 	got, _ := apply(b, readVisibility(5, VisibilityPublic), applyNow)
 
-	assert.Equal(t, VisibilityPublic, visibilityOf(got, "o/a"))
+	assert.Equal(t, VisibilityPublic, visibilityOf(got))
 }
 
 // A read that could not reach the forge answers nothing, so the statement still
@@ -198,7 +198,7 @@ func TestAggregator_AVisibilityIsShownOnlyOnceProven(t *testing.T) {
 
 			agg.Delivered(RepoChange{Forge: ForgeGitHub, Repo: "o/a", Facts: []Fact{seen(VisibilityPrivate, thenUnix)}})
 
-			assert.Equal(t, tc.want, visibilityOf(agg.board, "o/a"))
+			assert.Equal(t, tc.want, visibilityOf(agg.board))
 		})
 	}
 }
