@@ -9,7 +9,7 @@ advisory-chip-fit.spec.ts,10.953,2,2,A,,0.0
 advisory-detail-scroll-share.spec.ts,6.288,1,1,A,,0.0
 allowed-actions.spec.ts,5.557,15,0,C,web/src/lib/allowed-actions.test.ts,5.6
 ambiguous-action-outcome.spec.ts,8.997,7,4,A,,3.9
-armed-behind-status.spec.ts,7.395,4,1,C,,5.5
+armed-behind-status.spec.ts,7.395,8,2,C,,5.5
 armed-row-large-text.spec.ts,6.248,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,16.074,13,10,A,,3.7
 armed-wait-reason.spec.ts,5.652,4,1,C,,4.2

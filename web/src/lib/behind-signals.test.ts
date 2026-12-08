@@ -11,8 +11,10 @@ const behindRow = {
   outOfDate: true,
   onRow: true,
   conflictShown: false,
-  liveUpdateBranch: false,
+  settled: false,
+  rowDrawsUpdateBranch: false,
   rebaseRequested: false,
+  queued: false,
   blockSaysBehind: false,
 };
 
@@ -58,9 +60,22 @@ describe('showsBehindPill', () => {
     expect(showsBehindPill({ ...behindRow, outOfDate: false })).toBe(false);
   });
 
-  test('a confirmed conflict or a live Update branch still drops it', () => {
+  test('a fix queued for the reset drops it from the row', () => {
+    const queued = { ...behindRow, queued: true };
+    expect(showsBehindPill(queued)).toBe(false);
+    expect(showsBehindPill({ ...queued, onRow: false })).toBe(true);
+  });
+
+  test('a merged or closed row drops it, its pop-up does not', () => {
+    expect(showsBehindPill({ ...behindRow, settled: true })).toBe(false);
+    expect(showsBehindPill({ ...behindRow, settled: true, onRow: false })).toBe(
+      true,
+    );
+  });
+
+  test('a confirmed conflict or an Update branch on the row still drops it', () => {
     expect(showsBehindPill({ ...behindRow, conflictShown: true })).toBe(false);
-    expect(showsBehindPill({ ...behindRow, liveUpdateBranch: true })).toBe(
+    expect(showsBehindPill({ ...behindRow, rowDrawsUpdateBranch: true })).toBe(
       false,
     );
   });

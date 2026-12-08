@@ -541,27 +541,37 @@ its tooltip.
     }
   }
 
-  /* A pill that carries its pull request's pipeline: the number, then the same
-     badge the pull request's row draws, shrunk to sit inside the pill, as wide
-     as its words, with no count (the link's own name says the state). */
+  /* A pill that carries its pull request's pipeline: the number, then the state
+     as the pill's right segment, behind a divider and flush with its edge, never
+     a capsule of its own (#6400). It is as wide as its words, with no count (the
+     link's own name says the state). */
   :global(.linked-pr.with-ci) {
     display: inline-flex;
     align-items: center;
     gap: 4px;
   }
   :global(.linked-pr .ci-pill) {
+    align-self: stretch;
+    align-items: stretch;
+    /* Over the outer pill's padding, and to its right end on a second line. */
+    margin: calc(-1 * var(--pill-pad-block, 1px))
+      calc(-1 * var(--pill-pad-inline, 7px))
+      calc(-1 * var(--pill-pad-block, 1px)) auto;
     min-height: 0;
     font-size: 0.65625rem;
     line-height: 1.4;
   }
-  :global(.linked-pr .ci-track) {
+  /* Three classes, to outrank the state colours' own track rules. */
+  :global(.linked-pr .ci-pill .ci-track) {
     width: auto;
     height: auto;
-    border-color: transparent;
+    border-width: 0 0 0 1px;
+    border-color: var(--border);
+    border-radius: 0;
     background: transparent;
   }
   :global(.linked-pr .ci-label) {
-    padding: 0 4px;
+    padding: 2px 7px 2px 5px;
   }
   :global(.linked-pr .ci-count),
   :global(.linked-pr .ci-recheck) {
