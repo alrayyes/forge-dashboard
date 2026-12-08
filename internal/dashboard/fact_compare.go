@@ -349,8 +349,8 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 
 // comparedOnly says whether a delivery's fact of kind is always reported, to be
 // set against later reads, whether or not it is trusted. Most such kinds are
-// shown nowhere; a proven privatization also changes its repository's row. A
-// kind joins once its deliveries are translated.
+// shown nowhere; a proven title or privatization also changes its row. A kind
+// joins once its deliveries are translated.
 func comparedOnly(kind FactKind) bool {
 	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactReleaseRemoved || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility ||
 		kind == FactPullRequestLabels || kind == FactIssueLabels || kind == FactPullRequestTitle || kind == FactIssueTitle
