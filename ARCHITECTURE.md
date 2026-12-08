@@ -837,6 +837,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   branch update (`createAutoUpdate`): the checkbox in the dialog and the write
   behind it, where the last click wins, and the accepted choice drawn over
   reads that predate it. The page passes its lists and what redraws them.
+  `web/src/lib/features/actions/auto-merge-choice.ts` does the same for an
+  accepted Enable or Cancel auto-merge (`createAutoMergeChoice`), so the row and
+  the dialog don't wait for the forced re-read.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

@@ -401,7 +401,9 @@
   import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
     createConfirmStep,
+    createAutoMergeChoice,
     createAutoUpdate,
+    postPullAction,
     actionRef,
     detailsContext,
     lockOf,
@@ -3722,29 +3724,8 @@
         retry: () => doEnableAutoMerge(item, buttonEl("row-action")),
       });
 
-      fetch("/api/v1/pull-requests/auto-merge", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 204) return null;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => {
+      postPullAction("/api/v1/pull-requests/auto-merge", item)
+        .then((answer) => {
           delete autoMergeState[key];
           feedback.update(fkey, {
             phase: "done",
@@ -3752,6 +3733,7 @@
             toast: true,
             announce: "Auto-merge enabled.",
           });
+          autoMergeChoice.accept(item, true, answer);
           // Same immediate-refresh pattern doMerge/doUpdateBranch already
           // use, so the row's Auto-merge pill (autoMergePill) reflects
           // the new state without waiting out the rest of the background
@@ -3877,29 +3859,8 @@
       // keeps the pressed button focused has to be the last one (#3279).
       keepFocusAcross(renderPRBoard);
 
-      fetch("/api/v1/pull-requests/auto-merge/cancel", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 204) return null;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => {
+      postPullAction("/api/v1/pull-requests/auto-merge/cancel", item)
+        .then((answer) => {
           delete cancelAutoMergeState[key];
           feedback.update(fkey, {
             phase: "done",
@@ -3907,6 +3868,7 @@
             toast: true,
             announce: cancelled,
           });
+          autoMergeChoice.accept(item, false, answer);
           // The forge already took the action. A refresh that fails is not a
           // failed action: the next poll brings the board up to date.
           return refreshBoard(true);
@@ -4972,14 +4934,21 @@
       lists: () => [dashboard.pulls, ...prRows.copies()],
       refresh: () => refreshBoard(),
       drawDialog: () => refreshDialogChrome(),
-      redraw: () => {
-        lastChromeSig = "";
-        renderPRBoard();
-        refreshDialogChrome();
-      },
+      redraw: () => redrawAccepted(),
       announce: (message) => feedback.announce(message),
       isSettled: (item) => isSettled(item),
       scope: () => idScope,
+    });
+
+    function redrawAccepted() {
+      lastChromeSig = "";
+      keepFocusAcross(renderPRBoard);
+      refreshDialogChrome();
+    }
+    const autoMergeChoice = createAutoMergeChoice({
+      generatedAt: () => dashboard.generatedAt,
+      lists: () => [dashboard.pulls, ...prRows.copies()],
+      redraw: redrawAccepted,
     });
 
     // A rate-limited or unreachable forge draws no controls on its rows (one
@@ -7910,7 +7879,10 @@
       },
       overlay(pulls, data, startedSeq) {
         syncQueuedActions(data.queuedActions ?? []);
-        return autoUpdate.withChoices(pulls, startedSeq);
+        return autoMergeChoice.withChoices(
+          autoUpdate.withChoices(pulls, startedSeq),
+          data.generatedAt,
+        );
       },
       counted(pulls) {
         Filters.offerDrafts(showDraftsButton, pulls, dashboard.hiddenDrafts);
