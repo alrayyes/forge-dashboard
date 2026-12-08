@@ -1595,6 +1595,8 @@ type apiError struct {
 	fault dashboard.Fault
 	// unreadable marks a success reply that could not be read.
 	unreadable bool
+	// askedToWait marks a 5xx that carried Retry-After.
+	askedToWait bool
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -1693,13 +1695,26 @@ func graphqlErrorKind(extensionType string) dashboard.ForgeErrorKind {
 	}
 }
 
+// rateLimitHeaders is the part of a refused response's headers that can say it
+// was rate limited. Retry-After is also valid on a server error (RFC 9110
+// 10.2.3), where it says nothing about this account's budget (#6352).
+func rateLimitHeaders(resp *http.Response) http.Header {
+	if resp.StatusCode < http.StatusInternalServerError {
+		return resp.Header
+	}
+	h := resp.Header.Clone()
+	h.Del("Retry-After")
+
+	return h
+}
+
 // apiErrorDetail turns a failed response into the reason a person reading
 // the dashboard's forge-health error actually needs — and the rate-limit
 // budget the response reported, if any.
 func apiErrorDetail(resp *http.Response) (string, *dashboard.RateLimit) {
 	rl := rateLimitFromHeaders(resp.Header)
 
-	if msg, ok := rateLimitShortMessage(resp.Header, ""); ok {
+	if msg, ok := rateLimitShortMessage(rateLimitHeaders(resp), ""); ok {
 		return msg, rl
 	}
 
@@ -2925,13 +2940,15 @@ func (e graphqlErrorEntry) throttled(header http.Header) bool {
 func (c *Client) graphqlStatusError(ctx context.Context, resp *http.Response) error {
 	msg, rl := apiErrorDetail(resp)
 	kind := dashboard.ForgeErrorRateLimited
-	if _, ok := rateLimitShortMessage(resp.Header, msg); !ok {
+	if _, ok := rateLimitShortMessage(rateLimitHeaders(resp), msg); !ok {
 		kind = forgeErrorKindFromStatus(resp.StatusCode)
 	}
 	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, string(kind), rl)
 	status, requestID := forgeFailure(resp)
 
-	return &apiError{msg: "github: POST /graphql: " + msg, rateLimit: rl, kind: kind, status: status, requestID: requestID}
+	askedToWait := status != 0 && resp.Header.Get("Retry-After") != ""
+
+	return &apiError{msg: "github: POST /graphql: " + msg, rateLimit: rl, kind: kind, status: status, requestID: requestID, askedToWait: askedToWait}
 }
 
 // graphqlQueryError records and returns the failure for a GraphQL call whose
