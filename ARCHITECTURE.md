@@ -933,7 +933,8 @@ can't fire a tracking pixel when the dialog opens.
   refuses a host that isn't its own. An avatar alone may also come from
   Gravatar or Libravatar (`gravatar.com`, `secure.gravatar.com`,
   `seccdn.libravatar.org`, `cdn.libravatar.org`), fetched through a separate
-  HTTPS-only proxy with no token and no private addresses. An avatar on any
+  HTTPS-only proxy with no token and no private addresses. The forge's proxy
+  hands that one a redirect to those hosts, for an avatar only. An avatar on any
   other third-party host shows the initial instead.
 - The page holds none of these rules. `web/src/lib/image-source.ts` turns any
   absolute web address into a request and names the item; the server decides

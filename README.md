@@ -125,10 +125,10 @@ request, and there is no setting to turn it off.
 
 The second is avatars. When a forge gives an avatar address on Gravatar
 (`gravatar.com`, `secure.gravatar.com`) or Libravatar (`seccdn.libravatar.org`,
-`cdn.libravatar.org`), the server fetches that image. Those services receive the
-avatar hash in the address, the server's IP address and the `User-Agent` of the
-request, and no token. Your browser still only talks to the dashboard, and there
-is no setting to turn this off.
+`cdn.libravatar.org`), or one that redirects there, the server fetches that
+image. Those services receive the avatar hash in the address, the server's IP
+address and the `User-Agent` of the request, and no token. Your browser still
+only talks to the dashboard, and there is no setting to turn this off.
 
 The third is opt-in. Forgejo has no dependency alerts, so the dashboard can
 match a repo's lock files against the public [OSV](https://osv.dev) database
