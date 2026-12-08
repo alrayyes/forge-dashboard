@@ -12,7 +12,7 @@
   import { quietRestart, splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
-  import { ciPillModel } from "#lib/ui/ci-pill-model.js";
+  import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import { createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import { forgeLockReason } from "#lib/forge-lock.js";
@@ -1266,6 +1266,7 @@
                     counts: pill.counts,
                     reportsQueued: b.reportsQueued,
                     segmented: SEGMENTED_STATUSES.has(pill.status),
+                    rechecking: isRechecking(b),
                   })}
                   <!-- The pull request pages' own pill: a native button that
                        opens the pipeline panel, the visible word leading the
