@@ -260,11 +260,7 @@
     settledBadge,
     showSettled,
   } from "#lib/action-error.js";
-  import {
-    CONFIRM_TIMEOUT_MS,
-    createConfirmArm,
-    type DisarmReason,
-  } from "#lib/confirm-arm.js";
+  import { CONFIRM_TIMEOUT_MS } from "#lib/confirm-arm.js";
   import { type FailureDetails, createFeedbackStore } from "#lib/feedback.js";
   import { copyButton } from "#lib/copy-details.js";
   import { mountFeedbackUI } from "#lib/feedback-ui.js";
@@ -369,7 +365,6 @@
   } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
-  import { watchConfirmPause } from "#lib/confirm-pause.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
@@ -404,6 +399,7 @@
     modalDialogOpen,
   } from "#lib/ui/dom.js";
   import {
+    createConfirmStep,
     postAutoUpdate,
     imposeChoice,
     actionRef,
@@ -413,7 +409,6 @@
     readOnlyBecauseRateLimited,
     AUTO_MERGE_RETRYABLE,
     type ConfirmKind,
-    splitArmKey,
     botLineInfo,
     queuedBotLabel,
     type SyncedRequest,
@@ -4021,155 +4016,20 @@
     // independent action.
     const closeState: Record<string, ActionState> = {};
 
-    // ---- the armed confirm step (#764) ----
-    // Merge's and Close's second click. One is armed at a time; it ends on
-    // Cancel, a click anywhere else, Escape, or 8 seconds alone. The state
-    // lives in confirmArm and mergeState/closeState, not in the row's DOM,
-    // so a row drawn again comes back still armed.
-    // Dependabot's Recreate is armed the same way: it discards edits made to
-    // the pull request, so it never fires on one click.
+    // ---- the armed confirm step (#764), in features/actions ----
     const recreateState: Record<string, ActionState> = {};
-    const confirmStates: Record<ConfirmKind, Record<string, ActionState>> = {
-      merge: mergeState,
-      close: closeState,
-      recreate: recreateState,
-    };
-    function onConfirmDisarmed(armKey: string, reason: DisarmReason) {
-      const [kind, key] = splitArmKey(armKey);
-      if (
-        reason !== "confirmed" &&
-        confirmStates[kind][key]?.phase === "confirming"
-      )
-        delete confirmStates[kind][key];
-      // The caller renders for these: it is mid-click, -menu-close or -render.
-      if (
-        reason === "replaced" ||
-        reason === "dropped" ||
-        reason === "confirmed"
-      )
-        return;
-      // Rendering also lets a snapshot the armed row was holding back land.
-      renderPRBoard();
-      if (reason === "timeout" && kind === "merge")
-        feedback.announce("Merge confirmation cancelled");
-      if (reason === "cancel" || reason === "escape")
-        document
-          .getElementById(`${activeScope()}${kind}-arm-${domSafeId(key)}`)
-          ?.focus();
-    }
-    const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
-
-    function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
-      const key = prKey(item);
-      confirmStates[kind][key] = { phase: "confirming" };
-      confirmArm.arm(`${kind}:${key}`);
-      feedback.announce(
-        `Confirm ${kind} of #${item.number}? Press Confirm or Cancel.`,
-      );
-    }
-
-    // The second click of a double-click on the original button lands on
-    // whichever of the two now sits there, and a held or repeated Enter
-    // lands on Confirm: neither is a decision, for either button.
-    function tooSoonClick(armKey: string, e: MouseEvent): boolean {
-      return confirmArm.guardActive(armKey) && e.detail !== 1;
-    }
-
-    function cancelConfirm(
-      kind: ConfirmKind,
-      item: PullRequestItem,
-      e: MouseEvent,
-    ) {
-      if (tooSoonClick(`${kind}:${prKey(item)}`, e)) return;
-      if (!confirmArm.disarm("cancel", `${kind}:${prKey(item)}`)) {
-        delete confirmStates[kind][prKey(item)];
-        renderPRBoard();
-      }
-    }
-
-    // Cancel, Confirm and the countdown line, for either action.
-    function confirmGroup(
-      kind: ConfirmKind,
-      item: PullRequestItem,
-      wrap: HTMLElement,
-      confirmButton: HTMLButtonElement,
-      onConfirm: () => void,
-    ) {
-      const key = prKey(item);
-      const armKey = `${kind}:${key}`;
-      wrap.classList.add("confirm-group");
-      wrap.dataset.armKey = armKey;
-      wrap.setAttribute("role", "group");
-      wrap.setAttribute("aria-label", `Confirm ${kind} of #${item.number}`);
-
-      confirmButton.addEventListener("click", (e) => {
-        if (tooSoonClick(armKey, e)) return;
-        // Pending is aria-disabled, which a press still reaches (#3279).
-        // Pending is aria-disabled, which a press still reaches (#3279).
-        if (isPending(confirmButton)) return;
-        confirmArm.disarm("confirmed", armKey);
-        onConfirm();
-      });
-      wrap.appendChild(confirmButton);
-
-      const cancelButton = buttonEl("row-action cancel", "Cancel");
-      cancelButton.type = "button";
-      cancelButton.addEventListener("click", (e) => {
-        cancelConfirm(kind, item, e);
-      });
-      wrap.appendChild(cancelButton);
-
-      // How to back out without finding Cancel (#767). Plain text, not
-      // live: the arming announcement stays the only message spoken.
-      wrap.appendChild(
-        el("span", "confirm-hint", "Esc or click away to cancel"),
-      );
-
-      // Decoration for sighted users; the announcement carries the rest.
-      // Started part-way through when the row was rebuilt mid-countdown.
-      const line = el("span", "confirm-countdown");
-      line.setAttribute("aria-hidden", "true");
-      line.style.animationDuration = `${CONFIRM_TIMEOUT_MS}ms`;
-      line.style.animationDelay = `-${confirmArm.elapsedMs()}ms`;
-      wrap.appendChild(line);
-    }
-
-    // The armed step can be on the page twice, on the row and in the open
-    // dialog's footer. The countdown follows the one the user can reach.
-    function armedGroups(): Element[] {
-      const armKey = confirmArm.armedKey();
-      if (!armKey) return [];
-
-      return Array.from(document.querySelectorAll(".confirm-group")).filter(
-        (group) => (group as HTMLElement).dataset.armKey === armKey,
-      );
-    }
-    function armedGroup(): Element | null {
-      const groups = armedGroups();
-
-      return groups.find((g) => g.closest("dialog[open]")) ?? groups[0] ?? null;
-    }
-    const inArmedGroup = (target: EventTarget | null) =>
-      target instanceof Node && armedGroups().some((g) => g.contains(target));
-
-    // The countdown waits while the pointer is over the group or keyboard
-    // focus is in it (confirm-pause.ts).
-    const confirmPause = watchConfirmPause(document, {
-      inArmedGroup,
-      armedGroup,
-      pause: () => confirmArm.pause(),
-      resume: () => confirmArm.resume(),
-    });
-
-    dismissHandlers.dismissArmedConfirm(document, {
-      armedKey: () => confirmArm.armedKey(),
-      guardActive: (key) => confirmArm.guardActive(key),
-      disarm: (reason, key) => confirmArm.disarm(reason, key),
-      inArmedGroup,
-      modalDialogOpen,
-      defer: (fn) => {
-        setTimeout(fn, 0);
-      },
+    const {
+      confirmArm,
+      armConfirm,
+      tooSoonClick,
+      cancelConfirm,
+      confirmGroup,
+      dropWithItsRow,
+    } = createConfirmStep({
+      states: { merge: mergeState, close: closeState, recreate: recreateState },
+      render: () => renderPRBoard(),
+      announce: (message) => feedback.announce(message),
+      scope: () => activeScope(),
     });
 
     // A row's controls are built anew on every render, so the group is
@@ -4188,21 +4048,7 @@
         placeAllNotes();
       }).observe(prRowsEl);
     }
-    if (prRowsEl)
-      new MutationObserver(() => {
-        const armKey = confirmArm.armedKey();
-        if (!armKey) return;
-        const [, key] = splitArmKey(armKey);
-        const present = Array.from(
-          prRowsEl.querySelectorAll<HTMLElement>(".row[data-pr-key]"),
-        ).some((row) => row.dataset.prKey === key);
-        if (!present) {
-          confirmArm.disarm("dropped", armKey);
-          renderPRBoard();
-          return;
-        }
-        confirmPause.read();
-      }).observe(prRowsEl, { childList: true, subtree: true });
+    if (prRowsEl) dropWithItsRow(prRowsEl);
 
     function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
       const key = prKey(item);
