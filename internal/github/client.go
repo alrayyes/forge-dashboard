@@ -700,9 +700,10 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // built from (#5249): the main branch's commit, how far behind a pull request
 // is, the latest release, the repository itself, Dependabot alerts and branch
 // rules. workflow_run is there for a run held for approval, which has no check
-// run to report it.
+// run to report it. milestone reports a rename, a new due date or a close,
+// which no issue delivery does.
 var githubWebhookEvents = []string{
-	"pull_request", "issues", "issue_comment",
+	"pull_request", "issues", "issue_comment", "milestone",
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
@@ -3463,7 +3464,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// mid-poll needs an updatedAt at or after the *next* poll's own
 	// since, or it's silently missed forever — using the end time
 	// instead would leave exactly that gap.
-	pollStartedAt := time.Now().UTC()
+	pollStartedAt, readsBefore := time.Now().UTC(), c.issueState.readsSoFar()
 
 	// With a webhook path the refresh probes first (one cheap query), so it
 	// has each repo's stamp from before the fetch and can skip the unchanged.
@@ -3512,8 +3513,8 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// could not be read in full must look unread, so the next poll fetches it
 	// again instead of skipping it as unchanged.
 	fetched, incompletePulls := c.completePullRequests(ctx, fetched, issuesByRepo)
-	c.issueState.commit(pollStartedAt, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
-	c.recordStamps(plan, keysOf(issuesByRepo))
+	overlapped := c.issueState.commit(pollStartedAt, readsBefore, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
+	c.recordStamps(plan, keysOf(issuesByRepo), overlapped)
 
 	result := dashboard.Result{Health: dashboard.ForgeHealth{
 		Forge:            dashboard.ForgeGitHub,
@@ -4494,6 +4495,7 @@ var errCursorStuck = errors.New("github: graphql: issues did not advance")
 // counterpart to Fetch's account-wide GraphQL query, for a webhook
 // delivery that already knows exactly which repo changed.
 func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	startedAt := time.Now().UTC()
 	var resp repoQueryResponse
 	if err := c.graphqlDo(ctx, repoQuery, map[string]any{"owner": owner, "name": name}, &resp); err != nil {
 		return nil, nil, err
@@ -4532,6 +4534,11 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 			return nil, nil, fmt.Errorf("%w: %s past cursor %q", errCursorStuck, fullName, page.EndCursor)
 		}
 		page = next.Repository.Issues.PageInfo
+	}
+	if c.issueState.refreshed(startedAt, fullName, issues) {
+		// The board drops a read a later poll overtook, so the next poll has
+		// to fetch this repository although the probe saw nothing move.
+		c.stamps.forget(fullName)
 	}
 
 	return prs, issues, nil
