@@ -366,8 +366,11 @@ behind its base and has something left to merge, on the overview and the Bots
 page alike, except on a
 row that already says it another way: a live Update branch button the row
 draws, a confirmed conflict's warning, the "Behind the base branch" block, or a
-requested bot rebase or Update branch (the waiting chip says the fix is under
-way). An armed row draws no Update branch button, so it keeps the chip. The pop-up
+requested bot rebase or Update branch, including an Update branch queued for the
+rate-limit reset (the waiting chip says the fix is under way). An armed row
+draws no Update branch button, so it keeps the chip, including where its
+"Auto-merge on" chip swaps to Update branch on hover or focus. A stacked pull
+request follows the same rules. The pop-up
 drops the chip whenever it draws that block, and beside a confirmed
 conflict, where the pill and the status block already say it. An Update
 branch locked by that conflict is described by the block rather than printing

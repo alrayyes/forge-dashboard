@@ -4,6 +4,7 @@ import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import fixture from './generated/behind-status.json';
+import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
 
 // #3428: an armed pull request that is behind says whether being behind is
@@ -27,7 +28,11 @@ function armedBehind(overrides: MockPR = {}): MockPR {
 const strictMessage = fixture.pullRequests.strict.autoMerge.message;
 const cancelledMessage = fixture.pullRequests.notStrict.autoMerge.message;
 
-async function open(page: Page, pr: MockPR) {
+async function open(
+  page: Page,
+  pr: MockPR,
+  health = forgeHealth(pr.forge as Forge),
+) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
@@ -38,7 +43,7 @@ async function open(page: Page, pr: MockPR) {
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth(pr.forge as Forge)],
+          forges: [health],
           pullRequests: [pr],
           issues: [],
           openIssueCount: 0,
@@ -205,4 +210,71 @@ test('an armed, behind row with running checks says Out of date on a phone, a ta
       .analyze();
     expect(results.violations, where).toEqual([]);
   }
+});
+
+// The rate limit takes the button away, and the queued wait chip already says
+// the fix is under way.
+test('a behind row with Update branch queued for the reset adds no Out of date chip (#6339)', async ({
+  page,
+}) => {
+  const reset = new Date(Date.now() + 20 * 60_000).toISOString();
+  const pr = armedRunning();
+  await open(
+    page,
+    {
+      ...pr,
+      autoMergeEnabled: false,
+      autoMerge: undefined,
+      allowedActions: [{ action: 'close' }, { action: 'update_branch' }],
+      queued: {
+        id: 'q1',
+        action: 'update_branch',
+        forge: pr.forge,
+        fullName: pr.repo,
+        number: pr.number,
+        status: 'queued',
+        runAt: reset,
+        createdAt: new Date().toISOString(),
+      },
+    },
+    forgeHealth(pr.forge as Forge, {
+      restBudget: rateLimit(5000, 0, reset),
+      graphqlBudget: rateLimit(5000, 0, reset),
+    }),
+  );
+
+  await expect(row(page).locator('.wait-chip')).toBeVisible();
+  await expect(row(page).getByText('Out of date', { exact: true })).toHaveCount(
+    0,
+  );
+});
+
+// A stacked child is behind like any other: the server lists Update branch for
+// it, so its row says so by that button, or by the chip once it is armed.
+test('a behind stacked child says so, by the button or by the chip (#6339)', async ({
+  page,
+}) => {
+  const stacked = {
+    stackedOn: { number: 1, url: 'https://example.com/pull/1' },
+    status: {
+      code: 'stacked',
+      message: 'Stacked on #1. Merge that one first.',
+    },
+  };
+  const outOfDate = row(page).getByText('Out of date', { exact: true });
+
+  await open(page, {
+    ...armedRunning(),
+    ...stacked,
+    autoMergeEnabled: false,
+    autoMerge: undefined,
+    allowedActions: [{ action: 'close' }, { action: 'update_branch' }],
+  });
+  await expect(
+    row(page).getByRole('button', { name: 'Update branch' }),
+  ).toBeVisible();
+  await expect(outOfDate).toHaveCount(0);
+
+  await open(page, { ...armedRunning(), ...stacked });
+  await expect(outOfDate).toBeVisible();
 });

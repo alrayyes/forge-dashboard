@@ -1165,8 +1165,7 @@
       return `${idScope}conflict-reason-${domSafeId(prKey(item))}`;
     }
 
-    // The Out of date chip, for every behind row with something left to merge.
-    // When a row or the pop-up leaves it out is showsBehindPill's rule.
+    // The Out of date chip. showsBehindPill says when it is left out.
     function behindPill(
       item: PullRequestItem,
       onRow = false,
@@ -1183,6 +1182,7 @@
             !findAction(item, "cancel_auto_merge") &&
             rowUpdateBranchOffer(item) !== null,
           rebaseRequested: fixRequested(item),
+          queued: item.queued?.action,
           blockSaysBehind:
             item.status?.code === "behind" && statusShown(item, onRow) !== null,
         })

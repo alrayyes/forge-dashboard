@@ -13,8 +13,10 @@ export type BehindPillInput = {
   // The row draws a live Update branch button. An armed row doesn't, however
   // the server lists the action (#6339).
   rowDrawsUpdateBranch: boolean;
-  // A bot rebase was asked for and hasn't timed out.
+  // A bot rebase or Update branch was asked for and hasn't timed out.
   rebaseRequested: boolean;
+  // The action waiting for the rate-limit reset, if any.
+  queued: string | undefined;
   // The "Behind the base branch" block is drawn and says it in words.
   blockSaysBehind: boolean;
 };
@@ -32,7 +34,8 @@ export function showsBehindPill(input: BehindPillInput): boolean {
   return !(
     input.settled ||
     input.rowDrawsUpdateBranch ||
-    input.rebaseRequested
+    input.rebaseRequested ||
+    input.queued === 'update_branch'
   );
 }
 

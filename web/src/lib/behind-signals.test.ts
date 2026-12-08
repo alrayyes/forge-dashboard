@@ -14,6 +14,7 @@ const behindRow = {
   settled: false,
   rowDrawsUpdateBranch: false,
   rebaseRequested: false,
+  queued: undefined,
   blockSaysBehind: false,
 };
 
@@ -57,6 +58,12 @@ describe('showsBehindPill', () => {
 
   test('a row the server does not call out of date never draws it', () => {
     expect(showsBehindPill({ ...behindRow, outOfDate: false })).toBe(false);
+  });
+
+  test('an Update branch queued for the reset drops it from the row', () => {
+    const queued = { ...behindRow, queued: 'update_branch' };
+    expect(showsBehindPill(queued)).toBe(false);
+    expect(showsBehindPill({ ...queued, onRow: false })).toBe(true);
   });
 
   test('a merged or closed row drops it, its pop-up does not', () => {
