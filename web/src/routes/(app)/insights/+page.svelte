@@ -461,9 +461,23 @@
       text-decoration: underline;
     }
     .insights-wrap {
-      max-width: 720px;
+      max-width: 1400px;
       margin: 0 auto;
       padding: 28px 0 64px;
+    }
+    /* Two columns for the charts once there is room for two (#6195). */
+    @media (min-width: 1100px) {
+      .insights-wrap {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 18px;
+      }
+      .insights-wrap > * {
+        grid-column: 1 / -1;
+      }
+      .insights-wrap > .half {
+        grid-column: auto;
+      }
     }
     .insights-header {
       margin-bottom: 22px;
@@ -899,7 +913,7 @@
     {/if}
   </div>
 
-  <div class="card" aria-busy={awaiting ? "true" : undefined}>
+  <div class="card half" aria-busy={awaiting ? "true" : undefined}>
     <h2>CI status</h2>
     <p class="hint">
       The combined check result across every currently open pull request, broken
@@ -953,6 +967,173 @@
         </table>
       </div>
     {/if}
+  </div>
+
+  <div class="card half" aria-busy={awaiting ? "true" : undefined}>
+    <h2>Pull request age</h2>
+    <p class="hint">
+      How long currently open pull requests have been sitting — a stale one
+      stands out here instead of just in its own row's timestamp.
+    </p>
+
+    {#if awaiting}
+      {#if showSkeleton}<ListSkeleton rows={3} />{/if}
+    {:else if readFailedEmpty}
+      <p class="empty-state">Data unavailable</p>
+    {:else if prItems.length === 0}
+      <p class="empty-state" id="pr-age-empty">{noPulls}</p>
+    {:else}
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="age-bars" id="pr-age-chart" aria-hidden="true">
+        {#each AGE_BUCKETS as bucket (bucket.key)}
+          {@const count = prAgeHistogram.counts[bucket.key]}
+          {@const pct =
+            prAgeHistogram.maxCount > 0
+              ? (count / prAgeHistogram.maxCount) * 100
+              : 0}
+          <div class="age-bar-row" data-age-bucket={bucket.key}>
+            <span class="age-bar-label">{bucket.label}</span>
+            <div class="age-bar-track">
+              <div class="age-bar-fill" style={`width: ${pct}%`}></div>
+            </div>
+            <span class="age-count">{count}</span>
+          </div>
+        {/each}
+      </div>
+
+      <div class="sr-only">
+        <table id="pr-age-table">
+          <caption class="sr-only">Open pull request counts by age</caption>
+          <thead>
+            <tr>
+              <th scope="col">Age</th>
+              <th scope="col">Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each AGE_BUCKETS as bucket (bucket.key)}
+              <tr>
+                <td>{bucket.label}</td>
+                <td class="num">{prAgeHistogram.counts[bucket.key]}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </div>
+
+  <div class="card half" aria-busy={awaiting ? "true" : undefined}>
+    <h2>Issue age</h2>
+    <p class="hint">Same idea as pull request age, for open issues.</p>
+
+    {#if awaiting}
+      {#if showSkeleton}<ListSkeleton rows={3} />{/if}
+    {:else if readFailedEmpty}
+      <p class="empty-state">Data unavailable</p>
+    {:else if issueItems.length === 0}
+      <p class="empty-state" id="issue-age-empty">{noIssues}</p>
+    {:else}
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="age-bars" id="issue-age-chart" aria-hidden="true">
+        {#each AGE_BUCKETS as bucket (bucket.key)}
+          {@const count = issueAgeHistogram.counts[bucket.key]}
+          {@const pct =
+            issueAgeHistogram.maxCount > 0
+              ? (count / issueAgeHistogram.maxCount) * 100
+              : 0}
+          <div class="age-bar-row" data-age-bucket={bucket.key}>
+            <span class="age-bar-label">{bucket.label}</span>
+            <div class="age-bar-track">
+              <div class="age-bar-fill" style={`width: ${pct}%`}></div>
+            </div>
+            <span class="age-count">{count}</span>
+          </div>
+        {/each}
+      </div>
+
+      <div class="sr-only">
+        <table id="issue-age-table">
+          <caption class="sr-only">Open issue counts by age</caption>
+          <thead>
+            <tr>
+              <th scope="col">Age</th>
+              <th scope="col">Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each AGE_BUCKETS as bucket (bucket.key)}
+              <tr>
+                <td>{bucket.label}</td>
+                <td class="num">{issueAgeHistogram.counts[bucket.key]}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </div>
+
+  <div class="card half">
+    <h2>API rate limits</h2>
+    <p class="hint">
+      How much of each forge's API budget is left before a refresh starts
+      failing. Not every forge reports one — Forgejo doesn't by default.
+    </p>
+
+    {#snippet rateLimitBudget(kind: string, rl: RateLimitBudget | undefined)}
+      {#if !rl}
+        <div class="rate-limit-budget">
+          <div class="rate-limit-head">
+            <span class="rate-limit-forge">{kind}</span>
+          </div>
+          <p class="rate-limit-note">Not reported.</p>
+        </div>
+      {:else}
+        {@const pct = rl.limit > 0 ? (rl.remaining / rl.limit) * 100 : 0}
+        {@const severity = rateLimitSeverity(rl, now)}
+        {@const statusClass = RATE_LIMIT_STATUS_CLASS[severity]}
+        {@const exhausted = severity === "exceeded"}
+        <div
+          class={`rate-limit-budget${exhausted ? " rl-exhausted" : ""}`}
+          data-rate-limit-kind={kind}
+        >
+          <div class="rate-limit-head">
+            <span class="rate-limit-forge">{kind}</span>
+            <span class="rate-limit-count">{budgetLeftText(rl)}</span>
+          </div>
+          <div class="rate-limit-bar">
+            <div
+              class={`rate-limit-fill ${statusClass}`}
+              style={`width: ${pct}%`}
+            ></div>
+          </div>
+          <p class="rate-limit-reset">
+            {exhausted ? "Rate limit exceeded, " : ""}{budgetResetText(
+              rl.resetsAt,
+              now,
+            )}
+          </p>
+          {#if pollCostText(rl)}
+            <p class="rate-limit-cost">{pollCostText(rl)}</p>
+          {/if}
+        </div>
+      {/if}
+    {/snippet}
+
+    <div id="rate-limit-list">
+      {#each lastSnapshot.forges as f (f.forge)}
+        {@const label = forgeLabelOf(f.forge)}
+        <div class="rate-limit-row" data-forge={f.forge}>
+          <h3 class="rate-limit-forge-name">{label}</h3>
+          <div class="rate-limit-budgets">
+            {#each BUDGET_NAMES as name (name)}
+              {@render rateLimitBudget(budgetLabel(name), budgetNamed(f, name))}
+            {/each}
+          </div>
+        </div>
+      {/each}
+    </div>
   </div>
 
   <div class="card" aria-busy={awaiting ? "true" : undefined}>
@@ -1041,173 +1222,6 @@
           {/if}
         {/if}
       </section>
-    </div>
-  </div>
-
-  <div class="card" aria-busy={awaiting ? "true" : undefined}>
-    <h2>Pull request age</h2>
-    <p class="hint">
-      How long currently open pull requests have been sitting — a stale one
-      stands out here instead of just in its own row's timestamp.
-    </p>
-
-    {#if awaiting}
-      {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-    {:else if readFailedEmpty}
-      <p class="empty-state">Data unavailable</p>
-    {:else if prItems.length === 0}
-      <p class="empty-state" id="pr-age-empty">{noPulls}</p>
-    {:else}
-      <!-- The table below says the same to a screen reader (#6203). -->
-      <div class="age-bars" id="pr-age-chart" aria-hidden="true">
-        {#each AGE_BUCKETS as bucket (bucket.key)}
-          {@const count = prAgeHistogram.counts[bucket.key]}
-          {@const pct =
-            prAgeHistogram.maxCount > 0
-              ? (count / prAgeHistogram.maxCount) * 100
-              : 0}
-          <div class="age-bar-row" data-age-bucket={bucket.key}>
-            <span class="age-bar-label">{bucket.label}</span>
-            <div class="age-bar-track">
-              <div class="age-bar-fill" style={`width: ${pct}%`}></div>
-            </div>
-            <span class="age-count">{count}</span>
-          </div>
-        {/each}
-      </div>
-
-      <div class="sr-only">
-        <table id="pr-age-table">
-          <caption class="sr-only">Open pull request counts by age</caption>
-          <thead>
-            <tr>
-              <th scope="col">Age</th>
-              <th scope="col">Count</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each AGE_BUCKETS as bucket (bucket.key)}
-              <tr>
-                <td>{bucket.label}</td>
-                <td class="num">{prAgeHistogram.counts[bucket.key]}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
-  </div>
-
-  <div class="card" aria-busy={awaiting ? "true" : undefined}>
-    <h2>Issue age</h2>
-    <p class="hint">Same idea as pull request age, for open issues.</p>
-
-    {#if awaiting}
-      {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-    {:else if readFailedEmpty}
-      <p class="empty-state">Data unavailable</p>
-    {:else if issueItems.length === 0}
-      <p class="empty-state" id="issue-age-empty">{noIssues}</p>
-    {:else}
-      <!-- The table below says the same to a screen reader (#6203). -->
-      <div class="age-bars" id="issue-age-chart" aria-hidden="true">
-        {#each AGE_BUCKETS as bucket (bucket.key)}
-          {@const count = issueAgeHistogram.counts[bucket.key]}
-          {@const pct =
-            issueAgeHistogram.maxCount > 0
-              ? (count / issueAgeHistogram.maxCount) * 100
-              : 0}
-          <div class="age-bar-row" data-age-bucket={bucket.key}>
-            <span class="age-bar-label">{bucket.label}</span>
-            <div class="age-bar-track">
-              <div class="age-bar-fill" style={`width: ${pct}%`}></div>
-            </div>
-            <span class="age-count">{count}</span>
-          </div>
-        {/each}
-      </div>
-
-      <div class="sr-only">
-        <table id="issue-age-table">
-          <caption class="sr-only">Open issue counts by age</caption>
-          <thead>
-            <tr>
-              <th scope="col">Age</th>
-              <th scope="col">Count</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each AGE_BUCKETS as bucket (bucket.key)}
-              <tr>
-                <td>{bucket.label}</td>
-                <td class="num">{issueAgeHistogram.counts[bucket.key]}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
-  </div>
-
-  <div class="card">
-    <h2>API rate limits</h2>
-    <p class="hint">
-      How much of each forge's API budget is left before a refresh starts
-      failing. Not every forge reports one — Forgejo doesn't by default.
-    </p>
-
-    {#snippet rateLimitBudget(kind: string, rl: RateLimitBudget | undefined)}
-      {#if !rl}
-        <div class="rate-limit-budget">
-          <div class="rate-limit-head">
-            <span class="rate-limit-forge">{kind}</span>
-          </div>
-          <p class="rate-limit-note">Not reported.</p>
-        </div>
-      {:else}
-        {@const pct = rl.limit > 0 ? (rl.remaining / rl.limit) * 100 : 0}
-        {@const severity = rateLimitSeverity(rl, now)}
-        {@const statusClass = RATE_LIMIT_STATUS_CLASS[severity]}
-        {@const exhausted = severity === "exceeded"}
-        <div
-          class={`rate-limit-budget${exhausted ? " rl-exhausted" : ""}`}
-          data-rate-limit-kind={kind}
-        >
-          <div class="rate-limit-head">
-            <span class="rate-limit-forge">{kind}</span>
-            <span class="rate-limit-count">{budgetLeftText(rl)}</span>
-          </div>
-          <div class="rate-limit-bar">
-            <div
-              class={`rate-limit-fill ${statusClass}`}
-              style={`width: ${pct}%`}
-            ></div>
-          </div>
-          <p class="rate-limit-reset">
-            {exhausted ? "Rate limit exceeded, " : ""}{budgetResetText(
-              rl.resetsAt,
-              now,
-            )}
-          </p>
-          {#if pollCostText(rl)}
-            <p class="rate-limit-cost">{pollCostText(rl)}</p>
-          {/if}
-        </div>
-      {/if}
-    {/snippet}
-
-    <div id="rate-limit-list">
-      {#each lastSnapshot.forges as f (f.forge)}
-        {@const label = forgeLabelOf(f.forge)}
-        <div class="rate-limit-row" data-forge={f.forge}>
-          <h3 class="rate-limit-forge-name">{label}</h3>
-          <div class="rate-limit-budgets">
-            {#each BUDGET_NAMES as name (name)}
-              {@render rateLimitBudget(budgetLabel(name), budgetNamed(f, name))}
-            {/each}
-          </div>
-        </div>
-      {/each}
     </div>
   </div>
 </div>
