@@ -35,6 +35,8 @@ func (c *Client) branchRules(ctx context.Context, owner, name, branch string) (*
 		slog.Debug("github request", "method", http.MethodGet, "url", path, "page", opts.Page)
 		rules, resp, err := c.restClient.Repositories.GetRulesForBranch(ctx, owner, name, branch, opts)
 		if err != nil {
+			warnUnreadable(ctx, path, resp, err)
+
 			return nil, fmt.Errorf("read rules for %s/%s@%s: %w", owner, name, branch, err)
 		}
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
