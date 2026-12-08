@@ -74,9 +74,9 @@ test.describe('Merge states on a pull request row', () => {
     // Each test installs its dashboard mock, then loads the page once.
   });
 
-  // #4528: a row that only waits on CI has one line in Merge's slot, armed or
-  // not, and neither the status block nor a second sentence.
-  test("waiting on CI says it in one line in Merge's slot, armed or not", async ({
+  // #4528, #5886: a row that only waits on CI has no locked Merge, no status
+  // block and no chip, armed or not. The CI pill says it.
+  test('waiting on CI draws no wait words or locked Merge, armed or not', async ({
     page,
   }) => {
     await mockDashboard(
@@ -86,8 +86,8 @@ test.describe('Merge states on a pull request row', () => {
     await page.goto('/pull-requests.html');
 
     const row = rowOf(page);
-    await expect(row.getByText('Waiting for CI')).toBeVisible();
-    await expect(row.getByText('Waiting for CI to finish')).toHaveCount(0);
+    await expect(row.locator('.wait-chip')).toHaveCount(0);
+    await expect(row.getByText('Waiting for CI')).toHaveCount(0);
     await expect(
       row.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
@@ -213,7 +213,7 @@ test.describe('Merge states on a pull request row', () => {
     ).toBeVisible();
   });
 
-  test('a Renovate pull request waiting on CI keeps its bot layout, with the wait line and Close in the dialog', async ({
+  test('a Renovate pull request waiting on CI keeps its bot layout, with no wait words and Close in the dialog', async ({
     page,
   }) => {
     await mockDashboard(
@@ -228,10 +228,9 @@ test.describe('Merge states on a pull request row', () => {
     await page.goto('/bots.html');
 
     const row = rowOf(page);
-    // Only waiting on CI, so one line of text and no locked Merge (#4528).
-    await expect(
-      row.getByText('Waiting for CI', { exact: true }),
-    ).toBeVisible();
+    // Only waiting on CI, so the pill says it: no chip and no locked Merge
+    // (#4528, #5886).
+    await expect(row.getByText('Waiting for CI')).toHaveCount(0);
     await expect(
       row.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);

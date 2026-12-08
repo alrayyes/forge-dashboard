@@ -9,15 +9,17 @@ import { test } from './server-fixture';
 
 // The wait for CI is said once on a row, in the same place whether or not
 // auto-merge is armed, and only while the CI pill says the checks are still
-// running. The status line, the locked Merge and the armed chip all read the
+// running. The status line, the locked Merge and the armed wait all read the
 // snapshot while the pill can read the live jobs, so a row could say both
 // "Passed" and "Waiting for CI".
 // https://github.com/alrayyes/forge-dashboard/issues/4408
 //
 // Merge's slot carries the wait as one line of text, not a locked button
-// (#4528); an armed row's chip is that one place.
+// (#4528). A wait on CI draws no chip (#5886): the CI pill says it, and an
+// armed row's pressed toggle describes the wait. The exception is the armed
+// chip that doubles as Update branch.
 //
-// The edges (#4435): the armed chip follows the pill whatever the status says,
+// The edges (#4435): the armed wait follows the pill whatever the status says,
 // a stale armed row keeps a way to disarm, and every case says why Merge is
 // locked: live Running keeps the wait, `checking` is no wait on CI.
 
@@ -53,7 +55,7 @@ const ARMED = {
 
 const PLAIN = pr(1, 'Plain');
 const ARMED_PR = pr(2, 'Armed', ARMED);
-// The armed chip's code says CI, but the status is another wait.
+// The armed wait's code says CI, but the status is another wait.
 const ARMED_DRAFT = pr(4, 'Armed draft', {
   ...ARMED,
   draft: true,
@@ -129,7 +131,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: 900 });
       });
 
-      test('an unarmed and an armed row both say it once, in the same chip', async ({
+      test('an unarmed row says nothing about CI beyond its pill, and an armed row says it on the toggle, not a chip', async ({
         page,
       }) => {
         await open(page, [PLAIN, ARMED_PR]);
@@ -138,13 +140,18 @@ for (const scheme of ['light', 'dark'] as const) {
         const merge = (r: Locator) =>
           r.getByRole('button', { name: 'Merge', exact: true });
 
-        await expect(plain.getByText('Waiting for CI')).toHaveCount(1);
-        await expect(plain.locator('.wait-chip')).toHaveCount(1);
+        // The CI pill says Running, so there is no "Waiting for CI" (#5886).
+        await expect(waitingWords(plain)).toHaveCount(0);
+        await expect(plain.locator('.wait-chip')).toHaveCount(0);
         await expect(plain.locator('.status-area')).toHaveCount(0);
         await expect(merge(plain)).toHaveCount(0);
 
-        await expect(waitingWords(armed)).toHaveCount(1);
-        await expect(armed.locator('.wait-chip')).toBeVisible();
+        // The pressed toggle carries the wait, so no words and no chip (#5886).
+        await expect(waitingWords(armed)).toHaveCount(0);
+        await expect(armed.locator('.wait-chip')).toHaveCount(0);
+        await expect(
+          armed.getByRole('button', { name: 'Auto-merge', pressed: true }),
+        ).toHaveAccessibleDescription(/waiting for ci/i);
         await expect(armed.locator('.status-area')).toHaveCount(0);
         await expect(merge(armed)).toHaveCount(0);
       });
@@ -167,9 +174,12 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(r.locator('.ci-pill')).toContainText('Passed');
           await expect(waitingWords(r)).toHaveCount(0);
           await expect(r.locator('.status-area')).toHaveCount(0);
-          await expect(r.locator('.wait-chip .wait-chip-label')).toHaveText(
-            title === 'Armed' ? 'Auto-merge on' : 'Waiting for the forge',
-          );
+          if (title === 'Armed')
+            await expect(r.locator('.wait-chip')).toHaveCount(0);
+          else
+            await expect(r.locator('.wait-chip .wait-chip-label')).toHaveText(
+              'Waiting for the forge',
+            );
         }
       });
 
@@ -259,38 +269,37 @@ for (const scheme of ['light', 'dark'] as const) {
         await axe(page);
       });
 
-      test('an armed row whose status is not a CI wait shows the refresh chip beside a Passed pill', async ({
+      test('an armed row whose status is not a CI wait keeps the pressed toggle and no chip beside a Passed pill', async ({
         page,
       }) => {
         await open(page, [ARMED_DRAFT], 'success');
         const r = row(page, 'Armed draft');
         await expect(r.locator('.ci-pill')).toContainText('Passed');
         await expect(waitingWords(r)).toHaveCount(0);
-        await expect(r.locator('.wait-chip .wait-chip-label')).toHaveText(
-          'Auto-merge on',
-        );
+        await expect(r.locator('.wait-chip')).toHaveCount(0);
+        await expect(
+          r.getByRole('button', { name: 'Auto-merge', pressed: true }),
+        ).toBeVisible();
       });
 
-      test('a stale armed row keeps the pressed Auto-merge toggle beside the chip, which says why', async ({
+      test('a stale armed row keeps the pressed Auto-merge toggle, which says why', async ({
         page,
       }) => {
         await open(page, [ARMED_PR], 'success');
         const r = row(page, 'Armed');
-        const chip = r.locator('.wait-chip');
-        await expect(chip).toHaveCount(1);
-        await expect(
-          r.locator('.row-action-bar').getByRole('button', {
-            name: 'Auto-merge',
-            exact: true,
-            pressed: true,
-          }),
-        ).toBeVisible();
-        await expect(chip).toHaveAccessibleDescription(
+        await expect(r.locator('.wait-chip')).toHaveCount(0);
+        const toggle = r.locator('.row-action-bar').getByRole('button', {
+          name: 'Auto-merge',
+          exact: true,
+          pressed: true,
+        });
+        await expect(toggle).toBeVisible();
+        await expect(toggle).toHaveAccessibleDescription(
           /updating from the latest ci results/i,
         );
       });
 
-      test('a live Running pill keeps the wait, in one place and with no locked Merge', async ({
+      test('a live Running pill keeps the wait on the armed toggle only, with no locked Merge', async ({
         page,
       }) => {
         await open(page, [PLAIN, ARMED_PR], 'running');
@@ -301,10 +310,14 @@ for (const scheme of ['light', 'dark'] as const) {
             r.getByRole('button', { name: 'Merge', exact: true }),
           ).toHaveCount(0);
         }
+        await expect(waitingWords(row(page, 'Plain'))).toHaveCount(0);
+        await expect(waitingWords(row(page, 'Armed'))).toHaveCount(0);
         await expect(
-          row(page, 'Plain').getByText('Waiting for CI'),
-        ).toHaveCount(1);
-        await expect(waitingWords(row(page, 'Armed'))).toHaveCount(1);
+          row(page, 'Armed').getByRole('button', {
+            name: 'Auto-merge',
+            pressed: true,
+          }),
+        ).toHaveAccessibleDescription(/waiting for ci/i);
       });
 
       test('a pull request still checking for conflicts is no CI wait: it says so in one line and never claims to update from CI', async ({
@@ -359,9 +372,10 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-// The stale-CI rule hides the armed chip only for a snapshot that read CI as
-// pending (#4482). The other waits are not about CI, and a run that already
-// ended is what the chip names, so a Passed pill never hides them.
+// The stale-CI rule swaps the armed wait's words for refresh words only for a
+// snapshot that read CI as pending (#4482). The other waits are not about CI,
+// and a run that already ended is what the wait names, so a Passed pill leaves
+// them on the toggle's description. None of them draws a chip (#5886).
 test.describe('the stale-CI rule hides only a pending CI wait', () => {
   const armedWith = (title: string, code: string, over = {}) =>
     pr(10, title, {
@@ -374,18 +388,14 @@ test.describe('the stale-CI rule hides only a pending CI wait', () => {
     ['stacked', 'Waiting for parent'],
     ['behind', 'Waiting for update'],
   ] as const) {
-    test(`a ${code} wait keeps its chip beside a Passed pill, with no stale Auto-merge toggle in its place`, async ({
+    test(`a ${code} wait is on the pressed toggle beside a Passed pill, with no stale second one`, async ({
       page,
     }) => {
       await open(page, [armedWith('Armed', code)], 'success');
       const r = row(page, 'Armed');
       await expect(r.locator('.ci-pill')).toContainText('Passed');
 
-      const chip = r.locator('.wait-chip');
-      await expect(chip.locator('.wait-chip-label')).toHaveText(
-        'Auto-merge on',
-      );
-      await expect(chip).toContainText(label);
+      await expect(r.locator('.wait-chip')).toHaveCount(0);
       // The action column carries the one pressed Auto-merge toggle; a stale rule would add another.
       const disarm = r.getByRole('button', {
         name: 'Auto-merge',
@@ -393,11 +403,11 @@ test.describe('the stale-CI rule hides only a pending CI wait', () => {
         pressed: true,
       });
       await expect(disarm).toHaveCount(1);
-      await expect(chip.getByRole('button')).toHaveCount(0);
+      await expect(disarm).toHaveAccessibleDescription(new RegExp(label));
     });
   }
 
-  test('a CI wait whose snapshot already ended keeps its chip beside a Passed pill', async ({
+  test('a CI wait whose snapshot already ended is on the toggle beside a Passed pill', async ({
     page,
   }) => {
     await open(
@@ -407,9 +417,10 @@ test.describe('the stale-CI rule hides only a pending CI wait', () => {
     );
     const r = row(page, 'Ended');
     await expect(r.locator('.ci-pill')).toContainText('Passed');
-    const chip = r.locator('.wait-chip');
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    await expect(chip).toContainText('Waiting for CI');
+    await expect(r.locator('.wait-chip')).toHaveCount(0);
+    await expect(
+      r.getByRole('button', { name: 'Auto-merge', pressed: true }),
+    ).toHaveAccessibleDescription(/Waiting for CI/);
   });
 });
 

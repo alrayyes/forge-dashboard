@@ -15,6 +15,7 @@ export { failureDetails, MAX_RAW_TEXT } from './failure-details';
 import { PERMISSION_REASON } from './rate-limit';
 
 export type ActionCode =
+  | 'head_moved'
   | 'already_merged'
   | 'already_closed'
   | 'not_mergeable'
@@ -75,6 +76,7 @@ export type ActionOutcome =
   | { kind: 'failed'; reason: string; transient?: boolean };
 
 const CODES: ReadonlySet<string> = new Set<ActionCode>([
+  'head_moved',
   'already_merged',
   'already_closed',
   'not_mergeable',
@@ -217,6 +219,9 @@ export function interpretActionFailure(
       return { kind: 'failed', reason: err.message, transient: true };
     // The table answers for every code in the spec, but only `stacked` comes
     // back as the body of a refused action. The three below arrive elsewhere.
+    case 'head_moved':
+      // Merging again is the way out once the new commits are checked.
+      return { kind: 'failed', reason: err.message };
     case 'forge_unreachable':
       // Only a row's blocked code on an allowed action. If one did arrive: the
       // forge can't be asked right now, so no lock, and the line clears by
