@@ -1,11 +1,15 @@
 package dashboard
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
 )
@@ -22,6 +26,19 @@ var errRepoNotListed = errors.New("not listed by a full poll yet")
 // at once. Generous enough to make quick work of a ~100-repo account
 // without opening that many sockets at once for no benefit.
 const DefaultMaxConcurrency = 8
+
+// defaultReadBudget is how long a GenericSource reads repositories before it
+// answers with what it has. The Aggregator drops the whole of an answer that
+// comes after its own deadline, so this ends first.
+const defaultReadBudget = defaultFetchDeadline - 30*time.Second
+
+// PartialListError is what ListRepos answers, beside the repos it did read,
+// when the list failed after its first page.
+type PartialListError struct{ Err error }
+
+func (e *PartialListError) Error() string { return "repository list cut short: " + e.Err.Error() }
+
+func (e *PartialListError) Unwrap() error { return e.Err }
 
 // RepoRef names one repository a ForgeClient is configured to track —
 // every repo the configured credential has write access to, or, with no
@@ -81,12 +98,31 @@ type GenericSource struct {
 
 	// credential is what CredentialLabel answers.
 	credential string
+
+	// readBudget and after cut a Fetch short, see SetReadBudget.
+	readBudget time.Duration
+	after      AfterFunc
+
+	// tried is, by full name, the Fetch that last started on each repo, counted
+	// by fetches, and cutOff whether that read was stopped midway. readOrder
+	// goes by them.
+	cutMu   sync.Mutex
+	fetches uint64
+	tried   map[string]uint64
+	cutOff  map[string]bool
 }
 
 // NewGenericSource returns a Source reporting as forge, driving client with
 // at most maxConcurrency repositories fetched at once.
 func NewGenericSource(forge Forge, client ForgeClient, maxConcurrency int) *GenericSource {
-	return &GenericSource{forge: forge, client: client, maxConcurrency: maxConcurrency}
+	return &GenericSource{forge: forge, client: client, maxConcurrency: maxConcurrency, readBudget: defaultReadBudget, after: realAfterFunc, tried: map[string]uint64{}, cutOff: map[string]bool{}}
+}
+
+// SetReadBudget sets how long a Fetch reads before it gives up on the repos
+// still to be read, and the timer that says so. Call it right after
+// construction.
+func (s *GenericSource) SetReadBudget(d time.Duration, after AfterFunc) {
+	s.readBudget, s.after = d, after
 }
 
 // Forge implements Source.
@@ -103,15 +139,20 @@ func (s *GenericSource) CredentialLabel() string { return s.credential }
 
 // Fetch implements Source by listing repos, then fetching each one's open
 // pull requests and issues concurrently, bounded by maxConcurrency. A
-// single repo's failure is logged and skipped, not fatal to the forge.
+// single repo's failure is logged and skipped, not fatal to the forge, and so
+// is a repo not read within the read budget.
 func (s *GenericSource) Fetch(ctx context.Context) Result {
-	repos, err := s.client.ListRepos(ctx)
+	readCtx, cut := context.WithCancel(ctx)
+	defer cut()
+	defer s.after(s.readBudget, cut)()
+
+	repos, err := s.listRepos(readCtx)
 	if err != nil {
 		return s.unreachable(err).FailedBy(FailedRequestListing, err)
 	}
 
 	s.rememberRepos(repos)
-	results := s.fetchRepos(ctx, repos)
+	results := s.fetchRepos(readCtx, repos)
 
 	result := Result{Health: ForgeHealth{Forge: s.forge, Reachable: true, RepoCount: len(repos)}}
 	for i, repo := range repos {
@@ -128,6 +169,7 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 			WebhookNeedsToken:         repo.WebhookNeedsToken,
 		})
 	}
+	result.WebhookUnread = unreadWebhooks(repos, results)
 	if rl, ok := s.client.(RateLimiter); ok {
 		limit, err := rl.RateLimit(ctx)
 		if err != nil {
@@ -161,6 +203,18 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 	return result
 }
 
+// unreadWebhooks names the repos whose webhook was not checked.
+func unreadWebhooks(repos []RepoRef, results []repoResult) []string {
+	var names []string
+	for i, repo := range repos {
+		if results[i].webhookUnread {
+			names = append(names, repo.FullName)
+		}
+	}
+
+	return names
+}
+
 // unreachable is the Result for a forge whose repo list couldn't be fetched.
 func (s *GenericSource) unreachable(err error) Result {
 	slog.Warn("forge unreachable", "forge", s.forge, "error", err)
@@ -191,28 +245,114 @@ type repoResult struct {
 	// the read failed (branchFailed).
 	branch       *MainBranch
 	branchFailed bool
+	// cut means the read budget ended before this repo was read through.
+	cut bool
+	// webhookUnread means the cut came before the webhook check answered.
+	webhookUnread bool
 }
 
 // fetchRepos fetches every repo, at most maxConcurrency at a time, and answers
-// in the order of repos.
+// in the order of repos. Once ctx ends it waits for no one: a repo with no
+// answer yet is answered as failed.
 func (s *GenericSource) fetchRepos(ctx context.Context, repos []RepoRef) []repoResult {
-	results := make([]repoResult, len(repos))
-	sem := make(chan struct{}, s.maxConcurrency)
-	var wg sync.WaitGroup
-
-	for i, repo := range repos {
-		wg.Add(1)
-		go func(i int, repo RepoRef) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-
-			results[i] = s.fetchRepo(ctx, repo)
-		}(i, repo)
+	type answer struct {
+		i   int
+		res repoResult
 	}
-	wg.Wait()
+	// Room for every repo, so a read that ends after the cut never blocks.
+	answers := make(chan answer, len(repos))
+	sem := make(chan struct{}, s.maxConcurrency)
+	results := make([]repoResult, len(repos))
+	started, answered := make([]bool, len(repos)), make([]bool, len(repos))
+	pending := 0
+	take := func(a answer) {
+		results[a.i], answered[a.i] = a.res, true
+		pending--
+	}
+
+	queue := s.readOrder(repos)
+	for ctx.Err() == nil && (len(queue) > 0 || pending > 0) {
+		// A nil channel is never ready, so nothing starts off an empty queue.
+		var free chan<- struct{}
+		if len(queue) > 0 {
+			free = sem
+		}
+		select {
+		case free <- struct{}{}:
+			i := queue[0]
+			queue = queue[1:]
+			if ctx.Err() != nil {
+				continue
+			}
+			started[i] = true
+			pending++
+			go func() {
+				res := s.fetchRepo(ctx, repos[i])
+				answers <- answer{i, res}
+				<-sem
+			}()
+		case a := <-answers:
+			take(a)
+		case <-ctx.Done():
+		}
+	}
+	// The answers that came with the cut still count.
+	for len(answers) > 0 {
+		take(<-answers)
+	}
+	s.noteCut(repos, results, started, answered)
 
 	return results
+}
+
+// readOrder is the places in repos in the order to read them: those waiting
+// longest since a read of them was started, never started first, and among
+// equals those stopped midway. Going by the start, not the finish, keeps repos
+// that never finish from holding every slot Fetch after Fetch.
+func (s *GenericSource) readOrder(repos []RepoRef) []int {
+	s.cutMu.Lock()
+	defer s.cutMu.Unlock()
+	rank := func(i int) int {
+		if s.cutOff[repos[i].FullName] {
+			return 0
+		}
+
+		return 1
+	}
+	order := make([]int, len(repos))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Or(cmp.Compare(s.tried[repos[a].FullName], s.tried[repos[b].FullName]), cmp.Compare(rank(a), rank(b)))
+	})
+
+	return order
+}
+
+// noteCut fills in the repos with no answer, and remembers which ones the next
+// Fetch has to read first.
+func (s *GenericSource) noteCut(repos []RepoRef, results []repoResult, started, answered []bool) {
+	_, readsBranch := s.client.(MainBranchReader)
+	s.cutMu.Lock()
+	defer s.cutMu.Unlock()
+	s.fetches++
+	cut := 0
+	for i, repo := range repos {
+		name := repo.FullName
+		if !answered[i] {
+			results[i] = repoResult{prsFailed: true, issuesFailed: true, branchFailed: readsBranch, cut: true, webhookUnread: true}
+		}
+		if started[i] {
+			s.tried[name], s.cutOff[name] = s.fetches, results[i].cut
+		}
+		if results[i].cut {
+			cut++
+		}
+	}
+	if cut > 0 {
+		slog.Warn("read budget spent with repositories still to read", "forge", s.forge, "budget", s.readBudget, "not_read", cut, "repos", len(repos))
+	}
 }
 
 // fetchRepo fetches one repo's open pull requests and issues and, if the
@@ -224,30 +364,43 @@ func (s *GenericSource) fetchRepo(ctx context.Context, repo RepoRef) repoResult 
 		slog.Warn("list pull requests failed", "forge", s.forge, "repo", repo.FullName, "error", err)
 	}
 	closesOnlyOnDefaultBranch(prs, repo.DefaultBranch)
-	prsFailed := err != nil
+	// A client may answer a cut read with thin rows and no error, so what ends
+	// after the cut is not an answer. The same goes for the reads below.
+	prsFailed := err != nil || ctx.Err() != nil
+	if prsFailed {
+		prs = nil
+	}
 	issues, err := s.client.ListOpenIssues(ctx, repo.Owner, repo.Name, repo.FullName)
 	if err != nil {
 		slog.Warn("list issues failed", "forge", s.forge, "repo", repo.FullName, "error", err)
 	}
-	issuesFailed := err != nil
-	var hasWebhook bool
+	issuesFailed := err != nil || ctx.Err() != nil
+	if issuesFailed {
+		issues = nil
+	}
+	var hasWebhook, webhookUnread bool
 	if checker, ok := s.client.(WebhookChecker); ok {
 		hasWebhook, err = checker.HasWebhook(apistats.WithKind(ctx, apistats.KindHookMaintenance), repo.Owner, repo.Name)
 		if err != nil {
 			slog.Warn("webhook check failed", "forge", s.forge, "repo", repo.FullName, "error", err)
 		}
+		webhookUnread = ctx.Err() != nil
 	}
 
-	res := repoResult{prs: prs, issues: issues, hasWebhook: hasWebhook, prsFailed: prsFailed, issuesFailed: issuesFailed}
+	res := repoResult{prs: prs, issues: issues, hasWebhook: hasWebhook, webhookUnread: webhookUnread, prsFailed: prsFailed, issuesFailed: issuesFailed}
 	if reader, ok := s.client.(MainBranchReader); ok {
 		branch, err := reader.ReadMainBranch(ctx, repo)
-		if err != nil {
+		switch {
+		case err != nil:
 			slog.Warn("read default branch failed", "forge", s.forge, "repo", repo.FullName, "error", err)
 			res.branchFailed = true
-		} else {
+		case ctx.Err() != nil:
+			res.branchFailed = true
+		default:
 			res.branch = &branch
 		}
 	}
+	res.cut = ctx.Err() != nil
 
 	return res
 }
@@ -724,6 +877,38 @@ func closesOnlyOnDefaultBranch(prs []PullRequest, defaultBranch string) {
 			prs[i].ClosesIssues = []IssueRef{}
 		}
 	}
+}
+
+// listRepos is the client's list, made whole by withKnownRepos if need be.
+func (s *GenericSource) listRepos(ctx context.Context) ([]RepoRef, error) {
+	repos, err := s.client.ListRepos(ctx)
+	if err != nil {
+		return s.withKnownRepos(repos, err)
+	}
+
+	return repos, nil
+}
+
+// withKnownRepos makes a list that failed after its first page whole again
+// with the repos the last one named, so they keep updating. With none known,
+// or any other failure, err stands: a part of the list would drop the rows of
+// every repo on a later page.
+func (s *GenericSource) withKnownRepos(listed []RepoRef, err error) ([]RepoRef, error) {
+	if _, partial := errors.AsType[*PartialListError](err); !partial {
+		return nil, err
+	}
+	s.refsMu.Lock()
+	defer s.refsMu.Unlock()
+	if len(s.refs) == 0 {
+		return nil, err
+	}
+	slog.Warn("repository list cut short, reading the repositories already known", "forge", s.forge, "error", err)
+	all := maps.Clone(s.refs)
+	for _, r := range listed {
+		all[r.FullName] = r
+	}
+
+	return slices.SortedFunc(maps.Values(all), func(a, b RepoRef) int { return cmp.Compare(a.FullName, b.FullName) }), nil
 }
 
 func (s *GenericSource) rememberRepos(repos []RepoRef) {

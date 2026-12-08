@@ -94,6 +94,8 @@ export type Toast = {
   message: string;
   retry?: () => void;
   details?: FailureDetails;
+  // A notice's own button.
+  action?: { label: string; run: () => void };
 };
 
 export type StartInput = {
@@ -130,6 +132,9 @@ export type UpdateInput = {
 export type NoticeInput = {
   title: string;
   message: string;
+  // An error stays until dismissed.
+  kind?: ToastKind;
+  action?: Toast['action'];
   // Spoken once, if given. Never includes a countdown.
   announce?: string;
 };
@@ -364,18 +369,19 @@ export function createFeedbackStore(
       for (const fn of Array.from(announcers)) fn(message);
     },
 
-    // A success toast that isn't tied to a pull request or a stored
-    // entry (a rate limit that has reset, say).
+    // A toast that isn't tied to a pull request or a stored entry (a rate
+    // limit that has reset, say). A new one replaces the last of its title.
     notify(input: NoticeInput) {
       toasts = [
         {
           id: nextId++,
           actionKey: `notice:${input.title}`,
           title: input.title,
-          kind: 'success',
+          kind: input.kind ?? 'success',
           message: input.message,
+          action: input.action,
         },
-        ...toasts,
+        ...toasts.filter((t) => t.actionKey !== `notice:${input.title}`),
       ];
       if (input.announce) {
         for (const fn of Array.from(announcers)) fn(input.announce);

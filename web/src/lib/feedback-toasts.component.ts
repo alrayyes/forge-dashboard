@@ -544,3 +544,22 @@ test('the finished state rewrites the toast on screen and restarts its time', ()
   vi.advanceTimersByTime(1500);
   expect(toasts()).toHaveLength(0);
 });
+
+test('an error notice stays and its button runs what it was given', () => {
+  const run = vi.fn();
+  store.notify({
+    title: 'Rerun failed checks',
+    kind: 'error',
+    message: '1 refused.',
+    action: { label: 'View details', run },
+  });
+
+  const [toast] = toasts();
+  expect(toast.dataset.kind).toBe('error');
+  [...toast.querySelectorAll('button')]
+    .find((b) => b.textContent === 'View details')
+    ?.click();
+
+  expect(run).toHaveBeenCalledOnce();
+  expect(toasts()).toHaveLength(1);
+});
