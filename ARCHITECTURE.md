@@ -529,9 +529,11 @@ it does not (jobs from the stream). Both sides read the cases in
 `internal/dashboard/testdata/newest_runs.json`. On GitHub the row's duration
 is the run that finished last, from its own first start to its last finish.
 
-Two workflow files with the same display name read as one workflow, because
-the rule keys on the name and run numbers count per workflow file. Their runs
-supersede each other.
+The server tells workflows apart by id where the forge gives one (GitHub),
+else by workflow name, and only then by the run's name: a "run-name:" workflow
+names each run for its title. The page's copy still groups by the run's name
+alone, so there two workflows of one run name read as one, and one workflow
+with two run titles reads as two.
 
 The Forgejo row and its dialog list apply the rule too, to the runs of the
 commit once their jobs are read and a run the list calls running, whose jobs
