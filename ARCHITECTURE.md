@@ -38,7 +38,9 @@ One Go binary serves all of it. `web/` builds to static files that
   the rows it reaches. A test fails when a subscribed event has no declaration,
   and an undeclared delivery is fetched as an unread one and counted. Review,
   review thread and comment deliveries are read into facts naming their row;
-  the repository is still fetched, as none of them is shown yet. A submitted
+  the repository is still fetched. The one thing shown from them is the time of
+  a new comment in a pull request's conversation, once that forge's comment
+  times are proven (`internal/dashboard/fact_comment_shown.go`). A submitted
   review's verdict and a new comment's time are stated in the fact and
   remembered (one per pull request for each of verdict, review time and
   comment time, the later time winning). They are compared with the next
@@ -46,7 +48,8 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_conversation.go`). Two opposite verdicts
   with the same time can't be ordered, so that pair is not compared. Forgejo
   states no time for a review, so its reviews are compared by verdict only.
-  Neither kind is shown. Once a forge's verdicts have been compared with a
+  No review is shown, nor a comment on a diff.
+  Once a forge's verdicts have been compared with a
   later read twenty times with no difference on this connection (a count
   of its own, apart from the review times), a submitted review that states a
   verdict also sets the `rechecking` flag of its pull request, the way a
