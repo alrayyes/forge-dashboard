@@ -385,6 +385,12 @@ with the page, which knows when a forge's rows are read-only.
 Two pull requests per area, as #5180 sets out: move the code with its old tests
 unchanged, then move the tests down.
 
+The declarations in `Dashboard.svelte` that used no state of the page or of
+`initDashboard` moved in one pass: the wire and row state types to `data`, the
+DOM helpers to `ui/dom.ts`, and the rest to `features/actions`, `details`,
+`filters`, `pipeline`, `queue` and `rows`. The maps and objects that change stay
+in the page.
+
 ### Collisions
 
 - Open pull requests touching `Dashboard.svelte` merge before the first

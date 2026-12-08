@@ -257,8 +257,8 @@ pull-request-rows-live.spec.ts,14.915,15,10,A,,5.0
 pull-request-status-area.spec.ts,3.509,6,1,C,,2.9
 pull-request-update-branch.spec.ts,7.576,14,4,C,,5.4
 pulls-dialog-close-fallback.spec.ts,1.99,2,2,A,,0.0
-queued-action-feedback.spec.ts,17.934,13,4,C,,12.4
-queued-for-reset.spec.ts,4.612,10,1,C,,4.2
+queued-action-feedback.spec.ts,17.934,13,4,C,web/src/lib/features/queue/queued.test.ts,12.4
+queued-for-reset.spec.ts,4.612,10,1,C,web/src/lib/features/queue/queued.test.ts,4.2
 quiet-restart.spec.ts,3.203,4,0,C,,3.2
 rate-limit-actions.spec.ts,3.284,4,1,C,web/src/lib/rate-limit.test.ts,2.5
 rate-limit-readonly.spec.ts,6.11,11,2,C,web/src/lib/rate-limit.test.ts,5.0
@@ -280,8 +280,8 @@ repo-author-multi-select.spec.ts,21.978,24,6,C,,16.5
 repo-logo.spec.ts,13.016,10,3,C,,9.1
 repo-name-hover.spec.ts,6.32,7,5,A,,1.8
 repositories-table-reflow.spec.ts,4.6,1,1,A,web/src/lib/repositories.test.ts,0.0
-rerun-all.spec.ts,32.006,16,8,A,web/src/lib/rerun-all.test.ts,16.0
-rerun-count.spec.ts,14.262,9,2,C,,11.1
+rerun-all.spec.ts,32.006,16,8,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,16.0
+rerun-count.spec.ts,14.262,9,2,C,web/src/lib/features/pipeline/rerun.test.ts,11.1
 restarting-banner.spec.ts,15.841,7,2,C,,11.3
 result-bar.spec.ts,9.02,10,6,A,web/src/lib/result-bar.test.ts,3.6
 result-count.spec.ts,7.523,9,7,A,,1.7
