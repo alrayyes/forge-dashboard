@@ -3,8 +3,8 @@ import { forgeIds } from '#lib/forges.js';
 import * as Filters from './pill-groups.js';
 
 // The Forge group's pills: every forge the server reports, with its label
-// (#3978). State, so a forge a read adds draws its pill; the script's own
-// pill wiring is told through pillsDrawn once the markup has caught up.
+// (#3978). Dashboard.svelte keeps the list as state, so a forge a read adds
+// draws its pill.
 export const forgePillList = () =>
   forgeIds().map((id) => ({ id, label: Filters.pillLabel(id) }));
 

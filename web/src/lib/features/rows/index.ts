@@ -114,6 +114,10 @@ export function createRowCells(
 export {
   captureScrollAnchor,
   dedupeRetryButtons,
+  focusWaitChip,
+  isBuilt,
+  isDependabot,
+  isRenovate,
   lockedRenovate,
   oneLineList,
   rowKeyOf,
@@ -131,5 +135,7 @@ export {
   onePage,
   relativeTime,
   SEGMENTED_CI,
+  snapshotWaitsOnCi,
+  stoppedCiReason,
   unconfirmedConflict,
 } from './row-values.js';

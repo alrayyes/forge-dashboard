@@ -1,4 +1,5 @@
 import type { ActionCode } from '#lib/action-error.js';
+import { forgeHoldsArmed as forgeHolds } from '#lib/auto-merge-adapter.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type {
   ActionState,
@@ -7,6 +8,7 @@ import type {
   ServerUpdateRequest,
 } from '#lib/data/wire.js';
 import type { ActionRef, BotRequest } from '#lib/feedback.js';
+import { scheduledOnCopy } from '#lib/forge-copy.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { rowClaim } from '#lib/row-claim.js';
 
@@ -14,8 +16,6 @@ export function actionRef(item: PullRequestItem): ActionRef {
   return { key: prKey(item), repo: item.repo, number: item.number };
 }
 
-// A failed action: the row gets a Failed line (with Retry unless the
-// failure locked the button), and an error toast that stays.
 // The action's context for a Copy payload. The action is the first part
 // of its feedback key ("merge", "renovate", "cancel-auto-merge", …).
 // A caller whose key doesn't say which command it was (Dependabot's
@@ -112,3 +112,17 @@ export function botRequestOf(
 // forge, repository, number and merge time. The server lists them for
 // ten minutes, so a reload inside that window must not say it again.
 export const AUTO_MERGED_SEEN_KEY = 'forge-dashboard.auto-merged-seen';
+
+export function cancelAutoMergeLabel(
+  item: PullRequestItem,
+  requesting: boolean,
+): string {
+  return requesting
+    ? 'Cancelling auto-merge'
+    : forgeHolds(item)
+      ? scheduledOnCopy(item.forge).cancelLabel
+      : 'Cancel auto-merge';
+}
+
+export const waiting = (entry: ActionState | undefined) =>
+  entry?.phase === 'queued' || entry?.phase === 'rebasing';

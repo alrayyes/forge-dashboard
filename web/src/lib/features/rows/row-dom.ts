@@ -1,5 +1,6 @@
 import type { LockInfo } from '#lib/lock-info.js';
 import type { CloseOffer } from './CloseButton.svelte';
+import type { DependabotOffer } from './DependabotButton.svelte';
 import type { MergeOffer } from './MergeButton.svelte';
 import type { RenovateOffer } from './RenovateButton.svelte';
 import { retrySaidBefore } from './retry-said.js';
@@ -106,3 +107,17 @@ export function captureScrollAnchor(): ScrollAnchor {
 export function lockedRenovate(label: string, lock: LockInfo): RenovateOffer {
   return { label, lock: lock.reason };
 }
+
+export function focusWaitChip(key: string) {
+  Array.from(document.querySelectorAll<HTMLElement>('#pr-rows .row'))
+    .find((r) => r.dataset.prKey === key)
+    ?.querySelector<HTMLElement>('.wait-chip:not([hidden])')
+    ?.focus({ preventScroll: true });
+}
+
+export const isBuilt = (control: unknown): control is HTMLElement =>
+  control instanceof HTMLElement;
+export const isDependabot = (control: unknown): control is DependabotOffer =>
+  !!control && !isBuilt(control) && 'kind' in (control as object);
+export const isRenovate = (control: unknown): control is RenovateOffer =>
+  !!control && !isBuilt(control) && !isDependabot(control);

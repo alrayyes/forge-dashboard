@@ -235,6 +235,12 @@
     rowKeyOf,
     type ScrollAnchor,
     captureScrollAnchor,
+    focusWaitChip,
+    isBuilt,
+    isDependabot,
+    isRenovate,
+    snapshotWaitsOnCi,
+    stoppedCiReason,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -418,6 +424,9 @@
     type SyncedRequest,
     botRequestOf,
     AUTO_MERGED_SEEN_KEY,
+    cancelAutoMergeLabel,
+    retryRefresh,
+    waiting,
   } from "#lib/features/actions/index.js";
   import {
     CLOSED_STATUS,
@@ -427,6 +436,7 @@
     attributesSignature,
     labelsOf,
     addressFocus,
+    dropFromAddress,
   } from "#lib/features/details/index.js";
   import {
     type RerunState,
@@ -551,8 +561,6 @@
   let shownChips = $state.raw<FilterChip[]>([]);
   // Drops one of them: the board sets it once it has the saved state to change.
   let clearHeldPick: (pick: HeldPick) => void = () => {};
-  const retryRefresh = () =>
-    document.getElementById("force-refresh-button")?.click();
   // True until the server says this viewer's first refresh has finished
   // (#1672): the lists draw a skeleton instead of themselves or an empty state.
   const loadingFirst = $derived(firstRefreshLoading(firstRefresh));
@@ -670,6 +678,8 @@
         });
       },
     });
+    // A failed action: the row gets a Failed line (with Retry unless the
+    // failure locked the button), and an error toast that stays.
     function failAction(
       actionKey: string,
       what: string,
@@ -1026,20 +1036,6 @@
     // and draws no Merge button of its own (#4944).
     function stoppedBlockedReason(pr: PullRequestItem): string | null {
       return idScope === "" ? stoppedCiReason(pr) : null;
-    }
-
-    function stoppedCiReason(pr: PullRequestItem): string | null {
-      if (pr.autoMerge?.state !== "stopped") return null;
-      const blocked = findAction(pr, "merge")?.blocked;
-      return blocked?.code === "checks_failing" ? blocked.message : null;
-    }
-
-    // The server's wait on CI, as the snapshot saw it. A pull request still
-    // checking for conflicts shares the code but is no wait on CI.
-    function snapshotWaitsOnCi(pr: PullRequestItem): boolean {
-      return (
-        pr.status?.code === "checks_pending" && pr.mergeStatus !== "checking"
-      );
     }
 
     // The pill, which reads the live jobs, says the checks are over.
@@ -2308,17 +2304,6 @@
       const wanted = addressed;
       if (!wanted) return;
       addressed = null;
-      // Dropped from the address once it is answered, so a reload does not
-      // open it again. An answer that failed keeps it, and a reload tries again.
-      const dropFromAddress = () => {
-        const here = new URL(window.location.href);
-        here.searchParams.delete("pr");
-        history.replaceState(
-          history.state,
-          "",
-          here.pathname + here.search + here.hash,
-        );
-      };
       const onBoard = listed.find((p) => sameAddress(wanted, p));
       if (onBoard) {
         dropFromAddress();
@@ -2699,12 +2684,6 @@
         (control) => control !== null && !(control instanceof HTMLElement),
       );
       const ownAt = renovateAt < 0 ? controls.length : renovateAt;
-      const isBuilt = (control: unknown): control is HTMLElement =>
-        control instanceof HTMLElement;
-      const isDependabot = (control: unknown): control is DependabotOffer =>
-        !!control && !isBuilt(control) && "kind" in (control as object);
-      const isRenovate = (control: unknown): control is RenovateOffer =>
-        !!control && !isBuilt(control) && !isDependabot(control);
       const updateFix = updateFixes ? rowUpdateBranchOffer(pr) : null;
       const close =
         settledRow || armed || conflictWarnsAlone(pr)
@@ -4053,17 +4032,6 @@
       return button;
     }
 
-    function cancelAutoMergeLabel(
-      item: PullRequestItem,
-      requesting: boolean,
-    ): string {
-      return requesting
-        ? "Cancelling auto-merge"
-        : forgeHolds(item)
-          ? scheduledOnCopy(item.forge).cancelLabel
-          : "Cancel auto-merge";
-    }
-
     // The row's auto-merge toggle while it is on (#4971). `words` is the wait
     // of a row with no chip. A "Cancelling" chip stands in during the cancel.
     function rowCancelOffer(
@@ -4571,13 +4539,6 @@
           });
         })
         .then(() => requested);
-    }
-
-    function focusWaitChip(key: string) {
-      Array.from(document.querySelectorAll<HTMLElement>("#pr-rows .row"))
-        .find((r) => r.dataset.prKey === key)
-        ?.querySelector<HTMLElement>(".wait-chip:not([hidden])")
-        ?.focus({ preventScroll: true });
     }
 
     // The row draws no Update branch: its forge is read-only (budget spent,
@@ -5808,8 +5769,6 @@
     }
 
     function rebaseRequested(item: PullRequestItem): boolean {
-      const waiting = (entry: ActionState | undefined) =>
-        entry?.phase === "queued" || entry?.phase === "rebasing";
       return (
         waiting(
           dependabotActionState[dependabotActionKey(prKey(item), "rebase")],
@@ -6853,6 +6812,13 @@
       return cleared;
     }
 
+    // Restores the shared bar's controls to match the filters just
+    // loaded from the cookie. Only meaningful once real items exist:
+    // repo/author/label are dynamic <select>s populated from what's on
+    // screen. Runs once, right after the first combined item set — a
+    // later refresh must never repeat it, or it would stomp the title
+    // filter back to its lowercase canonical form over whatever case
+    // the user is mid-typing.
     function syncSharedControlsToState() {
       syncQuickPills();
       syncAutoMerge();

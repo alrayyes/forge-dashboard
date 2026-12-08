@@ -8,6 +8,7 @@ export {
   addressFocus,
   attributesSignature,
   CLOSED_STATUS,
+  dropFromAddress,
   labelsOf,
   noOutgoing,
   type ReadOnlyPull,

@@ -27,7 +27,7 @@ export function domSafeId(key: string): string {
 
 // The details dialog's footer is built by the row's own builders, so the
 // same ids would be on the page twice. While the footer is being built
-// idScope is the dialog's prefix, and every id a builder makes or looks
+// Dashboard.svelte's idScope is this prefix, and every id a builder makes or looks
 // up starts with it; the builders keep the value they were built with,
 // so a click finds the right one later (#943).
 export const DIALOG_ID_SCOPE = 'dlg-';

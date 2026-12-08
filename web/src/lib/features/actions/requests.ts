@@ -38,3 +38,6 @@ export function postAutoUpdate(
     })
     .catch(() => false);
 }
+
+export const retryRefresh = () =>
+  document.getElementById('force-refresh-button')?.click();

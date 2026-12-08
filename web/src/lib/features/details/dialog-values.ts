@@ -52,3 +52,15 @@ export function labelsOf(item: IssueDialogItem): string {
 export function addressFocus(item: PullRequestItem) {
   return `details-trigger-${domSafeId(prKey(item))}`;
 }
+
+// Dropped from the address once it is answered, so a reload does not
+// open it again. An answer that failed keeps it, and a reload tries again.
+export const dropFromAddress = () => {
+  const here = new URL(window.location.href);
+  here.searchParams.delete('pr');
+  history.replaceState(
+    history.state,
+    '',
+    here.pathname + here.search + here.hash,
+  );
+};

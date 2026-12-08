@@ -17,7 +17,7 @@ export function relativeTime(iso: string): string {
   return `${days}d ago`;
 }
 
-// What each board's page buttons draw, set by its render.
+// A pager's values before its board's first render sets them.
 export const onePage = { page: 1, pages: 1, onpage: () => {} };
 
 export const CI_LABELS: Record<string, string> = {
@@ -28,10 +28,6 @@ export const CI_LABELS: Record<string, string> = {
   none: 'No checks',
 };
 
-// status is a real button — TitleAndLabels.svelte says why the row
-// isn't an <a> around everything. It opens the pipeline panel
-// (#1139); filtering by CI state is the quick pills' job.
-//
 // The CI slot (#1563) holds a state (running) and the outcomes it leads to
 // (failed, passed): one pill in one fixed-size slot, a glyph and a word,
 // so a run turns into its result without the row moving. The glyphs are
@@ -84,4 +80,16 @@ export function holderNote(pr: PullRequestItem): string | undefined {
 export function autoUpdateChip(pr: PullRequestItem): AttrChipModel | null {
   const label = autoUpdateBadge(pr.autoUpdate);
   return label ? { name: 'auto-update', icon: 'auto-update', label } : null;
+}
+
+export function stoppedCiReason(pr: PullRequestItem): string | null {
+  if (pr.autoMerge?.state !== 'stopped') return null;
+  const blocked = findAction(pr, 'merge')?.blocked;
+  return blocked?.code === 'checks_failing' ? blocked.message : null;
+}
+
+// The server's wait on CI, as the snapshot saw it. A pull request still
+// checking for conflicts shares the code but is no wait on CI.
+export function snapshotWaitsOnCi(pr: PullRequestItem): boolean {
+  return pr.status?.code === 'checks_pending' && pr.mergeStatus !== 'checking';
 }

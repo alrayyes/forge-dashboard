@@ -66,13 +66,6 @@ export function populateEvery(
   return stale;
 }
 
-// Restores the shared bar's controls to match the filters just
-// loaded from the cookie. Only meaningful once real items exist:
-// repo/author/label are dynamic <select>s populated from what's on
-// screen. Runs once, right after the first combined item set — a
-// later refresh must never repeat it, or it would stomp the title
-// filter back to its lowercase canonical form over whatever case
-// the user is mid-typing.
 // The shared controls, wherever they currently are: in the bar, or in
 // the Filters sheet while it's open (#828).
 export const FILTER_CONTROLS =

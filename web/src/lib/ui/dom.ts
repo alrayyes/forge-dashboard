@@ -12,12 +12,6 @@ export function drawNow() {
   }
 }
 
-// No optional (`?`) parameters here on purpose: Svelte's own
-// Rolldown-based build parser (distinct from svelte-check's full TS
-// language service, which accepts either form) rejects a plain
-// function's optional parameters inside a `<script>` block — plain
-// defaults instead, every call site already only ever omits a
-// trailing argument rather than passing an explicit empty string.
 export function el(
   tag: string,
   className: string = '',
@@ -29,13 +23,6 @@ export function el(
   return e;
 }
 
-// A generic `el<K extends keyof HTMLElementTagNameMap>` overload reads
-// better than this cast at every button call site, but trips the
-// Svelte compiler's own script parser (distinct from svelte-check's
-// full TS language service, which accepts it fine) on `<script>`
-// blocks that aren't already a generic component's own
-// `<script generics="...">` — a real, narrower gap than TypeScript's
-// own generic function syntax itself.
 export function buttonEl(
   className: string = '',
   text: string = '',

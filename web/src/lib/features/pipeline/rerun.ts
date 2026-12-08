@@ -5,8 +5,8 @@ import type { PullRequestItem } from '#lib/data/wire.js';
 import type { FailureDetails } from '#lib/feedback.js';
 
 // "Rerun failed checks" has no button on the row (it lives in the
-// pipeline dialog, next to the checks), so its in-flight state is kept
-// here, outside the footer's DOM like every other action's.
+// pipeline dialog, next to the checks), so Dashboard.svelte keeps its
+// in-flight state outside the footer's DOM, like every other action's.
 export type RerunState =
   | { phase: 'requesting' }
   | {
