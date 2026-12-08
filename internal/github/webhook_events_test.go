@@ -95,6 +95,8 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		everything   = "refetched repository"
 		milestoned   = "refetched issueChanged"
 		visibility   = "translated visibility"
+		archived     = "translated archived,repository"
+		unarchived   = "translated repository,unarchived"
 	)
 	want := map[string]string{
 		"milestone.closed":                      milestoned,
@@ -190,11 +192,11 @@ func TestDeclaredHandlingsAreExactlyThese(t *testing.T) {
 		"repository_ruleset.created":            rule,
 		"repository_ruleset.deleted":            rule,
 		"repository_ruleset.edited":             rule,
-		"repository.archived":                   repositories,
+		"repository.archived":                   archived,
 		"repository.deleted":                    repositories,
 		"repository.renamed":                    repositories,
 		"repository.transferred":                repositories,
-		"repository.unarchived":                 repositories,
+		"repository.unarchived":                 unarchived,
 		"installation.created":                  repositories,
 		"installation.deleted":                  repositories,
 		"installation.suspend":                  repositories,

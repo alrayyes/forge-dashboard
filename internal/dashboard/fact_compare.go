@@ -16,8 +16,8 @@ const pendingLife = 24 * time.Hour
 
 // maxPendingFacts bounds what is remembered of each class apiece, so a burst
 // of one never evicts another. A class is what pendingClass names: pushes,
-// releases, removed releases, alerts, rules, visibilities, label sets and
-// titles of pull requests and of issues, pull request states, issue states,
+// releases, removed releases, alerts, rules, visibilities, archives, label sets
+// and titles of pull requests and of issues, pull request states, issue states,
 // and the conversation facts (comments, reviews and any kind not named
 // before). A fact beyond the limit takes the place of the oldest of its class.
 const maxPendingFacts = 1000
@@ -25,7 +25,7 @@ const maxPendingFacts = 1000
 // pendingClass is the room a fact of kind is kept in.
 func pendingClass(kind FactKind) FactKind {
 	switch kind {
-	case FactPush, FactRelease, FactReleaseRemoved, FactAdvisory, FactBranchRule, FactVisibility,
+	case FactPush, FactRelease, FactReleaseRemoved, FactAdvisory, FactBranchRule, FactVisibility, FactArchived,
 		FactPullRequestLabels, FactIssueLabels, FactPullRequestTitle, FactIssueTitle:
 		return kind
 	case FactPullRequestClosed, FactPullRequestMerged, FactPullRequestReopened:
@@ -126,8 +126,9 @@ func (b *board) keepPending(c factArrived, at time.Time, same func(pendingFact) 
 // its issues, so the rows can still be the old ones.
 func (b *board) compareFactsWith(c repoRead, open openParts, at time.Time) []Comparison {
 	return b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
-		// A scoped read lists no repository row, so it can't answer for a visibility.
-		if p.fact.Kind == FactVisibility || p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq {
+		// A scoped read lists no repository row, so it can't answer for a
+		// visibility or an archive.
+		if p.fact.Kind == FactVisibility || p.fact.Kind == FactArchived || p.fact.Forge != c.forge || p.fact.Repo != c.fullName || c.seq <= p.seq {
 			return factAnswer{}, false
 		}
 		answer := factAnswer{listed: true, complete: open.pulls && c.branchOK, prs: c.pullRequests, issuesComplete: open.issues, issues: c.issues}
@@ -156,6 +157,10 @@ type factAnswer struct {
 
 // completeFor says whether the read read all that f is compared with.
 func (a factAnswer) completeFor(f Fact) bool {
+	// The listing alone answers for an archive.
+	if f.Kind == FactArchived {
+		return true
+	}
 	if f.statesIssue() || f.Kind == FactIssueLabels || f.Kind == FactIssueTitle {
 		return a.issuesComplete
 	}
@@ -182,7 +187,8 @@ func (b *board) compareFacts(at time.Time, answer func(pendingFact) (factAnswer,
 		if !ok {
 			return false
 		}
-		if !a.listed {
+		// An archive is the one fact a repository's absence answers.
+		if !a.listed && p.fact.Kind != FactArchived {
 			return true
 		}
 		if !a.completeFor(p.fact) {
@@ -260,6 +266,8 @@ func (p pendingFact) compare(a factAnswer) []Comparison {
 		return p.compareRule(prs)
 	case FactVisibility:
 		return p.compareVisibility(repos)
+	case FactArchived:
+		return p.compareArchive(a.listed)
 	case FactPullRequestLabels, FactIssueLabels:
 		return p.compareLabels(prs, a.issues)
 	case FactPullRequestTitle, FactIssueTitle:
@@ -319,6 +327,10 @@ func (r forgeRead) answerOf(p pendingFact, seq uint64) (factAnswer, bool) {
 		return factAnswer{}, false
 	}
 	listed, complete := r.completeFor(p.fact.Repo)
+	// A listing missing an installation can't say a repository is gone.
+	if p.fact.Kind == FactArchived && !listed && len(r.result.Health.FailedInstallations) > 0 {
+		return factAnswer{}, false
+	}
 
 	return factAnswer{
 		listed: listed, complete: complete, prs: r.result.PullRequests, mains: r.result.MainBranches,
@@ -352,7 +364,7 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 // shown nowhere; a proven title, comment or privatization also changes its row. A kind
 // joins once its deliveries are translated.
 func comparedOnly(kind FactKind) bool {
-	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactReleaseRemoved || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility ||
+	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactReleaseRemoved || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility || kind == FactArchived || kind == FactUnarchived ||
 		kind == FactPullRequestLabels || kind == FactIssueLabels || kind == FactPullRequestTitle || kind == FactIssueTitle
 }
 
