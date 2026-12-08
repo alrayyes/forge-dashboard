@@ -31,6 +31,7 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 	"github.com/bradleyfalzon/ghinstallation/v2"
 	ghsdk "github.com/google/go-github/v75/github"
@@ -291,7 +292,7 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 		credential = apistats.AccountCredential(username)
 	}
 	etag := newETagTransport(nil, credential)
-	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: etag}
+	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(etag)}
 	restClient := ghsdk.NewClient(httpClient)
 	if token != "" {
 		restClient = restClient.WithAuthToken(token)
@@ -387,7 +388,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	}
 	transport.BaseURL = baseURL
 
-	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: transport}
+	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(transport)}
 	restClient := ghsdk.NewClient(httpClient)
 	if u, err := url.Parse(baseURL + "/"); err == nil {
 		restClient.BaseURL = u
@@ -1607,6 +1608,8 @@ type apiError struct {
 	// tooHeavy marks a query GitHub refused for what it would cost to run, so
 	// a smaller one may pass where this one never will.
 	tooHeavy bool
+	// askedToWait marks a 5xx that carried Retry-After.
+	askedToWait bool
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -1705,13 +1708,26 @@ func graphqlErrorKind(extensionType string) dashboard.ForgeErrorKind {
 	}
 }
 
+// rateLimitHeaders is the part of a refused response's headers that can say it
+// was rate limited. Retry-After is also valid on a server error (RFC 9110
+// 10.2.3), where it says nothing about this account's budget (#6352).
+func rateLimitHeaders(resp *http.Response) http.Header {
+	if resp.StatusCode < http.StatusInternalServerError {
+		return resp.Header
+	}
+	h := resp.Header.Clone()
+	h.Del("Retry-After")
+
+	return h
+}
+
 // apiErrorDetail turns a failed response into the reason a person reading
 // the dashboard's forge-health error actually needs — and the rate-limit
 // budget the response reported, if any.
 func apiErrorDetail(resp *http.Response) (string, *dashboard.RateLimit) {
 	rl := rateLimitFromHeaders(resp.Header)
 
-	if msg, ok := rateLimitShortMessage(resp.Header, ""); ok {
+	if msg, ok := rateLimitShortMessage(rateLimitHeaders(resp), ""); ok {
 		return msg, rl
 	}
 
@@ -2913,13 +2929,15 @@ func (e graphqlErrorEntry) throttled(header http.Header) bool {
 func (c *Client) graphqlStatusError(ctx context.Context, resp *http.Response) error {
 	msg, rl := apiErrorDetail(resp)
 	kind := dashboard.ForgeErrorRateLimited
-	if _, ok := rateLimitShortMessage(resp.Header, msg); !ok {
+	if _, ok := rateLimitShortMessage(rateLimitHeaders(resp), msg); !ok {
 		kind = forgeErrorKindFromStatus(resp.StatusCode)
 	}
 	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, string(kind), rl)
 	status, requestID := forgeFailure(resp)
 
-	return &apiError{msg: "github: POST /graphql: " + msg, rateLimit: rl, kind: kind, status: status, requestID: requestID}
+	askedToWait := status != 0 && resp.Header.Get("Retry-After") != ""
+
+	return &apiError{msg: "github: POST /graphql: " + msg, rateLimit: rl, kind: kind, status: status, requestID: requestID, askedToWait: askedToWait}
 }
 
 // graphqlQueryError records and returns the failure for a GraphQL call whose
@@ -3118,6 +3136,9 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	}
 
 	if err := json.Unmarshal(envelope.Data, out); err != nil {
+		_ = resp.Body.Close() // reads the rest, so the length is the whole of it
+		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodPost, "/graphql", resp, err)
+
 		return nil, fmt.Errorf("github: decode graphql data: %w", err)
 	}
 
@@ -3135,6 +3156,8 @@ func (c *Client) graphqlDecodeError(ctx context.Context, resp *http.Response, er
 		return noResponse("github: POST /graphql: read response", err)
 	}
 	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rateLimitFromHeaders(resp.Header))
+	_ = resp.Body.Close() // reads the rest, so the length is the whole of it
+	forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodPost, "/graphql", resp, err)
 
 	return fmt.Errorf("github: decode graphql response: %w", err)
 }
@@ -4714,6 +4737,7 @@ func repliedInFull(resp *ghsdk.Response, err error) bool {
 // "github: METHOD path: " shape ForgeMessage strips: the decoder's text is not
 // the forge speaking, so it must not be shown to a person as its reason.
 func (c *Client) unreadableReply(ctx context.Context, method, path string, resp *ghsdk.Response, err error) *apiError {
+	forgereply.Warn(ctx, dashboard.ForgeGitHub, method, path, resp.Response, err)
 	rl := rateLimitFromHeaders(resp.Header)
 	if rl != nil {
 		c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})

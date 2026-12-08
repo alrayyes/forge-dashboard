@@ -133,6 +133,7 @@
       display: inline-block;
       padding: 6px 0;
       min-height: 24px;
+      min-width: 44px;
       color: var(--accent);
       font-size: 0.875rem;
     }
@@ -159,7 +160,7 @@
     <h1>{headline}</h1>
     <p class="error-sentence">{sentence}</p>
     <div class="error-actions">
-      <a class="error-primary" href="/">Back to pull requests</a>
+      <a class="error-primary" href="/">Back to Main branches</a>
       {#if !notFound}
         <!-- A link back to this same address ("?" is the page with an empty
              query, so it reloads it): it works without any script, which
@@ -171,8 +172,10 @@
     <nav class="error-links" aria-label="Where to go next">
       <h2>Where to go next</h2>
       <ul>
-        <li><a href="/issues.html">Issues</a></li>
+        <li><a href="/pull-requests.html">Pull requests</a></li>
         <li><a href="/releases.html">Releases</a></li>
+        <li><a href="/bots.html">Bots</a></li>
+        <li><a href="/issues.html">Issues</a></li>
         <li><a href="/insights.html">Insights</a></li>
         <li><a href="/settings.html">Settings</a></li>
       </ul>

@@ -83,12 +83,19 @@ func FailingForGood(repo Repo, interval time.Duration, now time.Time) bool {
 
 // NextDelay is how long Run waits before the next scheduled full refresh:
 // interval, stretched while every repo has a healthy webhook, then pushed out
-// further by NextRefreshDelay if a forge's budget is critically low.
+// further by NextRefreshDelay if a forge's budget is critically low. A forge
+// held for its budget whose reset comes sooner than that cuts the wait to just
+// after the reset.
 func (a *Aggregator) NextDelay(interval time.Duration) time.Duration {
 	snap := a.Get()
 	if webhooksCover(snap, interval, time.Now()) {
 		interval = StretchedInterval(interval)
 	}
 
-	return NextRefreshDelay(snap, interval)
+	delay := NextRefreshDelay(snap, interval)
+	if reset, ok := a.untilHeldReset(snap); ok {
+		delay = min(delay, reset)
+	}
+
+	return delay
 }

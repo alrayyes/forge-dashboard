@@ -13,7 +13,7 @@ armed-behind-status.spec.ts,7.395,4,1,C,,5.5
 armed-row-large-text.spec.ts,6.248,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,16.074,12,9,A,,4.0
 armed-wait-reason.spec.ts,5.652,4,1,C,,4.2
-auth-single-user.spec.ts,9.831,15,2,C,,8.5
+auth-single-user.spec.ts,9.831,16,3,C,,8.0
 auth.spec.ts,1.617,2,2,A,,0.0
 author-choices-per-forge.spec.ts,4.152,5,1,C,,3.3
 author-link-focus-ring.spec.ts,3.409,2,1,A,,1.7
@@ -22,6 +22,7 @@ auto-merge-filter.spec.ts,9.815,9,4,C,,5.5
 auto-merge-focus.spec.ts,7.39,3,3,A,,0.0
 avatar-placeholder-edge.spec.ts,16.255,7,2,C,web/src/lib/avatar.test.ts,11.6
 awaiting-approval.spec.ts,3.923,5,3,A,,1.6
+back-closes-dialog.spec.ts,,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,0.0
 behind-chip.spec.ts,9.718,9,3,C,,6.5
 behind-fix-button.spec.ts,6.387,6,2,C,,4.3
 board-title-width.spec.ts,1.488,4,4,A,,0.0
@@ -34,7 +35,7 @@ bottom-nav-focus-order.spec.ts,1.099,3,3,A,,0.0
 bottom-nav-focus-padding.spec.ts,1.505,1,1,A,,0.0
 bottom-nav-labels.spec.ts,2.128,1,1,A,,0.0
 bottom-nav-text-size.spec.ts,6.794,7,5,A,,1.9
-branch-pill-dialog-agree.spec.ts,3.062,3,2,A,,1.0
+branch-pill-dialog-agree.spec.ts,3.062,4,2,A,,1.5
 branch-pipeline-panel-live.spec.ts,10.027,13,7,A,,4.6
 branch-rerun-checks.spec.ts,10.834,23,9,C,,6.6
 branches-load-failure.spec.ts,3.089,3,1,C,,2.1
@@ -49,7 +50,7 @@ checking-for-conflicts.spec.ts,6.796,2,1,A,,3.4
 checks-incomplete-pill.spec.ts,2.709,3,1,C,,1.8
 ci-pill-actions.spec.ts,4.463,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-fill.spec.ts,14.336,14,6,C,web/src/lib/ui/ci-pill-model.test.ts,8.2
-ci-pill-popover.spec.ts,1.378,2,1,A,web/src/lib/ui/ci-pill-model.test.ts;web/src/lib/ui/ci-pill.component.ts (proven),0.7
+ci-pill-popover.spec.ts,1.378,5,4,A,web/src/lib/ui/ci-pill-model.test.ts;web/src/lib/ui/ci-pill.component.ts (proven),0.3
 ci-pill-tap-opens.spec.ts,7.749,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.9
 ci-status-pulldown-gone.spec.ts,1.12,3,0,C,,1.1
 close-neutral.spec.ts,5.074,6,5,A,,0.8
@@ -160,7 +161,7 @@ main-branch-advisories-forgejo-dialog.spec.ts,8.087,6,3,A,,4.0
 main-branch-advisories.spec.ts,14.411,13,3,C,AdvisoriesNotice.stories.svelte (proven),11.1
 main-branch-pill-layout.spec.ts,6.722,12,10,A,web/src/lib/main-branch-pill.test.ts,1.1
 main-branch-release-link.spec.ts,10.614,11,5,C,,5.8
-main-branch-snapshot-runs.spec.ts,1.088,2,1,A,web/src/lib/main-branch-snapshot-runs.test.ts,0.5
+main-branch-snapshot-runs.spec.ts,1.088,3,2,A,web/src/lib/main-branch-snapshot-runs.test.ts,0.4
 main-branches-advisory-filter.spec.ts,4.545,7,1,C,,3.9
 main-branches-choices.spec.ts,3.851,8,2,C,,2.9
 main-branches-clear-filters.spec.ts,12.805,9,6,A,,4.3
@@ -251,7 +252,7 @@ pull-request-merge.spec.ts,13.626,23,5,C,,10.7
 pull-request-number-filter.spec.ts,5.315,9,1,C,,4.7
 pull-request-renovate-rebase.spec.ts,3.881,9,1,C,,3.4
 pull-request-reopen.spec.ts,8.714,9,4,C,,4.8
-pull-request-rows-live.spec.ts,14.915,14,9,A,,5.3
+pull-request-rows-live.spec.ts,14.915,15,10,A,,5.0
 pull-request-status-area.spec.ts,3.509,6,1,C,,2.9
 pull-request-update-branch.spec.ts,7.576,14,4,C,,5.4
 pulls-dialog-close-fallback.spec.ts,1.99,2,2,A,,0.0
@@ -263,7 +264,7 @@ rate-limit-readonly.spec.ts,6.11,11,2,C,web/src/lib/rate-limit.test.ts,5.0
 rate-limit-severity.spec.ts,9.082,6,3,A,web/src/lib/rate-limit.test.ts,4.5
 rebase-requested-behind.spec.ts,19.281,15,5,C,,12.9
 rechecking-pill.spec.ts,5.601,5,4,A,,1.1
-redundant-row-fields.spec.ts,7.968,6,1,C,,6.6
+redundant-row-fields.spec.ts,7.968,7,2,C,,5.7
 reference-links-open-dialog.spec.ts,11.244,12,10,A,web/src/lib/reference-links.test.ts,1.9
 reference-to-pull-request.spec.ts,21.398,19,8,C,,12.4
 refresh-interval.spec.ts,1.546,3,1,C,,1.0

@@ -46,11 +46,6 @@ export function setHideTitleRegex(
   touchKey('issue', 'hideTitleRegex');
 }
 
-export function setPaused(state: SharedFilterState, paused: boolean): void {
-  state.view.paused = paused ? '1' : '';
-  touchKey('view', 'paused');
-}
-
 export function setDrafts(state: SharedFilterState, on: boolean): void {
   state.view.drafts = on ? '1' : '';
   touchKey('view', 'drafts');

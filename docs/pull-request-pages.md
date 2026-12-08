@@ -168,6 +168,17 @@ but its pop-up does. The count is also read when the pop-up loads, so it can be
 newer than the pill's. A pop-up opened from a `#12` reference to a pull request
 the board doesn't list never mentions line comments.
 
+## Back closes a dialog
+
+In a browser with
+[`CloseWatcher`](https://developer.mozilla.org/docs/Web/API/CloseWatcher), Escape
+and Android's system Back close the open dialog and leave you on the page. The
+desktop browser's own Back button doesn't: it still leaves the page. In a browser
+without `CloseWatcher`, the page adds a history entry while a dialog is open, so
+Back closes the dialog, and removes the entry when the dialog closes another way.
+That covers every dialog, the phone's Filters sheet included; with one dialog
+over another, each Back closes one.
+
 ## Finding a pull request by its number
 
 The title box (`Title or #number`) on the Pull requests, Bots, and Releases
@@ -477,8 +488,9 @@ click anywhere else on the row.
 A row leaves out a field that the filters have already made the same on every
 row, so the list shows what differs. This holds on the Pull requests and Issues
 lists and for a group's heading. The Releases and Bots lists draw the same pull
-request row, so they follow it, but only the Pull requests and Issues lists have
-an end-to-end test.
+request row, so they follow it, except that a Bots row always has its forge
+pill: bot pull requests are often all on one forge while others are connected,
+and the pill says where a merge goes.
 
 - **Forge pill:** shown while the rows drawn in the list come from more than one
   forge. The list counts the forges of its own rows, not the forges the server
