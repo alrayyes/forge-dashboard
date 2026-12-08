@@ -721,7 +721,11 @@ async function main() {
     // The page sits outside the app layout, so the theme reaches it through
     // the cookie the layout writes when it syncs from the server: visit a page
     // under the layout first and wait for it to have done that.
+    // Wait for its setup read too. Answered after the mock below changes, it
+    // would send that page to /setup in the middle of the goto (#6394).
+    const setupRead = page.waitForResponse('**/api/v1/setup');
     await page.goto(`${BASE_URL}/issues.html`);
+    await setupRead;
     await page.waitForFunction(
       (t) => document.documentElement.getAttribute('data-theme') === t,
       theme,
