@@ -110,3 +110,13 @@ func TestSupersededRuns_GroupsByWorkflowNotByRunTitle(t *testing.T) {
 		})
 	}
 }
+
+// A run number alone does not say which workflow ran, so two such checks are not
+// two runs of one.
+func TestSupersededRuns_ARunNumberWithoutAWorkflowSupersedesNothing(t *testing.T) {
+	t.Parallel()
+
+	checks := []dashboard.Check{{Name: "test", RunNumber: 5}, {Name: "test", RunNumber: 6}}
+
+	assert.Equal(t, []bool{false, false}, dashboard.SupersededRuns(checks))
+}
