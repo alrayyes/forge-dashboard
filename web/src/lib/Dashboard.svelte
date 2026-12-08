@@ -6487,6 +6487,10 @@
             `${root} .quick-pill[data-pill="all"]`,
           ),
         ].find((el) => el.getClientRects().length > 0);
+      // On a phone, the Filters button, never the title box (#6127).
+      const phone = document.getElementById("filters-button");
+      if (!from?.closest("#filter-sheet") && phone?.getClientRects().length)
+        return phone.focus();
       const target = from?.closest("#filter-sheet")
         ? (visibleAll("#filter-sheet") ??
           document.getElementById("filter-sheet-close"))
@@ -8489,10 +8493,6 @@
       wrap.hidden = !offered;
       if (hadFocus && !offered) {
         focusFilterBar();
-        // A phone draws no pills in the bar, so the Filters button takes it.
-        // It is drawn only there, and leads the result bar, after the sort.
-        const trigger = document.getElementById("filters-button");
-        if (trigger && trigger.getClientRects().length > 0) trigger.focus();
       }
     }
 
