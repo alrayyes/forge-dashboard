@@ -862,9 +862,9 @@ paths:
         - { name: error, in: query, required: false, schema: { type: string } }
       responses:
         "303":
-          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored.
+          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
-          description: No valid session cookie was presented.
+          description: An API token was presented without a session cookie, and it is not valid.
           content:
             application/json:
               schema:
@@ -1000,9 +1000,9 @@ paths:
         - { name: error, in: query, required: false, schema: { type: string } }
       responses:
         "303":
-          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored.
+          description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
-          description: No valid session cookie was presented.
+          description: An API token was presented without a session cookie, and it is not valid.
           content:
             application/json:
               schema:
@@ -1043,9 +1043,9 @@ paths:
           }
       responses:
         "303":
-          description: Stored, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored.
+          description: Stored, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
-          description: No valid session cookie was presented.
+          description: An API token was presented without a session cookie, and it is not valid.
           content:
             application/json:
               schema:
@@ -1425,9 +1425,9 @@ paths:
         - { name: state, in: query, required: false, schema: { type: string } }
       responses:
         "303":
-          description: Created, or not. Redirects to the page the attempt started from, with an `error` query when nothing was stored.
+          description: Created, or not. Redirects to the page the attempt started from, with an `error` query when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
-          description: No valid session cookie was presented.
+          description: An API token was presented without a session cookie, and it is not valid.
           content:
             application/json:
               schema:
@@ -4520,7 +4520,10 @@ paths:
         with no token and only at a public address, and a redirect off that list
         is refused. Without `kind=avatar` they answer 403 like any other host.
         An avatar link on an allowed host that redirects to one of the four is
-        followed there under the same rules.
+        followed there under the same rules. All of this is on by default. With
+        the server's `FEDERATED_AVATARS=off`, no request goes to the four hosts
+        and such an avatar answers 403, except that a saved instance on one of
+        them still serves its own images.
 
         The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
         host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
@@ -4928,7 +4931,7 @@ paths:
       description: |
         What a webhook delivery says is compared with a later read of the
         forge before anything is shown from it. This reports those
-        comparisons since `since`, which is when the server last started: for
+        comparisons for the connections in use, since `since`: for
         each forge and `kind` of fact, how many agreed, how many differed and
         which fields differed. A forge and kind never compared has no row,
         which is not agreement.
@@ -4936,13 +4939,15 @@ paths:
         A check fact is counted as agreeing once however many reads meet it,
         and counts as differing only against a read of the same run attempt,
         once for each such read. A comment on an issue is `issueComment`,
-        apart from `comment` on a pull request. Saving settings keeps the
-        counts. They live in memory, and reading them calls no forge.
+        apart from `comment` on a pull request. The counts are saved, so a
+        restart keeps them. Another connection to a forge starts from zero, and
+        so does a kind whose comparison a release changed. Reading them calls
+        no forge.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       responses:
         "200":
-          description: The comparisons since the server started.
+          description: The comparisons for the connections in use.
           content:
             application/json:
               schema:
@@ -6689,6 +6694,16 @@ components:
         counted twice, and a pipeline where every passed check was skipped can
         read as skipped.
 
+        `queued` says how many of the `waiting` checks are known not to have
+        started. It never exceeds `waiting`: it is inside `waiting`, as
+        `skipped` is inside `passed`, so it adds nothing to the total. A
+        waiting check outside it may be queued or running, and a required
+        check nothing has reported is never in it. On GitHub it counts check
+        runs that are queued, pending, waiting or requested, not pending or
+        expected commit statuses. On Forgejo it counts the jobs that their own
+        status, or their run's, says are waiting or blocked, not a pending
+        status from external CI or a job that can't be read.
+
         On GitHub the counts come from the same rollup as the overall state,
         for a pull request and a branch alike; on Forgejo a pull request counts
         the statuses of the combined commit status, which only say pending, and
@@ -6732,6 +6747,13 @@ components:
         failed:
           type: integer
           minimum: 0
+        queued:
+          type: integer
+          minimum: 0
+          description: |
+            How many of the `waiting` checks are known not to have started.
+            Never more than `waiting`. Absent when none are. A newer field, so
+            a client treats a missing one as 0.
         skipped:
           type: integer
           minimum: 0
@@ -8278,7 +8300,9 @@ components:
         since:
           type: string
           format: date-time
-          description: When counting began, which is when the server last started.
+          description: >-
+            When the oldest count reported began, or when the server started if
+            there is none.
         comparisons:
           type: array
           description: >-

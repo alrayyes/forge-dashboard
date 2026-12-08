@@ -72,10 +72,12 @@ test('each dialog has its buttons and lists', () => {
     expect(pulls.querySelector<HTMLButtonElement>(`#${id}`)?.type).toBe(
       'button',
     );
-  expect(pulls.querySelector('#update-all-confirm')?.textContent).toBe(
-    'Update',
+  expect(pulls.querySelector('#update-all-confirm')?.textContent?.trim()).toBe(
+    'Update 0 pull requests',
   );
-  expect(pulls.querySelector('#update-all-cancel')?.textContent).toBe('Close');
+  expect(pulls.querySelector('#update-all-cancel')?.textContent?.trim()).toBe(
+    'Cancel',
+  );
   expect(pulls.querySelector('ul#update-all-list')?.children.length).toBe(0);
 
   const bots = draw('bots');

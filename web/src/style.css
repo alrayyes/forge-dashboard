@@ -573,6 +573,55 @@ header,
   padding: 0 7px 0 9px;
 }
 
+/* Counts too wide for their row wrap, so the page never scrolls sideways
+   (#6169). */
+.app-nav {
+  flex-wrap: wrap;
+}
+
+/* Between the phone breakpoint and 900px only the mark shows, so it shares a
+   row with the navigation (#6125). The link keeps its own name. */
+@media (420px < width <= 900px) {
+  header {
+    flex-wrap: nowrap;
+    column-gap: 8px;
+  }
+  .brand {
+    flex: none;
+    justify-content: center;
+    min-width: 44px;
+    gap: 0;
+  }
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .header-status {
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 4px;
+  }
+  .app-nav {
+    justify-content: flex-end;
+    min-width: 0;
+    gap: 2px;
+  }
+  /* Tight enough for three digit counts on one row at 768px. */
+  .app-nav .theme-toggle:has(.nav-pills) {
+    gap: 3px;
+    padding: 0 4px;
+  }
+  .app-nav .nav-count,
+  .app-nav .nav-total {
+    gap: 2px;
+    padding: 0 3px;
+  }
+}
+
 /* On a phone the numbers sit above the icon, so the tab keeps its width. The
    total takes its own line and the counts wrap beneath it (#1439). */
 .nav-pills.stacked {
@@ -675,6 +724,24 @@ section.board {
   box-shadow: var(--shadow);
   margin-bottom: 22px;
   overflow: hidden;
+}
+/* The clip is for the rounded corners, and it also cut off the CI pill's
+   popover where it hangs past the last row (#6341). It is lifted only while a
+   popover is open; min-width stands in for what the clip gave a flex item. */
+section.board:has(.ci-pill[data-tip-open]) {
+  overflow: visible;
+  min-width: 0;
+}
+/* The last row keeps the card's corners while the clip is off. */
+section.board:has(.ci-pill[data-tip-open])
+  :is(#pr-rows, #issue-rows)
+  > :last-child,
+section.board:has(.ci-pill[data-tip-open])
+  #pr-rows
+  > .stack-group:last-child
+  > .stack-member:last-child
+  > .row {
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 
 .board-head {
@@ -3024,53 +3091,6 @@ select.col-filter {
   background: var(--surface);
   color: var(--ink);
   border-color: var(--border-strong);
-}
-
-/* #4942: the chip's label is the Update branch control. Its sizers stack the
-   three labels so the chip is as wide as the longest and never moves when the
-   words swap. Hover is one way to reveal it, focus and a tap are others. */
-.wait-chip-swap {
-  display: grid;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.wait-chip-swap > * {
-  grid-area: 1 / 1;
-}
-.wait-chip-swap[aria-disabled="true"] {
-  cursor: default;
-}
-.wait-chip-swap:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.wait-chip-swap:not([aria-disabled="true"]):active .wait-chip-label {
-  color: var(--accent);
-  text-decoration: underline;
-}
-.wait-chip-sizer {
-  visibility: hidden;
-  height: 0;
-  overflow: hidden;
-  font-size: 0.78125rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.wait-chip[data-swap="revealed"] {
-  border-color: var(--accent);
-}
-.wait-chip[data-swap="revealed"] .wait-chip-label {
-  color: var(--accent);
-}
-.wait-chip[data-swap="locked"] {
-  border-style: dashed;
 }
 
 /* The fuller explanation. Opacity, not display, so it stays the chip's

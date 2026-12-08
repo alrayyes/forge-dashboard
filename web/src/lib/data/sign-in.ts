@@ -30,12 +30,24 @@ export function returnPath(next: string | null, origin: string): string {
     return '/';
   }
   if (url.origin !== origin || !PAGES.has(url.pathname)) return '/';
-  return url.pathname + url.search;
+  // The one section carried over: where a forge connect ends.
+  const section =
+    url.pathname === '/settings.html' && url.hash === '#connections'
+      ? url.hash
+      : '';
+  return url.pathname + url.search + section;
+}
+
+/** What the card says about `?expired=`, or null. */
+export function expiredNotice(expired: string | null): string | null {
+  return expired === 'connect'
+    ? 'Your session ended before the connection was saved. Sign in and try again.'
+    : null;
 }
 
 /** What to call the page at `path`, or null when there's nothing to say. */
 export function returnPageName(path: string): string | null {
-  return PAGES.get(path.split('?')[0]) ?? null;
+  return PAGES.get(path.split(/[?#]/)[0]) ?? null;
 }
 
 /** The sign-in address that leads back to the page at `from`. */
@@ -46,6 +58,11 @@ export function signInPath(from: {
 }): string {
   const path = returnPath(from.pathname + from.search, from.origin);
   return path === '/' ? SIGN_IN : `${SIGN_IN}?next=${encodeURIComponent(path)}`;
+}
+
+/** Opens `to` in the sign-in page's place, so back doesn't return to it. */
+export function leaveSignIn(to: string): void {
+  window.location.replace(to);
 }
 
 // Set while the owner signs out, so that a read refused in the meantime doesn't

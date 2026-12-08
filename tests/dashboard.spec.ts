@@ -3054,6 +3054,11 @@ test.describe('dashboard page', () => {
 });
 
 test.describe('login page', () => {
+  // A signed-in visit is sent past the login page.
+  test.beforeEach(async ({ context }) => {
+    await context.clearCookies();
+  });
+
   test('has no axe-core violations at desktop width, and none and no horizontal scroll at phone width', async ({
     page,
   }) => {

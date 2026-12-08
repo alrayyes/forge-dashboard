@@ -21,7 +21,7 @@ func TestFetch_RollupCheckCounts(t *testing.T) {
 		{
 			name:   "passed, running and waiting runs",
 			rollup: rollupFixture("PENDING", map[string]int{"SUCCESS": 5, "IN_PROGRESS": 2, "QUEUED": 3}, nil),
-			want:   dashboard.CheckCounts{Passed: 5, Running: 2, Waiting: 3},
+			want:   dashboard.CheckCounts{Passed: 5, Running: 2, Waiting: 3, Queued: 3},
 		},
 		{
 			// Skipped is told apart in its own count, and stays inside passed;
@@ -38,7 +38,7 @@ func TestFetch_RollupCheckCounts(t *testing.T) {
 		{
 			name:   "every not-started state counts as waiting",
 			rollup: rollupFixture("PENDING", map[string]int{"QUEUED": 1, "PENDING": 1, "WAITING": 1, "REQUESTED": 1}, nil),
-			want:   dashboard.CheckCounts{Waiting: 4},
+			want:   dashboard.CheckCounts{Waiting: 4, Queued: 4},
 		},
 		{
 			name: "every bad end state counts as failed",

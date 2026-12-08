@@ -25,9 +25,7 @@ type Aggregator struct {
 	retired atomic.Bool
 
 	// comparisons is what reads said of the facts set against them.
-	comparisons comparisonLog
-	// tally is the same comparisons kept to be read back (fact_tally.go).
-	tally *factTally
+	comparisons *comparisonLog
 
 	// mu guards board, which only apply (apply.go), the confirmed actions and
 	// the start-up restore write.
@@ -123,7 +121,9 @@ type Aggregator struct {
 	after AfterFunc
 	// newRunTimer makes the timer Run waits on; a test supplies its own.
 	newRunTimer func(d time.Duration) RunTimer
-	debounce    *debouncer
+	// boardRead holds one note that a read has ended, for Run.
+	boardRead chan struct{}
+	debounce  *debouncer
 	// debounceOwner, when set, ends the debouncer with the Aggregator's run.
 	debounceOwner context.Context
 	// webhookMinInterval is the least time between two webhook refreshes of a repo.
@@ -295,6 +295,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		updateRequests:    make(map[string]*updateEntry),
 		now:               time.Now,
 		after:             realAfterFunc,
+		boardRead:         make(chan struct{}, 1),
 		newRunTimer:       func(d time.Duration) RunTimer { return realRunTimer{time.NewTimer(d)} },
 		queuedBuffer:      backoffBuffer,
 		fetchDeadline:     defaultFetchDeadline,
@@ -312,10 +313,11 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 	a.fetching = make([]atomic.Bool, len(a.sources))
 	a.fetchStarted = make([]atomic.Int64, len(a.sources))
 	a.started = a.now()
-	if a.tally == nil {
-		a.tally = newFactTally(a.started)
+	if a.comparisons == nil {
+		a.comparisons = newComparisonLog(a.started, nil)
 	}
-	a.checkFacts.tally = a.tally
+	a.comparisons.use(context.Background(), a.connections())
+	a.checkFacts.log, a.checkFacts.credential = a.comparisons, a.credentialFor
 	a.fetchPasses = make([]atomic.Int64, len(a.sources))
 	a.firstRead = make([]atomic.Bool, len(a.sources))
 	a.flights = make([]atomic.Pointer[flight], len(a.sources))
@@ -716,6 +718,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	}
 	fullSeq := a.fullSeq[forge]
 	a.mu.Unlock()
+	a.comparisons.flush()
 
 	for _, repo := range eff.overtaken {
 		slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", repo, "seq", seq, "full_seq", fullSeq)
@@ -1217,6 +1220,7 @@ func exhaustedHealth(snap Snapshot, forge Forge, now time.Time) (ForgeHealth, bo
 }
 
 func (a *Aggregator) refreshOnce(ctx context.Context) {
+	defer a.noteBoardRead()
 	seq := a.beginRead("")
 	defer a.openReads.end(seq, "")
 	results := a.fetchSources(a.refreshContext(ctx), seq)
@@ -1253,6 +1257,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.recordComparisons(eff.compared)
 	a.mu.Unlock()
 	a.foldMu.Unlock()
+	a.comparisons.flush()
 	a.markFirstRefreshed()
 
 	logRateLimitTransitions(previous.Forges, next.snap.Forges)
@@ -1575,8 +1580,11 @@ func (a *Aggregator) Run(ctx context.Context, interval time.Duration) {
 	a.activity.drainWake()
 	a.refreshBackground(ctx)
 
-	timer := a.newRunTimer(a.NextDelay(interval))
+	a.drainBoardRead()
+	delay := a.NextDelay(interval)
+	timer := a.newRunTimer(delay)
 	defer timer.Stop()
+	due := a.now().Add(delay)
 
 	for {
 		select {
@@ -1587,6 +1595,18 @@ func (a *Aggregator) Run(ctx context.Context, interval time.Duration) {
 		case <-a.activity.Woken():
 			a.catchUpPass(ctx)
 			stopAndDrain(timer)
+		case <-a.boardRead:
+			// A read from outside this loop. It only ever brings the next
+			// pass forward, to just after a reset.
+			reset, ok := a.untilHeldReset(a.Get())
+			if !ok || !a.now().Add(reset).Before(due) {
+				continue
+			}
+			stopAndDrain(timer)
+			timer.Reset(reset)
+			due = a.now().Add(reset)
+
+			continue
 		}
 		// select picks at random between ready cases, so a tick or a wake can
 		// win over a cancellation that is already there (#5041). The passes
@@ -1594,7 +1614,10 @@ func (a *Aggregator) Run(ctx context.Context, interval time.Duration) {
 		if ctx.Err() != nil {
 			return
 		}
-		timer.Reset(a.NextDelay(interval))
+		a.drainBoardRead()
+		delay = a.NextDelay(interval)
+		timer.Reset(delay)
+		due = a.now().Add(delay)
 	}
 }
 

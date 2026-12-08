@@ -615,7 +615,7 @@ func TestAggregator_ADeliveredLabelSetIsRememberedOnce(t *testing.T) {
 // Label comparisons count under their own kinds, per forge, and add to no other
 // kind's count, so a run of them can't make a push or a review trusted.
 func TestRecordComparisons_ALabelSetCountsOnlyUnderItself(t *testing.T) {
-	var a Aggregator
+	a := NewAggregator(nil)
 	pull, issue := prLabelled(ForgeGitHub, 1, thenUnix, "a"), issueLabelled(7, thenUnix, "a")
 	a.recordComparisons([]Comparison{
 		{Fact: pull, Row: ItemPullRequest, Stated: "a", Read: "a"},
