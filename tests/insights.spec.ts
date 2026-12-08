@@ -426,7 +426,8 @@ test.describe('insights page', () => {
       );
       await expect(graphqlBudget).toContainText('4,321');
       await expect(graphqlBudget).not.toContainText('Last poll cost');
-      await expect(graphqlBudget).not.toContainText('0 points');
+      // "5,000 points left" is right and ends in "0 points".
+      await expect(graphqlBudget).not.toContainText(/\b0 points/);
     });
 
     test("says a budget isn't reported, rather than showing a broken or zero-looking bar", async ({
