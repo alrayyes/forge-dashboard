@@ -424,11 +424,23 @@ describe('foldPullRequest reportsQueued', () => {
     });
   }
 
-  test('a required check nothing reported is not queued', () => {
-    const fold = foldPullRequest('unknown', [
+  // Nothing says whether a required check nothing reported has started, so it
+  // keeps the pill at Running, a queued job beside it or not. It can come
+  // unmarked, as a queued check with no page, job or run.
+  const unreported: [string, Check][] = [
+    [
+      'marked as not reported',
       { name: 'ci', url: '', status: 'queued', notReported: true },
-    ]);
+    ],
+    ['listed with nothing to open', { name: 'ci', url: '', status: 'queued' }],
+  ];
+  for (const [name, check] of unreported) {
+    for (const beside of ['success', 'queued']) {
+      test(`a required check ${name}, beside a ${beside} job`, () => {
+        const fold = foldPullRequest('unknown', [...jobs(beside), check]);
 
-    expect(fold?.reportsQueued === true).toBe(false);
-  });
+        expect(fold?.reportsQueued === true).toBe(false);
+      });
+    }
+  }
 });
