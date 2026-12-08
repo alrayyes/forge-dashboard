@@ -34,7 +34,7 @@ const HOSTS = '.wait-chip, .row-action-locked';
 const TIPS = ':scope > .wait-chip-tip, :scope > .row-action-reason';
 
 // `translate` leaves `transform` to the stylesheet, which animates it.
-function fit(host: Element): void {
+function place(host: Element): void {
   const tip = host.querySelector<HTMLElement>(TIPS);
   if (!tip) return;
   tip.style.translate = '';
@@ -45,7 +45,7 @@ function fit(host: Element): void {
 function reached(event: Event): void {
   if (!(event.target instanceof Element)) return;
   const host = event.target.closest(HOSTS);
-  if (host) fit(host);
+  if (host) place(host);
 }
 
 // A turned phone moves the control under an open tip. Wait a frame, so the
@@ -53,7 +53,7 @@ function reached(event: Event): void {
 function resized(): void {
   requestAnimationFrame(() => {
     for (const host of document.querySelectorAll(HOSTS)) {
-      if (host.matches(':hover, :focus-within')) fit(host);
+      if (host.matches(':hover, :focus-within')) place(host);
     }
   });
 }

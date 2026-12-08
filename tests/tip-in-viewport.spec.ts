@@ -73,7 +73,7 @@ async function open(page: Page, pr: object) {
   return page.locator('#pr-rows .row').first();
 }
 
-async function expectOnScreen(page: Page, tip: Locator) {
+async function expectOnScreen(tip: Locator) {
   await expect(tip).toHaveCSS('opacity', '1');
   // The viewport, narrowed by every ancestor that clips sideways: the board's
   // card does, and starts further in than the screen's edge.
@@ -104,11 +104,11 @@ test('an open explanation stays on screen when the phone turns (#6402)', async (
   const chip = row.locator('.wait-chip');
   await chip.focus();
   const tip = chip.getByRole('tooltip');
-  await expectOnScreen(page, tip);
+  await expectOnScreen(tip);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(chip).toBeFocused();
-  await expectOnScreen(page, tip);
+  await expectOnScreen(tip);
 });
 
 for (const width of [320, 390, 768, 1280]) {
@@ -124,7 +124,7 @@ for (const width of [320, 390, 768, 1280]) {
       await expect(chip).toContainText('Updating branch');
       await chip.focus();
       const tip = chip.getByRole('tooltip');
-      await expectOnScreen(page, tip);
+      await expectOnScreen(tip);
 
       // Still beside its button: the two share some of the same columns.
       const [a, b] = [await chip.boundingBox(), await tip.boundingBox()];
@@ -141,7 +141,7 @@ for (const width of [320, 390, 768, 1280]) {
     test("a locked button's reason stays on screen", async ({ page }) => {
       const row = await open(page, lockedPR);
       await row.getByRole('button', { name: 'Update branch' }).focus();
-      await expectOnScreen(page, row.locator('.row-action-reason').first());
+      await expectOnScreen(row.locator('.row-action-reason').first());
     });
   });
 }
