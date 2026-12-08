@@ -106,7 +106,13 @@ export function dependabotButtonDecision(
     return { kind: 'hidden' };
 
   if (entry.phase === 'idle') {
-    const pending = dependabotServerLock(i.serverEntry());
+    const server = i.serverEntry();
+    // A rate limit is the forge-wide lock's to answer: the snapshot's block
+    // outlives the reset, and a spent forge draws no button (#6348).
+    const pending =
+      server?.blocked?.code === 'rate_limited'
+        ? undefined
+        : dependabotServerLock(server);
     if (pending)
       return { kind: 'locked', lock: pending, printNote: i.printReason };
     // A forge that is spent or unreachable is read-only: one banner says so,
