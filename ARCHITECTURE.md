@@ -161,8 +161,10 @@ One Go binary serves all of it. `web/` builds to static files that
   and kind have agreed and none differed, the row's title comes from the next
   read alone. From then on the delivery also changes the title of the row at
   once, and a read that began before the delivery can't take the title back,
-  for up to a day. A delivery with no time, one older than the row, and one no
-  newer than a title already shown or compared change nothing. The delivery has
+  for up to a day. A delivery with no time, one older than the row or than one
+  still to be compared, and one no newer than a title already shown or compared
+  change nothing. Of two different titles at one time the second is not shown,
+  and the first is no longer kept against reads. The delivery has
   the row fetched either way, and a read that began after it decides. A read
   that began after one delivery but saw a later edit, whose delivery arrives
   after that read is applied, compares the earlier title against the newer one:

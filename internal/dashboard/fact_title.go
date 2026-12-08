@@ -143,15 +143,26 @@ func (f Fact) titleSubject() titleSubject {
 }
 
 // showTitle retitles the row of a proven title fact, and says whether it did. A
-// delivery with no time, or no newer than one already shown or compared, may be
-// an old one, and changes nothing.
+// delivery with no time, no newer than one already shown or compared, or older
+// than one still to be compared, may be an old one, and changes nothing. Two
+// titles of the same second can't be put in order: the second is not shown, and
+// the first is no longer held against reads.
 func (b *board) showTitle(c factArrived, at time.Time) bool {
 	f := c.fact
-	if !c.trusted || !f.statesTitle() || f.At == 0 || b.alreadyComparedTitle(f, at) {
+	if !f.statesTitle() {
 		return false
 	}
 	key := f.titleSubject()
 	shown, held := b.shownTitles[key]
+	if held && f.At == shown.fact.At && f.Title != shown.fact.Title {
+		shown.ambiguous = true
+		b.shownTitles[key] = shown
+
+		return false
+	}
+	if !c.trusted || f.At == 0 || b.outdoneTitle(f) || b.alreadyComparedTitle(f, at) {
+		return false
+	}
 	if held && f.At <= shown.fact.At || !held && len(b.shownTitles) >= maxPendingFacts {
 		return false
 	}
@@ -163,6 +174,15 @@ func (b *board) showTitle(c factArrived, at time.Time) bool {
 	}
 
 	return b.retitlePullRequest(p)
+}
+
+// outdoneTitle says whether a title still to be compared is later than f, or as
+// late and one of two that can't be put in order. noteTitle has run first, so
+// f itself is pending unless one of those kept it out.
+func (b *board) outdoneTitle(f Fact) bool {
+	return slices.ContainsFunc(b.pending, func(p pendingFact) bool {
+		return titleKey(p.fact, f) && (p.fact.At > f.At || p.fact.At == f.At && p.ambiguous)
+	})
 }
 
 // retitleIssue writes p's title on its issue's row, if that is to take it.
@@ -209,7 +229,7 @@ func (b *board) keepShownTitles(prs []PullRequest, issues []Issue, seq uint64, a
 	}
 	keep := func(subject titleSubject, title *string, updatedAt time.Time) {
 		p, ok := b.shownTitles[subject]
-		if ok && seq <= p.seq && at.Sub(p.at) < pendingLife && p.retitles(*title, updatedAt) {
+		if ok && !p.ambiguous && seq <= p.seq && at.Sub(p.at) < pendingLife && p.retitles(*title, updatedAt) {
 			*title = p.fact.Title
 		}
 	}

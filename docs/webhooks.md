@@ -409,8 +409,10 @@ their own kind for pull requests and for issues.
 Until twenty of a forge's comparisons of one kind have agreed and none
 differed, the title still comes from the next read. After that the delivery
 also changes the title of the row at once, without waiting for the fetch it
-asks for. A delivery older than the row, or no newer than a title already
-shown, changes nothing.
+asks for. A delivery older than the row, older than one still to be compared,
+or no newer than a title already shown, changes nothing. Of two different
+titles at one time the second is not shown, and the first is no longer kept
+against reads, so the next read decides.
 
 A release GitHub says was deleted is compared the same way, after it fetches
 the repository's default branch row like any release. Only the deletion of a

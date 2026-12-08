@@ -170,3 +170,40 @@ func TestAggregator_ATitleIsShownOnceItsKindIsProvenForItsForge(t *testing.T) {
 		})
 	}
 }
+
+func TestApply_ATitleOlderThanOneStillToBeComparedIsNotShown(t *testing.T) {
+	b, _ := apply(titleShownBoard(), factArrived{fact: prTitled(ForgeGitHub, 1, "second", thenUnix+60), seq: 8}, applyNow)
+
+	b, eff := trustedTitle(b, prTitled(ForgeGitHub, 1, "first", thenUnix))
+
+	pr, _ := rowTitles(b)
+	assert.False(t, eff.wrote)
+	assert.Equal(t, "old", pr)
+}
+
+func TestApply_ASecondTitleOfTheSameSecondIsNotShown(t *testing.T) {
+	b, _ := apply(titleShownBoard(), factArrived{fact: prTitled(ForgeGitHub, 1, "one", thenUnix), seq: 8}, applyNow)
+
+	for _, title := range []string{"other", "other", "one"} {
+		var eff effects
+		b, eff = trustedTitle(b, prTitled(ForgeGitHub, 1, title, thenUnix))
+
+		pr, _ := rowTitles(b)
+		assert.False(t, eff.wrote, title)
+		assert.Equal(t, "old", pr, title)
+	}
+}
+
+func TestApply_AShownTitleWithARivalOfTheSameSecondIsNotHeldAgainstReads(t *testing.T) {
+	for name, trusted := range map[string]bool{"trusted": true, "no longer trusted": false} {
+		t.Run(name, func(t *testing.T) {
+			b, _ := trustedTitle(titleShownBoard(), prTitled(ForgeGitHub, 1, "one", thenUnix))
+			b, _ = apply(b, factArrived{fact: prTitled(ForgeGitHub, 1, "other", thenUnix), seq: 8, trusted: trusted}, applyNow)
+
+			b, _ = apply(b, listing(8, thenUnix-60), applyNow)
+
+			pr, _ := rowTitles(b)
+			assert.Equal(t, "read", pr)
+		})
+	}
+}
