@@ -246,7 +246,7 @@ pull-request-checks.spec.ts,37.299,41,15,C,,23.7
 pull-request-close.spec.ts,15.292,18,5,C,,11.0
 pull-request-confirm.spec.ts,12.663,26,16,A,,4.9
 pull-request-dependabot-action.spec.ts,10.488,18,3,C,,8.7
-pull-request-merge-refusal.spec.ts,6.881,6,1,C,,5.7
+pull-request-merge-refusal.spec.ts,6.881,7,3,C,,3.9
 pull-request-merge-states.spec.ts,5.11,8,3,C,,3.2
 pull-request-merge.spec.ts,13.626,23,5,C,,10.7
 pull-request-number-filter.spec.ts,5.315,9,1,C,,4.7

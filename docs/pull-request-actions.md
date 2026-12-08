@@ -1912,6 +1912,10 @@ skipped, even if your update failed. The end message counts only what the run
 itself sent, so four ticked rows with one updated by hand end with `Update
 requested for 3.`
 
+When the button goes at the end of a run, focus moves to that line, which shows
+while it has focus. A merge the forge had already made leaves focus on the row's
+title.
+
 Escape, or `Cancel`, before `Update` updates nothing.
 
 The button shows only while a listed pull request can be updated. When none can,
