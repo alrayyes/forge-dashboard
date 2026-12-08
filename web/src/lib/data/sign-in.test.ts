@@ -1,0 +1,128 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import {
+  goToSignIn,
+  returnPageName,
+  returnPath,
+  signInPath,
+  signOut,
+} from './sign-in';
+
+const origin = 'https://board.example';
+
+describe('returnPath', () => {
+  test.each([
+    ['/pull-requests.html', '/pull-requests.html'],
+    [
+      '/pull-requests.html?repo=a%2Fb&q=x',
+      '/pull-requests.html?repo=a%2Fb&q=x',
+    ],
+    ['/settings.html', '/settings.html'],
+    ['/setup?github=connected', '/setup?github=connected'],
+    ['/setup.html', '/setup.html'],
+    ['/issues.html', '/issues.html'],
+    ['/insights.html', '/insights.html'],
+    ['/releases.html', '/releases.html'],
+    ['/changelog.html', '/changelog.html'],
+    ['/bots.html', '/bots.html'],
+    ['/?q=x', '/?q=x'],
+  ])('keeps the known page %s', (next, want) => {
+    expect(returnPath(next, origin)).toBe(want);
+  });
+
+  // The rebuilt path is used, never the string that came in.
+  test.each([
+    ['/a/../settings.html', '/settings.html'],
+    ['/%2e%2e/bots.html', '/bots.html'],
+    ['/./issues.html', '/issues.html'],
+    ['/settings.html#repositories', '/settings.html'],
+    ['/bots.html?q=a b', '/bots.html?q=a%20b'],
+  ])('rebuilds %s', (next, want) => {
+    expect(returnPath(next, origin)).toBe(want);
+  });
+
+  test.each([
+    null,
+    '',
+    'settings.html',
+    '//evil.example',
+    '//evil.example/settings.html',
+    '//board.example/settings.html',
+    'https://evil.example/settings.html',
+    'https://board.example/settings.html',
+    'javascript:alert(1)',
+    'data:text/html,x',
+    '\\\\evil.example/settings.html',
+    '/\\evil.example/settings.html',
+    '/\t/evil.example/settings.html',
+    '/\n/evil.example',
+    ' //evil.example',
+    '%2F%2Fevil.example',
+    '/%2F%2Fevil.example',
+    '/%5Cevil.example',
+    '/..//evil.example',
+    '/.//evil.example/settings.html',
+    '/%2e%2e//evil.example',
+    '/settings.html/..%2F..%2Fapi',
+    '/settings%2Ehtml',
+    '/login.html',
+    '/login.html?next=%2Fbots.html',
+    '/api/v1/auth/logout',
+    '/app.js',
+    '/changelog.json',
+    '/nope',
+    // These don't parse as addresses at all.
+    '/\\',
+    '/\t/',
+    '/\\[',
+    '/\\evil.example:99999',
+  ])('sends %p home', (next) => {
+    expect(returnPath(next, origin)).toBe('/');
+  });
+});
+
+describe('signInPath', () => {
+  test('carries the path and query', () => {
+    expect(
+      signInPath({ origin, pathname: '/bots.html', search: '?q=a&r=b' }),
+    ).toBe('/login.html?next=%2Fbots.html%3Fq%3Da%26r%3Db');
+  });
+
+  test.each(['/', '/privacy.html'])('sets no next from %s', (pathname) => {
+    expect(signInPath({ origin, pathname, search: '' })).toBe('/login.html');
+  });
+});
+
+describe('returnPageName', () => {
+  test('names the page, whatever its query', () => {
+    expect(returnPageName('/pull-requests.html?q=x')).toBe('Pull requests');
+    expect(returnPageName('/setup')).toBe('board setup');
+  });
+
+  test('says nothing for the front page', () => {
+    expect(returnPageName('/')).toBeNull();
+    expect(returnPageName('/?q=x')).toBeNull();
+  });
+});
+
+// Signing out lasts as long as the page does, so this stays the last test.
+describe('signing out', () => {
+  test('a read refused meanwhile does not ask to come back', () => {
+    const location = { origin, pathname: '/bots.html', search: '', href: '' };
+    const { window, fetch } = globalThis;
+    Object.assign(globalThis, {
+      window: { location },
+      fetch: () => new Promise(() => {}),
+    });
+    try {
+      goToSignIn();
+      expect(location.href).toBe('/login.html?next=%2Fbots.html');
+
+      signOut();
+      goToSignIn();
+      expect(location.href).toBe('/login.html');
+    } finally {
+      Object.assign(globalThis, { window, fetch });
+    }
+  });
+});
