@@ -397,7 +397,9 @@ One Go binary serves all of it. `web/` builds to static files that
   the snapshot in hand by `subject-events.ts`, so one change reaches the store
   as one changed row. `row-holds.ts` decides which of those rows the board
   shows now and which wait until nothing is being disturbed. Whether the mouse,
-  pen or finger holds the lists still is `lib/ui/pointer-hold.ts`.
+  pen or finger holds the lists still is `lib/ui/pointer-hold.ts`, and keeping
+  the scroll position and focus across a redraw is
+  `lib/features/rows/keep-place.ts`.
   `stable-rows.ts` orders the rows (last activity, created, repo) and diffs
   what is shown against what the server last sent; `filters.ts` still
   re-exports it. `filterable-item.ts` names the fields a row is filtered by,
