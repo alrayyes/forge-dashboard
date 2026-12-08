@@ -654,7 +654,9 @@ Forgejo treats it as done and answers success, so the dashboard shows no
 "already closed" message: the pull request is closed, which is what was asked.
 Closing one that is already merged is refused, and the row says "Merged". Merge
 is refused on both, and the server classifies it as `already_merged` or
-`already_closed` from the re-read.
+`already_closed` from the re-read. The
+`already_merged` answer also carries `mergedBy` and `mergedAt` when the forge
+reports them. The board doesn't show them yet.
 
 A locked action offers Retry only when waiting might fix it, such as a 502. When
 a forge's API budget is spent, the forge goes read-only: the controls that need
