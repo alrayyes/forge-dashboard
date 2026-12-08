@@ -174,6 +174,22 @@ func TestApply_ALaterPublicizationIsNotHeldPrivate(t *testing.T) {
 	assert.Equal(t, VisibilityPublic, visibilityOf(got))
 }
 
+func TestApply_APrivatizationOlderThanAPublicizationChangesNothing(t *testing.T) {
+	publicized := shownBoard(VisibilityPublic, seen(VisibilityPublic, thenUnix+60))
+	compared, eff := apply(publicized, readVisibility(6, VisibilityPublic), applyNow)
+	require.NotEmpty(t, eff.compared)
+
+	for name, b := range map[string]board{"still waiting for a read": publicized, "compared with a read": compared} {
+		t.Run(name, func(t *testing.T) {
+			got, eff := apply(b, factArrived{fact: seen(VisibilityPrivate, thenUnix), seq: 8, trusted: true}, applyNow)
+
+			assert.False(t, eff.wrote)
+			assert.Equal(t, VisibilityPublic, visibilityOf(got))
+			assert.Empty(t, got.statedVisibility)
+		})
+	}
+}
+
 // A read that could not reach the forge answers nothing, so the statement still
 // stands against an older read that arrives afterwards.
 func TestApply_AFailedForgeReadKeepsTheStatement(t *testing.T) {
