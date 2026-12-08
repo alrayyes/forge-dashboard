@@ -388,11 +388,22 @@
       ].flatMap((part) => [
         ...part.querySelectorAll<HTMLElement>("a[href], button, [tabindex]"),
       ]);
-    const at = controls().indexOf(document.activeElement as HTMLElement);
+    // The same control by what it is, never by where it stood: its link or
+    // name, and which of those when an item is in two rows.
+    const name = (el: Element) =>
+      el.getAttribute("href") ??
+      el.getAttribute("aria-label") ??
+      el.textContent;
+    const like = (id: string | null) =>
+      controls().filter((el) => name(el) === id);
+    const held = document.activeElement as HTMLElement;
+    const id = controls().includes(held) ? name(held) : null;
+    const place = like(id).indexOf(held);
     target = { ...target, status };
-    if (at < 0) return;
+    if (place < 0) return;
     void tick().then(() => {
-      const next = controls()[at];
+      const same = like(id);
+      const next = same[place] ?? same[0];
       if (next) next.focus({ preventScroll: true });
       else focusClose();
     });

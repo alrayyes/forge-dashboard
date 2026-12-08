@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
@@ -34,9 +34,8 @@ const base = {
   ],
 };
 
-test('the header follows CI, behind and labels, and keeps focus', async ({
-  page,
-}) => {
+// Opens the pull request's dialog; `change` is what the next read answers.
+async function openDialog(page: Page) {
   let pr: Record<string, unknown> = { ...base, behind: false };
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   const answer = (route: Route) =>
@@ -70,20 +69,29 @@ test('the header follows CI, behind and labels, and keeps focus', async ({
   await page.goto('/pull-requests.html');
   await page.locator('#pr-rows .row button.title').click();
   const dialog = page.getByRole('dialog');
+  const change = async (over: Record<string, unknown>) => {
+    pr = { ...base, behind: false, ...over };
+    await page.evaluate(() =>
+      document.querySelector<HTMLElement>('#force-refresh-button')?.click(),
+    );
+  };
+  return { dialog, change };
+}
+
+test('the header follows CI, behind and labels, and keeps focus', async ({
+  page,
+}) => {
+  const { dialog, change } = await openDialog(page);
   const status = dialog.getByRole('group', { name: 'Status', exact: true });
   await expect(status).toContainText('Running');
   const closes = dialog.getByLabel(/^Closes: #7/);
   await closes.focus();
 
-  pr = {
-    ...base,
+  await change({
     ci: 'failure',
     behind: true,
     labels: [{ name: 'bug', color: 'd73a4a' }],
-  };
-  await page.evaluate(() =>
-    document.querySelector<HTMLElement>('#force-refresh-button')?.click(),
-  );
+  });
 
   await expect(status).toContainText('Failed');
   const attributes = dialog.getByRole('group', {
@@ -96,4 +104,28 @@ test('the header follows CI, behind and labels, and keeps focus', async ({
 
   await settle(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('focus stays on its issue when another is linked before it', async ({
+  page,
+}) => {
+  const { dialog, change } = await openDialog(page);
+  const seven = dialog.getByLabel(/^Closes: #7/);
+  await seven.focus();
+
+  const [issue] = base.closesIssues;
+  await change({
+    closesIssues: [
+      {
+        ...issue,
+        number: 6,
+        url: 'https://example.com/6',
+        pageUrl: 'https://example.com/6',
+      },
+      issue,
+    ],
+  });
+
+  await expect(dialog.getByLabel(/^Closes: #6/)).toBeVisible();
+  await expect(seven).toBeFocused();
 });
