@@ -6,16 +6,19 @@
   // (#4280): one tab stop for the whole log, the arrow keys move between lines.
   // Expand opens the same log in a wide modal dialog (#4281). The panel stays
   // drawn behind it, so it keeps its width and scroll position, and the
-  // switches are the one setting for both.
+  // switches are the one setting for both. A failed check has Open full log as
+  // its main action instead, which reads the log first. Every view of a log
+  // opens at its first error, or at its end with none (#6160).
   import { onDestroy, tick, type Snippet } from "svelte";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
-  import type { Check } from "#lib/pipeline-checks.js";
+  import { type Check, checkState } from "#lib/pipeline-checks.js";
   import { CopyFlow, selectCopy } from "#lib/copy-flow.svelte.js";
   import {
     checkLinkLabel,
     copyLinesLabel,
     copyLinesStatus,
     copyLog,
+    errorSummary,
     lineCopyText,
     groupJsonBlocks,
     lineNumberText,
@@ -48,7 +51,18 @@
     repo: RepoRef | undefined;
     // The job's attempt and finish time, which let the server keep a finished
     // log and read a rerun afresh.
-    run?: Pick<Check, "jobAttempt" | "runAttempt" | "completedAt">;
+    // Its status and conclusion say whether the check failed.
+    run?: Partial<
+      Pick<
+        Check,
+        | "jobAttempt"
+        | "runAttempt"
+        | "completedAt"
+        | "status"
+        | "conclusion"
+        | "notReported"
+      >
+    >;
     runUrl: string;
     forgeName: string;
     // Told when the panel is open with its text loaded, and when it stops
@@ -74,8 +88,18 @@
   const excerptVisible = $derived(!!excerpt && !full);
   const toggleLabel = $derived(outputToggleLabel(shown, excerptVisible));
   const toggleName = $derived(outputToggleName(shown, excerptVisible));
+  // An excerpt is only ever a failed check's.
+  const failed = $derived(
+    !!excerpt ||
+      (!!run?.status &&
+        ["failure", "timed_out"].includes(
+          checkState({ ...run, status: run.status }),
+        )),
+  );
+  const openFull = $derived(failed && !!url);
   let text = $state("");
   const lines = $derived(groupJsonBlocks(parseLogLines(full ? text : excerpt)));
+  const firstError = $derived(errorSummary(lines));
   let truncated = $state(false);
   let message = $state("");
   // Whether the failure gets a link to the job beside its sentence.
@@ -194,12 +218,43 @@
     log?.querySelector<HTMLButtonElement>(`[data-line="${next}"]`)?.focus();
   }
 
+  // Puts the first error a few lines down the log's box, or shows its end.
+  function openAtError(log: HTMLElement) {
+    const error = log.querySelector<HTMLElement>(".run-line-error");
+    if (!error) {
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+    const down =
+      error.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    log.scrollTop += down - Math.min(64, log.clientHeight / 3);
+  }
+
+  // Runs again when the text changes. It waits for the box to have a height: a
+  // panel still hidden, or a dialog not yet shown, has nothing to scroll.
+  function startAtError(log: HTMLElement) {
+    void lines;
+    const sized = new ResizeObserver(() => {
+      if (!log.clientHeight) return;
+      sized.disconnect();
+      openAtError(log);
+    });
+    sized.observe(log);
+
+    return () => sized.disconnect();
+  }
+
   async function expand() {
     wideOpen = true;
     await tick();
     wideDialog?.showModal();
-    // The end of a log is where it failed, here as in the panel.
-    if (wideOutput) wideOutput.scrollTop = wideOutput.scrollHeight;
+  }
+
+  // Opens the dialog at once and reads the log into it, again after a failure.
+  function openFullLog() {
+    if (shown && phase === "error") shown = false;
+    if (!shown) void toggle();
+    void expand();
   }
 
   // Fires for every way the dialog closes: Escape, either Close and a click on
@@ -296,11 +351,9 @@
       phase = "ready";
       flow.status = "";
       onloaded?.(true);
-      // The end of a log is where it failed.
       await tick();
       if (hadFocus) flow.button?.focus();
       else if (inExcerpt) toggleButton?.focus();
-      if (output) output.scrollTop = output.scrollHeight;
     } else {
       message = got.message;
       linkable = got.kind !== "other";
@@ -338,6 +391,9 @@
   <!-- The line buttons are focusable, so the scroll region is reachable
        from the keyboard without a tab stop of its own. -->
   <div class="run-log">
+    {#if firstError}
+      <p class="run-first-error">{firstError}</p>
+    {/if}
     <div
       class="run-output-text"
       class:run-output-stamped={timestamps && hasTimes}
@@ -347,6 +403,7 @@
         if (wide) wideOutput = el as HTMLDivElement;
         else output = el as HTMLDivElement;
       }}
+      {@attach startAtError}
       role="region"
       aria-label={excerptVisible
         ? `Output excerpt: ${name}`
@@ -438,16 +495,18 @@
 {#snippet logBar()}
   <div class="run-log-bar">
     {@render switches()}
-    <button
-      bind:this={expandButton}
-      type="button"
-      class="run-expand"
-      aria-label="Expand log: {name}"
-      aria-haspopup="dialog"
-      onclick={expand}
-    >
-      Expand
-    </button>
+    {#if !openFull}
+      <button
+        bind:this={expandButton}
+        type="button"
+        class="run-expand"
+        aria-label="Expand log: {name}"
+        aria-haspopup="dialog"
+        onclick={expand}
+      >
+        Expand
+      </button>
+    {/if}
   </div>
 {/snippet}
 {#snippet jobLink(label: string)}
@@ -531,6 +590,34 @@
     >
       <ExternalLinkIcon />
     </a>
+  </div>
+{/if}
+{#if openFull}
+  <div class="run-main">
+    <button
+      bind:this={expandButton}
+      type="button"
+      class="run-wide-btn run-wide-primary run-open-full"
+      aria-label="Open full log: {name}"
+      aria-haspopup="dialog"
+      onclick={openFullLog}
+    >
+      <svg
+        viewBox="0 0 16 16"
+        width="14"
+        height="14"
+        aria-hidden="true"
+        focusable="false"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M10 2.5h3.5V6M13.5 2.5 9 7M6 13.5H2.5V10M2.5 13.5 7 9" />
+      </svg>
+      Open full log
+    </button>
   </div>
 {/if}
 {@render context?.()}
@@ -631,7 +718,13 @@
         {@render jobLink("Open job on " + forgeName + " for the rest")}
       </p>
     {/if}
-    {@render logView(true)}
+    {#if phase === "error"}
+      <p class="run-output-error run-wide-note">{message}</p>
+    {/if}
+    <!-- Nothing to draw while the log is still being read. -->
+    {#if full || excerpt}
+      {@render logView(true)}
+    {/if}
     {#if flow.manual}
       <textarea
         bind:this={flow.field}

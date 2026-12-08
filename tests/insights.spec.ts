@@ -191,7 +191,7 @@ test.describe('insights page', () => {
     // The chart is never the only way to read the numbers — a real table
     // carries the same counts for anyone who'd rather read than look at bars.
     const table = page.locator('#ci-status-table');
-    await expect(table.locator('tbody tr')).toHaveCount(4);
+    await expect(table.locator('tbody tr')).toHaveCount(5);
   });
 
   // #1109: the bars already print their numbers, so a second visible table
