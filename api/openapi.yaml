@@ -9736,7 +9736,8 @@ components:
       type: object
       required: [total, running, failed, passed, cancelled, noChecks, behind]
       description: |
-        A pull request page's numbers. `running`, `failed`, `passed` and
+        The numbers for one group of pull requests. `running`, `failed`,
+        `passed` and
         `cancelled` count the pull requests whose CI is pending, failing,
         succeeded and cancelled, and `noChecks` those with no checks at all.
         One held for workflow approval is in `total` only, so the numbers
@@ -9746,7 +9747,7 @@ components:
         total:
           type: integer
           minimum: 0
-          description: How many pull requests the page lists.
+          description: How many pull requests are in the group.
         running:
           type: integer
           minimum: 0
