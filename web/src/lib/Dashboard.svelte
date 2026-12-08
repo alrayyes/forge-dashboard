@@ -1001,8 +1001,7 @@
         // The dialog's own list is read in full, so only the snapshot's pill
         // can be counting.
         incomplete: !live && item.checksIncomplete === true,
-        // The server's fact, kept on the dialog's own list too: the row it
-        // opened from is still being read again.
+        // Kept on the dialog's own list too: that row is still being re-read.
         rechecking: isRechecking(item),
         counts:
           SEGMENTED_CI.has(status) ||
@@ -1010,6 +1009,7 @@
           status === "unknown"
             ? (live?.counts ?? item.checks)
             : undefined,
+        reportsQueued: live?.reportsQueued,
       });
       return { status, awaiting, model };
     }

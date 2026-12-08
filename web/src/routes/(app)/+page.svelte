@@ -1258,6 +1258,7 @@
                     // the name, as on the pull request rows.
                     awaiting: pill.status === "awaiting_approval",
                     counts: pill.counts,
+                    reportsQueued: b.reportsQueued,
                     segmented: SEGMENTED_STATUSES.has(pill.status),
                   })}
                   <!-- The pull request pages' own pill: a native button that

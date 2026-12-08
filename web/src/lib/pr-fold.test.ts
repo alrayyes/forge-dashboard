@@ -407,3 +407,28 @@ describe('parseRunAwaitingApproval (#5237)', () => {
     }
   });
 });
+
+// Only a job list tells a queued check from a running one, so only a fold of
+// one may let the pill say Queued (#6293).
+describe('foldPullRequest reportsQueued', () => {
+  const cases: [string, string[], boolean][] = [
+    ['a queued job', ['success', 'queued'], true],
+    ['only running jobs', ['running'], false],
+    ['no job waiting', ['success'], false],
+  ];
+  for (const [name, states, want] of cases) {
+    test(name, () => {
+      const fold = foldPullRequest('unknown', jobs(...states));
+
+      expect(fold?.reportsQueued === true).toBe(want);
+    });
+  }
+
+  test('a required check nothing reported is not queued', () => {
+    const fold = foldPullRequest('unknown', [
+      { name: 'ci', url: '', status: 'queued', notReported: true },
+    ]);
+
+    expect(fold?.reportsQueued === true).toBe(false);
+  });
+});
