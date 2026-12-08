@@ -24,9 +24,15 @@ describe('holdsTheBoard', () => {
     expect(holdsTheBoard({ phase: 'cancelled' })).toBe(false);
   });
 
-  test('does not hold the board for a request only restored from a snapshot', () => {
-    expect(holdsTheBoard({ phase: 'queued', queued: { restored: true } })).toBe(
+  test('does not hold the board for a request the server already has', () => {
+    expect(holdsTheBoard({ phase: 'queued', queued: { posted: true } })).toBe(
       false,
+    );
+  });
+
+  test('holds the board until the server has answered a request', () => {
+    expect(holdsTheBoard({ phase: 'queued', queued: { posted: false } })).toBe(
+      true,
     );
   });
 });
@@ -42,11 +48,11 @@ describe('anyRowHoldsTheBoard', () => {
     ).toBe(true);
   });
 
-  test('lets snapshots land when every row is over, cancelled or restored', () => {
+  test('lets snapshots land when every row is over, cancelled or sent', () => {
     expect(
       anyRowHoldsTheBoard([
         { 'o/r#1': { phase: 'cancelled' } },
-        { 'o/r#2': { phase: 'queued', queued: { restored: true } } },
+        { 'o/r#2': { phase: 'queued', queued: { posted: true } } },
         { 'o/r#3': { phase: 'rebasing' } },
       ]),
     ).toBe(false);

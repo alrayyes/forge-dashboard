@@ -4302,7 +4302,7 @@
           if (hadFocus) focusWaitChip(key);
           // The forge already took the action. A refresh that fails is not a
           // failed action: the next poll brings the board up to date.
-          if (refresh) return refreshBoard();
+          if (refresh) return feed.refreshQuietly(undefined, false);
         })
         .catch(async (err: ActionRequestError) => {
           // No status: the browser never saw an answer, and the update may
@@ -4322,7 +4322,7 @@
                 toast: true,
                 announce: requestedAnnouncement("update-branch"),
               });
-              applySnapshot(outcome.data, true);
+              applySnapshot(outcome.data);
               return;
             }
           }
@@ -7708,7 +7708,7 @@
           const pk = prKey(pr);
           stateMap[found.key] = {
             phase: found.request.phase,
-            queued: { prKey: pk, posted: true, seq: 0, restored: true },
+            queued: { prKey: pk, posted: true, seq: 0 },
           };
           changed.add(pk);
           const fkey = kind.fkeyOf(found.key);

@@ -3,7 +3,7 @@
 
 export type RowActionEntry = {
   phase: string;
-  queued?: { restored?: boolean };
+  queued?: { posted?: boolean };
 };
 
 // Phases that are not a click of this page's own mid-way: nothing to protect.
@@ -19,8 +19,11 @@ const NOT_IN_FLIGHT = new Set([
   'cancelled',
 ]);
 
+// A request the server already has (`posted`) holds nothing: the wait can last
+// minutes and leaves nothing to click (#6430). The pointer on the list still
+// keeps rows from moving.
 export function holdsTheBoard(entry: RowActionEntry): boolean {
-  return !entry.queued?.restored && !NOT_IN_FLIGHT.has(entry.phase);
+  return !entry.queued?.posted && !NOT_IN_FLIGHT.has(entry.phase);
 }
 
 // Whether any row in any of the action state maps holds the board. The board

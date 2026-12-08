@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
+import { installFakeStream, pushStream } from './fake-stream-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { dismissToasts } from './toast-helper';
@@ -336,5 +337,75 @@ test.describe('update branch request from the server', () => {
     await expect(page.locator('#feedback-toasts .feedback-toast')).toHaveCount(
       0,
     );
+  });
+});
+
+// #6430: once the server has taken an Update branch, the wait holds nothing.
+// The rows still don't move under the pointer.
+test.describe('the other rows while an accepted Update branch waits', () => {
+  const first = () => makePR({ title: 'Being updated' });
+  const second = () =>
+    makePR({ number: 43, title: 'Another one', behind: false });
+  const third = () =>
+    makePR({ number: 44, title: 'Newly opened', behind: false });
+
+  const board = (pullRequests: MockPR[]) =>
+    dashboardBody({
+      generatedAt: new Date().toISOString(),
+      forges: [forgeHealth('github')],
+      pullRequests,
+      issues: [],
+    });
+
+  const titles = (page: Page) => page.locator('#pr-rows > .row .title');
+  const push = (page: Page, pullRequests: MockPR[]) =>
+    pushStream(page, board(pullRequests));
+
+  // Clicks Update branch and waits for the re-read that follows, which
+  // answers with the rows the other way round.
+  async function sendUpdate(page: Page) {
+    await installFakeStream(page);
+    const waiting = { ...first(), updateRequest: updateRequest('queued') };
+    await page.route('**/api/v1/dashboard*', (route: Route) =>
+      route.fulfill({ json: board([first(), second()]) }),
+    );
+    await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
+      route.fulfill({ json: board([second(), waiting]) }),
+    );
+    await page.route('**/api/v1/pull-requests/update-branch', (route: Route) =>
+      route.fulfill({ status: 202 }),
+    );
+    await page.goto('/pull-requests.html');
+    await expect(titles(page)).toHaveText([
+      '#42 Being updated',
+      '#43 Another one',
+    ]);
+    const reread = page.waitForResponse('**/api/v1/dashboard/refresh');
+    await page.getByRole('button', { name: 'Update branch' }).click();
+    await reread;
+    return waiting;
+  }
+
+  test('they update in place and wait to move until the pointer leaves', async ({
+    page,
+  }) => {
+    const waiting = await sendUpdate(page);
+
+    await push(page, [
+      third(),
+      { ...second(), title: 'Another one, renamed' },
+      waiting,
+    ]);
+
+    await expect(titles(page)).toHaveText([
+      '#42 Being updated',
+      '#43 Another one, renamed',
+    ]);
+    await page.mouse.move(0, 0);
+    await expect(titles(page)).toHaveText([
+      '#44 Newly opened',
+      '#43 Another one, renamed',
+      '#42 Being updated',
+    ]);
   });
 });
