@@ -44,6 +44,19 @@ describe('branchTimes', () => {
     });
   });
 
+  test('a row with no check counts still shows its finish time', () => {
+    const bare = {
+      ...row('failed'),
+      checks: undefined,
+    } as unknown as MainBranch;
+
+    expect(branchTimes(bare)).toEqual({
+      unfinished: false,
+      committed,
+      finished,
+    });
+  });
+
   test('jobs the page folds itself take the finish time away', () => {
     const jobs = [
       { name: 'a', status: 'completed', conclusion: 'failure' },

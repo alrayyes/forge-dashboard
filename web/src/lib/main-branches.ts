@@ -790,7 +790,9 @@ export function branchTimes(
   b: Pick<MainBranch, 'status' | 'checks' | 'commit' | 'finishedAt'>,
 ): { unfinished: boolean; committed: string | null; finished: string | null } {
   const unfinished =
-    b.status === 'running' || b.checks.running > 0 || b.checks.waiting > 0;
+    b.status === 'running' ||
+    (b.checks?.running ?? 0) > 0 ||
+    (b.checks?.waiting ?? 0) > 0;
 
   return {
     unfinished,
