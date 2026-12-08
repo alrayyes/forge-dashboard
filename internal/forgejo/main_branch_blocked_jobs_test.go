@@ -39,7 +39,7 @@ func TestReadMainBranch_JobsBlockedInARunStillGoingStayWaiting(t *testing.T) {
 
 	got := readBranchChecks(t, "running", jobsOf("success", "running", "blocked", "waiting"))
 
-	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Running: 1, Waiting: 2}, got)
+	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Running: 1, Waiting: 2, Queued: 2}, got)
 }
 
 // A failed run's job that is queued, not blocked, still has a runner coming.
@@ -48,5 +48,5 @@ func TestReadMainBranch_AWaitingJobInAFailedRunStaysWaiting(t *testing.T) {
 
 	got := readBranchChecks(t, "failure", jobsOf("failure", "waiting"))
 
-	assert.Equal(t, dashboard.CheckCounts{Failed: 1, Waiting: 1}, got)
+	assert.Equal(t, dashboard.CheckCounts{Failed: 1, Waiting: 1, Queued: 1}, got)
 }

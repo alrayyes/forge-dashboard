@@ -3698,8 +3698,8 @@
         showSettled(feedback, fkey, actionRef(item), outcome);
         // Same immediate refresh the success path makes, so the row
         // drops off the open list as soon as the forge shows it.
-        refreshDashboardNow().catch(() => renderPRBoard());
-        renderPRBoard();
+        refreshDashboardNow().catch(() => keepFocusAcross(renderPRBoard));
+        keepFocusAcross(renderPRBoard);
         return;
       }
       if (outcome.kind === "locked") {
