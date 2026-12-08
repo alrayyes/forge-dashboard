@@ -239,7 +239,7 @@ func (a *Aggregator) runQueued(ctx context.Context, run queuedRun, q QueuedActio
 	// A slow forge's rows, and those kept over a failed read, are from an
 	// earlier one. Its actions stay open to a person; this runs with nobody
 	// looking, and a skip is final.
-	if !ClaimOf(ClaimAction, health, true).ActionsOpen || health.Cause == ForgeCauseSlow || health.rowsHeld {
+	if ClaimOf(ClaimState, health, true).State != ClaimConfirmed || health.Cause == ForgeCauseSlow || health.rowsHeld {
 		reason := queuedForgeUnanswered
 		if health.heldBy == ForgeErrorUpstream || health.ErrorKind == ForgeErrorUpstream {
 			reason = queuedForgeFailed

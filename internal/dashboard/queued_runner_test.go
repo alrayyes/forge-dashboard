@@ -526,6 +526,23 @@ func TestQueuedActions_ForgeUnreachableAtTheReset(t *testing.T) {
 		assert.Empty(t, rig.src.writes())
 	})
 
+	// A refused refresh opens a person's actions while a budget has room, but
+	// its rows are still an earlier answer, so nothing runs unattended (#6348).
+	t.Run("waits while the refresh is refused for the rate limit", func(t *testing.T) {
+		t.Parallel()
+		rig := newQueueRig(t, behindPR(5, "alice"))
+		rig.enqueue(t, dashboard.ActionUpdateBranch, 5)
+		rig.resetPasses()
+		health := healthyHealth()
+		health.Reachable, health.ErrorKind = false, dashboard.ForgeErrorRateLimited
+		rig.src.setHealth(health)
+
+		rig.agg.ProcessQueuedActions(t.Context())
+
+		assert.Equal(t, dashboard.QueuedWaiting, rig.only(t).Status)
+		assert.Empty(t, rig.src.writes())
+	})
+
 	t.Run("fails after an hour of trying", func(t *testing.T) {
 		t.Parallel()
 		rig := newQueueRig(t, behindPR(5, "alice"))
