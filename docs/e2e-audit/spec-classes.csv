@@ -1,6 +1,6 @@
 spec,duration_s,tests,browser_only_tests,cls,lower,est_movable_s
 actions-dialog-helper.spec.ts,2.333,4,3,A,,0.6
-activity-cell.spec.ts,31.725,5,3,A,web/src/lib/features/rows/activity.test.ts,12.7
+activity-cell.spec.ts,31.725,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),15.9
 address-open-focus.spec.ts,1.666,3,3,A,,0.0
 advisories-dialog-button-border.spec.ts,12.435,5,5,A,web/src/lib/advisories-dialog.test.ts,0.0
 advisories-dialog-cached-list.spec.ts,4.085,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),4.1
@@ -13,7 +13,7 @@ armed-behind-status.spec.ts,7.395,4,1,C,,5.5
 armed-row-large-text.spec.ts,6.248,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,16.074,12,9,A,,4.0
 armed-wait-reason.spec.ts,5.652,4,1,C,,4.2
-auth-single-user.spec.ts,9.831,14,2,C,,8.4
+auth-single-user.spec.ts,9.831,15,2,C,,8.5
 auth.spec.ts,1.617,2,2,A,,0.0
 author-choices-per-forge.spec.ts,4.152,5,1,C,,3.3
 author-link-focus-ring.spec.ts,3.409,2,1,A,,1.7
@@ -310,7 +310,6 @@ settings-ignore-issues.spec.ts,15.289,19,6,C,,10.5
 settings-ignore-regex-colour.spec.ts,4.438,3,3,A,,0.0
 settings-installation-previous.spec.ts,3.108,4,0,C,,3.1
 settings-mcp-help.spec.ts,7.682,3,2,A,,2.6
-settings-repositories-auto-update-message.spec.ts,31.222,10,2,C,,25.0
 settings-repositories-clear-filters.spec.ts,7.973,4,4,A,,0.0
 settings-repositories-failing.spec.ts,6.632,4,1,C,,5.0
 settings-repositories-ignore.spec.ts,35.379,5,2,C,,21.2

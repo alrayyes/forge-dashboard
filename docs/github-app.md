@@ -509,7 +509,8 @@ same path (**Remove saved app** in the GitHub card) and save it again.
   personal access token.
 - Comments are the one exception. With a token saved, every comment goes out as
   the token's user, because Dependabot refuses commands from an App. With no
-  token saved, comments go out as the App.
+  token saved, `@dependabot` commands go out as the linked GitHub account and
+  every other comment goes out as the App.
 
 ## Reset
 

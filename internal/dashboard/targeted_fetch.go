@@ -1,10 +1,12 @@
 package dashboard
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
@@ -23,8 +25,15 @@ type targetQueue struct {
 // asked for before targets existed.
 type repoTargets struct {
 	whole  bool
-	pulls  map[int]PullRequestRef
+	pulls  map[pullKey]PullRequestRef
 	branch bool
+}
+
+// pullKey tells apart the pull requests of one queue, which a link from another
+// repository's pull request can put in it.
+type pullKey struct {
+	repo   string
+	number int
 }
 
 func (q *targetQueue) of(key string) *repoTargets {
@@ -33,7 +42,7 @@ func (q *targetQueue) of(key string) *repoTargets {
 	}
 	t, ok := q.repos[key]
 	if !ok {
-		t = &repoTargets{pulls: make(map[int]PullRequestRef)}
+		t = &repoTargets{pulls: make(map[pullKey]PullRequestRef)}
 		q.repos[key] = t
 	}
 
@@ -53,7 +62,7 @@ func (q *targetQueue) want(key string, refs []PullRequestRef, branch bool) {
 	defer q.mu.Unlock()
 	t := q.of(key)
 	for _, ref := range refs {
-		t.pulls[ref.Number] = ref
+		t.pulls[pullKey{ref.FullName, ref.Number}] = ref
 	}
 	t.branch = t.branch || branch
 }
@@ -81,8 +90,8 @@ func (q *targetQueue) take(key string) repoTargets {
 // It reports false, arming nothing, whenever the targets can't be named, and
 // the caller then falls back to RefreshRepoDebounced: facts missing or not
 // matched to rows (Unfiltered, Relisted), a row the board doesn't hold yet (a
-// new or reopened pull request: nothing is created from a fact), an issue
-// (issues are only read with their repository), or a source that can't read
+// new or reopened pull request: nothing is created from a fact), a changed or
+// reopened issue (issues are only read with their repository), or a source that can't read
 // that row alone. A pull request's change reaches the issues it links, but an
 // issue row holds nothing of the pull request, so those need no fetch.
 //
@@ -94,7 +103,7 @@ func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange,
 	if refresher == nil || c.Unfiltered || c.Relisted || len(c.Facts) == 0 {
 		return false
 	}
-	refs, branch, ok := a.wanted(c, owner, name, refresher)
+	refs, branch, ok := a.wanted(c, refresher)
 	if !ok {
 		return false
 	}
@@ -114,7 +123,7 @@ func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange,
 // when something it reaches can't be fetched alone.
 func (a *Aggregator) targetsOf(f Fact) ([]Item, bool) {
 	items := a.Report(f)
-	derived := f.Kind != FactIssueChanged && f.Kind != FactComment
+	derived := f.Kind != FactIssueChanged && f.Kind != FactIssueReopened && f.Kind != FactComment
 	held := a.Get()
 	out := items[:0:0]
 	for _, it := range items {
@@ -182,7 +191,9 @@ func (a *Aggregator) fetchTargets(ctx context.Context, refresher RepoRefresher, 
 
 	ok := true
 	if len(t.pulls) > 0 {
-		refs := slices.SortedFunc(maps.Values(t.pulls), func(x, y PullRequestRef) int { return x.Number - y.Number })
+		refs := slices.SortedFunc(maps.Values(t.pulls), func(x, y PullRequestRef) int {
+			return cmp.Or(cmp.Compare(x.FullName, y.FullName), x.Number-y.Number)
+		})
 		ok = a.fetchPulls(tallied, forge, fullName, refs, attrs)
 	}
 	if t.branch && !a.fetchBranch(tallied, refresher, forge, owner, name, fullName) {
@@ -228,7 +239,7 @@ func (a *Aggregator) fetchBranch(ctx context.Context, refresher RepoRefresher, f
 
 // wanted is the pull requests and whether the default branch the facts of c
 // need fetched, and false when any of them can't be fetched alone.
-func (a *Aggregator) wanted(c RepoChange, owner, name string, refresher RepoRefresher) ([]PullRequestRef, bool, bool) {
+func (a *Aggregator) wanted(c RepoChange, refresher RepoRefresher) ([]PullRequestRef, bool, bool) {
 	_, canBranch := refresher.(MainBranchRefresher)
 	canPull := a.pendingRefresherFor(c.Forge) != nil
 	var refs []PullRequestRef
@@ -241,7 +252,8 @@ func (a *Aggregator) wanted(c RepoChange, owner, name string, refresher RepoRefr
 		for _, it := range items {
 			switch {
 			case it.Kind == ItemPullRequest && canPull:
-				refs = append(refs, PullRequestRef{Forge: c.Forge, Owner: owner, Name: name, FullName: c.Repo, Number: it.Number})
+				owner, name, _ := strings.Cut(it.Repo, "/")
+				refs = append(refs, PullRequestRef{Forge: c.Forge, Owner: owner, Name: name, FullName: it.Repo, Number: it.Number})
 			case it.Kind == ItemMainBranch && canBranch:
 				branch = true
 			default:
