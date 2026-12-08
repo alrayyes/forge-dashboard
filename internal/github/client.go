@@ -1954,6 +1954,7 @@ func (r *statusCheckRollup) tally(duplicates map[string]int) dashboard.CheckCoun
 			out.Running += c.Count
 		case "QUEUED", "PENDING", "WAITING", "REQUESTED":
 			out.Waiting += c.Count
+			out.Queued += c.Count
 		case "FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "STALE":
 			out.Failed += c.Count
 		case "CANCELLED", "ACTION_REQUIRED":

@@ -47,7 +47,13 @@ func TestReadMainBranch_CarriesTheRunFactsItCounted(t *testing.T) {
 	row, err := client.ReadMainBranch(t.Context(), repoA)
 	require.NoError(t, err)
 
-	got := map[string]any{"status": row.Status, "checks": row.Checks, "runs": row.Runs}
+	// The web's fold of this fixture does not count queued yet (#6293), so it is
+	// checked here and left out of the shared row.
+	counts := row.Checks
+	require.Equal(t, 1, counts.Queued)
+	counts.Queued = 0
+
+	got := map[string]any{"status": row.Status, "checks": counts, "runs": row.Runs}
 	raw, err := json.Marshal(got)
 	require.NoError(t, err)
 	want, err := os.ReadFile(runFactsFixture)

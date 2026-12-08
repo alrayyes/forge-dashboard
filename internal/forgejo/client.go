@@ -1694,7 +1694,7 @@ func (c *Client) splitWaiting(ctx context.Context, owner, name string, runs []*g
 		counts.NotStarted += blocked
 	}
 	if counts.Waiting > 0 {
-		counts = c.splitRunning(ctx, owner, name, runs, counts, replaced)
+		counts = c.splitRunning(ctx, owner, name, runs, statuses, counts, replaced)
 	}
 
 	return counts
@@ -2076,19 +2076,27 @@ func (c *Client) addUnstatusedJobs(ctx context.Context, owner, name string, runs
 			continue
 		}
 		for i, j := range jobs {
-			if statused[[2]int64{run.RunNumber, int64(i)}] {
-				continue
-			}
-			switch checkStateFromWorkflowStatus(j.Status) {
-			case dashboard.CheckQueued:
-				counts.Waiting++
-			case dashboard.CheckUnknown:
-				counts.Unknown++
+			if !statused[[2]int64{run.RunNumber, int64(i)}] {
+				countUnstatused(&counts, j.Status)
 			}
 		}
 	}
 
 	return counts
+}
+
+// countUnstatused counts a job that has no commit status by its own: a queued
+// or unknown one, as a running or finished job is counted elsewhere.
+func countUnstatused(counts *dashboard.CheckCounts, status string) {
+	switch checkStateFromWorkflowStatus(status) {
+	case dashboard.CheckQueued:
+		counts.Waiting++
+		if notStarted(status) {
+			counts.Queued++
+		}
+	case dashboard.CheckUnknown:
+		counts.Unknown++
+	}
 }
 
 // runsHaveUncountedJobs is whether a run that is still going has jobs the
@@ -2138,7 +2146,10 @@ func statusedJobs(statuses []*gitea.Status) (jobs map[[2]int64]bool, runs map[in
 // from waiting to running, never more than were pending, as a pending status
 // can come from an external CI the jobs know nothing about. Any failure keeps
 // counts as it was.
-func (c *Client) splitRunning(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, counts dashboard.CheckCounts, replaced replacement) dashboard.CheckCounts {
+//
+// The same reads say which pending checks are queued (#6297): those whose run
+// has not started, and those whose job in a running run has not.
+func (c *Client) splitRunning(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, statuses []*gitea.Status, counts dashboard.CheckCounts, replaced replacement) dashboard.CheckCounts {
 	// Only a run that is running can hold a running job: a queued or blocked
 	// one has none, and a finished one is past it. This comes before the push
 	// runs are dropped, so a finished pull_request run doesn't hide a push run
@@ -2148,20 +2159,87 @@ func (c *Client) splitRunning(ctx context.Context, owner, name string, runs []*g
 	})
 	going = withoutShadowedPushRuns(going)
 
-	running := c.countRunningJobs(ctx, owner, name, going, replaced)
+	pending := pendingJobs(statuses)
+	running, queued := c.countGoingJobs(ctx, owner, name, going, pending, replaced)
 	running = min(running, counts.Waiting)
 	counts.Running += running
 	counts.Waiting -= running
+	counts.Queued = min(queued+pendingInUnstartedRuns(runs, pending), counts.Waiting)
 
 	return counts
 }
 
-// countRunningJobs counts the running jobs of runs. The runs' jobs are read side
-// by side, at most dashboard.DefaultMaxConcurrency at once, so a commit with
+// notStarted reports a run's or job's own word that nothing has started it.
+// "unknown" is left out: checkStateFromWorkflowStatus lists it as queued, but
+// it confirms nothing.
+func notStarted(status string) bool {
+	return status == "waiting" || status == "blocked"
+}
+
+// pendingJobs is the (run number, position) of every job a pending status
+// points at.
+func pendingJobs(statuses []*gitea.Status) map[[2]int64]bool {
+	jobs := map[[2]int64]bool{}
+	for _, s := range statuses {
+		if s == nil || s.State != gitea.StatusPending {
+			continue
+		}
+		if run, job, ok := jobTarget(s); ok {
+			jobs[[2]int64{run, int64(job)}] = true
+		}
+	}
+
+	return jobs
+}
+
+// pendingInUnstartedRuns counts the pending jobs of runs that have not started,
+// which needs no read of their jobs.
+func pendingInUnstartedRuns(runs []*gitea.ActionWorkflowRun, pending map[[2]int64]bool) int {
+	unstarted := map[int64]bool{}
+	for _, r := range runs {
+		if notStarted(r.Status) {
+			unstarted[r.RunNumber] = true
+		}
+	}
+	n := 0
+	for job := range pending {
+		if unstarted[job[0]] {
+			n++
+		}
+	}
+
+	return n
+}
+
+// goingJobs is what the job list of a running run adds to the counts.
+type goingJobs struct{ running, queued int }
+
+// tallyGoingJobs counts run's running jobs, and the jobs among pending that
+// have not started.
+func tallyGoingJobs(run *gitea.ActionWorkflowRun, jobs []*gitea.ActionWorkflowJob, pending map[[2]int64]bool, replaced replacement) goingJobs {
+	var out goingJobs
+	for position, j := range jobs {
+		if replaced.dropsJob(run, position) {
+			continue
+		}
+		if checkStateFromWorkflowStatus(j.Status) == dashboard.CheckRunning {
+			out.running++
+		}
+		if notStarted(j.Status) && pending[[2]int64{run.RunNumber, int64(position)}] {
+			out.queued++
+		}
+	}
+
+	return out
+}
+
+// countGoingJobs counts the running jobs of runs, and the jobs among pending
+// that have not started. The runs' jobs are read
+// side by side, at most dashboard.DefaultMaxConcurrency at once, so a commit with
 // several running runs doesn't stretch every poll by one round trip each. A run
 // whose jobs can't be read counts none.
-func (c *Client) countRunningJobs(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, replaced replacement) int {
-	perRun := make([]int, len(runs))
+func (c *Client) countGoingJobs(ctx context.Context, owner, name string, runs []*gitea.ActionWorkflowRun, pending map[[2]int64]bool, replaced replacement) (running, queued int) {
+	perRun := make([]goingJobs, len(runs))
 	sem := make(chan struct{}, dashboard.DefaultMaxConcurrency)
 	var wg sync.WaitGroup
 	for i, run := range runs {
@@ -2174,21 +2252,17 @@ func (c *Client) countRunningJobs(ctx context.Context, owner, name string, runs 
 
 				return
 			}
-			for position, j := range jobs {
-				if !replaced.dropsJob(run, position) && checkStateFromWorkflowStatus(j.Status) == dashboard.CheckRunning {
-					perRun[i]++
-				}
-			}
+			perRun[i] = tallyGoingJobs(run, jobs, pending, replaced)
 		})
 	}
 	wg.Wait()
 
-	total := 0
 	for _, n := range perRun {
-		total += n
+		running += n.running
+		queued += n.queued
 	}
 
-	return total
+	return running, queued
 }
 
 // checkCountsOf tallies the statuses the combined-status answer already

@@ -274,7 +274,7 @@ func addCounts(a, b CheckCounts) CheckCounts {
 	return CheckCounts{
 		Passed: a.Passed + b.Passed, Skipped: a.Skipped + b.Skipped, Running: a.Running + b.Running,
 		Waiting: a.Waiting + b.Waiting, Failed: a.Failed + b.Failed, Unknown: a.Unknown + b.Unknown,
-		Cancelled: a.Cancelled + b.Cancelled, Held: a.Held + b.Held, NotStarted: a.NotStarted + b.NotStarted,
+		Queued: a.Queued + b.Queued, Cancelled: a.Cancelled + b.Cancelled, Held: a.Held + b.Held, NotStarted: a.NotStarted + b.NotStarted,
 	}
 }
 
