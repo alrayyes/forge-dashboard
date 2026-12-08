@@ -1,5 +1,17 @@
 # Changelog
 
+## [14.31.0](https://github.com/alrayyes/forge-dashboard/compare/v14.30.0...v14.31.0) (2026-12-08)
+
+
+### Features
+
+* **web:** collapse the Insights filters behind a button on phones ([#6312](https://github.com/alrayyes/forge-dashboard/issues/6312)) ([889b83c](https://github.com/alrayyes/forge-dashboard/commit/889b83c9e746863e46de53eb9b5108eabda2ee5e))
+
+
+### Bug Fixes
+
+* **web:** offer a bot's rebase on an armed row that is behind ([#6407](https://github.com/alrayyes/forge-dashboard/issues/6407)) ([740ce75](https://github.com/alrayyes/forge-dashboard/commit/740ce75cf0e0528dc470a4946ae91a5170182309))
+
 ## [14.30.0](https://github.com/alrayyes/forge-dashboard/compare/v14.29.1...v14.30.0) (2026-12-08)
 
 
