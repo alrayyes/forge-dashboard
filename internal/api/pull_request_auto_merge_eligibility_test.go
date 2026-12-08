@@ -2,7 +2,9 @@ package api_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,10 +24,25 @@ type autoMergeCountingSource struct {
 	fakeConfiguredSource
 	enables  atomic.Int32
 	disables atomic.Int32
+	refuse   atomic.Bool
+	// skip has every later read pass the repository over as unchanged, so
+	// only the server itself can change its rows.
+	skip atomic.Bool
+}
+
+func (s *autoMergeCountingSource) Fetch(ctx context.Context) dashboard.Result {
+	if s.skip.Load() {
+		return dashboard.Result{Health: s.health, Unchanged: []string{"alrayyes/a"}}
+	}
+
+	return s.fakeConfiguredSource.Fetch(ctx)
 }
 
 func (s *autoMergeCountingSource) DisableAutoMerge(context.Context, string, string, int) error {
 	s.disables.Add(1)
+	if s.refuse.Load() {
+		return errors.New("refused")
+	}
 
 	return nil
 }
@@ -39,19 +56,33 @@ func (s *autoMergeCountingSource) EnableAutoMerge(context.Context, string, strin
 func autoMergeBoard(t *testing.T, prs ...dashboard.PullRequest) (*httptest.Server, *http.Cookie, *autoMergeCountingSource) {
 	t.Helper()
 
+	srv, cookie, src, _ := autoMergeBoardOn(t, dashboard.ForgeGitHub, prs...)
+
+	return srv, cookie, src
+}
+
+// autoMergeBoardOn is autoMergeBoard for either forge, with the server's
+// database.
+func autoMergeBoardOn(t *testing.T, forge dashboard.Forge, prs ...dashboard.PullRequest) (*httptest.Server, *http.Cookie, *autoMergeCountingSource, *sql.DB) {
+	t.Helper()
+
 	const token = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
+	body := `{"githubToken":"` + token + `"}`
+	if forge == dashboard.ForgeForgejo {
+		body = `{"forgejoUrl":"https://f.example","forgejoToken":"` + token + `"}`
+	}
 	src := &autoMergeCountingSource{}
-	src.health = dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1}
+	src.health = dashboard.ForgeHealth{Forge: forge, Reachable: true, RepoCount: 1}
 	src.prs = prs
-	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
-		if c.GitHubToken != token {
+	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
+		if c.GitHubToken != token && c.ForgejoToken != token {
 			return nil
 		}
 
 		return []dashboard.Source{src}
-	})
+	}, false, 0)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"githubToken":"`+token+`"}`, cookie)
+	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", body, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 
@@ -61,7 +92,7 @@ func autoMergeBoard(t *testing.T, prs ...dashboard.PullRequest) (*httptest.Serve
 		return len(prs) == len(src.prs)
 	}, pollBudget, 10*time.Millisecond)
 
-	return srv, cookie, src
+	return srv, cookie, src, db
 }
 
 func TestPullRequestAutoMerge_RefusesWhatAllowedActionsDoesNotOffer_WithoutAskingTheForge(t *testing.T) {

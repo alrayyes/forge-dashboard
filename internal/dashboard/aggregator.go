@@ -107,6 +107,9 @@ type Aggregator struct {
 	// boxOverrides holds the Renovate rebase box states this app set itself,
 	// under botMu too and keyed the same way.
 	boxOverrides map[string]boxOverride
+	// autoMergeOverrides holds the auto-merge states this app set on a forge,
+	// guarded by botMu like boxOverrides.
+	autoMergeOverrides map[string]autoMergeOverride
 	// updateRequests holds the Update branch requests the forge accepted
 	// (#982), under botMu too and keyed the same way.
 	updateRequests map[string]*updateEntry
@@ -285,25 +288,26 @@ func WithActivity(act *Activity) AggregatorOption {
 // until the first Refresh (or Run) completes.
 func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 	a := &Aggregator{
-		board:             newBoard(),
-		sources:           sources,
-		subs:              make(map[chan Snapshot]struct{}),
-		refresh:           newCoalescer(),
-		repoRefresh:       newKeyedCoalescer(),
-		botRequests:       make(map[string]*botEntry),
-		boxOverrides:      make(map[string]boxOverride),
-		updateRequests:    make(map[string]*updateEntry),
-		now:               time.Now,
-		after:             realAfterFunc,
-		boardRead:         make(chan struct{}, 1),
-		newRunTimer:       func(d time.Duration) RunTimer { return realRunTimer{time.NewTimer(d)} },
-		queuedBuffer:      backoffBuffer,
-		fetchDeadline:     defaultFetchDeadline,
-		userFetchDeadline: defaultUserFetchDeadline,
-		fetchAfter:        realAfterFunc,
-		writeBudget:       defaultWriteBudget,
-		writeAfter:        realAfterFunc,
-		firstRefreshedCh:  make(chan struct{}),
+		board:              newBoard(),
+		sources:            sources,
+		subs:               make(map[chan Snapshot]struct{}),
+		refresh:            newCoalescer(),
+		repoRefresh:        newKeyedCoalescer(),
+		botRequests:        make(map[string]*botEntry),
+		boxOverrides:       make(map[string]boxOverride),
+		autoMergeOverrides: make(map[string]autoMergeOverride),
+		updateRequests:     make(map[string]*updateEntry),
+		now:                time.Now,
+		after:              realAfterFunc,
+		boardRead:          make(chan struct{}, 1),
+		newRunTimer:        func(d time.Duration) RunTimer { return realRunTimer{time.NewTimer(d)} },
+		queuedBuffer:       backoffBuffer,
+		fetchDeadline:      defaultFetchDeadline,
+		userFetchDeadline:  defaultUserFetchDeadline,
+		fetchAfter:         realAfterFunc,
+		writeBudget:        defaultWriteBudget,
+		writeAfter:         realAfterFunc,
+		firstRefreshedCh:   make(chan struct{}),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
 	}
@@ -709,6 +713,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 		// Under mu, which every tick and request takes, so none lands between
 		// the settling and the swap (#976).
 		a.settleBoxOverrides(next.snap.PullRequests, seq, eff.covers, read)
+		a.settleAutoMergeOverrides(next.snap.PullRequests, seq, eff.covers, read)
 		a.applyBotRequests(next.snap.PullRequests, seq, eff.covers)
 		// A request recorded since applyBotRequests ran lives only in the
 		// registry and on the snapshot this one replaces (#976).

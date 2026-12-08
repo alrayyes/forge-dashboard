@@ -105,6 +105,11 @@ func (a *Aggregator) cancelAutoMerge(ctx context.Context, pr PullRequest, key st
 			Message: "Auto-merge was cancelled: there is nothing left to merge.",
 		},
 	})
+	if forgeMergesArmed(pr.Forge) {
+		a.RecordAutoMerge(pr.Forge, pr.Repo, pr.Number, false)
+
+		return
+	}
 	a.notify(a.Get())
 }
 
