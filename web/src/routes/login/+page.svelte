@@ -9,6 +9,7 @@
   import Footer from "#lib/Footer.svelte";
   import {
     expiredNotice,
+    leaveSignIn,
     returnPageName,
     returnPath,
   } from "#lib/data/sign-in.js";
@@ -98,7 +99,7 @@
 
       status = "Signed in.";
       statusKind = "ok";
-      window.location.href = destination;
+      leaveSignIn(destination);
     } catch (err) {
       // The first check may still be in flight or have failed, so ask again
       // before deciding there is nowhere to go.
@@ -147,7 +148,7 @@
 
       status = "Passkey created. Signed in.";
       statusKind = "ok";
-      window.location.href = destination;
+      leaveSignIn(destination);
     } catch (err) {
       status = registrationFailure(err);
       statusKind = "error";

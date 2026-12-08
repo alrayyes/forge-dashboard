@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   expiredNotice,
   goToSignIn,
+  leaveSignIn,
   returnPageName,
   returnPath,
   signInPath,
@@ -119,6 +120,23 @@ describe('expiredNotice', () => {
   // The parameter is anyone's to write, so only the known value says anything.
   test.each([null, '', 'other'])('says nothing for %p', (expired) => {
     expect(expiredNotice(expired)).toBeNull();
+  });
+});
+
+describe('leaveSignIn', () => {
+  // Back must not lead to a sign-in page that has been used.
+  test('replaces the sign-in page in history', () => {
+    const replaced: string[] = [];
+    const { window } = globalThis;
+    Object.assign(globalThis, {
+      window: { location: { replace: (to: string) => replaced.push(to) } },
+    });
+    try {
+      leaveSignIn('/bots.html');
+      expect(replaced).toEqual(['/bots.html']);
+    } finally {
+      Object.assign(globalThis, { window });
+    }
   });
 });
 

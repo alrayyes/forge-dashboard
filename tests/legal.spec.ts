@@ -43,7 +43,8 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
   test('the footer separates its items with a space on each side', async ({
     page,
   }) => {
-    await page.goto('/login.html');
+    // Signed in, so the footer has a version to separate.
+    await page.goto('/privacy.html');
     // A separator and its link are joined by a no-break space, so they never
     // split across two lines; it reads as a space.
     const text = await page
@@ -56,7 +57,9 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
   // you're on and marks it current, instead of dropping it.
   test('the footer keeps both links on each page and marks the current one', async ({
     page,
+    context,
   }) => {
+    await context.clearCookies();
     await page.goto('/login.html');
 
     const disclaimerLink = page.locator('footer a', { hasText: 'Disclaimer' });

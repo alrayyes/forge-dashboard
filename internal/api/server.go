@@ -474,6 +474,7 @@ func NewMux(deps Deps) http.Handler {
 			http.Redirect(w, r, "/settings.html#repositories", http.StatusMovedPermanently)
 		})
 	}
+	mux.Handle("GET /login.html", skipSignIn(deps.AuthStore, publicFiles))
 	mux.Handle("GET /", publicFiles)
 	// An unknown API path is JSON, never the page for people (#1175). It covers
 	// all of /api/, so a wrong-method webhook call and a bare /api/v1 answer
