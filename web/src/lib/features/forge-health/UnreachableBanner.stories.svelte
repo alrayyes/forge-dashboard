@@ -53,6 +53,27 @@
   }}
 />
 
+<!-- A refused budget is not an outage (#6344): no status page, and the reset
+     time. -->
+<Story
+  name="Rate limited"
+  args={{
+    down: [
+      {
+        ...github,
+        errorKind: "rate_limited",
+        limitResetsAt: "2026-01-01T09:05:00Z",
+      },
+    ],
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(words(canvasElement)).toMatch(
+      /^GitHub's rate limit is reached\. Showing data from .+, 3h ago\. GitHub is not down\. Its limit resets at .+, and the dashboard retries on its own\.$/,
+    );
+    await expect(within(canvasElement).queryByRole("link")).toBeNull();
+  }}
+/>
+
 <!-- Forges down together share one sentence. A self-hosted one links no status
      page. -->
 <Story

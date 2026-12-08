@@ -70,3 +70,17 @@ describe('what the forge health live region says', () => {
     ).toBe('GitHub reachable');
   });
 });
+
+test('a forge refused for its limit says rate limited once (#6344)', () => {
+  for (const remaining of [0, 100])
+    expect(
+      healthAnnouncement([
+        {
+          ...github,
+          reachable: false,
+          errorKind: 'rate_limited',
+          rateLimits: [{ name: 'graphql', ...budget(remaining) }],
+        },
+      ]),
+    ).toBe('GitHub rate limited');
+});
