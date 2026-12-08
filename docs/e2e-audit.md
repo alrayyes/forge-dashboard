@@ -603,8 +603,8 @@ One ticket per group, each doing moves with its own mutation proof:
   spec takes 8.0 s, and the two component files about 11 s together.
   `tests/e2e-durations.json` refreshes the next time a green `main` run is
   recorded. Each rule was proven red by breaking the code: the cell's width, a
-  tall row, the cell hidden on a phone, the tip opening downward or not lifted
-  or closed to the pointer, Escape ignored, a date out of the tab order, a time
+  tall row, the cell hidden on a phone, the tip opening downward or closed
+  to the pointer, Escape ignored, a date out of the tab order, a time
   missing from the tip, no bot tag, a renamed author link, faint text (axe),
   the forge's words in a message, the wrong request path, no cap on skipped
   repos, no trim, a trim that splits a character, no error style, the one-repo
