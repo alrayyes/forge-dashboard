@@ -238,16 +238,18 @@ type headRead struct {
 	answer headAnswer
 }
 
-// rateLimited reports whether err is GitHub limiting the caller.
-func rateLimited(err error) bool {
+// toldToStop reports whether GitHub is limiting the caller, or failed and asked
+// to be left alone for a while.
+func toldToStop(err error) bool {
 	apiErr, ok := errors.AsType[*apiError](err)
 
-	return ok && apiErr.kind == dashboard.ForgeErrorRateLimited
+	return ok && (apiErr.kind == dashboard.ForgeErrorRateLimited || apiErr.askedToWait)
 }
 
 // readHeadChecks is what the first 100 checks of each commit say. A failed
 // read is logged and leaves its commits out. One GitHub refused for the rate
-// limit leaves out the commits not yet asked for too.
+// limit, or failed with Retry-After, leaves out the commits not yet asked for
+// too.
 func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]headRead {
 	out := make(map[string]headRead, len(ids))
 	for chunk := range slices.Chunk(ids, headChunkSize) {
@@ -259,7 +261,7 @@ func (c *Client) readHeadChecks(ctx context.Context, ids []string) map[string]he
 		}
 		if err := c.graphqlDo(ctx, headChecksQuery, map[string]any{"ids": chunk}, &resp); err != nil {
 			slog.Warn("github head checks lookup failed", "forge", dashboard.ForgeGitHub, "error", err)
-			if rateLimited(err) {
+			if toldToStop(err) {
 				break
 			}
 

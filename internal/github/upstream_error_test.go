@@ -39,6 +39,35 @@ func TestFetch_AGatewayErrorAfterTheRetriesIsAnUpstreamError(t *testing.T) {
 	}
 }
 
+// Retry-After is valid on a server error too, so it does not make one a rate
+// limit (#6352).
+func TestFetch_AServerErrorWithRetryAfterIsAnUpstreamError(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct{ token, username string }{
+		"graphql": {token: "test-token"},
+		"rest":    {username: "alrayyes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Retry-After", "60")
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}))
+			t.Cleanup(srv.Close)
+			client := github.NewClient(c.token, c.username, srv.URL)
+			github.SetRetryWaitForTest(client, func(time.Duration) {})
+
+			result := client.Fetch(t.Context())
+
+			require.False(t, result.Health.Reachable)
+			assert.Equal(t, dashboard.ForgeErrorUpstream, result.Health.ErrorKind)
+			assert.Equal(t, http.StatusServiceUnavailable, result.Health.UpstreamStatus)
+			assert.Equal(t, "GitHub returned 503 Service Unavailable", result.Health.Error)
+		})
+	}
+}
+
 // refusedURL is an address that refuses every connection. Not a closed test
 // server's: a parallel test's server can take that port and answer (#5129).
 // Port 1 is never handed to a listener that asks for any free port.

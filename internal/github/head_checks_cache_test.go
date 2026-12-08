@@ -434,7 +434,8 @@ func TestPullRequestRows_HeadsAreReadInChunks(t *testing.T) {
 	assert.Equal(t, [][]string{ids[25:50]}, srv.asked)
 }
 
-// A query sent into a limited account is only refused again.
+// A query sent into a limited account, or at a server asking to be left alone,
+// is only refused again.
 func TestPullRequestRows_ARateLimitEndsTheHeadRead(t *testing.T) {
 	t.Parallel()
 
@@ -447,6 +448,10 @@ func TestPullRequestRows_ARateLimitEndsTheHeadRead(t *testing.T) {
 			w.Header().Set("Retry-After", "60")
 			w.WriteHeader(http.StatusForbidden)
 		},
+		"as a server error asking to wait": func(_ *testing.T, w http.ResponseWriter) {
+			w.Header().Set("Retry-After", "60")
+			w.WriteHeader(http.StatusServiceUnavailable)
+		},
 	}
 	for name, refuse := range refusals {
 		t.Run(name, func(t *testing.T) {
@@ -457,10 +462,12 @@ func TestPullRequestRows_ARateLimitEndsTheHeadRead(t *testing.T) {
 			}
 			srv := &manyHeadsServer{ids: ids, failFrom: "C_25", refuse: refuse}
 			client := srv.start(t)
+			github.SetRetryWaitForTest(client, func(time.Duration) {})
 
 			first := passedByNumber(t, client)
 
-			assert.Equal(t, [][]string{ids[:25], ids[25:50]}, srv.asked)
+			// A server error is sent again before it is given up on.
+			assert.Equal(t, [][]string{ids[:25], ids[25:50]}, slices.CompactFunc(srv.asked, slices.Equal))
 			assert.Equal(t, 1, first[25], "read before the refusal")
 			assert.Equal(t, 2, first[26], "refused")
 			assert.Equal(t, 2, first[100], "not asked for")
