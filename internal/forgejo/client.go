@@ -1118,6 +1118,16 @@ func hasPushAccess(r *gitea.Repository) bool {
 	return r.Permissions != nil && r.Permissions.Push
 }
 
+// partialList is the answer to a failed page of a repository list: after the
+// first, the repos read so far go with the error.
+func partialList(repos []dashboard.RepoRef, page int, err error) ([]dashboard.RepoRef, error) {
+	if page <= 1 {
+		return nil, err
+	}
+
+	return repos, &dashboard.PartialListError{Err: err}
+}
+
 // listWriteRepos returns every repository the token can push to, across
 // every page.
 func (c *Client) listWriteRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
@@ -1129,7 +1139,7 @@ func (c *Client) listWriteRepos(ctx context.Context) ([]dashboard.RepoRef, error
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", "/user/repos")
 		batch, resp, err := c.sdk.ListMyRepos(opt)
 		if err != nil {
-			return nil, c.forgejoError(ctx, http.MethodGet, "/user/repos", resp, err)
+			return partialList(repos, opt.Page, c.forgejoError(ctx, http.MethodGet, "/user/repos", resp, err))
 		}
 		c.recordRequest(ctx, http.MethodGet, "/user/repos", resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, r := range batch {
@@ -1159,7 +1169,7 @@ func (c *Client) listPublicRepos(ctx context.Context) ([]dashboard.RepoRef, erro
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
 		batch, resp, err := c.sdk.ListUserRepos(c.username, opt)
 		if err != nil {
-			return nil, c.forgejoError(ctx, http.MethodGet, path, resp, err)
+			return partialList(repos, opt.Page, c.forgejoError(ctx, http.MethodGet, path, resp, err))
 		}
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, r := range batch {
