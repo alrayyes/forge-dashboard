@@ -88,3 +88,18 @@ export function rankByRepo(items: FilterableItem[]) {
   const remaining = ranked.length - top.length;
   return { top, maxCount, remaining };
 }
+
+// What to say when the filters, not an empty forge, left a kind of item with
+// nothing to chart. Empty when they did not (#6202).
+export function filteredOutNote(
+  pulls: { total: number; shown: number },
+  issues: { total: number; shown: number },
+): string {
+  const kinds = [
+    pulls.total > 0 && pulls.shown === 0 ? 'pull requests' : '',
+    issues.total > 0 && issues.shown === 0 ? 'issues' : '',
+  ].filter(Boolean);
+  return kinds.length
+    ? `Your filters match no open ${kinds.join(' or ')}.`
+    : '';
+}
