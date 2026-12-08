@@ -2,7 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 
 const {
+  budgetLeftText,
   budgetNamed,
+  budgetResetText,
   isRateLimited,
   isRunningLow,
   pollCostText,
@@ -11,6 +13,7 @@ const {
   rateLimitWhy,
   showsOnOverview,
 } = await import('./rate-limit');
+const { formatTime } = await import('./time.svelte');
 
 const now = Date.parse('2030-01-01T12:00:00Z');
 const future = '2030-01-01T12:10:00Z';
@@ -91,6 +94,12 @@ describe('isRunningLow', () => {
     ).toBe(false);
     expect(
       isRunningLow({ limit: 5000, remaining: 0, resetsAt: future }, now),
+    ).toBe(false);
+  });
+
+  test('is false once the reset has passed, since that reading is old (#6344)', () => {
+    expect(
+      isRunningLow({ limit: 5000, remaining: 100, resetsAt: past }, now),
     ).toBe(false);
   });
 
@@ -199,5 +208,42 @@ describe('pollCostText', () => {
 
   test('says nothing for a budget that carries no cost', () => {
     expect(pollCostText({ ...budget, name: 'rest' })).toBeNull();
+  });
+});
+
+describe('budgetLeftText', () => {
+  const budget = (name: 'graphql' | 'rest', remaining = 4321) => ({
+    name,
+    limit: 5000,
+    remaining,
+    resetsAt: future,
+  });
+
+  test('a REST budget says what is left of the whole', () => {
+    expect(budgetLeftText(budget('rest'))).toBe('4,321 of 5,000 left');
+  });
+
+  test('GraphQL counts points, not requests', () => {
+    expect(budgetLeftText(budget('graphql'))).toBe(
+      '4,321 of 5,000 points left',
+    );
+  });
+
+  test('more left than the limit prints no ratio that cannot be true', () => {
+    expect(budgetLeftText(budget('rest', 6000))).toBe('6,000 left');
+  });
+});
+
+describe('budgetResetText', () => {
+  const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
+
+  test.each([-30, 0, 59])('%p seconds away is within a minute', (seconds) => {
+    expect(budgetResetText(at(seconds), now)).toBe('resets within a minute');
+  });
+
+  test('further off, it names the time', () => {
+    expect(budgetResetText(at(600), now)).toBe(
+      `resets at ${formatTime(at(600))}`,
+    );
   });
 });

@@ -27,6 +27,9 @@ type Result struct {
 	// missing from PullRequests and Issues, which says nothing about whether
 	// they are gone, so the aggregator keeps the last ones it had (#1194).
 	FailedRepos []FailedRepo
+	// WebhookUnread names the repos whose webhook was not checked because the
+	// read was cut short. The aggregator keeps what it last had for them.
+	WebhookUnread []string
 	// MainBranches is one row per repo this forge reads the default-branch CI
 	// of (#1224). A repo whose read failed is in FailedRepos and missing here.
 	MainBranches []MainBranch

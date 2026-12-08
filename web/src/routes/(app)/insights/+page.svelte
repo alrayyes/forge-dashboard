@@ -31,6 +31,8 @@
   } from "#lib/insights.js";
   import {
     budgetLabel,
+    budgetLeftText,
+    budgetResetText,
     budgetNamed,
     pollCostText,
     type RateLimitBudget,
@@ -84,11 +86,8 @@
     exceeded: "rl-critical",
   } as const;
 
-  // Ticks once a second so "resets in Xm Ys" counts down live rather
-  // than showing a fixed clock time a reader has to do their own
-  // subtraction against — the same live-countdown pattern rate-limit
-  // UIs are generally built around (a 429 dialog's own MM:SS retry
-  // timer), not specific to this app.
+  // Ticks so a gauge turns to "resets within a minute", and past exceeded,
+  // without a new snapshot.
   let now = $state(Date.now());
   onMount(() => {
     const timer = setInterval(() => {
@@ -96,17 +95,6 @@
     }, 1000);
     return () => clearInterval(timer);
   });
-
-  function countdownLabel(resetsAt: string): string {
-    const msLeft = new Date(resetsAt).getTime() - now;
-    if (msLeft <= 0) return "resets any moment";
-    const totalSeconds = Math.floor(msLeft / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return minutes > 0
-      ? `resets in ${minutes}m ${seconds}s`
-      : `resets in ${seconds}s`;
-  }
 
   let lastSnapshot = $state<{
     pullRequests: FilterableItem[];
@@ -604,6 +592,8 @@
       flex-direction: column;
       gap: 8px;
       margin: 0 0 8px;
+      padding: 0;
+      list-style: none;
     }
     .rank-row {
       display: grid;
@@ -809,10 +799,7 @@
   <div class="card">
     <h2>Filters</h2>
     <p class="hint">
-      Scope every chart below — shared with the main dashboard's own filters, so
-      a choice made either place carries over. Created, updated, CI status, and
-      grouping aren't here: each of the first three already has its own chart
-      below, and grouping has no equivalent for a chart.
+      Scopes every chart below. Shared with the list pages' filters.
     </p>
 
     <div
@@ -926,7 +913,8 @@
     {:else if prItems.length === 0}
       <p class="empty-state" id="ci-status-empty">{noPulls}</p>
     {:else}
-      <div class="ci-bars" id="ci-status-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="ci-bars" id="ci-status-chart" aria-hidden="true">
         {#each CI_STATES as state (state.key)}
           {@const count = ciCounts[state.key]}
           {@const pct = prItems.length > 0 ? (count / prItems.length) * 100 : 0}
@@ -984,23 +972,29 @@
         {:else if prRepoRanking.top.length === 0}
           <p class="empty-state" id="repo-pr-ranking-empty">{noPulls}</p>
         {:else}
-          <div class="rank-list" id="repo-pr-ranking">
+          <!-- list-style: none drops list semantics in WebKit without the role. -->
+          <ul
+            class="rank-list"
+            id="repo-pr-ranking"
+            role="list"
+            aria-labelledby="repo-pr-ranking-heading"
+          >
             {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              <div class="rank-row">
+              <li class="rank-row">
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
                 </span>
                 <span class="rank-count">{entry.count}</span>
-                <div class="rank-track">
+                <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
                     style={`width: ${prRepoRanking.maxCount > 0 ? (entry.count / prRepoRanking.maxCount) * 100 : 0}%`}
                   ></div>
                 </div>
-              </div>
+              </li>
             {/each}
-          </div>
+          </ul>
           {#if prRepoRanking.remaining > 0}
             <p class="rank-more" id="repo-pr-ranking-more">
               +{prRepoRanking.remaining} more
@@ -1017,23 +1011,29 @@
         {:else if issueRepoRanking.top.length === 0}
           <p class="empty-state" id="repo-issue-ranking-empty">{noIssues}</p>
         {:else}
-          <div class="rank-list" id="repo-issue-ranking">
+          <!-- list-style: none drops list semantics in WebKit without the role. -->
+          <ul
+            class="rank-list"
+            id="repo-issue-ranking"
+            role="list"
+            aria-labelledby="repo-issue-ranking-heading"
+          >
             {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              <div class="rank-row">
+              <li class="rank-row">
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
                 </span>
                 <span class="rank-count">{entry.count}</span>
-                <div class="rank-track">
+                <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
                     style={`width: ${issueRepoRanking.maxCount > 0 ? (entry.count / issueRepoRanking.maxCount) * 100 : 0}%`}
                   ></div>
                 </div>
-              </div>
+              </li>
             {/each}
-          </div>
+          </ul>
           {#if issueRepoRanking.remaining > 0}
             <p class="rank-more" id="repo-issue-ranking-more">
               +{issueRepoRanking.remaining} more
@@ -1058,7 +1058,8 @@
     {:else if prItems.length === 0}
       <p class="empty-state" id="pr-age-empty">{noPulls}</p>
     {:else}
-      <div class="age-bars" id="pr-age-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="age-bars" id="pr-age-chart" aria-hidden="true">
         {#each AGE_BUCKETS as bucket (bucket.key)}
           {@const count = prAgeHistogram.counts[bucket.key]}
           {@const pct =
@@ -1108,7 +1109,8 @@
     {:else if issueItems.length === 0}
       <p class="empty-state" id="issue-age-empty">{noIssues}</p>
     {:else}
-      <div class="age-bars" id="issue-age-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="age-bars" id="issue-age-chart" aria-hidden="true">
         {#each AGE_BUCKETS as bucket (bucket.key)}
           {@const count = issueAgeHistogram.counts[bucket.key]}
           {@const pct =
@@ -1150,7 +1152,7 @@
   <div class="card">
     <h2>API rate limits</h2>
     <p class="hint">
-      How much of each forge's request budget is left before a refresh starts
+      How much of each forge's API budget is left before a refresh starts
       failing. Not every forge reports one — Forgejo doesn't by default.
     </p>
 
@@ -1173,9 +1175,7 @@
         >
           <div class="rate-limit-head">
             <span class="rate-limit-forge">{kind}</span>
-            <span class="rate-limit-count">
-              {rl.remaining.toLocaleString()} / {rl.limit.toLocaleString()} requests
-            </span>
+            <span class="rate-limit-count">{budgetLeftText(rl)}</span>
           </div>
           <div class="rate-limit-bar">
             <div
@@ -1184,8 +1184,9 @@
             ></div>
           </div>
           <p class="rate-limit-reset">
-            {exhausted ? "Rate limit exceeded — " : ""}{countdownLabel(
+            {exhausted ? "Rate limit exceeded, " : ""}{budgetResetText(
               rl.resetsAt,
+              now,
             )}
           </p>
           {#if pollCostText(rl)}

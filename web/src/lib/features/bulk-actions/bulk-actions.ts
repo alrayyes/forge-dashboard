@@ -20,6 +20,7 @@ import {
   bulkRerunSummary,
 } from '../../bulk-copy';
 import { createBulkRun, runBulk } from '../../bulk-run';
+import type { NoticeInput } from '../../feedback';
 import {
   type Probe,
   type RerunPlan,
@@ -100,6 +101,10 @@ export type BulkPage<Row extends BulkRow> = {
   key: (item: Row) => string;
   // The status line each action speaks through.
   say: (kind: BulkKind, line: string) => void;
+  // A notice that isn't about one pull request.
+  notify: (notice: NoticeInput) => void;
+  // Sends a run's row without that row's own toast.
+  quietly: <T>(send: () => T) => T;
   // Takes focus off a button about to hide under it.
   focusElsewhere: () => void;
   // Redraws the board, keeping focus.
@@ -208,10 +213,12 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     if (runs.rebase.active()) return;
     const { eligible } = rebasePlan();
     if (eligible.length === 0) return;
+    // The last run's line goes, so the same words are said again.
+    page.say('rebase', '');
     const run = await runBulk(runs.rebase, eligible, {
       key: ({ item }) => page.key(item),
       send: ({ item, bot }) => {
-        const asked = page.rebase.ask(item, bot);
+        const asked = page.quietly(() => page.rebase.ask(item, bot));
         // The row and its dialog say it is being asked for.
         page.redraw();
         return asked;
@@ -285,10 +292,11 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     // button and a refusal on its own board row.
     if (chosen.length === 0) return;
     updateSummed = false;
+    page.say('update', '');
     const run = await runBulk(runs.update, chosen, {
       key: page.key,
       send: (item) => {
-        const asked = page.update.ask(item);
+        const asked = page.quietly(() => page.update.ask(item));
         // The row and its dialog say it is being asked for.
         page.redraw();
         return asked;
@@ -384,12 +392,13 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     drawRerun();
   }
 
-  // A refusal is listed in the dialog with its row, and the row keeps its own
-  // retry.
+  // A refusal is listed with its row in the dialog its notice opens, and the
+  // row keeps its own retry.
   async function runRerun() {
     if (runs.rerun.active()) return;
     const { eligible } = rerunPlan();
     if (eligible.length === 0) return;
+    page.say('rerun', '');
     const run = await runBulk(runs.rerun, eligible, {
       key: page.key,
       send: page.rerun.ask,
@@ -402,8 +411,18 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     page.rerun.finished();
     const line = bulkRerunSummary(run.total, refused.length);
     page.say('rerun', line);
-    if (refused.length > 0)
-      page.dialogs()?.rerunDialog()?.showResult(line, refused, rerunClosed);
+    if (refused.length === 0) return;
+    // Nothing opens over what the reader moved on to (#6192).
+    page.notify({
+      title: 'Rerun failed checks',
+      kind: 'error',
+      message: line,
+      action: {
+        label: 'View details',
+        run: () =>
+          page.dialogs()?.rerunDialog()?.showResult(line, refused, rerunClosed),
+      },
+    });
   }
 
   const open = {

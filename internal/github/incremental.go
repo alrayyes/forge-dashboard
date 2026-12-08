@@ -128,18 +128,44 @@ type probedRepo struct {
 
 func (p probedRepo) fullName() string { return p.repo.Owner.Login + "/" + p.repo.Name }
 
-// stampBook holds the stamp of every repo whose pull requests and issues were
-// fetched whole, keyed by full name. In memory only: a restart forgets it, so
-// the first refresh after a start fetches everything.
-type stampBook struct {
-	mu sync.Mutex
-	m  map[string]repoStamp
+// stampEntry is a stamp and when the rows it describes were read.
+type stampEntry struct {
+	stamp  repoStamp
+	readAt time.Time
 }
 
-func (b *stampBook) get() map[string]repoStamp {
+// stampBook holds the stamp of every repo whose pull requests and issues were
+// fetched whole, keyed by full name. The aggregator saves each one with the
+// rows it describes and hands it back after a restart (RestoreStamps).
+type stampBook struct {
+	mu sync.Mutex
+	m  map[string]stampEntry
+	// restored names the repos whose stamp came from an earlier run, so no
+	// issues of theirs are held in memory until they are read.
+	restored map[string]bool
+}
+
+func (b *stampBook) restore(m map[string]stampEntry) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	out := make(map[string]repoStamp, len(b.m))
+	b.m = m
+	b.restored = make(map[string]bool, len(m))
+	for name := range m {
+		b.restored[name] = true
+	}
+}
+
+func (b *stampBook) wasRestored(name string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.restored[name]
+}
+
+func (b *stampBook) get() map[string]stampEntry {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make(map[string]stampEntry, len(b.m))
 	maps.Copy(out, b.m)
 
 	return out
@@ -147,7 +173,7 @@ func (b *stampBook) get() map[string]repoStamp {
 
 // set is last-writer-wins. Refreshes are serialised, and an older set landing
 // late could only cause a refetch, never a skip.
-func (b *stampBook) set(m map[string]repoStamp) {
+func (b *stampBook) set(m map[string]stampEntry) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.m = m
@@ -172,6 +198,8 @@ type refreshPlan struct {
 	// changed is the tracked repos to fetch in full; skipped names the rest.
 	changed []probedRepo
 	skipped []string
+	// known is the stamps held when the plan was made.
+	known map[string]stampEntry
 	// hooks is this refresh's answer from every tracked repo's hook listing.
 	hooks     map[string]hookProbe
 	rateLimit *dashboard.RateLimit
@@ -219,10 +247,10 @@ func (c *Client) planRefresh(ctx context.Context) *refreshPlan {
 	plan.hooks = c.checkWebhooks(ctx, plan.trackedRepos())
 
 	incremental := dashboard.Incremental(ctx)
-	known := c.stamps.get()
+	plan.known = c.stamps.get()
 	for _, p := range plan.tracked {
 		name := p.fullName()
-		if before, ok := known[name]; incremental && ok && before == p.stamp && plan.hooks[name].vouchesForChecks() {
+		if before, ok := plan.known[name]; incremental && ok && before.stamp == p.stamp && plan.hooks[name].vouchesForChecks() {
 			plan.skipped = append(plan.skipped, name)
 
 			continue
@@ -425,25 +453,34 @@ func decodeRateLimit(raw json.RawMessage) (*dashboard.RateLimit, bool) {
 
 // fetchNamedRepos fetches the pull requests, issues and default branch of the
 // named repos in aliased batches: the account-wide query's content for the
-// repos that changed and no others. A token's viewer role comes from the probe;
-// an App's is WRITE, as decodeAppRepoBatch says.
+// named repos and no others. A token's viewer role comes from the probe; an
+// App's is WRITE, as decodeAppRepoBatch says. The probe also supplies the
+// visibility, and the logo of a repo that was refused.
 func (c *Client) fetchNamedRepos(ctx context.Context, named []probedRepo, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
 	candidates := make([]*ghsdk.Repository, 0, len(named))
-	roles := make(map[string]string, len(named))
+	identities := make(map[string]graphqlRepo, len(named))
 	for _, p := range named {
 		candidates = append(candidates, &ghsdk.Repository{
-			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL),
+			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL), Visibility: new(p.repo.Visibility),
 			Owner: &ghsdk.User{Login: new(p.repo.Owner.Login)},
 		})
-		roles[p.fullName()] = p.repo.ViewerPermission
+		identities[p.fullName()] = p.repo
 	}
 	repos, rateLimit, err := c.fetchRepoBatches(ctx, candidates, since)
 	if err != nil {
 		return nil, rateLimit, err
 	}
 	for i := range repos {
-		if role, ok := roles[repos[i].Owner.Login+"/"+repos[i].Name]; ok && !c.appAuthenticated {
-			repos[i].ViewerPermission = role
+		known, ok := identities[repos[i].Owner.Login+"/"+repos[i].Name]
+		if !ok {
+			continue
+		}
+		if !c.appAuthenticated {
+			repos[i].ViewerPermission = known.ViewerPermission
+		}
+		if repos[i].refused != nil {
+			repos[i].UsesCustomOpenGraphImage = known.UsesCustomOpenGraphImage
+			repos[i].OpenGraphImageURL = known.OpenGraphImageURL
 		}
 	}
 
@@ -464,10 +501,14 @@ func (c *Client) recordStamps(plan *refreshPlan, fetched map[string]bool, refetc
 	for _, name := range plan.skipped {
 		skipped[name] = true
 	}
-	next := make(map[string]repoStamp, len(plan.tracked))
+	now := time.Now().UTC()
+	next := make(map[string]stampEntry, len(plan.tracked))
 	for _, p := range plan.tracked {
-		if name := p.fullName(); skipped[name] || fetched[name] {
-			next[name] = p.stamp
+		switch name := p.fullName(); {
+		case skipped[name]:
+			next[name] = plan.known[name]
+		case fetched[name]:
+			next[name] = stampEntry{stamp: p.stamp, readAt: now}
 		}
 	}
 	c.stamps.set(next)

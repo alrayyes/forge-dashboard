@@ -39,6 +39,30 @@ The system SHALL start the background refresh as the process starts, from the cr
 - **WHEN** the boot refresh is still running against a slow forge
 - **THEN** `/readyz` answers ready
 
+### Requirement: A start catches up from the saved board
+
+The system SHALL save what the change probe saw of each repository with that repository's saved rows. On the first scheduled refresh after a start it SHALL skip a repository the probe finds unmoved only when the saved board was read no more than an hour ago, the repository no more than three hours ago, by the same credential, its webhook is confirmed, and its saved pull request and main-branch CI have nothing left to finish. It SHALL NOT save the answer for a repository that was not read whole. A forge with no change probe SHALL be read in full.
+
+#### Scenario: Nothing changed while the server was down
+
+- **WHEN** the server restarts and no saved repository moved
+- **THEN** the first refresh reads no repository's pull requests or issues
+
+#### Scenario: One repository changed
+
+- **WHEN** one repository was pushed to while the server was down
+- **THEN** the first refresh reads that repository only
+
+#### Scenario: CI was unfinished at shutdown
+
+- **WHEN** a saved repository has running or failed CI
+- **THEN** the first refresh reads that repository
+
+#### Scenario: The saved board is old or missing
+
+- **WHEN** the saved board is more than an hour old, or there is none
+- **THEN** the first refresh reads every repository
+
 ### Requirement: A webhook-triggered refresh is unaffected by the background poll's interval
 
 The system SHALL continue to trigger an immediate refresh on a verified webhook delivery regardless of how long remains until the next scheduled background poll.

@@ -112,7 +112,8 @@ type Aggregator struct {
 	updateRequests map[string]*updateEntry
 	fetchSeq       atomic.Uint64
 	// passes counts the refreshes that fetched since the last full pass, so every
-	// fullPassEvery-th one, and the first after a start, is full (see notePass).
+	// fullPassEvery-th one is full, and so is the first after a start unless it
+	// catches up (see notePass).
 	passes atomic.Uint64
 	now    func() time.Time
 	// after and debounce hold back the scoped refresh a webhook delivery
@@ -171,6 +172,9 @@ type Aggregator struct {
 	// on. A coalesced run executes its leader's closure, so whether a run may
 	// be held at the reserve is decided per call from this, not per closure.
 	userRefreshes atomic.Int32
+	// catchUp is set when a Source took back saved stamps, which lets the first
+	// refresh after a start skip repos.
+	catchUp atomic.Bool
 	// waitingPeople counts those of them that somebody is looking at, which is
 	// all but the queued runner's. A pass with one of these ends at the user
 	// deadline.
@@ -1421,7 +1425,9 @@ func settleSource(r Result, asked bool, earlier Snapshot, goodAt map[Forge]time.
 			unread[repoKey{forge, f.FullName}] = f
 		}
 
-		return keepUnchangedRepos(keepFailedRepos(r, earlier, forge, now), earlier, forge)
+		r = keepUnreadWebhooks(keepFailedRepos(r, earlier, forge, now), earlier, forge)
+
+		return keepUnchangedRepos(r, earlier, forge)
 	case r.Health.Reachable:
 		// Held back (budget spent or at its reserve): nothing was read, so the
 		// rows are the old ones, and they say so instead of passing for this
@@ -1818,6 +1824,29 @@ func keepFailedRepos(res Result, earlier Snapshot, forge Forge, now time.Time) R
 		markRepoStale(res.Repos, earlier, key, now)
 		if failed.PullRequests {
 			markPullsUnread(res.Repos, key)
+		}
+	}
+
+	return res
+}
+
+// keepUnreadWebhooks gives each repo whose webhook was not checked the answer
+// it had before: no check is not a missing webhook, and a restart leaves the
+// Source nothing of its own to remember it by.
+func keepUnreadWebhooks(res Result, earlier Snapshot, forge Forge) Result {
+	if len(res.WebhookUnread) == 0 {
+		return res
+	}
+	had := map[string]bool{}
+	for _, r := range earlier.Repos {
+		if r.Forge == forge {
+			had[r.FullName] = r.HasWebhook
+		}
+	}
+	res.Repos = slices.Clone(res.Repos)
+	for i, r := range res.Repos {
+		if slices.Contains(res.WebhookUnread, r.FullName) {
+			res.Repos[i].HasWebhook = had[r.FullName]
 		}
 	}
 

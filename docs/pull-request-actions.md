@@ -141,11 +141,11 @@ when you turn it on; turning it off hands focus to the `Cancelling` chip
 the pull request waits for is the toggle's tooltip, which is its accessible
 description, and the pop-up. A chip stays for what the toggle can't show:
 `Merging` (a merge under way) and `Stopped` (it needs a person). There is no
-locked Merge and no dashed placeholder. Where an armed pull request is behind,
-waiting on CI, and Update branch is offered, the row draws that button,
-outlined, left of the toggle, and no chip. Any other armed
-wait (review, a parent, a draft, a rate limit) has no such button: the reason is
-on the toggle and in the pop-up, and Update branch is in the pop-up. The longer
+locked Merge and no dashed placeholder. Where an armed pull request is behind
+and Update branch is offered, the row draws that button, outlined, left of the
+toggle, whatever auto-merge waits for, and beside a `Merging` or `Stopped` chip
+too. A confirmed conflict (its warning stands alone) and an update already
+queued are the exceptions. The longer
 explanation of a chip is its tooltip, which opens on hover and on keyboard focus
 and is the chip's accessible description, so a keyboard, a touch screen and a
 screen reader all get it. A waiting row whose chip is its only extra, with no
@@ -987,7 +987,7 @@ in. An armed wait has no chip of its own. What it waits for
 `Waiting for forge`), the line that goes with it and the server's sentence are
 the toggle's tooltip and a block at the top of the pop-up. The toggle is a
 secondary button, with an outlined `Update branch` left of it on a behind pull
-request waiting on CI; Merge, the bot rebases, Recreate and Close are in the pop-up,
+request; Merge, the bot rebases, Recreate and Close are in the pop-up,
 and so are the
 queue button while the forge is rate limited and the Cancel for an update
 already queued. An Update branch the forge refuses leaves its reason on the
@@ -1055,8 +1055,8 @@ the base branch needs the branch to be current before a merge (GitHub's `strict`
 branch protection setting, Forgejo's "Block merge if the pull request is
 outdated"), the forge waits until someone updates the branch, so the toggle's
 tooltip and the pop-up read `Waiting for update` and say the branch has to be
-updated first. The row draws no chip for it, and Update branch is offered in
-the pop-up as usual. Where the rule is off, or can't be
+updated first. The row draws no chip for it, and Update branch is on the row
+and in the pop-up. Where the rule is off, or can't be
 read, being behind isn't blamed: a pending, cancelled, or failing check is named
 instead, as it would be on a branch that isn't behind. A conflict still stops
 it, with the armed state kept. The rule is a fact about the branch, sent as
@@ -1902,9 +1902,10 @@ skipped, even if your update failed. The end message counts only what the run
 itself sent, so four ticked rows with one updated by hand end with `Update
 requested for 3.`
 
-When the button goes at the end of a run, focus moves to that line, which shows
-while it has focus. A merge the forge had already made leaves focus on the row's
-title.
+That line shows on the page until the next run, for `Rebase all` and `Rerun
+failed checks` too. A row that worked raises no toast of its own; one that failed
+does. When the button goes at the end of a run, focus moves to the line. A merge
+the forge had already made leaves focus on the row's title.
 
 Escape, or `Cancel`, before `Update` updates nothing.
 
@@ -1953,15 +1954,15 @@ no job ran: "Failing on an external CI, or no job ran. It can't be rerun from
 here."
 
 The dialog then has two groups: `Will rerun (3)` and `Can't rerun (2)`, each
-pull request with its forge, repository, number and title, and the left-out
-ones with their reason. Cancel is focused. `Rerun` sends the first group one
-after another, through the same `POST /api/v1/pull-requests/rerun-checks` the
-row's button sends. The button reads `Rerunning 2 of 3` as it goes. A refused
-rerun is listed in the same dialog, reopened when the run ends, as
-`owner/repo #12: reason`; it keeps its failure on its row, and the others carry
-on. Showing it there leaves the list where it was. A screen reader hears
-`Rerun queued for 3.` or `Rerun queued for 2 of 3. 1 refused.` when the run
-ends.
+pull request with its forge, repository, number and title, and the left-out ones
+with their reason. Cancel is focused. `Rerun` sends the first group one after
+another, through the same `POST /api/v1/pull-requests/rerun-checks` the row's
+button sends. The button reads `Rerunning 2 of 3` as it goes. A refused rerun
+keeps its failure on its row, and the others carry on. When the run ends a
+notice that stays until dismissed offers `View details`, which opens the dialog
+with each one as `owner/repo #12: reason`. Nothing opens by itself. A screen
+reader hears `Rerun queued for 3.` or `Rerun queued for 2 of 3. 1 refused.` when
+the run ends.
 
 A row you rerun by hand while the run is going, before the run reaches it, is
 skipped. It is left out of the end message and the run's refused list, so a

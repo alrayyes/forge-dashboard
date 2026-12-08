@@ -260,11 +260,7 @@
     settledBadge,
     showSettled,
   } from "#lib/action-error.js";
-  import {
-    CONFIRM_TIMEOUT_MS,
-    createConfirmArm,
-    type DisarmReason,
-  } from "#lib/confirm-arm.js";
+  import { CONFIRM_TIMEOUT_MS } from "#lib/confirm-arm.js";
   import { type FailureDetails, createFeedbackStore } from "#lib/feedback.js";
   import { copyButton } from "#lib/copy-details.js";
   import { mountFeedbackUI } from "#lib/feedback-ui.js";
@@ -300,6 +296,7 @@
   import {
     HiddenPanel,
     HiddenPulls,
+    hideButtons,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import {
@@ -309,7 +306,6 @@
     type MergeWait,
     mergeWaitChip,
     armedChipOnRow,
-    armedWaitOffersUpdate,
     armedDetails,
     armedRowChip,
     mergeWaitOnRow,
@@ -369,7 +365,6 @@
   } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
-  import { watchConfirmPause } from "#lib/confirm-pause.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
@@ -403,7 +398,9 @@
     onPhone,
     modalDialogOpen,
   } from "#lib/ui/dom.js";
+  import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
+    createConfirmStep,
     postAutoUpdate,
     imposeChoice,
     actionRef,
@@ -413,7 +410,6 @@
     readOnlyBecauseRateLimited,
     AUTO_MERGE_RETRYABLE,
     type ConfirmKind,
-    splitArmKey,
     botLineInfo,
     queuedBotLabel,
     type SyncedRequest,
@@ -1127,16 +1123,12 @@
       });
     }
 
-    // Update branch on an armed pull request that is behind and waiting on CI,
-    // in the slot beside the toggle (#6360).
+    // Update branch on any armed pull request that is behind, beside the
+    // toggle, whether or not the server marks it primary (#6370). Not once one
+    // is queued: that chip says it was asked for.
     function armedUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
-      const chip = armedChipOf(pr);
-      const offer =
-        chip &&
-        armedWaitOffersUpdate(chip, pr.autoMerge?.code) &&
-        updateBranchBesidePrimary(pr)
-          ? rowUpdateBranchOffer(pr)
-          : null;
+      const usable = !pr.queued && updateBranchUsable(pr);
+      const offer = usable ? rowUpdateBranchOffer(pr) : null;
       return offer && { ...offer, secondary: true };
     }
 
@@ -2082,17 +2074,19 @@
       lastChromeSig = "";
       lastChromeItem = undefined;
       readOnlyPull = readOnlyPullAt(item);
-      detailsDialog?.setChrome({
-        status: null,
-        feedback: null,
-        option: null,
-        actions: [],
-      });
       detailsDialog?.open(
         { ...item, status: detailsStatus(item) },
         triggerId,
         fallbackFocusId,
       );
+      // After open, so showModal never puts focus on Restore.
+      const opened = dialogOpens;
+      hiddenPulls.footer(item, {
+        holds: () => opened === dialogOpens && !!detailsDialog?.isOpen(),
+        render: (chrome) => detailsDialog?.setChrome(chrome),
+        close: () => detailsDialog?.close(),
+        rowId: addressFocus(item),
+      });
     }
 
     // ---- a pill that opens the other kind of dialog where the reader is ----
@@ -2859,10 +2853,14 @@
     }
 
     function updateBranchBesidePrimary(pr: PullRequestItem): boolean {
-      if (!pr.behind || !findAction(pr, "update_branch")) return false;
-      if (conflictShown(pr)) return false;
       if (primaryAction(pr)?.action === "update_branch") return false;
       if (statusFixName(pr) === "update_branch") return false;
+      return updateBranchUsable(pr);
+    }
+
+    function updateBranchUsable(pr: PullRequestItem): boolean {
+      if (!pr.behind || !findAction(pr, "update_branch")) return false;
+      if (conflictShown(pr)) return false;
       const phase = mergeState[prKey(pr)]?.phase;
       return phase !== "confirming" && phase !== "merging";
     }
@@ -4021,155 +4019,20 @@
     // independent action.
     const closeState: Record<string, ActionState> = {};
 
-    // ---- the armed confirm step (#764) ----
-    // Merge's and Close's second click. One is armed at a time; it ends on
-    // Cancel, a click anywhere else, Escape, or 8 seconds alone. The state
-    // lives in confirmArm and mergeState/closeState, not in the row's DOM,
-    // so a row drawn again comes back still armed.
-    // Dependabot's Recreate is armed the same way: it discards edits made to
-    // the pull request, so it never fires on one click.
+    // ---- the armed confirm step (#764), in features/actions ----
     const recreateState: Record<string, ActionState> = {};
-    const confirmStates: Record<ConfirmKind, Record<string, ActionState>> = {
-      merge: mergeState,
-      close: closeState,
-      recreate: recreateState,
-    };
-    function onConfirmDisarmed(armKey: string, reason: DisarmReason) {
-      const [kind, key] = splitArmKey(armKey);
-      if (
-        reason !== "confirmed" &&
-        confirmStates[kind][key]?.phase === "confirming"
-      )
-        delete confirmStates[kind][key];
-      // The caller renders for these: it is mid-click, -menu-close or -render.
-      if (
-        reason === "replaced" ||
-        reason === "dropped" ||
-        reason === "confirmed"
-      )
-        return;
-      // Rendering also lets a snapshot the armed row was holding back land.
-      renderPRBoard();
-      if (reason === "timeout" && kind === "merge")
-        feedback.announce("Merge confirmation cancelled");
-      if (reason === "cancel" || reason === "escape")
-        document
-          .getElementById(`${activeScope()}${kind}-arm-${domSafeId(key)}`)
-          ?.focus();
-    }
-    const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
-
-    function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
-      const key = prKey(item);
-      confirmStates[kind][key] = { phase: "confirming" };
-      confirmArm.arm(`${kind}:${key}`);
-      feedback.announce(
-        `Confirm ${kind} of #${item.number}? Press Confirm or Cancel.`,
-      );
-    }
-
-    // The second click of a double-click on the original button lands on
-    // whichever of the two now sits there, and a held or repeated Enter
-    // lands on Confirm: neither is a decision, for either button.
-    function tooSoonClick(armKey: string, e: MouseEvent): boolean {
-      return confirmArm.guardActive(armKey) && e.detail !== 1;
-    }
-
-    function cancelConfirm(
-      kind: ConfirmKind,
-      item: PullRequestItem,
-      e: MouseEvent,
-    ) {
-      if (tooSoonClick(`${kind}:${prKey(item)}`, e)) return;
-      if (!confirmArm.disarm("cancel", `${kind}:${prKey(item)}`)) {
-        delete confirmStates[kind][prKey(item)];
-        renderPRBoard();
-      }
-    }
-
-    // Cancel, Confirm and the countdown line, for either action.
-    function confirmGroup(
-      kind: ConfirmKind,
-      item: PullRequestItem,
-      wrap: HTMLElement,
-      confirmButton: HTMLButtonElement,
-      onConfirm: () => void,
-    ) {
-      const key = prKey(item);
-      const armKey = `${kind}:${key}`;
-      wrap.classList.add("confirm-group");
-      wrap.dataset.armKey = armKey;
-      wrap.setAttribute("role", "group");
-      wrap.setAttribute("aria-label", `Confirm ${kind} of #${item.number}`);
-
-      confirmButton.addEventListener("click", (e) => {
-        if (tooSoonClick(armKey, e)) return;
-        // Pending is aria-disabled, which a press still reaches (#3279).
-        // Pending is aria-disabled, which a press still reaches (#3279).
-        if (isPending(confirmButton)) return;
-        confirmArm.disarm("confirmed", armKey);
-        onConfirm();
-      });
-      wrap.appendChild(confirmButton);
-
-      const cancelButton = buttonEl("row-action cancel", "Cancel");
-      cancelButton.type = "button";
-      cancelButton.addEventListener("click", (e) => {
-        cancelConfirm(kind, item, e);
-      });
-      wrap.appendChild(cancelButton);
-
-      // How to back out without finding Cancel (#767). Plain text, not
-      // live: the arming announcement stays the only message spoken.
-      wrap.appendChild(
-        el("span", "confirm-hint", "Esc or click away to cancel"),
-      );
-
-      // Decoration for sighted users; the announcement carries the rest.
-      // Started part-way through when the row was rebuilt mid-countdown.
-      const line = el("span", "confirm-countdown");
-      line.setAttribute("aria-hidden", "true");
-      line.style.animationDuration = `${CONFIRM_TIMEOUT_MS}ms`;
-      line.style.animationDelay = `-${confirmArm.elapsedMs()}ms`;
-      wrap.appendChild(line);
-    }
-
-    // The armed step can be on the page twice, on the row and in the open
-    // dialog's footer. The countdown follows the one the user can reach.
-    function armedGroups(): Element[] {
-      const armKey = confirmArm.armedKey();
-      if (!armKey) return [];
-
-      return Array.from(document.querySelectorAll(".confirm-group")).filter(
-        (group) => (group as HTMLElement).dataset.armKey === armKey,
-      );
-    }
-    function armedGroup(): Element | null {
-      const groups = armedGroups();
-
-      return groups.find((g) => g.closest("dialog[open]")) ?? groups[0] ?? null;
-    }
-    const inArmedGroup = (target: EventTarget | null) =>
-      target instanceof Node && armedGroups().some((g) => g.contains(target));
-
-    // The countdown waits while the pointer is over the group or keyboard
-    // focus is in it (confirm-pause.ts).
-    const confirmPause = watchConfirmPause(document, {
-      inArmedGroup,
-      armedGroup,
-      pause: () => confirmArm.pause(),
-      resume: () => confirmArm.resume(),
-    });
-
-    dismissHandlers.dismissArmedConfirm(document, {
-      armedKey: () => confirmArm.armedKey(),
-      guardActive: (key) => confirmArm.guardActive(key),
-      disarm: (reason, key) => confirmArm.disarm(reason, key),
-      inArmedGroup,
-      modalDialogOpen,
-      defer: (fn) => {
-        setTimeout(fn, 0);
-      },
+    const {
+      confirmArm,
+      armConfirm,
+      tooSoonClick,
+      cancelConfirm,
+      confirmGroup,
+      dropWithItsRow,
+    } = createConfirmStep({
+      states: { merge: mergeState, close: closeState, recreate: recreateState },
+      render: () => renderPRBoard(),
+      announce: (message) => feedback.announce(message),
+      scope: () => activeScope(),
     });
 
     // A row's controls are built anew on every render, so the group is
@@ -4188,21 +4051,7 @@
         placeAllNotes();
       }).observe(prRowsEl);
     }
-    if (prRowsEl)
-      new MutationObserver(() => {
-        const armKey = confirmArm.armedKey();
-        if (!armKey) return;
-        const [, key] = splitArmKey(armKey);
-        const present = Array.from(
-          prRowsEl.querySelectorAll<HTMLElement>(".row[data-pr-key]"),
-        ).some((row) => row.dataset.prKey === key);
-        if (!present) {
-          confirmArm.disarm("dropped", armKey);
-          renderPRBoard();
-          return;
-        }
-        confirmPause.read();
-      }).observe(prRowsEl, { childList: true, subtree: true });
+    if (prRowsEl) dropWithItsRow(prRowsEl);
 
     function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
       const key = prKey(item);
@@ -5004,7 +4853,7 @@
       offer: (change) => offerWhatIsShown(change),
       idle: () => drawRowFolds(),
       paused: () => updatesPaused(),
-      pointerOnList: () => pointerRestsOnList(),
+      pointerOnList: () => pointerHold.restsOnList(),
       frozen: () => interactionFreezesBoard(),
       followDialog: (latest) => followDialogIn(latest),
       dropFailures: (key) => feedback.dropFailedFor(key, ""),
@@ -5054,128 +4903,11 @@
       return open > (detailsDialog?.isOpen() ? 1 : 0);
     }
 
-    // The mouse or pen rests on a list: rows must not move under it, or the
-    // click lands on a different row. A modal being open means the pointer
-    // is on its backdrop, not the list.
-    let pointerInList = false;
-    // The claim passed from the list to a toast opening under the pointer.
-    let claimedByToast = false;
-    // A finger has no resting position, but a tap right after the list
-    // shifted lands on another row, and a list under a scrolling finger
-    // must not change. So rows wait for a moment after the last touch or
-    // touch-driven scroll.
-    const TOUCH_SETTLE_MS = 1000;
-    let touchMode = false;
-    let lastTouchAt = 0;
-    let ownScrollY = -1;
-    let touchTimer: ReturnType<typeof setTimeout> | undefined;
-    function touchSettling(): boolean {
-      return touchMode && Date.now() - lastTouchAt < TOUCH_SETTLE_MS;
-    }
-    function touched() {
-      touchMode = true;
-      lastTouchAt = Date.now();
-      clearTimeout(touchTimer);
-      touchTimer = setTimeout(reconcileCurrentView, TOUCH_SETTLE_MS + 20);
-    }
-    function pointerRestsOnList(): boolean {
-      return (pointerInList && !modalDialogOpen()) || touchSettling();
-    }
-    // The pointer's claim ends when the page loses the user: an alt-tab
-    // with the mouse still over the list must not hold the board for good.
-    function releasePointer() {
-      pointerInList = false;
-      claimedByToast = false;
-      reconcileCurrentView();
-    }
-    // Everything added here is taken off again when the page goes.
-    const stopListening: (() => void)[] = [];
-    function listen(
-      target: EventTarget | null,
-      type: string,
-      handler: (e: Event) => void,
-      options?: AddEventListenerOptions,
-    ) {
-      target?.addEventListener(type, handler, options);
-      stopListening.push(() =>
-        target?.removeEventListener(type, handler, options),
-      );
-    }
-    for (const id of ["pr-rows", "issue-rows"]) {
-      const list = document.getElementById(id);
-      const mark = (e: Event) => {
-        if ((e as PointerEvent).pointerType !== "touch") {
-          pointerInList = true;
-          claimedByToast = false;
-          touchMode = false;
-        }
-      };
-      listen(list, "pointerenter", mark);
-      listen(list, "pointermove", mark);
-      // A toast opening under a resting pointer takes it off the list
-      // without the user moving; the toast keeps the claim instead.
-      listen(list, "pointerleave", (e) => {
-        if (onToast((e as PointerEvent).relatedTarget)) claimedByToast = true;
-        else releasePointer();
-      });
-    }
-    const toastsEl = document.getElementById("feedback-toasts");
-    function onToast(target: EventTarget | null): boolean {
-      return target instanceof Node && !!toastsEl?.contains(target);
-    }
-    // Leaving the toast for anywhere but a list ends the claim.
-    listen(toastsEl, "pointerleave", (e) => {
-      const to = (e as PointerEvent).relatedTarget;
-      const toList =
-        to instanceof Element && !!to.closest("#pr-rows, #issue-rows");
-      if (!toList) releasePointer();
+    const pointerHold = createPointerHold({
+      lists: ["pr-rows", "issue-rows"].map((id) => document.getElementById(id)),
+      toasts: document.getElementById("feedback-toasts"),
+      settle: reconcileCurrentView,
     });
-    // A toast removed under the pointer fires no pointerleave, so the claim
-    // it holds ends here once no toast is left under the pointer.
-    if (toastsEl) {
-      const toastWatch = new MutationObserver(() => {
-        if (claimedByToast && !toastsEl.querySelector(":hover"))
-          releasePointer();
-      });
-      toastWatch.observe(toastsEl, { childList: true });
-      stopListening.push(() => toastWatch.disconnect());
-    }
-    for (const type of ["pointerdown", "pointerup", "pointercancel"]) {
-      listen(
-        document,
-        type,
-        (e) => {
-          if ((e as PointerEvent).pointerType === "touch") touched();
-        },
-        { passive: true, capture: true },
-      );
-    }
-    listen(
-      window,
-      "scroll",
-      () => {
-        // The page's own scroll correction is not the user's finger.
-        if (touchMode && window.scrollY !== ownScrollY) touched();
-      },
-      { passive: true },
-    );
-    listen(window, "blur", releasePointer);
-    listen(document, "visibilitychange", () => {
-      if (document.visibilityState === "hidden") releasePointer();
-    });
-    // A modal closing ends the pointer's claim on the list until it moves
-    // again, and lifts the hold the modal put on the board. "close" doesn't
-    // bubble, hence the capture.
-    listen(
-      document,
-      "close",
-      (e) => {
-        if (!(e.target instanceof HTMLDialogElement)) return;
-        pointerInList = false;
-        setTimeout(reconcileCurrentView, 0);
-      },
-      { capture: true },
-    );
     function reconcileCurrentView() {
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
@@ -5236,7 +4968,9 @@
     function refreshBoard(keepFocus = false): Promise<void> {
       return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
     }
-    hiddenPulls.connect(refreshBoard);
+    hiddenPulls.connect(refreshBoard, (item, triggerId) =>
+      openPullRequestReadOnly(item as PullRequestItem, triggerId),
+    );
 
     // ---- hide one pull request (#841) ----
     async function doHidePullRequest(item: PullRequestItem, days?: number) {
@@ -5426,13 +5160,7 @@
     function hideActionCells(item: PullRequestItem): HTMLElement[] {
       if (readOnlyBecauseRateLimited(proactiveActionLockReason(item.forge)))
         return [];
-      const forever = buttonEl("row-action", "Hide this pull request");
-      forever.type = "button";
-      forever.addEventListener("click", () => void doHidePullRequest(item));
-      const week = buttonEl("row-action", "Hide for 7 days");
-      week.type = "button";
-      week.addEventListener("click", () => void doHidePullRequest(item, 7));
-      return [forever, week];
+      return hideButtons((days) => void doHidePullRequest(item, days));
     }
 
     // Applies whatever is pending (or just re-sorts what's shown) without
@@ -5457,7 +5185,7 @@
       return (
         scrolled ||
         focusInList ||
-        pointerRestsOnList() ||
+        pointerHold.restsOnList() ||
         otherModalOpen() ||
         updatesPaused()
       );
@@ -5563,7 +5291,7 @@
         const delta = row.getBoundingClientRect().top - candidate.top;
         if (Math.abs(delta) >= 0.5) {
           window.scrollBy(0, delta);
-          ownScrollY = window.scrollY;
+          pointerHold.scrolledTo(window.scrollY);
         }
         return;
       }
@@ -5752,10 +5480,10 @@
       buttons: () => bulkButtons,
       dialogs: () => bulkDialogs,
       key: prKey,
-      say: (kind, line) => {
-        const status = document.getElementById(`${kind}-all-status`);
-        if (status) status.textContent = line;
-      },
+      say: (kind, line) => bulkDialogs?.say(kind, line),
+      notify: feedback.notify,
+      // A run's rows are silent unless they fail (#6190).
+      quietly: (send) => feedback.quietly(send),
       focusElsewhere: () => focusFilterBar(),
       redraw: () => keepFocusAcross(renderPRBoard),
       rebase: {
@@ -6229,7 +5957,11 @@
     function drawRowFolds() {
       if (!rowFoldsDirty || destroyed) return;
       if (view !== "pulls" && view !== "issues") return;
-      if (updatesPaused() || interactionFreezesBoard() || pointerRestsOnList())
+      if (
+        updatesPaused() ||
+        interactionFreezesBoard() ||
+        pointerHold.restsOnList()
+      )
         return;
       rowFoldsDirty = false;
       if (view === "issues") {
@@ -8583,8 +8315,7 @@
       picks.destroy();
       stopTimezone();
       stopSlashShortcut();
-      for (const stop of stopListening) stop();
-      clearTimeout(touchTimer);
+      pointerHold.stop();
       feed.stop();
       window.clearTimeout(lateTimer);
       clearInterval(tickTimer);

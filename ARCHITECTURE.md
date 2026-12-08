@@ -297,7 +297,9 @@ One Go binary serves all of it. `web/` builds to static files that
   name, the run and attempt and how far it got. The aggregator only keeps these
   for a day, the newest state per check, and sets them against the next read of
   that pull request's checks. It records each disagreement, and counts the reads
-  that agreed, once per fact. A forge's check facts are trusted once twenty
+  that agreed, once per fact. A `status` delivery gives one too, compared only
+  with a listed commit status and never counted towards trust. A forge's check
+  facts are trusted once twenty
   reads have agreed and none of the same attempt has differed. The counts
   that decide trust are the ones reported: one record per forge connection,
   saved in the database under its credential label
@@ -394,20 +396,22 @@ One Go binary serves all of it. `web/` builds to static files that
   the page draws from. The stream's `subject` and `board` events are folded into
   the snapshot in hand by `subject-events.ts`, so one change reaches the store
   as one changed row. `row-holds.ts` decides which of those rows the board
-  shows now and which wait until nothing is being disturbed. `stable-rows.ts`
-  orders the rows (last activity, created, repo) and diffs what is shown
-  against what the server last sent; `filters.ts` still re-exports it.
-  `filterable-item.ts` names the fields a row is filtered by, and
-  `row-matching.ts` is what the quick filters, the auto-merge and refs choices
-  and the Blocked chip read from them. The row chips and actions use both, and
-  `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is told apart
-  (`repoKey`) and what a repo group header reads of it.
+  shows now and which wait until nothing is being disturbed. Whether the mouse,
+  pen or finger holds the lists still is `lib/ui/pointer-hold.ts`.
+  `stable-rows.ts` orders the rows (last activity, created, repo) and diffs
+  what is shown against what the server last sent; `filters.ts` still
+  re-exports it. `filterable-item.ts` names the fields a row is filtered by,
+  and `row-matching.ts` is what the quick filters, the auto-merge and refs
+  choices and the Blocked chip read from them. The row chips and actions use
+  both, and `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is
+  told apart (`repoKey`) and what a repo group header reads of it.
 - **Hiding one pull request** is `web/src/lib/features/hidden-pulls/`: the
   header's "Hidden (N)" link (`HiddenToggle.svelte`), the status line with its
   Undo and the list of hidden ones (`HiddenPanel.svelte`), and the state and
-  requests behind both (`hidden-pulls.svelte.ts`). The page hands it the count,
-  the read that follows a hide and the open details dialog, and still draws the
-  two Hide buttons in the dialog footer.
+  requests behind both (`hidden-pulls.svelte.ts`). What goes in the footer
+  of the details dialog is `footer.ts`: the two Hide buttons, and for a hidden
+  pull request its Restore. The page hands it the count, the read that follows a
+  hide, the open details dialog and how to open a pull request from the list.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
@@ -817,6 +821,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   while the pointer is over the group or keyboard focus is in it
   (`watchConfirmPause`). It takes the document and the page's functions, and
   returns `read`, which the page calls after the rows are redrawn.
+  `web/src/lib/features/actions/confirm-step.ts` is the armed confirm step
+  itself (`createConfirmStep`): the second click of Merge, Close and Recreate,
+  built on the two modules above. The page passes the action states and its
+  functions, and calls `dropWithItsRow` so a row that leaves the list takes its
+  armed step with it.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

@@ -44,6 +44,8 @@ export type BotRequest = {
 };
 
 export type ActivityEntry = {
+  // No toast or announcement unless it fails.
+  hushed?: boolean;
   id: number;
   actionKey: string;
   ref: ActionRef;
@@ -92,6 +94,8 @@ export type Toast = {
   message: string;
   retry?: () => void;
   details?: FailureDetails;
+  // A notice's own button.
+  action?: { label: string; run: () => void };
 };
 
 export type StartInput = {
@@ -128,6 +132,9 @@ export type UpdateInput = {
 export type NoticeInput = {
   title: string;
   message: string;
+  // An error stays until dismissed.
+  kind?: ToastKind;
+  action?: Toast['action'];
   // Spoken once, if given. Never includes a countdown.
   announce?: string;
 };
@@ -226,6 +233,7 @@ export function createFeedbackStore(
   }));
   // Newest first.
   let toasts: Toast[] = [];
+  let hushing = false;
   const listeners = new Set<() => void>();
   const announcers = new Set<(message: string) => void>();
 
@@ -306,6 +314,7 @@ export function createFeedbackStore(
         bot: input.bot,
         retry: input.retry,
         canRetry: false,
+        hushed: hushing,
       });
       if (entries.length > MAX_ENTRIES) {
         const drop = entries.find((e) => isFinished(e.phase));
@@ -331,18 +340,27 @@ export function createFeedbackStore(
       if (patch.acknowledged !== undefined && entry.bot)
         entry.bot = { ...entry.bot, acknowledged: patch.acknowledged };
       entry.updatedAt = now();
-      if (patch.toast) {
+      // A hushed action only speaks up when it goes wrong.
+      const failed = entry.phase === 'failed' || entry.phase === 'expired';
+      const silent = entry.hushed && !failed;
+      if (patch.toast && !silent) {
         // Only a failure or a timeout is an error; a request the forge
         // accepted (still queued) reads as success too.
-        pushToast(
-          entry,
-          entry.phase === 'failed' || entry.phase === 'expired'
-            ? 'error'
-            : 'success',
-        );
+        pushToast(entry, failed ? 'error' : 'success');
       }
-      say(entry.ref, patch.announce);
+      if (!silent) say(entry.ref, patch.announce);
       emit();
+    },
+
+    // Actions started inside `send` are a bulk run's rows: the run's own line
+    // reports them (#6190).
+    quietly<T>(send: () => T): T {
+      hushing = true;
+      try {
+        return send();
+      } finally {
+        hushing = false;
+      }
     },
 
     // One polite sentence for the live region and nothing else: no toast,
@@ -351,18 +369,19 @@ export function createFeedbackStore(
       for (const fn of Array.from(announcers)) fn(message);
     },
 
-    // A success toast that isn't tied to a pull request or a stored
-    // entry (a rate limit that has reset, say).
+    // A toast that isn't tied to a pull request or a stored entry (a rate
+    // limit that has reset, say). A new one replaces the last of its title.
     notify(input: NoticeInput) {
       toasts = [
         {
           id: nextId++,
           actionKey: `notice:${input.title}`,
           title: input.title,
-          kind: 'success',
+          kind: input.kind ?? 'success',
           message: input.message,
+          action: input.action,
         },
-        ...toasts,
+        ...toasts.filter((t) => t.actionKey !== `notice:${input.title}`),
       ];
       if (input.announce) {
         for (const fn of Array.from(announcers)) fn(input.announce);

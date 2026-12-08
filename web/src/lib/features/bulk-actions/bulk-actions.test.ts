@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import type { NoticeInput } from '../../feedback';
 import { type BulkKind, createBulkActions } from './bulk-actions';
 
 // The bulk actions with the page stood in for: what each header button is told
@@ -40,6 +41,7 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
   let probes = 0;
   let refusal: string | null = null;
   const focused: string[] = [];
+  const notices: NoticeInput[] = [];
   const bulk = createBulkActions<Row>({
     buttons: () => ({
       has: (kind) => kinds.includes(kind),
@@ -81,7 +83,13 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       }),
     }),
     key: (item) => `${item.repo}#${item.number}`,
-    say: (_kind, line) => said.push(line),
+    say: (_kind, line) => {
+      if (line) said.push(line);
+    },
+    quietly: (send) => send(),
+    notify: (notice) => {
+      notices.push(notice);
+    },
     focusElsewhere: () => {
       focused.push('filters');
     },
@@ -122,6 +130,7 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
   });
   return {
     focused,
+    notices,
     bulk,
     drawn,
     said,
@@ -214,6 +223,12 @@ describe('bulk actions', () => {
     t.confirm.rerun?.();
     await settle();
     expect(t.asked).toEqual(['rerun 1']);
+    // No dialog by itself: a notice that stays, and opens it on request.
+    expect(t.results).toEqual([]);
+    expect(t.notices.map((n) => [n.kind, n.message, n.action?.label])).toEqual([
+      ['error', 'Rerun queued for 0 of 1. 1 refused.', 'View details'],
+    ]);
+    t.notices[0]?.action?.run();
     expect(t.results).toEqual([['o/r #1: no']]);
     t.close();
     t.bulk.press('rerun');
