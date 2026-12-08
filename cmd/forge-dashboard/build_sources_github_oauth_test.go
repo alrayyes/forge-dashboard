@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
@@ -33,6 +35,7 @@ type linkedGitHub struct {
 	login     string
 	listCalls int
 	listFails bool
+	commentAs []string
 }
 
 func (f *linkedGitHub) setLogin(login string) {
@@ -104,6 +107,13 @@ func newLinkedGitHub(t *testing.T) *linkedGitHub {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"total_count": 1, "repositories": []map[string]any{{"full_name": login + "/one"}}})
+	})
+	mux.HandleFunc("/repos/octocat/one/issues/7/comments", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.commentAs = append(f.commentAs, r.Header.Get("Authorization"))
+		f.mu.Unlock()
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": 1})
 	})
 	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -201,6 +211,147 @@ func TestBuildSources_AnInstallationWithNoLinkedAccountReadsEveryRepoItSees(t *t
 
 	require.True(t, result.Health.Reachable, result.Health.Error)
 	assert.Equal(t, 2, result.Health.RepoCount)
+}
+
+// appSource builds the one installation's source beside the linked account.
+func appSource(t *testing.T, conn *oauth.GitHub, token string) dashboard.Source {
+	t.Helper()
+
+	sources := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, nil, conn)(settings.Credentials{GitHubToken: token, GitHubAppInstallationID: 42, GitHubAppInstallationIDs: []int64{42}})
+	require.Len(t, sources, 1)
+
+	return sources[0]
+}
+
+// postCommand posts body on octocat/one#7 and answers the credential it went
+// out with.
+func (f *linkedGitHub) postCommand(t *testing.T, src dashboard.Source, body string) string {
+	t.Helper()
+
+	commenter, ok := src.(dashboard.PullRequestCommenter)
+	require.True(t, ok)
+	require.NoError(t, commenter.CommentPullRequest(t.Context(), "octocat", "one", 7, body))
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	require.NotEmpty(t, f.commentAs)
+
+	return f.commentAs[len(f.commentAs)-1]
+}
+
+func TestBuildSources_AnInstallationWithNoSavedTokenIdentifiesAs(t *testing.T) {
+	tests := []struct{ body, want string }{
+		{"@dependabot rebase", "Bearer ghu-1"},
+		{"@dependabot recreate", "Bearer ghu-1"},
+		{"thanks", "token installation-token"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.body, func(t *testing.T) {
+			f := newLinkedGitHub(t)
+			src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "")
+
+			assert.Equal(t, tt.want, f.postCommand(t, src, tt.body))
+		})
+	}
+}
+
+func TestBuildSources_ALinkedAccountUnlocksAnInstallationsDependabotCommands(t *testing.T) {
+	f := newLinkedGitHub(t)
+	src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "")
+
+	assert.Empty(t, dashboard.DependabotCommandsBlockedReason(src))
+}
+
+func TestBuildSources_AnInstallationPrefersTheSavedTokenOverTheLinkedAccountForComments(t *testing.T) {
+	f := newLinkedGitHub(t)
+	src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "pasted")
+
+	assert.Equal(t, "Bearer pasted", f.postCommand(t, src, "@dependabot rebase"))
+}
+
+func TestBuildSources_ADependabotCommandUsesTheRenewedLinkedToken(t *testing.T) {
+	f := newLinkedGitHub(t)
+	src := appSource(t, f.link(t, time.Now().Add(-time.Minute)), "")
+
+	assert.Equal(t, "Bearer ghu-2", f.postCommand(t, src, "@dependabot rebase"))
+}
+
+// behindDependabotSource is a real installation source whose read answers one
+// Dependabot pull request that is behind its base.
+type behindDependabotSource struct {
+	dashboard.Source
+	dashboard.PullRequestCommenter
+	dashboard.DependabotCommandBlocker
+}
+
+func (behindDependabotSource) Fetch(context.Context) dashboard.Result {
+	return dashboard.Result{
+		Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		PullRequests: []dashboard.PullRequest{{Forge: dashboard.ForgeGitHub, Repo: "octocat/one", Number: 7, Behind: true, Author: "dependabot"}},
+	}
+}
+
+// autoUpdateOne has auto-update on for octocat/one and nothing else.
+type autoUpdateOne struct{}
+
+func (autoUpdateOne) AutoUpdateBranchRepos(context.Context) (map[string]struct{}, error) {
+	return map[string]struct{}{"github/octocat/one": {}}, nil
+}
+
+func (autoUpdateOne) PullRequestAutoUpdates(context.Context) (map[string]bool, error) {
+	return map[string]bool{}, nil
+}
+
+func (autoUpdateOne) ForgetPullRequestAutoUpdates(context.Context, []string) error { return nil }
+
+func (autoUpdateOne) RenovateRebaseLabel(context.Context) (string, error) { return "rebase", nil }
+
+func (autoUpdateOne) RenovateAuthors(context.Context) ([]string, error) { return nil, nil }
+
+func TestBuildSources_AutoUpdateRebasesADependabotPullRequestAsTheLinkedAccount(t *testing.T) {
+	f := newLinkedGitHub(t)
+	src := appSource(t, f.link(t, time.Now().Add(time.Hour)), "")
+	commenter, ok := src.(dashboard.PullRequestCommenter)
+	require.True(t, ok)
+	blocker, ok := src.(dashboard.DependabotCommandBlocker)
+	require.True(t, ok)
+
+	agg := dashboard.NewAggregator([]dashboard.Source{behindDependabotSource{src, commenter, blocker}})
+	agg.EnableAutoUpdateBranch(autoUpdateOne{})
+	agg.Refresh(t.Context())
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	assert.Equal(t, []string{"Bearer ghu-1"}, f.commentAs)
+}
+
+func TestBuildSources_DependabotCommandsLockWhenTheLinkIsGone(t *testing.T) {
+	tests := map[string]func(t *testing.T, f *linkedGitHub) dashboard.Source{
+		"disconnected under a running source": func(t *testing.T, f *linkedGitHub) dashboard.Source {
+			t.Helper()
+			conn := f.link(t, time.Now().Add(time.Hour))
+			src := appSource(t, conn, "")
+			require.NoError(t, conn.Disconnect(t.Context()))
+
+			return src
+		},
+		"the link can no longer be renewed": func(t *testing.T, f *linkedGitHub) dashboard.Source {
+			t.Helper()
+			conn := f.link(t, time.Now().Add(-time.Minute))
+			f.store.token.RefreshToken = "spent"
+
+			return appSource(t, conn, "")
+		},
+	}
+	for name, build := range tests {
+		t.Run(name, func(t *testing.T) {
+			src := build(t, newLinkedGitHub(t))
+
+			reason := dashboard.DependabotCommandsBlockedReason(src)
+
+			assert.Contains(t, reason, "Connect your GitHub account or save a personal access token")
+		})
+	}
 }
 
 func TestVisibleRepos_ARelinkAsAnotherUserIsNotFilteredByTheOldUsersList(t *testing.T) {

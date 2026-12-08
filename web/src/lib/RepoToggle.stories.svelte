@@ -80,7 +80,8 @@
       onclick={fn()}
     />
     <span id="story-lock" class="sr-only">
-      Dependabot needs a personal access token when a GitHub App is connected.
+      Dependabot ignores commands from a GitHub App. Connect your GitHub account
+      or save a personal access token.
     </span>
   </div>
 {/snippet}

@@ -62,8 +62,8 @@ export type DependabotButtonInput = {
   prKey: string;
   action: DependabotAction;
   states: Record<string, DependabotActionEntry>;
-  // Why Dependabot ignores this forge's credential (a GitHub App with no
-  // personal token), or undefined.
+  // Why Dependabot ignores this forge's credential (a GitHub App with no linked
+  // account or personal token), or undefined.
   blockedReason: string | undefined;
   // Asked only when the action is idle, with the forge-wide lock below.
   serverEntry: () => DependabotServerEntry | undefined;
