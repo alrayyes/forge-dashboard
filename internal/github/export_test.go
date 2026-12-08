@@ -171,3 +171,9 @@ func (c *Client) RenderedBodyCountForTest() int {
 
 // MaxReportedPages is the page cap of the required-check settle step.
 const MaxReportedPages = maxReportedPages
+
+// SetClock stands now in for the clock the batch reading goes by.
+func (c *Client) SetClock(now func() time.Time) { c.heavy.now = now }
+
+// SetRequestTimeout is how long one request may take.
+func (c *Client) SetRequestTimeout(d time.Duration) { c.httpClient.Timeout = d }
