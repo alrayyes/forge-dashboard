@@ -49,7 +49,7 @@ func warned(resp *http.Response, err error) string {
 // Not parallel: these swap the process's logger.
 func TestWarn(t *testing.T) {
 	nope := func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "nope") }
-	whole := get(t, nope)
+	whole := get(t, nope)                                                                                            //nolint:bodyclose // get closes it
 	refused := get(t, func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "nope", http.StatusBadGateway) }) //nolint:bodyclose // get closes it
 	cutOff := get(t, func(w http.ResponseWriter, _ *http.Request) {                                                  //nolint:bodyclose // get closes it
 		w.Header().Set("Content-Length", "100")
@@ -62,7 +62,7 @@ func TestWarn(t *testing.T) {
 
 	for name, err := range map[string]error{"syntax": syntax, "wrong type": wrongType, "bad time": badTime} {
 		t.Run(name+" is warned about", func(t *testing.T) {
-			assert.Contains(t, warned(get(t, nope), err), "body_length=4")
+			assert.Contains(t, warned(get(t, nope), err), "body_length=4") //nolint:bodyclose // get closes it
 		})
 	}
 	for name, tc := range map[string]struct {
@@ -92,7 +92,7 @@ func TestWarn_WithoutTheTransportUsesTheDeclaredLength(t *testing.T) {
 func TestWarn_OneReplyIsWarnedAboutOnce(t *testing.T) {
 	var number int
 	syntax := json.Unmarshal([]byte("nope"), &number)
-	resp := get(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "nope") })
+	resp := get(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "nope") }) //nolint:bodyclose // get closes it
 	require.NotEmpty(t, warned(resp, syntax))
 
 	assert.Empty(t, warned(resp, syntax))
