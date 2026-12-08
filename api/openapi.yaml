@@ -2919,7 +2919,8 @@ paths:
             Either the forge rejected the comment because of the pull
             request's current state, or Dependabot would refuse it:
             the connected GitHub credential is an App with no personal
-            access token saved, and Dependabot ignores App accounts. The
+            access token saved and no usable linked GitHub account, and
+            Dependabot ignores App accounts. The
             error text is the `message` of the `dependabot_unavailable` block
             on the action in the second case, and that case answers with
             `code` `dependabot_unavailable`. A third case: the pull request is on the
@@ -3573,7 +3574,9 @@ paths:
         a comment" calls this first and Close second, so when the second call
         fails the page knows the comment is already there and offers only the
         close again. On GitHub, with the App as the credential and a personal
-        token saved beside it, the comment is posted as that person.
+        token saved beside it, the comment is posted as that person. With no
+        token saved, a `body` starting with `@dependabot ` is posted as the
+        linked GitHub account, and any other comment as the App.
 
         A refusal is an `ActionError`, classified as for Close.
 
