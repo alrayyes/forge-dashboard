@@ -27,6 +27,15 @@ func noReferences(t *testing.T, mux *http.ServeMux) {
 	})
 }
 
+// noReviews answers the reviews of alrayyes/a#5, which a pull request reads for
+// its line comment count, with none.
+func noReviews(t *testing.T, mux *http.ServeMux) {
+	t.Helper()
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls/5/reviews", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []any{})
+	})
+}
+
 // An issue reads like a pull request's thread: Forgejo serves both through
 // the same issue endpoints, so only the first call differs.
 func TestGetIssueDetails_ReadsDescriptionCommentsAndReactions(t *testing.T) {
@@ -139,6 +148,7 @@ func TestGetIssueDetails_SaysWhetherTheNumberIsAPullRequest(t *testing.T) {
 
 			mux := http.NewServeMux()
 			noReferences(t, mux)
+			noReviews(t, mux)
 			mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, tc.issue) })
 			mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/reactions", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
 			mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/comments", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
@@ -181,6 +191,7 @@ func TestGetIssueDetails_APullRequestCarriesTheFactsItsHeaderNeeds(t *testing.T)
 			})
 			mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/reactions", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
 			mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/comments", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
+			noReviews(t, mux)
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 
@@ -204,6 +215,7 @@ func TestGetIssueDetails_APullRequestWithNoPosterHasNoAuthor(t *testing.T) {
 
 	mux := http.NewServeMux()
 	noReferences(t, mux)
+	noReviews(t, mux)
 	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{"number": 5, "title": "Gone", "body": "x", "state": "open", "pull_request": map[string]any{"merged": false}, "user": nil})
 	})
@@ -596,6 +608,7 @@ func outgoingMux(t *testing.T, body string, pullRequest map[string]any, items ma
 
 	mux := http.NewServeMux()
 	noReferences(t, mux)
+	noReviews(t, mux)
 	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5", func(w http.ResponseWriter, _ *http.Request) {
 		issue := map[string]any{"number": 5, "title": "Show outgoing", "body": body, "state": "open"}
 		if pullRequest != nil {
@@ -836,4 +849,59 @@ func TestGetIssueDetails_TheTargetsRepoIsTheForgesSpelling(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got.References, 1)
 	assert.Equal(t, "AlRayyes/B", got.References[0].Repo)
+}
+
+// referencedPullRequestMux answers a number that is a pull request, with
+// reviews as the test says.
+func referencedPullRequestMux(t *testing.T, reviews http.HandlerFunc) *http.ServeMux {
+	t.Helper()
+
+	mux := http.NewServeMux()
+	noReferences(t, mux)
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"number": 5, "title": "x", "body": "x", "state": "open", "pull_request": map[string]any{"merged": false}})
+	})
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/reactions", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/comments", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls/5/reviews", reviews)
+
+	return mux
+}
+
+// A pull request opened from a reference counts its review comments on lines
+// of code (#5063).
+func TestGetIssueDetails_CountsAPullRequestsReviewCommentsOnLinesOfCode(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(referencedPullRequestMux(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []any{
+			map[string]any{"id": 1, "state": "COMMENT", "comments_count": 2},
+			map[string]any{"id": 2, "state": "COMMENT", "comments_count": 3},
+		})
+	}))
+	defer srv.Close()
+
+	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	require.NotNil(t, got.PullRequest)
+	assert.Equal(t, 5, got.PullRequest.ReviewCommentCount)
+	assert.False(t, got.PullRequest.ReviewCommentsTruncated, "every page of reviews is read")
+}
+
+// A count that can't be read is an error, never "no line comments".
+func TestGetIssueDetails_FailsWhenAPullRequestsReviewsCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(referencedPullRequestMux(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+
+	var clientErr *dashboard.ClientError
+	require.ErrorAs(t, err, &clientErr)
+	assert.Equal(t, dashboard.ForgeErrorRateLimited, clientErr.Kind)
 }
