@@ -38,7 +38,7 @@ One Go binary serves all of it. `web/` builds to static files that
   the rows it reaches. A test fails when a subscribed event has no declaration,
   and an undeclared delivery is fetched as an unread one and counted. Review,
   review thread and comment deliveries are read into facts naming their row;
-  the repository is still fetched, as no fact is shown yet. A submitted
+  the repository is still fetched, as none of them is shown yet. A submitted
   review's verdict and a new comment's time are stated in the fact and
   remembered (one per pull request for each of verdict, review time and
   comment time, the later time winning). They are compared with the next
@@ -158,13 +158,19 @@ One Go binary serves all of it. `web/` builds to static files that
   requests and the branch read, an issue's only the issues. A scoped read
   answers for the listings it read. Ordering, two answers at one time and the
   day a compared statement is kept are as for visibilities. The comparison is
-  counted per forge under its own kind and shows and changes nothing; the
-  row's title still comes from the next read, and the delivery still has the
-  row fetched. A read that began after one delivery but saw a later edit,
-  whose delivery arrives after that read is applied, compares the earlier
-  title against the newer one: a counted difference only, nothing shown or
-  changed.
-  Not proven, so not shown. Pushes, releases, removed releases, advisory
+  counted per forge under its own kind. Until twenty comparisons of that forge
+  and kind have agreed and none differed, the row's title comes from the next
+  read alone. From then on the delivery also changes the title of the row at
+  once, and a read that began before the delivery can't take the title back,
+  for up to a day. A delivery with no time, one older than the row or than one
+  still to be compared, and one no newer than a title already shown or compared
+  change nothing. Of two different titles at one time the second is not shown,
+  and the first is no longer kept against reads. The delivery has
+  the row fetched either way, and a read that began after it decides. A read
+  that began after one delivery but saw a later edit, whose delivery arrives
+  after that read is applied, compares the earlier title against the newer one:
+  a counted difference, which stops titles of that kind being shown.
+  Pushes, releases, removed releases, advisory
   alerts, branch rules, visibilities, titles, pull request states (closed,
   merged and reopened), issue states (closed and reopened) and conversation
   facts each keep at most a thousand pending, so a burst of one never evicts
