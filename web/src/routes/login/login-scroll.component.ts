@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -33,5 +34,11 @@ for (const [width, height] of [
       .toBeVisible();
 
     expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+
+    // The card only: the page's landmarks are #6222's.
+    const results = await axe.run('.auth-wrap', {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    });
+    expect(results.violations).toEqual([]);
   });
 }
