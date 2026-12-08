@@ -241,13 +241,19 @@ opens Repositories.
 Each adapter declares what every event and action of its forge does: it is read
 into what changed, fetched for, or ignored with a reason. A review, a review
 thread or a comment is read into a fact that names the pull request or issue it
-is on. Nothing shows that fact: what is shown still comes from a fetch, until
-the fact has proven it matches what a refresh reads. The one exception is a
+is on. What is shown still comes from a fetch, until a kind of fact has proven
+it matches what a refresh reads. There are two exceptions. The first is a new
+comment in a pull request's conversation (a comment on its diff is never
+shown): once the dashboard has compared that forge's comment
+times with later reads twenty times, with every comparison agreeing, the row's
+last comment time moves from the delivery. The comment counts still wait for the
+fetch. The second is a
 submitted review that approves or asks for changes: once the dashboard has
 compared that forge's review verdicts with later reads twenty times, with every
 comparison agreeing, it also marks the pull request as being rechecked until
 the fetch lands, and sets nothing else on the row. A review that only comments,
 a dismissed or edited review, a review thread and a comment never mark.
+Forgejo's reads give no comment time, so its comments are never proven this way.
 A thread opened again (GitHub only) is compared with the next complete read: the
 pull request should have at least one open thread. It is counted on its own and
 shows nothing. A thread resolved before that read takes the comparison back, as

@@ -159,8 +159,8 @@ type Item struct {
 
 // proves says whether the record shows f's kind reliable enough to act on: a
 // check, a push that names its commit or a review that states a verdict makes
-// the rows it reaches doubtful, a title changes its row and a visibility its
-// repository's row. The caller holds a.mu.
+// the rows it reaches doubtful, a title or a comment changes its row and a
+// visibility its repository's row. The caller holds a.mu.
 func (a *Aggregator) proves(f Fact) bool {
 	switch f.Kind {
 	case FactCheck:
@@ -169,7 +169,7 @@ func (a *Aggregator) proves(f Fact) bool {
 		return f.Commit != "" && a.comparisons.trusted(f.Forge)
 	case FactReview:
 		return f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
-	case FactPullRequestTitle, FactIssueTitle:
+	case FactComment, FactPullRequestTitle, FactIssueTitle:
 		return a.comparisons.proven(f.Forge, f.Kind)
 	case FactVisibility:
 		return a.comparisons.proven(f.Forge, FactVisibility)
@@ -237,7 +237,7 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteTitle(c, at)
 
 	var eff effects
-	eff.wrote = b.showTitle(c, at)
+	eff.wrote = b.showTitle(c, at) || b.showComment(c, at)
 	switch f.Kind {
 	case FactVisibility:
 		eff.wrote = b.noteVisibility(c, at)
