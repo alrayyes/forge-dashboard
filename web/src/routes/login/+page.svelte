@@ -199,8 +199,13 @@
     content="Sign in to Forge Board with a passkey, or register the first one on a new instance."
   />
   <style>
+    /* The app's bottom padding makes room for a nav this page lacks. */
+    body:has(.auth-wrap) {
+      padding-bottom: 0;
+    }
     .auth-wrap {
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
