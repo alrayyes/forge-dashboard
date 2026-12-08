@@ -145,3 +145,41 @@ test('Busiest repos reads each repository and its count as one list item', async
   ).toEqual(['foundry somebody/app 2']);
   expect(await axeViolations()).toEqual([]);
 });
+
+const card = (name: string) => {
+  const heading = all('.insights-wrap h2').find((h) => h.textContent === name);
+  const box = heading?.closest('.card') ?? document.createElement('div');
+  return box.getBoundingClientRect();
+};
+
+const noOverflow = () =>
+  document.documentElement.scrollWidth <= window.innerWidth;
+
+test('a wide screen pairs the charts and spans Filters and Busiest repos', async () => {
+  await open({ pullRequests: [pull('foundry', 1)], width: 1600 });
+  await expect.poll(() => all('#ci-status-chart').length).toBe(1);
+
+  const wrap = document.querySelector('.insights-wrap') as HTMLElement;
+  expect(wrap.getBoundingClientRect().width).toBe(1400);
+  expect(card('Filters').width).toBe(1400);
+  expect(card('Busiest repos').width).toBe(1400);
+  for (const [left, right] of [
+    ['CI status', 'Pull request age'],
+    ['Issue age', 'API rate limits'],
+  ]) {
+    expect(card(left).top, left).toBe(card(right).top);
+    expect(card(left).right, left).toBeLessThan(card(right).left);
+  }
+  expect(card('Busiest repos').top).toBeGreaterThan(card('Issue age').bottom);
+  expect(noOverflow()).toBe(true);
+});
+
+test.each([1280, 1099, 390])('no sideways scroll at %ipx', async (width) => {
+  await open({ pullRequests: [pull('foundry', 1)], width });
+  await expect.poll(() => all('#ci-status-chart').length).toBe(1);
+
+  expect(noOverflow()).toBe(true);
+  const paired = card('CI status').top === card('Pull request age').top;
+  expect(paired).toBe(width >= 1100);
+  expect(await axeViolations()).toEqual([]);
+});
