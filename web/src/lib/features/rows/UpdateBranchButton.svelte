@@ -9,7 +9,7 @@ its own.
 -->
 <script lang="ts" module>
   export type UpdateBranchOffer = {
-    /** Outlined, in the secondary slot left of the toggle (#5886). */
+    /** Outlined, in the secondary slot beside the toggle (#5886). */
     secondary?: boolean;
   } & (
     | { kind: "open"; press(button: HTMLButtonElement): void }

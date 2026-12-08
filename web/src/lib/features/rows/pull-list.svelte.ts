@@ -123,8 +123,13 @@ export function createPullRows() {
     if (built.wait) waitSlot.appendChild(built.wait);
     // In a bar of its own: on a phone it is the card's last tier, after a
     // divider; on a wider screen the bar adds no box of its own.
-    if (built.leading.length > 0)
-      at('.row-action-bar').prepend(...built.leading);
+    if (built.leading.length > 0) {
+      // The auto-merge toggle stays first (#6429).
+      const bar = at('.row-action-bar');
+      const toggle = bar.querySelector(':scope > .row-action-toggle');
+      if (toggle) toggle.after(...built.leading);
+      else bar.prepend(...built.leading);
+    }
     for (const action of built.actions)
       at('.row-action-bar').appendChild(action);
     if (built.fix) at('.status-area-fix').appendChild(built.fix);

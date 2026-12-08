@@ -10,7 +10,7 @@ own.
 <script lang="ts" module>
   export type RenovateOffer = {
     label: string;
-    /** Outlined, in the secondary slot left of the toggle (#6380). */
+    /** Outlined, in the secondary slot beside the toggle (#6380). */
     secondary?: boolean;
   } & (
     | {
