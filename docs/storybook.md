@@ -112,13 +112,7 @@ branch, run `bun run storybook:screenshots` locally; they land in
 
 ### The pre-push hook
 
-A push that changes a story file, a component that has one, or a
-`*.component.ts` runs the component tests for those files and the axe scan for
-those stories. `scripts/changed-stories.ts` picks them: a changed
-`Foo.svelte` selects `Foo.stories.svelte` and `Foo.component.ts` beside it. Any
-other push runs neither, and the whole catalogue stays with CI. The hook
-builds the catalogue first, which takes seconds, then scans only those stories.
-A change to a stylesheet under `web/src` (the global styles and the tokens)
-reaches every story, so it scans and tests all of them. A change to other shared
-TypeScript, such as a helper or a store, selects nothing and is caught by CI
-only.
+The hook runs neither the axe scan nor the component tests. Both start
+Chromium, and CI runs them over the whole catalogue on every pull request. To
+check a change before you push, run `bun run test:components`, or
+`bun run storybook:screenshots --axe-only --only=<story id>`.
