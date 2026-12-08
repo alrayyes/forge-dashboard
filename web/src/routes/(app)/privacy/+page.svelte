@@ -68,18 +68,46 @@
     <p>
       Accounts use passkeys (WebAuthn): no password is ever stored or
       transmitted, by this app or to it. A successful sign-in sets one session
-      cookie, marked <span class="mono">HttpOnly</span>,
-      <span class="mono">Secure</span>, and
-      <span class="mono">SameSite=Lax</span> — it's read by this app's own backend
-      only, never sent to a third party.
+      cookie, marked <span class="mono">HttpOnly</span> and
+      <span class="mono">SameSite=Lax</span>, and
+      <span class="mono">Secure</span> when you reach the app over HTTPS. It's read
+      by this app's own backend only, never sent to a third party.
+    </p>
+    <p>
+      For each passkey the server keeps its public key and the name you give it;
+      the private key stays on your device. An API token you create is kept only
+      as a hash, with its name and when it was made, expires and was last used.
+    </p>
+
+    <h2>What your browser keeps</h2>
+    <p>
+      Besides the session cookie, cookies remember your theme and your filter
+      and sort choices; the server keeps a copy of those too. Local storage
+      remembers which auto-merges you've already been told about, and session
+      storage holds the results of your actions and where to return after
+      connecting a forge, until the tab closes.
     </p>
 
     <h2>Forge credentials</h2>
     <p>
       A GitHub or Forgejo token you save in Settings is encrypted at rest and
-      used only to call that forge's own API on your behalf — read-only, per the
-      dashboard's own design. It's never sent anywhere except the forge it
-      belongs to.
+      used only to call that forge's own API on your behalf. It changes a
+      repository only when you press a button: merge, update, rerun, auto-merge,
+      close, reopen or comment (auto-merge and auto-update then carry on until
+      you turn them off). It's never sent anywhere except the forge it belongs
+      to.
+    </p>
+    <p>
+      If you sign in to a forge with OAuth, the tokens it grants are encrypted
+      at rest. So are the client secret, private key and webhook secret of a
+      GitHub App saved in the board.
+    </p>
+
+    <h2>Request log</h2>
+    <p>
+      The server logs the last 10,000 requests it made to your forges: time,
+      forge, method, address (which can name a repository), result and rate
+      limit.
     </p>
 
     <h2>Webhook credentials</h2>

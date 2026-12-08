@@ -67,10 +67,12 @@
 
     <h2>What this is</h2>
     <p>
-      A read-only dashboard over repositories you already have access to on
-      GitHub and/or a Forgejo instance. It doesn't modify anything on either
-      forge on your behalf, and running your own instance means you're the one
-      responsible for the credentials you give it and the host you run it on.
+      A dashboard over repositories you already have access to on GitHub and/or
+      a Forgejo instance. It changes a repository only when you press a button:
+      merge, update, rerun, auto-merge, close, reopen or comment. Auto-merge and
+      auto-update, once you turn them on, carry on until you turn them off.
+      Running your own instance means you're the one responsible for the
+      credentials you give it and the host you run it on.
     </p>
 
     <h2>Third-party services</h2>
