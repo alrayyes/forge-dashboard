@@ -379,3 +379,20 @@ for (const width of [390, 1280]) {
     expect(rows()).toHaveLength(1);
   });
 }
+
+// The letter badge is decoration; a phone gives its room to the name (#6212).
+for (const [width, shown] of [
+  [390, false],
+  [768, true],
+  [1280, true],
+] as const) {
+  test(`${width}px: the letter badge is ${shown ? 'drawn' : 'hidden'}`, async () => {
+    await open(width, [repo('a')]);
+    const logo = document.querySelector(
+      '#repositories-rows span.repo-logo',
+    ) as HTMLElement;
+    await expect.poll(() => logo.getClientRects().length > 0).toBe(shown);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    expect(await clean()).toEqual([]);
+  });
+}
