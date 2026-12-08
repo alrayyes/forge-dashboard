@@ -775,6 +775,14 @@ export function mountFeedbackUI(
         el = buildToast(toast);
         toastNodes.set(toast.id, el);
       }
+      // A later state of the same action (#6185): new words, full time again.
+      const words = el.querySelector('.feedback-toast-message');
+      if (words && words.textContent !== toast.message) {
+        words.textContent = toast.message;
+        pauseTimer(toast.id);
+        const timer = timers.get(toast.id);
+        if (timer) timer.remaining = TOAST_LIFETIME_MS;
+      }
       const expected: ChildNode | null = previous
         ? previous.nextSibling
         : toastList.firstChild;
