@@ -1,5 +1,23 @@
 # Changelog
 
+## [14.28.0](https://github.com/alrayyes/forge-dashboard/compare/v14.27.0...v14.28.0) (2026-12-08)
+
+
+### Features
+
+* read only changed repositories after a restart ([#6376](https://github.com/alrayyes/forge-dashboard/issues/6376)) ([6932e71](https://github.com/alrayyes/forge-dashboard/commit/6932e710483281bcd6e72514b41d0af3fc7a90ac)), closes [#6365](https://github.com/alrayyes/forge-dashboard/issues/6365)
+
+
+### Bug Fixes
+
+* read a token's repositories in batches when a page is refused ([#6378](https://github.com/alrayyes/forge-dashboard/issues/6378)) ([932b513](https://github.com/alrayyes/forge-dashboard/commit/932b513fb8c28f334273559fd2e40ee1f6b29801)), closes [#6368](https://github.com/alrayyes/forge-dashboard/issues/6368)
+* warn about an undecodable reply on the quiet fallback reads ([#6317](https://github.com/alrayyes/forge-dashboard/issues/6317)) ([71453cd](https://github.com/alrayyes/forge-dashboard/commit/71453cda2030c65707f65a7cfc5158a88c44c491)), closes [#6277](https://github.com/alrayyes/forge-dashboard/issues/6277)
+* **web:** give Insights charts and Busiest repos one screen reader reading ([#6305](https://github.com/alrayyes/forge-dashboard/issues/6305)) ([58ad634](https://github.com/alrayyes/forge-dashboard/commit/58ad6347877087412f17ee9cdd82ff8b815c6b88))
+* **web:** keep drawn main branch rows while the dashboard read is open ([#6377](https://github.com/alrayyes/forge-dashboard/issues/6377)) ([2720af3](https://github.com/alrayyes/forge-dashboard/commit/2720af34d36699d2dd320090f2af2d3fdb942ae9)), closes [#6372](https://github.com/alrayyes/forge-dashboard/issues/6372)
+* **web:** keep pull request titles readable at tablet width ([#6386](https://github.com/alrayyes/forge-dashboard/issues/6386)) ([a65adb4](https://github.com/alrayyes/forge-dashboard/commit/a65adb45e7caa30442d9b31adeee4d369d166dd8)), closes [#6210](https://github.com/alrayyes/forge-dashboard/issues/6210)
+* **web:** say a refused budget is a rate limit, not an outage ([#6346](https://github.com/alrayyes/forge-dashboard/issues/6346)) ([b892317](https://github.com/alrayyes/forge-dashboard/commit/b8923170c20c847cbcf38faa8848bce73774e8fa))
+* **web:** show what a bulk action did in one visible line ([#6333](https://github.com/alrayyes/forge-dashboard/issues/6333)) ([f129d9f](https://github.com/alrayyes/forge-dashboard/commit/f129d9ff3230627c6bd1439c11ade2399ca2139e))
+
 ## [14.27.0](https://github.com/alrayyes/forge-dashboard/compare/v14.26.0...v14.27.0) (2026-12-08)
 
 
