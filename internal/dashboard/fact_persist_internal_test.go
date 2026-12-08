@@ -211,7 +211,7 @@ func answersWhileSaving(t *testing.T, store *stuckFactStore, counting, read func
 	}
 	close(store.release)
 	go func() {
-		for range store.saving { //nolint:revive // lets the other saves through.
+		for range store.saving { // lets the other saves through
 		}
 	}()
 	<-counted
