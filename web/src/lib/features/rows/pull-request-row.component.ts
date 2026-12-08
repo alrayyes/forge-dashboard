@@ -190,8 +190,28 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const open = { kind: 'open' as const, press: () => {} };
+
+test('the behind note follows the Update branch the row draws (#6194)', () => {
+  const locked = { kind: 'locked' as const, reason: 'No' };
+  const cases: [Partial<Props>, boolean][] = [
+    // No button, as on a read-only forge, whatever the server lists.
+    [{}, false],
+    [{ update: locked }, false],
+    [{ update: open }, true],
+    [{ updateFix: open }, true],
+  ];
+  for (const [over, said] of cases) {
+    const { row } = draw(over);
+
+    expect(row.querySelector('p.release-behind-note') !== null).toBe(said);
+    cells.destroy();
+    document.body.replaceChildren();
+  }
+});
+
 test('draws the whole row into its element at once, with no text between', () => {
-  const { row } = draw({}, { actions: [node('built-action')] });
+  const { row } = draw({ update: open }, { actions: [node('built-action')] });
 
   expect(shape(row)).toEqual(['repo', 'title-cell', 'row-meta', 'go']);
   expect(shape(at(row, '.title-cell'))).toEqual([

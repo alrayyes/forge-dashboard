@@ -20,7 +20,13 @@
   } from "#lib/filter-wiring.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
-  import { AGE_BUCKETS, bucketAges, rankByRepo } from "#lib/insights.js";
+  import {
+    AGE_BUCKETS,
+    bucketAges,
+    CI_STATES,
+    countByCi,
+    rankByRepo,
+  } from "#lib/insights.js";
   import {
     budgetLabel,
     budgetNamed,
@@ -28,6 +34,7 @@
     type RateLimitBudget,
     rateLimitSeverity,
   } from "#lib/rate-limit.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // GitHub tracks REST and GraphQL as two independent budgets (#361). The
   // page draws one block for each, in this order, from the forge's list.
@@ -62,13 +69,6 @@
   function chartFilters(): Record<string, string> {
     return { ...sharedState.shared, created: "", updated: "" };
   }
-
-  const CI_STATES = [
-    { key: "success", label: "Passing", className: "ci-good" },
-    { key: "failure", label: "Failing", className: "ci-critical" },
-    { key: "pending", label: "Running", className: "ci-warning" },
-    { key: "none", label: "No checks", className: "ci-neutral" },
-  ] as const;
 
   // The gauge colour follows the budget's health, not forge identity —
   // --tone-slate/--tone-orange don't pass as chart-mark fills (see the CSS
@@ -147,15 +147,7 @@
     ),
   );
 
-  const ciCounts = $derived.by(() => {
-    const counts: Record<string, number> = {};
-    for (const s of CI_STATES) counts[s.key] = 0;
-    for (const p of prItems) {
-      const bucket = Filters.ciBucket(p);
-      if (bucket && Object.hasOwn(counts, bucket)) counts[bucket]++;
-    }
-    return counts;
-  });
+  const ciCounts = $derived(countByCi(prItems));
 
   const prRepoRanking = $derived.by(() => rankByRepo(prItems));
   const issueRepoRanking = $derived.by(() => rankByRepo(issueItems));
@@ -397,7 +389,7 @@
     if (state === "pending") return;
     untrack(() => {
       if (state === "failed") {
-        if (status === 401) window.location.href = "/login.html";
+        if (status === 401) goToSignIn();
         return;
       }
       if (!data) return;

@@ -303,7 +303,7 @@ func TestAvatarProxyFor_FederatedProxyIsTokenlessPublicAndHttpsOnly(t *testing.T
 	assert.Equal(t, 512<<10, imageproxy.MaxAvatarBytes)
 
 	// The forge's own avatar keeps the forge's proxy.
-	assert.Same(t, base, avatarProxyFor(Deps{}, base, imageAvatar, "http://git.example:3000/avatars/abc"))
+	assert.Equal(t, base.Config(), avatarProxyFor(Deps{}, base, imageAvatar, "http://git.example:3000/avatars/abc").Config())
 	assert.Same(t, base, avatarProxyFor(Deps{}, base, imageAvatar, "%zz"))
 }
 

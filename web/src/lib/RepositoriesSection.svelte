@@ -51,6 +51,7 @@
     sortRepos,
     viewChoices,
   } from "./repositories.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   type Repo = Schema<"RepoStatus">;
 
@@ -376,7 +377,7 @@
         body: JSON.stringify(body),
       });
       if (res.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return "signed out";
       }
       if (res.status === 204) return null;
@@ -1469,7 +1470,7 @@
     }
     /* The logo and the badge's dot are decoration; on a phone the room goes
        to the name, which keeps at least 12 characters. */
-    .repo-table .repo-logo,
+    .repo-table .name-cell > :global(.repo-logo),
     .repo-table .forge-badge .dot {
       display: none;
     }
