@@ -2,7 +2,6 @@ package forgejo
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -158,7 +157,7 @@ func (c *Client) readVersion(ctx context.Context) {
 	var v struct {
 		Version string `json:"version"`
 	}
-	if json.Unmarshal(body, &v) != nil {
+	if decodeRaw(ctx, "/version", resp, body, &v) != nil {
 		c.version.record(0, false)
 
 		return

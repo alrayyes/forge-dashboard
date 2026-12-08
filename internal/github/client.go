@@ -31,6 +31,7 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 	"github.com/bradleyfalzon/ghinstallation/v2"
 	ghsdk "github.com/google/go-github/v75/github"
@@ -288,7 +289,7 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 		credential = apistats.AccountCredential(username)
 	}
 	etag := newETagTransport(nil, credential)
-	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: etag}
+	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(etag)}
 	restClient := ghsdk.NewClient(httpClient)
 	if token != "" {
 		restClient = restClient.WithAuthToken(token)
@@ -384,7 +385,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	}
 	transport.BaseURL = baseURL
 
-	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: transport}
+	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(transport)}
 	restClient := ghsdk.NewClient(httpClient)
 	if u, err := url.Parse(baseURL + "/"); err == nil {
 		restClient.BaseURL = u
@@ -3135,6 +3136,9 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	}
 
 	if err := json.Unmarshal(envelope.Data, out); err != nil {
+		_ = resp.Body.Close() // reads the rest, so the length is the whole of it
+		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodPost, "/graphql", resp, err)
+
 		return nil, fmt.Errorf("github: decode graphql data: %w", err)
 	}
 
@@ -3152,6 +3156,8 @@ func (c *Client) graphqlDecodeError(ctx context.Context, resp *http.Response, er
 		return noResponse("github: POST /graphql: read response", err)
 	}
 	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rateLimitFromHeaders(resp.Header))
+	_ = resp.Body.Close() // reads the rest, so the length is the whole of it
+	forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodPost, "/graphql", resp, err)
 
 	return fmt.Errorf("github: decode graphql response: %w", err)
 }
@@ -4718,6 +4724,7 @@ func repliedInFull(resp *ghsdk.Response, err error) bool {
 // "github: METHOD path: " shape ForgeMessage strips: the decoder's text is not
 // the forge speaking, so it must not be shown to a person as its reason.
 func (c *Client) unreadableReply(ctx context.Context, method, path string, resp *ghsdk.Response, err error) *apiError {
+	forgereply.Warn(ctx, dashboard.ForgeGitHub, method, path, resp.Response, err)
 	rl := rateLimitFromHeaders(resp.Header)
 	if rl != nil {
 		c.recordRESTRate(ghsdk.Rate{Limit: rl.Limit, Remaining: rl.Remaining, Reset: ghsdk.Timestamp{Time: rl.ResetsAt}})

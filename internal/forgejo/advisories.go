@@ -3,7 +3,6 @@ package forgejo
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -417,7 +416,7 @@ func (c *Client) treeRef(ctx context.Context, owner, name, branch string) (strin
 			ID string `json:"id"`
 		} `json:"commit"`
 	}
-	if err := json.Unmarshal(body, &b); err != nil || b.Commit.ID == "" {
+	if err := decodeRaw(ctx, reqPath, resp, body, &b); err != nil || b.Commit.ID == "" {
 		return "", fmt.Errorf("forgejo: read %s: %w", reqPath, errNoCommitID)
 	}
 
@@ -458,7 +457,7 @@ func (c *Client) treePage(ctx context.Context, reqPath string) (gitTree, error) 
 		return gitTree{}, c.forgejoError(ctx, http.MethodGet, reqPath, resp, err)
 	}
 	var tree gitTree
-	if err := json.Unmarshal(body, &tree); err != nil {
+	if err := decodeRaw(ctx, reqPath, resp, body, &tree); err != nil {
 		return gitTree{}, fmt.Errorf("forgejo: read %s: %w", reqPath, err)
 	}
 

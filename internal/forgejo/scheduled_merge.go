@@ -2,7 +2,6 @@ package forgejo
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -54,7 +53,7 @@ func (c *Client) scheduledMerge(ctx context.Context, owner, name string, number 
 		var events []struct {
 			Type string `json:"type"`
 		}
-		if err := json.Unmarshal(body, &events); err != nil {
+		if err := decodeRaw(ctx, path, resp, body, &events); err != nil {
 			return false, fmt.Errorf("forgejo: unmarshal timeline response: %w", err)
 		}
 		for _, e := range events {

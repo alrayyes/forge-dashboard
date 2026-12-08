@@ -2,7 +2,6 @@ package forgejo
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -52,7 +51,7 @@ func (c *Client) runStop(ctx context.Context, repo dashboard.RepoRef, id int64) 
 		Status  string    `json:"status"`
 		Stopped time.Time `json:"stopped"`
 	}
-	if err := json.Unmarshal(body, &run); err != nil {
+	if err := decodeRaw(ctx, runPath, resp, body, &run); err != nil {
 		return time.Time{}, fmt.Errorf("forgejo: unmarshal action run response: %w", err)
 	}
 	over := []dashboard.CheckState{dashboard.CheckSuccess, dashboard.CheckFailure, dashboard.CheckCancelled, dashboard.CheckSkipped}
