@@ -12148,22 +12148,6 @@
   "tests/settings-connect.spec.ts": [
     "GET /api/v1/settings 401 schema /error required"
   ],
-  "tests/settings-repositories-auto-update-message.spec.ts": [
-    "GET /api/v1/dashboard 200 schema /autoMerged required",
-    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
-    "GET /api/v1/dashboard 200 schema /hiddenDrafts required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
-    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
-    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
-    "GET /api/v1/dashboard 200 schema /mainBranchPage required",
-    "GET /api/v1/dashboard 200 schema /navCounts required",
-    "GET /api/v1/dashboard 200 schema /queuedActions required",
-    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos/*/canManageWebhooks required",
-    "GET /api/v1/dashboard 200 schema /repos/*/url required",
-    "POST /api/v1/repos/auto-update-branch/enable 400 not-json"
-  ],
   "tests/settings-repositories-clear-filters.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /firstRefreshDone required",

@@ -168,6 +168,34 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
   });
 }
 
+// The board has to say which page it is: the decision itself is a unit test.
+test('/bots: rows of one forge keep the pill, on a phone too', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  await page.route('**/api/v1/dashboard*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests: [{ ...pull(1, WHERE[0]), kind: 'dependency' }],
+          issues: [],
+          openIssueCount: 0,
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
+    }),
+  );
+  await page.goto('/bots.html');
+  await expect(badges(page)).toHaveText('GitHub');
+  await expect(badges(page)).toBeInViewport({ ratio: 1 });
+});
+
 test('rows with a field left out have no axe violations', async ({ page }) => {
   await open(page, '/pull-requests.html', ['github', 'forgejo']);
   await pickOnly(page, 'repo', 'github:acme/web');

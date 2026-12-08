@@ -9,9 +9,9 @@ import (
 
 // A fact is something an event or an action says happened. It enters through
 // Aggregator.Report, as plain data that survives serialising, and in no forge's
-// words: an adapter translates a payload before it gets here. It is partial, and
-// carries no value of any row yet, so apply sets none from it. It says which
-// rows to fetch again.
+// words: an adapter translates a payload before it gets here. It is partial: it
+// says which rows to fetch again, and apply sets a row's value from it only for
+// a kind the record has proven.
 
 // FactKind is what a fact says happened.
 type FactKind string
@@ -157,10 +157,11 @@ type Item struct {
 	Number int
 }
 
-// marksPullRequests says whether f is a fact the record proves reliable enough
-// to make the rows it reaches doubtful: a check, a push that names its commit,
-// or a review that states a verdict. The caller holds a.mu.
-func (a *Aggregator) marksPullRequests(f Fact) bool {
+// proves says whether the record shows f's kind reliable enough to act on: a
+// check, a push that names its commit or a review that states a verdict makes
+// the rows it reaches doubtful, a title changes its row and a visibility its
+// repository's row. The caller holds a.mu.
+func (a *Aggregator) proves(f Fact) bool {
 	switch f.Kind {
 	case FactCheck:
 		return a.checkFacts.trusted(f.Forge)
@@ -168,6 +169,10 @@ func (a *Aggregator) marksPullRequests(f Fact) bool {
 		return f.Commit != "" && a.comparisons.trusted(f.Forge)
 	case FactReview:
 		return f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
+	case FactPullRequestTitle, FactIssueTitle:
+		return a.comparisons.proven(f.Forge, f.Kind)
+	case FactVisibility:
+		return a.comparisons.proven(f.Forge, FactVisibility)
 	default:
 		return false
 	}
@@ -176,7 +181,7 @@ func (a *Aggregator) marksPullRequests(f Fact) bool {
 // Report takes a fact in and says what needs fetching because of it.
 func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
-	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.marksPullRequests(f)}, time.Now())
+	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.proves(f)}, time.Now())
 	a.board = next
 	a.mu.Unlock()
 
@@ -228,12 +233,14 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	b.noteReleaseRemoved(c, at)
 	b.noteAdvisory(c, at)
 	b.noteRule(c, at)
-	b.noteVisibility(c, at)
 	b.noteLabels(c, at)
 	b.noteTitle(c, at)
 
 	var eff effects
+	eff.wrote = b.showTitle(c, at)
 	switch f.Kind {
+	case FactVisibility:
+		eff.wrote = b.noteVisibility(c, at)
 	case FactPullRequestMerged, FactPullRequestClosed:
 		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, merged: f.Kind == FactPullRequestMerged, seq: c.seq}, at)
 		// It is gone, so there is nothing of it left to fetch.

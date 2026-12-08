@@ -2,15 +2,15 @@
 # the ci-playwright image pin in the workflows, so scripts/test-playwright-image.sh
 # failed every Playwright bump until someone repinned by hand (#4671). This does
 # that edit on Dependabot's branch: one commit, tag and digest in every image
-# line of ci.yml and release.yml. Ported from movie-planner-web's workflow of
+# line of ci.yml, release.yml and lighthouse.yml. Ported from movie-planner-web's workflow of
 # the same name (its PR #989, hardened in #993).
 #
 # The job that holds RELEASE_TOKEN runs no script from the pull request. It
 # reads the @playwright/test version out of package.json as data and checks it
 # is x.y.z, asks the registry for the digest and checks that is sha256:<64 hex>,
 # and rewrites the image lines with a fixed sed built from those two values. It
-# then checks that only ci.yml and release.yml changed and that the image line
-# count is the expected 5 and 1. That is as far as this goes: whoever can edit
+# then checks that only those three files changed and that the image line
+# count is the expected 6, 1 and 1. That is as far as this goes: whoever can edit
 # this workflow on a Dependabot branch can still reach the token, because the
 # workflow file itself comes from the pull request. That is the same as the
 # write access they already have, so this doesn't widen it.
@@ -105,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           repo='ghcr.io/alrayyes/ci-playwright'
-          files=(.github/workflows/ci.yml .github/workflows/release.yml)
+          files=(.github/workflows/ci.yml .github/workflows/release.yml .github/workflows/lighthouse.yml)
           version=$(jq -r '(.devDependencies // {})["@playwright/test"] // empty' package.json)
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::package.json doesn't pin @playwright/test to an exact x.y.z version"
@@ -118,9 +118,9 @@ jobs:
             exit 1
           fi
           # Every line that names the image has to be one the sed reads, and
-          # there have to be exactly the jobs the guard counts: 5 and 1.
-          expected=(5 1)
-          for i in 0 1; do
+          # there have to be exactly the jobs the guard counts: 6, 1 and 1.
+          expected=(6 1 1)
+          for i in "${!files[@]}"; do
             named=$(grep -cE '^[[:space:]]*image:.*ci-playwright:' "${files[$i]}" || true)
             read=$(grep -cE '^[[:space:]]+image: ghcr\.io/alrayyes/ci-playwright:[^[:space:]]+' "${files[$i]}" || true)
             if [ "$named" != "$read" ] || [ "$read" != "${expected[$i]}" ]; then
@@ -130,7 +130,7 @@ jobs:
           done
           sed -i -E "s#^([[:space:]]+image: ghcr\.io/alrayyes/ci-playwright:)[^[:space:]]+#\1${version}@${digest}#" "${files[@]}"
           changed=$(git diff --name-only)
-          unexpected=$(printf '%s\n' "$changed" | grep -vxE '\.github/workflows/(ci|release)\.yml|' || true)
+          unexpected=$(printf '%s\n' "$changed" | grep -vxE '\.github/workflows/(ci|release|lighthouse)\.yml|' || true)
           if [ -n "$unexpected" ]; then
             echo "::error::unexpected files changed: $unexpected"
             exit 1
@@ -160,7 +160,7 @@ jobs:
       - name: Comment on the pull request
         if: steps.commit.outputs.pushed == 'true'
         run: |
-          gh pr comment "$PR_URL" --body "Repinned the ci-playwright image to ${VERSION} in \`ci.yml\` and \`release.yml\` (tag and digest). Pushed by the pin-playwright-image workflow, so this head is the one CI runs on. If the image's bun differs from \`packageManager\`, the bun check still needs a person. If this branch falls behind main, comment \`@dependabot recreate\`: Dependabot won't rebase a branch with a commit it didn't make."
+          gh pr comment "$PR_URL" --body "Repinned the ci-playwright image to ${VERSION} in \`ci.yml\`, \`release.yml\` and \`lighthouse.yml\` (tag and digest). Pushed by the pin-playwright-image workflow, so this head is the one CI runs on. If the image's bun differs from \`packageManager\`, the bun check still needs a person. If this branch falls behind main, comment \`@dependabot recreate\`: Dependabot won't rebase a branch with a commit it didn't make."
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           VERSION: ${{ steps.rewrite.outputs.version }}

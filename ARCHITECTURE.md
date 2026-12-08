@@ -38,7 +38,7 @@ One Go binary serves all of it. `web/` builds to static files that
   the rows it reaches. A test fails when a subscribed event has no declaration,
   and an undeclared delivery is fetched as an unread one and counted. Review,
   review thread and comment deliveries are read into facts naming their row;
-  the repository is still fetched, as no fact is shown yet. A submitted
+  the repository is still fetched, as none of them is shown yet. A submitted
   review's verdict and a new comment's time are stated in the fact and
   remembered (one per pull request for each of verdict, review time and
   comment time, the later time winning). They are compared with the next
@@ -47,7 +47,7 @@ One Go binary serves all of it. `web/` builds to static files that
   with the same time can't be ordered, so that pair is not compared. Forgejo
   states no time for a review, so its reviews are compared by verdict only.
   Neither kind is shown. Once a forge's verdicts have been compared with a
-  later read twenty times with no difference since the process started (a count
+  later read twenty times with no difference on this connection (a count
   of its own, apart from the review times), a submitted review that states a
   verdict also sets the `rechecking` flag of its pull request, the way a
   trusted check fact does, and the pull request is fetched as before. A review
@@ -134,12 +134,15 @@ One Go binary serves all of it. `web/` builds to static files that
   as the forge gives it, which GitHub spells the same in a delivery and in its
   listing. `private` and `internal` count as one class, because a
   privatization that says no more states `private` and the listing may say
-  `internal`. The comparison is counted under its own kind per forge. It is
-  compare-only: it shows nothing and changes nothing. The statement compared
-  last per repository is kept a day so a redelivery isn't counted again, and
-  so is a pair dropped unseen at one
-  time: after a read has passed them, no statement of either side or any
-  older is compared on its own. Forgejo sends
+  `internal`. The comparison is counted under its own kind per forge. Once 20
+  comparisons of a forge agreed and none differed on its connection's record,
+  which is kept across restarts, a privatization also changes the row at once
+  and holds against a full read begun before it; a delivery that makes one
+  public never does, and two answers at one time leave the repository private
+  until a read. The statement compared
+  last per repository is kept a day so a redelivery isn't counted again, and so
+  is a pair dropped unseen at one time: after a read has passed them, no
+  statement of either side or any older is compared on its own. Forgejo sends
   no such delivery, so it states none. The other repository deliveries state
   nothing to compare, and the repository is still fetched for all of them.
   An edit of a pull request's or an issue's title is remembered the same way
@@ -155,13 +158,19 @@ One Go binary serves all of it. `web/` builds to static files that
   requests and the branch read, an issue's only the issues. A scoped read
   answers for the listings it read. Ordering, two answers at one time and the
   day a compared statement is kept are as for visibilities. The comparison is
-  counted per forge under its own kind and shows and changes nothing; the
-  row's title still comes from the next read, and the delivery still has the
-  row fetched. A read that began after one delivery but saw a later edit,
-  whose delivery arrives after that read is applied, compares the earlier
-  title against the newer one: a counted difference only, nothing shown or
-  changed.
-  Not proven, so not shown. Pushes, releases, removed releases, advisory
+  counted per forge under its own kind. Until twenty comparisons of that forge
+  and kind have agreed and none differed, the row's title comes from the next
+  read alone. From then on the delivery also changes the title of the row at
+  once, and a read that began before the delivery can't take the title back,
+  for up to a day. A delivery with no time, one older than the row or than one
+  still to be compared, and one no newer than a title already shown or compared
+  change nothing. Of two different titles at one time the second is not shown,
+  and the first is no longer kept against reads. The delivery has
+  the row fetched either way, and a read that began after it decides. A read
+  that began after one delivery but saw a later edit, whose delivery arrives
+  after that read is applied, compares the earlier title against the newer one:
+  a counted difference, which stops titles of that kind being shown.
+  Pushes, releases, removed releases, advisory
   alerts, branch rules, visibilities, titles, pull request states (closed,
   merged and reopened), issue states (closed and reopened) and conversation
   facts each keep at most a thousand pending, so a burst of one never evicts
@@ -240,7 +249,7 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip,
   and the fetch a push causes happens as before. Once a forge's pushes
   compared with a pull request's head have agreed twenty times with no difference
-  since the process started (a separate count from the pushes compared with the
+  on this connection (a separate count from the pushes compared with the
   main branch row, which say nothing of a head; a push counts once however many
   pull requests have its branch as their head), a push that names a commit
   also sets the `rechecking` flag of the pull requests that have the branch as
@@ -289,8 +298,12 @@ One Go binary serves all of it. `web/` builds to static files that
   for a day, the newest state per check, and sets them against the next read of
   that pull request's checks. It records each disagreement, and counts the reads
   that agreed, once per fact. A forge's check facts are trusted once twenty
-  reads have agreed and none of the same attempt has differed, since the process
-  started. Until then, they show nothing. Once trusted, a fact that names a
+  reads have agreed and none of the same attempt has differed. The counts
+  that decide trust are the ones reported: one record per forge connection,
+  saved in the database under its credential label
+  (`fact_tally.go`, `settings/fact_count.go`). A restart keeps it, another
+  connection or a changed comparison rule (`comparisonRevisions`) starts from
+  zero. Until then, they show nothing. Once trusted, a fact that names a
   stored pull request's head commit sets its `rechecking` flag and has that pull
   request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
   are never set from it, as a row holds counts and not the checks behind them.
@@ -334,6 +347,9 @@ One Go binary serves all of it. `web/` builds to static files that
   Any, On or Off choice, drawn once in the bar and once in the phone sheet.
   `TitleSearch.svelte` is the title box with its slash hint, clear button and
   list of titles; the page fills the list and wires the button and the slash key.
+  `ActiveFilters.svelte` is the phone's chips for what is filtered, and
+  `active-filters.ts` what each says and clears; the page redraws them only when
+  what they show changes, and says how to clear its controls.
   `title-rule.ts` is the Issues page's "Hide titles matching (regex)" rule: it
   bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
   the quick filter pills, the groups they sit in (forge, CI, merge, review),
@@ -524,9 +540,11 @@ it does not (jobs from the stream). Both sides read the cases in
 `internal/dashboard/testdata/newest_runs.json`. On GitHub the row's duration
 is the run that finished last, from its own first start to its last finish.
 
-Two workflow files with the same display name read as one workflow, because
-the rule keys on the name and run numbers count per workflow file. Their runs
-supersede each other.
+The server tells workflows apart by id where the forge gives one (GitHub),
+else by workflow name, and only then by the run's name: a "run-name:" workflow
+names each run for its title. The page gets no id, so its copy groups by
+workflow name, else by the run's name, and there two workflow files with one
+name read as one.
 
 The Forgejo row and its dialog list apply the rule too, to the runs of the
 commit once their jobs are read and a run the list calls running, whose jobs
@@ -926,7 +944,8 @@ can't fire a tracking pixel when the dialog opens.
   refuses a host that isn't its own. An avatar alone may also come from
   Gravatar or Libravatar (`gravatar.com`, `secure.gravatar.com`,
   `seccdn.libravatar.org`, `cdn.libravatar.org`), fetched through a separate
-  HTTPS-only proxy with no token and no private addresses. An avatar on any
+  HTTPS-only proxy with no token and no private addresses. The forge's proxy
+  hands that one a redirect to those hosts, for an avatar only. An avatar on any
   other third-party host shows the initial instead.
 - The page holds none of these rules. `web/src/lib/image-source.ts` turns any
   absolute web address into a request and names the item; the server decides

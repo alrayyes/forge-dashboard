@@ -2109,7 +2109,7 @@ func TestEnsureWebhook_CreatesWhenMissing(t *testing.T) {
 	assert.Equal(t, "sekret", config["secret"])
 	assert.Equal(t, "json", config["content_type"])
 	assert.Equal(t, true, createBody["active"])
-	assert.ElementsMatch(t, []any{"pull_request", "issues", "issue_comment", "pull_request_review", "pull_request_review_comment", "pull_request_review_thread", "status", "check_run", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run"}, createBody["events"])
+	assert.ElementsMatch(t, []any{"pull_request", "issues", "issue_comment", "pull_request_review", "pull_request_review_comment", "pull_request_review_thread", "status", "check_run", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run", "milestone"}, createBody["events"])
 }
 
 func TestEnsureWebhook_EditsExistingHookInPlace(t *testing.T) {
@@ -3813,7 +3813,8 @@ func TestReadPullRequestState_MapsGetPullRequestFields(t *testing.T) {
 		body map[string]any
 		want dashboard.PullRequestState
 	}{
-		{"already merged", map[string]any{"state": "closed", "merged": true, "merged_at": "2026-10-01T10:00:00Z", "mergeable_state": "unknown"}, dashboard.PullRequestState{Merged: true, Closed: true}},
+		{"already merged", map[string]any{"state": "closed", "merged": true, "merged_at": "2026-10-01T10:00:00Z", "merged_by": map[string]any{"login": "octo"}, "mergeable_state": "unknown"}, dashboard.PullRequestState{Merged: true, Closed: true, MergedBy: "octo", MergedAt: new(time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC))}},
+		{"merged, forge names nobody and no time", map[string]any{"state": "closed", "merged": true}, dashboard.PullRequestState{Merged: true, Closed: true}},
 		{"closed unmerged", map[string]any{"state": "closed", "merged": false, "mergeable_state": "unknown"}, dashboard.PullRequestState{Closed: true}},
 		{"conflicting", map[string]any{"state": "open", "merged": false, "mergeable": false, "mergeable_state": "dirty"}, dashboard.PullRequestState{Conflicting: true}},
 		{"behind", map[string]any{"state": "open", "merged": false, "mergeable_state": "behind"}, dashboard.PullRequestState{Behind: true}},
@@ -4696,7 +4697,7 @@ func TestUpgradeWebhook_HookAlreadyHasEveryEvent_WritesNothing(t *testing.T) {
 	mux.HandleFunc("/repos/alrayyes/a/hooks", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method)
 		writeJSON(t, w, []map[string]any{
-			{"id": 7, "events": []string{"check_run", "status", "pull_request_review_thread", "pull_request_review_comment", "pull_request_review", "issue_comment", "issues", "pull_request", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run"}, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}, "active": true},
+			{"id": 7, "events": []string{"check_run", "status", "pull_request_review_thread", "pull_request_review_comment", "pull_request_review", "issue_comment", "issues", "pull_request", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run", "milestone"}, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}, "active": true},
 		})
 	})
 	mux.HandleFunc("/repos/alrayyes/a/hooks/7", func(_ http.ResponseWriter, r *http.Request) {
@@ -5457,7 +5458,7 @@ func TestUpgradeWebhook_HookSwitchedOff_PatchesItActive(t *testing.T) {
 	mux.HandleFunc("/repos/alrayyes/a/hooks", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method)
 		writeJSON(t, w, []map[string]any{
-			{"id": 7, "events": []string{"check_run", "status", "pull_request_review_thread", "pull_request_review_comment", "pull_request_review", "issue_comment", "issues", "pull_request", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run"}, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}, "active": false},
+			{"id": 7, "events": []string{"check_run", "status", "pull_request_review_thread", "pull_request_review_comment", "pull_request_review", "issue_comment", "issues", "pull_request", "push", "release", "repository", "dependabot_alert", "branch_protection_rule", "repository_ruleset", "workflow_run", "milestone"}, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}, "active": false},
 		})
 	})
 	mux.HandleFunc("/repos/alrayyes/a/hooks/7", func(w http.ResponseWriter, r *http.Request) {

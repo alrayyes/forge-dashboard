@@ -567,9 +567,10 @@ or the forge being unreachable, locks it too. Merge asks for confirmation first:
 the button turns into Confirm and Cancel, and the step ends on Cancel, a click
 anywhere else (which still does what it would have done), Escape, or after 8
 seconds, shown by a thin line that runs down and waits while the pointer or
-keyboard focus is in the pair. A line under the buttons reminds you that Escape
-or a click elsewhere cancels. Only one Merge or Close is armed at a time, and
-double-clicking Merge arms it without confirming. If the forge still refuses,
+keyboard focus is in the pair. A screen reader hears `Merge confirmation
+cancelled` when the time runs out. A line under the buttons reminds you that
+Escape or a click elsewhere cancels. Only one Merge or Close is armed at a time,
+and double-clicking Merge arms it without confirming. If the forge still refuses,
 the server re-reads the pull request and answers with a code and a short reason.
 A toast shows it, and the row's own line appears once you dismiss the toast. The
 reasons are: already merged or closed (the row switches to "Merged", a purple
@@ -653,7 +654,9 @@ Forgejo treats it as done and answers success, so the dashboard shows no
 "already closed" message: the pull request is closed, which is what was asked.
 Closing one that is already merged is refused, and the row says "Merged". Merge
 is refused on both, and the server classifies it as `already_merged` or
-`already_closed` from the re-read.
+`already_closed` from the re-read. The
+`already_merged` answer also carries `mergedBy` and `mergedAt` when the forge
+reports them. The board doesn't show them yet.
 
 A locked action offers Retry only when waiting might fix it, such as a 502. When
 a forge's API budget is spent, the forge goes read-only: the controls that need
@@ -965,8 +968,9 @@ time, the newest on top, with the `owner/repo#N`, a one-line message, "Show row"
 that filter, if the row is on another page it moves there, and if the pull
 request is merged or closed it says so) and a dismiss button. Success toasts go
 after about six seconds and wait while you hover or focus them. Error toasts
-stay until you dismiss them. With a finger or a pen, swipe a toast sideways,
-more than about a third of its width, to close it. A shorter swipe springs back,
+stay until you dismiss them. One action has one toast: when its state moves on,
+the words in it change. With a finger or a pen, swipe a toast sideways, more
+than about a third of its width, to close it. A shorter swipe springs back,
 and a finger held on a toast pauses its timer. The dismiss button still works,
 and a mouse doesn't drag. A reload keeps a row's failure line for as long as the
 tab stays open, up to 40 entries (they live in the tab's `sessionStorage`; with
@@ -1242,13 +1246,13 @@ the button, so a row on a phone doesn't grow sideways.
 
 Dependabot only honours these commands from a user with push access, and
 it ignores GitHub App accounts whatever permissions the App holds.
-So when you've connected a GitHub App, the commands go out with your saved
-personal access token instead, and the comment shows up as you. The linked
-GitHub account doesn't stand in for it there. With no installation, reads and
-commands go out as the linked account and the buttons work. With an
-App and no saved token, both buttons are locked with that explanation
-and the background pass below skips Dependabot pull requests, rather than
-posting comments Dependabot would only refuse.
+So when you've connected a GitHub App, the commands go out as you: with your
+saved personal access token, or with your linked GitHub account when no token
+is saved. With no installation, reads and commands go out as the linked account
+and the buttons work. With an App, no saved token and no usable linked account,
+both buttons are locked with a reason that names both ways to unlock them, and
+the background pass below skips Dependabot pull requests, rather than posting
+comments Dependabot would only refuse.
 
 A repo with a behind pull request can also be brought up to date without a
 click at all, by enabling auto-update-branch for it in Settings. The Update branch
@@ -1298,9 +1302,10 @@ request. With only Auto-update on, nothing changes. A choice made on a single
 pull request still wins: a bot pull request switched off stays put. The
 setting is off by default. `POST /api/v1/repos/rebase-bots/enable` and
 `/disable` set it, and `rebaseBots` on each repo in `GET /api/v1/dashboard`
-reports it. With a GitHub App installation and no saved personal access
-token the switch is locked, for the same reason the Dependabot buttons
-are. The lock covers the whole switch, so Renovate pull requests wait too.
+reports it. With a GitHub App installation, no saved personal access token
+and no usable linked GitHub account, the switch is locked, for the same reason
+the Dependabot buttons are. The lock covers the whole switch, so Renovate pull
+requests wait too.
 
 Each pull request can also have its own say, whatever its repo does. Every
 pull request in `GET /api/v1/dashboard` carries its own state under
@@ -1505,7 +1510,12 @@ person to copy with Ctrl+C (Cmd+C on a Mac).
 
 A failed check's excerpt is drawn by the same log view as its full output:
 numbered lines, a copy button per line, formatted lines, the `Timestamps` and
-`Wrap lines` switches and `Expand`. Opening the full output swaps the text in
+`Wrap lines` switches. A failed or timed-out check with a job has `Open full
+log` as its main action, which reads the log and opens it in the wide dialog
+described below; any other log has `Expand` beside the switches instead. Every
+view of a log opens at its first error line, with a few lines above it, and says
+"First error on line N. M error lines." With no error line it opens at the end.
+Opening the full output swaps the text in
 that view, and the switches keep their setting. While the output is open and
 loaded, the `Copy output` button under the excerpt is hidden, since the view
 has one `Copy` button of its own (named "Copy output: {check}"). The `Failed
@@ -1549,17 +1559,17 @@ shows empty, and a copy that hangs still lets it go after two seconds. In
 forced colours the copied row gets an outline in the system highlight.
 
 Beside `Timestamps`, a `Wrap lines` switch (on by default) lets a long line keep
-its length: off, the one log area scrolls sideways. The `Expand` button in the
-same row opens the log in a wide modal dialog, up to 960px, titled with the
-check name. It shows the same log with both switches, `Copy log`, `Close` and
-`Open run on {forge}`. Escape, `Close` and the header's close button shut it and
-give focus back to `Expand`, and so does a click in the backdrop. A click in the
-margins around the log, or a text selection released there, does not. Tab
-stays inside it and the page behind is inert. The panel stays 420px wide with
-its scroll position, and the two switches are one setting for both, so a change
-in the dialog is still there in the panel. The log is the only scroll area in
-the dialog, except on a screen under 480px tall (a phone on its side, text at
-400%), where the dialog scrolls as one.
+its length: off, the one log area scrolls sideways. `Expand`, or `Open full
+log`, opens the log in a wide modal dialog, up to 960px, titled with the check
+name. It shows the same log with both switches, `Copy log`, `Close` and `Open
+run on {forge}`. Escape, `Close` and the header's close button shut it and give
+focus back to the button that opened it, and so does a click in the backdrop. A
+click in the margins around the log, or a text selection released there, does
+not. Tab stays inside it and the page behind is inert. The panel stays 420px
+wide with its scroll position, and the two switches are one setting for both, so
+a change in the dialog is still there in the panel. The log is the only scroll
+area in the dialog, except on a screen under 480px tall (a phone on its side,
+text at 400%), where the dialog scrolls as one.
 
 On GitHub, each failed Actions job also carries how long it ran, the step that
 failed and an excerpt: up to 20 lines of its log as plain text, with
@@ -1886,21 +1896,23 @@ reason. One switched off for itself, or one a draft or release-please pull
 request keeps out of the automatic update, still counts.
 
 Pressing it opens a confirm dialog with a tick box for each pull request, all
-ticked. Clear a box to leave that one out. `Update` then updates the ticked ones
-one after another, through the same request the row's `Update branch` sends. The
-dialog closes as soon as you press `Update`, and focus returns to the button.
-The button reads `Updating 2 of 4` as it goes. No request waits on a board
-refresh. The board refreshes once, when the last one has been sent. An update
-the forge refuses shows its reason on its own row and the others carry on. A
-screen reader hears `Update requested for 4.` when the run ends, or `Update
-requested for 3 of 4. 1 failed.`
+ticked, grouped by repository, with `Cancel` focused. Clear a box to leave that
+one out. The title and the button count what's ticked, as in `Update 3 pull
+requests`, and the button is disabled with nothing ticked. It then updates the
+ticked ones one after another, through the same request the row's `Update
+branch` sends. The dialog closes as soon as you press it, and focus returns to
+the `Update all` button. The button reads `Updating 2 of 4` as it goes. No
+request waits on a board refresh. The board refreshes once, when the last one
+has been sent. An update the forge refuses shows its reason on its own row and
+the others carry on. A screen reader hears `Update requested for 4.` when the
+run ends, or `Update requested for 3 of 4. 1 failed.`
 
 A row you update by hand while the run is going, before the run reaches it, is
 skipped, even if your update failed. The end message counts only what the run
 itself sent, so four ticked rows with one updated by hand end with `Update
 requested for 3.`
 
-Escape, or `Close`, before `Update` updates nothing.
+Escape, or `Cancel`, before `Update` updates nothing.
 
 The button shows only while a listed pull request can be updated. When none can,
 because they're all current or a filter hides the ones that aren't, it

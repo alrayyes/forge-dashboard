@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -353,16 +354,16 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/settings", auth.RequireAuth(deps.AuthStore)(handleSettingsGet(deps)))
 	mux.Handle("POST /api/v1/connections/forgejo", auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/forgejo", auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionDelete(deps)))
-	mux.Handle("GET /api/v1/connections/forgejo/callback", auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionCallback(deps)))
+	mux.Handle("GET /api/v1/connections/forgejo/callback", orSignInAgain(deps.AuthStore, forgejoReturn(deps), auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionCallback(deps))))
 	mux.Handle("POST /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
-	mux.Handle("GET /api/v1/connections/github/callback", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps)))
+	mux.Handle("GET /api/v1/connections/github/callback", orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps))))
 	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
 	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppSave(deps)))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))
 	mux.Handle("POST /api/v1/connections/github/app/manifest", auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps)))
-	mux.Handle("GET /api/v1/connections/github/app/created", auth.RequireSession(deps.AuthStore)(handleGitHubAppCreated(deps)))
-	mux.Handle("GET /api/v1/connections/github/installed", auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps)))
+	mux.Handle("GET /api/v1/connections/github/app/created", orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(handleGitHubAppCreated(deps))))
+	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, toSetup, auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps))))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))
 	mux.Handle("POST /api/v1/setup/forgejo-instance", auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance()))
 	mux.Handle("GET /api/v1/settings/summary", auth.RequireAuth(deps.AuthStore)(handleSettingsSummaryGet(deps)))
@@ -551,8 +552,22 @@ func requireAuthPage(store *auth.Store, next http.Handler) http.Handler {
 				return
 			}
 		}
-		http.Redirect(w, r, "/login.html", http.StatusFound)
+		// The address always starts with the login page's own path, and the
+		// request only fills an escaped query value. gosec's G710 taint check
+		// reports this on some runs and not others, hence nolintlint too.
+		http.Redirect(w, r, signInLocation(r), http.StatusFound) //nolint:gosec,nolintlint // cannot leave this origin
 	})
+}
+
+// signInLocation is the login page, told where the visitor was going. The login
+// page decides whether next is somewhere it will go.
+func signInLocation(r *http.Request) string {
+	to := r.URL.RequestURI()
+	if to == "/" {
+		return "/login.html"
+	}
+
+	return "/login.html?next=" + url.QueryEscape(to)
 }
 
 // servePage answers a request for one address with the file of another, the

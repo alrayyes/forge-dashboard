@@ -105,9 +105,13 @@
     probeRerunnable,
   } from "#lib/features/bulk-actions/index.js";
   import {
+    ActiveFilters,
+    activeFilterChips,
     AutoMergeSegment,
+    chipsSignature,
     DateFilters,
     drawListControls,
+    type FilterChip,
     GroupSelect,
     HeldPicks,
     SortSelect,
@@ -131,7 +135,6 @@
     setGroupBy,
     setHideDependencyDashboard,
     setHideTitleRegex,
-    setPaused,
     setQuickPill,
     setSegment,
     setSharedControl,
@@ -139,15 +142,7 @@
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { offerAction } from "#lib/shown-list.js";
-  import {
-    labelKey,
-    repoName,
-    choiceText,
-    type PickChoice,
-    pickImageNode,
-    parsePick,
-    toggleLabel,
-  } from "#lib/label-filter.js";
+  import { parsePick, toggleLabel } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import {
     forgeLabelOf,
@@ -400,9 +395,10 @@
   import { watchConfirmPause } from "#lib/confirm-pause.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
   import { registerWebMCPTools } from "#lib/webmcp-tools.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
-  // header (brand link, .app-nav, logout-button, whoami) —
+  // header (brand link, .app-nav, logout-button) —
   // its own duplicate copies of that chrome, and the nav.js injection
   // that used to drive them, were removed when it moved here
   // (alrayyes/forge-dashboard#645). Its own genuinely page-specific
@@ -704,6 +700,8 @@
   let updatingBanner: BannerError | null = null;
   // The saved picks this page does not offer, said under the filter bar.
   let heldList = $state.raw<HeldPick[]>([]);
+  // The phone's chips for what is filtered.
+  let shownChips = $state.raw<FilterChip[]>([]);
   // Drops one of them: the board sets it once it has the saved state to change.
   let clearHeldPick: (pick: HeldPick) => void = () => {};
   // The page's own code reads and measures straight after it says something, so
@@ -796,9 +794,7 @@
         restartingNow = on;
         syncUpdating();
       },
-      sessionExpired: () => {
-        window.location.href = "/login.html";
-      },
+      sessionExpired: goToSignIn,
       ...connection.hooks,
       streamUrl: (url) => checkFeed.streamUrl(url),
       attachStream: (source) =>
@@ -1001,8 +997,7 @@
         // The dialog's own list is read in full, so only the snapshot's pill
         // can be counting.
         incomplete: !live && item.checksIncomplete === true,
-        // The server's fact, kept on the dialog's own list too: the row it
-        // opened from is still being read again.
+        // Kept on the dialog's own list too: that row is still being re-read.
         rechecking: isRechecking(item),
         counts:
           SEGMENTED_CI.has(status) ||
@@ -1010,6 +1005,7 @@
           status === "unknown"
             ? (live?.counts ?? item.checks)
             : undefined,
+        reportsQueued: live?.reportsQueued,
       });
       return { status, awaiting, model };
     }
@@ -2025,7 +2021,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -2550,7 +2546,7 @@
         headers: { Accept: "application/json" },
       }).catch(() => null);
       if (res?.status === 401) {
-        window.location.href = "/login.html";
+        goToSignIn();
         return { failed: true };
       }
       const everything: DashboardSnapshot | null = await Promise.resolve(
@@ -3825,7 +3821,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return;
@@ -4378,7 +4374,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -4539,7 +4535,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -4684,8 +4680,7 @@
         confirmStates[kind][key]?.phase === "confirming"
       )
         delete confirmStates[kind][key];
-      // The caller renders for these: it is mid-click, mid-menu-close or
-      // mid-render itself.
+      // The caller renders for these: it is mid-click, -menu-close or -render.
       if (
         reason === "replaced" ||
         reason === "dropped" ||
@@ -4694,12 +4689,13 @@
         return;
       // Rendering also lets a snapshot the armed row was holding back land.
       renderPRBoard();
+      if (reason === "timeout" && kind === "merge")
+        feedback.announce("Merge confirmation cancelled");
       if (reason === "cancel" || reason === "escape")
         document
           .getElementById(`${activeScope()}${kind}-arm-${domSafeId(key)}`)
           ?.focus();
     }
-
     const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
 
     function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
@@ -4887,7 +4883,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -5084,7 +5080,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           // 202: the forge scheduled the update as a background job
@@ -5375,7 +5371,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -5857,14 +5853,13 @@
     });
 
     function updatesPaused(): boolean {
-      return sharedState.view.paused === "1";
+      return livePaused;
     }
 
     // ---- show drafts (#791) ----
     // The API leaves drafts out unless asked and counts them, so this only
-    // passes the choice on and shows the count. Kept in view state beside
-    // "paused": how the list is shown, not something "Clear filters"
-    // resets.
+    // passes the choice on and shows the count. Kept in view state: how the
+    // list is shown, not something "Clear filters" resets.
     function draftsOn(): boolean {
       return sharedState.view.drafts === "1";
     }
@@ -6003,7 +5998,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             return false;
           }
           return res.status === 204;
@@ -6129,10 +6124,6 @@
       week.type = "button";
       week.addEventListener("click", () => void doHidePullRequest(item, 7));
       return [forever, week];
-    }
-
-    function syncPauseControl() {
-      livePaused = updatesPaused();
     }
 
     // Applies whatever is pending (or just re-sorts what's shown) without
@@ -6412,7 +6403,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -6489,6 +6480,10 @@
             `${root} .quick-pill[data-pill="all"]`,
           ),
         ].find((el) => el.getClientRects().length > 0);
+      // On a phone, the Filters button, never the title box (#6127).
+      const phone = document.getElementById("filters-button");
+      if (!from?.closest("#filter-sheet") && phone?.getClientRects().length)
+        return phone.focus();
       const target = from?.closest("#filter-sheet")
         ? (visibleAll("#filter-sheet") ??
           document.getElementById("filter-sheet-close"))
@@ -6681,7 +6676,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 204) return null;
@@ -6910,7 +6905,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (res.status === 201 || res.status === 200)
@@ -6940,7 +6935,7 @@
       })
         .then((res) => {
           if (res.status === 401) {
-            window.location.href = "/login.html";
+            goToSignIn();
             throw new Error("session expired");
           }
           if (!res.ok && res.status !== 404)
@@ -7174,7 +7169,7 @@
         } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
       }).then((res) => {
         if (res.status === 401) {
-          window.location.href = "/login.html";
+          goToSignIn();
           throw new Error("session expired");
         }
         if (res.status === 204) return;
@@ -7712,7 +7707,6 @@
         "pr-sort-select",
       ) as HTMLSelectElement | null;
       if (sortSelect) sortSelect.value = sharedState.view.sort || "";
-      syncPauseControl();
     }
 
     function renderBoth() {
@@ -7962,7 +7956,7 @@
           isPR ? drawPulls(parts) : drawIssues(parts);
 
         const groupBy = groupByFor(visible);
-        const fields = rowFields(visible, sharedState.shared, groupBy);
+        const fields = rowFields(visible, sharedState.shared, groupBy, view);
         if (isPR) pullFields = fields;
         else issueFields = fields;
 
@@ -8182,9 +8176,7 @@
     );
 
     togglePause = () => {
-      setPaused(sharedState, !updatesPaused());
-      Filters.saveState(sharedState);
-      syncPauseControl();
+      livePaused = !livePaused;
       announcer.say(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
@@ -8193,7 +8185,6 @@
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
     };
-    syncPauseControl();
     showDraftsButton?.addEventListener("click", () => {
       setDrafts(sharedState, !draftsOn());
       Filters.saveState(sharedState);
@@ -8491,10 +8482,6 @@
       wrap.hidden = !offered;
       if (hadFocus && !offered) {
         focusFilterBar();
-        // A phone draws no pills in the bar, so the Filters button takes it.
-        // It is drawn only there, and leads the result bar, after the sort.
-        const trigger = document.getElementById("filters-button");
-        if (trigger && trigger.getClientRects().length > 0) trigger.focus();
       }
     }
 
@@ -8583,7 +8570,6 @@
       "filter-sheet-clear",
     ) as HTMLButtonElement | null;
     const filterSheetCount = document.getElementById("filter-sheet-count");
-    const activeFiltersEl = document.getElementById("active-filters");
     let filterControlsHome: {
       parent: HTMLElement;
       before: Node | null;
@@ -8610,96 +8596,28 @@
       select.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    type FilterChip = {
-      label: string;
-      // A repo or author chip also shows the logo or avatar.
-      choice?: PickChoice;
-      clear: () => void;
-    };
-
-    function activeFilterChips(): FilterChip[] {
-      const chips: FilterChip[] = [];
-      const shared = sharedState.shared;
-      // One chip per active pill group, each clearing only its own group
-      // through the group's All, so the control's own handler applies it.
-      for (const group of Filters.PILL_GROUP_NAMES) {
-        const pick = Filters.effectivePill(sharedState, group, !pullsView);
-        if (pick === "all") continue;
-        chips.push({
-          label: `${Filters.PILL_GROUP_LABELS[group]} ${Filters.pillLabel(pick)}`,
-          clear: () =>
+    function filterChips(): FilterChip[] {
+      return activeFilterChips({
+        state: sharedState,
+        pullsView,
+        drafts: draftsOn(),
+        repoChoices: picks.repoChoices,
+        authorChoices: picks.authorChoices,
+        selectText,
+        clear: {
+          // Through the group's All, so the control's own handler applies it.
+          pill: (group) =>
             document
               .querySelector<HTMLButtonElement>(
                 `[data-group="${group}"] .quick-pill[data-pill="all"]`,
               )
               ?.click(),
-        });
-      }
-      const pickChips = (
-        key: "repo" | "author",
-        noun: string,
-        choices: PickChoice[],
-      ) => {
-        const picked = parsePick(shared[key]);
-        for (const value of picked) {
-          const choice = choices.find((c) => labelKey(c.value) === value);
-          const text = choice ? choiceText(choice) : repoName(value);
-          chips.push({
-            label: `${noun} ${text}`,
-            choice: choice ?? {
-              value,
-              text,
-              imageKind: key === "repo" ? "logo" : "avatar",
-            },
-            clear: () =>
-              applyPicks(
-                key,
-                picked.filter((p) => p !== value),
-              ),
-          });
-        }
-      };
-      pickChips("repo", "Repo", picks.repoChoices);
-      pickChips("author", "Author", picks.authorChoices);
-      for (const name of parsePick(shared.label))
-        chips.push({
-          label: `Label ${name}`,
-          clear: () =>
-            applyPicks(
-              "label",
-              toggleLabel(parsePick(sharedState.shared.label), name),
-            ),
-        });
-      if (shared.created)
-        chips.push({
-          label: `Created ${selectText("created", shared.created)}`,
-          clear: () => clearSelect("created"),
-        });
-      if (shared.updated)
-        chips.push({
-          label: `Updated ${selectText("updated", shared.updated)}`,
-          clear: () => clearSelect("updated"),
-        });
-      if (pullsView && sharedState.pr.autoMerge)
-        chips.push({
-          label: `Auto-merge ${sharedState.pr.autoMerge}`,
-          clear: () => clearSegment("am-group", "am"),
-        });
-      const refs = pickGroup()[refsKey()];
-      if (refs)
-        chips.push({
-          label: Filters.refsChoiceLabel(
-            pullsView,
-            refs === "yes" ? "yes" : "no",
-          ),
-          clear: () => clearSegment("refs-group", "ref"),
-        });
-      if (pullsView && draftsOn())
-        chips.push({
-          label: "Drafts shown",
-          clear: () => showDraftsButton?.click(),
-        });
-      return chips;
+          picks: applyPicks,
+          select: clearSelect,
+          segment: clearSegment,
+          drafts: () => showDraftsButton?.click(),
+        },
+      });
     }
 
     let renderedChips = "";
@@ -8717,7 +8635,7 @@
 
     function renderFilterChrome() {
       renderHeldNote();
-      const chips = activeFilterChips();
+      const chips = filterChips();
       if (filtersButton)
         filtersButton.textContent =
           chips.length > 0 ? `Filters (${chips.length})` : "Filters";
@@ -8740,30 +8658,13 @@
           filterSheetCount.textContent = countText;
       }
 
-      // Only rebuilt when what's shown would change, so a chip the reader
+      // Only redrawn when what's shown would change, so a chip the reader
       // is about to tap isn't replaced under their finger by a refresh.
-      const signature = chips
-        .map((c) => `${c.label}|${c.choice?.imageUrl ?? ""}`)
-        .join("|");
-      if (!activeFiltersEl || signature === renderedChips) return;
+      const signature = chipsSignature(chips);
+      if (signature === renderedChips) return;
       renderedChips = signature;
-      activeFiltersEl.replaceChildren();
-      activeFiltersEl.hidden = chips.length === 0;
-      for (const chip of chips) {
-        const button = el("button", "filter-chip");
-        button.setAttribute("type", "button");
-        button.setAttribute("aria-label", `Remove filter: ${chip.label}`);
-        const image = chip.choice
-          ? pickImageNode(chip.choice, avatarSrc)
-          : null;
-        if (image) button.appendChild(image);
-        button.appendChild(el("span", "filter-chip-label", chip.label));
-        const x = el("span", "filter-chip-x", "×");
-        x.setAttribute("aria-hidden", "true");
-        button.appendChild(x);
-        button.addEventListener("click", chip.clear);
-        activeFiltersEl.appendChild(button);
-      }
+      shownChips = chips;
+      drawNow();
     }
 
     function openFilterSheet() {
@@ -9620,9 +9521,7 @@
     registerWebMCPTools(
       {
         getDashboard: () => feed.read(),
-        onSessionExpired() {
-          window.location.href = "/login.html";
-        },
+        onSessionExpired: goToSignIn,
       },
       document.modelContext,
     );
@@ -9846,13 +9745,7 @@
     <div class="filter-bar-top">
       <TitleSearch />
     </div>
-    <div
-      class="active-filters"
-      id="active-filters"
-      role="group"
-      aria-label="Active filters"
-      hidden
-    ></div>
+    <ActiveFilters chips={shownChips} />
     <div class="filter-controls" id="filter-controls">
       {@render pillGroups(true)}
       {#if pullsView}

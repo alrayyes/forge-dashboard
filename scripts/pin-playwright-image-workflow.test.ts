@@ -177,7 +177,7 @@ const cleanEnv = (): Record<string, string | undefined> =>
   );
 
 type Repo = Record<string, string>;
-const lines = (image: string, count = 5) =>
+const lines = (image: string, count = 6) =>
   Array.from({ length: count }, () => line(image));
 const defaults = (): Repo => ({
   'package.json': JSON.stringify({
@@ -185,6 +185,7 @@ const defaults = (): Repo => ({
   }),
   '.github/workflows/ci.yml': ciWith(lines(OLD)),
   '.github/workflows/release.yml': ciWith([line(OLD)]),
+  '.github/workflows/lighthouse.yml': ciWith([line(OLD)]),
 });
 
 function runRewrite(
@@ -233,6 +234,7 @@ function runRewrite(
     output: readFileSync(output, 'utf8'),
     ci: read('.github/workflows/ci.yml'),
     release: read('.github/workflows/release.yml'),
+    lighthouse: read('.github/workflows/lighthouse.yml'),
     changed: git('diff', '--name-only').stdout.trim(),
   };
 }
@@ -241,9 +243,9 @@ describe('the rewrite step', () => {
   // The expected counts are written out in the workflow, so a new browser job
   // has to move them. Running the step on the real files catches that here
   // rather than on the next Dependabot bump.
-  test('accepts the real ci.yml and release.yml', () => {
+  test('accepts the real ci.yml, release.yml and lighthouse.yml', () => {
     const files = defaults();
-    for (const file of ['ci.yml', 'release.yml']) {
+    for (const file of ['ci.yml', 'release.yml', 'lighthouse.yml']) {
       files[`.github/workflows/${file}`] = readFileSync(
         path.join(path.dirname(workflowPath), file),
         'utf8',
@@ -254,11 +256,12 @@ describe('the rewrite step', () => {
     expect(r.status).toBe(0);
   });
 
-  test('moves all six image lines and reports the version', () => {
+  test('moves all eight image lines and reports the version', () => {
     const r = runRewrite(defaults());
     expect(r.status).toBe(0);
     expect(r.ci).toBe(ciWith(lines(NEW)));
     expect(r.release).toBe(ciWith([line(NEW)]));
+    expect(r.lighthouse).toBe(ciWith([line(NEW)]));
     expect(r.output).toContain('version=1.65.1');
   });
 
@@ -266,7 +269,7 @@ describe('the rewrite step', () => {
     const files = defaults();
     files['.github/workflows/ci.yml'] = ciWith([
       line(OLD, ' # keep me'),
-      ...lines(OLD, 4),
+      ...lines(OLD, 5),
     ]);
     const r = runRewrite(files);
     expect(r.status).toBe(0);
@@ -277,6 +280,7 @@ describe('the rewrite step', () => {
     const files = defaults();
     files['.github/workflows/ci.yml'] = ciWith(lines(NEW));
     files['.github/workflows/release.yml'] = ciWith([line(NEW)]);
+    files['.github/workflows/lighthouse.yml'] = ciWith([line(NEW)]);
     const r = runRewrite(files);
     expect(r.status).toBe(0);
     expect(r.changed).toBe('');
@@ -285,7 +289,7 @@ describe('the rewrite step', () => {
 
   test('fails on an extra image line', () => {
     const files = defaults();
-    files['.github/workflows/ci.yml'] = ciWith(lines(OLD, 6));
+    files['.github/workflows/ci.yml'] = ciWith(lines(OLD, 7));
     const r = runRewrite(files);
     expect(r.status).not.toBe(0);
     expect(r.changed).toBe('');
@@ -297,10 +301,18 @@ describe('the rewrite step', () => {
     expect(runRewrite(files).status).not.toBe(0);
   });
 
+  test('fails when the scheduled workflow has lost its image line', () => {
+    const files = defaults();
+    files['.github/workflows/lighthouse.yml'] = ciWith([]);
+    const r = runRewrite(files);
+    expect(r.status).not.toBe(0);
+    expect(r.changed).toBe('');
+  });
+
   test('fails on an image line the sed would skip', () => {
     const files = defaults();
     files['.github/workflows/ci.yml'] = ciWith([
-      ...lines(OLD, 4),
+      ...lines(OLD, 5),
       `      image: "${OLD}"\n`,
     ]);
     const r = runRewrite(files);
@@ -314,7 +326,7 @@ describe('the rewrite step', () => {
     const r = runRewrite(files);
     expect(r.status).toBe(0);
     expect(r.changed).toBe(
-      '.github/workflows/ci.yml\n.github/workflows/release.yml',
+      '.github/workflows/ci.yml\n.github/workflows/lighthouse.yml\n.github/workflows/release.yml',
     );
   });
 

@@ -211,7 +211,9 @@ test('Updating 2 of 2 keeps the idle width and full-contrast text', async ({
   await expect(button).toBeVisible();
   const idle = (await button.boundingBox())!;
   await button.click();
-  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Update \d+ pull requests?$/ })
+    .click();
   await expect(button).toHaveText(/Updating 0 of 2/);
   const busy = (await button.boundingBox())!;
   expect(Math.abs(busy.width - idle.width)).toBeLessThan(1);

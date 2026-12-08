@@ -85,6 +85,9 @@ type board struct {
 	comparedRules []pendingFact
 	// comparedVisibilities is the visibility compared last for each repository.
 	comparedVisibilities []pendingFact
+	// statedVisibility is the visibility a delivery stated for each repository,
+	// until a full read begun after it answers.
+	statedVisibility map[repoKey]statedAs
 	// comparedPullRequestLabels is the label set compared last for each pull
 	// request, and comparedIssueLabels the same for each issue, so neither bounds
 	// the other.
@@ -98,6 +101,9 @@ type board struct {
 	// and comparedIssueTitles the same for each issue, so neither bounds the
 	// other.
 	comparedPullRequestTitles, comparedIssueTitles []pendingFact
+	// shownTitles is the title a proven delivery put on each subject's row, so
+	// that a read begun before it can't take it back.
+	shownTitles map[titleSubject]pendingFact
 	// rechecking is the pull requests a trusted fact made doubtful, keyed by
 	// pullRequestKey, until a later read replaces them. A check, a push to a
 	// pull request's head branch and a review that states a verdict set it,
@@ -123,6 +129,9 @@ func newBoard() board {
 		settled:      make(map[string]settledRemoval),
 		settleWindow: defaultSettleWindow,
 		rechecking:   make(map[string]recheck),
+		shownTitles:  make(map[titleSubject]pendingFact),
+
+		statedVisibility: make(map[repoKey]statedAs),
 	}
 }
 
@@ -140,6 +149,8 @@ func (b board) clone() board {
 	b.failStreak = maps.Clone(b.failStreak)
 	b.settled = maps.Clone(b.settled)
 	b.rechecking = maps.Clone(b.rechecking)
+	b.shownTitles = maps.Clone(b.shownTitles)
+	b.statedVisibility = maps.Clone(b.statedVisibility)
 
 	return b
 }
@@ -372,6 +383,7 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	next.dropHeld(at, func(heldFact) bool { return false })
 	next.compareFacts(at, func(pendingFact) (factAnswer, bool) { return factAnswer{}, false })
 	next.settleRechecking(at)
+	maps.DeleteFunc(next.shownTitles, func(_ titleSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff
@@ -483,6 +495,7 @@ func (b *board) applyFull(c fullRead, at time.Time) effects {
 	// Only now are the rows a newer poll or scoped read kept back on the board,
 	// so only now can what no open pull request reaches be forgotten.
 	b.stacks = b.stacks.Annotate(b.snap.PullRequests)
+	b.keepStatedVisibilities(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeldAfterFull(c, at)
 	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) {
@@ -523,6 +536,7 @@ func (b *board) applyLate(c lateRead, at time.Time) effects {
 	b.stacks = b.stacks.Annotate(snap.PullRequests)
 	sortByRecency(snap.PullRequests, snap.Issues)
 	b.snap = snap
+	b.keepStatedVisibilities(c.seq, readForges)
 	b.noteFullRead(c.seq, readForges, unread)
 	b.dropHeld(at, func(h heldFact) bool { return h.fact.Forge == forge && c.read.droppedBy(h, c.seq) })
 	compared := b.compareFacts(at, func(p pendingFact) (factAnswer, bool) { return c.read.answerOf(p, c.seq) })
@@ -866,7 +880,8 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 	return effects{wrote: true}
 }
 
-// withoutHeld drops from prs and issues, which it edits, every pull request and
+// withoutHeld puts the shown titles on prs and issues (keepShownTitles), then
+// drops from prs and issues, which it edits, every pull request and
 // issue still held off, and forgets the holds whose window has passed or that a read no longer
 // lists. seq numbers that read: one begun before the removal may have listed the
 // repository before the pull request was there, so it forgets nothing (#5266).
@@ -878,6 +893,7 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 // begun before it was taken before the merge, so the hold still applies to it,
 // and is kept past the window while such a read is left behind (#5067).
 func (b *board) withoutHeld(prs []PullRequest, issues []Issue, seq uint64, covered func(Forge, string, bool) bool, behind, open map[Forge]uint64, at time.Time) ([]PullRequest, []Issue) {
+	b.keepShownTitles(prs, issues, seq, at)
 	if len(b.settled) == 0 {
 		return prs, issues
 	}

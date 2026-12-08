@@ -379,3 +379,51 @@ for (const width of [390, 1280]) {
     expect(rows()).toHaveLength(1);
   });
 }
+
+// The letter badge is decoration; a phone gives its room to the name (#6212).
+for (const [width, shown] of [
+  [390, false],
+  [768, true],
+  [1280, true],
+] as const) {
+  test(`${width}px: the letter badge is ${shown ? 'drawn' : 'hidden'}`, async () => {
+    await open(width, [repo('a')]);
+    const logo = document.querySelector(
+      '#repositories-rows span.repo-logo',
+    ) as HTMLElement;
+    await expect.poll(() => logo.getClientRects().length > 0).toBe(shown);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    expect(await clean()).toEqual([]);
+  });
+}
+
+// A phone has no column headers to say what the icons are, so each says it
+// underneath; a desktop has the headers (#6211).
+for (const width of [390, 768, 1280]) {
+  test(`${width}px: the controls ${width <= 760 ? 'carry' : 'leave out'} their labels`, async () => {
+    await open(width, [repo('a')]);
+    for (const [word, control] of [
+      ['Auto-update', toggle('Auto-update', 'a')],
+      ['Rebase bots', toggle('Rebase bots', 'a')],
+      ['Ignore', ignoreMenu('a')],
+    ] as const) {
+      const label = [
+        ...document.querySelectorAll<HTMLElement>(
+          '#repositories-rows .control-label',
+        ),
+      ].find((l) => l.textContent?.trim() === word) as HTMLElement;
+      expect(label).toBeDefined();
+      if (width > 760) {
+        expect(label.getClientRects()).toHaveLength(0);
+        continue;
+      }
+      const above = control.element().getBoundingClientRect();
+      const under = label.getBoundingClientRect();
+      expect(under.top).toBeGreaterThanOrEqual(above.bottom - 0.5);
+      const middle = (r: DOMRect) => r.left + r.width / 2;
+      expect(Math.abs(middle(under) - middle(above))).toBeLessThanOrEqual(1);
+    }
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    expect(await clean()).toEqual([]);
+  });
+}

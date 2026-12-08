@@ -26,6 +26,8 @@ export type PullRequestFold = {
   // Every job is in exactly one count, cancelled and held ones included, so
   // the counts add up to the jobs the dialog lists (#4064).
   counts: BranchCounts & { notStarted: number };
+  // foldBranch's: a job that can still start is queued.
+  reportsQueued?: boolean;
 };
 
 // Returns null where there is nothing to fold: no jobs. A row given null keeps
@@ -58,22 +60,22 @@ export function foldPullRequest(
   runs: readonly RunFacts[] = [],
 ): PullRequestFold | null {
   const { live, blocked } = splitBlocked(checks, runs);
-  const { status, counts: tally } = foldBranch(live);
+  const { status, counts: tally, reportsQueued } = foldBranch(live);
   const counts = { ...tally, notStarted: blocked };
   const held = checks.some((c) => checkState(c) === 'awaiting_approval');
 
   if (runAwaitingApproval === 'waiting' && held) {
-    return { ci: 'failure', awaiting: true, counts };
+    return { ci: 'failure', awaiting: true, counts, reportsQueued };
   }
 
   switch (status) {
     case 'failed':
-      return { ci: 'failure', awaiting: false, counts };
+      return { ci: 'failure', awaiting: false, counts, reportsQueued };
     case 'running':
     case 'awaiting_approval':
     case 'unknown':
       // A pull request has no status of its own for it: it reads pending.
-      return { ci: 'pending', awaiting: false, counts };
+      return { ci: 'pending', awaiting: false, counts, reportsQueued };
     case 'passed':
       return { ci: 'success', awaiting: false, counts };
     case 'cancelled':

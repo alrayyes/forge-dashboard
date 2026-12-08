@@ -194,6 +194,11 @@ type Client struct {
 	// otherwise — a PAT Client's own restClient already is a user.
 	commentRestClient *ghsdk.Client
 
+	// commandBearer and commandRestClient, when set, are the linked GitHub
+	// user, who posts "@dependabot" commands when no personal token does.
+	commandBearer     func() (string, error)
+	commandRestClient *ghsdk.Client
+
 	// permanentError, when non-empty, makes every Fetch report this forge
 	// as unreachable with this exact reason (#620) — used by
 	// NewUnreachableClient for a credential that failed to construct at
@@ -432,8 +437,8 @@ func NewUnreachableClient(reason string) *Client {
 }
 
 // dependabotAppBlockedReason is shown on the Dependabot buttons when the
-// credential is a GitHub App with no personal token to send commands as.
-const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Save a personal access token in Settings to send them as you."
+// credential is a GitHub App with no user to send commands as.
+const dependabotAppBlockedReason = "Dependabot ignores commands from GitHub Apps. Connect your GitHub account or save a personal access token in Settings to send them as you."
 
 // SetCommentToken makes every comment (CommentPullRequest and CommentIssue) post with token (a user's
 // personal access token) instead of this Client's own credential, so
@@ -450,15 +455,46 @@ func (c *Client) SetCommentToken(token string) {
 	c.commentRestClient = restClient
 }
 
+// SetCommandBearer makes "@dependabot" comments post as the linked GitHub
+// user, whose current token bearer yields. A comment token wins over it, and
+// every other comment still uses this Client's own credential.
+func (c *Client) SetCommandBearer(bearer func() (string, error)) {
+	restClient := ghsdk.NewClient(&http.Client{Timeout: 30 * time.Second, Transport: bearerTransport{base: http.DefaultTransport, bearer: bearer}})
+	if u, err := url.Parse(c.baseURL + "/"); err == nil {
+		restClient.BaseURL = u
+	}
+	c.commandBearer, c.commandRestClient = bearer, restClient
+}
+
 // DependabotCommandsBlockedReason implements
 // dashboard.DependabotCommandBlocker: an App-authenticated Client with no
-// comment token can't make Dependabot listen.
+// comment token and no usable linked user can't make Dependabot listen. Asking
+// for the user's token renews an expired one, so a link that can no longer be
+// renewed counts as none.
 func (c *Client) DependabotCommandsBlockedReason() string {
-	if c.appAuthenticated && c.commentRestClient == nil {
-		return dependabotAppBlockedReason
+	if !c.appAuthenticated || c.commentRestClient != nil {
+		return ""
+	}
+	if c.commandBearer != nil {
+		if _, err := c.commandBearer(); err == nil {
+			return ""
+		}
 	}
 
-	return ""
+	return dependabotAppBlockedReason
+}
+
+// commentClient is who posts body, and whether that is a user's credential
+// rather than this Client's own.
+func (c *Client) commentClient(body string) (*ghsdk.Client, bool) {
+	switch {
+	case c.commentRestClient != nil:
+		return c.commentRestClient, true
+	case c.commandRestClient != nil && strings.HasPrefix(body, "@dependabot "):
+		return c.commandRestClient, true
+	default:
+		return c.restClient, false
+	}
 }
 
 // recordRequest builds and persists this call's own request_log entry
@@ -664,9 +700,10 @@ func (c *Client) findOwnHook(ctx context.Context, owner, name, wantPath string) 
 // built from (#5249): the main branch's commit, how far behind a pull request
 // is, the latest release, the repository itself, Dependabot alerts and branch
 // rules. workflow_run is there for a run held for approval, which has no check
-// run to report it.
+// run to report it. milestone reports a rename, a new due date or a close,
+// which no issue delivery does.
 var githubWebhookEvents = []string{
-	"pull_request", "issues", "issue_comment",
+	"pull_request", "issues", "issue_comment", "milestone",
 	"pull_request_review", "pull_request_review_comment",
 	"pull_request_review_thread",
 	"status", "check_run",
@@ -1071,6 +1108,12 @@ func (c *Client) ReadPullRequestState(ctx context.Context, owner, name string, n
 		Closed: pr.GetState() == "closed",
 		Draft:  pr.GetDraft(),
 	}
+	if st.Merged {
+		st.MergedBy = pr.GetMergedBy().GetLogin()
+		if pr.MergedAt != nil {
+			st.MergedAt = new(pr.GetMergedAt().Time)
+		}
+	}
 	switch pr.GetMergeableState() {
 	case "dirty":
 		st.Conflicting = true
@@ -1453,21 +1496,18 @@ func (c *Client) CommentPullRequest(ctx context.Context, owner, name string, num
 }
 
 // postComment posts body as a comment on issue or pull request number: both
-// share GitHub's one comments endpoint. With a personal token saved beside an
-// App, the comment goes out as that person.
+// share GitHub's one comments endpoint. Beside an App, commentClient decides
+// whether the comment goes out as a person.
 func (c *Client) postComment(ctx context.Context, owner, name string, number int, body string) error {
 	path := fmt.Sprintf("/repos/%s/%s/issues/%d/comments", owner, name, number)
 	slog.Debug("github request", "method", http.MethodPost, "url", path)
-	rest := c.restClient
-	if c.commentRestClient != nil {
-		rest = c.commentRestClient
-	}
+	rest, asUser := c.commentClient(body)
 	_, resp, err := rest.Issues.CreateComment(ctx, owner, name, number, &ghsdk.IssueComment{Body: &body})
 	if err != nil {
 		return asClientError(c.restError(ctx, http.MethodPost, path, resp, err))
 	}
-	if c.commentRestClient != nil {
-		// The personal token has its own budget; recording it as the App's
+	if asUser {
+		// A user's token has its own budget; recording it as the App's
 		// would make forge-health report the wrong number.
 		c.recordRequest(ctx, http.MethodPost, path, resp.StatusCode, requestlog.OutcomeSuccess, nil)
 	} else {
@@ -1563,6 +1603,8 @@ type apiError struct {
 	fault dashboard.Fault
 	// unreadable marks a success reply that could not be read.
 	unreadable bool
+	// askedToWait marks a 5xx that carried Retry-After.
+	askedToWait bool
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -1661,13 +1703,26 @@ func graphqlErrorKind(extensionType string) dashboard.ForgeErrorKind {
 	}
 }
 
+// rateLimitHeaders is the part of a refused response's headers that can say it
+// was rate limited. Retry-After is also valid on a server error (RFC 9110
+// 10.2.3), where it says nothing about this account's budget (#6352).
+func rateLimitHeaders(resp *http.Response) http.Header {
+	if resp.StatusCode < http.StatusInternalServerError {
+		return resp.Header
+	}
+	h := resp.Header.Clone()
+	h.Del("Retry-After")
+
+	return h
+}
+
 // apiErrorDetail turns a failed response into the reason a person reading
 // the dashboard's forge-health error actually needs — and the rate-limit
 // budget the response reported, if any.
 func apiErrorDetail(resp *http.Response) (string, *dashboard.RateLimit) {
 	rl := rateLimitFromHeaders(resp.Header)
 
-	if msg, ok := rateLimitShortMessage(resp.Header, ""); ok {
+	if msg, ok := rateLimitShortMessage(rateLimitHeaders(resp), ""); ok {
 		return msg, rl
 	}
 
@@ -2896,13 +2951,15 @@ func (e graphqlErrorEntry) throttled(header http.Header) bool {
 func (c *Client) graphqlStatusError(ctx context.Context, resp *http.Response) error {
 	msg, rl := apiErrorDetail(resp)
 	kind := dashboard.ForgeErrorRateLimited
-	if _, ok := rateLimitShortMessage(resp.Header, msg); !ok {
+	if _, ok := rateLimitShortMessage(rateLimitHeaders(resp), msg); !ok {
 		kind = forgeErrorKindFromStatus(resp.StatusCode)
 	}
 	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, string(kind), rl)
 	status, requestID := forgeFailure(resp)
 
-	return &apiError{msg: "github: POST /graphql: " + msg, rateLimit: rl, kind: kind, status: status, requestID: requestID}
+	askedToWait := status != 0 && resp.Header.Get("Retry-After") != ""
+
+	return &apiError{msg: "github: POST /graphql: " + msg, rateLimit: rl, kind: kind, status: status, requestID: requestID, askedToWait: askedToWait}
 }
 
 // graphqlQueryError records and returns the failure for a GraphQL call whose
@@ -3456,7 +3513,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// mid-poll needs an updatedAt at or after the *next* poll's own
 	// since, or it's silently missed forever — using the end time
 	// instead would leave exactly that gap.
-	pollStartedAt := time.Now().UTC()
+	pollStartedAt, readsBefore := time.Now().UTC(), c.issueState.readsSoFar()
 
 	// With a webhook path the refresh probes first (one cheap query), so it
 	// has each repo's stamp from before the fetch and can skip the unchanged.
@@ -3505,8 +3562,8 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// could not be read in full must look unread, so the next poll fetches it
 	// again instead of skipping it as unchanged.
 	fetched, incompletePulls := c.completePullRequests(ctx, fetched, issuesByRepo)
-	c.issueState.commit(pollStartedAt, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
-	c.recordStamps(plan, keysOf(issuesByRepo))
+	overlapped := c.issueState.commit(pollStartedAt, readsBefore, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
+	c.recordStamps(plan, keysOf(issuesByRepo), overlapped)
 
 	result := dashboard.Result{Health: dashboard.ForgeHealth{
 		Forge:            dashboard.ForgeGitHub,
@@ -4487,6 +4544,7 @@ var errCursorStuck = errors.New("github: graphql: issues did not advance")
 // counterpart to Fetch's account-wide GraphQL query, for a webhook
 // delivery that already knows exactly which repo changed.
 func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	startedAt := time.Now().UTC()
 	var resp repoQueryResponse
 	if err := c.graphqlDo(ctx, repoQuery, map[string]any{"owner": owner, "name": name}, &resp); err != nil {
 		return nil, nil, err
@@ -4525,6 +4583,11 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 			return nil, nil, fmt.Errorf("%w: %s past cursor %q", errCursorStuck, fullName, page.EndCursor)
 		}
 		page = next.Repository.Issues.PageInfo
+	}
+	if c.issueState.refreshed(startedAt, fullName, issues) {
+		// The board drops a read a later poll overtook, so the next poll has
+		// to fetch this repository although the probe saw nothing move.
+		c.stamps.forget(fullName)
 	}
 
 	return prs, issues, nil

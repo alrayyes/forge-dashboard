@@ -72,7 +72,20 @@ const BRANCHES = [
   ),
 ];
 
-async function open(page: Page) {
+// A failed check beside one still going, with a finish time an earlier read
+// carried: the row must not show it (#6143).
+const UNFINISHED = (['running', 'waiting'] as const).map((kind) => ({
+  ...row(
+    `acme/${kind}`,
+    'failed',
+    { passed: 1, running: 0, waiting: 0, failed: 1, [kind]: 1 },
+    ['lint'],
+  ),
+  finishedAt: new Date(Date.now() - 60_000).toISOString(),
+  durationSeconds: 152,
+}));
+
+async function open(page: Page, branches: object[] = BRANCHES) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/main-branches', (route) =>
     route.fulfill({
@@ -82,22 +95,22 @@ async function open(page: Page) {
         mainBranchesBody({
           generatedAt: new Date().toISOString(),
           counts: {
-            failed: 2,
+            failed: branches.length,
             passed: 0,
             running: 0,
             cancelled: 0,
             awaitingApproval: 0,
             none: 0,
-            total: BRANCHES.length,
+            total: branches.length,
           },
-          branches: BRANCHES,
+          branches,
         }),
       ),
     }),
   );
   await page.goto('/');
   await expect(page.locator('[data-testid="main-branch-row"]')).toHaveCount(
-    BRANCHES.length,
+    branches.length,
   );
 }
 
@@ -118,6 +131,36 @@ test.describe('Main branches rows fold the snapshot runs', () => {
       'Failed',
     );
     await expect(rowOf(page, 'acme/plain')).toContainText('lint');
+  });
+
+  test('a failed row with checks still going is not called finished', async ({
+    page,
+  }) => {
+    await open(page, UNFINISHED);
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const width of [390, 820, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const repo of ['acme/running', 'acme/waiting']) {
+          const line = rowOf(page, repo).locator('.mb-when');
+          await expect(line).toContainText('Running, commit made');
+          await expect(line).toContainText('Committed');
+          await expect(rowOf(page, repo)).not.toContainText(/finished/i);
+        }
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(overflow, `${colorScheme} ${width}px`).toBeLessThanOrEqual(0);
+
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations, `${colorScheme} ${width}px`).toEqual([]);
+      }
+    }
   });
 
   test('the page has no axe violations', async ({ page }) => {
