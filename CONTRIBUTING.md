@@ -464,6 +464,7 @@ needs only one component still moves down.
 | Auto-merge and updating a branch              | `pull-request-auto-merge.spec.ts`, `pull-request-update-branch.spec.ts`        |
 | Queueing an action for a rate-limit reset     | `queued-for-reset.spec.ts`                                                     |
 | Moving between pages                          | `nav.spec.ts`, `stale-dashboard-instance.spec.ts`                              |
+| Back closing a dialog, and still leaving      | `back-closes-dialog.spec.ts`                                                   |
 | Filters kept across pages and reloads         | `filter-persistence.spec.ts`                                                   |
 | A saved setting changing what you see         | `timezone.spec.ts`, `settings.spec.ts`                                         |
 | The server's content policy and public pages  | `csp-img-src.spec.ts`, `legal.spec.ts`                                         |

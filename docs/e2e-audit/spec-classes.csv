@@ -22,6 +22,7 @@ auto-merge-filter.spec.ts,9.815,9,4,C,,5.5
 auto-merge-focus.spec.ts,7.39,3,3,A,,0.0
 avatar-placeholder-edge.spec.ts,16.255,7,2,C,web/src/lib/avatar.test.ts,11.6
 awaiting-approval.spec.ts,3.923,5,3,A,,1.6
+back-closes-dialog.spec.ts,,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,0.0
 behind-chip.spec.ts,9.718,9,3,C,,6.5
 behind-fix-button.spec.ts,6.387,6,2,C,,4.3
 board-title-width.spec.ts,1.488,4,4,A,,0.0
