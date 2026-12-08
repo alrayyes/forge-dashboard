@@ -16,7 +16,8 @@ Avatars, repository logos and images in descriptions all come through this
 server, so your browser refuses to load an image from anywhere else.
 
 A Forgejo avatar is taken from your saved instance, or from `gravatar.com`,
-`secure.gravatar.com`, `seccdn.libravatar.org` or `cdn.libravatar.org`. One on
+`secure.gravatar.com`, `seccdn.libravatar.org` or `cdn.libravatar.org`, whether
+the forge links there or its own avatar link redirects there over HTTPS. One on
 any other host is refused, and the author shows an initial. Settings says so
 inside
 the Forgejo card: an amber note, "Avatars from another host were skipped:

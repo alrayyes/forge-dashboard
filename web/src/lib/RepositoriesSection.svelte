@@ -1470,7 +1470,7 @@
     }
     /* The logo and the badge's dot are decoration; on a phone the room goes
        to the name, which keeps at least 12 characters. */
-    .repo-table .repo-logo,
+    .repo-table .name-cell > :global(.repo-logo),
     .repo-table .forge-badge .dot {
       display: none;
     }

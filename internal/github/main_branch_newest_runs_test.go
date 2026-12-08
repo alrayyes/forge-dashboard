@@ -127,6 +127,31 @@ func TestFetchMainBranch_AFailureOfAnotherWorkflowStands(t *testing.T) {
 	assert.Equal(t, []string{"ship"}, row.FailingJobs)
 }
 
+// Two workflow files can carry one name. The failed one's run is not replaced by
+// the other's newer pass, so its checks are read and the row stays failed.
+func TestFetchMainBranch_AWorkflowOfTheSameNameReplacesNothing(t *testing.T) {
+	t.Parallel()
+
+	failed := workflowRun(1, 1, 5, "ci")
+	failed["workflow"] = map[string]any{"databaseId": 100, "name": "ci"}
+	passed := workflowRun(2, 1, 6, "ci")
+	passed["workflow"] = map[string]any{"databaseId": 200, "name": "ci"}
+	rollup := rollupOf("SUCCESS", map[string]int{"SUCCESS": 1},
+		runCheck(21, "lint", "COMPLETED", "SUCCESS", "2026-10-30T11:42:00Z", "2026-10-30T11:43:00Z", runsURL+"2/job/21", suiteOf("COMPLETED", "SUCCESS", passed)),
+	)
+	suites := []map[string]any{
+		suiteNode("S1", "COMPLETED", "FAILURE", failed),
+		suiteNode("S2", "COMPLETED", "SUCCESS", passed),
+	}
+	later := map[string][]map[string]any{"S1": {
+		runCheck(11, "reports", "COMPLETED", "FAILURE", "2026-10-26T08:00:00Z", "2026-10-26T08:02:00Z", runsURL+"1/job/11", suiteOf("COMPLETED", "FAILURE", failed)),
+	}}
+
+	row := fetchNewest(t, rollup, suites, later)
+
+	assert.Equal(t, dashboard.MainBranchFailed, row.Status)
+}
+
 // A rerun of the same run: attempt 2 replaces attempt 1.
 func TestFetchMainBranch_ALaterAttemptOfTheSameRunStillReplacesTheEarlier(t *testing.T) {
 	t.Parallel()

@@ -32,7 +32,7 @@ const checkRunFields = `
                           runAttempt
                           runNumber
                           event
-                          workflow { name }
+                          workflow { databaseId name }
                         }
                       }`
 
@@ -52,7 +52,7 @@ const commitChecks = `
                     runAttempt
                     runNumber
                     event
-                    workflow { name }
+                    workflow { databaseId name }
                   }
                 }
               }
