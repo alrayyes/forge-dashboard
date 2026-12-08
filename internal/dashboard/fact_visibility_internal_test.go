@@ -131,6 +131,8 @@ func TestApply_AShownVisibilityThatMovesNoRowWritesNothing(t *testing.T) {
 		// A privatization that says no more states private.
 		"private over internal": {shownBoard(VisibilityInternal), seen(VisibilityPrivate, thenUnix)},
 		"nothing stated":        {shownBoard(VisibilityPublic), seen("", thenUnix)},
+		// Internal is the wider audience, which no comparison proves.
+		"internal over private": {shownBoard(VisibilityPrivate), seen(VisibilityInternal, thenUnix)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, eff := apply(tc.board, factArrived{fact: tc.fact, seq: 8, trusted: true}, applyNow)

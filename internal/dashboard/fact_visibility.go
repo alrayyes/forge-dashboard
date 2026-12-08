@@ -22,15 +22,15 @@ type statedAs struct {
 	seq        uint64
 }
 
-// showVisibility writes v on the repository's row and says whether that changed
-// it. A privatization that says no more states private, so an internal row
-// stays internal.
+// showVisibility writes v, private or internal, on a public repository's row and
+// says whether that changed it. A row already in that class stays as it is: no
+// comparison tells the two apart, and internal is the wider audience.
 func (b *board) showVisibility(key repoKey, v Visibility) bool {
 	i := slices.IndexFunc(b.snap.Repos, func(r Repo) bool { return r.Forge == key.forge && r.FullName == key.repo })
 	if i < 0 {
 		return false
 	}
-	if was := b.snap.Repos[i].Visibility; was == v || was == VisibilityInternal && v == VisibilityPrivate {
+	if was := b.snap.Repos[i].Visibility; was == v || seenAs(was) == VisibilityPrivate {
 		return false
 	}
 	b.snap.Repos = slices.Clone(b.snap.Repos)
