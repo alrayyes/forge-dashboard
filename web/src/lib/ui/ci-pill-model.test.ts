@@ -85,8 +85,28 @@ describe('ciPillModel', () => {
 
     expect(m.fill).toBe(1);
     expect(m.count).toBe('');
-    expect(m.detail).toBe('44 checks passed');
+    expect(m.detail).toBe('40 checks passed, 4 skipped');
+    expect(m.tip?.summary).toBe('40 checks passed');
     expect(m.classes).toBe('ci-pill success filled');
+  });
+
+  test('a finished failure does not count skipped checks as run', () => {
+    const m = running(
+      { passed: 40, skipped: 4, failed: 4 },
+      { cls: 'failure', word: 'Failed' },
+    );
+
+    expect(m.detail).toBe('4 of 40 checks failed, 4 skipped');
+    expect(m.tip?.summary).toBe('4 of 40 checks failed');
+  });
+
+  test('a cancelled run does not count skipped checks as passed', () => {
+    const m = running(
+      { passed: 4, skipped: 3, cancelled: 9 },
+      { cls: 'cancelled', word: 'Cancelled' },
+    );
+
+    expect(m.detail).toBe('1 passed, 3 skipped, 9 cancelled');
   });
 
   test('a single check is said in the singular', () => {

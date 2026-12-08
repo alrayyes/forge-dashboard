@@ -1478,6 +1478,11 @@ facts in words, "Running. 12 of 44 checks done", and a screen reader still hears
 one button. The same pill is on the Bots page, the issue rows and Main branches.
 A tap anywhere on a pill that has checks opens the pipeline panel.
 
+A skipped check is never said to have passed or run. Four skipped among 44 read
+"40 checks passed, 4 skipped" on a pass and "4 of 40 checks failed, 4 skipped"
+on a finished failure. While a run goes, "12 of 44 checks done" counts them: a
+skipped check is done.
+
 Where branch protection also holds the merge, the row's status line says
 "Blocked, the only run was cancelled" beside the Cancelled pill, because the
 merge really is blocked and the line says how to clear it. Dependabot's
