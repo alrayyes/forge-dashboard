@@ -10,8 +10,8 @@ import { test } from './server-fixture';
 // what holds it. Where the repo requires up-to-date branches the forge waits
 // for someone to update the branch, so the toggle's description says so and
 // Update branch is offered in the pop-up. Where it doesn't, being behind is
-// noise and the real hold (here a cancelled run) is named. The row has a chip
-// only where it waits on CI and the chip doubles as Update branch (#5886).
+// noise and the real hold (here a cancelled run) is named. A plain armed wait
+// draws no chip on the row (#5886).
 // The server sends the facts and the status code; the wording is checked in
 // web/src/lib/wait-chip.test.ts and the rule in the Go tests.
 
@@ -79,12 +79,16 @@ test.describe('an armed pull request that is behind (#3428)', () => {
     page,
   }) => {
     await open(page, armedBehind(fixture.pullRequests.notStrict));
-    const chip = row(page).locator('.wait-chip');
 
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Auto-merge on');
-    await expect(chip.locator('.wait-chip-tip')).toHaveText(
-      `Waiting for CI. ${cancelledMessage}`,
-    );
+    // Waiting on CI, so the row offers Update branch beside the toggle, and no
+    // chip (#6360).
+    await expect(row(page).locator('.wait-chip')).toHaveCount(0);
+    await expect(
+      row(page).getByRole('button', { name: 'Update branch', exact: true }),
+    ).toBeVisible();
+    await expect(
+      row(page).getByRole('button', { name: 'Auto-merge', pressed: true }),
+    ).toHaveAccessibleDescription(`Waiting for CI. ${cancelledMessage}`);
     await expect(row(page)).not.toContainText('Waiting for update');
     await expect(row(page)).not.toContainText('up to date');
   });

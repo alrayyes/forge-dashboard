@@ -8,7 +8,10 @@ The button stays focusable throughout. The details dialog's footer still builds
 its own.
 -->
 <script lang="ts" module>
-  export type UpdateBranchOffer =
+  export type UpdateBranchOffer = {
+    /** Outlined, in the secondary slot left of the toggle (#5886). */
+    secondary?: boolean;
+  } & (
     | { kind: "open"; press(button: HTMLButtonElement): void }
     | {
         kind: "locked";
@@ -18,7 +21,8 @@ its own.
         retry?: () => void;
       }
     /** Locked, for a reason the row already says. */
-    | { kind: "described"; describedBy: string };
+    | { kind: "described"; describedBy: string }
+  );
 </script>
 
 <script lang="ts">
@@ -26,6 +30,9 @@ its own.
 
   const reasonId = $props.id();
   const label = "Update branch";
+  const look = $derived(
+    offer.secondary ? "row-action row-action-secondary" : "row-action",
+  );
   // The offer last pressed. Each draw brings a new one.
   let pressed = $state.raw<UpdateBranchOffer | null>(null);
 
@@ -41,18 +48,18 @@ its own.
 <!-- prettier-ignore -->
 {#if offer.kind === "open"}<button
     type="button"
-    class="row-action row-action-update"
+    class={`${look} row-action-update`}
     aria-disabled={pressed === offer ? "true" : undefined}
     onclick={(event) => press(event.currentTarget)}
     >{pressed === offer ? "Queued…" : label}</button
   >{:else if offer.kind === "described"}<span class="row-action-locked"
-    ><button type="button" class="row-action" aria-describedby={offer.describedBy} aria-disabled="true"
+    ><button type="button" class={look} aria-describedby={offer.describedBy} aria-disabled="true"
       >{label}</button
     ></span
   >{:else}<span class="row-action-locked"
     ><button
       type="button"
-      class="row-action"
+      class={look}
       aria-describedby={reasonId}
       aria-disabled={offer.retry ? undefined : "true"}
       onclick={offer.retry}

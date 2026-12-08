@@ -224,7 +224,7 @@ for (const size of sizes) {
             ci: 'failure',
             mergeStatus: 'blocked',
             allowedActions: undefined,
-            // Armed, Update branch is the waiting chip's label (#4971).
+            // Armed, behind and waiting on CI (#6360).
             ...(armed && {
               ci: 'pending',
               mergeStatus: 'mergeable',
@@ -246,7 +246,7 @@ for (const size of sizes) {
           .locator('#pr-rows .row')
           .first()
           .getByRole('button', {
-            name: armed ? 'Auto-merge on, update branch' : 'Update branch',
+            name: 'Update branch',
           })
           .click();
         const toast = page.locator('#feedback-toasts .feedback-toast').first();

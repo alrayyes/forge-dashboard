@@ -169,7 +169,7 @@ test.describe('a failure line stays until dismissed (#918)', () => {
     await open(page, [armed]);
 
     await rowFor(page, 613)
-      .getByRole('button', { name: 'Auto-merge on, update branch' })
+      .getByRole('button', { name: 'Update branch', exact: true })
       .click();
     const line = rowFor(page, 613).locator('.row-feedback-line');
     await expect(line).toContainText('Resource not accessible by integration');
