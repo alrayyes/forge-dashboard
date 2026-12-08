@@ -828,6 +828,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   built on the two modules above. The page passes the action states and its
   functions, and calls `dropWithItsRow` so a row that leaves the list takes its
   armed step with it.
+  `web/src/lib/features/actions/auto-update.ts` is a pull request's automatic
+  branch update (`createAutoUpdate`): the checkbox in the dialog and the write
+  behind it, where the last click wins, and the accepted choice drawn over
+  reads that predate it. The page passes its lists and what redraws them.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

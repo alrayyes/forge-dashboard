@@ -1,5 +1,6 @@
+export { createAutoUpdate } from './auto-update.js';
 export { createConfirmStep } from './confirm-step.js';
-export { imposeChoice, postAutoUpdate, retryRefresh } from './requests.js';
+export { retryRefresh } from './requests.js';
 export {
   AUTO_MERGE_RETRYABLE,
   AUTO_MERGED_SEEN_KEY,
