@@ -438,6 +438,15 @@ One Go binary serves all of it. `web/` builds to static files that
   member's row in each item. The page buttons under a list are a component,
   `ListPager.svelte`: a button stays as the page changes, and focus moves only
   from one that goes disabled or leaves.
+- **What the page needs but keeps no state for** sits beside the feature that
+  uses it, so what is left in `Dashboard.svelte` reads or writes the page's own
+  state: the wire types, pull request keys and the lookup of one the board
+  leaves out in `lib/data/`; element and focus helpers in `lib/ui/dom.ts`; and
+  each feature's values, requests and DOM helpers under `lib/features/`
+  (`actions`, `details`, `filters`, `pipeline`, `queue`, `rows`), imported
+  through the feature's `index.ts`. The row's wait chip is still built by the
+  page: it reads the id prefix of the dialog, the actions in flight, and the live
+  CI jobs.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser. The GitHub App in effect is the one saved in the
@@ -945,7 +954,8 @@ can't fire a tracking pixel when the dialog opens.
   Gravatar or Libravatar (`gravatar.com`, `secure.gravatar.com`,
   `seccdn.libravatar.org`, `cdn.libravatar.org`), fetched through a separate
   HTTPS-only proxy with no token and no private addresses. The forge's proxy
-  hands that one a redirect to those hosts, for an avatar only. An avatar on any
+  hands that one a redirect to those hosts, for an avatar only.
+  `FEDERATED_AVATARS=off` takes that proxy out of both paths. An avatar on any
   other third-party host shows the initial instead.
 - The page holds none of these rules. `web/src/lib/image-source.ts` turns any
   absolute web address into a request and names the item; the server decides

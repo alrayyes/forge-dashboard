@@ -28,7 +28,7 @@ func TestListOpenPullRequests_AQueuedJobWithNoStatusYetStillCountsAsWaiting(t *t
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Skipped: 1, Running: 1, Waiting: 2}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Passed: 1, Skipped: 1, Running: 1, Waiting: 2, Queued: 2}, got.Checks)
 }
 
 // A job that has a status is counted from it, never twice.
@@ -47,7 +47,7 @@ func TestListOpenPullRequests_AQueuedJobWithAStatusIsNotCountedTwice(t *testing.
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Running: 1, Waiting: 1}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Running: 1, Waiting: 1, Queued: 1}, got.Checks)
 }
 
 // A push run and a pull request run of one commit run the same jobs, and the
@@ -72,7 +72,7 @@ func TestListOpenPullRequests_APushRunShadowedByAPullRequestRunIsNotCounted(t *t
 	got := f.pullRequest(t)
 
 	// Only the pull request run's unstatused job is added.
-	assert.Equal(t, dashboard.CheckCounts{Running: 1, Waiting: 2}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Running: 1, Waiting: 2, Queued: 1}, got.Checks)
 }
 
 // A job in a state this code has no name for, and with no status yet, is still
@@ -110,7 +110,7 @@ func TestListOpenPullRequests_FinishedStatusesOfARunningRunStillCountItsQueuedJo
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Passed: 2, Waiting: 2}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Passed: 2, Waiting: 2, Queued: 2}, got.Checks)
 	assert.Equal(t, dashboard.CIPending, got.CI)
 }
 
@@ -126,7 +126,7 @@ func TestListOpenPullRequests_ARowWithNoStatusesStillCountsTheQueuedJobsOfARunni
 
 	got := f.pullRequest(t)
 
-	assert.Equal(t, dashboard.CheckCounts{Waiting: 2}, got.Checks)
+	assert.Equal(t, dashboard.CheckCounts{Waiting: 2, Queued: 2}, got.Checks)
 	assert.Equal(t, dashboard.CIPending, got.CI)
 }
 

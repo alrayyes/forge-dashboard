@@ -39,10 +39,13 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
   let refreshes = 0;
   let probes = 0;
   let refusal: string | null = null;
+  const focused: string[] = [];
   const bulk = createBulkActions<Row>({
     buttons: () => ({
       has: (kind) => kinds.includes(kind),
-      draw: (kind, state) => {
+      draw: (kind, state, focusElsewhere) => {
+        // The real button does this when it hides under focus.
+        if (drawn[kind]?.show && !state.show) focusElsewhere();
         drawn[kind] = state;
       },
       summarise: (summary) => {
@@ -50,6 +53,9 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       },
     }),
     dialogs: () => ({
+      focusSummary: (kind) => {
+        focused.push(`${kind} summary: ${said.at(-1)}`);
+      },
       openRebaseAll: (_lines, yes) => {
         confirm.rebase = yes;
       },
@@ -75,8 +81,13 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       }),
     }),
     key: (item) => `${item.repo}#${item.number}`,
-    say: (_kind, line) => said.push(line),
-    focusElsewhere: () => {},
+    say: (_kind, line) => {
+      if (line) said.push(line);
+    },
+    quietly: (send) => send(),
+    focusElsewhere: () => {
+      focused.push('filters');
+    },
     redraw: () => {},
     rebase: {
       requested: () => false,
@@ -113,6 +124,7 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
     },
   });
   return {
+    focused,
     bulk,
     drawn,
     said,
@@ -171,6 +183,18 @@ describe('bulk actions', () => {
     expect(t.asked).toEqual(['update 2', 'update 3']);
     expect(t.refreshes()).toBe(1);
     expect(t.said).toEqual(['Update requested for 2.']);
+  });
+
+  test('a finished Update all leaves focus on its summary', async () => {
+    const t = setup(['update']);
+    t.bulk.setRows([row(1), row(2)]);
+    t.bulk.draw();
+    t.bulk.press('update');
+    t.confirm.update?.();
+    // By the time the run ends the server offers nothing more.
+    t.bulk.setRows([]);
+    await settle();
+    expect(t.focused).toEqual(['update summary: Update requested for 1.']);
   });
 
   test('a row asked for by hand during a run is not asked again', async () => {

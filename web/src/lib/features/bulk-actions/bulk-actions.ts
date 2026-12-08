@@ -70,6 +70,7 @@ type Buttons = {
 };
 
 type Dialogs<Row extends BulkRow> = {
+  focusSummary: (kind: BulkKind) => void;
   openRebaseAll: (
     plan: ReturnType<typeof rebaseAllPlan<Row>>,
     onconfirm: () => void,
@@ -99,6 +100,8 @@ export type BulkPage<Row extends BulkRow> = {
   key: (item: Row) => string;
   // The status line each action speaks through.
   say: (kind: BulkKind, line: string) => void;
+  // Sends a run's row without that row's own toast.
+  quietly: <T>(send: () => T) => T;
   // Takes focus off a button about to hide under it.
   focusElsewhere: () => void;
   // Redraws the board, keeping focus.
@@ -140,8 +143,12 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     rerun: createBulkRun(),
   };
 
-  function button(kind: BulkKind, state: BulkButtonState) {
-    page.buttons()?.draw(kind, state, page.focusElsewhere);
+  function button(
+    kind: BulkKind,
+    state: BulkButtonState,
+    focusElsewhere = page.focusElsewhere,
+  ) {
+    page.buttons()?.draw(kind, state, focusElsewhere);
   }
 
   // ---- Rebase all, on the Bots page (#2859) ----
@@ -203,10 +210,12 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     if (runs.rebase.active()) return;
     const { eligible } = rebasePlan();
     if (eligible.length === 0) return;
+    // The last run's line goes, so the same words are said again.
+    page.say('rebase', '');
     const run = await runBulk(runs.rebase, eligible, {
       key: ({ item }) => page.key(item),
       send: ({ item, bot }) => {
-        const asked = page.rebase.ask(item, bot);
+        const asked = page.quietly(() => page.rebase.ask(item, bot));
         // The row and its dialog say it is being asked for.
         page.redraw();
         return asked;
@@ -234,18 +243,25 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     });
   }
 
+  // Set once a run has its line, which is then where focus belongs (#6189).
+  let updateSummed = false;
+
   function drawUpdate() {
     if (!page.buttons()?.has('update')) return;
     const plan = updatePlan();
     const run = runs.update.current();
-    button('update', {
-      show: showUpdateAll(plan, runs.update.active()),
-      label: run
-        ? updateProgressLabel(run.done, run.total)
-        : updateAllLabel(plan.eligible.length),
-      pending: runs.update.active(),
-      busy: runs.update.active(),
-    });
+    button(
+      'update',
+      {
+        show: showUpdateAll(plan, runs.update.active()),
+        label: run
+          ? updateProgressLabel(run.done, run.total)
+          : updateAllLabel(plan.eligible.length),
+        pending: runs.update.active(),
+        busy: runs.update.active(),
+      },
+      updateSummed ? () => page.dialogs()?.focusSummary('update') : undefined,
+    );
   }
 
   function openUpdate() {
@@ -272,10 +288,12 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     // The dialog closed itself on the yes. Progress lives on the header
     // button and a refusal on its own board row.
     if (chosen.length === 0) return;
+    updateSummed = false;
+    page.say('update', '');
     const run = await runBulk(runs.update, chosen, {
       key: page.key,
       send: (item) => {
-        const asked = page.update.ask(item);
+        const asked = page.quietly(() => page.update.ask(item));
         // The row and its dialog say it is being asked for.
         page.redraw();
         return asked;
@@ -284,10 +302,12 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     });
     if (!run) return;
     const failed = run.answers.filter((r) => !r.answer).length;
+    // Said before the draw, so there is a line to move focus to.
+    page.say('update', bulkRequestSummary('Update', run.total, failed));
+    updateSummed = true;
     drawUpdate();
     // One catch-up for the whole run. The run is over, so nothing waits on it.
     if (failed < run.total) page.update.refresh();
-    page.say('update', bulkRequestSummary('Update', run.total, failed));
   }
 
   // ---- Rerun failed checks, on the Pull requests and Bots pages (#3236) ----
@@ -375,6 +395,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     if (runs.rerun.active()) return;
     const { eligible } = rerunPlan();
     if (eligible.length === 0) return;
+    page.say('rerun', '');
     const run = await runBulk(runs.rerun, eligible, {
       key: page.key,
       send: page.rerun.ask,

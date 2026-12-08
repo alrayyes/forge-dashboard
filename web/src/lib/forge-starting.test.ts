@@ -32,6 +32,22 @@ describe('forge-starting', () => {
     expect(isOutage(base)).toBe(true);
   });
 
+  test('a failed full refresh with newer reads is not called unreachable', () => {
+    const partial = {
+      ...base,
+      errorKind: 'unknown',
+      staleSince: '2026-10-22T11:00:00Z',
+      freshestReadAt: '2026-10-22T11:30:00Z',
+    };
+    expect(chipLabel('GitHub', partial)).toBe('GitHub full refresh failed');
+    expect(healthSentence('GitHub', partial)).toBe(
+      'GitHub full refresh failed',
+    );
+    expect(
+      chipLabel('GitHub', { ...partial, freshestReadAt: partial.staleSince }),
+    ).toBe('GitHub unreachable');
+  });
+
   test('a reachable forge is reachable', () => {
     const ok = { forge: 'github', reachable: true };
     expect(chipLabel('GitHub', ok)).toBe('GitHub reachable');
@@ -266,4 +282,10 @@ describe('a restart with fresh saved rows (#5995)', () => {
     expect(split.starting).toEqual([]);
     expect(split.outage.map((r) => r.n)).toEqual([2]);
   });
+});
+
+test('a rate-limited forge is chipped as rate limited, not unreachable (#6344)', () => {
+  const limited = { ...base, errorKind: 'rate_limited' };
+  expect(chipLabel('GitHub', limited)).toBe('GitHub rate limited');
+  expect(healthSentence('GitHub', limited)).toBe('GitHub rate limited');
 });

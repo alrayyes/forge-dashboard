@@ -473,7 +473,6 @@ const formerlyBare: Record<string, string[]> = {
   'dashboard size': [
     'web/src/lib/Dashboard.svelte',
     'scripts/check-dashboard-size.ts',
-    'scripts/dashboard-size-baseline.json',
   ],
   'svelte-check': [
     'web/src/lib/a.ts',
@@ -544,6 +543,14 @@ test('the dashboard size job runs the package script CI runs', () => {
   );
   expect(read('.github/workflows/ci.yml')).toContain(
     'run: bun run lint:dashboard-size',
+  );
+  // A stacked pull request is measured from its own base, not from main.
+  expect(read('.github/workflows/ci.yml')).toContain(
+    'DASHBOARD_SIZE_BASE_REF: ${{ github.base_ref }}',
+  );
+  // The check reads the merge base, which a shallow checkout lacks.
+  expect(read('.github/workflows/ci.yml')).toMatch(
+    /\n {2}js:\n(?:(?! {2}\S).*\n)*? +fetch-depth: 0\n/,
   );
 });
 

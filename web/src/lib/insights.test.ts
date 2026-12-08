@@ -7,6 +7,7 @@ import {
   bucketForAge,
   CI_STATES,
   countByCi,
+  filteredOutNote,
   rankByRepo,
 } from './insights';
 
@@ -190,5 +191,21 @@ describe('rankByRepo across forges', () => {
       { forge: 'github', repo: 'alrayyes/app', count: 2 },
       { forge: 'forgejo', repo: 'alrayyes/app', count: 1 },
     ]);
+  });
+});
+
+describe('filteredOutNote', () => {
+  const some = { total: 2, shown: 1 };
+  const hidden = { total: 2, shown: 0 };
+  const none = { total: 0, shown: 0 };
+
+  test.each([
+    [hidden, some, 'Your filters match no open pull requests.'],
+    [some, hidden, 'Your filters match no open issues.'],
+    [hidden, hidden, 'Your filters match no open pull requests or issues.'],
+    [some, some, ''],
+    [none, none, ''],
+  ])('pull requests %o, issues %o reads %p', (pulls, issues, note) => {
+    expect(filteredOutNote(pulls, issues)).toBe(note);
   });
 });

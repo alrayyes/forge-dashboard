@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/bradleyfalzon/ghinstallation/v2"
 )
 
@@ -67,7 +69,7 @@ func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM str
 
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	resp, err := (&http.Client{Timeout: v.client.Timeout, Transport: transport}).Do(req)
+	resp, err := (&http.Client{Timeout: v.client.Timeout, Transport: forgereply.DrainingTransport(transport)}).Do(req)
 	if err != nil {
 		return AppIdentity{}, fmt.Errorf("%w: %w", ErrAppUnreachable, err)
 	}
@@ -92,6 +94,9 @@ func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM str
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		_ = resp.Body.Close() // reads the rest, so the length is the whole of it
+		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodGet, "/app", resp, err)
+
 		return AppIdentity{}, fmt.Errorf("%w: %w", ErrAppUnreachable, err)
 	}
 

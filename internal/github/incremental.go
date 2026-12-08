@@ -299,7 +299,8 @@ func (c *Client) probeTokenRepos(ctx context.Context) ([]probedRepo, *dashboard.
 				} `json:"repositories"`
 			} `json:"viewer"`
 		}
-		if err := c.graphqlDo(ctx, probeTokenQuery, map[string]any{"cursor": cursor}, &resp); err != nil {
+		reply := graphqlReply{into: &resp}
+		if err := c.graphqlDo(ctx, probeTokenQuery, map[string]any{"cursor": cursor}, &reply); err != nil {
 			return nil, rateLimit, err
 		}
 		if resp.RateLimit != nil {
@@ -313,9 +314,13 @@ func (c *Client) probeTokenRepos(ctx context.Context) ([]probedRepo, *dashboard.
 			var repo graphqlRepo
 			var probe probeNode
 			if err := json.Unmarshal(raw, &repo); err != nil {
+				reply.warn(ctx, err)
+
 				return nil, rateLimit, fmt.Errorf("github: decode probe: %w", err)
 			}
 			if err := json.Unmarshal(raw, &probe); err != nil {
+				reply.warn(ctx, err)
+
 				return nil, rateLimit, fmt.Errorf("github: decode probe: %w", err)
 			}
 			probed = append(probed, probedRepo{repo: repo, stamp: probe.stamp()})
@@ -358,11 +363,14 @@ func (c *Client) probeAppRepos(ctx context.Context) ([]probedRepo, *dashboard.Ra
 func (c *Client) probeBatch(ctx context.Context, batch []*ghsdk.Repository) ([]probedRepo, *dashboard.RateLimit, error) {
 	query, vars := buildAliasedQuery(batch, probeRepoFields, false)
 	var raw json.RawMessage
-	if err := c.graphqlDo(ctx, query, vars, &raw); err != nil {
+	reply := graphqlReply{into: &raw}
+	if err := c.graphqlDo(ctx, query, vars, &reply); err != nil {
 		return nil, nil, err
 	}
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &envelope); err != nil {
+		reply.warn(ctx, err)
+
 		return nil, nil, fmt.Errorf("github: decode probe batch: %w", err)
 	}
 	rateLimit, _ := decodeRateLimit(envelope["rateLimit"])
@@ -374,6 +382,8 @@ func (c *Client) probeBatch(ctx context.Context, batch []*ghsdk.Repository) ([]p
 		}
 		var probe probeNode
 		if err := json.Unmarshal(body, &probe); err != nil {
+			reply.warn(ctx, err)
+
 			return nil, rateLimit, fmt.Errorf("github: decode probe batch: %w", err)
 		}
 		probed = append(probed, probedRepo{repo: appRepoIdentity(r, probe), stamp: probe.stamp()})
@@ -415,25 +425,34 @@ func decodeRateLimit(raw json.RawMessage) (*dashboard.RateLimit, bool) {
 
 // fetchNamedRepos fetches the pull requests, issues and default branch of the
 // named repos in aliased batches: the account-wide query's content for the
-// repos that changed and no others. A token's viewer role comes from the probe;
-// an App's is WRITE, as decodeAppRepoBatch says.
+// named repos and no others. A token's viewer role comes from the probe; an
+// App's is WRITE, as decodeAppRepoBatch says. The probe also supplies the
+// visibility, and the logo of a repo that was refused.
 func (c *Client) fetchNamedRepos(ctx context.Context, named []probedRepo, since *time.Time) ([]graphqlRepo, *dashboard.RateLimit, error) {
 	candidates := make([]*ghsdk.Repository, 0, len(named))
-	roles := make(map[string]string, len(named))
+	identities := make(map[string]graphqlRepo, len(named))
 	for _, p := range named {
 		candidates = append(candidates, &ghsdk.Repository{
-			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL),
+			Name: new(p.repo.Name), HTMLURL: new(p.repo.URL), Visibility: new(p.repo.Visibility),
 			Owner: &ghsdk.User{Login: new(p.repo.Owner.Login)},
 		})
-		roles[p.fullName()] = p.repo.ViewerPermission
+		identities[p.fullName()] = p.repo
 	}
 	repos, rateLimit, err := c.fetchRepoBatches(ctx, candidates, since)
 	if err != nil {
 		return nil, rateLimit, err
 	}
 	for i := range repos {
-		if role, ok := roles[repos[i].Owner.Login+"/"+repos[i].Name]; ok && !c.appAuthenticated {
-			repos[i].ViewerPermission = role
+		known, ok := identities[repos[i].Owner.Login+"/"+repos[i].Name]
+		if !ok {
+			continue
+		}
+		if !c.appAuthenticated {
+			repos[i].ViewerPermission = known.ViewerPermission
+		}
+		if repos[i].refused != nil {
+			repos[i].UsesCustomOpenGraphImage = known.UsesCustomOpenGraphImage
+			repos[i].OpenGraphImageURL = known.OpenGraphImageURL
 		}
 	}
 

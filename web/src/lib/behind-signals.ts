@@ -10,8 +10,8 @@ export type BehindPillInput = {
   conflictShown: boolean;
   // Merged or closed: its row keeps that badge alone.
   settled: boolean;
-  // The row draws a live Update branch button. An armed row doesn't, however
-  // the server lists the action (#6339).
+  // The row draws a live Update branch button. An armed row draws one only
+  // while it waits on CI, however the server lists the action (#6339, #6360).
   rowDrawsUpdateBranch: boolean;
   // A bot rebase or Update branch was asked for and hasn't timed out.
   rebaseRequested: boolean;

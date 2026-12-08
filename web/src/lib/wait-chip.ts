@@ -5,8 +5,7 @@
 // A row that only waits on the forge (checking for conflicts, say) gets
 // mergeWaitChip(), the same chip, with its button in the action column (#4663,
 // #5064). A plain armed wait and a wait on CI draw none: the toggle and the CI
-// pill say those (#5886). The exception is an armed wait on CI where the chip
-// doubles as Update branch (#4942).
+// pill say those (#5886).
 //
 // All of the wording lives here, so the states read alike: an icon, a bold
 // label of at most three words, a lighter second line naming the actor or the
@@ -16,14 +15,9 @@
 
 import { forgeLabelOf } from './forges';
 import { tipDismiss } from './tip-dismiss';
-import {
-  ARMED_WORD,
-  type SwapPhase,
-  swapDetail,
-  swapLabel,
-  swapName,
-  tapOutcome,
-} from './wait-chip-swap';
+
+// What an armed row's chip reads (#4971).
+const ARMED_WORD = 'Auto-merge on';
 
 // How long a wait runs with no change before the chip says so.
 export const STILL_WAITING_MS = 120_000;
@@ -440,11 +434,23 @@ export function armedRowChip(chip: Chip): Chip {
 // Auto-merge toggle already says "on", and the CI pill says what it waits
 // for, so a plain wait draws nothing: its words are the toggle's tooltip and
 // the pop-up. What the toggle cannot show stays: a stopped auto-merge needs a
-// person, a merge under way is no wait, and the chip that is also the Update
-// branch button (`swaps`) is the row's only way to that action until it has a
-// slot of its own.
-export function armedChipOnRow(chip: Chip, swaps: boolean): boolean {
-  return swaps || armedRowChip(chip).label !== ARMED_WORD;
+// person, and a merge under way is no wait.
+export function armedChipOnRow(chip: Chip): boolean {
+  return armedRowChip(chip).label !== ARMED_WORD;
+}
+
+// An armed wait on CI is where the row also offers Update branch, as a button
+// of its own beside the toggle (#6360). Any other armed wait leaves it to the
+// details dialog.
+export function armedWaitOffersUpdate(
+  chip: Chip,
+  code: string | undefined,
+): boolean {
+  return (
+    chip.action === 'disarm' &&
+    code === 'checks_pending' &&
+    chip.label === 'Waiting for CI'
+  );
 }
 
 // A stopped auto-merge's sentence opens with the label itself, so it is not
@@ -640,173 +646,7 @@ export type ChipDrawing = {
   resets?: HTMLElement;
   // The id of the tooltip, when something else on the row is described by it.
   tipId?: string;
-  // The chip's words become the Update branch control (#4942). The caller
-  // owns the real button; this only asks it to run and reads how it stands.
-  swap?: SwapDrawing;
 };
-
-export type SwapDrawing = {
-  // Where the real Update branch button stands now.
-  phase: () => SwapPhase;
-  // Why it is locked, read when the swap shows.
-  reason: () => string;
-  // Runs Update branch. Returns once the request is made.
-  run: () => void;
-};
-
-// The chip's label is the control (#4942): it shows the wait, and shows
-// Update branch on mouse hover, keyboard focus or a first touch tap. Enter,
-// Space and a screen reader's click run it at once (#4531). The Cancel button
-// beside it is untouched. One accessible name, one status line per action.
-function attachSwap(
-  root: HTMLElement,
-  text: HTMLElement,
-  detail: HTMLElement,
-  swap: SwapDrawing,
-) {
-  const labelEl = text.querySelector<HTMLElement>('.wait-chip-label');
-  if (!labelEl) return;
-  const waitWords = labelEl.textContent ?? '';
-  const idleParts = Array.from(detail.childNodes);
-  const idleDetail = detail.textContent ?? '';
-
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'wait-chip-swap';
-  // Sizers hold the widest label so the words swap without moving anything.
-  const sizers = [ARMED_WORD, 'Update branch', 'Updating branch…'].map((w) =>
-    span('wait-chip-sizer', w),
-  );
-  labelEl.replaceWith(button);
-  for (const s of sizers) button.appendChild(s);
-  button.appendChild(labelEl);
-  const reasonId = `${root.id || `wait-chip-swap-${chipCounter++}`}-reason`;
-  const reason = span('sr-only');
-  reason.id = reasonId;
-  const status = span('sr-only');
-  status.setAttribute('role', 'status');
-  root.appendChild(reason);
-  root.appendChild(status);
-  // The reason first, then the tooltip, which says what the wait is (#4971).
-  button.setAttribute(
-    'aria-describedby',
-    `${reasonId} ${root.getAttribute('aria-describedby')}`,
-  );
-
-  let hovered = false;
-  let focused = false;
-  let tapped = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const render = () => {
-    const phase = swap.phase();
-    const revealed = hovered || focused || tapped;
-    labelEl.textContent = swapLabel({
-      revealed: revealed && phase !== 'locked',
-      inFlight: phase === 'inflight',
-    });
-    if (phase === 'locked' && revealed) labelEl.textContent = 'Update branch';
-    const why = phase === 'locked' ? swap.reason() : '';
-    // A chip with no second line stays one line: a line that appeared on
-    // hover would resize the status column and squeeze the title (#4795). A
-    // locked reason is then the button's title and its description.
-    const line =
-      idleDetail === '' && phase !== 'inflight'
-        ? idleDetail
-        : swapDetail({ phase, revealed, idleDetail, reason: why });
-    if (phase === 'locked') button.title = why;
-    else button.removeAttribute('title');
-    if (line === idleDetail) detail.replaceChildren(...idleParts);
-    else detail.textContent = line;
-    button.setAttribute('aria-label', swapName(phase));
-    button.setAttribute('aria-disabled', String(phase !== 'idle'));
-    if (phase === 'inflight') button.setAttribute('aria-busy', 'true');
-    else button.removeAttribute('aria-busy');
-    reason.textContent = `${waitWords}.${phase === 'locked' ? ` Update branch is locked. ${why}` : ''}`;
-    root.dataset.swap = revealed && phase === 'idle' ? 'revealed' : phase;
-  };
-  const say = (words: string) => {
-    status.textContent = words;
-  };
-
-  button.addEventListener('pointerenter', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    hovered = true;
-    render();
-  });
-  button.addEventListener('pointerleave', () => {
-    hovered = false;
-    render();
-  });
-  button.addEventListener('focus', () => {
-    focused = button.matches(':focus-visible');
-    render();
-  });
-  button.addEventListener('blur', () => {
-    focused = false;
-    tapped = false;
-    clearTimeout(timer);
-    render();
-  });
-  // A tap reveal gives itself up after a few seconds, so a chip left alone on
-  // a phone goes back to the wait. A chip the row has since redrawn is gone
-  // from the page; its timer does nothing.
-  const holdReveal = () => {
-    tapped = true;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      tapped = false;
-      if (root.isConnected) render();
-    }, 5000);
-  };
-  button.addEventListener('click', (event) => {
-    const phase = swap.phase();
-    if (phase === 'inflight') return;
-    // A row rebuilt under a resting mouse never saw pointerenter, so ask the
-    // page: a click on a chip the pointer is already over is not a first tap.
-    // Mouse only: a touch can leave :hover stuck, and its first tap must reveal.
-    if (
-      (event as PointerEvent).pointerType === 'mouse' &&
-      button.matches(':hover')
-    )
-      hovered = true;
-    const outcome = tapOutcome({
-      revealed: hovered || focused || tapped,
-      detail: event.detail,
-      locked: phase === 'locked',
-    });
-    if (outcome === 'reveal') {
-      holdReveal();
-      say('Update branch is ready. Activate again to run it.');
-    } else if (outcome === 'explain') {
-      holdReveal();
-      say(`Update branch is locked. ${swap.reason()}`);
-    } else {
-      tapped = false;
-      clearTimeout(timer);
-      swap.run();
-      say('Updating branch.');
-    }
-    // Read again: running it makes the real button pending at once, so a
-    // second activation lands on a chip that already says it is updating.
-    render();
-  });
-  render();
-  // A row rebuilt under a resting mouse never saw pointerenter. Once the chip
-  // is on the page, ask it, so the label says what a click will do. A touch
-  // screen has no hover to seed.
-  requestAnimationFrame(() => {
-    if (
-      !root.isConnected ||
-      hovered ||
-      !matchMedia('(hover: hover) and (pointer: fine)').matches ||
-      !button.matches(':hover')
-    )
-      return;
-    hovered = true;
-    render();
-  });
-}
 
 let chipCounter = 0;
 
@@ -840,8 +680,6 @@ export function buildWaitChip(chip: Chip, drawing: ChipDrawing): HTMLElement {
   });
   text.appendChild(detail);
   root.appendChild(text);
-
-  if (drawing.swap) attachSwap(root, text, detail, drawing.swap);
 
   if (drawing.button) root.appendChild(drawing.button);
 

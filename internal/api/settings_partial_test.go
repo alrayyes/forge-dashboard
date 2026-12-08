@@ -3,6 +3,7 @@ package api_test
 import (
 	"bufio"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -190,18 +191,18 @@ func TestSettingsPut_TellsAnOpenStreamAboutAChangedChoice(t *testing.T) {
 	status, _ := putSettings(t, srvURL, `{"hideDependencyDashboard":true}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
+	// A refresh from before the save can still send a board with the old
+	// choice, so read on to the one that carries the new one.
 	deadline := time.After(pollBudget)
 	for {
 		select {
 		case ev, ok := <-events:
 			require.True(t, ok, "stream closed")
-			if ev.name == "board" {
-				assert.Contains(t, ev.data, `"hideDependencyDashboard":true`)
-
+			if ev.name == "board" && strings.Contains(ev.data, `"hideDependencyDashboard":true`) {
 				return
 			}
 		case <-deadline:
-			t.Fatal("no board event")
+			t.Fatal("no board event with the saved choice")
 		}
 	}
 }

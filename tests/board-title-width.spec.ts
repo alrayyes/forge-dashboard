@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -57,7 +58,7 @@ const PULL_REQUESTS = [
   },
 ];
 
-async function open(page: Page, path: string) {
+async function open(page: Page, path: string, pulls = PULL_REQUESTS) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
@@ -69,11 +70,11 @@ async function open(page: Page, path: string) {
         dashboardBody({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
-          pullRequests: PULL_REQUESTS,
+          pullRequests: pulls,
           issues: ISSUES,
           repos: [],
           hiddenDrafts: 0,
-          navCounts: navCountsFor(PULL_REQUESTS, ISSUES.length),
+          navCounts: navCountsFor(pulls, ISSUES.length),
         }),
       ),
     }),
@@ -197,4 +198,55 @@ test.describe('title width (2801)', () => {
       ['no sideways scroll', !g.scrollsSideways],
     ]);
   });
+});
+
+// #6210: at tablet width the repository name sits above the title, so the
+// title keeps the width of both.
+test.describe('tablet titles (6210)', () => {
+  for (const [path, kind] of [
+    ['/pull-requests.html', 'regular'],
+    ['/bots.html', 'dependency'],
+    ['/releases.html', 'release'],
+  ] as const) {
+    test(`${path} titles stay readable from 761 to 1024px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 768, height: 900 });
+      await open(
+        page,
+        path,
+        PULL_REQUESTS.map((p) => ({ ...p, kind })),
+      );
+      const row = page.locator('#pr-rows .row').first();
+      await expect(row).toBeVisible();
+      for (const width of [761, 768, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect
+          .poll(() =>
+            row.evaluate((r) => {
+              const box = (s: string) =>
+                (r.querySelector(s) as HTMLElement).getBoundingClientRect();
+              const pill = r.querySelector('.ci-pill') as HTMLElement;
+              return {
+                title: box('.title-cell').width >= 360,
+                pill:
+                  pill.scrollWidth <= pill.clientWidth &&
+                  box('.ci-pill').right <= box('.status-cell').right + 0.5,
+                clear: box('.title-cell').right <= box('.status-cell').left,
+                fits:
+                  document.documentElement.scrollWidth <=
+                  document.documentElement.clientWidth,
+              };
+            }),
+          )
+          .toEqual({ title: true, pill: true, clear: true, fits: true });
+      }
+      for (const width of [390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
+          [],
+        );
+      }
+    });
+  }
 });

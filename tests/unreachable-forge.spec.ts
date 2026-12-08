@@ -486,3 +486,72 @@ test.describe('the pinned controls stay clear of the unreachable banner (#3720)'
     });
   }
 });
+
+// Reads since the failure mean the forge answers (#6364).
+test('a failed full refresh with newer reads is not called unreachable', async ({
+  page,
+}) => {
+  const partial = down({
+    errorKind: 'unknown',
+    freshestReadAt: new Date(Date.now() - 60_000).toISOString(),
+    staleRepoCount: 2,
+  });
+  await mockDashboard(page, [partial], [makePR(1)]);
+  await page.goto('/pull-requests.html');
+
+  const banner = page.locator('#unreachable-banner');
+  await expect(banner).toContainText("GitHub's last full refresh failed.");
+  await expect(banner).toContainText(
+    /The last complete read was at .+\. The freshest read was .+\./,
+  );
+  await expect(banner).not.toContainText('unreachable');
+  await expect(page.locator('#forge-health-live')).toHaveText(
+    'GitHub full refresh failed',
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+// A refused budget is not an outage, and is said once.
+test.describe('a rate-limited forge is not called unreachable (#6344)', () => {
+  const limited = () =>
+    down({
+      errorKind: 'rate_limited',
+      rateLimits: [
+        {
+          name: 'graphql',
+          limit: 5000,
+          remaining: 100,
+          resetsAt: new Date(Date.now() + 20 * 60_000).toISOString(),
+        },
+      ],
+    });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const width of [390, 768, 1280]) {
+      test(`one banner with the reset time, ${scheme} at ${width}px`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height: 844 });
+        await mockDashboard(page, [limited()], [makePR(1)]);
+        await page.goto('/pull-requests.html');
+
+        const banner = page.locator('#unreachable-banner');
+        await expect(banner).toContainText("GitHub's rate limit is reached.");
+        await expect(banner).toContainText(
+          /GitHub is not down\. Its limit resets at \d{1,2}:\d{2}/,
+        );
+        await expect(page.getByText(/unreachable/i)).toHaveCount(0);
+        await expect(page.getByText(/Rate limit running low/)).toHaveCount(0);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
+          [],
+        );
+      });
+    }
+  }
+});

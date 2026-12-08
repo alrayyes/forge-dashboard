@@ -69,6 +69,7 @@ func (c *Client) requiredContexts(ctx context.Context, owner, name, base string)
 	rules, resp, err := c.sdk.ListBranchProtections(owner, name, opt)
 	var globs []string
 	if err != nil {
+		warnUnreadable(ctx, protPath, resp, err)
 		slog.Debug("forgejo branch protections unreadable, no required check is missed", "repo", owner+"/"+name, "branch", base, "error", err)
 	} else {
 		c.recordRequest(ctx, http.MethodGet, protPath, resp.StatusCode, requestlog.OutcomeSuccess)

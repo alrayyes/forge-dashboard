@@ -1,0 +1,95 @@
+import { findAction } from '#lib/allowed-actions.js';
+import { autoUpdateBadge } from '#lib/auto-update.js';
+import { domSafeId, prKey } from '#lib/data/pull-key.js';
+import type { PullRequestItem } from '#lib/data/wire.js';
+import * as Filters from '#lib/filters.js';
+import { scheduledOnCopy } from '#lib/forge-copy.js';
+import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
+
+// How old a row is, in the page's own words.
+export function relativeTime(iso: string): string {
+  const mins = Filters.minutesAgo(iso);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return `${days}d ago`;
+}
+
+// A pager's values before its board's first render sets them.
+export const onePage = { page: 1, pages: 1, onpage: () => {} };
+
+export const CI_LABELS: Record<string, string> = {
+  success: 'Passed',
+  failure: 'Failed',
+  pending: 'Running',
+  cancelled: 'Cancelled',
+  none: 'No checks',
+};
+
+// The CI slot (#1563) holds a state (running) and the outcomes it leads to
+// (failed, passed): one pill in one fixed-size slot, a glyph and a word,
+// so a run turns into its result without the row moving. The glyphs are
+// the pipeline panel's own (#1473). A run held for approval is not
+// running, so it gets the pause glyph the pipeline panel uses for it.
+export const SEGMENTED_CI = new Set(['pending', 'failure', 'success']);
+
+export const CI_SLOT_GLYPHS: Record<string, string> = {
+  pending: 'running',
+  failure: 'failure',
+  success: 'success',
+  cancelled: 'cancelled',
+};
+
+// The forge's flag stayed false and no refusal named a conflict (#3308).
+// The pill says it, with its reason; Merge is described by that reason
+// instead of the row's status block saying the same words again (#3965).
+export function unconfirmedConflict(item: PullRequestItem): boolean {
+  return item.mergeStatus === 'conflicting' && item.conflictConfirmed === false;
+}
+
+export function earlierWhyId(item: PullRequestItem): string {
+  return `earlier-why-${domSafeId(prKey(item))}`;
+}
+
+// A conflict a person has to fix by hand: the forge says conflicting and,
+// on Forgejo, a refusal named it (or the flag was never in doubt). The
+// same test as the server's conflictKnown. The row then shows the warning
+// and no control it contradicts (#3770).
+export function conflictShown(item: PullRequestItem): boolean {
+  return item.mergeStatus === 'conflicting' && item.conflictConfirmed !== false;
+}
+
+// The server lists Update branch and it is open to press.
+export function liveUpdateBranch(item: PullRequestItem): boolean {
+  const update = findAction(item, 'update_branch');
+  return !!update && !update.blocked;
+}
+
+// Who holds a Forgejo auto-merge, in the chip's note. An unnamed holder
+// gets no note at all (#1596).
+export function holderNote(pr: PullRequestItem): string | undefined {
+  if (pr.autoMergeHeldBy === 'dashboard') return 'Managed by Forge Dashboard';
+  if (pr.autoMergeHeldBy === 'forge') return scheduledOnCopy(pr.forge).note;
+  return undefined;
+}
+
+// Marks a pull request whose automatic update is its own choice, not the
+// repo's. Words as well as a glyph, so it reads without colour.
+export function autoUpdateChip(pr: PullRequestItem): AttrChipModel | null {
+  const label = autoUpdateBadge(pr.autoUpdate);
+  return label ? { name: 'auto-update', icon: 'auto-update', label } : null;
+}
+
+export function stoppedCiReason(pr: PullRequestItem): string | null {
+  if (pr.autoMerge?.state !== 'stopped') return null;
+  const blocked = findAction(pr, 'merge')?.blocked;
+  return blocked?.code === 'checks_failing' ? blocked.message : null;
+}
+
+// The server's wait on CI, as the snapshot saw it. A pull request still
+// checking for conflicts shares the code but is no wait on CI.
+export function snapshotWaitsOnCi(pr: PullRequestItem): boolean {
+  return pr.status?.code === 'checks_pending' && pr.mergeStatus !== 'checking';
+}

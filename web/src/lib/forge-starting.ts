@@ -16,7 +16,7 @@ export type StartingHealth = Pick<Schema<'ForgeHealth'>, 'reachable'> &
   Partial<
     Pick<
       Schema<'ForgeHealth'>,
-      'starting' | 'cause' | 'staleSince' | 'rowsReadAt'
+      'starting' | 'cause' | 'staleSince' | 'rowsReadAt' | 'freshestReadAt'
     >
   > &
   Retyped<'ForgeHealth', { forge: string; errorKind?: string }>;
@@ -96,12 +96,30 @@ export function needsChip(h: StartingHealth, rateLimited: boolean): boolean {
   return !!h.staleSince || rateLimited;
 }
 
+// The full refresh failed for no known reason and something of the forge has
+// been read since, so it is not called unreachable (#6364). `staleRepoCount`
+// has no say: the server counts only what it still holds an earlier answer of.
+export function isRefreshOnly(h: {
+  errorKind?: string;
+  staleSince?: string;
+  freshestReadAt?: string;
+}): boolean {
+  return (
+    h.errorKind === 'unknown' &&
+    !!h.staleSince &&
+    !!h.freshestReadAt &&
+    Date.parse(h.freshestReadAt) > Date.parse(h.staleSince)
+  );
+}
+
 // The state a forge's chip and spoken sentence name. A slow forge is still
 // reachable, so its cause is read before reachability.
 function stateWords(h: StartingHealth): string {
   if (h.starting) return 'starting up';
   if (h.cause === 'slow') return 'slow to answer';
-  return isUnreachable(h) ? 'unreachable' : 'reachable';
+  if (!isUnreachable(h)) return 'reachable';
+  if (isRefreshOnly(h)) return 'full refresh failed';
+  return h.errorKind === 'rate_limited' ? 'rate limited' : 'unreachable';
 }
 
 export function chipLabel(name: string, h: StartingHealth): string {

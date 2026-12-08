@@ -74,6 +74,8 @@ type Deps struct {
 	// FederatedAvatars replaces the federated avatar hosts and their proxy.
 	// Only tests set it.
 	FederatedAvatars *FederatedAvatars
+	// FederatedAvatarsOff keeps the server off those hosts (#5058).
+	FederatedAvatarsOff bool
 	// ImageConcurrency is how many image fetches may run upstream at once,
 	// ImageQueueWait how long another waits for a slot before a 503, and
 	// ImageCacheTTL how long a fetched image is reused. Zero means the
@@ -472,6 +474,7 @@ func NewMux(deps Deps) http.Handler {
 			http.Redirect(w, r, "/settings.html#repositories", http.StatusMovedPermanently)
 		})
 	}
+	mux.Handle("GET /login.html", skipSignIn(deps.AuthStore, publicFiles))
 	mux.Handle("GET /", publicFiles)
 	// An unknown API path is JSON, never the page for people (#1175). It covers
 	// all of /api/, so a wrong-method webhook call and a bare /api/v1 answer
