@@ -83,7 +83,7 @@ rule is off or unknown, being behind SHALL NOT be reported as the hold (#3428).
 #### Scenario: Armed and behind where up-to-date branches are required
 
 - **WHEN** auto-merge is armed on a behind pull request and the base branch requires up-to-date branches
-- **THEN** its auto-merge status is waiting with code `behind`, the row's chip reads "Waiting for update", and Update branch is offered
+- **THEN** its auto-merge status is waiting with code `behind`, the row's Auto-merge toggle and details pop-up read "Waiting for update", and Update branch is offered
 
 #### Scenario: Armed and behind where they are not required
 

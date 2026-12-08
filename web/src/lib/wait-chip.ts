@@ -1,9 +1,12 @@
 // The waiting chip (#1229): one status chip in a pull request row's action
 // area for every "something is happening, hold on" state: a bot rebase, an
-// Update branch, a merge or a close in flight, an armed Forgejo auto-merge,
-// and the two ends of a wait (Settled, Still waiting). A row that only waits
-// on the forge (CI running, Forgejo checking) gets mergeWaitChip(), the same
-// chip, with its button in the action column (#4663, #5064).
+// Update branch, a merge or a close in flight, an armed auto-merge that is
+// merging or has stopped, and the two ends of a wait (Settled, Still waiting).
+// A row that only waits on the forge (checking for conflicts, say) gets
+// mergeWaitChip(), the same chip, with its button in the action column (#4663,
+// #5064). A plain armed wait and a wait on CI draw none: the toggle and the CI
+// pill say those (#5886). The exception is an armed wait on CI where the chip
+// doubles as Update branch (#4942).
 //
 // All of the wording lives here, so the states read alike: an icon, a bold
 // label of at most three words, a lighter second line naming the actor or the
@@ -433,6 +436,17 @@ export function armedRowChip(chip: Chip): Chip {
   return { ...chip, label, detail: '', tooltip: armedTooltip(chip) };
 }
 
+// Whether the row still draws an armed auto-merge's chip (#5886). The pressed
+// Auto-merge toggle already says "on", and the CI pill says what it waits
+// for, so a plain wait draws nothing: its words are the toggle's tooltip and
+// the pop-up. What the toggle cannot show stays: a stopped auto-merge needs a
+// person, a merge under way is no wait, and the chip that is also the Update
+// branch button (`swaps`) is the row's only way to that action until it has a
+// slot of its own.
+export function armedChipOnRow(chip: Chip, swaps: boolean): boolean {
+  return swaps || armedRowChip(chip).label !== ARMED_WORD;
+}
+
 // A stopped auto-merge's sentence opens with the label itself, so it is not
 // led by it a second time.
 function armedTooltip(chip: Chip): string {
@@ -458,8 +472,8 @@ const sentence = (words: string) =>
 
 // ---- the chip that stands in for Merge while a row only waits ----
 // A pull request that waits on CI running, on Forgejo checking for conflicts,
-// or on a refresh of CI results has nothing for a person to merge yet. The
-// row draws the same chip as an armed auto-merge, one line. The chip reports
+// or on a refresh of CI results has nothing for a person to merge yet. Except
+// on CI (mergeWaitOnRow), the row draws a one-line chip. The chip reports
 // status only: the button, Enable auto-merge or Cancel auto-merge, is the
 // row's action (#5064).
 // The longer explanation is the chip's tooltip and accessible description
@@ -528,6 +542,13 @@ export function mergeWaitChip(
           : "Updating from the latest CI results. Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
       );
   }
+}
+
+// Whether the row draws a chip for this wait (#5886). The CI pill already says
+// Running or Queued, so "Waiting for CI" is not said a second time. The other
+// waits are about the forge, which no pill shows.
+export function mergeWaitOnRow(wait: MergeWait): boolean {
+  return wait !== 'ci';
 }
 
 // "a", "a and b", "a, b and c": the names the server sent, in its order.
