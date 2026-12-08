@@ -965,8 +965,9 @@ time, the newest on top, with the `owner/repo#N`, a one-line message, "Show row"
 that filter, if the row is on another page it moves there, and if the pull
 request is merged or closed it says so) and a dismiss button. Success toasts go
 after about six seconds and wait while you hover or focus them. Error toasts
-stay until you dismiss them. With a finger or a pen, swipe a toast sideways,
-more than about a third of its width, to close it. A shorter swipe springs back,
+stay until you dismiss them. One action has one toast: when its state moves on,
+the words in it change. With a finger or a pen, swipe a toast sideways, more
+than about a third of its width, to close it. A shorter swipe springs back,
 and a finger held on a toast pauses its timer. The dismiss button still works,
 and a mouse doesn't drag. A reload keeps a row's failure line for as long as the
 tab stays open, up to 40 entries (they live in the tab's `sessionStorage`; with
