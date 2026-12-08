@@ -536,7 +536,7 @@ func TestApply_AComparedIssueTitleIsKeptApartFromPullRequestTitles(t *testing.T)
 	assert.Equal(t, "y", b.comparedIssueTitles[0].fact.Title)
 }
 
-func TestComparedOnly_TitlesAreShownNowhere(t *testing.T) {
+func TestComparedOnly_TitlesAreReportedForComparison(t *testing.T) {
 	assert.True(t, comparedOnly(FactPullRequestTitle))
 	assert.True(t, comparedOnly(FactIssueTitle))
 }
