@@ -135,7 +135,6 @@
     setGroupBy,
     setHideDependencyDashboard,
     setHideTitleRegex,
-    setPaused,
     setQuickPill,
     setSegment,
     setSharedControl,
@@ -5811,14 +5810,13 @@
     });
 
     function updatesPaused(): boolean {
-      return sharedState.view.paused === "1";
+      return livePaused;
     }
 
     // ---- show drafts (#791) ----
     // The API leaves drafts out unless asked and counts them, so this only
-    // passes the choice on and shows the count. Kept in view state beside
-    // "paused": how the list is shown, not something "Clear filters"
-    // resets.
+    // passes the choice on and shows the count. Kept in view state: how the
+    // list is shown, not something "Clear filters" resets.
     function draftsOn(): boolean {
       return sharedState.view.drafts === "1";
     }
@@ -6083,10 +6081,6 @@
       week.type = "button";
       week.addEventListener("click", () => void doHidePullRequest(item, 7));
       return [forever, week];
-    }
-
-    function syncPauseControl() {
-      livePaused = updatesPaused();
     }
 
     // Applies whatever is pending (or just re-sorts what's shown) without
@@ -6443,6 +6437,10 @@
             `${root} .quick-pill[data-pill="all"]`,
           ),
         ].find((el) => el.getClientRects().length > 0);
+      // On a phone, the Filters button, never the title box (#6127).
+      const phone = document.getElementById("filters-button");
+      if (!from?.closest("#filter-sheet") && phone?.getClientRects().length)
+        return phone.focus();
       const target = from?.closest("#filter-sheet")
         ? (visibleAll("#filter-sheet") ??
           document.getElementById("filter-sheet-close"))
@@ -7666,7 +7664,6 @@
         "pr-sort-select",
       ) as HTMLSelectElement | null;
       if (sortSelect) sortSelect.value = sharedState.view.sort || "";
-      syncPauseControl();
     }
 
     function renderBoth() {
@@ -8136,9 +8133,7 @@
     );
 
     togglePause = () => {
-      setPaused(sharedState, !updatesPaused());
-      Filters.saveState(sharedState);
-      syncPauseControl();
+      livePaused = !livePaused;
       announcer.say(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
@@ -8147,7 +8142,6 @@
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
     };
-    syncPauseControl();
     showDraftsButton?.addEventListener("click", () => {
       setDrafts(sharedState, !draftsOn());
       Filters.saveState(sharedState);
@@ -8445,10 +8439,6 @@
       wrap.hidden = !offered;
       if (hadFocus && !offered) {
         focusFilterBar();
-        // A phone draws no pills in the bar, so the Filters button takes it.
-        // It is drawn only there, and leads the result bar, after the sort.
-        const trigger = document.getElementById("filters-button");
-        if (trigger && trigger.getClientRects().length > 0) trigger.focus();
       }
     }
 
