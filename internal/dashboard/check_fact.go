@@ -254,6 +254,8 @@ func (l *checkLedger) facts() []CheckFact {
 // fact that is behind the read has only moved forward, and is not a
 // disagreement. It returns what it recorded.
 func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, began, at time.Time) []CheckDisagreement {
+	// Deferred first, so it saves after mu is released.
+	defer l.comparisons().flush()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 

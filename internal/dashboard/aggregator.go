@@ -711,6 +711,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	}
 	fullSeq := a.fullSeq[forge]
 	a.mu.Unlock()
+	a.comparisons.flush()
 
 	for _, repo := range eff.overtaken {
 		slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", repo, "seq", seq, "full_seq", fullSeq)
@@ -1248,6 +1249,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.recordComparisons(eff.compared)
 	a.mu.Unlock()
 	a.foldMu.Unlock()
+	a.comparisons.flush()
 	a.markFirstRefreshed()
 
 	logRateLimitTransitions(previous.Forges, next.snap.Forges)

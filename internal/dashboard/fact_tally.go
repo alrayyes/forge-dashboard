@@ -81,8 +81,17 @@ type comparisonLog struct {
 	started   time.Time
 	store     FactCountStore
 	revisions map[FactKind]int
-	// saving keeps writes in the order of the counts they carry.
+	// dirty is the newest count of each record not yet saved.
+	dirty map[savedKey]FactCount
+	// saving keeps writes in the order of the counts they carry. It is taken
+	// before mu, never after.
 	saving sync.Mutex
+}
+
+type savedKey struct {
+	comparisonKey
+
+	credential string
 }
 
 func newComparisonLog(started time.Time, store FactCountStore) *comparisonLog {
@@ -154,29 +163,16 @@ func (l *comparisonLog) putLocked(key comparisonKey, c FactCount) {
 	l.since[key] = c.Since
 }
 
-// add counts one comparison made by reading with credential, and saves it. A
-// read made with a connection since replaced counts for nothing. field is only
-// kept for one that differed.
+// add counts one comparison made by reading with credential. A read made with a
+// connection since replaced counts for nothing. field is only kept for one that
+// differed. It writes nothing, so callers may hold their own locks; they call
+// flush once those are released.
 func (l *comparisonLog) add(credential string, key comparisonKey, field string, differs bool) {
-	l.saving.Lock()
-	defer l.saving.Unlock()
-
-	c, save := l.addInMemory(credential, key, field, differs)
-	if !save {
-		return
-	}
-	if err := l.store.SaveFactCount(context.Background(), key.forge, credential, c); err != nil {
-		slog.Warn("could not save a fact comparison", "forge", key.forge, "kind", key.kind, "error", err)
-	}
-}
-
-// addInMemory is add without the write: it returns what to save, if anything.
-func (l *comparisonLog) addInMemory(credential string, key comparisonKey, field string, differs bool) (FactCount, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
 	if l.connections[key.forge] != credential {
-		return FactCount{}, false
+		return
 	}
 	n := l.counts[key]
 	c := FactCount{
@@ -200,7 +196,30 @@ func (l *comparisonLog) addInMemory(credential string, key comparisonKey, field 
 	}
 	l.putLocked(key, c)
 
-	return c, l.store != nil && credential != "" && !l.unread[key.forge]
+	if l.store == nil || credential == "" || l.unread[key.forge] {
+		return
+	}
+	if l.dirty == nil {
+		l.dirty = map[savedKey]FactCount{}
+	}
+	l.dirty[savedKey{key, credential}] = c
+}
+
+// flush saves what add counted.
+func (l *comparisonLog) flush() {
+	l.saving.Lock()
+	defer l.saving.Unlock()
+
+	l.mu.Lock()
+	dirty := l.dirty
+	l.dirty = nil
+	l.mu.Unlock()
+
+	for key, c := range dirty {
+		if err := l.store.SaveFactCount(context.Background(), key.forge, key.credential, c); err != nil {
+			slog.Warn("could not save a fact comparison", "forge", key.forge, "kind", key.kind, "error", err)
+		}
+	}
 }
 
 func (l *comparisonLog) count(forge Forge, kind FactKind) FactComparisonCount {

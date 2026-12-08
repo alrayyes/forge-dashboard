@@ -368,7 +368,8 @@ type FactComparisonCount struct {
 const factPushHead FactKind = "pushHead"
 
 // recordComparisons counts what reads said of facts. Each difference is logged
-// with what each side said, so it can be looked into.
+// with what each side said, so it can be looked into. The caller flushes
+// a.comparisons after releasing mu.
 func (a *Aggregator) recordComparisons(compared []Comparison) {
 	if len(compared) == 0 {
 		return

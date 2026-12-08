@@ -65,6 +65,7 @@ func pushHeads(a *Aggregator, n int, differs bool) {
 	for range n {
 		a.recordComparisons([]Comparison{comparison(FactPush, ItemPullRequest, differs)})
 	}
+	a.comparisons.flush()
 }
 
 func TestFactCounts_CountsAndTrustSurviveARestart(t *testing.T) {
@@ -164,4 +165,87 @@ func TestFactCounts_AFailedLoadIsTriedAgain(t *testing.T) {
 	log.use(t.Context(), map[Forge]string{ForgeGitHub: "token:a"})
 
 	assert.Equal(t, FactComparisonCount{Differed: 1}, log.count(ForgeGitHub, factPushHead))
+}
+
+// stuckFactStore holds every save until released.
+type stuckFactStore struct {
+	memoryFactStore
+	saving, release chan struct{}
+}
+
+func (s *stuckFactStore) SaveFactCount(ctx context.Context, forge Forge, credential string, c FactCount) error {
+	s.saving <- struct{}{}
+	<-s.release
+
+	return s.memoryFactStore.SaveFactCount(ctx, forge, credential, c)
+}
+
+type pushedToSource struct{ connectedSource }
+
+func (pushedToSource) Fetch(context.Context) Result {
+	return Result{
+		Health: ForgeHealth{Forge: ForgeGitHub, Reachable: true},
+		Repos:  []Repo{{Forge: ForgeGitHub, FullName: "o/a"}},
+		PullRequests: []PullRequest{{
+			Forge: ForgeGitHub, Repo: "o/a", Number: 1, HeadBranch: "feature", HeadSHA: factSHA,
+		}},
+	}
+}
+
+// answersWhileSaving runs counting until its save is stuck, then fails unless
+// read still returns.
+func answersWhileSaving(t *testing.T, store *stuckFactStore, counting, read func()) {
+	t.Helper()
+	counted, answered := make(chan struct{}), make(chan struct{})
+	go func() { defer close(counted); counting() }()
+	select {
+	case <-store.saving:
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "nothing was saved")
+	}
+	go func() { defer close(answered); read() }()
+	select {
+	case <-answered:
+	case <-time.After(5 * time.Second):
+		assert.Fail(t, "a read waited for the save")
+	}
+	close(store.release)
+	go func() {
+		for range store.saving { //nolint:revive // lets the other saves through.
+		}
+	}()
+	<-counted
+	<-answered
+	close(store.saving)
+}
+
+func TestFactCounts_ASlowSaveDoesNotHoldTheBoard(t *testing.T) {
+	t.Parallel()
+	push := Fact{Kind: FactPush, Forge: ForgeGitHub, Repo: "o/a", Branch: "feature", Commit: factSHA}
+	prs := pushedToSource{}.Fetch(t.Context()).PullRequests
+	for name, read := range map[string]func(*Aggregator){
+		"a full refresh": func(a *Aggregator) { a.Refresh(context.Background()) },
+		"a scoped refresh": func(a *Aggregator) {
+			a.mergeRepo(context.Background(), ForgeGitHub, "o/a", a.currentSeq()+1, prs, nil, nil, true)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := &stuckFactStore{saving: make(chan struct{}), release: make(chan struct{})}
+			a := NewAggregator([]Source{pushedToSource{connectedSource{"token:a"}}},
+				withComparisonLog(newComparisonLog(t0, store)))
+			a.Refresh(t.Context())
+			a.Report(push)
+
+			answersWhileSaving(t, store, func() { read(a) }, func() { a.Get() })
+		})
+	}
+}
+
+func TestFactCounts_ASlowSaveDoesNotHoldTheCheckFacts(t *testing.T) {
+	t.Parallel()
+	store := &stuckFactStore{saving: make(chan struct{}), release: make(chan struct{})}
+	a := started(store, "token:a", t0)
+
+	answersWhileSaving(t, store, func() { agreeingChecks(a, 1) }, func() { a.CheckFacts() })
 }
