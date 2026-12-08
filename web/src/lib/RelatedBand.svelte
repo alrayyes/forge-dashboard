@@ -140,7 +140,9 @@
     box-sizing: border-box;
     min-height: 26px;
     align-items: center;
-    padding: 2px 10px;
+    --pill-pad-block: 2px;
+    --pill-pad-inline: 10px;
+    padding: var(--pill-pad-block) var(--pill-pad-inline);
     font-size: 0.78125rem;
     background: var(--surface);
   }

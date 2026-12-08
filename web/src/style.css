@@ -2227,7 +2227,8 @@ select.col-filter {
   background: var(--surface-sunken);
   border: 1px solid var(--border);
   border-radius: 999px;
-  padding: 1px 7px;
+  /* The CI segment cancels these to sit flush with the edge (CiPill.svelte). */
+  padding: var(--pill-pad-block, 1px) var(--pill-pad-inline, 7px);
   flex: none;
   white-space: nowrap;
   text-decoration: none;
