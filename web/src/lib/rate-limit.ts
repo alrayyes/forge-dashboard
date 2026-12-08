@@ -44,6 +44,25 @@ export function pollCostText(budget: RateLimitBudget): string | null {
   return `Last poll cost ${cost.points.toLocaleString()} point${cost.points === 1 ? '' : 's'}`;
 }
 
+// The Insights page's count: what is left of the whole. The GraphQL
+// budget is points, which a query can cost several of, not requests. A count
+// above its limit means the limit isn't this budget's (see budgetText).
+export function budgetLeftText(budget: RateLimitBudget): string {
+  const unit = budget.name === 'graphql' ? ' points' : '';
+  const left = budget.remaining.toLocaleString('en-US');
+  if (budget.remaining > budget.limit) return `${left}${unit} left`;
+  return `${left} of ${budget.limit.toLocaleString('en-US')}${unit} left`;
+}
+
+// When the budget comes back, under an Insights gauge.
+export function budgetResetText(
+  resetsAt: string,
+  now: number = Date.now(),
+): string {
+  if (Date.parse(resetsAt) - now < 60_000) return 'resets within a minute';
+  return `resets at ${formatTime(resetsAt)}`;
+}
+
 export type RateLimitSeverity = 'ok' | 'warning' | 'low' | 'exceeded';
 
 // Under this share of a budget left it is low, under the next it is a warning.
