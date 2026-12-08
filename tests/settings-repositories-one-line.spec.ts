@@ -6,8 +6,9 @@ import { test } from './server-fixture';
 
 // A repo row in Settings, Repositories is one line: forge marker, repo name
 // (truncated), then the Auto-update, Rebase bots and Ignore icons. Where the
-// three icons and the name can't share a line, the icons drop to one line
-// under the name. Never three lines.
+// three icons and the name can't share a line, as on a phone, where each icon
+// has its label under it (#6211), they take one line under the name. Never
+// three lines.
 // https://github.com/alrayyes/forge-dashboard/issues/4858
 
 const LONG = 'a-very-long-repository-name-that-keeps-going-and-going';
@@ -139,11 +140,9 @@ for (const scheme of ['light', 'dark'] as const) {
             Math.abs(
               boxes[0].y + boxes[0].height / 2 - (name.y + name.height / 2),
             ) < 12;
-          // One line at 390px at normal text; the fallback at 320px and at
-          // 175% text on a phone.
-          if (width === 390 && zoom === 100) expect(sameLine).toBe(true);
-          if (width === 320 || (width === 390 && zoom === 175))
-            expect(sameLine).toBe(false);
+          // Labelled icons need more room than a phone has beside the name,
+          // so there they take the line under it (#6211).
+          if (width <= 390) expect(sameLine).toBe(false);
           if (width <= 760 && !sameLine)
             expect(boxes[0].y).toBeGreaterThanOrEqual(name.y + name.height - 1);
           // Tap targets: 44px on a phone.
