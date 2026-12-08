@@ -199,6 +199,13 @@ they are. On GitHub, it also asks less:
 - With the budget spent, it skips that forge's refresh and its CI check polling
   until the reset, because the request would fail and still count against the
   forge.
+- When the budget is spent or at [its reserve](#a-reserve-for-your-own-actions)
+  and resets before the next scheduled refresh is due, that refresh moves up to
+  30 seconds after the reset. This holds also when Refresh now was what met the
+  limit. It rests like any other scheduled refresh while
+  [nobody is using the dashboard](#why-a-budget-runs-out), and leaves the forge
+  alone if the new window is already known to be at the reserve. The other forge
+  is read at the same time, and the wait to the refresh after starts again.
 
 On every forge, "Refresh now" runs at most once every five seconds.
 

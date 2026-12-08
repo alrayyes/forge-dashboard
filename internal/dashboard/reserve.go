@@ -104,7 +104,11 @@ func (a *Aggregator) budgetHold(snap Snapshot, forge Forge, kind apistats.Kind) 
 // owner and name are empty. A held answer comes with the time the last of the
 // budgets holding it resets.
 func (a *Aggregator) holdFor(snap Snapshot, forge Forge, owner, name string, kind apistats.Kind) (until time.Time, held bool) {
-	now := a.now()
+	return a.holdAt(a.now(), snap, forge, owner, name, kind)
+}
+
+// holdAt is holdFor as of now: a window that reset before it holds nothing.
+func (a *Aggregator) holdAt(now time.Time, snap Snapshot, forge Forge, owner, name string, kind apistats.Kind) (until time.Time, held bool) {
 	for i, rl := range a.budgets(snap, forge, owner, name) {
 		if rl == nil || rl.Limit <= 0 || !rl.ResetsAt.After(now) {
 			continue
