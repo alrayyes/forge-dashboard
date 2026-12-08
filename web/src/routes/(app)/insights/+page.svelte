@@ -604,6 +604,8 @@
       flex-direction: column;
       gap: 8px;
       margin: 0 0 8px;
+      padding: 0;
+      list-style: none;
     }
     .rank-row {
       display: grid;
@@ -926,7 +928,8 @@
     {:else if prItems.length === 0}
       <p class="empty-state" id="ci-status-empty">{noPulls}</p>
     {:else}
-      <div class="ci-bars" id="ci-status-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="ci-bars" id="ci-status-chart" aria-hidden="true">
         {#each CI_STATES as state (state.key)}
           {@const count = ciCounts[state.key]}
           {@const pct = prItems.length > 0 ? (count / prItems.length) * 100 : 0}
@@ -984,23 +987,29 @@
         {:else if prRepoRanking.top.length === 0}
           <p class="empty-state" id="repo-pr-ranking-empty">{noPulls}</p>
         {:else}
-          <div class="rank-list" id="repo-pr-ranking">
+          <!-- list-style: none drops list semantics in WebKit without the role. -->
+          <ul
+            class="rank-list"
+            id="repo-pr-ranking"
+            role="list"
+            aria-labelledby="repo-pr-ranking-heading"
+          >
             {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              <div class="rank-row">
+              <li class="rank-row">
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
                 </span>
                 <span class="rank-count">{entry.count}</span>
-                <div class="rank-track">
+                <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
                     style={`width: ${prRepoRanking.maxCount > 0 ? (entry.count / prRepoRanking.maxCount) * 100 : 0}%`}
                   ></div>
                 </div>
-              </div>
+              </li>
             {/each}
-          </div>
+          </ul>
           {#if prRepoRanking.remaining > 0}
             <p class="rank-more" id="repo-pr-ranking-more">
               +{prRepoRanking.remaining} more
@@ -1017,23 +1026,29 @@
         {:else if issueRepoRanking.top.length === 0}
           <p class="empty-state" id="repo-issue-ranking-empty">{noIssues}</p>
         {:else}
-          <div class="rank-list" id="repo-issue-ranking">
+          <!-- list-style: none drops list semantics in WebKit without the role. -->
+          <ul
+            class="rank-list"
+            id="repo-issue-ranking"
+            role="list"
+            aria-labelledby="repo-issue-ranking-heading"
+          >
             {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              <div class="rank-row">
+              <li class="rank-row">
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
                 </span>
                 <span class="rank-count">{entry.count}</span>
-                <div class="rank-track">
+                <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
                     style={`width: ${issueRepoRanking.maxCount > 0 ? (entry.count / issueRepoRanking.maxCount) * 100 : 0}%`}
                   ></div>
                 </div>
-              </div>
+              </li>
             {/each}
-          </div>
+          </ul>
           {#if issueRepoRanking.remaining > 0}
             <p class="rank-more" id="repo-issue-ranking-more">
               +{issueRepoRanking.remaining} more
@@ -1058,7 +1073,8 @@
     {:else if prItems.length === 0}
       <p class="empty-state" id="pr-age-empty">{noPulls}</p>
     {:else}
-      <div class="age-bars" id="pr-age-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="age-bars" id="pr-age-chart" aria-hidden="true">
         {#each AGE_BUCKETS as bucket (bucket.key)}
           {@const count = prAgeHistogram.counts[bucket.key]}
           {@const pct =
@@ -1108,7 +1124,8 @@
     {:else if issueItems.length === 0}
       <p class="empty-state" id="issue-age-empty">{noIssues}</p>
     {:else}
-      <div class="age-bars" id="issue-age-chart">
+      <!-- The table below says the same to a screen reader (#6203). -->
+      <div class="age-bars" id="issue-age-chart" aria-hidden="true">
         {#each AGE_BUCKETS as bucket (bucket.key)}
           {@const count = issueAgeHistogram.counts[bucket.key]}
           {@const pct =

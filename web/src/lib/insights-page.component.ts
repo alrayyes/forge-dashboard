@@ -116,3 +116,32 @@ test('with nothing open at all the cards keep their wording', async () => {
     .toBe('No open pull requests.');
   expect(document.body.textContent).not.toContain('Your filters match');
 });
+
+test('a screen reader gets each chart number once, from its table', async () => {
+  await open({
+    pullRequests: [pull('foundry', 1)],
+    issues: [pull('foundry', 2)],
+  });
+
+  await expect.poll(() => all('#ci-status-chart').length).toBe(1);
+  for (const id of ['ci-status', 'pr-age', 'issue-age']) {
+    const chart = document.getElementById(`${id}-chart`);
+    expect(chart?.getAttribute('aria-hidden'), id).toBe('true');
+    expect(
+      document.getElementById(`${id}-table`)?.closest('[aria-hidden]'),
+      id,
+    ).toBeNull();
+  }
+});
+
+test('Busiest repos reads each repository and its count as one list item', async () => {
+  await open({ pullRequests: [pull('foundry', 1), pull('foundry', 2)] });
+
+  const list = page.getByRole('list', { name: 'Pull requests' });
+  await expect.element(list).toBeInTheDocument();
+  const items = list.getByRole('listitem').elements();
+  expect(
+    items.map((li) => li.textContent?.replace(/\s+/g, ' ').trim()),
+  ).toEqual(['foundry somebody/app 2']);
+  expect(await axeViolations()).toEqual([]);
+});
