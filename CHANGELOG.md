@@ -1,5 +1,13 @@
 # Changelog
 
+## [14.29.1](https://github.com/alrayyes/forge-dashboard/compare/v14.29.0...v14.29.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **web:** draw the linked pill's CI state as its right segment ([#6401](https://github.com/alrayyes/forge-dashboard/issues/6401)) ([3ffe911](https://github.com/alrayyes/forge-dashboard/commit/3ffe911ba1fed53485bd30bf48bd760321033364))
+* **web:** show Out of date on a row that draws no Update branch ([#6353](https://github.com/alrayyes/forge-dashboard/issues/6353)) ([ec38906](https://github.com/alrayyes/forge-dashboard/commit/ec389060cb753505665f6e942851c5a774159122))
+
 ## [14.29.0](https://github.com/alrayyes/forge-dashboard/compare/v14.28.0...v14.29.0) (2026-12-08)
 
 
