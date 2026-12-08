@@ -20,6 +20,7 @@ import {
   bulkRerunSummary,
 } from '../../bulk-copy';
 import { createBulkRun, runBulk } from '../../bulk-run';
+import type { NoticeInput } from '../../feedback';
 import {
   type Probe,
   type RerunPlan,
@@ -100,6 +101,8 @@ export type BulkPage<Row extends BulkRow> = {
   key: (item: Row) => string;
   // The status line each action speaks through.
   say: (kind: BulkKind, line: string) => void;
+  // A notice that isn't about one pull request.
+  notify: (notice: NoticeInput) => void;
   // Sends a run's row without that row's own toast.
   quietly: <T>(send: () => T) => T;
   // Takes focus off a button about to hide under it.
@@ -389,8 +392,8 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     drawRerun();
   }
 
-  // A refusal is listed in the dialog with its row, and the row keeps its own
-  // retry.
+  // A refusal is listed with its row in the dialog its notice opens, and the
+  // row keeps its own retry.
   async function runRerun() {
     if (runs.rerun.active()) return;
     const { eligible } = rerunPlan();
@@ -408,8 +411,18 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     page.rerun.finished();
     const line = bulkRerunSummary(run.total, refused.length);
     page.say('rerun', line);
-    if (refused.length > 0)
-      page.dialogs()?.rerunDialog()?.showResult(line, refused, rerunClosed);
+    if (refused.length === 0) return;
+    // Nothing opens over what the reader moved on to (#6192).
+    page.notify({
+      title: 'Rerun failed checks',
+      kind: 'error',
+      message: line,
+      action: {
+        label: 'View details',
+        run: () =>
+          page.dialogs()?.rerunDialog()?.showResult(line, refused, rerunClosed),
+      },
+    });
   }
 
   const open = {

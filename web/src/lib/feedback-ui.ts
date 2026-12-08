@@ -641,6 +641,12 @@ export function mountFeedbackUI(
       show.addEventListener('click', () => showRow(ref));
       foot.appendChild(show);
     }
+    if (toast.action) {
+      const { label, run } = toast.action;
+      const act = button('feedback-link', label);
+      act.addEventListener('click', run);
+      foot.appendChild(act);
+    }
     if (toast.retry) {
       const run = toast.retry;
       const retry = button('feedback-link', 'Retry');
