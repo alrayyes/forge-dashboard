@@ -205,6 +205,10 @@ test('the header counts the run while a request is open', async ({ page }) => {
   await expect(page.locator('#update-all-status')).toHaveText(
     'Update requested for 2.',
   );
+  // The button is gone, so focus is on what it did (#6189).
+  await expect(running).toBeHidden();
+  await expect(page.locator('#update-all-status')).toBeFocused();
+  await expectNoAxeViolations(page);
 });
 
 test('a refused update shows its reason on its row', async ({ page }) => {

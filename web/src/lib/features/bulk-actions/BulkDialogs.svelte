@@ -15,6 +15,11 @@
   let rebaseAll = $state<RebaseAllDialog>();
   let rerunAll = $state<RerunAllDialog>();
 
+  // Where focus goes when a run's button leaves from under it.
+  export function focusSummary(kind: "update" | "rebase" | "rerun") {
+    document.getElementById(`${kind}-all-status`)?.focus();
+  }
+
   // Nothing opens on a page that draws no Rebase all.
   export function openRebaseAll(lines: RebaseAllLines, onconfirm: () => void) {
     rebaseAll?.open(lines, onconfirm);
@@ -38,14 +43,43 @@
 </script>
 
 {#if view === "bots"}
-  <span class="sr-only" id="rebase-all-status" role="status"></span>
+  <span
+    class="bulk-summary sr-only"
+    id="rebase-all-status"
+    role="status"
+    tabindex="-1"
+  ></span>
   <RebaseAllDialog bind:this={rebaseAll} />
 {:else if view === "pulls"}
-  <span class="sr-only" id="update-all-status" role="status"></span>
+  <span
+    class="bulk-summary sr-only"
+    id="update-all-status"
+    role="status"
+    tabindex="-1"
+  ></span>
   <UpdateAllDialog bind:this={updateAll} />
 {/if}
 
 {#if view === "bots" || view === "pulls"}
-  <span class="sr-only" id="rerun-all-status" role="status"></span>
+  <span
+    class="bulk-summary sr-only"
+    id="rerun-all-status"
+    role="status"
+    tabindex="-1"
+  ></span>
   <RerunAllDialog bind:this={rerunAll} />
 {/if}
+
+<style>
+  /* Focus lands on it when a run's button goes, so it has to be seen. */
+  :global(.bulk-summary.sr-only:focus) {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+  }
+</style>
