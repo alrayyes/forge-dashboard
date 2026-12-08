@@ -5,7 +5,12 @@ import path from 'node:path';
 // Guards where Lighthouse runs in ci.yml. Every assertion in lighthouserc.json
 // is `warn`, so a pull request run could never fail on it: the job runs on a
 // push to main, where `pages` publishes its report, and not on a pull request.
-type Step = { uses?: string; with?: Record<string, string> };
+type Step = {
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, string>;
+};
 type Job = {
   name?: string;
   needs?: string | string[];
@@ -67,6 +72,58 @@ describe('ci result', () => {
     );
     // biome-ignore lint/suspicious/noTemplateCurlyInString: an Actions expression, not a template
     expect(allGreen?.with?.['allowed-skips']).toBe('${{ toJSON(needs) }}');
+  });
+});
+
+describe('the scheduled lighthouse workflow', () => {
+  const load = () =>
+    Bun.YAML.parse(
+      readFileSync(
+        path.join(
+          import.meta.dir,
+          '..',
+          '.github',
+          'workflows',
+          'lighthouse.yml',
+        ),
+        'utf8',
+      ),
+    ) as {
+      on: { schedule?: { cron: string }[] } & Record<string, unknown>;
+      permissions?: Record<string, string>;
+      jobs: Record<string, Job>;
+    };
+  const isUpload = (s: Step) =>
+    s.uses?.startsWith('actions/upload-artifact@') ?? false;
+
+  test('runs weekly and by hand, and on nothing else', () => {
+    const { on } = load();
+    expect(Object.keys(on).sort()).toEqual(['schedule', 'workflow_dispatch']);
+    expect(on.schedule).toHaveLength(1);
+    expect(on.schedule?.[0]?.cron).toMatch(/^\d+ \d+ \* \* [0-6]$/);
+  });
+
+  test('runs the audit alone, with a read-only token', () => {
+    const wf = load();
+    expect(Object.keys(wf.jobs)).toEqual(['lighthouse']);
+    expect(wf.permissions).toEqual({ contents: 'read' });
+  });
+
+  // The two copies must audit the same way, or their scores can't be compared.
+  test("builds and audits with the same steps as ci.yml's job", () => {
+    const steps = (job?: Job) => job?.steps?.filter((s) => !isUpload(s));
+    expect(steps(load().jobs.lighthouse)).toEqual(steps(doc.jobs.lighthouse));
+  });
+
+  test('keeps the reports for 7 days, and fails when there are none', () => {
+    const upload = load().jobs.lighthouse?.steps?.find(isUpload);
+    expect(upload?.with).toEqual({
+      name: 'lighthouse-reports',
+      path: '.lighthouseci',
+      'include-hidden-files': true,
+      'if-no-files-found': 'error',
+      'retention-days': 7,
+    });
   });
 });
 

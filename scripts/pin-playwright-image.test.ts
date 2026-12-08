@@ -10,7 +10,7 @@ import {
 // #4671: Dependabot moves @playwright/test but can't edit the image pin the
 // browser jobs carry, so a workflow repins it. These cover the rewrite and the
 // digest read; the last test runs the rewrite on the real workflows and counts
-// the six references the guard, scripts/test-playwright-image.sh, reads.
+// the eight references the guard, scripts/test-playwright-image.sh, reads.
 const DIGEST = `sha256:${'c'.repeat(64)}`;
 const OLD = `ghcr.io/alrayyes/ci-playwright:1.64.1@sha256:${'a'.repeat(64)}`;
 const NEW = `ghcr.io/alrayyes/ci-playwright:1.65.1@${DIGEST}`;
@@ -135,10 +135,10 @@ describe('repinWorkflows', () => {
     ).rejects.toThrow('found 1 image line');
   });
 
-  test('repins all six image references in the real workflows', async () => {
+  test('repins all eight image references in the real workflows', async () => {
     const dir = new URL('../.github/workflows/', import.meta.url).pathname;
     const workflows: Record<string, string> = {};
-    for (const f of ['ci.yml', 'release.yml']) {
+    for (const f of ['ci.yml', 'release.yml', 'lighthouse.yml']) {
       workflows[f] = await Bun.file(dir + f).text();
     }
     const pkg = await Bun.file(
@@ -156,7 +156,7 @@ describe('repinWorkflows', () => {
           /^\s+image: ghcr\.io\/alrayyes\/ci-playwright:\S+$/gm,
         ) ?? [],
     );
-    expect(lines).toHaveLength(7);
+    expect(lines).toHaveLength(8);
     for (const l of lines) {
       expect(l.trim()).toBe(
         `image: ghcr.io/alrayyes/ci-playwright:${version}@${DIGEST}`,
