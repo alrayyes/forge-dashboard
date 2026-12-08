@@ -11,7 +11,7 @@ allowed-actions.spec.ts,5.557,15,0,C,web/src/lib/allowed-actions.test.ts,5.6
 ambiguous-action-outcome.spec.ts,8.997,7,4,A,,3.9
 armed-behind-status.spec.ts,7.395,4,1,C,,5.5
 armed-row-large-text.spec.ts,6.248,3,3,A,,0.0
-armed-update-branch-one-line.spec.ts,16.074,12,9,A,,4.0
+armed-update-branch-one-line.spec.ts,16.074,8,7,A,,2.0
 armed-wait-reason.spec.ts,5.652,4,1,C,,4.2
 auth-single-user.spec.ts,9.831,15,2,C,,8.5
 auth.spec.ts,1.617,2,2,A,,0.0
@@ -358,7 +358,7 @@ update-branch-on-row.spec.ts,9.156,13,5,C,,5.6
 update-branch-request.spec.ts,3.947,8,0,C,,3.9
 upstream-error-banner.spec.ts,2.288,2,1,A,,1.1
 wait-chip-desktop.spec.ts,27.536,10,7,A,web/src/lib/wait-chip.test.ts,8.3
-wait-chip.spec.ts,22.093,19,6,C,web/src/lib/wait-chip.test.ts;web/src/lib/wait-chip-swap.test.ts,15.1
+wait-chip.spec.ts,22.093,19,6,C,web/src/lib/wait-chip.test.ts,15.1
 waiting-for-ci-once.spec.ts,31.009,15,5,C,,20.7
 webmcp.spec.ts,3.718,7,6,A,web/src/lib/webmcp-parity.test.ts;web/src/lib/webmcp-tools.test.ts,0.5
 wide-screen-title.spec.ts,5.458,6,3,A,,2.7

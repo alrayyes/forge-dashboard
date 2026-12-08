@@ -315,23 +315,17 @@
     type MergeWait,
     mergeWaitChip,
     armedChipOnRow,
+    armedWaitOffersUpdate,
     armedDetails,
     armedRowChip,
     mergeWaitOnRow,
     type Chip,
     joinNames,
     buildWaitChip,
-    type SwapDrawing,
     queuedChip,
     requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
-  import {
-    swapPhaseOf,
-    chipFitsSwap,
-    swapSourceOf,
-    type SourceLike,
-  } from "#lib/wait-chip-swap.js";
   import type { RevealOutcome } from "#lib/feedback-ui.js";
   import {
     budgetText,
@@ -1415,70 +1409,32 @@
       const blockedReason = stoppedBlockedReason(pr);
       if (blockedReason && chip.state === "stopped")
         chip.detail = blockedReason;
-      // Cancel auto-merge is the row's action, drawn by pullPart (#4971).
-      const disarms =
-        !isSettled(pr) &&
-        chip.action === "disarm" &&
-        !!findAction(pr, "cancel_auto_merge");
-      const swap =
-        disarms && chipFitsSwap({ code: pr.autoMerge.code, label: chip.label })
-          ? waitSwapOf(pr)
-          : undefined;
       // The pressed toggle says it, and its tooltip carries the words (#5886).
       // A row with no toggle to say it keeps the chip.
       if (
         !isSettled(pr) &&
         findAction(pr, "cancel_auto_merge") &&
-        !armedChipOnRow(chip, swap !== undefined)
+        !armedChipOnRow(chip)
       )
         return null;
       return buildWaitChip(armedRowChip(chip), {
         source: "auto-merge",
         subject: `${pr.repo}#${pr.number}`,
         tipId: waitChipTipId(pr),
-        swap,
       });
     }
 
-    // #4942: on an armed pull request behind its base, the chip's label is the
-    // Update branch control. The row draws no Update branch button of its own
-    // (#4971). One is still built, because it is the one place the rules live
-    // (locked, pending, retry): it is never put in the page, the swap only
-    // clicks it and reads how it stands. The dialog's footer has no chip and
-    // keeps its button.
-    function waitSwapOf(pr: PullRequestItem): SwapDrawing | undefined {
-      if (idScope !== "" || isSettled(pr)) return undefined;
-      const cell = updateBranchBesidePrimary(pr)
-        ? updateBranchActionCell(pr)
-        : null;
-      const real = swapSourceOf(cell as (HTMLElement & SourceLike) | null) as
-        HTMLButtonElement | undefined;
-      if (!cell || !real) return undefined;
-      // The real button goes pending the moment it is clicked, so "in flight"
-      // is what this chip did, not a word on the button.
-      let ran = false;
-      return {
-        phase: () => {
-          const phase = swapPhaseOf({
-            disabled: real.getAttribute("aria-disabled") === "true",
-            ran,
-          });
-          if (phase === "idle") ran = false;
-          return phase;
-        },
-        reason: () => {
-          const id = real.getAttribute("aria-describedby");
-          const node = id
-            ? (cell.querySelector(`[id="${id}"]`) ??
-              document.getElementById(id))
-            : null;
-          return node?.textContent?.trim() ?? "";
-        },
-        run: () => {
-          ran = true;
-          real.click();
-        },
-      };
+    // Update branch on an armed pull request that is behind and waiting on CI,
+    // in the slot beside the toggle (#6360).
+    function armedUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
+      const chip = armedChipOf(pr);
+      const offer =
+        chip &&
+        armedWaitOffersUpdate(chip, pr.autoMerge?.code) &&
+        updateBranchBesidePrimary(pr)
+          ? rowUpdateBranchOffer(pr)
+          : null;
+      return offer && { ...offer, secondary: true };
     }
 
     // The armed state's whole wording, in the details dialog (#4971). The Merge
@@ -3155,15 +3111,16 @@
           : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt), [
               updateFix,
             ]);
-      const update =
-        settledRow || armed
-          ? null
+      const update = settledRow
+        ? null
+        : armed
+          ? armedUpdateBranch(pr)
           : unlessRetrySaid(
               rowUpdateBranch(pr),
               [fix, ...controls].filter(isBuilt),
               [merge, close, updateFix],
             );
-      // An armed row shows one action (#4971): queueing is in the pop-up.
+      // An armed row never queues from the row (#4971): that is in the pop-up.
       const queue = armed ? null : queueOffer(pr);
 
       return {
