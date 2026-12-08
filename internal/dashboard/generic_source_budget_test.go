@@ -241,3 +241,20 @@ func TestAggregator_ACutReadAfterARestartKeepsTheWebhookState(t *testing.T) {
 		assert.True(t, r.HasWebhook, r.FullName)
 	}
 }
+
+func TestGenericSource_Fetch_SlowReposCannotStarveTheOthers(t *testing.T) {
+	t.Parallel()
+
+	client := newSlowForgeClient("slow1", "slow2", "x")
+	client.alsoHang = map[string]bool{"slow1": true, "slow2": true}
+	source, budget := budgeted(client)
+
+	var read []string
+	for range 3 {
+		client.set("", 1)
+		cutShort(t, client, budget, func() { source.Fetch(t.Context()) })
+		read = append(read, client.read()...)
+	}
+
+	assert.Contains(t, read, "x")
+}

@@ -103,17 +103,19 @@ type GenericSource struct {
 	readBudget time.Duration
 	after      AfterFunc
 
-	// unreached and cutOff are the repos the last Fetch never started and
-	// stopped midway, by full name. The next one reads them first.
-	cutMu     sync.Mutex
-	unreached map[string]bool
-	cutOff    map[string]bool
+	// tried is, by full name, the Fetch that last started on each repo, counted
+	// by fetches, and cutOff whether that read was stopped midway. readOrder
+	// goes by them.
+	cutMu   sync.Mutex
+	fetches uint64
+	tried   map[string]uint64
+	cutOff  map[string]bool
 }
 
 // NewGenericSource returns a Source reporting as forge, driving client with
 // at most maxConcurrency repositories fetched at once.
 func NewGenericSource(forge Forge, client ForgeClient, maxConcurrency int) *GenericSource {
-	return &GenericSource{forge: forge, client: client, maxConcurrency: maxConcurrency, readBudget: defaultReadBudget, after: realAfterFunc}
+	return &GenericSource{forge: forge, client: client, maxConcurrency: maxConcurrency, readBudget: defaultReadBudget, after: realAfterFunc, tried: map[string]uint64{}, cutOff: map[string]bool{}}
 }
 
 // SetReadBudget sets how long a Fetch reads before it gives up on the repos
@@ -303,26 +305,27 @@ func (s *GenericSource) fetchRepos(ctx context.Context, repos []RepoRef) []repoR
 	return results
 }
 
-// readOrder is the places in repos in the order to read them: those the last
-// Fetch never started, then those it stopped midway, then the rest.
+// readOrder is the places in repos in the order to read them: those waiting
+// longest since a read of them was started, never started first, and among
+// equals those stopped midway. Going by the start, not the finish, keeps repos
+// that never finish from holding every slot Fetch after Fetch.
 func (s *GenericSource) readOrder(repos []RepoRef) []int {
 	s.cutMu.Lock()
 	defer s.cutMu.Unlock()
 	rank := func(i int) int {
-		switch name := repos[i].FullName; {
-		case s.unreached[name]:
+		if s.cutOff[repos[i].FullName] {
 			return 0
-		case s.cutOff[name]:
-			return 1
-		default:
-			return 2
 		}
+
+		return 1
 	}
 	order := make([]int, len(repos))
 	for i := range order {
 		order[i] = i
 	}
-	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(rank(a), rank(b)) })
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Or(cmp.Compare(s.tried[repos[a].FullName], s.tried[repos[b].FullName]), cmp.Compare(rank(a), rank(b)))
+	})
 
 	return order
 }
@@ -333,21 +336,18 @@ func (s *GenericSource) noteCut(repos []RepoRef, results []repoResult, started, 
 	_, readsBranch := s.client.(MainBranchReader)
 	s.cutMu.Lock()
 	defer s.cutMu.Unlock()
-	s.unreached, s.cutOff = map[string]bool{}, map[string]bool{}
+	s.fetches++
 	cut := 0
 	for i, repo := range repos {
 		name := repo.FullName
 		if !answered[i] {
 			results[i] = repoResult{prsFailed: true, issuesFailed: true, branchFailed: readsBranch, cut: true, webhookUnread: true}
 		}
-		if !results[i].cut {
-			continue
-		}
-		cut++
 		if started[i] {
-			s.cutOff[name] = true
-		} else {
-			s.unreached[name] = true
+			s.tried[name], s.cutOff[name] = s.fetches, results[i].cut
+		}
+		if results[i].cut {
+			cut++
 		}
 	}
 	if cut > 0 {
