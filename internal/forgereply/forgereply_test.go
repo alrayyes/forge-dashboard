@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,4 +152,17 @@ func TestClose_ReadsTheRestOnlyWhereAWarningNeedsIt(t *testing.T) {
 		t.Parallel()
 		assert.Zero(t, readByClose(t, forgereply.Transport, http.StatusOK))
 	})
+}
+
+// The header is the sender's to write, so only so much of it is logged.
+func TestWarn_CutsALongContentType(t *testing.T) {
+	resp := get(t, func(w http.ResponseWriter, _ *http.Request) { //nolint:bodyclose // get closes it
+		w.Header().Set("Content-Type", "text/"+strings.Repeat("a", 5_000))
+		_, _ = io.WriteString(w, "nope")
+	})
+	var number int
+
+	line := warned(resp, json.Unmarshal([]byte("nope"), &number))
+
+	assert.Contains(t, line, "content_type=text/"+strings.Repeat("a", 123)+" ")
 }

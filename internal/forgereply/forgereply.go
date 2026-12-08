@@ -14,6 +14,9 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
+// maxContentType bounds the one thing a warning repeats from the sender.
+const maxContentType = 128
+
 // maxDrain bounds what Close reads of a body its reader gave up on.
 const maxDrain = 8 << 20
 
@@ -128,7 +131,9 @@ func Warn(ctx context.Context, forge dashboard.Forge, method, path string, resp 
 		}
 	}
 	path, _, _ = strings.Cut(path, "?")
+	contentType := resp.Header.Get("Content-Type")
+	contentType = contentType[:min(len(contentType), maxContentType)]
 	slog.WarnContext(ctx, "forge reply could not be decoded",
 		"forge", forge, "method", method, "path", path, "status", resp.StatusCode,
-		"content_type", resp.Header.Get("Content-Type"), "body_length", length)
+		"content_type", contentType, "body_length", length)
 }

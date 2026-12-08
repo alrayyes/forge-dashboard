@@ -307,8 +307,8 @@ a forge that was only slow.
 
 When a forge's reply arrives whole and can't be read, say a proxy's HTML page
 with a 200, the log also has `forge reply could not be decoded`. It carries the
-forge, method, path, status, content type and body length,
-and nothing the reply said. You get it whether a refresh, an action or
+forge, method, path, status, content type (cut at 128 bytes) and body length,
+and nothing else the reply said. You get it whether a refresh, an action or
 opening a row made the request, and for lookups that fall back quietly.
 Signing in and connecting an account write it too, except for the request that
 trades a code or a refresh token for an access token.
