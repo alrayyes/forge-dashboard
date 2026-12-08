@@ -122,7 +122,9 @@ type Aggregator struct {
 	after AfterFunc
 	// newRunTimer makes the timer Run waits on; a test supplies its own.
 	newRunTimer func(d time.Duration) RunTimer
-	debounce    *debouncer
+	// boardRead holds one note that a read has ended, for Run.
+	boardRead chan struct{}
+	debounce  *debouncer
 	// debounceOwner, when set, ends the debouncer with the Aggregator's run.
 	debounceOwner context.Context
 	// webhookMinInterval is the least time between two webhook refreshes of a repo.
@@ -291,6 +293,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		updateRequests:    make(map[string]*updateEntry),
 		now:               time.Now,
 		after:             realAfterFunc,
+		boardRead:         make(chan struct{}, 1),
 		newRunTimer:       func(d time.Duration) RunTimer { return realRunTimer{time.NewTimer(d)} },
 		queuedBuffer:      backoffBuffer,
 		fetchDeadline:     defaultFetchDeadline,
@@ -1213,6 +1216,7 @@ func exhaustedHealth(snap Snapshot, forge Forge, now time.Time) (ForgeHealth, bo
 }
 
 func (a *Aggregator) refreshOnce(ctx context.Context) {
+	defer a.noteBoardRead()
 	seq := a.beginRead("")
 	defer a.openReads.end(seq, "")
 	results := a.fetchSources(a.refreshContext(ctx), seq)
@@ -1571,8 +1575,11 @@ func (a *Aggregator) Run(ctx context.Context, interval time.Duration) {
 	a.activity.drainWake()
 	a.refreshBackground(ctx)
 
-	timer := a.newRunTimer(a.NextDelay(interval))
+	a.drainBoardRead()
+	delay := a.NextDelay(interval)
+	timer := a.newRunTimer(delay)
 	defer timer.Stop()
+	due := a.now().Add(delay)
 
 	for {
 		select {
@@ -1583,6 +1590,18 @@ func (a *Aggregator) Run(ctx context.Context, interval time.Duration) {
 		case <-a.activity.Woken():
 			a.catchUpPass(ctx)
 			stopAndDrain(timer)
+		case <-a.boardRead:
+			// A read from outside this loop. It only ever brings the next
+			// pass forward, to just after a reset.
+			reset, ok := a.untilHeldReset(a.Get())
+			if !ok || !a.now().Add(reset).Before(due) {
+				continue
+			}
+			stopAndDrain(timer)
+			timer.Reset(reset)
+			due = a.now().Add(reset)
+
+			continue
 		}
 		// select picks at random between ready cases, so a tick or a wake can
 		// win over a cancellation that is already there (#5041). The passes
@@ -1590,7 +1609,10 @@ func (a *Aggregator) Run(ctx context.Context, interval time.Duration) {
 		if ctx.Err() != nil {
 			return
 		}
-		timer.Reset(a.NextDelay(interval))
+		a.drainBoardRead()
+		delay = a.NextDelay(interval)
+		timer.Reset(delay)
+		due = a.now().Add(delay)
 	}
 }
 
