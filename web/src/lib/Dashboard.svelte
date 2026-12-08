@@ -105,9 +105,13 @@
     probeRerunnable,
   } from "#lib/features/bulk-actions/index.js";
   import {
+    ActiveFilters,
+    activeFilterChips,
     AutoMergeSegment,
+    chipsSignature,
     DateFilters,
     drawListControls,
+    type FilterChip,
     GroupSelect,
     HeldPicks,
     SortSelect,
@@ -139,15 +143,7 @@
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { offerAction } from "#lib/shown-list.js";
-  import {
-    labelKey,
-    repoName,
-    choiceText,
-    type PickChoice,
-    pickImageNode,
-    parsePick,
-    toggleLabel,
-  } from "#lib/label-filter.js";
+  import { parsePick, toggleLabel } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import {
     forgeLabelOf,
@@ -704,6 +700,8 @@
   let updatingBanner: BannerError | null = null;
   // The saved picks this page does not offer, said under the filter bar.
   let heldList = $state.raw<HeldPick[]>([]);
+  // The phone's chips for what is filtered.
+  let shownChips = $state.raw<FilterChip[]>([]);
   // Drops one of them: the board sets it once it has the saved state to change.
   let clearHeldPick: (pick: HeldPick) => void = () => {};
   // The page's own code reads and measures straight after it says something, so
@@ -8583,7 +8581,6 @@
       "filter-sheet-clear",
     ) as HTMLButtonElement | null;
     const filterSheetCount = document.getElementById("filter-sheet-count");
-    const activeFiltersEl = document.getElementById("active-filters");
     let filterControlsHome: {
       parent: HTMLElement;
       before: Node | null;
@@ -8610,96 +8607,28 @@
       select.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    type FilterChip = {
-      label: string;
-      // A repo or author chip also shows the logo or avatar.
-      choice?: PickChoice;
-      clear: () => void;
-    };
-
-    function activeFilterChips(): FilterChip[] {
-      const chips: FilterChip[] = [];
-      const shared = sharedState.shared;
-      // One chip per active pill group, each clearing only its own group
-      // through the group's All, so the control's own handler applies it.
-      for (const group of Filters.PILL_GROUP_NAMES) {
-        const pick = Filters.effectivePill(sharedState, group, !pullsView);
-        if (pick === "all") continue;
-        chips.push({
-          label: `${Filters.PILL_GROUP_LABELS[group]} ${Filters.pillLabel(pick)}`,
-          clear: () =>
+    function filterChips(): FilterChip[] {
+      return activeFilterChips({
+        state: sharedState,
+        pullsView,
+        drafts: draftsOn(),
+        repoChoices: picks.repoChoices,
+        authorChoices: picks.authorChoices,
+        selectText,
+        clear: {
+          // Through the group's All, so the control's own handler applies it.
+          pill: (group) =>
             document
               .querySelector<HTMLButtonElement>(
                 `[data-group="${group}"] .quick-pill[data-pill="all"]`,
               )
               ?.click(),
-        });
-      }
-      const pickChips = (
-        key: "repo" | "author",
-        noun: string,
-        choices: PickChoice[],
-      ) => {
-        const picked = parsePick(shared[key]);
-        for (const value of picked) {
-          const choice = choices.find((c) => labelKey(c.value) === value);
-          const text = choice ? choiceText(choice) : repoName(value);
-          chips.push({
-            label: `${noun} ${text}`,
-            choice: choice ?? {
-              value,
-              text,
-              imageKind: key === "repo" ? "logo" : "avatar",
-            },
-            clear: () =>
-              applyPicks(
-                key,
-                picked.filter((p) => p !== value),
-              ),
-          });
-        }
-      };
-      pickChips("repo", "Repo", picks.repoChoices);
-      pickChips("author", "Author", picks.authorChoices);
-      for (const name of parsePick(shared.label))
-        chips.push({
-          label: `Label ${name}`,
-          clear: () =>
-            applyPicks(
-              "label",
-              toggleLabel(parsePick(sharedState.shared.label), name),
-            ),
-        });
-      if (shared.created)
-        chips.push({
-          label: `Created ${selectText("created", shared.created)}`,
-          clear: () => clearSelect("created"),
-        });
-      if (shared.updated)
-        chips.push({
-          label: `Updated ${selectText("updated", shared.updated)}`,
-          clear: () => clearSelect("updated"),
-        });
-      if (pullsView && sharedState.pr.autoMerge)
-        chips.push({
-          label: `Auto-merge ${sharedState.pr.autoMerge}`,
-          clear: () => clearSegment("am-group", "am"),
-        });
-      const refs = pickGroup()[refsKey()];
-      if (refs)
-        chips.push({
-          label: Filters.refsChoiceLabel(
-            pullsView,
-            refs === "yes" ? "yes" : "no",
-          ),
-          clear: () => clearSegment("refs-group", "ref"),
-        });
-      if (pullsView && draftsOn())
-        chips.push({
-          label: "Drafts shown",
-          clear: () => showDraftsButton?.click(),
-        });
-      return chips;
+          picks: applyPicks,
+          select: clearSelect,
+          segment: clearSegment,
+          drafts: () => showDraftsButton?.click(),
+        },
+      });
     }
 
     let renderedChips = "";
@@ -8717,7 +8646,7 @@
 
     function renderFilterChrome() {
       renderHeldNote();
-      const chips = activeFilterChips();
+      const chips = filterChips();
       if (filtersButton)
         filtersButton.textContent =
           chips.length > 0 ? `Filters (${chips.length})` : "Filters";
@@ -8740,30 +8669,13 @@
           filterSheetCount.textContent = countText;
       }
 
-      // Only rebuilt when what's shown would change, so a chip the reader
+      // Only redrawn when what's shown would change, so a chip the reader
       // is about to tap isn't replaced under their finger by a refresh.
-      const signature = chips
-        .map((c) => `${c.label}|${c.choice?.imageUrl ?? ""}`)
-        .join("|");
-      if (!activeFiltersEl || signature === renderedChips) return;
+      const signature = chipsSignature(chips);
+      if (signature === renderedChips) return;
       renderedChips = signature;
-      activeFiltersEl.replaceChildren();
-      activeFiltersEl.hidden = chips.length === 0;
-      for (const chip of chips) {
-        const button = el("button", "filter-chip");
-        button.setAttribute("type", "button");
-        button.setAttribute("aria-label", `Remove filter: ${chip.label}`);
-        const image = chip.choice
-          ? pickImageNode(chip.choice, avatarSrc)
-          : null;
-        if (image) button.appendChild(image);
-        button.appendChild(el("span", "filter-chip-label", chip.label));
-        const x = el("span", "filter-chip-x", "×");
-        x.setAttribute("aria-hidden", "true");
-        button.appendChild(x);
-        button.addEventListener("click", chip.clear);
-        activeFiltersEl.appendChild(button);
-      }
+      shownChips = chips;
+      drawNow();
     }
 
     function openFilterSheet() {
@@ -9846,13 +9758,7 @@
     <div class="filter-bar-top">
       <TitleSearch />
     </div>
-    <div
-      class="active-filters"
-      id="active-filters"
-      role="group"
-      aria-label="Active filters"
-      hidden
-    ></div>
+    <ActiveFilters chips={shownChips} />
     <div class="filter-controls" id="filter-controls">
       {@render pillGroups(true)}
       {#if pullsView}
