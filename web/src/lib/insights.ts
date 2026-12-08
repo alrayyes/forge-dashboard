@@ -4,6 +4,7 @@
 // https://github.com/alrayyes/forge-dashboard/issues/1383
 
 import type { Schema } from './data/api.js';
+import { repoKey } from './data/repo-ref.js';
 import { ciBucket } from './data/row-matching.js';
 import type { FilterableItem } from './filters';
 
@@ -70,11 +71,18 @@ export function bucketAges(items: FilterableItem[], now = Date.now()) {
 // not a color, since a fixed categorical hue order doesn't scale past
 // a handful of repos.
 export function rankByRepo(items: FilterableItem[]) {
-  const counts: Record<string, number> = {};
-  for (const item of items) counts[item.repo] = (counts[item.repo] || 0) + 1;
-  const ranked = Object.keys(counts)
-    .map((repo) => ({ repo, count: counts[repo] }))
-    .sort((a, b) => b.count - a.count);
+  // Keyed by forge too: the same owner/name on two forges is two repos (#6200).
+  const entries = new Map<
+    string,
+    { forge: string; repo: string; count: number }
+  >();
+  for (const { forge, repo } of items) {
+    const key = repoKey(forge, repo);
+    const entry = entries.get(key) ?? { forge, repo, count: 0 };
+    entry.count++;
+    entries.set(key, entry);
+  }
+  const ranked = [...entries.values()].sort((a, b) => b.count - a.count);
   const top = ranked.slice(0, REPO_RANK_CAP);
   const maxCount = top.length > 0 ? top[0].count : 0;
   const remaining = ranked.length - top.length;

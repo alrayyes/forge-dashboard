@@ -121,9 +121,9 @@ describe('rankByRepo', () => {
     );
 
     expect(top).toEqual([
-      { repo: 'alrayyes/one', count: 3 },
-      { repo: 'alrayyes/three', count: 2 },
-      { repo: 'alrayyes/two', count: 1 },
+      { forge: 'github', repo: 'alrayyes/one', count: 3 },
+      { forge: 'github', repo: 'alrayyes/three', count: 2 },
+      { forge: 'github', repo: 'alrayyes/two', count: 1 },
     ]);
     expect(maxCount).toBe(3);
   });
@@ -175,5 +175,20 @@ describe('countByCi', () => {
   test('a failure that only waits for approval counts as running', () => {
     const counts = countByCi([item({ ci: 'failure', failingCi: false })]);
     expect([counts.pending, counts.failure]).toEqual([1, 0]);
+  });
+});
+
+describe('rankByRepo across forges', () => {
+  test('the same owner/name on two forges is two repositories', () => {
+    const { top } = rankByRepo([
+      item({ forge: 'github' }),
+      item({ forge: 'github' }),
+      item({ forge: 'forgejo' }),
+    ]);
+
+    expect(top).toEqual([
+      { forge: 'github', repo: 'alrayyes/app', count: 2 },
+      { forge: 'forgejo', repo: 'alrayyes/app', count: 1 },
+    ]);
   });
 });
