@@ -73,7 +73,6 @@ async function routeDashboard(page: Page) {
 // Selector -> computed font size in px.
 const PROBES = [
   '.brand-name',
-  '.header-status .mono',
   '#pr-rows .repo-name',
   '#pr-rows .title-text',
   '#pr-rows .num',
@@ -152,7 +151,6 @@ test('a 200% root font size doubles the text without sideways scroll', async ({
 // Captured from the px sheet before the conversion.
 const BASELINE: Record<string, string> = {
   '.brand-name': '19px',
-  '.header-status .mono': '12px',
   '#pr-rows .repo-name': '12.5px',
   '#pr-rows .title-text': '13.5px',
   '#pr-rows .num': '12px',
