@@ -272,6 +272,8 @@ for (const width of [1280, 390]) {
             kind: 'pullRequest',
             state: 'closed',
             pullRequest: {
+              reviewCommentCount: 0,
+              reviewCommentsTruncated: false,
               title: 'Landed thing',
               state: 'merged',
               author: null,

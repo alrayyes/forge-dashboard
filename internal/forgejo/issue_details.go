@@ -20,7 +20,9 @@ import (
 // that ends the read) and at most maxTimelinePages. A thread with more than
 // maxTimelinePages pages of events keeps the references on the first ones, the
 // oldest, since the timeline lists oldest first. Then one request for each item
-// its own text names (at most dashboard.MaxOutgoingReferences).
+// its own text names (at most dashboard.MaxOutgoingReferences). A number that
+// is a pull request also reads its reviews, one request per page, for the line
+// comment count (#5063).
 func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number int) (dashboard.IssueDetails, error) {
 	c = c.withContext(ctx)
 
@@ -49,15 +51,9 @@ func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number
 	}
 	if issue.PullRequest != nil {
 		details.Kind = dashboard.ItemKindPullRequest
-		details.PullRequest = &dashboard.IssuePullRequest{Title: issue.Title, State: dashboard.ReferencedStateOpen}
-		if issue.State == gitea.StateClosed {
-			details.PullRequest.State = dashboard.ReferencedStateClosed
-			if issue.PullRequest.HasMerged {
-				details.PullRequest.State = dashboard.ReferencedStateMerged
-			}
-		}
-		if issue.Poster != nil {
-			details.PullRequest.Author = &dashboard.Person{Login: issue.Poster.UserName, AvatarURL: issue.Poster.AvatarURL}
+		details.PullRequest, err = c.referencedPullRequest(ctx, owner, name, number, issue)
+		if err != nil {
+			return dashboard.IssueDetails{}, err
 		}
 	}
 	details.State = dashboard.IssueStateOpen
@@ -73,6 +69,28 @@ func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number
 	}
 
 	return details, nil
+}
+
+// referencedPullRequest is what a pull request opened from a bare number needs
+// beside its thread. A line comment count that can't be read fails the call, as
+// in the pull request's own dialog: a zero would read as "no line comments".
+func (c *Client) referencedPullRequest(ctx context.Context, owner, name string, number int, issue *gitea.Issue) (*dashboard.IssuePullRequest, error) {
+	reviews, err := c.listReviews(ctx, owner, name, int64(number))
+	if err != nil {
+		return nil, err
+	}
+	pr := &dashboard.IssuePullRequest{Title: issue.Title, State: dashboard.ReferencedStateOpen, ReviewCommentCount: codeComments(reviews)}
+	if issue.State == gitea.StateClosed {
+		pr.State = dashboard.ReferencedStateClosed
+		if issue.PullRequest.HasMerged {
+			pr.State = dashboard.ReferencedStateMerged
+		}
+	}
+	if issue.Poster != nil {
+		pr.Author = &dashboard.Person{Login: issue.Poster.UserName, AvatarURL: issue.Poster.AvatarURL}
+	}
+
+	return pr, nil
 }
 
 // Forgejo's timeline types for a reference from another issue, pull request or

@@ -202,6 +202,8 @@ async function open(page: Page, unreadable = false) {
                 ]
               : [],
         pullRequest: {
+          reviewCommentCount: 0,
+          reviewCommentsTruncated: false,
           title: `Merged change ${number}`,
           state: number === 8 ? 'closed' : number === 51 ? 'open' : 'merged',
           author: null,

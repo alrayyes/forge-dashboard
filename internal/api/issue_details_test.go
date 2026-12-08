@@ -424,3 +424,35 @@ func TestContract_IssueDetailsKindIsRequired(t *testing.T) {
 	assert.Contains(t, schema.Required, "kind")
 	assert.Equal(t, []any{"issue", "pullRequest"}, schema.Properties["kind"].Value.Enum)
 }
+
+// A pull request's line comment count goes out with its header facts (#5063),
+// and the document requires it there.
+func TestContract_IssueDetailsPullRequestCountsLineComments(t *testing.T) {
+	t.Parallel()
+
+	details := sampleIssueDetails()
+	details.Kind = dashboard.ItemKindPullRequest
+	details.PullRequest = &dashboard.IssuePullRequest{
+		Title: "x", State: dashboard.ReferencedStateOpen, ReviewCommentCount: 4, ReviewCommentsTruncated: true,
+	}
+	source := &fakeIssueDetailerSource{forge: dashboard.ForgeGitHub, details: details}
+	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	q := url.Values{"forge": {"github"}, "fullName": {"alrayyes/tempus-fugit"}, "number": {"7"}}
+	req, got := record(t, http.MethodGet, srvURL+"/api/v1/issues/details?"+q.Encode(), sessionCookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
+	var body struct {
+		PullRequest map[string]any `json:"pullRequest"`
+	}
+	require.NoError(t, json.Unmarshal(got.body, &body))
+	assert.EqualValues(t, 4, body.PullRequest["reviewCommentCount"])
+	assert.Equal(t, true, body.PullRequest["reviewCommentsTruncated"])
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+	required := doc.Components.Schemas["IssuePullRequest"].Value.Required
+	assert.Contains(t, required, "reviewCommentCount")
+	assert.Contains(t, required, "reviewCommentsTruncated")
+}

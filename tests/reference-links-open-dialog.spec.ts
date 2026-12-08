@@ -366,6 +366,8 @@ test.describe('references open the dialog (#3744)', () => {
           kind: 'pullRequest',
           state: 'closed',
           pullRequest: {
+            reviewCommentCount: 0,
+            reviewCommentsTruncated: false,
             title: 'A change elsewhere',
             state: 'merged',
             author: 'stranger',

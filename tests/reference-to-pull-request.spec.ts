@@ -126,6 +126,8 @@ async function open(
           kind: 'pullRequest',
           state: 'closed',
           pullRequest: {
+            reviewCommentCount: 0,
+            reviewCommentsTruncated: false,
             title: 'Add structured logging to the sync loop',
             state: served.state,
             author: served.author,

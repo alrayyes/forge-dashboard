@@ -80,14 +80,26 @@ type graphqlDetailsThread struct {
 type graphqlDetailsPullRequest struct {
 	graphqlDetailsThread
 
-	ReviewThreads struct {
-		TotalCount int `json:"totalCount"`
-		Nodes      []struct {
-			Comments struct {
-				TotalCount int `json:"totalCount"`
-			} `json:"comments"`
-		} `json:"nodes"`
-	} `json:"reviewThreads"`
+	ReviewThreads graphqlReviewThreads `json:"reviewThreads"`
+}
+
+type graphqlReviewThreads struct {
+	TotalCount int `json:"totalCount"`
+	Nodes      []struct {
+		Comments struct {
+			TotalCount int `json:"totalCount"`
+		} `json:"comments"`
+	} `json:"nodes"`
+}
+
+// count adds up the comments of the threads read, and says whether the forge
+// has more threads than that.
+func (t graphqlReviewThreads) count() (comments int, truncated bool) {
+	for _, node := range t.Nodes {
+		comments += node.Comments.TotalCount
+	}
+
+	return comments, t.TotalCount > len(t.Nodes)
 }
 
 type pullRequestDetailsResponse struct {
@@ -107,10 +119,7 @@ func (c *Client) GetPullRequestDetails(ctx context.Context, owner, name string, 
 	}
 	pr := resp.Repository.PullRequest
 	thread := threadDetails(pr.graphqlDetailsThread)
-	var reviewComments int
-	for _, t := range pr.ReviewThreads.Nodes {
-		reviewComments += t.Comments.TotalCount
-	}
+	reviewComments, reviewCommentsTruncated := pr.ReviewThreads.count()
 
 	return dashboard.PullRequestDetails{
 		Description:             thread.Description,
@@ -118,7 +127,7 @@ func (c *Client) GetPullRequestDetails(ctx context.Context, owner, name string, 
 		CommentCount:            thread.CommentCount,
 		CommentsTruncated:       thread.CommentsTruncated,
 		ReviewCommentCount:      reviewComments,
-		ReviewCommentsTruncated: pr.ReviewThreads.TotalCount > len(pr.ReviewThreads.Nodes),
+		ReviewCommentsTruncated: reviewCommentsTruncated,
 	}, nil
 }
 
