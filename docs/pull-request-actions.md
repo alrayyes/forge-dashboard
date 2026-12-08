@@ -1896,21 +1896,23 @@ reason. One switched off for itself, or one a draft or release-please pull
 request keeps out of the automatic update, still counts.
 
 Pressing it opens a confirm dialog with a tick box for each pull request, all
-ticked. Clear a box to leave that one out. `Update` then updates the ticked ones
-one after another, through the same request the row's `Update branch` sends. The
-dialog closes as soon as you press `Update`, and focus returns to the button.
-The button reads `Updating 2 of 4` as it goes. No request waits on a board
-refresh. The board refreshes once, when the last one has been sent. An update
-the forge refuses shows its reason on its own row and the others carry on. A
-screen reader hears `Update requested for 4.` when the run ends, or `Update
-requested for 3 of 4. 1 failed.`
+ticked, grouped by repository, with `Cancel` focused. Clear a box to leave that
+one out. The title and the button count what's ticked, as in `Update 3 pull
+requests`, and the button is disabled with nothing ticked. It then updates the
+ticked ones one after another, through the same request the row's `Update
+branch` sends. The dialog closes as soon as you press it, and focus returns to
+the `Update all` button. The button reads `Updating 2 of 4` as it goes. No
+request waits on a board refresh. The board refreshes once, when the last one
+has been sent. An update the forge refuses shows its reason on its own row and
+the others carry on. A screen reader hears `Update requested for 4.` when the
+run ends, or `Update requested for 3 of 4. 1 failed.`
 
 A row you update by hand while the run is going, before the run reaches it, is
 skipped, even if your update failed. The end message counts only what the run
 itself sent, so four ticked rows with one updated by hand end with `Update
 requested for 3.`
 
-Escape, or `Close`, before `Update` updates nothing.
+Escape, or `Cancel`, before `Update` updates nothing.
 
 The button shows only while a listed pull request can be updated. When none can,
 because they're all current or a filter hides the ones that aren't, it
