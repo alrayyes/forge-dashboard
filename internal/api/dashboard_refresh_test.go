@@ -85,7 +85,7 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	defer func() { _ = refreshResp.Body.Close() }()
 	require.Equal(t, http.StatusOK, refreshResp.StatusCode)
 
-	var snap dashboard.Snapshot
+	var snap servedBoard
 	require.NoError(t, readJSON(refreshResp, &snap))
 	require.Len(t, snap.Forges, 1)
 	// The answer adds what the forge can do; the rest is what the source reported.

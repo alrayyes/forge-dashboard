@@ -59,7 +59,7 @@ func TestDashboard_ReadBeforeTheFirstRefreshFinishes_WaitsForItInsteadOfAnswerin
 	resp := doJSON(t, http.MethodGet, srv.URL+"/api/v1/dashboard", "", sessionCookie)
 	defer func() { _ = resp.Body.Close() }()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	var snap dashboard.Snapshot
+	var snap servedBoard
 	require.NoError(t, readJSON(resp, &snap))
 
 	assert.Len(t, snap.PullRequests, 1)

@@ -52,7 +52,7 @@ func TestNavCounts_BotsBehindIsTheSumOfTheFact(t *testing.T) {
 	t.Parallel()
 
 	for _, view := range navCountsFixtureViews() {
-		counts := buildNavCounts([]pullRequestView{view}, 0)
+		counts := buildNavCounts([]pullRequestView{view})
 		want := 0
 		if view.countsAsBehind() {
 			want = 1

@@ -173,6 +173,24 @@ describe('applySubjectEvent', () => {
     expect(gone.mainBranchPage?.branches).toEqual([]);
   });
 
+  test('a main branch changes under both names', () => {
+    const before = {
+      ...snapshot(),
+      mainBranches: { branches: [branch('main', 'success')] },
+    };
+    const changed = applySubjectEvent(before, {
+      kind: 'mainBranch',
+      forge: 'f',
+      repo: 'o/r',
+      branch: 'main',
+      removed: false,
+      mainBranch: branch('main', 'failure'),
+    });
+    const want = [branch('main', 'failure')];
+    expect(changed.mainBranches?.branches).toEqual(want);
+    expect(changed.mainBranchPage?.branches).toEqual(want);
+  });
+
   test('an unknown kind, or one with no data, leaves the snapshot as it is', () => {
     const before = snapshot();
     expect(
