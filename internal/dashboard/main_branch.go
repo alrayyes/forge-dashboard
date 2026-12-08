@@ -106,6 +106,10 @@ type MainBranch struct {
 	// source reads them for this forge; otherwise a known answer or an unknown
 	// one, and unknown is never shown as a zero count.
 	Advisories *Advisories `json:"advisories,omitempty"`
+	// Rechecking is true while Status and Checks were read before a check
+	// delivery the record proves reliable said they moved, and the branch is
+	// being read again.
+	Rechecking bool `json:"rechecking,omitempty"`
 }
 
 // MainBranchRun is the jobs of one run attempt on a default branch, shaped like
