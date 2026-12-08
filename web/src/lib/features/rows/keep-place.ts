@@ -15,10 +15,10 @@ export function createKeepPlace(
   }
 
   // The lists keep the focus on what stays in them, and find an id or a link
-  // again in a row drawn anew. Most of a pull request row's controls are built
-  // here, new on every draw, so focus on one of them is found again here, and
-  // so is focus on a button or link that went, the row's own queue button
-  // among them (#3279, #982).
+  // again in a row drawn anew. Most of a pull request row's controls are new on
+  // every draw, so focus on one of them is found again here, and so is focus on
+  // a button or link that went, the row's own queue button among them (#3279,
+  // #982).
   function keepFocusAcross(draw: () => void) {
     const active = document.activeElement;
     // A wait chip holds focus too: it takes it from a button it hides while
