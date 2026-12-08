@@ -133,9 +133,10 @@ Until twenty reads have agreed and none of the same attempt has differed on this
 connection, nothing is shown from these facts: the panel, the rows
 and the stream read as they did without them. After that, a delivery that names
 a pull request's head commit sets that row's `rechecking` flag and has the pull
-request read again. A push to a pull request's head branch and a review that
-states a verdict set the same flag, once the forge's pushes compared with a head,
-or its verdicts compared with a read, have each agreed twenty times with none
+request read again. A push to a pull request's head branch, a push to its base
+branch and a review that states a verdict set the same flag, once the forge's
+pushes compared with a head, its pushes compared with a base, or its verdicts
+compared with a read, respectively, have agreed twenty times with none
 differing. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery.
 
