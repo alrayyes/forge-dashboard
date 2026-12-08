@@ -36,9 +36,12 @@ export function rowFields(
   rows: readonly { forge: string }[],
   picks: { repo?: string; author?: string },
   groupBy: '' | 'repo' | 'forge' = '',
+  page = '',
 ): RowFields {
   return {
-    forge: showForgePill(rows),
+    // The Bots page always names the forge: its pull requests are often all on
+    // one while others are connected (#6285).
+    forge: page === 'bots' || showForgePill(rows),
     repo: showRepo(picks.repo, groupBy),
     author: showAuthor(picks.author),
   };

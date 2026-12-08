@@ -83,12 +83,12 @@ new one.
 
 A forge's check facts SHALL be trusted once at least twenty comparisons of them
 with later reads have agreed and none that described the same run attempt has
-differed, counting from the start of the process. A difference between other
+differed, counting over the life of the connection. A difference between other
 attempts SHALL NOT count against them. Until then, and after any such
-difference, they SHALL be untrusted. The record is held in memory, so a restart
-untrusts them again. No other kind of fact is trusted by this rule. No
-comparisons had been recorded when this was written, so no kind started
-trusted.
+difference, they SHALL be untrusted. The record is saved, so a restart
+keeps it, and another connection starts from zero. No other kind of fact is
+trusted by this rule. No comparisons had been recorded when this was written, so
+no kind started trusted.
 
 #### Scenario: Enough agreement
 
@@ -99,7 +99,8 @@ trusted.
 #### Scenario: One disagreement
 
 - **WHEN** a read describes the same run attempt differently from a fact
-- **THEN** that forge's check facts are untrusted until the process restarts
+- **THEN** that forge's check facts are untrusted, restarts included, until the
+  connection or the comparison rule changes
 
 ### Requirement: A trusted check fact marks the rows it makes doubtful
 

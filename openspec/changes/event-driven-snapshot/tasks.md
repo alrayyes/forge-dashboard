@@ -69,7 +69,9 @@ each; their specs are written when the ticket starts.
 
 ## 7. The other event kinds
 
-- [ ] 7.1 Pull request and issue changes (#5251, after #5250).
+- [ ] 7.1 Pull request and issue changes (#5251, after #5250). States, labels
+      and titles are compared with later reads, and a proven title is shown from
+      its delivery. Left: show proven states and labels.
 - [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
       into facts and apply reaches the rows. A submitted review's verdict and a
       new comment's time are compared with later reads and recorded, and so is
@@ -109,3 +111,5 @@ each; their specs are written when the ticket starts.
 
 - [x] 10.1 Serve the agreed and differed counts per forge and kind, with the
       differing fields, over HTTP and MCP, from memory.
+- [x] 10.2 Keep the counts, which trust rests on, in the database under the
+      forge connection and the comparison rule they were made with.

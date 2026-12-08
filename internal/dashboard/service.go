@@ -81,8 +81,8 @@ type Service struct {
 	snapshotCache SnapshotCache
 	// seenStore is nil until SetWebhookSeenStore is called.
 	seenStore WebhookSeenStore
-	// tally is what reads said of webhook facts, kept across Aggregators.
-	tally *factTally
+	// facts is what reads said of webhook facts, shared by every Aggregator.
+	facts *comparisonLog
 	// unknownEvents counts the deliveries of events nothing declares.
 	unknownEvents map[unknownEventKey]int
 }
@@ -105,7 +105,7 @@ func NewService(refreshInterval time.Duration) *Service {
 		refreshInterval:   refreshInterval,
 		firstRefreshGrace: defaultFirstRefreshGrace,
 		now:               time.Now,
-		tally:             newFactTally(time.Now()),
+		facts:             newComparisonLog(time.Now(), nil),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
 
@@ -346,7 +346,7 @@ func (s *Service) StartAtBoot(ctx context.Context, sources []Source) {
 // Service has been given, and starts its background loops. The caller holds s.mu.
 func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	runCtx, cancel := context.WithCancel(ctx)
-	opts := []AggregatorOption{WithDebounceOwner(runCtx), WithActivity(s.activity), WithWebhookMinInterval(s.webhookMinInterval), withFactTally(s.tally)}
+	opts := []AggregatorOption{WithDebounceOwner(runCtx), WithActivity(s.activity), WithWebhookMinInterval(s.webhookMinInterval), withComparisonLog(s.facts)}
 	if s.debounceTimer != nil {
 		opts = append(opts, WithDebounceTimer(s.debounceTimer))
 	}
@@ -845,5 +845,5 @@ func (s *Service) Reset() {
 	s.firstStarted = time.Time{}
 	s.bootStarted = false
 	s.lastForced = time.Time{}
-	s.tally.reset(s.now())
+	s.facts = newComparisonLog(s.now(), s.facts.store)
 }
