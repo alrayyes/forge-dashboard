@@ -20,6 +20,7 @@
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { serveChecks } from '../tests/checks-feed-helper';
+import { PIPELINE } from '../tests/ci-pill-name-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
@@ -550,7 +551,7 @@ async function shootPipelineChecks(
   theme: (typeof THEMES)[number],
 ) {
   const row = page.locator('#pr-rows .row', { hasText: '#139' }).first();
-  await row.getByRole('button', { name: 'Open pipeline' }).click();
+  await row.getByRole('button', PIPELINE).click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   await dialog.waitFor();
   await dialog.locator('.pipeline-check').first().waitFor();
