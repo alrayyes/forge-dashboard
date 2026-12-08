@@ -175,6 +175,7 @@ test.describe('forge buttons on Insights (#1427)', () => {
       [pr(1), pr(2, { forge: 'forgejo', repo: 'ryan/infra' })],
       [forgeHealth('github'), forgeHealth('forgejo')],
     );
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const group = forgeGroup(page);
     await expect(group.locator('.filter-group-label')).toBeVisible();
     await expect(group.locator('[aria-pressed="true"]')).toHaveCount(1);

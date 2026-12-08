@@ -183,3 +183,103 @@ test.each([1280, 1099, 390])('no sideways scroll at %ipx', async (width) => {
   expect(paired).toBe(width >= 1100);
   expect(await axeViolations()).toEqual([]);
 });
+
+const sheet = () =>
+  document.querySelector<HTMLDialogElement>('#insights-filter-sheet');
+
+test('a phone folds the filters behind a button with a summary', async () => {
+  await open({ pullRequests: [pull('foundry', 1)], width: 390 });
+  await expect.poll(() => all('#ci-status-chart').length).toBe(1);
+
+  const trigger = page.getByRole('button', { name: 'Filters', exact: true });
+  await expect.element(trigger).toBeVisible();
+  await expect
+    .element(page.getByLabelText('Filter by title'))
+    .not.toBeVisible();
+  expect(document.body.textContent).toContain('No filters');
+  expect(
+    document.getElementById('ci-status-chart')?.getBoundingClientRect().bottom,
+  ).toBeLessThan(700);
+
+  await trigger.click();
+  expect(sheet()?.open).toBe(true);
+  await page.getByLabelText('Filter by title').fill('nothing like it');
+  expect(await axeViolations()).toEqual([]);
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  expect(sheet()?.open).toBe(false);
+  expect(document.querySelector('.insights-filter-summary')?.textContent).toBe(
+    'Title "nothing like it"',
+  );
+  await expect
+    .poll(() => document.activeElement?.textContent?.trim())
+    .toBe('Filters');
+  expect(noOverflow()).toBe(true);
+  expect(await axeViolations()).toEqual([]);
+
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect
+    .poll(() => document.activeElement?.textContent?.trim())
+    .toBe('Filters');
+});
+
+test('the phone summary names picks as their controls write them', async () => {
+  await open({
+    pullRequests: [
+      pull('foundry', 1, {
+        repo: 'Somebody/App',
+        author: 'Somebody',
+        labels: [{ name: 'Bug', color: 'ff0000' }],
+      }),
+      pull('foundry', 2, { repo: 'other/tool', author: 'other' }),
+      // Enough left after each pick for the next control to stay offered.
+      pull('foundry', 3, { repo: 'Somebody/App', author: 'other' }),
+      pull('foundry', 4, {
+        repo: 'Somebody/App',
+        author: 'Somebody',
+        labels: [{ name: 'Docs', color: '00ff00' }],
+      }),
+    ],
+    width: 390,
+  });
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  for (const [filter, choice] of [
+    ['Repo', 'Somebody/App'],
+    ['Author', 'Somebody'],
+    ['Label', 'Bug'],
+  ]) {
+    const id = `shared-${filter.toLowerCase()}-filter`;
+    const button = () => document.getElementById(`${id}-button`) as HTMLElement;
+    button().click();
+    await page.getByRole('checkbox', { name: choice, exact: true }).click();
+    button().click();
+  }
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await expect
+    .poll(() => document.querySelector('.insights-filter-summary')?.textContent)
+    .toBe('Repo Somebody/App, Author Somebody, Label Bug');
+});
+
+test('the phone sheet announces that the filters match nothing', async () => {
+  await open({ pullRequests: [pull('foundry', 1)], width: 390 });
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByLabelText('Filter by title').fill('nothing like it');
+
+  await expect
+    .poll(
+      () =>
+        sheet()?.querySelector('#insights-filter-sheet-status')?.textContent,
+    )
+    .toBe('Your filters match no open pull requests.');
+});
+
+test.each([768, 1280])('at %ipx the filters stay open', async (width) => {
+  await open({ pullRequests: [pull('foundry', 1)], width });
+
+  await expect.element(page.getByLabelText('Filter by title')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Filters', exact: true }))
+    .not.toBeInTheDocument();
+  expect(await axeViolations()).toEqual([]);
+});
