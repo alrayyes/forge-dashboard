@@ -128,7 +128,10 @@ The second is avatars. When a forge gives an avatar address on Gravatar
 `cdn.libravatar.org`), or one that redirects there, the server fetches that
 image. Those services receive the avatar hash in the address, the server's IP
 address and the `User-Agent` of the request, and no token. Your browser still
-only talks to the dashboard, and there is no setting to turn this off.
+only talks to the dashboard. This is on by default. Set `FEDERATED_AVATARS=off`
+and the server asks none of those four hosts; the author shows an initial
+instead. A Forgejo instance you saved that is itself on one of them still serves
+its own images.
 
 The third is opt-in. Forgejo has no dependency alerts, so the dashboard can
 match a repo's lock files against the public [OSV](https://osv.dev) database

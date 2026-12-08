@@ -82,9 +82,10 @@ var defaultFederatedAvatars = FederatedAvatars{
 // carry its token or reach private addresses, so it serves one of these hosts
 // only when that host is already on its list, as a saved instance is. A forge
 // may also answer its own avatar link with a redirect to one of them, which the
-// forge's proxy hands to the federated one (#6299).
+// forge's proxy hands to the federated one (#6299). With FederatedAvatarsOff
+// the forge's proxy is all there is, for the address and the redirect (#5058).
 func avatarProxyFor(deps Deps, forgeProxy *imageproxy.Proxy, kind imageKind, raw string) *imageproxy.Proxy {
-	if kind != imageAvatar {
+	if kind != imageAvatar || deps.FederatedAvatarsOff {
 		return forgeProxy
 	}
 	federated := defaultFederatedAvatars
