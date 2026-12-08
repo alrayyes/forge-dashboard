@@ -44,7 +44,7 @@
   {#key news}
     <div
       id="rate-limit-banner"
-      class="rate-limit-banner"
+      class={["rate-limit-banner", { "low-only": !readOnly }]}
       role={readOnly ? "alert" : "status"}
     >
       {#each rows as row, index (index)}
@@ -106,6 +106,12 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+
+  /* Only low budgets: nothing is blocked, so the box is a warning (#6349). */
+  :global(.rate-limit-banner.low-only):where(*) {
+    background: var(--warning-bg);
+    border-color: var(--warning);
   }
 
   :global(.rate-limit-banner-row):where(*) {

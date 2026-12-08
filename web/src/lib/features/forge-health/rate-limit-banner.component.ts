@@ -213,3 +213,11 @@ test('a reset date that stops being another day leaves the spoken label alone', 
   expect(part.labels()).toEqual(before);
   expect(spoken()).toEqual([]);
 });
+
+test('only low budgets box the banner as a warning', () => {
+  const part = draw([low]);
+  expect(part.banner()?.classList).toContain('low-only');
+
+  part.show([low, spent]);
+  expect(part.banner()?.classList).not.toContain('low-only');
+});
