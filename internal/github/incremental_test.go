@@ -1,6 +1,9 @@
 package github_test
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -38,7 +41,8 @@ type incrementalServer struct {
 	listings   int
 	batches    [][]string // repo names per batch call
 	hookReads  int
-	sinces     []any // the since variable of each batch
+	sinces     []any  // the since variable of each batch
+	onSingle   func() // runs before a read of one repo is answered
 }
 
 func newIncrementalServer(t *testing.T, repos ...string) *incrementalServer {
@@ -49,7 +53,7 @@ func newIncrementalServer(t *testing.T, repos ...string) *incrementalServer {
 		s.pushedAt[r] = "2026-01-01T00:00:00Z"
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/graphql", s.graphql)
+	mux.HandleFunc("/graphql", s.route)
 	mux.HandleFunc("/repos/alrayyes/", s.hooks)
 	s.srv = httptest.NewServer(mux)
 	t.Cleanup(s.srv.Close)
@@ -135,6 +139,26 @@ func (s *incrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 		s.sinces = append(s.sinces, body.Variables["since"])
 		writeJSON(s.t, w, map[string]any{"data": data})
 	}
+}
+
+// route answers a read of one repo, with nothing open, for a test that set
+// onSingle, and leaves everything else to graphql.
+func (s *incrementalServer) route(w http.ResponseWriter, r *http.Request) {
+	raw, err := io.ReadAll(r.Body)
+	assert.NoError(s.t, err)
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	var body graphqlRequestBody
+	assert.NoError(s.t, json.Unmarshal(raw, &body))
+	if _, one := body.Variables["owner"]; !one || s.onSingle == nil {
+		s.graphql(w, r)
+
+		return
+	}
+	s.onSingle()
+	writeJSON(s.t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+		"pullRequests": map[string]any{"nodes": []map[string]any{}},
+		"issues":       map[string]any{"nodes": []map[string]any{}},
+	}}})
 }
 
 // probeNode is one repo's answer to the probe, with only the fields the query

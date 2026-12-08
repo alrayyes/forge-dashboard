@@ -153,6 +153,13 @@ func (b *stampBook) set(m map[string]repoStamp) {
 	b.m = m
 }
 
+// forget makes the next refresh fetch fullName.
+func (b *stampBook) forget(fullName string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.m, fullName)
+}
+
 // refreshPlan is what the probe and the hook checks decided for one refresh.
 type refreshPlan struct {
 	// listed is every repo the probe saw, tracked or not, for pruning saved

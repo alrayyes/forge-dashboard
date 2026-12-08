@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -107,4 +108,179 @@ func TestFetch_FetchRepoDuringAPoll_IsNotOverwrittenByThePoll(t *testing.T) {
 	require.Len(t, result.Issues, 1)
 	require.NotNil(t, result.Issues[0].Milestone)
 	assert.Equal(t, "New", result.Issues[0].Milestone.Title)
+}
+
+// heldRead is a read of one repository that has reached the forge and waits
+// there until finish.
+type heldRead struct {
+	reached, release, done chan struct{}
+}
+
+func newHeldRead() *heldRead {
+	return &heldRead{reached: make(chan struct{}), release: make(chan struct{}), done: make(chan struct{})}
+}
+
+// answer is called by the fake forge before it answers the read.
+func (h *heldRead) answer() {
+	close(h.reached)
+	<-h.release
+}
+
+func (h *heldRead) start(t *testing.T, client *github.Client, fullName string) {
+	t.Helper()
+	owner, name, _ := strings.Cut(fullName, "/")
+	go func() {
+		defer close(h.done)
+		_, _, err := client.FetchRepo(t.Context(), owner, name, fullName)
+		assert.NoError(t, err)
+	}()
+	<-h.reached
+}
+
+func (h *heldRead) finish() {
+	close(h.release)
+	<-h.done
+}
+
+// A poll that starts and ends while the repository is being read on its own
+// merged onto the old rows. The read still has what a poll can't report.
+func TestFetch_APollWithinAFetchRepo_DoesNotDiscardTheRead(t *testing.T) {
+	t.Parallel()
+
+	var polls atomic.Int32
+	held := newHeldRead()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		if _, one := readGraphQLRequest(t, r).Variables["owner"]; one {
+			held.answer()
+			writeJSON(t, w, repoAnswer(milestonedIssue("New")))
+
+			return
+		}
+		nodes := []map[string]any{}
+		if polls.Add(1) == 1 {
+			nodes = append(nodes, milestonedIssue("Old"))
+		}
+		writeJSON(t, w, reposPage(repoNodeWithIssues("a", 1, nodes)))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := github.NewClient("test-token", "", srv.URL)
+	client.Fetch(t.Context())
+	held.start(t, client, "alrayyes/a")
+	client.Fetch(t.Context())
+	held.finish()
+
+	result := client.Fetch(t.Context())
+
+	require.Len(t, result.Issues, 1)
+	require.NotNil(t, result.Issues[0].Milestone)
+	assert.Equal(t, "New", result.Issues[0].Milestone.Title)
+}
+
+// A poll that has already taken the old rows when the read ends must not save
+// them over it, though it started after the read did. The poll's second request,
+// for the pull requests past its first page, comes between the two.
+func TestFetch_FetchRepoEndingBetweenAPollsMergeAndSave_IsNotOverwritten(t *testing.T) {
+	t.Parallel()
+
+	var polls atomic.Int32
+	held := newHeldRead()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		body := readGraphQLRequest(t, r)
+		if _, one := body.Variables["owner"]; one {
+			// A read of the whole repository asks for its issues; the page
+			// of pull requests doesn't.
+			if strings.Contains(body.Query, "issues(") {
+				held.answer()
+				writeJSON(t, w, repoAnswer(milestonedIssue("New")))
+
+				return
+			}
+			held.finish()
+			writeJSON(t, w, repoAnswer(milestonedIssue("New")))
+
+			return
+		}
+		nodes := []map[string]any{}
+		poll := polls.Add(1)
+		if poll == 1 {
+			nodes = append(nodes, milestonedIssue("Old"))
+		}
+		repo := repoNodeWithIssues("a", 1, nodes)
+		if poll == 2 {
+			repo["pullRequestsTotal"] = map[string]any{"totalCount": 1}
+		}
+		writeJSON(t, w, reposPage(repo))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := github.NewClient("test-token", "", srv.URL)
+	client.Fetch(t.Context())
+	held.start(t, client, "alrayyes/a")
+	client.Fetch(t.Context())
+
+	result := client.Fetch(t.Context())
+
+	require.Len(t, result.Issues, 1)
+	require.NotNil(t, result.Issues[0].Milestone)
+	assert.Equal(t, "New", result.Issues[0].Milestone.Title)
+}
+
+// The first poll has no earlier rows, but its own can still be the older ones.
+func TestFetch_FetchRepoDuringTheFirstPoll_IsNotOverwritten(t *testing.T) {
+	t.Parallel()
+
+	var (
+		polls  atomic.Int32
+		client *github.Client
+	)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		if _, one := readGraphQLRequest(t, r).Variables["owner"]; one {
+			writeJSON(t, w, repoAnswer(milestonedIssue("New")))
+
+			return
+		}
+		nodes := []map[string]any{}
+		if polls.Add(1) == 1 {
+			_, _, err := client.FetchRepo(t.Context(), "alrayyes", "a", "alrayyes/a")
+			assert.NoError(t, err)
+			nodes = append(nodes, milestonedIssue("Old"))
+		}
+		writeJSON(t, w, reposPage(repoNodeWithIssues("a", 1, nodes)))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client = github.NewClient("test-token", "", srv.URL)
+	client.Fetch(t.Context())
+
+	result := client.Fetch(t.Context())
+
+	require.Len(t, result.Issues, 1)
+	require.NotNil(t, result.Issues[0].Milestone)
+	assert.Equal(t, "New", result.Issues[0].Milestone.Title)
+}
+
+// The board drops a read that a later poll overtook, so the next poll has to
+// fetch that repository even though nothing the probe sees has moved.
+func TestFetch_Incremental_AfterAPollOvertookAFetchRepo_FetchesTheRepoAgain(t *testing.T) {
+	t.Parallel()
+
+	s := newIncrementalServer(t, "a", "b")
+	held := newHeldRead()
+	s.onSingle = held.answer
+	client := s.client()
+	client.Fetch(t.Context())
+	held.start(t, client, "alrayyes/a")
+	client.Fetch(t.Context())
+	held.finish()
+
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
+
+	assert.Equal(t, []string{"alrayyes/b"}, result.Unchanged)
 }

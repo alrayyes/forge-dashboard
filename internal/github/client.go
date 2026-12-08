@@ -3392,7 +3392,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// mid-poll needs an updatedAt at or after the *next* poll's own
 	// since, or it's silently missed forever — using the end time
 	// instead would leave exactly that gap.
-	pollStartedAt := time.Now().UTC()
+	pollStartedAt, readsBefore := time.Now().UTC(), c.issueState.readsSoFar()
 
 	// With a webhook path the refresh probes first (one cheap query), so it
 	// has each repo's stamp from before the fetch and can skip the unchanged.
@@ -3441,7 +3441,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	// could not be read in full must look unread, so the next poll fetches it
 	// again instead of skipping it as unchanged.
 	fetched, incompletePulls := c.completePullRequests(ctx, fetched, issuesByRepo)
-	c.issueState.commit(pollStartedAt, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
+	c.issueState.commit(pollStartedAt, readsBefore, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
 	c.recordStamps(plan, keysOf(issuesByRepo))
 
 	result := dashboard.Result{Health: dashboard.ForgeHealth{
@@ -4463,7 +4463,11 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		}
 		page = next.Repository.Issues.PageInfo
 	}
-	c.issueState.refreshed(startedAt, fullName, issues)
+	if c.issueState.refreshed(startedAt, fullName, issues) {
+		// The board drops a read a later poll overtook, so the next poll has
+		// to fetch this repository although the probe saw nothing move.
+		c.stamps.forget(fullName)
+	}
 
 	return prs, issues, nil
 }
