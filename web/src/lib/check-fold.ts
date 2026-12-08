@@ -29,11 +29,10 @@ export type BranchFold = {
   // The names of the jobs counted as failed, in the order they were listed:
   // what a row's Failing: line says. Empty when none failed.
   failing: string[];
-  // Set when a listed job is queued, so nothing is known to have started. Only
-  // a job list tells a queued check from a running one: the server's counts put
-  // a pending commit status, which may well be running, in `waiting` too. A
-  // required check nothing reported may have started, so any of those leaves
-  // it unset.
+  // Set when a listed job is really queued and none is running or unreadable.
+  // Only a job list tells a queued check from a running one: the server's counts
+  // put a pending commit status, which may well be running, in `waiting` too. A
+  // required check nothing reported neither sets it nor stops it.
   reportsQueued?: boolean;
 };
 
@@ -201,8 +200,12 @@ function isUnreported(c: Check): boolean {
 }
 
 function knownQueued(checks: readonly Check[]): boolean {
+  const reported = checks.filter((c) => !isUnreported(c)).map(checkState);
+
   return (
-    !checks.some(isUnreported) && checks.some((c) => checkState(c) === 'queued')
+    reported.includes('queued') &&
+    !reported.includes('running') &&
+    !reported.includes('unknown')
   );
 }
 

@@ -414,6 +414,8 @@ describe('foldPullRequest reportsQueued', () => {
   const cases: [string, string[], boolean][] = [
     ['a queued job', ['success', 'queued'], true],
     ['only running jobs', ['running'], false],
+    ['a queued job beside a running one', ['queued', 'running'], false],
+    ['a queued job beside an unreadable one', ['queued', 'unknown'], false],
     ['no job waiting', ['success'], false],
   ];
   for (const [name, states, want] of cases) {
@@ -424,8 +426,8 @@ describe('foldPullRequest reportsQueued', () => {
     });
   }
 
-  // Nothing says whether a required check nothing reported has started, so it
-  // keeps the pill at Running, a queued job beside it or not. It can come
+  // A required check nothing reported says nothing either way: it neither makes
+  // a pill Queued nor stops a really queued job from doing so. It can come
   // unmarked, as a queued check with no page, job or run.
   const unreported: [string, Check][] = [
     [
@@ -435,11 +437,15 @@ describe('foldPullRequest reportsQueued', () => {
     ['listed with nothing to open', { name: 'ci', url: '', status: 'queued' }],
   ];
   for (const [name, check] of unreported) {
-    for (const beside of ['success', 'queued']) {
+    for (const [beside, want] of [
+      ['success', false],
+      ['queued', true],
+      ['running', false],
+    ] as const) {
       test(`a required check ${name}, beside a ${beside} job`, () => {
         const fold = foldPullRequest('unknown', [...jobs(beside), check]);
 
-        expect(fold?.reportsQueued === true).toBe(false);
+        expect(fold?.reportsQueued === true).toBe(want);
       });
     }
   }
