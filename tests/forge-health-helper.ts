@@ -25,10 +25,20 @@ const budgetsOf = (over: ForgeHealthOverrides) =>
     .filter(([, limit]) => !!limit)
     .map(([name, limit]) => ({ name, ...(limit as object) }));
 
+// The help link the server puts on each budget (RateLimitBudgets). Forgejo has
+// none.
+const HELP_URLS: Partial<Record<Forge, string>> = {
+  github:
+    'https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api',
+};
+
 // An up forge with one repository. `over` replaces any field, including
 // `capabilities` as a whole, for a spec that states exactly what was answered.
+// Budgets built here then carry only the `helpUrl` the spec gives.
 export const forgeHealth = (forge: Forge, over: ForgeHealthOverrides = {}) => {
-  const { graphqlBudget: _g, restBudget: _r, ...rest } = over;
+  const { graphqlBudget: _g, restBudget: _r, helpUrl, ...rest } = over;
+  const help =
+    helpUrl ?? ('capabilities' in over ? undefined : HELP_URLS[forge]);
   const health = {
     forge,
     reachable: true,
@@ -42,9 +52,7 @@ export const forgeHealth = (forge: Forge, over: ForgeHealthOverrides = {}) => {
         ...health,
         rateLimits: rateLimits.map((b) => ({
           ...b,
-          ...(health.capabilities.rateLimitDocsUrl
-            ? { helpUrl: health.capabilities.rateLimitDocsUrl }
-            : {}),
+          ...(help ? { helpUrl: help } : {}),
         })),
       }
     : health;
