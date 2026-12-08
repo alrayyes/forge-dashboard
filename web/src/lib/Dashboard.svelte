@@ -403,6 +403,7 @@
     onPhone,
     modalDialogOpen,
   } from "#lib/ui/dom.js";
+  import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
     postAutoUpdate,
     imposeChoice,
@@ -5004,7 +5005,7 @@
       offer: (change) => offerWhatIsShown(change),
       idle: () => drawRowFolds(),
       paused: () => updatesPaused(),
-      pointerOnList: () => pointerRestsOnList(),
+      pointerOnList: () => pointerHold.restsOnList(),
       frozen: () => interactionFreezesBoard(),
       followDialog: (latest) => followDialogIn(latest),
       dropFailures: (key) => feedback.dropFailedFor(key, ""),
@@ -5054,128 +5055,11 @@
       return open > (detailsDialog?.isOpen() ? 1 : 0);
     }
 
-    // The mouse or pen rests on a list: rows must not move under it, or the
-    // click lands on a different row. A modal being open means the pointer
-    // is on its backdrop, not the list.
-    let pointerInList = false;
-    // The claim passed from the list to a toast opening under the pointer.
-    let claimedByToast = false;
-    // A finger has no resting position, but a tap right after the list
-    // shifted lands on another row, and a list under a scrolling finger
-    // must not change. So rows wait for a moment after the last touch or
-    // touch-driven scroll.
-    const TOUCH_SETTLE_MS = 1000;
-    let touchMode = false;
-    let lastTouchAt = 0;
-    let ownScrollY = -1;
-    let touchTimer: ReturnType<typeof setTimeout> | undefined;
-    function touchSettling(): boolean {
-      return touchMode && Date.now() - lastTouchAt < TOUCH_SETTLE_MS;
-    }
-    function touched() {
-      touchMode = true;
-      lastTouchAt = Date.now();
-      clearTimeout(touchTimer);
-      touchTimer = setTimeout(reconcileCurrentView, TOUCH_SETTLE_MS + 20);
-    }
-    function pointerRestsOnList(): boolean {
-      return (pointerInList && !modalDialogOpen()) || touchSettling();
-    }
-    // The pointer's claim ends when the page loses the user: an alt-tab
-    // with the mouse still over the list must not hold the board for good.
-    function releasePointer() {
-      pointerInList = false;
-      claimedByToast = false;
-      reconcileCurrentView();
-    }
-    // Everything added here is taken off again when the page goes.
-    const stopListening: (() => void)[] = [];
-    function listen(
-      target: EventTarget | null,
-      type: string,
-      handler: (e: Event) => void,
-      options?: AddEventListenerOptions,
-    ) {
-      target?.addEventListener(type, handler, options);
-      stopListening.push(() =>
-        target?.removeEventListener(type, handler, options),
-      );
-    }
-    for (const id of ["pr-rows", "issue-rows"]) {
-      const list = document.getElementById(id);
-      const mark = (e: Event) => {
-        if ((e as PointerEvent).pointerType !== "touch") {
-          pointerInList = true;
-          claimedByToast = false;
-          touchMode = false;
-        }
-      };
-      listen(list, "pointerenter", mark);
-      listen(list, "pointermove", mark);
-      // A toast opening under a resting pointer takes it off the list
-      // without the user moving; the toast keeps the claim instead.
-      listen(list, "pointerleave", (e) => {
-        if (onToast((e as PointerEvent).relatedTarget)) claimedByToast = true;
-        else releasePointer();
-      });
-    }
-    const toastsEl = document.getElementById("feedback-toasts");
-    function onToast(target: EventTarget | null): boolean {
-      return target instanceof Node && !!toastsEl?.contains(target);
-    }
-    // Leaving the toast for anywhere but a list ends the claim.
-    listen(toastsEl, "pointerleave", (e) => {
-      const to = (e as PointerEvent).relatedTarget;
-      const toList =
-        to instanceof Element && !!to.closest("#pr-rows, #issue-rows");
-      if (!toList) releasePointer();
+    const pointerHold = createPointerHold({
+      lists: ["pr-rows", "issue-rows"].map((id) => document.getElementById(id)),
+      toasts: document.getElementById("feedback-toasts"),
+      settle: reconcileCurrentView,
     });
-    // A toast removed under the pointer fires no pointerleave, so the claim
-    // it holds ends here once no toast is left under the pointer.
-    if (toastsEl) {
-      const toastWatch = new MutationObserver(() => {
-        if (claimedByToast && !toastsEl.querySelector(":hover"))
-          releasePointer();
-      });
-      toastWatch.observe(toastsEl, { childList: true });
-      stopListening.push(() => toastWatch.disconnect());
-    }
-    for (const type of ["pointerdown", "pointerup", "pointercancel"]) {
-      listen(
-        document,
-        type,
-        (e) => {
-          if ((e as PointerEvent).pointerType === "touch") touched();
-        },
-        { passive: true, capture: true },
-      );
-    }
-    listen(
-      window,
-      "scroll",
-      () => {
-        // The page's own scroll correction is not the user's finger.
-        if (touchMode && window.scrollY !== ownScrollY) touched();
-      },
-      { passive: true },
-    );
-    listen(window, "blur", releasePointer);
-    listen(document, "visibilitychange", () => {
-      if (document.visibilityState === "hidden") releasePointer();
-    });
-    // A modal closing ends the pointer's claim on the list until it moves
-    // again, and lifts the hold the modal put on the board. "close" doesn't
-    // bubble, hence the capture.
-    listen(
-      document,
-      "close",
-      (e) => {
-        if (!(e.target instanceof HTMLDialogElement)) return;
-        pointerInList = false;
-        setTimeout(reconcileCurrentView, 0);
-      },
-      { capture: true },
-    );
     function reconcileCurrentView() {
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
@@ -5457,7 +5341,7 @@
       return (
         scrolled ||
         focusInList ||
-        pointerRestsOnList() ||
+        pointerHold.restsOnList() ||
         otherModalOpen() ||
         updatesPaused()
       );
@@ -5563,7 +5447,7 @@
         const delta = row.getBoundingClientRect().top - candidate.top;
         if (Math.abs(delta) >= 0.5) {
           window.scrollBy(0, delta);
-          ownScrollY = window.scrollY;
+          pointerHold.scrolledTo(window.scrollY);
         }
         return;
       }
@@ -6229,7 +6113,11 @@
     function drawRowFolds() {
       if (!rowFoldsDirty || destroyed) return;
       if (view !== "pulls" && view !== "issues") return;
-      if (updatesPaused() || interactionFreezesBoard() || pointerRestsOnList())
+      if (
+        updatesPaused() ||
+        interactionFreezesBoard() ||
+        pointerHold.restsOnList()
+      )
         return;
       rowFoldsDirty = false;
       if (view === "issues") {
@@ -8583,8 +8471,7 @@
       picks.destroy();
       stopTimezone();
       stopSlashShortcut();
-      for (const stop of stopListening) stop();
-      clearTimeout(touchTimer);
+      pointerHold.stop();
       feed.stop();
       window.clearTimeout(lateTimer);
       clearInterval(tickTimer);

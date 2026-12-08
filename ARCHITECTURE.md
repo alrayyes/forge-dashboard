@@ -396,14 +396,15 @@ One Go binary serves all of it. `web/` builds to static files that
   the page draws from. The stream's `subject` and `board` events are folded into
   the snapshot in hand by `subject-events.ts`, so one change reaches the store
   as one changed row. `row-holds.ts` decides which of those rows the board
-  shows now and which wait until nothing is being disturbed. `stable-rows.ts`
-  orders the rows (last activity, created, repo) and diffs what is shown
-  against what the server last sent; `filters.ts` still re-exports it.
-  `filterable-item.ts` names the fields a row is filtered by, and
-  `row-matching.ts` is what the quick filters, the auto-merge and refs choices
-  and the Blocked chip read from them. The row chips and actions use both, and
-  `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is told apart
-  (`repoKey`) and what a repo group header reads of it.
+  shows now and which wait until nothing is being disturbed. Whether the mouse,
+  pen or finger holds the lists still is `lib/ui/pointer-hold.ts`.
+  `stable-rows.ts` orders the rows (last activity, created, repo) and diffs
+  what is shown against what the server last sent; `filters.ts` still
+  re-exports it. `filterable-item.ts` names the fields a row is filtered by,
+  and `row-matching.ts` is what the quick filters, the auto-merge and refs
+  choices and the Blocked chip read from them. The row chips and actions use
+  both, and `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is
+  told apart (`repoKey`) and what a repo group header reads of it.
 - **Hiding one pull request** is `web/src/lib/features/hidden-pulls/`: the
   header's "Hidden (N)" link (`HiddenToggle.svelte`), the status line with its
   Undo and the list of hidden ones (`HiddenPanel.svelte`), and the state and
