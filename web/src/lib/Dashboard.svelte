@@ -52,6 +52,8 @@
     showsBehindStatus,
   } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
+  import { armedRowActions } from "#lib/armed-row-actions.js";
+  import { rowCloseLock } from "#lib/row-close-lock.js";
   import { fitOwnColumns } from "#lib/own-columns-fit.js";
   import { watchRowFits } from "#lib/row-fit-watch.js";
   import { dropsFailingMerge } from "#lib/failing-merge.js";
@@ -1118,15 +1120,6 @@
         subject: `${pr.repo}#${pr.number}`,
         tipId: waitChipTipId(pr),
       });
-    }
-
-    // Update branch on any armed pull request that is behind, beside the
-    // toggle, whether or not the server marks it primary (#6370). Not once one
-    // is queued: that chip says it was asked for.
-    function armedUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
-      const usable = !pr.queued && updateBranchUsable(pr);
-      const offer = usable ? rowUpdateBranchOffer(pr) : null;
-      return offer && { ...offer, secondary: true };
     }
 
     // The armed state's whole wording, in the details dialog (#4971). The Merge
@@ -2622,7 +2615,9 @@
       // column (#5064).
       const rowEnable =
         !heldWait && !armed && rowWaitOf(pr) ? unarmedEnableCell(pr) : null;
-      const closeLock = settledRow ? null : rowCloseLock(pr);
+      const closeLock = settledRow
+        ? null
+        : rowCloseLock(pr, closeState[prKey(pr)]);
       // The bar's controls in order. The row draws a Renovate one among
       // them and Update branch after them itself, so what is built here goes
       // in ahead of the Renovate one or after it.
@@ -2633,6 +2628,13 @@
           ? mergeAction
           : null;
       const controls = [merge ? null : rowAction, rebase];
+      const cure = armed
+        ? armedRowActions(pr, conflictShown(pr) || mergeBusy(pr), {
+            update: () => rowUpdateBranchOffer(pr),
+            renovate: () => rowRenovateRebase(pr),
+            dependabot: () => dependabotCommand(pr, "rebase"),
+          })
+        : null;
       const renovateAt = controls.findIndex(
         (control) => control !== null && !(control instanceof HTMLElement),
       );
@@ -2646,8 +2648,8 @@
             ]);
       const update = settledRow
         ? null
-        : armed
-          ? armedUpdateBranch(pr)
+        : cure
+          ? cure.update
           : unlessRetrySaid(
               rowUpdateBranch(pr),
               [fix, ...controls].filter(isBuilt),
@@ -2695,9 +2697,13 @@
           queue,
           mergeAction: merge,
           close,
-          renovate: isRenovate(controls[ownAt]) ? controls[ownAt] : null,
+          renovate:
+            cure?.renovate ??
+            (isRenovate(controls[ownAt]) ? controls[ownAt] : null),
           renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
-          dependabot: isDependabot(controls[ownAt]) ? controls[ownAt] : null,
+          dependabot:
+            cure?.dependabot ??
+            (isDependabot(controls[ownAt]) ? controls[ownAt] : null),
           dependabotFix: dependabotFixes ? dependabotOffer(pr) : null,
           update,
           updateFix,
@@ -2774,26 +2780,6 @@
       return { kind: "row", row };
     }
 
-    // The lasting state of a Close the forge refused (a missing permission, a
-    // rate limit). The locked button is in the pop-up's footer, so a row whose
-    // pop-up was closed would show nothing. The status cell prints the same
-    // note a locked Merge does: words, never colour alone, the reason beside
-    // the label so it is read without opening anything. It leaves when the
-    // lock does (the line that explains it is dismissed, or the next snapshot
-    // clears a stale lock), and is skipped while Close is the row's own
-    // action, whose locked button already says why. An armed row never draws
-    // Close, so it keeps the cue.
-    function rowCloseLock(item: PullRequestItem): { reason?: string } | null {
-      const entry = closeState[prKey(item)];
-      if (!entry || entry.phase !== "locked") return null;
-      if (
-        primaryAction(item)?.action === "close" &&
-        !findAction(item, "cancel_auto_merge")
-      )
-        return null;
-      return { reason: entry.reason };
-    }
-
     // The one control a row draws beside its status. A settled row keeps the
     // merged or closed badge. Otherwise it is the server's primary action
     // (the same one the footer lists first), or, with no primary and Merge
@@ -2857,9 +2843,12 @@
 
     function updateBranchUsable(pr: PullRequestItem): boolean {
       if (!pr.behind || !findAction(pr, "update_branch")) return false;
-      if (conflictShown(pr)) return false;
+      return !conflictShown(pr) && !mergeBusy(pr);
+    }
+
+    function mergeBusy(pr: PullRequestItem): boolean {
       const phase = mergeState[prKey(pr)]?.phase;
-      return phase !== "confirming" && phase !== "merging";
+      return phase === "confirming" || phase === "merging";
     }
 
     // A behind bot pull request the forge still calls mergeable has Merge as
@@ -2873,9 +2862,7 @@
       // A merged or closed row keeps its badge alone, and a Merge armed for
       // confirmation or running leaves no second button to click beside it.
       // After a refusal the rebase stays: it is the likely cure.
-      const phase = mergeState[prKey(pr)]?.phase;
-      if (phase === "confirming" || phase === "merging" || isSettled(pr))
-        return null;
+      if (mergeBusy(pr) || isSettled(pr)) return null;
       return (
         rowRenovateRebase(pr) ??
         cancelRenovateRebaseOffer(pr) ??
@@ -5271,11 +5258,13 @@
     function renovateRebaseOffer(
       item: PullRequestItem,
     ): RenovateOffer | "requested" | null {
-      if (!findAction(item, "renovate_rebase")) return null;
+      const listed = findAction(item, "renovate_rebase");
+      if (!listed) return null;
       const label = "Renovate: Rebase";
       const entry = renovateRebaseState[prKey(item)] || { phase: "idle" };
 
       if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
+      if (listed.blocked) return { label, lock: listed.blocked.message };
 
       if (entry.phase === "idle") {
         const proactiveReason = proactiveActionLockReason(item);

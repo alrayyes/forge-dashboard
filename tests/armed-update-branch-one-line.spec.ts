@@ -337,6 +337,101 @@ for (const width of [1000, 1280, 1503]) {
   });
 }
 
+// A bot pull request lists its own rebase and no Update branch (#6380).
+const BOTS = [
+  ['Dependabot: Rebase', 'dependabot_rebase', 'dependabot-action'],
+  ['Renovate: Rebase', 'renovate_rebase', 'renovate-rebase'],
+] as const;
+
+const botPr = (
+  action: string,
+  blocked?: { code: string; message: string },
+) => ({
+  ...ARMED,
+  allowedActions: [
+    { action: 'merge' },
+    { action: 'close' },
+    { action, ...(blocked ? { blocked } : { primary: true }) },
+    ...(action === 'dependabot_rebase'
+      ? [{ action: 'dependabot_recreate' }]
+      : []),
+    { action: 'cancel_auto_merge' },
+  ],
+});
+
+for (const [label, action, path] of BOTS) {
+  const rebaseOf = (row: Locator) =>
+    row.getByRole('button', { name: label, exact: true });
+
+  for (const width of [390, 768, 1280]) {
+    test(`an armed, behind row has ${label} at ${width}px (#6380)`, async ({
+      page,
+    }) => {
+      await open(page, width, botPr(action));
+      const armed = rowOf(page);
+      await expect(rebaseOf(armed)).toBeVisible();
+      await expect(toggleOf(armed)).toBeVisible();
+      await expect(armed.locator('.wait-chip')).toHaveCount(0);
+      await expect(armed).not.toContainText('Auto-merge on');
+      // Recreate stays in the pop-up.
+      await expect(armed.locator('.split-button-toggle')).toHaveCount(0);
+      const a = (await rebaseOf(armed).boundingBox())!;
+      const b = (await toggleOf(armed).boundingBox())!;
+      expect(a.x + a.width <= b.x + 1 || a.y + a.height <= b.y + 1).toBe(true);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      const titles = await page
+        .locator('#pr-rows > .row .title-cell')
+        .evaluateAll((all) => all.map((t) => t.getBoundingClientRect().width));
+      expect(titles[1]).toBeGreaterThanOrEqual(Math.min(200, titles[0]));
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
+
+  test(`${label} on an armed row asks the bot (#6380)`, async ({ page }) => {
+    let asked = 0;
+    await page.route(`**/api/v1/pull-requests/${path}`, (route) => {
+      asked++;
+      return route.fulfill({ status: 204 });
+    });
+    await open(page, 1280, botPr(action));
+    await rebaseOf(rowOf(page)).click();
+    await expect.poll(() => asked).toBe(1);
+    await expect(
+      rowOf(page).getByRole('group', { name: /^Rebase requested/ }),
+    ).toBeVisible();
+    await expect(rebaseOf(rowOf(page))).toHaveCount(0);
+  });
+
+  test(`a blocked ${label} is locked on an armed row (#6380)`, async ({
+    page,
+  }) => {
+    let asked = 0;
+    await page.route(`**/api/v1/pull-requests/${path}`, (route) => {
+      asked++;
+      return route.fulfill({ status: 202 });
+    });
+    await open(
+      page,
+      1280,
+      botPr(action, {
+        code: 'checks_pending',
+        message: 'Approve the runs first',
+      }),
+    );
+    const rebase = rebaseOf(rowOf(page));
+    await expect(rebase).toHaveAttribute('aria-disabled', 'true');
+    await expect(rebase).toHaveAccessibleDescription(/Approve the runs first/);
+    await rebase.focus();
+    await page.keyboard.press('Enter');
+    expect(asked).toBe(0);
+  });
+}
+
 test.describe('touch (#6360)', () => {
   test.use({ hasTouch: true });
 

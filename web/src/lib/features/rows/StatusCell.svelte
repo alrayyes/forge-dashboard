@@ -119,6 +119,10 @@ values.
   }: Props = $props();
 
   const mergeState = $derived(mergeParts(merge));
+  // A bot's rebase on an armed row sits left of the toggle (#6380).
+  const secondaryBot = $derived(
+    dependabot?.kind === "single" && dependabot.secondary ? dependabot : null,
+  );
   const commented = $derived(commentCount(review.item) > 0);
 
   // A link out to the checks page, where GitHub's own button approves the
@@ -187,7 +191,7 @@ values.
       class="row-action-bar"
     >{#if update?.secondary}<UpdateBranchButton
           offer={update}
-        />{/if}{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate}<RenovateButton offer={renovate} />{/if}{#if dependabot}<DependabotButton offer={dependabot} />{/if}{#if update && !update.secondary}<UpdateBranchButton
+        />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} />{/if}{#if update && !update.secondary}<UpdateBranchButton
           offer={update}
         />{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
