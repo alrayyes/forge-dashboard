@@ -235,14 +235,16 @@ order, or stays flat, and the select reads the default. The repo, author and
 **Labels** filters hide over one row unless something is picked in that filter,
 since their choices can then only empty the list. A filter that holds a pick
 stays drawn so you can clear it. If a control held focus when it went, focus
-moves to the first control still drawn. The same holds for the Issues, Releases,
-and Bots pages, and in the Filters sheet on a phone.
+moves to the first control still drawn, or on a phone to the **Filters** button
+while that is drawn, so the title box's suggestions don't open over the page. The
+same holds for the Issues, Releases, and Bots pages. In the Filters sheet on a
+phone, focus stays inside the sheet.
 
 The title box hides on its own when the other filters leave exactly one row,
 since it has nothing to narrow. It counts the rows before the box's own text
 applies, and it never hides while it holds text, so a query that leaves one
-row can still be edited or cleared. If it held focus, focus moves to the first
-control still drawn. It comes back when a second row arrives, with no reload.
+row can still be edited or cleared. If it held focus, focus moves the same way.
+It comes back when a second row arrives, with no reload.
 
 ## Issues a pull request closes
 
