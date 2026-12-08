@@ -123,9 +123,11 @@ test('Update all updates the ticked rows', async ({ page }) => {
   await expect(dialog.getByRole('checkbox')).toHaveCount(3);
   await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(3);
   await dialog.getByRole('checkbox').nth(2).uncheck();
+  // The name follows the ticks, so the dialog is found by role from here.
 
-  await dialog.getByRole('button', { name: 'Update', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  const confirm = page.getByRole('button', { name: 'Update 2 pull requests' });
+  await confirm.click();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect.poll(() => posts.map((p) => p.number)).toEqual([1, 2]);
   await expect(page.locator('#update-all-status')).toHaveText(
     'Update requested for 2.',
@@ -147,7 +149,9 @@ test('Update all does not wait on a board refresh between rows', async ({
 
   await header.click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: /^Update \d+ pull requests?$/ })
+    .click();
   await expect(dialog).toBeHidden();
 
   // Every request goes out and the run ends although no refresh has
@@ -187,7 +191,9 @@ test('the header counts the run while a request is open', async ({ page }) => {
   const header = page.getByRole('button', { name: 'Update all (2)' });
   await header.click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: /^Update \d+ pull requests?$/ })
+    .click();
   await expect(dialog).toBeHidden();
 
   const running = page.getByRole('button', { name: /Updating 1 of 2/ });
@@ -205,7 +211,9 @@ test('a refused update shows its reason on its row', async ({ page }) => {
   const posts = await open(page, [pr(1), pr(3)]);
   await page.getByRole('button', { name: 'Update all (2)' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: /^Update \d+ pull requests?$/ })
+    .click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => posts.length).toBe(2);
   await expect(
@@ -220,7 +228,9 @@ test('a row a refusal locked is no longer counted', async ({ page }) => {
   const posts = await open(page, [pr(3)]);
   await page.getByRole('button', { name: 'Update all (1)' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Update', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: /^Update \d+ pull requests?$/ })
+    .click();
   await expect.poll(() => posts.length).toBe(1);
   await expect(
     page.locator('#pr-rows .row', { hasText: 'Change number 3' }),
@@ -377,7 +387,7 @@ test('the strip stays through a run and the button shows its progress', async ({
   await page.getByRole('button', { name: 'Update all (2)' }).click();
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: 'Update', exact: true })
+    .getByRole('button', { name: /^Update \d+ pull requests?$/ })
     .click();
   await expect(
     page.getByRole('button', { name: /Updating 1 of 2/ }),
@@ -576,7 +586,7 @@ test('a row is sent once, by the run or by hand', async ({ page }) => {
   await page.getByRole('button', { name: 'Update all (3)' }).click();
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: 'Update', exact: true })
+    .getByRole('button', { name: /^Update \d+ pull requests?$/ })
     .click();
   await expect.poll(() => sent).toEqual([1]);
 

@@ -65,12 +65,12 @@ test('opens as a modal listing each row, all ticked', () => {
   expect(view.find('#update-all-title').textContent).toBe(
     'Update 2 pull requests?',
   );
-  const lines = [...view.find('#update-all-list').children];
+  const lines = [...view.find('#update-all-list').querySelectorAll('label')];
   expect(lines.map((li) => li.textContent)).toEqual([
     `${LABEL} acme/app #1 · Change 1`,
     `${LABEL} acme/app #2 · Change 2`,
   ]);
-  expect(lines[0].querySelector('.forge-badge .dot')).not.toBeNull();
+  expect(view.find('h3 .forge-badge .dot')).not.toBeNull();
   expect(view.boxes().map((box) => box.checked)).toEqual([true, true]);
 });
 
@@ -110,7 +110,7 @@ test('a box ticked again is not left out', () => {
   expect(view.answers[0].unticked).toEqual([]);
 });
 
-test('Close asks for nothing', () => {
+test('Cancel asks for nothing', () => {
   const view = draw();
   view.open([row(1)]);
 
@@ -130,4 +130,60 @@ test('opening again ticks every box, the same row included', () => {
   view.open(rows);
 
   expect(view.boxes().map((box) => box.checked)).toEqual([true]);
+});
+
+test('the title and button follow the ticks', () => {
+  const view = draw();
+  view.open([row(1), row(2)]);
+  const said = () => [
+    view.find('#update-all-title').textContent,
+    view.find('#update-all-confirm').textContent?.trim(),
+  ];
+  expect(said()).toEqual(['Update 2 pull requests?', 'Update 2 pull requests']);
+
+  view.boxes()[0].click();
+  flushSync();
+
+  expect(said()).toEqual(['Update 1 pull request?', 'Update 1 pull request']);
+});
+
+test('with nothing ticked the button is disabled', () => {
+  const view = draw();
+  view.open([row(1)]);
+
+  view.boxes()[0].click();
+  flushSync();
+
+  expect(view.find<HTMLButtonElement>('#update-all-confirm').disabled).toBe(
+    true,
+  );
+});
+
+test('explains itself and focuses Cancel first', () => {
+  const view = draw();
+
+  view.open([row(1)]);
+
+  expect(view.find('#update-all-intro').textContent?.trim()).toBe(
+    'Brings each ticked branch up to date with its base branch.',
+  );
+  expect(view.find('#update-all-cancel').textContent?.trim()).toBe('Cancel');
+  expect(document.activeElement).toBe(view.find('#update-all-cancel'));
+});
+
+test('groups the rows by repository', () => {
+  const view = draw();
+
+  view.open([row(1), { ...row(2), repo: 'acme/web' }, row(3)]);
+
+  const groups = [...view.find('#update-all-list').children];
+  expect(
+    groups.map((g) => [
+      g.querySelector('h3')?.textContent?.trim(),
+      g.querySelectorAll('input').length,
+    ]),
+  ).toEqual([
+    [`${LABEL} acme/app`, 2],
+    [`${LABEL} acme/web`, 1],
+  ]);
 });
