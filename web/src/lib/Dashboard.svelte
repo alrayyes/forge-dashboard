@@ -45,7 +45,6 @@
     type DetailsChrome,
     type DetailsStatus,
   } from "#lib/PullRequestDetailsDialog.svelte";
-  import { autoUpdateControl } from "#lib/auto-update.js";
   import {
     dropsBehindMerge,
     fixRequested as anyFixRequested,
@@ -400,8 +399,7 @@
   import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
     createConfirmStep,
-    postAutoUpdate,
-    imposeChoice,
+    createAutoUpdate,
     actionRef,
     detailsContext,
     lockOf,
@@ -1728,7 +1726,7 @@
       return {
         status: dialogStatus(item),
         feedback: feedbackNode,
-        option: autoUpdateOption(item),
+        option: autoUpdate.option(item),
         actions: footerActionCells(item),
       };
     }
@@ -4981,173 +4979,21 @@
       if (!hid) renderPRBoard();
     }
 
-    // The writes to a pull request's automatic update that are not settled
-    // yet, one per pull request. `latest` is what the last click asked for
-    // (null: hand it back to the repo). A click while a write is in flight only
-    // moves `latest`, and the loop below sends it once the first one lands, so
-    // the last click wins and the server never ends on a stale answer. The box
-    // shows `latest` until the board has been read again, so neither a poll nor
-    // a slow answer puts the old value back under the user's hand.
-    const autoUpdateWrites: Record<string, { latest: boolean | null }> = {};
-    // What the server last accepted for a pull request, kept until a read that
-    // began after that write says the same or answers on its own. A read that
-    // began earlier is stale and would draw the old value again. null is the
-    // reset to the repo's setting, whose value this page does not know.
-    // The feed's seq is shared by every request (polls, hides, refreshes), so a
-    // later read whose snapshot still predates the write is trusted too. That
-    // is the trade: it rests on the server finishing its write before it
-    // serves any read that arrives after the 204.
-    const autoUpdateChoices: Record<
-      string,
-      { enabled: boolean | null; seq: number }
-    > = {};
-
-    function withAutoUpdateChoices(
-      prs: PullRequestItem[],
-      startedSeq: number | undefined,
-    ): PullRequestItem[] {
-      return prs.map((p) => {
-        const key = prKey(p);
-        const choice = autoUpdateChoices[key];
-        if (!choice || !p.autoUpdate) return p;
-        const au = p.autoUpdate;
-        const same =
-          choice.enabled === null
-            ? au.source === "repo"
-            : au.source === "pullRequest" && au.enabled === choice.enabled;
-        if (same || (startedSeq !== undefined && startedSeq > choice.seq)) {
-          delete autoUpdateChoices[key];
-          return p;
-        }
-        if (au.unavailable) return p;
-        return { ...p, autoUpdate: imposeChoice(au, choice.enabled) };
-      });
-    }
-
-    // Draws the accepted choice on the rows already on the board, so the box
-    // and the row marker follow the write without waiting for a read.
-    function rememberAutoUpdateChoice(
-      item: PullRequestItem,
-      enabled: boolean | null,
-    ) {
-      const key = prKey(item);
-      autoUpdateChoices[key] = { enabled, seq: feed.seq };
-      const patch = (list: PullRequestItem[]) => {
-        for (const p of list) {
-          if (prKey(p) !== key || !p.autoUpdate || p.autoUpdate.unavailable)
-            continue;
-          p.autoUpdate = imposeChoice(p.autoUpdate, enabled);
-        }
-      };
-      patch([item]);
-      patch(dashboard.pulls);
-      prRows.copies().forEach(patch);
-    }
-
-    // Sends the checkbox's change, or null to hand the pull request back to its
-    // repo's setting. A local write on the server: nothing goes to the forge.
-    async function doSetAutoUpdate(
-      item: PullRequestItem,
-      enabled: boolean | null,
-    ) {
-      const key = prKey(item);
-      const write = autoUpdateWrites[key];
-      if (write) {
-        write.latest = enabled;
-        return;
-      }
-      delete autoUpdateFailure[key];
-      const mine = { latest: enabled };
-      autoUpdateWrites[key] = mine;
-      refreshDialogChrome();
-      let ok = true;
-      let sent: boolean | null;
-      let saved: { value: boolean | null } | null = null;
-      do {
-        sent = mine.latest;
-        ok = await postAutoUpdate(item, sent);
-        if (ok) saved = { value: sent };
-      } while (ok && mine.latest !== sent);
-      // Whatever the server accepted last is what it holds, even when a later
-      // post in the loop was refused. The dialog settles now; the read that
-      // follows can be slow under load and must not hold the box.
-      if (saved) {
-        rememberAutoUpdateChoice(item, saved.value);
-        void refreshBoard();
-      }
-      if (ok) {
-        feedback.announce(
-          `Automatic updates saved for ${item.repo}#${item.number}.`,
-        );
-      } else {
-        autoUpdateFailure[key] =
-          `Couldn't change automatic updates for ${item.repo}#${item.number}. Try again.`;
-        feedback.announce(autoUpdateFailure[key]);
-      }
-      delete autoUpdateWrites[key];
-      // The chrome's signature is built from markup, which does not carry a
-      // box's checked state: force the redraw so a refused change always puts
-      // the box back to what the server has.
-      lastChromeSig = "";
-      renderPRBoard();
-      refreshDialogChrome();
-    }
-
-    // The dialog's checkbox for "Update this branch automatically". The label
-    // never changes; the checked state is the state. Where it cannot apply it
-    // is aria-disabled, not disabled, so it stays in the keyboard order and
-    // its reason is read with it.
-    function autoUpdateOption(item: PullRequestItem): HTMLElement | null {
-      if (isSettled(item)) return null;
-      const control = autoUpdateControl(item.autoUpdate);
-      if (!control) return null;
-      const id = `${idScope}auto-update-${domSafeId(prKey(item))}`;
-      const saving = autoUpdateWrites[prKey(item)];
-      const checked =
-        saving && saving.latest !== null ? saving.latest : control.checked;
-      const wrap = el("div", "auto-update-option");
-      // Carried in the markup, which the footer's redraw check compares.
-      wrap.dataset.checked = String(checked);
-      if (saving) wrap.setAttribute("aria-busy", "true");
-      const label = el("label", "auto-update-label");
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.id = id;
-      box.className = "auto-update-box";
-      box.checked = checked;
-      box.setAttribute("aria-describedby", `${id}-note`);
-      if (control.disabled) box.setAttribute("aria-disabled", "true");
-      box.addEventListener("click", (event) => {
-        if (control.disabled) event.preventDefault();
-      });
-      box.addEventListener("change", () => {
-        void doSetAutoUpdate(item, box.checked);
-      });
-      label.appendChild(box);
-      label.appendChild(
-        el("span", "auto-update-text", "Update this branch automatically"),
-      );
-      wrap.appendChild(label);
-      const note = el(
-        "p",
-        "auto-update-note",
-        saving ? "Saving…" : control.note,
-      );
-      note.setAttribute("role", "status");
-      note.id = `${id}-note`;
-      wrap.appendChild(note);
-      if (control.canReset && !saving) {
-        const reset = buttonEl(
-          "row-action auto-update-reset",
-          "Use the repo's setting",
-        );
-        reset.type = "button";
-        reset.id = `${id}-reset`;
-        reset.addEventListener("click", () => void doSetAutoUpdate(item, null));
-        wrap.appendChild(reset);
-      }
-      return wrap;
-    }
+    const autoUpdate = createAutoUpdate({
+      failures: autoUpdateFailure,
+      seq: () => feed.seq,
+      lists: () => [dashboard.pulls, ...prRows.copies()],
+      refresh: () => refreshBoard(),
+      drawDialog: () => refreshDialogChrome(),
+      redraw: () => {
+        lastChromeSig = "";
+        renderPRBoard();
+        refreshDialogChrome();
+      },
+      announce: (message) => feedback.announce(message),
+      isSettled: (item) => isSettled(item),
+      scope: () => idScope,
+    });
 
     // A rate-limited or unreachable forge draws no controls on its rows (one
     // banner says why), and hiding is no exception: the row stays as the
@@ -8195,7 +8041,7 @@
       },
       overlay(pulls, data, startedSeq) {
         syncQueuedActions(data.queuedActions ?? []);
-        return withAutoUpdateChoices(pulls, startedSeq);
+        return autoUpdate.withChoices(pulls, startedSeq);
       },
       counted(pulls) {
         Filters.offerDrafts(showDraftsButton, pulls, dashboard.hiddenDrafts);
