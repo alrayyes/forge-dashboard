@@ -2368,13 +2368,13 @@ test.describe('the wide log dialog (#4281)', () => {
       .click();
     const panel = dialog.getByRole('region', { name: 'Output: build' });
     await expect(panel).toContainText('step 120');
-    const expand = dialog.getByRole('button', { name: 'Expand log: build' });
+    const expand = dialog.getByRole('button', { name: 'Open full log: build' });
     const wide = page.getByRole('dialog', { name: 'Log: build' });
 
     return { dialog, panel, expand, wide };
   }
 
-  test('Expand opens a modal with the same log, the switches, Copy log, Close and the run link', async ({
+  test('Open full log opens a modal with the same log, the switches, Copy log, Close and the run link', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -2442,7 +2442,7 @@ test.describe('the wide log dialog (#4281)', () => {
     await expect(wide).toBeHidden();
   });
 
-  test('Escape, Close and the header X each close it and give focus back to Expand', async ({
+  test('Escape, Close and the header X each close it and give focus back to Open full log', async ({
     page,
   }) => {
     const { expand, wide } = await open(page);
@@ -2681,7 +2681,7 @@ test.describe('the excerpt and the full output are one log view (#4652)', () => 
     body: { text: 'step 1\nstep 2\n##[error]boom: exit 1\n', truncated: false },
   };
 
-  test('the excerpt has numbered lines, per-line copy, switches and Expand', async ({
+  test('the excerpt has numbered lines, per-line copy, switches and Open full log', async ({
     page,
   }) => {
     await setup(page, log, failed);
@@ -2697,7 +2697,7 @@ test.describe('the excerpt and the full output are one log view (#4652)', () => 
     await expect(excerpt.locator('.run-line-tag')).toHaveText('Error');
     await expect(dialog.getByLabel('Wrap lines')).toBeChecked();
     await expect(
-      dialog.getByRole('button', { name: 'Expand log: build' }),
+      dialog.getByRole('button', { name: 'Open full log: build' }),
     ).toBeVisible();
     await expect(dialog.locator('pre')).toHaveCount(0);
   });
@@ -2783,15 +2783,15 @@ test.describe('the excerpt and the full output are one log view (#4652)', () => 
     ).toBeFocused();
   });
 
-  test('Copy log in Expand, with only the excerpt showing, copies it and says so', async ({
+  test('Copy log in the dialog, with only the excerpt readable, copies it and says so', async ({
     page,
     context,
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.setViewportSize({ width: 1280, height: 900 });
-    await setup(page, log, failed);
+    await setup(page, { status: 404, body: { error: 'gone' } }, failed);
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
-    await dialog.getByRole('button', { name: 'Expand log: build' }).click();
+    await dialog.getByRole('button', { name: 'Open full log: build' }).click();
     const wide = page.getByRole('dialog', { name: 'Log: build' });
     await wide.getByRole('button', { name: 'Copy log' }).click();
 

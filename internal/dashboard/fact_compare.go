@@ -347,9 +347,10 @@ func (r forgeRead) completeFor(repo string) (listed, complete bool) {
 		})
 }
 
-// comparedOnly says whether facts of kind are set against later reads and
-// shown nowhere. A kind joins once its deliveries are translated; it leaves
-// when the record says it can be trusted to show a row.
+// comparedOnly says whether a delivery's fact of kind is always reported, to be
+// set against later reads, whether or not it is trusted. Most such kinds are
+// shown nowhere; a proven privatization also changes its repository's row. A
+// kind joins once its deliveries are translated.
 func comparedOnly(kind FactKind) bool {
 	return kind == FactPush || kind == FactReview || kind == FactComment || kind == FactRelease || kind == FactReleaseRemoved || kind == FactAdvisory || kind == FactBranchRule || kind == FactVisibility ||
 		kind == FactPullRequestLabels || kind == FactIssueLabels || kind == FactPullRequestTitle || kind == FactIssueTitle
