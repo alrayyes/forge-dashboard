@@ -140,10 +140,11 @@ for (const width of [1100, 1280, 1503, 1700, 1970]) {
         description: JSON.stringify({ width, plain, ...m }),
       });
       // The label is one line, the title keeps its floor (#4795), and the row
-      // is within a pixel of a row with no wait at all.
+      // is within 3px of a row with no wait at all: the Out of date chip under
+      // the labels, which says the armed row is behind (#6339).
       expect(m.labelLines).toBe(1);
       expect(m.title).toBeGreaterThanOrEqual(200);
-      expect(Math.abs(m.row - plain)).toBeLessThanOrEqual(1);
+      expect(Math.abs(m.row - plain)).toBeLessThanOrEqual(3);
     });
   });
 }

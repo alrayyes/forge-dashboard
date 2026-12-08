@@ -156,3 +156,53 @@ test.describe('an armed pull request that is behind (#3428)', () => {
     }
   });
 });
+
+// #6339: an armed row draws no Update branch, so the chip is the only thing
+// left that can say it is behind. The shape is a pull request whose checks are
+// still running, which has no status block either.
+const armedRunning = () =>
+  armedBehind({
+    ci: 'pending',
+    mergeStatus: 'blocked',
+    status: { code: 'checks_pending', message: 'Waiting for CI to finish' },
+    autoMerge: {
+      state: 'waiting',
+      code: 'checks_pending',
+      message: 'Auto-merge is waiting for checks to finish.',
+    },
+    allowedActions: [
+      {
+        action: 'merge',
+        blocked: {
+          code: 'checks_pending',
+          message: 'Waiting for CI to finish',
+        },
+      },
+      { action: 'close' },
+      { action: 'update_branch' },
+      { action: 'cancel_auto_merge' },
+    ],
+  });
+
+test('an armed, behind row with running checks says Out of date on a phone, a tablet and a desktop (#6339)', async ({
+  page,
+}) => {
+  for (const width of [390, 768, 1280]) {
+    const where = `${width}px`;
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, armedRunning());
+
+    await expect(
+      row(page).getByText('Out of date', { exact: true }),
+      where,
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      where,
+    ).toBeLessThanOrEqual(width);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations, where).toEqual([]);
+  }
+});

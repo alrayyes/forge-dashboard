@@ -8,7 +8,11 @@ export type BehindPillInput = {
   // A row in the list, not the details pop-up.
   onRow: boolean;
   conflictShown: boolean;
-  liveUpdateBranch: boolean;
+  // Merged or closed: its row keeps that badge alone.
+  settled: boolean;
+  // The row draws a live Update branch button. An armed row doesn't, however
+  // the server lists the action (#6339).
+  rowDrawsUpdateBranch: boolean;
   // A bot rebase was asked for and hasn't timed out.
   rebaseRequested: boolean;
   // The "Behind the base branch" block is drawn and says it in words.
@@ -16,7 +20,7 @@ export type BehindPillInput = {
 };
 
 // The Out of date chip. On a row it stays out while the row already says it
-// another way: a live Update branch, a confirmed conflict's warning (#3770),
+// another way: an Update branch button it draws, a confirmed conflict's warning (#3770),
 // or a requested rebase, whose wait chip says the fix is under way. The
 // pop-up keeps it, except beside a confirmed conflict: the pill and the block
 // already say it there (#4531). Wherever the behind block is drawn, row or
@@ -25,7 +29,11 @@ export function showsBehindPill(input: BehindPillInput): boolean {
   if (!input.outOfDate) return false;
   if (input.conflictShown || input.blockSaysBehind) return false;
   if (!input.onRow) return true;
-  return !(input.liveUpdateBranch || input.rebaseRequested);
+  return !(
+    input.settled ||
+    input.rowDrawsUpdateBranch ||
+    input.rebaseRequested
+  );
 }
 
 // The "Behind the base branch" status block. A requested rebase on a row

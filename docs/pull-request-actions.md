@@ -364,9 +364,10 @@ in a cluster under the title, with the labels, never inside the CI slot.
 `Out of date` is the one exception: it is drawn for every pull request that is
 behind its base and has something left to merge, on the overview and the Bots
 page alike, except on a
-row that already says it another way: a live Update branch button, a
-confirmed conflict's warning, the "Behind the base branch" block, or a
-requested bot rebase (the waiting chip says the fix is under way). The pop-up
+row that already says it another way: a live Update branch button the row
+draws, a confirmed conflict's warning, the "Behind the base branch" block, or a
+requested bot rebase or Update branch (the waiting chip says the fix is under
+way). An armed row draws no Update branch button, so it keeps the chip. The pop-up
 drops the chip whenever it draws that block, and beside a confirmed
 conflict, where the pill and the status block already say it. An Update
 branch locked by that conflict is described by the block rather than printing
