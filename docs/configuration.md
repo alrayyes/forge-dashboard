@@ -426,13 +426,14 @@ To use it:
    The dashboard puts these events on each repository's webhook itself:
    `check_run`, `status`, `push`, `pull_request`, `pull_request_review`,
    `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
-   `issue_comment`, `release`, `repository`, `dependabot_alert`,
+   `issue_comment`, `milestone`, `release`, `repository`, `dependabot_alert`,
    `branch_protection_rule`, `repository_ruleset` and `workflow_run`. Don't
    subscribe the App's own webhook to them, or each change is delivered twice.
    GitHub documents a
    [permission for each
 event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
-   That is Checks for `check_run`, Commit statuses for `status`, Contents for
+   That is Issues for `milestone`, Checks for `check_run`, Commit statuses for
+   `status`, Contents for
    `push` and `release`, Metadata for `repository`,
    Dependabot alerts for `dependabot_alert`, Administration for
    `branch_protection_rule` and `repository_ruleset`, and Actions for
