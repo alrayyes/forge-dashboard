@@ -1,0 +1,51 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import { factsOf } from './check-facts-fixture';
+import {
+  type MainBranch,
+  withLiveJobs,
+  withSnapshotRuns,
+} from './main-branches';
+import type { Check } from './pipeline-checks';
+
+const jobs = (...states: string[]): Check[] =>
+  states.map((state, i) => ({
+    name: `job ${i}`,
+    url: `https://forge.example/run/${i}`,
+    ...factsOf(state),
+  }));
+
+const row = (checks: Check[]) =>
+  ({
+    forge: 'github',
+    fullName: 'o/r',
+    status: 'running',
+    checks: { passed: 0, running: 0, waiting: 1, failed: 0 },
+    failingJobs: [],
+    runs: [{ checks }],
+  }) as unknown as MainBranch;
+
+// A branch row may say Queued only when a job list says so (#6293).
+describe('a branch row reportsQueued', () => {
+  test('is read from the snapshot runs', () => {
+    const [read] = withSnapshotRuns([row(jobs('success', 'queued'))]);
+
+    expect(read.reportsQueued).toBe(true);
+  });
+
+  test('is dropped when the live list has the job running', () => {
+    const snapshot = withSnapshotRuns([row(jobs('queued'))]);
+    const [read] = withLiveJobs(
+      snapshot,
+      new Map([['github:o/r', jobs('running')]]),
+    );
+
+    expect(read.reportsQueued).toBeUndefined();
+  });
+
+  test('is not set without a job list', () => {
+    const [read] = withSnapshotRuns([row([])]);
+
+    expect(read.reportsQueued).toBeUndefined();
+  });
+});

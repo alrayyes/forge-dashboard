@@ -503,3 +503,38 @@ test.describe('pull request rows follow their jobs', () => {
     await expect(row.locator('.ci-count')).toHaveText(/^\d+\/\d+$/);
   });
 });
+
+// Which lists count as queued is unit-tested (pr-fold.test.ts); this proves
+// the row's pill is told, and follows the next list without a reload.
+test.describe('a row with only queued jobs left', () => {
+  const QUEUED = [
+    PASSED[0],
+    { name: 'test', status: 'queued', url: 'https://example.com/r/2' },
+  ];
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`says Queued until one starts, in the ${scheme} theme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await serveChecks(page, () => QUEUED);
+      await serveBoard(page, 1);
+      await page.goto('/pull-requests.html');
+      const pill = page.locator('#pr-rows .row .ci-pill');
+      await expect(pill).toHaveAccessibleName(/^Queued\b/);
+      await expect(pill).toHaveClass(/\bqueued\b/);
+
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+
+      await pushChecks(page, subjectOf(1), [
+        PASSED[0],
+        { ...QUEUED[1], status: 'in_progress' },
+      ]);
+      await expect(pill).toHaveAccessibleName(/^Running\b/);
+      await expect(pill).not.toHaveClass(/\bqueued\b/);
+    });
+  }
+});

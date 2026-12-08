@@ -34,7 +34,7 @@ bottom-nav-focus-order.spec.ts,1.099,3,3,A,,0.0
 bottom-nav-focus-padding.spec.ts,1.505,1,1,A,,0.0
 bottom-nav-labels.spec.ts,2.128,1,1,A,,0.0
 bottom-nav-text-size.spec.ts,6.794,7,5,A,,1.9
-branch-pill-dialog-agree.spec.ts,3.062,3,2,A,,1.0
+branch-pill-dialog-agree.spec.ts,3.062,4,2,A,,1.5
 branch-pipeline-panel-live.spec.ts,10.027,13,7,A,,4.6
 branch-rerun-checks.spec.ts,10.834,23,9,C,,6.6
 branches-load-failure.spec.ts,3.089,3,1,C,,2.1
@@ -251,7 +251,7 @@ pull-request-merge.spec.ts,13.626,23,5,C,,10.7
 pull-request-number-filter.spec.ts,5.315,9,1,C,,4.7
 pull-request-renovate-rebase.spec.ts,3.881,9,1,C,,3.4
 pull-request-reopen.spec.ts,8.714,9,4,C,,4.8
-pull-request-rows-live.spec.ts,14.915,14,9,A,,5.3
+pull-request-rows-live.spec.ts,14.915,15,10,A,,5.0
 pull-request-status-area.spec.ts,3.509,6,1,C,,2.9
 pull-request-update-branch.spec.ts,7.576,14,4,C,,5.4
 pulls-dialog-close-fallback.spec.ts,1.99,2,2,A,,0.0

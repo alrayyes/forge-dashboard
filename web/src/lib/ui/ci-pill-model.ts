@@ -244,6 +244,7 @@ const TIP_ORDER: { kind: CheckKind; glyph: string; word: string }[] = [
   { kind: 'failed', glyph: 'failure', word: 'failed' },
   { kind: 'running', glyph: 'running', word: 'running' },
   { kind: 'waiting', glyph: 'queued', word: 'queued' },
+  { kind: 'unreported', glyph: 'not_reported', word: 'not reported' },
   { kind: 'notStarted', glyph: 'not_started', word: 'not started' },
   { kind: 'held', glyph: 'awaiting_approval', word: 'held' },
   { kind: 'unknown', glyph: 'unknown', word: 'unknown' },

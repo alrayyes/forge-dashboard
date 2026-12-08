@@ -301,6 +301,7 @@ its tooltip.
     color: var(--warning);
   }
   :global(.ci-tip-row[data-kind="waiting"]),
+  :global(.ci-tip-row[data-kind="unreported"]),
   :global(.ci-tip-row[data-kind="held"]) {
     color: var(--queued);
   }

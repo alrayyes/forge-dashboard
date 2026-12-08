@@ -29,6 +29,11 @@ export type BranchFold = {
   // The names of the jobs counted as failed, in the order they were listed:
   // what a row's Failing: line says. Empty when none failed.
   failing: string[];
+  // Set when a listed job is really queued and none is running or unreadable.
+  // Only a job list tells a queued check from a running one: the server's counts
+  // put a pending commit status, which may well be running, in `waiting` too. A
+  // required check nothing reported neither sets it nor stops it.
+  reportsQueued?: boolean;
 };
 
 // The jobs of the newest run of each workflow. A default branch's commit can
@@ -177,11 +182,35 @@ export function foldBranch(checks: readonly Check[]): BranchFold {
     }
   }
 
+  const reportsQueued = knownQueued(checks) || undefined;
+  const unreported = checks.filter(isUnreported).length;
+
   return {
     status: statusOf(counts, checks.length),
-    counts,
+    counts:
+      reportsQueued && unreported > 0 ? { ...counts, unreported } : counts,
     failing,
+    reportsQueued,
   };
+}
+
+// A required check nothing reported is not always marked as one: it can come
+// as a queued check with no page, job or run to open.
+function isUnreported(c: Check): boolean {
+  return (
+    c.notReported === true ||
+    (checkState(c) === 'queued' && !c.url && !c.jobId && !c.runId)
+  );
+}
+
+function knownQueued(checks: readonly Check[]): boolean {
+  const reported = checks.filter((c) => !isUnreported(c)).map(checkState);
+
+  return (
+    reported.includes('queued') &&
+    !reported.includes('running') &&
+    !reported.includes('unknown')
+  );
 }
 
 function statusOf(counts: BranchCounts, total: number): BranchStatus {

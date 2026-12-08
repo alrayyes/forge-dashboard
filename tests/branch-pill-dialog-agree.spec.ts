@@ -176,3 +176,18 @@ test.describe('the Branches pill and its dialog agree during a rerun', () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+test('a branch with only queued jobs left says Queued', async ({ page }) => {
+  await open(
+    page,
+    {
+      ...ROW,
+      status: 'running',
+      checks: { passed: 1, running: 0, waiting: 1, failed: 0 },
+    },
+    [JOBS[0], { name: 'deploy', status: 'queued', jobId: 90002, url: '' }],
+  );
+  await expect(
+    page.locator('.ci-slot').getByRole('button', PIPELINE),
+  ).toHaveAccessibleName(/^Queued\b/);
+});

@@ -8,6 +8,7 @@ import {
   type PullRequestFold,
   parseRunAwaitingApproval,
 } from './pr-fold';
+import { ciPillModel } from './ui/ci-pill-model';
 
 function jobs(...states: string[]): Check[] {
   return states.map((state, i) => ({
@@ -406,4 +407,81 @@ describe('parseRunAwaitingApproval (#5237)', () => {
       expect(parseRunAwaitingApproval(odd)).toBe('unknown');
     }
   });
+});
+
+// Only a job list tells a queued check from a running one, so only a fold of
+// one may let the pill say Queued (#6293).
+describe('foldPullRequest reportsQueued', () => {
+  const cases: [string, string[], boolean][] = [
+    ['a queued job', ['success', 'queued'], true],
+    ['only running jobs', ['running'], false],
+    ['a queued job beside a running one', ['queued', 'running'], false],
+    ['a queued job beside an unreadable one', ['queued', 'unknown'], false],
+    ['no job waiting', ['success'], false],
+  ];
+  for (const [name, states, want] of cases) {
+    test(name, () => {
+      const fold = foldPullRequest('unknown', jobs(...states));
+
+      expect(fold?.reportsQueued === true).toBe(want);
+    });
+  }
+
+  // A required check nothing reported says nothing either way: it neither makes
+  // a pill Queued nor stops a really queued job from doing so. It can come
+  // unmarked, as a queued check with no page, job or run.
+  const unreported: [string, Check][] = [
+    [
+      'marked as not reported',
+      { name: 'ci', url: '', status: 'queued', notReported: true },
+    ],
+    ['listed with nothing to open', { name: 'ci', url: '', status: 'queued' }],
+  ];
+  for (const [name, check] of unreported) {
+    for (const [beside, want] of [
+      ['success', false],
+      ['queued', true],
+      ['running', false],
+    ] as const) {
+      test(`a required check ${name}, beside a ${beside} job`, () => {
+        const fold = foldPullRequest('unknown', [...jobs(beside), check]);
+
+        expect(fold?.reportsQueued === true).toBe(want);
+      });
+    }
+  }
+});
+
+// The popover calls only a really queued job queued (#6293).
+describe('the popover of a pill with an unreported check', () => {
+  const kinds: [string, Check][] = [
+    [
+      'marked as not reported',
+      { name: 'ci', url: '', status: 'queued', notReported: true },
+    ],
+    ['listed with nothing to open', { name: 'ci', url: '', status: 'queued' }],
+  ];
+  for (const [name, check] of kinds) {
+    for (const [cls, beside, first] of [
+      ['pending', ['queued'], []],
+      ['failure', ['failure', 'queued'], ['1 check failed']],
+    ] as const) {
+      test(`counts it apart on a ${cls} pill, ${name}`, () => {
+        const fold = foldPullRequest('unknown', [...jobs(...beside), check]);
+        const { tip } = ciPillModel({
+          cls,
+          glyph: 'running',
+          word: 'Running',
+          counts: fold?.counts,
+          reportsQueued: fold?.reportsQueued,
+        });
+
+        expect(tip?.rows.map((row) => row.text)).toEqual([
+          ...first,
+          '1 check queued',
+          '1 check not reported',
+        ]);
+      });
+    }
+  }
 });
