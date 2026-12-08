@@ -361,25 +361,55 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     page,
   }) => {
     await page.clock.install({ time: new Date() });
-    await mockDashboard(
-      page,
-      [github({ restBudget: spent(1), graphqlBudget: spent(1) })],
-      [makePR()],
+    // The rows carry the server's own block until the next snapshot (#6348).
+    const blocked = {
+      code: 'rate_limited',
+      message: 'GitHub API rate limit reached.',
+    };
+    const body = JSON.stringify(
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [github({ restBudget: spent(1), graphqlBudget: spent(1) })],
+        // One row behind its base and one not: each offers its own write.
+        pullRequests: [
+          makePR({
+            allowedActions: [{ action: 'update_branch', blocked }],
+          }),
+          makePR({
+            number: 43,
+            behind: false,
+            allowedActions: [{ action: 'merge', primary: true, blocked }],
+          }),
+        ],
+        issues: [],
+      }),
     );
+    // Only the first read answers, so what returns is the page's own doing.
+    let answered = false;
+    await page.route('**/api/v1/dashboard*', (route: Route) => {
+      if (answered) return;
+      answered = true;
+      return route.fulfill({ contentType: 'application/json', body });
+    });
     await page.goto('/pull-requests.html');
 
-    const row = page.locator('#pr-rows .row').first();
-    await expect(
-      row.getByRole('button', { name: 'Merge', exact: true }),
-    ).toHaveCount(0);
+    const rows = page.locator('#pr-rows .row');
+    const merge = rows
+      .filter({ hasText: '#43' })
+      .getByRole('button', { name: 'Merge', exact: true });
+    const update = rows
+      .filter({ hasText: '#42' })
+      .getByRole('button', { name: 'Update branch', exact: true });
+    await expect(merge).toHaveCount(0);
     // Absent proves nothing before the page has rendered: wait for the
     // banner, so the app's timer exists before the clock jumps.
     await expect(page.locator('#rate-limit-banner')).toBeVisible();
     await page.clock.fastForward(61_000);
 
-    const merge = row.getByRole('button', { name: 'Merge', exact: true });
-    await expect(merge).toBeVisible();
-    await expect(merge).not.toHaveAttribute('aria-disabled', 'true');
+    for (const button of [merge, update]) {
+      await expect(button).toBeVisible();
+      await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    }
     await expect(
       page.locator('#feedback-toasts .feedback-toast'),
     ).toContainText('Rate limit reset, actions available again');

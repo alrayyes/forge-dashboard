@@ -361,6 +361,7 @@
     spentLimit,
   } from "#lib/forge-lock.js";
   import { LockRedraw } from "#lib/lock-redraw.js";
+  import { liftRateLimitBlocks } from "#lib/lifted-blocks.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
   import type { Loose } from "#lib/data/api.js";
 
@@ -7972,6 +7973,7 @@
             delete state[key];
         }
       }
+      liftRateLimitBlocks(dashboard.pulls, dashboard.forges);
       rateLimitAlerts = computeRateLimitAlerts(dashboard.forges).filter(
         (a) => Date.parse(a.resetsAt) > Date.now(),
       );
