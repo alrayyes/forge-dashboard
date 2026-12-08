@@ -135,6 +135,7 @@ func (c *Client) workflowRunOf(ctx context.Context, owner, name string, id int64
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	job, resp, err := c.restClient.Actions.GetWorkflowJobByID(ctx, owner, name, id)
 	if err != nil {
+		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("github job unavailable", "path", path, "err", err)
 
 		return 0, false

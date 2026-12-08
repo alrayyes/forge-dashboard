@@ -265,11 +265,14 @@ func (r *repoRead) query(ctx context.Context, batch []*ghsdk.Repository) ([]grap
 	}
 
 	var raw json.RawMessage
-	if _, err := r.client.graphqlRetrying(ctx, query, vars, nil, &raw, retry); err != nil {
+	reply := graphqlReply{into: &raw}
+	if _, err := r.client.graphqlRetrying(ctx, query, vars, nil, &reply, retry); err != nil {
 		return nil, err
 	}
 	repos, rateLimit, err := decodeAppRepoBatch(raw, batch)
 	if err != nil {
+		reply.warn(ctx, err)
+
 		return nil, err
 	}
 	if rateLimit != nil {

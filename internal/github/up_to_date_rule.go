@@ -89,6 +89,7 @@ func (c *Client) classicUpToDate(ctx context.Context, owner, name, base string) 
 		return new(prot.Strict)
 	case errors.Is(err, ghsdk.ErrBranchNotProtected):
 	default:
+		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("github branch protection unreadable, up-to-date rule stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
 	}
 

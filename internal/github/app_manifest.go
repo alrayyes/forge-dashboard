@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/bradleyfalzon/ghinstallation/v2"
 )
 
@@ -69,7 +71,7 @@ func (m *AppManifests) Convert(ctx context.Context, code string) (CreatedApp, er
 
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	resp, err := (&http.Client{Timeout: m.timeout}).Do(req)
+	resp, err := (&http.Client{Timeout: m.timeout, Transport: forgereply.DrainingTransport(http.DefaultTransport)}).Do(req)
 	if err != nil {
 		return CreatedApp{}, ErrManifestUnreachable
 	}
@@ -97,6 +99,10 @@ func (m *AppManifests) Convert(ctx context.Context, code string) (CreatedApp, er
 	}
 
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxManifestResponse)).Decode(&body); err != nil {
+		_ = resp.Body.Close() // reads the rest, so the length is the whole of it
+		// Not the code in the path: it is a credential.
+		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodPost, "/app-manifests/{code}/conversions", resp, err)
+
 		return CreatedApp{}, ErrManifestUnreachable
 	}
 

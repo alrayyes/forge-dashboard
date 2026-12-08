@@ -207,6 +207,7 @@ func (c *Client) runJobs(ctx context.Context, owner, name string, run *ghsdk.Wor
 	jobOpts.PerPage = perPage
 	jobs, jobsResp, err := c.restClient.Actions.ListWorkflowJobs(ctx, owner, name, run.GetID(), jobOpts)
 	if err != nil {
+		warnUnreadable(ctx, jobsPath, jobsResp, err)
 		slog.Debug("github workflow jobs unavailable", "path", jobsPath, "err", err)
 
 		return byJob
@@ -227,6 +228,7 @@ func (c *Client) completedRuns(ctx context.Context, owner, name, sha string) []*
 	opts.PerPage = perPage
 	runs, resp, err := c.restClient.Actions.ListRepositoryWorkflowRuns(ctx, owner, name, opts)
 	if err != nil {
+		warnUnreadable(ctx, runsPath, resp, err)
 		slog.Debug("github workflow runs unavailable", "path", runsPath, "status", "completed", "err", err)
 
 		return nil
@@ -251,6 +253,7 @@ func (c *Client) unfinishedRuns(ctx context.Context, owner, name, sha string) []
 		opts.PerPage = perPage
 		runs, resp, err := c.restClient.Actions.ListRepositoryWorkflowRuns(ctx, owner, name, opts)
 		if err != nil {
+			warnUnreadable(ctx, runsPath, resp, err)
 			slog.Debug("github workflow runs unavailable", "path", runsPath, "status", status, "err", err)
 
 			continue

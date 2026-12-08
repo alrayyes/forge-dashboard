@@ -2744,6 +2744,14 @@ func (c *Client) fetchActionRunJobsPage(ctx context.Context, owner, name string,
 	return sdkJobs(listed), total, nil
 }
 
+// warnUnreadable is for a GET that falls back without handing its error to
+// forgejoError, which warns about the rest.
+func warnUnreadable(ctx context.Context, path string, resp *gitea.Response, err error) {
+	if resp != nil {
+		forgereply.Warn(ctx, dashboard.ForgeForgejo, http.MethodGet, path, resp.Response, err)
+	}
+}
+
 // decodeRaw is json.Unmarshal of the body of a raw GET, warning about one it
 // can't read. The SDK's calls get the same from forgejoError.
 func decodeRaw(ctx context.Context, path string, resp *gitea.Response, body []byte, out any) error {
@@ -2909,6 +2917,7 @@ func (c *Client) markRequired(ctx context.Context, owner, name, base string, che
 	opt.PageSize = pageLimit
 	rules, resp, err := c.sdk.ListBranchProtections(owner, name, opt)
 	if err != nil {
+		warnUnreadable(ctx, protPath, resp, err)
 		slog.Debug("forgejo branch protections unreadable, required stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
 
 		return

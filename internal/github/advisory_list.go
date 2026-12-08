@@ -114,6 +114,8 @@ func (c *Client) readAlertPage(ctx context.Context, owner, name, after string) (
 	var alerts []alertListItem
 	resp, err := c.restClient.Do(ctx, req, &alerts)
 	if err != nil {
+		warnUnreadable(ctx, "/repos/"+owner+"/"+name+"/dependabot/alerts", resp, err)
+
 		return nil, "", fmt.Errorf("list dependabot alerts: %w", err)
 	}
 
