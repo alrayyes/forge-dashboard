@@ -851,7 +851,7 @@ func (c *Client) removeBranch(ctx context.Context, owner, name, branch string) d
 // sentinel — MergePullRequestOption.Style is a required field on the
 // wire — so this looks the repo's DefaultMergeStyle up first rather than
 // hardcoding one style for every repo regardless of its own settings.
-func (c *Client) MergePullRequest(ctx context.Context, owner, name string, number int) error {
+func (c *Client) MergePullRequest(ctx context.Context, owner, name string, number int, expectedHeadSHA string) error {
 	c = c.withContext(ctx)
 
 	repoPath := fmt.Sprintf("/repos/%s/%s", owner, name)
@@ -868,7 +868,7 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 
 	mergePath := fmt.Sprintf("/repos/%s/%s/pulls/%d/merge", owner, name, number)
 	slog.Debug("forgejo request", "method", http.MethodPost, "url", mergePath)
-	mergeBody, err := json.Marshal(gitea.MergePullRequestOption{Style: style})
+	mergeBody, err := json.Marshal(gitea.MergePullRequestOption{Style: style, HeadCommitId: expectedHeadSHA})
 	if err != nil {
 		return fmt.Errorf("forgejo: encode merge option: %w", err)
 	}
@@ -878,12 +878,31 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	// conflict, or the empty-commit case above) reports Forgejo's own
 	// reason instead of a bare status code.
 	if _, resp, err := c.rawRequest(ctx, http.MethodPost, mergePath, bytes.NewReader(mergeBody)); err != nil {
+		if c.headMovedSince(owner, name, number, expectedHeadSHA) {
+			// Not remembered as a conflict: it says nothing about the new head.
+			return fmt.Errorf("%w: %w", dashboard.ErrHeadMoved, c.forgejoError(ctx, http.MethodPost, mergePath, resp, err))
+		}
 		c.rememberConflict(owner, name, number, err)
 
 		return c.forgejoError(ctx, http.MethodPost, mergePath, resp, err)
 	}
 
 	return nil
+}
+
+// headMovedSince says whether the head is no longer expected. Forgejo answers
+// 409 for that and for other conflicts alike, so the head itself is read. A
+// failed read leaves the forge's own reason standing.
+func (c *Client) headMovedSince(owner, name string, number int, expected string) bool {
+	if expected == "" {
+		return false
+	}
+	pr, _, err := c.sdk.GetPullRequest(owner, name, int64(number))
+	if err != nil || pr.Head == nil {
+		return false
+	}
+
+	return dashboard.HeadMoved(expected, pr.Head.Sha)
 }
 
 // ReadPullRequestState implements dashboard.PullRequestStateReader via
@@ -1509,6 +1528,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 				Labels:          toLabels(i.Labels),
 				CreatedAt:       i.Created,
 				UpdatedAt:       i.Updated,
+				Milestone:       toMilestone(i.Milestone, i.HTMLURL),
 			})
 		}
 		if resp.NextPage == 0 {
@@ -1518,6 +1538,28 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 	}
 
 	return issues, nil
+}
+
+// toMilestone maps an issue's milestone. Forgejo sends no address for one, so
+// it is built from the issue's: the repository's page, then the ID.
+func toMilestone(m *gitea.Milestone, issueURL string) *dashboard.Milestone {
+	if m == nil {
+		return nil
+	}
+	var page string
+	if repo, _, found := strings.CutLast(issueURL, "/issues/"); found {
+		page = fmt.Sprintf("%s/milestone/%d", repo, m.ID)
+	}
+
+	return &dashboard.Milestone{
+		Number:      int(m.ID),
+		Title:       m.Title,
+		State:       dashboard.MilestoneState(m.State),
+		DueOn:       dashboard.DueDate(m.Deadline),
+		OpenCount:   m.OpenIssues,
+		ClosedCount: m.ClosedIssues,
+		URL:         page,
+	}
 }
 
 // ciStatus resolves the combined commit status for sha, which Forgejo

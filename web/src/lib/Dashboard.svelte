@@ -84,6 +84,11 @@
   import { probeReference } from "#lib/reference-probe.js";
   import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
   import {
+    createListAnnouncer,
+    createUnlockWatch,
+    keepCancelFocus,
+  } from "#lib/list-announcer.js";
+  import {
     ADDRESS_CANDIDATES,
     chainedReturn,
     POPUP_CANDIDATES,
@@ -112,6 +117,7 @@
   import FilterPill from "#lib/FilterPill.svelte";
   import type { CiFilterStatus } from "#lib/FilterPill.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
+  import { createConnection } from "#lib/connection.svelte.js";
   import {
     checkFeed,
     type FeedSource,
@@ -149,7 +155,10 @@
     registerForgeCapabilities,
   } from "#lib/forges.js";
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
-  import { forgeHoldsArmed } from "#lib/auto-merge-adapter.js";
+  import {
+    armedToggleTitle,
+    forgeHoldsArmed as forgeHolds,
+  } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
   import type { MainBranch } from "#lib/main-branches.js";
@@ -306,12 +315,13 @@
   import {
     autoMergeChip,
     reviewDecisionOf,
-    MERGE_AVAILABLE,
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
+    armedChipOnRow,
     armedDetails,
     armedRowChip,
+    mergeWaitOnRow,
     type Chip,
     joinNames,
     buildWaitChip,
@@ -647,6 +657,7 @@
   const hiddenPulls = new HiddenPulls();
   // Whether updates are held, for the live control.
   let livePaused = $state(false);
+  const connection = createConnection();
   let togglePause: () => void = () => {};
   // How old a row is, in the page's own words.
   function relativeTime(iso: string): string {
@@ -788,6 +799,7 @@
       sessionExpired: () => {
         window.location.href = "/login.html";
       },
+      ...connection.hooks,
       streamUrl: (url) => checkFeed.streamUrl(url),
       attachStream: (source) =>
         checkFeed.attach(source as unknown as FeedSource),
@@ -1286,9 +1298,8 @@
       showBot = true,
       onRow = false,
     ): AttrChipModel[] {
-      // A row whose wait chip already says "armed" leaves the chip out, so
-      // the state is announced once and the row keeps a normal row's height
-      // (#4686). The dialog has no wait chip and keeps it.
+      // An armed row's pressed toggle says it, so the row has no Auto-merge
+      // chip (#4686, #5886). The dialog has no toggle and keeps it.
       const chips: (AttrChipModel | null)[] = [
         onRow ? earlierDataMarker(pr) : null,
         onRow && pr.autoMerge ? null : autoMergePill(pr),
@@ -1357,9 +1368,9 @@
       );
     }
 
-    // An armed auto-merge waiting on CI says so in its chip, so the status
-    // line leaves the row's wording to it. The pop-up has no chip.
-    function chipSaysCiWait(pr: PullRequestItem): boolean {
+    // An armed auto-merge waiting on CI is said by the row's toggle and pill,
+    // so the row's status line stays quiet. The pop-up has neither (#5886).
+    function armedSaysCiWait(pr: PullRequestItem): boolean {
       return (
         pr.autoMerge?.state === "waiting" &&
         pr.autoMerge.code === "checks_pending" &&
@@ -1376,8 +1387,8 @@
     // nothing to say.
     function armedChipOf(pr: PullRequestItem): Chip | null {
       if (!pr.autoMerge) return null;
-      // A wait on CI the pill has already seen finish is a short refresh: the
-      // same chip, saying so, with the same Cancel auto-merge (#4663).
+      // A wait on CI the pill has already seen finish is a short refresh, and
+      // the words say so (#4663).
       const stale =
         pr.autoMerge.state === "waiting" && autoMergeCiWaitIsStale(pr);
       return stale
@@ -1399,8 +1410,8 @@
 
     // The chip for an armed auto-merge: one short word, so the pills beside it
     // never shrink; the details dialog has the rest. The button that turns it
-    // off is not in it (#4971). null when there is nothing to say, or the row
-    // is settled.
+    // off is not in it (#4971). null when there is nothing to say, and for a
+    // plain wait, which the pressed toggle says (#5886).
     function autoMergeWaitChip(pr: PullRequestItem): HTMLElement | null {
       const chip = armedChipOf(pr);
       if (!pr.autoMerge || !chip) return null;
@@ -1412,15 +1423,23 @@
         !isSettled(pr) &&
         chip.action === "disarm" &&
         !!findAction(pr, "cancel_auto_merge");
+      const swap =
+        disarms && chipFitsSwap({ code: pr.autoMerge.code, label: chip.label })
+          ? waitSwapOf(pr)
+          : undefined;
+      // The pressed toggle says it, and its tooltip carries the words (#5886).
+      // A row with no toggle to say it keeps the chip.
+      if (
+        !isSettled(pr) &&
+        findAction(pr, "cancel_auto_merge") &&
+        !armedChipOnRow(chip, swap !== undefined)
+      )
+        return null;
       return buildWaitChip(armedRowChip(chip), {
         source: "auto-merge",
         subject: `${pr.repo}#${pr.number}`,
         tipId: waitChipTipId(pr),
-        swap:
-          disarms &&
-          chipFitsSwap({ code: pr.autoMerge.code, label: chip.label })
-            ? waitSwapOf(pr)
-            : undefined,
+        swap,
       });
     }
 
@@ -1465,7 +1484,7 @@
       };
     }
 
-    // The armed chip's whole wording, in the details dialog (#4971). The Merge
+    // The armed state's whole wording, in the details dialog (#4971). The Merge
     // block's reason is left out when the status under it already says it.
     function autoMergeDetails(
       item: PullRequestItem,
@@ -1493,10 +1512,8 @@
       return both;
     }
 
-    // What an unarmed row waits on, when the row draws it as a chip: CI
-    // running, Forgejo checking for conflicts, or CI results being refreshed.
-    // null on the dialog's footer, which has no chip, and while an armed
-    // chip already says it (#4663).
+    // What an unarmed row waits on. The CI pill says a wait on CI, the others
+    // get a chip. null in the dialog and on an armed wait (#4663, #5886).
     function rowWaitOf(pr: PullRequestItem): MergeWait | null {
       if (idScope !== "" || isSettled(pr)) return null;
       if (pr.autoMerge?.state === "waiting") return null;
@@ -1511,17 +1528,15 @@
       return mergeWaitOf(pr);
     }
 
-    // The chip for a row that only waits. It reports status and holds no
-    // button: Enable auto-merge is the row's action (#5064). The extra words
-    // are its tooltip, on hover and on keyboard focus, and its accessible
-    // description.
+    // A row that only waits offers Enable auto-merge as its action (#5064).
     function unarmedEnableCell(pr: PullRequestItem): AutoMergeOffer | null {
       return rowWaitOf(pr) ? rowEnableOffer(pr) : null;
     }
 
     function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
       const wait = rowWaitOf(pr);
-      if (!wait) return null;
+      // The CI pill says a wait on CI, so it has no chip (#5886).
+      if (!wait || !mergeWaitOnRow(wait)) return null;
       // The tooltip only names Enable auto-merge where the row draws it.
       return buildWaitChip(
         mergeWaitChip(
@@ -3072,17 +3087,18 @@
         status?.fix && !renovateFixes && !dependabotFixes && !updateFixes
           ? statusFixCell(pr)
           : null;
-      // A wait the pill has already seen end keeps a chip too, saying it
-      // is a refresh, so Cancel auto-merge stays on the row (#4435, #4663).
+      // An armed wait draws no chip, a wait the pill has seen end included:
+      // the toggle and the pop-up say why (#4663, #5886).
       // A queued action (Update branch at the rate-limit reset) keeps its
       // chip and its Cancel over the unarmed wait: it is the one thing the
       // person asked for and can undo.
       // A stopped auto-merge yields to it: its sentence stays as the text
       // line (#4601), so the Cancel is never hidden behind the stopped chip.
       const stoppedYields = pr.autoMerge?.state === "stopped" && !!pr.queued;
+      const armedWait = stoppedYields ? null : autoMergeWaitChip(pr);
       const heldWait = stoppedYields
         ? queuedWaitChip(pr)
-        : (autoMergeWaitChip(pr) ?? queuedWaitChip(pr));
+        : (armedWait ?? queuedWaitChip(pr));
       const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
       const rowWait = heldWait ?? unarmedWait;
       // The row draws one control: the action the server marked primary,
@@ -3099,10 +3115,21 @@
         rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
       // While the cancel runs the "Cancelling" chip stands in for the
       // button, and takes its focus.
-      const rowCancel = armed ? rowCancelOffer(pr) : null;
-      // An unarmed wait says its status in the chip and keeps the action out
-      // of it: Enable auto-merge sits in the action column (#5064).
-      const rowEnable = unarmedWait && !armed ? unarmedEnableCell(pr) : null;
+      // An armed wait with no chip of its own says its words on the toggle.
+      const armedChip = armedChipOf(pr);
+      const rowCancel = armed
+        ? rowCancelOffer(
+            pr,
+            !armedWait && !stoppedYields && armedChip
+              ? armedRowChip(armedChip).tooltip
+              : undefined,
+          )
+        : null;
+      // An unarmed wait says its status in the chip, or in the CI pill, and
+      // keeps the action out of it: Enable auto-merge sits in the action
+      // column (#5064).
+      const rowEnable =
+        !heldWait && !armed && rowWaitOf(pr) ? unarmedEnableCell(pr) : null;
       const closeLock = settledRow ? null : rowCloseLock(pr);
       // The bar's controls in order. The row draws a Renovate one among
       // them and Update branch after them itself, so what is built here goes
@@ -4002,7 +4029,7 @@
         mergeWaitOf(item)
       )
         return null;
-      if (withFix && snapshotWaitsOnCi(item) && chipSaysCiWait(item))
+      if (withFix && snapshotWaitsOnCi(item) && armedSaysCiWait(item))
         return null;
       // The requested rebase is the fix the message asks for (#4022).
       if (!showsBehindStatus(status.code, fixRequested(item), withFix))
@@ -4161,7 +4188,7 @@
         // Failing CI with auto-merge stopped: the status block or the
         // stopped line carries the reason, so no button and no note (#4944).
         if (stoppedBlockedReason(item)) return null;
-        // The row says it in the waiting chip, one place only (#4663).
+        // The CI pill or the waiting chip says it, once (#4663, #5886).
         if (rowWaitOf(item)) return null;
         // A behind Merge whose Update branch is on its way clears by itself:
         // the Updating branch chip is the one sign, no locked button (#4532).
@@ -4173,7 +4200,7 @@
           )
         )
           return null;
-        // An armed row's own chip already says it.
+        // An armed row's toggle already says it (#5886).
         if (
           idScope === "" &&
           item.autoMerge?.state === "waiting" &&
@@ -4203,7 +4230,7 @@
               : "Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
           };
         const described =
-          idScope === "" && snapshotWaitsOnCi(item) && chipSaysCiWait(item)
+          idScope === "" && snapshotWaitsOnCi(item) && armedSaysCiWait(item)
             ? waitChipTipId(item)
             : !item.status ||
                 !showsBehindStatus(
@@ -4475,11 +4502,6 @@
     // way there is nothing to confirm: arming it again is one click.
     const cancelAutoMergeState: Record<string, ActionState> = {};
 
-    // A Forgejo merge the server says the forge holds: Cancel removes that.
-    function forgeHolds(item: PullRequestItem): boolean {
-      return forgeHoldsArmed(item);
-    }
-
     function doCancelAutoMerge(item: PullRequestItem) {
       const key = prKey(item);
       const onForge = forgeHolds(item);
@@ -4558,15 +4580,17 @@
               return;
             }
           }
-          renderActionRefusal(
-            item,
-            err,
-            fkey,
-            "cancel auto-merge",
-            (next) => {
-              cancelAutoMergeState[key] = next;
-            },
-            { budget: "graphql" },
+          keepCancelFocus(key, () =>
+            renderActionRefusal(
+              item,
+              err,
+              fkey,
+              "cancel auto-merge",
+              (next) => {
+                cancelAutoMergeState[key] = next;
+              },
+              { budget: "graphql" },
+            ),
           );
         });
     }
@@ -4607,19 +4631,19 @@
           : "Cancel auto-merge";
     }
 
-    // The row's auto-merge toggle while it is on, drawn by the row beside the
-    // armed chip (#4971). While the cancel runs the "Cancelling" chip stands in
-    // for it.
-    function rowCancelOffer(item: PullRequestItem): AutoMergeOffer | null {
+    // The row's auto-merge toggle while it is on (#4971). `words` is the wait
+    // of a row with no chip. A "Cancelling" chip stands in during the cancel.
+    function rowCancelOffer(
+      item: PullRequestItem,
+      words?: string,
+    ): AutoMergeOffer | null {
       if (!findAction(item, "cancel_auto_merge")) return null;
       if (cancelAutoMergeState[prKey(item)]?.phase === "requesting")
         return null;
       return {
         on: true,
         busy: false,
-        title: forgeHolds(item)
-          ? scheduledOnCopy(item.forge).cancelTitle
-          : undefined,
+        title: armedToggleTitle(item, words),
         press: () => doCancelAutoMerge(item),
       };
     }
@@ -5637,7 +5661,7 @@
         keepFocusAcross(() => prBoard.setItems(prRows.shown.items, keepPage)),
       adopt: () => prBoard.replaceItems(prRows.shown.items),
       announce: (diff) => {
-        if (view !== "issues") announceListUpdate(diff);
+        if (view !== "issues") announcer.listUpdated(diff);
       },
       offer: (change) => offerWhatIsShown(change),
       idle: () => drawRowFolds(),
@@ -5668,7 +5692,7 @@
       draw: () => keepPlace(() => issueBoard.setItems(issueShown.items, true)),
       drawFirst: () => issueBoard.setItems(issueShown.items, true),
       adopt: () => issueBoard.replaceItems(issueShown.items),
-      announce: (diff) => announceListUpdate(diff),
+      announce: (diff) => announcer.listUpdated(diff),
       offer: (change) => offerWhatIsShown(change),
       idle: () => drawRowFolds(),
       holds: () => issuesHeld(),
@@ -5819,67 +5843,18 @@
       else reconcilePRs();
     }
 
-    // A polite status for sighted-less readers: rows were added, removed or
-    // moved. One line per applied change, never per poll and never for a
-    // row changed in place.
-    const listUpdates = document.getElementById("list-updates-status");
-    let listUpdatesTimer: ReturnType<typeof setTimeout> | undefined;
-    function announceText(text: string) {
-      if (!listUpdates) return;
-      listUpdates.replaceChildren(document.createTextNode(text));
-      clearTimeout(listUpdatesTimer);
-      listUpdatesTimer = setTimeout(
-        () => listUpdates.replaceChildren(),
-        10_000,
-      );
-    }
-    // The key of the row that holds focus and is waiting, or null. Read before
-    // the list is drawn again, which can drop focus.
-    function rowWaitingUnderFocus(container: HTMLElement): string | null {
-      const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || !container.contains(active))
-        return null;
-      const row = active.closest<HTMLElement>(".row");
-      return row?.querySelector(
-        ".merge-wait, .wait-chip:not([data-state=stopped])",
-      )
-        ? (row.dataset.prKey ?? null)
-        : null;
-    }
-
-    function announceIfUnlocked(container: HTMLElement, key: string) {
-      const row = Array.from(
-        container.querySelectorAll<HTMLElement>(".row"),
-      ).find((r) => r.dataset.prKey === key);
-      if (
-        !row ||
-        row.querySelector(".merge-wait, .wait-chip:not([data-state=stopped])")
-      )
-        return;
-      if (row.querySelector('button[id^="merge-arm-"]'))
-        announceText(MERGE_AVAILABLE);
-    }
-
-    function announceListUpdate(diff: {
-      added: number;
-      removed: number;
-      moved: number;
-    }) {
-      if (!listUpdates) return;
-      const parts: string[] = [];
-      if (diff.added > 0) parts.push(`${diff.added} added`);
-      if (diff.removed > 0) parts.push(`${diff.removed} removed`);
-      if (parts.length === 0 && diff.moved > 0) parts.push("reordered");
-      if (parts.length === 0) return;
-      listUpdates.replaceChildren(
-        document.createTextNode(`List updated: ${parts.join(", ")}`),
-      );
-      clearTimeout(listUpdatesTimer);
-      listUpdatesTimer = setTimeout(
-        () => listUpdates.replaceChildren(),
-        10_000,
-      );
-    }
+    const announcer = createListAnnouncer(
+      document.getElementById("list-updates-status"),
+    );
+    const unlock = createUnlockWatch({
+      unarmedWaits: (keys) =>
+        new Set(
+          dashboard.pulls
+            .filter((p) => keys.has(prKey(p)) && rowWaitOf(p))
+            .map(prKey),
+        ),
+      say: announcer.say,
+    });
 
     function updatesPaused(): boolean {
       return sharedState.view.paused === "1";
@@ -7982,9 +7957,7 @@
           ),
         );
 
-        // A person on a row whose Merge was a line of text and now is a
-        // button hears it once; a row nobody is on stays quiet (#4528).
-        const unlockWatch = isPR ? rowWaitingUnderFocus(container) : null;
+        const unlockWatch = isPR ? unlock.before(container) : null;
         const draw = (parts: Part[]) =>
           isPR ? drawPulls(parts) : drawIssues(parts);
 
@@ -8020,7 +7993,10 @@
           fitArmedChips(container);
         }
 
-        if (unlockWatch) announceIfUnlocked(container, unlockWatch);
+        if (isPR) {
+          unlock.after(container, unlockWatch);
+          unlock.drawn(container);
+        }
         if (isPR) renderEarlierData();
 
         const emptyEl = document.getElementById(emptyId);
@@ -8209,7 +8185,7 @@
       setPaused(sharedState, !updatesPaused());
       Filters.saveState(sharedState);
       syncPauseControl();
-      announceText(
+      announcer.say(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
       if (!updatesPaused()) dashboard.resume();
@@ -9686,6 +9662,16 @@
   }
 </script>
 
+{#snippet liveControl()}
+  <LiveControl
+    forges={healthForges}
+    freshness={connection.freshness}
+    paused={livePaused}
+    updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
+    onpause={() => togglePause()}
+  />
+{/snippet}
+
 <!-- The pill groups (#3734): Forge, CI, Merge and Review, each a labelled
      single-choice group with its own All, combined with AND. Once in the
      filter bar (class quick-pills) and once in the phone Filters sheet (class
@@ -10003,14 +9989,7 @@
               : "Pull requests"}
         </h1>
         <div class="board-head-controls">
-          <LiveControl
-            forges={healthForges}
-            paused={livePaused}
-            updatedAt={loadingFirst || !dashboard.refreshedKnown
-              ? null
-              : dashboard.liveUpdatedAt}
-            onpause={() => togglePause()}
-          />
+          {@render liveControl()}
           <HiddenToggle hidden={hiddenPulls} />
           <BulkButtons
             bind:this={bulkButtons}
@@ -10067,14 +10046,7 @@
       <div class="board-head">
         <h1>Issues</h1>
         <div class="board-head-controls">
-          <LiveControl
-            forges={healthForges}
-            paused={livePaused}
-            updatedAt={loadingFirst || !dashboard.refreshedKnown
-              ? null
-              : dashboard.liveUpdatedAt}
-            onpause={() => togglePause()}
-          />
+          {@render liveControl()}
           <label
             class="checkbox-filter"
             hidden={!dashboard.issueSettingsKnown ||

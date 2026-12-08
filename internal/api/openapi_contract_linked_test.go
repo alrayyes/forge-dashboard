@@ -40,7 +40,8 @@ func TestContract_IssuesCarryLinkedPullRequests(t *testing.T) {
 
 		var body struct {
 			Issues []struct {
-				Number             int `json:"number"`
+				Number             int             `json:"number"`
+				Milestone          json.RawMessage `json:"milestone"`
 				LinkedPullRequests []struct {
 					Number  int    `json:"number"`
 					Draft   bool   `json:"draft"`
@@ -53,10 +54,12 @@ func TestContract_IssuesCarryLinkedPullRequests(t *testing.T) {
 		for _, i := range body.Issues {
 			require.NotNil(t, i.LinkedPullRequests, "issue %d", i.Number)
 			if i.Number == 2 {
+				assert.JSONEq(t, `{"number":3,"title":"v2.0","state":"open","dueOn":"2026-03-31","openCount":2,"closedCount":5,"url":"https://github.com/alrayyes/a/milestone/3"}`, string(i.Milestone))
 				require.Len(t, i.LinkedPullRequests, 1)
 				assert.Equal(t, 5, i.LinkedPullRequests[0].Number)
 				assert.Equal(t, "/pull-requests.html?pr=github/alrayyes/a/5", i.LinkedPullRequests[0].PageURL)
 			} else {
+				assert.JSONEq(t, "null", string(i.Milestone))
 				assert.Empty(t, i.LinkedPullRequests)
 			}
 		}
@@ -77,7 +80,7 @@ func linkedBoard(t *testing.T) (*httptest.Server, *http.Cookie) {
 			ClosesIssues: []dashboard.IssueRef{{Repo: "alrayyes/a", Number: 2, URL: "https://github.com/alrayyes/a/issues/2"}},
 		}},
 		issues: []dashboard.Issue{
-			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 2, Title: "A real bug", URL: "https://github.com/alrayyes/a/issues/2", Author: "alice", Labels: []dashboard.Label{}, CreatedAt: now, UpdatedAt: now},
+			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 2, Title: "A real bug", Milestone: &dashboard.Milestone{Number: 3, Title: "v2.0", State: dashboard.MilestoneOpen, DueOn: new("2026-03-31"), OpenCount: 2, ClosedCount: 5, URL: "https://github.com/alrayyes/a/milestone/3"}, URL: "https://github.com/alrayyes/a/issues/2", Author: "alice", Labels: []dashboard.Label{}, CreatedAt: now, UpdatedAt: now},
 			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 3, Title: "Another bug", URL: "https://github.com/alrayyes/a/issues/3", Author: "alice", Labels: []dashboard.Label{}, CreatedAt: now, UpdatedAt: now},
 		},
 		repos: []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "alrayyes/a", URL: "https://github.com/alrayyes/a"}},
