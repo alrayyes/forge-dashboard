@@ -111,8 +111,8 @@ export function createRowCells(
     },
   };
 }
+export { createKeepPlace } from './keep-place.js';
 export {
-  captureScrollAnchor,
   dedupeRetryButtons,
   focusWaitChip,
   isBuilt,
@@ -120,8 +120,6 @@ export {
   isRenovate,
   lockedRenovate,
   oneLineList,
-  rowKeyOf,
-  type ScrollAnchor,
   unlessRetrySaid,
 } from './row-dom.js';
 export {
