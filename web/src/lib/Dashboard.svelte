@@ -5858,9 +5858,8 @@
 
     // ---- show drafts (#791) ----
     // The API leaves drafts out unless asked and counts them, so this only
-    // passes the choice on and shows the count. Kept in view state beside
-    // "paused": how the list is shown, not something "Clear filters"
-    // resets.
+    // passes the choice on and shows the count. Kept in view state: how the
+    // list is shown, not something "Clear filters" resets.
     function draftsOn(): boolean {
       return sharedState.view.drafts === "1";
     }
