@@ -1,6 +1,7 @@
 package dashboard_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -100,4 +101,34 @@ func TestAggregator_RecordAutoMerge(t *testing.T) {
 			assertAutoMerge(t, agg.Get(), !on)
 		})
 	}
+}
+
+// forgettingClient is a forge client that remembers scheduled merges, as
+// Forgejo's does.
+type forgettingClient struct {
+	*fakeForgeClient
+
+	forgotten []string
+}
+
+func (c *forgettingClient) ForgetScheduledMerge(owner, name string, number int) {
+	c.forgotten = append(c.forgotten, fmt.Sprintf("%s/%s#%d", owner, name, number))
+}
+
+// main.go registers Forgejo behind a GenericSource, so the client's cache is
+// only reachable through it.
+func TestAggregator_RecordAutoMergeOffForgetsTheScheduleThroughAGenericSource(t *testing.T) {
+	t.Parallel()
+
+	client := &forgettingClient{fakeForgeClient: &fakeForgeClient{}}
+	agg := dashboard.NewAggregator([]dashboard.Source{dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 1)})
+
+	agg.RecordAutoMerge(dashboard.ForgeForgejo, "o/r", 7, true)
+	assert.Empty(t, client.forgotten, "scheduling one forgets nothing")
+
+	agg.RecordAutoMerge(dashboard.ForgeForgejo, "o/r", 7, false)
+	assert.Equal(t, []string{"o/r#7"}, client.forgotten)
+
+	agg.RecordAutoMerge(dashboard.ForgeGitHub, "o/r", 8, false)
+	assert.Equal(t, []string{"o/r#7"}, client.forgotten, "another forge's cancel is not this client's")
 }

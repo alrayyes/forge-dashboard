@@ -616,6 +616,14 @@ func (s *GenericSource) DisableAutoMerge(ctx context.Context, owner, name string
 	return nil
 }
 
+// ForgetScheduledMerge passes a cancel on to a client that remembers scheduled
+// merges, so its next listing doesn't answer from that memory.
+func (s *GenericSource) ForgetScheduledMerge(owner, name string, number int) {
+	if f, ok := s.client.(ScheduledMergeForgetter); ok {
+		f.ForgetScheduledMerge(owner, name, number)
+	}
+}
+
 // ListChecks implements PullRequestChecker at the Source level by
 // delegating to the underlying client, the same "Source unwraps to its
 // ForgeClient" shape EnsureWebhook/MergePullRequest/UpdateBranch already
