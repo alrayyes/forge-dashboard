@@ -1106,6 +1106,12 @@ func (c *Client) ReadPullRequestState(ctx context.Context, owner, name string, n
 		Closed: pr.GetState() == "closed",
 		Draft:  pr.GetDraft(),
 	}
+	if st.Merged {
+		st.MergedBy = pr.GetMergedBy().GetLogin()
+		if pr.MergedAt != nil {
+			st.MergedAt = new(pr.GetMergedAt().Time)
+		}
+	}
 	switch pr.GetMergeableState() {
 	case "dirty":
 		st.Conflicting = true
