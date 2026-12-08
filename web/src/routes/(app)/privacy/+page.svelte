@@ -91,11 +91,14 @@
     <h2>Forge credentials</h2>
     <p>
       A GitHub or Forgejo token you save in Settings is encrypted at rest and
-      used only to call that forge's own API on your behalf. It changes a
-      repository only when you press a button: merge, update, rerun, auto-merge,
-      close, reopen or comment (auto-merge and auto-update then carry on until
-      you turn them off). It's never sent anywhere except the forge it belongs
-      to.
+      used only to call that forge's own API on your behalf. When you press a
+      button it can merge, update a branch, rebase or recreate a bot pull
+      request, rerun or cancel a run, turn on auto-merge, close, reopen or
+      comment. It's also used without a press: after a refresh the dashboard
+      creates and edits its webhooks on repositories the token can administer,
+      and auto-merge, auto-update and rebase bots, once you turn them on, carry
+      on until you turn them off. The token is never sent anywhere except the
+      forge it belongs to.
     </p>
     <p>
       If you sign in to a forge with OAuth, the tokens it grants are encrypted

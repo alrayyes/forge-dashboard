@@ -20,12 +20,22 @@ describe.each(['disclaimer', 'privacy'])('the %s page', (name) => {
     expect(page(name)).not.toMatch(/read-only|doesn't modify anything/i);
   });
 
+  test('does not claim every change needs a button press', () => {
+    expect(page(name)).not.toMatch(/only when you press/i);
+  });
+
+  test('says what the app changes without a press', () => {
+    expect(page(name)).toMatch(/creates and edits its webhooks/);
+    expect(page(name)).toContain('rebase bots');
+  });
+
   test('says which buttons change a repository', () => {
-    expect(page(name)).toContain('only when you press a button');
     for (const action of [
       'merge',
       'update',
       'rerun',
+      'cancel a run',
+      'recreate',
       'auto-merge',
       'close',
       'reopen',
