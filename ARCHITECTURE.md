@@ -551,9 +551,9 @@ is the run that finished last, from its own first start to its last finish.
 
 The server tells workflows apart by id where the forge gives one (GitHub),
 else by workflow name, and only then by the run's name: a "run-name:" workflow
-names each run for its title. The page's copy still groups by the run's name
-alone, so there two workflows of one run name read as one, and one workflow
-with two run titles reads as two.
+names each run for its title. The page gets no id, so its copy groups by
+workflow name, else by the run's name, and there two workflow files with one
+name read as one.
 
 The Forgejo row and its dialog list apply the rule too, to the runs of the
 commit once their jobs are read and a run the list calls running, whose jobs
@@ -954,7 +954,8 @@ can't fire a tracking pixel when the dialog opens.
   Gravatar or Libravatar (`gravatar.com`, `secure.gravatar.com`,
   `seccdn.libravatar.org`, `cdn.libravatar.org`), fetched through a separate
   HTTPS-only proxy with no token and no private addresses. The forge's proxy
-  hands that one a redirect to those hosts, for an avatar only. An avatar on any
+  hands that one a redirect to those hosts, for an avatar only.
+  `FEDERATED_AVATARS=off` takes that proxy out of both paths. An avatar on any
   other third-party host shows the initial instead.
 - The page holds none of these rules. `web/src/lib/image-source.ts` turns any
   absolute web address into a request and names the item; the server decides

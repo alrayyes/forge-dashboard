@@ -41,6 +41,8 @@ export type BranchFold = {
 // and only the newest says whether the code works now: a higher run number, or a
 // later attempt of the same run, replaces the older. A run that was only
 // cancelled replaces nothing. A job with no workflow name or run number is kept.
+// The run's own name stands in only where no workflow is named, as a "run-name:"
+// workflow names each run for its title.
 // The server drops the same jobs from the row it sends
 // (SupersededRuns in internal/dashboard/newest_runs.go); the page does it again
 // for jobs that arrive over the stream, so a pill and the list under it agree.
@@ -55,23 +57,25 @@ export function newestRuns(
   const cancelled = cancelledRuns(checks, runs);
   const newest = new Map<string, Check>();
   for (const check of checks) {
-    if (!check.runName || !check.runNumber || cancelled.has(runKey(check)))
-      continue;
-    const name = check.runName as string;
+    const name = workflowOf(check);
+    if (!name || !check.runNumber || cancelled.has(runKey(check))) continue;
     const current = newest.get(name);
     if (!current || isOlder(current, check)) newest.set(name, check);
   }
 
   return checks.filter((check) => {
-    if (!check.runName || !check.runNumber) return true;
-    const current = newest.get(check.runName);
+    if (!check.runNumber) return true;
+    const current = newest.get(workflowOf(check));
 
     return !current || !isOlder(check, current);
   });
 }
 
+const workflowOf = (check: Check): string =>
+  check.workflow || check.runName || '';
+
 const runKey = (check: Check): string =>
-  `${check.runName}#${check.runNumber}.${check.runAttempt ?? 0}`;
+  `${workflowOf(check)}#${check.runNumber}.${check.runAttempt ?? 0}`;
 
 // What a run concluded, as a snapshot row's runs carry it.
 export type RunConclusion = {
