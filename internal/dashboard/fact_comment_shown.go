@@ -8,8 +8,10 @@ import (
 // A new comment states when it was written, which is what a pull request's row
 // holds as LastCommentAt. Once the record proves a forge's comment times
 // reliable, the row takes that time from the delivery at once. The time only
-// moves forward, so a late or repeated delivery changes nothing. The delivery
-// states no comment counts, so those wait for the fetch it still causes.
+// moves forward from a delivery. The newest comment delivered for each pull
+// request is kept for a day, and one no newer than it changes nothing, so a
+// repeat can't bring back a deleted comment's time. The delivery states no
+// comment counts, so those wait for the fetch it still causes.
 
 // showComment dates the pull request of a proven comment, and says whether it
 // did.
@@ -21,12 +23,17 @@ func (b *board) showComment(c factArrived, at time.Time) bool {
 	i := slices.IndexFunc(b.snap.PullRequests, func(row PullRequest) bool {
 		return row.Forge == f.Forge && row.Repo == f.Repo && row.Number == f.Number
 	})
-	if i < 0 || !f.newerComment(b.snap.PullRequests[i].LastCommentAt) {
+	if i < 0 {
 		return false
 	}
 	key := pullRequestKey(f.Forge, f.Repo, f.Number)
-	if _, held := b.shownComments[key]; held || len(b.shownComments) < maxPendingFacts {
-		b.shownComments[key] = pendingFact{fact: f, seq: c.seq, at: at}
+	shown, held := b.shownComments[key]
+	if held && f.At <= shown.fact.At || !held && len(b.shownComments) >= maxPendingFacts {
+		return false
+	}
+	b.shownComments[key] = pendingFact{fact: f, seq: c.seq, at: at}
+	if !f.newerComment(b.snap.PullRequests[i].LastCommentAt) {
+		return false
 	}
 	b.snap.PullRequests = slices.Clone(b.snap.PullRequests)
 	b.snap.PullRequests[i].LastCommentAt = f.commentTime()

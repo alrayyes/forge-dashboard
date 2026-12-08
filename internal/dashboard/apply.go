@@ -104,8 +104,8 @@ type board struct {
 	// shownTitles is the title a proven delivery put on each subject's row, so
 	// that a read begun before it can't take it back.
 	shownTitles map[titleSubject]pendingFact
-	// shownComments is the comment a proven delivery dated each pull request's
-	// row by, kept for the same reason.
+	// shownComments is the newest comment a proven delivery gave each pull
+	// request, kept for the same reason and so a repeat is not shown again.
 	shownComments map[string]pendingFact
 	// rechecking is the pull requests a trusted fact made doubtful, keyed by
 	// pullRequestKey, until a later read replaces them. A check, a push to a

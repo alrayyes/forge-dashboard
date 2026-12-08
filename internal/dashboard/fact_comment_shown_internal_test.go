@@ -102,3 +102,92 @@ func TestReport_ACommentIsShownOnlyOnceProven(t *testing.T) {
 		})
 	}
 }
+
+func TestApply_ARepeatedCommentDoesNotComeBackAfterItWasDeleted(t *testing.T) {
+	for name, before := range map[string]board{"shown": factBoard(), "already on the row": boardCommentedAt(thenUnix)} {
+		t.Run(name, func(t *testing.T) {
+			b, _ := trustedComment(before, commented(FactComment, thenUnix))
+			b, _ = apply(b, commentListing(9), applyNow)
+
+			b, eff := trustedComment(b, commented(FactComment, thenUnix))
+
+			assert.False(t, eff.wrote)
+			assert.Zero(t, commentedAt(b))
+		})
+	}
+}
+
+func TestApply_AFullRecordOfShownCommentsShowsNoMore(t *testing.T) {
+	b := factBoard()
+	for i := range maxPendingFacts {
+		b.shownComments[pullRequestKey(ForgeGitHub, "o/full", i)] = pendingFact{at: applyNow}
+	}
+
+	b, eff := trustedComment(b, commented(FactComment, thenUnix))
+
+	assert.False(t, eff.wrote)
+	assert.Zero(t, commentedAt(b))
+}
+
+func TestApply_AShownCommentLeavesTheBoardItWasAppliedToAlone(t *testing.T) {
+	before := factBoard()
+
+	trustedComment(before, commented(FactComment, thenUnix))
+
+	assert.Empty(t, before.shownComments)
+}
+
+func TestApply_AShownCommentIsForgottenAfterADay(t *testing.T) {
+	b, _ := trustedComment(factBoard(), commented(FactComment, thenUnix))
+
+	b, _ = apply(b, commentListing(8), applyNow.Add(pendingLife))
+
+	assert.Empty(t, b.shownComments)
+	assert.Zero(t, commentedAt(b))
+}
+
+// The expiry in apply runs after the read, so the read has to check it too.
+func TestKeepShownComments_IgnoresOneADayOld(t *testing.T) {
+	b, _ := trustedComment(factBoard(), commented(FactComment, thenUnix))
+	prs := []PullRequest{{Forge: ForgeGitHub, Repo: "o/a", Number: 1}}
+
+	b.keepShownComments(prs, 8, applyNow.Add(pendingLife))
+
+	assert.Nil(t, prs[0].LastCommentAt)
+}
+
+func TestApply_AnOlderReadThatSawALaterCommentKeepsIt(t *testing.T) {
+	b, _ := trustedComment(factBoard(), commented(FactComment, thenUnix))
+	later := time.Unix(thenUnix+60, 0).UTC()
+
+	b, _ = apply(b, readWithSeq(8, func(p *PullRequest) { p.LastCommentAt = &later }), applyNow)
+
+	assert.Equal(t, thenUnix+60, commentedAt(b))
+}
+
+func TestApply_AScopedReadOrPollBegunBeforeAShownCommentKeepsIt(t *testing.T) {
+	rows := func() []PullRequest { return []PullRequest{{Forge: ForgeGitHub, Repo: "o/a", Number: 1}} }
+	for name, c := range map[string]change{
+		"scoped": repoRead{forge: ForgeGitHub, seq: 8, fullName: "o/a", branchOK: true, pullRequests: rows()},
+		"poll":   pollRead{forge: ForgeGitHub, seq: 8, result: PendingResult{Pulls: rows()}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, _ := trustedComment(factBoard(), commented(FactComment, thenUnix))
+
+			b, _ = apply(b, c, applyNow)
+
+			assert.Equal(t, thenUnix, commentedAt(b))
+		})
+	}
+}
+
+// readWithSeq is readWith for a read numbered seq.
+func readWithSeq(seq uint64, set func(*PullRequest)) change {
+	return completeRead(seq, func(r *Result) {
+		for i := range r.PullRequests {
+			if r.PullRequests[i].Repo == "o/a" && r.PullRequests[i].Number == 1 {
+				set(&r.PullRequests[i])
+			}
+		}
+	})
+}

@@ -243,7 +243,8 @@ into what changed, fetched for, or ignored with a reason. A review, a review
 thread or a comment is read into a fact that names the pull request or issue it
 is on. What is shown still comes from a fetch, until a kind of fact has proven
 it matches what a refresh reads. There are two exceptions. The first is a new
-comment on a pull request: once the dashboard has compared that forge's comment
+comment in a pull request's conversation (a comment on its diff is never
+shown): once the dashboard has compared that forge's comment
 times with later reads twenty times, with every comparison agreeing, the row's
 last comment time moves from the delivery. The comment counts still wait for the
 fetch. The second is a
