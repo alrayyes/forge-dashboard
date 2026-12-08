@@ -1,30 +1,19 @@
 import { afterAll, expect, test } from 'bun:test';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { countLines, judge } from './check-dashboard-size';
 
-test('a file longer than the baseline fails, naming file, baseline and count', () => {
+test('a file longer than at the base fails, naming file and both counts', () => {
   const msg = judge(10907, 10906);
   expect(msg).toContain('web/src/lib/Dashboard.svelte');
   expect(msg).toContain('10906');
   expect(msg).toContain('10907');
 });
 
-test('a file shorter than the baseline fails and says to lower it', () => {
-  const msg = judge(10800, 10906);
-  expect(msg).toContain('10800');
-  expect(msg).toContain('lower');
-});
-
-test('a file as long as the baseline passes', () => {
+test('a file no longer than at the base passes', () => {
   expect(judge(10906, 10906)).toBeNull();
+  expect(judge(10800, 10906)).toBeNull();
 });
 
 test('counts lines the way wc -l does', () => {
@@ -33,48 +22,84 @@ test('counts lines the way wc -l does', () => {
   expect(countLines('')).toBe(0);
 });
 
-test('the committed baseline is the file as it stands', () => {
-  const root = path.join(import.meta.dir, '..');
-  const baseline = JSON.parse(
-    readFileSync(
-      path.join(root, 'scripts/dashboard-size-baseline.json'),
-      'utf8',
-    ),
-  ) as { lines: number; see: string };
-  expect(baseline.see).toContain('#5182');
-  const text = readFileSync(
-    path.join(root, 'web/src/lib/Dashboard.svelte'),
-    'utf8',
-  );
-  expect(judge(countLines(text), baseline.lines)).toBeNull();
-});
-
-// The command itself, run against a temp root so the real baseline is never
-// touched (DASHBOARD_SIZE_ROOT).
+// The command itself, run against throwaway repositories
+// (DASHBOARD_SIZE_ROOT).
 const SCRIPT = path.join(import.meta.dir, 'check-dashboard-size.ts');
 
-function tempRoot(fileLines: number, baseline: string | null): string {
-  const dir = mkdtempSync(path.join(tmpdir(), 'dashboard-size-'));
-  mkdirSync(path.join(dir, 'web/src/lib'), { recursive: true });
-  mkdirSync(path.join(dir, 'scripts'));
+// A git hook exports GIT_DIR and friends, which would point these at the
+// real repository, and CI sets the base branch of the pull request under test.
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([k]) => !k.startsWith('GIT_') && k !== 'DASHBOARD_SIZE_BASE_REF',
+  ),
+);
+
+function git(dir: string, ...args: string[]) {
+  const p = Bun.spawnSync(
+    [
+      'git',
+      '-C',
+      dir,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      '-c',
+      'core.hooksPath=/dev/null',
+      ...args,
+    ],
+    { env },
+  );
+  if (p.exitCode !== 0) throw new Error(p.stderr.toString());
+}
+
+function write(dir: string, lines: number) {
   writeFileSync(
     path.join(dir, 'web/src/lib/Dashboard.svelte'),
-    '<p></p>\n'.repeat(fileLines),
+    '<p></p>\n'.repeat(lines),
   );
-  if (baseline !== null) {
-    writeFileSync(
-      path.join(dir, 'scripts/dashboard-size-baseline.json'),
-      baseline,
-    );
-  }
+}
+
+function commit(dir: string, lines: number) {
+  write(dir, lines);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', `${lines}`);
+}
+
+const dirs: string[] = [];
+afterAll(() => {
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+});
+
+// A repository whose origin/main has the file at `lines`, on a branch off it.
+function repo(lines: number): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'dashboard-size-'));
+  dirs.push(dir);
+  mkdirSync(path.join(dir, 'web/src/lib'), { recursive: true });
+  git(dir, 'init', '-q', '-b', 'main');
+  commit(dir, lines);
+  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(dir, 'switch', '-q', '-c', 'topic');
   return dir;
 }
 
-const base = (n: number) => `${JSON.stringify({ lines: n, see: '#5182' })}\n`;
+// main moves on without the branch.
+function advanceMain(dir: string, lines: number) {
+  git(dir, 'switch', '-q', 'main');
+  commit(dir, lines);
+  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(dir, 'switch', '-q', 'topic');
+}
 
-function run(dir: string, ...args: string[]) {
-  const p = Bun.spawnSync(['bun', SCRIPT, ...args], {
-    env: { ...process.env, DASHBOARD_SIZE_ROOT: dir },
+function run(dir: string, baseRef = '') {
+  const p = Bun.spawnSync(['bun', SCRIPT], {
+    env: {
+      ...env,
+      DASHBOARD_SIZE_ROOT: dir,
+      DASHBOARD_SIZE_BASE_REF: baseRef,
+    },
   });
   return {
     code: p.exitCode,
@@ -82,72 +107,78 @@ function run(dir: string, ...args: string[]) {
   };
 }
 
-const baselineOf = (dir: string): number =>
-  JSON.parse(
-    readFileSync(
-      path.join(dir, 'scripts/dashboard-size-baseline.json'),
-      'utf8',
-    ),
-  ).lines;
-
-const dirs: string[] = [];
-const make = (n: number, b: string | null) => {
-  const d = tempRoot(n, b);
-  dirs.push(d);
-  return d;
-};
-afterAll(() => {
-  for (const d of dirs) rmSync(d, { recursive: true, force: true });
-});
-
-test('cli: a file that grew exits 1 and names the counts', () => {
-  const r = run(make(12, base(10)));
+test('cli: a branch that grew the file exits 1 and names the counts', () => {
+  const d = repo(10);
+  commit(d, 12);
+  const r = run(d);
   expect(r.code).toBe(1);
   expect(r.out).toContain('12 lines');
-  expect(r.out).toContain('baseline of 10');
+  expect(r.out).toContain('10');
 });
 
-test('cli: a file that shrank exits 1 and says to lower the baseline', () => {
-  const r = run(make(8, base(10)));
+test('cli: uncommitted growth fails too', () => {
+  const d = repo(10);
+  write(d, 11);
+  expect(run(d).code).toBe(1);
+});
+
+test('cli: a branch that kept or shrank the file passes, with nothing to record', () => {
+  const d = repo(10);
+  commit(d, 10);
+  expect(run(d).code).toBe(0);
+  commit(d, 8);
+  expect(run(d).code).toBe(0);
+});
+
+test('cli: main shrinking the file does not fail a branch that left it alone', () => {
+  const d = repo(10);
+  commit(d, 10);
+  advanceMain(d, 6);
+  expect(run(d).code).toBe(0);
+});
+
+test('cli: after merging a shrunk main, the branch is held to the new size', () => {
+  const d = repo(10);
+  git(d, 'commit', '-q', '--allow-empty', '-m', 'work');
+  advanceMain(d, 6);
+  git(d, 'merge', '-q', '--no-edit', 'main');
+  expect(run(d).code).toBe(0);
+  commit(d, 8);
+  expect(run(d).code).toBe(1);
+});
+
+test('cli: a stacked branch is held to its own base, not to main', () => {
+  const d = repo(100);
+  commit(d, 50);
+  git(d, 'update-ref', 'refs/remotes/origin/parent', 'HEAD');
+  git(d, 'switch', '-q', '-c', 'child');
+  commit(d, 90);
+  const r = run(d, 'parent');
   expect(r.code).toBe(1);
-  expect(r.out).toContain('lower the baseline to 8');
+  expect(r.out).toContain('90 lines');
+  expect(r.out).toContain('50');
+  commit(d, 40);
+  expect(run(d, 'parent').code).toBe(0);
 });
 
-test('cli: a file as long as the baseline exits 0', () => {
-  expect(run(make(10, base(10))).code).toBe(0);
+test('cli: a base branch that is not there says what to fetch', () => {
+  const r = run(repo(10), 'gone');
+  expect(r.code).toBe(1);
+  expect(r.out).toContain('git fetch origin gone');
 });
 
-test('cli: --update writes exactly the current count, then the check passes', () => {
-  const d = make(7, base(10));
-  const u = run(d, '--update');
-  expect(u.code).toBe(0);
-  expect(baselineOf(d)).toBe(7);
-  expect(run(d).code).toBe(0);
+test('cli: on main itself the last commit is held to its parent', () => {
+  const d = repo(10);
+  git(d, 'switch', '-q', 'main');
+  commit(d, 12);
+  git(d, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  expect(run(d).code).toBe(1);
 });
 
-test('cli: --update without the flag changes nothing', () => {
-  const d = make(7, base(10));
-  run(d);
-  expect(baselineOf(d)).toBe(10);
-});
-
-test('cli: --update refuses to raise the baseline', () => {
-  const d = make(12, base(10));
-  const u = run(d, '--update');
-  expect(u.code).toBe(1);
-  expect(u.out).toContain('grew');
-  expect(baselineOf(d)).toBe(10);
-});
-
-test('cli: --update --allow-grow raises it', () => {
-  const d = make(12, base(10));
-  expect(run(d, '--update', '--allow-grow').code).toBe(0);
-  expect(baselineOf(d)).toBe(12);
-  expect(run(d).code).toBe(0);
-});
-
-test('cli: a missing or invalid baseline exits non-zero', () => {
-  expect(run(make(10, null)).code).not.toBe(0);
-  expect(run(make(10, 'not json')).code).not.toBe(0);
-  expect(run(make(10, '{"lines":"10"}')).code).not.toBe(0);
+test('cli: no origin/main to compare with exits 1 and says what to fetch', () => {
+  const d = repo(10);
+  git(d, 'update-ref', '-d', 'refs/remotes/origin/main');
+  const r = run(d);
+  expect(r.code).toBe(1);
+  expect(r.out).toContain('git fetch origin main');
 });
