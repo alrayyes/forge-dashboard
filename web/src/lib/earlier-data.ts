@@ -16,16 +16,38 @@ export function isEarlierData(status?: { code?: string } | null): boolean {
   return status?.code === 'forge_unreachable';
 }
 
+// A row status the notice or banner above the list already says, so no row
+// prints it again.
+export function isSaidAbove(status?: { code?: string } | null): boolean {
+  return isEarlierData(status) || status?.code === 'rate_limited';
+}
+
+type Row = { forge: string; status?: { code?: string } | null };
+
+// Whether a row is marked. After a refused refresh the server gives its rows
+// no forge_unreachable status (#6348), so the forge's health says it.
+export function isEarlierRow(
+  row: Row,
+  forges: readonly ForgeHealthEntry[],
+): boolean {
+  if (isEarlierData(row.status)) return true;
+  const hosts = forges.filter((f) => f.forge === row.forge);
+  return (
+    hosts.every((f) => carriedOverLock([f], row.forge) !== null) &&
+    carriedOverLock(hosts, row.forge)?.lock.code === 'rate_limit_refused'
+  );
+}
+
 // The forge kinds to name above the list: those of the marked pull requests,
 // all that are loaded and not only the drawn ones, so a filter or a page says
 // nothing new. Health decides as well, since a held board keeps its marked rows
 // after the forge answers. As the server does, a kind with any host that
 // answers is not named.
 export function earlierForges(
-  items: readonly { forge: string; status?: { code?: string } | null }[],
+  items: readonly Row[],
   forges: readonly ForgeHealthEntry[],
 ): string[] {
-  const marked = items.filter((i) => isEarlierData(i.status));
+  const marked = items.filter((i) => isEarlierRow(i, forges));
   return [...new Set(marked.map((i) => i.forge))]
     .sort((a, b) => a.localeCompare(b))
     .filter((kind) => {
@@ -41,11 +63,19 @@ export function earlierForges(
 // the age of the rows, so this says neither.
 export const EARLIER_DATA_BANNER_LINE = `Rows marked ${EARLIER_DATA_LABEL} may be an earlier answer, and no action can run on them while this lasts.`;
 
+// The same where the rows' actions are still open.
+export const EARLIER_DATA_REFUSED_BANNER_LINE = `Rows marked ${EARLIER_DATA_LABEL} may be an earlier answer.`;
+
 // The notice for a forge the banner doesn't cover, such as one still starting
 // up. Cut around the relative age so the page can tick that part alone. Beside
 // a banner that already carries the sentence it only names the other forge.
 export function earlierDataNotice(
-  forges: readonly { label: string; staleSince?: string; starting?: boolean }[],
+  forges: readonly {
+    label: string;
+    staleSince?: string;
+    starting?: boolean;
+    refused?: boolean;
+  }[],
   ago: (iso: string) => string,
   besideBanner = false,
 ): {
@@ -56,7 +86,8 @@ export function earlierDataNotice(
   const named = (list: readonly { label: string }[]) =>
     list.map((f) => f.label).join(' and ');
   const starting = forges.filter((f) => f.starting);
-  const asked = forges.filter((f) => !f.starting);
+  const asked = forges.filter((f) => !f.starting && !f.refused);
+  const refused = forges.filter((f) => !f.starting && f.refused);
   const missed = `${named(asked)} ${asked.length === 1 ? "isn't" : "aren't"} answering yet`;
   const started = `${named(starting)} ${starting.length === 1 ? 'is' : 'are'} still starting up`;
   // The oldest rows on screen are the ones to be careful with.
@@ -67,6 +98,23 @@ export function earlierDataNotice(
   const age = since ? { since, text: ago(since) } : undefined;
   const one = forges.length === 1;
   const rows = `${one ? 'its' : 'their'} rows are from `;
+  if (refused.length > 0) {
+    // Their actions are open, so nothing here says that none can run.
+    const says = [
+      asked.length > 0 ? missed : '',
+      `${refused.map((f) => `${f.label}'s`).join(' and ')} rate limit refused the last read`,
+      starting.length > 0 ? started : '',
+    ]
+      .filter(Boolean)
+      .join(', and ');
+    const marked = `, so rows marked ${EARLIER_DATA_LABEL} may be an earlier answer${since ? ' from ' : ''}`;
+    const beside = since ? `, and ${rows}` : '';
+    return {
+      before: `${says}${besideBanner ? beside : marked}`,
+      age,
+      after: '.',
+    };
+  }
   if (besideBanner) {
     // A starting forge was not asked, so it is never said to be failing.
     const says =

@@ -4,7 +4,10 @@
   // one Retry. The page hands over a new list every second, which is what keeps
   // the relative age counting (#3745). The time follows the saved zone by
   // itself.
-  import { EARLIER_DATA_BANNER_LINE } from "#lib/earlier-data.js";
+  import {
+    EARLIER_DATA_BANNER_LINE,
+    EARLIER_DATA_REFUSED_BANNER_LINE,
+  } from "#lib/earlier-data.js";
   import { formatTime } from "#lib/time.svelte.js";
   import {
     bannerCopy,
@@ -16,6 +19,7 @@
     down,
     shared,
     earlier,
+    refused = false,
     ago,
     onretry,
   }: {
@@ -26,6 +30,8 @@
     shared?: SharedFailure;
     // Whether rows of a forge named here are marked as earlier data (#5127).
     earlier: boolean;
+    // Their rate limit refused the read, so those rows' actions are open.
+    refused?: boolean;
     // The age of the rows, as the page words it ("5m ago").
     ago: (iso: string) => string;
     // Asks the forges again now.
@@ -70,7 +76,9 @@
         {/if}
         {#if earlier}
           <span class="unreachable-banner-earlier">
-            {EARLIER_DATA_BANNER_LINE}
+            {refused
+              ? EARLIER_DATA_REFUSED_BANNER_LINE
+              : EARLIER_DATA_BANNER_LINE}
           </span>
         {/if}
       </p>

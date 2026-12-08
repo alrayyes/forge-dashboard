@@ -340,8 +340,9 @@ One Go binary serves all of it. `web/` builds to static files that
   three failed reads in a row, or 60 s since the first, the board shows the real
   error with Retry and its actions open. `nextReadRun` keeps that run: a read
   that works, or fails with a real error, ends it. An answer that is not a 502,
-  503 or 504, or that is not JSON, is a real error at once. The timer that lifts
-  the locks at the reset time is still the page's.
+  503 or 504, or that is not JSON, is a real error at once.
+  `rate-limit-reset.ts` holds the timer that lifts the rate limit locks at the
+  reset time and reads the snapshot again; the page tells it what to redraw.
 - **The filter bar** is moving to `web/src/lib/features/filters/`. The note
   under it for saved picks the page doesn't offer is `HeldPicks.svelte`, on the
   dashboard and Insights alike: it keeps a line while its pick is held, and

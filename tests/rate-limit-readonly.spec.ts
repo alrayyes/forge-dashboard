@@ -361,25 +361,74 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     page,
   }) => {
     await page.clock.install({ time: new Date() });
-    await mockDashboard(
-      page,
-      [github({ restBudget: spent(1), graphqlBudget: spent(1) })],
-      [makePR()],
+    // The server works the actions out at each read (#6348): while the budget
+    // is spent they come blocked, and a blocked action is never primary.
+    const blocked = {
+      code: 'rate_limited',
+      message:
+        "The forge's API rate limit is reached. Try again once it resets.",
+    };
+    // One row behind its base and one not: each offers its own write.
+    const body = (spentNow: boolean) =>
+      JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          // No poll of its own before the reset, or it would fetch the rows.
+          readIntervalSeconds: 300,
+          forges: [
+            spentNow
+              ? github({ restBudget: spent(1), graphqlBudget: spent(1) })
+              : github({ restBudget: plenty(), graphqlBudget: plenty() }),
+          ],
+          pullRequests: [
+            makePR({
+              allowedActions: [
+                spentNow
+                  ? { action: 'update_branch', blocked }
+                  : { action: 'update_branch', primary: true },
+              ],
+            }),
+            makePR({
+              number: 43,
+              behind: false,
+              allowedActions: [
+                spentNow
+                  ? { action: 'merge', blocked }
+                  : { action: 'merge', primary: true },
+              ],
+            }),
+          ],
+          issues: [],
+        }),
+      );
+    const first = body(true);
+    const after = body(false);
+    let reads = 0;
+    await page.route('**/api/v1/dashboard*', (route: Route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: reads++ === 0 ? first : after,
+      }),
     );
     await page.goto('/pull-requests.html');
 
-    const row = page.locator('#pr-rows .row').first();
-    await expect(
-      row.getByRole('button', { name: 'Merge', exact: true }),
-    ).toHaveCount(0);
+    const rows = page.locator('#pr-rows .row');
+    const merge = rows
+      .filter({ hasText: '#43' })
+      .getByRole('button', { name: 'Merge', exact: true });
+    const update = rows
+      .filter({ hasText: '#42' })
+      .getByRole('button', { name: 'Update branch', exact: true });
+    await expect(merge).toHaveCount(0);
     // Absent proves nothing before the page has rendered: wait for the
     // banner, so the app's timer exists before the clock jumps.
     await expect(page.locator('#rate-limit-banner')).toBeVisible();
     await page.clock.fastForward(61_000);
 
-    const merge = row.getByRole('button', { name: 'Merge', exact: true });
-    await expect(merge).toBeVisible();
-    await expect(merge).not.toHaveAttribute('aria-disabled', 'true');
+    for (const button of [merge, update]) {
+      await expect(button).toBeVisible();
+      await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    }
     await expect(
       page.locator('#feedback-toasts .feedback-toast'),
     ).toContainText('Rate limit reset, actions available again');
@@ -436,4 +485,139 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       page.locator('#rate-limit-banner ~ #error-banner'),
     ).toHaveCount(1);
   });
+});
+
+// #6348: a refresh refused for the rate limit locks only what the spent budget
+// blocks, though the forge reads as not reachable.
+test('after a refused refresh, rows are earlier data, REST controls are gone, auto-merge and Queue stay', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  const resetsAt = inMinutes(12);
+  const limited = { code: 'rate_limited', message: 'The limit is reached.' };
+  await mockDashboard(
+    page,
+    [
+      github({
+        reachable: false,
+        errorKind: 'rate_limited',
+        staleSince: inMinutes(-10),
+        restBudget: rateLimit(5000, 0, resetsAt),
+        graphqlBudget: plenty(),
+        actionLock: {
+          scope: 'rest',
+          code: 'rate_limited',
+          actions: ['merge', 'update_branch', 'close'],
+          resetsAt,
+        },
+      }),
+    ],
+    [
+      makePR({
+        ci: 'pending',
+        status: limited,
+        allowedActions: [
+          { action: 'merge', blocked: limited },
+          { action: 'update_branch', blocked: limited },
+          { action: 'auto_merge' },
+        ],
+      }),
+    ],
+  );
+  await page.goto('/pull-requests.html');
+
+  const row = page.locator('#pr-rows .row').first();
+  await expect(row).toContainText('Earlier data');
+  await expect(
+    row.getByRole('button', { name: /^Queue update for/ }),
+  ).toBeVisible();
+  await expect(
+    row.getByRole('button', { name: 'Merge', exact: true }),
+  ).toHaveCount(0);
+  await expect(row).not.toContainText('The limit is reached.');
+  await expect(page.locator('body')).not.toContainText('no action can run');
+  const footer = actionsFooter(await openActionsDialog(row));
+  await expect(
+    footer.getByRole('button', { name: 'Enable auto-merge', exact: true }),
+  ).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+for (const [name, graphql, count] of [
+  ['spent', spent, 0],
+  ['left', plenty, 1],
+] as const) {
+  test(`Cancel auto-merge follows the GraphQL budget: ${name} (#6348)`, async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    await mockDashboard(
+      page,
+      [github({ restBudget: plenty(), graphqlBudget: graphql() })],
+      [
+        makePR({
+          ci: 'pending',
+          behind: false,
+          autoMergeEnabled: true,
+          autoMerge: {
+            state: 'waiting',
+            code: 'checks_pending',
+            message: 'Auto-merge is waiting for checks to finish.',
+          },
+          allowedActions: [{ action: 'cancel_auto_merge' }],
+        }),
+      ],
+    );
+    await page.goto('/pull-requests.html');
+
+    const row = page.locator('#pr-rows .row').first();
+    const cancel = { name: /auto-merge/i };
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('button', cancel)).toHaveCount(count);
+    // With no toggle to say it, the chip does, once.
+    if (count === 0)
+      await expect(
+        row.locator('.wait-chip', { hasText: /auto-merge/i }),
+      ).toHaveCount(1);
+    const footer = actionsFooter(await openActionsDialog(row));
+    await expect(footer.getByRole('button', cancel)).toHaveCount(count);
+  });
+}
+
+test('a refused forge beside an unreachable one is not told no action can run', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  const staleSince = inMinutes(-10);
+  await mockDashboard(
+    page,
+    [
+      github({
+        reachable: false,
+        errorKind: 'rate_limited',
+        staleSince,
+        restBudget: spent(),
+      }),
+      forgeHealth('forgejo', {
+        reachable: false,
+        errorKind: 'unreachable',
+        staleSince,
+      }),
+    ],
+    [
+      makePR(),
+      makePR({
+        forge: 'forgejo',
+        number: 43,
+        status: { code: 'forge_unreachable', message: 'Unreachable.' },
+      }),
+    ],
+  );
+  await page.goto('/pull-requests.html');
+
+  const banner = page.locator('#unreachable-banner');
+  await expect(banner).toContainText('Forgejo');
+  await expect(banner).toContainText('Rows marked Earlier data');
+  await expect(banner).not.toContainText('no action can run');
 });

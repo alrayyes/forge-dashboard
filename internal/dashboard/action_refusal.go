@@ -405,7 +405,7 @@ func refusalFromKind(actionErr error) (ActionRefusal, bool) {
 	}
 	switch clientErr.Kind {
 	case ForgeErrorRateLimited:
-		r := ActionRefusal{Code: ActionRateLimited, Message: "The forge's API rate limit is reached. Try again once it resets."}
+		r := ActionRefusal{Code: ActionRateLimited, Message: rateLimitedWords}
 		if clientErr.RateLimit != nil && !clientErr.RateLimit.ResetsAt.IsZero() {
 			at := clientErr.RateLimit.ResetsAt
 			r.ResetsAt = &at

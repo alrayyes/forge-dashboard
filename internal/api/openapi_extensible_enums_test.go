@@ -26,7 +26,7 @@ var (
 	knownBlockedCodes = []string{
 		"already_up_to_date", "conflict", "not_mergeable", "checks_pending",
 		"checks_failing", "behind", "blocked_by_protection", "stacked", "already_requested",
-		"forge_unreachable", "status_unknown", "dependabot_unavailable", "rerun_unsupported",
+		"forge_unreachable", "status_unknown", "dependabot_unavailable", "rerun_unsupported", "rate_limited",
 	}
 )
 

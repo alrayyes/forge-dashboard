@@ -295,6 +295,15 @@ describe('the forced reads', () => {
     expect(await done).toEqual({ n: 4 });
     expect(h.applied).toEqual([[{ n: 4 }, false, 1]]);
   });
+
+  // The page's own timed read says nothing about a person being here.
+  test('read can say it is a background one', async () => {
+    const h = harness();
+    const done = h.feed.read(true);
+    expect(headers(h.calls[0])['X-Background-Read']).toBe('true');
+    await h.answer({ n: 4 });
+    await done;
+  });
 });
 
 describe('the stream', () => {

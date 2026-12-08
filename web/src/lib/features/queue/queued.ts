@@ -20,8 +20,9 @@ export const QUEUE_VERBS: Record<QueuedActionItem['action'], string> = {
   renovate_rebase: 'rebase',
 };
 
-// What can be queued on this row, if anything: an action the server
-// lists as usable, and a pull request that is behind.
+// What can be queued on this row, if anything: a pull request that is behind,
+// and an action the server offers, open or blocked only by the rate limit,
+// which it still accepts queued (#6348).
 export function queueableAction(
   item: PullRequestItem,
 ): QueuedActionItem['action'] | null {
@@ -32,7 +33,11 @@ export function queueableAction(
     'renovate_rebase',
   ] as const) {
     const offered = findAction(item, action);
-    if (offered && !offered.blocked) return action;
+    if (
+      offered &&
+      (!offered.blocked || offered.blocked.code === 'rate_limited')
+    )
+      return action;
   }
   return null;
 }
