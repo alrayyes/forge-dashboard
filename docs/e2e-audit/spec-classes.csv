@@ -200,6 +200,7 @@ pager-stepper.spec.ts,18.617,6,6,A,,0.0
 pagination-focus.spec.ts,6.443,5,5,A,,0.0
 phone-action-bar.spec.ts,17.265,5,5,A,,0.0
 phone-card-action-row.spec.ts,6.212,7,7,A,,0.0
+phone-refresh-focus.spec.ts,,4,3,A,,0.0
 phone-row-gap.spec.ts,1.862,3,3,A,,0.0
 phone-row-status-gap.spec.ts,18.274,11,11,A,,0.0
 pick-row-click.spec.ts,16.442,8,5,A,,6.2

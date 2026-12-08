@@ -4681,8 +4681,7 @@
         confirmStates[kind][key]?.phase === "confirming"
       )
         delete confirmStates[kind][key];
-      // The caller renders for these: it is mid-click, mid-menu-close or
-      // mid-render itself.
+      // The caller renders for these: it is mid-click, -menu-close or -render.
       if (
         reason === "replaced" ||
         reason === "dropped" ||
@@ -4691,12 +4690,13 @@
         return;
       // Rendering also lets a snapshot the armed row was holding back land.
       renderPRBoard();
+      if (reason === "timeout" && kind === "merge")
+        feedback.announce("Merge confirmation cancelled");
       if (reason === "cancel" || reason === "escape")
         document
           .getElementById(`${activeScope()}${kind}-arm-${domSafeId(key)}`)
           ?.focus();
     }
-
     const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
 
     function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
@@ -6486,6 +6486,10 @@
             `${root} .quick-pill[data-pill="all"]`,
           ),
         ].find((el) => el.getClientRects().length > 0);
+      // On a phone, the Filters button, never the title box (#6127).
+      const phone = document.getElementById("filters-button");
+      if (!from?.closest("#filter-sheet") && phone?.getClientRects().length)
+        return phone.focus();
       const target = from?.closest("#filter-sheet")
         ? (visibleAll("#filter-sheet") ??
           document.getElementById("filter-sheet-close"))
@@ -8488,10 +8492,6 @@
       wrap.hidden = !offered;
       if (hadFocus && !offered) {
         focusFilterBar();
-        // A phone draws no pills in the bar, so the Filters button takes it.
-        // It is drawn only there, and leads the result bar, after the sort.
-        const trigger = document.getElementById("filters-button");
-        if (trigger && trigger.getClientRects().length > 0) trigger.focus();
       }
     }
 
