@@ -45,6 +45,23 @@ func (b *board) markRechecking(c factArrived, reached []Item, at time.Time) bool
 	return marked
 }
 
+// markDoubtful marks the pull requests c is proven to have made stale, among
+// reached, the rows its fact names, or by the branch it pushed to.
+func (b *board) markDoubtful(c factArrived, reached []Item, at time.Time) bool {
+	var stale []Item
+	if c.marks() {
+		stale = reached
+	}
+	if c.trusted && c.fact.Kind == FactPush {
+		stale = b.headsOf(c.fact)
+	}
+	if c.baseTrusted {
+		stale = append(stale, b.basedOn(c.fact)...)
+	}
+
+	return b.markRechecking(c, stale, at)
+}
+
 // settleRechecking ends the doubt a read begun after the fact has answered, or
 // that is recheckLife old, or whose row is gone, and sets each row's flag to
 // match.
@@ -90,12 +107,24 @@ func (b *board) rereadSince(key string, r recheck) bool {
 }
 
 // headsOf is the pull requests whose head is the branch f pushed to, in the
-// same repository. Only these count towards trusting a push: a pull request's
-// base commit is compared too, but nothing marks on it yet.
+// same repository.
 func (b *board) headsOf(f Fact) []Item {
 	var out []Item
 	for _, pr := range b.snap.PullRequests {
 		if pr.Forge == f.Forge && pr.Repo == f.Repo && pr.HeadBranch == f.Branch && !pr.CrossRepository {
+			out = append(out, Item{ItemPullRequest, pr.Repo, pr.Number})
+		}
+	}
+
+	return out
+}
+
+// basedOn is the pull requests whose base is the branch f pushed to, forks
+// included: their base is in this repository.
+func (b *board) basedOn(f Fact) []Item {
+	var out []Item
+	for _, pr := range b.snap.PullRequests {
+		if pr.Forge == f.Forge && pr.Repo == f.Repo && pr.BaseBranch == f.Branch {
 			out = append(out, Item{ItemPullRequest, pr.Repo, pr.Number})
 		}
 	}

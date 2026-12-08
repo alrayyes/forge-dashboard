@@ -413,7 +413,7 @@ type PullRequest struct {
 	// Rechecking is true while the checks, CI state and merge state shown were
 	// read before a delivery the server trusts said they moved, and the pull
 	// request is being read again. A check delivery sets it, and so does a push
-	// to the pull request's head branch or a review that states a verdict, once
+	// to the pull request's head or base branch or a review that states a verdict, once
 	// the forge's comparisons of that kind are proven. Those values are not
 	// guessed from the delivery. Left out when false.
 	Rechecking bool `json:"rechecking,omitempty"`

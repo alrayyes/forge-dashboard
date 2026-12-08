@@ -106,7 +106,7 @@ type board struct {
 	shownTitles map[titleSubject]pendingFact
 	// rechecking is the pull requests a trusted fact made doubtful, keyed by
 	// pullRequestKey, until a later read replaces them. A check, a push to a
-	// pull request's head branch and a review that states a verdict set it,
+	// pull request's head or base branch and a review that states a verdict set it,
 	// once the forge's comparisons of that kind are proven.
 	rechecking map[string]recheck
 	// stacks is what merged out of stacks that still have an open pull request.
