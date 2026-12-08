@@ -539,7 +539,7 @@ test.describe('a rate-limited forge is not called unreachable (#6344)', () => {
         const banner = page.locator('#unreachable-banner');
         await expect(banner).toContainText("GitHub's rate limit is reached.");
         await expect(banner).toContainText(
-          /Not an outage\. The limit resets at \d{1,2}:\d{2}/,
+          /GitHub is not down\. Its limit resets at \d{1,2}:\d{2}/,
         );
         await expect(page.getByText(/unreachable/i)).toHaveCount(0);
         await expect(page.getByText(/Rate limit running low/)).toHaveCount(0);

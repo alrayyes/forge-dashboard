@@ -68,7 +68,7 @@
   }}
   play={async ({ canvasElement }) => {
     await expect(words(canvasElement)).toMatch(
-      /^GitHub's rate limit is reached\. Showing data from .+, 3h ago\. Not an outage\. The limit resets at .+, and the dashboard reads GitHub again after that\.$/,
+      /^GitHub's rate limit is reached\. Showing data from .+, 3h ago\. GitHub is not down\. Its limit resets at .+, and the dashboard retries on its own\.$/,
     );
     await expect(within(canvasElement).queryByRole("link")).toBeNull();
   }}

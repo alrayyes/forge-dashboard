@@ -97,10 +97,12 @@ function headlineOf(f: DownForge): string {
 // What the page does about it, or what the reader has to fix.
 function causeOf(f: DownForge, fmt: Format): string {
   if (f.startupGap) return 'Retrying automatically.';
+  // A short wait the forge asked for can end well before the budget's reset, so
+  // neither sentence says when the next read is.
   if (isLimited(f))
     return f.limitResetsAt
-      ? `Not an outage. The limit resets at ${fmt.time(f.limitResetsAt)}, and the dashboard reads ${f.label} again after that.`
-      : `Not an outage. The dashboard reads ${f.label} again once the limit resets.`;
+      ? `${f.label} is not down. Its limit resets at ${fmt.time(f.limitResetsAt)}, and the dashboard retries on its own.`
+      : `The dashboard retries on its own and reads ${f.label} again once the limit lifts.`;
   switch (f.errorKind) {
     case 'unauthorized':
       return 'Check the token in Settings.';
@@ -299,8 +301,10 @@ export function bannerCopy(
   const local = sharedFailure?.looksLocal === true;
   const headline = headlineFor(ordered, local);
   const causes = [...new Set(ordered.map((f) => causeOf(f, fmt)))];
-  // A status page and an incident report are about outages.
-  const outages = ordered.filter((f) => !isLimited(f));
+  // A status page and an incident report are about outages. A throttle with no
+  // budget behind it may be one: a server error that asks for a retry arrives as
+  // rate_limited too.
+  const outages = ordered.filter((f) => !isLimited(f) || !f.limitResetsAt);
   const dates = datesOf(ordered, fmt);
   const { since, before } = dates;
   const text = since ? fmt.ago(since) : '';

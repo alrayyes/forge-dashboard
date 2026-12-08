@@ -560,22 +560,30 @@ describe('a rate-limited forge is not an outage (#6344)', () => {
     const copy = bannerCopy([limited], fmt);
     expect(copy.headline).toBe("GitHub's rate limit is reached.");
     expect(copy.detail).toEndWith(
-      `Not an outage. The limit resets at T(${resetsAt}), and the dashboard reads GitHub again after that.`,
+      `GitHub is not down. Its limit resets at T(${resetsAt}), and the dashboard retries on its own.`,
     );
     expect(copy.headline + copy.detail).not.toContain('unreachable');
     expect(copy.statusLink).toBeUndefined();
   });
 
-  test('without a reset time says it reads again once the limit resets', () => {
+  // A throttle with no spent or low budget behind it can be a server error that
+  // asked to be retried, so the banner claims nothing about the forge's health.
+  test('with no budget to show for it, claims no outage either way', () => {
     const copy = bannerCopy([{ ...limited, limitResetsAt: undefined }], fmt);
     expect(copy.detail).toEndWith(
-      'Not an outage. The dashboard reads GitHub again once the limit resets.',
+      'The dashboard retries on its own and reads GitHub again once the limit lifts.',
     );
+    expect(copy.detail).not.toContain('not down');
+    expect(copy.statusLink?.label).toBe('GitHub status');
   });
 
-  test('beside a forge that does not answer, only that one is unreachable', () => {
-    expect(bannerCopy([limited, fj], fmt).headline).toBe(
+  test('beside a forge that does not answer, each sentence is about its own', () => {
+    const copy = bannerCopy([limited, fj], fmt);
+    expect(copy.headline).toBe(
       "Forgejo is unreachable. GitHub's rate limit is reached.",
+    );
+    expect(copy.detail).toBe(
+      `Showing data from T(${gh.staleSince}), A(${gh.staleSince}). GitHub is not down. Its limit resets at T(${resetsAt}), and the dashboard retries on its own. Retrying automatically.`,
     );
   });
 
