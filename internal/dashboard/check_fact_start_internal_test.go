@@ -78,57 +78,30 @@ func TestCheckLedger_AStartKeepsArrivalAndWhatWasCounted(t *testing.T) {
 	}
 }
 
-// A start can be forgotten while a fact filled from it stays. The next check of
-// that run is then held without the event until the start is said again.
-func TestCheckLedger_AStartSaidAgainJoinsTheTwinsOfAFact(t *testing.T) {
+// A start can be forgotten while a fact filled from it stays. A check delivered
+// again then is still that fact.
+func TestCheckLedger_ARepeatAfterItsStartIsForgottenIsTheSameFact(t *testing.T) {
 	t.Parallel()
 
-	queued := checkFact(nil)
-	done := checkFact(func(f *CheckFact) { f.Status, f.Conclusion = CheckStatusCompleted, "success" })
-	for name, order := range map[string][2]CheckFact{"newer filled": {done, queued}, "newer bare": {queued, done}} {
-		var l checkLedger
-		l.start(runStart(nil), t0)
-		l.record(order[0], t0)
-		clear(l.starts)
-		l.record(order[1], t0)
-		l.start(runStart(nil), t0)
-
-		got := l.facts()
-		require.Len(t, got, 1, name)
-		assert.Equal(t, CheckStatusCompleted, got[0].Status, name)
-		assert.Equal(t, "pull_request", got[0].Event, name)
-	}
-}
-
-func TestCheckLedger_JoinedTwinsAreCountedOnce(t *testing.T) {
-	t.Parallel()
-
+	var l checkLedger
 	running := checkFact(func(f *CheckFact) { f.Status = CheckStatusInProgress })
-	// Whichever twin was counted, the joined fact stays counted.
-	for _, countFilled := range []bool{true, false} {
-		var l checkLedger
-		count := func(at time.Time) {
-			l.compare(running.Forge, running.Repo, running.Commit, []Check{read(nil)}, at, at)
-		}
-		if countFilled {
-			l.start(runStart(nil), t0)
-		}
-		l.record(running, t0)
-		count(t0.Add(time.Minute))
-		if !countFilled {
-			l.start(runStart(nil), t0)
-		}
-		clear(l.starts)
-		l.record(running, t0.Add(2*time.Minute))
-		l.start(runStart(nil), t0.Add(3*time.Minute))
-		count(t0.Add(4 * time.Minute))
-
-		assert.Equal(t, 1, l.comparisons().count(ForgeGitHub, FactCheck).Agreed, "counted filled: %v", countFilled)
-		require.Len(t, l.held, 1)
-		for _, v := range l.held {
-			assert.Equal(t, t0, v.at, "the first arrival stays")
-		}
+	count := func(at time.Time) {
+		l.compare(running.Forge, running.Repo, running.Commit, []Check{read(nil)}, at, at)
 	}
+	l.start(runStart(nil), t0)
+	l.record(running, t0)
+	clear(l.starts)
+	l.record(running, t0.Add(time.Minute))
+	count(t0.Add(2 * time.Minute))
+	count(t0.Add(3 * time.Minute))
+
+	require.Len(t, l.facts(), 1)
+	assert.Equal(t, 1, l.comparisons().count(ForgeGitHub, FactCheck).Agreed)
+
+	again := checkFact(func(f *CheckFact) { f.Attempt = 2 })
+	l.record(again, t0.Add(4*time.Minute))
+	again.Event = "pull_request"
+	assert.Equal(t, []CheckFact{again}, l.facts(), "a later attempt still replaces it")
 }
 
 func TestCheckLedger_ForgetsStartsByAgeAndCount(t *testing.T) {
@@ -147,20 +120,6 @@ func TestCheckLedger_ForgetsStartsByAgeAndCount(t *testing.T) {
 	assert.Len(t, many.starts, maxCheckFacts)
 	assert.NotContains(t, many.starts, runKey{ForgeGitHub, "o/r", 10}, "the oldest go first")
 	assert.Contains(t, many.starts, runKey{ForgeGitHub, "o/r", 11})
-}
-
-func TestCheckLedger_PutOfTheSameFactKeepsTheFirstArrivalAndTheCount(t *testing.T) {
-	t.Parallel()
-
-	counted := storedCheckFact{CheckFact: checkFact(nil), at: t0.Add(time.Minute), agreed: true}
-	earlier := storedCheckFact{CheckFact: checkFact(nil), at: t0}
-	for _, order := range [][2]storedCheckFact{{counted, earlier}, {earlier, counted}} {
-		l := checkLedger{held: map[checkFactKey]storedCheckFact{}}
-		l.put(order[0])
-		l.put(order[1])
-
-		assert.Equal(t, storedCheckFact{CheckFact: checkFact(nil), at: t0, agreed: true}, l.held[counted.key()])
-	}
 }
 
 func TestCheckLedger_AStartDropsTheStartsADayOld(t *testing.T) {
