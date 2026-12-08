@@ -46,8 +46,9 @@ each; their specs are written when the ticket starts.
       `check_run` does not carry it.
 - [x] 3.1b Fill in the starting event for GitHub from `workflow_run`
       deliveries. Real ones carry the run's id and starting event.
-- [ ] 3.1c Do the same for Forgejo, and translate GitHub `status` deliveries,
-      once real deliveries confirm what they carry.
+- [x] 3.1c Translate GitHub `status` deliveries and compare them with later
+      reads. Their comparisons don't count towards trusting check facts.
+- [ ] 3.1d Translate Forgejo deliveries, once real ones confirm what they carry.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 
@@ -57,7 +58,7 @@ each; their specs are written when the ticket starts.
       commit as rechecking and fetches them. Counts, CI and merge state are
       never set from a fact, as a row holds counts, not the checks behind them.
 - [ ] 4.1b Show the mark in the web client (#5772), and the counts only if a row
-      can hold per-check state. Main branch rows and Forgejo wait for 3.1c.
+      can hold per-check state. Main branch rows wait, and Forgejo waits for 3.1d.
 
 ## 5. Every event has a declared handling (#5250, after #5243)
 
