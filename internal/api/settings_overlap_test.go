@@ -222,7 +222,7 @@ func TestOverlap_ASettingsSaveCannotMoveAnInstanceLinkedMeanwhile(t *testing.T) 
 
 		return resp.Body.Close()
 	}, func() {
-		status = f.put(t, "/api/v1/settings", `{"githubUsername":"octocat"}`)
+		status = f.put(t, "/api/v1/settings", `{"githubUsername":"octocat","forgejoUrl":""}`)
 	})
 
 	assert.Equal(t, http.StatusBadRequest, status)
@@ -264,7 +264,7 @@ func TestOverlap_ASettingsSaveRunsNoSourceFromARemovedToken(t *testing.T) {
 	require.NoError(t, f.store.Set(t.Context(), overlapSettings()))
 
 	f.during(t, sqlinterleave.AfterCommit, f.disconnectForge("github"), func() {
-		require.Equal(t, http.StatusOK, f.put(t, "/api/v1/settings", unchangedForm))
+		require.Equal(t, http.StatusOK, f.put(t, "/api/v1/settings", `{"githubUsername":"hubot"}`))
 	})
 
 	assert.Empty(t, f.lastBuilt(t).GitHubToken)
