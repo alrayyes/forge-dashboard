@@ -19,7 +19,7 @@ author-choices-per-forge.spec.ts,4.152,5,1,C,,3.3
 author-link-focus-ring.spec.ts,3.409,2,1,A,,1.7
 author-name-ellipsis.spec.ts,2.056,4,0,C,,2.1
 auto-merge-filter.spec.ts,9.815,9,4,C,,5.5
-auto-merge-focus.spec.ts,7.39,3,3,A,,0.0
+auto-merge-focus.spec.ts,7.39,5,3,A,,3.0
 avatar-placeholder-edge.spec.ts,16.255,7,2,C,web/src/lib/avatar.test.ts,11.6
 awaiting-approval.spec.ts,3.923,5,3,A,,1.6
 back-closes-dialog.spec.ts,,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,0.0

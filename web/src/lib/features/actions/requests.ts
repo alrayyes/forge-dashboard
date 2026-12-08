@@ -1,3 +1,4 @@
+import { readActionFailure } from '#lib/action-error.js';
 import type { AutoUpdate } from '#lib/auto-update.js';
 import type { Loose } from '#lib/data/api.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
@@ -41,3 +42,32 @@ export function postAutoUpdate(
 
 export const retryRefresh = () =>
   document.getElementById('force-refresh-button')?.click();
+
+// One action on a pull request. Resolves to the 204 itself; anything else
+// rejects with what the server said.
+export function postPullAction(
+  url: string,
+  item: PullRequestItem,
+): Promise<Response> {
+  return fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      forge: item.forge,
+      fullName: item.repo,
+      number: item.number,
+    } satisfies Loose<'PullRequestActionRequest', { forge: string }>),
+  }).then((res) => {
+    if (res.status === 401) {
+      goToSignIn();
+      throw new Error('session expired');
+    }
+    if (res.status === 204) return res;
+    return readActionFailure(res).then((err) => {
+      throw err;
+    });
+  });
+}
