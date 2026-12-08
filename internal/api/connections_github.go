@@ -168,10 +168,12 @@ func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error
 	limit := cmp.Or(deps.DisconnectTimeout, disconnectTimeout)
 
 	err := end(ctx, func(ctx context.Context) error {
-		ctx, cancel := context.WithTimeout(ctx, limit)
-		defer cancel()
+		return deps.Service.RemoveFactCounts(dashboard.Forge(forge), func() error {
+			ctx, cancel := context.WithTimeout(ctx, limit)
+			defer cancel()
 
-		return deps.SettingsStore.DisconnectForge(ctx, forge)
+			return deps.SettingsStore.DisconnectForge(ctx, forge)
+		})
 	})
 	if err == nil || errors.Is(err, oauth.ErrNotRevoked) {
 		ctx, cancel := context.WithTimeout(ctx, limit)

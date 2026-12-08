@@ -47,7 +47,7 @@ One Go binary serves all of it. `web/` builds to static files that
   with the same time can't be ordered, so that pair is not compared. Forgejo
   states no time for a review, so its reviews are compared by verdict only.
   Neither kind is shown. Once a forge's verdicts have been compared with a
-  later read twenty times with no difference since the process started (a count
+  later read twenty times with no difference on this connection (a count
   of its own, apart from the review times), a submitted review that states a
   verdict also sets the `rechecking` flag of its pull request, the way a
   trusted check fact does, and the pull request is fetched as before. A review
@@ -135,10 +135,11 @@ One Go binary serves all of it. `web/` builds to static files that
   listing. `private` and `internal` count as one class, because a
   privatization that says no more states `private` and the listing may say
   `internal`. The comparison is counted under its own kind per forge. Once 20
-  comparisons of a forge agreed and none differed since the process started, a
-  privatization also changes the row at once and holds against a full read
-  begun before it; a delivery that makes one public never does, and two answers
-  at one time leave the repository private until a read. The statement compared
+  comparisons of a forge agreed and none differed on its connection's record,
+  which is kept across restarts, a privatization also changes the row at once
+  and holds against a full read begun before it; a delivery that makes one
+  public never does, and two answers at one time leave the repository private
+  until a read. The statement compared
   last per repository is kept a day so a redelivery isn't counted again, and so
   is a pair dropped unseen at one time: after a read has passed them, no
   statement of either side or any older is compared on its own. Forgejo sends
@@ -242,7 +243,7 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_compare.go`). Nothing shows a push's tip,
   and the fetch a push causes happens as before. Once a forge's pushes
   compared with a pull request's head have agreed twenty times with no difference
-  since the process started (a separate count from the pushes compared with the
+  on this connection (a separate count from the pushes compared with the
   main branch row, which say nothing of a head; a push counts once however many
   pull requests have its branch as their head), a push that names a commit
   also sets the `rechecking` flag of the pull requests that have the branch as
@@ -291,8 +292,12 @@ One Go binary serves all of it. `web/` builds to static files that
   for a day, the newest state per check, and sets them against the next read of
   that pull request's checks. It records each disagreement, and counts the reads
   that agreed, once per fact. A forge's check facts are trusted once twenty
-  reads have agreed and none of the same attempt has differed, since the process
-  started. Until then, they show nothing. Once trusted, a fact that names a
+  reads have agreed and none of the same attempt has differed. The counts
+  that decide trust are the ones reported: one record per forge connection,
+  saved in the database under its credential label
+  (`fact_tally.go`, `settings/fact_count.go`). A restart keeps it, another
+  connection or a changed comparison rule (`comparisonRevisions`) starts from
+  zero. Until then, they show nothing. Once trusted, a fact that names a
   stored pull request's head commit sets its `rechecking` flag and has that pull
   request fetched (`check_fact_rechecking.go`); the counts, CI and merge state
   are never set from it, as a row holds counts and not the checks behind them.

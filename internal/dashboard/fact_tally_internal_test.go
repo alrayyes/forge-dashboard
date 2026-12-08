@@ -104,16 +104,16 @@ func TestService_FactReportOutlivesASettingsSaveAndNotAReset(t *testing.T) {
 	s := NewService(time.Hour)
 	began := s.FactReport().Since
 	assert.WithinDuration(t, time.Now(), began, time.Minute)
-	s.Ensure(t.Context(), nil)
+	s.Ensure(t.Context(), []Source{connectedSource{"token:a"}})
 	t.Cleanup(s.Stop)
 	s.aggregator().recordComparisons([]Comparison{comparison(FactPush, ItemMainBranch, false)})
 
-	s.Ensure(t.Context(), nil)
+	s.Ensure(t.Context(), []Source{connectedSource{"token:a"}})
 
 	require.Len(t, s.FactReport().Comparisons, 1)
 	assert.Equal(t, began, s.FactReport().Since)
-	assert.Equal(t, FactComparisonCount{}, s.aggregator().FactComparisons(ForgeGitHub, FactPush),
-		"what trust rests on starts over as before")
+	assert.Equal(t, FactComparisonCount{Agreed: 1}, s.aggregator().FactComparisons(ForgeGitHub, FactPush),
+		"trust rests on the same counts")
 
 	s.Stop()
 	require.Len(t, s.FactReport().Comparisons, 1, "read without a running aggregator")

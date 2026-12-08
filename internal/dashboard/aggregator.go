@@ -25,9 +25,7 @@ type Aggregator struct {
 	retired atomic.Bool
 
 	// comparisons is what reads said of the facts set against them.
-	comparisons comparisonLog
-	// tally is the same comparisons kept to be read back (fact_tally.go).
-	tally *factTally
+	comparisons *comparisonLog
 
 	// mu guards board, which only apply (apply.go), the confirmed actions and
 	// the start-up restore write.
@@ -311,10 +309,11 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 	a.fetching = make([]atomic.Bool, len(a.sources))
 	a.fetchStarted = make([]atomic.Int64, len(a.sources))
 	a.started = a.now()
-	if a.tally == nil {
-		a.tally = newFactTally(a.started)
+	if a.comparisons == nil {
+		a.comparisons = newComparisonLog(a.started, nil)
 	}
-	a.checkFacts.tally = a.tally
+	a.comparisons.use(context.Background(), a.connections())
+	a.checkFacts.log, a.checkFacts.credential = a.comparisons, a.credentialFor
 	a.fetchPasses = make([]atomic.Int64, len(a.sources))
 	a.firstRead = make([]atomic.Bool, len(a.sources))
 	a.flights = make([]atomic.Pointer[flight], len(a.sources))
@@ -715,6 +714,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 	}
 	fullSeq := a.fullSeq[forge]
 	a.mu.Unlock()
+	a.comparisons.flush()
 
 	for _, repo := range eff.overtaken {
 		slog.Debug("scoped refresh dropped, a full refresh read the forge after it began", "forge", forge, "repo", repo, "seq", seq, "full_seq", fullSeq)
@@ -1253,6 +1253,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.recordComparisons(eff.compared)
 	a.mu.Unlock()
 	a.foldMu.Unlock()
+	a.comparisons.flush()
 	a.markFirstRefreshed()
 
 	logRateLimitTransitions(previous.Forges, next.snap.Forges)

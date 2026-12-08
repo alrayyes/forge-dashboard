@@ -127,21 +127,26 @@ the same run attempt differently, the server records which field differed
 (`status` or `conclusion`) and logs it. A fact that is only behind the read is
 not a disagreement. A read that says the same as a fact is counted, once per
 fact. Until twenty reads have agreed and none of the same attempt has differed
-since the server started, nothing is shown from these facts: the panel, the rows
+on this connection, nothing is shown from these facts: the panel, the rows
 and the stream read as they did without them. After that, a delivery that names
 a pull request's head commit sets that row's `rechecking` flag and has the pull
 request read again. A push to a pull request's head branch and a review that
 states a verdict set the same flag, once the forge's pushes compared with a head,
 or its verdicts compared with a read, have each agreed twenty times with none
 differing. The counts, CI state and merge state stay as read until it
-arrives, and the flag ends with it or five minutes after the first delivery. A
-restart starts the count again. Forgejo deliveries are not read this way yet.
+arrives, and the flag ends with it or five minutes after the first delivery.
+
+The comparison counts are saved in the database, so a restart keeps them, and so
+does a settings save that leaves the connection as it was. They belong to the
+connection: another token or app starts from zero, and disconnecting the forge
+deletes them. A release that changes how a kind is compared starts that kind from
+zero. Forgejo deliveries are not read this way yet.
 
 `GET /api/v1/stats/webhook-facts`, and the `get_webhook_fact_stats` MCP tool,
 report these comparisons and the ones for other kinds of delivery: for each
 forge and kind, how many agreed, how many differed and which fields differed,
-since the server started. A kind never compared has no row. Saving settings
-starts the trust counts again but keeps this report.
+for the connections in use. `since` is when the oldest of those counts began. A
+kind never compared has no row.
 
 The row's CI pill keeps its word, count and fill while the flag is set, draws a
 dashed track and a small refresh mark, and adds "The checks are being read

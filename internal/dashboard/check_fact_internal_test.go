@@ -315,7 +315,7 @@ func TestCheckLedger_CountsAnAgreementOnlyWhenTheReadSaysTheSame(t *testing.T) {
 		var l checkLedger
 		l.compareOne(f, r, began)
 
-		return l.agreed[ForgeGitHub]
+		return l.comparisons().count(ForgeGitHub, FactCheck).Agreed
 	}
 	withStatus := func(s CheckStatus) func(*CheckFact) { return func(f *CheckFact) { f.Status = s } }
 
@@ -339,18 +339,18 @@ func TestCheckLedger_CountsOneFactOnceHoweverOftenAReadMeetsIt(t *testing.T) {
 	for range trustedAgreements * 2 {
 		l.compare(f.Forge, f.Repo, f.Commit, []Check{read(nil)}, began, began)
 	}
-	assert.Equal(t, 1, l.agreed[ForgeGitHub])
+	assert.Equal(t, 1, l.comparisons().count(ForgeGitHub, FactCheck).Agreed)
 	assert.False(t, l.trusted(ForgeGitHub))
 
 	// A delivery of the same state again is the same fact.
 	l.record(f, t0.Add(time.Second))
 	l.compare(f.Forge, f.Repo, f.Commit, []Check{read(nil)}, began, began)
-	assert.Equal(t, 1, l.agreed[ForgeGitHub])
+	assert.Equal(t, 1, l.comparisons().count(ForgeGitHub, FactCheck).Agreed)
 
 	// A fact that moved on is a new one to agree with.
 	done := f
 	done.Status, done.Conclusion = CheckStatusCompleted, "success"
 	l.record(done, t0.Add(2*time.Second))
 	l.compare(f.Forge, f.Repo, f.Commit, []Check{read(func(c *Check) { c.Status, c.Conclusion = CheckStatusCompleted, "success" })}, began, began)
-	assert.Equal(t, 2, l.agreed[ForgeGitHub])
+	assert.Equal(t, 2, l.comparisons().count(ForgeGitHub, FactCheck).Agreed)
 }

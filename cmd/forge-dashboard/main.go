@@ -498,6 +498,8 @@ func newService(settingsStore *settings.Store, refreshInterval, ciPollInterval t
 	// The last snapshot survives a restart, shown as stale until a refresh lands.
 	service.SetSnapshotCache(settingsStore)
 	service.SetWebhookSeenStore(settingsStore)
+	// So does the record of webhook facts, which trust is decided from.
+	service.SetFactCountStore(settingsStore)
 	service.SetCIPollInterval(ciPollInterval)
 
 	return service

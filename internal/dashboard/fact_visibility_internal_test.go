@@ -533,7 +533,7 @@ func TestApply_AVisibilityReadWithNoAnswerIsNotRemembered(t *testing.T) {
 // Visibility comparisons count under their own kind, per forge, and add to no
 // other kind's count, so a run of them can't make a push or a review trusted.
 func TestRecordComparisons_AVisibilityCountsOnlyUnderItself(t *testing.T) {
-	var a Aggregator
+	a := NewAggregator(nil)
 	f := seen(VisibilityPrivate, thenUnix)
 	a.recordComparisons([]Comparison{
 		{Fact: f, Row: ItemRepository, Stated: "private", Read: "private"},
