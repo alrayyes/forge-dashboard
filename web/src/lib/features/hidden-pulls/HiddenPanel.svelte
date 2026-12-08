@@ -5,9 +5,12 @@
 -->
 <script lang="ts">
   import { comesBack, nameOf } from "../../hidden-pull-requests.js";
-  import type { HiddenPulls } from "./hidden-pulls.svelte.js";
+  import type { HiddenPull, HiddenPulls } from "./hidden-pulls.svelte.js";
 
   let { hidden }: { hidden: HiddenPulls } = $props();
+
+  const idOf = (pr: HiddenPull) =>
+    `hidden-pr-${pr.forge}-${pr.repo}-${pr.number}`;
 </script>
 
 <p class="hide-status" id="hide-status" role="status" hidden={!hidden.status}>
@@ -37,7 +40,16 @@
     {#key hidden.list}
       {#each hidden.list as pr (pr)}
         <li class="hidden-prs-item">
-          <span class="hidden-prs-name">{pr.repo} #{pr.number} {pr.title}</span>
+          <button
+            type="button"
+            class="hidden-prs-name"
+            id={idOf(pr)}
+            aria-haspopup="dialog"
+            onclick={() => hidden.show(pr, idOf(pr))}
+          >
+            {pr.repo} #{pr.number}
+            {pr.title}
+          </button>
           <span class="hidden-prs-when">{comesBack(pr.hiddenUntil)}</span>
           <button
             type="button"
@@ -119,8 +131,17 @@
   :global(.hidden-prs-name):where(*) {
     flex: 1 1 260px;
     min-width: 0;
+    min-height: 30px;
+    padding: 4px 0;
     overflow-wrap: anywhere;
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
     color: var(--ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
   }
 
   :global(.hidden-prs-when):where(*) {

@@ -126,3 +126,83 @@ test('a refused hide is said in the open dialog, or else on the page', async () 
   expect(page.status().textContent).toContain('Couldn’t hide PR #2');
   expect(page.refresh).not.toHaveBeenCalled();
 });
+
+test('a name in the list opens that pull request, and Restore does not', async () => {
+  const page = draw({ hidden: [pr] });
+  const show = vi.fn();
+  page.state.connect(page.refresh, show);
+  page.state.sync(1);
+  page.toggle().click();
+  await vi.waitFor(() => expect(page.items()).toHaveLength(1));
+  const [name, restore] = [
+    ...(page.items()[0] as Element).querySelectorAll('button'),
+  ];
+
+  name?.click();
+  expect(show).toHaveBeenCalledExactlyOnceWith(
+    { ...pr, hidden: true },
+    name?.id,
+  );
+  expect(name?.textContent?.trim()).toBe('o/r #2 Two');
+  expect(page.posts).toEqual([]);
+
+  restore?.click();
+  await vi.waitFor(() => expect(page.posts).toHaveLength(1));
+  expect(show).toHaveBeenCalledOnce();
+});
+
+// The dialog's footer, as the page draws what it is handed.
+function footerOf(page: ReturnType<typeof draw>, item: HiddenPull) {
+  const host = document.body.appendChild(document.createElement('div'));
+  const row = document.body.appendChild(document.createElement('button'));
+  row.id = 'row-2';
+  const close = vi.fn(async () => {});
+  page.state.footer(item, {
+    holds: () => true,
+    close,
+    rowId: row.id,
+    render: ({ status, feedback, actions }) =>
+      host.replaceChildren(
+        ...[status, feedback, ...actions].filter((node) => node !== null),
+      ),
+  });
+  return { host, row, close };
+}
+
+test('the dialog of a hidden one says so and restores it, never hides it', async () => {
+  const page = draw();
+  const { host, row, close } = footerOf(page, { ...pr, hidden: true });
+
+  expect(host.textContent).toContain(
+    'This pull request is hidden. Hidden until you restore it.',
+  );
+  const buttons = [...host.querySelectorAll('button')];
+  expect(buttons.map((b) => b.textContent)).toEqual([
+    'Restore this pull request',
+  ]);
+
+  buttons[0]?.click();
+  await vi.waitFor(() => expect(document.activeElement).toBe(row));
+  expect(page.posts[0]?.url).toBe('/api/v1/pull-requests/unhide');
+  expect(close).toHaveBeenCalledOnce();
+  expect(page.status().textContent).toContain('Restored PR #2');
+});
+
+test('a refused restore is said in the dialog, which stays open', async () => {
+  const page = draw({ status: 500 });
+  const { host, close } = footerOf(page, { ...pr, hidden: true });
+
+  host.querySelector('button')?.click();
+  await vi.waitFor(() =>
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+      'Couldn’t restore PR #2 ‘Two’. Try again.',
+    ),
+  );
+  expect(document.activeElement).toBe(host.querySelector('button'));
+  expect(close).not.toHaveBeenCalled();
+});
+
+test('one that is not hidden gets an empty footer', () => {
+  const page = draw();
+  expect(footerOf(page, pr).host.childElementCount).toBe(0);
+});

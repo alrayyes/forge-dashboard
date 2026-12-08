@@ -344,6 +344,69 @@ test.describe('the Hidden list (#841)', () => {
   });
 });
 
+test.describe('opening a hidden pull request (#6268)', () => {
+  const entry = (page: Page) =>
+    page
+      .locator('#hidden-prs-list')
+      .getByRole('button', { name: /#1 Pull request 1$/ });
+  const dialog = (page: Page) => page.locator('dialog.details-dialog[open]');
+
+  for (const width of [390, 768, 1280]) {
+    test(`Enter opens its dialog and closing returns to the entry, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const server = await open(page, { 1: { until: null } });
+      await page.locator('#hidden-prs-toggle').click();
+      const violations = async () =>
+        (
+          await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .analyze()
+        ).violations;
+      await expect(entry(page)).toBeVisible();
+      expect(await violations()).toEqual([]);
+
+      await entry(page).focus();
+      await page.keyboard.press('Enter');
+
+      await expect(dialog(page)).toContainText('This pull request is hidden.');
+      await expect(
+        dialog(page).getByRole('button', {
+          name: 'Restore this pull request',
+        }),
+      ).toBeVisible();
+      await expect(
+        dialog(page).getByRole('button', { name: /^Hide/ }),
+      ).toHaveCount(0);
+      await settle(page);
+      expect(await violations()).toEqual([]);
+
+      await page.keyboard.press('Escape');
+      await expect(entry(page)).toBeFocused();
+      expect(server.posts).toEqual([]);
+    });
+  }
+
+  test('Restore in the dialog restores it, closes and focuses its row', async ({
+    page,
+  }) => {
+    const server = await open(page, { 1: { until: null } });
+    await page.locator('#hidden-prs-toggle').click();
+    await entry(page).click();
+
+    await dialog(page)
+      .getByRole('button', { name: 'Restore this pull request' })
+      .click();
+
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(
+      rowOf(page, 'Pull request 1').locator('button.title'),
+    ).toBeFocused();
+    expect(server.posts.map((p) => p.path)).toEqual(['unhide']);
+  });
+});
+
 test.describe('hiding is accessible (#841)', () => {
   const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
