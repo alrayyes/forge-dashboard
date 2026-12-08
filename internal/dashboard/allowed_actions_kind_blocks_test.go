@@ -103,7 +103,7 @@ func TestBlockByForgeKind_ForgeUnreachableWinsOverTheKindBlocks(t *testing.T) {
 	}
 	pr := PullRequest{Forge: ForgeGitHub, Repo: "o/r", Number: 1, Author: "dependabot[bot]", Behind: true, CI: CIFailure, MergeStatus: MergeMergeable}
 
-	out := BlockByForgeKind(AllowedActionsOn(pr, nil, ForgeHealthOf([]ForgeHealth{down}, ForgeGitHub)), []ForgeHealth{down}, ForgeGitHub)
+	out := BlockByForgeKind(AllowedActionsOn(pr, nil, time.Now(), down), []ForgeHealth{down}, ForgeGitHub)
 	require.NotEmpty(t, out)
 	for _, a := range out {
 		require.NotNil(t, a.Blocked, a.Action)

@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"slices"
 	"strconv"
 	"time"
 )
@@ -57,24 +58,47 @@ type Blocked struct {
 // client: a rate-limited or unreachable forge, a missing token, an action
 // already in flight.
 func AllowedActions(pr PullRequest, renovateAuthors []string) []ActionAvailability {
-	return AllowedActionsOn(pr, renovateAuthors, ForgeHealth{Reachable: true})
+	return allowedActions(pr, renovateAuthors)
 }
 
-// AllowedActionsOn is AllowedActions for a pull request whose forge has the
-// given health. While the forge can't be asked the row is an earlier answer
-// and no action can run, so every action is blocked with the reason the claim
-// rule gives, whatever the earlier answer said (#3994). Nothing else of the forge's
-// health, a spent budget included, is read here.
-func AllowedActionsOn(pr PullRequest, renovateAuthors []string, h ForgeHealth) []ActionAvailability {
+// AllowedActionsOn is AllowedActions for a pull request on hosts with the
+// given health, at now. A row names its forge kind, not its host, so an action
+// is locked only when every host of the kind locks it, and no host says
+// nothing against it.
+//
+// While no host can be asked the row is an earlier answer and no action can
+// run, so every action is blocked with the reason the claim rule gives,
+// whatever the earlier answer said (#3994). A spent budget blocks only the
+// actions that spend it (#6348), and an action already blocked keeps its own
+// reason.
+func AllowedActionsOn(pr PullRequest, renovateAuthors []string, now time.Time, hosts ...ForgeHealth) []ActionAvailability {
 	out := allowedActions(pr, renovateAuthors)
-	if claim := ClaimOf(ClaimAction, h, true); !claim.ActionsOpen {
-		for i := range out {
-			out[i].Primary = false
+	if len(hosts) == 0 {
+		return out
+	}
+	closed := !slices.ContainsFunc(hosts, func(h ForgeHealth) bool { return ClaimOf(ClaimAction, h, true).ActionsOpen })
+	locks := make([]*ActionLock, len(hosts))
+	for i, h := range hosts {
+		locks[i] = ActionLockOf(h, now)
+	}
+	claim := ClaimOf(ClaimAction, hosts[0], true)
+	for i := range out {
+		switch {
+		case closed:
 			out[i].Blocked = &Blocked{Code: ActionForgeUnreachable, Message: claim.Reason, Since: claim.Since}
+		case out[i].Blocked == nil && lockedByEvery(locks, out[i].Action):
+			out[i].Blocked = &Blocked{Code: ActionRateLimited, Message: rateLimitedWords}
+		default:
+			continue
 		}
+		out[i].Primary = false
 	}
 
 	return out
+}
+
+func lockedByEvery(locks []*ActionLock, action ActionName) bool {
+	return !slices.ContainsFunc(locks, func(l *ActionLock) bool { return l == nil || !slices.Contains(l.Actions, action) })
 }
 
 // BlockByForgeKind lists the actions a forge would only refuse blocked, with
@@ -85,12 +109,7 @@ func AllowedActionsOn(pr PullRequest, renovateAuthors []string, h ForgeHealth) [
 // already blocked keeps its own reason, and a kind with no health entry says
 // nothing against its rows.
 func BlockByForgeKind(actions []ActionAvailability, forges []ForgeHealth, forge Forge) []ActionAvailability {
-	var hosts []ForgeHealth
-	for _, h := range forges {
-		if h.Forge == forge {
-			hosts = append(hosts, h)
-		}
-	}
+	hosts := HostsOf(forges, forge)
 	if len(hosts) == 0 {
 		return actions
 	}

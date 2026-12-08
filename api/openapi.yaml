@@ -8016,6 +8016,54 @@ components:
             installation is read. Omitted when every installation answered.
         capabilities:
           $ref: "#/components/schemas/ForgeCapabilities"
+        actionLock:
+          $ref: "#/components/schemas/ActionLock"
+
+    ActionLock:
+      type: object
+      required: [scope, code, actions]
+      description: |
+        Which of the forge's actions can't run when this response is built,
+        and why. Omitted when none are locked. It comes from the same rule as
+        each pull request's `allowedActions`, so a client locks by this and
+        not by `reachable`, which only says whether the last refresh
+        succeeded.
+
+        A refresh refused as `rate_limited` that reports its budgets locks
+        only what the spent ones block, and the rows stay marked as an earlier
+        answer by `staleSince`. A forge that did not answer, or refused
+        without reporting a budget, locks everything.
+
+        It is per entry in `forges`, which is one per host. A pull request
+        names only its forge kind, so an action in `allowedActions` is locked
+        only when every host of the kind locks it.
+      properties:
+        scope:
+          type: string
+          description: |
+            `all` locks every action, `rest` the actions that spend the REST
+            budget, `graphql` those that spend the GraphQL budget.
+          x-extensible-enum: [all, rest, graphql]
+        code:
+          type: string
+          description: |
+            `rate_limited` when a spent budget is the reason,
+            `forge_unreachable` when the forge can't be asked.
+          x-extensible-enum: [rate_limited, forge_unreachable]
+        actions:
+          type: array
+          items:
+            type: string
+          description: |
+            The locked actions, named as `AllowedAction.action`. It lists
+            every action the lock covers, whether or not any pull request
+            offers it now.
+        resetsAt:
+          type: string
+          format: date-time
+          description: |
+            Only with `rate_limited`: the first reset among the spent budgets,
+            when something unlocks.
 
     ForgeFailure:
       type: object
@@ -9440,6 +9488,7 @@ components:
                 - dependabot_unavailable
                 - rerun_unsupported
                 - forge_unreachable
+                - rate_limited
                 - status_unknown
             message:
               type: string
@@ -9451,6 +9500,9 @@ components:
               type: string
               format: date-time
               description: |
+                `rate_limited` is on an action that spends a budget which is
+                used up (see `ForgeHealth.actionLock`).
+
                 Only with `forge_unreachable`: when the rows on show were
                 read. While the forge can't be asked every action is listed
                 blocked with this code, whatever reason the earlier answer
@@ -9483,6 +9535,7 @@ components:
             - dependabot_unavailable
             - rerun_unsupported
             - forge_unreachable
+            - rate_limited
             - status_unknown
         message:
           type: string

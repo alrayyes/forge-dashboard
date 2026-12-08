@@ -571,7 +571,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 
 	return dashboardResponse{
 		GeneratedAt:    snap.GeneratedAt,
-		Forges:         dashboard.WithCapabilities(snap.Forges),
+		Forges:         dashboard.WithActionLocks(dashboard.WithCapabilities(snap.Forges), board.now),
 		SharedFailure:  dashboard.SharedFailureOf(snap.Forges),
 		PullRequests:   pullRequests,
 		Issues:         issues,
@@ -947,7 +947,7 @@ func (idx snapshotIndex) closed(forge, repo string, number int) bool {
 // (#1104). Merge's "behind" reason then says who does.
 func (b boardSettings) allowedActions(pr dashboard.PullRequest) []dashboard.ActionAvailability {
 	actions := dashboard.BlockByForgeKind(
-		dashboard.AllowedActionsOn(pr, b.renovateAuthors, dashboard.ForgeHealthOf(b.forges, pr.Forge)),
+		dashboard.AllowedActionsOn(pr, b.renovateAuthors, b.now, dashboard.HostsOf(b.forges, pr.Forge)...),
 		b.forges, pr.Forge)
 	_, repoAuto := b.autoUpdateBranch[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)]
 	if dashboard.KindOf(pr, b.renovateAuthors) == dashboard.KindRelease {

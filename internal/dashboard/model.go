@@ -749,6 +749,9 @@ type ForgeHealth struct {
 	// Capabilities is what this forge can do, filled in when a response is
 	// built (WithCapabilities), so no refresh path has to set it.
 	Capabilities ForgeCapabilities `json:"capabilities"`
+	// ActionLock is which actions can't run, and why; absent when none are.
+	// Filled in when a response is built (WithActionLocks).
+	ActionLock *ActionLock `json:"actionLock,omitempty"`
 	// rowsHeld marks rows kept from an earlier read because this one failed,
 	// while the forge is still shown as it was (holdUpstreamError).
 	rowsHeld bool
