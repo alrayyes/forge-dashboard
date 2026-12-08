@@ -12,6 +12,8 @@
     view === "releases" ? "release" : view === "bots" ? "dependency" : null,
   );
   const pullsView = $derived(view !== "issues");
+  // State, so a forge a read adds draws its pill; the script's own pill wiring
+  // is told through pillsDrawn once the markup has caught up.
   let forgePills = $state(forgePillList());
   let pillClick: (button: HTMLButtonElement) => void = () => {};
   let pillsDrawn: () => void = () => {};
@@ -525,6 +527,7 @@
   let livePaused = $state(false);
   const connection = createConnection();
   let togglePause: () => void = () => {};
+  // What each board's page buttons draw, set by its render.
   const pagers: Record<string, ComponentProps<typeof ListPager>> = $state({
     pr: onePage,
     issue: onePage,
@@ -799,6 +802,10 @@
       return pill;
     }
 
+    // status is a real button — TitleAndLabels.svelte says why the row
+    // isn't an <a> around everything. It opens the pipeline panel
+    // (#1139); filtering by CI state is the quick pills' job.
+    //
     // What a pull request's CI pill is drawn from, on a row and in the dialog's
     // header. No CI, no pipeline to open: a plain badge (#1139). The button has
     // a stable id: openPipelineDialog's "close" handler refocuses it by this

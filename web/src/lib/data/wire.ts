@@ -213,7 +213,7 @@ export type ClosedInDialog = {
 // and — for the one field with no equivalent on the other entity
 // type — its own extraState (the quick pill and Auto-merge for pull requests,
 // hideDependencyDashboard for issues). Everything else it filters
-// and groups by comes from the shared state above.
+// and groups by comes from the state the page shares between both boards.
 export type Board = {
   setItems: (
     items: (PullRequestItem | IssueItem)[],
