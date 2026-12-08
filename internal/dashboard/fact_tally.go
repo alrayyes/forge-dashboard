@@ -223,6 +223,30 @@ func (l *comparisonLog) flush() {
 	}
 }
 
+// remove calls remove, which deletes what is saved for forge, with no save
+// running. Once it succeeds the forge's counts are dropped and nothing more is
+// counted for it until use names a connection again.
+func (l *comparisonLog) remove(forge Forge, remove func() error) error {
+	l.saving.Lock()
+	defer l.saving.Unlock()
+
+	if err := remove(); err != nil {
+		return err
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	delete(l.connections, forge)
+	delete(l.unread, forge)
+	maps.DeleteFunc(l.counts, func(k comparisonKey, _ FactComparisonCount) bool { return k.forge == forge })
+	maps.DeleteFunc(l.fields, func(k comparisonKey, _ map[string]int) bool { return k.forge == forge })
+	maps.DeleteFunc(l.since, func(k comparisonKey, _ time.Time) bool { return k.forge == forge })
+	maps.DeleteFunc(l.dirty, func(k savedKey, _ FactCount) bool { return k.forge == forge })
+
+	return nil
+}
+
 func (l *comparisonLog) count(forge Forge, kind FactKind) FactComparisonCount {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -323,6 +347,16 @@ func (s *Service) SetFactCountStore(store FactCountStore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.facts = newComparisonLog(s.now(), store)
+}
+
+// RemoveFactCounts calls remove, which deletes what is saved for forge, so
+// that a comparison still being made can't save a count again.
+func (s *Service) RemoveFactCounts(forge Forge, remove func() error) error {
+	s.mu.Lock()
+	facts := s.facts
+	s.mu.Unlock()
+
+	return facts.remove(forge, remove)
 }
 
 // FactReport is how reads compared with the webhook facts of the connections in

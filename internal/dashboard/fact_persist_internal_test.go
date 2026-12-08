@@ -263,3 +263,39 @@ func TestFactCounts_AnUnreadForgeIsNotTrusted(t *testing.T) {
 	assert.False(t, a.comparisons.trusted(ForgeGitHub))
 	assert.False(t, a.checkFacts.trusted(ForgeGitHub))
 }
+
+func TestService_ARemovedForgesCountsAreNotWrittenBack(t *testing.T) {
+	t.Parallel()
+	store := &memoryFactStore{}
+	s := NewService(time.Hour)
+	s.SetFactCountStore(store)
+	t.Cleanup(s.Stop)
+	s.Ensure(t.Context(), []Source{connectedSource{"token:a"}})
+	old := s.aggregator()
+	pushHeads(old, 2, false)
+
+	require.NoError(t, s.RemoveFactCounts(ForgeGitHub, func() error {
+		old.recordComparisons([]Comparison{comparison(FactPush, ItemPullRequest, false)}) // counted, not yet saved
+		clear(store.rows)
+
+		return nil
+	}))
+	pushHeads(old, 1, false)
+
+	assert.Empty(t, store.rows)
+	assert.Empty(t, s.FactReport().Comparisons)
+}
+
+func TestService_AFailedRemovalKeepsTheCounts(t *testing.T) {
+	t.Parallel()
+	s := NewService(time.Hour)
+	s.SetFactCountStore(&memoryFactStore{})
+	t.Cleanup(s.Stop)
+	s.Ensure(t.Context(), []Source{connectedSource{"token:a"}})
+
+	pushHeads(s.aggregator(), 2, false)
+	err := s.RemoveFactCounts(ForgeGitHub, func() error { return errors.New("busy") })
+
+	require.Error(t, err)
+	assert.Equal(t, FactComparisonCount{Agreed: 2}, s.aggregator().FactComparisons(ForgeGitHub, factPushHead))
+}
