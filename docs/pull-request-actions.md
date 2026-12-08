@@ -1205,16 +1205,14 @@ account named `renovatebot`, or when its head branch starts with `renovate/`,
 Renovate's default prefix, whoever the author is. A Forgejo or GitLab instance
 can name its Renovate account anything, so if neither default catches it, save
 its login as `renovateAuthors` with `PUT /api/v1/settings`. The Settings page
-has no field for it, and saving that page keeps the list. The request replaces
-most other settings, so send your current `githubUsername`, `forgejoUrl`,
-`forgejoUsername`, `renovateRebaseLabel`, `hideDependencyDashboard` and
-`ignoredTitles` along with it. Until you do, that account's pull requests look
-like a person's. A release-please pull request does get one, because
-release-please has no `rebase` command. It only regenerates its pull request
-when the release notes change. A release pull request can therefore fall
-behind with nothing else to catch it up. When release-please does regenerate
-it, it force-pushes the branch, so the merge commit Update branch adds is
-overwritten rather than conflicting.
+has no field for it, and saving that page keeps the list. The request changes
+only what it sends, so the list can go on its own. Until you save it, that
+account's pull requests look like a person's. A release-please pull request
+does get one, because release-please has no `rebase` command. It only
+regenerates its pull request when the release notes change. A release pull
+request can therefore fall behind with nothing else to catch it up. When
+release-please does regenerate it, it force-pushes the branch, so the merge
+commit Update branch adds is overwritten rather than conflicting.
 
 A Dependabot-authored pull request on GitHub instead gets its own pair of
 buttons — `Dependabot: Rebase` and `Dependabot: Recreate` — that trigger
