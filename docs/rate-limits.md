@@ -179,6 +179,9 @@ against its own clock:
 | `low`      | Under 5% left.             | A red gauge, and the banner "Rate limit running low" with the count left.   |
 | `exceeded` | Nothing left, reset ahead. | A red gauge that says "Rate limit exceeded", and a banner with a countdown. |
 
+Each gauge on the Insights page reads "N of M left" ("points left" for
+GraphQL), with the time the budget resets, or "within a minute".
+
 What stops at `exceeded` depends on the budget, as the next paragraph says.
 
 Once the reset time has passed a spent budget stops counting as exceeded, even
