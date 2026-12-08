@@ -646,6 +646,14 @@ func (s *Service) RecordUpdateRequest(forge Forge, repo string, number int) {
 	}
 }
 
+// RecordAutoMerge delegates to the Aggregator, see
+// Aggregator.RecordAutoMerge. With none running there is no board to show it on.
+func (s *Service) RecordAutoMerge(forge Forge, repo string, number int, on bool) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordAutoMerge(forge, repo, number, on)
+	}
+}
+
 // QueuedActionsChanged delegates to the Aggregator, see
 // Aggregator.QueuedActionsChanged. With none running there is nothing to wake
 // and no subscribers, so it does nothing.

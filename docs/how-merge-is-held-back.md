@@ -54,6 +54,10 @@ stopped, or it waits on CI and Update branch is offered, where the chip doubles
 as the Update branch button. The server reports one of two states, `waiting` or
 `stopped`, and a message that says why.
 
+Turning it on or off shows on every open page as soon as the server has
+accepted it. A read of the forge that started before then can't put the old
+state back. A later one can, so a change made on the forge itself still shows.
+
 - **Waiting.** Something short of the forge's go-ahead is missing: checks are
   running, no check has reported yet, the only run was cancelled, the branch
   must be updated, the draft isn't ready, the parent hasn't merged, workflow
