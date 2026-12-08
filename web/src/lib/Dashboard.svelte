@@ -135,7 +135,6 @@
     setGroupBy,
     setHideDependencyDashboard,
     setHideTitleRegex,
-    setPaused,
     setQuickPill,
     setSegment,
     setSharedControl,
@@ -5854,7 +5853,7 @@
     });
 
     function updatesPaused(): boolean {
-      return sharedState.view.paused === "1";
+      return livePaused;
     }
 
     // ---- show drafts (#791) ----
@@ -6126,10 +6125,6 @@
       week.type = "button";
       week.addEventListener("click", () => void doHidePullRequest(item, 7));
       return [forever, week];
-    }
-
-    function syncPauseControl() {
-      livePaused = updatesPaused();
     }
 
     // Applies whatever is pending (or just re-sorts what's shown) without
@@ -7709,7 +7704,6 @@
         "pr-sort-select",
       ) as HTMLSelectElement | null;
       if (sortSelect) sortSelect.value = sharedState.view.sort || "";
-      syncPauseControl();
     }
 
     function renderBoth() {
@@ -8179,9 +8173,7 @@
     );
 
     togglePause = () => {
-      setPaused(sharedState, !updatesPaused());
-      Filters.saveState(sharedState);
-      syncPauseControl();
+      livePaused = !livePaused;
       announcer.say(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
@@ -8190,7 +8182,6 @@
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
     };
-    syncPauseControl();
     showDraftsButton?.addEventListener("click", () => {
       setDrafts(sharedState, !draftsOn());
       Filters.saveState(sharedState);
