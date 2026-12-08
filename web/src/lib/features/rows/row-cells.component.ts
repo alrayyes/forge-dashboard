@@ -99,7 +99,7 @@ const drawRepo = (
 
 const drawRelease = (
   el: HTMLElement,
-  shown: { title: string; behind?: boolean },
+  shown: ComponentProps<typeof ReleaseDetails>['item'],
 ) => part(mount(ReleaseDetails, { target: el, props: { item: shown } }));
 
 const drawPills = <T>(
@@ -330,6 +330,7 @@ const pr = {
   number: 7,
   title: 'chore(main): release 0.74.2',
   behind: true,
+  allowedActions: [{ action: 'update_branch' as const }],
   labels: [
     { name: 'Bug', color: 'd73a4a' },
     { name: 'docs', color: '' },
@@ -448,6 +449,19 @@ test('draws the release version and the behind note after what is there', () => 
   expect(el.querySelector('p.release-behind-note')?.textContent).toMatch(
     /^Behind the base branch\. .* Update branch brings it up to date\.$/,
   );
+});
+
+test('a behind release with no usable Update branch promises none (#6194)', () => {
+  const conflicting = {
+    action: 'update_branch' as const,
+    blocked: { code: 'conflict', message: 'Conflicts need fixing by hand' },
+  };
+  for (const allowedActions of [[conflicting], [], undefined]) {
+    const el = host();
+    drawRelease(el, { title: pr.title, behind: true, allowedActions });
+
+    expect(el.querySelector('p.release-behind-note')).toBeNull();
+  }
 });
 
 test('a title with no version, up to date, draws no release details', () => {
