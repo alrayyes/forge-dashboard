@@ -249,3 +249,17 @@ func TestFactCounts_ASlowSaveDoesNotHoldTheCheckFacts(t *testing.T) {
 
 	answersWhileSaving(t, store, func() { agreeingChecks(a, 1) }, func() { a.CheckFacts() })
 }
+
+func TestFactCounts_AnUnreadForgeIsNotTrusted(t *testing.T) {
+	t.Parallel()
+	store := &memoryFactStore{}
+	pushHeads(started(store, "token:a", t0), 1, true)
+	store.loadErr = errors.New("busy")
+
+	a := started(store, "token:a", t0)
+	pushHeads(a, trustedAgreements, false)
+	agreeingChecks(a, trustedAgreements)
+
+	assert.False(t, a.comparisons.trusted(ForgeGitHub))
+	assert.False(t, a.checkFacts.trusted(ForgeGitHub))
+}

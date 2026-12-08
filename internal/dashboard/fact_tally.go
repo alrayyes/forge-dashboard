@@ -76,7 +76,8 @@ type comparisonLog struct {
 	// connections is the credential label of each forge being counted.
 	connections map[Forge]string
 	// unread holds the forges whose saved counts could not be loaded. Nothing
-	// is saved for them, so a recorded difference is not overwritten.
+	// is saved for them, so a recorded difference is not overwritten, and none
+	// of them is trusted, since that difference can't be seen.
 	unread    map[Forge]bool
 	started   time.Time
 	store     FactCountStore

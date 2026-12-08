@@ -463,7 +463,9 @@ func (l *comparisonLog) verdictsProven(forge Forge) bool {
 // proven is the rule all trust rests on: trustedAgreements comparisons of kind
 // agreed and none differed on this connection.
 func (l *comparisonLog) proven(forge Forge, kind FactKind) bool {
-	n := l.count(forge, kind)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := l.counts[comparisonKey{forge, kind}]
 
-	return n.Agreed >= trustedAgreements && n.Differed == 0
+	return !l.unread[forge] && n.Agreed >= trustedAgreements && n.Differed == 0
 }
