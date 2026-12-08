@@ -135,7 +135,6 @@
     setGroupBy,
     setHideDependencyDashboard,
     setHideTitleRegex,
-    setPaused,
     setQuickPill,
     setSegment,
     setSharedControl,
@@ -998,8 +997,7 @@
         // The dialog's own list is read in full, so only the snapshot's pill
         // can be counting.
         incomplete: !live && item.checksIncomplete === true,
-        // The server's fact, kept on the dialog's own list too: the row it
-        // opened from is still being read again.
+        // Kept on the dialog's own list too: that row is still being re-read.
         rechecking: isRechecking(item),
         counts:
           SEGMENTED_CI.has(status) ||
@@ -1007,6 +1005,7 @@
           status === "unknown"
             ? (live?.counts ?? item.checks)
             : undefined,
+        reportsQueued: live?.reportsQueued,
       });
       return { status, awaiting, model };
     }
@@ -4681,8 +4680,7 @@
         confirmStates[kind][key]?.phase === "confirming"
       )
         delete confirmStates[kind][key];
-      // The caller renders for these: it is mid-click, mid-menu-close or
-      // mid-render itself.
+      // The caller renders for these: it is mid-click, -menu-close or -render.
       if (
         reason === "replaced" ||
         reason === "dropped" ||
@@ -4691,12 +4689,13 @@
         return;
       // Rendering also lets a snapshot the armed row was holding back land.
       renderPRBoard();
+      if (reason === "timeout" && kind === "merge")
+        feedback.announce("Merge confirmation cancelled");
       if (reason === "cancel" || reason === "escape")
         document
           .getElementById(`${activeScope()}${kind}-arm-${domSafeId(key)}`)
           ?.focus();
     }
-
     const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
 
     function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
@@ -5854,14 +5853,13 @@
     });
 
     function updatesPaused(): boolean {
-      return sharedState.view.paused === "1";
+      return livePaused;
     }
 
     // ---- show drafts (#791) ----
     // The API leaves drafts out unless asked and counts them, so this only
-    // passes the choice on and shows the count. Kept in view state beside
-    // "paused": how the list is shown, not something "Clear filters"
-    // resets.
+    // passes the choice on and shows the count. Kept in view state: how the
+    // list is shown, not something "Clear filters" resets.
     function draftsOn(): boolean {
       return sharedState.view.drafts === "1";
     }
@@ -6126,10 +6124,6 @@
       week.type = "button";
       week.addEventListener("click", () => void doHidePullRequest(item, 7));
       return [forever, week];
-    }
-
-    function syncPauseControl() {
-      livePaused = updatesPaused();
     }
 
     // Applies whatever is pending (or just re-sorts what's shown) without
@@ -6486,6 +6480,10 @@
             `${root} .quick-pill[data-pill="all"]`,
           ),
         ].find((el) => el.getClientRects().length > 0);
+      // On a phone, the Filters button, never the title box (#6127).
+      const phone = document.getElementById("filters-button");
+      if (!from?.closest("#filter-sheet") && phone?.getClientRects().length)
+        return phone.focus();
       const target = from?.closest("#filter-sheet")
         ? (visibleAll("#filter-sheet") ??
           document.getElementById("filter-sheet-close"))
@@ -7709,7 +7707,6 @@
         "pr-sort-select",
       ) as HTMLSelectElement | null;
       if (sortSelect) sortSelect.value = sharedState.view.sort || "";
-      syncPauseControl();
     }
 
     function renderBoth() {
@@ -7959,7 +7956,7 @@
           isPR ? drawPulls(parts) : drawIssues(parts);
 
         const groupBy = groupByFor(visible);
-        const fields = rowFields(visible, sharedState.shared, groupBy);
+        const fields = rowFields(visible, sharedState.shared, groupBy, view);
         if (isPR) pullFields = fields;
         else issueFields = fields;
 
@@ -8179,9 +8176,7 @@
     );
 
     togglePause = () => {
-      setPaused(sharedState, !updatesPaused());
-      Filters.saveState(sharedState);
-      syncPauseControl();
+      livePaused = !livePaused;
       announcer.say(
         updatesPaused() ? "Live updates paused" : "Live updates resumed",
       );
@@ -8190,7 +8185,6 @@
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
     };
-    syncPauseControl();
     showDraftsButton?.addEventListener("click", () => {
       setDrafts(sharedState, !draftsOn());
       Filters.saveState(sharedState);
@@ -8488,10 +8482,6 @@
       wrap.hidden = !offered;
       if (hadFocus && !offered) {
         focusFilterBar();
-        // A phone draws no pills in the bar, so the Filters button takes it.
-        // It is drawn only there, and leads the result bar, after the sort.
-        const trigger = document.getElementById("filters-button");
-        if (trigger && trigger.getClientRects().length > 0) trigger.focus();
       }
     }
 

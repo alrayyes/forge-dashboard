@@ -652,6 +652,7 @@
     const add = (key: string, text: string, comment?: string) =>
       jobs.push(
         renderMarkdown(text, {
+          underHeading: true,
           repoUrl: repoUrlOf(current.url),
           references: trackedRepo
             ? {

@@ -29,6 +29,32 @@
     "FAIL",
   ].join("\n");
 
+  const steps = (from: number, to: number): string[] =>
+    Array.from({ length: to - from + 1 }, (_, i) => `step ${from + i}`);
+  const LONG_PASS = steps(1, 100).join("\n");
+  const LONG_FAILURE = [
+    ...steps(1, 49),
+    "error: boom",
+    ...steps(51, 99),
+    "error: again",
+  ].join("\n");
+
+  // The first error is in the log's box with the line above it still in view.
+  const expectAtError = async (holder: HTMLElement): Promise<void> => {
+    await waitFor(() => {
+      const log = holder.querySelector(".run-output-text") as HTMLElement;
+      const box = log.getBoundingClientRect();
+      const rows = log.querySelectorAll(".run-line");
+      const above = rows[48].getBoundingClientRect();
+      const error = rows[49].getBoundingClientRect();
+      expect(above.top).toBeGreaterThanOrEqual(box.top);
+      expect(error.bottom).toBeLessThanOrEqual(box.bottom);
+    });
+    await expect(holder.querySelector(".run-first-error")).toHaveTextContent(
+      "First error on line 50. 2 error lines.",
+    );
+  };
+
   const view = async (canvasElement: HTMLElement) => {
     await userEvent.click(
       canvasElement.querySelector("button") as HTMLButtonElement,
@@ -168,9 +194,12 @@
     ).toBeChecked();
     await expect(
       within(canvasElement).getByRole("button", {
-        name: "Expand log: test / go",
+        name: "Open full log: test / go",
       }),
     ).toBeVisible();
+    await expect(
+      within(canvasElement).queryByRole("button", { name: /^Expand log/ }),
+    ).toBeNull();
   }}
 />
 
@@ -466,3 +495,72 @@
 
 <!-- No repository is named, so Show output is disabled; the forge link stays. -->
 <Story name="Show output disabled" args={{ repo: undefined }} />
+
+<!-- A long log opens at its first error, with lines above it in view, and says
+     where that is, in the panel and in the wide dialog alike (#6160). -->
+<Story
+  name="Opens at the first error"
+  args={{ run: { status: "completed", conclusion: "failure" } }}
+  beforeEach={() =>
+    mockFetch([
+      {
+        match: /\/api\/v1\/checks\/log/,
+        body: { text: LONG_FAILURE, truncated: false },
+      },
+    ])}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Open full log: test / go" }),
+    );
+    const wide = await canvas.findByRole("dialog", { name: "Log: test / go" });
+    await expectAtError(wide);
+    await userEvent.click(
+      within(wide).getByRole("button", { name: "Close log dialog" }),
+    );
+    await expectAtError(
+      canvasElement.querySelector(".run-output") as HTMLElement,
+    );
+    await expect(
+      canvas.getByRole("button", { name: "Open full log: test / go" }),
+    ).toHaveFocus();
+  }}
+/>
+
+<!-- With no error line it opens at the end, and a passed check keeps Expand. -->
+<Story
+  name="Opens at the end"
+  args={{ run: { status: "completed", conclusion: "success" } }}
+  beforeEach={() =>
+    mockFetch([
+      {
+        match: /\/api\/v1\/checks\/log/,
+        body: { text: LONG_PASS, truncated: false },
+      },
+    ])}
+  play={async ({ canvasElement }) => {
+    await view(canvasElement);
+    const log = await within(canvasElement).findByRole("region", {
+      name: "Output: test / go",
+    });
+    await waitFor(() =>
+      expect(
+        log.scrollHeight - log.clientHeight - log.scrollTop,
+      ).toBeLessThanOrEqual(1),
+    );
+    await expect(log.scrollTop).toBeGreaterThan(0);
+    await expect(canvasElement.querySelector(".run-first-error")).toBeNull();
+    await expect(
+      within(canvasElement).getByRole("button", {
+        name: "Expand log: test / go",
+      }),
+    ).toBeVisible();
+  }}
+/>
+
+<!-- The excerpt box opens at its first error too. -->
+<Story
+  name="Long excerpt"
+  args={{ excerpt: LONG_FAILURE }}
+  play={async ({ canvasElement }) => expectAtError(canvasElement)}
+/>

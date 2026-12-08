@@ -654,8 +654,15 @@ func classifyForgejoError(method, path string, resp *gitea.Response, err error) 
 		reason = err
 	}
 	wrapped := fmt.Errorf("forgejo: %s %s: %w", method, path, reason)
+	// A success reply the decoder rejected is not the forge refusing, and the
+	// decoder's text is not the forge speaking: this shape keeps ForgeMessage
+	// from showing it to a person.
+	unreadable := resp != nil && resp.StatusCode/100 == 2 && dashboard.Undecodable(err)
+	if unreadable {
+		wrapped = fmt.Errorf("forgejo: unreadable reply to %s %s: %w", method, path, err)
+	}
 
-	clientErr := &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus}
+	clientErr := &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus, UnreadableReply: unreadable}
 	if resp == nil || cutOff {
 		clientErr.Fault = fault
 	}
@@ -917,13 +924,21 @@ func (c *Client) ReadPullRequestState(ctx context.Context, owner, name string, n
 	closed := pr.State == gitea.StateClosed
 	unmergeable := !closed && !pr.HasMerged && !pr.Mergeable
 
-	return dashboard.PullRequestState{
+	st := dashboard.PullRequestState{
 		Merged:              pr.HasMerged,
 		Closed:              closed,
 		Draft:               !closed && pr.Draft,
 		ConflictUnconfirmed: unmergeable && !isEmpty(pr),
 		Blocked:             unmergeable && isEmpty(pr),
-	}, nil
+	}
+	if st.Merged {
+		st.MergedAt = pr.Merged
+		if pr.MergedBy != nil {
+			st.MergedBy = pr.MergedBy.UserName
+		}
+	}
+
+	return st, nil
 }
 
 // ClosePullRequest implements dashboard.PullRequestCloser: closes

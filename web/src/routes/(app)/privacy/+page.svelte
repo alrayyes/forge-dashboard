@@ -68,18 +68,49 @@
     <p>
       Accounts use passkeys (WebAuthn): no password is ever stored or
       transmitted, by this app or to it. A successful sign-in sets one session
-      cookie, marked <span class="mono">HttpOnly</span>,
-      <span class="mono">Secure</span>, and
-      <span class="mono">SameSite=Lax</span> — it's read by this app's own backend
-      only, never sent to a third party.
+      cookie, marked <span class="mono">HttpOnly</span> and
+      <span class="mono">SameSite=Lax</span>, and
+      <span class="mono">Secure</span> when you reach the app over HTTPS. It's read
+      by this app's own backend only, never sent to a third party.
+    </p>
+    <p>
+      For each passkey the server keeps its public key and the name you give it;
+      the private key stays on your device. An API token you create is kept only
+      as a hash, with its name and when it was made, expires and was last used.
+    </p>
+
+    <h2>What your browser keeps</h2>
+    <p>
+      Besides the session cookie, cookies remember your theme and your filter
+      and sort choices; the server keeps a copy of those too. Local storage
+      remembers which auto-merges you've already been told about, and session
+      storage holds the results of your actions and where to return after
+      connecting a forge, until the tab closes.
     </p>
 
     <h2>Forge credentials</h2>
     <p>
       A GitHub or Forgejo token you save in Settings is encrypted at rest and
-      used only to call that forge's own API on your behalf — read-only, per the
-      dashboard's own design. It's never sent anywhere except the forge it
-      belongs to.
+      used only to call that forge's own API on your behalf. When you press a
+      button it can merge, update a branch, rebase or recreate a bot pull
+      request, rerun or cancel a run, turn on auto-merge, close, reopen or
+      comment. It's also used without a press: after a refresh the dashboard
+      creates and edits its webhooks on repositories the token can administer,
+      and auto-merge, auto-update and rebase bots, once you turn them on, carry
+      on until you turn them off. The token is never sent anywhere except the
+      forge it belongs to.
+    </p>
+    <p>
+      If you sign in to a forge with OAuth, the tokens it grants are encrypted
+      at rest. So are the client secret, private key and webhook secret of a
+      GitHub App saved in the board.
+    </p>
+
+    <h2>Request log</h2>
+    <p>
+      The server logs the last 10,000 requests it made to your forges: time,
+      forge, method, address (which can name a repository), result and rate
+      limit.
     </p>
 
     <h2>Webhook credentials</h2>
@@ -105,8 +136,9 @@
       </li>
       <li>
         The server fetches avatars from Gravatar and Libravatar when a forge
-        gives such an address. They receive the avatar hash in the address, and
-        the server's IP address and <span class="mono">User-Agent</span>.
+        gives such an address or redirects to one. They receive the avatar hash
+        in the address, and the server's IP address and
+        <span class="mono">User-Agent</span>.
       </li>
       <li>
         When GitHub can't be reached, the server reads GitHub's public status

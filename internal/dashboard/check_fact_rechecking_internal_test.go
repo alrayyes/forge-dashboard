@@ -115,7 +115,7 @@ func TestAggregator_DeliveredMarksARowOnlyOnceTheRecordTrustsTheForge(t *testing
 	agg.Delivered(change)
 	assert.Empty(t, rechecking(agg.board), "no evidence yet: as before")
 
-	agg.checkFacts.agreed = map[Forge]int{ForgeGitHub: trustedAgreements}
+	agg.comparisons.counts = map[comparisonKey]FactComparisonCount{{ForgeGitHub, FactCheck}: {Agreed: trustedAgreements}}
 	agg.Delivered(change)
 	assert.Equal(t, []int{1}, rechecking(agg.board))
 }

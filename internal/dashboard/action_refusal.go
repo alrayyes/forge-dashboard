@@ -67,11 +67,14 @@ const (
 
 // ActionRefusal is the classified outcome of a refused action. Message is
 // short plain words safe to show a person. ResetsAt is set only for
-// ActionRateLimited, and only when the forge said when.
+// ActionRateLimited, and only when the forge said when. MergedBy and MergedAt
+// are set only for ActionAlreadyMerged, each only when the forge said.
 type ActionRefusal struct {
 	Code     ActionCode
 	Message  string
 	ResetsAt *time.Time
+	MergedBy string
+	MergedAt *time.Time
 }
 
 // PullRequestState is a live re-read of one pull request, just enough to
@@ -80,7 +83,11 @@ type ActionRefusal struct {
 // merged, closed, draft and an overall not-mergeable verdict, which it
 // reports as ConflictUnconfirmed or, for an empty diff, Blocked.
 type PullRequestState struct {
-	Merged        bool
+	Merged bool
+	// MergedBy is the login of whoever merged it, and MergedAt when. Empty and
+	// nil when the forge doesn't say.
+	MergedBy      string
+	MergedAt      *time.Time
 	Closed        bool
 	Draft         bool
 	Conflicting   bool
@@ -302,12 +309,12 @@ func rerunNotFound(action PullRequestAction, actionErr error, forgeText string) 
 // classifyReopenRefusal says a refused Reopen is one the forge won't do. Only
 // an answer from the forge that refuses the request counts (a conflict, or a
 // 4xx such as GitHub's 422 that has no kind of its own). A pull request the
-// forge can't find, an unreachable forge and an error that isn't a forge
-// answer at all fall through to the generic answer, so the dialog keeps its
+// forge can't find, an unreachable forge, a reply that can't be read and an
+// error that isn't a forge answer at all fall through to the generic answer, so the dialog keeps its
 // Retry instead of dropping Reopen.
 func classifyReopenRefusal(actionErr error) (ActionRefusal, bool) {
 	clientErr, ok := errors.AsType[*ClientError](actionErr)
-	if !ok {
+	if !ok || clientErr.UnreadableReply {
 		return ActionRefusal{}, false
 	}
 
@@ -522,7 +529,7 @@ func refusalFromFinishedState(action PullRequestAction, state *PullRequestState)
 	case state == nil:
 		return ActionRefusal{}, false
 	case state.Merged:
-		return ActionRefusal{Code: ActionAlreadyMerged, Message: "This pull request was already merged."}, true
+		return ActionRefusal{Code: ActionAlreadyMerged, Message: "This pull request was already merged.", MergedBy: state.MergedBy, MergedAt: state.MergedAt}, true
 	case state.Closed && action != PullRequestActionReopen:
 		return ActionRefusal{Code: ActionAlreadyClosed, Message: "This pull request was closed without merging."}, true
 	}

@@ -198,7 +198,9 @@
     if (item.description && html[item.number] === undefined) {
       const number = item.number;
       const mine = request;
-      const text = await renderMarkdown(item.description).catch(() => "");
+      const text = await renderMarkdown(item.description, {
+        underHeading: true,
+      }).catch(() => "");
       // The dialog may have closed, or opened on another repo, meanwhile.
       if (mine !== request) return;
       html[number] = text;
@@ -876,6 +878,31 @@
     padding: 10px 14px;
     background: var(--surface-sunken);
     overflow-wrap: anywhere;
+  }
+  /* The sizes the written levels had before they moved down (#6184). */
+  .adv-description :global(.md-h1) {
+    font-size: 2em;
+    margin: 0.67em 0;
+  }
+  .adv-description :global(.md-h2) {
+    font-size: 1.5em;
+    margin: 0.83em 0;
+  }
+  .adv-description :global(.md-h3) {
+    font-size: 1.17em;
+    margin: 1em 0;
+  }
+  .adv-description :global(.md-h4) {
+    font-size: 1em;
+    margin: 1.33em 0;
+  }
+  .adv-description :global(.md-h5) {
+    font-size: 0.83em;
+    margin: 1.67em 0;
+  }
+  .adv-description :global(.md-h6) {
+    font-size: 0.67em;
+    margin: 2.33em 0;
   }
   .adv-description :global(pre) {
     overflow-x: auto;
