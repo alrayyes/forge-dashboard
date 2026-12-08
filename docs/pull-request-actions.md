@@ -10,6 +10,14 @@ own. Only
 live state is the page's: a rate-limited or unreachable forge, a missing token,
 an action already in flight.
 
+An API client can pin a merge to the commit it looked at, by sending the pull
+request's `headSha` as `expectedHeadSha` to `POST /api/v1/pull-requests/merge`.
+If someone pushed since, nothing is merged and the answer is 409 with the code
+`head_moved`. Without the field, whatever is at the head gets merged. The
+dashboard's own auto-merge for Forgejo always pins the commit whose checks it
+read, and tries again later if a push beats it. The page's Merge button doesn't
+send the field yet.
+
 One entry in `allowedActions` can carry `primary: true`, the action the row and
 the phone card draw as the main button. The server picks it, so no client does.
 Merge is primary when it is offered and not blocked, unless CI is failing. An

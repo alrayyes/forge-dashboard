@@ -38,7 +38,7 @@ var knownActionErrorCodes = []string{
 	"auto_merge_not_allowed", "ready_to_merge", "permission", "rate_limited",
 	"forge_error", "forge_unreachable", "status_unknown", "not_rate_limited",
 	"not_open", "not_reopenable", "label_missing", "stacked", "already_requested",
-	"unknown", "dependabot_unavailable", "rerun_unsupported",
+	"unknown", "dependabot_unavailable", "rerun_unsupported", "head_moved",
 }
 
 // actionCodeConstants returns the value of every ActionCode constant declared

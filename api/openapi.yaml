@@ -1953,6 +1953,11 @@ paths:
         `already_merged` / `already_closed`. If the re-read itself fails,
         the original forge error is returned with `code: unknown`.
 
+        `expectedHeadSha` pins the merge to the commit the caller looked at:
+        GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+        is a different commit, nothing is merged and the answer is 409
+        `head_moved`. Without the field the current head is merged.
+
         An empty pull request, whose branch is already on the target, has no
         `merge` in `allowedActions`. A Merge posted for one anyway
         gets 409 `already_up_to_date` from this server, which never asks the
@@ -2020,7 +2025,9 @@ paths:
             refused and the re-read says why. `code` is one of
             `already_merged`, `already_closed`, `not_mergeable`, `conflict`,
             `behind`, `checks_pending`, `checks_failing`,
-            `blocked_by_protection`, `stacked` or `status_unknown`.
+            `blocked_by_protection`, `stacked`, `status_unknown` or
+            `head_moved`. `head_moved` means the request's
+            `expectedHeadSha` is no longer the head.
           content:
             application/json:
               schema:
@@ -2051,7 +2058,9 @@ paths:
       description: |
         Forgejo: this app keeps the intent itself and merges the pull
         request from its background pass once its checks pass (Forgejo's
-        own scheduled merge has no way to read its state back). Nothing is
+        own scheduled merge has no way to read its state back). That merge
+        names the head whose checks it read, so a push in between is not
+        merged unchecked: the pass tries again later. Nothing is
         sent to the forge now. The intent is stored per signed-in user and
         pull request, and the pull request then reports
         `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -5235,6 +5244,7 @@ components:
             - not_reopenable
             - label_missing
             - stacked
+            - head_moved
             - already_requested
             - dependabot_unavailable
             - rerun_unsupported
@@ -6446,6 +6456,14 @@ components:
               type: boolean
               default: false
               description: Delete the source branch once the merge has landed.
+            expectedHeadSha:
+              type: string
+              maxLength: 64
+              description: |
+                The `PullRequest.headSha` the caller looked at, in full. When
+                the head is a different commit, nothing is merged and the
+                answer is 409 `head_moved`. Left out or empty, the current
+                head is merged.
 
     PullRequestMergeResult:
       type: object

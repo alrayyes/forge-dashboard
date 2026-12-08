@@ -314,12 +314,12 @@ func (s *GenericSource) RewriteWebhookSecret(ctx context.Context, owner, name, t
 // MergePullRequest implements PullRequestMerger at the Source level by
 // delegating to the underlying client, the same "Source unwraps to its
 // ForgeClient" shape EnsureWebhook already uses.
-func (s *GenericSource) MergePullRequest(ctx context.Context, owner, name string, number int) error {
+func (s *GenericSource) MergePullRequest(ctx context.Context, owner, name string, number int, expectedHeadSHA string) error {
 	merger, ok := s.client.(PullRequestMerger)
 	if !ok {
 		return fmt.Errorf("dashboard: %s's client can't merge pull requests: %w", s.forge, errUnsupportedByClient)
 	}
-	if err := merger.MergePullRequest(ctx, owner, name, number); err != nil {
+	if err := merger.MergePullRequest(ctx, owner, name, number, expectedHeadSHA); err != nil {
 		return fmt.Errorf("dashboard: merge pull request: %w", err)
 	}
 

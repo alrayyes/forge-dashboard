@@ -97,7 +97,7 @@ func handlePullRequestDependabotAction(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if refuseIfNotAllowed(r.Context(), w, deps, dependabotActions[t.action], t.req.Forge, t.req.FullName, t.req.Number) {
+		if refuseIfNotAllowed(r.Context(), w, deps, dependabotActions[t.action], t.req.Forge, t.req.FullName, t.req.Number, "") {
 			return
 		}
 
