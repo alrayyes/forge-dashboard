@@ -291,6 +291,10 @@ test.describe('confirm step: timeout', () => {
     await expect(confirmMerge(row)).toHaveCount(0);
     await expect(mergeButton(row)).toBeVisible();
     expect(calls).toEqual([]);
+    await page.clock.runFor(100);
+    await expect(page.locator('#feedback-live')).toHaveText(
+      'Merge confirmation cancelled',
+    );
   });
 
   test('keyboard focus inside the group pauses the countdown', async ({
