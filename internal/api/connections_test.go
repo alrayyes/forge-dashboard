@@ -233,10 +233,6 @@ func TestConnections_RequireASession(t *testing.T) {
 		_ = resp.Body.Close()
 		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode, method)
 	}
-
-	resp := doJSON(t, http.MethodGet, srv.URL+"/api/v1/connections/forgejo/callback?code=x&state=y", "", nil)
-	_ = resp.Body.Close()
-	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 }
 
 func TestConnectionsStart_WithoutAnOAuthClient_Is400(t *testing.T) {

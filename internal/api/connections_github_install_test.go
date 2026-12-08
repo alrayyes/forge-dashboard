@@ -41,16 +41,6 @@ func (c *ghConnFixture) installationRows(t *testing.T) []int64 {
 	return ids
 }
 
-func TestGitHubInstalled_RequiresASession(t *testing.T) {
-	t.Parallel()
-
-	srv := newTestServer(t)
-	resp := doJSON(t, http.MethodGet, srv.URL+"/api/v1/connections/github/installed?installation_id=100&setup_action=install", "", nil)
-	_ = resp.Body.Close()
-
-	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
-}
-
 func TestGitHubInstalled_AnIDInTheUsersInstallations_IsStoredWithItsAccountAndRedirects(t *testing.T) {
 	t.Parallel()
 

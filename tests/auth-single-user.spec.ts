@@ -83,6 +83,32 @@ test.describe('passkey login, one owner', () => {
     await expect(page.locator('#footer-version')).toContainText('· dev build');
   });
 
+  // The forge's redirect, the card and the passkey ceremony together; where each
+  // connect leads back to is the Go and sign-in.test.ts's job.
+  test('a connect that outlived its session says so and leads on', async ({
+    page,
+    context,
+    server,
+  }) => {
+    await addOwnerPasskey(page, server);
+    await context.clearCookies();
+
+    await page.goto('/api/v1/connections/forgejo/callback?code=c&state=s');
+    await expect(page.locator('#session-ended')).toContainText(
+      'Your session ended before the connection was saved.',
+    );
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    }
+
+    await page.click('#login-submit');
+    await expect(page).toHaveURL(/\/setup$/, { timeout: 10000 });
+  });
+
   // The server's redirect, the card and the passkey ceremony together; which
   // values of next are followed is sign-in.test.ts's job.
   test('a signed-out link leads back to its page after signing in', async ({
