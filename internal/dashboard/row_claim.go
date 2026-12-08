@@ -1,6 +1,9 @@
 package dashboard
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // ClaimKind is what a row is about to claim: a conflict flag, any other fact
 // the forge reports (behind, checks, merge status, auto-merge), or whether a
@@ -102,6 +105,21 @@ func HostsOf(forges []ForgeHealth, forge Forge) []ForgeHealth {
 	}
 
 	return hosts
+}
+
+// HostsForReadRepo is hosts as they judge a row of a repository that carries no
+// stale mark. After a full refresh that failed for an unknown reason, such a
+// repository has been read since, so that failure no longer says its rows are
+// old (#6364). Spent budgets still count, and any other failure stands.
+func HostsForReadRepo(hosts []ForgeHealth) []ForgeHealth {
+	out := slices.Clone(hosts)
+	for i := range out {
+		if out[i].ErrorKind == ForgeErrorUnknown && !out[i].Starting && !out[i].NeverRead() {
+			out[i].Reachable = true
+		}
+	}
+
+	return out
 }
 
 // carriedOverWords is the web's sentence for a carried-over row with no

@@ -551,6 +551,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	board.refreshInterval = deps.Service.RefreshInterval()
 	board.now = time.Now()
 	board.forges = snap.Forges
+	board.readRepos = readRepos(snap.Repos)
 	board.webhookOutcome = deps.Service.WebhookOutcome
 	board.forgetClosedHides(ctx, deps.SettingsStore, snap)
 	pullRequests, hiddenDrafts, hiddenPullRequests := board.pullRequestViews(snap.PullRequests, view)
@@ -624,7 +625,9 @@ type boardSettings struct {
 	now time.Time
 	// forges is each host's health, which the claim rule reads for a row's
 	// allowed actions (#3994).
-	forges           []dashboard.ForgeHealth
+	forges []dashboard.ForgeHealth
+	// readRepos is the repos not marked as an earlier answer.
+	readRepos        map[string]bool
 	webhookOutcome   func(dashboard.Forge, string) (dashboard.WebhookOutcome, bool)
 	deliveries       map[string]struct{}
 	ignored          map[string]settings.IgnoreScope
@@ -947,7 +950,7 @@ func (idx snapshotIndex) closed(forge, repo string, number int) bool {
 // (#1104). Merge's "behind" reason then says who does.
 func (b boardSettings) allowedActions(pr dashboard.PullRequest) []dashboard.ActionAvailability {
 	actions := dashboard.BlockByForgeKind(
-		dashboard.AllowedActionsOn(pr, b.renovateAuthors, b.now, dashboard.HostsOf(b.forges, pr.Forge)...),
+		dashboard.AllowedActionsOn(pr, b.renovateAuthors, b.now, b.hostsOf(pr)...),
 		b.forges, pr.Forge)
 	_, repoAuto := b.autoUpdateBranch[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)]
 	if dashboard.KindOf(pr, b.renovateAuthors) == dashboard.KindRelease {
@@ -968,6 +971,29 @@ func (b boardSettings) allowedActions(pr dashboard.PullRequest) []dashboard.Acti
 	}
 
 	return explainBehind(left, "Auto-update is bringing it up to date automatically.")
+}
+
+// readRepos is the tracked repos whose rows are not marked as an earlier
+// answer, by WebhookDeliveryKey.
+func readRepos(repos []dashboard.Repo) map[string]bool {
+	out := make(map[string]bool, len(repos))
+	for _, r := range repos {
+		if dashboard.ClaimOfRow(dashboard.ClaimState, r.StaleSince).State == dashboard.ClaimConfirmed {
+			out[settings.WebhookDeliveryKey(string(r.Forge), r.FullName)] = true
+		}
+	}
+
+	return out
+}
+
+// hostsOf is the health pr's actions are judged by.
+func (b boardSettings) hostsOf(pr dashboard.PullRequest) []dashboard.ForgeHealth {
+	hosts := dashboard.HostsOf(b.forges, pr.Forge)
+	if b.readRepos[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)] {
+		return dashboard.HostsForReadRepo(hosts)
+	}
+
+	return hosts
 }
 
 // autoUpdate is pr's automatic-update state: its own choice when it has one,

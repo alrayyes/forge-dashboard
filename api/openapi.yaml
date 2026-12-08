@@ -8034,6 +8034,10 @@ components:
         answer by `staleSince`. A forge that did not answer, or refused
         without reporting a budget, locks everything.
 
+        This is the forge as a whole. After a refresh that failed for an
+        unknown reason it stays `all`, while a pull request in a repository
+        read since (no `staleSince`) is not locked in its `allowedActions`.
+
         It is per entry in `forges`, which is one per host. A pull request
         names only its forge kind, so an action in `allowedActions` is locked
         only when every host of the kind locks it.

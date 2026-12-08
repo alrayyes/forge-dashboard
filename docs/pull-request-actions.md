@@ -540,6 +540,11 @@ the list is held (updates paused, an action running, a dialog open); held rows
 keep their markers until they're redrawn. The pull request's dialog still prints
 the sentence, and a row waiting on something of its own keeps its words.
 
+One exception: after a full refresh that failed for an unknown reason, a pull
+request in a repository read since (no `staleSince`) isn't locked or marked as
+earlier data by the server. The forge stays unreachable, so nothing queued or
+armed runs on it, and any other kind of failure locks the repository too.
+
 Four limits to know:
 
 - The interactive CI pill carries its words and its count in its accessible
