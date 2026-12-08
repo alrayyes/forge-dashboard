@@ -166,6 +166,7 @@
   } from "#lib/first-refresh.svelte.js";
   import {
     computeRateLimitAlerts,
+    createRateLimitReset,
     type DownForge,
     downForges,
     type SharedFailure,
@@ -321,12 +322,7 @@
     type WaitKind,
   } from "#lib/wait-chip.js";
   import type { RevealOutcome } from "#lib/feedback-ui.js";
-  import {
-    isRateLimited,
-    msUntilReset,
-    type RateLimit,
-    rateLimitReasonText,
-  } from "#lib/rate-limit.js";
+  import { type RateLimit, rateLimitReasonText } from "#lib/rate-limit.js";
   import type { LockInfo } from "#lib/lock-info.js";
   import {
     type RowClaim,
@@ -7941,56 +7937,22 @@
     }
 
     // ---- automatic re-enable at the reset time (#732) ----
-    // Locked actions derive from the clock (isRateLimited), so all a timer
-    // has to do is draw the board again at the reset time, drop any lock a
-    // 429 left behind, read the snapshot and say so once. That read confirms:
-    // if the forge still reports an exhausted budget with a later reset,
-    // the actions lock again.
-    let rateLimitResetTimer: number | undefined;
-
-    function scheduleRateLimitReset() {
-      window.clearTimeout(rateLimitResetTimer);
-      rateLimitResetTimer = undefined;
-      let soonest: number | null = null;
-      for (const f of dashboard.forges) {
-        for (const limit of f.rateLimits ?? []) {
-          if (!isRateLimited(limit)) continue;
-          const wait = msUntilReset(limit.resetsAt);
-          if (wait !== null && (soonest === null || wait < soonest))
-            soonest = wait;
-        }
-      }
-      if (soonest === null) return;
-      rateLimitResetTimer = window.setTimeout(onRateLimitReset, soonest);
-    }
-
-    function onRateLimitReset() {
-      for (const state of lockableStateMaps()) {
-        for (const key of Object.keys(state)) {
-          const entry = state[key];
-          if (entry.phase === "locked" && entry.code === "rate_limited")
-            delete state[key];
-        }
-      }
-      rateLimitAlerts = computeRateLimitAlerts(dashboard.forges).filter(
-        (a) => Date.parse(a.resetsAt) > Date.now(),
-      );
-      renderRateLimitBanner();
-      renderPRBoard();
-      // The server blocks a row's actions as it answers (#6348), so only a
-      // new read gives them back. Say so once it has; a failed one is left
-      // to the poll.
-      void feed.read(true).then(
-        () =>
-          feedback.notify({
-            title: "Rate limit",
-            message: "Rate limit reset, actions available again",
-            announce: "Rate limit reset, actions available again",
-          }),
-        () => {},
-      );
-      scheduleRateLimitReset();
-    }
+    const rateLimitReset = createRateLimitReset({
+      forges: () => dashboard.forges,
+      lockStates: () => lockableStateMaps(),
+      redraw: (alerts) => {
+        rateLimitAlerts = alerts;
+        renderRateLimitBanner();
+        renderPRBoard();
+      },
+      read: () => feed.read(true),
+      done: () =>
+        feedback.notify({
+          title: "Rate limit",
+          message: "Rate limit reset, actions available again",
+          announce: "Rate limit reset, actions available again",
+        }),
+    });
 
     const tickTimer = setInterval(() => {
       feedbackUI.tick();
@@ -8454,7 +8416,7 @@
         syncUpdating();
         rateLimitAlerts = computeRateLimitAlerts(dashboard.forges);
         renderRateLimitBanner();
-        scheduleRateLimitReset();
+        rateLimitReset.schedule();
 
         // A locked merge/update-branch reason only reflects what the
         // forge said at the moment of the last attempt — re-derived here
@@ -8603,7 +8565,7 @@
       feed.stop();
       window.clearTimeout(lateTimer);
       clearInterval(tickTimer);
-      window.clearTimeout(rateLimitResetTimer);
+      rateLimitReset.stop();
       rowObserver?.disconnect();
       rowWatcher.stop();
       // The next page reads none of these jobs.

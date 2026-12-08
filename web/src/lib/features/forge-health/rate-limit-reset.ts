@@ -1,0 +1,65 @@
+// Gives the actions back at a rate limit's reset (#732). Locked actions derive
+// from the clock (isRateLimited), so all a timer has to do is draw the board
+// again at the reset time, drop any lock a 429 left behind, read the snapshot
+// and say so once. That read confirms: if the forge still reports an exhausted
+// budget with a later reset, the actions lock again.
+import type { ActionState } from '../../data/wire.js';
+import { isRateLimited, msUntilReset } from '../../rate-limit.js';
+import {
+  computeRateLimitAlerts,
+  type RateLimitAlert,
+} from './rate-limit-banner.js';
+
+type Forges = Parameters<typeof computeRateLimitAlerts>[0];
+
+export function createRateLimitReset(deps: {
+  forges: () => Forges;
+  lockStates: () => Record<string, ActionState>[];
+  redraw: (alerts: RateLimitAlert[]) => void;
+  read: () => Promise<unknown>;
+  done: () => void;
+}) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function stop() {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+
+  function schedule() {
+    stop();
+    let soonest: number | null = null;
+    for (const f of deps.forges() ?? []) {
+      for (const limit of f.rateLimits ?? []) {
+        if (!isRateLimited(limit)) continue;
+        const wait = msUntilReset(limit.resetsAt);
+        if (wait !== null && (soonest === null || wait < soonest))
+          soonest = wait;
+      }
+    }
+    if (soonest === null) return;
+    timer = setTimeout(onReset, soonest);
+  }
+
+  function onReset() {
+    for (const state of deps.lockStates()) {
+      for (const key of Object.keys(state)) {
+        const entry = state[key];
+        if (entry.phase === 'locked' && entry.code === 'rate_limited')
+          delete state[key];
+      }
+    }
+    deps.redraw(
+      computeRateLimitAlerts(deps.forges()).filter(
+        (a) => Date.parse(a.resetsAt) > Date.now(),
+      ),
+    );
+    // The server blocks a row's actions as it answers (#6348), so only a new
+    // read gives them back. Say so once it has; a failed one is left to the
+    // poll.
+    void deps.read().then(deps.done, () => {});
+    schedule();
+  }
+
+  return { schedule, stop };
+}
