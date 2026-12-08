@@ -85,6 +85,7 @@
   import {
     ActiveFilters,
     activeFilterChips,
+    createFilterSheet,
     AutoMergeSegment,
     chipsSignature,
     DateFilters,
@@ -7111,35 +7112,8 @@
       renderFilterChrome();
     }
 
-    // ---- phones: the Filters sheet, active-filter chips (#828) ----
-    // Below 760px, or in a short window held sideways (#3406), the bar is a search row, one scrolling row of quick
-    // filters and chips for what's active. Everything else lives in a
-    // bottom sheet (a <dialog>): the controls move into it while it's open
-    // and back when it closes, so their ids and handlers are the ones they
-    // always had. Filters apply as you change them, and the sheet's "Show
-    // N results" says what you'd see, so a refresh can't disturb an edit.
-    const phoneQuery = window.matchMedia(
-      "(width <= 760px), (max-height: 440px) and (orientation: landscape)",
-    );
-    const filtersButton = document.getElementById(
-      "filters-button",
-    ) as HTMLButtonElement | null;
-    const filterSheet = document.getElementById(
-      "filter-sheet",
-    ) as HTMLDialogElement | null;
-    const filterControls = document.getElementById("filter-controls");
-    const filterSheetBody = document.getElementById("filter-sheet-body");
-    const filterSheetShow = document.getElementById(
-      "filter-sheet-show",
-    ) as HTMLButtonElement | null;
-    const filterSheetClear = document.getElementById(
-      "filter-sheet-clear",
-    ) as HTMLButtonElement | null;
-    const filterSheetCount = document.getElementById("filter-sheet-count");
-    let filterControlsHome: {
-      parent: HTMLElement;
-      before: Node | null;
-    } | null = null;
+    // ---- active-filter chips, and the phone's Filters sheet (#828) ----
+    const filterSheet = createFilterSheet();
 
     function filterChips(): FilterChip[] {
       return activeFilterChips({
@@ -7181,27 +7155,11 @@
     function renderFilterChrome() {
       renderHeldNote();
       const chips = filterChips();
-      if (filtersButton)
-        filtersButton.textContent =
-          chips.length > 0 ? `Filters (${chips.length})` : "Filters";
-      if (filterSheetShow)
-        filterSheetShow.textContent =
-          visibleResultCount === 1
-            ? "Show 1 result"
-            : `Show ${visibleResultCount} results`;
-      if (filterSheetClear) filterSheetClear.disabled = filtersAreDefault();
-      // The button's name changes with the count, but a button isn't
-      // announced for that; the live region says it (#4076).
-      // Written only when it differs: a rewrite of the same text can make
-      // some screen readers say it again.
-      if (filterSheetCount) {
-        const countText =
-          visibleResultCount === 1
-            ? "1 result"
-            : `${visibleResultCount} results`;
-        if (filterSheetCount.textContent !== countText)
-          filterSheetCount.textContent = countText;
-      }
+      filterSheet.render({
+        filters: chips.length,
+        results: visibleResultCount,
+        unfiltered: filtersAreDefault(),
+      });
 
       // Only redrawn when what's shown would change, so a chip the reader
       // is about to tap isn't replaced under their finger by a refresh.
@@ -7211,47 +7169,6 @@
       shownChips = chips;
       drawNow();
     }
-
-    function openFilterSheet() {
-      if (!phoneQuery.matches || !filterSheet || !filterControls) return;
-      filterControlsHome = {
-        parent: filterControls.parentElement as HTMLElement,
-        before: filterControls.nextSibling,
-      };
-      filterSheetBody?.appendChild(filterControls);
-      filterSheet.showModal();
-      filtersButton?.setAttribute("aria-expanded", "true");
-    }
-
-    // Closing, however it happens (Escape, the buttons, a tap on the
-    // backdrop): the controls go home and focus returns to the button.
-    filterSheet?.addEventListener("close", () => {
-      if (filterControls && filterControlsHome)
-        filterControlsHome.parent.insertBefore(
-          filterControls,
-          filterControlsHome.before,
-        );
-      filterControlsHome = null;
-      filtersButton?.setAttribute("aria-expanded", "false");
-      filtersButton?.focus();
-    });
-    filtersButton?.addEventListener("click", openFilterSheet);
-    filterSheetShow?.addEventListener("click", () => filterSheet?.close());
-    document
-      .getElementById("filter-sheet-close")
-      ?.addEventListener("click", () => filterSheet?.close());
-    filterSheetClear?.addEventListener("click", () =>
-      document.getElementById("clear-filters-button")?.click(),
-    );
-    filterSheet?.addEventListener("click", (e) => {
-      // A tap on the backdrop (the dialog element itself, outside its box).
-      if (e.target === filterSheet) filterSheet.close();
-    });
-    // Rotating or resizing past the breakpoint with the sheet open puts
-    // the controls back in the bar.
-    phoneQuery.addEventListener("change", () => {
-      if (!phoneQuery.matches && filterSheet?.open) filterSheet.close();
-    });
 
     // Show row (#723): make the row reachable. A row hidden by filters has
     // exactly those filters cleared, and a row on another page gets that

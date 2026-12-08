@@ -1,5 +1,5 @@
-// The one entry to the filters feature. It exports the phone's chips for what
-// is filtered, the note for saved picks the
+// The one entry to the filters feature. It exports the phone's Filters sheet
+// and its chips for what is filtered, the note for saved picks the
 // page doesn't offer, the Auto-merge choice, the Issues page's title rule, the
 // title search, the sort and grouping selects, the Created and Updated filters
 // and `drawListControls`, which shows or hides them, the quick filter pills
@@ -25,6 +25,7 @@ export {
   selectText,
 } from './bar-dom.js';
 export { default as DateFilters } from './DateFilters.svelte';
+export { createFilterSheet } from './filter-sheet.js';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
 export { drawListControls } from './list-controls.js';
