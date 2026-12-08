@@ -92,7 +92,7 @@ func TestDashboardStream_PushesASnapshotWhenAWebhookTriggersARefresh(t *testing.
 	stream := bufio.NewReader(streamResp.Body)
 	awaitFetch := func(n int) {
 		for {
-			var snap dashboard.Snapshot
+			var snap servedBoard
 			require.NoError(t, json.Unmarshal([]byte(awaitSnapshot(t, stream)), &snap))
 			if len(snap.Forges) == 1 && snap.Forges[0].RepoCount >= n {
 				assert.Equal(t, dashboard.ForgeGitHub, snap.Forges[0].Forge)

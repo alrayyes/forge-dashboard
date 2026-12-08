@@ -404,7 +404,7 @@ including the Bots page's `behind` count: a mocked pull request sets
 `behindBase` (and `empty` when nothing is left to merge) to raise it. The
 Branches badge isn't in it: the page counts the `mainBranchPage` rows, so a
 mocked dashboard carries those.
-`go test ./internal/api` fails when `buildNavCounts` or a field name changes
+`go test ./internal/api` fails when `buildCountsByKind` or a field name changes
 until `UPDATE_FIXTURES=1 go test ./internal/api -run TestNavCountsFixture`
 regenerates it.
 

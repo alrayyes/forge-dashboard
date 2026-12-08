@@ -336,11 +336,19 @@ export function createWebMCPTools(deps: WebMCPToolDeps): WebMCPToolDef[] {
         'Fetch the aggregated open pull requests, issues, and CI/forge health this dashboard already tracks across GitHub and Forgejo -- the same read-only data currently rendered on this page. Read-only: this never writes to either forge.',
       execute: async () => {
         const body = await deps.getDashboard();
-        const page = (
-          body as Retyped<'Dashboard', { mainBranchPage?: MainBranches }> | null
-        )?.mainBranchPage;
-        if (page && Array.isArray(page.branches)) {
-          return { ...(body as object), mainBranchPage: withoutRunFacts(page) };
+        const board = body as Retyped<
+          'Dashboard',
+          { mainBranchPage?: MainBranches; mainBranches?: MainBranches }
+        > | null;
+        const stripped: Record<string, MainBranches> = {};
+        for (const key of ['mainBranchPage', 'mainBranches'] as const) {
+          const rows = board?.[key];
+          if (rows && Array.isArray(rows.branches)) {
+            stripped[key] = withoutRunFacts(rows);
+          }
+        }
+        if (Object.keys(stripped).length > 0) {
+          return { ...(body as object), ...stripped };
         }
 
         return body;

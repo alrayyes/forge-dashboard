@@ -17,6 +17,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// servedBoard is what these tests read of GET /api/v1/dashboard. It is not
+// dashboard.Snapshot, whose mainBranches is a bare list.
+type servedBoard struct {
+	GeneratedAt  time.Time               `json:"generatedAt"`
+	Forges       []dashboard.ForgeHealth `json:"forges"`
+	PullRequests []dashboard.PullRequest `json:"pullRequests"`
+	Issues       []dashboard.Issue       `json:"issues"`
+}
+
 func readJSON(resp *http.Response, v any) error {
 	defer func() { _ = resp.Body.Close() }()
 
@@ -129,7 +138,7 @@ func TestSettingsPut_TriggersTheDashboardToReflectTheNewSources(t *testing.T) {
 			return false
 		}
 		defer func() { _ = resp.Body.Close() }()
-		var snap dashboard.Snapshot
+		var snap servedBoard
 		if err := readJSON(resp, &snap); err != nil {
 			return false
 		}
@@ -165,14 +174,14 @@ func TestDashboard_AfterAProcessRestart_LazilyRewarmsFromSavedSettings(t *testin
 	require.Equal(t, http.StatusOK, putResp.StatusCode)
 
 	client := testClient(t)
-	dashboardReq := func() (dashboard.Snapshot, int) {
+	dashboardReq := func() (servedBoard, int) {
 		req, err := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/dashboard", nil)
 		require.NoError(t, err)
 		req.AddCookie(sessionCookie)
 		resp, err := client.Do(req)
 		require.NoError(t, err)
 		defer func() { _ = resp.Body.Close() }()
-		var snap dashboard.Snapshot
+		var snap servedBoard
 		require.NoError(t, readJSON(resp, &snap))
 
 		return snap, resp.StatusCode

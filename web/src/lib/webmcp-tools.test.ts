@@ -247,6 +247,24 @@ describe('WebMCP read tools', () => {
     });
   });
 
+  test('get_dashboard leaves the run facts off both main branch names', async () => {
+    const rows = () => ({
+      branches: [{ fullName: 'o/a', runs: [{ runId: 7, checks: [] }] }],
+    });
+    const tools = createWebMCPTools({
+      getDashboard: async () => ({
+        mainBranchPage: rows(),
+        mainBranches: rows(),
+      }),
+    });
+    const tool = tools.find((t) => t.name === 'get_dashboard');
+
+    expect(await tool?.execute({})).toEqual({
+      mainBranchPage: { branches: [{ fullName: 'o/a' }] },
+      mainBranches: { branches: [{ fullName: 'o/a' }] },
+    });
+  });
+
   test('get_main_branches says a row does not repeat the jobs as runs', () => {
     const { tool } = setup();
     expect(tool('get_main_branches').description).toContain(

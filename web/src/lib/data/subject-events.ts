@@ -22,6 +22,7 @@ export type StreamSnapshot = {
   pullRequests?: Subject[];
   issues?: Subject[];
   mainBranchPage?: { branches?: Subject[] };
+  mainBranches?: { branches?: Subject[] };
   [fact: string]: unknown;
 };
 
@@ -49,10 +50,12 @@ const BOARD_KEYS = [
   'hideDependencyDashboard',
   'ignoredTitlesSet',
   'navCounts',
+  'countsByKind',
   'repos',
   'webhookOriginProblem',
   'hiddenDrafts',
   'hiddenDraftsByPage',
+  'hiddenDraftsByKind',
   'hiddenPullRequests',
   'autoMerged',
   'queuedActions',
@@ -123,16 +126,23 @@ export function applySubjectEvent(
     return issues === snapshot.issues ? snapshot : { ...snapshot, issues };
   }
   if (event.kind === 'mainBranch') {
-    const page = snapshot.mainBranchPage;
-    // A main branch is named by its branch, never by a number.
-    const branches = change(
-      page?.branches,
-      { ...event, number: undefined },
-      event.mainBranch as Subject | undefined,
-    );
-    return branches === page?.branches
-      ? snapshot
-      : { ...snapshot, mainBranchPage: { ...page, branches } };
+    let next = snapshot;
+    // The rows arrive under both names while the page reads the older one.
+    for (const key of ['mainBranchPage', 'mainBranches'] as const) {
+      const rows = snapshot[key];
+      // A server that sends no mainBranches gets none made up.
+      if (key === 'mainBranches' && !rows) continue;
+      // A main branch is named by its branch, never by a number.
+      const branches = change(
+        rows?.branches,
+        { ...event, number: undefined },
+        event.mainBranch as Subject | undefined,
+      );
+      if (branches !== rows?.branches) {
+        next = { ...next, [key]: { ...rows, branches } };
+      }
+    }
+    return next;
   }
   return snapshot;
 }

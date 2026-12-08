@@ -681,8 +681,9 @@ and the cost are in
   is — a personal API token (Settings → API tokens),
   `Authorization: Bearer <token>` — not a separate credential system. Its
   tools so far are `get_dashboard`, which mirrors `GET /api/v1/dashboard`
-  exactly (it takes no arguments, and the old `owner` argument is
-  refused), and `get_main_branches`, which mirrors
+  (it takes no arguments, and the old `owner` argument is refused;
+  it leaves out the main branch runs and the older `mainBranchPage` name),
+  and `get_main_branches`, which mirrors
   `GET /api/v1/main-branches` (default-branch CI status and open dependency
   advisories, no forge budget), and
   `get_pull_request_details`, which mirrors `GET /api/v1/pull-requests/details`

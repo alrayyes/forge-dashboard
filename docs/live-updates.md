@@ -657,6 +657,12 @@ what each page shows when it opens. Pull requests leave out ignored repos,
 drafts and hidden ones (even while Show drafts or Show hidden is on). They
 are always present, zero when nothing is there.
 
+The same numbers are also sent as `countsByKind`, grouped by the pull request's
+`kind` (`regular`, `dependency`, `release`) plus `issues`, and the hidden draft
+counts as `hiddenDraftsByKind`. These name the data, so a client decides which
+page shows which kind. The web app still reads `navCounts` and
+`hiddenDraftsByPage`.
+
 The Branches badge isn't in `navCounts`. The page counts the default branches
 in `mainBranchPage`, the same rows the Main branches page lists, so the badge
 and the page's filter pills come from one count. A snapshot that carries no
