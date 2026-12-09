@@ -2192,7 +2192,8 @@ select.col-filter {
      card in both themes; the status word carries the meaning, not the dot. */
   background: var(--warning);
 }
-.live-updated {
+.live-updated,
+.live-kept {
   color: var(--ink-3);
 }
 .live-control button {

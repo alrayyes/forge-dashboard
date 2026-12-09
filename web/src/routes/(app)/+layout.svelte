@@ -26,6 +26,7 @@
   } from "#lib/nav-counts.svelte.js";
   import { navLinkShown } from "#lib/nav-link-shown.js";
   import type { ServerCounts } from "#lib/nav-counts.svelte.js";
+  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import type { CountedPullRequest } from "#lib/nav-counts-live.js";
   import type { MainBranches } from "#lib/main-branches.js";
   import { headerLabel, tabLabel } from "#lib/nav-labels.js";
@@ -363,6 +364,7 @@
           sessionOkAt = Date.now();
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
+          keptSnapshot.resume();
           // A board with nothing linked has nothing to show: the first-login
           // page is where it gets set up (#4026). Public pages stay put.
           if (!isPublicRoute() && !setupChecked) {

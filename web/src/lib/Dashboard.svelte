@@ -143,6 +143,7 @@
     ifMerging,
   } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
+  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
 
   import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
@@ -362,7 +363,6 @@
   import {
     type QueuedActionItem,
     type PullRequestItem,
-    type ServerAutoMerged,
     type ServerBotRequest,
     type IssueItem,
     type IssueDialogItem,
@@ -400,6 +400,7 @@
     createRerunCells,
     createActionFeedback,
     createAutoUpdate,
+    createAutoMergedAnnouncer,
     queuedCancels,
     actionRef,
     detailsContext,
@@ -411,7 +412,6 @@
     queuedBotLabel,
     type SyncedRequest,
     botRequestOf,
-    AUTO_MERGED_SEEN_KEY,
     retryRefresh,
     waiting,
   } from "#lib/features/actions/index.js";
@@ -7296,41 +7296,9 @@
     });
 
     // ---- main fetch/render loop ----
-    const autoMergedSeen = new Set<string>(
-      (() => {
-        try {
-          return JSON.parse(
-            localStorage.getItem(AUTO_MERGED_SEEN_KEY) ?? "[]",
-          ) as string[];
-        } catch {
-          return [];
-        }
-      })(),
+    const announceAutoMerged = createAutoMergedAnnouncer((message) =>
+      feedback.notify({ title: "Auto-merge", message, announce: message }),
     );
-
-    function announceAutoMerged(merged: ServerAutoMerged[]) {
-      let changed = false;
-      for (const m of merged) {
-        const id = `${m.forge}/${m.fullName}#${m.number}@${m.mergedAt}`;
-        if (autoMergedSeen.has(id)) continue;
-        autoMergedSeen.add(id);
-        changed = true;
-        feedback.notify({
-          title: "Auto-merge",
-          message: m.message,
-          announce: m.message,
-        });
-      }
-      if (!changed) return;
-      try {
-        localStorage.setItem(
-          AUTO_MERGED_SEEN_KEY,
-          JSON.stringify([...autoMergedSeen].slice(-100)),
-        );
-      } catch {
-        // Storage is a convenience: without it a reload may repeat a toast.
-      }
-    }
 
     // The open pipeline panel gets its checks from the stream; this keeps its
     // pull request and the controls that read the row current.
@@ -7447,7 +7415,14 @@
         followOpenPipeline();
         evictRerunState();
       },
-      draw({ data, pulls, userAsked, botChanged, reachabilityChanged }) {
+      draw({
+        data,
+        pulls,
+        userAsked,
+        botChanged,
+        reachabilityChanged,
+        issueSettingsChanged,
+      }) {
         const issues = dashboard.issues;
         updateSharedFilterOptions();
         if (!sharedControlsRestored) {
@@ -7472,6 +7447,8 @@
         followReadOnlyPull();
         if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
           openAddressedIssue(issues);
+        // The kept rows were filtered under the settings of the last page.
+        if (issueSettingsChanged) renderBoth();
       },
     };
 
@@ -7482,9 +7459,14 @@
       startedSeq?: number,
     ) {
       if (destroyed) return;
-      dashboard.apply(data, snapshotPage, userAsked, startedSeq);
+      if (dashboard.apply(data, snapshotPage, userAsked, startedSeq))
+        keptSnapshot.fresh(data);
     }
 
+    // The last page's rows, before the first answer.
+    keptSnapshot.show((data: DashboardSnapshot) =>
+      dashboard.apply(data, snapshotPage),
+    );
     feed.start();
 
     // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
@@ -7550,6 +7532,7 @@
     freshness={connection.freshness}
     paused={livePaused}
     updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
+    kept={keptSnapshot.from !== null}
     onpause={() => togglePause()}
   />
 {/snippet}

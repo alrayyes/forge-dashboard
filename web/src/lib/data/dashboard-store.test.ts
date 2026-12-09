@@ -165,6 +165,26 @@ describe('the one handler', () => {
     expect(h.store.generatedAt).toBe(T2);
   });
 
+  test('says whether the snapshot was taken or left as older', () => {
+    const h = harness();
+    expect(h.apply({ generatedAt: T2 })).toBe(true);
+    expect(h.apply({ generatedAt: T1 })).toBe(false);
+  });
+
+  test('says when the issue settings changed under rows already drawn', () => {
+    const h = harness();
+    h.apply({});
+    h.apply({ hideDependencyDashboard: true });
+    h.apply({ hideDependencyDashboard: true });
+    h.apply({ ignoredTitlesSet: true, hideDependencyDashboard: true });
+    expect([0, 1, 2, 3].map((i) => h.view(i).issueSettingsChanged)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+  });
+
   test('a snapshot of the same time is applied', () => {
     const h = harness();
     h.apply({ pullRequests: [{ number: 1 }] });

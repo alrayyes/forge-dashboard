@@ -5,6 +5,7 @@
   import table from "../../../tests/generated/forge-capabilities.json";
   import { mockFetch } from "../../.storybook/mock-fetch";
   import Dashboard from "./Dashboard.svelte";
+  import { KEPT_SNAPSHOT_KEY } from "./kept-snapshot";
   import type { Schema } from "./data/api.js";
 
   // The whole Pull requests and Bots views over a fixed snapshot: the page's
@@ -236,9 +237,12 @@
     repos: [],
   });
 
-  // No server and no stream: the page keeps the snapshot it first read.
+  // No server and no stream: the page keeps the snapshot it first read. The
+  // stories share one tab, so the rows the last story kept are not the next
+  // story's to draw before its own answer.
   function serve(pulls: (typeof PULLS)[keyof typeof PULLS][]) {
     return () => {
+      sessionStorage.removeItem(KEPT_SNAPSHOT_KEY);
       const source = window.EventSource;
       window.EventSource = undefined as unknown as typeof EventSource;
       const restore = mockFetch([
@@ -248,6 +252,7 @@
       ]);
       return () => {
         restore();
+        sessionStorage.removeItem(KEPT_SNAPSHOT_KEY);
         window.EventSource = source;
       };
     };

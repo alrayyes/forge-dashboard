@@ -1,3 +1,4 @@
+import { keptSnapshot } from '../kept-snapshot.svelte';
 import { clearNavCountsHint } from '../nav-counts-hint';
 
 // Going to the sign-in page and coming back from it. Where to return travels as
@@ -73,6 +74,7 @@ let signingOut = false;
 
 /** What a 401 does. */
 export function goToSignIn(): void {
+  keptSnapshot.forget();
   window.location.href = signingOut ? SIGN_IN : signInPath(window.location);
 }
 
@@ -80,6 +82,7 @@ export function signOut(): void {
   signingOut = true;
   // The next visitor of this tab has no counts to be shown.
   clearNavCountsHint();
+  keptSnapshot.forget();
   fetch('/api/v1/auth/logout', { method: 'POST' }).finally(() => {
     window.location.href = SIGN_IN;
   });
