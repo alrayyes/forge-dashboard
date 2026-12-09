@@ -537,7 +537,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 // The Releases page draws the same rows, with the version under the title. The
 // shape that gave it away: one release running with a waiting chip beside
-// the Auto-merge toggle off, the next with more counts and the toggle on, so
+// the Auto-merge switch off, the next with more counts and the toggle on, so
 // each row sized its own status area and the author and dates sat at different
 // x on each.
 for (const theme of ['light', 'dark'] as const) {
@@ -550,11 +550,11 @@ for (const theme of ['light', 'dark'] as const) {
       const buttons = [...list.querySelectorAll('.row-action')].map(
         (b) => b.textContent,
       );
-      // One name for both states, told apart by aria-pressed (#5886).
+      // One name for both states, told apart by aria-checked (#6458).
       expect(buttons.filter((t) => t?.includes('Auto-merge'))).toHaveLength(2);
       expect(
-        [...list.querySelectorAll('[aria-pressed]')].map((b) =>
-          b.getAttribute('aria-pressed'),
+        [...list.querySelectorAll('[role="switch"]')].map((b) =>
+          b.getAttribute('aria-checked'),
         ),
       ).toEqual(['false', 'true']);
 

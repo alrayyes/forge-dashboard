@@ -1,4 +1,4 @@
-// The buttons beside an armed row's pressed Auto-merge toggle that cure a
+// The buttons beside an armed row's Auto-merge switch that cure a
 // branch behind its base: Update branch (#6370), or a bot's own rebase
 // (#6380). All outlined. Pure: the board hands in how to build each offer.
 

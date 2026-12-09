@@ -113,7 +113,7 @@ test.describe('phone rows keep the pill close to the meta line (#3264)', () => {
 
   // WCAG 2.4.3 and 1.3.2: the slot sits below the pill on screen, so it
   // comes after the pill in the document too. Focus must only ever move down.
-  test('Tab walks an armed row top to bottom: title, pill, chip, Auto-merge toggle', async ({
+  test('Tab walks an armed row top to bottom: title, pill, chip, Auto-merge switch', async ({
     page,
   }) => {
     await mockDashboard(page, [ARMED_PR]);

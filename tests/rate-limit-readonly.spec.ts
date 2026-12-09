@@ -106,6 +106,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
 
     const row = page.locator('#pr-rows .row').first();
     await expect(row.getByText('A pull request')).toBeVisible();
+    await expect(row.getByRole('switch')).toHaveCount(0);
     for (const name of MUTATING) {
       await expect(row.getByRole('button', { name, exact: true })).toHaveCount(
         0,
@@ -574,7 +575,7 @@ for (const [name, graphql, count] of [
     const row = page.locator('#pr-rows .row').first();
     const cancel = { name: /auto-merge/i };
     await expect(row).toBeVisible();
-    await expect(row.getByRole('button', cancel)).toHaveCount(count);
+    await expect(row.getByRole('switch', cancel)).toHaveCount(count);
     // With no toggle to say it, the chip does, once.
     if (count === 0)
       await expect(

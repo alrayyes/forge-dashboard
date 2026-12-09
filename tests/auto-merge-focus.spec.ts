@@ -90,7 +90,7 @@ const scenarios: Scenario[] = [
     endpoint: '/api/v1/pull-requests/auto-merge/cancel',
     // The row's toggle is named Auto-merge, on or off (#5886); its text starts
     // with the check while it is on.
-    label: /^✓?Auto-merge$/,
+    label: /^Auto-merge$/,
     pending: /^Cancelling…$/,
     inDialog: false,
   },
@@ -423,10 +423,10 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
   await page.goto('/pull-requests.html');
   const row = page.locator('#pr-rows .row').first();
   await expect(row).toBeVisible();
-  const cancel = row.getByRole('button', {
+  const cancel = row.getByRole('switch', {
     name: 'Auto-merge',
     exact: true,
-    pressed: true,
+    checked: true,
   });
 
   // An earlier close on the row finished and left a done entry behind.
@@ -542,7 +542,7 @@ for (const d of directions) {
     await expect(footer.getByText(d.press, { exact: true })).toHaveCount(0);
     if (d.name === 'cancel')
       await expect(dialog.locator('.details-auto-merge')).toHaveCount(0);
-    const toggle = row.locator('.row-action-enable[aria-pressed="true"]');
+    const toggle = row.locator('.row-action-enable[aria-checked="true"]');
     await expect(toggle).toHaveCount(d.pressed);
 
     const done = page.waitForResponse('**/api/v1/dashboard/refresh*');
@@ -590,6 +590,6 @@ test('a refused cancel leaves the dialog and the row on', async ({ page }) => {
   await expect(cancel).toBeVisible();
   await expect(dialog.locator('.details-auto-merge')).toHaveCount(1);
   await expect(
-    row.locator('.row-action-enable[aria-pressed="true"]'),
+    row.locator('.row-action-enable[aria-checked="true"]'),
   ).toHaveCount(1);
 });

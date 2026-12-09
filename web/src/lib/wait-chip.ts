@@ -431,7 +431,7 @@ export function armedRowChip(chip: Chip): Chip {
 }
 
 // Whether the row still draws an armed auto-merge's chip (#5886). The pressed
-// Auto-merge toggle already says "on", and the CI pill says what it waits
+// Auto-merge switch already says "on", and the CI pill says what it waits
 // for, so a plain wait draws nothing: its words are the toggle's tooltip and
 // the pop-up. What the toggle cannot show stays: a stopped auto-merge needs a
 // person, and a merge under way is no wait.
