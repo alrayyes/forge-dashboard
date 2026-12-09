@@ -46,17 +46,14 @@ func TestDashboard_PullRequestCarriesItsAutoUpdateState_FromTheRepo(t *testing.T
 	assert.Nil(t, got[1]["unavailable"])
 }
 
-func TestDashboard_PullRequestAutoUpdate_ReleasePleaseSaysWhyItIsUnavailable(t *testing.T) {
+func TestDashboard_PullRequestAutoUpdate_ReleasePullRequestHasItsOwnSwitch(t *testing.T) {
 	t.Parallel()
 	srvURL, cookie := updateBranchServer(t, true)
 
 	got := autoUpdateStates(t, srvURL, cookie)
 
-	assert.Equal(t, false, got[3]["enabled"])
-	unavailable, ok := got[3]["unavailable"].(map[string]any)
-	require.True(t, ok)
-	assert.Equal(t, "release_please", unavailable["code"])
-	assert.NotEmpty(t, unavailable["reason"])
+	assert.Equal(t, false, got[3]["enabled"], "the repo being on doesn't turn it on")
+	assert.Nil(t, got[3]["unavailable"], "#5433")
 }
 
 func TestPullRequestAutoUpdate_OptingOutOfAnEnabledRepo_ShowsItAndOffersUpdateBranchAgain(t *testing.T) {
@@ -87,6 +84,20 @@ func TestPullRequestAutoUpdate_OptingInOnARepoThatIsOff_LeavesUpdateBranchOutFor
 	assert.Equal(t, "pullRequest", got[1]["source"])
 	assert.Nil(t, updateBranchEntries(t, srvURL, cookie)[1], "the app is about to update it")
 	assert.NotNil(t, updateBranchEntries(t, srvURL, cookie)[2], "the repo is still off for the others")
+}
+
+func TestPullRequestAutoUpdate_ReleasePullRequestOptingIn_KeepsTheChoiceWhileTheRepoIsOn(t *testing.T) {
+	t.Parallel()
+	srvURL, cookie := updateBranchServer(t, true)
+
+	resp := setAutoUpdate(t, srvURL, cookie, 3, true)
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	got := autoUpdateStates(t, srvURL, cookie)
+	assert.Equal(t, true, got[3]["enabled"])
+	assert.Equal(t, "pullRequest", got[3]["source"])
+	assert.Nil(t, updateBranchEntries(t, srvURL, cookie)[3], "the app is about to update it")
 }
 
 func TestPullRequestAutoUpdate_MatchingTheRepoAgain_DropsTheChoice(t *testing.T) {

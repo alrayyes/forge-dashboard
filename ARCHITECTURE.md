@@ -193,16 +193,15 @@ One Go binary serves all of it. `web/` builds to static files that
   `unknown`, an open list), whether check
   results arrive by webhook, which logs the forge serves, where
   advisories come from and what that source is called
-  (`advisorySourceLabel`), its status page, its rate-limit model, how it
-  spells an issue reference, its label and short label (`shortLabel`, empty
-  when unknown), which badge tone it takes
+  (`advisorySourceLabel`), its status page, its label and short label
+  (`shortLabel`, empty when unknown), which badge tone it takes
   (`badgeTone`: a fixed set, `none` when it has no tone, `unknown` when the
   server has no answer), its brand mark (`brandMark`: a logo slug, null when
-  it has none), and (server-side only, not in the
-  API) whether its check results arrive by webhook, whether a `@dependabot`
-  comment does anything, how its bot logins are spelled and which bot profile
-  pages exist, so
-  `dashboard.ProfileURL` has no forge branch. Each forge's health in the
+  it has none), and (server-side only, not in the API) whether its check
+  results arrive by webhook, whether a `@dependabot` comment does anything,
+  its rate-limit docs link, how it spells an issue reference, its pull request
+  path segment, how its bot logins are spelled and which bot profile pages
+  exist, so `dashboard.ProfileURL` has no forge branch. Each forge's health in the
   dashboard and Main branches answers carries it as `capabilities`, so a
   client asks what a forge
   can do instead of testing its name, and the web pages read a forge's label
@@ -217,7 +216,7 @@ One Go binary serves all of it. `web/` builds to static files that
   `rateLimits`, a list of named budgets (`graphql`, `rest`) with limit,
   remaining, reset time and the forge's help link, worked out by
   `dashboard.RateLimitBudgets` when the health is marshalled. The page reads
-  only that list, not `rateLimitModel` or the capability's docs link.
+  only that list.
   The Insights page reads the same list. The older `rateLimitGraphQL` and
   `rateLimitREST` fields are gone from the API; the server keeps them
   in memory only. The GraphQL budget also

@@ -283,3 +283,20 @@ func TestStore_SaveInstallation_OverSavedSettings_LeavesThemAlone(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, "octocat", got.GitHubUsername)
 }
+
+func TestStore_Installations_OneSavedBeforeHidingExistedReadsAsShown(t *testing.T) {
+	t.Parallel()
+
+	store, db := newTokenStore(t)
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 7, AccountLogin: "acme"}))
+	_, err := db.ExecContext(t.Context(), `ALTER TABLE github_app_installations DROP COLUMN hidden`)
+	require.NoError(t, err)
+
+	require.NoError(t, store.Init(t.Context()), "the first start after the upgrade adds the column")
+	require.NoError(t, store.Init(t.Context()), "and a second start leaves it alone")
+
+	rows, err := store.Installations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.False(t, rows[0].Hidden)
+}

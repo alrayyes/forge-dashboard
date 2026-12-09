@@ -169,6 +169,18 @@ but its pop-up does. The count is also read when the pop-up loads, so it can be
 newer than the pill's. A pop-up opened from a `#12` reference to a pull request
 the board doesn't list never mentions line comments.
 
+### When the forge can't be read
+
+The server keeps the last good read of each pull request, issue and release
+pop-up, newest 500, and drops a forge's reads when you disconnect it. When a
+read is rate limited (429) or the forge can't be reached (502) and a read is
+kept, the answer is that read with a `stale` marker: why it failed and, where
+the forge said, when the limit lifts. `readAt` is when the shown content was
+read. It is the same for every forge. A refusal (403) or a missing item (404)
+stays an error. Adding `cached=true` to the request answers the kept read alone
+without asking the forge, so a pop-up can show something the moment it opens.
+A pop-up that shows this answer says the content may be out of date.
+
 ## Back closes a dialog
 
 In a browser with
@@ -352,7 +364,7 @@ and description on both forges and lists what it finds, without a closing
 reference, in `GET /api/v1/dashboard` as `mentionsIssues`, always present. A
 mention is what GitHub and Forgejo both turn into a link: `#12`,
 `owner/repo#12`, the address of an issue or pull request page on the forge, and,
-where the forge's `issueRefSyntax` capability is `hash_or_gh_prefix` (GitHub),
+where the forge links that form (GitHub),
 `GH-12`. It has to stand alone, so `abc#12` and `#12abc` are not mentions,
 while emphasis and table markup around one (`**#12**`, `_#12_`, `|#12|`) is
 fine. Code and HTML comments are skipped, as they are for closing
@@ -526,12 +538,13 @@ same filters, rows, and actions as the main page. The main pull request page
 lists none of them, and doesn't count them. Each row shows the version being
 released next to the title. Merge is offered when the release can merge, or
 greyed out with the reason when it can't. A release that is behind its base
-branch gets Update branch and a line saying release-please won't update it until
-a releasable change lands, and its row shows the Update branch button, which
-takes the Out of date badge's place. The line is there only while the row's Update
-branch can be pressed: a release that conflicts, one whose button is locked, and
-one on a read-only forge get none. With no release pull requests open the page
-says nothing is waiting to ship.
+branch gets Update branch, and, where its repo has auto-update on and the pull
+request's own switch is off, a line saying it follows its own auto-update
+switch, not the repo's. Its row shows the Update
+branch button, which takes the Out of date badge's place. The line is there only
+while the row's Update branch can be pressed: a release that conflicts, one
+whose button is locked, and one on a read-only forge get none. With no release
+pull requests open the page says nothing is waiting to ship.
 
 The pills ahead of the list are four labelled groups, **Forge** (GitHub,
 Forgejo), **CI** (Failing, Running, Passing, Cancelled, No checks), **Merge**

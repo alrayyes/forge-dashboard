@@ -186,6 +186,9 @@ type Aggregator struct {
 	pendingSched pendingSchedule
 	// checkFacts holds what check deliveries said, only to compare with reads.
 	checkFacts checkLedger
+	// hidden names the pull requests the periodic refresh does not read one by
+	// one (#6484); nil reads every one.
+	hidden HiddenPullRequestLister
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
@@ -467,6 +470,20 @@ func (a *Aggregator) Subscribe() (<-chan Snapshot, func()) {
 func (a *Aggregator) notify(snap Snapshot) {
 	a.subsMu.Lock()
 	defer a.subsMu.Unlock()
+	a.send(snap)
+}
+
+// notifyCurrent delivers the current snapshot. It reads it under subsMu, so a
+// refresh that publishes in between can't have its newer board replaced in a
+// subscriber's one-slot buffer by the older one read first (#6448).
+func (a *Aggregator) notifyCurrent() {
+	a.subsMu.Lock()
+	defer a.subsMu.Unlock()
+	a.send(a.Get())
+}
+
+// send puts snap in every subscriber's buffer. The caller holds subsMu.
+func (a *Aggregator) send(snap Snapshot) {
 	for ch := range a.subs {
 		select {
 		case <-ch:
@@ -482,7 +499,7 @@ func (a *Aggregator) notify(snap Snapshot) {
 // Republish tells every subscriber the current snapshot again, for a change a
 // client reads next to it that the snapshot itself doesn't hold, like a queued
 // action (#756).
-func (a *Aggregator) Republish() { a.notify(a.Get()) }
+func (a *Aggregator) Republish() { a.notifyCurrent() }
 
 // Get returns the current snapshot. Safe to call concurrently with Refresh.
 func (a *Aggregator) Get() Snapshot {
@@ -896,9 +913,7 @@ type sourceResult struct {
 func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResult {
 	results := make([]sourceResult, len(a.sources))
 
-	a.mu.RLock()
-	earlier := a.snap
-	a.mu.RUnlock()
+	earlier, ctx := a.earlierHeld(ctx)
 
 	// Buffered for every source, so a fetch that answers after the deadline
 	// finds room and its goroutine ends.

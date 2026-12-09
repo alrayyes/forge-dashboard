@@ -11,7 +11,7 @@ var errUnknownForge = errors.New("settings: unknown forge")
 
 // DisconnectForge removes everything saved for forge, "github" or "forgejo":
 // the OAuth token pair and client id, the pasted token, the account name, for
-// Forgejo the instance address and for GitHub every App installation, plus the webhook fact counts. It is one
+// Forgejo the instance address and for GitHub every App installation, plus the webhook fact counts and the dialog reads kept for it. It is one
 // transaction, so a failure leaves it all in place. The other forge, the
 // webhook token and secret and the rest of the settings stay, and no settings
 // row is created.
@@ -45,6 +45,9 @@ func (s *Store) DisconnectForge(ctx context.Context, forge string) error {
 		return fmt.Errorf("settings: disconnect %s: %w", forge, err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM webhook_fact_counts WHERE forge = ?`, forge); err != nil {
+		return fmt.Errorf("settings: disconnect %s: %w", forge, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM details_cache WHERE forge = ?`, forge); err != nil {
 		return fmt.Errorf("settings: disconnect %s: %w", forge, err)
 	}
 	if err := removeOAuthClientID(ctx, tx, forge); err != nil {

@@ -161,10 +161,10 @@ for (const width of [1280, 390]) {
         // No chip: the pressed toggle and the CI pill carry it (#5886).
         await expect(row.locator('.wait-chip')).toHaveCount(0);
         await expect(
-          row.getByRole('button', {
+          row.getByRole('switch', {
             name: 'Auto-merge',
             exact: true,
-            pressed: true,
+            checked: true,
           }),
         ).toBeVisible();
         await expect(

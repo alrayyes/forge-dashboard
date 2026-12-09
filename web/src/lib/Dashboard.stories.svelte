@@ -300,8 +300,8 @@
   play={async ({ canvasElement }) => {
     const found = await drawn(canvasElement, PULLS.running.title);
     await expect(found.textContent).toMatch(/running/i);
-    await expect(button(found, /^✓?auto-merge$/i)).toHaveAttribute(
-      "aria-pressed",
+    await expect(button(found, /^auto-merge$/i)).toHaveAttribute(
+      "aria-checked",
       "false",
     );
     await clean(canvasElement);
@@ -379,10 +379,10 @@
   beforeEach={serve([PULLS.autoMerge])}
   play={async ({ canvasElement }) => {
     const found = await drawn(canvasElement, PULLS.autoMerge.title);
-    // The pressed toggle is all the row draws for a plain wait (#5886): the
+    // The switch, on, is all the row draws for a plain wait (#5886): the
     // words are in the pop-up.
-    await expect(button(found, /^✓?auto-merge$/i)).toHaveAttribute(
-      "aria-pressed",
+    await expect(button(found, /^auto-merge$/i)).toHaveAttribute(
+      "aria-checked",
       "true",
     );
     await clean(canvasElement);

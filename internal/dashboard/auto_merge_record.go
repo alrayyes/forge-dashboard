@@ -23,6 +23,8 @@ func (o autoMergeOverride) put(pr *PullRequest) {
 	on := o.on
 	pr.AutoMergeEnabled = &on
 	pr.AutoMergeHeldBy = ""
+	// Armed or cancelled here, so a person's act, whatever the last fetch read.
+	pr.AutoMergeByAutomation = false
 	if on {
 		pr.AutoMergeHeldBy = AutoMergeHeldByForge
 	}

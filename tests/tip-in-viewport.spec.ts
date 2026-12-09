@@ -8,7 +8,7 @@ import { test } from './server-fixture';
 // left of a phone screen they ran off it.
 
 // Armed and behind: after Update branch the chip shares the card's line with
-// the Auto-merge toggle, which leaves it narrow and at the left.
+// the Auto-merge switch, which leaves it narrow and at the left.
 const releasePR = fullPullRequest({
   forge: 'github',
   repo: 'alrayyes/forge-dashboard',

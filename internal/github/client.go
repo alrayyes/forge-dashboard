@@ -106,6 +106,9 @@ type Client struct {
 	logBlobMu   sync.Mutex
 	logBlob     *http.Client
 	webhookPath string
+	// ownBotLogin is this app's own bot account, bare slug (SetOwnBot).
+	ownBotLogin string
+	appInUse    bool
 	// status is GitHub's status page; nil asks nothing (#3633).
 	status dashboard.ProviderStatusSource
 
@@ -2175,6 +2178,13 @@ func mergeStatusFromGraphQL(state string) dashboard.MergeStatus {
 
 type graphqlAutoMergeRequest struct {
 	MergeMethod string `json:"mergeMethod"`
+	// EnabledBy is who armed it; nil when GitHub doesn't say (a deleted account).
+	EnabledBy *graphqlEnabledBy `json:"enabledBy"`
+}
+
+type graphqlEnabledBy struct {
+	Typename string `json:"__typename"`
+	Login    string `json:"login"`
 }
 
 type graphqlPullRequest struct {
@@ -2359,6 +2369,12 @@ type graphqlRepo struct {
 	Issues struct {
 		Nodes []graphqlIssue `json:"nodes"`
 	} `json:"issues"`
+	// Milestones are the repo's own, read beside the since-filtered issues:
+	// their counts include pull requests, which move without any issue changing
+	// (#6269).
+	Milestones struct {
+		Nodes []graphqlMilestone `json:"nodes"`
+	} `json:"milestones"`
 	// DefaultBranchRef is null for a repo with no commit yet (#1224).
 	DefaultBranchRef *graphqlBranchRef `json:"defaultBranchRef"`
 	// refused is why this repo's own query was refused, when it was.
@@ -2461,6 +2477,7 @@ query($cursor: String, $since: DateTime) {
             changedFiles
             autoMergeRequest {
               mergeMethod
+              enabledBy { __typename login }
             }
             viewerCanEnableAutoMerge
             reviewDecision
@@ -2573,6 +2590,17 @@ query($cursor: String, $since: DateTime) {
             }
           }
         }
+        milestones(first: 100) {
+          nodes {
+            number
+            title
+            state
+            dueOn
+            url
+            openIssueCount
+            closedIssueCount
+          }
+        }
         %[2]s
       }
     }
@@ -2614,6 +2642,7 @@ const appRepoFieldsTemplate = `
         changedFiles
         autoMergeRequest {
           mergeMethod
+          enabledBy { __typename login }
         }
         viewerCanEnableAutoMerge
         reviewDecision
@@ -2724,6 +2753,17 @@ const appRepoFieldsTemplate = `
           openIssueCount
           closedIssueCount
         }
+      }
+    }
+    milestones(first: 100) {
+      nodes {
+        number
+        title
+        state
+        dueOn
+        url
+        openIssueCount
+        closedIssueCount
       }
     }
     %[2]s
@@ -3717,6 +3757,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		for _, p := range r.PullRequests.Nodes {
 			c.notePullRequestStatuses(fullName, p)
 			res.PullRequests = append(res.PullRequests, mapPullRequest(fullName, p))
+			res.PullRequests[len(res.PullRequests)-1].AutoMergeByAutomation = c.armedByAutomation(p.AutoMergeRequest)
 			unreported = appendUnreported(unreported, res.PullRequests, r.Owner.Login, r.Name, p)
 			if ambiguousMergeState(p.MergeStateStatus) {
 				behindChecks = append(behindChecks, behindCheck{
@@ -4421,6 +4462,7 @@ const pullRequestFields = `        number
         changedFiles
         autoMergeRequest {
           mergeMethod
+          enabledBy { __typename login }
         }
         viewerCanEnableAutoMerge
         reviewDecision
@@ -4560,6 +4602,7 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 		p := e.node
 		c.notePullRequestStatuses(e.fullName, p)
 		prs = append(prs, mapPullRequest(e.fullName, p))
+		prs[len(prs)-1].AutoMergeByAutomation = c.armedByAutomation(p.AutoMergeRequest)
 		unreported = appendUnreported(unreported, prs, e.owner, e.name, p)
 		if ambiguousMergeState(p.MergeStateStatus) {
 			behindChecks = append(behindChecks, behindCheck{
@@ -5017,8 +5060,9 @@ func (c *Client) listOpenPullRequestsREST(ctx context.Context, owner, name, repo
 				// call doesn't return additions/deletions/changed_files
 				// either, and resolving them here would cost a per-PR Get
 				// this unauthenticated path exists to avoid.
-				AutoMergeEnabled: new(p.GetAutoMerge() != nil),
-				AutoMergeHeldBy:  heldByForge(p.GetAutoMerge() != nil),
+				AutoMergeEnabled:      new(p.GetAutoMerge() != nil),
+				AutoMergeHeldBy:       heldByForge(p.GetAutoMerge() != nil),
+				AutoMergeByAutomation: c.armedByAutomationREST(p.GetAutoMerge()),
 			})
 		}
 		if resp.NextPage == 0 {
@@ -5767,6 +5811,45 @@ func (c *Client) logExcerpt(ctx context.Context, owner, name string, id int64) s
 	partial := skipped || blob.StatusCode == http.StatusPartialContent
 
 	return dashboard.LogExcerpt(string(body), partial)
+}
+
+// SetOwnBot says which App this board acts as. An auto-merge that App's bot
+// armed is a person's click made through the dashboard, so it never counts as
+// automation. With no App in use the board acts as a token user, a person, so
+// any bot counts. With an App in use but its slug unknown the App's account
+// can't be told from another bot's, so nothing counts.
+func (c *Client) SetOwnBot(login string, appInUse bool) {
+	c.ownBotLogin = botSlug(login)
+	c.appInUse = appInUse
+}
+
+// armedByAutomation is true when a bot other than this app armed the merge,
+// and false while an App is in use but its slug is unknown.
+func (c *Client) armedByAutomation(r *graphqlAutoMergeRequest) bool {
+	if r == nil || r.EnabledBy == nil {
+		return false
+	}
+
+	return c.isAutomation(r.EnabledBy.Typename == "Bot", r.EnabledBy.Login)
+}
+
+func (c *Client) armedByAutomationREST(m *ghsdk.PullRequestAutoMerge) bool {
+	if m == nil || m.EnabledBy == nil {
+		return false
+	}
+
+	return c.isAutomation(m.EnabledBy.GetType() == "Bot", m.EnabledBy.GetLogin())
+}
+
+func (c *Client) isAutomation(bot bool, login string) bool {
+	if !bot {
+		return false
+	}
+	if !c.appInUse {
+		return true
+	}
+
+	return c.ownBotLogin != "" && botSlug(login) != c.ownBotLogin
 }
 
 // heldByForge names GitHub as the holder of an enabled auto-merge, and nobody

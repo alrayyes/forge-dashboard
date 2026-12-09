@@ -37,13 +37,14 @@ func (a *Aggregator) Reread(ctx context.Context, forge Forge, fullName string, n
 }
 
 // RereadRunning is Reread for a cancelled run. A run id names no row, so it
-// reads what the board shows with checks still going in the repository, or the
-// whole repository when it shows none.
-func (a *Aggregator) RereadRunning(ctx context.Context, forge Forge, fullName string) bool {
+// reads what the board shows with checks still going in the repository, plus
+// the pull request the cancel came from when number names one the board holds,
+// or the whole repository when that leaves nothing.
+func (a *Aggregator) RereadRunning(ctx context.Context, forge Forge, fullName string, number int) bool {
 	snap := a.Get()
 	var numbers []int
 	for _, pr := range snap.PullRequests {
-		if pr.Forge == forge && pr.Repo == fullName && (pr.CI == CIPending || len(pr.PendingChecks) > 0 || stillGoing(pr.Checks)) {
+		if pr.Forge == forge && pr.Repo == fullName && (pr.Number == number || pr.CI == CIPending || len(pr.PendingChecks) > 0 || stillGoing(pr.Checks)) {
 			numbers = append(numbers, pr.Number)
 		}
 	}
@@ -108,8 +109,8 @@ func (s *Service) Reread(ctx context.Context, forge Forge, fullName string, numb
 
 // RereadRunning delegates to the Aggregator, see Aggregator.RereadRunning.
 // False with none running.
-func (s *Service) RereadRunning(ctx context.Context, forge Forge, fullName string) bool {
+func (s *Service) RereadRunning(ctx context.Context, forge Forge, fullName string, number int) bool {
 	agg := s.aggregator()
 
-	return agg != nil && agg.RereadRunning(ctx, forge, fullName)
+	return agg != nil && agg.RereadRunning(ctx, forge, fullName, number)
 }

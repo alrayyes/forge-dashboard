@@ -110,7 +110,7 @@ func (a *Aggregator) cancelAutoMerge(ctx context.Context, pr PullRequest, key st
 
 		return
 	}
-	a.notify(a.Get())
+	a.notifyCurrent()
 }
 
 // forgetGone drops what is kept for pull requests the snapshot no longer lists

@@ -121,7 +121,8 @@ forgejo-auto-merge.spec.ts,10.322,16,5,C,,7.1
 forgejo-token-saved-hint.spec.ts,19.234,1,1,A,,0.0
 github-token-saved-hint.spec.ts,7.26,6,2,C,,4.8
 header-widths.spec.ts,,6,1,C,,0.0
-hide-pull-request.spec.ts,12.009,17,6,C,,7.8
+hidden-attribute-phone.spec.ts,,1,1,A,,0.0
+hide-pull-request.spec.ts,12.009,22,7,C,,8.2
 hit-areas.spec.ts,30.097,21,21,A,,0.0
 in-place-dialogs.spec.ts,19.013,21,11,A,,9.1
 inline-feedback.spec.ts,14.614,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),6.1
@@ -213,6 +214,7 @@ pills-axe.spec.ts,18.649,4,4,A,,0.0
 pipeline-check-action-layout.spec.ts,11.244,3,3,A,,0.0
 pipeline-check-states.spec.ts,6.181,9,5,A,,2.7
 pipeline-check-waiting.spec.ts,1.753,2,1,A,,0.9
+pipeline-controls-follow-row.spec.ts,,4,2,A,,0.0
 pipeline-dialog-footer.spec.ts,21.209,12,8,A,,7.1
 pipeline-dialog-name.spec.ts,1.569,3,1,C,,1.0
 pipeline-long-check-name.spec.ts,3.943,1,1,A,,0.0
@@ -250,7 +252,7 @@ pull-request-confirm.spec.ts,12.663,26,16,A,,4.9
 pull-request-dependabot-action.spec.ts,10.488,18,3,C,,8.7
 pull-request-merge-refusal.spec.ts,6.881,7,3,C,,3.9
 pull-request-merge-states.spec.ts,5.11,8,3,C,,3.2
-pull-request-merge.spec.ts,13.626,23,5,C,,10.7
+pull-request-merge.spec.ts,13.626,24,5,C,,10.8
 pull-request-number-filter.spec.ts,5.315,9,1,C,,4.7
 pull-request-renovate-rebase.spec.ts,3.881,9,1,C,,3.4
 pull-request-reopen.spec.ts,8.714,9,4,C,,4.8
@@ -341,6 +343,7 @@ startup-state.spec.ts,3.292,3,2,A,,1.1
 status-banner-400.spec.ts,12.009,4,4,A,,0.0
 status-block-height.spec.ts,5.772,4,4,A,,0.0
 status-pill-glyphs.spec.ts,14.457,11,8,A,,3.9
+status-pills-one-line.spec.ts,,4,1,C,,0.0
 stopped-auto-merge-chip.spec.ts,9.904,9,7,A,,2.2
 stopped-blocked-reason.spec.ts,15.028,6,3,A,,7.5
 stream-after-first-poll.spec.ts,4.087,4,0,C,,4.1

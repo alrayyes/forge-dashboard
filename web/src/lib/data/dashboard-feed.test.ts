@@ -273,6 +273,18 @@ describe('the forced reads', () => {
     expect(h.applied).toHaveLength(1);
   });
 
+  // #6431: an answer given inside the cooldown is the old snapshot.
+  test('refreshQuietly asks again after Retry-After and draws that', async () => {
+    const h = harness();
+    const done = h.feed.refreshQuietly();
+    await h.answer({ n: 1 }, { headers: { 'Retry-After': '3' } });
+    expect(h.applied).toEqual([]);
+    await h.advance(3000);
+    await h.answer({ n: 2 });
+    await done;
+    expect(h.applied.map(([data]) => data)).toEqual([{ n: 2 }]);
+  });
+
   test('refreshQuietly draws inside the wrapper it is given', async () => {
     const h = harness();
     // How many snapshots were applied on entering and on leaving the wrapper.
