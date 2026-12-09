@@ -209,7 +209,6 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       dependabot: null,
       dependabotFix: null,
       update: null,
-      updateFix: null,
       chips: bot ? [{ name: 'dependency', label: 'Dependencies' }] : [],
       status: null,
       stack: null,

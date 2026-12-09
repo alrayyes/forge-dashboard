@@ -8,10 +8,7 @@ The button stays focusable throughout. The details dialog's footer still builds
 its own.
 -->
 <script lang="ts" module>
-  export type UpdateBranchOffer = {
-    /** Outlined, in the secondary slot beside the toggle (#5886). */
-    secondary?: boolean;
-  } & (
+  export type UpdateBranchOffer =
     | { kind: "open"; press(button: HTMLButtonElement): void }
     | {
         kind: "locked";
@@ -21,8 +18,7 @@ its own.
         retry?: () => void;
       }
     /** Locked, for a reason the row already says. */
-    | { kind: "described"; describedBy: string }
-  );
+    | { kind: "described"; describedBy: string };
 </script>
 
 <script lang="ts">
@@ -30,9 +26,8 @@ its own.
 
   const reasonId = $props.id();
   const label = "Update branch";
-  const look = $derived(
-    offer.secondary ? "row-action row-action-secondary" : "row-action",
-  );
+  // One look wherever it is drawn (#6481).
+  const look = "row-action";
   // The offer last pressed. Each draw brings a new one.
   let pressed = $state.raw<UpdateBranchOffer | null>(null);
 

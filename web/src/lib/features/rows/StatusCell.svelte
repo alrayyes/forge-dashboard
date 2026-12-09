@@ -68,8 +68,6 @@ values.
     dependabotFix: DependabotOffer | null;
     /** The bar's Update branch, last in it. */
     update: UpdateBranchOffer | null;
-    /** The Update branch that clears the status block's warning. */
-    updateFix: UpdateBranchOffer | null;
     /** Why Merge is blocked, said beside a stopped auto-merge (#4944). */
     blockedReason: string | null;
     /** The attribute tier's chips (#1563); the cluster is drawn without any. */
@@ -107,7 +105,6 @@ values.
     dependabot,
     dependabotFix,
     update,
-    updateFix,
     blockedReason,
     chips,
     status,
@@ -152,8 +149,6 @@ values.
       offer={renovateFix}
     />{:else if dependabotFix}<DependabotButton
       offer={dependabotFix}
-    />{:else if updateFix}<UpdateBranchButton
-      offer={updateFix}
     />{/if}{/snippet}
 
 <!-- No whitespace between the nodes: the board reads the cell's text, and an
@@ -186,12 +181,10 @@ values.
         message={status.message}
         next={status.next}
         fix={status.fix}
-        button={renovateFix || dependabotFix || updateFix ? fixButton : undefined}
+        button={renovateFix || dependabotFix ? fixButton : undefined}
       />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || mergeAction || close || renovate || dependabot || update}<div
       class="row-action-bar"
-    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if update?.secondary}<UpdateBranchButton
-          offer={update}
-        />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} />{/if}{#if update && !update.secondary}<UpdateBranchButton
+    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} />{/if}{#if update}<UpdateBranchButton
           offer={update}
         />{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
