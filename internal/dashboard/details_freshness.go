@@ -1,0 +1,23 @@
+package dashboard
+
+import "time"
+
+// DetailsFreshness says when a dialog's content was read from the forge and,
+// when the forge couldn't be read just now, why the content shown is the last
+// read instead (#5087). Matches components.schemas.DetailsFreshness, embedded
+// in each details answer. It names no forge: a client treats every forge's
+// answer alike.
+type DetailsFreshness struct {
+	// ReadAt is RFC 3339: when the forge was last read for this content.
+	ReadAt string `json:"readAt,omitempty"`
+	// Stale is set only when the forge couldn't be read and ReadAt is older.
+	Stale *DetailsStale `json:"stale,omitempty"`
+}
+
+// DetailsStale is why a dialog shows its last read.
+type DetailsStale struct {
+	// Reason is the failure, as the error answer would have said it.
+	Reason string `json:"reason"`
+	// ResetsAt is when a spent rate limit lifts, set only where it is known.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
+}
