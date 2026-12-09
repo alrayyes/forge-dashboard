@@ -296,7 +296,6 @@ const singleUserSpecs = [
   '**/advisories-dialog-cached-list.spec.ts',
   '**/pill-prefetch.spec.ts',
   '**/advisories-dialog-button-border.spec.ts',
-  '**/advisories-dialog-close-position.spec.ts',
   '**/advisory-detail-scroll-share.spec.ts',
   '**/main-branch-advisories-forgejo-dialog.spec.ts',
   '**/main-branches-advisory-filter.spec.ts',

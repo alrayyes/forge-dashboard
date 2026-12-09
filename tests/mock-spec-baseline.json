@@ -102,10 +102,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
-  "tests/advisories-dialog-close-position.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
-  ],
   "tests/advisory-chip-fit.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"

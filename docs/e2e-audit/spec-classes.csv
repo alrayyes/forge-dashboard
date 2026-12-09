@@ -4,7 +4,6 @@ activity-cell.spec.ts,31.725,2,1,A,web/src/lib/features/rows/activity.test.ts;we
 address-open-focus.spec.ts,1.666,3,3,A,,0.0
 advisories-dialog-button-border.spec.ts,12.435,5,5,A,web/src/lib/advisories-dialog.test.ts,0.0
 advisories-dialog-cached-list.spec.ts,4.085,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),4.1
-advisories-dialog-close-position.spec.ts,4.19,2,1,A,web/src/lib/advisories-dialog.test.ts,2.1
 advisory-chip-fit.spec.ts,10.953,2,2,A,,0.0
 advisory-detail-scroll-share.spec.ts,6.288,1,1,A,,0.0
 allowed-actions.spec.ts,5.557,15,0,C,web/src/lib/allowed-actions.test.ts,5.6
