@@ -1405,15 +1405,17 @@ func (c *Client) listReviews(ctx context.Context, owner, name string, index int6
 
 // toPullRequest maps one Forgejo pull request, resolving its CI and its
 // review state.
+//
+// A held pull request (#6484) is mapped from the list alone: no reviews, checks,
+// runs or jobs are read, and the facts those reads give are the ones the last
+// snapshot had, if it had any.
 func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p *gitea.PullRequest) dashboard.PullRequest {
 	sha := ""
 	if p.Head != nil {
 		sha = p.Head.Sha
 	}
-	ci, err := c.ciStatus(ctx, owner, name, sha, branchRef(p.Base))
-	if err != nil {
-		ci = ciReading{state: dashboard.CINone}
-	}
+	prev, held := dashboard.HeldPullRequest(ctx, dashboard.ForgeForgejo, repo, int(p.Index))
+	ci, review, reviewComments := c.readFacts(ctx, owner, name, p, held)
 	var created, updated time.Time
 	if p.Created != nil {
 		created = *p.Created
@@ -1422,10 +1424,9 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 		updated = *p.Updated
 	}
 
-	review, reviewComments := c.reviewState(ctx, owner, name, p)
 	verdict := c.mergeStatus(owner, name, p)
 
-	return dashboard.PullRequest{
+	row := dashboard.PullRequest{
 		Forge:                   dashboard.ForgeForgejo,
 		Repo:                    repo,
 		Number:                  int(p.Index),
@@ -1469,6 +1470,44 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 		// The pull request JSON already carries the conversation count (#1953).
 		ConversationComments: p.Comments,
 	}
+	if held {
+		keepReadFacts(&row, prev)
+	}
+
+	return row
+}
+
+// readFacts reads the checks and the review of p, unless it is held: then it
+// reads nothing and answers no checks and no review.
+func (c *Client) readFacts(ctx context.Context, owner, name string, p *gitea.PullRequest, held bool) (ciReading, *dashboard.ReviewState, int) {
+	if held {
+		return ciReading{state: dashboard.CINone}, nil, 0
+	}
+	sha := ""
+	if p.Head != nil {
+		sha = p.Head.Sha
+	}
+	ci, err := c.ciStatus(ctx, owner, name, sha, branchRef(p.Base))
+	if err != nil {
+		ci = ciReading{state: dashboard.CINone}
+	}
+	review, comments := c.reviewState(ctx, owner, name, p)
+
+	return ci, review, comments
+}
+
+// keepReadFacts gives row the facts a held pull request's reads would have
+// set, as the last snapshot had them (#6484). With no earlier row it keeps
+// what the list gave and nothing more.
+func keepReadFacts(row *dashboard.PullRequest, prev *dashboard.PullRequest) {
+	if prev == nil {
+		return
+	}
+	row.CI, row.Checks, row.ChecksIncomplete = prev.CI, prev.Checks, prev.ChecksIncomplete
+	row.PendingChecks, row.LatestStatusID = prev.PendingChecks, prev.LatestStatusID
+	row.RunAwaitingApproval = prev.RunAwaitingApproval
+	row.Review, row.ReviewComments = prev.Review, prev.ReviewComments
+	row.AutoMergeEnabled, row.AutoMergeHeldBy = prev.AutoMergeEnabled, prev.AutoMergeHeldBy
 }
 
 // ListOpenPullRequests returns every open pull request against repo, with
