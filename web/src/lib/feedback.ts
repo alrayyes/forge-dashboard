@@ -102,7 +102,8 @@ export type StartInput = {
   actionKey: string;
   ref: ActionRef;
   label: string;
-  kind: WaitKind;
+  // None for an action whose control shows the wait itself (auto-merge, #6508).
+  kind?: WaitKind;
   phase: 'working' | 'queued';
   inline: string;
   message: string;

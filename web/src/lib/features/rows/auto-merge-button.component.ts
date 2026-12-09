@@ -189,7 +189,9 @@ test('a press is sent once and says it is busy until the row is drawn again', as
 
   expect(said.pressed).toEqual([button()]);
   expect(button().getAttribute('aria-disabled')).toBe('true');
-  expect(button().getAttribute('aria-checked')).toBe('false');
+  // The knob is already where the press takes it.
+  expect(button().getAttribute('aria-checked')).toBe('true');
+  expect(button().getAttribute('aria-busy')).toBe('true');
   expect(button().disabled).toBe(false);
   expect(document.activeElement).toBe(button());
 

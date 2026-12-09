@@ -230,7 +230,9 @@ test.describe('pull request Enable auto-merge action', () => {
       footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
     );
 
-    await expect(row.locator('.wait-chip-label')).toHaveText('Arming');
+    // The pending state is the switch's (auto-merge-switch-steady.spec.ts),
+    // never a chip on the row (#6508).
+    await expect(row.locator('.wait-chip')).toHaveCount(0);
     await expect(page.locator('#feedback-live')).toHaveAttribute(
       'aria-live',
       'polite',
