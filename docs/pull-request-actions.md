@@ -1043,7 +1043,7 @@ accessible name is `Auto-merge` in every state, with `role="switch"`, and
 track; off, it sits left on an outlined one, so colour is not the only
 difference. Its target is 44px tall, which reaches into the row's padding. It is
 as wide off, on and while a request is out, so the action column keeps its right
-edge and nothing moves. The pending state lives on the switch (#6508): the thumb
+edge and nothing moves. The pending state lives on the switch: the thumb
 is already where the request takes it, drawn as a spinner so it doesn't read as
 the pale unavailable look, with `aria-busy="true"` and `aria-disabled="true"`.
 It is not the native `disabled`, so the switch stays in the tab order and keeps
@@ -1051,7 +1051,7 @@ focus, and a press while the request is out sends nothing. No `Arming` or
 `Cancelling` chip appears. While it is pending the board is held, so a stream
 snapshot ahead of the answer doesn't redraw the row; the answer, or the stream
 message if that lands last, draws the settled state once. Nothing re-reads the
-board after the answer (#6464): the server published the row before it
+board after the answer: the server published the row before it
 answered. A refused request puts the thumb back and shows the usual failure
 toast. The details pop-up still has its own Enable and Cancel buttons. A screen
 reader hears the pending request and its outcome once, from the polite feedback
