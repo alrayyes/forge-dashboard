@@ -22,7 +22,9 @@ const (
 // The reasons a switch for automatic updates would do nothing. Matches
 // components.schemas.AutoUpdateUnavailable.code.
 const (
-	AutoUpdateDraft         = "draft"
+	AutoUpdateDraft = "draft"
+	// AutoUpdateReleasePlease is no longer sent (#5433). The schema keeps the
+	// value so an older client still validates.
 	AutoUpdateReleasePlease = "release_please"
 )
 
@@ -48,10 +50,15 @@ type AutoUpdate struct {
 
 // PullRequestAutoUpdate works out pr's automatic-update state: its own choice
 // if it has one, else its repo's setting, and nothing at all for the pull
-// requests the background pass never touches: a draft (its branch is still being
-// worked on) and a release-please pull request (it rewrites its own branch with
-// every release). The pass uses it too, so what a client shows is what runs.
+// requests the background pass never touches: a draft, whose branch is still
+// being worked on. A release-please pull request rewrites its own branch with
+// every release, so it ignores its repo's setting and is updated only when its
+// own switch says so (#5433). The pass uses it too, so what a client shows is
+// what runs.
 func PullRequestAutoUpdate(pr PullRequest, repoEnabled bool, own *bool) AutoUpdate {
+	if isReleasePleasePR(pr) {
+		repoEnabled = false
+	}
 	state := AutoUpdate{Enabled: repoEnabled, Source: AutoUpdateFromRepo}
 	// A choice equal to the repo's setting pins nothing: the repo may have been
 	// switched to match after the choice was made, and the pull request must
@@ -65,9 +72,6 @@ func PullRequestAutoUpdate(pr PullRequest, repoEnabled bool, own *bool) AutoUpda
 	case pr.Draft:
 		state.Enabled = false
 		state.Unavailable = &AutoUpdateUnavailable{Code: AutoUpdateDraft, Reason: "A draft pull request is never updated automatically: its branch is still being worked on."}
-	case isReleasePleasePR(pr):
-		state.Enabled = false
-		state.Unavailable = &AutoUpdateUnavailable{Code: AutoUpdateReleasePlease, Reason: "A release-please pull request is never updated automatically: release-please rewrites its own branch with every release."}
 	}
 
 	return state
@@ -81,8 +85,9 @@ func PullRequestAutoUpdate(pr PullRequest, repoEnabled bool, own *bool) AutoUpda
 //
 // botRebased names the open bot pull requests a rebase-bots repo covers. The
 // repo setting is effectively on for them, so a choice of false differs from it
-// and is kept.
-func staleAutoUpdateChoices(snap Snapshot, enabledRepos map[string]struct{}, overrides map[string]bool, botRebased map[string]struct{}) []string {
+// and is kept. releases names the open release pull requests, for which it is
+// effectively off, so a choice of true is kept.
+func staleAutoUpdateChoices(snap Snapshot, enabledRepos map[string]struct{}, overrides map[string]bool, botRebased, releases map[string]struct{}) []string {
 	open := make(map[string]struct{}, len(snap.PullRequests))
 	for _, pr := range snap.PullRequests {
 		open[autoUpdateKey(pr.Forge, pr.Repo, pr.Number)] = struct{}{}
@@ -110,6 +115,10 @@ func staleAutoUpdateChoices(snap Snapshot, enabledRepos map[string]struct{}, ove
 			continue
 		}
 		_, repoEnabled := enabledRepos[string(forge)+"/"+repo]
+		// A release pull request ignores the repo's setting (#5433).
+		if inSet(releases, key) {
+			repoEnabled = false
+		}
 		_, isOpen := open[key]
 		_, repoFailed := failed[string(forge)+"/"+repo]
 		switch {
@@ -177,6 +186,18 @@ func autoUpdateWantedWithBots(pr PullRequest, enabledRepos, rebaseBots map[strin
 	}
 
 	return autoUpdateWanted(pr, enabledRepos, overrides)
+}
+
+// releaseKeys names the release-please pull requests in snap.
+func releaseKeys(snap Snapshot) map[string]struct{} {
+	keys := make(map[string]struct{})
+	for _, pr := range snap.PullRequests {
+		if isReleasePleasePR(pr) {
+			keys[autoUpdateKey(pr.Forge, pr.Repo, pr.Number)] = struct{}{}
+		}
+	}
+
+	return keys
 }
 
 // botRebaseKeys names the pull requests in snap that a rebase-bots repo covers.

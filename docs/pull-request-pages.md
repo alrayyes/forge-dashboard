@@ -526,12 +526,12 @@ same filters, rows, and actions as the main page. The main pull request page
 lists none of them, and doesn't count them. Each row shows the version being
 released next to the title. Merge is offered when the release can merge, or
 greyed out with the reason when it can't. A release that is behind its base
-branch gets Update branch and a line saying release-please won't update it until
-a releasable change lands, and its row shows the Update branch button, which
-takes the Out of date badge's place. The line is there only while the row's Update
-branch can be pressed: a release that conflicts, one whose button is locked, and
-one on a read-only forge get none. With no release pull requests open the page
-says nothing is waiting to ship.
+branch gets Update branch, and, where its repo has auto-update on, a line saying
+it follows its own auto-update switch, not the repo's. Its row shows the Update
+branch button, which takes the Out of date badge's place. The line is there only
+while the row's Update branch can be pressed: a release that conflicts, one
+whose button is locked, and one on a read-only forge get none. With no release
+pull requests open the page says nothing is waiting to ship.
 
 The pills ahead of the list are four labelled groups, **Forge** (GitHub,
 Forgejo), **CI** (Failing, Running, Passing, Cancelled, No checks), **Merge**

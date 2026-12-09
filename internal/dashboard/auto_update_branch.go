@@ -127,11 +127,9 @@ const (
 // completed refresh: any pull request the snapshot reports Behind, on a
 // repo lister currently reports enabled, gets brought up to
 // date the same way a manual click would — except a release-please pull
-// request, which is always skipped (release-please regenerates its own
-// branch and changelog together on every push to the base branch, so a
-// generic branch update is a genuine risk of fighting its own next run,
-// and it has no dedicated rebase/label action the way Dependabot and
-// Renovate do). A Dependabot pull request gets DependabotRebaseComment
+// request, which only its own switch updates (release-please regenerates its
+// own branch and changelog together on every push to the base branch, so a
+// repo-wide setting would risk fighting its next run). A Dependabot pull request gets DependabotRebaseComment
 // instead of the generic UpdateBranch, mirroring the manual Dependabot:
 // Rebase button, with a follow-up DependabotRecreateComment if that
 // rebase leaves its CI failing (#540). A Renovate pull request instead
@@ -180,7 +178,7 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 
 		return
 	}
-	a.forgetStaleAutoUpdateChoices(ctx, snap, enabled, overrides, botRebaseKeys(snap, rebaseBots, renovateAuthors))
+	a.forgetStaleAutoUpdateChoices(ctx, snap, enabled, overrides, botRebaseKeys(snap, rebaseBots, renovateAuthors), releaseKeys(snap))
 	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 {
 		return
 	}
@@ -203,7 +201,7 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 		if !pr.Behind || pr.Draft {
 			continue
 		}
-		// autoUpdateWanted also skips a release-please pull request.
+		// autoUpdateWanted leaves a release-please pull request to its own switch.
 		if !autoUpdateWantedWithBots(pr, enabled, rebaseBots, overrides, renovateAuthors) {
 			continue
 		}
@@ -234,8 +232,8 @@ func (a *Aggregator) rebaseBotRepos(ctx context.Context) map[string]struct{} {
 // here because this is where the aggregator first sees a pull request gone: a
 // close and reopen between two dashboard loads still drops the choice. A
 // failure is logged and leaves the rows for the next pass.
-func (a *Aggregator) forgetStaleAutoUpdateChoices(ctx context.Context, snap Snapshot, enabled map[string]struct{}, overrides map[string]bool, botRebased map[string]struct{}) {
-	stale := staleAutoUpdateChoices(snap, enabled, overrides, botRebased)
+func (a *Aggregator) forgetStaleAutoUpdateChoices(ctx context.Context, snap Snapshot, enabled map[string]struct{}, overrides map[string]bool, botRebased, releases map[string]struct{}) {
+	stale := staleAutoUpdateChoices(snap, enabled, overrides, botRebased, releases)
 	if len(stale) == 0 {
 		return
 	}
