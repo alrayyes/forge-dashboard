@@ -68,8 +68,7 @@ func PullRequestAutoUpdate(pr PullRequest, repoEnabled bool, own *bool) AutoUpda
 		state.Source = AutoUpdateFromPullRequest
 	}
 
-	switch {
-	case pr.Draft:
+	if pr.Draft {
 		state.Enabled = false
 		state.Unavailable = &AutoUpdateUnavailable{Code: AutoUpdateDraft, Reason: "A draft pull request is never updated automatically: its branch is still being worked on."}
 	}
