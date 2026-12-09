@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.8.0](https://github.com/alrayyes/forge-dashboard/compare/v15.7.0...v15.8.0) (2026-12-09)
+
+
+### Features
+
+* **web:** keep the nav counts from the last page and draw them on the first paint ([#6522](https://github.com/alrayyes/forge-dashboard/issues/6522)) ([69675dc](https://github.com/alrayyes/forge-dashboard/commit/69675dc86acbe8809e929d4030e372d15ea1439e))
+
 ## [15.7.0](https://github.com/alrayyes/forge-dashboard/compare/v15.6.1...v15.7.0) (2026-12-09)
 
 
