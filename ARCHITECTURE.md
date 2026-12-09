@@ -459,11 +459,12 @@ One Go binary serves all of it. `web/` builds to static files that
   Renovate and Dependabot controls, the status block's fix slot (Update branch
   is never there), from the words and requests the page offers, and keeps
   them through a draw. A row's other actions, Close's confirm step, a settled
-  row's badge, its wait chip and any other fix button in the status block are
-  still built by hand in the page, anew on every draw, and handed over to be put
-  into the row. The page finds the focus on one of them again itself, as it does
-  when the queue button and a Cancel take each other's place, or a Renovate
-  request and its cancel change slot. What a list holds, in order (rows, whole
+  row's badge, a queued action's wait chip and any other fix button in the
+  status block are still built by hand in the page, anew on every draw, and
+  handed over to be put into the row. The page finds the focus on one of them
+  again itself, as it does when the queue button and a Cancel take each
+  other's place, or a Renovate request and its cancel change slot. What a list
+  holds, in order (rows, whole
   stacks and groups), is worked out by `list-layout.ts`, which also finds the
   page holding a row, and `Stacks.pagesOf` splits it into pages. A group's
   heading and the note under it are `GroupHeading.svelte`, and a stack's list is
@@ -866,6 +867,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   built on the two modules above. The page passes the action states and its
   functions, and calls `dropWithItsRow` so a row that leaves the list takes its
   armed step with it.
+  `web/src/lib/features/actions/row-wait-chips.ts` is the wait chip of an
+  auto-merge (`createRowWaitChips`): the armed state's chip and words, and the
+  chip for what an unarmed row waits on. The page passes the row's facts
+  (settled, the CI pill gone stale, which actions are open). A queued action's
+  chip is still built by hand in the page.
   `web/src/lib/features/actions/auto-update.ts` is a pull request's automatic
   branch update (`createAutoUpdate`): the checkbox in the dialog and the write
   behind it, where the last click wins, and the accepted choice drawn over

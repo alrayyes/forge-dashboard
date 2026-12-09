@@ -26,3 +26,4 @@ export {
   splitArmKey,
   waiting,
 } from './row-state.js';
+export { createRowWaitChips } from './row-wait-chips.js';
