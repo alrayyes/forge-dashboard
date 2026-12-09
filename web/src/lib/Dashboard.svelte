@@ -922,24 +922,22 @@
       item: PullRequestItem,
       onRow = false,
     ): AttrChipModel | null {
-      if (
-        !showsBehindPill({
-          outOfDate: !!item.outOfDate,
-          onRow,
-          conflictShown: conflictShown(item),
-          settled: isSettled(item),
-          // Listed isn't drawn: not on a spent rate limit.
-          rowDrawsUpdateBranch:
-            liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
-          botRow: item.kind === "dependency",
-          rebaseRequested: fixRequested(item),
-          queued: !!item.queued,
-          blockSaysBehind:
-            item.status?.code === "behind" && statusShown(item, onRow) !== null,
-        })
-      )
-        return null;
-      return behindChip(item);
+      return showsBehindPill({
+        outOfDate: !!item.outOfDate,
+        onRow,
+        conflictShown: conflictShown(item),
+        settled: isSettled(item),
+        // Listed isn't drawn: not on a spent rate limit.
+        rowDrawsUpdateBranch:
+          liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
+        botRow: item.kind === "dependency",
+        rebaseRequested: fixRequested(item),
+        queued: !!item.queued,
+        blockSaysBehind:
+          item.status?.code === "behind" && statusShown(item, onRow) !== null,
+      })
+        ? behindChip(item)
+        : null;
     }
 
     function behindChip(item: PullRequestItem): AttrChipModel {
