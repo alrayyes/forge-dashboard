@@ -461,7 +461,7 @@ func (c *Client) requiredContextSet(ctx context.Context, owner, name, base strin
 	// decision (onlyChecksCanBlock). A repo that is readable and simply requires
 	// no checks is not worth a warning.
 	if c.requiredChecks.storeContexts(key, names, answered) {
-		slog.Warn("github required checks unreadable; a blocked pull request with no review outstanding reads pending",
+		slog.Warn("github required checks unreadable",
 			"forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "base", base,
 			"protectionRead", protKnown, "rulesetsRead", rulesKnown, "contexts", len(names))
 	}

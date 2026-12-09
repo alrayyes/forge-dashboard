@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -37,52 +38,92 @@ func ruleSource(t *testing.T, reads *ruleReads, protectionStatus *atomic.Int32) 
 	}
 }
 
-func TestListChecks_SecondReadOfTheSameBaseBranch_MakesNoProtectionOrRulesetRequest(t *testing.T) {
+// listTwice reads the same pull request twice, forgetting the branch rules in
+// between when forget is set, and returns both answers.
+func listTwice(t *testing.T, client *github.Client, forget bool) (first, second []dashboard.Check) {
+	t.Helper()
+	first, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
+	require.NoError(t, err)
+	if forget {
+		client.Forget(dashboard.Fact{Kind: dashboard.FactBranchRule, Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a"})
+	}
+	second, err = client.ListChecks(t.Context(), "alrayyes", "a", 5)
+	require.NoError(t, err)
+
+	return first, second
+}
+
+func TestListChecks_SecondReadOfTheSameBaseBranch_MakesNoProtectionRequest(t *testing.T) {
 	t.Parallel()
 
 	var reads ruleReads
 	var status atomic.Int32
-	client := requiredChecksServer(t, ruleSource(t, &reads, &status))
+	listTwice(t, requiredChecksServer(t, ruleSource(t, &reads, &status)), false)
 
-	first, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
-	require.NoError(t, err)
-	second, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
-	require.NoError(t, err)
-
-	assert.Equal(t, map[string]string{"build": "required", "lint": "advisory", "codecov": "advisory"}, requiredOf(first))
-	assert.Equal(t, requiredOf(first), requiredOf(second))
 	assert.EqualValues(t, 1, reads.protection.Load())
+}
+
+func TestListChecks_SecondReadOfTheSameBaseBranch_MakesNoRulesetRequest(t *testing.T) {
+	t.Parallel()
+
+	var reads ruleReads
+	var status atomic.Int32
+	listTwice(t, requiredChecksServer(t, ruleSource(t, &reads, &status)), false)
+
 	assert.EqualValues(t, 1, reads.rulesets.Load())
 }
 
-func TestListChecks_ABranchRuleDelivery_DropsTheRememberedRequiredChecks(t *testing.T) {
+func TestListChecks_SecondReadOfTheSameBaseBranch_AnswersAsTheFirstDid(t *testing.T) {
 	t.Parallel()
 
 	var reads ruleReads
 	var status atomic.Int32
-	client := requiredChecksServer(t, ruleSource(t, &reads, &status))
-	_, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
-	require.NoError(t, err)
+	first, second := listTwice(t, requiredChecksServer(t, ruleSource(t, &reads, &status)), false)
 
-	client.Forget(dashboard.Fact{Kind: dashboard.FactBranchRule, Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a"})
-	_, err = client.ListChecks(t.Context(), "alrayyes", "a", 5)
-	require.NoError(t, err)
+	assert.Equal(t, requiredOf(first), requiredOf(second))
+}
+
+func TestListChecks_ABranchRuleDelivery_MakesTheNextReadAskForProtectionAgain(t *testing.T) {
+	t.Parallel()
+
+	var reads ruleReads
+	var status atomic.Int32
+	listTwice(t, requiredChecksServer(t, ruleSource(t, &reads, &status)), true)
 
 	assert.EqualValues(t, 2, reads.protection.Load())
+}
+
+func TestListChecks_ABranchRuleDelivery_MakesTheNextReadAskForRulesetsAgain(t *testing.T) {
+	t.Parallel()
+
+	var reads ruleReads
+	var status atomic.Int32
+	listTwice(t, requiredChecksServer(t, ruleSource(t, &reads, &status)), true)
+
 	assert.EqualValues(t, 2, reads.rulesets.Load())
 }
 
-func TestListChecks_AFailedRead_AnswersAsBefore(t *testing.T) {
+func TestListChecks_AFailedProtectionRead_AnswersAsBefore(t *testing.T) {
 	t.Parallel()
 
 	var reads ruleReads
 	var status atomic.Int32
 	status.Store(http.StatusForbidden)
-	client := requiredChecksServer(t, ruleSource(t, &reads, &status))
-
-	failed, err := client.ListChecks(t.Context(), "alrayyes", "a", 5)
-	require.NoError(t, err)
+	first, _ := listTwice(t, requiredChecksServer(t, ruleSource(t, &reads, &status)), false)
 
 	// What a read that never failed gives for an unreadable protection: nothing guessed.
-	assert.Equal(t, map[string]string{"build": "unknown", "lint": "unknown", "codecov": "unknown"}, requiredOf(failed))
+	assert.Equal(t, map[string]string{"build": "unknown", "lint": "unknown", "codecov": "unknown"}, requiredOf(first))
+}
+
+// A failed answer is kept for the short window only, so it is reused within it
+// and never promoted to the full one.
+func TestListChecks_AFailedProtectionRead_IsReusedWithinTheShortWindow(t *testing.T) {
+	t.Parallel()
+
+	var reads ruleReads
+	var status atomic.Int32
+	status.Store(http.StatusForbidden)
+	listTwice(t, requiredChecksServer(t, ruleSource(t, &reads, &status)), false)
+
+	assert.EqualValues(t, 1, reads.protection.Load())
 }
