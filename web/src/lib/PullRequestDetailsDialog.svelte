@@ -751,29 +751,44 @@
   // The load whose live read has landed or failed.
   let liveDoneFor = 0;
 
-  async function showKept(current: DetailsTarget, mine: number) {
+  // Answers true when the kept copy is one the server vouches for (`current`)
+  // and is on screen: nothing more to read.
+  async function showKept(
+    current: DetailsTarget,
+    mine: number,
+  ): Promise<boolean> {
     try {
       const res = await fetch(`${detailsUrlOf(current)}&cached=true`, {
         headers: { Accept: "application/json" },
       });
-      if (!res.ok) return;
-      const loaded = toDetails(current, await res.json(), mine);
+      if (!res.ok) return false;
+      const data = await res.json();
+      const vouched = (data as { current?: boolean }).current === true;
+      const loaded = toDetails(current, data, mine);
       // The live read has found it to be a pull request: it decides that.
-      if (loaded.kind === "pullRequest" && !isReleaseTarget(current)) return;
+      if (loaded.kind === "pullRequest" && !isReleaseTarget(current))
+        return false;
       const rendered = await renderAll(current, loaded);
-      if (mine !== token || phase === "ready" || liveDoneFor === mine) return;
+      if (mine !== token || phase === "ready" || liveDoneFor === mine)
+        return false;
       html = rendered;
       details = loaded;
       phase = "ready";
-      keptCopy = true;
+      keptCopy = !vouched;
       shownReaction = null;
       showIssueState(current, loaded);
       showFoundState(target ?? current, loaded);
       landOnNewest(false);
+      return vouched;
     } catch {
       // The live read reports what is wrong.
+      return false;
     }
   }
+
+  // How long the live read waits for the kept answer, which costs the forge
+  // nothing, to learn whether it may be skipped.
+  const KEPT_WAIT_MS = 800;
 
   // `seed` is what the prefetch left for this item: shown as soon as it is
   // rendered, while the read below goes out at once.
@@ -788,10 +803,11 @@
       html = {};
     }
     let seeded: Promise<void> = Promise.resolve();
-    // Not awaited anywhere below: a kept read that stalls must never delay
-    // the live render. showKept drops its answer once the live read has landed
-    // or failed (`liveDoneFor`), so a late one overwrites nothing.
-    if (!quiet && !seed) void showKept(current, mine);
+    // A kept read that stalls must never delay the live render: the live read
+    // waits for it only briefly. showKept drops its answer once the live read
+    // has landed or failed (`liveDoneFor`), so a late one overwrites nothing.
+    const keptRead =
+      !quiet && !seed ? showKept(current, mine) : Promise.resolve(false);
     if (seed) {
       seeded = renderAll(current, seed).then((rendered) => {
         if (mine !== token || phase === "ready") return;
@@ -805,6 +821,16 @@
       });
     }
     try {
+      // The server vouches for the kept copy: it is current, so read no more.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const vouched = await Promise.race([
+        keptRead,
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), KEPT_WAIT_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+      if (vouched && mine === token) return true;
       const res = await fetch(detailsUrlOf(current), {
         headers: { Accept: "application/json" },
       });

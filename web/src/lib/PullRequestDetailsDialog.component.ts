@@ -225,3 +225,46 @@ test('an issue reference whose kept copy is a pull request is not shown early', 
   h.release();
   await expect.element(page.getByText('The live description')).toBeVisible();
 });
+
+// A kept answer the server vouches for (`current: true`) is the whole open: no
+// live details read goes out. Without it, or with `current: false`, the live
+// read follows as before.
+
+const liveReads = () => requests.filter((r) => !r.includes('cached=true'));
+
+test('a current kept copy is drawn and no live details read goes out', async () => {
+  serve(
+    () => json(200, { ...details('The kept description'), current: true }),
+    () => json(200, details('The live description')),
+  );
+  await openDialog();
+
+  await expect.element(page.getByText('The kept description')).toBeVisible();
+  await new Promise((r) => setTimeout(r, 300));
+  expect(liveReads().length).toBe(0);
+  expect(kept().elements().length).toBe(0);
+});
+
+test('a kept copy without current, or with it false, is read live behind', async () => {
+  for (const flag of [{}, { current: false }]) {
+    detailsCache.clear();
+    serve(
+      () => json(200, { ...details('The kept description'), ...flag }),
+      () => json(200, details('The live description')),
+    );
+    const screen = await openDialog();
+    await expect.element(page.getByText('The live description')).toBeVisible();
+    expect(liveReads().length).toBe(1);
+    await screen.unmount();
+  }
+});
+
+test('a failed kept read is followed by the live read', async () => {
+  serve(
+    () => json(500, { error: 'boom' }),
+    () => json(200, details('The live description')),
+  );
+  await openDialog();
+  await expect.element(page.getByText('The live description')).toBeVisible();
+  expect(liveReads().length).toBe(1);
+});
