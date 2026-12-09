@@ -1,5 +1,28 @@
 # Changelog
 
+## [15.4.0](https://github.com/alrayyes/forge-dashboard/compare/v15.3.0...v15.4.0) (2026-12-09)
+
+
+### Features
+
+* retarget a pull request on both forges ([#6497](https://github.com/alrayyes/forge-dashboard/issues/6497)) ([d162718](https://github.com/alrayyes/forge-dashboard/commit/d162718550b7d405ef6988fdb4345f9a9ad4ad11)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
+
+## [15.3.0](https://github.com/alrayyes/forge-dashboard/compare/v15.2.0...v15.3.0) (2026-12-09)
+
+
+### Features
+
+* **api:** save "Show on board" for a GitHub App installation ([#6495](https://github.com/alrayyes/forge-dashboard/issues/6495)) ([89f6d00](https://github.com/alrayyes/forge-dashboard/commit/89f6d00274476e857ff054adde52f6d3a51a7a2a)), closes [#4588](https://github.com/alrayyes/forge-dashboard/issues/4588)
+* **dashboard:** leave hidden pull requests out of the periodic refresh ([#6491](https://github.com/alrayyes/forge-dashboard/issues/6491)) ([25880b5](https://github.com/alrayyes/forge-dashboard/commit/25880b569a426da581bc9e135853294c2d9da778)), closes [#6484](https://github.com/alrayyes/forge-dashboard/issues/6484)
+* **dashboard:** let a release pull request be kept up to date on its own switch ([#6493](https://github.com/alrayyes/forge-dashboard/issues/6493)) ([791c21f](https://github.com/alrayyes/forge-dashboard/commit/791c21fd133d5746af2c81f0814c069d57cb59e1)), closes [#5433](https://github.com/alrayyes/forge-dashboard/issues/5433)
+
+## [15.2.0](https://github.com/alrayyes/forge-dashboard/compare/v15.1.0...v15.2.0) (2026-12-09)
+
+
+### Features
+
+* **api:** show a dialog's last read, marked stale, when the forge can't be read ([#6489](https://github.com/alrayyes/forge-dashboard/issues/6489)) ([83137e7](https://github.com/alrayyes/forge-dashboard/commit/83137e7d25f1b6d015ede6571ee05b8086b1307b)), closes [#5087](https://github.com/alrayyes/forge-dashboard/issues/5087)
+
 ## [15.1.0](https://github.com/alrayyes/forge-dashboard/compare/v15.0.0...v15.1.0) (2026-12-09)
 
 

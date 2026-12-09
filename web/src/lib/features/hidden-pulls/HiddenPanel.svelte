@@ -4,13 +4,60 @@
   A new message and a newly read list are drawn anew, so each is said again.
 -->
 <script lang="ts">
-  import { comesBack, nameOf } from "../../hidden-pull-requests.js";
-  import type { HiddenPull, HiddenPulls } from "./hidden-pulls.svelte.js";
+  import { onMount } from "svelte";
+  import { createHiddenRows } from "../../hidden-list-rows.js";
+  import { onPhone } from "../../ui/dom.js";
+  import type { HiddenPulls } from "./hidden-pulls.svelte.js";
 
   let { hidden }: { hidden: HiddenPulls } = $props();
 
-  const idOf = (pr: HiddenPull) =>
-    `hidden-pr-${pr.forge}-${pr.repo}-${pr.number}`;
+  let host: HTMLElement;
+  let drawn: ReturnType<typeof createHiddenRows> | null = null;
+  let layout = { oneLine: false, phone: false };
+
+  // The list's width, as the stylesheet's container query measures it (#4502).
+  function oneLine(): boolean {
+    const rem =
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+      16;
+    return host.clientWidth >= Math.max(1191, 74.5 * rem);
+  }
+
+  function draw() {
+    if (!drawn || !hidden.open) return;
+    layout = { oneLine: oneLine(), phone: onPhone() };
+    drawn.draw(
+      hidden.list,
+      {
+        restore: (pr) => void hidden.restore(pr),
+        open: (pr, id) => hidden.show(pr, id),
+      },
+      layout,
+    );
+  }
+
+  // The rows are the board's own, drawn from what the server holds and with
+  // no prefetch, so nothing here reaches a forge (#6483).
+  onMount(() => {
+    drawn = createHiddenRows(host);
+    const watch = new ResizeObserver(() => {
+      const now = { oneLine: oneLine(), phone: onPhone() };
+      if (now.oneLine !== layout.oneLine || now.phone !== layout.phone) draw();
+    });
+    watch.observe(host);
+    draw();
+    return () => {
+      watch.disconnect();
+      drawn?.destroy();
+      drawn = null;
+    };
+  });
+
+  $effect(() => {
+    void hidden.list;
+    void hidden.open;
+    draw();
+  });
 </script>
 
 <p class="hide-status" id="hide-status" role="status" hidden={!hidden.status}>
@@ -36,32 +83,9 @@
   aria-label="Hidden pull requests"
   hidden={!hidden.open}
 >
-  <ul class="hidden-prs-list" id="hidden-prs-list">
-    {#key hidden.list}
-      {#each hidden.list as pr (pr)}
-        <li class="hidden-prs-item">
-          <button
-            type="button"
-            class="hidden-prs-name"
-            id={idOf(pr)}
-            aria-haspopup="dialog"
-            onclick={() => hidden.show(pr, idOf(pr))}
-          >
-            {`${pr.repo} #${pr.number} ${pr.title}`}
-          </button>
-          <span class="hidden-prs-when">{comesBack(pr.hiddenUntil)}</span>
-          <button
-            type="button"
-            class="hidden-prs-restore"
-            aria-label="Restore {nameOf(pr)}"
-            onclick={() => void hidden.restore(pr)}
-          >
-            Restore
-          </button>
-        </li>
-      {/each}
-    {/key}
-  </ul>
+  <div class="hidden-rows-region">
+    <div class="hidden-rows" id="hidden-prs-list" bind:this={host}></div>
+  </div>
 </div>
 
 <style>
@@ -83,8 +107,7 @@
     display: none;
   }
 
-  :global(.hide-status-undo):where(*),
-  :global(.hidden-prs-restore):where(*) {
+  :global(.hide-status-undo):where(*) {
     min-height: 30px;
     padding: 4px 12px;
     font-family: inherit;
@@ -102,48 +125,17 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
+    overflow: hidden;
   }
 
   :global(.hidden-prs-panel[hidden]):where(*) {
     display: none;
   }
 
-  :global(.hidden-prs-list):where(*) {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  :global(.hidden-prs-item):where(*) {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    padding: 10px 14px;
-    font-size: 0.8125rem;
-  }
-
-  :global(.hidden-prs-item + .hidden-prs-item):where(*) {
-    border-top: 1px solid var(--border);
-  }
-
-  :global(.hidden-prs-name):where(*) {
-    flex: 1 1 260px;
-    min-width: 0;
-    min-height: 30px;
-    padding: 4px 0;
-    overflow-wrap: anywhere;
-    font: inherit;
-    text-align: left;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    color: var(--ink);
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-
-  :global(.hidden-prs-when):where(*) {
+  /* The comes-back note is plain text under the title, in the row's quiet
+     ink. */
+  :global(.hidden-note):where(*) {
+    margin: 2px 0 0;
     color: var(--ink-2);
     font-size: 0.75rem;
   }
