@@ -1,5 +1,13 @@
 # Changelog
 
+## [15.12.0](https://github.com/alrayyes/forge-dashboard/compare/v15.11.2...v15.12.0) (2026-12-09)
+
+
+### Features
+
+* **api:** start and read a merge-stack job ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
+* **api:** start and read a merge-stack job ([#6538](https://github.com/alrayyes/forge-dashboard/issues/6538)) ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a))
+
 ## [15.11.2](https://github.com/alrayyes/forge-dashboard/compare/v15.11.1...v15.11.2) (2026-12-09)
 
 
