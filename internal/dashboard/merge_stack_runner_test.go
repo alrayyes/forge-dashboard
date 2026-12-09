@@ -181,3 +181,50 @@ func TestProcessMergeStacks_ARunningCheckOnTheBoardCostsNoRead(t *testing.T) {
 
 	assert.Equal(t, before, rig.src.reads)
 }
+
+// A forge that retargets a child itself once its parent's branch is deleted,
+// and one that leaves it pointing at the deleted branch, both end with the
+// whole stack merged into main and every child told where to point.
+func TestProcessMergeStacks_ForgeThatRetargetsOnItsOwn(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.afterMerge = func(n int) {
+		if child, ok := forge.members[n+1]; ok {
+			child.Base = "main"
+		}
+	}
+	rig := newStackRig(t, forge)
+	job := rig.create(t)
+
+	rig.agg.ProcessMergeStacks(t.Context())
+
+	assert.Equal(t, dashboard.MergeStackDone, rig.read(t, job.ID).Status)
+}
+
+func TestProcessMergeStacks_ForgeThatDoesNotRetarget(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	rig := newStackRig(t, forge)
+	job := rig.create(t)
+
+	rig.agg.ProcessMergeStacks(t.Context())
+
+	assert.Equal(t, "main", forge.members[3].Base)
+	assert.Equal(t, dashboard.MergeStackDone, rig.read(t, job.ID).Status)
+}
+
+func TestProcessMergeStacks_AlwaysAsksForTheRetargetEvenWhenTheForgeDidIt(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.afterMerge = func(n int) {
+		if child, ok := forge.members[n+1]; ok {
+			child.Base = "main"
+		}
+	}
+	rig := newStackRig(t, forge)
+	rig.create(t)
+
+	rig.agg.ProcessMergeStacks(t.Context())
+
+	assert.Contains(t, forge.calls, "retarget #2->main")
+}
