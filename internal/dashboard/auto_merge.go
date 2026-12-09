@@ -157,7 +157,7 @@ func (a *Aggregator) autoMergeNow(ctx context.Context, pr PullRequest) {
 	}
 	release, free := a.merges.Begin(pr.Forge, pr.Repo, pr.Number)
 	if !free {
-		// A click is merging it; the next refresh looks again.
+		// A click or a merge-stack job is merging it; the next refresh looks again.
 		return
 	}
 	defer release()

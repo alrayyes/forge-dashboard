@@ -143,3 +143,37 @@ func TestStackMerger_ReleasesTheMergeMarkerAfterAPanickingMerge(t *testing.T) {
 
 	assert.False(t, marks.Active(dashboard.ForgeGitHub, "o/r", 1))
 }
+
+func markedBackgroundSource(marks *dashboard.MergesInFlight) (*markerAutoMergeSource, *dashboard.Aggregator) {
+	src := &markerAutoMergeSource{marks: marks}
+	src.result = dashboard.Result{
+		Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true},
+		PullRequests: []dashboard.PullRequest{amPR(nil)},
+	}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithMergesInFlight(marks))
+	agg.EnableAutoMerge(armedStore(armedKey))
+
+	return src, agg
+}
+
+func TestAutoMerge_SkipsAPullRequestWhoseMergeMarkerIsHeld(t *testing.T) {
+	t.Parallel()
+	marks := &dashboard.MergesInFlight{}
+	_, _ = marks.Begin(dashboard.ForgeForgejo, "alrayyes/a", 1)
+	src, agg := markedBackgroundSource(marks)
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, src.mergedPullRequests())
+}
+
+func TestAutoMerge_MergesOnceTheMarkerIsReleasedBecauseTheSkipBurnedNoAttempt(t *testing.T) {
+	t.Parallel()
+	marks := &dashboard.MergesInFlight{}
+	release, _ := marks.Begin(dashboard.ForgeForgejo, "alrayyes/a", 1)
+	src, agg := markedBackgroundSource(marks)
+	agg.Refresh(t.Context())
+	release()
+	agg.Refresh(t.Context())
+
+	assert.Equal(t, []string{"alrayyes/a#1"}, src.mergedPullRequests())
+}

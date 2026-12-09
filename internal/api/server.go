@@ -104,9 +104,9 @@ type Deps struct {
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
 	// MergesInFlight tracks the merges under way, so auto-merge changes for the
-	// same pull request are refused meanwhile. The composition root hands the
-	// same one to the Service, so the background merges are seen too. NewMux
-	// makes one when it is nil.
+	// same pull request are refused meanwhile. A click, the background
+	// auto-merge pass and a merge-stack job all mark it, because the composition
+	// root hands the same one to the Service. NewMux makes one when it is nil.
 	MergesInFlight *dashboard.MergesInFlight
 
 	// Database and Dashboard back GET /readyz. Either may be nil, in which
