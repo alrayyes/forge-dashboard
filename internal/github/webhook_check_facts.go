@@ -132,7 +132,7 @@ func readRunStart(body []byte) *dashboard.RunStart {
 		RunName: run.Name, RunNumber: run.RunNumber,
 	}
 	// As a read does: the name is the workflow's only when it isn't the run's title.
-	if run.Name != run.DisplayTitle {
+	if run.DisplayTitle != "" && run.Name != run.DisplayTitle {
 		start.Workflow = run.Name
 	}
 
