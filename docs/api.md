@@ -21,7 +21,9 @@ board row unchanged; always a miss on Forgejo, which reports no status change),
 `GET /api/v1/issues/details` for one issue's description, comments and the items
 related to it (what refers to it and what its own text refers to, `references`),
 the same way (without release notes; for a number that is a pull request it
-also counts the review comments on lines of code),
+also counts the review comments on lines of code), and a `cached=true` answer
+of either carries `current: true` when nothing shown can have changed since the
+read (see [pull request pages](pull-request-pages.md#when-the-forge-cant-be-read)),
 `GET /api/v1/main-branches` for
 the CI status of every default branch, `GET`/`PUT
 /api/v1/settings` for the GitHub/Forgejo configuration — the

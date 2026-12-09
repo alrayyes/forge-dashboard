@@ -158,6 +158,10 @@ type Aggregator struct {
 	// while nothing says it is out of date.
 	keptChecks keptChecksStore
 
+	// keptDetails says whether the saved read of a pull request's or issue's
+	// details can still be called current.
+	keptDetails keptDetailsStore
+
 	// snapCache keeps the snapshot across restarts; nil keeps it in memory
 	// only. restored is set when the snapshot started from it, so a page
 	// has something to show without waiting for the first refresh.

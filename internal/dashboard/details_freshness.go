@@ -12,6 +12,10 @@ type DetailsFreshness struct {
 	ReadAt string `json:"readAt,omitempty"`
 	// Stale is set only when the forge couldn't be read and ReadAt is older.
 	Stale *DetailsStale `json:"stale,omitempty"`
+	// Current is set only on a kept copy answered without asking the forge
+	// (cached=true), when the server can vouch that nothing it shows has changed
+	// since the read: a client may skip the live read. Absent means read live.
+	Current bool `json:"current,omitempty"`
 }
 
 // DetailsStale is why a dialog shows its last read.

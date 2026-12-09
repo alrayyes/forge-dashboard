@@ -343,6 +343,19 @@ miss, never a stale list:
 Deliveries are held in memory, so a copy is not kept across a restart either.
 The answer carries `readAt`, the time the read it comes from began.
 
+## The pull request and issue pop-ups from the kept read
+
+The server saves the last read of each pull request's and issue's details
+(`cached=true` answers it at once). It also notes, in memory, when that read
+began. The `cached=true` answer carries `current: true` when no delivery that
+changes what the dialog shows (a comment, review, label, title, edit, close or
+reopen) named the item since the read began, none arrived for the repository
+that no item could be tied to, and the read is no more than 60 seconds old.
+Then the page may skip the live read. Without `current` the page reads live
+behind the kept copy, as before. Forgejo never sets it. A reaction has no
+webhook, so nothing reports one; only the 60-second limit bounds how long a
+new reaction can go unseen.
+
 ## When nobody is looking
 
 The server refreshes your forges on a schedule (`REFRESH_INTERVAL`), but it
