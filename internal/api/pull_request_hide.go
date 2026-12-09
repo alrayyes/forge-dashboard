@@ -1,9 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/apistats"
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
 // maxHideDays is the longest a pull request can be hidden for a number of days.
@@ -95,6 +99,23 @@ func handlePullRequestUnhide(deps Deps) http.HandlerFunc {
 		}
 		// A stream reads what to hide when it sends, so it has to be told.
 		deps.Service.Republish()
+		rereadRestoredRepo(r.Context(), deps, req)
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// rereadRestoredRepo reads the restored pull request's repo in full, without
+// holding up the answer. The periodic refresh leaves a hidden pull request
+// unread (#6484), so its row may be old until something reads it. The read
+// outlives the request; a failure shows at the next refresh.
+func rereadRestoredRepo(ctx context.Context, deps Deps, req pullRequestHideRequest) {
+	owner, name, ok := splitFullName(req.FullName)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(apistats.WithKind(context.WithoutCancel(ctx), apistats.KindUserAction), issueRereadTimeout)
+	go func() {
+		defer cancel()
+		deps.Service.RefreshRepo(ctx, dashboard.Forge(req.Forge), owner, name, req.FullName)
+	}()
 }

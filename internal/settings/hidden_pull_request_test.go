@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -139,4 +140,17 @@ func TestStore_ForgetHiddenPullRequests_RemovesOnlyTheOnesNamed(t *testing.T) {
 	got, err := store.HiddenPullRequests(t.Context(), time.Now())
 	require.NoError(t, err)
 	assert.Len(t, got, 1)
+}
+
+func TestStore_HiddenPullRequestKeys_NamesTheOnesStillHidden(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	now := time.Now()
+	require.NoError(t, store.HidePullRequest(t.Context(), "forgejo", "alrayyes/a", 7, time.Time{}))
+	require.NoError(t, store.HidePullRequest(t.Context(), "forgejo", "alrayyes/a", 8, now.Add(-time.Hour)))
+
+	got, err := store.HiddenPullRequestKeys(t.Context(), now)
+
+	require.NoError(t, err)
+	assert.Equal(t, []dashboard.PullRequestKey{{Forge: dashboard.ForgeForgejo, Repo: "alrayyes/a", Number: 7}}, got, "an expired hide is read in full again")
 }

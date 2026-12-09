@@ -974,6 +974,25 @@ were read, not GitHub's remaining budget, so this shows three requests answered
 repository list of a GitHub App is covered by a unit test against a stubbed
 server and was not measured live.
 
+## Hidden pull requests
+
+A pull request you hide is left out of the periodic refresh. On Forgejo
+the refresh still reads each repo's pull request list, which says whether it is
+open, but makes none of the reads that cost a request per pull request: reviews,
+the combined status, Actions runs, the jobs of a live run, the merge timeline. The
+row keeps the checks and review it last had, and takes what the list says
+anyway (title, labels, head). A pull request hidden before the dashboard ever
+read it has only what the list says.
+
+Webhooks are unchanged and keep a hidden pull request current. A pull request
+that closes or merges still leaves the list, and its hide is forgotten. Restoring
+one reads its repo again at once, and a hide that runs out is read in full on the
+next refresh. GitHub reads a repo's pull requests in one batched query, so
+skipping them there saves little and the GitHub refresh reads them as before.
+
+A repo with no webhook can't keep a hidden pull request current: its row stays as
+of the last read until you restore it.
+
 ## What you can do
 
 - **Connect a GitHub App installation** instead of a token or a linked account,

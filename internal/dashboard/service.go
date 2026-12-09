@@ -81,6 +81,9 @@ type Service struct {
 	snapshotCache SnapshotCache
 	// seenStore is nil until SetWebhookSeenStore is called.
 	seenStore WebhookSeenStore
+	// hidden is nil until SetHiddenPullRequests is called; the refresh then
+	// reads every pull request.
+	hidden HiddenPullRequestLister
 	// facts is what reads said of webhook facts, shared by every Aggregator.
 	facts *comparisonLog
 	// unknownEvents counts the deliveries of events nothing declares.
@@ -152,6 +155,15 @@ func (s *Service) SetSnapshotCache(cache SnapshotCache) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.snapshotCache = cache
+}
+
+// SetHiddenPullRequests makes the periodic refresh of every Aggregator this
+// Service builds from here on leave out the per-pull-request reads of the pull
+// requests l names (#6484). Call once, before the first Ensure.
+func (s *Service) SetHiddenPullRequests(l HiddenPullRequestLister) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hidden = l
 }
 
 // SetWebhookSeenStore keeps when each webhook delivery last arrived in store
@@ -355,6 +367,9 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	}
 	if s.seenStore != nil {
 		opts = append(opts, WithWebhookSeenStore(s.seenStore))
+	}
+	if s.hidden != nil {
+		opts = append(opts, WithHiddenPullRequests(s.hidden))
 	}
 	agg := NewAggregator(sources, opts...)
 	if s.autoUpdateBranchLister != nil {

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
 // hiddenPullRequestsSchema is the table HidePullRequest writes. hidden_until is
@@ -112,4 +114,20 @@ func (s *Store) ForgetHiddenPullRequests(ctx context.Context, gone []HiddenPullR
 	}
 
 	return nil
+}
+
+// HiddenPullRequestKeys is HiddenPullRequests as the list the periodic refresh
+// holds back from per-pull-request reads (#6484), so the Store satisfies
+// dashboard.HiddenPullRequestLister.
+func (s *Store) HiddenPullRequestKeys(ctx context.Context, now time.Time) ([]dashboard.PullRequestKey, error) {
+	hidden, err := s.HiddenPullRequests(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]dashboard.PullRequestKey, 0, len(hidden))
+	for _, h := range hidden {
+		keys = append(keys, dashboard.PullRequestKey{Forge: dashboard.Forge(h.Forge), Repo: h.Repo, Number: h.Number})
+	}
+
+	return keys, nil
 }
