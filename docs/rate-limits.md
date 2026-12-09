@@ -491,11 +491,14 @@ did. The request goes through the conditional cache.
 
 A default branch's list looks through the newest 10 commits for the first with
 checks, since a release bot's `[skip ci]` commit has none. When the newest
-commit has checks, the list costs 3 requests: the commits, then its check runs and
-statuses. When it has none, one GraphQL read says which of the 10 have a check
-rollup, and only those are read, so a branch whose only checked commit is the
-tenth costs 7 requests, where it cost 22. If that
-read fails, each commit is asked in turn as before.
+commit has checks, the list costs 3 REST requests: the commits, then its check
+runs and statuses. When it has none, one GraphQL read says which of the 10 have
+a check rollup, and only those are read. A branch whose only checked commit is
+the tenth costs 7 requests, one GraphQL read costing 1 point and 6 REST, where
+it cost 22 REST. A commit that landed after the commits were read is not in
+that answer, so it is read like before. Without a token the GraphQL read is not
+made. If it fails, each commit is asked in turn as before, and a gateway error
+or dropped connection adds a short retry delay first.
 
 A checks list also names each check's workflow. A run says it, except in a
 workflow that sets `run-name:`, where the run carries only that title. A

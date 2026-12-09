@@ -5374,12 +5374,13 @@ func (c *Client) defaultBranchChecks(ctx context.Context, owner, name string) (s
 	if err != nil {
 		return "", nil, err
 	}
-	// Which of the older commits have a check rollup at all, once the newest
-	// has none. nil means not read (or unreadable): every commit is asked in
-	// turn, as before (#6544).
+	// Which of the older commits have a check rollup, once the newest has
+	// none. A commit it lists without one is skipped. One it doesn't list (a
+	// commit landed between the two reads) or all of them when the read
+	// failed (nil) are asked in turn, as before (#6544).
 	var rolledUp map[string]bool
 	for i, commit := range commits {
-		if rolledUp != nil && !rolledUp[commit.GetSHA()] {
+		if has, listed := rolledUp[commit.GetSHA()]; listed && !has {
 			continue
 		}
 		checks, err := c.listChecksForSHA(ctx, owner, name, commit.GetSHA())
@@ -5418,13 +5419,19 @@ func (c *Client) beyondNewest(ctx context.Context, owner, name, sha string, olde
 	return nil, c.commitsWithRollup(ctx, owner, name)
 }
 
-// commitsWithRollup says which of the default branch's newest commits have a
-// check rollup, in one GraphQL request, so a branch whose newest commits carry
-// no checks (a release bot's "[skip ci]" commits) doesn't cost two requests per
-// commit to find the one that does (#6544). A commit with checks has a rollup,
-// the same fact the Main branches row walks back by. It returns nil when the
-// read failed, and the caller then asks each commit in turn.
+// commitsWithRollup reads the default branch's newest commits in one GraphQL
+// request and says, per commit it lists, whether it has a check rollup, so a
+// branch whose newest commits carry no checks (a release bot's "[skip ci]"
+// commits) doesn't cost two requests per commit to find the one that does
+// (#6544). A commit with checks has a rollup, the same fact the Main branches
+// row walks back by. A commit it doesn't list is unknown, not unchecked. It
+// returns nil when the read can't be made or failed, and the caller then asks
+// each commit in turn.
 func (c *Client) commitsWithRollup(ctx context.Context, owner, name string) map[string]bool {
+	// Without a credential the request can only be refused (as fetch does).
+	if c.token == "" && !c.appAuthenticated && !c.userAuth {
+		return nil
+	}
 	query, vars := checkedHistoryQuery([]branchRepo{{owner: owner, name: name}})
 	var resp map[string]struct {
 		DefaultBranchRef *struct {
@@ -5436,6 +5443,8 @@ func (c *Client) commitsWithRollup(ctx context.Context, owner, name string) map[
 		} `json:"defaultBranchRef"`
 	}
 	if err := c.graphqlDo(ctx, query, vars, &resp); err != nil {
+		slog.Warn("github checked-commit lookup failed", "forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "error", err)
+
 		return nil
 	}
 	repo, ok := resp["m0"]
@@ -5444,9 +5453,7 @@ func (c *Client) commitsWithRollup(ctx context.Context, owner, name string) map[
 	}
 	rolledUp := map[string]bool{}
 	for _, commit := range repo.DefaultBranchRef.Target.History.Nodes {
-		if commit.StatusCheckRollup != nil {
-			rolledUp[commit.OID] = true
-		}
+		rolledUp[commit.OID] = commit.StatusCheckRollup != nil
 	}
 
 	return rolledUp

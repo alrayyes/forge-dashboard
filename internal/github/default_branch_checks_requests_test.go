@@ -21,6 +21,29 @@ type historyStub struct {
 	requests []string
 	checked  map[int]bool
 	graphql  bool
+
+	statusOnly map[int]bool // a commit status and no check run
+	noRollup   map[int]bool // the history says no rollup whatever it has
+	held       bool         // the newest commit's runs wait for approval
+	shifted    bool         // a commit landed between the commits and history reads
+	anonymous  bool         // a client with no token
+}
+
+func (s *historyStub) hasRollup(i int) bool {
+	return (s.checked[i] || s.statusOnly[i]) && !s.noRollup[i]
+}
+
+func (s *historyStub) graphqlRequests() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, r := range s.requests {
+		if r == "POST /graphql" {
+			n++
+		}
+	}
+
+	return n
 }
 
 func commitSHA(i int) string { return fmt.Sprintf("%040d", i+1) }
@@ -65,12 +88,23 @@ func (s *historyStub) serve(t *testing.T) *github.Client {
 		})
 		mux.HandleFunc("/repos/alrayyes/a/commits/"+sha+"/status", func(w http.ResponseWriter, r *http.Request) {
 			s.count(r)
-			writeJSON(t, w, map[string]any{"statuses": []map[string]any{}})
+			statuses := []map[string]any{}
+			if s.statusOnly[i] {
+				statuses = append(statuses, map[string]any{"context": "ci/legacy", "state": "success", "target_url": "https://ci.example/1"})
+			}
+			writeJSON(t, w, map[string]any{"state": "success", "statuses": statuses})
 		})
 	}
 	mux.HandleFunc("/repos/alrayyes/a/actions/runs", func(w http.ResponseWriter, r *http.Request) {
 		s.count(r)
-		writeJSON(t, w, map[string]any{"total_count": 0, "workflow_runs": []map[string]any{}})
+		runs := []map[string]any{}
+		if s.held {
+			runs = append(runs, map[string]any{
+				"id": 7, "name": "CI", "status": "completed", "conclusion": "action_required",
+				"workflow_id": 3, "html_url": "https://github.com/alrayyes/a/actions/runs/7",
+			})
+		}
+		writeJSON(t, w, map[string]any{"total_count": len(runs), "workflow_runs": runs})
 	})
 	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
 		s.count(r)
@@ -80,9 +114,15 @@ func (s *historyStub) serve(t *testing.T) *github.Client {
 			return
 		}
 		nodes := []map[string]any{}
+		if s.shifted {
+			nodes = append(nodes, map[string]any{"oid": commitSHA(99), "statusCheckRollup": nil})
+		}
 		for i := range 10 {
+			if s.shifted && i == 9 {
+				break
+			}
 			node := map[string]any{"oid": commitSHA(i), "statusCheckRollup": nil}
-			if s.checked[i] {
+			if s.hasRollup(i) {
 				node["statusCheckRollup"] = map[string]any{"state": "SUCCESS"}
 			}
 			nodes = append(nodes, node)
@@ -96,6 +136,10 @@ func (s *historyStub) serve(t *testing.T) *github.Client {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
+
+	if s.anonymous {
+		return github.NewClient("", "", srv.URL)
+	}
 
 	return github.NewClient("test-token", "", srv.URL)
 }
@@ -118,32 +162,127 @@ func TestListDefaultBranchChecks_NewestCommitHasChecks_MakesThreeRequests(t *tes
 	_, err := listHistoryStub(t, stub)
 
 	require.NoError(t, err)
-	assert.LessOrEqual(t, stub.total(), 3)
+	assert.Equal(t, 3, stub.total())
 }
 
-func TestListDefaultBranchChecks_OnlyTenthCommitHasChecks_MakesAtMostHalfOfTwentyTwoRequests(t *testing.T) {
+func TestListDefaultBranchChecks_OnlyTenthCommitHasChecks_MakesSevenRequests(t *testing.T) {
 	t.Parallel()
 	stub := &historyStub{checked: map[int]bool{9: true}, graphql: true}
 
 	_, err := listHistoryStub(t, stub)
 
 	require.NoError(t, err)
-	assert.LessOrEqual(t, stub.total(), 11)
+	assert.Equal(t, 7, stub.total())
 }
 
-func TestListDefaultBranchChecks_NoCommitHasChecks_ReadsNoCommitOneByOne(t *testing.T) {
+func TestListDefaultBranchChecks_OnlyTenthCommitHasChecks_MakesOneGraphQLRequest(t *testing.T) {
 	t.Parallel()
-	stub := &historyStub{checked: map[int]bool{}, graphql: true}
+	stub := &historyStub{checked: map[int]bool{9: true}, graphql: true}
 
 	_, err := listHistoryStub(t, stub)
 
 	require.NoError(t, err)
-	assert.LessOrEqual(t, stub.total(), 11)
+	assert.Equal(t, 1, stub.graphqlRequests())
+}
+
+func TestListDefaultBranchChecks_NoCommitHasChecks_MakesFiveRequests(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{graphql: true}
+
+	_, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Equal(t, 5, stub.total())
 }
 
 func TestListDefaultBranchChecks_NoCommitHasChecks_HistoryReadReturnsNone(t *testing.T) {
 	t.Parallel()
-	stub := &historyStub{checked: map[int]bool{}, graphql: true}
+	stub := &historyStub{graphql: true}
+
+	checks, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Empty(t, checks)
+}
+
+func TestListDefaultBranchChecks_HistoryReadFails_AsksEveryCommitInTurn(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{checked: map[int]bool{9: true}}
+
+	_, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Equal(t, 23, stub.total())
+}
+
+func TestListDefaultBranchChecks_HistoryReadFails_StillListsTheChecks(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{checked: map[int]bool{9: true}}
+
+	checks, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Equal(t, "https://github.com/alrayyes/a/runs/109", checks[0].URL)
+}
+
+func TestListDefaultBranchChecks_NewestCommitHeld_ReadsNoHistory(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{checked: map[int]bool{9: true}, graphql: true, held: true}
+
+	_, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Equal(t, 0, stub.graphqlRequests())
+}
+
+func TestListDefaultBranchChecks_NewestCommitHeld_ListsTheHeldWorkflow(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{checked: map[int]bool{9: true}, graphql: true, held: true}
+
+	checks, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Equal(t, dashboard.CheckAwaitingApproval, checks[0].State)
+}
+
+func TestListDefaultBranchChecks_NoToken_SendsNoGraphQLRequest(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{checked: map[int]bool{9: true}, graphql: true, anonymous: true}
+
+	_, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Equal(t, 0, stub.graphqlRequests())
+}
+
+// A commit landed between the commits read and the history read, so the
+// history is shifted by one and no longer lists the tenth commit. An unlisted
+// commit is unknown, not unchecked.
+func TestListDefaultBranchChecks_HistoryShiftedByANewCommit_StillReadsTheUnlistedOne(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{checked: map[int]bool{9: true}, graphql: true, shifted: true}
+
+	checks, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Equal(t, "https://github.com/alrayyes/a/runs/109", checks[0].URL)
+}
+
+func TestListDefaultBranchChecks_OnlyAStatusOnTheTenthCommit_ListsIt(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{statusOnly: map[int]bool{9: true}, graphql: true}
+
+	checks, err := listHistoryStub(t, stub)
+
+	require.NoError(t, err)
+	assert.Equal(t, "ci/legacy", checks[0].Name)
+}
+
+// The history read is trusted: a commit it says has no rollup is not asked,
+// the same fact the Main branches row walks back by.
+func TestListDefaultBranchChecks_CheckRunsButNoRollup_IsLeftOut(t *testing.T) {
+	t.Parallel()
+	stub := &historyStub{checked: map[int]bool{5: true}, noRollup: map[int]bool{5: true}, graphql: true}
 
 	checks, err := listHistoryStub(t, stub)
 
@@ -156,10 +295,31 @@ func TestListDefaultBranchChecks_NoCommitHasChecks_HistoryReadReturnsNone(t *tes
 // the history read falls back to.
 func TestListDefaultBranchChecks_HistoryReadAnswersAsTheWalkDoes(t *testing.T) {
 	t.Parallel()
-	walked, err := listHistoryStub(t, &historyStub{checked: map[int]bool{6: true, 9: true}})
+	cases := map[string]map[int]bool{
+		"checks on the seventh and tenth": {6: true, 9: true},
+		"checks on the tenth only":        {9: true},
+		"no commit has checks":            {},
+	}
+	for name, checked := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			walked, err := listHistoryStub(t, &historyStub{checked: checked})
+			require.NoError(t, err)
+
+			read, err := listHistoryStub(t, &historyStub{checked: checked, graphql: true})
+
+			require.NoError(t, err)
+			assert.Equal(t, walked, read)
+		})
+	}
+}
+
+func TestListDefaultBranchChecks_HistoryReadAnswersAsTheWalkDoesForAStatusOnlyCommit(t *testing.T) {
+	t.Parallel()
+	walked, err := listHistoryStub(t, &historyStub{statusOnly: map[int]bool{4: true}})
 	require.NoError(t, err)
 
-	read, err := listHistoryStub(t, &historyStub{checked: map[int]bool{6: true, 9: true}, graphql: true})
+	read, err := listHistoryStub(t, &historyStub{statusOnly: map[int]bool{4: true}, graphql: true})
 
 	require.NoError(t, err)
 	assert.Equal(t, walked, read)
