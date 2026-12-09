@@ -1063,7 +1063,7 @@ a restart resumes it. The server runs it in the background, see below.
   made for, so a run for another base than the pull request has now is read
   as pending. Forgejo has no such fact, so for a minute after the app moves a
   base the checks read as pending, and then the statuses stand. Forgejo's
-  mergeable flag can't tell a conflict from a check in progress, so the job
+  merge-ability flag can't tell a conflict from a check in progress, so the job
   learns of a conflict from the refusal of the merge.
 
 ### What the passkey login covers
