@@ -3,7 +3,6 @@
 // an action ends on. The page passes what only it can answer.
 import {
   createFeedbackStore,
-  type EntryStorage,
   type FailureDetails,
   type FeedbackStore,
 } from '#lib/feedback.js';
