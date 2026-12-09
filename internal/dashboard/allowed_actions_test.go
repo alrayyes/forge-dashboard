@@ -2,6 +2,7 @@ package dashboard_test
 
 import (
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -620,7 +621,7 @@ func TestAllowedActions_BehindBotPullRequestOffersUpdateBranchBesideItsRebase(t 
 		})
 	}
 
-	t.Run("a draft, conflicting or up to date bot pull request is treated as any other", func(t *testing.T) {
+	t.Run("an up to date, conflicting or draft bot pull request is treated as any other", func(t *testing.T) {
 		t.Parallel()
 
 		upToDate := ghPR(func(p *dashboard.PullRequest) { p.Author = "dependabot[bot]" })
@@ -632,5 +633,69 @@ func TestAllowedActions_BehindBotPullRequestOffersUpdateBranchBesideItsRebase(t 
 			p.MergeStatus = dashboard.MergeConflicting
 		})
 		assert.Contains(t, summaryWith(conflict, nil), "update_branch:conflict")
+
+		draft := ghPR(func(p *dashboard.PullRequest) {
+			p.Author = "dependabot[bot]"
+			p.Behind = true
+			p.Draft = true
+			p.MergeStatus = dashboard.MergeBlocked
+		})
+		plain := ghPR(func(p *dashboard.PullRequest) {
+			p.Behind = true
+			p.Draft = true
+			p.MergeStatus = dashboard.MergeBlocked
+		})
+		only := func(pr dashboard.PullRequest) []string {
+			var out []string
+			for _, s := range summaryWith(pr, nil) {
+				if strings.HasPrefix(s, "update_branch") || strings.HasPrefix(s, "merge") {
+					out = append(out, s)
+				}
+			}
+
+			return out
+		}
+		assert.Equal(t, only(plain), only(draft))
+	})
+}
+
+// A release-please pull request and an edited Dependabot branch have no
+// bot rebase to prefer, so Update branch stays their primary action (#5430).
+func TestAllowedActions_BotRebaseOwnershipExclusions(t *testing.T) {
+	t.Parallel()
+
+	primaryOf := func(pr dashboard.PullRequest) dashboard.ActionName {
+		for _, a := range dashboard.AllowedActions(pr, nil) {
+			if a.Primary {
+				return a.Action
+			}
+		}
+
+		return ""
+	}
+	behind := func(p *dashboard.PullRequest) {
+		p.Behind = true
+		p.MergeStatus = dashboard.MergeBlocked
+	}
+
+	t.Run("a release-please pull request by a bot", func(t *testing.T) {
+		t.Parallel()
+
+		pr := ghPR(func(p *dashboard.PullRequest) {
+			behind(p)
+			p.Author = "dependabot[bot]"
+			p.Labels = []dashboard.Label{{Name: "autorelease: pending"}}
+		})
+		assert.Equal(t, dashboard.ActionUpdateBranch, primaryOf(pr))
+	})
+	t.Run("a Dependabot branch edited by others", func(t *testing.T) {
+		t.Parallel()
+
+		pr := ghPR(func(p *dashboard.PullRequest) {
+			behind(p)
+			p.Author = "dependabot[bot]"
+			p.EditedByOthers = true
+		})
+		assert.Equal(t, dashboard.ActionUpdateBranch, primaryOf(pr))
 	})
 }
