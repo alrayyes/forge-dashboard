@@ -588,7 +588,9 @@
       } else {
         ignoredTitles = savedIgnoredTitles;
         // A pattern refused on Add goes back where it was typed.
-        if (restore !== undefined) ignoredPattern = restore;
+        // Unless something else was typed there while it was being saved.
+        if (restore !== undefined && ignoredPattern === "")
+          ignoredPattern = restore;
         ignoredError = message;
         void tick().then(() =>
           document.getElementById("ignored-pattern")?.focus(),

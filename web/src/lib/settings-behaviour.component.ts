@@ -27,15 +27,20 @@ let stored: Record<string, unknown> = {};
 let puts: Record<string, unknown>[] = [];
 let refuse: { status: number; body: object } | null = null;
 let unstubbed: string[] = [];
+// Holds each Settings save until released, to type while one is in flight.
+let gate: Promise<void> | null = null;
 
 function stub(input: RequestInfo | URL, init?: RequestInit) {
   const path = new URL(String(input), window.location.origin).pathname;
   const method = init?.method ?? 'GET';
   if (path === '/api/v1/settings' && method === 'PUT') {
     puts.push(JSON.parse(String(init?.body)));
-    if (refuse) return json(refuse.body, refuse.status);
-    stored = { ...stored, ...puts.at(-1) };
-    return json(stored);
+    const body = puts.at(-1);
+    return (gate ?? Promise.resolve()).then(() => {
+      if (refuse) return json(refuse.body, refuse.status);
+      stored = { ...stored, ...body };
+      return json(stored);
+    });
   }
   if (path === '/api/v1/settings') return json(stored);
   if (path === '/api/v1/settings/theme' && method === 'PUT') return json({});
@@ -71,6 +76,7 @@ afterEach(() => {
   unstubbed = [];
   puts = [];
   refuse = null;
+  gate = null;
   window.fetch = realFetch;
   resetDashboardRead();
   history.replaceState(history.state, '', window.location.pathname);
@@ -128,6 +134,23 @@ test('a refused pattern is taken back and put in the field', async () => {
     .toBe('(');
   expect(document.querySelectorAll('#ignored-titles li')).toHaveLength(0);
   await expect.poll(() => text('#ignored-titles-error')).toContain('invalid');
+});
+
+test('a refused pattern does not overwrite what was typed meanwhile', async () => {
+  await open();
+  let release = () => {};
+  gate = new Promise<void>((resolve) => (release = resolve));
+  refuse = {
+    status: 400,
+    body: { error: 'ignoredTitles is invalid', field: 'ignoredTitles' },
+  };
+  await userEvent.fill(el('#ignored-pattern'), '(');
+  await userEvent.click(el('#ignored-pattern-field button'));
+  await expect.poll(() => puts.length).toBe(1);
+  await userEvent.fill(el('#ignored-pattern'), '^Mine');
+  release();
+  await expect.poll(() => text('#ignored-titles-error')).toContain('invalid');
+  expect(el<HTMLInputElement>('#ignored-pattern').value).toBe('^Mine');
 });
 
 test('a refused checkbox goes back and says it could not save', async () => {
