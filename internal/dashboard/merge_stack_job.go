@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// MergeStackStatus is where a merge-stack job stands (#5878).
+// MergeStackStatus is where a merge-stack job stands.
 type MergeStackStatus string
 
 // The statuses of a job. Queued and Running are live; the other three are
@@ -75,7 +75,8 @@ type MergeStackJob struct {
 // live one.
 var ErrMergeStackJobActive = errors.New("a merge-stack job is already running for this stack")
 
-// ErrMergeStackJobGone is returned when a job to save is no longer stored.
+// ErrMergeStackJobGone is returned when a job to save is no longer stored, or
+// has already finished.
 var ErrMergeStackJobGone = errors.New("the merge-stack job no longer exists")
 
 // ErrMergeStackTooSmall is returned for a job of fewer than two members.
@@ -94,10 +95,16 @@ func NewMergeStackJob(forge Forge, repo, base string, members []int, now time.Ti
 	}, nil
 }
 
-// Merged is how many members the job has merged.
+// Merged is how many members the job has merged: those below Step, and the one
+// at Step once its child is being retargeted.
 func (j MergeStackJob) Merged() int {
 	if j.Status == MergeStackDone {
 		return len(j.Members)
+	}
+
+	if j.Phase == MergeStackRetargeting {
+		// The member at Step merged; its child is being pointed at the base.
+		return j.Step + 1
 	}
 
 	return j.Step

@@ -34,8 +34,8 @@ func (m *memStackStore) SaveMergeStackJob(_ context.Context, job dashboard.Merge
 type stackForge struct {
 	members map[int]*dashboard.StackMemberState
 	calls   []string
-	// mergeErr, readErr are returned by the next merge, read.
-	mergeErr, readErr error
+	// mergeErr, readErr, retargetErr are returned by every merge, read, retarget.
+	mergeErr, readErr, retargetErr error
 	// afterMerge runs when a merge lands, as the forge's own side effects would.
 	afterMerge func(number int)
 }
@@ -67,6 +67,9 @@ func (f *stackForge) PullRequestBase(_ context.Context, _, _ string, number int)
 
 func (f *stackForge) RetargetPullRequest(_ context.Context, _, _ string, number int, base string) error {
 	f.calls = append(f.calls, fmt.Sprintf("retarget #%d->%s", number, base))
+	if f.retargetErr != nil {
+		return f.retargetErr
+	}
 	f.members[number].Base = base
 
 	return nil
@@ -318,16 +321,30 @@ func TestNewMergeStackJob_NeedsTwoMembers(t *testing.T) {
 func TestMergeStackJob_MergedCountsTheMembersBelowTheCurrentStep(t *testing.T) {
 	t.Parallel()
 	job := newStackJob()
-	job.Status, job.Step = dashboard.MergeStackRunning, 2
+	job.Status, job.Phase, job.Step = dashboard.MergeStackRunning, dashboard.MergeStackMerging, 2
 
 	assert.Equal(t, 2, job.Merged())
+}
+
+func TestMergeStackJob_MergedCountsTheMemberThatMergedWhileItsChildIsRetargeted(t *testing.T) {
+	t.Parallel()
+	job := newStackJob()
+	job.Status, job.Phase, job.Step = dashboard.MergeStackRunning, dashboard.MergeStackRetargeting, 1
+
+	assert.Equal(t, 2, job.Merged())
+}
+
+func TestMergeStackJob_MergedIsEveryMemberOnceDone(t *testing.T) {
+	t.Parallel()
+	job := newStackJob()
 	job.Status = dashboard.MergeStackDone
+
 	assert.Equal(t, 3, job.Merged())
 }
 
 func TestAllowedActions_AChildIsNotLockedOnceItsParentHasMerged(t *testing.T) {
 	t.Parallel()
-	// Criterion 6 of #5878. The snapshot holds open pull requests only, so
+	// The snapshot holds open pull requests only, so
 	// when the parent merges, the child's StackedOn is gone with it.
 	child := ghPR(func(p *dashboard.PullRequest) { p.Number, p.HeadBranch, p.BaseBranch = 2, "feat-2", "feat-1" })
 	parent := ghPR(func(p *dashboard.PullRequest) { p.Number, p.HeadBranch, p.BaseBranch = 1, "feat-1", "main" })
@@ -345,4 +362,213 @@ func TestAllowedActions_AChildIsNotLockedOnceItsParentHasMerged(t *testing.T) {
 		}
 	}
 	assert.Nil(t, merge.Blocked)
+}
+
+// stepOnce advances job one call at a fixed clock and returns the result.
+func stepOnce(t *testing.T, forge *stackForge, job dashboard.MergeStackJob) dashboard.MergeStackJob {
+	t.Helper()
+	m := dashboard.StackMerger{Store: newMemStackStore(job), Forge: forge, Now: func() time.Time { return stackNow }}
+	next, err := m.Advance(t.Context(), job)
+	require.NoError(t, err)
+
+	return next
+}
+
+// runningAtMerge is a job on the merging phase of its first member.
+func runningAtMerge() dashboard.MergeStackJob {
+	job := newStackJob()
+	job.Status, job.Phase = dashboard.MergeStackRunning, dashboard.MergeStackMerging
+
+	return job
+}
+
+func TestStackMerger_StopsAtChecksThatWereCancelled(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.members[2].CI = dashboard.CICancelled
+
+	job := advanceAll(t, forge, newStackJob())
+
+	assert.Equal(t, dashboard.ActionChecksFailing, job.Code)
+}
+
+func TestStackMerger_MergesAMemberThatHasNoChecks(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.members[2].CI = dashboard.CINone
+
+	job := advanceAll(t, forge, newStackJob())
+
+	assert.Equal(t, dashboard.MergeStackDone, job.Status)
+}
+
+func TestStackMerger_ARateLimitWithNoResetWaitsFiveMinutes(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.mergeErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorRateLimited, Err: errors.New("limit")}
+
+	job := stepOnce(t, forge, runningAtMerge())
+
+	require.NotNil(t, job.RetryAt)
+	assert.Equal(t, stackNow.Add(5*time.Minute), *job.RetryAt)
+}
+
+func TestStackMerger_ARateLimitWhoseResetHasPassedWaitsFiveMinutes(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.mergeErr = &dashboard.ClientError{
+		Kind: dashboard.ForgeErrorRateLimited, Err: errors.New("limit"),
+		RateLimit: &dashboard.RateLimit{Limit: 5000, ResetsAt: stackNow.Add(-time.Minute)},
+	}
+
+	job := stepOnce(t, forge, runningAtMerge())
+
+	require.NotNil(t, job.RetryAt)
+	assert.Equal(t, stackNow.Add(5*time.Minute), *job.RetryAt)
+}
+
+func TestStackMerger_AForgeThatIsDownIsAskedAgainInAMinute(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.mergeErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorUpstream, UpstreamStatus: 503, Err: errors.New("down")}
+
+	job := stepOnce(t, forge, runningAtMerge())
+
+	require.NotNil(t, job.RetryAt)
+	assert.Equal(t, stackNow.Add(time.Minute), *job.RetryAt)
+}
+
+func TestStackMerger_AForgeThatCannotBeReachedIsAskedAgainInAMinute(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.mergeErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorUnreachable, Err: errors.New("down")}
+
+	job := stepOnce(t, forge, runningAtMerge())
+
+	require.NotNil(t, job.RetryAt)
+	assert.Equal(t, dashboard.ActionForgeUnreachable, job.Code)
+}
+
+func TestStackMerger_AForgeThatIsDownLeavesTheJobRunning(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.mergeErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorUnreachable, Err: errors.New("down")}
+
+	job := stepOnce(t, forge, runningAtMerge())
+
+	assert.Equal(t, dashboard.MergeStackRunning, job.Status)
+}
+
+func TestStackMerger_AReadThatFailsOnTheForgesSideWaitsAMinute(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.readErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorUnreachable, Err: errors.New("down")}
+
+	job := stepOnce(t, forge, runningAtMerge())
+
+	require.NotNil(t, job.RetryAt)
+	assert.Equal(t, stackNow.Add(time.Minute), *job.RetryAt)
+}
+
+func TestStackMerger_AReadThatFailsAtTheStartWaitsAMinuteAndStaysQueued(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.readErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorUnreachable, Err: errors.New("down")}
+
+	job := stepOnce(t, forge, newStackJob())
+
+	assert.Equal(t, dashboard.MergeStackQueued, job.Status)
+}
+
+func TestStackMerger_ARetargetThatFailsOnTheForgesSideIsRetriedLater(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.members[1].Merged = true
+	forge.retargetErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorUnreachable, Err: errors.New("down")}
+	job := runningAtMerge()
+	job.Phase = dashboard.MergeStackRetargeting
+
+	next := stepOnce(t, forge, job)
+
+	assert.Equal(t, dashboard.MergeStackRetargeting, next.Phase, "it stays on the retarget")
+	require.NotNil(t, next.RetryAt)
+}
+
+func TestStackMerger_ARetargetTheForgeRefusesIsAFailureToRetarget(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.members[1].Merged = true
+	forge.retargetErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorUnauthorized, Err: errors.New("no")}
+	job := runningAtMerge()
+	job.Phase = dashboard.MergeStackRetargeting
+
+	next := stepOnce(t, forge, job)
+
+	assert.Equal(t, dashboard.MergeStackFailed, next.Status)
+	assert.Contains(t, next.Message, "retarget #2")
+}
+
+func TestStackMerger_RefusesWhenAMiddleChildHasAutoMergeArmed(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.members[2].AutoMergeArmed = true
+
+	job := advanceAll(t, forge, newStackJob())
+
+	assert.Contains(t, job.Message, "#2")
+}
+
+func TestStackMerger_RefusesWithTheNotMergeableCode(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.members[2].AutoMergeArmed = true
+
+	job := advanceAll(t, forge, newStackJob())
+
+	assert.Equal(t, dashboard.ActionNotMergeable, job.Code)
+}
+
+func TestStackMerger_MergesABottomMemberThatHasAutoMergeArmed(t *testing.T) {
+	t.Parallel()
+	// The refusal is for a child: the bottom member merges into the base
+	// branch, which is what auto-merge on it would do too.
+	forge := threeStack()
+	forge.members[1].AutoMergeArmed = true
+
+	job := advanceAll(t, forge, newStackJob())
+
+	assert.Equal(t, dashboard.MergeStackDone, job.Status)
+}
+
+func TestStackMerger_ADoneJobHasAFinishTime(t *testing.T) {
+	t.Parallel()
+
+	job := advanceAll(t, threeStack(), newStackJob())
+
+	require.NotNil(t, job.FinishedAt)
+	assert.Equal(t, stackNow, *job.FinishedAt)
+}
+
+func TestStackMerger_AFailedJobHasAFinishTime(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.members[2].Conflict = true
+
+	job := advanceAll(t, forge, newStackJob())
+
+	assert.NotNil(t, job.FinishedAt)
+}
+
+func TestStackMerger_AHeadThatMovedSinceItWasReadFailsTheJobWithoutMergingTheRest(t *testing.T) {
+	t.Parallel()
+	// The merge is pinned to the head it read. The forge refuses it when a
+	// push landed in between, and the job stops rather than merge new code
+	// nobody saw checked.
+	forge := threeStack()
+	forge.mergeErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errors.New("head branch was modified")}
+
+	job := advanceAll(t, forge, newStackJob())
+
+	assert.Equal(t, dashboard.MergeStackFailed, job.Status)
+	assert.Equal(t, []string{"merge #1@sha"}, forge.calls)
 }

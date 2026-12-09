@@ -2,13 +2,17 @@ package dashboard
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 )
 
 // StackMemberState is what one member of a stack looks like on the forge right
-// now, read fresh by the job before it acts on the member.
+// now, read fresh by the job before it acts on the member. The adapter that
+// fills it must report CIPending for a head whose checks began before the base
+// branch changed: a retarget starts them again, and the job must not merge on
+// the result of the run against the old base.
 type StackMemberState struct {
 	Merged bool
 	// Closed is a pull request closed without merging.
@@ -82,7 +86,7 @@ func (m StackMerger) start(ctx context.Context, job MergeStackJob) (MergeStackJo
 	for _, n := range job.Members[1:] {
 		st, err := m.Forge.StackMember(ctx, owner, name, n)
 		if err != nil {
-			return m.backOff(ctx, job, n, err)
+			return m.backOff(ctx, job, n, err, merging)
 		}
 		if st.AutoMergeArmed {
 			return m.refuseArmed(ctx, job, n)
@@ -98,7 +102,7 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 	n := job.Members[job.Step]
 	st, err := m.Forge.StackMember(ctx, owner, name, n)
 	if err != nil {
-		return m.backOff(ctx, job, n, err)
+		return m.backOff(ctx, job, n, err, merging)
 	}
 
 	switch {
@@ -111,7 +115,7 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 	case job.Step > 0 && st.Base != job.Base:
 		// The forge didn't retarget it, or not yet. Asking again is free.
 		if err := m.Forge.RetargetPullRequest(ctx, owner, name, n, job.Base); err != nil {
-			return m.backOff(ctx, job, n, err)
+			return m.backOff(ctx, job, n, err, retargeting)
 		}
 
 		return m.progress(ctx, job)
@@ -124,7 +128,7 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 	}
 
 	if err := m.Forge.MergePullRequest(ctx, owner, name, n, st.HeadSHA); err != nil {
-		return m.backOff(ctx, job, n, err)
+		return m.backOff(ctx, job, n, err, merging)
 	}
 
 	return m.merged(ctx, job)
@@ -151,7 +155,7 @@ func (m StackMerger) retarget(ctx context.Context, job MergeStackJob) (MergeStac
 	owner, name, _ := strings.Cut(job.Repo, "/")
 	child := job.Members[job.Step+1]
 	if err := m.Forge.RetargetPullRequest(ctx, owner, name, child, job.Base); err != nil {
-		return m.backOff(ctx, job, child, err)
+		return m.backOff(ctx, job, child, err, retargeting)
 	}
 	job.Step++
 	job.Phase = MergeStackMerging
@@ -181,9 +185,18 @@ func (m StackMerger) refuseArmed(ctx context.Context, job MergeStackJob, number 
 	return m.save(ctx, job)
 }
 
-// backOff handles a forge error on member number: a rate limit or the forge's
-// own failure waits, anything else ends the job with the reason.
-func (m StackMerger) backOff(ctx context.Context, job MergeStackJob, number int, err error) (MergeStackJob, error) {
+// stackCall says which call failed, so the reason a person reads names it.
+type stackCall int
+
+const (
+	merging stackCall = iota
+	retargeting
+)
+
+// backOff handles a forge error on member number: a rate limit, the forge's
+// own failure or the forge being unreachable waits, anything else ends the job
+// with the reason.
+func (m StackMerger) backOff(ctx context.Context, job MergeStackJob, number int, err error, call stackCall) (MergeStackJob, error) {
 	refusal := ClassifyActionRefusalFor(PullRequestActionMerge, err, nil)
 	now := m.Now()
 	switch refusal.Code { //nolint:exhaustive // every other code ends the job
@@ -195,14 +208,24 @@ func (m StackMerger) backOff(ctx context.Context, job MergeStackJob, number int,
 		job.RetryAt, job.Code, job.Message = &retry, ActionRateLimited, "Rate limited"
 
 		return m.save(ctx, job)
-	case ActionForgeError, ActionForgeUnreachable:
-		retry := now.Add(mergeStackRetry)
-		job.RetryAt, job.Code, job.Message = &retry, refusal.Code, refusal.Message
-
-		return m.save(ctx, job)
+	case ActionForgeError:
+		return m.waitMinute(ctx, job, refusal.Code, refusal.Message)
+	}
+	if ce, ok := errors.AsType[*ClientError](err); ok && ce.Kind == ForgeErrorUnreachable {
+		return m.waitMinute(ctx, job, ActionForgeUnreachable, "The forge can't be reached")
+	}
+	if call == retargeting {
+		return m.fail(ctx, job, refusal.Code, fmt.Sprintf("Could not retarget #%d: %s", number, refusal.Message))
 	}
 
 	return m.fail(ctx, job, refusal.Code, fmt.Sprintf("#%d: %s", number, refusal.Message))
+}
+
+func (m StackMerger) waitMinute(ctx context.Context, job MergeStackJob, code ActionCode, message string) (MergeStackJob, error) {
+	retry := m.Now().Add(mergeStackRetry)
+	job.RetryAt, job.Code, job.Message = &retry, code, message
+
+	return m.save(ctx, job)
 }
 
 func (m StackMerger) save(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
