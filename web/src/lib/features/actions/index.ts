@@ -11,6 +11,7 @@ export {
   retryRefresh,
 } from './requests.js';
 export {
+  AUTO_MERGE_BUSY,
   AUTO_MERGE_RETRYABLE,
   actionRef,
   botLineInfo,
