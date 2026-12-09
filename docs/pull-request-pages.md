@@ -624,9 +624,18 @@ to the forge.
 A status message says `Hid PR #123 ‘title’.` with an **Undo** button. It stays
 until the next message, and the same restore is in the list below, so it isn't
 lost to a timeout. Once anything is hidden, a **Hidden (N)** button by the list
-header opens that list: repo, number, title, "Hidden until you restore it" or
-"Back in 6 days", and a **Restore** button on each. With none hidden, neither
-shows.
+header opens that list. Each hidden pull request is drawn as the pull request
+rows above are: repository, title with its labels, author and times, the CI
+and merge-state pills and the comment pill, at the same widths and in the same
+layout. Under the title a plain note says "Hidden until you restore it" or
+"Back in 6 days", and **Restore** sits in the row's action column. With none
+hidden, neither shows.
+
+The row shows what the server holds for the pull request, so its CI and merge
+state can be old, and opening the list asks no forge
+for anything. It leaves out what needs live state: the linked-issue pills,
+the attribute chips, the status block, a waiting chip, a stack's lines and every
+action but Restore.
 
 Press a pull request in the list to read it in the pop-up; it stays hidden. The
 pop-up says it is hidden and has **Restore this pull request** in place of the
