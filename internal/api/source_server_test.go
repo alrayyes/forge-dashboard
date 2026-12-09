@@ -26,6 +26,14 @@ const testPublicOrigin = "https://dashboard.example"
 // server URL and session cookie.
 func newTestServerWithForgeSource(t *testing.T, forge dashboard.Forge, source dashboard.Source) (srv string, sessionCookie *http.Cookie) {
 	t.Helper()
+
+	return newTestServerWithMerges(t, forge, source, nil)
+}
+
+// newTestServerWithMerges is newTestServerWithForgeSource with the merge
+// marker the composition root would share between the Service and the API.
+func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboard.Source, merges *dashboard.MergesInFlight) (srv string, sessionCookie *http.Cookie) {
+	t.Helper()
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
 		if forge == dashboard.ForgeGitHub && c.GitHubToken == "" {
 			return nil
@@ -58,20 +66,22 @@ func newTestServerWithForgeSource(t *testing.T, forge dashboard.Forge, source da
 	require.NoError(t, settingsStore.Init(t.Context()))
 
 	service := dashboard.NewService(time.Hour)
+	service.SetMergesInFlight(merges)
 	t.Cleanup(service.Stop)
 
 	appCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
 	mux := api.NewMux(api.Deps{
-		Version:       testVersion,
-		AuthService:   authService,
-		AuthStore:     authStore,
-		SettingsStore: settingsStore,
-		Service:       service,
-		BuildSources:  buildSources,
-		AppContext:    appCtx,
-		PublicOrigin:  testPublicOrigin,
+		Version:        testVersion,
+		AuthService:    authService,
+		AuthStore:      authStore,
+		SettingsStore:  settingsStore,
+		Service:        service,
+		MergesInFlight: merges,
+		BuildSources:   buildSources,
+		AppContext:     appCtx,
+		PublicOrigin:   testPublicOrigin,
 	})
 	testSrv := httptest.NewServer(mux)
 	t.Cleanup(testSrv.Close)

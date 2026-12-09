@@ -68,7 +68,7 @@ func handlePullRequestMerge(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		release, first := deps.merging.begin(t)
+		release, first := deps.MergesInFlight.Begin(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
 		if !first {
 			writeQueueRefusal(w, dashboard.ActionNotMergeable, "This pull request is already being merged.")
 

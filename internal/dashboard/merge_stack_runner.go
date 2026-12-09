@@ -205,9 +205,10 @@ func (a *Aggregator) advanceMergeStack(ctx context.Context, job MergeStackJob) {
 		return
 	}
 	merger := StackMerger{
-		Store: a.stacks.store,
-		Forge: NewStackForge(job.Forge, client, a.stackFacts),
-		Now:   a.now,
+		Store:  a.stacks.store,
+		Forge:  NewStackForge(job.Forge, client, a.stackFacts),
+		Now:    a.now,
+		Merges: a.merges,
 	}
 	for range mergeStackMaxSteps {
 		next, err := merger.Advance(ctx, job)
