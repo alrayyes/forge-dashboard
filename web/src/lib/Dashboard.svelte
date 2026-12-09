@@ -7502,7 +7502,14 @@
         followOpenPipeline();
         evictRerunState();
       },
-      draw({ data, pulls, userAsked, botChanged, reachabilityChanged }) {
+      draw({
+        data,
+        pulls,
+        userAsked,
+        botChanged,
+        reachabilityChanged,
+        issueSettingsChanged,
+      }) {
         const issues = dashboard.issues;
         updateSharedFilterOptions();
         if (!sharedControlsRestored) {
@@ -7527,6 +7534,8 @@
         followReadOnlyPull();
         if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
           openAddressedIssue(issues);
+        // The kept rows were filtered under the settings of the last page.
+        if (issueSettingsChanged) renderBoth();
       },
     };
 

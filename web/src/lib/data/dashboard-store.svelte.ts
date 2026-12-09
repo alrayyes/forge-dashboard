@@ -51,6 +51,9 @@ export type SnapshotPage<F, P, I, S extends Snapshot<F, P, I>> = {
     botChanged: Set<string>;
     // A forge went down or came back, so unchanged rows need redrawing too.
     reachabilityChanged: boolean;
+    // The viewer's issue settings differ from those the rows on screen were
+    // drawn under, so rows that didn't change need filtering again.
+    issueSettingsChanged: boolean;
   }): void;
 };
 
@@ -122,6 +125,11 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
 
     // The snapshot carries the viewer's flags, so no second request decides
     // which fields to draw.
+    const issueSettingsChanged =
+      this.issueSettingsKnown &&
+      (this.settingsHideDependencyDashboard !==
+        (data.hideDependencyDashboard === true) ||
+        this.settingsIgnoreTitles !== (data.ignoredTitlesSet === true));
     this.settingsHideDependencyDashboard =
       data.hideDependencyDashboard === true;
     this.settingsIgnoreTitles = data.ignoredTitlesSet === true;
@@ -156,7 +164,14 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
     this.repos = new Map(
       (data.repos || []).map((r) => [repoKey(r.forge, r.fullName), r]),
     );
-    page.draw({ data, pulls, userAsked, botChanged, reachabilityChanged });
+    page.draw({
+      data,
+      pulls,
+      userAsked,
+      botChanged,
+      reachabilityChanged,
+      issueSettingsChanged,
+    });
     return true;
   }
 

@@ -50,6 +50,11 @@ function hold() {
 type State = { held: ReturnType<typeof hold> | null; rows: unknown[] };
 
 async function mockDashboard(page: Page, state: State) {
+  // The real stream would open as soon as the kept rows name a forge and hand
+  // the page the server's own, empty, board ahead of this spec's held answer.
+  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
+    route.abort(),
+  );
   await page.route(
     /\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/,
     async (route: Route) => {
