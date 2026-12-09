@@ -16,7 +16,6 @@ auth-single-user.spec.ts,9.831,16,3,C,,8.0
 auth.spec.ts,1.617,2,2,A,,0.0
 author-choices-per-forge.spec.ts,4.152,5,1,C,,3.3
 author-link-focus-ring.spec.ts,3.409,2,1,A,,1.7
-author-name-ellipsis.spec.ts,2.056,4,0,C,,2.1
 auto-merge-busy-retry.spec.ts,6,1,1,A,,0.0
 auto-merge-filter.spec.ts,9.815,9,4,C,,5.5
 auto-merge-focus.spec.ts,7.39,5,3,A,,3.0
