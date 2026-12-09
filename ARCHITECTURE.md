@@ -120,6 +120,11 @@ One Go binary serves all of it. `web/` builds to static files that
   not enforced, a name with a wildcard, and a read that has no answer (only a
   pull request that is behind carries one) say nothing to compare. One
   statement per rule is remembered and kept a day once compared, as for alerts.
+  Once the connection's count of a release, removed release, alert or rule
+  kind has twenty agreements and no difference, a fact of it that states what
+  was compared marks the rows it reaches as rechecking (the main branch row, or
+  the pull requests on the rule's base) and has them read, and sets nothing
+  else (`Fact.statesComparable`, `internal/dashboard/fact.go`).
   A ruleset delivery states nothing to compare: the row reads a branch's
   classic protection and its rulesets' strict status checks.
   A repository row holds its `visibility` (`public`, `private` or `internal`,

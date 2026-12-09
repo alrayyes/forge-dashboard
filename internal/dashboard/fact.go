@@ -178,6 +178,8 @@ func (a *Aggregator) proves(f Fact) bool {
 		return a.comparisons.proven(f.Forge, f.Kind)
 	case FactVisibility:
 		return a.comparisons.proven(f.Forge, FactVisibility)
+	case FactRelease, FactReleaseRemoved, FactAdvisory, FactBranchRule:
+		return f.statesComparable() && a.comparisons.proven(f.Forge, f.Kind)
 	default:
 		return false
 	}
@@ -223,9 +225,38 @@ type factArrived struct {
 }
 
 // marks says whether c, a fact the record proves reliable, makes the rows it
-// reaches doubtful: a check, or a review that states a verdict.
+// reaches doubtful: a check, a review that states a verdict, or a release,
+// advisory or branch rule that states what the record compared.
 func (c factArrived) marks() bool {
-	return c.trusted && (c.fact.Kind == FactCheck || c.fact.Kind == FactReview && c.fact.Verdict != "")
+	if !c.trusted {
+		return false
+	}
+	switch c.fact.Kind {
+	case FactCheck:
+		return true
+	case FactRelease, FactReleaseRemoved, FactAdvisory, FactBranchRule:
+		return c.fact.statesComparable()
+	case FactReview:
+		return c.fact.Verdict != ""
+	default:
+		return false
+	}
+}
+
+// statesComparable says whether a release, advisory or rule fact states what a
+// read can be set against, which is all the record of its kind vouches for. A
+// draft, a closed alert or a wildcard rule states nothing of the kind.
+func (f Fact) statesComparable() bool {
+	switch f.Kind {
+	case FactRelease, FactReleaseRemoved:
+		return f.Tag != ""
+	case FactAdvisory:
+		return f.Severity != ""
+	case FactBranchRule:
+		return comparableRule(f)
+	default:
+		return false
+	}
 }
 
 func (c factArrived) whileBehind(map[Forge]uint64) change { return c }
