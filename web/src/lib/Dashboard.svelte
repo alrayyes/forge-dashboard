@@ -407,6 +407,7 @@
     createAutoMergeRequests,
     createActionFeedback,
     createAutoUpdate,
+    queuedCancels,
     actionRef,
     detailsContext,
     lockOf,
@@ -890,7 +891,7 @@
           liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
         botRow: item.kind === "dependency",
         rebaseRequested: fixRequested(item),
-        queued: !!item.queued,
+        queued: !!queuedCancel.live(item.queued),
         blockSaysBehind:
           item.status?.code === "behind" && statusShown(item, onRow) !== null,
       })
@@ -1484,13 +1485,10 @@
       if (queueCell) extras.push(queueCell);
       // An armed row's chip holds no Cancel for a queued action (#4971), so
       // the footer does.
-      if (item.queued && findAction(item, "cancel_auto_merge"))
+      const q = queuedCancel.live(item.queued);
+      if (q && findAction(item, "cancel_auto_merge"))
         extras.push(
-          queuedCancelButton(
-            item,
-            item.queued,
-            `Cancel queued ${QUEUE_VERBS[item.queued.action]}`,
-          ),
+          queuedCancelButton(item, q, `Cancel queued ${QUEUE_VERBS[q.action]}`),
         );
       extras.push(...hideActionCells(item));
       const close = closeActionCell(item);
@@ -2530,7 +2528,8 @@
       // person asked for and can undo.
       // A stopped auto-merge yields to it: its sentence stays as the text
       // line (#4601), so the Cancel is never hidden behind the stopped chip.
-      const stoppedYields = pr.autoMerge?.state === "stopped" && !!pr.queued;
+      const stoppedYields =
+        pr.autoMerge?.state === "stopped" && !!queuedCancel.live(pr.queued);
       const armedWait = stoppedYields ? null : autoMergeWaitChip(pr);
       const heldWait = stoppedYields
         ? queuedWaitChip(pr)
@@ -3339,7 +3338,7 @@
       // (#5088). From 761px that line is only drawn beside a queued action
       // (#4601); otherwise the chip is one word, so the block says it (#4971).
       const saidByStopped = stoppedBlockedReason(item) !== null;
-      if (saidByStopped && item.queued) return null;
+      if (saidByStopped && queuedCancel.live(item.queued)) return null;
       // Merge's slot says it in one line (#4528).
       if (
         (status.code === "checks_pending" ||
@@ -5218,7 +5217,7 @@
     // inside it (#1229), except on an armed pull request, whose one action is
     // Cancel auto-merge (#4971). The offer to queue is queueActionCell's.
     function queuedWaitChip(item: PullRequestItem): HTMLElement | null {
-      const queued = item.queued;
+      const queued = queuedCancel.live(item.queued);
       if (!queued) return null;
       const chip = queuedChip({
         time: formatClock(queued.runAt),
@@ -5245,21 +5244,25 @@
       queued: QueuedActionItem,
       text: string,
     ): HTMLButtonElement {
-      const cancel = buttonEl("row-action", text);
+      const requesting = queuedCancel.phase(queued.id) === "requesting";
+      const cancel = buttonEl("row-action", requesting ? "Cancelling…" : text);
       cancel.type = "button";
+      markPending(cancel, requesting);
       cancel.dataset.focusSlot = "queued-action";
       cancel.setAttribute(
         "aria-label",
-        `Cancel queued ${QUEUE_VERBS[queued.action]} for ${item.repo}#${item.number}`,
+        `${requesting ? "Cancelling" : "Cancel"} queued ${QUEUE_VERBS[queued.action]} for ${item.repo}#${item.number}`,
       );
-      cancel.addEventListener("click", () => cancelQueued(queued));
+      cancel.addEventListener("click", () => {
+        if (!isPending(cancel)) cancelQueued(queued);
+      });
       return cancel;
     }
 
     // The offer to queue what can be done at the reset; null where there is
     // none to make.
     function queueOffer(item: PullRequestItem): QueueOffer | null {
-      if (item.queued) return null;
+      if (queuedCancel.live(item.queued)) return null;
       // Only while the forge's REST budget is spent: with budget left the
       // direct button is there, and there is nothing to wait for.
       const lock = proactiveActionLockReason(item);
@@ -5326,28 +5329,22 @@
         });
     }
 
+    const queuedCancel = queuedCancels(redrawAccepted);
     function cancelQueued(q: QueuedActionItem) {
-      fetch(`/api/v1/queued-actions/${encodeURIComponent(q.id)}`, {
-        method: "DELETE",
-        headers: { Accept: "application/json" },
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (!res.ok && res.status !== 404)
-            throw new Error(`backend answered ${res.status}`);
+      queuedCancel.run(q.id).then(
+        (sent) => {
+          if (!sent) return;
           feedback.announce(
             q.status === "queued"
               ? `Cancelled ${QUEUE_LABELS[q.action]} for ${q.fullName}#${q.number}.`
               : "Cleared.",
           );
-          return refreshDashboardNow();
-        })
-        .catch((err: Error) => {
-          showError(`Couldn't cancel the queued action: ${err.message}`);
-        });
+          // The DELETE answered. A refresh that fails is not a failed cancel.
+          return refreshDashboardNow().catch(() => {});
+        },
+        (err: Error) =>
+          showError(`Couldn't cancel the queued action: ${err.message}`),
+      );
     }
 
     // The one polite toast for each queued-action outcome that arrives while
@@ -7596,6 +7593,7 @@
       },
       overlay(pulls, data, startedSeq) {
         syncQueuedActions(data.queuedActions ?? []);
+        queuedCancel.settle(pulls.map((p) => p.queued?.id));
         return autoMergeChoice.withChoices(
           autoUpdate.withChoices(pulls, startedSeq),
           data.generatedAt,

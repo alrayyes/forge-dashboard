@@ -71,3 +71,18 @@ export function postPullAction(
     });
   });
 }
+
+// Cancel a queued action. A 404 is a yes: it is already gone.
+export function deleteQueuedAction(id: string): Promise<void> {
+  return fetch(`/api/v1/queued-actions/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+  }).then((res) => {
+    if (res.status === 401) {
+      goToSignIn();
+      throw new Error('session expired');
+    }
+    if (!res.ok && res.status !== 404)
+      throw new Error(`backend answered ${res.status}`);
+  });
+}

@@ -860,9 +860,12 @@ On the page, a pull request that is behind its base on a forge whose REST budget
 is spent gets a button where Update branch would have been: "Queue update for
 14:32", or `Queue rebase for 14:32` for a Dependabot or Renovate pull request.
 Queueing posts to `/api/v1/queued-actions`. The row then says "Update branch
-queued for 14:32" with a Cancel button. When an outcome arrives while the page
-is open, a polite toast says whether it was done, skipped with the reason
-("Already merged") or failed. No queue button is offered for Merge or
+queued for 14:32" with a Cancel button. Cancel reads "Cancelling…" and ignores
+further clicks while the request runs. Once the server accepts it, the row drops
+the queued action without waiting for the next read. If the server refuses, the
+chip and button come back and the page says why. When an outcome arrives while
+the page is open, a polite toast says whether it was done, skipped with the
+reason ("Already merged") or failed. No queue button is offered for Merge or
 Close, for a pull request that isn't behind, or while the forge has budget left.
 
 A forge that fails a refresh keeps showing its last good pull requests and
