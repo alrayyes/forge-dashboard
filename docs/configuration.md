@@ -413,12 +413,12 @@ To use it:
 1. [Register a GitHub App](https://github.com/settings/apps/new) with any
    name. Under **Webhook**, clear **Active**: the App needs no webhook of its
    own, and by hand you can't point one at the dashboard
-   ([why](#github-account-sign-in)). Set **Callback URL**, **Setup URL**, and the
-   other options as [Set up a GitHub App](github-app.md#create-the-app-on-github)
-   lists them. Under **Repository
-   permissions**, grant Contents, Issues, and Pull requests (read and
-   write) for repo discovery, and for closing an issue or commenting on one
-   from its pop-up (the Issues write permission), plus
+   ([why](#github-account-sign-in)). For sign-in, set **Callback URL**,
+   **Setup URL**, and the other options as
+   [Set up a GitHub App](github-app.md#create-the-app-on-github) lists them.
+   Under **Repository permissions**, grant Contents, Issues, and Pull requests
+   (read and write) for repo discovery, and for closing an issue or commenting
+   on one from its pop-up (the Issues write permission), plus
    **Webhooks (Read and write)** so the dashboard can create webhooks, plus
    **Dependabot alerts (Read-only)** for the advisories on the Branches
    page (optional, see
@@ -471,7 +471,7 @@ event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
      to paste. If the App was installed before you signed in, signing in saves
      the installation, and the card offers **Add or change repositories on
      GitHub** instead.
-   - **Without it**, only when you can't set the Setup URL: choose **Install App**
+   - **Without sign-in**: choose **Install App**
      on the App's own settings page. Paste the installation ID into **GitHub App
      installation ID** under **Settings, Connections**, and save. The ID is the
      number at the end of the address of the installation's settings page on
