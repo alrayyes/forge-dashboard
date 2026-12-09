@@ -60,3 +60,17 @@ describe('the raw answer kept for Copy', () => {
     );
   });
 });
+
+describe('the row state kept for Copy', () => {
+  test('a state given with the context is kept beside the answer', () => {
+    const state = { forge: 'github', repo: 'a/b', number: 1, behind: true };
+
+    expect(
+      failureDetails(answered(403, {}), { ...context, state }).state,
+    ).toEqual(state);
+  });
+
+  test('no state given means none is kept', () => {
+    expect('state' in failureDetails(answered(403, {}), context)).toBe(false);
+  });
+});
