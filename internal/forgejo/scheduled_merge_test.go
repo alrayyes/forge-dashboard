@@ -1,9 +1,11 @@
 package forgejo_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -421,4 +423,58 @@ func TestForgetScheduledMerge(t *testing.T) {
 		fail.Store(true)
 		assert.False(t, list(t, client))
 	})
+}
+
+// actionsScheduledMerge is the pull_scheduled_merge event Forgejo 10.0.3
+// recorded when an Actions job armed the merge with its own token (#6478).
+func actionsScheduledMerge(t *testing.T) map[string]any {
+	t.Helper()
+
+	raw, err := os.ReadFile("testdata/timeline_scheduled_merge_actions.json")
+	require.NoError(t, err)
+	var events []map[string]any
+	require.NoError(t, json.Unmarshal(raw, &events))
+	require.Len(t, events, 1)
+
+	return events[0]
+}
+
+func scheduledBy(user map[string]any) map[string]any {
+	return map[string]any{"type": "pull_scheduled_merge", "user": user}
+}
+
+func TestListOpenPullRequests_FlagsAMergeScheduledByAutomation(t *testing.T) {
+	t.Parallel()
+
+	var calls atomic.Int32
+	srv := timelineServer(t,
+		[]map[string]any{
+			reviewPR(1, false, "2026-09-02T00:00:00Z"),
+			reviewPR(2, false, "2026-09-02T00:00:00Z"),
+			reviewPR(3, false, "2026-09-02T00:00:00Z"),
+			reviewPR(4, false, "2026-09-02T00:00:00Z"),
+			reviewPR(5, false, "2026-09-02T00:00:00Z"),
+			reviewPR(6, false, "2026-09-02T00:00:00Z"),
+		},
+		map[int][]map[string]any{
+			1: {actionsScheduledMerge(t)},
+			2: {scheduledBy(map[string]any{"id": 7, "login": "alrayyes"})},
+			3: {scheduledBy(map[string]any{"id": 9, "login": "renovate-bot", "is_bot": true})},
+			4: {actionsScheduledMerge(t), timelineEvent("pull_cancel_scheduled_merge")},
+			5: {actionsScheduledMerge(t), timelineEvent("pull_cancel_scheduled_merge"), scheduledBy(map[string]any{"id": 7, "login": "alrayyes"})},
+			6: {scheduledBy(map[string]any{"id": 9, "login": "ci-bot", "is_bot": true}), timelineEvent("pull_cancel_scheduled_merge"), actionsScheduledMerge(t)},
+		}, &calls, nil)
+	defer srv.Close()
+
+	client := forgejo.NewClient(srv.URL, "test-token", "")
+	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+	require.Len(t, prs, 6)
+
+	assert.True(t, prs[0].AutoMergeByAutomation, "the Actions user armed it")
+	assert.False(t, prs[1].AutoMergeByAutomation, "a person armed it")
+	assert.True(t, prs[2].AutoMergeByAutomation, "a bot account armed it")
+	assert.False(t, prs[3].AutoMergeByAutomation, "cancelled, so nothing is armed")
+	assert.False(t, prs[4].AutoMergeByAutomation, "the latest arming is a person's")
+	assert.True(t, prs[5].AutoMergeByAutomation, "the latest arming is automation's")
 }
