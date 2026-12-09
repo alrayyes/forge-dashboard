@@ -154,3 +154,49 @@ func checkStatusOf(word string) (dashboard.CheckStatus, bool) {
 
 	return "", false
 }
+
+// readRunFact is the state a workflow_run body gives its run, for the run
+// ledger. Nil unless the body names the repository, the run and a commit. A run
+// is held when GitHub says it waits, or ends in action_required, or the action
+// itself is action_required, which is how a body that leaves the state out says
+// it. A status the body doesn't give is taken from the action.
+func readRunFact(action string, body []byte) *dashboard.RunFact {
+	var p struct {
+		WorkflowRun *struct {
+			ID         int64  `json:"id"`
+			HeadSHA    string `json:"head_sha"`
+			Status     string `json:"status"`
+			Conclusion string `json:"conclusion"`
+			RunAttempt int64  `json:"run_attempt"`
+		} `json:"workflow_run"`
+		Repository struct {
+			FullName string `json:"full_name"`
+		} `json:"repository"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil || p.WorkflowRun == nil || p.Repository.FullName == "" ||
+		p.WorkflowRun.ID <= 0 || !isCommitSHA(p.WorkflowRun.HeadSHA) {
+		return nil
+	}
+
+	run := p.WorkflowRun
+	fact := &dashboard.RunFact{
+		Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, Commit: strings.ToLower(run.HeadSHA),
+		RunID: run.ID, Attempt: run.RunAttempt, Conclusion: dashboard.CheckConclusion(run.Conclusion),
+	}
+	status, ok := checkStatusOf(run.Status)
+	if !ok {
+		status, _ = checkStatusOf(action)
+	}
+	if action == "action_required" || run.Status == "action_required" {
+		status, fact.Conclusion = dashboard.CheckStatusWaiting, "action_required"
+	}
+	if status == "" {
+		return nil
+	}
+	fact.Status = status
+	if status != dashboard.CheckStatusCompleted && !fact.Held() {
+		fact.Conclusion = ""
+	}
+
+	return fact
+}

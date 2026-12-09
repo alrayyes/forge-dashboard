@@ -808,6 +808,37 @@ func (s *Service) RecordRunStart(start *RunStart) {
 	}
 }
 
+// RecordRun delegates to the Aggregator — see Aggregator.RecordRun. A no-op if
+// none is running or the delivery named no run.
+func (s *Service) RecordRun(run *RunFact) {
+	if run == nil {
+		return
+	}
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordRun(*run)
+	}
+}
+
+// Runs delegates to the Aggregator — see Aggregator.Runs. Nil if none is
+// running.
+func (s *Service) Runs(forge Forge, repo, commit string) []RunFact {
+	if agg := s.aggregator(); agg != nil {
+		return agg.Runs(forge, repo, commit)
+	}
+
+	return nil
+}
+
+// RunsKnownComplete delegates to the Aggregator — see
+// Aggregator.RunsKnownComplete. False if none is running.
+func (s *Service) RunsKnownComplete(forge Forge, repo, commit string) bool {
+	if agg := s.aggregator(); agg != nil {
+		return agg.RunsKnownComplete(forge, repo, commit)
+	}
+
+	return false
+}
+
 // CheckFacts delegates to the Aggregator — see Aggregator.CheckFacts. Nil if
 // none is running.
 func (s *Service) CheckFacts() []CheckFact {

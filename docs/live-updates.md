@@ -144,6 +144,27 @@ one attempt, so they are compared only for an attempt both sides name and
 agree on. `workflow`, `runName` and `runNumber` are the run's, so they are
 always compared, as are `status` and `conclusion`. None of this is on the API.
 
+A GitHub `workflow_run` delivery is also kept in a ledger of runs, per commit
+and run id, in memory and for a day at most. It holds the run's state and
+attempt, never its jobs, and exists because a run held for approval or one that
+failed to start has no job, so no `check_run` delivery names it. A run's state
+only moves forward, a later attempt replaces an earlier one, and approving a
+held run starts it. The ledger holds at most 500 commits and 50 runs for each,
+and forgets the least recently named first.
+
+The server says a commit's runs are known complete only when the ledger has
+heard of one, none is held (waiting, or concluded `action_required`), none was
+dropped to stay within the bounds, and no read has disagreed with it since one
+agreed. Forgejo, which sends no such delivery, is never known complete.
+The next read of the same pull request's checks is set against the ledger. A
+run the read has jobs for and the ledger never heard of counts as a
+disagreement, since a delivery was lost, and so does a run the ledger has
+further along than the read. A held run the read doesn't list is expected. The
+disagreement is logged and kept (at most 200, for a day), and puts the commit
+back to not known complete until a later read agrees. It isn't counted towards
+any trust, and nothing shown depends on the ledger yet. None of this is on the
+API.
+
 A fact that is only behind the read is not a disagreement. A read that says
 the same as a fact is counted, once per fact. A GitHub commit status delivery
 is compared the same way, with the status of that name only, and counts

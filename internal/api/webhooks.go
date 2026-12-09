@@ -228,6 +228,7 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 	settleFromDelivery(service, d)
 	service.RecordCheckFacts(d.CheckFacts)
 	service.RecordRunStart(d.RunStart)
+	service.RecordRun(d.Run)
 	w.WriteHeader(http.StatusNoContent)
 	if change := d.Change; change != nil {
 		// A relisting's facts go on record before the read that answers them.

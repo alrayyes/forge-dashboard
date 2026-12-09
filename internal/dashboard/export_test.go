@@ -163,3 +163,10 @@ func (a *Aggregator) ForgetRunStartsForTest() {
 	defer a.checkFacts.mu.Unlock()
 	clear(a.checkFacts.starts)
 }
+
+// The run ledger's bounds, for the tests that fill it.
+const (
+	MaxRunsPerCommit    = maxRunsPerCommit
+	MaxRunCommits       = maxRunCommits
+	MaxRunDisagreements = maxRunDisagreements
+)
