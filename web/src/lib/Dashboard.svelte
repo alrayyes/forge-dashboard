@@ -353,7 +353,7 @@
     isReadRow,
     spentLimit,
   } from "#lib/forge-lock.js";
-  import { LockRedraw } from "#lib/lock-redraw.js";
+  import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
   import { clearStaleLocks } from "#lib/stale-locks.js";
   import type { Loose } from "#lib/data/api.js";
 
@@ -5730,12 +5730,12 @@
       const shown = keys.flatMap((key) => byKey.get(key ?? "") ?? []);
       watchRows(linkedPullRequestsToWatch(shown));
     }
-    // What the open dialog's rerun control was drawn for. The dialog calls the
-    // control once per change of its checks, so a forge that changes under it
-    // (a version read landing, an outage) has to ask for a redraw.
+    // What the open dialog's controls were drawn for. They draw once per change
+    // of the checks, so a change of the row or forge under them asks for one.
     const pipelineRerunLock = new LockRedraw();
     function pipelineRerunLockKey(item: PullRequestItem): string {
       return JSON.stringify([
+        dialogActionsKey(item),
         proactiveActionLockReason(item)?.reason ?? "",
         rerunBlockedLock(item)?.reason ?? "",
       ]);
@@ -7716,9 +7716,9 @@
       const now = dashboard.pulls.find(
         (p) => prKey(p) === pipelineDialogRowKey,
       );
-      if (now) pipelineItem = now;
-      if (now && pipelineRerunLock.changed(pipelineRerunLockKey(now)))
-        pipelineDialog?.redrawControls();
+      pipelineItem = now ?? null;
+      const key = now ? pipelineRerunLockKey(now) : "gone";
+      if (pipelineRerunLock.changed(key)) pipelineDialog?.redrawControls();
     }
 
     // The page's part of the one handler, in the order the store asks.

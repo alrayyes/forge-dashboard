@@ -191,12 +191,14 @@
     if (!lock) return "";
     return Date.now() - lock.at > LOCK_MS ? "" : lock.message;
   });
-  // The runs that can be cancelled, as the checks now name them.
-  const runs = $derived(
-    target?.cancel && (target.cancel.allowed?.() ?? true)
+  // The runs that can be cancelled, as the checks now name them. `allowed` is
+  // the page's plain variable: a redraw of the controls reads it again.
+  const runs = $derived.by(() => {
+    void controlsTick;
+    return target?.cancel && (target.cancel.allowed?.() ?? true)
       ? activeRuns(checks)
-      : [],
-  );
+      : [];
+  });
   // What the section draws: the runs still going, and any run the person has
   // acted on whose state still has something to say.
   const runEntries = $derived.by(() => {
