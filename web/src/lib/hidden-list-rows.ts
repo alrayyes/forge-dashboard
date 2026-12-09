@@ -37,12 +37,23 @@ function restoreButton(pr: HiddenPull, press: () => void): HTMLElement {
   return button;
 }
 
-/** The note under the title, put in on each draw of the row. */
+/**
+ * The note under the title, put in on each draw of the row: a text "Hidden"
+ * marker, then when it comes back (#6513).
+ */
 function say(titleCell: HTMLElement, pr: HiddenPull) {
   titleCell.querySelector(':scope > .hidden-note')?.remove();
   const note = document.createElement('p');
   note.className = 'hidden-note';
-  note.textContent = comesBack(pr.hiddenUntil);
+  const marker = document.createElement('span');
+  marker.className = 'hidden-marker';
+  marker.textContent = 'Hidden';
+  // "Hidden until you restore it" reads as the marker and its rest.
+  const text = comesBack(pr.hiddenUntil);
+  note.append(
+    marker,
+    text.startsWith('Hidden ') ? text.slice('Hidden'.length) : ` · ${text}`,
+  );
   titleCell.appendChild(note);
 }
 

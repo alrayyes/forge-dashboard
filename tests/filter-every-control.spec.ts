@@ -579,12 +579,12 @@ async function notRemembered(page: Page, board: Board) {
     await test.step('the hidden pull requests panel', async () => {
       const panel = page.locator('#hidden-prs-toggle');
       await panel.click();
-      await expect(panel).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel).toHaveAttribute('aria-pressed', 'true');
 
       await page.reload();
       await loaded(page, board);
       await expect(page.locator('#hidden-prs-toggle')).toHaveAttribute(
-        'aria-expanded',
+        'aria-pressed',
         'false',
       );
     });

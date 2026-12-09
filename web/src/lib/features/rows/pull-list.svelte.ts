@@ -116,9 +116,10 @@ export function createPullRows() {
     // The slot takes room only while a chip is in it (#4590). It follows the
     // status in the markup, and on a phone and a narrow list that is the
     // order on screen (#3264). On a list wide enough for the one-line row the
-    // status block moves under the title, so a fix button in it (Update
-    // branch) takes Tab before the CI and comment pills. That matches the
-    // screen, and tests/pr-row-centering.spec.ts pins it.
+    // status block moves under the title, so a bot's rebase button in it
+    // takes Tab before the CI and comment pills. That matches the screen.
+    // Update branch is in the action column and comes after the pills
+    // (tests/pr-row-centering.spec.ts pins it).
     const { built } = said;
     if (built.wait) waitSlot.appendChild(built.wait);
     // In a bar of its own: on a phone it is the card's last tier, after a

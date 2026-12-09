@@ -122,7 +122,7 @@ github-token-saved-hint.spec.ts,7.26,6,2,C,,4.8
 header-widths.spec.ts,,6,1,C,,0.0
 hidden-attribute-phone.spec.ts,,1,1,A,,0.0
 hidden-list-rows.spec.ts,,5,3,A,,0.0
-hide-pull-request.spec.ts,12.009,22,7,C,,8.2
+hide-pull-request.spec.ts,12.009,23,7,C,,8.4
 hit-areas.spec.ts,30.097,21,21,A,,0.0
 in-place-dialogs.spec.ts,19.013,21,11,A,,9.1
 inline-feedback.spec.ts,14.614,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),6.1
@@ -364,6 +364,7 @@ unreachable-once.spec.ts,16.274,1,1,A,,0.0
 unreachable-stream-fresh.spec.ts,1.647,2,0,C,,1.6
 update-all.spec.ts,12.985,23,8,C,web/src/lib/update-all.test.ts,8.5
 update-branch-on-row.spec.ts,9.156,13,5,C,,5.6
+update-branch-one-place.spec.ts,,3,2,A,,0.0
 update-branch-request.spec.ts,3.947,10,1,C,,3.6
 upstream-error-banner.spec.ts,2.288,2,1,A,,1.1
 wait-chip-desktop.spec.ts,27.536,10,7,A,web/src/lib/wait-chip.test.ts,8.3
