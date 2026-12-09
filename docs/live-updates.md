@@ -139,8 +139,10 @@ adds the run's number, its name and the workflow's name to the facts of that
 run, in the words a read of the run uses. A field a delivery doesn't state stays
 empty, never guessed: another app's check, for example, may carry no times. A
 read that leaves a field out proves nothing about it, so only a field both
-sides state can differ: `status`, `conclusion`, `url`, `jobId`, `startedAt`,
-`completedAt`, `workflow`, `runName` or `runNumber`. None of this is on the API.
+sides state can differ. `url`, `jobId`, `startedAt` and `completedAt` belong to
+one attempt, so they are compared only for an attempt both sides name and
+agree on. `workflow`, `runName` and `runNumber` are the run's, so they are
+always compared, as are `status` and `conclusion`. None of this is on the API.
 
 A fact that is only behind the read is not a disagreement. A read that says
 the same as a fact is counted, once per fact. A GitHub commit status delivery
