@@ -1,5 +1,6 @@
 export { createAutoMergeChoice } from './auto-merge-choice.js';
 export { createAutoMergeRequests } from './auto-merge-requests.js';
+export { createAutoMergedAnnouncer } from './auto-merged-announcer.js';
 export { createAutoUpdate } from './auto-update.js';
 export { createConfirmStep } from './confirm-step.js';
 export { createActionFeedback } from './feedback.js';
@@ -11,7 +12,6 @@ export {
 } from './requests.js';
 export {
   AUTO_MERGE_RETRYABLE,
-  AUTO_MERGED_SEEN_KEY,
   actionRef,
   botLineInfo,
   botRequestOf,

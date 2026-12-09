@@ -368,7 +368,6 @@
   import {
     type QueuedActionItem,
     type PullRequestItem,
-    type ServerAutoMerged,
     type ServerBotRequest,
     type IssueItem,
     type IssueDialogItem,
@@ -403,6 +402,7 @@
     createAutoMergeRequests,
     createActionFeedback,
     createAutoUpdate,
+    createAutoMergedAnnouncer,
     queuedCancels,
     actionRef,
     detailsContext,
@@ -414,7 +414,6 @@
     queuedBotLabel,
     type SyncedRequest,
     botRequestOf,
-    AUTO_MERGED_SEEN_KEY,
     cancelAutoMergeLabel,
     retryRefresh,
     waiting,
@@ -7425,41 +7424,9 @@
     });
 
     // ---- main fetch/render loop ----
-    const autoMergedSeen = new Set<string>(
-      (() => {
-        try {
-          return JSON.parse(
-            localStorage.getItem(AUTO_MERGED_SEEN_KEY) ?? "[]",
-          ) as string[];
-        } catch {
-          return [];
-        }
-      })(),
+    const announceAutoMerged = createAutoMergedAnnouncer((message) =>
+      feedback.notify({ title: "Auto-merge", message, announce: message }),
     );
-
-    function announceAutoMerged(merged: ServerAutoMerged[]) {
-      let changed = false;
-      for (const m of merged) {
-        const id = `${m.forge}/${m.fullName}#${m.number}@${m.mergedAt}`;
-        if (autoMergedSeen.has(id)) continue;
-        autoMergedSeen.add(id);
-        changed = true;
-        feedback.notify({
-          title: "Auto-merge",
-          message: m.message,
-          announce: m.message,
-        });
-      }
-      if (!changed) return;
-      try {
-        localStorage.setItem(
-          AUTO_MERGED_SEEN_KEY,
-          JSON.stringify([...autoMergedSeen].slice(-100)),
-        );
-      } catch {
-        // Storage is a convenience: without it a reload may repeat a toast.
-      }
-    }
 
     // The open pipeline panel gets its checks from the stream; this keeps its
     // pull request and the controls that read the row current.
