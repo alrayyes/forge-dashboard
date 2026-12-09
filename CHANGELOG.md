@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.1.1](https://github.com/alrayyes/forge-dashboard/compare/v16.1.0...v16.1.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622)), closes [#6612](https://github.com/alrayyes/forge-dashboard/issues/6612)
+* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([#6617](https://github.com/alrayyes/forge-dashboard/issues/6617)) ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622))
+
 ## [16.1.0](https://github.com/alrayyes/forge-dashboard/compare/v16.0.0...v16.1.0) (2026-12-09)
 
 
