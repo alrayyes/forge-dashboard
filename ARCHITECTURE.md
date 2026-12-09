@@ -1051,8 +1051,10 @@ server runs it in the background, see below.
   After a retarget, a read of no checks at all is not believed for two
   minutes, since the forge may not have started them yet.
 - **Auto-merge on a child is refused**, not disarmed: the job ends `refused` and
-  changes nothing. It checks every child when it starts and each child again
-  before merging it.
+  changes nothing. The endpoint refuses it up front where the board knows the
+  flag (`autoMergeEnabled` is set); the job checks every child when it starts
+  and each child again before merging it, which is the backstop where the
+  board doesn't know.
 - **Rate limits back the job off.** A rate limit, or a forge that fails on its
   own side, sets `retryAt`; `Advance` does nothing and sends nothing until
   then. A rate limit says "Rate limited" and waits for the forge's reset, or

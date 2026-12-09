@@ -3857,9 +3857,11 @@ paths:
 
         `members` must be the whole of one stack as the board shows it
         (`PullRequest.stack.members`), bottom first. A child with auto-merge
-        armed is refused with 409 `not_mergeable` and nothing is stored: the
-        job never turns auto-merge off. A stack with a live job answers 409
-        too.
+        armed is refused with 409 `not_mergeable` and nothing is stored, where
+        the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+        job's own check before it merges that child is the backstop and ends
+        the job as `refused`. The job never turns auto-merge off. A stack with
+        a live job answers 409 too, and a forge the dashboard doesn't know 400.
       tags: [merge-stack-jobs]
       security: [{ bearerAuth: [] }]
       requestBody:
