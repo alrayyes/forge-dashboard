@@ -392,10 +392,10 @@ func TestStackMerger_StopsAtChecksThatWereCancelled(t *testing.T) {
 	assert.Equal(t, dashboard.ActionChecksFailing, job.Code)
 }
 
-func TestStackMerger_MergesAMemberThatHasNoChecks(t *testing.T) {
+func TestStackMerger_MergesTheBottomMemberThatHasNoChecks(t *testing.T) {
 	t.Parallel()
 	forge := threeStack()
-	forge.members[2].CI = dashboard.CINone
+	forge.members[1].CI = dashboard.CINone
 
 	job := advanceAll(t, forge, newStackJob())
 
@@ -571,4 +571,78 @@ func TestStackMerger_AHeadThatMovedSinceItWasReadFailsTheJobWithoutMergingTheRes
 
 	assert.Equal(t, dashboard.MergeStackFailed, job.Status)
 	assert.Equal(t, []string{"merge #1@sha"}, forge.calls)
+}
+
+// pendingFor is a job at the second member, whose checks have run for waited.
+func pendingFor(t *testing.T, waited time.Duration) dashboard.MergeStackJob {
+	t.Helper()
+
+	return atSecondMember(t, dashboard.CIPending, waited)
+}
+
+// atSecondMember is a job at the second member, retargeted waited ago, whose
+// checks read as ci.
+func atSecondMember(t *testing.T, ci dashboard.CIStatus, waited time.Duration) dashboard.MergeStackJob {
+	t.Helper()
+	forge := threeStack()
+	forge.members[2].CI, forge.members[2].Base = ci, "main"
+	job := newStackJob()
+	job.Status, job.Phase, job.Step = dashboard.MergeStackRunning, dashboard.MergeStackMerging, 1
+	job.UpdatedAt = stackNow.Add(-waited)
+	store := newMemStackStore(job)
+	m := dashboard.StackMerger{Store: store, Forge: forge, Now: func() time.Time { return stackNow }}
+	next, err := m.Advance(t.Context(), job)
+	require.NoError(t, err)
+
+	return next
+}
+
+func TestStackMerger_KeepsWaitingForChecksThatAreStillWithinTheBound(t *testing.T) {
+	t.Parallel()
+
+	job := pendingFor(t, dashboard.MergeStackChecksWait-time.Minute)
+
+	assert.Equal(t, dashboard.MergeStackRunning, job.Status)
+}
+
+func TestStackMerger_FailsAJobWhoseChecksNeverFinish(t *testing.T) {
+	t.Parallel()
+
+	job := pendingFor(t, dashboard.MergeStackChecksWait+time.Minute)
+
+	assert.Equal(t, dashboard.MergeStackFailed, job.Status)
+}
+
+func TestStackMerger_SaysWhichMemberItWaitedOnWhenTheChecksNeverFinish(t *testing.T) {
+	t.Parallel()
+
+	job := pendingFor(t, dashboard.MergeStackChecksWait+time.Minute)
+
+	assert.Contains(t, job.Message, "#2")
+}
+
+func TestStackMerger_GivesTheChecksFailingCodeWhenTheyNeverFinish(t *testing.T) {
+	t.Parallel()
+
+	job := pendingFor(t, dashboard.MergeStackChecksWait+time.Minute)
+
+	assert.Equal(t, dashboard.ActionChecksFailing, job.Code)
+}
+
+// A retarget starts the checks again, and a forge may not have listed the new
+// run yet. Until it had time to, no checks at all is not read as none to wait for.
+func TestStackMerger_DoesNotTakeNoChecksRightAfterARetargetAsNoneToWaitFor(t *testing.T) {
+	t.Parallel()
+
+	job := atSecondMember(t, dashboard.CINone, time.Second)
+
+	assert.Equal(t, 1, job.Step, "it holds at the second member")
+}
+
+func TestStackMerger_MergesAChildWithNoChecksOnceTheForgeHadTimeToStartThem(t *testing.T) {
+	t.Parallel()
+
+	job := atSecondMember(t, dashboard.CINone, dashboard.MergeStackSettle+time.Second)
+
+	assert.Equal(t, dashboard.MergeStackRetargeting, job.Phase, "it merged and moved on to retarget the next")
 }

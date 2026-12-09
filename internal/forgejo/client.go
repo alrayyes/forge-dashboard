@@ -84,6 +84,10 @@ type clientState struct {
 	reviewsMu sync.Mutex
 	reviews   map[string]cachedReview
 
+	// retargeted is when this app last moved each pull request's base, by
+	// stackKey. See ReadStackMemberChecks.
+	retargeted sync.Map
+
 	// schedule caches whether a merge is scheduled on the forge, by pull
 	// request, from the last successful timeline read (#1571).
 	scheduleMu  sync.Mutex

@@ -29,6 +29,8 @@ type Service struct {
 	autoUpdateBranchLister AutoUpdateBranchLister
 	// autoMergeStore is nil until SetAutoMergeStore is called.
 	autoMergeStore AutoMergeStore
+	// mergeStackStore is nil until SetMergeStackJobStore is called.
+	mergeStackStore MergeStackJobStore
 	// queuedActionStore is nil until SetQueuedActionStore is called.
 	queuedActionStore QueuedActionStore
 	// webhookCreds is nil until SetWebhookUpgrade is called.
@@ -191,6 +193,22 @@ func (s *Service) SetQueuedActionStore(store QueuedActionStore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.queuedActionStore = store
+}
+
+// SetMergeStackJobStore turns on running merge-stack jobs for every Aggregator
+// this Service builds from here on: call once, before the first Ensure.
+func (s *Service) SetMergeStackJobStore(store MergeStackJobStore) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mergeStackStore = store
+}
+
+// MergeStacksChanged delegates to the Aggregator, see
+// Aggregator.MergeStacksChanged. With none running there is nothing to wake.
+func (s *Service) MergeStacksChanged() {
+	if agg := s.aggregator(); agg != nil {
+		agg.MergeStacksChanged()
+	}
 }
 
 // SetWebhookUpgrade turns on the once-per-start upgrade of app-created
@@ -392,6 +410,10 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.queuedActionStore != nil {
 		agg.EnableQueuedActions(scopeQueuedActions(s.queuedActionStore, sources))
 		go agg.RunQueuedActions(runCtx)
+	}
+	if s.mergeStackStore != nil {
+		agg.EnableMergeStacks(scopeMergeStacks(s.mergeStackStore, sources))
+		go agg.RunMergeStacks(runCtx)
 	}
 }
 
