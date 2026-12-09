@@ -91,7 +91,7 @@ func (a *Aggregator) QueuedActionsChanged() {
 		default:
 		}
 	}
-	a.notify(a.Get())
+	a.notifyCurrent()
 }
 
 // RunQueuedActions is the scheduler: it sleeps until the earliest queued
@@ -181,7 +181,7 @@ func (a *Aggregator) ProcessQueuedActions(ctx context.Context) {
 	for _, q := range a.dueQueued(items) {
 		a.runQueued(ctx, run, q)
 	}
-	a.notify(a.Get())
+	a.notifyCurrent()
 }
 
 // dueQueued is the waiting actions whose reset, and the buffer after it, has passed.
