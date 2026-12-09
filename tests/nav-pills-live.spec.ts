@@ -97,6 +97,9 @@ test.describe('menu pills follow live CI (#5123)', () => {
     await page.goto('/pull-requests.html');
     const pulls = link(page, '/pull-requests.html');
     await expect(pulls).toHaveAccessibleName('2, Pull requests, 2 passing');
+    // idle() is true before the page has posted its watch, and a list pushed
+    // before the rows watch is dropped; wait for both rows to be asked for.
+    await expect.poll(() => feed.asked.length).toBe(2);
     await feed.idle();
 
     await pushChecks(page, subjectOf(1), RUNNING);
