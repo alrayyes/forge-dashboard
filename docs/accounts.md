@@ -424,6 +424,10 @@ and puts focus on that input. The page holds no copy of those rules.
   Applications, Authorized GitHub Apps. Each repo is read through the
   installation's token and narrowed to the ones your account can read; with no
   installation the linked account reads them itself.
+  Each saved installation can be hidden from the board without removing it
+  (`PUT /api/v1/settings/installations/{id}`, **Show on board**). It applies at
+  once, reads skip a hidden installation, and a suspension that lifts doesn't
+  show it again.
   Installations are kept one per row. The ID field holds the first enabled one.
   Clearing it and saving removes that row only, and the field then shows the
   next enabled one, if there is one. Signing in saves the ones the account
