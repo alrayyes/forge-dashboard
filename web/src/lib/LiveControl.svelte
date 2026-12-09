@@ -97,7 +97,7 @@
       <span class="live-dot" aria-hidden="true"></span>{status}
     </span>
     {#if updated}<span class="live-updated">{updated}</span>{/if}
-    {#if kept}<span class="live-updated" data-testid="live-kept">
+    {#if kept}<span class="live-kept" data-testid="live-kept">
         last snapshot, may be out of date
       </span>{/if}
   </span>

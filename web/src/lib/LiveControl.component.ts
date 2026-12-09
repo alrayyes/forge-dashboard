@@ -57,6 +57,9 @@ test('rows drawn from the last snapshot say so, and may be out of date', async (
   const note = screen.container.querySelector('[data-testid=live-kept]');
   expect(note?.textContent).toContain('last snapshot');
   expect(note?.textContent).toContain('may be out of date');
+  // Specs and stories find the time by this class: the note must not match.
+  expect(screen.container.querySelectorAll('.live-updated')).toHaveLength(1);
+  expect(note?.classList.contains('live-updated')).toBe(false);
 
   await screen.rerender({ kept: false });
   expect(screen.container.querySelector('[data-testid=live-kept]')).toBeNull();
