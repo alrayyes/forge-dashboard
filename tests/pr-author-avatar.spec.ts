@@ -234,7 +234,9 @@ test.describe('Author avatar that cannot load (#5124)', () => {
 
   // Changing the sort draws the list again. The row stays, but what the board
   // put into its wait slot is cleared, and the mark with it.
-  // Returns how many author images the redraw put on the page.
+  // Each distinct author image the redraw put on the page is counted once, even
+  // when it arrives inside a new cell and is then appended to it: both
+  // mutation records name the same element.
   async function redraw(page: Page) {
     const list = page.locator('#pr-rows');
     await list.evaluate((el) => {
@@ -242,23 +244,23 @@ test.describe('Author avatar that cannot load (#5124)', () => {
       mark.setAttribute('data-before-redraw', '');
       el.querySelector('.row .wait-slot')?.append(mark);
       el.dataset.imagesAdded = '0';
+      const seen = new Set<Element>();
       new MutationObserver((records) => {
         for (const node of records.flatMap((r) => [...r.addedNodes])) {
           if (!(node instanceof Element)) continue;
-          const added =
-            node.querySelectorAll('.author img').length +
-            (node.matches('.author img') ? 1 : 0);
-          el.dataset.imagesAdded = String(
-            Number(el.dataset.imagesAdded) + added,
-          );
+          for (const img of node.querySelectorAll('.author img')) seen.add(img);
+          if (node.matches('.author img')) seen.add(node);
         }
+        el.dataset.imagesAdded = String(seen.size);
       }).observe(el, { childList: true, subtree: true });
     });
     await page.getByLabel('Sort pull requests by').selectOption('created');
     await expect(list.locator('[data-before-redraw]')).toHaveCount(0);
     await expect(list.locator('.row')).toHaveCount(2);
-    return Number(await list.getAttribute('data-images-added'));
   }
+
+  const imagesAdded = async (page: Page) =>
+    Number(await page.locator('#pr-rows').getAttribute('data-images-added'));
 
   const picture = (route: Route) =>
     route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PIXEL });
@@ -284,7 +286,8 @@ test.describe('Author avatar that cannot load (#5124)', () => {
     );
     await expect.poll(() => requested.length).toBe(1);
     await expect(cell(page).locator('img')).toHaveCount(0);
-    expect(await redraw(page)).toBe(0);
+    await redraw(page);
+    expect(await imagesAdded(page)).toBe(0);
     await expect.poll(() => drawn(page)).toBe('"C"');
     expect(requested).toHaveLength(1);
   });
@@ -301,8 +304,9 @@ test.describe('Author avatar that cannot load (#5124)', () => {
     await expect(cell(page).locator('img')).toHaveCount(0);
     proxy.busy = false;
     await page.clock.fastForward('02:00');
-    expect(await redraw(page)).toBe(1);
+    await redraw(page);
     await expect.poll(() => requested.length).toBe(2);
+    expect(await imagesAdded(page)).toBe(1);
     await expect(initial(page)).toHaveClass(/has-picture/);
   });
 
