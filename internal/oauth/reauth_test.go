@@ -44,7 +44,7 @@ func TestForgejo_Bearer_AForgeThatIsOnlyUnreachableOrBusyDoesNotMarkTheLink(t *t
 			t.Parallel()
 
 			forge := newFakeForgejo(t)
-			forge.refuseWith = status
+			forge.refuse = func(w http.ResponseWriter) { w.WriteHeader(status) }
 			store := staleForgejoLink(t, forge)
 			bearer, ok := newForgejoConn(t, store).Bearer(t.Context(), forge.server.URL)
 			require.True(t, ok)
@@ -199,7 +199,11 @@ func TestForgejo_Bearer_AWrongClientSecretDoesNotMarkTheLink(t *testing.T) {
 	t.Parallel()
 
 	forge := newFakeForgejo(t)
-	forge.invalidClient = true
+	forge.refuse = func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":"invalid_client"}`))
+	}
 	store := staleForgejoLink(t, forge)
 	bearer, ok := newForgejoConn(t, store).Bearer(t.Context(), forge.server.URL)
 	require.True(t, ok)

@@ -95,15 +95,13 @@ type fakeForgejo struct {
 	mu        sync.Mutex
 	challenge string
 	refreshes int
-	// refuseWith, when set, answers every refresh with this status and no body.
-	refuseWith int
-	// invalidClient answers every refresh 401 invalid_client.
-	invalidClient bool
-	valid         string // refresh token that still works
-	access        string // newest access token
-	userCalls     int
-	userFails     bool
-	hits          int
+	// refuse, when set, answers every refresh itself.
+	refuse    func(http.ResponseWriter)
+	valid     string // refresh token that still works
+	access    string // newest access token
+	userCalls int
+	userFails bool
+	hits      int
 	// publicClient, when set, makes the instance expect that client id and no
 	// secret, as for a public client the owner registered by hand.
 	publicClient string
@@ -172,15 +170,8 @@ func (f *fakeForgejo) token(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "refresh_token":
-		if f.invalidClient {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusUnauthorized)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_client"})
-
-			return
-		}
-		if f.refuseWith != 0 {
-			w.WriteHeader(f.refuseWith)
+		if f.refuse != nil {
+			f.refuse(w)
 
 			return
 		}
