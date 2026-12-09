@@ -89,7 +89,7 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	require.NoError(t, readJSON(refreshResp, &snap))
 	require.Len(t, snap.Forges, 1)
 	// The answer adds what the forge can do; the rest is what the source reported.
-	// The bot-page fields are server-side only and don't travel.
+	// The server-side fields don't travel.
 	wantHealth.Capabilities, _ = dashboard.CapabilitiesOf(dashboard.ForgeGitHub)
 	wantHealth.Capabilities.BotLoginSuffix = ""
 	wantHealth.Capabilities.ChecksViaWebhook = false
@@ -98,6 +98,9 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	wantHealth.Capabilities.ImageHosts = nil
 	wantHealth.Capabilities.AvatarHosts = nil
 	wantHealth.Capabilities.SignedAttachmentPrefix = ""
+	wantHealth.Capabilities.RateLimitDocsURL = ""
+	wantHealth.Capabilities.IssueRefSyntax = ""
+	wantHealth.Capabilities.PullRequestPathSegment = ""
 	assert.Equal(t, wantHealth, snap.Forges[0])
 }
 
