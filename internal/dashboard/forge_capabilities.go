@@ -20,9 +20,6 @@ type ForgeCapabilities struct {
 	// log endpoint, not carried on the check list. Server-side only: the page
 	// reads each check's excerptUrl instead.
 	ServerLogExcerpts bool `json:"-"`
-	// ApprovalGatedRuns is true when a run can be held until a person approves
-	// it.
-	ApprovalGatedRuns bool `json:"approvalGatedRuns"`
 	// DependabotCommands is true when a "@dependabot" comment does anything.
 	// Server-side only: the page reads a per-forge reason instead
 	// (the dependabot_unavailable action block).
@@ -38,17 +35,18 @@ type ForgeCapabilities struct {
 	AdvisoryUnknownNeedsReason bool `json:"advisoryUnknownNeedsReason"`
 	// StatusPageURL is the forge's public status page, or empty when it has none.
 	StatusPageURL string `json:"statusPageUrl"`
-	// RateLimitModel names how the forge budgets requests.
-	RateLimitModel string `json:"rateLimitModel"`
 	// RateLimitDocsURL is the forge's published rules for its request budget,
-	// or empty when it has none to link to.
-	RateLimitDocsURL string `json:"rateLimitDocsUrl"`
+	// or empty when it has none to link to. Server-side only: a client reads
+	// each budget's helpUrl.
+	RateLimitDocsURL string `json:"-"`
 	// IssueRefSyntax names the forms the forge's text uses to reference an issue.
-	IssueRefSyntax string `json:"issueRefSyntax"`
+	// Server-side only: a client reads each item's mentionsIssues.
+	IssueRefSyntax string `json:"-"`
 	// PullRequestPathSegment is the path segment the forge's web UI puts
 	// between a repository and a pull request's number ("pull" on GitHub,
 	// "pulls" on Forgejo), so an issue's address becomes the pull request's.
-	PullRequestPathSegment string `json:"pullRequestPathSegment"`
+	// Server-side only: the links are built here.
+	PullRequestPathSegment string `json:"-"`
 	// Label is the forge's name as a person reads it.
 	Label string `json:"label"`
 	// ShortLabel is the forge's abbreviation for a tight header ("GH", "FJ").
@@ -93,14 +91,11 @@ const (
 	BrandMarkForgejo = "forgejo"
 )
 
-// Values of ForgeCapabilities.AdvisorySource, RateLimitModel and IssueRefSyntax.
-// Open lists in the API: a new forge may add one.
+// Values of ForgeCapabilities.AdvisorySource and IssueRefSyntax. A new
+// forge may add one.
 const (
 	AdvisorySourceDependabot = "dependabot"
 	AdvisorySourceOSV        = "osv"
-
-	RateLimitGraphQLAndREST = "graphql_and_rest"
-	RateLimitRESTOnly       = "rest"
 
 	IssueRefHash         = "hash"
 	IssueRefHashOrGHPref = "hash_or_gh_prefix"
@@ -130,13 +125,11 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		ChecksViaWebhook:           true,
 		ServesRunningLog:           false,
 		ServerLogExcerpts:          false,
-		ApprovalGatedRuns:          true,
 		DependabotCommands:         true,
 		AdvisorySource:             AdvisorySourceDependabot,
 		AdvisorySourceLabel:        "Dependabot",
 		AdvisoryUnknownNeedsReason: false,
 		StatusPageURL:              "https://www.githubstatus.com/",
-		RateLimitModel:             RateLimitGraphQLAndREST,
 		RateLimitDocsURL:           "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
 		IssueRefSyntax:             IssueRefHashOrGHPref,
 		PullRequestPathSegment:     "pull",
@@ -174,13 +167,11 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		ChecksViaWebhook:           false,
 		ServesRunningLog:           true,
 		ServerLogExcerpts:          true,
-		ApprovalGatedRuns:          false,
 		DependabotCommands:         false,
 		AdvisorySource:             AdvisorySourceOSV,
 		AdvisorySourceLabel:        "OSV",
 		AdvisoryUnknownNeedsReason: true,
 		StatusPageURL:              "",
-		RateLimitModel:             RateLimitRESTOnly,
 		RateLimitDocsURL:           "",
 		IssueRefSyntax:             IssueRefHash,
 		PullRequestPathSegment:     "pulls",

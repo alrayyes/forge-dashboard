@@ -26,6 +26,9 @@ func TestDashboard_ForgesCarryCapabilities(t *testing.T) {
 	assert.NotContains(t, caps, "checksViaWebhook")
 	assert.NotContains(t, caps, "dependabotCommands")
 	assert.NotContains(t, caps, "reportsRepoPermissions")
+	for _, field := range []string{"approvalGatedRuns", "rateLimitModel", "rateLimitDocsUrl", "issueRefSyntax", "pullRequestPathSegment"} {
+		assert.NotContains(t, caps, field)
+	}
 
 	page, _ := body["mainBranchPage"].(map[string]any)
 	pageForges, _ := page["forges"].([]any)

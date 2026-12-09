@@ -201,10 +201,8 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       page,
       [
         github({
-          capabilities: {
-            label: 'Octo',
-            rateLimitDocsUrl: 'https://docs.example/limits',
-          },
+          capabilities: { label: 'Octo' },
+          helpUrl: 'https://docs.example/limits',
           restBudget: spent(),
           graphqlBudget: spent(),
         }),
@@ -238,15 +236,13 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   // #4169: the link comes from the budget the server sent. A third forge that
   // counts requests the way GitHub does must not send readers to
   // docs.github.com.
-  const gitea = (capabilities: Record<string, unknown>) =>
+  const gitea = (over: { helpUrl?: string } = {}) =>
     forgeHealth('github', {
       forge: 'gitea',
       restBudget: spent(),
       graphqlBudget: spent(),
-      capabilities: {
-        label: 'Gitea',
-        ...capabilities,
-      },
+      capabilities: { label: 'Gitea' },
+      ...over,
     });
 
   test('a third forge links to its own rate limit docs, never GitHub’s', async ({
@@ -254,7 +250,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
   }) => {
     await mockDashboard(
       page,
-      [gitea({ rateLimitDocsUrl: 'https://docs.gitea.example/rate-limits' })],
+      [gitea({ helpUrl: 'https://docs.gitea.example/rate-limits' })],
       [],
     );
     await page.goto('/pull-requests.html');
