@@ -75,7 +75,7 @@ type Credentials struct {
 	// are set and the server has an App configured — see
 	// cmd/forge-dashboard's buildSources.
 	GitHubAppInstallationID int64
-	// GitHubAppInstallationIDs is every enabled installation, in the order they
+	// GitHubAppInstallationIDs is every enabled, shown installation, in the order they
 	// were added (#4586), and starts with GitHubAppInstallationID. Get fills it;
 	// Set ignores it, since the installations table is the source. Reads use
 	// one token per ID.

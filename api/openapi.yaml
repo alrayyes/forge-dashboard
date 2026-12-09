@@ -5523,7 +5523,7 @@ components:
           type: integer
           format: int64
           description: |
-            The first enabled installation of the server's GitHub App that
+            The first enabled and shown installation of the server's GitHub App that
             this user has saved, or 0 if none is enabled. Not a
             secret — it's an opaque integer GitHub already shows the
             user on its own installation settings page — so, unlike

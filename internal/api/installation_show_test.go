@@ -133,3 +133,40 @@ func TestSetupGet_SaysWhichSavedInstallationsShowOnTheBoard(t *testing.T) {
 	}
 	assert.Equal(t, map[int64]bool{100: true, 200: false}, shown)
 }
+
+func TestInstallationShowOnBoard_WhenTheBoardCannotBeRebuilt_SaysSoAndKeepsTheChoice(t *testing.T) {
+	t.Parallel()
+
+	c := signedInWithTwo(t)
+	// After the choice is written, the saved settings stop reading.
+	_, err := c.db.ExecContext(t.Context(), `
+		CREATE TRIGGER spoil_settings AFTER UPDATE ON github_app_installations
+		BEGIN UPDATE settings SET github_token = 'not-sealed' WHERE id = 1; END`)
+	require.NoError(t, err)
+
+	resp := c.showOnBoard(t, "200", `{"showOnBoard":false}`)
+	defer func() { _ = resp.Body.Close() }()
+	var body map[string]string
+	require.NoError(t, readJSON(resp, &body))
+
+	require.Equal(t, http.StatusInternalServerError, resp.StatusCode)
+	assert.Equal(t, "saved, but the board could not be rebuilt", body["error"])
+
+	rows, err := c.store.Installations(t.Context())
+	require.NoError(t, err)
+	hidden := map[int64]bool{}
+	for _, in := range rows {
+		hidden[in.ID] = in.Hidden
+	}
+	assert.Equal(t, map[int64]bool{100: false, 200: true}, hidden)
+}
+
+func TestInstallationShowOnBoard_ANonNumericID_IsRejected(t *testing.T) {
+	t.Parallel()
+
+	c := signedInWithTwo(t)
+	resp := c.showOnBoard(t, "acme", `{"showOnBoard":false}`)
+	_ = resp.Body.Close()
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+}
