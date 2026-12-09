@@ -29,11 +29,21 @@ function makePR(number: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
+// Every API request the page makes, as path and query, from the browser's own
+// request events (not from the mocked routes, which see only what they match).
+function watchApi(page: Page) {
+  const seen: string[] = [];
+  page.on('request', (req) => {
+    const url = new URL(req.url());
+    if (url.pathname.startsWith('/api/')) seen.push(url.pathname + url.search);
+  });
+  return seen;
+}
+
 async function open(page: Page) {
-  const asked: string[] = [];
+  const seen = watchApi(page);
   const answer = (route: Route) => {
     const url = new URL(route.request().url());
-    asked.push(url.pathname + url.search);
     const all = url.searchParams.get('includeHidden') === 'true';
     const shownOne = makePR(1);
     const hiddenOne = makePR(2, {
@@ -54,9 +64,11 @@ async function open(page: Page) {
   await page.route('**/api/v1/dashboard/refresh*', answer);
   await page.goto('/pull-requests.html');
   await expect(page.locator('#pr-rows .row').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const before = seen.length;
   await page.getByRole('button', { name: /^Hidden/ }).click();
-  await expect(page.locator('#hidden-prs-panel')).toBeVisible();
-  return asked;
+  await expect(page.locator('#hidden-prs-panel .row').first()).toBeVisible();
+  return { seen, before };
 }
 
 const STYLES = [
@@ -123,10 +135,26 @@ for (const width of [390, 768, 1280]) {
     test('opening the list asks only the server for what it holds', async ({
       page,
     }) => {
-      const asked = await open(page);
-      expect(asked.filter((a) => a.includes('includeHidden'))).toHaveLength(1);
-      expect(asked.filter((a) => /refresh|details|pipeline/.test(a))).toEqual(
-        [],
+      const { seen, before } = await open(page);
+      const row = page.locator('#hidden-prs-panel .row').first();
+      // What would start a live read on a pull request row.
+      await row.hover();
+      await row.getByRole('button').first().focus();
+      await page.waitForLoadState('networkidle');
+      expect(seen.slice(before)).toEqual([
+        '/api/v1/dashboard?includeHidden=true',
+      ]);
+    });
+
+    test('the request watch sees a details read, so a silent one would fail', async ({
+      page,
+    }) => {
+      const { seen, before } = await open(page);
+      await page.evaluate(() =>
+        fetch('/api/v1/pull-requests/details?forge=hub&fullName=o/r&number=2'),
+      );
+      expect(seen.slice(before)).toContain(
+        '/api/v1/pull-requests/details?forge=hub&fullName=o/r&number=2',
       );
     });
 
