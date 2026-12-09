@@ -360,10 +360,13 @@ began. The `cached=true` answer carries `current: true` when no delivery that
 changes what the dialog shows (a comment, review, label, title, edit, close or
 reopen) named the item since the read began, none arrived for the repository
 that no item could be tied to, and the read is no more than 60 seconds old.
-Then the page may skip the live read. Without `current` the page reads live
-behind the kept copy, as before. Forgejo never sets it. A reaction has no
-webhook, so nothing reports one; only the 60-second limit bounds how long a
-new reaction can go unseen.
+Then the page draws the kept answer and skips the live read: it asks nothing
+more of the forge. Without `current`, or with it false, the page draws the kept
+copy and reads live behind it, as before. A webhook fact for the item still
+updates an open dialog. The page waits only a moment for the kept answer before
+it reads live, so a slow one never holds the dialog back. Forgejo never sets it.
+A reaction has no webhook, so nothing reports one; only the 60-second limit
+bounds how long a new reaction can go unseen.
 
 ## When nobody is looking
 

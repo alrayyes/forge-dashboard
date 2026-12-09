@@ -70,6 +70,7 @@ dashboard.spec.ts,67.896,100,15,C,web/src/lib/data/dashboard-feed.test.ts;web/sr
 dependabot-ack.spec.ts,4.199,6,1,C,,3.5
 dependabot-recreate-menu.spec.ts,9.315,11,5,C,,5.1
 dependabot-stale-actions-layout.spec.ts,5.193,1,1,A,,0.0
+details-kept-current.spec.ts,11.8,2,2,A,,0.0
 dialog-chain-close-focus.spec.ts,29.753,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,15.56,4,1,C,,11.7
 earlier-data-once.spec.ts,14.451,9,5,A,web/src/lib/earlier-data.test.ts,6.4

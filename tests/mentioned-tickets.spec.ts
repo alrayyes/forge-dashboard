@@ -647,11 +647,23 @@ test.describe('the pull request dialog', () => {
             }),
           }),
         );
-        let answer: () => void = () => {};
+        // An answer given before the live read goes out is kept for it.
+        let answered = 0;
+        let served = 0;
+        const answer = () => {
+          answered++;
+        };
         await page.route('**/api/v1/issues/details*', async (route: Route) => {
-          await new Promise<void>((resolve) => {
-            answer = resolve;
-          });
+          // Nothing is kept: only the live read is held.
+          if (route.request().url().includes('cached=true'))
+            return route.fulfill({
+              status: 404,
+              contentType: 'application/json',
+              body: JSON.stringify({ error: 'nothing kept' }),
+            });
+          while (answered <= served)
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          served++;
           await route.fulfill({
             status: 200,
             contentType: 'application/json',
