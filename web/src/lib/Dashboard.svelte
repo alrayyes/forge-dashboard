@@ -7537,8 +7537,8 @@
       startedSeq?: number,
     ) {
       if (destroyed) return;
-      dashboard.apply(data, snapshotPage, userAsked, startedSeq);
-      keptSnapshot.fresh(data);
+      if (dashboard.apply(data, snapshotPage, userAsked, startedSeq))
+        keptSnapshot.fresh(data);
     }
 
     // The last page's rows, before the first answer.

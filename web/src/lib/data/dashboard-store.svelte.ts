@@ -103,7 +103,7 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
     page: SnapshotPage<F, P, I, S>,
     userAsked = false,
     startedSeq?: number,
-  ) {
+  ): boolean {
     // A refresh answer can land after a pushed snapshot that is newer than
     // it, and would put back what the push already moved on from, such as a
     // request drawn as queued again after it expired. An equal time is not
@@ -112,7 +112,7 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
       this.generatedAt &&
       Date.parse(data.generatedAt) < Date.parse(this.generatedAt)
     )
-      return;
+      return false;
     page.accept();
     this.#time(data.generatedAt, userAsked, page);
 
@@ -157,6 +157,7 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
       (data.repos || []).map((r) => [repoKey(r.forge, r.fullName), r]),
     );
     page.draw({ data, pulls, userAsked, botChanged, reachabilityChanged });
+    return true;
   }
 
   // The zero time a snapshot carries before the first refresh is no moment:
