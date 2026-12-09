@@ -778,7 +778,10 @@
       shownReaction = null;
       showIssueState(current, loaded);
       showFoundState(target ?? current, loaded);
-      landOnNewest(false);
+      // A copy the live read will replace carries a note that the live render
+      // removes: landing now would land on a layout that moves. The live
+      // render lands instead.
+      if (vouched) landOnNewest(false);
       return vouched;
     } catch {
       // The live read reports what is wrong.

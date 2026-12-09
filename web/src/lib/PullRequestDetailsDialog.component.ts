@@ -268,3 +268,19 @@ test('a failed kept read is followed by the live read', async () => {
   await expect.element(page.getByText('The live description')).toBeVisible();
   expect(liveReads().length).toBe(1);
 });
+
+test('a reload after a current kept copy makes exactly one live read', async () => {
+  serve(
+    () => json(200, { ...details('The kept description'), current: true }),
+    () => json(200, details('The live description')),
+  );
+  const screen = await openDialog();
+  await expect.element(page.getByText('The kept description')).toBeVisible();
+  expect(liveReads().length).toBe(0);
+
+  await screen.component.reload();
+
+  await expect.element(page.getByText('The live description')).toBeVisible();
+  expect(liveReads().length).toBe(1);
+  expect(requests.filter((r) => r.includes('cached=true')).length).toBe(1);
+});
