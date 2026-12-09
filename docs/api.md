@@ -13,6 +13,11 @@ as the forge stores it, cut at 20,000 characters, the first 50 comments, a
 release pull request's release notes, and how many review comments on lines of
 code it has, counted but not listed; one GraphQL query on GitHub, up to 53
 requests plus one per page of reviews on Forgejo, which has no batch read),
+`GET /api/v1/pull-requests/checks` for one pull request's jobs, as the pipeline
+dialog lists them: a live read, or with `cached=true` the copy the server kept of
+the last one, which never asks the forge and answers 404 where no kept copy is
+good (a minute old at most, nothing delivered for the head commit since, the
+board row unchanged),
 `GET /api/v1/issues/details` for one issue's description, comments and the items
 related to it (what refers to it and what its own text refers to, `references`),
 the same way (without release notes; for a number that is a pull request it
