@@ -33,7 +33,7 @@ spec's file name and it appears in the `lower` column.
 
 - Duration is the per-spec figure in `tests/e2e-durations.json`, in seconds,
   as a CI run on `main` records it with two workers per shard. It sums to about
-  4,064 s over 363 specs. One spec has no recorded
+  4,060 s over 370 specs. One spec has no recorded
   duration yet and counts as 0; the CSV leaves the cell empty.
 - Classes: **A** browser-only (layout, CSS, focus, keyboard, axe, viewport);
   **B** UI over logic a Go test covers; **C** UI over wording or state a unit or
@@ -60,14 +60,14 @@ spec's file name and it appears in the `lower` column.
 
 | Class                           | Specs | Summed duration |
 | ------------------------------- | ----- | --------------- |
-| A browser-only                  | 197   | 2,249 s         |
+| A browser-only                  | 202   | 2,245 s         |
 | B Go covers the logic           | 3     | 21 s            |
-| C needs a lib or component test | 163   | 1,793 s         |
+| C needs a lib or component test | 165   | 1,793 s         |
 | D fully covered below           | 0     | 0 s             |
 
 D is empty today. The two specs that qualified (`filter-save-order`,
 `filter-mixed-case`) were deleted earlier with their own mutation proof. The
-upper bound over classes B and C is about 1,287 s of the 4,064 s run, and almost
+upper bound over classes B and C is about 1,287 s of the 4,060 s run, and almost
 none of it is safe to cut until the lower test exists. The order that keeps
 coverage is: write the lower test, prove it red under a mutation, then trim the
 spec.
@@ -136,7 +136,7 @@ class B in the CSV until one does.
 
 ### UI over state a component test could cover (class C)
 
-163 specs, 1,793 s. No lower test exists for most. Where a lib test partly matches
+165 specs, 1,793 s. No lower test exists for most. Where a lib test partly matches
 (`dashboard`, `settings`), the CSV names it.
 Confidence is low wherever no lower test was found.
 
@@ -612,6 +612,15 @@ One ticket per group, each doing moves with its own mutation proof:
   repos, no trim, a trim that splits a character, no error style, the one-repo
   and all-repos wording, the no-reason fallback, no wrapping and no live
   region.
+- The twenty-third move, from `advisories-dialog-close-position`: the spec is
+  deleted whole. `web/src/lib/AdvisoriesDialog-close.component.ts` mounts the
+  dialog under the app's styles and holds the X in the top-right corner, level
+  with the title and at least 44 pixels wide on a phone, while the list loads,
+  on the list and on the detail, at 320, 390, 820 and 1280 pixels wide. It also
+  holds the focus order (the open-on-forge link, then the X; Back focused on the
+  detail), the footer Close and axe on the list and the detail. The spec's
+  4.19 s CI figure is gone from `tests/e2e-durations.json`. The rule was proven
+  red by pushing the X down 80 pixels: all eight tests failed.
 
 ## Mocks match the spec
 
