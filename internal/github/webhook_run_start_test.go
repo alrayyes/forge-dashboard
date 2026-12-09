@@ -31,3 +31,12 @@ func TestReadDelivery_WorkflowRunSaysWhatStartedTheRun(t *testing.T) {
 		assert.Nil(t, delivery("workflow_run", body).RunStart, name)
 	}
 }
+
+func TestReadDelivery_WorkflowRunWithNoDisplayTitleNamesNoWorkflow(t *testing.T) {
+	t.Parallel()
+
+	got := delivery("workflow_run", `{"action":"requested","workflow_run":{"id":900,"event":"push","name":"CI"},`+
+		`"repository":{"name":"r","full_name":"o/r","owner":{"login":"o"}}}`)
+
+	assert.Empty(t, got.RunStart.Workflow, "a title that wasn't said can't show the name is the workflow's")
+}

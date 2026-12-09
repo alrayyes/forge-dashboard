@@ -46,6 +46,7 @@ func TestReadDelivery_CheckRunBecomesAForgeNeutralCheckFact(t *testing.T) {
 		assert.Equal(t, []dashboard.CheckFact{{
 			Forge: dashboard.ForgeGitHub, Repo: "o/r", Commit: "aaaaaaa000000000000000000000000000000000",
 			Source: "workflow", Name: "test", RunID: 900,
+			URL: "https://github.com/o/r/actions/runs/900/job/77", JobID: 77,
 			Status: dashboard.CheckStatusCompleted, Conclusion: "failure",
 		}}, got.CheckFacts)
 	})
