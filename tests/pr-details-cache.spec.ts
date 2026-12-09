@@ -81,6 +81,15 @@ async function holdDetails(page: Page) {
   const waiting: ((a: Answer) => void)[] = [];
   let count = 0;
   await page.route('**/api/v1/pull-requests/details*', (route) => {
+    // The dialog first asks for the copy the server kept (`cached=true`).
+    // Nothing is kept here, so that read answers 404 and is not held or
+    // counted: `count` and `answer` are about live reads.
+    if (route.request().url().includes('cached=true'))
+      return route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'nothing kept' }),
+      });
     count++;
     return new Promise<void>((resolve) => {
       waiting.push(async (a) => {
