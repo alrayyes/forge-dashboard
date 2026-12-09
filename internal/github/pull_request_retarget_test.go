@@ -104,4 +104,5 @@ func TestRetargetPullRequest_AGitHubRefusalIsAClientError(t *testing.T) {
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
+	assert.Equal(t, dashboard.ForgeErrorUnknown, clientErr.Kind)
 }

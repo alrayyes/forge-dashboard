@@ -127,3 +127,27 @@ func TestRetargetPullRequest_AForgeRefusalIsAClientError(t *testing.T) {
 	require.ErrorAs(t, err, &clientErr)
 	assert.Equal(t, dashboard.ForgeErrorConflict, clientErr.Kind)
 }
+
+func TestRetargetPullRequest_ABaseTheForgeDoesNotHaveIsNotFound(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/version", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"version": "16.0.6+gitea-1.22.0"})
+	})
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls/5", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPatch {
+			w.WriteHeader(http.StatusNotFound)
+
+			return
+		}
+		writeJSON(t, w, map[string]any{"number": 5, "base": map[string]any{"ref": "feat/parent"}})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	err := forgejo.NewClient(srv.URL, "test-token", "").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "gone")
+
+	var clientErr *dashboard.ClientError
+	require.ErrorAs(t, err, &clientErr)
+	assert.Equal(t, dashboard.ForgeErrorNotFound, clientErr.Kind)
+}

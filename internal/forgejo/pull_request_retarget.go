@@ -31,9 +31,9 @@ func (c *Client) PullRequestBase(ctx context.Context, owner, name string, number
 
 // RetargetPullRequest implements dashboard.PullRequestRetargeter: points
 // owner/name#number at base through the edit-pull-request route, which takes a
-// base on every Forgejo the dashboard supports. A pull request that already
-// targets base is left alone, since Forgejo moves a child itself in some
-// cases and an edit to the same base is refused.
+// base on every Forgejo the dashboard supports. The base is read first to
+// skip a needless write and its rate-limit hit when the forge has already
+// moved the child, as it can; a pull request already on base is left alone.
 func (c *Client) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error {
 	current, err := c.PullRequestBase(ctx, owner, name, number)
 	if err != nil {
