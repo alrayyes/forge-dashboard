@@ -46,3 +46,21 @@ test('a tab back from a long spell hidden gets the full wait again', async () =>
   await vi.advanceTimersByTimeAsync(61_000);
   expect(word()).toBe('Not updating');
 });
+
+test('rows drawn from the last snapshot say so, and may be out of date', async () => {
+  const screen = await render(LiveControl, {
+    paused: false,
+    updatedAt: new Date(Date.now() - 90_000).toISOString(),
+    onpause: () => {},
+    kept: true,
+  });
+  const note = screen.container.querySelector('[data-testid=live-kept]');
+  expect(note?.textContent).toContain('last snapshot');
+  expect(note?.textContent).toContain('may be out of date');
+  // Specs and stories find the time by this class: the note must not match.
+  expect(screen.container.querySelectorAll('.live-updated')).toHaveLength(1);
+  expect(note?.classList.contains('live-updated')).toBe(false);
+
+  await screen.rerender({ kept: false });
+  expect(screen.container.querySelector('[data-testid=live-kept]')).toBeNull();
+});

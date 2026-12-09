@@ -16,7 +16,6 @@ auth-single-user.spec.ts,9.831,16,3,C,,8.0
 auth.spec.ts,1.617,2,2,A,,0.0
 author-choices-per-forge.spec.ts,4.152,5,1,C,,3.3
 author-link-focus-ring.spec.ts,3.409,2,1,A,,1.7
-author-name-ellipsis.spec.ts,2.056,4,0,C,,2.1
 auto-merge-busy-retry.spec.ts,6,1,1,A,,0.0
 auto-merge-filter.spec.ts,9.815,9,4,C,,5.5
 auto-merge-focus.spec.ts,7.39,5,3,A,,3.0
@@ -200,6 +199,7 @@ out-of-date-chip-fit.spec.ts,5.382,1,1,A,,0.0
 out-of-date-filter.spec.ts,14.172,10,3,C,,9.9
 overview-ci-filter-glyphs.spec.ts,19.667,16,8,A,,9.8
 page-landmarks.spec.ts,9.807,1,1,A,,0.0
+page-switch-kept-rows.spec.ts,6.0,3,2,A,,2.0
 page-tops.spec.ts,11.635,12,2,C,,9.7
 page-widths.spec.ts,0.801,1,1,A,,0.0
 pager-stepper.spec.ts,18.617,6,6,A,,0.0
@@ -221,6 +221,7 @@ pipeline-check-waiting.spec.ts,1.753,2,1,A,,0.9
 pipeline-controls-follow-row.spec.ts,5.978,4,2,A,,3.0
 pipeline-dialog-footer.spec.ts,21.209,12,8,A,,7.1
 pipeline-dialog-name.spec.ts,1.569,3,1,C,,1.0
+pipeline-kept-checks.spec.ts,6.0,4,1,C,web/src/lib/pipeline-kept.test.ts,4.5
 pipeline-long-check-name.spec.ts,3.943,1,1,A,,0.0
 pipeline-panel-live.spec.ts,11.819,14,7,A,,5.9
 pipeline-run-output.spec.ts,108.75,91,65,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),31.1

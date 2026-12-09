@@ -319,10 +319,19 @@ missed.
 
 The server keeps the last read of each pull request's jobs, in memory, so the
 pipeline dialog can open at once and a repeat open costs the forge nothing. The
-page asks `GET /api/v1/pull-requests/checks` with `cached=true` first and reads
-live (without it, or through the stream's watch) when that answers 404. Every
-read of a pull request's jobs replaces its copy, whether the pipeline dialog,
-the stream or the MCP tool made it.
+page asks `GET /api/v1/pull-requests/checks` with `cached=true` first, for a
+pull request it isn't already watching (the board watches the rows in view).
+When it answers 200 the jobs are drawn at once. When it answers 404, or fails,
+nothing is shown and the dialog follows the live list through the stream's
+watch, which is a read of the forge. After a 200 the watch follows too, and its
+list lands over the kept one in place: the jobs keep their order and the
+keyboard stays where it was. The kept call is bounded to three seconds and
+counts as a miss when it runs out. The watch starts only after it ends, so that
+a kept answer is never drawn over a newer live one. On a forge that always
+answers 404 every open pays that one round trip before the live read. A branch
+has no kept copy and always reads live. Every read of a pull request's jobs
+replaces its copy, whether the pipeline dialog, the stream or the MCP tool made
+it.
 
 A kept copy is answered only while all of this holds, and otherwise it is a
 miss, never a stale list:
@@ -796,6 +805,28 @@ supported server sends them, so this is a rule for a server that doesn't, not a
 case to handle. A branch with no pipeline is
 counted as `none`, so a branch's states add up to the total. A repo ignored for
 pull requests is left out of both.
+
+## Rows when you switch pages
+
+The rows work the same way. The last answer the server gave is kept in the tab
+(`sessionStorage`, without the auto-merge announcements and queued requests,
+which belong to the answer that carried them) and drawn on the first frame of
+the next page, through the same handler an answer takes. The live control says
+"last snapshot, may be out of date" beside its own "updated" time until the first
+answer from the server replaces the rows in place, the way any later answer
+does: no redraw of the whole list and no scroll jump. While live updates are
+paused, or the stream is down and no answer comes, the note stays. A page you
+haven't opened in this visit, a deep link or a reload in a new tab, starts with
+the loading state as before. An answer saying the first refresh is still running
+is not kept, a 401 or signing out forgets the rows, and a browser that blocks
+`sessionStorage` just starts empty. An answer that lands after the sign-out is
+not written back, until the session checks out again. A copy stored by another
+version of the page, or one the page can't draw, is dropped and the page waits
+for its first answer. A burst of stream messages is written at most every two
+seconds, and the newest as the page is left.
+
+If you changed the issue settings since the kept rows were drawn, the first
+answer filters them again under the new settings, even when no row changed.
 
 ## Which filter choices a page offers
 
