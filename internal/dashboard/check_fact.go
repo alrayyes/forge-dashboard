@@ -335,20 +335,29 @@ func differs(f CheckFact, c Check) (field, fact, read string) {
 
 // differsInNewFields is differs for the fields a check delivery added. A field
 // either side left out proves nothing.
+//
+// The page, job and times belong to one attempt, and a fact is held under a key
+// that doesn't name it, so they are compared only for an attempt both name and
+// agree on.
 func differsInNewFields(f CheckFact, c Check) (field, fact, read string) {
-	if field, fact, read = timesDiffer(f, c); field != "" {
-		return field, fact, read
-	}
-	for _, w := range []struct {
+	words := []struct {
 		field     string
 		fact, got string
 	}{
-		{"url", f.URL, c.URL},
-		{"jobId", numberWord(f.JobID), numberWord(c.JobID)},
 		{"workflow", f.Workflow, c.Workflow},
 		{"runName", f.RunName, c.RunName},
 		{"runNumber", numberWord(f.RunNumber), numberWord(c.RunNumber)},
-	} {
+	}
+	if f.Attempt != 0 && f.Attempt == c.RunAttempt {
+		if field, fact, read = timesDiffer(f, c); field != "" {
+			return field, fact, read
+		}
+		words = append([]struct {
+			field     string
+			fact, got string
+		}{{"url", f.URL, c.URL}, {"jobId", numberWord(f.JobID), numberWord(c.JobID)}}, words...)
+	}
+	for _, w := range words {
 		if w.fact != "" && w.got != "" && w.fact != w.got {
 			return w.field, w.fact, w.got
 		}

@@ -1,6 +1,9 @@
 package dashboard
 
-import "time"
+import (
+	"cmp"
+	"time"
+)
 
 // A check delivery doesn't always say what started its run, and another
 // delivery about the run may. What that one says is remembered per run, and
@@ -32,7 +35,11 @@ type storedRunStart struct {
 
 // setRun writes what a run's start said into f.
 func (f *CheckFact) setRun(s RunStart) {
-	f.Event, f.Workflow, f.RunName, f.RunNumber = s.Event, s.Workflow, s.RunName, s.RunNumber
+	f.Event = s.Event
+	// A start that says no more than an earlier one keeps what that said.
+	f.Workflow = cmp.Or(s.Workflow, f.Workflow)
+	f.RunName = cmp.Or(s.RunName, f.RunName)
+	f.RunNumber = cmp.Or(s.RunNumber, f.RunNumber)
 }
 
 // start remembers what started a run and fills it into the facts held for it.
