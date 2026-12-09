@@ -896,6 +896,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   state of a read-only forge, and whether a rerun the forge accepted is still
   held. The page passes the rerun state map, the hold length, the lock and the
   request.
+  `web/src/lib/features/actions/queue-offers.ts` builds the offer to queue a
+  safe action for the rate limit reset (`createQueueOffers`): when a row gets
+  one, its label, the request that queues it and the one that cancels it. The
+  page passes the cancel state, the lock, the queue's words and what to do with
+  a message or a refresh.
   `web/src/lib/features/actions/feedback.ts` builds the action feedback
   (`createActionFeedback`): the store over this tab's `sessionStorage`, the inline
   lines, toasts and Activity panel drawn from it, and `failAction`, the Failed
