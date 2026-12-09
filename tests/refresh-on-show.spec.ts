@@ -88,7 +88,7 @@ for (const [label, width, height] of [
     }) => {
       const server = await open(page);
       await page.locator('#hidden-prs-toggle').click();
-      const items = page.locator('#hidden-prs-list li');
+      const items = page.locator('#hidden-prs-list .row');
       await expect(items).toHaveCount(1);
 
       server.hidden.push(2);
