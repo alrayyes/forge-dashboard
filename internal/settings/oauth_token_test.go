@@ -170,3 +170,83 @@ func TestStore_OAuthToken_ARowMovedToAnotherForgeDoesNotOpen(t *testing.T) {
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, settings.ErrNotFound)
 }
+
+func TestStore_OAuthNeedsSignIn(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a freshly linked forge does not", func(t *testing.T) {
+		t.Parallel()
+
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://forge.example", sampleToken()))
+
+		got, err := store.OAuthNeedsSignIn(t.Context(), "forgejo")
+		require.NoError(t, err)
+		assert.False(t, got)
+	})
+
+	t.Run("a link marked as rejected does", func(t *testing.T) {
+		t.Parallel()
+
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://forge.example", sampleToken()))
+		require.NoError(t, store.MarkOAuthNeedsSignIn(t.Context(), "forgejo"))
+
+		got, err := store.OAuthNeedsSignIn(t.Context(), "forgejo")
+		require.NoError(t, err)
+		assert.True(t, got)
+	})
+
+	t.Run("marking one forge leaves the other alone", func(t *testing.T) {
+		t.Parallel()
+
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://forge.example", sampleToken()))
+		require.NoError(t, store.SaveOAuthToken(t.Context(), "github", "https://github.com", sampleToken()))
+		require.NoError(t, store.MarkOAuthNeedsSignIn(t.Context(), "forgejo"))
+
+		got, err := store.OAuthNeedsSignIn(t.Context(), "github")
+		require.NoError(t, err)
+		assert.False(t, got)
+	})
+
+	t.Run("saving a new pair clears it", func(t *testing.T) {
+		t.Parallel()
+
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://forge.example", sampleToken()))
+		require.NoError(t, store.MarkOAuthNeedsSignIn(t.Context(), "forgejo"))
+		require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://forge.example", sampleToken()))
+
+		got, err := store.OAuthNeedsSignIn(t.Context(), "forgejo")
+		require.NoError(t, err)
+		assert.False(t, got)
+	})
+
+	t.Run("a forge that is not linked does not, and marking it makes no link", func(t *testing.T) {
+		t.Parallel()
+
+		store, _ := newTokenStore(t)
+		require.NoError(t, store.MarkOAuthNeedsSignIn(t.Context(), "forgejo"))
+
+		got, err := store.HasOAuthToken(t.Context(), "forgejo")
+		require.NoError(t, err)
+		assert.False(t, got)
+	})
+
+	t.Run("a database from before the column reads as not needed", func(t *testing.T) {
+		t.Parallel()
+
+		store, db := newTokenStore(t)
+		require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://forge.example", sampleToken()))
+		_, err := db.ExecContext(t.Context(), `ALTER TABLE oauth_tokens DROP COLUMN needs_sign_in`)
+		require.NoError(t, err)
+
+		require.NoError(t, store.Init(t.Context()), "the first start after the upgrade adds the column")
+		require.NoError(t, store.Init(t.Context()), "and a second start leaves it alone")
+
+		got, err := store.OAuthNeedsSignIn(t.Context(), "forgejo")
+		require.NoError(t, err)
+		assert.False(t, got)
+	})
+}
