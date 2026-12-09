@@ -127,8 +127,8 @@ describe('ignoredCountLabel', () => {
   });
 
   test('a pattern that is not saved yet is counted after the save', () => {
-    expect(ignoredCountLabel(undefined, false)).toBe('Counted after you save');
-    expect(ignoredCountLabel(4, false)).toBe('Counted after you save');
+    expect(ignoredCountLabel(undefined, false)).toBe('Counted once saved');
+    expect(ignoredCountLabel(4, false)).toBe('Counted once saved');
   });
 });
 
@@ -216,6 +216,6 @@ describe('counting after a save', () => {
     expect(ignoredCountLabel(undefined, true, true)).toBe('Counting…');
     expect(ignoredCountLabel(null, true)).toBe('');
     expect(ignoredCountLabel(2, true, true)).toBe('hides 2 issues');
-    expect(ignoredCountLabel(null, false, true)).toBe('Counted after you save');
+    expect(ignoredCountLabel(null, false, true)).toBe('Counted once saved');
   });
 });

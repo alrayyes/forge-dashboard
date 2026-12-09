@@ -14,7 +14,8 @@ interface Stored {
   ignoredTitles: string[];
 }
 
-// A stand-in for the server: PUT replaces, as the contract says, and a
+// A stand-in for the server: PUT changes the fields it sends and keeps the
+// rest (#6205), and a
 // pattern of "(" is refused the way the real check words it.
 async function standInSettings(
   page: Page,
@@ -60,8 +61,14 @@ async function standInSettings(
             }),
           });
         state.stored = {
-          hideDependencyDashboard: body.hideDependencyDashboard === true,
-          ignoredTitles: titles,
+          hideDependencyDashboard:
+            body.hideDependencyDashboard === undefined
+              ? state.stored.hideDependencyDashboard
+              : body.hideDependencyDashboard === true,
+          ignoredTitles:
+            body.ignoredTitles === undefined
+              ? state.stored.ignoredTitles
+              : titles,
         };
       }
       return route.fulfill({
@@ -78,7 +85,7 @@ const section = (page: Page) => page.locator('#issue-settings');
 const pattern = (page: Page) =>
   section(page).getByRole('textbox', { name: 'Pattern' });
 const add = (page: Page) => section(page).getByRole('button', { name: 'Add' });
-const save = (page: Page) => page.locator('#save-button');
+const status = (page: Page) => page.locator('#issues-status');
 const entries = (page: Page) => section(page).locator('#ignored-titles > li');
 const hideBox = (page: Page) =>
   section(page).getByRole('checkbox', {
@@ -110,7 +117,7 @@ test.describe('Settings: Issues (#1630)', () => {
     await expect(section(page)).toContainText('20');
   });
 
-  test('adds a trimmed pattern, saves it, and brings it back on a reload', async ({
+  test('adds a trimmed pattern, saves it on Add, and brings it back on a reload', async ({
     page,
   }) => {
     const server = await standInSettings(page);
@@ -124,8 +131,8 @@ test.describe('Settings: Issues (#1630)', () => {
     ).toBeVisible();
     await expect(section(page).locator('#ignored-titles-empty')).toBeHidden();
 
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
+    await expect(status(page)).toHaveText('Saved.');
+    expect(server.puts).toEqual([{ ignoredTitles: ['^Weekly report'] }]);
     expect(server.stored.ignoredTitles).toEqual(['^Weekly report']);
 
     await page.reload();
@@ -133,7 +140,9 @@ test.describe('Settings: Issues (#1630)', () => {
     await expect(entries(page).first()).toContainText('^Weekly report');
   });
 
-  test('a failed load turns Save off and sends nothing', async ({ page }) => {
+  test('a failed load turns the controls off and sends nothing', async ({
+    page,
+  }) => {
     const puts: string[] = [];
     await page.route(
       (url) => url.pathname === '/api/v1/settings',
@@ -143,17 +152,15 @@ test.describe('Settings: Issues (#1630)', () => {
       },
     );
     await page.goto('/settings.html#behaviour');
-    await expect(page.locator('#status')).toContainText(
+    await expect(status(page)).toContainText(
       'saving is turned off so nothing is overwritten',
     );
-    await expect(save(page)).toBeDisabled();
-    await page
-      .locator('#settings-form')
-      .evaluate((f: HTMLFormElement) => f.requestSubmit());
+    await expect(hideBox(page)).toBeDisabled();
+    await expect(add(page)).toBeDisabled();
     expect(puts).toEqual([]);
   });
 
-  test('text typed in Pattern but not added is added by Save', async ({
+  test('text typed in Pattern but not added is not saved, and the tab says Unsaved', async ({
     page,
   }) => {
     const server = await standInSettings(page, {
@@ -162,27 +169,20 @@ test.describe('Settings: Issues (#1630)', () => {
     await page.goto('/settings.html#behaviour');
     await expect(entries(page)).toHaveCount(1);
     await pattern(page).fill('  ^Weekly report ');
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
-    expect(server.stored.ignoredTitles).toEqual(['^Nightly', '^Weekly report']);
-    await expect(entries(page)).toHaveCount(2);
-    await expect(pattern(page)).toHaveValue('');
+    expect(server.puts).toEqual([]);
+    expect(server.stored.ignoredTitles).toEqual(['^Nightly']);
   });
 
-  test('typed text that cannot be added stops the save and says why', async ({
-    page,
-  }) => {
+  test('stops at 20 entries without saving, and says why', async ({ page }) => {
     const server = await standInSettings(page, {
       ignoredTitles: Array.from({ length: 20 }, (_, i) => `^Report ${i}`),
     });
     await page.goto('/settings.html#behaviour');
     await expect(entries(page)).toHaveCount(20);
-    await pattern(page).fill('one more');
-    await save(page).click();
+    await addPattern(page, 'one more');
     await expect(section(page).locator('#ignored-titles-error')).toContainText(
       'at most 20',
     );
-    await expect(pattern(page)).toBeFocused();
     expect(server.puts).toEqual([]);
   });
 
@@ -223,7 +223,7 @@ test.describe('Settings: Issues (#1630)', () => {
     await expect(section(page).locator('#ignored-titles-error')).toBeHidden();
   });
 
-  test('Enter in the field adds the pattern and does not save the form', async ({
+  test('Enter in the field adds and saves the pattern, and sends only the list', async ({
     page,
   }) => {
     const server = await standInSettings(page);
@@ -231,7 +231,8 @@ test.describe('Settings: Issues (#1630)', () => {
     await pattern(page).fill('^Nightly');
     await pattern(page).press('Enter');
     await expect(entries(page)).toHaveCount(1);
-    expect(server.puts).toEqual([]);
+    await expect(status(page)).toHaveText('Saved.');
+    expect(server.puts).toEqual([{ ignoredTitles: ['^Nightly'] }]);
   });
 
   test('removes a pattern, and the empty state returns', async ({ page }) => {
@@ -244,8 +245,8 @@ test.describe('Settings: Issues (#1630)', () => {
     await expect(entries(page)).toHaveCount(1);
     await page.getByRole('button', { name: 'Remove ^Nightly' }).click();
     await expect(section(page).locator('#ignored-titles-empty')).toBeVisible();
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
+    await expect(status(page)).toHaveText('Saved.');
+    expect(server.puts).toHaveLength(2);
     expect(server.stored.ignoredTitles).toEqual([]);
   });
 
@@ -286,14 +287,14 @@ test.describe('Settings: Issues (#1630)', () => {
     const server = await standInSettings(page);
     await page.goto('/settings.html#behaviour');
     await hideBox(page).check();
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
+    await expect(status(page)).toHaveText('Saved.');
+    expect(server.puts).toEqual([{ hideDependencyDashboard: true }]);
     expect(server.stored.hideDependencyDashboard).toBe(true);
     await page.reload();
     await expect(hideBox(page)).toBeChecked();
   });
 
-  test('a save of another setting sends both issue settings unchanged', async ({
+  test('saving the rebase label sends only the label and keeps the issue settings', async ({
     page,
   }) => {
     const server = await standInSettings(page, {
@@ -303,13 +304,11 @@ test.describe('Settings: Issues (#1630)', () => {
     await page.goto('/settings.html#behaviour');
     await expect(entries(page)).toHaveCount(1);
     await page.getByLabel('Renovate rebase label').fill('refresh');
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
-    expect(server.puts).toHaveLength(1);
-    expect(server.puts[0]).toMatchObject({
-      hideDependencyDashboard: true,
-      ignoredTitles: ['^Weekly report'],
-    });
+    await page.getByLabel('Renovate rebase label').press('Enter');
+    await expect(page.locator('#renovate-rebase-label-status')).toHaveText(
+      'Saved.',
+    );
+    expect(server.puts).toEqual([{ renovateRebaseLabel: 'refresh' }]);
     expect(server.stored.ignoredTitles).toEqual(['^Weekly report']);
   });
 
@@ -322,20 +321,19 @@ test.describe('Settings: Issues (#1630)', () => {
     await page.goto('/settings.html#display');
     // Settings loaded means the page has hydrated, so the click reaches its
     // handler instead of landing on server-rendered markup.
-    await expect(save(page)).toBeEnabled();
+    await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
     await page.locator('.theme-segmented label', { hasText: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     expect(server.puts).toEqual([]);
     expect(server.stored.ignoredTitles).toEqual(['^Weekly report']);
   });
 
-  test('shows the server refusing a pattern next to the field, and saves nothing', async ({
+  test('shows the server refusing a pattern next to the field, and keeps it in the field', async ({
     page,
   }) => {
     const server = await standInSettings(page);
     await page.goto('/settings.html#behaviour');
     await addPattern(page, '(');
-    await save(page).click();
     const error = section(page).locator('#ignored-titles-error');
     await expect(error).toContainText('missing closing )');
     await expect(error).toContainText('ignoredTitles entry 1 ("(")');
@@ -345,12 +343,10 @@ test.describe('Settings: Issues (#1630)', () => {
       /ignored-titles-error/,
     );
     await expect(pattern(page)).toBeFocused();
-    await expect(page.locator('#status')).not.toHaveText('Saved.');
+    await expect(status(page)).not.toHaveText('Saved.');
+    await expect(entries(page)).toHaveCount(0);
+    await expect(pattern(page)).toHaveValue('(');
     expect(server.stored.ignoredTitles).toEqual([]);
-    // Removing the bad entry clears the message.
-    await page.getByRole('button', { name: 'Remove (' }).click();
-    await expect(error).toBeHidden();
-    await expect(pattern(page)).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   test('fits a 360px phone with entries and an error, no sideways scroll', async ({
@@ -372,7 +368,6 @@ test.describe('Settings: Issues (#1630)', () => {
     for (const target of [
       page.getByRole('button', { name: 'Remove ^Weekly report' }),
       add(page),
-      save(page),
       hideBox(page).locator('xpath=ancestor::label'),
     ]) {
       const box = await target.boundingBox();
@@ -425,13 +420,13 @@ test.describe('Settings: Issues (#1630)', () => {
       });
 
       test('with an error', async ({ page }) => {
-        await standInSettings(page, { ignoredTitles: ['('] });
+        await standInSettings(page);
         await page.goto('/settings.html#behaviour');
-        await save(page).click();
+        await addPattern(page, '(');
         await expect(
           section(page).locator('#ignored-titles-error'),
         ).toBeVisible();
-        await expect(entries(page)).toHaveCount(1);
+        await expect(entries(page)).toHaveCount(0);
         await expect(pattern(page)).toHaveAttribute('aria-invalid', 'true');
         expect((await scan(page)).violations).toEqual([]);
       });

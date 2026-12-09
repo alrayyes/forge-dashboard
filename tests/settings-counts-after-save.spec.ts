@@ -69,7 +69,6 @@ const row = (page: Page, text: string) =>
   rows(page).filter({ has: page.locator('code', { hasText: text }) });
 const remove = (page: Page, text: string) =>
   page.getByRole('button', { name: `Remove ${text}` });
-const save = (page: Page) => page.locator('#save-button');
 
 async function addPattern(page: Page, text: string) {
   await section(page).getByRole('textbox', { name: 'Pattern' }).fill(text);
@@ -97,8 +96,7 @@ async function firstSave(page: Page, pattern: string) {
   // count.
   await page.waitForLoadState('networkidle');
   await addPattern(page, pattern);
-  await save(page).click();
-  await expect(page.locator('#status')).toHaveText('Saved.');
+  await expect(page.locator('#issues-status')).toHaveText('Saved.');
 }
 
 test.describe('Settings: counting after the first save (#1676)', () => {
@@ -168,7 +166,7 @@ test.describe('Settings: counting after the first save (#1676)', () => {
     await page.clock.runFor(2000);
     expect(server.gets).toBe(before);
     await expect(section(page)).not.toContainText('Counting');
-    await expect(row(page, '^added')).toContainText('Counted after you save');
+    await expect(row(page, '^added')).toContainText('Counted once saved');
     await expect(rows(page)).toHaveCount(2);
     await expect(
       section(page).getByRole('textbox', { name: 'Pattern' }),
@@ -196,8 +194,6 @@ test.describe('Settings: counting after the first save (#1676)', () => {
     const server = await standIn(page, []);
     await firstSave(page, '^Weekly');
     await addPattern(page, '^second');
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
     await expect(row(page, '^second')).toContainText('Counting…');
     const before = server.gets;
     await untilGets(page, server, before + 5);

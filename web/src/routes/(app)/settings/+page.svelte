@@ -453,10 +453,15 @@
   function addIgnoredPattern() {
     stopCounting();
     issueSettingsTouched = true;
+    const typed = ignoredPattern;
     const added = addIgnoredTitle(ignoredTitles, ignoredPattern);
+    const changed = added.list !== ignoredTitles;
     ignoredTitles = added.list;
     ignoredError = added.error ?? "";
-    if (!added.error) ignoredPattern = "";
+    if (added.error) return;
+    ignoredPattern = "";
+    // An empty or repeated pattern adds nothing, so nothing is saved.
+    if (changed) saveBehaviour("ignoredTitles", typed);
   }
 
   function removeIgnoredPattern(pattern: string) {
@@ -465,6 +470,7 @@
     const at = ignoredTitles.indexOf(pattern);
     ignoredTitles = ignoredTitles.filter((p) => p !== pattern);
     ignoredError = "";
+    saveBehaviour("ignoredTitles");
     // The clicked button leaves the page; keep the keyboard's place: the
     // entry that took its spot, else the one before it, else the field.
     void tick().then(() => {
@@ -489,13 +495,133 @@
   let status = $state("");
   let statusKind = $state<"" | "error" | "ok">("");
 
+  // ---- Behaviour saves as it changes (#6206) ----
+  // Each change sends only its own field: the server keeps the rest (#6205).
+  // One note beside the rebase label and one under the Issues card say how it
+  // went.
+  type Note = { text: string; kind: "" | "error" | "ok" };
+  const NO_NOTE: Note = { text: "", kind: "" };
+  let labelNote = $state<Note>(NO_NOTE);
+  let issuesNote = $state<Note>(NO_NOTE);
+  // What the server holds for each, to take a refused change back to, and the
+  // label last sent, so Enter then blur sends it once.
+  let savedLabel = "";
+  let labelSent = "";
+  let savedHideDependencyDashboard = false;
+  let savedIgnoredTitles: string[] = [];
+  // Saves run one after another, so the server sees them in the order made.
+  let behaviourQueue: Promise<void> = Promise.resolve();
+
+  type BehaviourField =
+    "renovateRebaseLabel" | "hideDependencyDashboard" | "ignoredTitles";
+
+  function saveBehaviour(field: BehaviourField, restore?: string) {
+    behaviourQueue = behaviourQueue.then(() =>
+      sendBehaviour(field, restore).catch(() => {}),
+    );
+  }
+
+  async function sendBehaviour(field: BehaviourField, restore?: string) {
+    if (!settingsLoaded) return;
+    const isLabel = field === "renovateRebaseLabel";
+    const setNote = (note: Note) =>
+      isLabel ? (labelNote = note) : (issuesNote = note);
+    // Read now, not when it was asked for, so a refusal earlier in the queue
+    // has already taken its change back.
+    const body = {
+      renovateRebaseLabel: { renovateRebaseLabel: renovateRebaseLabel.trim() },
+      hideDependencyDashboard: { hideDependencyDashboard },
+      ignoredTitles: { ignoredTitles },
+    }[field] satisfies Schema<"SettingsRequest">;
+    setNote({ text: "Saving…", kind: "" });
+    if (field === "ignoredTitles") stopCounting();
+    try {
+      const res = await fetch("/api/v1/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(body),
+      });
+      if (res.status === 401) {
+        goToSignIn();
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        const failure = data as Schema<"Error">;
+        throw Object.assign(new Error(failure.error || "save failed"), {
+          field: failure.field,
+        });
+      }
+      const answer = data as SettingsResponse;
+      const issues = issueSettingsFrom(answer);
+      if (isLabel) {
+        savedLabel = answer.renovateRebaseLabel || "";
+        // Show what was kept (trimmed), unless typing went on meanwhile.
+        if (renovateRebaseLabel.trim() === body.renovateRebaseLabel)
+          renovateRebaseLabel = savedLabel;
+      } else {
+        savedHideDependencyDashboard = issues.hideDependencyDashboard;
+        savedIgnoredTitles = issues.ignoredTitles;
+      }
+      if (field === "ignoredTitles") {
+        ignoredCounts = ignoredCountsFrom(answer);
+        savedTitles = new Set(issues.ignoredTitles);
+        if (countsArePending(issues.ignoredTitles, ignoredCounts))
+          startCounting();
+      }
+      fieldErrors = { ...fieldErrors, [field]: "" };
+      setNote({ text: "Saved.", kind: "ok" });
+    } catch (e) {
+      const err = e as Error & { field?: string };
+      const label = err.field ? FIELD_LABELS[err.field] : undefined;
+      const message =
+        err.field && label
+          ? err.message.replaceAll(err.field, label)
+          : err.message || "Could not save settings.";
+      if (isLabel) {
+        // Typed text stays so it can be fixed; the server named the field.
+        labelSent = savedLabel;
+        fieldErrors = { ...fieldErrors, renovateRebaseLabel: message };
+      } else if (field === "hideDependencyDashboard") {
+        hideDependencyDashboard = savedHideDependencyDashboard;
+      } else {
+        ignoredTitles = savedIgnoredTitles;
+        // A pattern refused on Add goes back where it was typed.
+        if (restore !== undefined) ignoredPattern = restore;
+        ignoredError = message;
+        void tick().then(() =>
+          document.getElementById("ignored-pattern")?.focus(),
+        );
+      }
+      setNote({
+        text: field === "ignoredTitles" ? "Not saved." : message,
+        kind: "error",
+      });
+    }
+  }
+
+  function saveLabel() {
+    const next = renovateRebaseLabel.trim();
+    if (next === labelSent) return;
+    labelSent = next;
+    saveBehaviour("renovateRebaseLabel");
+  }
+
+  function onLabelKeydown(e: KeyboardEvent) {
+    // Enter saves the label; it must not save Connections.
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    saveLabel();
+  }
+
   // ---- theme (#352) ----
   // Seeded from the cookie, not "", so a reload right after picking one
   // (#548) shows the right control checked immediately rather than
   // "System" until the /api/v1/settings load below (maybe) corrects it.
   let theme = $state<ThemePreference>(getThemeCookie());
   let themeStatus = $state("");
-  let themeStatusKind = $state<"" | "error">("");
+  let themeStatusKind = $state<"" | "error" | "ok">("");
 
   // Applies immediately (live preview, no header toggle anywhere to see
   // it take effect otherwise) and saves instantly through its own
@@ -527,7 +653,10 @@
           return;
         }
         clearThemeSavePending();
-        if (!res.ok) {
+        if (res.ok) {
+          themeStatus = "Saved.";
+          themeStatusKind = "ok";
+        } else {
           // A real, observed rejection from the server — roll back for
           // real; the control shouldn't keep showing a choice that
           // didn't stick.
@@ -557,7 +686,7 @@
   // saved value, so setting it here redraws every time on the page at once.
   const detectedZone = browserZone();
   let timezoneStatus = $state("");
-  let timezoneStatusKind = $state<"" | "error">("");
+  let timezoneStatusKind = $state<"" | "error" | "ok">("");
   const zones = $derived(zoneNames(timezone.setting));
   // The zone being previewed is the one picked, "now" is refreshed so the
   // preview reads as a clock, not a snapshot of when the page loaded.
@@ -588,7 +717,10 @@
           setTimezoneSetting(previous);
           timezoneStatus = "Could not save time zone.";
           timezoneStatusKind = "error";
+          return;
         }
+        timezoneStatus = "Saved.";
+        timezoneStatusKind = "ok";
       },
       () => {
         setTimezoneSetting(previous);
@@ -621,35 +753,10 @@
 
     if (!(await mayChangeInstance())) return;
 
-    // A pattern typed but not added yet counts: add it now, and stop here
-    // when it can't be kept.
-    if (ignoredPattern.trim()) {
-      addIgnoredPattern();
-      if (ignoredError) {
-        status = ignoredError;
-        statusKind = "error";
-        void revealGroup("behaviour").then(() =>
-          document.getElementById("ignored-pattern")?.focus(),
-        );
-        return;
-      }
-    }
-
     // What is valid is the server's call, not the page's: it merges the save
     // with what is stored, checks it, and names the field it refused
     // (`field`), which gets focus below (#810). This only sends what was
-    // typed.
-    // The group on screen is the one being saved. Enter in a field submits
-    // through the form's first button, so the button pressed can't say.
-    const own = group === "connections" ? "connections" : "behaviour";
-    const now = groupSnapshots();
-    const alsoSaved = Object.keys(GROUP_LABELS)
-      .filter(
-        (g) =>
-          g !== own &&
-          now[g as keyof typeof now] !== savedSnapshots[g as keyof typeof now],
-      )
-      .map((g) => GROUP_LABELS[g]);
+    // typed. Only Connections is saved here; Behaviour saves as it changes.
 
     saving = true;
     status = "Saving…";
@@ -661,11 +768,7 @@
 
     // What a Save counts as saved is what it sent, not what the fields show
     // when the answer arrives.
-    const sent = {
-      fields: connectionFields(),
-      label: renovateRebaseLabel,
-      issues: { hideDependencyDashboard, ignoredTitles },
-    };
+    const sent = { fields: connectionFields() };
     const body = {
       githubToken,
       githubUsername: githubUsername.trim(),
@@ -674,17 +777,12 @@
       forgejoUrl: forgejoUrl.trim(),
       forgejoToken,
       forgejoUsername: forgejoUsername.trim(),
-      renovateRebaseLabel: renovateRebaseLabel.trim(),
-      hideDependencyDashboard,
-      ignoredTitles,
     } satisfies Loose<
       "SettingsRequest",
       // Text that doesn't read as a number is sent for the server to refuse.
       { githubAppInstallationId?: number | string }
     >;
-    ignoredError = "";
     fieldErrors = {};
-    stopCounting();
 
     fetch("/api/v1/settings", {
       method: "PUT",
@@ -711,36 +809,16 @@
       })
       .then((data) => {
         if (!data) return;
-        const issueSettings = issueSettingsFrom(data);
         // The sent values. What the server answered differently is laid
-        // over them below.
-        savedSnapshots = snapshotsOf(sent.fields, [
-          sent.label,
-          issueSettings.hideDependencyDashboard,
-          issueSettings.ignoredTitles,
-        ]);
+        // over them by followServer.
+        savedSnapshots = snapshotsOf(sent.fields);
         followServer(data, undefined, sent.fields);
-        const issues = exceptTyped(issueSettings, sent.issues, {
-          hideDependencyDashboard,
-          ignoredTitles,
-        });
-        hideDependencyDashboard =
-          issues.hideDependencyDashboard ?? hideDependencyDashboard;
-        ignoredTitles = issues.ignoredTitles ?? ignoredTitles;
-        ignoredCounts = ignoredCountsFrom(data);
-        savedTitles = new Set(issueSettings.ignoredTitles);
-        if (countsArePending(issueSettings.ignoredTitles, ignoredCounts))
-          startCounting();
-        status = alsoSaved.length
-          ? `Saved, including your changes in ${alsoSaved.join(" and ")}.`
-          : "Saved.";
+        status = "Saved.";
         statusKind = "ok";
       })
       .catch((err: Error & { field?: string }) => {
         status = err.message || "Could not save settings.";
         statusKind = "error";
-        // The server names the entry it refused; say so beside the list.
-        if (err.field === "ignoredTitles") ignoredError = status;
         const label = err.field ? FIELD_LABELS[err.field] : undefined;
         if (err.field && label) {
           status = status.replaceAll(err.field, label);
@@ -1204,13 +1282,8 @@
     await tick();
   }
 
-  // One form saves Connections and Behaviour together. Remember what each
-  // group held at the last load or save, so a save can say when it also
-  // carried edits from the group the person wasn't looking at.
-  const GROUP_LABELS: Record<string, string> = {
-    connections: "Connections",
-    behaviour: "Behaviour",
-  };
+  // Remember what Connections held at the last load or save, to tell an edit
+  // from what is saved. Behaviour saves as it changes, so it has no snapshot.
   function connectionFields() {
     return {
       githubToken,
@@ -1232,56 +1305,36 @@
     };
   }
   // One shape for every snapshot, since they are compared as text.
-  function snapshotsOf(
-    connections: ReturnType<typeof connectionFields>,
-    behaviour: [string, boolean, string[]],
-  ) {
-    return {
-      connections: JSON.stringify(connections),
-      behaviour: JSON.stringify(behaviour),
-    };
-  }
-  function groupSnapshots() {
-    return snapshotsOf(connectionFields(), [
-      renovateRebaseLabel,
-      hideDependencyDashboard,
-      ignoredTitles,
-    ]);
+  function snapshotsOf(connections: ReturnType<typeof connectionFields>) {
+    return { connections: JSON.stringify(connections) };
   }
   // What the server holds, not what the fields show: something typed while
   // the answer was on its way is still unsaved.
   function loadedSnapshots(data: SettingsResponse) {
-    const issueSettings = issueSettingsFrom(data);
-    return snapshotsOf(
-      {
-        githubToken: "",
-        githubUsername: data.githubUsername || "",
-        githubAppInstallationId: data.githubAppInstallationId
-          ? String(data.githubAppInstallationId)
-          : "",
-        forgejoUrl: data.forgejoUrl || "",
-        forgejoToken: "",
-        forgejoUsername: data.forgejoUsername || "",
-      },
-      [
-        data.renovateRebaseLabel || "",
-        issueSettings.hideDependencyDashboard,
-        issueSettings.ignoredTitles,
-      ],
-    );
+    return snapshotsOf({
+      githubToken: "",
+      githubUsername: data.githubUsername || "",
+      githubAppInstallationId: data.githubAppInstallationId
+        ? String(data.githubAppInstallationId)
+        : "",
+      forgejoUrl: data.forgejoUrl || "",
+      forgejoToken: "",
+      forgejoUsername: data.forgejoUsername || "",
+    });
   }
-  let savedSnapshots = $state.raw({ connections: "", behaviour: "" });
-  // The groups a sign-in would discard: it leaves the page. A pattern typed
-  // but not added counts, as it does for a Save.
+  let savedSnapshots = $state.raw({ connections: "" });
+  // The groups a sign-in would discard: it leaves the page. In Behaviour only
+  // what is typed and not yet saved counts: a pattern not added, a label not
+  // yet left.
   const unsavedGroups = $derived.by(() => {
-    const now = groupSnapshots();
-    return Object.entries(GROUP_LABELS)
-      .filter(([g]) => {
-        const key = g as keyof typeof now;
-        if (key === "behaviour" && ignoredPattern.trim()) return true;
-        return now[key] !== savedSnapshots[key];
-      })
-      .map(([, label]) => label);
+    const groups: string[] = [];
+    if (
+      snapshotsOf(connectionFields()).connections !== savedSnapshots.connections
+    )
+      groups.push("Connections");
+    if (ignoredPattern.trim() || renovateRebaseLabel.trim() !== labelSent)
+      groups.push("Behaviour");
+    return groups;
   });
 
   // The card a link names, until it has been scrolled to. A card drawn from
@@ -1383,10 +1436,15 @@
         githubAppConfigured = data.githubAppConfigured;
         forgejoTokenSet = data.forgejoTokenSet;
         skippedAvatarHostList = skippedAvatarHosts(data);
-        if (!renovateRebaseLabel)
-          renovateRebaseLabel = data.renovateRebaseLabel || "";
+        savedLabel = data.renovateRebaseLabel || "";
+        if (!renovateRebaseLabel) {
+          renovateRebaseLabel = savedLabel;
+          labelSent = savedLabel;
+        }
+        const issueSettings = issueSettingsFrom(data);
+        savedHideDependencyDashboard = issueSettings.hideDependencyDashboard;
+        savedIgnoredTitles = issueSettings.ignoredTitles;
         if (!issueSettingsTouched) {
-          const issueSettings = issueSettingsFrom(data);
           hideDependencyDashboard = issueSettings.hideDependencyDashboard;
           ignoredTitles = issueSettings.ignoredTitles;
           ignoredCounts = ignoredCountsFrom(data);
@@ -1406,6 +1464,8 @@
       .catch(() => {
         status = SETTINGS_NOT_LOADED;
         statusKind = "error";
+        labelNote = { text: SETTINGS_NOT_LOADED, kind: "error" };
+        issuesNote = { text: SETTINGS_NOT_LOADED, kind: "error" };
       });
 
     loadTokens().catch((err) => {
@@ -2653,7 +2713,10 @@
                   "renovateRebaseLabel",
                   "renovate-rebase-label",
                 )}
+                disabled={!settingsLoaded}
                 bind:value={renovateRebaseLabel}
+                onblur={saveLabel}
+                onkeydown={onLabelKeydown}
               />
               <p
                 class="pattern-error"
@@ -2661,6 +2724,14 @@
                 hidden={!fieldErrors.renovateRebaseLabel}
               >
                 {fieldErrors.renovateRebaseLabel}
+              </p>
+              <p
+                class={`status${labelNote.kind ? ` ${labelNote.kind}` : ""}`}
+                id="renovate-rebase-label-status"
+                role="status"
+                aria-live="polite"
+              >
+                {labelNote.text}
               </p>
               <p class="field-hint" id="renovate-rebase-label-hint">
                 Only used when a Renovate pull request's body has no rebase
@@ -2675,9 +2746,8 @@
             <h2>Issues</h2>
             <p class="field-hint">
               These apply to every issue list and total: the Issues page,
-              Insights and the count in the navigation. They are saved with the
-              Save button below, which also saves any unsaved GitHub and Forgejo
-              changes.
+              Insights and the count in the navigation. Each change is saved as
+              soon as you make it.
             </p>
             <p class="field-hint" id="pill-style-hint">
               Pull request pills on an issue say how it is linked. A pill that
@@ -2690,8 +2760,13 @@
               <input
                 type="checkbox"
                 name="hideDependencyDashboard"
-                bind:checked={hideDependencyDashboard}
-                onchange={() => (issueSettingsTouched = true)}
+                checked={hideDependencyDashboard}
+                disabled={!settingsLoaded}
+                onchange={(e) => {
+                  issueSettingsTouched = true;
+                  hideDependencyDashboard = e.currentTarget.checked;
+                  saveBehaviour("hideDependencyDashboard");
+                }}
               />
               Hide the Dependency Dashboard issue
             </label>
@@ -2739,6 +2814,7 @@
                   <button
                     class="btn-remove"
                     type="button"
+                    disabled={!settingsLoaded}
                     aria-label={`Remove ${pattern}`}
                     aria-describedby={countText
                       ? `ignored-count-${i}`
@@ -2774,7 +2850,12 @@
                   bind:value={ignoredPattern}
                   onkeydown={onIgnoredPatternKeydown}
                 />
-                <button type="button" class="btn" onclick={addIgnoredPattern}>
+                <button
+                  type="button"
+                  class="btn"
+                  disabled={!settingsLoaded}
+                  onclick={addIgnoredPattern}
+                >
                   Add
                 </button>
               </div>
@@ -2786,24 +2867,13 @@
                 {ignoredError}
               </p>
             </div>
-          </div>
-
-          <div class="actions">
-            <button
-              type="submit"
-              class="btn btn-primary"
-              id="save-button"
-              disabled={saving || !settingsLoaded}
-            >
-              Save
-            </button>
             <p
-              class={`status${statusKind ? ` ${statusKind}` : ""}`}
-              id="status"
+              class={`status${issuesNote.kind ? ` ${issuesNote.kind}` : ""}`}
+              id="issues-status"
               role="status"
               aria-live="polite"
             >
-              {status}
+              {issuesNote.text}
             </p>
           </div>
         </div>
