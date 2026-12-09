@@ -184,9 +184,8 @@
     UnreachableBanner,
     isUpdating,
     NO_FAILED_READS,
+    afterFailedRead,
     nextReadRun,
-    readDownGaveUp,
-    readFailureIsRestart,
     UPDATING_LOCK,
     UPDATING_MESSAGE,
   } from "#lib/features/forge-health/index.js";
@@ -619,21 +618,14 @@
         // No answer, or a gateway's, is what a restart looks like: say it is
         // updating, not that the backend could not be reached. Any other
         // answer is a real error.
-        if (readFailureIsRestart(err, timedOut)) {
-          const now = Date.now();
-          readRun = nextReadRun(readRun, "restart", now);
-          const gaveUp = readDownGaveUp({ ...readRun, now });
-          readDown = !gaveUp;
-          // Past the cap it is an outage, whatever the stream last said.
-          if (gaveUp) restartingNow = false;
-          readRetry = retry;
-          syncUpdating();
-          if (!gaveUp) return;
-        } else {
-          readRun = nextReadRun(readRun, "other", Date.now());
-          readDown = false;
-          syncUpdating();
-        }
+        const step = afterFailedRead(readRun, err, timedOut, Date.now());
+        readRun = step.run;
+        readDown = step.readDown;
+        // Past the cap it is an outage, whatever the stream last said.
+        if (step.gaveUp) restartingNow = false;
+        if (step.restart) readRetry = retry;
+        syncUpdating();
+        if (step.restart && !step.gaveUp) return;
         showError(dashboardReadFailureMessage(err, timedOut), retry);
       },
       restarting: (on) => {
