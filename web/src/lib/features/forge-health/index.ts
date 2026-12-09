@@ -20,6 +20,7 @@ export {
   type SharedFailure,
 } from './unreachable-banner.js';
 export {
+  afterFailedRead,
   isUpdating,
   NO_FAILED_READS,
   nextReadRun,

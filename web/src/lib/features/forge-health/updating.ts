@@ -98,3 +98,24 @@ export function readDownGaveUp(run: {
     run.now - run.firstFailureAt >= UPDATING_MAX_MS
   );
 }
+
+// What one failed read does to the run: whether it looks like a restart,
+// whether the page gave up on calling it one, and so whether the read counts
+// as down.
+export function afterFailedRead(
+  run: ReadRun,
+  err: Error,
+  timedOut: boolean,
+  now: number,
+): { run: ReadRun; restart: boolean; gaveUp: boolean; readDown: boolean } {
+  if (!readFailureIsRestart(err, timedOut))
+    return {
+      run: nextReadRun(run, 'other', now),
+      restart: false,
+      gaveUp: false,
+      readDown: false,
+    };
+  const next = nextReadRun(run, 'restart', now);
+  const gaveUp = readDownGaveUp({ ...next, now });
+  return { run: next, restart: true, gaveUp, readDown: !gaveUp };
+}

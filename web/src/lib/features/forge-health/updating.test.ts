@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { BackendStatusError } from '../../dashboard-read-error';
 import { isReadOnlyLock } from '../../lock-info';
 import {
+  afterFailedRead,
   isUpdating,
   NO_FAILED_READS,
   nextReadRun,
@@ -159,4 +160,33 @@ test('the words name no forge', () => {
 test('actions are paused: the lock is read-only and says why', () => {
   expect(isReadOnlyLock(UPDATING_LOCK)).toBe(true);
   expect(UPDATING_LOCK.reason).toMatch(/updating/i);
+});
+
+test('a failed read that looks like a restart counts toward the run and keeps the page updating', () => {
+  const step = afterFailedRead(NO_FAILED_READS, new TypeError('x'), false, 5);
+  expect(step).toEqual({
+    run: { failures: 1, firstFailureAt: 5 },
+    restart: true,
+    gaveUp: false,
+    readDown: true,
+  });
+});
+
+test('a restart-looking failure past the cap gives up and is a real outage', () => {
+  const run = { failures: UPDATING_MAX_FAILED_READS - 1, firstFailureAt: 0 };
+  const step = afterFailedRead(run, new TypeError('x'), false, 10);
+  expect(step.gaveUp).toBe(true);
+  expect(step.readDown).toBe(false);
+  expect(step.restart).toBe(true);
+});
+
+test('a real error ends the run and is not a restart', () => {
+  const run = { failures: 2, firstFailureAt: 0 };
+  const step = afterFailedRead(run, new Error('boom'), false, 10);
+  expect(step).toEqual({
+    run: NO_FAILED_READS,
+    restart: false,
+    gaveUp: false,
+    readDown: false,
+  });
 });
