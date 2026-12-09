@@ -173,7 +173,7 @@ func (a *Aggregator) autoMergeNow(ctx context.Context, pr PullRequest) {
 			return
 		}
 		a.autoMerge.failed(pr, err)
-		a.notify(a.Get())
+		a.notifyCurrent()
 		slog.Warn("auto-merge: merge failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 
 		return
