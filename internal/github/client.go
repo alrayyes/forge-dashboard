@@ -5344,11 +5344,9 @@ func (c *Client) ListDefaultBranchChecks(ctx context.Context, owner, name string
 	return checks, err
 }
 
-// defaultBranchChecks is the one choice of commit behind both the dialog's job
-// list and its rerun, so the commit that is rerun is the commit that is shown.
-// It returns that commit's SHA with its checks; both are empty when no commit
-// in the newest few has one.
-func (c *Client) defaultBranchChecks(ctx context.Context, owner, name string) (string, []dashboard.Check, error) {
+// recentCommits lists the default branch's newest branchCheckCommits commits.
+// A repository with no commit yet answers 409: none, not a failure.
+func (c *Client) recentCommits(ctx context.Context, owner, name string) ([]*ghsdk.RepositoryCommit, error) {
 	commitsPath := fmt.Sprintf("/repos/%s/%s/commits", owner, name)
 	slog.Debug("github request", "method", http.MethodGet, "url", commitsPath)
 	opts := &ghsdk.CommitsListOptions{}
@@ -5357,14 +5355,33 @@ func (c *Client) defaultBranchChecks(ctx context.Context, owner, name string) (s
 	if err != nil {
 		// A repository with no commit yet answers 409: no pipeline, not a failure.
 		if errResp, ok := errors.AsType[*ghsdk.ErrorResponse](err); ok && errResp.Response != nil && errResp.Response.StatusCode == http.StatusConflict {
-			return "", nil, nil
+			return nil, nil
 		}
 
-		return "", nil, asClientError(c.restError(ctx, http.MethodGet, commitsPath, resp, err))
+		return nil, asClientError(c.restError(ctx, http.MethodGet, commitsPath, resp, err))
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, commitsPath, resp)
 
+	return commits, nil
+}
+
+// defaultBranchChecks is the one choice of commit behind both the dialog's job
+// list and its rerun, so the commit that is rerun is the commit that is shown.
+// It returns that commit's SHA with its checks; both are empty when no commit
+// in the newest few has one.
+func (c *Client) defaultBranchChecks(ctx context.Context, owner, name string) (string, []dashboard.Check, error) {
+	commits, err := c.recentCommits(ctx, owner, name)
+	if err != nil {
+		return "", nil, err
+	}
+	// Which of the older commits have a check rollup at all, once the newest
+	// has none. nil means not read (or unreadable): every commit is asked in
+	// turn, as before (#6544).
+	var rolledUp map[string]bool
 	for i, commit := range commits {
+		if rolledUp != nil && !rolledUp[commit.GetSHA()] {
+			continue
+		}
 		checks, err := c.listChecksForSHA(ctx, owner, name, commit.GetSHA())
 		if err != nil {
 			return "", nil, err
@@ -5377,13 +5394,62 @@ func (c *Client) defaultBranchChecks(ctx context.Context, owner, name string) (s
 		// the held workflows instead of looking further back. Only the newest
 		// commit: the row looks no further for held runs (#2024).
 		if i == 0 {
-			if held := c.heldWorkflowChecks(ctx, owner, name, commit.GetSHA()); len(held) > 0 {
+			var held []dashboard.Check
+			if held, rolledUp = c.beyondNewest(ctx, owner, name, commit.GetSHA(), len(commits) > 1); len(held) > 0 {
 				return commit.GetSHA(), held, nil
 			}
 		}
 	}
 
 	return "", nil, nil
+}
+
+// beyondNewest is what the walk still asks once the newest commit has no
+// check: its held workflows, and, when older commits follow and nothing is
+// held, which of them have a rollup.
+func (c *Client) beyondNewest(ctx context.Context, owner, name, sha string, older bool) ([]dashboard.Check, map[string]bool) {
+	if held := c.heldWorkflowChecks(ctx, owner, name, sha); len(held) > 0 {
+		return held, nil
+	}
+	if !older {
+		return nil, nil
+	}
+
+	return nil, c.commitsWithRollup(ctx, owner, name)
+}
+
+// commitsWithRollup says which of the default branch's newest commits have a
+// check rollup, in one GraphQL request, so a branch whose newest commits carry
+// no checks (a release bot's "[skip ci]" commits) doesn't cost two requests per
+// commit to find the one that does (#6544). A commit with checks has a rollup,
+// the same fact the Main branches row walks back by. It returns nil when the
+// read failed, and the caller then asks each commit in turn.
+func (c *Client) commitsWithRollup(ctx context.Context, owner, name string) map[string]bool {
+	query, vars := checkedHistoryQuery([]branchRepo{{owner: owner, name: name}})
+	var resp map[string]struct {
+		DefaultBranchRef *struct {
+			Target struct {
+				History struct {
+					Nodes []graphqlCommit `json:"nodes"`
+				} `json:"history"`
+			} `json:"target"`
+		} `json:"defaultBranchRef"`
+	}
+	if err := c.graphqlDo(ctx, query, vars, &resp); err != nil {
+		return nil
+	}
+	repo, ok := resp["m0"]
+	if !ok || repo.DefaultBranchRef == nil {
+		return nil
+	}
+	rolledUp := map[string]bool{}
+	for _, commit := range repo.DefaultBranchRef.Target.History.Nodes {
+		if commit.StatusCheckRollup != nil {
+			rolledUp[commit.OID] = true
+		}
+	}
+
+	return rolledUp
 }
 
 // heldWorkflowChecks lists the workflow runs held for approval as checks. They
