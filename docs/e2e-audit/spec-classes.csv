@@ -121,6 +121,7 @@ forgejo-auto-merge.spec.ts,10.322,16,5,C,,7.1
 forgejo-token-saved-hint.spec.ts,19.234,1,1,A,,0.0
 github-token-saved-hint.spec.ts,7.26,6,2,C,,4.8
 header-widths.spec.ts,,6,1,C,,0.0
+hidden-attribute-phone.spec.ts,,1,1,A,,0.0
 hide-pull-request.spec.ts,12.009,17,6,C,,7.8
 hit-areas.spec.ts,30.097,21,21,A,,0.0
 in-place-dialogs.spec.ts,19.013,21,11,A,,9.1

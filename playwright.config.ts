@@ -373,6 +373,7 @@ const singleUserSpecs = [
   '**/armed-row-large-text.spec.ts',
   '**/restarting-banner.spec.ts',
   '**/route-teardown.spec.ts',
+  '**/hidden-attribute-phone.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the
