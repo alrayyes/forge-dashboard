@@ -294,6 +294,34 @@ event, the page stops drawing from that connection's whole snapshots. The poll
 still reads the whole snapshot on its schedule and puts right anything an event
 missed.
 
+## The pipeline dialog from the kept copy
+
+The server keeps the last read of each pull request's jobs, in memory, so the
+pipeline dialog can open at once and a repeat open costs the forge nothing. The
+page asks `GET /api/v1/pull-requests/checks` with `cached=true` first and reads
+live (without it, or through the stream's watch) when that answers 404. Every
+read of a pull request's jobs replaces its copy, whether the pipeline dialog,
+the stream or the MCP tool made it.
+
+A kept copy is answered only while all of this holds, and otherwise it is a
+miss, never a stale list:
+
+- It was read less than a minute ago.
+- No `check_run`, `workflow_run` or `status` delivery named the pull request's
+  head commit since the read began. A delivery in the same instant counts as
+  since. A `workflow_run` delivery is noted by commit only: it can report a run
+  held for approval or one that never started, which no `check_run` reports,
+  but it doesn't make the repo count as delivering checks.
+- The head commit and the pull request's board row (CI state, check counts,
+  the newest status) are as they were when the read was made. The stream lists
+  again on the same row.
+- The forge reports check changes by webhook. Forgejo sends no event for a
+  commit status, so nothing could say a copy there went out of date: on Forgejo
+  the answer is always a miss and the dialog reads live, as before.
+
+Deliveries are held in memory, so a copy is not kept across a restart either.
+The answer carries `readAt`, the time the read it comes from began.
+
 ## When nobody is looking
 
 The server refreshes your forges on a schedule (`REFRESH_INTERVAL`), but it
