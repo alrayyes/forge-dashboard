@@ -145,7 +145,12 @@ only. Where the server offers auto-merge (it does while CI runs), the
 switch with one name, off or on (`aria-checked`): the thumb moves right and the
 track fills when it is on, and turning it off cancels. Focus stays on the
 same switch
-when you turn it on or off. While the request is out the switch itself says so
+when you turn it on or off. While the row's own merge is under way (Merging)
+the switch is inert: it is dimmed, `aria-disabled`, still in the tab order, a
+press sends nothing, and its description says the merge is under way. It works
+again when the row leaves Merging, with no reload. The details pop-up's Enable
+and Cancel auto-merge buttons do the same. While the request is out the switch
+itself says so
 (below), with no chip beside it. An armed wait draws no chip: the switch
 shows it is on, and what
 the pull request waits for is the switch's tooltip, which is its accessible

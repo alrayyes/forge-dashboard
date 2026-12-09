@@ -212,6 +212,32 @@ test('one the board says is under way is drawn so, and ignores a press', () => {
   expect(said.pressed).toEqual([]);
 });
 
+test('one that cannot be used now is inert, focusable, says why and sends nothing', () => {
+  const { draw, button } = setup();
+  const said = toggle({ on: true, unavailable: 'The merge is under way.' });
+
+  draw(row(1, { autoMerge: said }));
+  button().focus();
+  button().click();
+
+  expect(button().getAttribute('aria-disabled')).toBe('true');
+  expect(button().dataset.unavailable).toBe('true');
+  // Not the pending look: no spinner, no busy mark.
+  expect(button().getAttribute('aria-busy')).toBeNull();
+  expect(button().querySelector('.row-action-spinner')).toBeNull();
+  expect(button().getAttribute('aria-checked')).toBe('true');
+  expect(button().disabled).toBe(false);
+  expect(button().title).toContain('The merge is under way.');
+  expect(document.activeElement).toBe(button());
+  expect(said.pressed).toEqual([]);
+
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
+  button().click();
+
+  expect(button().getAttribute('aria-disabled')).toBeNull();
+  expect(button().dataset.unavailable).toBeUndefined();
+});
+
 test('is the same button after a redraw, with its focus, and presses go to the new offer', () => {
   const { draw, button } = setup();
   draw(row(1, { autoMerge: toggle({ on: true }) }), row(2));
