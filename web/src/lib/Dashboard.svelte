@@ -4898,8 +4898,7 @@
     hiddenPulls.connect(
       refreshBoard,
       (item, id) => openPullRequestReadOnly(item as PullRequestItem, id),
-      prRows,
-      feed,
+      { rows: prRows, feed, filters: () => sharedState },
     );
 
     // ---- hide one pull request (#841) ----
@@ -6512,6 +6511,7 @@
           visibleResultCount = visible.length;
           visibleRows = visible;
           bulkActions.setRows(visible as PullRequestItem[]);
+          hiddenPulls.refilter();
           rowFoldsDirty = false;
           if (isPR && view === "pulls")
             watchVisiblePullRequests(
