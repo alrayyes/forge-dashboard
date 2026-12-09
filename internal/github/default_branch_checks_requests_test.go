@@ -61,6 +61,37 @@ func (s *historyStub) total() int {
 	return len(s.requests)
 }
 
+// history answers the one-request read of which commits have a rollup.
+func (s *historyStub) history(t *testing.T, w http.ResponseWriter, r *http.Request) {
+	t.Helper()
+	s.count(r)
+	if !s.graphql {
+		http.NotFound(w, r)
+
+		return
+	}
+	nodes := []map[string]any{}
+	if s.shifted {
+		nodes = append(nodes, map[string]any{"oid": commitSHA(99), "statusCheckRollup": nil})
+	}
+	for i := range 10 {
+		if s.shifted && i == 9 {
+			break
+		}
+		node := map[string]any{"oid": commitSHA(i), "statusCheckRollup": nil}
+		if s.hasRollup(i) {
+			node["statusCheckRollup"] = map[string]any{"state": "SUCCESS"}
+		}
+		nodes = append(nodes, node)
+	}
+	writeJSON(t, w, map[string]any{"data": map[string]any{
+		"rateLimit": map[string]any{"cost": 1},
+		"m0": map[string]any{"defaultBranchRef": map[string]any{"target": map[string]any{
+			"history": map[string]any{"nodes": nodes},
+		}}},
+	}})
+}
+
 func (s *historyStub) serve(t *testing.T) *github.Client {
 	t.Helper()
 
@@ -106,34 +137,7 @@ func (s *historyStub) serve(t *testing.T) *github.Client {
 		}
 		writeJSON(t, w, map[string]any{"total_count": len(runs), "workflow_runs": runs})
 	})
-	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
-		s.count(r)
-		if !s.graphql {
-			http.NotFound(w, r)
-
-			return
-		}
-		nodes := []map[string]any{}
-		if s.shifted {
-			nodes = append(nodes, map[string]any{"oid": commitSHA(99), "statusCheckRollup": nil})
-		}
-		for i := range 10 {
-			if s.shifted && i == 9 {
-				break
-			}
-			node := map[string]any{"oid": commitSHA(i), "statusCheckRollup": nil}
-			if s.hasRollup(i) {
-				node["statusCheckRollup"] = map[string]any{"state": "SUCCESS"}
-			}
-			nodes = append(nodes, node)
-		}
-		writeJSON(t, w, map[string]any{"data": map[string]any{
-			"rateLimit": map[string]any{"cost": 1},
-			"m0": map[string]any{"defaultBranchRef": map[string]any{"target": map[string]any{
-				"history": map[string]any{"nodes": nodes},
-			}}},
-		}})
-	})
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) { s.history(t, w, r) })
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
