@@ -5136,6 +5136,13 @@ func (c *Client) ciStatusREST(ctx context.Context, owner, name, sha string) (das
 	}
 
 	runs, err := c.allCheckRuns(ctx, owner, name, sha)
+
+	return c.ciStatusOfRuns(ctx, owner, name, sha, runs, err)
+}
+
+// ciStatusOfRuns is ciStatusREST once the check runs of sha are read: runs and
+// the error allCheckRuns answered with.
+func (c *Client) ciStatusOfRuns(ctx context.Context, owner, name, sha string, runs []*ghsdk.CheckRun, err error) (dashboard.CIStatus, error) {
 	if err != nil {
 		return partialRunsStatus(runs, err)
 	}

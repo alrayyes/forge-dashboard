@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	gitea "code.gitea.io/sdk/gitea"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
@@ -34,12 +35,19 @@ func (c *Client) PullRequestBase(ctx context.Context, owner, name string, number
 // base on every Forgejo the dashboard supports. The base is read first to
 // skip a needless write and its rate-limit hit when the forge has already
 // moved the child, as it can; a pull request already on base is left alone.
+// Either way the time is noted for ReadStackMemberChecks. It is held in memory,
+// so a restart inside the settle window loses it, and the checks then read as
+// the forge shows them.
 func (c *Client) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error {
 	current, err := c.PullRequestBase(ctx, owner, name, number)
 	if err != nil {
 		return err
 	}
 	if current == base {
+		// The forge moved the child itself, and restarts its checks for that
+		// as it would for the edit below. Note the time the same way.
+		c.retargeted.Store(stackKey(owner, name, number), time.Now())
+
 		return nil
 	}
 	c = c.withContext(ctx)
@@ -51,6 +59,7 @@ func (c *Client) RetargetPullRequest(ctx context.Context, owner, name string, nu
 		return c.forgejoError(ctx, http.MethodPatch, path, resp, err)
 	}
 	c.recordRequest(ctx, http.MethodPatch, path, resp.StatusCode, requestlog.OutcomeSuccess)
+	c.retargeted.Store(stackKey(owner, name, number), time.Now())
 
 	return nil
 }

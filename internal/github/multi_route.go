@@ -398,3 +398,43 @@ func (m *Multi) DeletePullRequestBranch(ctx context.Context, owner, name string,
 
 	return t.DeletePullRequestBranch(ctx, owner, name, number)
 }
+
+// PullRequestBase implements dashboard.PullRequestRetargeter.
+func (m *Multi) PullRequestBase(ctx context.Context, owner, name string, number int) (string, error) {
+	t, err := routeTo[dashboard.PullRequestRetargeter](m, owner, name)
+	if err != nil {
+		return "", err
+	}
+
+	return t.PullRequestBase(ctx, owner, name, number)
+}
+
+// RetargetPullRequest implements dashboard.PullRequestRetargeter.
+func (m *Multi) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error {
+	t, err := routeWrite[dashboard.PullRequestRetargeter](m, owner, name)
+	if err != nil {
+		return err
+	}
+
+	return t.RetargetPullRequest(ctx, owner, name, number, base)
+}
+
+// ReadStackMember implements dashboard.StackMemberReader.
+func (m *Multi) ReadStackMember(ctx context.Context, owner, name string, number int) (dashboard.StackMemberState, error) {
+	t, err := routeTo[dashboard.StackMemberReader](m, owner, name)
+	if err != nil {
+		return dashboard.StackMemberState{}, err
+	}
+
+	return t.ReadStackMember(ctx, owner, name, number)
+}
+
+// ReadStackMemberChecks implements dashboard.StackMemberReader.
+func (m *Multi) ReadStackMemberChecks(ctx context.Context, owner, name string, number int, member dashboard.StackMemberState) (dashboard.CIStatus, error) {
+	t, err := routeTo[dashboard.StackMemberReader](m, owner, name)
+	if err != nil {
+		return dashboard.CINone, err
+	}
+
+	return t.ReadStackMemberChecks(ctx, owner, name, number, member)
+}

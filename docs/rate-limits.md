@@ -591,6 +591,7 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/github/pull_request_body.go`      | 1   | One pull request                                                                                                                                                                                                                                                                                                                                              | Yes                                          |
 | `internal/github/pull_request_retarget.go`  | 1   | One pull request, for the branch it targets                                                                                                                                                                                                                                                                                                                   | Yes                                          |
 | `internal/github/required_checks.go`        | 2   | Check runs and statuses, for its required checks, each list read 10 pages of 100 at most: past that the answer is unknown, GitHub's rollup stands and the commit is read again next time. Without admin rights on the repository it also reads the branch, built by hand and so not counted here. The same branch read runs before a merged branch is deleted | Yes                                          |
+| `internal/github/stack_member.go`           | 1   | One pull request. Its checks are read through the shared checks read in `client.go`, which the job skips when the pull request is merged, closed, conflicting or has auto-merge on, or the board already says its checks run                                                                                                                                  | Yes                                          |
 | `internal/github/rerun.go`                  | 2   | One pull request, commits, check runs, one job                                                                                                                                                                                                                                                                                                                | Yes                                          |
 | `internal/github/up_to_date_rule.go`        | 1   | A base branch's required status checks and the rules that apply to it (rulesets), for the up-to-date rule, once per branch while a pull request is behind                                                                                                                                                                                                     | Yes                                          |
 | `internal/github/workflow_name.go`          | 1   | One workflow's name, for a checks list holding a run whose name is its title, once per workflow while the client lives                                                                                                                                                                                                                                        | Yes                                          |
@@ -609,6 +610,7 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/forgejo/rerun.go`                 | 1   | One pull request                                                                                                                                                                                                                                                                                                                                              | No, Forgejo sends no ETag                    |
 | `internal/forgejo/scheduled_merge.go`       | 1   | Issue timeline                                                                                                                                                                                                                                                                                                                                                | No, Forgejo sends no ETag                    |
 | `internal/forgejo/settled_stop.go`          | 1   | A default-branch run listed as running whose jobs have all finished, for when it stopped (see below)                                                                                                                                                                                                                                                          | No, Forgejo sends no ETag                    |
+| `internal/forgejo/stack_member.go`          | 1   | One pull request. The checks read is the one a refresh makes, and whether auto-merge is on is `scheduled_merge.go`'s timeline read, made only when the board doesn't know                                                                                                                                                                                     | No, Forgejo sends no ETag                    |
 | `internal/forgejo/up_to_date_rule.go`       | 1   | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                                                                                                                                                                  | No, Forgejo sends no ETag                    |
 | `internal/forgejo/pending_checks.go`        | 1   | The repository's branch protections, for the required checks nothing has reported, once per branch every five minutes, only for a pull request whose statuses all passed                                                                                                                                                                                      | No, Forgejo sends no ETag                    |
 
@@ -998,13 +1000,25 @@ of the last read until you restore it.
 ## Merging a stack
 
 A merge-stack job spends requests only when it acts: a read of the
-member it is at, then a merge, then a retarget of its child. While a member's
-checks run it reads that member and waits. When a forge says it is rate limited
-the job records "Rate limited" and the reset time, and sends nothing until the
-reset (five minutes after the failure when the forge gave no reset). A forge
-that fails on its own side is left for a minute. The job doesn't loop on a
-limit. The per-file request table lists the job's forge calls once the
-endpoint that starts a job lands; the job itself makes none.
+member it is at, then a merge, then a retarget of its child. The pull request
+read is one request. The board is used before the forge wherever it can be
+trusted: a row of the member's own head and branch says, when its checks run,
+that they do, and then the job reads the member's checks not at all and looks
+again without a request. Whether auto-merge is on is never taken from a row:
+GitHub's pull request read says it, and Forgejo's timeline is read each time
+the job looks at a member, one request more. A row that
+says the checks passed is never taken, because it may be of a run that began
+before the base moved, so the job reads the checks itself and the answer is
+pending until the runs are against the new base. While a member's checks run
+the job looks again when a publish of the snapshot changes that member's row,
+which costs no request of its own, and otherwise every five minutes. Per live
+job that is at most one look per row change, and one per five minutes without
+one: two requests on GitHub (the pull request and the checks) and three on
+Forgejo (adding the timeline). Checks that don't finish in two hours end the
+job. When a forge says it is rate limited the job
+records "Rate limited" and the reset time, and sends nothing until the reset
+(five minutes after the failure when the forge gave no reset). A forge that
+fails on its own side is left for a minute. The job doesn't loop on a limit.
 
 ## What you can do
 

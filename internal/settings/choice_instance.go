@@ -25,6 +25,7 @@ const choiceInstancesSchema = `
 var choiceTables = []string{
 	"auto_merge_intents",
 	"queued_actions",
+	"merge_stack_jobs",
 	"ignored_repos",
 	"auto_update_branch_repos",
 	"rebase_bots_repos",

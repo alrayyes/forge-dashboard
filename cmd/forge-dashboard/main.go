@@ -497,6 +497,7 @@ func newService(settingsStore *settings.Store, refreshInterval, ciPollInterval t
 	service.SetAutoUpdateBranchLister(settingsStore)
 	service.SetAutoMergeStore(settingsStore)
 	service.SetQueuedActionStore(settingsStore)
+	service.SetMergeStackJobStore(settingsStore)
 	// The last snapshot survives a restart, shown as stale until a refresh lands.
 	service.SetSnapshotCache(settingsStore)
 	service.SetWebhookSeenStore(settingsStore)
