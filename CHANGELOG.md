@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.1.0](https://github.com/alrayyes/forge-dashboard/compare/v16.0.0...v16.1.0) (2026-12-09)
+
+
+### Features
+
+* **api:** open the pipeline dialog from the server kept copy first ([9385366](https://github.com/alrayyes/forge-dashboard/commit/9385366749fab7943335023c518b2b9d9b584f52)), closes [#6580](https://github.com/alrayyes/forge-dashboard/issues/6580)
+* **api:** open the pipeline dialog from the server's kept copy of the checks ([#6588](https://github.com/alrayyes/forge-dashboard/issues/6588)) ([9385366](https://github.com/alrayyes/forge-dashboard/commit/9385366749fab7943335023c518b2b9d9b584f52))
+
+
+### Bug Fixes
+
+* **github:** do not keep a required-checks answer read across a rule change ([b46190b](https://github.com/alrayyes/forge-dashboard/commit/b46190b28bcff97c7a1687ab3032be48e9ddd8b3)), closes [#6585](https://github.com/alrayyes/forge-dashboard/issues/6585)
+* **github:** drop a required-checks answer read before a rule delivery ([#6592](https://github.com/alrayyes/forge-dashboard/issues/6592)) ([b46190b](https://github.com/alrayyes/forge-dashboard/commit/b46190b28bcff97c7a1687ab3032be48e9ddd8b3))
+
 ## [16.0.0](https://github.com/alrayyes/forge-dashboard/compare/v15.15.2...v16.0.0) (2026-12-09)
 
 
