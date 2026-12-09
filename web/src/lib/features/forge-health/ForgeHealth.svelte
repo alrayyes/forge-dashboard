@@ -103,7 +103,7 @@
       {/if}
       {#if age}<span class="forge-health-stale">{age}</span>{/if}
       <!-- The numbers change on every poll, so they stay out of the live region. -->
-      {#each lines as line (line)}
+      {#each lines as line, n (`${n}:${line}`)}
         <span class="forge-health-budget" aria-live="off">{line}</span>
       {/each}
       {#if cause(f)}
