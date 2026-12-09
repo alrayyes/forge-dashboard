@@ -244,9 +244,12 @@ describe('api/openapi.yaml against the WebMCP tools', () => {
 
 // The page's get_settings passes a settings summary through a list of fields.
 // A field the summary gains has to be on that list, or the page's answer and
-// the server's drift apart (#5206). Nothing is left out today; a field that
-// should be would be named here with its reason.
-const SETTINGS_LEFT_OUT: Record<string, string> = {};
+// the server's drift apart (#5206). A field left out is named here with
+// its reason.
+const SETTINGS_LEFT_OUT: Record<string, string> = {
+  forgejoOAuthNeedsSignIn: 'web half of #5075 decides how to surface it',
+  githubOAuthNeedsSignIn: 'web half of #5075 decides how to surface it',
+};
 
 describe('SettingsSummary against the WebMCP get_settings fields', () => {
   const summary = (
