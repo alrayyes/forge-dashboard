@@ -58,13 +58,8 @@ func (f *StackForge) StackMember(ctx context.Context, owner, name string, number
 	known = known && row.HeadSHA != "" && row.HeadSHA == st.HeadSHA && row.BaseBranch == st.Base
 
 	if !st.AutoMergeArmed {
-		switch reader, can := f.StackMemberClient.(StackMemberArmedReader); {
-		case known && row.AutoMergeEnabled != nil:
-			st.AutoMergeArmed = *row.AutoMergeEnabled
-		case can && !st.Merged && !st.Closed:
-			if st.AutoMergeArmed, err = reader.ReadStackMemberArmed(ctx, owner, name, number); err != nil {
-				return StackMemberState{}, err
-			}
+		if st.AutoMergeArmed, err = f.armed(ctx, owner, name, number, st, row, known); err != nil {
+			return StackMemberState{}, err
 		}
 	}
 	if st.Merged || st.Closed || st.Conflict || st.AutoMergeArmed {
@@ -81,4 +76,18 @@ func (f *StackForge) StackMember(ctx context.Context, owner, name string, number
 	st.CI, err = f.ReadStackMemberChecks(ctx, owner, name, number, st)
 
 	return st, err
+}
+
+// armed says whether auto-merge is on for st, from the row when it is of this
+// very head, else from the client's own read when it has one.
+func (f *StackForge) armed(ctx context.Context, owner, name string, number int, st StackMemberState, row PullRequest, known bool) (bool, error) {
+	if known && row.AutoMergeEnabled != nil {
+		return *row.AutoMergeEnabled, nil
+	}
+	reader, can := f.StackMemberClient.(StackMemberArmedReader)
+	if !can || st.Merged || st.Closed {
+		return false, nil
+	}
+
+	return reader.ReadStackMemberArmed(ctx, owner, name, number) //nolint:wrapcheck // the caller says which member
 }

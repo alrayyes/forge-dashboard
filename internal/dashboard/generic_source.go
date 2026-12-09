@@ -963,7 +963,7 @@ func (s *GenericSource) PullRequestBase(ctx context.Context, owner, name string,
 		return "", fmt.Errorf("dashboard: %s's client can't read a pull request's base: %w", s.forge, errUnsupportedByClient)
 	}
 
-	return r.PullRequestBase(ctx, owner, name, number)
+	return r.PullRequestBase(ctx, owner, name, number) //nolint:wrapcheck // see AddLabel
 }
 
 // RetargetPullRequest implements PullRequestRetargeter at the Source level.
@@ -973,7 +973,7 @@ func (s *GenericSource) RetargetPullRequest(ctx context.Context, owner, name str
 		return fmt.Errorf("dashboard: %s's client can't retarget pull requests: %w", s.forge, errUnsupportedByClient)
 	}
 
-	return r.RetargetPullRequest(ctx, owner, name, number, base)
+	return r.RetargetPullRequest(ctx, owner, name, number, base) //nolint:wrapcheck // see AddLabel
 }
 
 // ReadStackMember implements StackMemberReader at the Source level.
@@ -983,7 +983,7 @@ func (s *GenericSource) ReadStackMember(ctx context.Context, owner, name string,
 		return StackMemberState{}, fmt.Errorf("dashboard: %s's client can't read a stack member: %w", s.forge, errUnsupportedByClient)
 	}
 
-	return r.ReadStackMember(ctx, owner, name, number)
+	return r.ReadStackMember(ctx, owner, name, number) //nolint:wrapcheck // see AddLabel
 }
 
 // ReadStackMemberChecks implements StackMemberReader at the Source level.
@@ -993,7 +993,7 @@ func (s *GenericSource) ReadStackMemberChecks(ctx context.Context, owner, name s
 		return CINone, fmt.Errorf("dashboard: %s's client can't read a stack member's checks: %w", s.forge, errUnsupportedByClient)
 	}
 
-	return r.ReadStackMemberChecks(ctx, owner, name, number, member)
+	return r.ReadStackMemberChecks(ctx, owner, name, number, member) //nolint:wrapcheck // see AddLabel
 }
 
 // ReadStackMemberArmed implements StackMemberArmedReader at the Source level.
@@ -1005,5 +1005,5 @@ func (s *GenericSource) ReadStackMemberArmed(ctx context.Context, owner, name st
 		return false, nil
 	}
 
-	return r.ReadStackMemberArmed(ctx, owner, name, number)
+	return r.ReadStackMemberArmed(ctx, owner, name, number) //nolint:wrapcheck // see AddLabel
 }

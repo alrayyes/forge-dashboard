@@ -41,13 +41,13 @@ func facts(pr dashboard.PullRequest, found bool) func(dashboard.Forge, string, i
 	return func(dashboard.Forge, string, int) (dashboard.PullRequest, bool) { return pr, found }
 }
 
-func memberOn(base, head string) dashboard.StackMemberState {
-	return dashboard.StackMemberState{Base: base, HeadSHA: head}
+func memberOn(head string) dashboard.StackMemberState {
+	return dashboard.StackMemberState{Base: "main", HeadSHA: head}
 }
 
 func TestStackForge_ReadsTheChecksWhenTheServerHoldsNoFact(t *testing.T) {
 	t.Parallel()
-	c := &stackClient{read: memberOn("main", "h1"), checks: dashboard.CISuccess}
+	c := &stackClient{read: memberOn("h1"), checks: dashboard.CISuccess}
 	f := dashboard.NewStackForge(dashboard.ForgeGitHub, c, facts(dashboard.PullRequest{}, false))
 
 	st, err := f.StackMember(t.Context(), "o", "r", 2)
@@ -58,7 +58,7 @@ func TestStackForge_ReadsTheChecksWhenTheServerHoldsNoFact(t *testing.T) {
 
 func TestStackForge_TakesPendingFromTheServerWhenTheSnapshotMatchesTheForgesHeadAndBase(t *testing.T) {
 	t.Parallel()
-	c := &stackClient{read: memberOn("main", "h1"), checks: dashboard.CISuccess}
+	c := &stackClient{read: memberOn("h1"), checks: dashboard.CISuccess}
 	pr := dashboard.PullRequest{HeadSHA: "h1", BaseBranch: "main", CI: dashboard.CIPending}
 	f := dashboard.NewStackForge(dashboard.ForgeGitHub, c, facts(pr, true))
 
@@ -70,7 +70,7 @@ func TestStackForge_TakesPendingFromTheServerWhenTheSnapshotMatchesTheForgesHead
 
 func TestStackForge_SpendsNoChecksRequestWhenTheServerKnowsTheChecksAreRunning(t *testing.T) {
 	t.Parallel()
-	c := &stackClient{read: memberOn("main", "h1")}
+	c := &stackClient{read: memberOn("h1")}
 	pr := dashboard.PullRequest{HeadSHA: "h1", BaseBranch: "main", CI: dashboard.CIPending}
 	f := dashboard.NewStackForge(dashboard.ForgeGitHub, c, facts(pr, true))
 
@@ -82,7 +82,7 @@ func TestStackForge_SpendsNoChecksRequestWhenTheServerKnowsTheChecksAreRunning(t
 
 func TestStackForge_IgnoresASnapshotRowOfAnotherHead(t *testing.T) {
 	t.Parallel()
-	c := &stackClient{read: memberOn("main", "h2"), checks: dashboard.CISuccess}
+	c := &stackClient{read: memberOn("h2"), checks: dashboard.CISuccess}
 	pr := dashboard.PullRequest{HeadSHA: "h1", BaseBranch: "main", CI: dashboard.CIPending}
 	f := dashboard.NewStackForge(dashboard.ForgeGitHub, c, facts(pr, true))
 
@@ -94,7 +94,7 @@ func TestStackForge_IgnoresASnapshotRowOfAnotherHead(t *testing.T) {
 
 func TestStackForge_NeverTakesSuccessFromTheServer(t *testing.T) {
 	t.Parallel()
-	c := &stackClient{read: memberOn("main", "h1"), checks: dashboard.CIPending}
+	c := &stackClient{read: memberOn("h1"), checks: dashboard.CIPending}
 	pr := dashboard.PullRequest{HeadSHA: "h1", BaseBranch: "main", CI: dashboard.CISuccess}
 	f := dashboard.NewStackForge(dashboard.ForgeGitHub, c, facts(pr, true))
 
@@ -106,7 +106,7 @@ func TestStackForge_NeverTakesSuccessFromTheServer(t *testing.T) {
 
 func TestStackForge_SpendsNoChecksRequestOnAMergedMember(t *testing.T) {
 	t.Parallel()
-	read := memberOn("main", "h1")
+	read := memberOn("h1")
 	read.Merged = true
 	c := &stackClient{read: read}
 	f := dashboard.NewStackForge(dashboard.ForgeGitHub, c, facts(dashboard.PullRequest{}, false))
@@ -119,7 +119,7 @@ func TestStackForge_SpendsNoChecksRequestOnAMergedMember(t *testing.T) {
 
 func TestStackForge_AsksTheForgeForTheArmedFlagWhenTheServerDoesNotKnowIt(t *testing.T) {
 	t.Parallel()
-	c := &stackClient{read: memberOn("main", "h1"), armed: true, checks: dashboard.CISuccess}
+	c := &stackClient{read: memberOn("h1"), armed: true, checks: dashboard.CISuccess}
 	f := dashboard.NewStackForge(dashboard.ForgeForgejo, c, facts(dashboard.PullRequest{}, false))
 
 	st, err := f.StackMember(t.Context(), "o", "r", 2)
@@ -130,7 +130,7 @@ func TestStackForge_AsksTheForgeForTheArmedFlagWhenTheServerDoesNotKnowIt(t *tes
 
 func TestStackForge_TakesTheArmedFlagFromTheServerWhenItKnowsIt(t *testing.T) {
 	t.Parallel()
-	c := &stackClient{read: memberOn("main", "h1"), checks: dashboard.CISuccess}
+	c := &stackClient{read: memberOn("h1"), checks: dashboard.CISuccess}
 	on := true
 	pr := dashboard.PullRequest{HeadSHA: "h1", BaseBranch: "main", AutoMergeEnabled: &on}
 	f := dashboard.NewStackForge(dashboard.ForgeForgejo, c, facts(pr, true))
