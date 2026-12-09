@@ -321,3 +321,16 @@ func TestGitHubAppRuntime_CurrentCarriesTheServersKeyForTheNameLookup(t *testing
 	assert.Equal(t, "server-key", got.Server.PrivateKeyPEM)
 	assert.EqualValues(t, 1, got.Server.ID)
 }
+
+func TestGitHubAppRuntime_OwnBotSlugFollowsTheAppInUse(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	rt, _ := newRuntime(t, store, oauth.GitHubURLs{}, githubAppIdentity{})
+	assert.Empty(t, rt.slug(), "no app, no slug: nothing is flagged as automation")
+
+	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
+	_, err := rt.Apply(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, "saved", rt.slug(), "an app saved in the UI is the one excluded")
+}

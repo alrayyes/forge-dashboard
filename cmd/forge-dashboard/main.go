@@ -452,7 +452,7 @@ func run() error {
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
-	deps.BuildSources = buildSourcesFor(authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.GitHubOAuth)
+	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.slug}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
@@ -773,9 +773,19 @@ type githubCaches struct {
 // the moment the App's ID changes.
 type githubCacheSet struct {
 	linked *oauth.GitHub
+	// ownBot reads the slug of the App in use now; nil means none is known.
+	ownBot func() string
 
 	mu     sync.Mutex
 	caches *githubCaches
+}
+
+func (c *githubCacheSet) ownBotSlug() string {
+	if c.ownBot == nil {
+		return ""
+	}
+
+	return c.ownBot()
 }
 
 func (c *githubCacheSet) forApp(appID int64) *githubCaches {
@@ -836,7 +846,7 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 		githubAppID, githubAppPrivateKey := app()
 		gc := cacheSet.forApp(githubAppID)
 
-		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible, ownBot: os.Getenv("GITHUB_APP_SLUG")}); src != nil {
+		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible, ownBot: cacheSet.ownBotSlug()}); src != nil {
 			sources = append(sources, src)
 		}
 

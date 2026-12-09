@@ -52,6 +52,10 @@ func (r *githubAppRuntime) app() (int64, []byte) {
 	return cur.ID, cur.PrivateKeyPEM
 }
 
+// slug is the URL name of the App in use now, empty with none. It is the
+// bot login the forge reports when this app arms a merge.
+func (r *githubAppRuntime) slug() string { return r.identity().Slug }
+
 // Current is the App in use now.
 func (r *githubAppRuntime) Current() api.GitHubAppInUse {
 	cur := r.identity()

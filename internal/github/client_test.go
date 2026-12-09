@@ -1684,16 +1684,20 @@ func TestFetch_MapsAutoMergeFromAutoMergeRequest(t *testing.T) {
 func TestFetch_FlagsAutoMergeArmedByAutomation(t *testing.T) {
 	t.Parallel()
 
+	bot := map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "github-actions"}}
 	cases := []struct {
 		name             string
+		own              string
 		autoMergeRequest any
 		want             bool
 	}{
-		{"a bot armed it", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "github-actions"}}, true},
-		{"a person armed it", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "User", "login": "ryankes"}}, false},
-		{"this app's own account armed it", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "forge-dashboard-app"}}, false},
-		{"nobody is named", map[string]any{"mergeMethod": "SQUASH"}, false},
-		{"not armed", nil, false},
+		{"a bot armed it", "forge-dashboard-app", bot, true},
+		{"a person armed it", "forge-dashboard-app", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "User", "login": "ryankes"}}, false},
+		{"this app's own account armed it", "forge-dashboard-app", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "forge-dashboard-app"}}, false},
+		{"an app saved in the board, named as it appears with the bot suffix", "saved-app[bot]", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "saved-app"}}, false},
+		{"no app slug known flags nothing", "", bot, false},
+		{"nobody is named", "forge-dashboard-app", map[string]any{"mergeMethod": "SQUASH"}, false},
+		{"not armed", "forge-dashboard-app", nil, false},
 	}
 
 	for _, tc := range cases {
@@ -1737,7 +1741,7 @@ func TestFetch_FlagsAutoMergeArmedByAutomation(t *testing.T) {
 			defer srv.Close()
 
 			client := github.NewClient("test-token", "", srv.URL)
-			client.SetOwnBotLogin("forge-dashboard-app")
+			client.SetOwnBotLogin(tc.own)
 			result := client.Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)

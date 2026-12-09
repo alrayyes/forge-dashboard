@@ -5788,7 +5788,8 @@ func (c *Client) logExcerpt(ctx context.Context, owner, name string, id int64) s
 // person's click made through the dashboard, so it never counts as automation.
 func (c *Client) SetOwnBotLogin(login string) { c.ownBotLogin = botSlug(login) }
 
-// armedByAutomation is true when a bot other than this app armed the merge.
+// armedByAutomation is true when a bot other than this app armed the merge,
+// and false while the app's own slug is unknown.
 func (c *Client) armedByAutomation(r *graphqlAutoMergeRequest) bool {
 	if r == nil || r.EnabledBy == nil {
 		return false
@@ -5806,7 +5807,8 @@ func (c *Client) armedByAutomationREST(m *ghsdk.PullRequestAutoMerge) bool {
 }
 
 func (c *Client) isAutomation(bot bool, login string) bool {
-	return bot && (c.ownBotLogin == "" || botSlug(login) != c.ownBotLogin)
+	// Without the app's own slug its account can't be told from another bot's.
+	return bot && c.ownBotLogin != "" && botSlug(login) != c.ownBotLogin
 }
 
 // heldByForge names GitHub as the holder of an enabled auto-merge, and nobody
