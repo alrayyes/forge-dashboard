@@ -1,3 +1,4 @@
+export { createAutoMergeCells } from './auto-merge-cells.js';
 export { createAutoMergeChoice } from './auto-merge-choice.js';
 export { createAutoMergeRequests } from './auto-merge-requests.js';
 export { createAutoMergedAnnouncer } from './auto-merged-announcer.js';

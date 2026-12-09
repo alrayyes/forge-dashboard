@@ -189,6 +189,15 @@ place, with no scroll jump or loss of focus. When nothing is kept (404), the
 pop-up shows its loading state as before. If the live read fails, the kept copy
 stays with the out-of-date note.
 
+A kept pull request or issue read carries `current: true` when the server can
+vouch that nothing it shows has changed. That holds when no comment, review,
+label, edit, close or reopen delivery named the item since the read began, no
+event nothing declares arrived for its repository since, and the read is under
+a minute old (a reaction sends no event, so the minute bounds it). The page may
+then skip the live read. It is never set on Forgejo, which doesn't send those
+events as webhooks, nor after a restart, nor on a release. The server holds at
+most 64 such reads, in memory.
+
 ## Back closes a dialog
 
 In a browser with

@@ -20,6 +20,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 		{dashboard.ForgeGitHub, dashboard.ForgeCapabilities{
 			AutoMergeManager:           "forge",
 			ChecksViaWebhook:           true,
+			DetailsViaWebhook:          true,
 			ServesRunningLog:           false,
 			ServerLogExcerpts:          false,
 			DependabotCommands:         true,

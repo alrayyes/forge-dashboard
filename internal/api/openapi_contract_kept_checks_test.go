@@ -41,3 +41,15 @@ func TestContract_PullRequestChecks(t *testing.T) {
 		validateAgainstSpec(t, req, got)
 	})
 }
+
+// The kept details answer with `current` set validates against the spec.
+func TestContract_PullRequestDetailsCurrent(t *testing.T) {
+	t.Parallel()
+
+	f := newKeptDetailsFixture(t)
+	f.get(prDetailsPath, false)
+	req, got := record(t, http.MethodGet, f.url+prDetailsPath+"?forge=github&fullName="+keptDetailsRepo+"&number=7&cached=true", f.cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	require.Contains(t, string(got.body), `"current":true`)
+	validateAgainstSpec(t, req, got)
+}

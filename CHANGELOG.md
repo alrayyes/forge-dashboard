@@ -1,5 +1,37 @@
 # Changelog
 
+## [16.2.0](https://github.com/alrayyes/forge-dashboard/compare/v16.1.1...v16.2.0) (2026-12-09)
+
+
+### Features
+
+* **api:** mark a kept pull request or issue read current when nothing changed ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6613](https://github.com/alrayyes/forge-dashboard/issues/6613)
+* **api:** mark a kept pull request or issue read current when nothing changed ([#6616](https://github.com/alrayyes/forge-dashboard/issues/6616)) ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb))
+* **dashboard:** keep a ledger of workflow runs per commit ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6582](https://github.com/alrayyes/forge-dashboard/issues/6582)
+* **dashboard:** keep a ledger of workflow runs per commit ([#6608](https://github.com/alrayyes/forge-dashboard/issues/6608)) ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433))
+
+## [16.1.1](https://github.com/alrayyes/forge-dashboard/compare/v16.1.0...v16.1.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622)), closes [#6612](https://github.com/alrayyes/forge-dashboard/issues/6612)
+* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([#6617](https://github.com/alrayyes/forge-dashboard/issues/6617)) ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622))
+
+## [16.1.0](https://github.com/alrayyes/forge-dashboard/compare/v16.0.0...v16.1.0) (2026-12-09)
+
+
+### Features
+
+* **api:** open the pipeline dialog from the server kept copy first ([9385366](https://github.com/alrayyes/forge-dashboard/commit/9385366749fab7943335023c518b2b9d9b584f52)), closes [#6580](https://github.com/alrayyes/forge-dashboard/issues/6580)
+* **api:** open the pipeline dialog from the server's kept copy of the checks ([#6588](https://github.com/alrayyes/forge-dashboard/issues/6588)) ([9385366](https://github.com/alrayyes/forge-dashboard/commit/9385366749fab7943335023c518b2b9d9b584f52))
+
+
+### Bug Fixes
+
+* **github:** do not keep a required-checks answer read across a rule change ([b46190b](https://github.com/alrayyes/forge-dashboard/commit/b46190b28bcff97c7a1687ab3032be48e9ddd8b3)), closes [#6585](https://github.com/alrayyes/forge-dashboard/issues/6585)
+* **github:** drop a required-checks answer read before a rule delivery ([#6592](https://github.com/alrayyes/forge-dashboard/issues/6592)) ([b46190b](https://github.com/alrayyes/forge-dashboard/commit/b46190b28bcff97c7a1687ab3032be48e9ddd8b3))
+
 ## [16.0.0](https://github.com/alrayyes/forge-dashboard/compare/v15.15.2...v16.0.0) (2026-12-09)
 
 
