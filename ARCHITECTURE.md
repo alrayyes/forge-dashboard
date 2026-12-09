@@ -1019,7 +1019,7 @@ can't fire a tracking pixel when the dialog opens.
 
 A merge-stack job holds one stack's pull requests, bottom first, and
 merges them one at a time. It is a record in the `merge_stack_jobs` table, so
-a restart resumes it. No HTTP endpoint starts one yet; that is the next slice.
+a restart resumes it. The server runs it in the background, see below.
 
 - **Data.** `dashboard.MergeStackJob` has a status (`queued`, `running`,
   `done`, `refused`, `failed`), a step (the index of the member it is at; the
@@ -1048,6 +1048,23 @@ a restart resumes it. No HTTP endpoint starts one yet; that is the next slice.
   own side, sets `retryAt`; `Advance` does nothing and sends nothing until
   then. A rate limit says "Rate limited" and waits for the forge's reset, or
   five minutes when it gave none.
+
+- **Who runs it.** `Aggregator.RunMergeStacks` advances every live job at
+  start, when a job is created (`MergeStacksChanged`), at its `retryAt`, and
+  every 30 seconds while one waits on checks. One pass at a time runs, so a
+  job is never advanced twice at once, and it stops with the other background
+  work when the service drains. The store is scoped to the forge instance, as
+  the queued actions are, so a runner for an instance the user left never
+  touches the new one's jobs. Finished jobs are pruned after a day.
+- **Where the facts come from.** `dashboard.StackForge` reads a member once,
+  through the source's `ReadStackMember`, and uses the board's row only when
+  its head and branch match what the forge just said. The forge's checks are
+  read only when the job needs them. GitHub names the base each check run was
+  made for, so a run for another base than the pull request has now is read
+  as pending. Forgejo has no such fact, so for a minute after the app moves a
+  base the checks read as pending, and then the statuses stand. Forgejo's
+  mergeable flag can't tell a conflict from a check in progress, so the job
+  learns of a conflict from the refusal of the merge.
 
 ### What the passkey login covers
 
