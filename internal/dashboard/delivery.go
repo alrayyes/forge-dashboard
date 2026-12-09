@@ -130,6 +130,10 @@ type Delivery struct {
 	// check delivery names.
 	Class       EventClass
 	CheckCommit string
+	// RunCommit is the commit a workflow run delivery names. It says a commit's
+	// checks may have changed, but proves no check delivery arrives, so it is
+	// not a CheckCommit.
+	RunCommit string
 	// Change is what the body says moved. Nil leaves the delivery to be fetched.
 	Change *RepoChange
 	// Installation is set for a delivery about an app installation, which is
