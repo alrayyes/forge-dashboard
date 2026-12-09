@@ -54,3 +54,9 @@ func (m *MergesInFlight) Active(forge Forge, repo string, number int) bool {
 
 	return busy
 }
+
+// WithMergesInFlight makes the background merges mark the pull request they
+// merge in m.
+func WithMergesInFlight(m *MergesInFlight) AggregatorOption {
+	return func(a *Aggregator) { a.merges = m }
+}

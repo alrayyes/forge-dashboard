@@ -69,6 +69,8 @@ type StackMerger struct {
 	Store MergeStackStore
 	Forge StackMergeForge
 	Now   func() time.Time
+	// Merges is marked while a member merges. Nil marks nothing.
+	Merges *MergesInFlight
 }
 
 // Advance does the next piece of work for job and returns the job as saved.
@@ -133,7 +135,14 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 		return m.holdOnChecks(ctx, job, n, st)
 	}
 
-	if err := m.Forge.MergePullRequest(ctx, owner, name, n, st.HeadSHA); err != nil {
+	release, free := m.Merges.Begin(job.Forge, job.Repo, n)
+	if !free {
+		// A click or the background pass is merging it; the next pass looks again.
+		return job, nil
+	}
+	err = m.Forge.MergePullRequest(ctx, owner, name, n, st.HeadSHA)
+	release()
+	if err != nil {
 		return m.backOff(ctx, job, n, err, merging)
 	}
 
