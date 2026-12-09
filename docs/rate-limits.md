@@ -491,7 +491,7 @@ did. The request goes through the conditional cache.
 
 A default branch's list looks through the newest 10 commits for the first with
 checks, since a release bot's `[skip ci]` commit has none. When the newest
-commit has checks that costs 3 requests: the commits, then its check runs and
+commit has checks, the list costs 3 requests: the commits, then its check runs and
 statuses. When it has none, one GraphQL read says which of the 10 have a check
 rollup, and only those are read, so a branch whose only checked commit is the
 tenth costs 7 requests, where it cost 22. If that
