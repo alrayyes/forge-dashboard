@@ -9,7 +9,7 @@
   "web/src/lib/check-fold.ts": 2,
   "web/src/lib/closing-issues.ts": 1,
   "web/src/lib/dashboard-read-error.ts": 1,
-  "web/src/lib/Dashboard.svelte": 11,
+  "web/src/lib/Dashboard.svelte": 10,
   "web/src/lib/data/repo-ref.ts": 2,
   "web/src/lib/dependabot-action.ts": 1,
   "web/src/lib/features/actions/auto-merge-cells.ts": 1,
