@@ -51,7 +51,7 @@ values.
     armed: boolean;
     /** The board has at least one action to put in the bar. */
     actions: boolean;
-    /** The bar's auto-merge toggle, always first in it (#6429). */
+    /** The bar's auto-merge switch, always first in it (#6429). */
     autoMerge: AutoMergeOffer | null;
     /** The bar's Renovate control. */
     renovate: RenovateOffer | null;
@@ -139,7 +139,7 @@ values.
   // line led by the state, never by colour alone. On a phone the card keeps
   // this text line. From 761px the same words are the wait chip's stopped
   // state instead (#4601), and CSS shows one of the two. One that is only
-  // waiting is said by the pressed Auto-merge toggle, and keeps a chip only
+  // waiting is said by the Auto-merge switch, and keeps a chip only
   // where the toggle can't say it (#5886).
   const stopped = $derived(
     item.autoMerge?.state === "stopped"

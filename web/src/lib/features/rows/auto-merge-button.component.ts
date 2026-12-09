@@ -4,9 +4,9 @@ import { createTitleHover } from '#lib/title-hover.js';
 import { type AutoMergeOffer, createRowCells } from './index.js';
 import { type Part, pullRow as row } from './pull-row-fixture.js';
 
-// A row's auto-merge is one toggle in one place, drawn by the row from what the
-// board offers. Its label never changes: pressed or not says whether it is on,
-// with a check and a tint, so colour does not carry it alone. A kept row keeps
+// A row's auto-merge is one switch in one place, drawn by the row from what the
+// board offers. Its label never changes: the thumb's side and the track's fill
+// say whether it is on, so colour does not carry it alone. A kept row keeps
 // its button, and the focus with it.
 
 const cells = createRowCells({
@@ -53,7 +53,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('is a secondary button in the action bar, ahead of what the board builds', () => {
+test('is a control of the action bar, ahead of what the board builds', () => {
   const { draw, find, button } = setup();
 
   draw(row(1, { autoMerge: toggle(), built: { actions: [built('rebase')] } }));
@@ -76,55 +76,54 @@ function nameOf(button: HTMLElement) {
   return copy.textContent;
 }
 
-test('off: says Auto-merge and is not pressed, with an empty mark', () => {
+test('off: a switch called Auto-merge that is not checked', () => {
   const { draw, button } = setup();
 
   draw(row(1, { autoMerge: toggle() }));
 
+  expect(button().getAttribute('role')).toBe('switch');
+  expect(button().getAttribute('aria-checked')).toBe('false');
+  expect(button().getAttribute('aria-pressed')).toBeNull();
   expect(nameOf(button())).toBe('Auto-merge');
-  expect(button().getAttribute('aria-pressed')).toBe('false');
-  expect(button().querySelector('.row-action-mark')?.textContent).toBe('');
   expect(button().getAttribute('aria-label')).toBeNull();
 });
 
-test('on: says the same, is pressed and shows a check the screen reader skips', () => {
+test('on: says the same and is checked, with a track a screen reader skips', () => {
   const { draw, button } = setup();
 
   draw(row(1, { autoMerge: toggle({ on: true }) }));
 
-  const mark = button().querySelector('.row-action-mark');
-  expect(mark?.textContent).toBe('✓');
-  expect(mark?.getAttribute('aria-hidden')).toBe('true');
-  expect(nameOf(button())).toBe('Auto-merge');
-  expect(button().getAttribute('aria-pressed')).toBe('true');
+  const track = button().querySelector('.row-action-switch');
+  expect(track?.getAttribute('aria-hidden')).toBe('true');
+  expect(track?.querySelector('.row-action-thumb')).not.toBeNull();
+  expect(button().textContent).toBe('Auto-merge');
+  expect(button().getAttribute('aria-checked')).toBe('true');
   // On or off, it takes the same room, so a row never changes height.
   expect(button().classList.contains('row-action-enable')).toBe(true);
 });
 
-test('the mark has its slot off, on and busy, so the width is the same', async () => {
+test('the track follows the label, off, on and busy', () => {
   const { draw, button } = setup();
-  const slots: (number | null)[] = [];
-  const count = () =>
-    slots.push(button().querySelectorAll('.row-action-mark').length);
+  const drawn: boolean[] = [];
+  for (const over of [{}, { on: true }, { busy: true }]) {
+    draw(row(1, { autoMerge: toggle(over) }));
+    drawn.push(
+      button().lastElementChild?.classList.contains('row-action-switch') ??
+        false,
+    );
+  }
 
-  draw(row(1, { autoMerge: toggle() }));
-  count();
-  draw(row(1, { autoMerge: toggle({ on: true }) }));
-  count();
-  draw(row(1, { autoMerge: toggle({ busy: true }) }));
-  count();
-
-  expect(slots).toEqual([1, 1, 1]);
+  expect(drawn).toEqual([true, true, true]);
 });
 
-test('busy shows a spinner in the mark, the name stays and a screen reader skips it', () => {
+test('busy shows a spinner for the thumb, the name stays and a screen reader skips it', () => {
   const { draw, button } = setup();
 
   draw(row(1, { autoMerge: toggle({ busy: true }) }));
 
-  const mark = button().querySelector('.row-action-mark');
-  expect(mark?.getAttribute('aria-hidden')).toBe('true');
-  expect(mark?.querySelector('.row-action-spinner')).not.toBeNull();
+  const track = button().querySelector('.row-action-switch');
+  expect(track?.getAttribute('aria-hidden')).toBe('true');
+  expect(track?.querySelector('.row-action-spinner')).not.toBeNull();
   expect(button().dataset.busy).toBe('true');
   expect(button().getAttribute('aria-disabled')).toBe('true');
   expect(nameOf(button())).toBe('Auto-merge');
@@ -190,14 +189,14 @@ test('a press is sent once and says it is busy until the row is drawn again', as
 
   expect(said.pressed).toEqual([button()]);
   expect(button().getAttribute('aria-disabled')).toBe('true');
-  expect(button().getAttribute('aria-pressed')).toBe('false');
+  expect(button().getAttribute('aria-checked')).toBe('false');
   expect(button().disabled).toBe(false);
   expect(document.activeElement).toBe(button());
 
   draw(row(1, { autoMerge: toggle({ on: true }) }));
 
   expect(button().getAttribute('aria-disabled')).toBeNull();
-  expect(button().getAttribute('aria-pressed')).toBe('true');
+  expect(button().getAttribute('aria-checked')).toBe('true');
 });
 
 test('one the board says is under way is drawn so, and ignores a press', () => {

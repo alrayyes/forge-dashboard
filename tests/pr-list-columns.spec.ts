@@ -429,17 +429,17 @@ for (const scheme of ['dark'] as const) {
       // The toggles carry the state; neither row draws a chip (#5886).
       await expect(rows.locator('.wait-chip')).toHaveCount(0);
       await expect(
-        rows.getByRole('button', {
+        rows.getByRole('switch', {
           name: 'Auto-merge',
           exact: true,
-          pressed: false,
+          checked: false,
         }),
       ).toBeVisible();
       await expect(
-        rows.getByRole('button', {
+        rows.getByRole('switch', {
           name: 'Auto-merge',
           exact: true,
-          pressed: true,
+          checked: true,
         }),
       ).toBeVisible();
 

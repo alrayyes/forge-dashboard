@@ -67,7 +67,7 @@ test.describe('an armed pull request that is behind (#3428)', () => {
     // The pressed toggle says it is on; the wait is its description (#5886).
     await expect(row(page).locator('.wait-chip')).toHaveCount(0);
     await expect(
-      row(page).getByRole('button', { name: 'Auto-merge', pressed: true }),
+      row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
     ).toHaveAccessibleDescription(
       `Waiting for update: The branch must be up to date. ${strictMessage}`,
     );
@@ -94,7 +94,7 @@ test.describe('an armed pull request that is behind (#3428)', () => {
       row(page).getByRole('button', { name: 'Update branch', exact: true }),
     ).toBeVisible();
     await expect(
-      row(page).getByRole('button', { name: 'Auto-merge', pressed: true }),
+      row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
     ).toHaveAccessibleDescription(`Waiting for CI. ${cancelledMessage}`);
     await expect(row(page)).not.toContainText('Waiting for update');
     await expect(row(page)).not.toContainText('up to date');
@@ -149,9 +149,9 @@ test.describe('an armed pull request that is behind (#3428)', () => {
         await page.setViewportSize({ width, height });
         await open(page, armedBehind());
 
-        const chip = row(page).getByRole('button', {
+        const chip = row(page).getByRole('switch', {
           name: 'Auto-merge',
-          pressed: true,
+          checked: true,
         });
         await expect(chip, where).toBeVisible();
         const scrollWidth = await page.evaluate(
@@ -322,7 +322,7 @@ test('a behind stacked child says so by its button, armed or not (#6339)', async
 
 // #6429: the toggle is left of the row's button, armed or not, so two rows
 // never put the pair in opposite order.
-test('the Auto-merge toggle comes before Update branch, armed or not, on a phone, a tablet and a desktop (#6429)', async ({
+test('the Auto-merge switch comes before Update branch, armed or not, on a phone, a tablet and a desktop (#6429)', async ({
   page,
 }) => {
   const unarmed = {
@@ -342,7 +342,7 @@ test('the Auto-merge toggle comes before Update branch, armed or not, on a phone
       const where = `${state} at ${width}px`;
       await page.setViewportSize({ width, height: 900 });
       await open(page, pr);
-      const toggle = row(page).getByRole('button', { name: 'Auto-merge' });
+      const toggle = row(page).getByRole('switch', { name: 'Auto-merge' });
       const update = row(page).getByRole('button', {
         name: 'Update branch',
         exact: true,

@@ -77,7 +77,10 @@ const footerOf = async (row: Locator) =>
   actionsFooter(await openActionsDialog(row));
 const names = async (row: Locator) => {
   // Every button on the row, then every action in its dialog.
-  const onRow = await row.getByRole('button').allInnerTexts();
+  const onRow = await row
+    .getByRole('button')
+    .or(row.getByRole('switch'))
+    .allInnerTexts();
   const dialog = await footerOf(row);
   const inDialog = await dialog
     .locator('.details-actions')
@@ -93,9 +96,12 @@ const names = async (row: Locator) => {
 const ROW_ACTION =
   /^(Merge|Update branch|Close pull request|Auto-merge|Enable auto-merge|Cancel auto-merge|Dependabot: |Renovate: |Cancel Renovate rebase)/;
 const rowActions = async (row: Locator) =>
-  (await row.getByRole('button', { name: ROW_ACTION }).allInnerTexts()).map(
-    (t) => t.trim(),
-  );
+  (
+    await row
+      .getByRole('button', { name: ROW_ACTION })
+      .or(row.getByRole('switch', { name: ROW_ACTION }))
+      .allInnerTexts()
+  ).map((t) => t.trim());
 
 test.describe('the row draws one action (#943)', () => {
   const blockedMerge = {
@@ -141,7 +147,7 @@ test.describe('the row draws one action (#943)', () => {
     await expect(row).toContainText('A required review is missing');
   });
 
-  test('with no primary and Merge only waiting on CI, the row shows the Auto-merge toggle, not a locked Merge (#4663)', async ({
+  test('with no primary and Merge only waiting on CI, the row shows the Auto-merge switch, not a locked Merge (#4663)', async ({
     page,
   }) => {
     const row = await open(

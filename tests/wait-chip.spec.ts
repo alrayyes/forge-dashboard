@@ -578,7 +578,7 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await page.goto('/pull-requests.html');
   }
 
-  test('an armed pull request draws no chip: the pressed Auto-merge toggle says it and its tooltip has the reason', async ({
+  test('an armed pull request draws no chip: the Auto-merge switch says it and its tooltip has the reason', async ({
     page,
   }) => {
     await open(page, armed());
@@ -587,7 +587,7 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await expect(firstRow(page)).not.toContainText('Waiting for CI');
     const toggle = firstRow(page)
       .locator('.row-action-bar')
-      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true });
+      .getByRole('switch', { name: 'Auto-merge', exact: true, checked: true });
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAccessibleDescription(
       'Waiting for CI. Auto-merge is waiting for checks to finish.',
@@ -617,7 +617,7 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     );
   });
 
-  test('pressing the Auto-merge toggle posts a cancel for that pull request', async ({
+  test('pressing the Auto-merge switch posts a cancel for that pull request', async ({
     page,
   }) => {
     let posted: unknown = null;
@@ -640,7 +640,7 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
     await open(page, armed());
     await firstRow(page)
       .locator('.row-action-bar')
-      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
+      .getByRole('switch', { name: 'Auto-merge', exact: true, checked: true })
       .click();
     await expect
       .poll(() => posted)
@@ -787,14 +787,14 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await page.goto('/pull-requests.html');
   }
 
-  test('an armed GitHub pull request draws no chip, with the pressed Auto-merge toggle in the action column', async ({
+  test('an armed GitHub pull request draws no chip, with the Auto-merge switch in the action column', async ({
     page,
   }) => {
     await open(page, armed());
     await expect(chipOf(page)).toHaveCount(0);
     const toggle = firstRow(page)
       .locator('.row-action-bar')
-      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true });
+      .getByRole('switch', { name: 'Auto-merge', exact: true, checked: true });
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAccessibleDescription(
       'Waiting for CI. Auto-merge is on. GitHub merges it when the checks pass.',
@@ -802,7 +802,7 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await expect(firstRow(page).locator('.auto-merge-status')).toHaveCount(0);
   });
 
-  test('pressing the Auto-merge toggle posts a cancel for that GitHub pull request', async ({
+  test('pressing the Auto-merge switch posts a cancel for that GitHub pull request', async ({
     page,
   }) => {
     let posted: unknown = null;
@@ -827,7 +827,7 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await open(page, armed());
     await firstRow(page)
       .locator('.row-action-bar')
-      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
+      .getByRole('switch', { name: 'Auto-merge', exact: true, checked: true })
       .click();
     await expect
       .poll(() => posted)

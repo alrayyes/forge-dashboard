@@ -6,7 +6,7 @@
     type AutoMergeOffer,
   } from "./AutoMergeButton.svelte";
 
-  // The row's auto-merge toggle (#5886): one name, pressed or not. Off, on, off
+  // The row's auto-merge switch (#6458): one name, checked or not. Off, on, off
   // while the enable request is out, and on while the cancel request is out.
   const { Story } = defineMeta({
     title: "Rows/AutoMergeButton",
@@ -34,13 +34,31 @@
 
   async function expectStates(el: HTMLElement) {
     const buttons = [...el.querySelectorAll<HTMLButtonElement>("button")];
-    await expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual([
+    await expect(buttons.map((b) => b.getAttribute("aria-checked"))).toEqual([
       "false",
       "true",
       "false",
       "true",
     ]);
-    // The name never changes with the state: the mark is hidden from it.
+    await expect(buttons.map((b) => b.getAttribute("role"))).toEqual(
+      Array(4).fill("switch"),
+    );
+    // The thumb's side tells on from off without colour.
+    const sides = buttons.map((b) => {
+      const track = b.querySelector(".row-action-switch") as HTMLElement;
+      const thumb = track.firstElementChild as HTMLElement;
+      const t = track.getBoundingClientRect();
+      const k = thumb.getBoundingClientRect();
+      return k.left + k.width / 2 > t.left + t.width / 2 ? "right" : "left";
+    });
+    await expect(sides).toEqual(["left", "right", "left", "right"]);
+    // A 44px target, no narrower than the 85px button it replaces.
+    for (const b of buttons) {
+      const box = b.getBoundingClientRect();
+      await expect(box.height).toBeGreaterThanOrEqual(44);
+      await expect(box.width).toBeGreaterThanOrEqual(85);
+    }
+    // The name never changes with the state: the track is hidden from it.
     await expect(
       buttons.map((b) => {
         const copy = b.cloneNode(true) as HTMLElement;
@@ -49,7 +67,7 @@
         return copy.textContent;
       }),
     ).toEqual(["Auto-merge", "Auto-merge", "Auto-merge", "Auto-merge"]);
-    // A request out shows a spinner in the mark, still focusable.
+    // A request out turns the thumb into a spinner, still focusable.
     await expect(
       buttons.map((b) => b.querySelector(".row-action-spinner") !== null),
     ).toEqual([false, false, true, true]);

@@ -150,7 +150,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(waitingWords(armed)).toHaveCount(0);
         await expect(armed.locator('.wait-chip')).toHaveCount(0);
         await expect(
-          armed.getByRole('button', { name: 'Auto-merge', pressed: true }),
+          armed.getByRole('switch', { name: 'Auto-merge', checked: true }),
         ).toHaveAccessibleDescription(/waiting for ci/i);
         await expect(armed.locator('.status-area')).toHaveCount(0);
         await expect(merge(armed)).toHaveCount(0);
@@ -278,20 +278,20 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(waitingWords(r)).toHaveCount(0);
         await expect(r.locator('.wait-chip')).toHaveCount(0);
         await expect(
-          r.getByRole('button', { name: 'Auto-merge', pressed: true }),
+          r.getByRole('switch', { name: 'Auto-merge', checked: true }),
         ).toBeVisible();
       });
 
-      test('a stale armed row keeps the pressed Auto-merge toggle, which says why', async ({
+      test('a stale armed row keeps the Auto-merge switch, which says why', async ({
         page,
       }) => {
         await open(page, [ARMED_PR], 'success');
         const r = row(page, 'Armed');
         await expect(r.locator('.wait-chip')).toHaveCount(0);
-        const toggle = r.locator('.row-action-bar').getByRole('button', {
+        const toggle = r.locator('.row-action-bar').getByRole('switch', {
           name: 'Auto-merge',
           exact: true,
-          pressed: true,
+          checked: true,
         });
         await expect(toggle).toBeVisible();
         await expect(toggle).toHaveAccessibleDescription(
@@ -313,9 +313,9 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(waitingWords(row(page, 'Plain'))).toHaveCount(0);
         await expect(waitingWords(row(page, 'Armed'))).toHaveCount(0);
         await expect(
-          row(page, 'Armed').getByRole('button', {
+          row(page, 'Armed').getByRole('switch', {
             name: 'Auto-merge',
-            pressed: true,
+            checked: true,
           }),
         ).toHaveAccessibleDescription(/waiting for ci/i);
       });
@@ -396,11 +396,11 @@ test.describe('the stale-CI rule hides only a pending CI wait', () => {
       await expect(r.locator('.ci-pill')).toContainText('Passed');
 
       await expect(r.locator('.wait-chip')).toHaveCount(0);
-      // The action column carries the one pressed Auto-merge toggle; a stale rule would add another.
-      const disarm = r.getByRole('button', {
+      // The action column carries the one Auto-merge switch; a stale rule would add another.
+      const disarm = r.getByRole('switch', {
         name: 'Auto-merge',
         exact: true,
-        pressed: true,
+        checked: true,
       });
       await expect(disarm).toHaveCount(1);
       await expect(disarm).toHaveAccessibleDescription(new RegExp(label));
@@ -419,7 +419,7 @@ test.describe('the stale-CI rule hides only a pending CI wait', () => {
     await expect(r.locator('.ci-pill')).toContainText('Passed');
     await expect(r.locator('.wait-chip')).toHaveCount(0);
     await expect(
-      r.getByRole('button', { name: 'Auto-merge', pressed: true }),
+      r.getByRole('switch', { name: 'Auto-merge', checked: true }),
     ).toHaveAccessibleDescription(/Waiting for CI/);
   });
 });

@@ -110,6 +110,7 @@ test.describe('an unreachable forge goes read-only (#1199)', () => {
 
     const row = page.locator('#pr-rows .row').first();
     await expect(row.getByText(/Pull request/)).toBeVisible();
+    await expect(row.getByRole('switch')).toHaveCount(0);
     for (const name of MUTATING)
       await expect(row.getByRole('button', { name, exact: true })).toHaveCount(
         0,

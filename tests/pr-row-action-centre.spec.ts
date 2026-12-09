@@ -544,10 +544,10 @@ for (const width of [1280, 1503, 1920]) {
         } else {
           await expect(line.locator('.wait-chip')).toHaveCount(0);
           await expect(
-            line.getByRole('button', {
+            line.getByRole('switch', {
               name: 'Auto-merge',
               exact: true,
-              pressed: true,
+              checked: true,
             }),
           ).toHaveAccessibleDescription(new RegExp(v.label));
         }
@@ -672,7 +672,11 @@ test('cancelling auto-merge does not make the armed row taller, and the toggle h
   const chipped = page.locator('#pr-rows > .row').nth(2);
   const box = (r: typeof row, pressed: boolean) =>
     r
-      .getByRole('button', { name: 'Auto-merge', exact: true, pressed })
+      .getByRole('switch', {
+        name: 'Auto-merge',
+        exact: true,
+        checked: pressed,
+      })
       .evaluate((b) => {
         const { left, right, width } = b.getBoundingClientRect();
         return { left, right, width };
@@ -690,7 +694,7 @@ test('cancelling auto-merge does not make the armed row taller, and the toggle h
   const height = async () => (await chipped.boundingBox())?.height ?? 0;
   const armed = await height();
   await chipped
-    .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
+    .getByRole('switch', { name: 'Auto-merge', exact: true, checked: true })
     .click();
   await expect(chipped.locator('.wait-chip-label')).toHaveText('Cancelling');
   expect(await height()).toBeLessThanOrEqual(armed + TOLERANCE);
@@ -710,12 +714,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(row.locator('.wait-chip')).toBeVisible();
       await expect(row.locator('.wait-chip button')).toHaveCount(0);
       const bar = row.locator('.row-action-bar');
-      const cancel = bar.getByRole('button', {
+      const cancel = bar.getByRole('switch', {
         name: 'Auto-merge',
         exact: true,
-        pressed: true,
+        checked: true,
       });
-      await expect(bar.getByRole('button')).toHaveCount(1);
+      await expect(bar.locator('button')).toHaveCount(1);
       await expect(cancel).toBeVisible();
       // The chip says auto-merge is on, so the button's own word is short;
       // its name is the full one (label in name, WCAG 2.5.3).
@@ -761,10 +765,10 @@ for (const width of [390, 1280]) {
     await row.locator('.wait-chip').focus();
     await page.keyboard.press('Tab');
     await expect(
-      row.getByRole('button', {
+      row.getByRole('switch', {
         name: 'Auto-merge',
         exact: true,
-        pressed: true,
+        checked: true,
       }),
     ).toBeFocused();
   });
@@ -911,10 +915,10 @@ for (const state of ['stopped', 'waiting']) {
     await expect(row.locator('.wait-chip')).toBeVisible();
     await expect(row.locator('.status-cell button.row-action')).toHaveCount(1);
     await expect(
-      row.getByRole('button', {
+      row.getByRole('switch', {
         name: 'Auto-merge',
         exact: true,
-        pressed: true,
+        checked: true,
       }),
     ).toBeVisible();
     await row.locator("button[id^='details-trigger-']").click();
@@ -1002,10 +1006,10 @@ for (const state of SAYS) {
       await expect(row.locator('.wait-chip')).toHaveCount(0);
       for (const words of state.says)
         await expect(
-          row.getByRole('button', {
+          row.getByRole('switch', {
             name: 'Auto-merge',
             exact: true,
-            pressed: true,
+            checked: true,
           }),
         ).toHaveAccessibleDescription(new RegExp(words.replace(/\./g, '\\.')));
     } else {
@@ -1071,7 +1075,7 @@ for (const width of [390, 1024, 1191, 1280, 1440]) {
   });
 }
 
-// On a phone card the chip and the auto-merge toggle share one line, so an
+// On a phone card the chip and the auto-merge switch share one line, so an
 // armed card is no taller for it. At 320px they wrap and the toggle is full width.
 for (const width of [320, 360, 390, 760]) {
   test(`a phone card has the toggle beside the armed chip at ${width}px`, async ({

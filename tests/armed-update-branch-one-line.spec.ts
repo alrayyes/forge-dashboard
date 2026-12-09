@@ -7,7 +7,7 @@ import { test } from './server-fixture';
 import { dismissToasts } from './toast-helper';
 
 // An armed row that is behind offers Update branch as an ordinary button
-// beside the pressed Auto-merge toggle (#6360, #6370). It used to be
+// beside the Auto-merge switch (#6360, #6370). It used to be
 // the "Auto-merge on" chip's label (#4942), which on a touch screen only said
 // the toggle's state a second time. The row stays as tall as a plain one
 // (#4784) and the title keeps its floor (#4795).
@@ -101,7 +101,7 @@ const updateOf = (row: Locator) =>
   row.getByRole('button', { name: 'Update branch', exact: true });
 
 const toggleOf = (row: Locator) =>
-  row.getByRole('button', { name: 'Auto-merge', exact: true, pressed: true });
+  row.getByRole('switch', { name: 'Auto-merge', exact: true, checked: true });
 
 for (const width of [1100, 1280, 1503, 1700, 1970]) {
   test.describe(`armed row with Update branch at ${width}px (#6360)`, () => {
