@@ -226,7 +226,11 @@ func (s *issueState) refreshed(startedAt time.Time, fullName string, issues []da
 // good enough per #381's own design, not a bug this function is
 // responsible for closing). A mismatch means the caller needs a real
 // refetch instead of trusting this merge.
-func mergeIssueDelta(prev, delta []dashboard.Issue, totalCount int) ([]dashboard.Issue, bool) {
+//
+// current is the repo's milestones as the same query read them (#6269): their
+// counts include pull requests, so they can move with no issue in the delta. A
+// delta issue's own milestone wins over them.
+func mergeIssueDelta(prev, delta []dashboard.Issue, totalCount int, current []*dashboard.Milestone) ([]dashboard.Issue, bool) {
 	byNumber := make(map[int]dashboard.Issue, len(prev)+len(delta))
 	for _, i := range prev {
 		byNumber[i.Number] = i
@@ -239,7 +243,10 @@ func mergeIssueDelta(prev, delta []dashboard.Issue, totalCount int) ([]dashboard
 	}
 	// A delta issue carries its milestone as it is now, so the unchanged
 	// issues of that milestone take it as well.
-	milestones := make(map[int]*dashboard.Milestone)
+	milestones := make(map[int]*dashboard.Milestone, len(current))
+	for _, m := range current {
+		milestones[m.Number] = m
+	}
 	for _, i := range delta {
 		if i.Milestone != nil {
 			milestones[i.Milestone.Number] = i.Milestone
@@ -298,7 +305,7 @@ func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sin
 
 		prev, hadPrev := c.issueState.previousIssues(fullName)
 		if sincePoll && hadPrev {
-			if merged, ok := mergeIssueDelta(prev, delta, r.IssuesTotal.TotalCount); ok {
+			if merged, ok := mergeIssueDelta(prev, delta, r.IssuesTotal.TotalCount, repoMilestones(r)); ok {
 				result[fullName] = merged
 
 				continue
@@ -325,4 +332,14 @@ func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sin
 	wg.Wait()
 
 	return result
+}
+
+// repoMilestones maps the milestones a poll read for r.
+func repoMilestones(r graphqlRepo) []*dashboard.Milestone {
+	out := make([]*dashboard.Milestone, 0, len(r.Milestones.Nodes))
+	for i := range r.Milestones.Nodes {
+		out = append(out, mapMilestone(&r.Milestones.Nodes[i]))
+	}
+
+	return out
 }
