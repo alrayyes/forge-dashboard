@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.4.1](https://github.com/alrayyes/forge-dashboard/compare/v16.4.0...v16.4.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** drop Out of date beside Conflict not confirmed on a bot row ([#6634](https://github.com/alrayyes/forge-dashboard/issues/6634)) ([9174058](https://github.com/alrayyes/forge-dashboard/commit/9174058da3172e6e9ebd988176dd9a4dad9ea6f2))
+
 ## [16.4.0](https://github.com/alrayyes/forge-dashboard/compare/v16.3.0...v16.4.0) (2026-12-09)
 
 
