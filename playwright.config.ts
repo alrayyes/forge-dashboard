@@ -254,6 +254,7 @@ const singleUserSpecs = [
   '**/phone-row-status-gap.spec.ts',
   '**/auto-merge-focus.spec.ts',
   '**/auto-merge-switch-steady.spec.ts',
+  '**/auto-merge-inert-while-merging.spec.ts',
   '**/refresh-queue-focus.spec.ts',
   '**/pagination-focus.spec.ts',
   '**/label-chip-pill-overlap.spec.ts',
