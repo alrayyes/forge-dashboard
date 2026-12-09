@@ -130,7 +130,13 @@
   let unwatch: (() => void) | null = null;
   // A dialog that is removed while open (a route change, a story torn down)
   // stops listening, so a late answer does not land on a gone element.
-  onDestroy(() => unwatch?.());
+  // A kept read still out would otherwise watch and draw after teardown, so
+  // the open it belongs to is ended too.
+  onDestroy(() => {
+    excerptRun++;
+    unwatch?.();
+    unwatch = null;
+  });
   // The newest list that arrived while updates were paused, drawn on resume.
   let pending: CheckFeedMessage | null = null;
   // A list asked for on purpose (a retry, a cancel's re-read) is drawn even
@@ -547,7 +553,7 @@
     runFacts = nextRuns;
     const line = announceChange(checks, ordered);
     const hadFocus = dialog
-      .querySelector(".pipeline-dialog-body")
+      ?.querySelector(".pipeline-dialog-body")
       ?.contains(document.activeElement);
     checks = ordered;
     const said = reconcileRuns(ordered);
