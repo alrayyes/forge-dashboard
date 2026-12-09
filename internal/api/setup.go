@@ -41,6 +41,8 @@ type SetupInstallation struct {
 	AccountLogin string `json:"accountLogin"`
 	Saved        bool   `json:"saved"`
 	Suspended    bool   `json:"suspended"`
+	// ShowOnBoard is set only for a saved installation: whether reads use it.
+	ShowOnBoard *bool `json:"showOnBoard,omitempty"`
 }
 
 // SetupForgejo matches components.schemas.SetupForgejo.
@@ -242,14 +244,18 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 // listedSetupInstallations is what GitHub listed, each marked when it is stored
 // here too.
 func listedSetupInstallations(listed []oauth.UserInstallation, stored []settings.Installation) []SetupInstallation {
-	saved := map[int64]bool{}
+	saved := map[int64]settings.Installation{}
 	for _, in := range stored {
-		saved[in.ID] = true
+		saved[in.ID] = in
 	}
 
 	out := make([]SetupInstallation, 0, len(listed))
 	for _, in := range listed {
-		out = append(out, SetupInstallation{ID: in.ID, AccountLogin: in.AccountLogin, Saved: saved[in.ID], Suspended: in.Suspended})
+		row, isSaved := saved[in.ID]
+		out = append(out, SetupInstallation{
+			ID: in.ID, AccountLogin: in.AccountLogin, Saved: isSaved, Suspended: in.Suspended,
+			ShowOnBoard: showOnBoard(row, isSaved),
+		})
 	}
 
 	return out
@@ -261,11 +267,23 @@ func savedSetupInstallations(stored []settings.Installation) []SetupInstallation
 	for _, in := range stored {
 		out = append(out, SetupInstallation{
 			ID: in.ID, AccountLogin: in.AccountLogin, Saved: true,
-			Suspended: in.Status == settings.InstallationSuspended,
+			Suspended:   in.Status == settings.InstallationSuspended,
+			ShowOnBoard: showOnBoard(in, true),
 		})
 	}
 
 	return out
+}
+
+// showOnBoard is nil for an installation this server hasn't saved.
+func showOnBoard(in settings.Installation, saved bool) *bool {
+	if !saved {
+		return nil
+	}
+
+	shown := !in.Hidden
+
+	return &shown
 }
 
 func healthOf(snap dashboard.Snapshot, forge dashboard.Forge) (dashboard.ForgeHealth, bool) {

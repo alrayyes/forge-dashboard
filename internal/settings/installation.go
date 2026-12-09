@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dbmigrate"
@@ -29,6 +30,9 @@ type Installation struct {
 	Enabled bool
 	// Status is InstallationConnected.
 	Status string
+	// Hidden is the owner's choice not to show this installation on the board
+	// (#4588). It outlasts a suspension: lifting one doesn't undo it.
+	Hidden bool
 }
 
 // installationsSchema holds one row per installation. position keeps the order
@@ -40,7 +44,8 @@ const installationsSchema = `
 		account_login TEXT NOT NULL DEFAULT '',
 		enabled BOOLEAN NOT NULL DEFAULT 1,
 		status TEXT NOT NULL DEFAULT 'connected',
-		position INTEGER NOT NULL
+		position INTEGER NOT NULL,
+		hidden BOOLEAN NOT NULL DEFAULT 0
 	);
 `
 
@@ -90,7 +95,7 @@ type queryer interface {
 
 func listInstallations(ctx context.Context, q queryer) ([]Installation, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT installation_id, account_login, enabled, status
+		SELECT installation_id, account_login, enabled, status, hidden
 		FROM github_app_installations ORDER BY position, installation_id`)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list installations: %w", err)
@@ -100,7 +105,7 @@ func listInstallations(ctx context.Context, q queryer) ([]Installation, error) {
 	var out []Installation
 	for rows.Next() {
 		var in Installation
-		if err := rows.Scan(&in.ID, &in.AccountLogin, &in.Enabled, &in.Status); err != nil {
+		if err := rows.Scan(&in.ID, &in.AccountLogin, &in.Enabled, &in.Status, &in.Hidden); err != nil {
 			return nil, fmt.Errorf("settings: read installation: %w", err)
 		}
 		out = append(out, in)
@@ -318,4 +323,32 @@ func promoteInstallation(ctx context.Context, q queryer, id int64) error {
 	}
 
 	return nil
+}
+
+// addInstallationHidden gives an installations table made before the owner
+// could hide one the column, with every installation shown.
+func (s *Store) addInstallationHidden(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `ALTER TABLE github_app_installations ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT 0`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
+		return fmt.Errorf("settings: add the installation hidden flag: %w", err)
+	}
+
+	return nil
+}
+
+// SetInstallationHidden hides an installation from the board, or shows it
+// again, and says whether the ID is saved.
+func (s *Store) SetInstallationHidden(ctx context.Context, id int64, hidden bool) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE github_app_installations SET hidden = ? WHERE installation_id = ?`, hidden, id)
+	if err != nil {
+		return false, fmt.Errorf("settings: hide installation: %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("settings: hide installation: %w", err)
+	}
+
+	return n > 0, nil
 }
