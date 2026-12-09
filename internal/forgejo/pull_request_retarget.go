@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	gitea "code.gitea.io/sdk/gitea"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
@@ -51,6 +52,7 @@ func (c *Client) RetargetPullRequest(ctx context.Context, owner, name string, nu
 		return c.forgejoError(ctx, http.MethodPatch, path, resp, err)
 	}
 	c.recordRequest(ctx, http.MethodPatch, path, resp.StatusCode, requestlog.OutcomeSuccess)
+	c.retargeted.Store(stackKey(owner, name, number), time.Now())
 
 	return nil
 }
