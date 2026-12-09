@@ -59,6 +59,9 @@ func handlePullRequestAutoMerge(deps Deps) http.HandlerFunc {
 		if refuseUnknownForge(w, t.req.Forge) {
 			return
 		}
+		if refuseIfMerging(w, deps, t) {
+			return
+		}
 		adapter, known := autoMergeAdapterFor(t.req.Forge)
 		if !known {
 			refuseUnknownAutoMergeManager(w)
@@ -172,6 +175,9 @@ func handlePullRequestAutoMergeCancel(deps Deps) http.HandlerFunc {
 			return
 		}
 		if refuseUnknownForge(w, t.req.Forge) {
+			return
+		}
+		if refuseIfMerging(w, deps, t) {
 			return
 		}
 		adapter, known := autoMergeAdapterFor(t.req.Forge)

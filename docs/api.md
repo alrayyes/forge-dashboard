@@ -52,6 +52,10 @@ response as a whole carries `webhookOriginProblem` while the public address
 stops hooks from being created, so a client can say it once. See
 [Webhooks](webhooks.md#why-a-repo-has-no-webhook).
 
+`POST /api/v1/pull-requests/auto-merge` and its `/cancel` answer 409
+`not_mergeable` while a merge of the same pull request is under way, and never
+call the forge. Once the merge has finished or failed they behave as before.
+
 `GET/POST /api/v1/queued-actions` and `DELETE /api/v1/queued-actions/{id}` list,
 queue and cancel the actions that wait for a rate limit reset (see
 [Pull request actions](pull-request-actions.md)).
