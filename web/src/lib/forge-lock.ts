@@ -136,6 +136,18 @@ function lockOf(
     : null;
 }
 
+// The REST budget of the first host of a forge kind that reported one, which is
+// the budget a bulk action's writes spend.
+export function restBudgetOf(
+  forges: readonly { forge: string; rateLimits?: readonly RateLimitBudget[] }[],
+  forge: string,
+): RateLimitBudget | undefined {
+  return forges
+    .filter((f) => f.forge === forge)
+    .map((f) => budgetNamed(f, 'rest'))
+    .find((b) => b !== undefined);
+}
+
 // `budget` is the one the write spends; `now` is for a caller that already
 // holds the clock.
 export type LockOptions = {

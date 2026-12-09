@@ -26,9 +26,37 @@ export function createBulkRun(): BulkRunHolder {
   };
 }
 
-// One after another, so a forge sees a steady trickle and not a burst. Rows
-// asked for since the run began are skipped and left out of the total. The run
-// is cleared before this returns. Null when a run is already going.
+// How many requests a bulk run keeps in flight at once on one forge. Every
+// forge's rows run on a pool of this width of their own, so two forges never
+// share one. Fixed and small on purpose: a forge refuses a burst of concurrent
+// writes under its own limits. The page doesn't branch on a forge's name, so a
+// forge with a different width would have the server send it.
+const BULK_WIDTH = 2;
+
+export function forgeWidth(_forge: string): number {
+  return BULK_WIDTH;
+}
+
+// What a forge allows right now, read before each request starts: `go` up to
+// its width, `one` at a time (the budget is running low), `stop` to start none.
+export type Pace = 'go' | 'one' | 'stop';
+
+export type BulkResult<Item, Answer> = {
+  // The rows sent, so a row held back for the forge's limit is not in it.
+  total: number;
+  // In the rows' order, not the order they finished in.
+  answers: { item: Item; answer: Answer }[];
+  // A send that threw. The rest carried on.
+  failures: { item: Item; error: unknown }[];
+  // Rows never sent because their forge said stop.
+  held: Item[];
+};
+
+// A few at a time per forge, each forge on its own width, so a page of rows is
+// done in seconds and a forge still sees a bounded trickle. Rows asked for since
+// the run began are skipped and left out of the total. Rows whose forge says stop
+// are returned in `held`, unsent, for the caller to queue. The run is cleared
+// before this returns. Null when a run is already going.
 export async function runBulk<Item, Answer>(
   holder: BulkRunHolder,
   items: Item[],
@@ -37,23 +65,93 @@ export async function runBulk<Item, Answer>(
     send: (item: Item) => Promise<Answer>;
     // Called as the run starts and after each row, with the run in place.
     changed: () => void;
+    // The forge a row goes to. Without it every row shares one lane.
+    forge?: (item: Item) => string;
+    width?: (forge: string) => number;
+    pace?: (forge: string) => Pace;
   },
-): Promise<{
-  total: number;
-  answers: { item: Item; answer: Answer }[];
-} | null> {
+): Promise<BulkResult<Item, Answer> | null> {
   if (holder.active()) return null;
   const run: BulkRun = { done: 0, total: items.length, sent: new Set() };
   holder.set(run);
-  const answers: { item: Item; answer: Answer }[] = [];
+  const forgeOf = options.forge ?? (() => '');
+  const widthOf = options.width ?? forgeWidth;
+  const paceOf = options.pace ?? (() => 'go' as Pace);
+  const answered = new Map<number, Answer>();
+  const failures: { item: Item; error: unknown; at: number }[] = [];
+  const held: { item: Item; at: number }[] = [];
   let skipped = 0;
-  options.changed();
-  for (const item of items) {
-    if (run.sent.has(options.key(item))) skipped++;
-    else answers.push({ item, answer: await options.send(item) });
+  const step = () => {
     run.done++;
     options.changed();
-  }
+  };
+  options.changed();
+
+  const lanes = new Map<string, number[]>();
+  items.forEach((item, at) => {
+    const forge = forgeOf(item);
+    lanes.set(forge, [...(lanes.get(forge) ?? []), at]);
+  });
+
+  await Promise.all(
+    [...lanes].map(
+      ([forge, rows]) =>
+        new Promise<void>((finish) => {
+          let next = 0;
+          let inFlight = 0;
+          const pump = () => {
+            while (next < rows.length) {
+              const at = rows[next];
+              const item = items[at];
+              if (run.sent.has(options.key(item))) {
+                next++;
+                skipped++;
+                step();
+                continue;
+              }
+              const pace = paceOf(forge);
+              if (pace === 'stop') {
+                for (; next < rows.length; next++) {
+                  held.push({ item: items[rows[next]], at: rows[next] });
+                  step();
+                }
+                break;
+              }
+              if (
+                inFlight >= (pace === 'one' ? 1 : Math.max(1, widthOf(forge)))
+              )
+                break;
+              next++;
+              inFlight++;
+              // A throw is caught here so it can't end the run for the rest.
+              Promise.resolve()
+                .then(() => options.send(item))
+                .then(
+                  (answer) => void answered.set(at, answer),
+                  (error) => void failures.push({ item, error, at }),
+                )
+                .finally(() => {
+                  inFlight--;
+                  step();
+                  pump();
+                });
+            }
+            if (inFlight === 0 && next >= rows.length) finish();
+          };
+          pump();
+        }),
+    ),
+  );
+
   holder.set(null);
-  return { total: run.total - skipped, answers };
+  const byRow = <T extends { at: number }>(list: T[]) =>
+    list.sort((a, b) => a.at - b.at);
+  return {
+    total: run.total - skipped - held.length,
+    answers: [...answered]
+      .sort(([a], [b]) => a - b)
+      .map(([at, answer]) => ({ item: items[at], answer })),
+    failures: byRow(failures).map(({ item, error }) => ({ item, error })),
+    held: byRow(held).map(({ item }) => item),
+  };
 }

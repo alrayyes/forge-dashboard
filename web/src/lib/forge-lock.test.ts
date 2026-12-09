@@ -9,6 +9,7 @@ const {
   forgeLockReason,
   isReadRow,
   rerunBlockedLock,
+  restBudgetOf,
   spentLimit,
 } = await import('./forge-lock');
 
@@ -463,5 +464,25 @@ describe('isReadRow', () => {
       } as never),
     ).toBe(false);
     expect(isReadRow({})).toBe(false);
+  });
+});
+
+describe('restBudgetOf', () => {
+  const rest = {
+    name: 'rest' as const,
+    limit: 5000,
+    remaining: 10,
+    resetsAt: 'x',
+  };
+  test('is the REST budget of the forge kind asked for', () => {
+    const forges = [
+      { forge: 'forgejo', rateLimits: [] },
+      { forge: 'github', rateLimits: [rest] },
+    ] as never;
+    expect(restBudgetOf(forges, 'github')).toEqual(rest);
+  });
+  test('is undefined when the forge reported none', () => {
+    expect(restBudgetOf([{ forge: 'github' }], 'github')).toBeUndefined();
+    expect(restBudgetOf([], 'github')).toBeUndefined();
   });
 });
