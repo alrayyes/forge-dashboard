@@ -37,6 +37,10 @@ type requiredChecks struct {
 	complete map[string]struct{}
 	// contexts is each "owner/name@base" branch's required contexts.
 	contexts map[string]requiredContexts
+	// rulesEpoch counts the rule deliveries that dropped the contexts. A read
+	// notes it before it asks the forge and stores its answer only if it is
+	// unchanged, so a delivery that lands mid-read isn't undone by the old answer.
+	rulesEpoch uint64
 	// held is each head commit's answer to "has a run awaiting approval", kept
 	// for heldRunsTTL so a pull request that stays blocked isn't asked every poll.
 	held map[string]heldAnswer
@@ -450,6 +454,7 @@ func (c *Client) requiredContextSet(ctx context.Context, owner, name, base strin
 	if cached, answered, ok := c.requiredChecks.cachedContexts(key); ok {
 		return cached, answered
 	}
+	epoch := c.requiredChecks.epoch()
 	names = map[string]bool{}
 	protKnown := c.protectionContexts(ctx, owner, name, base, names)
 	rulesKnown := c.rulesetContexts(ctx, owner, name, base, names)
@@ -460,7 +465,7 @@ func (c *Client) requiredContextSet(ctx context.Context, owner, name, base strin
 	// required contexts the settle step falls back to merge state and review
 	// decision (onlyChecksCanBlock). A repo that is readable and simply requires
 	// no checks is not worth a warning.
-	if c.requiredChecks.storeContexts(key, names, answered) {
+	if c.requiredChecks.storeContexts(key, names, answered, epoch) {
 		slog.Warn("github required checks unreadable",
 			"forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "base", base,
 			"protectionRead", protKnown, "rulesetsRead", rulesKnown, "contexts", len(names))
@@ -504,12 +509,24 @@ func (r *requiredChecks) cachedContexts(key string) (names map[string]bool, answ
 	return entry.names, entry.answered, true
 }
 
-// storeContexts remembers a branch's required contexts and reports whether this
-// answer is unreadable and the previous one, if any, was not: the first
-// unreadable answer since the branch was last read in full.
-func (r *requiredChecks) storeContexts(key string, names map[string]bool, answered bool) (newlyUnreadable bool) {
+func (r *requiredChecks) epoch() uint64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	return r.rulesEpoch
+}
+
+// storeContexts remembers a branch's required contexts and reports whether this
+// answer is unreadable and the previous one, if any, was not: the first
+// unreadable answer since the branch was last read in full. An answer read
+// before the latest rule delivery (epoch is older) is not stored, and says
+// nothing new, so the next read asks again (#6585).
+func (r *requiredChecks) storeContexts(key string, names map[string]bool, answered bool, epoch uint64) (newlyUnreadable bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if epoch != r.rulesEpoch {
+		return false
+	}
 	if r.contexts == nil {
 		r.contexts = map[string]requiredContexts{}
 	}

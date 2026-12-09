@@ -17,7 +17,7 @@ func remembering(t *testing.T) *Client {
 		key := c.advisoryKey("o", repo)
 		c.advisories.putAnswer(key, dashboard.Advisories{State: dashboard.AdvisoriesKnown})
 		c.advisories.lists.Put(key, dashboard.AdvisoryList{State: dashboard.AdvisoriesKnown}, advisorycache.TTL)
-		c.requiredChecks.storeContexts("o/"+repo+"@main", map[string]bool{"ci": true}, true)
+		c.requiredChecks.storeContexts("o/"+repo+"@main", map[string]bool{"ci": true}, true, c.requiredChecks.epoch())
 		c.upToDate.Store("o/"+repo+"@main", new(true))
 	}
 	c.requiredChecks.markComplete("abc")
