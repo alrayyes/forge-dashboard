@@ -49,7 +49,6 @@
     dependabot,
     dependabotFix,
     update,
-    updateFix,
     ci,
     merge,
     review,
@@ -94,7 +93,7 @@
           onopen={onOpenLinked}
         />{/if}{/each}{#if release}<ReleaseDetails
           {item}
-          update={update ?? updateFix}
+          {update}
         />{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
@@ -120,7 +119,6 @@
       {dependabot}
       {dependabotFix}
       {update}
-      {updateFix}
       {ci}
       {merge}
       {review}

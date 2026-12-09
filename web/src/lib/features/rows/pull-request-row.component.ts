@@ -134,7 +134,6 @@ function draw(
     dependabotFix: null,
     autoMerge: null,
     update: null,
-    updateFix: null,
     ci: {
       model: failed(),
       id: 'pipeline-trigger-x',
@@ -199,7 +198,6 @@ test('the behind note follows the Update branch the row draws (#6194)', () => {
     [{}, false],
     [{ update: locked }, false],
     [{ update: open }, true],
-    [{ updateFix: open }, true],
   ];
   for (const [over, said] of cases) {
     const { row } = draw(over);
