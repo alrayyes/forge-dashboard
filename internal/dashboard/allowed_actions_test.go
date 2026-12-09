@@ -2,6 +2,7 @@ package dashboard_test
 
 import (
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,17 +107,17 @@ func TestAllowedActions(t *testing.T) {
 			p.AutoMergeEnabled = new(true)
 		}), []string{"cancel_auto_merge", "close", "merge:conflict"}},
 		{"GitHub armed offers cancelling too (#1293)", ghPR(func(p *dashboard.PullRequest) { p.CI = dashboard.CIPending; p.AutoMergeEnabled = new(true) }), []string{"cancel_auto_merge", "cancel_run", "close", "merge:checks_pending"}},
-		{"Dependabot behind on GitHub gets its own rebase, not update branch", ghPR(func(p *dashboard.PullRequest) { p.Author = "dependabot[bot]"; p.Behind = true }), []string{"auto_merge", "close", "dependabot_rebase", "dependabot_recreate", "merge"}},
+		{"Dependabot behind on GitHub gets its own rebase and update branch", ghPR(func(p *dashboard.PullRequest) { p.Author = "dependabot[bot]"; p.Behind = true }), []string{"auto_merge", "close", "dependabot_rebase", "dependabot_recreate", "merge", "update_branch"}},
 		{"Dependabot on Forgejo gets no bot commands", ghPR(func(p *dashboard.PullRequest) {
 			p.Forge = dashboard.ForgeForgejo
 			p.Author = "dependabot"
 			p.Behind = true
-		}), []string{"auto_merge", "close", "merge"}},
+		}), []string{"auto_merge", "close", "merge", "update_branch"}},
 		{"Renovate behind gets its rebase on either forge", ghPR(func(p *dashboard.PullRequest) {
 			p.Forge = dashboard.ForgeForgejo
 			p.Author = "renovate"
 			p.Behind = true
-		}), []string{"auto_merge", "close", "merge", "renovate_rebase"}},
+		}), []string{"auto_merge", "close", "merge", "renovate_rebase", "update_branch"}},
 		{"release-please behind keeps update branch", ghPR(func(p *dashboard.PullRequest) {
 			p.Behind = true
 			p.Labels = []dashboard.Label{{Name: "autorelease: pending"}}
@@ -196,13 +197,13 @@ func TestAllowedActions_BlockedMergeReasonPerState(t *testing.T) {
 			no := false
 			p.ConflictConfirmed = &no
 		}, dashboard.ActionConflict, "Conflict not confirmed", "The forge hasn't confirmed it. Update the branch to find out"},
-		{"conflict the forge has not confirmed, behind but Renovate rebases it", func(p *dashboard.PullRequest) {
+		{"conflict the forge has not confirmed, behind Renovate pull request", func(p *dashboard.PullRequest) {
 			p.MergeStatus = dashboard.MergeConflicting
 			p.Behind = true
 			p.Author = "renovate[bot]"
 			no := false
 			p.ConflictConfirmed = &no
-		}, dashboard.ActionConflict, "Conflict not confirmed", "The forge hasn't confirmed it. Wait for it to finish checking, or open the pull request on the forge"},
+		}, dashboard.ActionConflict, "Conflict not confirmed", "The forge hasn't confirmed it. Update the branch to find out"},
 		{"conflict a refusal named", func(p *dashboard.PullRequest) {
 			p.MergeStatus = dashboard.MergeConflicting
 			yes := true
@@ -312,8 +313,8 @@ func TestAllowedActions_RenovateAuthorsComeFromSettings(t *testing.T) {
 
 	assert.Equal(t, []string{"auto_merge", "close", "merge", "update_branch"}, summaryWith(behind, nil),
 		"an unknown account is a person's pull request")
-	assert.Equal(t, []string{"auto_merge", "close", "merge", "renovate_rebase"}, summaryWith(behind, []string{"mend-bot"}))
-	assert.Equal(t, []string{"auto_merge", "close", "merge", "renovate_rebase"}, summaryWith(behind, []string{"Mend-Bot"}),
+	assert.Equal(t, []string{"auto_merge", "close", "merge", "renovate_rebase", "update_branch"}, summaryWith(behind, []string{"mend-bot"}))
+	assert.Equal(t, []string{"auto_merge", "close", "merge", "renovate_rebase", "update_branch"}, summaryWith(behind, []string{"Mend-Bot"}),
 		"forge logins aren't case sensitive")
 	assert.Equal(t, []string{"auto_merge", "close", "merge", "update_branch"}, summaryWith(behind, []string{"someone-else"}))
 }
@@ -511,7 +512,7 @@ func TestAllowedActions_EditedDependabotBranchUpdatesInsteadOfRebasing(t *testin
 	assert.Equal(t, []dashboard.ActionName{dashboard.ActionDependabotRecreate}, dependabotCommands(edited))
 	assert.Contains(t, actionNames(edited), dashboard.ActionUpdateBranch)
 
-	t.Run("a branch only Dependabot touched keeps the rebase and no Update branch", func(t *testing.T) {
+	t.Run("a branch only Dependabot touched keeps the rebase and offers Update branch beside it", func(t *testing.T) {
 		t.Parallel()
 
 		plain := ghPR(func(p *dashboard.PullRequest) {
@@ -520,7 +521,7 @@ func TestAllowedActions_EditedDependabotBranchUpdatesInsteadOfRebasing(t *testin
 		})
 
 		assert.Equal(t, []dashboard.ActionName{dashboard.ActionDependabotRebase, dashboard.ActionDependabotRecreate}, dependabotCommands(plain))
-		assert.NotContains(t, actionNames(plain), dashboard.ActionUpdateBranch)
+		assert.Contains(t, actionNames(plain), dashboard.ActionUpdateBranch)
 	})
 
 	t.Run("an edited branch that is not behind offers no Update branch", func(t *testing.T) {
@@ -577,5 +578,128 @@ func TestAllowedActionsOn_ForgeThatCantBeAsked(t *testing.T) {
 
 		pr := ghPR(nil)
 		assert.Equal(t, dashboard.AllowedActions(pr, nil), dashboard.AllowedActionsOn(pr, nil, time.Now(), dashboard.ForgeHealth{Reachable: true}))
+	})
+}
+
+// A behind Dependabot or Renovate pull request offers the forge's Update
+// branch beside the bot's rebase, which stays the primary action (#5430).
+func TestAllowedActions_BehindBotPullRequestOffersUpdateBranchBesideItsRebase(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		forge  dashboard.Forge
+		author string
+		rebase dashboard.ActionName
+	}{
+		{"Dependabot on GitHub", dashboard.ForgeGitHub, "dependabot[bot]", dashboard.ActionDependabotRebase},
+		{"Renovate on GitHub", dashboard.ForgeGitHub, "renovate[bot]", dashboard.ActionRenovateRebase},
+		{"Renovate on Forgejo", dashboard.ForgeForgejo, "renovate", dashboard.ActionRenovateRebase},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			behind := ghPR(func(p *dashboard.PullRequest) {
+				p.Forge = tc.forge
+				p.Author = tc.author
+				p.Behind = true
+				p.MergeStatus = dashboard.MergeBlocked
+			})
+
+			var primary dashboard.ActionName
+			names := []dashboard.ActionName{}
+			for _, a := range dashboard.AllowedActions(behind, nil) {
+				names = append(names, a.Action)
+				if a.Primary {
+					primary = a.Action
+				}
+			}
+			assert.Contains(t, names, dashboard.ActionUpdateBranch)
+			assert.Contains(t, names, tc.rebase)
+			assert.Equal(t, tc.rebase, primary, "the bot's rebase stays primary")
+		})
+	}
+
+	t.Run("an up to date, conflicting or draft bot pull request is treated as any other", func(t *testing.T) {
+		t.Parallel()
+
+		upToDate := ghPR(func(p *dashboard.PullRequest) { p.Author = "dependabot[bot]" })
+		assert.NotContains(t, actionNames(upToDate), dashboard.ActionUpdateBranch)
+
+		conflict := ghPR(func(p *dashboard.PullRequest) {
+			p.Author = "dependabot[bot]"
+			p.Behind = true
+			p.MergeStatus = dashboard.MergeConflicting
+		})
+		assert.Contains(t, summaryWith(conflict, nil), "update_branch:conflict")
+
+		draft := ghPR(func(p *dashboard.PullRequest) {
+			p.Author = "dependabot[bot]"
+			p.Behind = true
+			p.Draft = true
+			p.MergeStatus = dashboard.MergeBlocked
+		})
+		plain := ghPR(func(p *dashboard.PullRequest) {
+			p.Behind = true
+			p.Draft = true
+			p.MergeStatus = dashboard.MergeBlocked
+		})
+		assert.Equal(t, updateAndMergeEntries(plain), updateAndMergeEntries(draft))
+	})
+}
+
+// updateAndMergeEntries is the Merge and Update branch part of a pull
+// request's summary, leaving out the bot actions that only a bot's pull
+// request lists.
+func updateAndMergeEntries(pr dashboard.PullRequest) []string {
+	var out []string
+	for _, s := range summaryWith(pr, nil) {
+		if strings.HasPrefix(s, "update_branch") || strings.HasPrefix(s, "merge") {
+			out = append(out, s)
+		}
+	}
+
+	return out
+}
+
+// A release-please pull request and an edited Dependabot branch have no
+// bot rebase to prefer, so Update branch stays their primary action (#5430).
+func TestAllowedActions_BotRebaseOwnershipExclusions(t *testing.T) {
+	t.Parallel()
+
+	primaryOf := func(pr dashboard.PullRequest) dashboard.ActionName {
+		for _, a := range dashboard.AllowedActions(pr, nil) {
+			if a.Primary {
+				return a.Action
+			}
+		}
+
+		return ""
+	}
+	behind := func(p *dashboard.PullRequest) {
+		p.Behind = true
+		p.MergeStatus = dashboard.MergeBlocked
+	}
+
+	t.Run("a release-please pull request by a bot", func(t *testing.T) {
+		t.Parallel()
+
+		pr := ghPR(func(p *dashboard.PullRequest) {
+			behind(p)
+			p.Author = "dependabot[bot]"
+			p.Labels = []dashboard.Label{{Name: "autorelease: pending"}}
+		})
+		assert.Equal(t, dashboard.ActionUpdateBranch, primaryOf(pr))
+	})
+	t.Run("a Dependabot branch edited by others", func(t *testing.T) {
+		t.Parallel()
+
+		pr := ghPR(func(p *dashboard.PullRequest) {
+			behind(p)
+			p.Author = "dependabot[bot]"
+			p.EditedByOthers = true
+		})
+		assert.Equal(t, dashboard.ActionUpdateBranch, primaryOf(pr))
 	})
 }

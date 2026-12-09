@@ -222,14 +222,14 @@ func TestUpdateBranch_WhileCIRuns_IsNotRefusedForPendingChecks(t *testing.T) {
 	assert.NotEqual(t, "checks_pending", got["code"], "#2837")
 }
 
-func TestQueuedActions_UpdateBranchOnABotPullRequest_IsRefused(t *testing.T) {
+func TestQueuedActions_UpdateBranchOnABotPullRequest_Queues(t *testing.T) {
 	t.Parallel()
 	srv, _, cookie := queueBoard(t, true, time.Now().Add(time.Hour))
 
 	resp := doJSON(t, http.MethodPost, srv.URL+"/api/v1/queued-actions", queueBody("update_branch", 6), cookie)
 	_ = resp.Body.Close()
 
-	assert.Equal(t, http.StatusConflict, resp.StatusCode, "a Dependabot pull request updates through its own rebase")
+	assert.Equal(t, http.StatusCreated, resp.StatusCode, "a behind Dependabot pull request queues Update branch like any other (#5430)")
 }
 
 func TestQueuedActions_BotRebaseOnTheWrongAuthor_IsRefused(t *testing.T) {

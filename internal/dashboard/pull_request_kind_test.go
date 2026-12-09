@@ -71,7 +71,7 @@ func TestKindOf_ConfiguredRenovateAuthorIsADependency(t *testing.T) {
 }
 
 // The allowed actions share the one rule, so a renovate/ branch gets Renovate's
-// Rebase and no Update branch.
+// Rebase, with Update branch beside it.
 func TestAllowedActions_RenovateBranchIsTreatedAsRenovate(t *testing.T) {
 	t.Parallel()
 
@@ -83,5 +83,5 @@ func TestAllowedActions_RenovateBranchIsTreatedAsRenovate(t *testing.T) {
 	}
 
 	assert.Contains(t, names, dashboard.ActionRenovateRebase)
-	assert.NotContains(t, names, dashboard.ActionUpdateBranch)
+	assert.Contains(t, names, dashboard.ActionUpdateBranch)
 }

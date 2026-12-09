@@ -13,6 +13,7 @@ const behindRow = {
   conflictShown: false,
   settled: false,
   rowDrawsUpdateBranch: false,
+  botRow: false,
   rebaseRequested: false,
   queued: false,
   blockSaysBehind: false,
@@ -78,6 +79,28 @@ describe('showsBehindPill', () => {
     expect(showsBehindPill({ ...behindRow, rowDrawsUpdateBranch: true })).toBe(
       false,
     );
+  });
+
+  test('a bot row keeps the pill beside its Update branch button (#5430)', () => {
+    expect(
+      showsBehindPill({
+        ...behindRow,
+        botRow: true,
+        rowDrawsUpdateBranch: true,
+      }),
+    ).toBe(true);
+  });
+
+  test('a bot row still drops it for a conflict or a requested rebase', () => {
+    const bot = { ...behindRow, botRow: true, rowDrawsUpdateBranch: true };
+    expect(showsBehindPill({ ...bot, conflictShown: true })).toBe(false);
+    expect(showsBehindPill({ ...bot, rebaseRequested: true })).toBe(false);
+  });
+
+  test('a bot row still drops it when queued and when settled', () => {
+    const bot = { ...behindRow, botRow: true, rowDrawsUpdateBranch: true };
+    expect(showsBehindPill({ ...bot, queued: true })).toBe(false);
+    expect(showsBehindPill({ ...bot, settled: true })).toBe(false);
   });
 });
 
