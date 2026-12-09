@@ -464,6 +464,7 @@ func (a *Aggregator) CompareChecks(forge Forge, repo string, number int, read []
 	for _, pr := range a.Get().PullRequests {
 		if pr.Forge == forge && pr.Repo == repo && pr.Number == number {
 			a.checkFacts.compare(forge, repo, pr.HeadSHA, read, began, a.now())
+			a.CompareRuns(forge, repo, pr.HeadSHA, read, began)
 
 			return
 		}
