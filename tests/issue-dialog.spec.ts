@@ -90,8 +90,21 @@ async function mockDetails(
   status = 200,
   payload: unknown = details,
 ) {
-  const urls: string[] = [];
+  // A dialog first asks for the copy the server kept (`cached=true`). Nothing
+  // is kept here, the realistic first open, so that read answers 404 and is
+  // listed in `kept`; `urls` holds the live reads only.
+  const urls: string[] & { kept: string[] } = Object.assign([] as string[], {
+    kept: [] as string[],
+  });
   await page.route('**/api/v1/issues/details*', (route: Route) => {
+    if (route.request().url().includes('cached=true')) {
+      urls.kept.push(route.request().url());
+      return route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'nothing kept' }),
+      });
+    }
     urls.push(route.request().url());
     return route.fulfill({
       status,
@@ -127,7 +140,9 @@ test.describe('an issue row opens its dialog', () => {
     await expect(dialog(page).locator('strong')).toHaveText('jumps');
     await expect(dialog(page).getByText('Seen it too.')).toBeVisible();
     await expect(dialog(page).getByText('Comments (1)')).toBeVisible();
+    // One live read and one read of the kept copy.
     expect(urls).toHaveLength(1);
+    expect(urls.kept).toHaveLength(1);
     const url = new URL(urls[0]);
     expect(url.searchParams.get('forge')).toBe('github');
     expect(url.searchParams.get('fullName')).toBe('alrayyes/forge-dashboard');

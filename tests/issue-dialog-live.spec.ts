@@ -125,6 +125,13 @@ const reactions = {
   thumbsUp: { count: 0, logins: [] },
   thumbsDown: { count: 0, logins: [] },
 };
+// A dialog first asks the server for the copy it kept (`cached=true`). These
+// specs are about the live read, so nothing is kept: the realistic first open.
+const keptRead = (route: Route) =>
+  route.request().url().includes('cached=true');
+const nothingKept = (route: Route) =>
+  route.fulfill({ status: 404, json: { error: 'nothing kept' } });
+
 const detailsOf = (text: string) =>
   pullRequestDetailsBody({
     description: {
@@ -185,6 +192,7 @@ async function start(
     return route.fulfill({ json: board });
   });
   await page.route('**/api/v1/issues/details*', (route: Route) => {
+    if (keptRead(route)) return nothingKept(route);
     const n = Number(new URL(route.request().url()).searchParams.get('number'));
     return route.fulfill({
       json: {
@@ -194,6 +202,7 @@ async function start(
     });
   });
   await page.route('**/api/v1/pull-requests/details*', (route: Route) => {
+    if (keptRead(route)) return nothingKept(route);
     const n = Number(new URL(route.request().url()).searchParams.get('number'));
     return route.fulfill({ json: detailsOf(world.pullText[n] ?? '') });
   });
@@ -703,7 +712,11 @@ test('clicking a related pull request, then its related issue, while the open it
   // written. Count the reads to check that.
   let pullReads = 0;
   page.on('request', (r) => {
-    if (r.url().includes('/api/v1/pull-requests/details')) pullReads++;
+    if (
+      r.url().includes('/api/v1/pull-requests/details') &&
+      !r.url().includes('cached=true')
+    )
+      pullReads++;
   });
   const closes = band(pr, 'Closes').locator('.linked-pr');
   await closes.focus();
@@ -761,6 +774,7 @@ test('a read-only pull request that leaves the board is read again, and a failed
   let reads = 0;
   const forge = { down: false };
   await page.route('**/api/v1/pull-requests/details*', (route: Route) => {
+    if (keptRead(route)) return nothingKept(route);
     reads++;
     if (forge.down)
       return route.fulfill({ status: 502, json: { error: 'down' } });
@@ -859,6 +873,7 @@ async function startAtNumberInText(
   await page.route(
     '**/api/v1/issues/details*number=10*',
     async (route: Route) => {
+      if (keptRead(route)) return nothingKept(route);
       const answer = {
         ...detailsOf(world.issueText[10]),
         kind: 'pullRequest',

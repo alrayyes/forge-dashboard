@@ -101,6 +101,14 @@ async function start(
       }),
     );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) => {
+    // The dialog first asks for the copy the server kept; nothing is kept
+    // here, and only live reads count.
+    if (route.request().url().includes('cached=true'))
+      return route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'nothing kept' }),
+      });
     state.detailsCalls++;
     return route.fulfill({
       status: 200,

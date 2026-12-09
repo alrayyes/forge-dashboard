@@ -549,6 +549,14 @@ test.describe('the pull request dialog', () => {
         });
         let asked = 0;
         await page.route('**/api/v1/issues/details*', async (route: Route) => {
+          // The copy the server kept: nothing is kept here, and only the live
+          // read is counted.
+          if (route.request().url().includes('cached=true'))
+            return route.fulfill({
+              status: 404,
+              contentType: 'application/json',
+              body: JSON.stringify({ error: 'nothing kept' }),
+            });
           asked++;
           await held;
           await route.fulfill({

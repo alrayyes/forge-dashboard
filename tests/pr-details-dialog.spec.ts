@@ -106,9 +106,22 @@ async function mockDashboard(page: Page, pullRequests: unknown[]) {
   );
 }
 
+// A dialog first asks for the copy the server kept (`cached=true`). Nothing is
+// kept here, the realistic first open, so that read answers 404 and is listed
+// in `kept`; `urls` holds the live reads only.
 async function mockDetails(page: Page, payload: unknown, status = 200) {
-  const urls: string[] = [];
+  const urls: string[] & { kept: string[] } = Object.assign([] as string[], {
+    kept: [] as string[],
+  });
   await page.route('**/api/v1/pull-requests/details*', (route: Route) => {
+    if (route.request().url().includes('cached=true')) {
+      urls.kept.push(route.request().url());
+      return route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'nothing kept' }),
+      });
+    }
     urls.push(route.request().url());
     return route.fulfill({
       status,
@@ -141,7 +154,9 @@ test.describe('pull request details dialog', () => {
     await expect(dialog(page)).toContainText('Add structured logging');
     await expect(dialog(page).getByText('GitHub').first()).toBeVisible();
     await expect(dialog(page).locator('strong')).toHaveText('structured');
+    // One live read and one read of the kept copy.
     expect(urls).toHaveLength(1);
+    expect(urls.kept).toHaveLength(1);
     const url = new URL(urls[0]);
     expect(url.searchParams.get('forge')).toBe('github');
     expect(url.searchParams.get('fullName')).toBe('alrayyes/forge-dashboard');
@@ -763,6 +778,12 @@ test.describe('pull request details dialog', () => {
     await mockDashboard(page, [makePR()]);
     let calls = 0;
     await page.route('**/api/v1/pull-requests/details*', (route) => {
+      if (route.request().url().includes('cached=true'))
+        return route.fulfill({
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'nothing kept' }),
+        });
       calls++;
       // Limited on the first read, and again once the details have been shown.
       if (calls !== 2) {
