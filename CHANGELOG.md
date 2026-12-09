@@ -1,5 +1,14 @@
 # Changelog
 
+## [16.4.0](https://github.com/alrayyes/forge-dashboard/compare/v16.3.0...v16.4.0) (2026-12-09)
+
+
+### Features
+
+* **web:** draw a page's rows at once when switching pages, from the last snapshot ([#6597](https://github.com/alrayyes/forge-dashboard/issues/6597)) ([eab181e](https://github.com/alrayyes/forge-dashboard/commit/eab181e690d9370804ae4256b09379411955efe1))
+* **web:** name what each settings Copy button copies ([#6632](https://github.com/alrayyes/forge-dashboard/issues/6632)) ([bf641a5](https://github.com/alrayyes/forge-dashboard/commit/bf641a516c28aaa8a357a2c7a62baef14c485827))
+* **web:** open the pipeline dialog from the server's kept checks ([#6611](https://github.com/alrayyes/forge-dashboard/issues/6611)) ([8e40b03](https://github.com/alrayyes/forge-dashboard/commit/8e40b03f794a47e618eb3ca087ea0cf2ba89aecc)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6606](https://github.com/alrayyes/forge-dashboard/issues/6606)
+
 ## [16.3.0](https://github.com/alrayyes/forge-dashboard/compare/v16.2.0...v16.3.0) (2026-12-09)
 
 
