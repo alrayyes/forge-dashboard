@@ -40,7 +40,7 @@ withdraw a request. Every other state has no primary action: a blocked, waiting,
 conflicting, draft or stacked pull request leaves its reason to `status`. A
 blocked action is never primary, and at most one entry is.
 
-A row with auto-merge armed has the `Auto-merge` switch, on, in its action
+A row with auto-merge armed has the `Auto-merge` switch, turned on, in its action
 column, whatever the server marks primary. The one other button is the cure on a
 pull request behind its base: `Update branch`, or the Renovate or Dependabot
 rebase for a bot's (below). Merge, Recreate and Close stay in the pop-up's
@@ -134,7 +134,8 @@ once as a one-line chip: "Checking for conflicts", say. The chip reports status
 only. Where the server offers auto-merge (it does while CI runs), the
 `Auto-merge` switch is the row's action, in the column Merge sits in. It is a
 switch with one name, off or on (`aria-checked`): the thumb moves right and the
-track fills when it is on, and turning it off cancels. Focus stays on the same switch
+track fills when it is on, and turning it off cancels. Focus stays on the
+same switch
 when you turn it on; turning it off hands focus to the `Cancelling` chip
 (below). An armed wait draws no chip: the switch shows it is on, and what
 the pull request waits for is the switch's tooltip, which is its accessible
@@ -192,7 +193,7 @@ pop-up says the same. With no name, which is the case when Forgejo's branch
 rules can't be read without admin on the repository, the tooltip points at the
 pull request on the forge instead. An armed row follows the pill the same way,
 whatever its status says, when the last refresh read CI as pending: it draws no
-chip, and the refresh words are on the switch, on, and in the pop-up.
+chip, and the refresh words are on the switch and in the pop-up.
 
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It
@@ -348,7 +349,7 @@ something set on the pull request that holds until someone changes it:
 `Auto-merge` on, `Draft`, `Bot` (a Dependabot or Renovate pull request),
 `Out of date` and the automatic branch update. The Bots page leaves `Bot` out
 of its rows, since every row there is a bot's; the details pop-up still shows
-it. An armed row has no `Auto-merge` chip either: its switch, on, already
+it. An armed row has no `Auto-merge` chip either: its switch, turned on, already
 says it is armed, and a second chip under the title would make the row taller
 than a normal one. The pop-up keeps the chip.
 Attributes are quiet outlined chips with a small icon and no fill or motion,
@@ -872,7 +873,7 @@ When GitHub's answer isn't known, the action shows as usual.
 
 On Forgejo this app does the merge itself. "Enable auto-merge" stores your
 intent for that pull request and sends nothing to Forgejo. The pull request then
-shows the `Auto-merge` switch, on (and a chip where it merges or stops),
+shows the `Auto-merge` switch turned on (and a chip where it merges or stops),
 and the details pop-up shows "Auto-merge on" and
 "Managed by Forge Dashboard". The note follows the server's `autoMergeHeldBy`
 field: a merge scheduled on Forgejo itself reads "Scheduled on Forgejo" (the
@@ -926,7 +927,7 @@ rows drop a blocked Merge too (a conflict, a branch that is behind, a waiting
 chip, an armed row), so failing CI is one of several cases, not the only one.
 
 A merge scheduled in Forgejo's own web UI ("Merge when checks succeed") shows
-as auto-merging too, with its switch on. Forgejo's pull request JSON
+as auto-merging too, with its switch turned on. Forgejo's pull request JSON
 has no field for it, so each refresh reads the pull request's timeline (`GET
 /repos/{owner}/{repo}/issues/{n}/timeline`): the latest of the
 `pull_scheduled_merge` and `pull_cancel_scheduled_merge` events decides. That
@@ -1013,14 +1014,14 @@ where one exists. The states: `Rebase requested` and then `Rebasing` for a
 Dependabot or Renovate `rebase`, `Recreate requested` for a Dependabot recreate,
 `Updating branch`, `Merging` and `Closing` while the forge answers, `Arming` and
 `Cancelling` for auto-merge, and `Merging` or `Stopped` for an armed auto-merge
-on either forge, with the `Auto-merge` switch, on, in the column Merge sits
+on either forge, with the `Auto-merge` switch, turned on, in the column Merge sits
 in. An armed wait has no chip of its own. What it waits for
 (`Waiting for CI`, `Waiting for parent`, `Rate limited`, `Waiting for ready`,
 `Waiting for forge`), the line that goes with it and the server's sentence are
 the switch's tooltip and a block at the top of the pop-up. The control is a
 switch: the word `Auto-merge`, then a track and thumb, with no button's fill or
-border, with an outlined `Update branch`, or bot rebase, right of it
-on a behind pull request. Armed or not, the switch comes first on the row, on
+border. An outlined `Update branch`, or bot rebase, sits right of it on a behind
+pull request. Armed or not, the switch comes first on the row, on
 screen and in Tab order, and the action button follows it;
 Merge, Recreate and Close are in the pop-up,
 and so are the
