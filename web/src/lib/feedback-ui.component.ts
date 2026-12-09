@@ -69,7 +69,7 @@ function armedRowWithToggle() {
     actionKey: 'cancel k',
     ref,
     label: 'Cancel auto-merge',
-    kind: 'cancel-auto-merge' as never,
+    kind: 'bot-rebase',
     phase: 'working',
     inline: 'Cancelling',
     message: 'Cancelling',
