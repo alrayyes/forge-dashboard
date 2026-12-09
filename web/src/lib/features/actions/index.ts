@@ -4,6 +4,7 @@ export { createAutoMergeRequests } from './auto-merge-requests.js';
 export { createAutoUpdate } from './auto-update.js';
 export { createConfirmStep } from './confirm-step.js';
 export { createActionFeedback } from './feedback.js';
+export { createQueueOffers } from './queue-offers.js';
 export { queuedCancels } from './queued-cancel.js';
 export {
   deleteQueuedAction,
