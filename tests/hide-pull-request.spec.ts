@@ -276,13 +276,13 @@ test.describe('the Hidden list (#841)', () => {
     await page.locator('#hidden-prs-toggle').click();
 
     const list = page.locator('#hidden-prs-list');
-    await expect(list.locator('li')).toHaveCount(2);
-    const forever = list.locator('li').filter({ hasText: 'Pull request 1' });
+    await expect(list.locator('.row')).toHaveCount(2);
+    const forever = list.locator('.row').filter({ hasText: 'Pull request 1' });
     await expect(forever).toContainText('alrayyes/forge-dashboard');
     await expect(forever).toContainText('#1');
     await expect(forever).toContainText('Hidden until you restore it');
     await expect(
-      list.locator('li').filter({ hasText: 'Pull request 2' }),
+      list.locator('.row').filter({ hasText: 'Pull request 2' }),
     ).toContainText('Back in 6 days');
   });
 
@@ -304,7 +304,7 @@ test.describe('the Hidden list (#841)', () => {
     await page.locator('#hidden-prs-toggle').click();
 
     await page
-      .locator('#hidden-prs-list li')
+      .locator('#hidden-prs-list .row')
       .filter({ hasText: 'Pull request 1' })
       .getByRole('button', { name: /Restore/ })
       .click();
@@ -326,7 +326,7 @@ test.describe('the Hidden list (#841)', () => {
     await open(page, { 1: { until: null } });
     await page.locator('#hidden-prs-toggle').click();
     await page
-      .locator('#hidden-prs-list li')
+      .locator('#hidden-prs-list .row')
       .getByRole('button', { name: /Restore/ })
       .click();
 
@@ -435,7 +435,7 @@ test.describe('hiding is accessible (#841)', () => {
 
         await page.locator('#hidden-prs-toggle').click();
 
-        await expect(page.locator('#hidden-prs-list li')).toHaveCount(2);
+        await expect(page.locator('#hidden-prs-list .row')).toHaveCount(2);
 
         expect(
           (await new AxeBuilder({ page }).withTags(tags).analyze()).violations,
@@ -457,7 +457,10 @@ test.describe('hiding is accessible (#841)', () => {
     const targets = [
       page.locator('#hide-status').getByRole('button', { name: 'Undo' }),
       page.locator('#hidden-prs-toggle'),
-      page.locator('#hidden-prs-list').getByRole('button').first(),
+      page
+        .locator('#hidden-prs-list')
+        .getByRole('button', { name: /Restore/ })
+        .first(),
     ];
     for (const target of targets) {
       const box = await target.boundingBox();

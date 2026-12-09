@@ -83,6 +83,7 @@ const singleUserSpecs = [
   '**/sort-select-arrow.spec.ts',
   '**/filter-bar-one-control.spec.ts',
   '**/hide-pull-request.spec.ts',
+  '**/hidden-list-rows.spec.ts',
   '**/pull-request-action-refusals.spec.ts',
   '**/stacked-auto-merge-lock.spec.ts',
   '**/pull-request-dependabot-action.spec.ts',
