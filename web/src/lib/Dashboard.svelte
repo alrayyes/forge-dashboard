@@ -2590,8 +2590,7 @@
           : rowActionCell(pr, settledRow, mergeAction);
       const rebase =
         rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
-      // While the cancel runs the "Cancelling" chip stands in for the
-      // button, and takes its focus.
+      // While the cancel runs the switch is busy and keeps its focus (#6508).
       // An armed wait with no chip of its own says its words on the toggle.
       const armedChip = armedChipOf(pr);
       const rowCancel = armed
@@ -2675,8 +2674,7 @@
             openClosingIssue(pr, issue, triggerId),
           release: view === "releases",
           // The style sheet lays an armed cell out by this and not by the
-          // Cancel button, which the "Cancelling" chip replaces while the
-          // request runs. An unarmed wait with Enable auto-merge is laid out
+          // Cancel button, which stays, busy, while the request runs. An unarmed wait with Enable auto-merge is laid out
           // the same way: a chip and one secondary button share the CI
           // pill's line, so the row is no taller than a chipless one (#5064).
           armed: armed || rowEnable !== null,
@@ -3920,7 +3918,7 @@
     }
 
     // The row's auto-merge switch while it is on (#4971). `words` is the wait
-    // of a row with no chip. A "Cancelling" chip stands in during the cancel.
+    // of a row with no chip. While the cancel runs it is busy, not replaced.
     function rowCancelOffer(
       item: PullRequestItem,
       words?: string,

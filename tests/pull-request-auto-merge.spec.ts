@@ -203,8 +203,8 @@ test.describe('pull request Enable auto-merge action', () => {
     await page.route(
       '**/api/v1/pull-requests/auto-merge',
       async (route: Route) => {
-        // Long enough that the Arming chip is still up when the assertion polls
-        // for it, with the load of a server per worker.
+        // Long enough that the pending state is still up when the assertion
+        // polls for it, with the load of a server per worker.
         await new Promise((resolve) => setTimeout(resolve, 1500));
         return route.fulfill({ status: 204 });
       },
