@@ -892,7 +892,7 @@
           liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
         botRow: item.kind === "dependency",
         rebaseRequested: fixRequested(item),
-        queued: !!item.queued,
+        queued: !!queuedCancel.live(item.queued),
         blockSaysBehind:
           item.status?.code === "behind" && statusShown(item, onRow) !== null,
       })
@@ -3341,7 +3341,7 @@
       // (#5088). From 761px that line is only drawn beside a queued action
       // (#4601); otherwise the chip is one word, so the block says it (#4971).
       const saidByStopped = stoppedBlockedReason(item) !== null;
-      if (saidByStopped && item.queued) return null;
+      if (saidByStopped && queuedCancel.live(item.queued)) return null;
       // Merge's slot says it in one line (#4528).
       if (
         (status.code === "checks_pending" ||
@@ -5388,7 +5388,7 @@
       cancel.dataset.focusSlot = "queued-action";
       cancel.setAttribute(
         "aria-label",
-        `Cancel queued ${QUEUE_VERBS[queued.action]} for ${item.repo}#${item.number}`,
+        `${requesting ? "Cancelling" : "Cancel"} queued ${QUEUE_VERBS[queued.action]} for ${item.repo}#${item.number}`,
       );
       cancel.addEventListener("click", () => {
         if (!isPending(cancel)) cancelQueued(queued);
@@ -5399,7 +5399,7 @@
     // The offer to queue what can be done at the reset; null where there is
     // none to make.
     function queueOffer(item: PullRequestItem): QueueOffer | null {
-      if (item.queued) return null;
+      if (queuedCancel.live(item.queued)) return null;
       // Only while the forge's REST budget is spent: with budget left the
       // direct button is there, and there is nothing to wait for.
       const lock = proactiveActionLockReason(item);
@@ -5468,20 +5468,20 @@
 
     const queuedCancel = queuedCancels(() => keepFocusAcross(renderPRBoard));
     function cancelQueued(q: QueuedActionItem) {
-      queuedCancel
-        .run(q.id)
-        .then((sent) => {
+      queuedCancel.run(q.id).then(
+        (sent) => {
           if (!sent) return;
           feedback.announce(
             q.status === "queued"
               ? `Cancelled ${QUEUE_LABELS[q.action]} for ${q.fullName}#${q.number}.`
               : "Cleared.",
           );
-          return refreshDashboardNow();
-        })
-        .catch((err: Error) =>
+          // The DELETE answered. A refresh that fails is not a failed cancel.
+          return refreshDashboardNow().catch(() => {});
+        },
+        (err: Error) =>
           showError(`Couldn't cancel the queued action: ${err.message}`),
-        );
+      );
     }
 
     // The one polite toast for each queued-action outcome that arrives while

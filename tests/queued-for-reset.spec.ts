@@ -369,6 +369,151 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     ).toContainText(`Update branch failed: ${sentence}`);
   });
 
+  // #6432: the Cancel is pending at once, sends once, and an accepted one hides
+  // the queued action before the next read, which still lists it here.
+  const seedQueued = (state: State) => {
+    state.queuedActions = [
+      {
+        id: 'q1',
+        action: 'update_branch',
+        forge: 'github',
+        fullName: 'alrayyes/forge-dashboard',
+        number: 42,
+        status: 'queued',
+        runAt: RESET,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+  };
+
+  test('Cancel is pending at once, sends once, and an accepted cancel hides the chip before the re-read (#6432)', async ({
+    page,
+  }) => {
+    const state = await setup(page, limited(), makePR());
+    seedQueued(state);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sent: string[] = [];
+    await page.route('**/api/v1/queued-actions/*', async (route: Route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      sent.push(route.request().url());
+      await gate;
+      // The snapshot keeps listing it: only the page's own state hides it.
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/pull-requests.html');
+
+    const cancel = row(page).getByRole('button', {
+      name: /^Cancel queued update for/,
+    });
+    await cancel.focus();
+    await cancel.click();
+
+    const pending = row(page).getByRole('button', {
+      name: /^Cancelling queued update for/,
+    });
+    await expect(pending).toHaveText('Cancelling…');
+    await expect(pending).toHaveAttribute('aria-disabled', 'true');
+    await expect(pending).toBeFocused();
+    await pending.click();
+    expect(sent).toHaveLength(1);
+
+    expect(
+      (await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations,
+    ).toEqual([]);
+
+    release();
+    await expect(row(page).locator('.wait-chip')).toHaveCount(0);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('a refused Cancel brings the chip and button back and says why (#6432)', async ({
+    page,
+  }) => {
+    const state = await setup(page, limited(), makePR());
+    seedQueued(state);
+    await page.route('**/api/v1/queued-actions/*', (route: Route) =>
+      route.request().method() === 'DELETE'
+        ? route.fulfill({ status: 500 })
+        : route.fallback(),
+    );
+    await page.goto('/pull-requests.html');
+
+    await row(page)
+      .getByRole('button', { name: /^Cancel queued update for/ })
+      .click();
+
+    await expect(
+      row(page).getByRole('button', { name: /^Cancel queued update for/ }),
+    ).toHaveText('Cancel');
+    await expect(row(page).locator('.wait-chip')).toBeVisible();
+    await expect(
+      page.getByText(/Couldn't cancel the queued action/),
+    ).toBeVisible();
+  });
+
+  test('an armed row cancels its queued action from the pop-up: pending, then gone, with focus kept inside the dialog (#6432)', async ({
+    page,
+  }) => {
+    const state = await setup(
+      page,
+      limited(),
+      makePR({
+        autoMergeEnabled: true,
+        autoMerge: {
+          state: 'stopped',
+          code: 'checks_failing',
+          message: 'Auto-merge stopped: a check failed.',
+        },
+        allowedActions: [
+          { action: 'merge' },
+          { action: 'close' },
+          { action: 'cancel_auto_merge' },
+        ],
+      }),
+    );
+    seedQueued(state);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/queued-actions/*', async (route: Route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      await gate;
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/pull-requests.html');
+    await row(page).locator("button[id^='details-trigger-']").click();
+    const dialog = page.getByRole('dialog');
+
+    const cancel = dialog.getByRole('button', {
+      name: /^Cancel queued update for/,
+    });
+    await cancel.focus();
+    await cancel.click();
+    const pending = dialog.getByRole('button', {
+      name: /^Cancelling queued update for/,
+    });
+    await expect(pending).toHaveAttribute('aria-disabled', 'true');
+    await expect(pending).toBeFocused();
+
+    release();
+    await expect(
+      dialog.getByRole('button', { name: /queued update for/ }),
+    ).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    // Where focus lands once its button is gone: inside the dialog.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => !!document.activeElement?.closest('[role="dialog"]'),
+        ),
+      )
+      .toBe(true);
+  });
+
   test('has no axe-core violations queued, at desktop and 375px', async ({
     page,
   }) => {
