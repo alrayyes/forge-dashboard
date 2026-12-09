@@ -571,7 +571,8 @@ configured. A CI status saved from when the dropdown existed is ignored, and the
 next save leaves it out. The **Out of date** pill, on this page and on Bots,
 keeps the pull requests whose base branch has moved on, the same `outOfDate`
 answer the server sends for the row's Out of date badge, though a row with a
-live Update branch button or a confirmed conflict leaves the badge out. An empty
+live Update branch button (a bot row keeps the badge beside it) or a confirmed
+conflict leaves the badge out. An empty
 pull request is left out. The choice is saved like the other pills. Next to
 them an **Auto-merge** control has Any, On,
 and Off. On shows only pull requests that have auto-merge armed, Off only those

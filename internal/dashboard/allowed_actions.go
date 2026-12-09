@@ -148,10 +148,10 @@ func allowedActions(pr PullRequest, renovateAuthors []string) []ActionAvailabili
 	// An empty pull request can't become mergeable by waiting, so it offers no
 	// Merge at all, only Close. PullRequestStatus says why (#1375).
 	if !pr.Empty {
-		out = append(out, mergeAvailability(pr, renovateAuthors))
+		out = append(out, mergeAvailability(pr))
 	}
 	out = append(out, ActionAvailability{Action: ActionClose})
-	if a, ok := updateBranchAvailability(pr, renovateAuthors); ok {
+	if a, ok := updateBranchAvailability(pr); ok {
 		out = append(out, a)
 	}
 	if autoMergeOffered(pr) {
@@ -186,7 +186,7 @@ func allowedActions(pr PullRequest, renovateAuthors []string) []ActionAvailabili
 		out = append(out, ActionAvailability{Action: ActionCancelRun})
 	}
 	blockHeadPushes(pr, out)
-	markPrimary(pr, out)
+	markPrimary(pr, out, renovateAuthors)
 
 	return out
 }
@@ -271,8 +271,8 @@ func approvalReason() Blocked {
 //     exception, as a rebase can't release them;
 //   - anything else (checks running or failing, conflict, draft, stacked,
 //     blocked by the forge): none, since the status area gives the reason.
-func markPrimary(pr PullRequest, actions []ActionAvailability) {
-	for _, name := range primaryCandidates(pr, actions) {
+func markPrimary(pr PullRequest, actions []ActionAvailability, renovateAuthors []string) {
+	for _, name := range primaryCandidates(pr, actions, renovateAuthors) {
 		for i := range actions {
 			if actions[i].Action == name && actions[i].Blocked == nil {
 				actions[i].Primary = true
@@ -284,7 +284,7 @@ func markPrimary(pr PullRequest, actions []ActionAvailability) {
 }
 
 // primaryCandidates is the actions that may be primary, best first.
-func primaryCandidates(pr PullRequest, actions []ActionAvailability) []ActionName {
+func primaryCandidates(pr PullRequest, actions []ActionAvailability, renovateAuthors []string) []ActionName {
 	if pr.Empty {
 		return []ActionName{ActionClose}
 	}
@@ -296,6 +296,12 @@ func primaryCandidates(pr PullRequest, actions []ActionAvailability) []ActionNam
 		case a.Blocked == nil && pr.CI != CIFailure && pr.CI != CICancelled:
 			return []ActionName{ActionMerge}
 		case a.Blocked != nil && a.Blocked.Code == ActionBehind:
+			if ownsRebase(pr, renovateAuthors) {
+				// Update branch sits beside the bot's rebase and never
+				// replaces it, even while the rebase is already requested (#5430).
+				return botRebases()
+			}
+
 			return append([]ActionName{ActionUpdateBranch}, botRebases()...)
 		// Merge is blocked for another reason, or open only because the failing
 		// checks aren't required: the rule is the same.
@@ -313,6 +319,14 @@ func primaryCandidates(pr PullRequest, actions []ActionAvailability) []ActionNam
 // conflict makes it known (#3308).
 func conflictKnown(pr PullRequest) bool {
 	return pr.MergeStatus == MergeConflicting && (pr.ConflictConfirmed == nil || *pr.ConflictConfirmed)
+}
+
+// ownsRebase: a Dependabot or Renovate pull request whose own rebase, not the
+// forge's Update branch, is the primary fix. release-please keeps Update
+// branch, and so does a Dependabot branch someone else pushed to, which
+// Dependabot won't rebase.
+func ownsRebase(pr PullRequest, renovateAuthors []string) bool {
+	return ((answersDependabot(pr.Forge) && isDependabotPR(pr)) || isRenovatePR(pr, renovateAuthors)) && !isReleasePleasePR(pr) && !editedDependabotPR(pr)
 }
 
 // botRebaseWorthOffering: a behind pull request can be rebased unless a
@@ -377,7 +391,7 @@ func renovateRebaseActions(pr PullRequest) []ActionAvailability {
 // mergeAvailability is Merge's rules in the order they apply. Merge is blocked
 // rather than hidden while waiting or fixing something can unlock it. Only an
 // empty pull request, which nothing can unlock, is left without it.
-func mergeAvailability(pr PullRequest, renovateAuthors []string) ActionAvailability {
+func mergeAvailability(pr PullRequest) ActionAvailability {
 	switch {
 	case pr.StackedOn != nil:
 		// Merging it would land it in the parent's branch, not the base it
@@ -389,7 +403,7 @@ func mergeAvailability(pr PullRequest, renovateAuthors []string) ActionAvailabil
 			"Merge unlocks once "+parent+" merges and this pull request is retargeted.")
 	case pr.MergeStatus == MergeConflicting && pr.ConflictConfirmed != nil && !*pr.ConflictConfirmed:
 		// Only the forge's flag, false for a while, says so (#3308).
-		return unconfirmedConflictMerge(pr, renovateAuthors)
+		return unconfirmedConflictMerge(pr)
 	case pr.MergeStatus == MergeConflicting:
 		return mergeBlocked(ActionConflict, "Merge conflict", "Resolve it on the forge to unlock Merge")
 	case pr.MergeStatus == MergeChecking:
@@ -447,8 +461,8 @@ func forgeMergeAvailability(pr PullRequest) ActionAvailability {
 // unconfirmedConflictMerge is Merge's block for a conflict only the forge's
 // flag reports. Update branch is how it gets confirmed, so it is named only
 // when the pull request offers it (#3965).
-func unconfirmedConflictMerge(pr PullRequest, renovateAuthors []string) ActionAvailability {
-	if _, offered := updateBranchAvailability(pr, renovateAuthors); offered {
+func unconfirmedConflictMerge(pr PullRequest) ActionAvailability {
+	if _, offered := updateBranchAvailability(pr); offered {
 		return mergeBlocked(ActionConflict, "Conflict not confirmed", "The forge hasn't confirmed it. Update the branch to find out")
 	}
 
@@ -456,13 +470,10 @@ func unconfirmedConflictMerge(pr PullRequest, renovateAuthors []string) ActionAv
 }
 
 // updateBranchAvailability: only a pull request that is behind and has
-// something to merge. Dependabot and Renovate pull requests use their own
-// rebase instead; release-please keeps this one.
-func updateBranchAvailability(pr PullRequest, renovateAuthors []string) (ActionAvailability, bool) {
+// something to merge. A Dependabot or Renovate pull request gets it too,
+// beside its bot's rebase, which stays the primary action (#5430).
+func updateBranchAvailability(pr PullRequest) (ActionAvailability, bool) {
 	if !pr.IsOutOfDate() {
-		return ActionAvailability{}, false
-	}
-	if (isDependabotPR(pr) || isRenovatePR(pr, renovateAuthors)) && !isReleasePleasePR(pr) && !editedDependabotPR(pr) {
 		return ActionAvailability{}, false
 	}
 	if conflictKnown(pr) {

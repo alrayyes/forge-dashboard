@@ -120,7 +120,7 @@ test('a mergeable behind pull request has a live Update branch, distinct from Me
   ).toHaveCount(1);
 });
 
-test('a bot pull request, which the server gives no update_branch, has none on its row', async ({
+test('a bot pull request draws Update branch on its row beside the Out of date chip (#5430)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -147,8 +147,9 @@ test('a bot pull request, which the server gives no update_branch, has none on i
   const row = page.locator('#pr-rows > .row').first();
   await row.waitFor();
   await expect(row.getByRole('button', { name: 'Update branch' })).toHaveCount(
-    0,
+    1,
   );
+  await expect(row.getByText('Out of date', { exact: true })).toHaveCount(1);
 });
 
 // These two state allowedActions and status themselves, so they test what the
