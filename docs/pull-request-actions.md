@@ -794,6 +794,18 @@ other codes in the spec, `forge_unreachable` is a blocked reason (see above),
 line, and `not_open` is how a queued action that found its pull request gone is
 recorded; none of them comes back as a refused action's answer. A code the page
 doesn't know is shown like `unknown`: the server's sentence, action clickable.
+A failure line and its toast carry a Copy error button. It puts one JSON block
+on the clipboard for a bug report: the status and body the server answered with
+(or the browser's own error when nothing answered), the action, the time, and
+the row's state when it failed. That state is the forge, repository, number,
+head commit, merge status, whether the conflict is confirmed, the row's status
+code, auto-merge, the check counts, whether it is behind, the allowed actions
+(each with the code of what blocks it) and the dashboard version. It leaves out
+titles, descriptions, comments, avatars and links to people, tokens and
+headers. A failure on something that isn't a pull request row, such as a
+branch's rerun, copies the failure alone. Where the browser gives no clipboard,
+the same text shows in a box to select, and a sentence says so for screen
+readers; a successful copy is announced the same way.
 Update branch is tried a second time on the server first, after a short wait,
 since asking again changes nothing it shouldn't; every other action is left for
 you to retry. A request that gets no answer is not taken as a failure straight

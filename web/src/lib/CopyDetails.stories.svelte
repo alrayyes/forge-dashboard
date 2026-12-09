@@ -132,8 +132,8 @@
   template={row}
   play={async ({ canvasElement }) => {
     const copy = button(canvasElement);
-    await expect(copy.textContent).toBe("Copy");
-    await expect(copy.getAttribute("aria-label")).toBe("Copy error details");
+    await expect(copy.textContent).toBe("Copy error");
+    await expect(copy.getAttribute("aria-label")).toBe("Copy error");
     await expect(copy.type).toBe("button");
     await expect(copy.className).toBe("row-action row-feedback-copy");
     await expect(box(canvasElement)).toBeNull();
@@ -157,8 +157,8 @@
 
     await expect(held.map((t) => t.ms)).toEqual([2000]);
     held[0].fn();
-    await expect(copy.textContent).toBe("Copy");
-    await expect(copy.getAttribute("aria-label")).toBe("Copy error details");
+    await expect(copy.textContent).toBe("Copy error");
+    await expect(copy.getAttribute("aria-label")).toBe("Copy error");
   }}
 />
 
@@ -207,7 +207,7 @@
     // On a row the box follows the line, not inside it.
     const line = canvasElement.querySelector(".row-feedback-line");
     await expect(line?.nextElementSibling).toBe(area);
-    await expect(button(canvasElement).textContent).toBe("Copy");
+    await expect(button(canvasElement).textContent).toBe("Copy error");
     // Pressing again reuses the box.
     await userEvent.click(button(canvasElement));
     await expect(canvasElement.querySelectorAll("textarea").length).toBe(1);

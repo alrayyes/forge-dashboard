@@ -1288,12 +1288,7 @@
           rerunState[key] = {
             phase: "failed",
             message: err.message,
-            details: failureDetails(err, {
-              action: "rerun-checks",
-              forge: item.forge,
-              repo: item.repo,
-              number: item.number,
-            }),
+            details: failureDetails(err, detailsContext(item, "rerun-checks")),
           };
           return err.message;
         })
