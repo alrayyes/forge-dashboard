@@ -192,6 +192,8 @@ type Aggregator struct {
 	// hidden names the pull requests the periodic refresh does not read one by
 	// one (#6484); nil reads every one.
 	hidden HiddenPullRequestLister
+	// merges marks the pull requests the background merges are working on. Nil marks nothing.
+	merges *MergesInFlight
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,

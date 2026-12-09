@@ -255,3 +255,18 @@ func TestPullRequestMergeInFlight_ArmWorksAgainOnceTheMergePanicked(t *testing.T
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
 }
+
+func TestPullRequestMergeInFlight_ArmIsRefusedWhileAnotherPathHoldsTheSharedMarker(t *testing.T) {
+	t.Parallel()
+
+	merges := &dashboard.MergesInFlight{}
+	srvURL, c := newTestServerWithMerges(t, dashboard.ForgeGitHub, newGatedMergeSource(), merges)
+	release, ok := merges.Begin(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 42)
+	require.True(t, ok)
+	defer release()
+
+	resp := postAutoMergeAction(t, srvURL, c, "/api/v1/pull-requests/auto-merge", 42)
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusConflict, resp.StatusCode)
+}

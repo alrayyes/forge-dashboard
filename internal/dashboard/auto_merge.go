@@ -152,7 +152,16 @@ func readyForAutoMerge(pr PullRequest) bool {
 func (a *Aggregator) autoMergeNow(ctx context.Context, pr PullRequest) {
 	merger := a.mergerFor(pr.Forge)
 	owner, name, ok := strings.Cut(pr.Repo, "/")
-	if merger == nil || !ok || !a.autoMerge.begin(pr) {
+	if merger == nil || !ok {
+		return
+	}
+	release, free := a.merges.Begin(pr.Forge, pr.Repo, pr.Number)
+	if !free {
+		// A click or a merge-stack job is merging it; the next refresh looks again.
+		return
+	}
+	defer release()
+	if !a.autoMerge.begin(pr) {
 		return
 	}
 
