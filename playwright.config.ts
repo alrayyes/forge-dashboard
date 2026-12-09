@@ -132,6 +132,7 @@ const singleUserSpecs = [
   '**/show-drafts.spec.ts',
   '**/show-drafts-by-page.spec.ts',
   '**/show-row-clears-filters.spec.ts',
+  '**/nav-counts-first-paint.spec.ts',
   '**/nav-empty-links.spec.ts',
   '**/nav-pills.spec.ts',
   '**/nav-pill-single-count.spec.ts',

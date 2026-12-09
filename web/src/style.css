@@ -265,6 +265,29 @@ header,
   padding: 28px 0 var(--toolbar-pad-bottom);
 }
 
+/* Every nav link is a full page load, so the header and the tab bar would
+   flash as the old page goes and the new one comes. A cross-document view
+   transition (Chromium and Safari; other browsers ignore it) draws them from
+   the old page into the new one as one piece. The names keep the two bars out
+   of the page's own cross-fade. */
+@view-transition {
+  navigation: auto;
+}
+.wrap > header {
+  view-transition-name: app-header;
+}
+.bottom-nav {
+  view-transition-name: app-tab-bar;
+}
+/* Reduced motion: the names stay, nothing animates. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* The dashboard page's own toolbar (the owner-select, forge
    health) — plain markup right
    below the shared <header>, not part of it (see (app)/+page.svelte's own

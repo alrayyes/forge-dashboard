@@ -1,5 +1,10 @@
 import type { Retyped, Schema } from './data/api.js';
 import type { MainBranch } from './main-branches';
+import {
+  clearNavCountsHint,
+  readNavCountsHint,
+  writeNavCountsHint,
+} from './nav-counts-hint';
 import { applyLiveCi, type CountedPullRequest } from './nav-counts-live';
 import { nextNavCounts } from './nav-counts-next';
 import type { PullRequestFold } from './pr-fold';
@@ -70,6 +75,34 @@ function publish() {
   navCounts.value = applyLiveCi(counted, countedFrom, liveFolds);
 }
 
+// Every page is a full page load, so the counts start null on each one. The
+// server's last numbers are kept in this tab (nav-counts-hint.ts) and drawn
+// before the first snapshot lands, which then replaces them. Seeded on mount,
+// not on import: the static build renders with no counts, and drawing them
+// during hydration would not match it. An answer already in wins.
+export function seedNavCounts() {
+  if (counted !== null) return;
+  const hint = readNavCountsHint();
+  if (!hint) return;
+  counted = hint;
+  publish();
+}
+
+// The session is gone (a 401) or the visitor has none: no count is theirs to
+// see, so neither the live ones nor the kept ones stay.
+export function clearNavCounts() {
+  counted = null;
+  countedFrom = [];
+  clearNavCountsHint();
+  publish();
+}
+
+// What the pills last drew from the server is what the next page starts with.
+// null (the first refresh running, or an answer with no counts) forgets it.
+function remember() {
+  writeNavCountsHint(counted);
+}
+
 // The page that reads live job lists says what they fold to, all of them each
 // time, and an empty map once it reads none.
 export function setLiveFolds(folds: ReadonlyMap<string, PullRequestFold>) {
@@ -92,6 +125,7 @@ export function setNavCounts(
     branchRows,
     keepPageBranches ? pageBranches : null,
   );
+  remember();
   publish();
 }
 
@@ -105,6 +139,7 @@ export function setBranchNavCount(branches: NavCount | null) {
   pageBranches = branches;
   if (branches && counted) {
     counted = { ...counted, branches };
+    remember();
     publish();
   }
 }

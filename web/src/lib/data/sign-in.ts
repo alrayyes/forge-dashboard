@@ -1,3 +1,5 @@
+import { clearNavCountsHint } from '../nav-counts-hint';
+
 // Going to the sign-in page and coming back from it. Where to return travels as
 // ?next=, which anyone can write into a link, so it is only ever rebuilt from a
 // page named here (OWASP, Unvalidated Redirects and Forwards).
@@ -76,6 +78,8 @@ export function goToSignIn(): void {
 
 export function signOut(): void {
   signingOut = true;
+  // The next visitor of this tab has no counts to be shown.
+  clearNavCountsHint();
   fetch('/api/v1/auth/logout', { method: 'POST' }).finally(() => {
     window.location.href = SIGN_IN;
   });
