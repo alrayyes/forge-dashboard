@@ -1914,13 +1914,15 @@ The page looks at the forge before each request starts, from the latest
 snapshot:
 
 - A forge that can't be asked, or whose REST budget is spent, gets no new
-  request. Its unsent rows are queued for the reset when the action can be
-  queued (Update branch and the bot rebases), and the status line says how many
-  were queued. A rerun can't be queued, so those rows are only counted.
+  request. When the budget is spent, its unsent rows are queued for the reset
+  if the action can be queued (Update branch, or the row's own bot rebase), and
+  the status line says how many were queued. A rerun can't be queued, and a
+  forge that is down has no reset to wait for, so those rows are only counted.
 - A budget graded low runs one request at a time until it recovers, so the last
   of it isn't spent on a burst.
-- A request already out when the forge says stop is allowed to finish. No other
-  starts.
+- A request already out when the forge says stop is allowed to finish, and no
+  other starts. The page learns of a refusal from the next snapshot, so a rate
+  limit hit mid-run can let one more request out before the stop shows.
 
 Each row keeps its own outcome: a failure on one doesn't stop the rest, and the
 summary counts it. A row asked for by hand while the run is going is never

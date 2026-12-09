@@ -32,10 +32,13 @@ function setup(
   kinds: BulkKind[] = ['update', 'rebase', 'rerun'],
   forge: {
     locked?: boolean;
+    // Called as a rerun is asked for, to let the forge's state move mid-run.
+    onRerun?: () => void;
     budget?: { limit: number; remaining: number; resetsAt: string };
   } = {},
 ) {
   const queuedRows: number[] = [];
+  const queuedActions: string[] = [];
   let inFlight = 0;
   let widest = 0;
   const drawn: Partial<Record<BulkKind, { label: string; show: boolean }>> = {};
@@ -104,8 +107,9 @@ function setup(
     },
     redraw: () => {},
     budget: () => forge.budget,
-    queue: async (item) => {
+    queue: async (item, action) => {
       queuedRows.push(item.number);
+      queuedActions.push(`${action} ${item.number}`);
       return true;
     },
     rebase: {
@@ -142,6 +146,7 @@ function setup(
       },
       ask: async (item) => {
         asked.push(`rerun ${item.number}`);
+        forge.onRerun?.();
         return refusal;
       },
     },
@@ -150,6 +155,7 @@ function setup(
     focused,
     notices,
     queuedRows,
+    queuedActions,
     widest: () => widest,
     bulk,
     drawn,
@@ -294,5 +300,44 @@ describe('bulk actions and the forge limits', () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(t.asked.length).toBe(3);
     expect(t.widest()).toBe(1);
+  });
+
+  test('Rebase all queues the bot rebase of each row, not Update branch', async () => {
+    const t = setup(['rebase'], { locked: true });
+    t.bulk.setRows([
+      row(1),
+      row(2, {
+        allowedActions: [
+          { action: 'update_branch' },
+          { action: 'dependabot_rebase' },
+        ] as Row['allowedActions'],
+      }),
+    ]);
+    t.bulk.press('rebase');
+    t.confirm.rebase?.();
+    await settle();
+    expect(t.asked).toEqual([]);
+    // Whatever the row's bot, never the update_branch it may also offer.
+    expect(t.queuedActions).toEqual([
+      'renovate_rebase 1',
+      'dependabot_rebase 2',
+    ]);
+  });
+
+  test('Rerun failed checks queues nothing for a held row and counts it', async () => {
+    const forge = { locked: false, onRerun: () => {} };
+    forge.onRerun = () => {
+      // The forge refuses the first one, so the next starts never come.
+      forge.locked = true;
+    };
+    const t = setup(['rerun'], forge);
+    t.bulk.setRows([row(1), row(2), row(3), row(4)]);
+    t.bulk.press('rerun');
+    await settle();
+    t.confirm.rerun?.();
+    await settle();
+    expect(t.asked).toEqual(['rerun 1', 'rerun 2']);
+    expect(t.queuedActions).toEqual([]);
+    expect(t.said.at(-1)).toContain("2 not sent: the forge can't be asked");
   });
 });

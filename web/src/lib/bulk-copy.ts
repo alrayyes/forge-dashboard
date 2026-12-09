@@ -41,6 +41,6 @@ export function bulkRefusalLine(item: Row, answer: string): string {
 export function bulkHeldLine(held: number, queued: number): string {
   if (held === 0) return '';
   if (queued === held) return `${held} left for the rate limit reset, queued.`;
-  const unsent = `${held} not sent: the forge's rate limit is spent.`;
+  const unsent = `${held} not sent: the forge can't be asked or its rate limit is spent.`;
   return queued === 0 ? unsent : `${unsent} ${queued} queued for its reset.`;
 }

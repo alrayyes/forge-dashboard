@@ -4914,8 +4914,7 @@
       return undefined;
     }
 
-    // ---- the header's bulk actions ----
-    // Each row goes through its own action; a failure shows on its row.
+    // ---- the header's bulk actions: each row goes through its own action ----
     const bulkActions = createBulkActions<PullRequestItem>({
       buttons: () => bulkButtons,
       dialogs: () => bulkDialogs,
@@ -4927,7 +4926,8 @@
       focusElsewhere: () => focusFilterBar(),
       redraw: () => keepFocusAcross(renderPRBoard),
       budget: (forge) => restBudgetOf(dashboard.forges, forge),
-      queue: (item) => queueOffer(item)?.send() ?? Promise.resolve(false),
+      queue: (item, action) =>
+        queueOffer(item) ? queueForReset(item, action) : Promise.resolve(false),
       rebase: {
         requested: rebaseRequested,
         locked: rebaseLockReason,

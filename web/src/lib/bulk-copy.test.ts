@@ -64,12 +64,12 @@ describe('bulkHeldLine', () => {
   });
   test('says how many were queued when only some could be', () => {
     expect(bulkHeldLine(3, 1)).toBe(
-      "3 not sent: the forge's rate limit is spent. 1 queued for its reset.",
+      "3 not sent: the forge can't be asked or its rate limit is spent. 1 queued for its reset.",
     );
   });
   test('says none were queued', () => {
     expect(bulkHeldLine(2, 0)).toBe(
-      "2 not sent: the forge's rate limit is spent.",
+      "2 not sent: the forge can't be asked or its rate limit is spent.",
     );
   });
 });
