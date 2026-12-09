@@ -543,5 +543,5 @@ workflow run with a queued or running job, or a queued Forgejo run that has no
 job yet, behind the same confirm step. It has the same permission needs and the
 same reasons on a refusal as the pull request button (see
 [Pull request actions](pull-request-actions.md)). It sends
-`POST /api/v1/checks/cancel-run` with `{forge, fullName, runId}`, the run id
-coming from the checks the panel lists.
+`POST /api/v1/checks/cancel-run` with `{forge, fullName, runId}` and no
+`number`, the run id coming from the checks the panel lists.

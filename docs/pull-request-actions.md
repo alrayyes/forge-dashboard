@@ -1825,8 +1825,8 @@ too old to have the cancel route answers with a 404, which reads the same as a
 run that is gone, so the panel shows that reason and doesn't lock. A cancel is
 never queued for a rate-limit reset: by then the run may be a different one,
 started by a newer push, and a cancel can't be undone (`POST
-/api/v1/checks/cancel-run` with `{forge, fullName, runId}`, listed as
-`cancel_run` in `allowedActions`).
+/api/v1/checks/cancel-run` with `{forge, fullName, runId, number}`, where
+`number` is the pull request, listed as `cancel_run` in `allowedActions`).
 A job of a workflow run carries that run, so a finished job says which run it
 came from. On GitHub the run's id is in the job's page address and costs
 nothing. Its name and number come from the runs for that commit, which the checks

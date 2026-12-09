@@ -245,7 +245,13 @@
     const row = target;
     runStates[run.runId] = { phase: "cancelling", run };
     try {
-      await cancelRun(cancel, run.runId);
+      const subject = row?.subject;
+      await cancelRun(
+        subject?.kind === "pull_request"
+          ? { ...cancel, number: subject.number }
+          : cancel,
+        run.runId,
+      );
     } catch (err) {
       const e = err as { code?: string; message?: string };
       const message = e.message || "The forge refused to cancel this run.";
