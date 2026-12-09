@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.4.0](https://github.com/alrayyes/forge-dashboard/compare/v15.3.0...v15.4.0) (2026-12-09)
+
+
+### Features
+
+* retarget a pull request on both forges ([#6497](https://github.com/alrayyes/forge-dashboard/issues/6497)) ([d162718](https://github.com/alrayyes/forge-dashboard/commit/d162718550b7d405ef6988fdb4345f9a9ad4ad11)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
+
 ## [15.3.0](https://github.com/alrayyes/forge-dashboard/compare/v15.2.0...v15.3.0) (2026-12-09)
 
 
