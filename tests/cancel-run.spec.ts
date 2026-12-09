@@ -345,7 +345,12 @@ test.describe('cancel a running pipeline', () => {
       dialog.getByRole('status').filter({ hasText: 'Cancelling ci' }),
     ).toBeVisible();
     expect(state.posted).toEqual([
-      { forge: 'github', fullName: 'alrayyes/forge-dashboard', runId: 77 },
+      {
+        forge: 'github',
+        fullName: 'alrayyes/forge-dashboard',
+        runId: 77,
+        number: 42,
+      },
     ]);
     state.checks = STOPPED;
 
