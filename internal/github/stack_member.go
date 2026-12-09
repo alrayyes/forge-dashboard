@@ -39,6 +39,14 @@ func (c *Client) ReadStackMember(ctx context.Context, owner, name string, number
 // the head are the ones against the old base. Each run names the base of the
 // pull request it ran for, so one against another base than member's is
 // answered as pending whatever its result.
+//
+// GitHub's reference for a check run lists pull_requests[].base.ref in the
+// response schema but doesn't say when it is refreshed after a base change
+// (https://docs.github.com/en/rest/checks/runs). So this is a hint, not a
+// proof. The job's own holds cover what it can't: it waits a while after a
+// retarget before it believes "no checks" (StackMerger), and ends a wait for
+// checks that never finish (MergeStackChecksWait). A stale green run whose
+// base GitHub did not refresh is not caught by either, and is unverified.
 func (c *Client) ReadStackMemberChecks(ctx context.Context, owner, name string, number int, member dashboard.StackMemberState) (dashboard.CIStatus, error) {
 	if member.HeadSHA == "" {
 		return dashboard.CINone, nil
