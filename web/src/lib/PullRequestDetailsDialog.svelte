@@ -748,6 +748,9 @@
   // What the server kept for this item, drawn at once while the live read is
   // out. A 404 says nothing is kept and any other failure is left to the live
   // read: both leave the loading state as it was.
+  // The load whose live read has landed or failed.
+  let liveDoneFor = 0;
+
   async function showKept(current: DetailsTarget, mine: number) {
     try {
       const res = await fetch(`${detailsUrlOf(current)}&cached=true`, {
@@ -758,7 +761,7 @@
       // The live read has found it to be a pull request: it decides that.
       if (loaded.kind === "pullRequest" && !isReleaseTarget(current)) return;
       const rendered = await renderAll(current, loaded);
-      if (mine !== token || phase === "ready") return;
+      if (mine !== token || phase === "ready" || liveDoneFor === mine) return;
       html = rendered;
       details = loaded;
       phase = "ready";
@@ -785,7 +788,10 @@
       html = {};
     }
     let seeded: Promise<void> = Promise.resolve();
-    if (!quiet && !seed) seeded = showKept(current, mine);
+    // Not awaited anywhere below: a kept read that stalls must never delay
+    // the live render. showKept drops its answer once the live read has landed
+    // or failed (`liveDoneFor`), so a late one overwrites nothing.
+    if (!quiet && !seed) void showKept(current, mine);
     if (seed) {
       seeded = renderAll(current, seed).then((rendered) => {
         if (mine !== token || phase === "ready") return;
@@ -913,6 +919,8 @@
       landing = null;
 
       return false;
+    } finally {
+      liveDoneFor = mine;
     }
   }
 

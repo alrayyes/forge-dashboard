@@ -63,9 +63,10 @@ function serve(
   }) as typeof fetch;
 }
 
-async function openDialog() {
+async function openDialog(target: ItemTarget = TARGET) {
   const screen = await render(PullRequestDetailsDialog);
-  screen.component.open(TARGET, 'none');
+  screen.component.open(target, 'none');
+  return screen;
 }
 
 beforeEach(() => detailsCache.clear());
@@ -125,4 +126,102 @@ test('a failed live read leaves the kept copy with the out-of-date note', async 
 
   await expect.element(page.getByText(/may be out of date/)).toBeVisible();
   await expect.element(page.getByText('The kept description')).toBeVisible();
+});
+
+test('a kept answer that comes after the live one does not overwrite it or leave the note', async () => {
+  const h = hold();
+  serve(
+    async () => {
+      await h.gate;
+      return json(200, details('The kept description'));
+    },
+    () => json(200, details('The live description')),
+  );
+  await openDialog();
+  await expect.element(page.getByText('The live description')).toBeVisible();
+
+  h.release();
+  await new Promise((r) => setTimeout(r, 200));
+  await expect.element(page.getByText('The live description')).toBeVisible();
+  expect(page.getByText('The kept description').elements().length).toBe(0);
+  expect(kept().elements().length).toBe(0);
+});
+
+test('a kept answer that comes after a failed live read does not replace the error', async () => {
+  const h = hold();
+  serve(
+    async () => {
+      await h.gate;
+      return json(200, details('The kept description'));
+    },
+    () => json(502, { error: 'forge unreachable' }),
+  );
+  await openDialog();
+  await expect.element(page.getByText('Try again')).toBeVisible();
+
+  h.release();
+  await new Promise((r) => setTimeout(r, 200));
+  await expect.element(page.getByText('Try again')).toBeVisible();
+  expect(page.getByText('The kept description').elements().length).toBe(0);
+});
+
+test('a kept read that never answers does not hold back the live render', async () => {
+  serve(
+    () => new Promise<Response>(() => {}),
+    () => json(200, details('The live description')),
+  );
+  await openDialog();
+  await expect.element(page.getByText('The live description')).toBeVisible();
+  expect(kept().elements().length).toBe(0);
+});
+
+test('a kept answer for an item the dialog has moved on from leaves the new one alone', async () => {
+  const h = hold();
+  const other: ItemTarget = { ...TARGET, number: 8 };
+  const liveHold = hold();
+  window.fetch = ((input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('cached=true'))
+      return url.includes('number=7')
+        ? h.gate.then(() => json(200, details('Kept for seven')))
+        : json(404, { error: 'nothing kept' });
+    return url.includes('number=7')
+      ? new Promise<Response>(() => {})
+      : liveHold.gate.then(() => json(200, details('Live for eight')));
+  }) as typeof fetch;
+  const screen = await openDialog();
+  screen.component.open(other, 'none');
+  await expect.element(page.getByText('Loading details')).toBeInTheDocument();
+
+  h.release();
+  await new Promise((r) => setTimeout(r, 200));
+  expect(page.getByText('Kept for seven').elements().length).toBe(0);
+  await expect.element(page.getByText('Loading details')).toBeInTheDocument();
+
+  liveHold.release();
+  await expect.element(page.getByText('Live for eight')).toBeVisible();
+});
+
+test('an issue reference whose kept copy is a pull request is not shown early', async () => {
+  const h = hold();
+  const reference: ItemTarget = { ...TARGET, subject: 'issue' };
+  serve(
+    () =>
+      json(200, { ...details('The kept description'), kind: 'pullRequest' }),
+    async () => {
+      await h.gate;
+      return json(200, {
+        ...details('The live description'),
+        kind: 'pullRequest',
+      });
+    },
+  );
+  await openDialog(reference);
+
+  await expect.poll(() => requests.length).toBeGreaterThan(1);
+  await new Promise((r) => setTimeout(r, 200));
+  expect(page.getByText('The kept description').elements().length).toBe(0);
+  expect(kept().elements().length).toBe(0);
+  h.release();
+  await expect.element(page.getByText('The live description')).toBeVisible();
 });
