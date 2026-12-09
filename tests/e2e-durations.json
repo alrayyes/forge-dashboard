@@ -182,6 +182,7 @@
   "nav-branches-pill-matches-page.spec.ts": 0.537,
   "nav-branches-pills.spec.ts": 0.981,
   "nav-count-reads.spec.ts": 3.167,
+  "nav-counts-first-paint.spec.ts": 6.5,
   "nav-empty-links.spec.ts": 10.694,
   "nav-pill-single-count.spec.ts": 7.247,
   "nav-pills-live.spec.ts": 3.698,
