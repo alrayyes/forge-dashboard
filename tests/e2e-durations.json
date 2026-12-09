@@ -60,6 +60,7 @@
   "conflict-not-confirmed-reason.spec.ts": 3.407,
   "conflict-not-confirmed.spec.ts": 9.337,
   "conflict-row-warning-only.spec.ts": 25.384,
+  "conflicting-bot-row.spec.ts": 20.0,
   "conflicts-filter.spec.ts": 3.773,
   "copy-failure.spec.ts": 18.874,
   "csp-img-src.spec.ts": 1.417,

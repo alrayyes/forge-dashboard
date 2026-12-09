@@ -61,6 +61,7 @@ comment-pill-newest.spec.ts,32.648,23,20,A,,4.3
 conflict-not-confirmed-reason.spec.ts,3.407,4,1,C,,2.6
 conflict-not-confirmed.spec.ts,9.337,4,1,C,,7.0
 conflict-row-warning-only.spec.ts,25.384,9,5,A,,11.3
+conflicting-bot-row.spec.ts,20.0,4,1,C,,15.0
 conflicts-filter.spec.ts,3.773,5,1,C,,3.0
 copy-failure.spec.ts,18.874,16,3,C,CopyDetails.stories.svelte (proven),15.3
 csp-img-src.spec.ts,1.417,3,1,C,,0.9

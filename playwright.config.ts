@@ -232,6 +232,7 @@ const singleUserSpecs = [
   '**/awaiting-approval.spec.ts',
   '**/bot-rebase-pickup.spec.ts',
   '**/bots-page.spec.ts',
+  '**/conflicting-bot-row.spec.ts',
   '**/filter-control-border.spec.ts',
   '**/settings-control-border.spec.ts',
   '**/focus-ring-consistent.spec.ts',
