@@ -69,7 +69,7 @@ function armedRowWithToggle() {
     actionKey: 'cancel k',
     ref,
     label: 'Cancel auto-merge',
-    kind: 'cancel-auto-merge' as never,
+    kind: 'merge',
     phase: 'working',
     inline: 'Cancelling',
     message: 'Cancelling',
@@ -77,13 +77,13 @@ function armedRowWithToggle() {
   return { row, slot, toggle, store, ui };
 }
 
-// The row's Cancel auto-merge has pressed focus onto the Cancelling chip,
+// The row's Cancel auto-merge has pressed focus onto a working chip,
 // which stands in for it while the request runs.
 function cancelRunning() {
   const made = armedRowWithToggle();
   made.ui.decorateRow(made.row, 'k');
   const chip = made.slot.querySelector<HTMLElement>('.wait-chip');
-  if (!chip) throw new Error('the Cancelling chip is not drawn');
+  if (!chip) throw new Error('the working chip is not drawn');
   chip.dataset.focusSlot = 'cancel-auto-merge';
   chip.tabIndex = 0;
   chip.focus();

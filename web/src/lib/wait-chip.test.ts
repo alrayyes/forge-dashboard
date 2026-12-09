@@ -40,8 +40,6 @@ const kinds: WaitKind[] = [
   'merge',
   'close',
   'reopen',
-  'enable-auto-merge',
-  'cancel-auto-merge',
   'cancel-bot-rebase',
 ];
 

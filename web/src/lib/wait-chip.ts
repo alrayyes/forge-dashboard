@@ -32,8 +32,6 @@ export type WaitKind =
   | 'merge'
   | 'close'
   | 'reopen'
-  | 'enable-auto-merge'
-  | 'cancel-auto-merge'
   | 'cancel-bot-rebase';
 
 export type WaitPhase = 'working' | 'queued' | 'rebasing';
@@ -92,8 +90,6 @@ const SUBJECT: Record<WaitKind, (bot: string) => string> = {
   merge: () => 'The merge',
   close: () => 'The close',
   reopen: () => 'The reopen',
-  'enable-auto-merge': () => 'Arming auto-merge',
-  'cancel-auto-merge': () => 'Cancelling auto-merge',
   'cancel-bot-rebase': (bot) => `Cancelling the ${bot} rebase`,
 };
 
@@ -186,26 +182,6 @@ export function waitChip(input: WaitInput): Chip {
         detail: 'With the forge',
         tooltip:
           'The reopen request is with the forge. The row returns to the list once it shows as open.',
-        showAgo: false,
-        countdown: false,
-      };
-    case 'enable-auto-merge':
-      return {
-        ...base,
-        label: 'Arming',
-        detail: 'Auto-merge',
-        tooltip:
-          'Forge Dashboard is turning auto-merge on for this pull request.',
-        showAgo: false,
-        countdown: false,
-      };
-    case 'cancel-auto-merge':
-      return {
-        ...base,
-        label: 'Cancelling',
-        detail: 'Auto-merge',
-        tooltip:
-          'Forge Dashboard is turning auto-merge off for this pull request.',
         showAgo: false,
         countdown: false,
       };
@@ -567,10 +543,6 @@ export function requestedAnnouncement(kind: WaitKind, bot?: string): string {
       return 'Closing…';
     case 'reopen':
       return 'Reopening…';
-    case 'enable-auto-merge':
-      return 'Enabling auto-merge…';
-    case 'cancel-auto-merge':
-      return 'Cancelling auto-merge…';
     case 'cancel-bot-rebase':
       return `Cancelling the ${bot ?? 'bot'} rebase…`;
   }
