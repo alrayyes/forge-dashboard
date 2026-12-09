@@ -206,16 +206,12 @@ for (const sc of scenarios) {
       const f1 = await sample(page);
       expect(f1.tag, JSON.stringify({ f0, f1 })).not.toBe('BODY');
       // A second Enter while the first runs sends nothing. On the row the
-      // "Cancelling" chip stands in for the button, so only one of the two
-      // is there and focus is on it (#4971).
+      // switch itself says it is busy, with no chip beside it, and keeps the
+      // focus (#4971, #6508).
       if (sc.name === 'row Cancel auto-merge') {
-        await expect(row.locator('.wait-chip')).toContainText('Cancelling');
-        await expect(row.locator('.row-action-bar button')).toHaveCount(0);
-        expect(
-          await page.evaluate(
-            () => !!document.activeElement?.closest('.wait-chip'),
-          ),
-        ).toBe(true);
+        await expect(button).toHaveAttribute('aria-busy', 'true');
+        await expect(row.locator('.wait-chip')).toHaveCount(0);
+        await expect(button).toBeFocused();
       }
       await page.keyboard.press('Enter');
 
@@ -262,7 +258,9 @@ for (const sc of scenarios) {
       for (const s of [f0, f1, f2, f3]) expect(s.tag, trace).not.toBe('BODY');
       // The pressed control is gone or says it is running; either way focus
       // sits on something that says so.
-      expect(f1.text, trace).toMatch(/Cancelling|Enabling…/);
+      expect(f1.text, trace).toMatch(
+        sc.inDialog ? /Cancelling|Enabling…/ : sc.label,
+      );
       expect(posted).toHaveLength(1);
       if (status === 204 && !sc.inDialog) {
         // A 204 never puts focus on the stale chip the reply re-attaches.
@@ -464,8 +462,8 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
 });
 
 // #6428: the page used to wait for its forced re-read of the whole board
-// before it showed what the server had already accepted. The re-read is held
-// here, so only the answer to the action can move the dialog and the row.
+// before it showed what the server had already accepted. It makes none now
+// (#6464); the route stays held, so only the answer can move the dialog and row.
 const directions = [
   {
     name: 'cancel',
@@ -516,7 +514,9 @@ for (const d of directions) {
     );
     // The re-read comes back with the snapshot from before the click, as one
     // answered inside the server's refresh cooldown does.
+    let rereads = 0;
     await page.route('**/api/v1/dashboard/refresh*', async (route: Route) => {
+      rereads++;
       await held;
       await route.fulfill({
         status: 200,
@@ -545,9 +545,10 @@ for (const d of directions) {
     const toggle = row.locator('.row-action-enable[aria-checked="true"]');
     await expect(toggle).toHaveCount(d.pressed);
 
-    const done = page.waitForResponse('**/api/v1/dashboard/refresh*');
+    // Nothing asks for a re-read after the answer (#6464), so the held one is
+    // never waited for; if one comes it still cannot undo the answer.
     reread();
-    await (await done).finished();
+    expect(rereads).toBe(0);
     await expect(next).toBeVisible();
     await expect(toggle).toHaveCount(d.pressed);
   });

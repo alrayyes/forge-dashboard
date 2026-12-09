@@ -310,3 +310,26 @@ needs SHALL be given to it as a value.
 
 - **WHEN** apply is tested
 - **THEN** the tests need only plain values, with no fake forge, store or clock
+
+### Requirement: A proven release, advisory or rule fact marks what it reaches doubtful
+
+A release, removed release, advisory or branch rule fact that states the tag,
+severity or requirement a read is compared with SHALL, once the record proves
+its kind reliable for its forge, mark the rows it reaches as being rechecked
+and have them fetched: the repository's main branch row for a release or an
+advisory, the pull requests on the rule's base for a rule. It SHALL NOT set
+any other value of those rows. A kind not proven SHALL be shown nowhere, and
+the delivery SHALL fetch what it fetched before. A fact that states nothing
+compared, such as a draft, a closed alert or a wildcard rule, SHALL mark
+nothing. A kind is proven on twenty agreeing comparisons and none that differed.
+
+#### Scenario: Proven release
+
+- **WHEN** a proven release fact arrives
+- **THEN** the main branch row says it is being rechecked, its latest release
+  stays as read and the branch is fetched
+
+#### Scenario: Not yet proven
+
+- **WHEN** an advisory fact arrives and its kind is not proven
+- **THEN** no row is marked and the main branch is fetched as before
