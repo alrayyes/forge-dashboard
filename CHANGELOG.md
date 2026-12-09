@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.3.0](https://github.com/alrayyes/forge-dashboard/compare/v16.2.0...v16.3.0) (2026-12-09)
+
+
+### Features
+
+* **web:** run a bulk action's requests side by side within the forge's limits ([#6600](https://github.com/alrayyes/forge-dashboard/issues/6600)) ([7499eee](https://github.com/alrayyes/forge-dashboard/commit/7499eee1f02caf40b272556f5d34785c06ddbb35)), closes [#5432](https://github.com/alrayyes/forge-dashboard/issues/5432)
+* **web:** say when the advisories list was read ([#6602](https://github.com/alrayyes/forge-dashboard/issues/6602)) ([5db7262](https://github.com/alrayyes/forge-dashboard/commit/5db72624b18d6b1c09bc93d743b12e087ab1d88d)), closes [#4192](https://github.com/alrayyes/forge-dashboard/issues/4192)
+
 ## [16.2.0](https://github.com/alrayyes/forge-dashboard/compare/v16.1.1...v16.2.0) (2026-12-09)
 
 
