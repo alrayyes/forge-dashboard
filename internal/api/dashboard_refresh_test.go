@@ -93,6 +93,7 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	wantHealth.Capabilities, _ = dashboard.CapabilitiesOf(dashboard.ForgeGitHub)
 	wantHealth.Capabilities.BotLoginSuffix = ""
 	wantHealth.Capabilities.ChecksViaWebhook = false
+	wantHealth.Capabilities.DetailsViaWebhook = false
 	wantHealth.Capabilities.DependabotCommands = false
 	wantHealth.Capabilities.BotProfilePages = nil
 	wantHealth.Capabilities.ImageHosts = nil

@@ -48,6 +48,7 @@ type FactForgetter interface {
 // anything shown can have moved, and so whether the repository is worth
 // fetching. Anything it can't rule out counts as moved.
 func (a *Aggregator) Delivered(c RepoChange) bool {
+	a.recordDetailsDelivery(c)
 	for _, src := range a.sources {
 		forgetter, ok := src.(FactForgetter)
 		if !ok || src.Forge() != c.Forge {
