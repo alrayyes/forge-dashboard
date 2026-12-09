@@ -27,6 +27,7 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	}
 	d.CheckFacts = append(readCheckFacts(body), readStatusFacts(body)...)
 	d.RunStart = readRunStart(body)
+	d.RunCommit = readRunCommit(body)
 	if _, declared := webhookHandlings.Find(event, d.Action); !declared {
 		d.FallBack(event)
 	}
@@ -150,6 +151,21 @@ func checkCommit(event string, body []byte) (string, bool) {
 	}
 
 	return sha, isCommitSHA(sha)
+}
+
+// readRunCommit is the commit a workflow_run body names, empty unless the body
+// is about a run and names one that looks like a commit.
+func readRunCommit(body []byte) string {
+	var p struct {
+		WorkflowRun *struct {
+			HeadSHA string `json:"head_sha"`
+		} `json:"workflow_run"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil || p.WorkflowRun == nil || !isCommitSHA(p.WorkflowRun.HeadSHA) {
+		return ""
+	}
+
+	return p.WorkflowRun.HeadSHA
 }
 
 // isCommitSHA reports whether s looks like a git object id: 7 to 64 hex digits.

@@ -44,8 +44,11 @@ func handleForgejoWebhook(appCtx context.Context, store *settings.Store, service
 type deliveryReader func(h http.Header, body []byte) dashboard.Delivery
 
 // recordDelivery notes a verified delivery with the dashboard. A check delivery
-// that names its commit marks the commit too.
+// that names its commit marks the commit too, and so does a workflow run's.
 func recordDelivery(service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) {
+	if d.RunCommit != "" {
+		service.RecordCommitDelivery(forge, d.FullName, d.RunCommit)
+	}
 	if d.CheckCommit != "" {
 		service.RecordCheckDelivery(forge, d.FullName, d.CheckCommit)
 
