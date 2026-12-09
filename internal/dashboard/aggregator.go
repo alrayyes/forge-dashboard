@@ -193,6 +193,8 @@ type Aggregator struct {
 	pendingSched pendingSchedule
 	// checkFacts holds what check deliveries said, only to compare with reads.
 	checkFacts checkLedger
+	// runLedger holds the workflow runs deliveries named per commit.
+	runLedger runLedger
 	// hidden names the pull requests the periodic refresh does not read one by
 	// one (#6484); nil reads every one.
 	hidden HiddenPullRequestLister
