@@ -118,7 +118,6 @@ forge-health-budgets.spec.ts,3.778,5,2,C,ForgeHealth.stories.svelte (proven),2.3
 forge-health-live-region.spec.ts,7.794,8,0,C,,7.8
 forge-odd-ids.spec.ts,2.283,6,0,C,,2.3
 forgejo-auto-merge.spec.ts,10.322,16,5,C,,7.1
-forgejo-token-saved-hint.spec.ts,19.234,1,1,A,,0.0
 github-token-saved-hint.spec.ts,7.26,6,2,C,,4.8
 header-widths.spec.ts,3.781,6,1,C,,3.2
 hidden-attribute-phone.spec.ts,3.333,1,1,A,,0.0
@@ -316,7 +315,6 @@ settings-groups.spec.ts,36.627,22,10,C,web/src/lib/settings-groups.test.ts,20.0
 settings-hint-size.spec.ts,2.832,1,1,A,,0.0
 settings-ignore-counts.spec.ts,5.336,8,2,C,,4.0
 settings-ignore-issues.spec.ts,15.289,19,6,C,,10.5
-settings-ignore-regex-colour.spec.ts,4.438,3,3,A,,0.0
 settings-installation-previous.spec.ts,3.108,4,0,C,,3.1
 settings-mcp-help.spec.ts,7.682,3,2,A,,2.6
 settings-repositories-clear-filters.spec.ts,7.973,4,4,A,,0.0
@@ -334,7 +332,6 @@ shared-failure-banner.spec.ts,1.705,2,1,A,,0.9
 show-drafts-by-page.spec.ts,10.336,2,2,A,,0.0
 show-drafts.spec.ts,7.885,8,4,A,,3.9
 show-row-clears-filters.spec.ts,1.816,2,0,C,,1.8
-sort-select-arrow.spec.ts,25.334,3,3,A,,0.0
 stable-rows.spec.ts,15.906,27,16,A,,6.5
 stack-note-width.spec.ts,35.211,14,13,A,,2.5
 stacked-auto-merge-lock.spec.ts,0.652,1,0,C,,0.7
@@ -351,7 +348,6 @@ stopped-auto-merge-chip.spec.ts,9.904,9,7,A,,2.2
 stopped-blocked-reason.spec.ts,15.028,6,3,A,,7.5
 stream-after-first-poll.spec.ts,4.087,4,0,C,,4.1
 stream-subject-events.spec.ts,0.639,2,2,A,,0.0
-timezone-select-phone.spec.ts,2.832,5,5,A,,0.0
 timezone.spec.ts,6.189,10,0,C,,6.2
 tip-in-viewport.spec.ts,10.362,4,4,A,,0.0
 title-filter-clear.spec.ts,21.746,7,6,A,,3.1

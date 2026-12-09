@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Settings from '../routes/(app)/settings/+page.svelte';
 import {
@@ -9,6 +9,7 @@ import {
 } from './dashboard-read.svelte.js';
 import { groupFromHash } from './settings-groups.js';
 import FIXTURE from './settings-page.fixture.json';
+import { setTimezoneSetting } from './time.svelte.js';
 
 // The Settings page's own layout, mounted with the app's styles over a stubbed
 // API: field buttons inside their borders (#4850, #4863), the room under Save
@@ -40,6 +41,7 @@ const json = (body: unknown, status = 200) =>
 const ANSWERS = new Map<string, unknown>(Object.entries(FIXTURE.answers));
 const tokens: object[] = [];
 const unstubbed: string[] = [];
+let overrides: Record<string, object> = {};
 
 function answer(input: RequestInfo | URL, init?: RequestInit) {
   const path = new URL(String(input), window.location.origin).pathname;
@@ -50,7 +52,12 @@ function answer(input: RequestInfo | URL, init?: RequestInit) {
     return json({ ...listed, token }, 201);
   }
   if (method === 'GET' && path === '/api/v1/tokens') return json(tokens);
-  if (method === 'GET' && ANSWERS.has(path)) return json(ANSWERS.get(path));
+  if (method === 'GET' && ANSWERS.has(path))
+    return json(
+      overrides[path]
+        ? { ...(ANSWERS.get(path) as object), ...overrides[path] }
+        : ANSWERS.get(path),
+    );
   unstubbed.push(`${method} ${path}`);
   return json({ error: 'not stubbed' }, 404);
 }
@@ -93,6 +100,8 @@ type Options = {
   group: string;
   text?: number;
   repos?: object[];
+  // Fields to change in a stubbed answer from the fresh server's, by path.
+  answers?: Record<string, object>;
 };
 
 function addStyle(content: string) {
@@ -107,7 +116,9 @@ async function open({
   group,
   text = 100,
   repos = [],
+  answers = {},
 }: Options) {
+  overrides = answers;
   document.documentElement.setAttribute('data-theme', scheme);
   await page.viewport(width, 900);
   window.fetch = answer as typeof fetch;
@@ -154,6 +165,8 @@ async function open({
 afterEach(() => {
   const missed = unstubbed.splice(0);
   tokens.length = 0;
+  overrides = {};
+  setTimezoneSetting('');
   window.fetch = realFetch;
   resetDashboardRead();
   for (const style of styles.splice(0)) style.remove();
@@ -453,3 +466,243 @@ for (const scheme of SCHEMES) {
     });
   }
 }
+
+// --- The token field's saved hint ----------------------------------------
+
+// The self-hosted forge's token input carried "Leave blank to keep the saved token" only as its
+// placeholder: clipped at 320px, gone on focus, and shown with no token saved.
+// A saved token gets a permanent helper line tied to the input and a short
+// placeholder; none gets neither claim (#3372). Moved from
+// the forge-token saved-hint spec (#5931). The ids are in the fixture.
+const HINT = FIXTURE.tokenHint;
+for (const saved of [true, false]) {
+  for (const width of [320, 390, 1280]) {
+    for (const scheme of SCHEMES) {
+      test(`${saved ? 'a saved' : 'no saved'} forge token at ${width}px, ${scheme}`, async () => {
+        await open({
+          width,
+          scheme,
+          group: 'connections',
+          answers: { '/api/v1/settings': { [HINT.setKey]: saved } },
+        });
+        const input = byId(HINT.input) as HTMLInputElement;
+        const helper = document.getElementById(HINT.saved);
+        expect(visible(input)).toBe(true);
+        const describedBy = new RegExp(`(^|\\s)${HINT.saved}(\\s|$)`);
+
+        if (saved) {
+          await expect.poll(() => visible(byId(HINT.badge))).toBe(true);
+          expect(helper && visible(helper)).toBe(true);
+          expect(helper?.textContent).toContain('Token saved');
+          expect(helper?.textContent).toContain('Leave blank to keep');
+          expect(input.getAttribute('aria-describedby') ?? '').toMatch(
+            describedBy,
+          );
+          expect(input.placeholder).toBe('Unchanged');
+
+          // The helper sits right under the input, not behind a placeholder.
+          expect(box(helper!).top).toBeGreaterThanOrEqual(box(input).bottom);
+          // It uses the card's width and is not clipped.
+          expect(helper!.scrollWidth).toBeLessThanOrEqual(helper!.clientWidth);
+        } else {
+          expect(visible(byId(HINT.badge))).toBe(false);
+          expect(helper).toBeNull();
+          expect(input.getAttribute('aria-describedby') ?? '').not.toMatch(
+            describedBy,
+          );
+          expect(input.placeholder).not.toMatch(/saved|keep|blank|unchanged/i);
+        }
+
+        // The placeholder shows whole: it needs no more room than the input
+        // has once its padding is taken off.
+        await expect
+          .poll(() => {
+            const style = getComputedStyle(input);
+            const ctx = document.createElement('canvas').getContext('2d')!;
+            ctx.font = style.font;
+            const room =
+              input.clientWidth -
+              Number.parseFloat(style.paddingLeft) -
+              Number.parseFloat(style.paddingRight);
+            return ctx.measureText(input.placeholder).width <= room;
+          })
+          .toBe(true);
+
+        expect(await violations(document.body, WCAG)).toEqual([]);
+      });
+    }
+  }
+}
+
+// --- The Time zone select on a phone ---------------------------------------
+
+// On a phone the select sat beside its label and was cut to "Browser default
+// (Europe/Amst". The label sits above it and the select takes the card's
+// width, so the whole selected zone reads (#3366). Moved from
+// tests/timezone-select-phone.spec.ts (#5931).
+const zoneSelect = () => byId('timezone-select') as HTMLSelectElement;
+
+// How far the selected option's text runs past the select's room for it.
+function textOverflow(): number {
+  const style = getComputedStyle(zoneSelect());
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) throw new Error('no canvas');
+  ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const text = zoneSelect().selectedOptions[0].textContent ?? '';
+  const room =
+    zoneSelect().clientWidth -
+    Number.parseFloat(style.paddingLeft) -
+    Number.parseFloat(style.paddingRight) -
+    24; // the dropdown arrow, with slack: Chromium reserves about 21px
+  return ctx.measureText(text).width - room;
+}
+
+for (const width of [320, 390]) {
+  test(`at ${width}px the Time zone label sits above a full-width select`, async () => {
+    await open({ width, group: 'display' });
+    const label = box(document.querySelector('label[for="timezone-select"]')!);
+    const field = box(zoneSelect());
+    const card = box(document.querySelector('.timezone-row')!).width;
+    expect(label.bottom).toBeLessThanOrEqual(field.top);
+    expect(field.width).toBeGreaterThanOrEqual(card - 1);
+  });
+
+  test(`at ${width}px the default zone shows whole`, async () => {
+    await open({ width, group: 'display' });
+    await expect.poll(textOverflow).toBeLessThanOrEqual(0);
+  });
+
+  test(`at ${width}px a long zone shows whole below the select and does not overflow`, async () => {
+    await open({ width, group: 'display' });
+    // The saved zone is read once per page load, so it is set as the read does.
+    setTimezoneSetting('America/Argentina/Buenos_Aires');
+    await expect
+      .poll(() => byId('timezone-preview').textContent)
+      .toContain('America/Argentina/Buenos_Aires');
+    const root = document.documentElement;
+    expect(root.scrollWidth - root.clientWidth).toBeLessThanOrEqual(0);
+  });
+}
+
+test('the Time zone label stays bound to the select and axe is clean', async () => {
+  await open({ width: 320, group: 'display' });
+  expect(
+    (document.querySelector('label[for="timezone-select"]') as HTMLLabelElement)
+      .control,
+  ).toBe(zoneSelect());
+  expect(
+    await violations(document.querySelector('.timezone-row')!, [
+      ...WCAG,
+      'wcag22aa',
+    ]),
+  ).toEqual([]);
+});
+
+test('from 760px the Time zone label and select still share a row', async () => {
+  await open({ width: 900, group: 'display' });
+  const label = box(document.querySelector('label[for="timezone-select"]')!);
+  const field = box(zoneSelect());
+  const row = box(document.querySelector('.timezone-row')!).width;
+  // Same row, and the select keeps its own width rather than filling the card.
+  expect(label.bottom).toBeGreaterThan(field.top);
+  expect(field.width).toBeLessThan(row - 1);
+});
+
+// --- Regex colours in ignored titles ---------------------------------------
+
+// The regex of each ignored title pattern is drawn in token styles (#4852).
+// The server stands in with a pattern that has every token class. The text,
+// the row's size and the names the buttons carry must stay as they were. Moved
+// from tests/settings-ignore-regex-colour.spec.ts (#5931).
+const PATTERN = '^(a|b)\\(web\\)[a-z\\]]{2,3}x+$';
+const PLAIN = 'Weekly report';
+const KINDS = ['anchor', 'escape', 'group', 'class', 'quantifier', 'literal'];
+const ignoredTitles = {
+  '/api/v1/settings': { ignoredTitles: [PATTERN, PLAIN] },
+};
+const code = (index: number) =>
+  byId('ignored-titles').querySelectorAll('li')[index].querySelector('code')!;
+
+// How each token class is drawn, by class name.
+function drawn() {
+  const out: Record<string, string[]> = {};
+  for (const s of all('span', code(0))) {
+    const kind = s.className.replace('rx-', '');
+    const cs = getComputedStyle(s);
+    out[kind] = [
+      cs.color,
+      cs.fontWeight,
+      cs.fontStyle,
+      cs.textDecorationLine,
+      cs.textDecorationStyle,
+    ];
+  }
+  return out;
+}
+
+for (const width of [390, 1280]) {
+  test(`the ignored titles keep their text, names and row size at ${width}px`, async () => {
+    await open({ width, group: 'behaviour', answers: ignoredTitles });
+    for (const [i, text] of [PATTERN, PLAIN].entries()) {
+      await expect.poll(() => code(i).textContent).toBe(text);
+      expect(
+        all('button').some(
+          (b) => b.getAttribute('aria-label') === `Remove ${text}`,
+        ),
+      ).toBe(true);
+      await expect
+        .element(
+          page.getByRole('button', { name: `Remove ${text}`, exact: true }),
+        )
+        .toBeVisible();
+      // The same text with no spans, in the same box, has the same size.
+      const el = code(i);
+      const own = box(el);
+      const clone = el.cloneNode(false) as HTMLElement;
+      clone.textContent = el.textContent;
+      el.after(clone);
+      const plain = box(clone);
+      clone.remove();
+      // Bold and italic faces can differ by a fraction of a pixel in advance
+      // width, so the width has a pixel of slack. The height is what shows a
+      // changed wrap, so it is exact.
+      expect(Math.abs(own.width - plain.width)).toBeLessThan(1);
+      expect(own.height).toBeCloseTo(plain.height, 1);
+    }
+  });
+}
+
+for (const scheme of SCHEMES) {
+  for (const width of [390, 1280]) {
+    test(`every regex token class is drawn distinctly and axe passes, ${scheme}, ${width}px`, async () => {
+      await open({ width, scheme, group: 'behaviour', answers: ignoredTitles });
+      await expect.poll(() => visible(code(0))).toBe(true);
+      const styles = drawn();
+      expect(Object.keys(styles).sort()).toEqual([...KINDS].sort());
+      expect(new Set(Object.values(styles).map((s) => s[0])).size).toBe(
+        KINDS.length,
+      );
+      expect(await violations(byId('issue-settings'), WCAG)).toEqual([]);
+    });
+  }
+}
+
+test('with forced colours the regex token classes still differ by text style', async () => {
+  await cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value: 'active' }],
+  });
+  try {
+    await open({ width: 1280, group: 'behaviour', answers: ignoredTitles });
+    await expect.poll(() => code(0).textContent).toBe(PATTERN);
+    const styles = drawn();
+    const shapes = Object.entries(styles)
+      .filter(([kind]) => kind !== 'literal')
+      .map(([, s]) => s.slice(1).join('|'));
+    expect(new Set(shapes).size).toBe(KINDS.length - 1);
+    expect(shapes).not.toContain(styles.literal.slice(1).join('|'));
+  } finally {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'none' }],
+    });
+  }
+});
