@@ -62,3 +62,11 @@ export function resetsInText(runAt: string): string {
   );
   return minutes === 0 ? 'Resetting now' : `Resets in ${minutes}m`;
 }
+
+// Words the countdown on every queued row again, once a second.
+export function refreshResetTexts(root: {
+  querySelectorAll: (selector: string) => Iterable<HTMLElement>;
+}): void {
+  for (const el of root.querySelectorAll('.queued-resets'))
+    el.textContent = resetsInText(el.dataset.runAt ?? '');
+}

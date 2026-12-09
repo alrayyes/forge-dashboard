@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import {
+  everySecond,
   redrawOnTimezoneChange,
   syncDraftsPreference,
 } from './page-subscriptions';
@@ -59,5 +60,35 @@ describe('redrawOnTimezoneChange', () => {
     expect(page.stopped()).toBe(0);
     page.stop();
     expect(page.stopped()).toBe(1);
+  });
+});
+
+describe('everySecond', () => {
+  test('runs every step on each tick, in order, until stopped', () => {
+    const calls: string[] = [];
+    let tick = () => {};
+    let cleared = 0;
+    const stop = everySecond(
+      [() => calls.push('feedback'), () => calls.push('banner')],
+      {
+        repeat: (fn, ms) => {
+          expect(ms).toBe(1000);
+          tick = fn;
+
+          return 7;
+        },
+        clear: (id) => {
+          expect(id).toBe(7);
+          cleared++;
+        },
+      },
+    );
+    expect(calls).toEqual([]);
+    tick();
+    tick();
+    expect(calls).toEqual(['feedback', 'banner', 'feedback', 'banner']);
+    expect(cleared).toBe(0);
+    stop();
+    expect(cleared).toBe(1);
   });
 });

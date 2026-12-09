@@ -442,6 +442,7 @@
     QUEUE_VERBS,
     queueableAction,
     queuedText,
+    refreshResetTexts,
     resetsInText,
   } from "#lib/features/queue/index.js";
 
@@ -7297,14 +7298,13 @@
         }),
     });
 
-    const tickTimer = setInterval(() => {
-      feedbackUI.tick();
-      for (const el of document.querySelectorAll<HTMLElement>(".queued-resets"))
-        el.textContent = resetsInText(el.dataset.runAt ?? "");
+    const stopTick = pageSubscriptions.everySecond([
+      () => feedbackUI.tick(),
+      () => refreshResetTexts(document),
       // Cheap to call unconditionally — it removes and, only if there's
       // still something exhausted, redraws a handful of rows.
-      renderRateLimitBanner();
-    }, 1000);
+      renderRateLimitBanner,
+    ]);
 
     // A new object each time, so the banner is drawn anew and said again.
     function showError(message: string, onRetry?: () => void) {
@@ -7909,7 +7909,7 @@
       pointerHold.stop();
       feed.stop();
       window.clearTimeout(lateTimer);
-      clearInterval(tickTimer);
+      stopTick();
       rateLimitReset.stop();
       rowObserver?.disconnect();
       rowWatcher.stop();

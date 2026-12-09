@@ -1,9 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import type { PullRequestItem, QueuedActionItem } from '#lib/data/wire.js';
-import { queueableAction, queuedText, resetsInText } from './queued.js';
+import {
+  queueableAction,
+  queuedText,
+  refreshResetTexts,
+  resetsInText,
+} from './queued.js';
 
 const row = (behind: boolean, allowedActions: unknown[]) =>
   ({ behind, allowedActions }) as unknown as PullRequestItem;
+const inMs = (ms: number) => new Date(Date.now() + ms).toISOString();
 const queued = (status: string, message?: string) =>
   ({
     action: 'update_branch',
@@ -40,8 +46,25 @@ describe('actions queued for a rate limit reset', () => {
   });
 
   test('minutes to the reset, rounded up and never negative', () => {
-    const inMs = (ms: number) => new Date(Date.now() + ms).toISOString();
     expect(resetsInText(inMs(90_000))).toBe('Resets in 2m');
     expect(resetsInText(inMs(-90_000))).toBe('Resetting now');
+  });
+});
+
+describe('refreshResetTexts', () => {
+  test('words each countdown from its own run time', () => {
+    const a = { dataset: { runAt: inMs(90_000) }, textContent: '' };
+    const b = { dataset: { runAt: inMs(-5_000) }, textContent: '' };
+    let asked = '';
+    refreshResetTexts({
+      querySelectorAll: (selector) => {
+        asked = selector;
+
+        return [a, b] as unknown as HTMLElement[];
+      },
+    });
+    expect(asked).toBe('.queued-resets');
+    expect(a.textContent).toBe('Resets in 2m');
+    expect(b.textContent).toBe('Resetting now');
   });
 });
