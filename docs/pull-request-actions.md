@@ -1917,7 +1917,7 @@ snapshot:
   request. When the budget is spent, its unsent rows are queued for the reset
   if the action can be queued (Update branch, or the row's own bot rebase), and
   the status line says how many were queued. A rerun can't be queued, and a
-  forge that is down has no reset to wait for. Those rows are only counted.
+  forge that is down has nothing to wait for. Those rows are only counted.
 - A budget graded low runs one request at a time until it recovers, so the last
   of it isn't spent on a burst.
 - A request already out when the forge says stop is allowed to finish, and no
