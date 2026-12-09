@@ -117,13 +117,13 @@ test('an idle Cancel is labelled for its action', () => {
 
 test('a Cancel on a row the forge holds carries the forge title and label', () => {
   const held = pr({
-    forge: 'github',
+    forge: 'f',
     autoMergeManager: 'dashboard',
     autoMergeHeldBy: 'forge',
   } as Partial<PullRequestItem>);
   const { cells } = setUp();
   const button = cells.cancelCell(held) as HTMLButtonElement;
-  const copy = scheduledOnCopy('github');
+  const copy = scheduledOnCopy('f');
   expect(button.title).toBe(copy.cancelTitle);
   expect(button.getAttribute('aria-label')).toBe(copy.cancelLabel);
 });
