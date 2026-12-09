@@ -136,12 +136,11 @@
   import { parsePick, toggleLabel } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
-  import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
+  import { pageDescription } from "#lib/forge-copy.js";
   import {
     armedToggleTitle,
     holdIfMerging,
     ifMerging,
-    forgeHoldsArmed as forgeHolds,
   } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
@@ -416,7 +415,6 @@
     type SyncedRequest,
     botRequestOf,
     AUTO_MERGED_SEEN_KEY,
-    cancelAutoMergeLabel,
     retryRefresh,
     waiting,
   } from "#lib/features/actions/index.js";

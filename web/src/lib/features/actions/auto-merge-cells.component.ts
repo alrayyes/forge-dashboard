@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { scheduledOnCopy } from '#lib/forge-copy.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import {
   type AutoMergeCellsPage,
@@ -106,4 +107,23 @@ test('a cancel in flight shows the busy label and ignores a click', () => {
   expect(button.getAttribute('aria-label')).toBe('Cancelling auto-merge');
   button.click();
   expect(page.cancel).not.toHaveBeenCalled();
+});
+
+test('an idle Cancel is labelled for its action', () => {
+  const button = setUp().cells.cancelCell(pr()) as HTMLButtonElement;
+  expect(button.getAttribute('aria-label')).toBe('Cancel auto-merge');
+  expect(button.title).toBe('');
+});
+
+test('a Cancel on a row the forge holds carries the forge title and label', () => {
+  const held = pr({
+    forge: 'github',
+    autoMergeManager: 'dashboard',
+    autoMergeHeldBy: 'forge',
+  } as Partial<PullRequestItem>);
+  const { cells } = setUp();
+  const button = cells.cancelCell(held) as HTMLButtonElement;
+  const copy = scheduledOnCopy('github');
+  expect(button.title).toBe(copy.cancelTitle);
+  expect(button.getAttribute('aria-label')).toBe(copy.cancelLabel);
 });
