@@ -514,7 +514,7 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     await expect
       .poll(() =>
         page.evaluate(
-          () => !!document.activeElement?.closest('[role="dialog"]'),
+          () => !!document.activeElement?.closest('dialog, [role="dialog"]'),
         ),
       )
       .toBe(true);
