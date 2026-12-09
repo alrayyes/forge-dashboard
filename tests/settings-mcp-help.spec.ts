@@ -40,7 +40,7 @@ test.describe('Use with an AI client', { tag: '@smoke' }, () => {
   });
 
   for (const scheme of ['light', 'dark'] as const) {
-    for (const width of [320, 390, 1280]) {
+    for (const width of [320, 390, 820, 1280]) {
       test(`has no axe violations or overflow at ${width}px, ${scheme}`, async ({
         page,
       }) => {
@@ -52,6 +52,11 @@ test.describe('Use with an AI client', { tag: '@smoke' }, () => {
           .withTags(axeTags)
           .analyze();
         expect(results.violations).toEqual([]);
+        const names = await page
+          .getByRole('button', { name: /^Copy/ })
+          .evaluateAll((els) => els.map((el) => el.textContent?.trim()));
+        expect(names).toContain('Copy MCP URL');
+        expect(new Set(names).size).toBe(names.length);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth > window.innerWidth,
         );

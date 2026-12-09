@@ -3048,7 +3048,7 @@
                 data-copy-target="token-reveal-value"
                 onclick={() => copyTokenReveal(tokenRevealValue)}
               >
-                Copy
+                Copy token
               </button>
             </div>
             <p class="field-hint">
@@ -3108,10 +3108,9 @@
                 <button
                   type="button"
                   class="token-copy-button"
-                  aria-label="Copy MCP URL"
                   onclick={copyMcpUrl}
                 >
-                  Copy
+                  Copy MCP URL
                 </button>
               </div>
               <p
