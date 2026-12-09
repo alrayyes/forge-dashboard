@@ -50,6 +50,14 @@ type MergeStackStore interface {
 const (
 	mergeStackRetry            = time.Minute
 	mergeStackRateLimitedRetry = 5 * time.Minute
+	// MergeStackChecksWait is how long a job waits for the checks of one member
+	// before it ends as failed. The wait counts from the job's last progress, so
+	// it is the same after a restart. Without a bound, a check that never
+	// reports would hold the stack for good.
+	MergeStackChecksWait = 2 * time.Hour
+	// MergeStackSettle is how long after a child was retargeted a read of no
+	// checks at all is not believed: the forge may not have started them yet.
+	MergeStackSettle = 2 * time.Minute
 )
 
 // StackMerger advances a merge-stack job one step at a time. Every call reads
@@ -123,7 +131,9 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 		return m.fail(ctx, job, ActionConflict, fmt.Sprintf("#%d has conflicts. Resolve them on the forge, then merge the rest by hand.", n))
 	case st.CI == CIFailure || st.CI == CICancelled:
 		return m.fail(ctx, job, ActionChecksFailing, fmt.Sprintf("The checks on #%d are not passing.", n))
-	case st.CI == CIPending:
+	case st.CI == CIPending && m.Now().Sub(job.UpdatedAt) > MergeStackChecksWait:
+		return m.fail(ctx, job, ActionChecksFailing, fmt.Sprintf("The checks on #%d did not finish within %s.", n, MergeStackChecksWait))
+	case st.CI == CIPending, st.CI == CINone && job.Step > 0 && m.Now().Sub(job.UpdatedAt) < MergeStackSettle:
 		return job, nil
 	}
 
