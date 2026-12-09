@@ -56,6 +56,17 @@ stops hooks from being created, so a client can say it once. See
 queue and cancel the actions that wait for a rate limit reset (see
 [Pull request actions](pull-request-actions.md)).
 
+`POST /api/v1/merge-stack-jobs` starts the merge of a stack of pull requests,
+bottom first, and answers 202 with the job. The members must be the whole stack
+as the board shows it. A child with auto-merge on is refused with 409
+`not_mergeable` where the board knows it (`autoMergeEnabled` is set), and the
+job's own check just before it merges the child is the backstop where it
+doesn't. A stack that already has a live job is a 409 too, and a forge the
+dashboard doesn't know a 400. `GET
+/api/v1/merge-stack-jobs/{id}` reads the job: how many members merged, the
+step it is at and, once it stops, a `code` and a `message` saying why. See
+[Merging a stack](../ARCHITECTURE.md#merging-a-stack-in-order).
+
 `GET/POST/DELETE /api/v1/mcp` sits outside this contract — it's the MCP
 Streamable HTTP transport (JSON-RPC over HTTP, not a REST resource
 `redocly`/OpenAPI describes), not a plain request/response endpoint. See

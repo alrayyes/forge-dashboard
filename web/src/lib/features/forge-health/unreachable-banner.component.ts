@@ -300,3 +300,33 @@ test('says how many repositories show older data and the freshest read, only whe
   );
   expect(draw([github]).words()).not.toContain('older data');
 });
+
+// Several hosts of one forge kind each send an entry, so neither the kind nor
+// the sentence alone can key the lists in the banner (the ones that name the
+// forge's details, and the lines about older data). Two hosts that fail in
+// the same way print the same words.
+test('two unreachable hosts of one kind are both drawn, with their details', () => {
+  const host: DownForge = {
+    forge: 'alpha',
+    label: 'Alpha',
+    errorKind: 'unreachable',
+    staleSince: '2026-01-01T06:28:00Z',
+    staleRepoCount: 3,
+    failure: {
+      path: 'error',
+      request: 'refresh',
+      fault: 'timeout',
+      at: '2026-01-01T06:30:00Z',
+      consecutive: 2,
+    } as DownForge['failure'],
+  };
+
+  const { el } = draw([host, { ...host }]);
+
+  expect(el.querySelectorAll('.unreachable-banner-forge').length).toBe(2);
+  expect(
+    [...el.querySelectorAll('.unreachable-banner-incident')].filter((n) =>
+      n.textContent?.includes('older data'),
+    ).length,
+  ).toBe(2);
+});

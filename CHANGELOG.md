@@ -1,5 +1,42 @@
 # Changelog
 
+## [15.14.0](https://github.com/alrayyes/forge-dashboard/compare/v15.13.1...v15.14.0) (2026-12-09)
+
+
+### Features
+
+* **web:** open a details dialog from the server's kept copy first ([#6553](https://github.com/alrayyes/forge-dashboard/issues/6553)) ([84396d8](https://github.com/alrayyes/forge-dashboard/commit/84396d851a40b3e290b2eb631236803f81e93974)), closes [#6543](https://github.com/alrayyes/forge-dashboard/issues/6543)
+
+## [15.13.1](https://github.com/alrayyes/forge-dashboard/compare/v15.13.0...v15.13.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** make the auto-merge switch inert while the row merges ([#6554](https://github.com/alrayyes/forge-dashboard/issues/6554)) ([bad0996](https://github.com/alrayyes/forge-dashboard/commit/bad099641a7570eda7832caa474c32070a77946d))
+
+## [15.13.0](https://github.com/alrayyes/forge-dashboard/compare/v15.12.0...v15.13.0) (2026-12-09)
+
+
+### Features
+
+* **web:** switch pages on a click without remounting the layout ([#6524](https://github.com/alrayyes/forge-dashboard/issues/6524)) ([3087ee0](https://github.com/alrayyes/forge-dashboard/commit/3087ee07210f8948ee8614b6a74c0100a2afd4c4))
+
+## [15.12.0](https://github.com/alrayyes/forge-dashboard/compare/v15.11.2...v15.12.0) (2026-12-09)
+
+
+### Features
+
+* **api:** start and read a merge-stack job ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
+* **api:** start and read a merge-stack job ([#6538](https://github.com/alrayyes/forge-dashboard/issues/6538)) ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a))
+
+## [15.11.2](https://github.com/alrayyes/forge-dashboard/compare/v15.11.1...v15.11.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** keep the shown row copy in step with a held board ([c2d37df](https://github.com/alrayyes/forge-dashboard/commit/c2d37dfe3ce227b4b509507e6bd783e85479aed7)), closes [#6178](https://github.com/alrayyes/forge-dashboard/issues/6178)
+* **web:** let an accepted auto-merge change reach the rows held on screen ([#6542](https://github.com/alrayyes/forge-dashboard/issues/6542)) ([c2d37df](https://github.com/alrayyes/forge-dashboard/commit/c2d37dfe3ce227b4b509507e6bd783e85479aed7))
+
 ## [15.11.1](https://github.com/alrayyes/forge-dashboard/compare/v15.11.0...v15.11.1) (2026-12-09)
 
 

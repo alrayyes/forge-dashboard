@@ -145,7 +145,12 @@ only. Where the server offers auto-merge (it does while CI runs), the
 switch with one name, off or on (`aria-checked`): the thumb moves right and the
 track fills when it is on, and turning it off cancels. Focus stays on the
 same switch
-when you turn it on or off. While the request is out the switch itself says so
+when you turn it on or off. While the row's own merge is under way (Merging)
+the switch is inert: it is dimmed, `aria-disabled`, still in the tab order, a
+press sends nothing, and its description says the merge is under way. It works
+again when the row leaves Merging, with no reload. Enable
+and Cancel auto-merge in the dialog do the same. While the request is out the switch
+itself says so
 (below), with no chip beside it. An armed wait draws no chip: the switch
 shows it is on, and what
 the pull request waits for is the switch's tooltip, which is its accessible
@@ -1828,8 +1833,8 @@ too old to have the cancel route answers with a 404, which reads the same as a
 run that is gone, so the panel shows that reason and doesn't lock. A cancel is
 never queued for a rate-limit reset: by then the run may be a different one,
 started by a newer push, and a cancel can't be undone (`POST
-/api/v1/checks/cancel-run` with `{forge, fullName, runId}`, listed as
-`cancel_run` in `allowedActions`).
+/api/v1/checks/cancel-run` with `{forge, fullName, runId, number}`, where
+`number` is the pull request, listed as `cancel_run` in `allowedActions`).
 A job of a workflow run carries that run, so a finished job says which run it
 came from. On GitHub the run's id is in the job's page address and costs
 nothing. Its name and number come from the runs for that commit, which the checks

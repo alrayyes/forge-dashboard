@@ -5,6 +5,17 @@ import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
+// A dialog first asks for the copy the server kept (`cached=true`). Nothing is
+// kept in these specs, the realistic first open, so that read answers 404.
+const keptRead = (route: Route) =>
+  route.request().url().includes('cached=true');
+const nothingKept = (route: Route) =>
+  route.fulfill({
+    status: 404,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: 'nothing kept' }),
+  });
+
 // #4188: a #N that is a pull request opened an error ("Could not resolve to an
 // Issue"), because every unlisted reference was looked up as an issue. The
 // issues endpoint now says which kind the number is, and the dialog follows it,
@@ -107,13 +118,19 @@ async function open(
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ ...thread(text, comments), releaseNotes: null }),
-    }),
+    keptRead(route)
+      ? nothingKept(route)
+      : route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ...thread(text, comments),
+            releaseNotes: null,
+          }),
+        }),
   );
   await page.route('**/api/v1/issues/details*', async (route: Route) => {
+    if (keptRead(route)) return nothingKept(route);
     const number = new URL(route.request().url()).searchParams.get('number');
     if (number === '4177') {
       await gate;
@@ -322,6 +339,7 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
       release = resolve;
     });
     await page.route('**/api/v1/issues/details*', async (route: Route) => {
+      if (keptRead(route)) return nothingKept(route);
       await gate;
       await route.abort();
     });
@@ -524,7 +542,8 @@ test.describe('a reference to a pull request the board does not list (#4196)', (
     page.on('request', (r) => {
       if (
         r.url().includes('/api/v1/issues/details') &&
-        r.url().includes('number=4177')
+        r.url().includes('number=4177') &&
+        !r.url().includes('cached=true')
       )
         reads++;
     });

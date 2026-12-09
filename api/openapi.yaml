@@ -100,6 +100,10 @@ tags:
       Actions against an issue the Issues page lists, taken on the signed-in
       user's own behalf. They need write access to issues, which reading
       does not.
+  - name: merge-stack-jobs
+    description: |
+      Merging a stack of pull requests in order, one at a time, run by the
+      server in the background so it carries on with the page closed.
   - name: queued-actions
     description: |
       Safe actions (Update branch, Dependabot and Renovate rebase) queued to
@@ -3834,6 +3838,109 @@ paths:
                 $ref: "#/components/schemas/RateLimitedError"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/merge-stack-jobs:
+    post:
+      operationId: startMergeStackJob
+      x-mcp-excluded: "Starts an unattended merge of several pull requests; a person confirms it in the page."
+      summary: Merge a stack of pull requests, bottom first
+      description: |
+        Stores a job and answers at once; the server then merges the members
+        one at a time, bottom first, and after each merge points the next
+        member at the base branch. It waits for a member's checks, and stops
+        and says where when one fails, conflicts or is refused by the forge.
+        Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+
+        `members` must be the whole of one stack as the board shows it
+        (`PullRequest.stack.members`), bottom first. A child with auto-merge
+        armed is refused with 409 `not_mergeable` and nothing is stored, where
+        the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+        job's own check before it merges that child is the backstop and ends
+        the job as `refused`. The job never turns auto-merge off. A stack with
+        a live job answers 409 too, and a forge the dashboard doesn't know 400.
+      tags: [merge-stack-jobs]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeStackJobRequest"
+      responses:
+        "202":
+          description: The job was stored and will run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeStackJob"
+        "400":
+          description: |
+            The body wasn't valid JSON, `fullName` wasn't "owner/repo", fewer
+            than two members were given, or the members are not the whole of
+            one stack, bottom first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: A member isn't on the signed-in user's board.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            A child has auto-merge armed (`ActionError` with `not_mergeable`),
+            or a live job already holds a member of this stack (`Error`).
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ActionError"
+                  - $ref: "#/components/schemas/Error"
+
+  /api/v1/merge-stack-jobs/{id}:
+    get:
+      operationId: getMergeStackJob
+      x-mcp-excluded: "Read by the page that started the job."
+      summary: Read a merge-stack job
+      description: |
+        Where the job stands: how many members have merged, what it is doing
+        now, and once it stops, why. A finished job is kept for 24 hours.
+      tags: [merge-stack-jobs]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: A `MergeStackJob.id`.
+      responses:
+        "200":
+          description: The job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeStackJob"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such job.
           content:
             application/json:
               schema:
@@ -9363,6 +9470,95 @@ components:
             leave it alone, whatever its repo says. `null` or absent
             returns it to its repo's setting.
 
+    MergeStackJobRequest:
+      type: object
+      required: [forge, fullName, members]
+      description: Which stack to merge.
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: '"owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.'
+        members:
+          type: array
+          minItems: 2
+          maxItems: 100
+          items:
+            type: integer
+            maximum: 2147483647
+          description: |
+            The pull request numbers, bottom first. Exactly
+            `PullRequest.stack.members` of any one of them.
+    MergeStackJob:
+      type: object
+      required:
+        [
+          id,
+          forge,
+          fullName,
+          base,
+          members,
+          merged,
+          status,
+          createdAt,
+          updatedAt,
+        ]
+      description: A stack being merged in order.
+      properties:
+        id:
+          type: string
+          description: Opaque. What GET /api/v1/merge-stack-jobs/{id} takes.
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+        base:
+          type: string
+          description: The branch the bottom member targets, and the one each child is pointed at once its parent merges.
+        members:
+          type: array
+          items:
+            type: integer
+          description: The pull request numbers, bottom first. Fixed when the job starts.
+        merged:
+          type: integer
+          description: How many members have merged.
+        status:
+          type: string
+          enum: [queued, running, done, refused, failed]
+          description: |
+            `queued` and `running` are live. `done` merged every member.
+            `refused` changed nothing because the stack isn't one the job
+            merges. `failed` stopped at a member for a reason a person has
+            to act on; `code` and `message` say which.
+        phase:
+          type: string
+          enum: [merging, retargeting]
+          description: What a running job is doing at its current member.
+        code:
+          type: string
+          description: |
+            Why the job stopped or waits, from the `ActionError.code` set. A
+            client treats a code it doesn't know like `unknown`.
+        message:
+          type: string
+          description: Plain words naming the member and the reason.
+        retryAt:
+          type: string
+          format: date-time
+          description: When a job backing off (rate limit, forge down) next asks the forge.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          description: Set once the status is final.
     QueuedActionRequest:
       type: object
       required: [action, forge, fullName, number]

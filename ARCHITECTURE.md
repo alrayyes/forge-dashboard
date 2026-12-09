@@ -784,6 +784,17 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   answers `500.html` with a 500 (the stack goes to the log, never the page),
   and an unknown `/api/v1/` path stays a JSON error. Errors the proxy makes
   itself (502, 503, 504) need its own static pages.
+- **Pages keep their `.html` address, and a click never reloads.** The server
+  is a static file server and has a file for each page at `/bots.html`, not a
+  route. The header, tab bar and footer links keep those addresses. A universal
+  `reroute` hook (`web/src/hooks.ts`) maps `/bots.html` to the `/bots` route
+  for the client router, so a click swaps the page inside the `(app)` layout,
+  which stays mounted: the pills, the nav-count poll and the session check
+  live there. The address bar still shows `.html`, so a reload or a deep link
+  gets the file. The server's page gate runs on a page load only, so the layout
+  checks the session again on each move to a page behind one, and a 401 sends
+  the visitor to sign-in. Each page's own reads and listeners stop when it is
+  left.
 - **It writes to the forges only when you ask, and for the webhooks.** The
   board reads from GitHub and Forgejo, and every row links out to the real
   thing. What it writes: the pull request actions you press (merge, enable
@@ -1024,7 +1035,8 @@ can't fire a tracking pixel when the dialog opens.
 
 A merge-stack job holds one stack's pull requests, bottom first, and
 merges them one at a time. It is a record in the `merge_stack_jobs` table, so
-a restart resumes it. The server runs it in the background, see below.
+a restart resumes it. `POST /api/v1/merge-stack-jobs` starts one, and the
+server runs it in the background, see below.
 
 - **Data.** `dashboard.MergeStackJob` has a status (`queued`, `running`,
   `done`, `refused`, `failed`), a step (the index of the member it is at; the
@@ -1050,13 +1062,21 @@ a restart resumes it. The server runs it in the background, see below.
   After a retarget, a read of no checks at all is not believed for two
   minutes, since the forge may not have started them yet.
 - **Auto-merge on a child is refused**, not disarmed: the job ends `refused` and
-  changes nothing. It checks every child when it starts and each child again
-  before merging it.
+  changes nothing. The endpoint refuses it up front where the board knows the
+  flag (`autoMergeEnabled` is set); the job checks every child when it starts
+  and each child again before merging it, which is the backstop where the
+  board doesn't know.
 - **Rate limits back the job off.** A rate limit, or a forge that fails on its
   own side, sets `retryAt`; `Advance` does nothing and sends nothing until
   then. A rate limit says "Rate limited" and waits for the forge's reset, or
   five minutes when it gave none.
 
+- **Starting one.** The endpoint checks the members against the board: each
+  must be on it, and together they must be exactly the stack the board shows,
+  bottom first. A child with auto-merge on is refused before anything is stored,
+  with the `not_mergeable` code and the shared action-error shape. A stack with
+  a live job answers 409. It stores the job, wakes the runner and answers 202;
+  `GET /api/v1/merge-stack-jobs/{id}` reads progress.
 - **Who runs it.** `Aggregator.RunMergeStacks` advances every live job at
   start, when a job is created (`MergeStacksChanged`), at its `retryAt`, when
   a publish of the snapshot changes the row of the member a job is at, and as a
