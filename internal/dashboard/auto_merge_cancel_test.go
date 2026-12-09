@@ -82,6 +82,18 @@ func TestAutoMerge_GitHubPullRequestThatWentEmpty_HasItsAutoMergeCancelled(t *te
 	assert.Equal(t, "Auto-merge was cancelled: there is nothing left to merge.", report.Cancelled["github/alrayyes/a#1"].Refusal.Message)
 }
 
+func TestAutoMerge_GitHubCancel_TakesAutoMergeOffTheBoard(t *testing.T) {
+	t.Parallel()
+	agg, _ := gitHubAggregator(t, armedStore(), armedGitHubPR(func(p *dashboard.PullRequest) { p.Empty = true }))
+
+	agg.Refresh(t.Context())
+
+	prs := agg.Get().PullRequests
+	require.Len(t, prs, 1)
+	require.NotNil(t, prs[0].AutoMergeEnabled)
+	assert.False(t, *prs[0].AutoMergeEnabled)
+}
+
 func TestAutoMerge_GitHubCancel_IsNotRepeatedOnTheNextRefresh(t *testing.T) {
 	t.Parallel()
 	agg, src := gitHubAggregator(t, armedStore(), armedGitHubPR(func(p *dashboard.PullRequest) { p.Empty = true }))

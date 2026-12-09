@@ -7,8 +7,9 @@ rows don't move under you. A change to a row's own content (CI,
 merge status, behind, labels, title) updates that row where it stands; it never
 reorders the list. Rows that are added, removed or reordered land by themselves
 in one render, with nothing to press. They wait only while something would be
-disturbed, and land the moment it ends: a row action is in flight (or a Merge is
-waiting for its second click), a pop-up other than the
+disturbed, and land the moment it ends: a row action is waiting for its answer
+(or a Merge for its second click; an Update branch or bot rebase the server has
+accepted holds nothing), a pop-up other than the
 pull request pop-up is open, the mouse rests on the list (until you move away,
 close a pop-up or leave the window), or a finger has just touched or scrolled
 the page (for about a second). A refresh you asked for (Refresh now, or the one
@@ -146,7 +147,17 @@ arrives, and the flag ends with it or five minutes after the first delivery.
 
 A trusted check delivery that names the tip of a repository's main branch sets
 the same flag on that row, keeps its status and counts, and has the branch read
-again. The page does not draw it on a main branch row yet.
+again. The row's CI pill takes the same cue as a pull request's, and loses it
+when a later message leaves the flag out. A row with no pipeline has no pill and
+shows nothing.
+
+A rerun or cancel done through the app needs no delivery and no comparisons.
+A rerun sets the flag on its pull request and reads it again. A cancel names a
+run, not a row, so it does that for every pull request of the repository that
+shows checks running or waiting, and reads the default branch when that does;
+with none of either, it reads the repository. A reopen reads the repository,
+which lists the pull request again. These reads are paced and held for the rate
+limit like a delivery's, and a refused action reads nothing.
 
 The comparison counts are saved in the database, so a restart keeps them, and so
 does a settings save that leaves the connection as it was. They belong to the
@@ -200,8 +211,8 @@ filter bar, off to start with, brings them back, marked "Draft", and its muted
 "N hidden" count says how many are left out. The choice is saved like the other
 filters and goes with every dashboard request, refresh, and the live stream.
 The toggle shows only while the page has a draft to show, so a board with none
-has no button. Each page counts its own: the server sends `hiddenDraftsByPage`,
-the hidden drafts split into pull requests, releases and bots, so a draft
+has no button. Each page counts its own: the server sends `hiddenDraftsByKind`,
+the hidden drafts split by kind of pull request, so a draft
 dependency pull request offers the button on Bots and not on Releases.
 
 ## What the stream sends
@@ -608,8 +619,8 @@ pipeline". On a phone the total sits on its own line before the counts, and with
 three-digit numbers each count takes a line, so the busy tabs grow to about
 110px. Issues counts open issues, without Renovate's Dependency Dashboard or
 what your settings hide, and has no failed count. The server works the numbers
-out from the same lists the pages show (`navCounts` on `/api/v1/dashboard`), so
-a page agrees with its icon, and a hidden pull request is in neither. The
+out from the same lists the pages show (`countsByKind` on `/api/v1/dashboard`),
+so a page agrees with its icon, and a hidden pull request is in neither. The
 dashboard pages set them from each snapshot. The other signed-in pages
 (Branches, Insights, Settings and the rest) load them and ask again every 30
 seconds while the tab is visible, so a refresh or a webhook changes them without
@@ -626,7 +637,7 @@ and a count that reaches 0 removes its link. The page you are on keeps its own
 link until you leave it. A snapshot that fails at page load leaves the counts
 unknown until a later read succeeds, which the page makes within the poll
 interval. A failed read after that keeps the last counts, and so does a snapshot
-that carries no `navCounts`. The links also stay out while the server's first
+that carries no `countsByKind`. The links also stay out while the server's first
 refresh is running, and come back when it ends. The page still opens when typed
 into the address bar, and says it is empty.
 
@@ -651,10 +662,12 @@ tab, which shows its numbers before its word.
 
 The menu runs Branches, Pull requests, Releases, Bots, Issues, then the rest.
 
-`GET /api/v1/dashboard` and its stream carry `navCounts`, the numbers behind the
-navigation badges for Pull requests, Releases and Bots: a `total` and how many
+`GET /api/v1/dashboard` and its stream carry `countsByKind`, grouped by the pull
+request's `kind` (`regular`, `dependency`, `release`) plus `issues`. The page
+decides which badge shows which kind: Pull requests, Bots and Releases, in that
+order. Each kind has a `total` and how many
 have CI `running`, `failed`, `passed` and `cancelled`, or `noChecks` when it has
-none; and for Issues a `total` only. One held for workflow approval counts in
+none; and `issues` has a `total` only. One held for workflow approval counts in
 the total alone, so the numbers need not add up. Bots also carries `behind`: how
 many of its passing pull requests are behind their base branch with something
 left to merge. It is a note on `passed`, not another part of the total. The Bots
@@ -666,16 +679,14 @@ what each page shows when it opens. Pull requests leave out ignored repos,
 drafts and hidden ones (even while Show drafts or Show hidden is on). They
 are always present, zero when nothing is there.
 
-The same numbers are also sent as `countsByKind`, grouped by the pull request's
-`kind` (`regular`, `dependency`, `release`) plus `issues`, and the hidden draft
-counts as `hiddenDraftsByKind`. These name the data, so a client decides which
-page shows which kind. The web app still reads `navCounts` and
-`hiddenDraftsByPage`.
+The API also still sends `navCounts` and `hiddenDraftsByPage`, the same numbers
+grouped by page, and `mainBranchPage`, the same rows as `mainBranches`. The web
+app reads none of them. They stay for a page opened before a deploy.
 
-The Branches badge isn't in `navCounts`. The page counts the default branches
-in `mainBranchPage`, the same rows the Main branches page lists, so the badge
+The Branches badge isn't in `countsByKind`. The page counts the default branches
+in `mainBranches`, the same rows the Main branches page lists, so the badge
 and the page's filter pills come from one count. A snapshot that carries no
-`navCounts` leaves the Branches badge as it was, like the others. Every
+`countsByKind` leaves the Branches badge as it was, like the others. Every
 supported server sends them, so this is a rule for a server that doesn't, not a
 case to handle. A branch with no pipeline is
 counted as `none`, so a branch's states add up to the total. A repo ignored for

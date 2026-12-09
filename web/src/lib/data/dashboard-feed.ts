@@ -194,11 +194,15 @@ export function createDashboardFeed<S>(
   }
 
   // A forced re-read whose failure is not worth saying: the poll follows.
-  function refreshQuietly(around: Around = plain): Promise<void> {
+  // userAsked false lets the rows wait for the pointer to leave before moving.
+  function refreshQuietly(
+    around: Around = plain,
+    userAsked = true,
+  ): Promise<void> {
     const seq = ++requestSeq;
     return forcedSnapshot()
       .then((data) => {
-        if (data) around(() => deliver(data, true, seq));
+        if (data) around(() => deliver(data, userAsked, seq));
       })
       .catch(() => {});
   }

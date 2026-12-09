@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // One result bar under the filter bar: the count, the Filtered tag, the sort
@@ -49,7 +49,7 @@ async function open(page: Page) {
           pullRequests: PRS,
           issues: [],
           openIssueCount: 0,
-          navCounts: navCountsFor(PRS, 0),
+          ...countFields(navCountsFor(PRS, 0)),
           repos: [],
           hiddenDrafts: 0,
         }),

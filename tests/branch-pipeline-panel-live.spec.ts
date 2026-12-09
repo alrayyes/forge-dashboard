@@ -6,6 +6,7 @@ import { PIPELINE } from './ci-pill-name-helper';
 import { pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
+import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The Main branches pipeline panel draws the job lists the server sends on the
@@ -132,7 +133,7 @@ async function open(
 const panel = (page: Page) => page.getByRole('dialog', { name: /pipeline/i });
 // The stream's next message, carrying the state as it now stands.
 const poll = (page: Page, state: { row: ReturnType<typeof branch> }) =>
-  pushStream(page, { mainBranchPage: snapshot(state.row) });
+  pushStream(page, { ...branchFields(snapshot(state.row)) });
 
 // A poll that finds the row's CI moved: the server also sends the new list, or
 // why it has none.

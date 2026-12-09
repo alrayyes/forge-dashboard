@@ -1,7 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The Title search is the control people type into, so it is the widest in
@@ -43,7 +43,7 @@ async function open(page: Page, path: string) {
           issues: ROWS,
           repos: [],
           hiddenDrafts: 0,
-          navCounts: navCountsFor(ROWS, ROWS.length),
+          ...countFields(navCountsFor(ROWS, ROWS.length)),
         }),
       ),
     }),

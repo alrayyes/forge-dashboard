@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { countFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/3830
@@ -26,12 +27,12 @@ async function open(page: Page, width: number, pct: number) {
           forges: [forgeHealth('github')],
           pullRequests: [],
           issues: [],
-          navCounts: {
+          ...countFields({
             pullRequests: { total: 1, failed: 0 },
             issues: { total: 1 },
             releases: { total: 1, failed: 0 },
             bots: { total: 1, failed: 0 },
-          },
+          }),
         }),
       ),
     }),

@@ -36,7 +36,7 @@ function snapshot(): StreamSnapshot {
       pr(1, '2026-12-04T07:00:00Z'),
     ],
     issues: [issue(9, '2026-12-04T09:00:00Z')],
-    mainBranchPage: { branches: [branch('main', 'success')] },
+    mainBranches: { branches: [branch('main', 'success')] },
   };
 }
 
@@ -151,9 +151,7 @@ describe('applySubjectEvent', () => {
       removed: false,
       mainBranch: branch('main', 'failure'),
     });
-    expect(changed.mainBranchPage?.branches).toEqual([
-      branch('main', 'failure'),
-    ]);
+    expect(changed.mainBranches?.branches).toEqual([branch('main', 'failure')]);
     const added = applySubjectEvent(snapshot(), {
       kind: 'mainBranch',
       forge: 'f',
@@ -162,7 +160,7 @@ describe('applySubjectEvent', () => {
       removed: false,
       mainBranch: branch('develop', 'success'),
     });
-    expect(added.mainBranchPage?.branches).toHaveLength(2);
+    expect(added.mainBranches?.branches).toHaveLength(2);
     const gone = applySubjectEvent(snapshot(), {
       kind: 'mainBranch',
       forge: 'f',
@@ -170,25 +168,7 @@ describe('applySubjectEvent', () => {
       branch: 'main',
       removed: true,
     });
-    expect(gone.mainBranchPage?.branches).toEqual([]);
-  });
-
-  test('a main branch changes under both names', () => {
-    const before = {
-      ...snapshot(),
-      mainBranches: { branches: [branch('main', 'success')] },
-    };
-    const changed = applySubjectEvent(before, {
-      kind: 'mainBranch',
-      forge: 'f',
-      repo: 'o/r',
-      branch: 'main',
-      removed: false,
-      mainBranch: branch('main', 'failure'),
-    });
-    const want = [branch('main', 'failure')];
-    expect(changed.mainBranches?.branches).toEqual(want);
-    expect(changed.mainBranchPage?.branches).toEqual(want);
+    expect(gone.mainBranches?.branches).toEqual([]);
   });
 
   test('an unknown kind, or one with no data, leaves the snapshot as it is', () => {
@@ -225,7 +205,7 @@ describe('applyBoardFacts', () => {
     expect(next.openIssueCount).toBe(4);
     expect(next.pullRequests).toBe(before.pullRequests);
     expect(next.issues).toBe(before.issues);
-    expect(next.mainBranchPage).toBe(before.mainBranchPage);
+    expect(next.mainBranches).toBe(before.mainBranches);
   });
 
   test('a fact the event no longer carries is dropped, not kept', () => {

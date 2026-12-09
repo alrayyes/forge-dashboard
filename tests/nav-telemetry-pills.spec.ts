@@ -2,7 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #1439: the Pull requests, Bots and Releases items show the total and how
@@ -48,13 +52,13 @@ async function open(
           openIssueCount: 4,
           repos: [],
           hiddenDrafts: 0,
-          navCounts: {
+          ...countFields({
             pullRequests: counts.pullRequests ?? MIXED,
             issues: { total: 4 },
             releases: counts.releases ?? NONE,
             bots: counts.bots ?? NONE,
-          },
-          mainBranchPage: mainBranchPageFor(3),
+          }),
+          ...branchFields(mainBranchPageFor(3)),
         }),
       ),
     }),

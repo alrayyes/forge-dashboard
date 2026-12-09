@@ -7,7 +7,7 @@ import {
   toggleLabels,
   togglePicks,
 } from './label-filter-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, draftFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #1620, acceptance criterion 1: a list, from a test, of which filter controls
@@ -192,9 +192,9 @@ async function open(page: Page, board: Board) {
           openIssueCount: ISSUES.length,
           repos: [],
           hiddenDrafts: 1,
-          hiddenDraftsByPage: { pullRequests: 1, releases: 0, bots: 0 },
+          ...draftFields({ pullRequests: 1, releases: 0, bots: 0 }),
           hiddenPullRequests: 1,
-          navCounts: navCountsFor(PULLS, ISSUES.length),
+          ...countFields(navCountsFor(PULLS, ISSUES.length)),
         }),
       ),
     }),

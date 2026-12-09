@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -342,4 +343,82 @@ func TestListOpenPullRequests_ScheduledMergeIsHeldByTheForge(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, dashboard.AutoMergeHeldByForge, second[0].AutoMergeHeldBy, "a failed read keeps the last known holder")
 	assert.Empty(t, second[1].AutoMergeHeldBy)
+}
+
+// A schedule cancelled here must not come back from the cache (#6437).
+func TestForgetScheduledMerge(t *testing.T) {
+	t.Parallel()
+
+	scheduled := map[int][]map[string]any{1: {timelineEvent("pull_scheduled_merge")}}
+	prs := []map[string]any{reviewPR(1, false, "2026-09-02T00:00:00Z")}
+
+	list := func(t *testing.T, client *forgejo.Client) bool {
+		t.Helper()
+		got, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		require.NotNil(t, got[0].AutoMergeEnabled)
+
+		return *got[0].AutoMergeEnabled
+	}
+
+	t.Run("the next listing reports it off even when the timeline can't be read", func(t *testing.T) {
+		t.Parallel()
+		var calls atomic.Int32
+		var fail atomic.Bool
+		srv := timelineServer(t, prs, scheduled, &calls, &fail)
+		defer srv.Close()
+		client := forgejo.NewClient(srv.URL, "test-token", "")
+		require.True(t, list(t, client))
+
+		client.ForgetScheduledMerge("alrayyes", "a", 1)
+		fail.Store(true)
+
+		assert.False(t, list(t, client))
+	})
+
+	t.Run("a later read of the timeline wins", func(t *testing.T) {
+		t.Parallel()
+		var calls atomic.Int32
+		srv := timelineServer(t, prs, scheduled, &calls, nil)
+		defer srv.Close()
+		client := forgejo.NewClient(srv.URL, "test-token", "")
+		require.True(t, list(t, client))
+
+		client.ForgetScheduledMerge("alrayyes", "a", 1)
+
+		assert.True(t, list(t, client))
+	})
+
+	t.Run("a read that started earlier does not overwrite it", func(t *testing.T) {
+		t.Parallel()
+		var hold, fail atomic.Bool
+		started, gate := make(chan struct{}), make(chan struct{})
+		var calls atomic.Int32
+		inner := timelineServer(t, prs, scheduled, &calls, &fail)
+		defer inner.Close()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(r.URL.Path, "/timeline") && hold.CompareAndSwap(true, false) {
+				close(started)
+				<-gate
+			}
+			inner.Config.Handler.ServeHTTP(w, r)
+		}))
+		defer srv.Close()
+		client := forgejo.NewClient(srv.URL, "test-token", "")
+		hold.Store(true)
+		done := make(chan bool)
+		go func() {
+			got, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+			done <- err == nil && len(got) == 1 && got[0].AutoMergeEnabled != nil && *got[0].AutoMergeEnabled
+		}()
+		<-started
+
+		client.ForgetScheduledMerge("alrayyes", "a", 1)
+		close(gate)
+
+		assert.False(t, <-done)
+		fail.Store(true)
+		assert.False(t, list(t, client))
+	})
 }

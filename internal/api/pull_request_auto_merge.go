@@ -85,6 +85,7 @@ func newForgeHeldAutoMerge() forgeHeldAutoMerge {
 			call: func(ctx context.Context, merger dashboard.PullRequestAutoMerger, owner, name string, number int) error {
 				return merger.EnableAutoMerge(ctx, owner, name, number)
 			},
+			done: recordAutoMerge(true),
 		},
 		disable: guardedAction[dashboard.PullRequestAutoMergeDisabler]{
 			allowed:     dashboard.ActionCancelAutoMerge,
@@ -94,6 +95,7 @@ func newForgeHeldAutoMerge() forgeHeldAutoMerge {
 			call: func(ctx context.Context, disabler dashboard.PullRequestAutoMergeDisabler, owner, name string, number int) error {
 				return disabler.DisableAutoMerge(ctx, owner, name, number)
 			},
+			done: recordAutoMerge(false),
 		},
 	}
 }
@@ -104,6 +106,13 @@ func (f forgeHeldAutoMerge) arm(w http.ResponseWriter, r *http.Request, deps Dep
 
 func (f forgeHeldAutoMerge) cancel(w http.ResponseWriter, r *http.Request, deps Deps, t actionTarget) {
 	serveGuardedAction(w, r, deps, f.disable, t)
+}
+
+// recordAutoMerge puts the state the forge just accepted on the board.
+func recordAutoMerge(on bool) func(Deps, actionTarget) {
+	return func(deps Deps, t actionTarget) {
+		deps.Service.RecordAutoMerge(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number, on)
+	}
 }
 
 // appHeldAutoMerge arms and cancels this app's own intent.
@@ -145,6 +154,8 @@ func armAppHeldAutoMerge(w http.ResponseWriter, r *http.Request, deps Deps, t ac
 		return
 	}
 	slog.Info("auto-merge armed", "forge", forge, "repo", t.req.FullName, "number", t.req.Number)
+	// The intent is on no snapshot, so subscribers are told to read it again.
+	deps.Service.Republish()
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -180,7 +191,8 @@ func (appHeldAutoMerge) cancel(w http.ResponseWriter, r *http.Request, deps Deps
 	if !ok {
 		return
 	}
-	if disabler, can := src.(dashboard.PullRequestAutoMergeDisabler); can {
+	disabler, can := src.(dashboard.PullRequestAutoMergeDisabler)
+	if can {
 		if err := disabler.DisableAutoMerge(r.Context(), t.owner, t.name, t.req.Number); err != nil {
 			slog.Warn("forgejo auto-merge cancel failed", "repo", t.req.FullName, "number", t.req.Number, "error", err)
 			writeActionRefusal(r.Context(), w, disabler, dashboard.PullRequestActionCancelAutoMerge, t.owner, t.name, t.req.Number, err)
@@ -189,7 +201,15 @@ func (appHeldAutoMerge) cancel(w http.ResponseWriter, r *http.Request, deps Deps
 		}
 	}
 
-	if err := deps.SettingsStore.CancelAutoMerge(r.Context(), t.req.Forge, t.req.FullName, t.req.Number); err != nil {
+	err := deps.SettingsStore.CancelAutoMerge(r.Context(), t.req.Forge, t.req.FullName, t.req.Number)
+	// After the intent is gone, so subscribers never read it as still on. The
+	// forge's schedule is cancelled even when removing the intent failed.
+	if can {
+		recordAutoMerge(false)(deps, t)
+	} else if err == nil {
+		deps.Service.Republish()
+	}
+	if err != nil {
 		slog.Warn("could not remove auto-merge intent", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 		writeJSON(w, http.StatusInternalServerError, errorBody("could not cancel auto-merge"))
 

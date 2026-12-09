@@ -4,6 +4,7 @@ import { type Subject, serveChecks } from './checks-feed-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
+import { countFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // Repos with no confirmed webhook refresh on a schedule. Settings,
@@ -341,13 +342,13 @@ test.describe('branches: polling only', () => {
     // Branches pill then reads the page's own rows.
     const zero = { total: 0, failed: 0, running: 0, passed: 0 };
     await mockDashboard(page, REPOS, {
-      navCounts: {
+      ...countFields({
         branches: zero,
         pullRequests: zero,
         issues: { total: 0 },
         releases: zero,
         bots: zero,
-      },
+      }),
     });
     // The one running branch has a hook, so it isn't a polling row.
     await mockBranches(page, [
