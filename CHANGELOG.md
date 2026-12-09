@@ -1,5 +1,15 @@
 # Changelog
 
+## [16.2.0](https://github.com/alrayyes/forge-dashboard/compare/v16.1.1...v16.2.0) (2026-12-09)
+
+
+### Features
+
+* **api:** mark a kept pull request or issue read current when nothing changed ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6613](https://github.com/alrayyes/forge-dashboard/issues/6613)
+* **api:** mark a kept pull request or issue read current when nothing changed ([#6616](https://github.com/alrayyes/forge-dashboard/issues/6616)) ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb))
+* **dashboard:** keep a ledger of workflow runs per commit ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6582](https://github.com/alrayyes/forge-dashboard/issues/6582)
+* **dashboard:** keep a ledger of workflow runs per commit ([#6608](https://github.com/alrayyes/forge-dashboard/issues/6608)) ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433))
+
 ## [16.1.1](https://github.com/alrayyes/forge-dashboard/compare/v16.1.0...v16.1.1) (2026-12-09)
 
 
