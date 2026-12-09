@@ -2359,6 +2359,12 @@ type graphqlRepo struct {
 	Issues struct {
 		Nodes []graphqlIssue `json:"nodes"`
 	} `json:"issues"`
+	// Milestones are the repo's own, read beside the since-filtered issues:
+	// their counts include pull requests, which move without any issue changing
+	// (#6269).
+	Milestones struct {
+		Nodes []graphqlMilestone `json:"nodes"`
+	} `json:"milestones"`
 	// DefaultBranchRef is null for a repo with no commit yet (#1224).
 	DefaultBranchRef *graphqlBranchRef `json:"defaultBranchRef"`
 	// refused is why this repo's own query was refused, when it was.
@@ -2573,6 +2579,17 @@ query($cursor: String, $since: DateTime) {
             }
           }
         }
+        milestones(first: 100) {
+          nodes {
+            number
+            title
+            state
+            dueOn
+            url
+            openIssueCount
+            closedIssueCount
+          }
+        }
         %[2]s
       }
     }
@@ -2724,6 +2741,17 @@ const appRepoFieldsTemplate = `
           openIssueCount
           closedIssueCount
         }
+      }
+    }
+    milestones(first: 100) {
+      nodes {
+        number
+        title
+        state
+        dueOn
+        url
+        openIssueCount
+        closedIssueCount
       }
     }
     %[2]s
