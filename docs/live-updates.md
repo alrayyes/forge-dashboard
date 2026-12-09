@@ -331,7 +331,9 @@ changes what the dialog shows (a comment, review, label, title, edit, close or
 reopen) named the item since the read began, none arrived for the repository
 that no item could be tied to, and the read is no more than 60 seconds old.
 Then the page may skip the live read. Without `current` the page reads live
-behind the kept copy, as before. Forgejo never sets it.
+behind the kept copy, as before. Forgejo never sets it. A reaction has no
+webhook, so nothing reports one; only the 60-second limit bounds how long a
+new reaction can go unseen.
 
 ## When nobody is looking
 
