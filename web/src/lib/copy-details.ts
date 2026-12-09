@@ -20,19 +20,26 @@ export function copyButton(
   // The accessible name keeps the visible word first (WCAG 2.5.3, #4122), so
   // it says Copied while the button does and returns with it.
   const label = (word: string) => {
-    copy.textContent = word;
-    copy.setAttribute('aria-label', `${word} error details`);
+    copy.textContent = word === 'Copy' ? 'Copy error' : word;
+    copy.setAttribute('aria-label', `${word} error`);
   };
   label('Copy');
+  const status = statusRegion();
   copy.addEventListener('click', () => {
     const text = JSON.stringify(details, null, 2);
+    // Cleared first, so a second press is announced again.
+    status.textContent = '';
     const done = () => {
+      status.textContent = COPIED_SENTENCE;
       label('Copied');
       window.setTimeout(() => {
         if (copy.isConnected) label('Copy');
       }, COPIED_MS);
     };
-    const fallback = () => showDetails(copy, text);
+    const fallback = () => {
+      status.textContent = FALLBACK_SENTENCE;
+      showDetails(copy, text);
+    };
     try {
       navigator.clipboard.writeText(text).then(done, fallback);
     } catch {
@@ -40,6 +47,25 @@ export function copyButton(
     }
   });
   return copy;
+}
+
+const COPIED_SENTENCE = 'Copied the error and the row state to the clipboard.';
+const FALLBACK_SENTENCE =
+  "Couldn't use the clipboard. The details are shown to select and copy.";
+
+// The outcome in words, for a screen reader: the button only changes its own
+// label, which a reader doesn't announce. One polite region for the page,
+// made when the first button is, so it exists before its text changes.
+function statusRegion(): { textContent: string | null } {
+  let region = document.getElementById('copy-error-status');
+  if (!region) {
+    region = document.createElement('div');
+    region.id = 'copy-error-status';
+    region.className = 'sr-only';
+    region.setAttribute('role', 'status');
+    document.body.appendChild(region);
+  }
+  return region;
 }
 
 // The details in a read-only box right after the line or toast the button is

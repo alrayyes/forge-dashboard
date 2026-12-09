@@ -69,6 +69,7 @@
   "dependabot-ack.spec.ts": 4.199,
   "dependabot-recreate-menu.spec.ts": 9.315,
   "dependabot-stale-actions-layout.spec.ts": 5.193,
+  "details-kept-current.spec.ts": 11.8,
   "dialog-chain-close-focus.spec.ts": 29.753,
   "dialog-patches-in-place.spec.ts": 15.56,
   "earlier-data-once.spec.ts": 14.451,

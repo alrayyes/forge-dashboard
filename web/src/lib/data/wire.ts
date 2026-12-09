@@ -36,6 +36,7 @@ export type PullRequestItem = FilterableItem &
       | 'authorAvatarUrl'
       | 'authorUrl'
       | 'conflictConfirmed'
+      | 'headSha'
       | 'conflictFiles'
       | 'runAwaitingApproval'
       | 'checksIncomplete'
