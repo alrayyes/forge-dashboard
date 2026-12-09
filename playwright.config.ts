@@ -135,6 +135,7 @@ const singleUserSpecs = [
   '**/nav-pills.spec.ts',
   '**/nav-pill-single-count.spec.ts',
   '**/nav-public-pages.spec.ts',
+  '**/client-side-navigation.spec.ts',
   '**/nav.spec.ts',
   '**/nav-telemetry-pills.spec.ts',
   '**/pipeline-check-action-layout.spec.ts',
