@@ -16,7 +16,11 @@ import type { FeedbackStore } from '#lib/feedback.js';
 import { scheduledOnCopy } from '#lib/forge-copy.js';
 import { buttonEl, markPending } from '#lib/ui/dom.js';
 import { postPullAction } from './requests.js';
-import { AUTO_MERGE_RETRYABLE, actionRef } from './row-state.js';
+import {
+  AUTO_MERGE_BUSY,
+  AUTO_MERGE_RETRYABLE,
+  actionRef,
+} from './row-state.js';
 
 export function createAutoMergeRequests(page: {
   /** The state of each pull request's Enable, by its key. */
@@ -184,7 +188,7 @@ export function createAutoMergeRequests(page: {
             (next) => {
               page.cancelling[key] = next;
             },
-            { budget: 'graphql' },
+            { retryable: AUTO_MERGE_BUSY, budget: 'graphql' },
           ),
         );
       });
