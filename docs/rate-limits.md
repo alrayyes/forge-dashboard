@@ -380,13 +380,24 @@ action.
 The checks panel of a GitHub pull request whose head has no check run, no held
 workflow and no failed-to-start workflow yet still reads the base branch's
 required checks, so it lists each one as "Not reported", as the row does. That
-is the branch protection read and the rulesets read, two REST requests, each
-time the panel is opened or refreshed. A token that can't read branch
-protection (it needs admin) makes a third, the branch summary read, which names
-the same required checks to anyone who can read the repository. They go through
-the conditional cache. When none of the three can name the required checks, the
-panel stays empty while the row says pending. A panel with any check listed
-already made them, so it costs nothing more.
+is the branch protection read and the rulesets read, two REST requests. A
+token that can't read branch protection (it needs admin) makes a third, the
+branch summary read, which names the same required checks to anyone who can
+read the repository. They go through the conditional cache. When none of the
+three can name the required checks, the panel stays empty while the row says
+pending. A panel with any check listed reads them too, to mark each check
+required or advisory.
+
+The answer is remembered for each repository and base branch, and the checks
+panel shares it with the "required check hasn't reported yet" rule. A complete
+answer is reused for five minutes, so opening a second pull request on the same
+base branch makes no protection or ruleset request. An answer where a read
+failed is reused for one minute only, and reads as before: a check the readable
+sources don't name stays unknown. A `branch_protection_rule` or
+`repository_ruleset` delivery drops the repository's answers, so the next read
+asks again. Both events are in the webhook the dashboard sets up. Without a
+webhook only the time limit applies, so a rule change shows up within five
+minutes.
 
 ## A branch's rules
 
