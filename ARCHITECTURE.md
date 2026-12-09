@@ -870,8 +870,12 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/row-wait-chips.ts` is the wait chip of an
   auto-merge (`createRowWaitChips`): the armed state's chip and words, and the
   chip for what an unarmed row waits on. The page passes the row's facts
-  (settled, the CI pill gone stale, which actions are open). A queued action's
-  chip is still built by hand in the page.
+  (settled, the CI pill gone stale, which actions are open).
+  `web/src/lib/features/actions/row-queued-chip.ts` is the chip for an action
+  queued for the rate-limit reset (`createRowQueuedChip`), with the Cancel
+  button inside it: the button's words, the pending state while the cancel is in
+  flight, and the click that sends nothing while it is. The page passes the
+  cancel state (`queuedCancels`) and the function that sends the cancel.
   `web/src/lib/features/actions/auto-update.ts` is a pull request's automatic
   branch update (`createAutoUpdate`): the checkbox in the dialog and the write
   behind it, where the last click wins, and the accepted choice drawn over
@@ -883,6 +887,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   (`createAutoMergeRequests`): the state each holds while it runs, its feedback
   line, and what follows an answer or one that never arrived. The page passes the
   state maps it walks for locks and holds, and the refusal line.
+  `web/src/lib/features/actions/auto-merge-cells.ts` draws the two footer buttons
+  (`createAutoMergeCells`): Enable auto-merge, which a lock or a read-only forge
+  turns into a locked button or hides, and Cancel auto-merge with its busy label
+  and focus slot. The page passes the state maps, the lock and the two requests.
   `web/src/lib/features/actions/feedback.ts` builds the action feedback
   (`createActionFeedback`): the store over this tab's `sessionStorage`, the inline
   lines, toasts and Activity panel drawn from it, and `failAction`, the Failed
