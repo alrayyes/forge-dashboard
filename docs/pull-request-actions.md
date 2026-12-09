@@ -148,7 +148,10 @@ same switch
 when you turn it on or off. While the row's own merge is under way (Merging)
 the switch is inert: it is dimmed, `aria-disabled`, still in the tab order, a
 press sends nothing, and its description says the merge is under way. It works
-again when the row leaves Merging, with no reload. Enable
+again when the row leaves Merging, with no reload. If the server
+refuses a change because a merge of that pull request is under way (a merge the
+row didn't start), the row shows the server's line, "Try again once that
+finishes", and the switch stays usable instead of locking. Enable
 and Cancel auto-merge in the dialog do the same. While the request is out the switch
 itself says so
 (below), with no chip beside it. An armed wait draws no chip: the switch

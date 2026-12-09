@@ -57,11 +57,20 @@ export function readOnlyBecauseRateLimited(reason: LockInfo | null): boolean {
   return !rowClaim({ kind: 'action', lock: reason }).actionsOpen;
 }
 
+// The server refuses an auto-merge change with 409 not_mergeable while a
+// merge of the same pull request is under way. That ends by itself, and its
+// own line says to try again, so the switch stays usable instead of locking
+// until the next snapshot (#6574).
+export const AUTO_MERGE_BUSY: ReadonlySet<ActionCode> = new Set([
+  'not_mergeable',
+]);
+
 // A refusal that passes by itself: GitHub rejects arming auto-merge
 // while a non-required check is still running (#621), and the point of
 // arming ahead of CI is to try again once it settles.
 export const AUTO_MERGE_RETRYABLE: ReadonlySet<ActionCode> = new Set([
   'checks_pending',
+  ...AUTO_MERGE_BUSY,
 ]);
 
 export type ConfirmKind = 'merge' | 'close' | 'recreate';
