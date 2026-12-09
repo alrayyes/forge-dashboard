@@ -855,6 +855,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/auto-merge-choice.ts` does the same for an
   accepted Enable or Cancel auto-merge (`createAutoMergeChoice`), so the row and
   the dialog don't wait for the forced re-read.
+  `web/src/lib/features/actions/feedback.ts` builds the action feedback
+  (`createActionFeedback`): the store over this tab's `sessionStorage`, the inline
+  lines, toasts and Activity panel drawn from it, and `failAction`, the Failed
+  line an action ends on. The page passes its live region, countdown text, row
+  reveal and the two re-reads.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
