@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Retyped, Schema } from "#lib/data/api.js";
   import { onMount } from "svelte";
+  import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { syncThemeFromServer } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
@@ -52,16 +53,10 @@
   // $page.url.pathname").
   const currentPath = $derived(page.url.pathname);
 
-  // route is the SvelteKit route this layout's own links mean to point
-  // at ("/insights", not "/insights.html" — see web/src/routes/(app)/
-  // for the real per-page route paths). The header's own <a href>s below
-  // still carry the pre-Svelte ".html" filenames, because
-  // internal/api/server.go only registers GET handlers for those, not
-  // yet for the bare route path — a hard page load today lands on
-  // "/insights.html", not "/insights". Matching both forms here is what
-  // keeps aria-current correct under today's real navigation (out of
-  // this change's scope to also update the Go backend's routing) as well
-  // as a future client-side navigation to the bare route.
+  // route is the route this layout's own links mean ("/insights"). The links
+  // keep their ".html" address, because that is the file the server has, and
+  // src/hooks.ts reroutes it to the route on a click; the address bar, and so
+  // currentPath, still carries ".html". Both forms are matched here.
   function isCurrentRoute(route: string): boolean {
     return (
       currentPath === route ||
@@ -144,6 +139,16 @@
           pathname: window.location.pathname,
           search: window.location.search,
         };
+
+  // Set by onMount, which owns the poller the move has to nudge.
+  let onNavigated: (() => void) | undefined;
+  afterNavigate(({ type, from, to }) => {
+    // The first page is what onMount starts from. A move that keeps the path
+    // (the link to the open page, a hash) leaves the page as it was.
+    if (type === "enter") return;
+    if (from && from.url.pathname === to?.url.pathname) return;
+    onNavigated?.();
+  });
 
   onMount(() => {
     // A dashboard page means any app install Settings started is over, so
@@ -325,50 +330,79 @@
     }
 
     // ---- is anyone signed in ----
-    // Ported from nav.js verbatim in behavior: same endpoint, same 401
-    // redirect target — except disclaimer and privacy
-    // (see isPublicRoute above), which stay put on a 401 instead of
-    // redirecting, same as nav.js's own pageRequiresAuth === "false" skip
-    // used to for those pages.
-    fetch("/api/v1/auth/session", { headers: { Accept: "application/json" } })
-      .then((res) => {
-        if (res.status === 401) {
-          // No session, so no count is this visitor's to see.
-          clearNavCounts();
-          if (!isPublicRoute()) {
-            goToSignIn();
+    // The server's page gate only runs on a page load, so this is the gate for
+    // a click too: it runs at mount and again on every move to a page that
+    // needs a session. Disclaimer and privacy (see isPublicRoute above) stay
+    // put on a 401 instead of redirecting.
+    let setupChecked = false;
+    // When the server last said this session is good. A click soon after
+    // needs no second question; a session that ended is found on a later one.
+    const SESSION_FRESH_MS = 30_000;
+    let sessionOkAt = 0;
+    function checkSession(at: { pathname: string; search: string }) {
+      fetch("/api/v1/auth/session", {
+        headers: { Accept: "application/json" },
+      })
+        .then((res) => {
+          if (res.status === 401) {
+            // No session, so no count is this visitor's to see.
+            clearNavCounts();
+            if (!isPublicRoute()) {
+              goToSignIn();
+            }
+            return null;
           }
-          return null;
-        }
-        return res.ok ? res.json() : null;
-      })
-      .then((session: Schema<"SessionUser"> | null) => {
-        if (!session) {
+          return res.ok ? res.json() : null;
+        })
+        .then((session: Schema<"SessionUser"> | null) => {
+          if (!session) {
+            settleFirstRefresh();
+            return;
+          }
+          if (gone) return;
+          sessionOkAt = Date.now();
+          // A session exists, so the last page's counts are this visitor's.
+          seedNavCounts();
+          // A board with nothing linked has nothing to show: the first-login
+          // page is where it gets set up (#4026). Public pages stay put.
+          if (!isPublicRoute() && !setupChecked) {
+            setupChecked = true;
+            boardNeedsSetup(fetch, at).then((needs) => {
+              if (needs && !gone) window.location.href = "/setup";
+            });
+          }
+          if (polling) return;
+          // From here on every read arms the next one, answered or not.
+          polling = true;
+          stopPresence = startPresence();
+          loadNavCounts();
+        })
+        .catch(() => {
+          /* a transient failure here isn't worth blocking the page over */
           settleFirstRefresh();
-          return;
-        }
-        if (gone) return;
-        // A session exists, so the last page's counts are this visitor's.
-        seedNavCounts();
-        // A board with nothing linked has nothing to show: the first-login
-        // page is where it gets set up (#4026). Public pages stay put.
-        if (!isPublicRoute()) {
-          boardNeedsSetup(fetch, openedAt).then((needs) => {
-            if (needs && !gone) window.location.href = "/setup";
-          });
-        }
-        // From here on every read arms the next one, answered or not.
-        polling = true;
-        stopPresence = startPresence();
-        loadNavCounts();
-      })
-      .catch(() => {
-        /* a transient failure here isn't worth blocking the page over */
-        settleFirstRefresh();
-      });
+        });
+    }
+    checkSession(openedAt ?? { pathname: "/", search: "" });
+
+    // This layout stays mounted across a click, so what a page load used to
+    // start over is started over here: the shared read begins again, the
+    // session is checked for the new page, and the pills read at once.
+    // The first-refresh wait is not restarted: its state is the app's, and
+    // keeps what the last answer said.
+    onNavigated = () => {
+      resetDashboardRead();
+      if (!isPublicRoute() && Date.now() - sessionOkAt > SESSION_FRESH_MS) {
+        checkSession({
+          pathname: window.location.pathname,
+          search: window.location.search,
+        });
+      }
+      if (polling) loadNavCounts();
+    };
 
     return () => {
       gone = true;
+      onNavigated = undefined;
       stopPresence?.();
       stopFirstRefreshWait();
       window.clearTimeout(navTimer);

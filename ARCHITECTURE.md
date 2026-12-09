@@ -784,6 +784,17 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   answers `500.html` with a 500 (the stack goes to the log, never the page),
   and an unknown `/api/v1/` path stays a JSON error. Errors the proxy makes
   itself (502, 503, 504) need its own static pages.
+- **Pages keep their `.html` address, and a click never reloads.** The server
+  is a static file server and has a file for each page at `/bots.html`, not a
+  route. The header, tab bar and footer links keep those addresses. A universal
+  `reroute` hook (`web/src/hooks.ts`) maps `/bots.html` to the `/bots` route
+  for the client router, so a click swaps the page inside the `(app)` layout,
+  which stays mounted: the pills, the nav-count poll and the session check
+  live there. The address bar still shows `.html`, so a reload or a deep link
+  gets the file. The server's page gate runs on a page load only, so the layout
+  checks the session again on each move to a page behind one, and a 401 sends
+  the visitor to sign-in. Each page's own reads and listeners stop when it is
+  left.
 - **It writes to the forges only when you ask, and for the webhooks.** The
   board reads from GitHub and Forgejo, and every row links out to the real
   thing. What it writes: the pull request actions you press (merge, enable

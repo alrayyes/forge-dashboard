@@ -592,11 +592,10 @@
   // state" for the same principle applied to a goroutine instead of a
   // browser tab.
   function initDashboard() {
-    // Set once the page is torn down. A client-side move from Releases to Home
-    // destroys this component, but the code below finds its elements by id, so
-    // anything still running would draw this view's pull requests onto the
-    // next page (#1259).
+    // Set once torn down: the code below finds its elements by id, so what is
+    // still running would draw this view onto the next page (#1259).
     let destroyed = false;
+    const leaving = new AbortController(); // ends the window listeners
     // pointerHold is made further down, and nothing draws before it is.
     const { keepPlace, keepFocusAcross } = createKeepPlace((y) =>
       pointerHold.scrolledTo(y),
@@ -6680,7 +6679,7 @@
             if (issueRows.waiting) reconcileIssues();
           });
         },
-        { passive: true },
+        { passive: true, signal: leaving.signal },
       );
     }
     document
@@ -7848,6 +7847,7 @@
 
     return () => {
       destroyed = true;
+      leaving.abort();
       Filters.leavePage(page);
       titleHover.destroy();
       rowCells.destroy();
