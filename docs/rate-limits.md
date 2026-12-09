@@ -973,10 +973,10 @@ server and was not measured live.
 
 ## Hidden pull requests
 
-A pull request you hide is left out of the periodic refresh (#6484). On Forgejo
+A pull request you hide is left out of the periodic refresh. On Forgejo
 the refresh still reads each repo's pull request list, which says whether it is
 open, but makes none of the reads that cost a request per pull request: reviews,
-the combined status, Actions runs, a running run's jobs, the merge timeline. The
+the combined status, Actions runs, the jobs of a live run, the merge timeline. The
 row keeps the checks and review it last had, and takes what the list says
 anyway (title, labels, head). A pull request hidden before the dashboard ever
 read it has only what the list says.

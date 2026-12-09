@@ -913,10 +913,7 @@ type sourceResult struct {
 func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResult {
 	results := make([]sourceResult, len(a.sources))
 
-	a.mu.RLock()
-	earlier := a.snap
-	a.mu.RUnlock()
-	ctx = a.heldContext(ctx, earlier)
+	earlier, ctx := a.earlierHeld(ctx)
 
 	// Buffered for every source, so a fetch that answers after the deadline
 	// finds room and its goroutine ends.

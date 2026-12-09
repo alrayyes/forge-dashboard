@@ -1415,17 +1415,7 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 		sha = p.Head.Sha
 	}
 	prev, held := dashboard.HeldPullRequest(ctx, dashboard.ForgeForgejo, repo, int(p.Index))
-	ci := ciReading{state: dashboard.CINone}
-	var review *dashboard.ReviewState
-	var reviewComments int
-	if !held {
-		var err error
-		ci, err = c.ciStatus(ctx, owner, name, sha, branchRef(p.Base))
-		if err != nil {
-			ci = ciReading{state: dashboard.CINone}
-		}
-		review, reviewComments = c.reviewState(ctx, owner, name, p)
-	}
+	ci, review, reviewComments := c.readFacts(ctx, owner, name, p, held)
 	var created, updated time.Time
 	if p.Created != nil {
 		created = *p.Created
@@ -1485,6 +1475,25 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 	}
 
 	return row
+}
+
+// readFacts reads the checks and the review of p, unless it is held: then it
+// reads nothing and answers no checks and no review.
+func (c *Client) readFacts(ctx context.Context, owner, name string, p *gitea.PullRequest, held bool) (ciReading, *dashboard.ReviewState, int) {
+	if held {
+		return ciReading{state: dashboard.CINone}, nil, 0
+	}
+	sha := ""
+	if p.Head != nil {
+		sha = p.Head.Sha
+	}
+	ci, err := c.ciStatus(ctx, owner, name, sha, branchRef(p.Base))
+	if err != nil {
+		ci = ciReading{state: dashboard.CINone}
+	}
+	review, comments := c.reviewState(ctx, owner, name, p)
+
+	return ci, review, comments
 }
 
 // keepReadFacts gives row the facts a held pull request's reads would have

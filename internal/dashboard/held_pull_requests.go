@@ -51,6 +51,16 @@ func WithHiddenPullRequests(l HiddenPullRequestLister) AggregatorOption {
 	return func(a *Aggregator) { a.hidden = l }
 }
 
+// earlierHeld is the snapshot before this pass, and ctx marked with the pull
+// requests the pass holds.
+func (a *Aggregator) earlierHeld(ctx context.Context) (Snapshot, context.Context) {
+	a.mu.RLock()
+	earlier := a.snap
+	a.mu.RUnlock()
+
+	return earlier, a.heldContext(ctx, earlier)
+}
+
 // heldContext marks ctx with the pull requests to hold, each with the row the
 // last snapshot had. A lister that fails holds nothing: reading too much is
 // the safe error.
