@@ -396,6 +396,7 @@
     createAutoMergeChoice,
     createAutoMergeRequests,
     createAutoMergeCells,
+    createRerunCells,
     createActionFeedback,
     createAutoUpdate,
     queuedCancels,
@@ -1218,21 +1219,16 @@
       return dashboard.pulls.find((p) => prKey(p) === key);
     }
 
-    // A rerun the forge accepted is held until CI moves on (the pull request
-    // stops reading failed or changes) or the hold runs out. The row, the
-    // details dialog and the pipeline panel all read this one answer (#1941).
-    // A pure read: evictRerunState does the deleting.
-    function rerunQueued(item: PullRequestItem): boolean {
-      const state = rerunState[prKey(item)];
-      if (state?.phase !== "queued") return false;
-      const live = livePullRequest(item);
-      return (
-        live !== undefined &&
-        live.ci === "failure" &&
-        live.updatedAt === state.updatedAt &&
-        Date.now() - state.queuedAt <= RERUN_HOLD_MS
-      );
-    }
+    const { queued: rerunQueued, cell: rerunChecksActionCell } =
+      createRerunCells({
+        state: rerunState,
+        holdMs: RERUN_HOLD_MS,
+        live: (item) => livePullRequest(item),
+        proactiveLock: (item) => proactiveActionLockReason(item),
+        blockedLock: (item) => rerunBlockedLock(item),
+        lockedButton: (label, lock) => lockedActionButton(label, lock),
+        send: (item, fromRow) => void sendRerun(item, fromRow),
+      });
 
     // Forgets rerun state for pull requests no longer listed, and holds that
     // have been released. Run on each snapshot.
@@ -1301,37 +1297,6 @@
           return err.message;
         })
         .finally(redraw);
-    }
-
-    // Offered where the server lists rerun_checks and something failed.
-    function rerunChecksActionCell(item: PullRequestItem): HTMLElement | null {
-      if (!findAction(item, "rerun_checks") || item.ci !== "failure")
-        return null;
-      const proactiveReason = proactiveActionLockReason(item);
-      if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-      if (proactiveReason)
-        return lockedActionButton("Rerun failed checks", proactiveReason);
-      // A Forgejo with no rerun route: no click, only the reason.
-      const noRoute = rerunBlockedLock(item);
-      if (noRoute) return lockedActionButton("Rerun failed checks", noRoute);
-      const phase = rerunQueued(item)
-        ? "queued"
-        : rerunState[prKey(item)]?.phase;
-      const button = buttonEl(
-        "row-action",
-        phase === "requesting"
-          ? "Queuing the rerun…"
-          : phase === "queued"
-            ? "Rerun queued"
-            : "Rerun failed checks",
-      );
-      button.type = "button";
-      markPending(button, phase === "requesting" || phase === "queued");
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        void sendRerun(item, true);
-      });
-      return button;
     }
 
     // A failure the feedback store doesn't hold (a rerun, a Hide), in the
