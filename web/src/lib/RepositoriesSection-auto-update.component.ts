@@ -1,4 +1,5 @@
 import axe from 'axe-core';
+import { tick } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -239,17 +240,23 @@ const answer = (repos: ReturnType<typeof REPOS>) =>
     repos,
     firstRefreshDone: true,
   } as never);
-// Writes wait until `release` is called.
+// Writes wait until `release` is called; `entered` settles once a write has
+// reached the gate, so a test never guesses when the click got there.
 function gateWrites() {
   let release = () => {};
+  let enter = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
+  const entered = new Promise<void>((resolve) => {
+    enter = resolve;
+  });
   window.fetch = (async () => {
+    enter();
     await gate;
     return new Response(null, { status: 204 });
   }) as unknown as typeof fetch;
-  return release;
+  return { release, entered };
 }
 const on = (name: string) =>
   [
@@ -263,11 +270,11 @@ const on = (name: string) =>
 for (const width of [390, 768, 1280]) {
   test(`${width}px: a poll during a save waits, then is taken`, async () => {
     await open(width, 'light');
-    const release = gateWrites();
+    const { release, entered } = gateWrites();
     const pressing = press('Auto-update on example/one').then(() => true);
-    await new Promise((r) => setTimeout(r, 150));
+    await entered;
     answer([...REPOS(), row('four')]);
-    await new Promise((r) => setTimeout(r, 100));
+    await tick();
     expect(rows()).not.toContain('example/four');
     release();
     await pressing;
@@ -277,11 +284,11 @@ for (const width of [390, 768, 1280]) {
 
   test(`${width}px: a poll during a bulk run waits, then is taken`, async () => {
     await open(width, 'light');
-    const release = gateWrites();
+    const { release, entered } = gateWrites();
     const pressing = press('Turn on auto-update for 3 repos').then(() => true);
-    await new Promise((r) => setTimeout(r, 100));
+    await entered;
     answer([...REPOS(), row('four')]);
-    await new Promise((r) => setTimeout(r, 100));
+    await tick();
     expect(rows()).not.toContain('example/four');
     release();
     await pressing;
@@ -295,7 +302,7 @@ for (const width of [390, 768, 1280]) {
     await says('Auto-update turned on for example/one.');
     // Read before the save landed: one still off.
     answer(REPOS());
-    await new Promise((r) => setTimeout(r, 100));
+    await tick();
     expect(on('one')).toBe('true');
     // The next answer is the server's word.
     answer(REPOS());
