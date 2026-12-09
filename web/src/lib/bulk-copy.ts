@@ -34,3 +34,13 @@ export function bulkRerunSummary(total: number, refused: number): string {
 export function bulkRefusalLine(item: Row, answer: string): string {
   return `${item.repo} #${item.number}: ${answer}`;
 }
+
+// What a run says of the rows it never sent because their forge's rate limit
+// was spent: how many, and how many of them were queued for the reset. Empty
+// when nothing was held.
+export function bulkHeldLine(held: number, queued: number): string {
+  if (held === 0) return '';
+  if (queued === held) return `${held} left for the rate limit reset, queued.`;
+  const unsent = `${held} not sent: the forge's rate limit is spent.`;
+  return queued === 0 ? unsent : `${unsent} ${queued} queued for its reset.`;
+}

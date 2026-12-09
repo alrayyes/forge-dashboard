@@ -28,7 +28,16 @@ function row(number: number, over: Partial<Row> = {}): Row {
   };
 }
 
-function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
+function setup(
+  kinds: BulkKind[] = ['update', 'rebase', 'rerun'],
+  forge: {
+    locked?: boolean;
+    budget?: { limit: number; remaining: number; resetsAt: string };
+  } = {},
+) {
+  const queuedRows: number[] = [];
+  let inFlight = 0;
+  let widest = 0;
   const drawn: Partial<Record<BulkKind, { label: string; show: boolean }>> = {};
   const said: string[] = [];
   const asked: string[] = [];
@@ -94,6 +103,11 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       focused.push('filters');
     },
     redraw: () => {},
+    budget: () => forge.budget,
+    queue: async (item) => {
+      queuedRows.push(item.number);
+      return true;
+    },
     rebase: {
       requested: () => false,
       locked: () => undefined,
@@ -108,6 +122,10 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       controlsHidden: () => false,
       ask: async (item) => {
         asked.push(`update ${item.number}`);
+        inFlight++;
+        widest = Math.max(widest, inFlight);
+        await Promise.resolve();
+        inFlight--;
         return true;
       },
       refresh: () => {
@@ -115,7 +133,7 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       },
     },
     rerun: {
-      lockReason: () => undefined,
+      lockReason: () => (forge.locked ? 'rate limited' : undefined),
       finished: () => {},
       queued: () => false,
       probe: async () => {
@@ -131,6 +149,8 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
   return {
     focused,
     notices,
+    queuedRows,
+    widest: () => widest,
     bulk,
     drawn,
     said,
@@ -205,13 +225,14 @@ describe('bulk actions', () => {
 
   test('a row asked for by hand during a run is not asked again', async () => {
     const t = setup();
-    t.bulk.setRows([row(1), row(2)]);
+    // Rows 1 and 2 are in flight at once, so row 3 is the one still waiting.
+    t.bulk.setRows([row(1), row(2), row(3)]);
     t.bulk.press('rebase');
     t.confirm.rebase?.();
-    t.bulk.markSent('rebase', 'o/r#2');
+    t.bulk.markSent('rebase', 'o/r#3');
     await settle();
-    expect(t.asked).toEqual(['renovate 1']);
-    expect(t.said).toEqual(['Rebase requested for 1.']);
+    expect(t.asked).toEqual(['renovate 1', 'renovate 2']);
+    expect(t.said).toEqual(['Rebase requested for 2.']);
   });
 
   test('Rerun checks each row once, then lists refusals', async () => {
@@ -234,5 +255,44 @@ describe('bulk actions', () => {
     t.bulk.press('rerun');
     await settle();
     expect(t.probes()).toBe(1);
+  });
+});
+
+describe('bulk actions and the forge limits', () => {
+  test('Update all runs a few rows side by side, never more than the width', async () => {
+    const t = setup(['update']);
+    t.bulk.setRows([row(1), row(2), row(3), row(4), row(5), row(6)]);
+    t.bulk.press('update');
+    t.confirm.update?.();
+    await settle();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.asked.length).toBe(5);
+    expect(t.widest()).toBe(2);
+    expect(t.said).toEqual(['Update requested for 5.']);
+  });
+
+  test('a rate limited forge gets no request, and its rows are queued', async () => {
+    const t = setup(['update'], { locked: true });
+    t.bulk.setRows([row(1), row(2), row(3)]);
+    t.bulk.press('update');
+    t.confirm.update?.();
+    await settle();
+    expect(t.asked).toEqual([]);
+    expect(t.queuedRows).toEqual([2, 3]);
+    expect(t.said).toEqual([
+      'Update requested for 0. 2 left for the rate limit reset, queued.',
+    ]);
+  });
+
+  test('a budget running low keeps the run to one request at a time', async () => {
+    const t = setup(['update'], {
+      budget: { limit: 5000, remaining: 100, resetsAt: '2999-01-01T00:00:00Z' },
+    });
+    t.bulk.setRows([row(1), row(2), row(3), row(4)]);
+    t.bulk.press('update');
+    t.confirm.update?.();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(t.asked.length).toBe(3);
+    expect(t.widest()).toBe(1);
   });
 });

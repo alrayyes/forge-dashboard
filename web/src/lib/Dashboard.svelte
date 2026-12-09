@@ -344,6 +344,7 @@
     rerunBlockedLock,
     forgeLockReason,
     isReadRow,
+    restBudgetOf,
     spentLimit,
   } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
@@ -4914,8 +4915,7 @@
     }
 
     // ---- the header's bulk actions ----
-    // Each row they ask for goes through its own action, so a failure shows
-    // on its row with that row's retry.
+    // Each row goes through its own action; a failure shows on its row.
     const bulkActions = createBulkActions<PullRequestItem>({
       buttons: () => bulkButtons,
       dialogs: () => bulkDialogs,
@@ -4926,6 +4926,8 @@
       quietly: (send) => feedback.quietly(send),
       focusElsewhere: () => focusFilterBar(),
       redraw: () => keepFocusAcross(renderPRBoard),
+      budget: (forge) => restBudgetOf(dashboard.forges, forge),
+      queue: (item) => queueOffer(item)?.send() ?? Promise.resolve(false),
       rebase: {
         requested: rebaseRequested,
         locked: rebaseLockReason,
@@ -5149,10 +5151,8 @@
     }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
-    // The waiting chip for a queued action is createRowQueuedChip's (#1229,
-    // #4971). The offer to queue is queueActionCell's.
-    // The offer to queue what can be done at the reset; null where there is
-    // none to make.
+    // The waiting chip is createRowQueuedChip's (#1229, #4971), and the button
+    // queueActionCell's. This is the offer to queue at the reset, or null.
     function queueOffer(item: PullRequestItem): QueueOffer | null {
       if (queuedCancel.live(item.queued)) return null;
       // Only while the forge's REST budget is spent: with budget left the
