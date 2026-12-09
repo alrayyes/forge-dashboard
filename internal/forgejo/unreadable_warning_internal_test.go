@@ -54,7 +54,7 @@ func TestUnreadableReply_IsWarnedAboutOnce(t *testing.T) {
 		},
 		"scheduled merge": {
 			call: func(c *Client) error {
-				_, err := c.scheduledMerge(t.Context(), "o", "r", 1)
+				_, _, err := c.scheduledMerge(t.Context(), "o", "r", 1)
 
 				return err
 			},

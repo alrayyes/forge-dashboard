@@ -27,13 +27,34 @@ const (
 	// by integration/forgejo_test.go.
 	eventScheduledMerge       = "pull_scheduled_merge"
 	eventCancelScheduledMerge = "pull_cancel_scheduled_merge"
+
+	// actionsUserID is the fixed id of Forgejo's built-in "forgejo-actions"
+	// user (models/user/user_system.go, ActionsUserID). A job's token acts as
+	// it, and Forgejo 10.0.3 recorded it as the poster of the scheduled-merge
+	// event (testdata/timeline_scheduled_merge_actions.json). Its is_bot flag
+	// is unset, so the id is what identifies it.
+	actionsUserID = -2
 )
+
+// timelineUser is the poster of a timeline event.
+type timelineUser struct {
+	ID    int64 `json:"id"`
+	IsBot bool  `json:"is_bot"`
+}
+
+// automation is whether the account is the Actions user or a bot account. An
+// automation using an ordinary account or a personal token can't be told from
+// a person and counts as one.
+func (u timelineUser) automation() bool {
+	return u.ID == actionsUserID || u.IsBot
+}
 
 // cachedSchedule is what the last successful timeline read said about one pull
 // request, and when (a counter, not a clock) so the oldest is read first.
 type cachedSchedule struct {
-	scheduled bool
-	seq       uint64
+	scheduled    bool
+	byAutomation bool
+	seq          uint64
 	// cancelled counts the cancels made through this app, so a timeline read
 	// that began before one doesn't overwrite it.
 	cancelled uint64
@@ -42,29 +63,31 @@ type cachedSchedule struct {
 // scheduledMerge reads one pull request's timeline and reports whether a merge
 // is scheduled on the forge: true when the latest of the schedule and cancel
 // events is the schedule, false when it is the cancel or neither ever happened.
-func (c *Client) scheduledMerge(ctx context.Context, owner, name string, number int64) (bool, error) {
+// byAutomation says whether the account that posted that schedule event is
+// automation, and is false whenever scheduled is.
+func (c *Client) scheduledMerge(ctx context.Context, owner, name string, number int64) (scheduled, byAutomation bool, err error) {
 	c = c.withContext(ctx)
 
-	scheduled := false
 	for page := 1; page <= maxTimelinePages; page++ {
 		path := fmt.Sprintf("/repos/%s/%s/issues/%d/timeline?page=%d&limit=%d", owner, name, number, page, pageLimit)
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
 		body, resp, err := c.rawRequest(ctx, http.MethodGet, path, nil)
 		if err != nil {
-			return false, c.forgejoError(ctx, http.MethodGet, path, resp, err)
+			return false, false, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 		}
 		var events []struct {
-			Type string `json:"type"`
+			Type string       `json:"type"`
+			User timelineUser `json:"user"`
 		}
 		if err := decodeRaw(ctx, path, resp, body, &events); err != nil {
-			return false, fmt.Errorf("forgejo: unmarshal timeline response: %w", err)
+			return false, false, fmt.Errorf("forgejo: unmarshal timeline response: %w", err)
 		}
 		for _, e := range events {
 			switch e.Type {
 			case eventScheduledMerge:
-				scheduled = true
+				scheduled, byAutomation = true, e.User.automation()
 			case eventCancelScheduledMerge:
-				scheduled = false
+				scheduled, byAutomation = false, false
 			}
 		}
 		// A short page is not the last one: Forgejo pages in the database query
@@ -78,7 +101,7 @@ func (c *Client) scheduledMerge(ctx context.Context, owner, name string, number 
 		}
 	}
 
-	return scheduled, nil
+	return scheduled, byAutomation, nil
 }
 
 // applyScheduledMerges sets AutoMergeEnabled on owner/name's pull requests from
@@ -89,17 +112,17 @@ func (c *Client) applyScheduledMerges(ctx context.Context, owner, name string, p
 	eligible := c.nextToRead(ctx, owner, name, prs)
 	before := c.cancelCounts(owner, name, prs)
 
-	reads := make([]*bool, len(prs))
+	reads := make([]*cachedSchedule, len(prs))
 	var wg sync.WaitGroup
 	for _, i := range eligible {
 		wg.Go(func() {
-			scheduled, err := c.scheduledMerge(ctx, owner, name, int64(prs[i].Number))
+			scheduled, byAutomation, err := c.scheduledMerge(ctx, owner, name, int64(prs[i].Number))
 			if err != nil {
 				slog.Debug("forgejo timeline unavailable", "repo", owner+"/"+name, "pr", prs[i].Number, "err", err)
 
 				return
 			}
-			reads[i] = &scheduled
+			reads[i] = &cachedSchedule{scheduled: scheduled, byAutomation: byAutomation}
 		})
 	}
 	wg.Wait()
@@ -110,7 +133,7 @@ func (c *Client) applyScheduledMerges(ctx context.Context, owner, name string, p
 		key := reviewKey(owner, name, int64(prs[i].Number))
 		if cancelled := c.schedule[key].cancelled; reads[i] != nil && cancelled == before[i] {
 			c.scheduleSeq++
-			c.schedule[key] = cachedSchedule{scheduled: *reads[i], seq: c.scheduleSeq, cancelled: cancelled}
+			c.schedule[key] = cachedSchedule{scheduled: reads[i].scheduled, byAutomation: reads[i].byAutomation, seq: c.scheduleSeq, cancelled: cancelled}
 		}
 	}
 	for i := range prs {
@@ -121,6 +144,7 @@ func (c *Client) applyScheduledMerges(ctx context.Context, owner, name string, p
 			on := known.scheduled
 			prs[i].AutoMergeEnabled = &on
 			prs[i].AutoMergeHeldBy = heldByForge(on)
+			prs[i].AutoMergeByAutomation = known.byAutomation
 		}
 	}
 }
