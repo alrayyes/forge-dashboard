@@ -3,6 +3,7 @@
 // the queued and running jobs under their run, and a cancel names the run and
 // the jobs that stop with it. No DOM here.
 
+import { readActionFailure } from './action-error';
 import type { Loose } from './data/api.js';
 import { goToSignIn } from './data/sign-in.js';
 import { type Check, checkState } from './pipeline-checks';
@@ -29,7 +30,8 @@ export type ActiveRun = {
 
 type CancelRunBody = Loose<'CancelRunRequest', { forge: string }>;
 
-export type CancelTarget = Pick<CancelRunBody, 'forge' | 'fullName'>;
+// `number` is the pull request the cancel starts from; a branch row has none.
+export type CancelTarget = Pick<CancelRunBody, 'forge' | 'fullName' | 'number'>;
 
 // The runs with something still going, in the order the checks name them. A
 // job with no run id (external CI, a legacy status, a finished job) belongs to
@@ -139,6 +141,7 @@ export async function cancelRun(
       forge: target.forge,
       fullName: target.fullName,
       runId,
+      ...(target.number === undefined ? {} : { number: target.number }),
     } satisfies CancelRunBody),
   });
   if (res.status === 401) {
@@ -146,9 +149,6 @@ export async function cancelRun(
     throw new Error('session expired');
   }
   if (res.status === 204) return;
-  // Loaded on a refusal only: action-error pulls in the page's reactive time
-  // module, which a plain unit test of the happy path has no need of.
-  const { readActionFailure } = await import('./action-error');
   throw await readActionFailure(res);
 }
 

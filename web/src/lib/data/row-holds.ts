@@ -252,9 +252,10 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       retireFailuresOfRemoved(sorted);
       applyWaiting(list, page, sorted, offer);
     },
-    // The server's order and the waiting list, for a change that has to
-    // reach every copy.
-    copies: (): T[][] => [list.raw, list.latest ?? []],
+    // The server's order, the waiting list and the rows on screen, for a
+    // change that has to reach every copy. A held board keeps older objects
+    // on screen, and the open dialog reads those (#6178).
+    copies: (): T[][] => [list.raw, list.latest ?? [], list.shown.items],
     // Takes a pull request the server has just closed off the board, whatever
     // holds the list back.
     dropClosed(key: string) {
