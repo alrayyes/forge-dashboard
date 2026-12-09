@@ -148,8 +148,8 @@ same switch
 when you turn it on or off. While the row's own merge is under way (Merging)
 the switch is inert: it is dimmed, `aria-disabled`, still in the tab order, a
 press sends nothing, and its description says the merge is under way. It works
-again when the row leaves Merging, with no reload. The details pop-up's Enable
-and Cancel auto-merge buttons do the same. While the request is out the switch
+again when the row leaves Merging, with no reload. Enable
+and Cancel auto-merge in the dialog do the same. While the request is out the switch
 itself says so
 (below), with no chip beside it. An armed wait draws no chip: the switch
 shows it is on, and what
