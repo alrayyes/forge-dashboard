@@ -101,11 +101,12 @@ func assertSameRows(t *testing.T, before, after map[string]any) {
 	}
 }
 
-func TestIssueActions_ASucceededWriteLeavesTheBoardUntilAForgeReadSaysOtherwise(t *testing.T) {
+// A reopen or a comment writes no row itself: its re-read does, and the one
+// here fails. A close is covered in issue_actions_board_test.go.
+func TestIssueActions_AReopenOrCommentWhoseReadFailsLeavesTheBoard(t *testing.T) {
 	t.Parallel()
 
 	for action, extra := range map[string]map[string]any{
-		"close":   {},
 		"reopen":  {},
 		"comment": {"body": "hello"},
 	} {

@@ -3,7 +3,7 @@ import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #3279: Disarm, Cancel auto-merge and Enable auto-merge kept a native
@@ -142,7 +142,7 @@ for (const sc of scenarios) {
                 pullRequests: [current],
                 issues: [],
                 openIssueCount: 0,
-                navCounts: navCountsFor([current], 0),
+                ...countFields(navCountsFor([current], 0)),
               }),
             ),
           }),
@@ -314,7 +314,7 @@ for (const kind of ['merge', 'close'] as const) {
               pullRequests: [current],
               issues: [],
               openIssueCount: 0,
-              navCounts: navCountsFor([current], 0),
+              ...countFields(navCountsFor([current], 0)),
             }),
           ),
         }),
@@ -394,7 +394,7 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
           pullRequests: [current],
           issues: [],
           openIssueCount: 0,
-          navCounts: navCountsFor([current], 0),
+          ...countFields(navCountsFor([current], 0)),
         }),
       ),
     });
@@ -461,4 +461,135 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
   await expect.poll(() => replies.length).toBe(0);
   await expect(cancel).toBeVisible();
   await expect(cancel).toBeFocused();
+});
+
+// #6428: the page used to wait for its forced re-read of the whole board
+// before it showed what the server had already accepted. The re-read is held
+// here, so only the answer to the action can move the dialog and the row.
+const directions = [
+  {
+    name: 'cancel',
+    before: ARMED,
+    endpoint: '/api/v1/pull-requests/auto-merge/cancel',
+    press: 'Cancel auto-merge',
+    pending: 'Cancelling…',
+    next: 'Enable auto-merge',
+    pressed: 0,
+  },
+  {
+    name: 'enable',
+    before: IDLE,
+    endpoint: '/api/v1/pull-requests/auto-merge',
+    press: 'Enable auto-merge',
+    pending: 'Enabling…',
+    next: 'Cancel auto-merge',
+    pressed: 1,
+  },
+];
+
+for (const d of directions) {
+  test(`dialog and row follow the ${d.name} answer while the re-read is slow`, async ({
+    page,
+  }) => {
+    const pr = makePR(d.before);
+    const body = JSON.stringify(
+      dashboardBody({
+        generatedAt: now,
+        forges: [forgeHealth('forgejo')],
+        pullRequests: [pr],
+        issues: [],
+        openIssueCount: 0,
+        ...countFields(navCountsFor([pr], 0)),
+      }),
+    );
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((r) => {
+      answer = r;
+    });
+    let reread: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      reread = r;
+    });
+    await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
+    await page.route('**/api/v1/dashboard*', (route: Route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body }),
+    );
+    // The re-read comes back with the snapshot from before the click, as one
+    // answered inside the server's refresh cooldown does.
+    await page.route('**/api/v1/dashboard/refresh*', async (route: Route) => {
+      await held;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body,
+      });
+    });
+    await page.route(`**${d.endpoint}`, async (route: Route) => {
+      await answered;
+      await route.fulfill({ status: 204 });
+    });
+    await page.goto('/pull-requests.html');
+    const row = page.locator('#pr-rows .row').first();
+    const dialog = await openActionsDialog(row);
+    const footer = actionsFooter(dialog);
+
+    await footer.getByText(d.press, { exact: true }).click();
+    await expect(footer.getByText(d.pending, { exact: true })).toBeVisible();
+    answer();
+
+    const next = footer.getByText(d.next, { exact: true });
+    await expect(next).toBeVisible();
+    await expect(footer.getByText(d.press, { exact: true })).toHaveCount(0);
+    if (d.name === 'cancel')
+      await expect(dialog.locator('.details-auto-merge')).toHaveCount(0);
+    const toggle = row.locator('.row-action-enable[aria-pressed="true"]');
+    await expect(toggle).toHaveCount(d.pressed);
+
+    const done = page.waitForResponse('**/api/v1/dashboard/refresh*');
+    reread();
+    await (await done).finished();
+    await expect(next).toBeVisible();
+    await expect(toggle).toHaveCount(d.pressed);
+  });
+}
+
+test('a refused cancel leaves the dialog and the row on', async ({ page }) => {
+  const pr = makePR(ARMED);
+  await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
+  await page.route('**/api/v1/dashboard*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: now,
+          forges: [forgeHealth('forgejo')],
+          pullRequests: [pr],
+          issues: [],
+          openIssueCount: 0,
+          ...countFields(navCountsFor([pr], 0)),
+        }),
+      ),
+    }),
+  );
+  await page.route('**/api/v1/pull-requests/auto-merge/cancel', (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'could not cancel auto-merge' }),
+    }),
+  );
+  await page.goto('/pull-requests.html');
+  const row = page.locator('#pr-rows .row').first();
+  const dialog = await openActionsDialog(row);
+  const cancel = actionsFooter(dialog).getByText('Cancel auto-merge', {
+    exact: true,
+  });
+  await cancel.click();
+  await expect(dialog).toContainText("Couldn't cancel auto-merge");
+  await expect(cancel).toBeVisible();
+  await expect(dialog.locator('.details-auto-merge')).toHaveCount(1);
+  await expect(
+    row.locator('.row-action-enable[aria-pressed="true"]'),
+  ).toHaveCount(1);
 });

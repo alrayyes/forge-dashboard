@@ -116,10 +116,10 @@ for (const width of [1100, 1280, 1503, 1700, 1970]) {
       await expect(armed).not.toContainText('Auto-merge on');
       // The button says the row is behind, so no chip repeats it (#6339).
       await expect(armed).not.toContainText('Out of date');
-      // Outlined, in the secondary slot left of the toggle (#5886).
+      // Outlined, in the secondary slot after the toggle (#5886, #6429).
       await expect(updateOf(armed)).toHaveClass(/row-action-secondary/);
-      expect((await updateOf(armed).boundingBox())!.x).toBeLessThan(
-        (await toggleOf(armed).boundingBox())!.x,
+      expect((await toggleOf(armed).boundingBox())!.x).toBeLessThan(
+        (await updateOf(armed).boundingBox())!.x,
       );
       const m = await armed.evaluate((r) => ({
         row: r.getBoundingClientRect().height,
@@ -377,7 +377,7 @@ for (const [label, action, path] of BOTS) {
       await expect(armed.locator('.split-button-toggle')).toHaveCount(0);
       const a = (await rebaseOf(armed).boundingBox())!;
       const b = (await toggleOf(armed).boundingBox())!;
-      expect(a.x + a.width <= b.x + 1 || a.y + a.height <= b.y + 1).toBe(true);
+      expect(b.x + b.width <= a.x + 1 || b.y + b.height <= a.y + 1).toBe(true);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);

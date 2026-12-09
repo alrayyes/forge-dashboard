@@ -1,10 +1,10 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import type { MainBranch } from './main-branches';
-import type { NavCounts, ServerNavCounts } from './nav-counts.svelte';
+import type { NavCounts, ServerCounts } from './nav-counts.svelte';
 import { nextNavCounts } from './nav-counts-next';
 
-// A later snapshot that carries no navCounts says nothing about them, so the
+// A later snapshot that carries no countsByKind says nothing about them, so the
 // counts already known stay and the links already drawn stay drawn. Only the
 // server's first refresh running (null) makes them unknown again.
 // https://github.com/alrayyes/forge-dashboard/issues/4318
@@ -20,11 +20,11 @@ const count = (total: number, failed = 0) => ({
   behind: 0,
 });
 
-const raw: ServerNavCounts = {
-  pullRequests: count(3, 1),
+const raw: ServerCounts = {
+  regular: count(3, 1),
   issues: { total: 5 },
-  releases: count(1),
-  bots: count(2),
+  release: count(1),
+  dependency: count(2),
 };
 
 const known: NavCounts = {
@@ -58,11 +58,11 @@ describe('nextNavCounts', () => {
     expect(next?.branches.failed).toBe(1);
   });
 
-  test('a snapshot without navCounts keeps the known counts', () => {
+  test('a snapshot without countsByKind keeps the known counts', () => {
     expect(nextNavCounts(known, undefined, true, [], null)).toBe(known);
   });
 
-  test('counts not yet known stay unknown without navCounts', () => {
+  test('counts not yet known stay unknown without countsByKind', () => {
     expect(nextNavCounts(null, undefined, true, [], null)).toBeNull();
   });
 
@@ -73,7 +73,7 @@ describe('nextNavCounts', () => {
   test('a count that went to zero is known as zero, not kept', () => {
     const next = nextNavCounts(
       known,
-      { ...raw, bots: count(0) },
+      { ...raw, dependency: count(0) },
       true,
       [],
       null,
@@ -94,11 +94,11 @@ describe('nextNavCounts', () => {
       releases: { total: 43, failed: 7 },
       bots: { total: 44, failed: 8 },
     };
-    const incoming: ServerNavCounts = {
-      pullRequests: count(1),
+    const incoming: ServerCounts = {
+      regular: count(1),
       issues: { total: 2 },
-      releases: count(3),
-      bots: count(4),
+      release: count(3),
+      dependency: count(4),
     };
     const next = nextNavCounts(older, incoming, true, [failedRow], null);
     expect(next?.branches.total).toBe(1);
@@ -118,7 +118,7 @@ describe('nextNavCounts', () => {
     expect(nextNavCounts(null, raw, false, [], null)).toBeNull();
   });
 
-  test('the first refresh running wins over a snapshot without navCounts', () => {
+  test('the first refresh running wins over a snapshot without countsByKind', () => {
     expect(nextNavCounts(known, undefined, false, [], null)).toBeNull();
   });
 

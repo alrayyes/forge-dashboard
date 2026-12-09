@@ -62,6 +62,7 @@
     detailsKey,
     detailsPrefetcher,
   } from "#lib/details-cache.js";
+  import { createDialogFollow } from "#lib/dialog-follow.js";
   import { probeReference } from "#lib/reference-probe.js";
   import { createReferencePrefetcher } from "#lib/reference-prefetch.js";
   import {
@@ -402,7 +403,9 @@
   import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
     createConfirmStep,
+    createAutoMergeChoice,
     createAutoUpdate,
+    postPullAction,
     actionRef,
     detailsContext,
     lockOf,
@@ -1203,20 +1206,23 @@
       };
     }
 
+    const dialogFollow = createDialogFollow<PullRequestItem>({
+      reload: () => detailsDialog?.reload(),
+      redraw: (item) => detailsDialog?.setStatus(detailsStatus(item)),
+    });
     // What the details header draws with components.
     const headerParts = createHeaderParts();
 
     // The details header (#1563) follows the row's three tiers, built by the
     // row's own builders so the two cannot drift: the CI slot and the merge
     // state first, the attributes (the row's cluster, then labels and the
-    // release version) below the title. Fields the row has, nothing else, as
-    // they were when the dialog opened.
+    // release version) below the title. Fields the row has, nothing else.
     function detailsStatus(
       item: PullRequestItem,
     ): Required<Pick<DetailsStatus, "state">> & DetailsStatus {
       const state = el("div", "details-state");
       state.setAttribute("role", "group");
-      state.setAttribute("aria-label", "Status when opened");
+      state.setAttribute("aria-label", "Status");
       const slot = el("div", "ci-slot");
       headerParts.drawCi(slot, ciPillProps(item, false));
       state.appendChild(slot);
@@ -1246,7 +1252,7 @@
         if (version) chips.push({ name: "mono", label: `v${version}` });
       }
       chips.push(...labelChips(item.labels));
-      const attributes = headerCluster("Attributes when opened", chips);
+      const attributes = headerCluster("Attributes", chips);
       // The tickets it closes, references and mentions sit in the Related
       // band, not here (#4220).
       const related = relatedBandData(
@@ -1731,10 +1737,6 @@
       if (dialogKey === key) detailsDialog?.close();
     }
 
-    // The pull request's updatedAt when the dialog last fetched its details:
-    // a later one means a comment, an edit or a reaction landed.
-    let dialogUpdatedAt = "";
-
     let lastChromeSig = "";
     let lastChromeItem: PullRequestItem | undefined;
 
@@ -1833,7 +1835,7 @@
       dialogGone = false;
       lastChromeSig = "";
       lastChromeItem = undefined;
-      dialogUpdatedAt = item.updatedAt;
+      dialogFollow.opened(item);
       detailsDialog?.open(
         { ...item, status: detailsStatus(item) },
         triggerId,
@@ -2412,10 +2414,7 @@
       item: IssueDialogItem,
       outgoing: OutgoingRows,
     ): Omit<DetailsStatus, "state"> {
-      const attributes = headerCluster(
-        "Labels when opened",
-        labelChips(item.labels),
-      );
+      const attributes = headerCluster("Labels", labelChips(item.labels));
       // The pull requests that close, reference or mention it sit in the
       // Related band. Links, so a modified click still opens the page in a new
       // tab, but a plain click swaps this dialog for the pull request's.
@@ -3719,29 +3718,8 @@
         retry: () => doEnableAutoMerge(item, buttonEl("row-action")),
       });
 
-      fetch("/api/v1/pull-requests/auto-merge", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 204) return null;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => {
+      postPullAction("/api/v1/pull-requests/auto-merge", item)
+        .then((answer) => {
           delete autoMergeState[key];
           feedback.update(fkey, {
             phase: "done",
@@ -3749,6 +3727,7 @@
             toast: true,
             announce: "Auto-merge enabled.",
           });
+          autoMergeChoice.accept(item, true, answer);
           // Same immediate-refresh pattern doMerge/doUpdateBranch already
           // use, so the row's Auto-merge pill (autoMergePill) reflects
           // the new state without waiting out the rest of the background
@@ -3874,29 +3853,8 @@
       // keeps the pressed button focused has to be the last one (#3279).
       keepFocusAcross(renderPRBoard);
 
-      fetch("/api/v1/pull-requests/auto-merge/cancel", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 204) return null;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => {
+      postPullAction("/api/v1/pull-requests/auto-merge/cancel", item)
+        .then((answer) => {
           delete cancelAutoMergeState[key];
           feedback.update(fkey, {
             phase: "done",
@@ -3904,6 +3862,7 @@
             toast: true,
             announce: cancelled,
           });
+          autoMergeChoice.accept(item, false, answer);
           // The forge already took the action. A refresh that fails is not a
           // failed action: the next poll brings the board up to date.
           return refreshBoard(true);
@@ -4971,14 +4930,21 @@
       lists: () => [dashboard.pulls, ...prRows.copies()],
       refresh: () => refreshBoard(),
       drawDialog: () => refreshDialogChrome(),
-      redraw: () => {
-        lastChromeSig = "";
-        renderPRBoard();
-        refreshDialogChrome();
-      },
+      redraw: () => redrawAccepted(),
       announce: (message) => feedback.announce(message),
       isSettled: (item) => isSettled(item),
       scope: () => idScope,
+    });
+
+    function redrawAccepted() {
+      lastChromeSig = "";
+      keepFocusAcross(renderPRBoard);
+      refreshDialogChrome();
+    }
+    const autoMergeChoice = createAutoMergeChoice({
+      generatedAt: () => dashboard.generatedAt,
+      lists: () => [dashboard.pulls, ...prRows.copies()],
+      redraw: redrawAccepted,
     });
 
     // A rate-limited or unreachable forge draws no controls on its rows (one
@@ -5057,17 +5023,8 @@
       const key = dialogKey;
       const fresh = latest.find((p) => prKey(p) === key);
       dialogGone = !fresh;
-      // The board behind the dialog may be held, so this reads the newest
-      // snapshot: a later updatedAt means the details on show are stale.
-      if (fresh && fresh.updatedAt > dialogUpdatedAt) {
-        const seen = fresh.updatedAt;
-        dialogUpdatedAt = seen;
-        // A refresh that failed is tried again on the next snapshot.
-        void detailsDialog?.reload().then((ok) => {
-          if (!ok && dialogUpdatedAt === seen) dialogUpdatedAt = "";
-        });
-      }
-
+      // Not over the Closed state a close from the dialog drew.
+      if (fresh && dialogClosed?.key !== key) dialogFollow.follow(fresh);
       return key;
     }
 
@@ -7816,16 +7773,19 @@
         announceAutoMerged(data.autoMerged ?? []);
         // The nav counts both kinds of pull request from the full list.
         setNavCounts(
-          data.navCounts,
+          data.countsByKind,
           data.firstRefreshDone,
-          data.mainBranchPage?.branches,
+          data.mainBranches?.branches,
           false,
           data.pullRequests ?? [],
         );
       },
       overlay(pulls, data, startedSeq) {
         syncQueuedActions(data.queuedActions ?? []);
-        return autoUpdate.withChoices(pulls, startedSeq);
+        return autoMergeChoice.withChoices(
+          autoUpdate.withChoices(pulls, startedSeq),
+          data.generatedAt,
+        );
       },
       counted(pulls) {
         Filters.offerDrafts(showDraftsButton, pulls, dashboard.hiddenDrafts);

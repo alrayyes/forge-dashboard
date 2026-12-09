@@ -376,6 +376,39 @@
     });
   }
 
+  // Draws the whole header again for a pull request that changed (#6435).
+  // Focus on something in it goes to what is now in the same place.
+  export function setStatus(status: DetailsStatus) {
+    if (!target?.status) return;
+    const controls = () =>
+      [
+        ...(dialogEl?.querySelectorAll(
+          ".details-state, .details-attributes, .related-band",
+        ) ?? []),
+      ].flatMap((part) => [
+        ...part.querySelectorAll<HTMLElement>("a[href], button, [tabindex]"),
+      ]);
+    // The same control by what it is, never by where it stood: its link or
+    // name, and which of those when an item is in two rows.
+    const name = (el: Element) =>
+      el.getAttribute("href") ??
+      el.getAttribute("aria-label") ??
+      el.textContent;
+    const like = (id: string | null) =>
+      controls().filter((el) => name(el) === id);
+    const held = document.activeElement as HTMLElement;
+    const id = controls().includes(held) ? name(held) : null;
+    const place = like(id).indexOf(held);
+    target = { ...target, status };
+    if (place < 0) return;
+    void tick().then(() => {
+      const same = like(id);
+      const next = same[place] ?? same[0];
+      if (next) next.focus({ preventScroll: true });
+      else focusClose();
+    });
+  }
+
   // The Related band of a pull request read as a reference (#4477), which has
   // no status block of its own to carry it. Cleared whenever the dialog opens.
   let foundRelated = $state<RelatedBandData | undefined>();

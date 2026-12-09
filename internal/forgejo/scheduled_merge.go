@@ -34,6 +34,9 @@ const (
 type cachedSchedule struct {
 	scheduled bool
 	seq       uint64
+	// cancelled counts the cancels made through this app, so a timeline read
+	// that began before one doesn't overwrite it.
+	cancelled uint64
 }
 
 // scheduledMerge reads one pull request's timeline and reports whether a merge
@@ -84,6 +87,7 @@ func (c *Client) scheduledMerge(ctx context.Context, owner, name string, number 
 // read, or whose read failed, gets its last known value, or stays nil (unknown).
 func (c *Client) applyScheduledMerges(ctx context.Context, owner, name string, prs []dashboard.PullRequest) {
 	eligible := c.nextToRead(owner, name, prs)
+	before := c.cancelCounts(owner, name, prs)
 
 	reads := make([]*bool, len(prs))
 	var wg sync.WaitGroup
@@ -103,9 +107,10 @@ func (c *Client) applyScheduledMerges(ctx context.Context, owner, name string, p
 	c.scheduleMu.Lock()
 	defer c.scheduleMu.Unlock()
 	for _, i := range eligible {
-		if reads[i] != nil {
+		key := reviewKey(owner, name, int64(prs[i].Number))
+		if cancelled := c.schedule[key].cancelled; reads[i] != nil && cancelled == before[i] {
 			c.scheduleSeq++
-			c.schedule[reviewKey(owner, name, int64(prs[i].Number))] = cachedSchedule{scheduled: *reads[i], seq: c.scheduleSeq}
+			c.schedule[key] = cachedSchedule{scheduled: *reads[i], seq: c.scheduleSeq, cancelled: cancelled}
 		}
 	}
 	for i := range prs {
@@ -118,6 +123,30 @@ func (c *Client) applyScheduledMerges(ctx context.Context, owner, name string, p
 			prs[i].AutoMergeHeldBy = heldByForge(on)
 		}
 	}
+}
+
+// ForgetScheduledMerge implements dashboard.ScheduledMergeForgetter: the merge
+// scheduled on owner/name#number was cancelled here. The cache says off, and as
+// the one read longest ago it is read again first, so a merge scheduled again
+// on the forge shows (#6437).
+func (c *Client) ForgetScheduledMerge(owner, name string, number int) {
+	key := reviewKey(owner, name, int64(number))
+
+	c.scheduleMu.Lock()
+	defer c.scheduleMu.Unlock()
+	c.schedule[key] = cachedSchedule{cancelled: c.schedule[key].cancelled + 1}
+}
+
+// cancelCounts is each pull request's cancel count, by index.
+func (c *Client) cancelCounts(owner, name string, prs []dashboard.PullRequest) []uint64 {
+	c.scheduleMu.Lock()
+	defer c.scheduleMu.Unlock()
+	counts := make([]uint64, len(prs))
+	for i, pr := range prs {
+		counts[i] = c.schedule[reviewKey(owner, name, int64(pr.Number))].cancelled
+	}
+
+	return counts
 }
 
 // nextToRead picks the indexes of the pull requests whose timelines this

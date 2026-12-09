@@ -176,6 +176,8 @@ type guardedAction[T any] struct {
 	// failure is the log line when the forge refuses.
 	failure string
 	call    func(ctx context.Context, capability T, owner, name string, number int) error
+	// done, when set, puts what the forge accepted on the board before the 204.
+	done func(deps Deps, t actionTarget)
 }
 
 // handleGuardedAction serves a guardedAction.
@@ -209,6 +211,9 @@ func serveGuardedAction[T any](w http.ResponseWriter, r *http.Request, deps Deps
 		writeActionRefusal(r.Context(), w, capability, a.refusal, t.owner, t.name, t.req.Number, err)
 
 		return
+	}
+	if a.done != nil {
+		a.done(deps, t)
 	}
 
 	w.WriteHeader(http.StatusNoContent)

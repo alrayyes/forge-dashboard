@@ -84,7 +84,7 @@ const PAGE = { generatedAt: 'now', forges: [], branches: [] };
 describe('followMainBranchPage', () => {
   test('hands over the page a stream message carries', () => {
     const h = harness();
-    h.sources[0].send({ mainBranchPage: PAGE, pullRequests: [] });
+    h.sources[0].send({ mainBranches: PAGE, pullRequests: [] });
     expect(h.pages).toEqual([PAGE as unknown as MainBranches]);
   });
 

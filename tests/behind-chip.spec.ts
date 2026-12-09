@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The "N behind the base branch" chip on the Bots page (#4624). It is not the
@@ -63,7 +63,7 @@ function mockDashboard(page: Page, pullRequests: unknown[]) {
           pullRequests: withFact(pullRequests),
           issues: [],
           openIssueCount: 0,
-          navCounts: navCountsFor(withBase(pullRequests), 0),
+          ...countFields(navCountsFor(withBase(pullRequests), 0)),
         }),
       ),
     }),

@@ -2,7 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { mainBranchPageFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // A nav pill leaves the neutral total out when it would only repeat its one
@@ -37,13 +41,13 @@ async function open(page: Page, pullRequests: Counts) {
           forges: [forgeHealth('github')],
           pullRequests: [],
           issues: [],
-          navCounts: {
+          ...countFields({
             pullRequests,
             issues: { total: 4 },
             releases: NONE,
             bots: NONE,
-          },
-          mainBranchPage: mainBranchPageFor(0, 0),
+          }),
+          ...branchFields(mainBranchPageFor(0, 0)),
         }),
       ),
     }),

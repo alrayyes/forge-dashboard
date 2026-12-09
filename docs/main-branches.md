@@ -371,7 +371,7 @@ repository](https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-al
 
 The page draws from one read of `GET /api/v1/main-branches`, then takes every
 update from the dashboard stream. Each stream message carries the same document
-under `mainBranchPage` (also sent as `mainBranches`), so a branch row and its
+under `mainBranches`, so a branch row and its
 open pipeline dialog change on one message and the page never polls. If the
 stream closes, or hasn't opened after 30 seconds, the page reads the endpoint
 once and opens the stream again after a wait that doubles from two seconds. It

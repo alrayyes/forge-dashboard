@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { draftFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #3704: a page offers Show drafts only when a draft of a kind it lists is
@@ -49,11 +50,11 @@ function answer(route: Route) {
         issues: [],
         repos: [],
         hiddenDrafts: include ? 0 : 1,
-        hiddenDraftsByPage: {
+        ...draftFields({
           pullRequests: 0,
           releases: 0,
           bots: include ? 0 : 1,
-        },
+        }),
       }),
     ),
   });

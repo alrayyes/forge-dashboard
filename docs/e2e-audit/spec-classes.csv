@@ -9,7 +9,7 @@ advisory-chip-fit.spec.ts,10.953,2,2,A,,0.0
 advisory-detail-scroll-share.spec.ts,6.288,1,1,A,,0.0
 allowed-actions.spec.ts,5.557,15,0,C,web/src/lib/allowed-actions.test.ts,5.6
 ambiguous-action-outcome.spec.ts,8.997,7,4,A,,3.9
-armed-behind-status.spec.ts,7.395,8,2,C,,5.5
+armed-behind-status.spec.ts,7.395,9,3,C,,4.9
 armed-row-large-text.spec.ts,6.248,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,16.074,13,10,A,,3.7
 armed-wait-reason.spec.ts,5.652,4,1,C,,4.2
@@ -19,7 +19,7 @@ author-choices-per-forge.spec.ts,4.152,5,1,C,,3.3
 author-link-focus-ring.spec.ts,3.409,2,1,A,,1.7
 author-name-ellipsis.spec.ts,2.056,4,0,C,,2.1
 auto-merge-filter.spec.ts,9.815,9,4,C,,5.5
-auto-merge-focus.spec.ts,7.39,3,3,A,,0.0
+auto-merge-focus.spec.ts,7.39,5,3,A,,3.0
 avatar-placeholder-edge.spec.ts,16.255,7,2,C,web/src/lib/avatar.test.ts,11.6
 awaiting-approval.spec.ts,3.923,5,3,A,,1.6
 back-closes-dialog.spec.ts,,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,0.0
@@ -232,6 +232,7 @@ pr-details-short-viewport.spec.ts,3.66,5,5,A,,0.0
 pr-details-task-lists.spec.ts,3.789,3,3,A,,0.0
 pr-details-title-code.spec.ts,4.576,5,3,A,,1.8
 pr-dialog-actions.spec.ts,31.061,29,14,C,web/src/lib/footer-order.test.ts (proven),16.1
+pr-dialog-header-follows.spec.ts,,2,2,A,,0.0
 pr-filter-pill.spec.ts,13.116,12,7,A,,5.5
 pr-list-columns.spec.ts,20,14,9,A,web/src/lib/features/rows/list-columns.component.ts (proven),7.1
 pr-repo-column-width.spec.ts,47.591,12,3,C,,35.7
@@ -262,9 +263,9 @@ queued-for-reset.spec.ts,4.612,10,1,C,web/src/lib/features/queue/queued.test.ts,
 quiet-restart.spec.ts,3.203,4,0,C,,3.2
 rate-limit-actions.spec.ts,3.284,4,1,C,web/src/lib/rate-limit.test.ts,2.5
 rate-limit-readonly.spec.ts,6.11,14,3,C,web/src/lib/rate-limit.test.ts,4.8
-rate-limit-severity.spec.ts,9.082,7,3,C,web/src/lib/rate-limit.test.ts,5.2
+rate-limit-severity.spec.ts,9.082,8,4,A,web/src/lib/rate-limit.test.ts,4.5
 rebase-requested-behind.spec.ts,19.281,15,5,C,,12.9
-rechecking-pill.spec.ts,5.601,5,4,A,,1.1
+rechecking-pill.spec.ts,5.601,6,5,A,,0.9
 redundant-row-fields.spec.ts,7.968,7,2,C,,5.7
 reference-links-open-dialog.spec.ts,11.244,12,10,A,web/src/lib/reference-links.test.ts,1.9
 reference-to-pull-request.spec.ts,21.398,19,8,C,,12.4

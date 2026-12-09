@@ -39,7 +39,7 @@ component, a command to a button, from a single offer, with no menu to open.
         /** One command on its own, as the details dialog's footer lists them. */
         kind: "single";
         main: DependabotCommand;
-        /** Outlined, in the secondary slot left of the toggle (#6380). */
+        /** Outlined, in the secondary slot beside the toggle (#6380). */
         secondary?: boolean;
       }
     | {

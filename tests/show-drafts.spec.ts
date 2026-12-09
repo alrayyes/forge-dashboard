@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { draftFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #791: draft pull requests are left out by the API unless asked for. The
@@ -66,7 +67,7 @@ function answer(route: Route) {
           issues: [],
           repos: [],
           hiddenDrafts: 0,
-          hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
+          ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
         }),
       ),
     });
@@ -82,11 +83,11 @@ function answer(route: Route) {
         issues: [],
         repos: [],
         hiddenDrafts: include ? 0 : DRAFTS.length,
-        hiddenDraftsByPage: {
+        ...draftFields({
           pullRequests: include ? 0 : DRAFTS.length,
           releases: 0,
           bots: 0,
-        },
+        }),
       }),
     ),
   });

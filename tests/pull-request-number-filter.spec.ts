@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The title box on the Pull requests and Bot PRs pages also takes a number,
@@ -61,7 +61,7 @@ async function open(page: Page, path: string) {
           issues: [],
           repos: [],
           hiddenDrafts: 0,
-          navCounts: navCountsFor(PULL_REQUESTS, 0),
+          ...countFields(navCountsFor(PULL_REQUESTS, 0)),
         }),
       ),
     }),

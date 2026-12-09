@@ -73,6 +73,8 @@ func handlePullRequestHide(deps Deps) http.HandlerFunc {
 
 			return
 		}
+		// A stream reads what to hide when it sends, so it has to be told.
+		deps.Service.Republish()
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -91,6 +93,8 @@ func handlePullRequestUnhide(deps Deps) http.HandlerFunc {
 
 			return
 		}
+		// A stream reads what to hide when it sends, so it has to be told.
+		deps.Service.Republish()
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

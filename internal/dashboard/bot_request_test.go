@@ -20,6 +20,7 @@ type botSource struct {
 	failed    []dashboard.FailedRepo
 	spent     *dashboard.RateLimit
 	unchanged []string
+	repos     []dashboard.Repo
 	gate      chan struct{}
 	started   chan struct{}
 }
@@ -53,6 +54,7 @@ func (s *botSource) Fetch(context.Context) dashboard.Result {
 		PullRequests: append([]dashboard.PullRequest(nil), s.prs...),
 		FailedRepos:  s.failed,
 		Unchanged:    s.unchanged,
+		Repos:        s.repos,
 	}
 }
 

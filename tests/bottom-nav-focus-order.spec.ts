@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { countFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/3263
@@ -26,12 +27,12 @@ async function mock(page: Page) {
           repos: [],
           hiddenDrafts: 0,
           // Every tab is drawn only for a known count above zero (#4276).
-          navCounts: {
+          ...countFields({
             pullRequests: { total: 1, failed: 0 },
             issues: { total: 1 },
             releases: { total: 1, failed: 0 },
             bots: { total: 1, failed: 0 },
-          },
+          }),
         }),
       ),
     }),

@@ -3,7 +3,11 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { mainBranchPageOf } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  mainBranchPageOf,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // One axe sweep for every pill the dashboard draws, in both themes: the CI
@@ -361,22 +365,24 @@ test(`nav pills have no axe violations in both themes`, async ({ page }) => {
 
       await routeDashboard(page, {
         openIssueCount: 4,
-        navCounts: {
+        ...countFields({
           pullRequests: nav(15, 3, 2, 10),
           issues: { total: 4 },
           releases: nav(6, 6, 0, 0),
           bots: nav(16, 3, 2, 10, 1),
-        },
-        mainBranchPage: mainBranchPageOf([
-          'failed',
-          'failed',
-          'running',
-          'passed',
-          'passed',
-          'passed',
-          'none',
-          'awaiting_approval',
-        ]),
+        }),
+        ...branchFields(
+          mainBranchPageOf([
+            'failed',
+            'failed',
+            'running',
+            'passed',
+            'passed',
+            'passed',
+            'none',
+            'awaiting_approval',
+          ]),
+        ),
       });
 
       await page.goto('/settings.html');

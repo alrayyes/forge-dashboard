@@ -382,6 +382,8 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		delete(next.settled, settledKey(c.forge, c.repo, c.number))
 	case factArrived:
 		eff = next.applyFact(c, at)
+	case rereadAsked:
+		eff.wrote = next.markRechecking(factArrived{fact: Fact{Forge: c.forge}, seq: c.seq}, c.items, at)
 	}
 	// A snapshot is never dated before the one it replaces. A stream drops a
 	// snapshot older than the newest it has sent, and a writer takes its time
