@@ -58,7 +58,7 @@ func (f *StackForge) StackMember(ctx context.Context, owner, name string, number
 	known = known && row.HeadSHA != "" && row.HeadSHA == st.HeadSHA && row.BaseBranch == st.Base
 
 	if !st.AutoMergeArmed {
-		if st.AutoMergeArmed, err = f.armed(ctx, owner, name, number, st, row, known); err != nil {
+		if st.AutoMergeArmed, err = f.armed(ctx, owner, name, number, st); err != nil {
 			return StackMemberState{}, err
 		}
 	}
@@ -78,12 +78,13 @@ func (f *StackForge) StackMember(ctx context.Context, owner, name string, number
 	return st, err
 }
 
-// armed says whether auto-merge is on for st, from the row when it is of this
-// very head, else from the client's own read when it has one.
-func (f *StackForge) armed(ctx context.Context, owner, name string, number int, st StackMemberState, row PullRequest, known bool) (bool, error) {
-	if known && row.AutoMergeEnabled != nil {
-		return *row.AutoMergeEnabled, nil
-	}
+// armed says whether auto-merge is on for st. The snapshot's row is never
+// used for it, in either direction: a stale row saying armed would refuse a
+// child that isn't, and one saying not armed would let an armed one through
+// to be merged around its own auto-merge. The pull request read already says
+// it on GitHub. Where it doesn't (Forgejo, whose timeline no webhook feeds),
+// the client's own read is made now.
+func (f *StackForge) armed(ctx context.Context, owner, name string, number int, st StackMemberState) (bool, error) {
 	reader, can := f.StackMemberClient.(StackMemberArmedReader)
 	if !can || st.Merged || st.Closed {
 		return false, nil

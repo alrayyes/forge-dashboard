@@ -119,3 +119,18 @@ func TestForgejoReadStackMemberChecks_IsPendingRightAfterARetarget(t *testing.T)
 	require.NoError(t, err)
 	assert.Equal(t, dashboard.CIPending, ci)
 }
+
+// The forge may have moved the child itself, which restarts its checks as
+// surely as the app's own edit would. Seeing that is the same as doing it.
+func TestForgejoReadStackMemberChecks_IsPendingRightAfterTheForgeRetargetedItself(t *testing.T) {
+	t.Parallel()
+	pr := forgejoPR()
+	pr["base"] = map[string]any{"ref": "main"}
+	c := stackServer(t, pr, nil)
+	require.NoError(t, c.RetargetPullRequest(t.Context(), "o", "r", 5, "main"))
+
+	ci, err := c.ReadStackMemberChecks(t.Context(), "o", "r", 5, dashboard.StackMemberState{Base: "main", HeadSHA: "h1"})
+
+	require.NoError(t, err)
+	assert.Equal(t, dashboard.CIPending, ci)
+}

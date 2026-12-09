@@ -1002,13 +1002,20 @@ of the last read until you restore it.
 A merge-stack job spends requests only when it acts: a read of the
 member it is at, then a merge, then a retarget of its child. The pull request
 read is one request. The board is used before the forge wherever it can be
-trusted: a row of the member's own head and branch says whether auto-merge is on
-and, when its checks run, that they do, and then the job reads the member's
-checks not at all and looks again at the next poll without a request. A row that
+trusted: a row of the member's own head and branch says, when its checks run,
+that they do, and then the job reads the member's checks not at all and looks
+again without a request. Whether auto-merge is on is never taken from a row:
+GitHub's pull request read says it, and Forgejo's timeline is read each time
+the job looks at a member, one request more. A row that
 says the checks passed is never taken, because it may be of a run that began
 before the base moved, so the job reads the checks itself and the answer is
-pending until the runs are against the new base. While a member's checks run the
-job looks again every 30 seconds. When a forge says it is rate limited the job
+pending until the runs are against the new base. While a member's checks run
+the job looks again when a publish of the snapshot changes that member's row,
+which costs no request of its own, and otherwise every five minutes. Per live
+job that is at most one look per row change, and one per five minutes without
+one: two requests on GitHub (the pull request and the checks) and three on
+Forgejo (adding the timeline). Checks that don't finish in two hours end the
+job. When a forge says it is rate limited the job
 records "Rate limited" and the reset time, and sends nothing until the reset
 (five minutes after the failure when the forge gave no reset). A forge that
 fails on its own side is left for a minute. The job doesn't loop on a limit.

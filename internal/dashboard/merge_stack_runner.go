@@ -3,7 +3,9 @@ package dashboard
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 
@@ -41,10 +43,11 @@ func scopeMergeStacks(store MergeStackJobStore, sources []Source) MergeStackJobS
 const (
 	// mergeStackFinishedKeep is how long a finished job stays listed.
 	mergeStackFinishedKeep = 24 * time.Hour
-	// mergeStackPoll is how often a job waiting on checks looks again. A row
-	// of the snapshot that says the checks still run answers without a request,
-	// so the look is cheap until they are over.
-	mergeStackPoll = 30 * time.Second
+	// mergeStackPoll is how often a job waiting on checks looks again when
+	// nothing woke it. A publish of the snapshot that touches the member the
+	// job waits on runs it at once, so this is a fallback for a member the board
+	// doesn't list or a webhook that never came. Forge API use stays near zero.
+	mergeStackPoll = 5 * time.Minute
 	// mergeStackMaxSteps bounds the work done for one job in one pass.
 	mergeStackMaxSteps = 64
 )
@@ -75,31 +78,65 @@ func (a *Aggregator) MergeStacksChanged() {
 }
 
 // RunMergeStacks runs the live jobs at start, when one is created, at the time
-// a job asked to wait until, and every mergeStackPoll while one waits on its
-// checks, until ctx ends. Jobs come from the store each time, so a restart
-// loses nothing.
+// a job asked to wait until, when a publish of the snapshot changes the row of
+// a member a job is at, and every mergeStackPoll as a fallback, until ctx ends.
+// Jobs come from the store each time, so a restart loses nothing.
 func (a *Aggregator) RunMergeStacks(ctx context.Context) {
 	cfg := a.stacks
 	if cfg == nil {
 		return
 	}
+	snaps, unsubscribe := a.Subscribe()
+	defer unsubscribe()
 
 	for {
 		a.ProcessMergeStacks(ctx)
+		seen := a.mergeStackRows(ctx)
 		timer := time.NewTimer(a.untilNextMergeStack(ctx))
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-
-			return
-		case <-cfg.wake:
-			timer.Stop()
-		case <-timer.C:
-		}
-		if ctx.Err() != nil {
+		if !a.awaitMergeStacks(ctx, cfg, snaps, timer, seen) {
 			return
 		}
 	}
+}
+
+// awaitMergeStacks blocks until a job needs a look, and reports false once ctx
+// ended. A snapshot that leaves the rows of the jobs' members as they were
+// (the one a pass itself sends is such) does not count.
+func (a *Aggregator) awaitMergeStacks(ctx context.Context, cfg *mergeStacksConfig, snaps <-chan Snapshot, timer *time.Timer, seen map[string]string) bool {
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-cfg.wake:
+		case <-timer.C:
+		case _, open := <-snaps:
+			if !open || maps.Equal(seen, a.mergeStackRows(ctx)) {
+				continue
+			}
+		}
+
+		return ctx.Err() == nil
+	}
+}
+
+// mergeStackRows is, for each live job, the job's step and what the board says
+// of the member it is at. It changes when a publish touches that member.
+func (a *Aggregator) mergeStackRows(ctx context.Context) map[string]string {
+	jobs, err := a.stacks.store.LiveMergeStackJobs(ctx)
+	rows := make(map[string]string, len(jobs))
+	if err != nil {
+		return rows
+	}
+	for _, j := range jobs {
+		if j.Step >= len(j.Members) {
+			continue
+		}
+		row, found := a.stackFacts(j.Forge, j.Repo, j.Members[j.Step])
+		rows[j.ID] = fmt.Sprintf("%d/%s|%t|%s|%s|%s|%v", j.Step, j.Phase, found, row.HeadSHA, row.BaseBranch, row.CI, row.AutoMergeEnabled != nil && *row.AutoMergeEnabled)
+	}
+
+	return rows
 }
 
 // untilNextMergeStack is how long until a job next needs a look: its retry
@@ -160,7 +197,7 @@ func (a *Aggregator) ProcessMergeStacks(ctx context.Context) {
 func (a *Aggregator) advanceMergeStack(ctx context.Context, job MergeStackJob) {
 	client, ok := a.sourceFor(job.Forge).(StackMemberClient)
 	if !ok {
-		slog.Warn("merge stacks: the forge can't serve a job", "forge", job.Forge, "job", job.ID)
+		a.failUnservedMergeStack(ctx, job)
 
 		return
 	}
@@ -185,6 +222,17 @@ func (a *Aggregator) advanceMergeStack(ctx context.Context, job MergeStackJob) {
 			return
 		}
 		job = next
+	}
+	slog.Warn("merge stacks: a pass reached its step limit, so the job goes on in the next", "job", job.ID, "steps", mergeStackMaxSteps)
+	a.MergeStacksChanged()
+}
+
+// failUnservedMergeStack ends a job whose forge has no client that can run it.
+// Left alone it would be tried, and logged, again and again for nothing.
+func (a *Aggregator) failUnservedMergeStack(ctx context.Context, job MergeStackJob) {
+	merger := StackMerger{Store: a.stacks.store, Now: a.now}
+	if _, err := merger.fail(ctx, job, ActionNotMergeable, "This forge can't merge a stack in order."); err != nil && !errors.Is(err, ErrMergeStackJobGone) {
+		slog.Warn("merge stacks: could not end a job the forge can't serve", "forge", job.Forge, "job", job.ID, "error", err)
 	}
 }
 

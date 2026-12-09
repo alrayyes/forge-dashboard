@@ -1046,7 +1046,10 @@ server runs it in the background, see below.
   parent's branch when its turn comes is retargeted again before the merge.
 - **Stops, and says where.** A member with red or cancelled checks, a conflict,
   a close without merging or a forge refusal ends the job as `failed`. Pending
-  checks make it wait, with no request in between that a refresh doesn't make.
+  checks make it wait, with no request in between that a refresh doesn't make,
+  but not without end: checks that do not finish in two hours end it as `failed`.
+  After a retarget, a read of no checks at all is not believed for two
+  minutes, since the forge may not have started them yet.
 - **Auto-merge on a child is refused**, not disarmed: the job ends `refused` and
   changes nothing. It checks every child when it starts and each child again
   before merging it.
@@ -1062,19 +1065,29 @@ server runs it in the background, see below.
   a live job answers 409. It stores the job, wakes the runner and answers 202;
   `GET /api/v1/merge-stack-jobs/{id}` reads progress.
 - **Who runs it.** `Aggregator.RunMergeStacks` advances every live job at
-  start, when a job is created (`MergeStacksChanged`), at its `retryAt`, and
-  every 30 seconds while one waits on checks. One pass at a time runs, so a
-  job is never advanced twice at once, and it stops with the other background
+  start, when a job is created (`MergeStacksChanged`), at its `retryAt`, when
+  a publish of the snapshot changes the row of the member a job is at, and as a
+  fallback every five minutes while one waits on checks. A job on a forge with
+  no client for it ends as `failed` rather than being logged again and again.
+  A pass does at most 64 steps and says so in the log when it stops there, then
+  runs again at once. One pass at a time runs, so a job is never advanced twice
+  at once, and it stops with the other background
   work when the service drains. The store is scoped to the forge instance, as
   the queued actions are, so a runner for an instance the user left never
   touches the new one's jobs. Finished jobs are pruned after a day.
 - **Where the facts come from.** `dashboard.StackForge` reads a member once,
   through the source's `ReadStackMember`, and uses the board's row only when
-  its head and branch match what the forge just said. The forge's checks are
-  read only when the job needs them. GitHub names the base each check run was
-  made for, so a run for another base than the pull request has now is read
-  as pending. Forgejo has no such fact, so for a minute after the app moves a
-  base the checks read as pending, and then the statuses stand. Forgejo's
+  its head and branch match what the forge just said, and only for "the checks
+  still run". Whether auto-merge is on is never taken from the row, which may
+  be stale either way: GitHub's pull request read says it, and Forgejo's
+  timeline, which no webhook feeds, is read at the moment of merging. The
+  forge's checks are read only when the job needs them. GitHub names a base for
+  each check run, so a run for another base than the pull request has now is
+  read as pending. GitHub's reference doesn't say when that base is refreshed,
+  so this is a hint, and it is unverified. Forgejo has no such fact, so for a
+  minute after the app moves a base, or sees that the forge did, the checks
+  read as pending, and then the statuses stand. That window is kept in memory
+  and is lost on a restart. Forgejo's
   merge-ability flag can't tell a conflict from a check in progress, so the job
   learns of a conflict from the refusal of the merge.
 

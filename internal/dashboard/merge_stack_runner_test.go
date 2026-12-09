@@ -3,6 +3,7 @@ package dashboard_test
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -25,7 +26,18 @@ type stackSource struct {
 func (s *stackSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
 func (s *stackSource) Fetch(context.Context) dashboard.Result {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	return dashboard.Result{Health: healthyHealth(), PullRequests: s.rows}
+}
+
+// publish changes what the forge says of member number and what the board lists.
+func (s *stackSource) publish(number int, ci dashboard.CIStatus, rows ...dashboard.PullRequest) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.forge.members[number].CI = ci
+	s.rows = rows
 }
 
 func (s *stackSource) ReadStackMember(ctx context.Context, o, n string, number int) (dashboard.StackMemberState, error) {
@@ -227,4 +239,84 @@ func TestProcessMergeStacks_AlwaysAsksForTheRetargetEvenWhenTheForgeDidIt(t *tes
 	rig.agg.ProcessMergeStacks(t.Context())
 
 	assert.Contains(t, forge.calls, "retarget #2->main")
+}
+
+// The webhooks keep the board current, so the board saying the checks of the
+// member a job waits on are over is what runs the job, not a timer.
+func TestRunMergeStacks_RunsAWaitingJobWhenTheBoardSaysItsChecksAreOver(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.members[2].CI = dashboard.CIPending
+	row := dashboard.PullRequest{Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 2, HeadSHA: "sha", BaseBranch: "main", CI: dashboard.CIPending}
+	rig := newStackRig(t, forge, row)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go rig.agg.RunMergeStacks(ctx)
+	job := rig.create(t)
+	rig.agg.MergeStacksChanged()
+	require.Eventually(t, func() bool { return rig.read(t, job.ID).Step == 1 }, 5*time.Second, 10*time.Millisecond)
+
+	done := row
+	done.CI = dashboard.CISuccess
+	rig.src.publish(2, dashboard.CISuccess, done)
+	rig.agg.Refresh(ctx)
+
+	assert.Eventually(t, func() bool { return rig.read(t, job.ID).Status == dashboard.MergeStackDone }, 5*time.Second, 10*time.Millisecond)
+}
+
+func TestProcessMergeStacks_AFinishedJobDoesNotPromptASnapshot(t *testing.T) {
+	t.Parallel()
+	rig := newStackRig(t, threeStack())
+	rig.create(t)
+	rig.agg.ProcessMergeStacks(t.Context())
+	snaps, stop := rig.agg.Subscribe()
+	defer stop()
+
+	rig.agg.ProcessMergeStacks(t.Context())
+
+	assert.Empty(t, snaps)
+}
+
+// A forge that holds no client for a job ends it with a reason, rather than a
+// warning every pass for ever.
+func TestProcessMergeStacks_AJobOnAForgeThatCannotServeItFailsWithAReason(t *testing.T) {
+	t.Parallel()
+	rig := newStackRig(t, threeStack())
+	job, err := dashboard.NewMergeStackJob(dashboard.ForgeForgejo, "o/r", "main", []int{1, 2}, queueT0)
+	require.NoError(t, err)
+	job, err = rig.store.CreateMergeStackJob(t.Context(), job)
+	require.NoError(t, err)
+
+	rig.agg.ProcessMergeStacks(t.Context())
+
+	got := rig.read(t, job.ID)
+	assert.Equal(t, dashboard.MergeStackFailed, got.Status)
+	assert.Equal(t, dashboard.ActionNotMergeable, got.Code)
+}
+
+// A pass does at most mergeStackMaxSteps, so a long stack takes more than one,
+// and the runner starts the next at once and says so.
+func TestRunMergeStacks_ALongStackFinishesAcrossPasses(t *testing.T) {
+	t.Parallel()
+	members, forge := make([]int, 0, 100), &stackForge{members: map[int]*dashboard.StackMemberState{}}
+	for n := 1; n <= 100; n++ {
+		members = append(members, n)
+		base := "main"
+		if n > 1 {
+			base = "feat-" + strconv.Itoa(n-1)
+		}
+		forge.members[n] = green(base)
+	}
+	rig := newStackRig(t, forge)
+	job, err := dashboard.NewMergeStackJob(dashboard.ForgeGitHub, "o/r", "main", members, queueT0)
+	require.NoError(t, err)
+	job, err = rig.store.CreateMergeStackJob(t.Context(), job)
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go rig.agg.RunMergeStacks(ctx)
+
+	rig.agg.MergeStacksChanged()
+
+	assert.Eventually(t, func() bool { return rig.read(t, job.ID).Status == dashboard.MergeStackDone }, 10*time.Second, 10*time.Millisecond)
 }

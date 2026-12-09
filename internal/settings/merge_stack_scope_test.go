@@ -53,3 +53,30 @@ func TestStore_MergeStackJobsScopedToAReplacedInstance_NeitherListsNorSavesTheNe
 	require.NoError(t, err)
 	assert.True(t, found)
 }
+
+// Jobs name pull requests of the old instance, whose numbers the new one can
+// reuse, so a move of the instance drops the forge's jobs and leaves another's.
+func TestStore_ForgejoMovedToAnotherInstance_ForgetsItsMergeStackJobsOnly(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	ctx := t.Context()
+	require.NoError(t, store.SaveForgejoLink(ctx, settings.ForgejoLink{Instance: instanceA, Account: "a"}))
+	create := func(forge dashboard.Forge) dashboard.MergeStackJob {
+		j, err := dashboard.NewMergeStackJob(forge, "me/a", "main", []int{1, 2}, time.Now().UTC())
+		require.NoError(t, err)
+		j, err = store.CreateMergeStackJob(ctx, j)
+		require.NoError(t, err)
+
+		return j
+	}
+	onForgejo, onGitHub := create(dashboard.ForgeForgejo), create(dashboard.ForgeGitHub)
+
+	require.NoError(t, store.SaveForgejoLink(ctx, settings.ForgejoLink{Instance: instanceB, Account: "a"}))
+
+	_, forgejoKept, err := store.MergeStackJob(ctx, onForgejo.ID)
+	require.NoError(t, err)
+	_, githubKept, err := store.MergeStackJob(ctx, onGitHub.ID)
+	require.NoError(t, err)
+	assert.False(t, forgejoKept)
+	assert.True(t, githubKept)
+}

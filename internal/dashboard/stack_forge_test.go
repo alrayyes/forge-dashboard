@@ -128,7 +128,20 @@ func TestStackForge_AsksTheForgeForTheArmedFlagWhenTheServerDoesNotKnowIt(t *tes
 	assert.True(t, st.AutoMergeArmed)
 }
 
-func TestStackForge_TakesTheArmedFlagFromTheServerWhenItKnowsIt(t *testing.T) {
+func TestStackForge_ReadsTheArmedFlagFreshWhateverTheRowSays(t *testing.T) {
+	t.Parallel()
+	c := &stackClient{read: memberOn("h1"), checks: dashboard.CISuccess}
+	on := true
+	pr := dashboard.PullRequest{HeadSHA: "h1", BaseBranch: "main", AutoMergeEnabled: &on}
+	f := dashboard.NewStackForge(dashboard.ForgeForgejo, c, facts(pr, true))
+
+	_, err := f.StackMember(t.Context(), "o", "r", 2)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, c.arms)
+}
+
+func TestStackForge_ARowSayingArmedDoesNotOverrideAForgeSayingNot(t *testing.T) {
 	t.Parallel()
 	c := &stackClient{read: memberOn("h1"), checks: dashboard.CISuccess}
 	on := true
@@ -138,6 +151,30 @@ func TestStackForge_TakesTheArmedFlagFromTheServerWhenItKnowsIt(t *testing.T) {
 	st, err := f.StackMember(t.Context(), "o", "r", 2)
 
 	require.NoError(t, err)
+	assert.False(t, st.AutoMergeArmed)
+}
+
+func TestStackForge_ARowSayingNotArmedDoesNotLetAnArmedChildThrough(t *testing.T) {
+	t.Parallel()
+	c := &stackClient{read: memberOn("h1"), armed: true, checks: dashboard.CISuccess}
+	off := false
+	pr := dashboard.PullRequest{HeadSHA: "h1", BaseBranch: "main", AutoMergeEnabled: &off}
+	f := dashboard.NewStackForge(dashboard.ForgeForgejo, c, facts(pr, true))
+
+	st, err := f.StackMember(t.Context(), "o", "r", 2)
+
+	require.NoError(t, err)
 	assert.True(t, st.AutoMergeArmed)
-	assert.Zero(t, c.arms)
+}
+
+func TestStackForge_IgnoresARowOfTheSameHeadOnAnotherBase(t *testing.T) {
+	t.Parallel()
+	c := &stackClient{read: memberOn("h1"), checks: dashboard.CISuccess}
+	pr := dashboard.PullRequest{HeadSHA: "h1", BaseBranch: "feat-1", CI: dashboard.CIPending}
+	f := dashboard.NewStackForge(dashboard.ForgeGitHub, c, facts(pr, true))
+
+	st, err := f.StackMember(t.Context(), "o", "r", 2)
+
+	require.NoError(t, err)
+	assert.Equal(t, dashboard.CISuccess, st.CI, "a row of the old base says nothing of the new")
 }
