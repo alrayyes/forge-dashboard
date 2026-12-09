@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +41,22 @@ type CheckFact struct {
 	// CheckID is the forge's own id for this one check. A rerun of a check that
 	// has no run, such as another app's, is a new check with a greater id.
 	CheckID int64 `json:"checkId,omitempty"`
+	// URL is the check's own page, in the words a read of it gives. JobID is the
+	// workflow job's id, set for a job of the forge's own Actions only.
+	// StartedAt and CompletedAt are when the delivery said it started and
+	// finished. Each is its zero value, nil for a time, where the delivery said
+	// nothing.
+	URL         string     `json:"url,omitempty"`
+	JobID       int64      `json:"jobId,omitempty"`
+	StartedAt   *time.Time `json:"startedAt,omitempty"`
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+	// Workflow, RunName and RunNumber are what the run's own delivery said of
+	// the run, written into each of its facts like Event. A read names them in
+	// the same words: RunName is the run's name, Workflow the workflow's where
+	// the run says it.
+	Workflow  string `json:"workflow,omitempty"`
+	RunName   string `json:"runName,omitempty"`
+	RunNumber int64  `json:"runNumber,omitempty"`
 
 	Status     CheckStatus     `json:"status"`
 	Conclusion CheckConclusion `json:"conclusion,omitempty"`
@@ -179,9 +196,11 @@ func (l *checkLedger) record(f CheckFact, at time.Time) {
 		l.held = map[checkFactKey]storedCheckFact{}
 	}
 	if s, ok := l.starts[runKey{f.Forge, f.Repo, f.RunID}]; ok {
-		f.Event = s.event
+		f.setRun(s.RunStart)
 	} else if f.Event == "" {
-		f.Event = l.heldEvent(f)
+		if held, ok := l.heldSibling(f); ok {
+			f.Event, f.Workflow, f.RunName, f.RunNumber = held.Event, held.Workflow, held.RunName, held.RunNumber
+		}
 	}
 	l.put(storedCheckFact{CheckFact: f, at: at})
 	for len(l.held) > maxCheckFacts {
@@ -196,20 +215,19 @@ func (l *checkLedger) record(f CheckFact, at time.Time) {
 	}
 }
 
-// heldEvent is what started the run of a held fact that is f but for that, or ""
-// with none. A run's start can be forgotten before the facts filled from it. The
-// caller holds l.mu.
-func (l *checkLedger) heldEvent(f CheckFact) string {
+// heldSibling is the held fact that is f but for what started its run, which
+// carries what the run said. A run's start can be forgotten before the facts
+// filled from it. The caller holds l.mu.
+func (l *checkLedger) heldSibling(f CheckFact) (CheckFact, bool) {
 	want := f.key()
-	for k := range l.held {
-		event := k.starting
+	for k, v := range l.held {
 		k.starting = want.starting
 		if k == want {
-			return event
+			return v.CheckFact, true
 		}
 	}
 
-	return ""
+	return CheckFact{}, false
 }
 
 // put holds v unless a fact of its key that is as far along is held, so a
@@ -311,8 +329,56 @@ func differs(f CheckFact, c Check) (field, fact, read string) {
 		f.Conclusion != "" && c.Conclusion != "" && f.Conclusion != c.Conclusion:
 		return "conclusion", string(f.Conclusion), string(c.Conclusion)
 	default:
-		return "", "", ""
+		return differsInNewFields(f, c)
 	}
+}
+
+// differsInNewFields is differs for the fields a check delivery added. A field
+// either side left out proves nothing.
+func differsInNewFields(f CheckFact, c Check) (field, fact, read string) {
+	if field, fact, read = timesDiffer(f, c); field != "" {
+		return field, fact, read
+	}
+	for _, w := range []struct {
+		field     string
+		fact, got string
+	}{
+		{"url", f.URL, c.URL},
+		{"jobId", numberWord(f.JobID), numberWord(c.JobID)},
+		{"workflow", f.Workflow, c.Workflow},
+		{"runName", f.RunName, c.RunName},
+		{"runNumber", numberWord(f.RunNumber), numberWord(c.RunNumber)},
+	} {
+		if w.fact != "" && w.got != "" && w.fact != w.got {
+			return w.field, w.fact, w.got
+		}
+	}
+
+	return "", "", ""
+}
+
+// numberWord is n as a word, "" for 0, which a delivery or read didn't say.
+func numberWord(n int64) string {
+	if n == 0 {
+		return ""
+	}
+
+	return strconv.FormatInt(n, 10)
+}
+
+// timesDiffer names the time on which f and c both say something and not the
+// same instant.
+func timesDiffer(f CheckFact, c Check) (field, fact, read string) {
+	for _, w := range []struct {
+		field     string
+		fact, got *time.Time
+	}{{"startedAt", f.StartedAt, c.StartedAt}, {"completedAt", f.CompletedAt, c.CompletedAt}} {
+		if w.fact != nil && w.got != nil && !w.fact.Equal(*w.got) {
+			return w.field, w.fact.UTC().Format(time.RFC3339), w.got.UTC().Format(time.RFC3339)
+		}
+	}
+
+	return "", "", ""
 }
 
 // says reports whether read c said what fact f said: the same status word, and

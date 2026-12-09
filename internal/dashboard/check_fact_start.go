@@ -12,6 +12,11 @@ type RunStart struct {
 	Repo  string
 	RunID int64
 	Event string
+	// Workflow, RunName and RunNumber are what the run says of itself, each
+	// its zero value where the delivery said nothing.
+	Workflow  string
+	RunName   string
+	RunNumber int64
 }
 
 type runKey struct {
@@ -21,8 +26,13 @@ type runKey struct {
 }
 
 type storedRunStart struct {
-	event string
-	at    time.Time
+	RunStart
+	at time.Time
+}
+
+// setRun writes what a run's start said into f.
+func (f *CheckFact) setRun(s RunStart) {
+	f.Event, f.Workflow, f.RunName, f.RunNumber = s.Event, s.Workflow, s.RunName, s.RunNumber
 }
 
 // start remembers what started a run and fills it into the facts held for it.
@@ -34,7 +44,7 @@ func (l *checkLedger) start(s RunStart, at time.Time) {
 	if l.starts == nil {
 		l.starts = map[runKey]storedRunStart{}
 	}
-	l.starts[runKey{s.Forge, s.Repo, s.RunID}] = storedRunStart{event: s.Event, at: at}
+	l.starts[runKey{s.Forge, s.Repo, s.RunID}] = storedRunStart{RunStart: s, at: at}
 	for len(l.starts) > maxCheckFacts {
 		var oldest runKey
 		var oldestAt time.Time
@@ -54,7 +64,7 @@ func (l *checkLedger) start(s RunStart, at time.Time) {
 		}
 	}
 	for _, v := range of {
-		v.Event = s.Event
+		v.setRun(s)
 		l.put(v)
 	}
 }
