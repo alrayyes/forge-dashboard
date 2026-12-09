@@ -18,7 +18,12 @@
     BackendStatusError,
     dashboardReadFailureMessage,
   } from "#lib/dashboard-read-error.js";
-  import { navCounts, setNavCounts } from "#lib/nav-counts.svelte.js";
+  import {
+    clearNavCounts,
+    navCounts,
+    seedNavCounts,
+    setNavCounts,
+  } from "#lib/nav-counts.svelte.js";
   import { navLinkShown } from "#lib/nav-link-shown.js";
   import type { ServerCounts } from "#lib/nav-counts.svelte.js";
   import type { CountedPullRequest } from "#lib/nav-counts-live.js";
@@ -81,7 +86,12 @@
   // before its word.
   // Until the first refresh has finished the numbers are not real, so each
   // item shows a placeholder and not a 0 (#1672).
-  const navPending = $derived(firstRefreshLoading(firstRefresh));
+  // The counts a page starts with, kept from the last page (#6519), stand
+  // until the first answer: they are numbers, not a placeholder.
+  const navPending = $derived(
+    firstRefreshLoading(firstRefresh) &&
+      (navCounts.value === null || firstRefresh.settled),
+  );
   const branches = $derived(navCounts.value?.branches ?? null);
   const pulls = $derived(navCounts.value?.pullRequests ?? null);
   const issues = $derived(navCounts.value?.issues ?? null);
@@ -144,6 +154,10 @@
     // A dashboard page means any app install Settings started is over, so
     // /setup must not send a later visit back there. pageshow covers Back.
     forgetInstall();
+    // The last page's counts, so the pills are not empty until the first
+    // answer. Only where a 401 sends the visitor to sign in: a public page has
+    // no one to ask, so it seeds once the session has answered, below.
+    if (!isPublicRoute()) seedNavCounts();
     // Back closes an open dialog where the browser does not do it itself.
     const stopBackClosing = backClosesDialogs(window);
     const onShown = (e: PageTransitionEvent) => {
@@ -240,6 +254,7 @@
         cache: "no-store",
       })
         .then((res) => {
+          if (res.status === 401) clearNavCounts();
           if (!res.ok)
             settleDashboardRead(
               null,
@@ -330,6 +345,8 @@
       })
         .then((res) => {
           if (res.status === 401) {
+            // No session, so no count is this visitor's to see.
+            clearNavCounts();
             if (!isPublicRoute()) {
               goToSignIn();
             }
@@ -344,6 +361,8 @@
           }
           if (gone) return;
           sessionOkAt = Date.now();
+          // A session exists, so the last page's counts are this visitor's.
+          seedNavCounts();
           // A board with nothing linked has nothing to show: the first-login
           // page is where it gets set up (#4026). Public pages stay put.
           if (!isPublicRoute() && !setupChecked) {

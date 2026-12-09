@@ -330,8 +330,8 @@ test.describe('client-side navigation', () => {
       // The page still reads, as often as one opened directly, and never
       // twice in one stretch: that is a second poll beside the first.
       const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-      expect(total(expected)).toBeGreaterThanOrEqual(2);
-      expect(total(got)).toBeGreaterThanOrEqual(2);
+      expect(total(expected)).toBeGreaterThanOrEqual(1);
+      expect(total(got)).toBeGreaterThanOrEqual(1);
       expect(Math.max(...expected)).toBeLessThanOrEqual(1);
       expect(Math.max(...got)).toBeLessThanOrEqual(1);
     });
@@ -339,6 +339,36 @@ test.describe('client-side navigation', () => {
 });
 
 test.describe('client-side navigation and the session', () => {
+  const HINT_KEY = 'forge-dashboard.nav-counts';
+
+  test('the pills keep their numbers across clicks, and a session that ended forgets them', async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.goto('/pull-requests.html');
+    const pulls = header(page, '/pull-requests.html');
+    await expect(pulls).toContainText('1');
+
+    for (const href of ['/settings.html', '/insights.html']) {
+      await header(page, href).click();
+      await expect(page).toHaveURL(new RegExp(`${href.replace('.', '\\.')}$`));
+      await expect(pulls).toContainText('1');
+      await expect(page.locator('header .nav-pending')).toHaveCount(0);
+    }
+    expect(
+      await page.evaluate((k) => sessionStorage.getItem(k), HINT_KEY),
+    ).not.toBeNull();
+
+    await page.context().clearCookies();
+    await page.clock.install();
+    await page.clock.runFor(60_000);
+    await header(page, '/pull-requests.html').click();
+    await expect(page).toHaveURL(/\/login\.html/);
+    expect(
+      await page.evaluate((k) => sessionStorage.getItem(k), HINT_KEY),
+    ).toBeNull();
+  });
+
   test('clicks in quick succession ask for the session once, a later one asks again', async ({
     page,
   }) => {

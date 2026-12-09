@@ -1026,6 +1026,40 @@ can't fire a tracking pixel when the dialog opens.
   policy against the proxy's host list, and against the hosts
   `web/src/lib/forges.ts` and `web/src/lib/avatar.ts` send through it.
 
+### Merging a stack in order
+
+A merge-stack job holds one stack's pull requests, bottom first, and
+merges them one at a time. It is a record in the `merge_stack_jobs` table, so
+a restart resumes it. No HTTP endpoint starts one yet; that is the next slice.
+
+- **Data.** `dashboard.MergeStackJob` has a status (`queued`, `running`,
+  `done`, `refused`, `failed`), a step (the index of the member it is at; the
+  members below it merged) and, while running, a phase: `merging` or
+  `retargeting`. A final job carries a `code` and a plain-words `message` that
+  name the member and the reason. A repository has one live job per stack:
+  `CreateMergeStackJob` refuses a job whose members overlap a live one.
+- **One piece of work per `Advance`.** `dashboard.StackMerger.Advance` reads the
+  member from the forge, acts, then saves. It never acts on what it saved
+  earlier. A restart after a merge that landed but wasn't saved reads the
+  member as merged and moves on, so nothing merges twice. The merge is pinned
+  to the head commit it read.
+- **Retarget after every parent merge.** The child is pointed at the base with
+  `RetargetPullRequest` whether or not the forge did it, and the job doesn't
+  rely on branch deletion: `DeletePullRequestBranch` keeps a branch another
+  open pull request targets, which is the case for a stacked child. The call
+  is idempotent, so repeating it after a restart is safe. A child still on the
+  parent's branch when its turn comes is retargeted again before the merge.
+- **Stops, and says where.** A member with red or cancelled checks, a conflict,
+  a close without merging or a forge refusal ends the job as `failed`. Pending
+  checks make it wait, with no request in between that a refresh doesn't make.
+- **Auto-merge on a child is refused**, not disarmed: the job ends `refused` and
+  changes nothing. It checks every child when it starts and each child again
+  before merging it.
+- **Rate limits back the job off.** A rate limit, or a forge that fails on its
+  own side, sets `retryAt`; `Advance` does nothing and sends nothing until
+  then. A rate limit says "Rate limited" and waits for the forge's reset, or
+  five minutes when it gave none.
+
 ### What the passkey login covers
 
 It covers passkey registration and login gating the
