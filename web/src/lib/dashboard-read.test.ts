@@ -115,6 +115,19 @@ describe('dashboardRead after the first complete read', () => {
     expect(dashboardRead.state).toBe('failed');
     expect(dashboardRead.data).toBeNull();
   });
+
+  test.each([
+    [404, 'The backend answered with an error (404).'],
+    [0, 'The backend did not answer.'],
+  ])('a later failed read (%i) after an answer is ignored', (status, why) => {
+    settleDashboardRead({ ...done, generatedAt: 'kept' } as never);
+    settleDashboardRead(null, status, why);
+    expect(dashboardRead.state).toBe('answered');
+    expect(dashboardRead.lastError).toBeNull();
+    expect((dashboardRead.data as { generatedAt?: string }).generatedAt).toBe(
+      'kept',
+    );
+  });
 });
 
 describe('retryDashboardRead', () => {
