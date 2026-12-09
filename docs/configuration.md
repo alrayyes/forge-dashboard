@@ -217,7 +217,10 @@ from the instance is reduced to its status and error code before it is logged.
 
 Forgejo rotates the refresh token on every refresh. If the process stops after
 a refresh but before the new pair is saved, the old refresh token no longer
-works and the link is lost. Sign in again.
+works and the link is lost. Sign in again. The dashboard notices when the
+instance refuses a refresh token and reports it as `forgejoOAuthNeedsSignIn`
+(see [Accounts](accounts.md)); a refresh that fails because the instance is
+down or busy doesn't count.
 
 **Signing in again** replaces the link without disconnecting first: start the
 same flow while an account is linked. The old link stays saved until the new
@@ -269,10 +272,12 @@ account's 5,000 requests an hour.
 
 GitHub voids the old refresh token each time it issues a new pair. If the
 process stops after a refresh but before the new pair is saved, the link is
-lost. Sign in again: starting the flow while an account is linked replaces the
-link, with no disconnect first, and the old one stays saved until the new one
-is. [Disconnecting](accounts.md#disconnecting) removes everything saved for
-GitHub, the saved token and installations included.
+lost. When GitHub refuses a refresh token the dashboard reports
+`githubOAuthNeedsSignIn`; a refresh that fails because GitHub is down or busy
+doesn't count. Sign in again: starting the flow while an account is linked
+replaces the link, with no disconnect first, and the old one stays saved until
+the new one is. [Disconnecting](accounts.md#disconnecting) removes everything
+saved for GitHub, the saved token and installations included.
 
 **Installations.** Set the App's **Setup URL** to your `RP_ORIGIN` followed by
 `/api/v1/connections/github/installed` and turn on **Redirect on update**.

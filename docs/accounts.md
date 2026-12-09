@@ -415,9 +415,12 @@ and puts focus on that input. The page holds no copy of those rules.
   ([setup](configuration.md#github-account-sign-in)). The user token renews
   itself and is stored encrypted. It is never in `GET /api/v1/settings`, which
   reports `githubOAuthConfigured`, `githubOAuthConnected` and the account's
-  `githubLogin`. Signing in again replaces the link without disconnecting
-  first. Disconnect asks GitHub to revoke the App's grant, so the
-  access and refresh token stop working at once, then removes
+  `githubLogin`. When GitHub rejects the saved refresh token, it also reports
+  `githubOAuthNeedsSignIn: true` until you sign in again; a GitHub that is
+  only unreachable or rate limited doesn't set it. Signing in again replaces
+  the link without disconnecting first. Disconnect asks GitHub to revoke the
+  App's grant, so the access and refresh token stop working at once, then
+  removes
   [everything saved for GitHub](#disconnecting). If GitHub can't be reached
   or refuses, everything is still removed, the answer says the grant was not
   revoked, and nothing is retried: revoke it by hand under GitHub's Settings,
@@ -464,9 +467,12 @@ scope(s): [read:user]`, before it was added to the token.
   Applications, Authorized OAuth2 Applications. Tokens are stored encrypted and
   are never in
   `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
-  `forgejoOAuthConnected`. Signing in again replaces the link without
-  disconnecting first. Saving settings can't change the instance URL while
-  linked; signing in to another instance moves the link there and
+  `forgejoOAuthConnected`. When the instance rejects the saved refresh token it
+  also reports `forgejoOAuthNeedsSignIn: true` until you sign in again; an
+  instance that is only unreachable or failing doesn't set it. Signing in
+  again replaces the link without disconnecting first. Saving settings can't
+  change the instance URL while linked; signing in to another instance moves
+  the link there and
   [drops the choices made on the old one](#moving-to-another-forgejo-instance).
   A pasted token saved for a different instance is cleared when you link, since
   it was issued for another host.
