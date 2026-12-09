@@ -1,5 +1,19 @@
 # Changelog
 
+## [15.1.0](https://github.com/alrayyes/forge-dashboard/compare/v15.0.0...v15.1.0) (2026-12-09)
+
+
+### Features
+
+* flag an auto-merge armed by automation ([#6477](https://github.com/alrayyes/forge-dashboard/issues/6477)) ([e7a32a0](https://github.com/alrayyes/forge-dashboard/commit/e7a32a0c5f405154afe7978092b95b3fb952a01f)), closes [#6457](https://github.com/alrayyes/forge-dashboard/issues/6457)
+
+
+### Bug Fixes
+
+* **web:** keep hidden controls hidden on phones ([#6469](https://github.com/alrayyes/forge-dashboard/issues/6469)) ([4aa7ceb](https://github.com/alrayyes/forge-dashboard/commit/4aa7ceb70d764e7c99d7c5057a244781d7efe1e1))
+* **web:** keep Insights updating after its first read ([#6473](https://github.com/alrayyes/forge-dashboard/issues/6473)) ([95a7ff1](https://github.com/alrayyes/forge-dashboard/commit/95a7ff14d71a312bc518dbb89fc00c1911568529))
+* **web:** keep the status pills on one line beside a stopped chip ([#6485](https://github.com/alrayyes/forge-dashboard/issues/6485)) ([18a3765](https://github.com/alrayyes/forge-dashboard/commit/18a3765e5a98f37410490d6e9b9703a761d99e09)), closes [#6480](https://github.com/alrayyes/forge-dashboard/issues/6480)
+
 ## [15.0.0](https://github.com/alrayyes/forge-dashboard/compare/v14.32.2...v15.0.0) (2026-12-09)
 
 
