@@ -29,7 +29,8 @@ export type ActiveRun = {
 
 type CancelRunBody = Loose<'CancelRunRequest', { forge: string }>;
 
-export type CancelTarget = Pick<CancelRunBody, 'forge' | 'fullName'>;
+// `number` is the pull request the cancel starts from; a branch row has none.
+export type CancelTarget = Pick<CancelRunBody, 'forge' | 'fullName' | 'number'>;
 
 // The runs with something still going, in the order the checks name them. A
 // job with no run id (external CI, a legacy status, a finished job) belongs to
@@ -139,6 +140,7 @@ export async function cancelRun(
       forge: target.forge,
       fullName: target.fullName,
       runId,
+      ...(target.number === undefined ? {} : { number: target.number }),
     } satisfies CancelRunBody),
   });
   if (res.status === 401) {

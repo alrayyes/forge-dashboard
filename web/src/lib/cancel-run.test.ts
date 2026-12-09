@@ -202,6 +202,23 @@ describe('cancelRun', () => {
       body: { forge: 'github', fullName: 'a/b', runId: 7 },
     });
   });
+
+  test('names the pull request when the cancel starts from one', async () => {
+    let body: unknown;
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+
+    await cancelRun({ forge: 'github', fullName: 'a/b', number: 12 }, 7);
+
+    expect(body).toEqual({
+      forge: 'github',
+      fullName: 'a/b',
+      runId: 7,
+      number: 12,
+    });
+  });
 });
 
 describe('cancelLocksRepo', () => {
