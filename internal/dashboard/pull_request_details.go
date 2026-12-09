@@ -76,6 +76,7 @@ type DetailsComment struct {
 // the conversation and, for a release pull request, the release notes. Matches
 // components.schemas.PullRequestDetails.
 type PullRequestDetails struct {
+	DetailsFreshness
 	Description       DetailsBody      `json:"description"`
 	Comments          []DetailsComment `json:"comments"`
 	CommentCount      int              `json:"commentCount"`

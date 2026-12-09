@@ -3265,7 +3265,12 @@ paths:
         number. An avatar is the forge's own URL, passed through unchanged;
         the page loads it through GET /api/v1/images, never from the forge.
 
-        A forge that can't be read is an error, never an empty thread.
+        A forge that can't be read is an error, never an empty thread, unless a
+        read was kept for it (below).
+        A read the forge rate-limits or can't reach answers 200 with the last
+        read kept for the item, when there is one, marked by `stale` (why, and
+        when a rate limit lifts) with `readAt` the time of that earlier read.
+        The kept reads of a forge are removed when it is disconnected.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3286,6 +3291,15 @@ paths:
           schema:
             type: integer
           description: Matching a PullRequest.number from GET /api/v1/dashboard.
+        - name: cached
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: |
+            When true, answer with the last read kept for this item and don't
+            ask the forge: 404 where none is kept. For showing something the
+            moment a dialog opens, before the live read answers.
       responses:
         "200":
           description: The pull request's description, conversation and, for a release pull request, release notes.
@@ -3394,6 +3408,15 @@ paths:
           schema:
             type: integer
           description: Matching an Issue.number from GET /api/v1/dashboard.
+        - name: cached
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: |
+            When true, answer with the last read kept for this item and don't
+            ask the forge: 404 where none is kept. For showing something the
+            moment a dialog opens, before the live read answers.
       responses:
         "200":
           description: The issue's description and conversation.
@@ -3698,6 +3721,15 @@ paths:
             type: string
             minLength: 1
           description: Matching a MainBranchRelease.tag from GET /api/v1/main-branches.
+        - name: cached
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: |
+            When true, answer with the last read kept for this item and don't
+            ask the forge: 404 where none is kept. For showing something the
+            moment a dialog opens, before the live read answers.
       responses:
         "200":
           description: The release's title and notes.
@@ -7301,6 +7333,23 @@ components:
         reactions:
           $ref: "#/components/schemas/Reactions"
 
+    DetailsStale:
+      type: object
+      required: [reason]
+      description: |
+        Set on a details answer when the forge couldn't be read just now and
+        the content is the last read, kept from before. The same for every
+        forge. A client shows the content with a "may be out of date" notice
+        built from this, and drops the notice when a later read succeeds.
+      properties:
+        reason:
+          type: string
+          description: Why the forge couldn't be read, the message the error answer would have carried.
+        resetsAt:
+          type: string
+          format: date-time
+          description: When a spent rate limit lifts. Absent where the forge didn't say.
+
     PullRequestDetails:
       type: object
       required:
@@ -7315,6 +7364,14 @@ components:
         ]
       description: What the pull request dialog shows.
       properties:
+        readAt:
+          type: string
+          format: date-time
+          description: |
+            When the forge was last read for this content. On a `stale` answer
+            this is the earlier read being shown, not now.
+        stale:
+          $ref: "#/components/schemas/DetailsStale"
         description:
           $ref: "#/components/schemas/DetailsBody"
         comments:
@@ -7364,6 +7421,14 @@ components:
       required: [tag, name, url, publishedAt, notes]
       description: What the release dialog shows for a published release.
       properties:
+        readAt:
+          type: string
+          format: date-time
+          description: |
+            When the forge was last read for this content. On a `stale` answer
+            this is the earlier read being shown, not now.
+        stale:
+          $ref: "#/components/schemas/DetailsStale"
         tag:
           type: string
         name:
@@ -7392,6 +7457,14 @@ components:
         ]
       description: What the issue dialog shows.
       properties:
+        readAt:
+          type: string
+          format: date-time
+          description: |
+            When the forge was last read for this content. On a `stale` answer
+            this is the earlier read being shown, not now.
+        stale:
+          $ref: "#/components/schemas/DetailsStale"
         kind:
           type: string
           enum: [issue, pullRequest]

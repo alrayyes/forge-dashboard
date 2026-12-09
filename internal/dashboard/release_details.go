@@ -5,6 +5,7 @@ import "context"
 // ReleaseDetails is what the release dialog shows for a published release: its
 // title and notes. Matches components.schemas.ReleaseDetails.
 type ReleaseDetails struct {
+	DetailsFreshness
 	Tag string `json:"tag"`
 	// Name is the release's title; the forge may leave it empty, and then the
 	// tag is the title.
