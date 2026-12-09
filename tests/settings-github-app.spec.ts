@@ -144,6 +144,22 @@ test('an unreadable saved app is announced and removable', async ({ page }) => {
   ).toBeFocused();
 });
 
+// Settings-01 (#5341): with no app the card explains the choices, and the
+// token fields sit under their own heading instead of a dead installation ID.
+test('with no app the token fields sit under "Or use a personal access token"', async ({
+  page,
+}) => {
+  await answerApp(page, status({ app: null }));
+  await page.goto('/settings.html#connections');
+
+  await expect(
+    page.getByRole('heading', { name: 'Or use a personal access token' }),
+  ).toBeVisible();
+  await expect(page.getByText(/no GitHub App configured/)).toHaveCount(0);
+  await expect(page.locator('#github-app-installation-id')).toBeHidden();
+  await expectNoViolations(page);
+});
+
 // The card is mounted by the GitHub sign-in, which the page shows once the
 // settings are read. With them unreadable there is no GitHub part to Settings
 // at all, so no app card and no read of the app either.
