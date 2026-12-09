@@ -253,6 +253,19 @@ for (const viewport of VIEWPORTS) {
       .toBeLessThan(1.5);
   });
 
+  test(`${at}: a normal open says when the list was read`, async () => {
+    serve(() => answer(list()));
+    await openDialog(viewport, true);
+    await manyRows(12);
+    const slot = boxOf('advisories-older');
+
+    await expect
+      .poll(() => textOf('advisories-older'))
+      .toContain('Read 4 min ago.');
+    expect(boxOf('advisories-older').height).toBe(slot.height);
+    expect(await clean(), 'read time on open').toEqual([]);
+  });
+
   test(`${at}: a failed refresh keeps the list and says it is older`, async () => {
     serve(
       () => answer(list()),

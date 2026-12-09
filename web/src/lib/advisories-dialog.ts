@@ -267,6 +267,13 @@ export function olderNote(
     : "Couldn't refresh. Showing the last list that was read.";
 }
 
+// The line beside Refresh: when the list on show was read, or why it is old.
+export function listNote(list: AdvisoryList, now = Date.now()): string {
+  if (list.refreshFailed) return olderNote(list.readAt, now);
+  const when = list.readAt ? ago(list.readAt, now) : '';
+  return when ? `Read ${when}.` : '';
+}
+
 // The line under the title: what the list says once it is here, so the header
 // and the rows agree after a refresh, else the row's own count.
 export function summaryOf(
