@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -91,6 +92,16 @@ func rawMerge(t *testing.T, srvURL string, c *http.Cookie) int {
 	return resp.StatusCode
 }
 
+// waitStarted fails the test when the forge never sees the merge.
+func waitStarted(t *testing.T, src *gatedMergeSource) {
+	t.Helper()
+	select {
+	case <-src.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the merge never reached the forge")
+	}
+}
+
 // startMerge starts a merge of #42 and returns once the forge has it.
 func startMerge(t *testing.T, srvURL string, c *http.Cookie, src *gatedMergeSource) <-chan int {
 	t.Helper()
@@ -98,7 +109,7 @@ func startMerge(t *testing.T, srvURL string, c *http.Cookie, src *gatedMergeSour
 	go func() {
 		done <- rawMerge(t, srvURL, c)
 	}()
-	<-src.started
+	waitStarted(t, src)
 
 	return done
 }
@@ -163,6 +174,21 @@ func TestPullRequestMergeInFlight_CancelNeverReachesTheForge(t *testing.T) {
 	assert.Zero(t, src.forgeCalls.Load())
 }
 
+func TestPullRequestMergeInFlight_ASecondMergeOfTheSamePullRequestIsRefusedWith409(t *testing.T) {
+	t.Parallel()
+
+	src := newGatedMergeSource()
+	srvURL, c := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, src)
+	done := startMerge(t, srvURL, c, src)
+
+	resp := postMergePullRequest(t, srvURL, c, "github", "alrayyes/tempus-fugit", 42)
+	defer func() { _ = resp.Body.Close() }()
+	close(src.release)
+	<-done
+
+	assert.Equal(t, http.StatusConflict, resp.StatusCode)
+}
+
 func TestPullRequestMergeInFlight_AnotherPullRequestIsNotRefused(t *testing.T) {
 	t.Parallel()
 
@@ -220,7 +246,7 @@ func TestPullRequestMergeInFlight_ArmWorksAgainOnceTheMergePanicked(t *testing.T
 		// The server's panic answers 500 or ends the connection; either way it's over.
 		done <- rawMerge(t, srvURL, c)
 	}()
-	<-src.started
+	waitStarted(t, src)
 	close(src.release)
 	<-done
 
