@@ -3,6 +3,7 @@ package github
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -24,7 +25,10 @@ func readCheckFacts(body []byte) []dashboard.CheckFact {
 			Conclusion string `json:"conclusion"`
 			HeadSHA    string `json:"head_sha"`
 			HTMLURL    string `json:"html_url"`
-			App        *struct {
+			// A time a delivery leaves out or nulls stays nil.
+			StartedAt   *time.Time `json:"started_at"`
+			CompletedAt *time.Time `json:"completed_at"`
+			App         *struct {
 				Slug string `json:"slug"`
 			} `json:"app"`
 		} `json:"check_run"`
@@ -42,8 +46,10 @@ func readCheckFacts(body []byte) []dashboard.CheckFact {
 	}
 	runID, attempt := runAndAttemptOf(run.HTMLURL)
 	source := "workflow"
-	var checkID int64
-	if runID == 0 {
+	var checkID, jobID int64
+	if runID != 0 {
+		jobID = run.ID
+	} else {
 		// No run to tell a rerun by: a rerun is a new check with its own id.
 		checkID = run.ID
 		if run.App == nil || run.App.Slug == "" {
@@ -55,8 +61,18 @@ func readCheckFacts(body []byte) []dashboard.CheckFact {
 	return []dashboard.CheckFact{{
 		Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, Commit: strings.ToLower(run.HeadSHA),
 		Source: source, Name: run.Name, RunID: runID, Attempt: attempt, CheckID: checkID,
+		URL: run.HTMLURL, JobID: jobID, StartedAt: timeOf(run.StartedAt), CompletedAt: timeOf(run.CompletedAt),
 		Status: status, Conclusion: dashboard.CheckConclusion(run.Conclusion),
 	}}
+}
+
+// timeOf is a delivery's time, nil when it said none.
+func timeOf(t *time.Time) *time.Time {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+
+	return t
 }
 
 // readStatusFacts is what a status body says about its commit status, in the
@@ -95,8 +111,11 @@ func readStatusFacts(body []byte) []dashboard.CheckFact {
 func readRunStart(body []byte) *dashboard.RunStart {
 	var p struct {
 		WorkflowRun *struct {
-			ID    int64  `json:"id"`
-			Event string `json:"event"`
+			ID           int64  `json:"id"`
+			Event        string `json:"event"`
+			Name         string `json:"name"`
+			DisplayTitle string `json:"display_title"`
+			RunNumber    int64  `json:"run_number"`
 		} `json:"workflow_run"`
 		Repository struct {
 			FullName string `json:"full_name"`
@@ -107,9 +126,17 @@ func readRunStart(body []byte) *dashboard.RunStart {
 		return nil
 	}
 
-	return &dashboard.RunStart{
-		Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, RunID: p.WorkflowRun.ID, Event: p.WorkflowRun.Event,
+	run := p.WorkflowRun
+	start := &dashboard.RunStart{
+		Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, RunID: run.ID, Event: run.Event,
+		RunName: run.Name, RunNumber: run.RunNumber,
 	}
+	// As a read does: the name is the workflow's only when it isn't the run's title.
+	if run.DisplayTitle != "" && run.Name != run.DisplayTitle {
+		start.Workflow = run.Name
+	}
+
+	return start
 }
 
 // checkStatusOf maps GitHub's word for how far a check got.
