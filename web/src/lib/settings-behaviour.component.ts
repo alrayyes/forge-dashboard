@@ -196,6 +196,33 @@ test('Connections Save sends no Behaviour field', async () => {
   expect(Object.keys(puts[0])).not.toContain('hideDependencyDashboard');
 });
 
+test('a Connections Save leaves the rebase label error showing', async () => {
+  await open();
+  refuse = {
+    status: 400,
+    body: {
+      error: 'renovateRebaseLabel is invalid',
+      field: 'renovateRebaseLabel',
+    },
+  };
+  await userEvent.fill(el('#renovate-rebase-label'), 'bad label');
+  await userEvent.tab();
+  await expect
+    .poll(() => el('#renovate-rebase-label-error').hasAttribute('hidden'))
+    .toBe(false);
+
+  refuse = null;
+  window.location.hash = '#connections';
+  await expect
+    .poll(() => el('#connections').hasAttribute('hidden'))
+    .toBe(false);
+  await userEvent.fill(el('#forgejo-username'), 'someone');
+  await userEvent.click(el('#save-connections-button'));
+  await expect.poll(() => puts.length).toBe(2);
+  await expect.poll(() => text('#connections-status')).toContain('Saved');
+  expect(el('#renovate-rebase-label-error').hasAttribute('hidden')).toBe(false);
+});
+
 test('Display says Saved after a theme or a time zone', async () => {
   await open('display');
   await userEvent.click(el('input[name="theme"][value="dark"]'));

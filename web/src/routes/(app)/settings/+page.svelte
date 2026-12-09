@@ -305,7 +305,7 @@
       githubRevokeUnconfirmed = true;
       revokeFoundLater = true;
     }
-    fieldErrors = {};
+    fieldErrors = behaviourErrors();
   }
 
   async function afterDisconnect(forge: Forge, result: Disconnected) {
@@ -377,6 +377,15 @@
   // The server's refusal of a Connections or Behaviour field, keyed by the
   // API's field name and worded with the label the person sees.
   let fieldErrors = $state<Record<string, string>>({});
+  // A Connections save speaks only for Connections, so a Behaviour field's
+  // error, still showing, is kept.
+  function behaviourErrors() {
+    const kept: Record<string, string> = {};
+    for (const [field, group] of Object.entries(FIELD_GROUPS))
+      if (group === "behaviour" && fieldErrors[field])
+        kept[field] = fieldErrors[field];
+    return kept;
+  }
   // What each field's label says, for wording its error. The server names
   // fields by their API name ("forgejoUrl must be..."), which nobody sees.
   const FIELD_LABELS: Record<string, string> = {
@@ -784,7 +793,7 @@
       // Text that doesn't read as a number is sent for the server to refuse.
       { githubAppInstallationId?: number | string }
     >;
-    fieldErrors = {};
+    fieldErrors = behaviourErrors();
 
     fetch("/api/v1/settings", {
       method: "PUT",
@@ -824,7 +833,7 @@
         const label = err.field ? FIELD_LABELS[err.field] : undefined;
         if (err.field && label) {
           status = status.replaceAll(err.field, label);
-          fieldErrors = { [err.field]: status };
+          fieldErrors = { ...behaviourErrors(), [err.field]: status };
         }
         // Its inputs are named for the API's own field names. The field may
         // sit in a group that isn't showing: open it first, so the focus
