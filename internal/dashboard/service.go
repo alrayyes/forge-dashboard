@@ -892,3 +892,29 @@ func (s *Service) Reset() {
 	s.lastForced = time.Time{}
 	s.facts = newComparisonLog(s.now(), s.facts.store)
 }
+
+// KeepChecks delegates to the Aggregator — see Aggregator.KeepChecks. A no-op if
+// none is running.
+func (s *Service) KeepChecks(forge Forge, repo string, number int, basis CheckBasis, checks []Check, began time.Time) {
+	if agg := s.aggregator(); agg != nil {
+		agg.KeepChecks(forge, repo, number, basis, checks, began)
+	}
+}
+
+// KeptChecks delegates to the Aggregator — see Aggregator.KeptChecks. A miss if
+// none is running.
+func (s *Service) KeptChecks(forge Forge, repo string, number int, basis CheckBasis) (KeptChecks, bool) {
+	if agg := s.aggregator(); agg != nil {
+		return agg.KeptChecks(forge, repo, number, basis)
+	}
+
+	return KeptChecks{}, false
+}
+
+// RecordCommitDelivery delegates to the Aggregator — see
+// Aggregator.RecordCommitDelivery. A no-op if none is running.
+func (s *Service) RecordCommitDelivery(forge Forge, repo, sha string) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordCommitDelivery(forge, repo, sha)
+	}
+}

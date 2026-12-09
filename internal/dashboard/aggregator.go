@@ -154,6 +154,10 @@ type Aggregator struct {
 	// seen records the last webhook delivery per repo and event class.
 	seen webhookSeen
 
+	// keptChecks is the last read of each pull request's checks, answered again
+	// while nothing says it is out of date.
+	keptChecks keptChecksStore
+
 	// snapCache keeps the snapshot across restarts; nil keeps it in memory
 	// only. restored is set when the snapshot started from it, so a page
 	// has something to show without waiting for the first refresh.
