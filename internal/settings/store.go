@@ -194,6 +194,10 @@ func (s *Store) upgrade(ctx context.Context) error {
 		return err
 	}
 
+	if err := s.addInstallationHidden(ctx); err != nil {
+		return err
+	}
+
 	return s.rememberSavedInstance(ctx)
 }
 
@@ -305,7 +309,7 @@ func (s *Store) read(ctx context.Context, q queryer) (Credentials, error) {
 	}
 	var ids []int64
 	for _, in := range rows {
-		if in.Enabled {
+		if in.Enabled && !in.Hidden {
 			ids = append(ids, in.ID)
 		}
 	}
@@ -314,7 +318,7 @@ func (s *Store) read(ctx context.Context, q queryer) (Credentials, error) {
 		c.GitHubAppInstallationID = ids[0]
 		c.GitHubAppInstallationIDs = ids
 	case len(rows) > 0:
-		// Every row is suspended: the saved column must not bring one back.
+		// Every row is suspended or hidden: the saved column must not bring one back.
 		c.GitHubAppInstallationID = 0
 	case c.GitHubAppInstallationID != 0:
 		c.GitHubAppInstallationIDs = []int64{c.GitHubAppInstallationID}
