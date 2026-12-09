@@ -426,6 +426,10 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
 
     release();
     await expect(row(page).locator('.wait-chip')).toHaveCount(0);
+    // The snapshot still lists it, yet the offer to queue is back (queueOffer).
+    await expect(
+      row(page).getByRole('button', { name: /^Queue update for/ }),
+    ).toBeVisible();
     expect(sent).toHaveLength(1);
   });
 
@@ -504,6 +508,8 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
       dialog.getByRole('button', { name: /queued update for/ }),
     ).toHaveCount(0);
     await expect(dialog).toBeVisible();
+    // The stopped chip is no longer shadowed by the queued one (saidByStopped).
+    await expect(row(page).locator('.wait-chip-label')).toHaveText('Stopped');
     // Where focus lands once its button is gone: inside the dialog.
     await expect
       .poll(() =>
