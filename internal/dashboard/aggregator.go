@@ -54,6 +54,9 @@ type Aggregator struct {
 	queued       *queuedActionsConfig
 	queuedBuffer time.Duration
 
+	// stacks is nil unless EnableMergeStacks was called, see merge_stack_runner.go.
+	stacks *mergeStacksConfig
+
 	// fetchDeadline is how long a refresh waits for the sources before it
 	// publishes without the ones still fetching (#3019). fetchAfter schedules
 	// it.
