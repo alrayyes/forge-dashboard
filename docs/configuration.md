@@ -321,13 +321,16 @@ a 404. Right after you ask an organization owner to approve the App, `/setup`,
 or Settings if you started there, says an installation is waiting and asks you to
 press **Check again** after they approve it. A reload drops that notice.
 
-**Keeping the list current.** Leave the App's own webhook off. Pointing it at
-the dashboard takes the dashboard's webhook URL and secret, and the dashboard
-doesn't show you them. So it isn't told when an installation is removed or
-suspended on GitHub: that installation stays in the list and fails to read.
-One that was already suspended when sign-in saved it is skipped instead. After
-you lift the suspension on GitHub, reload **Settings, Connections** or open the
-setup page, and the dashboard reads it (signing in again works too).
+**Keeping the list current.** An App you register by hand needs its webhook
+off. Pointing it at the dashboard takes the dashboard's webhook URL and secret,
+and the dashboard doesn't show you them. So it isn't told when an installation
+is removed or suspended on GitHub: that installation stays in the list and fails
+to read. One that was already suspended when sign-in saved it is skipped
+instead. After you lift the suspension on GitHub, reload **Settings,
+Connections** or open the setup page, and the dashboard reads it (signing in
+again works too). An App you create or save from Settings with **Set up instant
+updates** ticked gets its webhook set by the dashboard, with the right secret,
+so it is told at once. See [Set up a GitHub App](github-app.md#webhooks).
 
 To drop a removed one that shows in the **GitHub App installation ID** field,
 clear the field and save. The field then shows the next saved one, if any. A save
@@ -409,10 +412,13 @@ To use it:
 
 1. [Register a GitHub App](https://github.com/settings/apps/new) with any
    name. Under **Webhook**, clear **Active**: the App needs no webhook of its
-   own ([why](#github-account-sign-in)). Under **Repository
-   permissions**, grant Contents, Issues, and Pull requests (read and
-   write) for repo discovery, and for closing an issue or commenting on one
-   from its pop-up (the Issues write permission), plus
+   own, and by hand you can't point one at the dashboard
+   ([why](#github-account-sign-in)). For sign-in, set **Callback URL**,
+   **Setup URL**, and the other options as
+   [Set up a GitHub App](github-app.md#create-the-app-on-github) lists them.
+   Under **Repository permissions**, grant Contents, Issues, and Pull requests
+   (read and write) for repo discovery, and for closing an issue or commenting
+   on one from its pop-up (the Issues write permission), plus
    **Webhooks (Read and write)** so the dashboard can create webhooks, plus
    **Dependabot alerts (Read-only)** for the advisories on the Branches
    page (optional, see
@@ -465,10 +471,11 @@ event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
      to paste. If the App was installed before you signed in, signing in saves
      the installation, and the card offers **Add or change repositories on
      GitHub** instead.
-   - **Without it**: choose **Install App** on the App's own settings page.
-     Paste the installation ID into **GitHub App installation ID** under
-     **Settings, Connections**, and save. The ID is the number at the end of
-     the address of the installation's settings page on GitHub. This way holds
+   - **Without sign-in**: choose **Install App**
+     on the App's own settings page. Paste the installation ID into **GitHub App
+     installation ID** under **Settings, Connections**, and save. The ID is the
+     number at the end of the address of the installation's settings page on
+     GitHub. This way holds
      one installation: saving another ID replaces it. For a second account or
      organization, use sign-in.
 
