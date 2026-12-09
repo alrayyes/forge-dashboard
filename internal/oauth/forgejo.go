@@ -38,6 +38,8 @@ type TokenStore interface {
 	SaveOAuthToken(ctx context.Context, forge, instance string, token *oauth2.Token) error
 	OAuthToken(ctx context.Context, forge string) (instance string, token *oauth2.Token, err error)
 	DeleteOAuthToken(ctx context.Context, forge string) error
+	// MarkOAuthNeedsSignIn records that the forge rejected the refresh token.
+	MarkOAuthNeedsSignIn(ctx context.Context, forge string) error
 }
 
 // ClientStore holds the client id of a public client the owner registered on
@@ -318,6 +320,23 @@ func (g guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
 
 	if err := g.f.store.SaveOAuthToken(ctx, forgejoForge, g.instance, token); err != nil {
 		return fmt.Errorf("oauth: save token: %w", err)
+	}
+
+	return nil
+}
+
+// Rejected records that the forge refused the refresh token, while the
+// connection this was made for is still the current one.
+func (g guardedSaver) Rejected(ctx context.Context) error {
+	g.f.mu.Lock()
+	defer g.f.mu.Unlock()
+
+	if g.f.gen != g.gen {
+		return errDisconnected
+	}
+
+	if err := g.f.store.MarkOAuthNeedsSignIn(ctx, forgejoForge); err != nil {
+		return fmt.Errorf("oauth: mark token rejected: %w", err)
 	}
 
 	return nil

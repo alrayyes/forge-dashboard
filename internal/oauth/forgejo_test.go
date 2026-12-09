@@ -32,6 +32,22 @@ type memoryTokens struct {
 	instance string
 	token    *oauth2.Token
 	saves    int
+	rejected bool
+}
+
+func (m *memoryTokens) MarkOAuthNeedsSignIn(_ context.Context, _ string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.rejected = true
+
+	return nil
+}
+
+func (m *memoryTokens) needsSignIn() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.rejected
 }
 
 func (m *memoryTokens) SaveOAuthToken(_ context.Context, forge, instance string, t *oauth2.Token) error {
@@ -40,7 +56,7 @@ func (m *memoryTokens) SaveOAuthToken(_ context.Context, forge, instance string,
 	if forge != "forgejo" {
 		panic("wrong forge " + forge)
 	}
-	m.instance, m.token, m.saves = instance, t, m.saves+1
+	m.instance, m.token, m.saves, m.rejected = instance, t, m.saves+1, false
 
 	return nil
 }
@@ -79,11 +95,13 @@ type fakeForgejo struct {
 	mu        sync.Mutex
 	challenge string
 	refreshes int
-	valid     string // refresh token that still works
-	access    string // newest access token
-	userCalls int
-	userFails bool
-	hits      int
+	// refuseWith, when set, answers every refresh with this status and no body.
+	refuseWith int
+	valid      string // refresh token that still works
+	access     string // newest access token
+	userCalls  int
+	userFails  bool
+	hits       int
 	// publicClient, when set, makes the instance expect that client id and no
 	// secret, as for a public client the owner registered by hand.
 	publicClient string
@@ -152,6 +170,11 @@ func (f *fakeForgejo) token(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "refresh_token":
+		if f.refuseWith != 0 {
+			w.WriteHeader(f.refuseWith)
+
+			return
+		}
 		if form.Get("refresh_token") != f.valid || (f.publicClient != "" && !f.clientOK(form)) {
 			deny()
 

@@ -34,6 +34,8 @@ func (p *pairStore) OAuthToken(context.Context, string) (string, *oauth2.Token, 
 	return p.instance, p.token, nil
 }
 
+func (p *pairStore) MarkOAuthNeedsSignIn(context.Context, string) error { return nil }
+
 func (p *pairStore) DeleteOAuthToken(context.Context, string) error {
 	p.token = nil
 
