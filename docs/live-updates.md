@@ -299,14 +299,14 @@ missed.
 The server keeps the last read of each pull request's jobs, in memory, so the
 pipeline dialog can open at once and a repeat open costs the forge nothing. The
 page asks `GET /api/v1/pull-requests/checks` with `cached=true` first, for a
-pull request it isn't already watching (the board watches the rows in view). A
-200 draws the jobs at once. A 404, or any failure of that call, shows nothing
-and the dialog follows the live list through the stream's watch, which is a
-read of the forge. After a 200 the watch follows too, and its list lands over
-the kept one in place: the jobs keep their order and the keyboard stays where
-it was. A branch has no kept copy and always reads live. Every read of a pull
-request's jobs replaces its copy, whether the pipeline dialog, the stream or
-the MCP tool made it.
+pull request it isn't already watching (the board watches the rows in view).
+When it answers 200 the jobs are drawn at once. When it answers 404, or fails,
+nothing is shown and the dialog follows the live list through the stream's
+watch, which is a read of the forge. After a 200 the watch follows too, and its
+list lands over the kept one in place: the jobs keep their order and the
+keyboard stays where it was. A branch has no kept copy and always reads live.
+Every read of a pull request's jobs replaces its copy, whether the pipeline
+dialog, the stream or the MCP tool made it.
 
 A kept copy is answered only while all of this holds, and otherwise it is a
 miss, never a stale list:
