@@ -3477,7 +3477,9 @@ paths:
           description: |
             When true, answer with the last read kept for this item and don't
             ask the forge: 404 where none is kept. For showing something the
-            moment a dialog opens, before the live read answers.
+            moment a dialog opens, before the live read answers. A pull request
+            or issue answer may carry `current`, which says the live read can be
+            skipped.
       responses:
         "200":
           description: The pull request's description, conversation and, for a release pull request, release notes.
@@ -3594,7 +3596,9 @@ paths:
           description: |
             When true, answer with the last read kept for this item and don't
             ask the forge: 404 where none is kept. For showing something the
-            moment a dialog opens, before the live read answers.
+            moment a dialog opens, before the live read answers. A pull request
+            or issue answer may carry `current`, which says the live read can be
+            skipped.
       responses:
         "200":
           description: The issue's description and conversation.
@@ -7705,6 +7709,16 @@ components:
             this is the earlier read being shown, not now.
         stale:
           $ref: "#/components/schemas/DetailsStale"
+        current:
+          type: boolean
+          description: |
+            Set only on a `cached=true` answer, when the server can vouch that
+            nothing shown has changed since the read: no comment, review, label,
+            edit or state delivery named this item since the read began, the
+            read is under a minute old (a reaction sends no event) and the forge
+            sends those events as webhooks. A client may then skip the live
+            read. Absent means read live. Always absent on Forgejo and after a
+            restart.
         description:
           $ref: "#/components/schemas/DetailsBody"
         comments:
@@ -7798,6 +7812,16 @@ components:
             this is the earlier read being shown, not now.
         stale:
           $ref: "#/components/schemas/DetailsStale"
+        current:
+          type: boolean
+          description: |
+            Set only on a `cached=true` answer, when the server can vouch that
+            nothing shown has changed since the read: no comment, review, label,
+            edit or state delivery named this item since the read began, the
+            read is under a minute old (a reaction sends no event) and the forge
+            sends those events as webhooks. A client may then skip the live
+            read. Absent means read live. Always absent on Forgejo and after a
+            restart.
         kind:
           type: string
           enum: [issue, pullRequest]
