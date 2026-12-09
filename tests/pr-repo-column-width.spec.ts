@@ -117,11 +117,14 @@ async function open(
     groupBy = '',
     stacked = false,
     stackOver = {},
+    mixed = false,
   }: {
     path?: string;
     groupBy?: string;
     stacked?: boolean;
     stackOver?: Record<string, unknown>;
+    // Rows with and without a comment pill and an action, as a real list has.
+    mixed?: boolean | 'bare';
   } = {},
 ) {
   await page.setViewportSize({ width, height: 900 });
@@ -135,11 +138,11 @@ async function open(
   // repository column takes what that frees (#5126). These pin the list's own
   // column, so they fill both. The stack stays as it is, and so covers rows of
   // their own grid under an indent.
-  const filled = base.map((p) => ({
-    reviewComments: 2,
-    unresolvedThreads: 1,
-    ...p,
-  }));
+  const filled = base.map((p, i) =>
+    mixed && (mixed === 'bare' || i % 2)
+      ? { ...p, allowedActions: [] }
+      : { reviewComments: 2, unresolvedThreads: 1, ...p },
+  );
   // The stack takes the view's author, kind and title from its first row. A
   // second repository keeps the Group rows by control on the page.
   const prs = stacked
@@ -462,5 +465,56 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
         expect(results.violations).toEqual([]);
       });
     }
+  }
+}
+
+// A row with an empty comment or action column is a grid of its own and took
+// its repository column from the longest name in the list, so beside a row
+// with both it started its title at another x and cut a name the other row
+// showed whole (#470). Every row has the one column, cut at its edge.
+for (const [view, options] of [
+  ['Pull requests', {}],
+  ['Bots', { path: '/bots.html' }],
+  ['Releases', { path: '/releases.html' }],
+] as const) {
+  for (const [width, mixed] of [
+    [1280, true],
+    [1920, true],
+    [1280, 'bare'],
+    [1440, 'bare'],
+    [1920, 'bare'],
+  ] as const) {
+    test(`${view}: ${mixed === 'bare' ? 'rows with no comments or action' : 'rows with different columns filled'} share one repo column at ${width}px`, async ({
+      page,
+    }) => {
+      await open(page, width, { ...options, mixed });
+      const rows = await page.locator('#pr-rows .row').evaluateAll((list) =>
+        list.map((row) => {
+          const box = (selector: string) =>
+            (
+              row.querySelector(selector) as HTMLElement
+            ).getBoundingClientRect();
+          const name = row.querySelector('.repo-name') as HTMLElement;
+          return {
+            repo: Math.round(box('.repo').width),
+            title: Math.round(box('.title-cell').left),
+            cut: name.scrollWidth > name.clientWidth,
+            gap: box('.repo').right - name.getBoundingClientRect().right,
+            hover: name.getAttribute('title'),
+            label: name.textContent?.trim(),
+          };
+        }),
+      );
+      expect(new Set(rows.map((r) => r.repo)).size).toBe(1);
+      expect(new Set(rows.map((r) => r.title)).size).toBe(1);
+      // A cut name runs to the column's edge, within a character's width, and
+      // keeps its full name on hover.
+      const cut = rows.filter((r) => r.cut);
+      expect(cut.length).toBeGreaterThan(0);
+      for (const r of cut) {
+        expect(r.gap).toBeLessThanOrEqual(8);
+        expect(r.hover).toBe(r.label);
+      }
+    });
   }
 }
