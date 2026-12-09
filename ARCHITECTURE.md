@@ -891,6 +891,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   (`createAutoMergeCells`): Enable auto-merge, which a lock or a read-only forge
   turns into a locked button or hides, and Cancel auto-merge with its busy label
   and focus slot. The page passes the state maps, the lock and the two requests.
+  `web/src/lib/features/actions/rerun-cells.ts` draws the Rerun failed checks
+  button (`createRerunCells`): the busy and queued labels, the lock or hidden
+  state of a read-only forge, and whether a rerun the forge accepted is still
+  held. The page passes the rerun state map, the hold length, the lock and the
+  request.
   `web/src/lib/features/actions/feedback.ts` builds the action feedback
   (`createActionFeedback`): the store over this tab's `sessionStorage`, the inline
   lines, toasts and Activity panel drawn from it, and `failAction`, the Failed

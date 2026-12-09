@@ -28,7 +28,19 @@ function row(number: number, over: Partial<Row> = {}): Row {
   };
 }
 
-function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
+function setup(
+  kinds: BulkKind[] = ['update', 'rebase', 'rerun'],
+  forge: {
+    locked?: boolean;
+    // Called as a rerun is asked for, to let the forge's state move mid-run.
+    onRerun?: () => void;
+    budget?: { limit: number; remaining: number; resetsAt: string };
+  } = {},
+) {
+  const queuedRows: number[] = [];
+  const queuedActions: string[] = [];
+  let inFlight = 0;
+  let widest = 0;
   const drawn: Partial<Record<BulkKind, { label: string; show: boolean }>> = {};
   const said: string[] = [];
   const asked: string[] = [];
@@ -94,6 +106,12 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       focused.push('filters');
     },
     redraw: () => {},
+    budget: () => forge.budget,
+    queue: async (item, action) => {
+      queuedRows.push(item.number);
+      queuedActions.push(`${action} ${item.number}`);
+      return true;
+    },
     rebase: {
       requested: () => false,
       locked: () => undefined,
@@ -108,6 +126,10 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       controlsHidden: () => false,
       ask: async (item) => {
         asked.push(`update ${item.number}`);
+        inFlight++;
+        widest = Math.max(widest, inFlight);
+        await Promise.resolve();
+        inFlight--;
         return true;
       },
       refresh: () => {
@@ -115,7 +137,7 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       },
     },
     rerun: {
-      lockReason: () => undefined,
+      lockReason: () => (forge.locked ? 'rate limited' : undefined),
       finished: () => {},
       queued: () => false,
       probe: async () => {
@@ -124,6 +146,7 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
       },
       ask: async (item) => {
         asked.push(`rerun ${item.number}`);
+        forge.onRerun?.();
         return refusal;
       },
     },
@@ -131,6 +154,9 @@ function setup(kinds: BulkKind[] = ['update', 'rebase', 'rerun']) {
   return {
     focused,
     notices,
+    queuedRows,
+    queuedActions,
+    widest: () => widest,
     bulk,
     drawn,
     said,
@@ -205,13 +231,14 @@ describe('bulk actions', () => {
 
   test('a row asked for by hand during a run is not asked again', async () => {
     const t = setup();
-    t.bulk.setRows([row(1), row(2)]);
+    // Rows 1 and 2 are in flight at once, so row 3 is the one still waiting.
+    t.bulk.setRows([row(1), row(2), row(3)]);
     t.bulk.press('rebase');
     t.confirm.rebase?.();
-    t.bulk.markSent('rebase', 'o/r#2');
+    t.bulk.markSent('rebase', 'o/r#3');
     await settle();
-    expect(t.asked).toEqual(['renovate 1']);
-    expect(t.said).toEqual(['Rebase requested for 1.']);
+    expect(t.asked).toEqual(['renovate 1', 'renovate 2']);
+    expect(t.said).toEqual(['Rebase requested for 2.']);
   });
 
   test('Rerun checks each row once, then lists refusals', async () => {
@@ -234,5 +261,83 @@ describe('bulk actions', () => {
     t.bulk.press('rerun');
     await settle();
     expect(t.probes()).toBe(1);
+  });
+});
+
+describe('bulk actions and the forge limits', () => {
+  test('Update all runs a few rows side by side, never more than the width', async () => {
+    const t = setup(['update']);
+    t.bulk.setRows([row(1), row(2), row(3), row(4), row(5), row(6)]);
+    t.bulk.press('update');
+    t.confirm.update?.();
+    await settle();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.asked.length).toBe(5);
+    expect(t.widest()).toBe(2);
+    expect(t.said).toEqual(['Update requested for 5.']);
+  });
+
+  test('a rate limited forge gets no request, and its rows are queued', async () => {
+    const t = setup(['update'], { locked: true });
+    t.bulk.setRows([row(1), row(2), row(3)]);
+    t.bulk.press('update');
+    t.confirm.update?.();
+    await settle();
+    expect(t.asked).toEqual([]);
+    expect(t.queuedRows).toEqual([2, 3]);
+    expect(t.said).toEqual([
+      'Update requested for 0. 2 left for the rate limit reset, queued.',
+    ]);
+  });
+
+  test('a budget running low keeps the run to one request at a time', async () => {
+    const t = setup(['update'], {
+      budget: { limit: 5000, remaining: 100, resetsAt: '2999-01-01T00:00:00Z' },
+    });
+    t.bulk.setRows([row(1), row(2), row(3), row(4)]);
+    t.bulk.press('update');
+    t.confirm.update?.();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(t.asked.length).toBe(3);
+    expect(t.widest()).toBe(1);
+  });
+
+  test('Rebase all queues the bot rebase of each row, not Update branch', async () => {
+    const t = setup(['rebase'], { locked: true });
+    t.bulk.setRows([
+      row(1),
+      row(2, {
+        allowedActions: [
+          { action: 'update_branch' },
+          { action: 'dependabot_rebase' },
+        ] as Row['allowedActions'],
+      }),
+    ]);
+    t.bulk.press('rebase');
+    t.confirm.rebase?.();
+    await settle();
+    expect(t.asked).toEqual([]);
+    // Whatever the row's bot, never the update_branch it may also offer.
+    expect(t.queuedActions).toEqual([
+      'renovate_rebase 1',
+      'dependabot_rebase 2',
+    ]);
+  });
+
+  test('Rerun failed checks queues nothing for a held row and counts it', async () => {
+    const forge = { locked: false, onRerun: () => {} };
+    forge.onRerun = () => {
+      // The forge refuses the first one, so the next starts never come.
+      forge.locked = true;
+    };
+    const t = setup(['rerun'], forge);
+    t.bulk.setRows([row(1), row(2), row(3), row(4)]);
+    t.bulk.press('rerun');
+    await settle();
+    t.confirm.rerun?.();
+    await settle();
+    expect(t.asked).toEqual(['rerun 1', 'rerun 2']);
+    expect(t.queuedActions).toEqual([]);
+    expect(t.said.at(-1)).toContain("2 not sent: the forge can't be asked");
   });
 });

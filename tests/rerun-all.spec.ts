@@ -641,31 +641,34 @@ async function startRerunAll(page: Page, count: number) {
 const rowOf = (page: Page, n: number) =>
   page.locator('#pr-rows .row', { hasText: `Change number ${n}` });
 
-// While the run asks for one row, that row's dialog can't ask again, and a row
-// asked by hand mid-run is not sent a second time (#5134).
+// While the run asks for a row, that row's dialog can't ask again, and a row
+// asked by hand mid-run is not sent a second time (#5134). The run asks for
+// two at once, so rows 1 and 2 are held in flight and row 3 is the one asked
+// by hand before the run reaches it.
 test('a row is sent once, by the run or by hand', async ({ page }) => {
-  await open(page, '/pull-requests.html', [pr(1), pr(2), pr(4)], {});
+  await open(page, '/pull-requests.html', [pr(1), pr(2), pr(3), pr(4)], {});
   const { sent, release } = await holdReruns(page);
-  await startRerunAll(page, 3);
-  await expect.poll(() => sent).toEqual([1]);
+  await startRerunAll(page, 4);
+  await expect.poll(() => sent).toEqual([1, 2]);
 
   await viaActionsDialog(rowOf(page, 1), async (footer) => {
     await expect(
       footer.getByRole('button', { name: 'Queuing the rerun…' }),
     ).toHaveAttribute('aria-disabled', 'true');
   });
-  await viaActionsDialog(rowOf(page, 2), (footer) =>
+  await viaActionsDialog(rowOf(page, 3), (footer) =>
     footer.getByRole('button', { name: 'Rerun failed checks' }).click(),
   );
-  await expect.poll(() => sent).toEqual([1, 2]);
+  await expect.poll(() => sent).toEqual([1, 2, 3]);
+  release(3);
   release(2);
   release(1);
   release(4);
 
   await expect(page.locator('#rerun-all-status')).toHaveText(
-    'Rerun queued for 2.',
+    'Rerun queued for 3.',
   );
-  expect(sent).toEqual([1, 2, 4]);
+  expect(sent).toEqual([1, 2, 3, 4]);
 });
 
 // The pipeline dialog does not redraw with the board, so the run has to tell
@@ -673,7 +676,7 @@ test('a row is sent once, by the run or by hand', async ({ page }) => {
 test('an open pipeline dialog follows the run asking for its row', async ({
   page,
 }) => {
-  await open(page, '/pull-requests.html', [pr(1), pr(2)], {});
+  await open(page, '/pull-requests.html', [pr(1), pr(2), pr(3)], {});
   await serveChecks(page, () => [
     {
       name: 'build',
@@ -685,19 +688,20 @@ test('an open pipeline dialog follows the run asking for its row', async ({
   ]);
   await page.reload();
   const { sent, release } = await holdReruns(page);
-  await startRerunAll(page, 2);
-  await expect.poll(() => sent).toEqual([1]);
-  await rowOf(page, 2).getByRole('button', PIPELINE).click();
+  await startRerunAll(page, 3);
+  await expect.poll(() => sent).toEqual([1, 2]);
+  await rowOf(page, 3).getByRole('button', PIPELINE).click();
   const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
   const button = dialog.locator('.pipeline-rerun button');
   await expect(button).toHaveText('Rerun failed checks (1)');
 
   release(1);
-  await expect.poll(() => sent).toEqual([1, 2]);
+  await expect.poll(() => sent).toEqual([1, 2, 3]);
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   await expect(dialog.locator('.pipeline-rerun-status')).toHaveText(
     'Queuing the rerun…',
   );
+  release(3);
   release(2);
   await expect(button).toHaveText('Rerun queued');
 });

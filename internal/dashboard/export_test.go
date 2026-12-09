@@ -110,3 +110,63 @@ func (a *Aggregator) AutoMergeOverrideCount() int {
 
 	return len(a.autoMergeOverrides)
 }
+
+// The bounds the check-fact ledger keeps, for a test written against the
+// exported surface to fill past them.
+const (
+	HeldFactLifeForTest          = heldFactLife
+	MaxCheckFactsForTest         = maxCheckFacts
+	MaxCheckDisagreementsForTest = maxCheckDisagreements
+	TrustedAgreementsForTest     = trustedAgreements
+)
+
+// CheckFactsTrustedForTest says whether the record so far proves forge's check
+// facts reliable.
+func (a *Aggregator) CheckFactsTrustedForTest(forge Forge) bool {
+	return a.checkFacts.trusted(forge)
+}
+
+// CheckFactArrivalsForTest is when each held check fact arrived.
+func (a *Aggregator) CheckFactArrivalsForTest() []time.Time {
+	a.checkFacts.mu.Lock()
+	defer a.checkFacts.mu.Unlock()
+
+	var out []time.Time
+	for _, v := range a.checkFacts.held {
+		out = append(out, v.at)
+	}
+
+	return out
+}
+
+// RunStartCountForTest is how many run starts the ledger holds.
+func (a *Aggregator) RunStartCountForTest() int {
+	a.checkFacts.mu.Lock()
+	defer a.checkFacts.mu.Unlock()
+
+	return len(a.checkFacts.starts)
+}
+
+// RunStartHeldForTest says whether the ledger holds the start of a run.
+func (a *Aggregator) RunStartHeldForTest(forge Forge, repo string, runID int64) bool {
+	a.checkFacts.mu.Lock()
+	defer a.checkFacts.mu.Unlock()
+	_, ok := a.checkFacts.starts[runKey{forge, repo, runID}]
+
+	return ok
+}
+
+// ForgetRunStartsForTest drops every held run start, as their age or count
+// would, and leaves the facts filled from them.
+func (a *Aggregator) ForgetRunStartsForTest() {
+	a.checkFacts.mu.Lock()
+	defer a.checkFacts.mu.Unlock()
+	clear(a.checkFacts.starts)
+}
+
+// The run ledger's bounds, for the tests that fill it.
+const (
+	MaxRunsPerCommit    = maxRunsPerCommit
+	MaxRunCommits       = maxRunCommits
+	MaxRunDisagreements = maxRunDisagreements
+)

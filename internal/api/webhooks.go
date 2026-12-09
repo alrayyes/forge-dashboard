@@ -224,10 +224,16 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 	}
 	if d.FullName != "" {
 		recordDelivery(service, forge, d)
+		if d.Unknown != nil {
+			// An event nothing declares may have changed any pull request or
+			// issue of the repository, so no kept read of one is current.
+			service.RecordDetailsDoubt(forge, d.FullName)
+		}
 	}
 	settleFromDelivery(service, d)
 	service.RecordCheckFacts(d.CheckFacts)
 	service.RecordRunStart(d.RunStart)
+	service.RecordRun(d.Run)
 	w.WriteHeader(http.StatusNoContent)
 	if change := d.Change; change != nil {
 		// A relisting's facts go on record before the read that answers them.

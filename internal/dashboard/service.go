@@ -808,6 +808,37 @@ func (s *Service) RecordRunStart(start *RunStart) {
 	}
 }
 
+// RecordRun delegates to the Aggregator — see Aggregator.RecordRun. A no-op if
+// none is running or the delivery named no run.
+func (s *Service) RecordRun(run *RunFact) {
+	if run == nil {
+		return
+	}
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordRun(*run)
+	}
+}
+
+// Runs delegates to the Aggregator — see Aggregator.Runs. Nil if none is
+// running.
+func (s *Service) Runs(forge Forge, repo, commit string) []RunFact {
+	if agg := s.aggregator(); agg != nil {
+		return agg.Runs(forge, repo, commit)
+	}
+
+	return nil
+}
+
+// RunsKnownComplete delegates to the Aggregator — see
+// Aggregator.RunsKnownComplete. False if none is running.
+func (s *Service) RunsKnownComplete(forge Forge, repo, commit string) bool {
+	if agg := s.aggregator(); agg != nil {
+		return agg.RunsKnownComplete(forge, repo, commit)
+	}
+
+	return false
+}
+
 // CheckFacts delegates to the Aggregator — see Aggregator.CheckFacts. Nil if
 // none is running.
 func (s *Service) CheckFacts() []CheckFact {
@@ -922,6 +953,32 @@ func (s *Service) KeptChecks(forge Forge, repo string, number int, basis CheckBa
 	}
 
 	return KeptChecks{}, false
+}
+
+// KeepDetails delegates to the Aggregator, see Aggregator.KeepDetails. A no-op
+// if none is running.
+func (s *Service) KeepDetails(forge Forge, repo string, number int, began, readAt time.Time) {
+	if agg := s.aggregator(); agg != nil {
+		agg.KeepDetails(forge, repo, number, began, readAt)
+	}
+}
+
+// DetailsCurrent delegates to the Aggregator, see Aggregator.DetailsCurrent.
+// False if none is running.
+func (s *Service) DetailsCurrent(forge Forge, repo string, number int, readAt time.Time) bool {
+	if agg := s.aggregator(); agg != nil {
+		return agg.DetailsCurrent(forge, repo, number, readAt)
+	}
+
+	return false
+}
+
+// RecordDetailsDoubt delegates to the Aggregator, see
+// Aggregator.RecordDetailsDoubt. A no-op if none is running.
+func (s *Service) RecordDetailsDoubt(forge Forge, repo string) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordDetailsDoubt(forge, repo)
+	}
 }
 
 // RecordCommitDelivery delegates to the Aggregator — see

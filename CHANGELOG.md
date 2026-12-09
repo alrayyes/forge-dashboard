@@ -1,5 +1,31 @@
 # Changelog
 
+## [16.3.0](https://github.com/alrayyes/forge-dashboard/compare/v16.2.0...v16.3.0) (2026-12-09)
+
+
+### Features
+
+* **web:** run a bulk action's requests side by side within the forge's limits ([#6600](https://github.com/alrayyes/forge-dashboard/issues/6600)) ([7499eee](https://github.com/alrayyes/forge-dashboard/commit/7499eee1f02caf40b272556f5d34785c06ddbb35)), closes [#5432](https://github.com/alrayyes/forge-dashboard/issues/5432)
+* **web:** say when the advisories list was read ([#6602](https://github.com/alrayyes/forge-dashboard/issues/6602)) ([5db7262](https://github.com/alrayyes/forge-dashboard/commit/5db72624b18d6b1c09bc93d743b12e087ab1d88d)), closes [#4192](https://github.com/alrayyes/forge-dashboard/issues/4192)
+
+## [16.2.0](https://github.com/alrayyes/forge-dashboard/compare/v16.1.1...v16.2.0) (2026-12-09)
+
+
+### Features
+
+* **api:** mark a kept pull request or issue read current when nothing changed ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6613](https://github.com/alrayyes/forge-dashboard/issues/6613)
+* **api:** mark a kept pull request or issue read current when nothing changed ([#6616](https://github.com/alrayyes/forge-dashboard/issues/6616)) ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb))
+* **dashboard:** keep a ledger of workflow runs per commit ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6582](https://github.com/alrayyes/forge-dashboard/issues/6582)
+* **dashboard:** keep a ledger of workflow runs per commit ([#6608](https://github.com/alrayyes/forge-dashboard/issues/6608)) ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433))
+
+## [16.1.1](https://github.com/alrayyes/forge-dashboard/compare/v16.1.0...v16.1.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622)), closes [#6612](https://github.com/alrayyes/forge-dashboard/issues/6612)
+* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([#6617](https://github.com/alrayyes/forge-dashboard/issues/6617)) ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622))
+
 ## [16.1.0](https://github.com/alrayyes/forge-dashboard/compare/v16.0.0...v16.1.0) (2026-12-09)
 
 

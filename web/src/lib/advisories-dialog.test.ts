@@ -8,6 +8,7 @@ import {
   epssText,
   filterBySeverity,
   forgeWords,
+  listNote,
   olderNote,
   readAdvisoryList,
   referenceLinks,
@@ -418,6 +419,33 @@ describe('olderNote', () => {
     expect(olderNote(undefined, now)).toBe(
       "Couldn't refresh. Showing the last list that was read.",
     );
+  });
+});
+
+describe('listNote', () => {
+  const now = Date.parse('2026-11-17T10:30:00Z');
+  const base = { state: 'known', advisories: [] } as unknown as AdvisoryList;
+
+  test('says when a list that read fine was read', () => {
+    expect(listNote({ ...base, readAt: '2026-11-17T10:26:00Z' }, now)).toBe(
+      'Read 4 min ago.',
+    );
+    expect(listNote({ ...base, readAt: '2026-11-17T10:30:00Z' }, now)).toBe(
+      'Read just now.',
+    );
+  });
+
+  test('says nothing when the server gave no read time', () => {
+    expect(listNote(base, now)).toBe('');
+  });
+
+  test('a failed refresh keeps the older wording', () => {
+    expect(
+      listNote(
+        { ...base, readAt: '2026-11-17T10:00:00Z', refreshFailed: 'failed' },
+        now,
+      ),
+    ).toBe("Couldn't refresh. Showing the list read 30 min ago.");
   });
 });
 
