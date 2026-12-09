@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.13.0](https://github.com/alrayyes/forge-dashboard/compare/v15.12.0...v15.13.0) (2026-12-09)
+
+
+### Features
+
+* **web:** switch pages on a click without remounting the layout ([#6524](https://github.com/alrayyes/forge-dashboard/issues/6524)) ([3087ee0](https://github.com/alrayyes/forge-dashboard/commit/3087ee07210f8948ee8614b6a74c0100a2afd4c4))
+
 ## [15.12.0](https://github.com/alrayyes/forge-dashboard/compare/v15.11.2...v15.12.0) (2026-12-09)
 
 
