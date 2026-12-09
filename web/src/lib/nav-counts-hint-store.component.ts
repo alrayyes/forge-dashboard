@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import {
   clearNavCounts,
+  endNavCountsSession,
   navCounts,
   type ServerCounts,
   seedNavCounts,
@@ -90,4 +91,21 @@ test('clearing, as a 401 does, forgets the counts and the hint', () => {
   expect(window.sessionStorage.getItem(NAV_COUNTS_HINT_KEY)).toBeNull();
   seedNavCounts();
   expect(navCounts.value).toBeNull();
+});
+
+test('a read that lands after the session ended leaves no hint behind', () => {
+  setNavCounts(raw, true, []);
+  // The 401 arrives first, then a read that was already in flight answers.
+  endNavCountsSession();
+  setNavCounts(raw, true, []);
+  setBranchNavCount({ total: 7, failed: 2 });
+  expect(navCounts.value).toBeNull();
+  expect(window.sessionStorage.getItem(NAV_COUNTS_HINT_KEY)).toBeNull();
+});
+
+test('a session that is good again keeps what it reads', () => {
+  endNavCountsSession();
+  seedNavCounts();
+  setNavCounts(raw, true, []);
+  expect(readNavCountsHint()?.issues.total).toBe(5);
 });

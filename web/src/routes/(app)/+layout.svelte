@@ -19,7 +19,7 @@
     dashboardReadFailureMessage,
   } from "#lib/dashboard-read-error.js";
   import {
-    clearNavCounts,
+    endNavCountsSession,
     navCounts,
     seedNavCounts,
     setNavCounts,
@@ -254,7 +254,7 @@
         cache: "no-store",
       })
         .then((res) => {
-          if (res.status === 401) clearNavCounts();
+          if (res.status === 401) endNavCountsSession();
           if (!res.ok)
             settleDashboardRead(
               null,
@@ -346,7 +346,7 @@
         .then((res) => {
           if (res.status === 401) {
             // No session, so no count is this visitor's to see.
-            clearNavCounts();
+            endNavCountsSession();
             if (!isPublicRoute()) {
               goToSignIn();
             }

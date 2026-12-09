@@ -81,6 +81,7 @@ function publish() {
 // not on import: the static build renders with no counts, and drawing them
 // during hydration would not match it. An answer already in wins.
 export function seedNavCounts() {
+  sessionEnded = false;
   if (counted !== null) return;
   const hint = readNavCountsHint();
   if (!hint) return;
@@ -95,6 +96,17 @@ export function clearNavCounts() {
   countedFrom = [];
   clearNavCountsHint();
   publish();
+}
+
+// Set once the server said the session is gone. A read that was already in
+// flight can still answer after that, and writing its counts would leave them
+// in the tab for the next visitor. A session that checks out good again (the
+// seed) lifts it.
+let sessionEnded = false;
+
+export function endNavCountsSession() {
+  sessionEnded = true;
+  clearNavCounts();
 }
 
 // What the pills last drew from the server is what the next page starts with.
@@ -117,6 +129,7 @@ export function setNavCounts(
   keepPageBranches = false,
   pullRequests: readonly CountedPullRequest[] = [],
 ) {
+  if (sessionEnded) return;
   if (raw) countedFrom = pullRequests;
   counted = nextNavCounts(
     counted,
@@ -137,7 +150,7 @@ let pageBranches: NavCount | null = null;
 
 export function setBranchNavCount(branches: NavCount | null) {
   pageBranches = branches;
-  if (branches && counted) {
+  if (branches && counted && !sessionEnded) {
     counted = { ...counted, branches };
     remember();
     publish();
