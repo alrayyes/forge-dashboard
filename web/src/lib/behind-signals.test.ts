@@ -96,6 +96,12 @@ describe('showsBehindPill', () => {
     expect(showsBehindPill({ ...bot, conflictShown: true })).toBe(false);
     expect(showsBehindPill({ ...bot, rebaseRequested: true })).toBe(false);
   });
+
+  test('a bot row still drops it when queued and when settled', () => {
+    const bot = { ...behindRow, botRow: true, rowDrawsUpdateBranch: true };
+    expect(showsBehindPill({ ...bot, queued: true })).toBe(false);
+    expect(showsBehindPill({ ...bot, settled: true })).toBe(false);
+  });
 });
 
 describe('showsBehindStatus', () => {

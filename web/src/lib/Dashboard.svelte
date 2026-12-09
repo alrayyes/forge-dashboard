@@ -928,6 +928,7 @@
           onRow,
           conflictShown: conflictShown(item),
           settled: isSettled(item),
+          // Listed isn't drawn: not on a spent rate limit.
           rowDrawsUpdateBranch:
             liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
           botRow: item.kind === "dependency",

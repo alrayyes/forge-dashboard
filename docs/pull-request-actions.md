@@ -364,10 +364,12 @@ in a cluster under the title, with the labels, never inside the CI slot.
 behind its base and has something left to merge, on the overview and the Bots
 page alike, except on a
 row that already says it another way: a live Update branch button the row
-draws, a confirmed conflict's warning, the "Behind the base branch" block, or a
+draws (a Dependabot or Renovate row keeps the chip beside that button), a
+confirmed conflict's warning, the "Behind the base branch" block, or a
 requested bot rebase or Update branch, including one queued for the rate-limit
 reset (the waiting chip says the fix is under way). A row on a spent rate limit
-draws no Update branch button, so it keeps the chip, armed or not. A stacked
+draws no Update branch button, so it keeps the chip, armed or not, and a bot row
+keeps it either way. A stacked
 pull request follows the same rules. The pop-up
 drops the chip whenever it draws that block, and beside a confirmed
 conflict, where the pill and the status block already say it. An Update
@@ -1245,8 +1247,8 @@ with the `already_requested` code and the page shows the command as requested,
 not as a failure. Both commands come back once the bot has acted or the request
 has expired.
 
-A Dependabot or Renovate pull request gets no Update branch button: each has
-its own `Rebase` action instead (below). A pull request counts as Renovate's
+A Dependabot or Renovate pull request lists Update branch beside the bot's own
+`Rebase` action (below), which stays the primary one. A pull request counts as Renovate's
 when its author is GitHub's Renovate App (`renovate`, `renovate[bot]`), is an
 account named `renovatebot`, or when its head branch starts with `renovate/`,
 Renovate's default prefix, whoever the author is. A Forgejo or GitLab instance

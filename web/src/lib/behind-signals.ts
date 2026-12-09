@@ -27,9 +27,8 @@ export type BehindPillInput = {
 
 // The Out of date chip. On a row it stays out while the row already says it
 // another way: an Update branch button it draws (a bot row keeps the chip
-// beside it), a confirmed conflict's
-// warning (#3770), or a requested rebase, whose wait chip says the fix is under way. The
-// pop-up keeps it, except beside a confirmed conflict: the pill and the block
+// beside it), a confirmed conflict's warning (#3770), or a requested rebase,
+// whose wait chip says the fix is under way. The pop-up keeps it, except beside a confirmed conflict: the pill and the block
 // already say it there (#4531). Wherever the behind block is drawn, row or
 // pop-up, the block is the one statement and the chip goes (#4655).
 export function showsBehindPill(input: BehindPillInput): boolean {
