@@ -8982,6 +8982,18 @@ components:
             Cancel clears both. Omitted means unknown: a client must not
             guess it from other fields, and should treat a value it doesn't
             know like an omitted one.
+        autoMergeByAutomation:
+          type: boolean
+          description: |
+            True when automation, not a person, armed the forge's auto-merge
+            on this pull request, so a client can show a plain "armed by
+            automation" mark instead of a switch it can't honour. Present
+            only when `autoMergeEnabled` is true and the forge says who armed
+            it: GitHub names the account, and a bot other than this app's own
+            counts. Omitted means a person did, or the forge doesn't say
+            (Forgejo today): a client must not read it as "a person armed
+            it". Auto-merge armed through an ordinary account or a personal
+            token can't be told from a person and is omitted.
         autoMergeManager:
           type: string
           x-extensible-enum: [dashboard, forge]
