@@ -616,6 +616,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/settings/installations/{id}:
+    put:
+      operationId: setInstallationShowOnBoard
+      x-mcp-excluded: Account setup belongs to the signed-in owner's browser session, as the other connection operations do.
+      summary: Show a saved GitHub App installation on the board, or hide it
+      description: |
+        The "Show on board" tick on a saved installation. It applies at once:
+        the running sources are rebuilt before this answers, so reads use
+        every installation that is shown, enabled and not suspended, and skip
+        the rest. A hidden installation stays saved and listed. Lifting a
+        GitHub suspension doesn't show it again.
+      tags: [settings]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: GitHub's installation ID, as `GET /api/v1/setup` lists it.
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallationShowRequest"
+      responses:
+        "200":
+          description: The saved choice.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallationShowResponse"
+        "400":
+          description: The ID isn't a positive integer, or `showOnBoard` is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: This server hasn't saved that installation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The choice couldn't be saved, or was saved but the board couldn't be rebuilt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/settings/theme:
     get:
       operationId: getTheme
@@ -5502,7 +5561,7 @@ components:
           type: integer
           format: int64
           description: |
-            The first enabled installation of the server's GitHub App that
+            The first enabled and shown installation of the server's GitHub App that
             this user has saved, or 0 if none is enabled. Not a
             secret — it's an opaque integer GitHub already shows the
             user on its own installation settings page — so, unlike
@@ -6155,6 +6214,11 @@ components:
             Whether GitHub has the installation suspended, as GitHub lists it
             on this read. When `installationsUnavailable` is true, it is what
             this server last stored.
+        showOnBoard:
+          type: boolean
+          description: |
+            Whether reads use this installation. Present only when `saved` is
+            true. Set with `PUT /api/v1/settings/installations/{id}`.
     SetupGitHub:
       type: object
       required:
@@ -6274,6 +6338,22 @@ components:
             Whether the board has finished a refresh since the process started.
             False while a forge's first read is still running, since its
             repositories can't be counted yet.
+    InstallationShowRequest:
+      type: object
+      required: [showOnBoard]
+      properties:
+        showOnBoard:
+          type: boolean
+    InstallationShowResponse:
+      type: object
+      required: [id, showOnBoard]
+      properties:
+        id:
+          type: integer
+          format: int64
+        showOnBoard:
+          type: boolean
+
     ThemeResponse:
       type: object
       description: See GET /api/v1/settings/theme's own description.
