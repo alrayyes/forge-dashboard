@@ -2,8 +2,8 @@
   {
     "id": 5,
     "type": "pull_scheduled_merge",
-    "html_url": "http://fgj:3000/testadmin/sprockets/pulls/2#issuecomment-5",
-    "pull_request_url": "http://fgj:3000/testadmin/sprockets/pulls/2",
+    "html_url": "https://forge.example.test/owner/repo/pulls/2#issuecomment-5",
+    "pull_request_url": "https://forge.example.test/owner/repo/pulls/2",
     "issue_url": "",
     "user": {
       "id": -2,
@@ -11,9 +11,9 @@
       "login_name": "",
       "source_id": 0,
       "full_name": "Forgejo Actions",
-      "email": "forgejo-actions@noreply.fgj",
-      "avatar_url": "http://fgj:3000/avatars/03302586eccedd75fdd46833228a76eb",
-      "html_url": "http://fgj:3000/forgejo-actions",
+      "email": "forgejo-actions@noreply.example.test",
+      "avatar_url": "https://forge.example.test/avatars/03302586eccedd75fdd46833228a76eb",
+      "html_url": "https://forge.example.test/forgejo-actions",
       "language": "",
       "is_admin": false,
       "last_login": "0001-01-01T00:00:00Z",

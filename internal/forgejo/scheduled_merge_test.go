@@ -455,6 +455,8 @@ func TestListOpenPullRequests_FlagsAMergeScheduledByAutomation(t *testing.T) {
 			reviewPR(4, false, "2026-09-02T00:00:00Z"),
 			reviewPR(5, false, "2026-09-02T00:00:00Z"),
 			reviewPR(6, false, "2026-09-02T00:00:00Z"),
+			reviewPR(7, false, "2026-09-02T00:00:00Z"),
+			reviewPR(8, false, "2026-09-02T00:00:00Z"),
 		},
 		map[int][]map[string]any{
 			1: {actionsScheduledMerge(t)},
@@ -463,13 +465,15 @@ func TestListOpenPullRequests_FlagsAMergeScheduledByAutomation(t *testing.T) {
 			4: {actionsScheduledMerge(t), timelineEvent("pull_cancel_scheduled_merge")},
 			5: {actionsScheduledMerge(t), timelineEvent("pull_cancel_scheduled_merge"), scheduledBy(map[string]any{"id": 7, "login": "alrayyes"})},
 			6: {scheduledBy(map[string]any{"id": 9, "login": "ci-bot", "is_bot": true}), timelineEvent("pull_cancel_scheduled_merge"), actionsScheduledMerge(t)},
+			7: {actionsScheduledMerge(t), scheduledBy(map[string]any{"id": 7, "login": "alrayyes"})},
+			8: {scheduledBy(map[string]any{"id": 7, "login": "alrayyes"}), actionsScheduledMerge(t)},
 		}, &calls, nil)
 	defer srv.Close()
 
 	client := forgejo.NewClient(srv.URL, "test-token", "")
 	prs, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
 	require.NoError(t, err)
-	require.Len(t, prs, 6)
+	require.Len(t, prs, 8)
 
 	assert.True(t, prs[0].AutoMergeByAutomation, "the Actions user armed it")
 	assert.False(t, prs[1].AutoMergeByAutomation, "a person armed it")
@@ -477,4 +481,28 @@ func TestListOpenPullRequests_FlagsAMergeScheduledByAutomation(t *testing.T) {
 	assert.False(t, prs[3].AutoMergeByAutomation, "cancelled, so nothing is armed")
 	assert.False(t, prs[4].AutoMergeByAutomation, "the latest arming is a person's")
 	assert.True(t, prs[5].AutoMergeByAutomation, "the latest arming is automation's")
+	assert.False(t, prs[6].AutoMergeByAutomation, "a person scheduled again after automation, with no cancel between")
+	assert.True(t, prs[7].AutoMergeByAutomation, "automation scheduled again after a person, with no cancel between")
+}
+
+func TestForgetScheduledMerge_DropsTheAutomationFlag(t *testing.T) {
+	t.Parallel()
+
+	var calls atomic.Int32
+	var fail atomic.Bool
+	srv := timelineServer(t,
+		[]map[string]any{reviewPR(1, false, "2026-09-02T00:00:00Z")},
+		map[int][]map[string]any{1: {actionsScheduledMerge(t)}}, &calls, &fail)
+	defer srv.Close()
+	client := forgejo.NewClient(srv.URL, "test-token", "")
+	got, err := client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+	require.True(t, got[0].AutoMergeByAutomation)
+
+	client.ForgetScheduledMerge("alrayyes", "a", 1)
+	fail.Store(true)
+	got, err = client.ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+
+	assert.False(t, got[0].AutoMergeByAutomation, "a cancel made here clears the flag")
 }
