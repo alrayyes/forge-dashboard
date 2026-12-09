@@ -168,6 +168,21 @@ func TestCancelRun_NamingItsPullRequest_ReadsThatOneToo(t *testing.T) {
 	assert.Zero(t, s.source.repoFetchCallCount(rereadRepo))
 }
 
+func TestCancelRun_WithoutAPullRequestNumber_ReadsOnlyWhatShowsAsRunning(t *testing.T) {
+	t.Parallel()
+	running := rereadPR(6, dashboard.CIFailure)
+	running.Checks = dashboard.CheckCounts{Failed: 1, Running: 1}
+	s := newRereadServer(t, &rereadSource{
+		prs: []dashboard.PullRequest{rereadPR(5, dashboard.CIFailure), running},
+	})
+
+	require.Equal(t, http.StatusNoContent, s.post(t, "/api/v1/checks/cancel-run", rereadCancelBody))
+
+	require.Eventually(t, func() bool { return len(s.source.askedNumbers()) > 0 }, pollBudget, 5*time.Millisecond)
+	assert.Equal(t, []string{"6"}, s.source.askedNumbers())
+	assert.Zero(t, s.source.repoFetchCallCount(rereadRepo))
+}
+
 func TestCancelRun_NothingShownRunning_ReadsTheRepository(t *testing.T) {
 	t.Parallel()
 	s := newRereadServer(t, &rereadSource{prs: []dashboard.PullRequest{rereadPR(5, dashboard.CIFailure)}})
