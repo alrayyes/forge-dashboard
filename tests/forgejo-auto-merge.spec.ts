@@ -96,20 +96,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
       posted = route.request().postDataJSON();
       return route.fulfill({ status: 204 });
     });
-    await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          snapshot(
-            armed({
-              state: 'waiting',
-              message: 'Waiting for checks to finish.',
-            }),
-          ),
-        ),
-      }),
-    );
+    // The answer alone draws the row as armed: no re-read follows it (#6464).
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
@@ -117,7 +104,9 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
       footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
     );
 
-    await expect(row.getByText('Waiting for checks to finish.')).toBeVisible();
+    await expect(
+      row.locator('.row-action-enable[aria-checked="true"]'),
+    ).toHaveCount(1);
     expect(posted).toEqual({
       forge: 'forgejo',
       fullName: 'alrayyes/dotfiles',
