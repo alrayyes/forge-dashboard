@@ -1,5 +1,13 @@
 # Changelog
 
+## [15.9.0](https://github.com/alrayyes/forge-dashboard/compare/v15.8.0...v15.9.0) (2026-12-09)
+
+
+### Features
+
+* **api:** add the merge-stack job and keep it in the database ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
+* **api:** add the merge-stack job and keep it in the database ([#6530](https://github.com/alrayyes/forge-dashboard/issues/6530)) ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540))
+
 ## [15.8.0](https://github.com/alrayyes/forge-dashboard/compare/v15.7.0...v15.8.0) (2026-12-09)
 
 
