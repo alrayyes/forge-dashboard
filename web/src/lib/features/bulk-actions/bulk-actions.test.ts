@@ -35,6 +35,8 @@ function setup(
     // Called as a rerun is asked for, to let the forge's state move mid-run.
     onRerun?: () => void;
     budget?: { limit: number; remaining: number; resetsAt: string };
+    // The request for this row number is answered as rate limited.
+    limitedAt?: number;
   } = {},
 ) {
   const queuedRows: number[] = [];
@@ -130,6 +132,7 @@ function setup(
         widest = Math.max(widest, inFlight);
         await Promise.resolve();
         inFlight--;
+        if (item.number === forge.limitedAt) return { rateLimited: true };
         return true;
       },
       refresh: () => {
@@ -300,6 +303,19 @@ describe('bulk actions and the forge limits', () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(t.asked.length).toBe(3);
     expect(t.widest()).toBe(1);
+  });
+
+  test('a rate limited answer mid-run holds and queues the unsent rows', async () => {
+    // The snapshot's budget still reads healthy: only the answer says stop.
+    const t = setup(['update'], { limitedAt: 2 });
+    // The first row is left out by the dialog stand-in: 2 to 4 are chosen.
+    t.bulk.setRows([row(1), row(2), row(3), row(4)]);
+    t.bulk.press('update');
+    t.confirm.update?.();
+    await settle();
+    // 2 and 3 went out together; 4 never starts and is queued.
+    expect(t.asked).toEqual(['update 2', 'update 3']);
+    expect(t.queuedRows).toEqual([4]);
   });
 
   test('Rebase all queues the bot rebase of each row, not Update branch', async () => {

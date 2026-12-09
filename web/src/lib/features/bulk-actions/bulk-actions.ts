@@ -21,6 +21,15 @@ import {
   bulkRerunSummary,
 } from '../../bulk-copy';
 import { createBulkRun, type Pace, runBulk } from '../../bulk-run';
+
+// A row's answer when the forge refused it as rate limited, apart from other
+// refusals, so the run stops sending on that forge (#6603). The message is the
+// refusal's own words.
+export type RateLimited = { rateLimited: true; message?: string };
+
+const isRateLimited = (answer: unknown): answer is RateLimited =>
+  typeof answer === 'object' && answer !== null && 'rateLimited' in answer;
+
 import type { QueuedActionItem } from '../../data/wire';
 import type { NoticeInput } from '../../feedback';
 import { type RateLimit, rateLimitSeverity } from '../../rate-limit';
@@ -121,14 +130,14 @@ export type BulkPage<Row extends BulkRow> = {
     // A request already made, and the reason a refusal locked the row with.
     requested: (item: Row) => boolean;
     locked: (item: Row) => string | undefined;
-    // False when the request was refused.
-    ask: (item: Row, bot: Bot) => Promise<boolean>;
+    // False when the request was refused, RateLimited when for the rate limit.
+    ask: (item: Row, bot: Bot) => Promise<boolean | RateLimited>;
   };
   update: {
     updating: (item: Row) => boolean;
     locked: (item: Row) => boolean;
     controlsHidden: (item: Row) => boolean;
-    ask: (item: Row) => Promise<boolean>;
+    ask: (item: Row) => Promise<boolean | RateLimited>;
     // Reads the board again, once for a whole run.
     refresh: () => void;
   };
@@ -137,7 +146,7 @@ export type BulkPage<Row extends BulkRow> = {
     queued: (item: Row) => boolean;
     probe: (item: Row) => Promise<Probe>;
     // The refusal's message, or null once the forge queued it.
-    ask: (item: Row) => Promise<string | null>;
+    ask: (item: Row) => Promise<string | null | RateLimited>;
     // Draws the board once a run is over.
     finished: () => void;
   };
@@ -252,6 +261,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     const run = await runBulk(runs.rebase, eligible, {
       forge: ({ item }) => item.forge,
       pace,
+      limited: isRateLimited,
       key: ({ item }) => page.key(item),
       send: ({ item, bot }) => {
         const asked = page.quietly(() => page.rebase.ask(item, bot));
@@ -263,7 +273,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     });
     if (!run) return;
     const failed =
-      run.answers.filter((r) => !r.answer).length + run.failures.length;
+      run.answers.filter((r) => r.answer !== true).length + run.failures.length;
     drawRebase();
     const held = await settleHeld(
       run.held,
@@ -341,6 +351,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     const run = await runBulk(runs.update, chosen, {
       forge: (item) => item.forge,
       pace,
+      limited: isRateLimited,
       key: page.key,
       send: (item) => {
         const asked = page.quietly(() => page.update.ask(item));
@@ -352,7 +363,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     });
     if (!run) return;
     const failed =
-      run.answers.filter((r) => !r.answer).length + run.failures.length;
+      run.answers.filter((r) => r.answer !== true).length + run.failures.length;
     const held = await settleHeld(
       run.held,
       (h) => h,
@@ -458,6 +469,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     const run = await runBulk(runs.rerun, eligible, {
       forge: (item) => item.forge,
       pace,
+      limited: isRateLimited,
       key: page.key,
       send: page.rerun.ask,
       changed: drawRerun,
@@ -465,7 +477,16 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     if (!run) return;
     const refused = [
       ...run.answers.flatMap(({ item, answer }) =>
-        answer === null ? [] : [bulkRefusalLine(item, answer)],
+        answer === null
+          ? []
+          : [
+              bulkRefusalLine(
+                item,
+                isRateLimited(answer)
+                  ? (answer.message ?? 'the forge is rate limited')
+                  : answer,
+              ),
+            ],
       ),
       ...run.failures.map(({ item }) =>
         bulkRefusalLine(item, 'the request failed'),
