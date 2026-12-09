@@ -86,7 +86,7 @@ func (c *Client) scheduledMerge(ctx context.Context, owner, name string, number 
 // most maxTimelineReads per call, least recently read first. A pull request not
 // read, or whose read failed, gets its last known value, or stays nil (unknown).
 func (c *Client) applyScheduledMerges(ctx context.Context, owner, name string, prs []dashboard.PullRequest) {
-	eligible := c.nextToRead(owner, name, prs)
+	eligible := c.nextToRead(ctx, owner, name, prs)
 	before := c.cancelCounts(owner, name, prs)
 
 	reads := make([]*bool, len(prs))
@@ -151,10 +151,10 @@ func (c *Client) cancelCounts(owner, name string, prs []dashboard.PullRequest) [
 
 // nextToRead picks the indexes of the pull requests whose timelines this
 // listing reads: the eligible ones checked longest ago, up to maxTimelineReads.
-func (c *Client) nextToRead(owner, name string, prs []dashboard.PullRequest) []int {
+func (c *Client) nextToRead(ctx context.Context, owner, name string, prs []dashboard.PullRequest) []int {
 	var eligible []int
 	for i, pr := range prs {
-		if !pr.Draft && !pr.Empty {
+		if _, held := dashboard.HeldPullRequest(ctx, pr.Forge, pr.Repo, pr.Number); !pr.Draft && !pr.Empty && !held {
 			eligible = append(eligible, i)
 		}
 	}

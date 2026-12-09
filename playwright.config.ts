@@ -76,6 +76,7 @@ const singleUserSpecs = [
   '**/wide-screen-title.spec.ts',
   '**/wait-chip-desktop.spec.ts',
   '**/stopped-auto-merge-chip.spec.ts',
+  '**/status-pills-one-line.spec.ts',
   '**/stopped-blocked-reason.spec.ts',
   '**/filter-bar-widths.spec.ts',
   '**/filter-bar-overlap.spec.ts',
@@ -374,6 +375,7 @@ const singleUserSpecs = [
   '**/armed-row-large-text.spec.ts',
   '**/restarting-banner.spec.ts',
   '**/route-teardown.spec.ts',
+  '**/hidden-attribute-phone.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

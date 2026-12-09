@@ -616,6 +616,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/settings/installations/{id}:
+    put:
+      operationId: setInstallationShowOnBoard
+      x-mcp-excluded: Account setup belongs to the signed-in owner's browser session, as the other connection operations do.
+      summary: Show a saved GitHub App installation on the board, or hide it
+      description: |
+        The "Show on board" tick on a saved installation. It applies at once:
+        the running sources are rebuilt before this answers, so reads use
+        every installation that is shown, enabled and not suspended, and skip
+        the rest. A hidden installation stays saved and listed. Lifting a
+        GitHub suspension doesn't show it again.
+      tags: [settings]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: GitHub's installation ID, as `GET /api/v1/setup` lists it.
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallationShowRequest"
+      responses:
+        "200":
+          description: The saved choice.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallationShowResponse"
+        "400":
+          description: The ID isn't a positive integer, or `showOnBoard` is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: This server hasn't saved that installation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The choice couldn't be saved, or was saved but the board couldn't be rebuilt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/settings/theme:
     get:
       operationId: getTheme
@@ -1782,7 +1841,7 @@ paths:
         behind its base branch gets updated automatically from then on, the same as clicking
         "Update branch" would, except that a Dependabot pull request gets
         its rebase comment and a Renovate one its rebase label instead, and
-        a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+        a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
         is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
@@ -2640,6 +2699,10 @@ paths:
         once the pull request is no longer open, so the list never grows
         without end. The pull request need not be on the board yet: hiding
         one the user can't see is still a 204.
+
+        A hidden pull request is left out of the periodic refresh's reads of
+        reviews and checks (Forgejo), so its row is as of the last webhook or
+        read. Webhooks still update it, and restoring it reads it again.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -2734,7 +2797,9 @@ paths:
       summary: Bring a hidden pull request back onto the signed-in user's dashboard
       description: |
         The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-        pull request that isn't hidden is a 204 too.
+        pull request that isn't hidden is a 204 too. The pull request's repo is
+        read again in the background, so its row is current without waiting for
+        the next refresh.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -3265,7 +3330,12 @@ paths:
         number. An avatar is the forge's own URL, passed through unchanged;
         the page loads it through GET /api/v1/images, never from the forge.
 
-        A forge that can't be read is an error, never an empty thread.
+        A forge that can't be read is an error, never an empty thread, unless a
+        read was kept for it (below).
+        A read the forge rate-limits or can't reach answers 200 with the last
+        read kept for the item, when there is one, marked by `stale` (why, and
+        when a rate limit lifts) with `readAt` the time of that earlier read.
+        The kept reads of a forge are removed when it is disconnected.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3286,6 +3356,15 @@ paths:
           schema:
             type: integer
           description: Matching a PullRequest.number from GET /api/v1/dashboard.
+        - name: cached
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: |
+            When true, answer with the last read kept for this item and don't
+            ask the forge: 404 where none is kept. For showing something the
+            moment a dialog opens, before the live read answers.
       responses:
         "200":
           description: The pull request's description, conversation and, for a release pull request, release notes.
@@ -3394,6 +3473,15 @@ paths:
           schema:
             type: integer
           description: Matching an Issue.number from GET /api/v1/dashboard.
+        - name: cached
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: |
+            When true, answer with the last read kept for this item and don't
+            ask the forge: 404 where none is kept. For showing something the
+            moment a dialog opens, before the live read answers.
       responses:
         "200":
           description: The issue's description and conversation.
@@ -3698,6 +3786,15 @@ paths:
             type: string
             minLength: 1
           description: Matching a MainBranchRelease.tag from GET /api/v1/main-branches.
+        - name: cached
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: |
+            When true, answer with the last read kept for this item and don't
+            ask the forge: 404 where none is kept. For showing something the
+            moment a dialog opens, before the live read answers.
       responses:
         "200":
           description: The release's title and notes.
@@ -5464,7 +5561,7 @@ components:
           type: integer
           format: int64
           description: |
-            The first enabled installation of the server's GitHub App that
+            The first enabled and shown installation of the server's GitHub App that
             this user has saved, or 0 if none is enabled. Not a
             secret — it's an opaque integer GitHub already shows the
             user on its own installation settings page — so, unlike
@@ -6117,6 +6214,11 @@ components:
             Whether GitHub has the installation suspended, as GitHub lists it
             on this read. When `installationsUnavailable` is true, it is what
             this server last stored.
+        showOnBoard:
+          type: boolean
+          description: |
+            Whether reads use this installation. Present only when `saved` is
+            true. Set with `PUT /api/v1/settings/installations/{id}`.
     SetupGitHub:
       type: object
       required:
@@ -6236,6 +6338,22 @@ components:
             Whether the board has finished a refresh since the process started.
             False while a forge's first read is still running, since its
             repositories can't be counted yet.
+    InstallationShowRequest:
+      type: object
+      required: [showOnBoard]
+      properties:
+        showOnBoard:
+          type: boolean
+    InstallationShowResponse:
+      type: object
+      required: [id, showOnBoard]
+      properties:
+        id:
+          type: integer
+          format: int64
+        showOnBoard:
+          type: boolean
+
     ThemeResponse:
       type: object
       description: See GET /api/v1/settings/theme's own description.
@@ -7301,6 +7419,23 @@ components:
         reactions:
           $ref: "#/components/schemas/Reactions"
 
+    DetailsStale:
+      type: object
+      required: [reason]
+      description: |
+        Set on a details answer when the forge couldn't be read just now and
+        the content is the last read, kept from before. The same for every
+        forge. A client shows the content with a "may be out of date" notice
+        built from this, and drops the notice when a later read succeeds.
+      properties:
+        reason:
+          type: string
+          description: Why the forge couldn't be read, the message the error answer would have carried.
+        resetsAt:
+          type: string
+          format: date-time
+          description: When a spent rate limit lifts. Absent where the forge didn't say.
+
     PullRequestDetails:
       type: object
       required:
@@ -7315,6 +7450,14 @@ components:
         ]
       description: What the pull request dialog shows.
       properties:
+        readAt:
+          type: string
+          format: date-time
+          description: |
+            When the forge was last read for this content. On a `stale` answer
+            this is the earlier read being shown, not now.
+        stale:
+          $ref: "#/components/schemas/DetailsStale"
         description:
           $ref: "#/components/schemas/DetailsBody"
         comments:
@@ -7364,6 +7507,14 @@ components:
       required: [tag, name, url, publishedAt, notes]
       description: What the release dialog shows for a published release.
       properties:
+        readAt:
+          type: string
+          format: date-time
+          description: |
+            When the forge was last read for this content. On a `stale` answer
+            this is the earlier read being shown, not now.
+        stale:
+          $ref: "#/components/schemas/DetailsStale"
         tag:
           type: string
         name:
@@ -7392,6 +7543,14 @@ components:
         ]
       description: What the issue dialog shows.
       properties:
+        readAt:
+          type: string
+          format: date-time
+          description: |
+            When the forge was last read for this content. On a `stale` answer
+            this is the earlier read being shown, not now.
+        stale:
+          $ref: "#/components/schemas/DetailsStale"
         kind:
           type: string
           enum: [issue, pullRequest]
@@ -8982,6 +9141,18 @@ components:
             Cancel clears both. Omitted means unknown: a client must not
             guess it from other fields, and should treat a value it doesn't
             know like an omitted one.
+        autoMergeByAutomation:
+          type: boolean
+          description: |
+            True when automation, not a person, armed the forge's auto-merge
+            on this pull request, so a client can show a plain "armed by
+            automation" mark instead of a switch it can't honour. Present
+            only when `autoMergeEnabled` is true and the forge says who armed
+            it: GitHub names the account, and a bot other than this app's own
+            counts. Omitted means a person did, or the forge doesn't say
+            (Forgejo today): a client must not read it as "a person armed
+            it". Auto-merge armed through an ordinary account or a personal
+            token can't be told from a person and is omitted.
         autoMergeManager:
           type: string
           x-extensible-enum: [dashboard, forge]

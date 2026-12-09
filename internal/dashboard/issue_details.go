@@ -124,6 +124,7 @@ const MaxReferences = 50
 // conversation, read the way a pull request's are. Matches
 // components.schemas.IssueDetails.
 type IssueDetails struct {
+	DetailsFreshness
 	Kind  ItemKind   `json:"kind"`
 	State IssueState `json:"state"`
 	// PullRequest is set only when Kind is pullRequest.

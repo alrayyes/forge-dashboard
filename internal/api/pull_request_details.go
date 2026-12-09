@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // resolvePullRequestDetailsFor reads one pull request's description, comments
@@ -15,7 +16,7 @@ import (
 // notes for a release pull request. Shared by handlePullRequestDetails and the
 // MCP get_pull_request_details tool so the two can't drift. The *statusError
 // carries the HTTP status the handler answers with.
-func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullName string, number int) (dashboard.PullRequestDetails, *statusError) {
+func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullName string, number int, cached bool) (dashboard.PullRequestDetails, *statusError) {
 	owner, name, ok := splitFullName(fullName)
 	if !ok {
 		return dashboard.PullRequestDetails{}, &statusError{status: http.StatusBadRequest, message: `fullName must be "owner/repo"`}
@@ -30,17 +31,20 @@ func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullNam
 		return dashboard.PullRequestDetails{}, serr
 	}
 
-	details, err := detailer.GetPullRequestDetails(ctx, owner, name, number)
-	if err != nil {
-		slog.Warn("pull request details fetch failed", "forge", forge, "repo", fullName, "number", number, "error", err)
+	ref := settings.DetailsRef{Forge: forge, Kind: "pull-request", Repo: fullName, ID: strconv.Itoa(number)}
 
-		return dashboard.PullRequestDetails{}, forgeReadError(err)
-	}
+	return readDetails(ctx, deps, ref, cached, prFreshness, func() (dashboard.PullRequestDetails, *statusError) {
+		details, err := detailer.GetPullRequestDetails(ctx, owner, name, number)
+		if err != nil {
+			slog.Warn("pull request details fetch failed", "forge", forge, "repo", fullName, "number", number, "error", err)
 
-	details.ReleaseNotes = releaseNotesOf(deps, dashboard.Forge(forge), fullName, number, details.Description)
-	linkCommenters(details.Comments, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName))
+			return details, forgeReadError(err)
+		}
+		details.ReleaseNotes = releaseNotesOf(deps, dashboard.Forge(forge), fullName, number, details.Description)
+		linkCommenters(details.Comments, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName))
 
-	return details, nil
+		return details, nil
+	})
 }
 
 // handlePullRequestDetails serves resolvePullRequestDetailsFor over HTTP. A GET
@@ -56,7 +60,7 @@ func handlePullRequestDetails(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		details, serr := resolvePullRequestDetailsFor(r.Context(), deps, r.URL.Query().Get("forge"), r.URL.Query().Get("fullName"), number)
+		details, serr := resolvePullRequestDetailsFor(r.Context(), deps, r.URL.Query().Get("forge"), r.URL.Query().Get("fullName"), number, cachedOnly(r))
 		if serr != nil {
 			serr.write(w)
 

@@ -121,6 +121,7 @@ forgejo-auto-merge.spec.ts,10.322,16,5,C,,7.1
 forgejo-token-saved-hint.spec.ts,19.234,1,1,A,,0.0
 github-token-saved-hint.spec.ts,7.26,6,2,C,,4.8
 header-widths.spec.ts,,6,1,C,,0.0
+hidden-attribute-phone.spec.ts,,1,1,A,,0.0
 hide-pull-request.spec.ts,12.009,22,7,C,,8.2
 hit-areas.spec.ts,30.097,21,21,A,,0.0
 in-place-dialogs.spec.ts,19.013,21,11,A,,9.1
@@ -342,6 +343,7 @@ startup-state.spec.ts,3.292,3,2,A,,1.1
 status-banner-400.spec.ts,12.009,4,4,A,,0.0
 status-block-height.spec.ts,5.772,4,4,A,,0.0
 status-pill-glyphs.spec.ts,14.457,11,8,A,,3.9
+status-pills-one-line.spec.ts,,4,1,C,,0.0
 stopped-auto-merge-chip.spec.ts,9.904,9,7,A,,2.2
 stopped-blocked-reason.spec.ts,15.028,6,3,A,,7.5
 stream-after-first-poll.spec.ts,4.087,4,0,C,,4.1

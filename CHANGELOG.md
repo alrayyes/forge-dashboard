@@ -1,5 +1,46 @@
 # Changelog
 
+## [15.2.0](https://github.com/alrayyes/forge-dashboard/compare/v15.1.0...v15.2.0) (2026-12-09)
+
+
+### Features
+
+* **api:** show a dialog's last read, marked stale, when the forge can't be read ([#6489](https://github.com/alrayyes/forge-dashboard/issues/6489)) ([83137e7](https://github.com/alrayyes/forge-dashboard/commit/83137e7d25f1b6d015ede6571ee05b8086b1307b)), closes [#5087](https://github.com/alrayyes/forge-dashboard/issues/5087)
+
+## [15.1.0](https://github.com/alrayyes/forge-dashboard/compare/v15.0.0...v15.1.0) (2026-12-09)
+
+
+### Features
+
+* flag an auto-merge armed by automation ([#6477](https://github.com/alrayyes/forge-dashboard/issues/6477)) ([e7a32a0](https://github.com/alrayyes/forge-dashboard/commit/e7a32a0c5f405154afe7978092b95b3fb952a01f)), closes [#6457](https://github.com/alrayyes/forge-dashboard/issues/6457)
+
+
+### Bug Fixes
+
+* **web:** keep hidden controls hidden on phones ([#6469](https://github.com/alrayyes/forge-dashboard/issues/6469)) ([4aa7ceb](https://github.com/alrayyes/forge-dashboard/commit/4aa7ceb70d764e7c99d7c5057a244781d7efe1e1))
+* **web:** keep Insights updating after its first read ([#6473](https://github.com/alrayyes/forge-dashboard/issues/6473)) ([95a7ff1](https://github.com/alrayyes/forge-dashboard/commit/95a7ff14d71a312bc518dbb89fc00c1911568529))
+* **web:** keep the status pills on one line beside a stopped chip ([#6485](https://github.com/alrayyes/forge-dashboard/issues/6485)) ([18a3765](https://github.com/alrayyes/forge-dashboard/commit/18a3765e5a98f37410490d6e9b9703a761d99e09)), closes [#6480](https://github.com/alrayyes/forge-dashboard/issues/6480)
+
+## [15.0.0](https://github.com/alrayyes/forge-dashboard/compare/v14.32.2...v15.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** stop sending the capability fields no page reads ([#6472](https://github.com/alrayyes/forge-dashboard/issues/6472))
+
+### Features
+
+* **api:** stop sending the capability fields no page reads ([#6472](https://github.com/alrayyes/forge-dashboard/issues/6472)) ([4277fe6](https://github.com/alrayyes/forge-dashboard/commit/4277fe67fbbf97e3a8ce2d3b00195f107ca13cd7)), closes [#5248](https://github.com/alrayyes/forge-dashboard/issues/5248)
+* **web:** draw auto-merge as a switch ([#6465](https://github.com/alrayyes/forge-dashboard/issues/6465)) ([d5cddd0](https://github.com/alrayyes/forge-dashboard/commit/d5cddd0ba1373a71b8a4231a46b1a79a9c66f255))
+
+
+### Bug Fixes
+
+* **api:** read the pull request a run was cancelled from ([#6467](https://github.com/alrayyes/forge-dashboard/issues/6467)) ([39a85f2](https://github.com/alrayyes/forge-dashboard/commit/39a85f231f9bacd1e130902a6a350b608bf638f9)), closes [#6456](https://github.com/alrayyes/forge-dashboard/issues/6456)
+* **dashboard:** read the snapshot inside the notify lock on republish ([#6470](https://github.com/alrayyes/forge-dashboard/issues/6470)) ([88e6ab8](https://github.com/alrayyes/forge-dashboard/commit/88e6ab8a9e0e4142bfc067d4e8e3378621ec10ac)), closes [#6448](https://github.com/alrayyes/forge-dashboard/issues/6448)
+* **github:** refresh milestone counts when only pull requests change ([#6474](https://github.com/alrayyes/forge-dashboard/issues/6474)) ([8d78d8a](https://github.com/alrayyes/forge-dashboard/commit/8d78d8a40f00c0963a79571a1280f33d53f70114)), closes [#6269](https://github.com/alrayyes/forge-dashboard/issues/6269)
+* **web:** make the open checks dialog's controls follow its pull request ([#6475](https://github.com/alrayyes/forge-dashboard/issues/6475)) ([aae3720](https://github.com/alrayyes/forge-dashboard/commit/aae37203e9bffc5221a4247102995ac2012297dc))
+
 ## [14.32.2](https://github.com/alrayyes/forge-dashboard/compare/v14.32.1...v14.32.2) (2026-12-09)
 
 

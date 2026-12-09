@@ -452,7 +452,7 @@ func run() error {
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
-	deps.BuildSources = buildSourcesFor(authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.GitHubOAuth)
+	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
@@ -500,6 +500,8 @@ func newService(settingsStore *settings.Store, refreshInterval, ciPollInterval t
 	// The last snapshot survives a restart, shown as stale until a refresh lands.
 	service.SetSnapshotCache(settingsStore)
 	service.SetWebhookSeenStore(settingsStore)
+	// A hidden pull request is left out of the periodic refresh's reads (#6484).
+	service.SetHiddenPullRequests(settingsStore)
 	// So does the record of webhook facts, which trust is decided from.
 	service.SetFactCountStore(settingsStore)
 	service.SetCIPollInterval(ciPollInterval)
@@ -712,6 +714,10 @@ type githubShared struct {
 	// installation (#4576). Both are nil without a GitHub App OAuth client.
 	linked  *oauth.GitHub
 	visible *visibleRepos
+	// ownBot is this app's own bot login, whose auto-merge is a person's click.
+	ownBot string
+	// appInUse is whether a GitHub App is configured at all.
+	appInUse bool
 }
 
 func (g githubShared) apply(client *github.Client) {
@@ -722,6 +728,7 @@ func (g githubShared) apply(client *github.Client) {
 	if g.heads != nil {
 		client.ShareHeadChecksCache(g.heads)
 	}
+	client.SetOwnBot(g.ownBot, g.appInUse)
 	if g.status != nil {
 		client.SetStatusChecker(g.status)
 	}
@@ -770,9 +777,20 @@ type githubCaches struct {
 // the moment the App's ID changes.
 type githubCacheSet struct {
 	linked *oauth.GitHub
+	// ownBot reads the slug of the App in use now and whether one is; nil means
+	// no App.
+	ownBot func() (slug string, appInUse bool)
 
 	mu     sync.Mutex
 	caches *githubCaches
+}
+
+func (c *githubCacheSet) ownBotNow() (string, bool) {
+	if c.ownBot == nil {
+		return "", false
+	}
+
+	return c.ownBot()
 }
 
 func (c *githubCacheSet) forApp(appID int64) *githubCaches {
@@ -832,8 +850,9 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 
 		githubAppID, githubAppPrivateKey := app()
 		gc := cacheSet.forApp(githubAppID)
+		ownBot, appInUse := cacheSet.ownBotNow()
 
-		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible}); src != nil {
+		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible, ownBot: ownBot, appInUse: appInUse}); src != nil {
 			sources = append(sources, src)
 		}
 

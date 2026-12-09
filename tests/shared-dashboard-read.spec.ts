@@ -13,7 +13,7 @@ import { test } from './server-fixture';
 // abort and the 401 too) runs on Insights. Settings has its
 // own effect that follows the layout's answers, so it keeps the two cases that
 // effect decides: following a not-done snapshot until a done one, and recovering
-// from a 500. Settings' 401 and the Repositories poll-versus-edited-rows case
+// from a 500. Settings' 401 and the Repositories later-poll case
 // are at the end.
 const PAGES = [
   {
@@ -182,12 +182,25 @@ test('Settings: a 401 leaves the page where it is', async ({ page }) => {
   expect(logins.length).toBe(0);
 });
 
-test('Repositories: after a done answer a later poll does not replace the rows the person changed', async ({
+test('Repositories: after a done answer a later poll updates the rows and keeps the persons change', async ({
   page,
 }) => {
   await freezeClock(page);
   await page.route('**/api/v1/repos/ignore', (r) => r.fulfill({ status: 204 }));
-  const seen = await script(page, [body(true, true)]);
+  // The server's later answer carries the change the person made.
+  const later = dashboardBody({
+    readIntervalSeconds: 2,
+    firstRefreshDone: true,
+    forges: [forgeHealth('github', { repoCount: 3 })],
+    repos: [
+      { ...REPOS[0], ignored: true, ignoredPRs: true, ignoredIssues: true },
+      REPOS[1],
+      { forge: 'github', fullName: 'alrayyes/added', hasWebhook: true },
+    ],
+    pullRequests: [],
+    issues: [],
+  });
+  const seen = await script(page, [body(true, true), later]);
   await page.goto('/settings.html#repositories');
   await expect(page.locator('#repositories-rows tr')).toHaveCount(2);
   await page
@@ -199,9 +212,8 @@ test('Repositories: after a done answer a later poll does not replace the rows t
   const before = seen.started;
   await advance(page, 5);
   await expect.poll(() => seen.started).toBeGreaterThan(before);
-  await page.waitForTimeout(300);
-  await expect(page.locator('#repositories-rows tr')).toHaveCount(2);
-  await expect(page.locator('#repositories-rows tr').first()).toContainText(
-    'Ignored: pull requests and issues',
-  );
+  await expect(page.locator('#repositories-rows tr')).toHaveCount(3);
+  await expect(
+    page.locator('#repositories-rows tr', { hasText: 'alrayyes/held' }),
+  ).toContainText('Ignored: pull requests and issues');
 });
