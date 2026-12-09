@@ -1,0 +1,168 @@
+package dashboard_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/stretchr/testify/assert"
+)
+
+const detailsRepo = "alrayyes/a"
+
+// detailsFixture is an aggregator whose clock the test moves, holding one read
+// of pull request 7 of a GitHub repository that began at the start of the clock.
+func detailsFixture(t *testing.T) (*dashboard.Aggregator, *time.Time) {
+	t.Helper()
+
+	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	agg := dashboard.NewAggregator([]dashboard.Source{newFakeRepoRefresherSource()},
+		dashboard.WithClock(func() time.Time { return now }))
+	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, now)
+
+	return agg, &now
+}
+
+func deliver(agg *dashboard.Aggregator, c dashboard.RepoChange) {
+	c.Forge, c.Repo = dashboard.ForgeGitHub, detailsRepo
+	agg.Delivered(c)
+}
+
+func TestDetailsCurrent_WithinTheWindowWhenNothingWasDelivered(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(30 * time.Second)
+
+	assert.True(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_NotWhenNothingWasRead(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := detailsFixture(t)
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 8))
+}
+
+func TestDetailsCurrent_NotAfterAMinute(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(time.Minute)
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_NotOnForgejo(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	agg := dashboard.NewAggregator([]dashboard.Source{newFakeRepoRefresherSource()},
+		dashboard.WithClock(func() time.Time { return now }))
+	agg.KeepDetails(dashboard.ForgeForgejo, detailsRepo, 7, now)
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeForgejo, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_NotAfterACommentForTheRow(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactComment, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 7}}})
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_NotAfterAReviewForTheRow(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactReview, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 7}}})
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_NotAfterALabelChangeForTheRow(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactPullRequestLabels, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 7}}})
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_NotAfterADeliveryInTheSameInstant(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := detailsFixture(t)
+	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactComment, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 7}}})
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_StillAfterACommentForAnotherRow(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactComment, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 8}}})
+
+	assert.True(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_StillAfterACheckDelivery(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactCheck, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Commit: "abc"}}})
+
+	assert.True(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_NotAfterAChangeNoRowCanBeTiedTo(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Unfiltered: true, Facts: []dashboard.Fact{{Kind: dashboard.FactComment, Forge: dashboard.ForgeGitHub, Repo: detailsRepo}}})
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_NotAfterADoubtedRepo(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	agg.RecordDetailsDoubt(dashboard.ForgeGitHub, detailsRepo)
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestDetailsCurrent_AgainAfterAFreshReadFollowingADelivery(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactComment, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 7}}})
+	*now = now.Add(5 * time.Second)
+	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, *now)
+
+	assert.True(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}
+
+func TestKeepDetails_HoldsAtMostSixtyFour(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := detailsFixture(t)
+	for n := 100; n < 200; n++ {
+		agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, n, time.Date(2026, 12, 9, 9, 0, 1, 0, time.UTC).Add(time.Duration(n)*time.Millisecond))
+	}
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7))
+}

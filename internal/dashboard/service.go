@@ -924,6 +924,32 @@ func (s *Service) KeptChecks(forge Forge, repo string, number int, basis CheckBa
 	return KeptChecks{}, false
 }
 
+// KeepDetails delegates to the Aggregator, see Aggregator.KeepDetails. A no-op
+// if none is running.
+func (s *Service) KeepDetails(forge Forge, repo string, number int, began time.Time) {
+	if agg := s.aggregator(); agg != nil {
+		agg.KeepDetails(forge, repo, number, began)
+	}
+}
+
+// DetailsCurrent delegates to the Aggregator, see Aggregator.DetailsCurrent.
+// False if none is running.
+func (s *Service) DetailsCurrent(forge Forge, repo string, number int) bool {
+	if agg := s.aggregator(); agg != nil {
+		return agg.DetailsCurrent(forge, repo, number)
+	}
+
+	return false
+}
+
+// RecordDetailsDoubt delegates to the Aggregator, see
+// Aggregator.RecordDetailsDoubt. A no-op if none is running.
+func (s *Service) RecordDetailsDoubt(forge Forge, repo string) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordDetailsDoubt(forge, repo)
+	}
+}
+
 // RecordCommitDelivery delegates to the Aggregator — see
 // Aggregator.RecordCommitDelivery. A no-op if none is running.
 func (s *Service) RecordCommitDelivery(forge Forge, repo, sha string) {
