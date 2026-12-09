@@ -1315,7 +1315,10 @@ section.board:has(
       align-items: center;
       gap: 4px;
     }
-    .row:not(.issue-row) .status-cell > .row-action-bar .row-action {
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      .row-action:not(.row-action-toggle) {
       padding-inline: 5px;
     }
     .row:not(.issue-row) .status-cell > .row-action-bar .split-button-toggle {
@@ -3052,46 +3055,68 @@ select.col-filter {
   color: var(--ink);
   border-color: var(--border-strong);
 }
-/* #5886: auto-merge is a toggle. Its label never changes; on, it shows a check
-   and a teal tint with a teal border, and aria-pressed says it to a screen
-   reader, so colour is not all there is. --ink stays the text, as the accent
-   on the tint is under 4.5:1. */
-.row-action.row-action-toggle[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+/* #6458: auto-merge is a switch, a setting of the pull request, so it has no
+   button's fill or border: the label, then a track and thumb. On and off differ
+   by the thumb's side and the track's fill, and aria-checked says it to a screen
+   reader. --ink-2 and --accent both hold 3:1 against the row (WCAG 1.4.11). It
+   is 94px wide on the one-line list, so Merge still fits beside it in the 144px
+   action track. */
+.row-action.row-action-toggle {
+  justify-content: center;
+  gap: 3px;
+  padding-inline: 0;
+  background: transparent;
+  border-color: transparent;
+}
+.row-action.row-action-toggle:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.row-action-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  inline-size: 22px;
+  block-size: 14px;
+  box-sizing: border-box;
+  padding: 1px;
+  border: 2px solid var(--ink-2);
+  border-radius: 7px;
+}
+/* A border, not a fill, draws the thumb, so forced colours keep it. */
+.row-action-thumb {
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 8px;
+  border: 4px solid var(--ink-2);
+  border-radius: 50%;
+}
+.row-action-toggle[aria-checked="true"] .row-action-switch {
+  justify-content: flex-end;
+  background: var(--accent);
   border-color: var(--accent);
 }
-/* The mark's slot is there off, on and busy, so the toggle is the same width in
-   each and the action column does not move (#5886). */
-.row-action-mark {
-  display: inline-block;
-  inline-size: 0.85em;
-  margin-inline-end: 0.15em;
-  text-align: center;
-  font-weight: 700;
+.row-action-toggle[aria-checked="true"] .row-action-thumb {
+  border-color: var(--accent-ink);
 }
-/* The mark takes about 11.5px beside the label, so the left padding is 6px
-   shorter than a button's: the toggle is about 85px wide in every state, and a
-   second button beside it in the 148px track still fits on one line. */
-.row-action.row-action-toggle {
-  padding-inline-start: 5px;
-}
-/* While a request is out the toggle says so, as the old "Enabling…" did: a ring
-   in the mark's slot and a progress cursor. It is not dimmed, which would take
-   the text under the 4.5:1 contrast, and aria-disabled keeps it in the tab
-   order, so a keyboard user is not dropped. */
+/* While a request is out the thumb is a turning ring and the cursor says
+   progress. It is not dimmed, which would take the text under the 4.5:1
+   contrast, and aria-disabled keeps it in the tab order. */
 .row-action-toggle[aria-disabled="true"] {
   cursor: progress;
 }
 .row-action-spinner {
   display: inline-block;
-  inline-size: 0.8em;
-  block-size: 0.8em;
+  inline-size: 8px;
+  block-size: 8px;
   box-sizing: border-box;
-  border: 2px solid currentColor;
+  border: 2px solid var(--ink);
   border-inline-end-color: transparent;
   border-radius: 50%;
-  vertical-align: -0.1em;
   animation: row-action-spin 0.8s linear infinite;
+}
+.row-action-toggle[aria-checked="true"] .row-action-spinner {
+  border-color: var(--accent-ink);
+  border-inline-end-color: transparent;
 }
 @keyframes row-action-spin {
   to {
@@ -3136,6 +3161,13 @@ select.col-filter {
    cell's own items, so they keep their full height with no reach. */
 @media (width > 760px) {
   @container (min-width: max(1191px, 74.5rem)) {
+    /* A wider font can wrap the next button under the switch, whose target
+       reaches 7px past its line. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar:has(> .row-action-toggle ~ *) {
+      row-gap: 11px;
+    }
     .row:not(.issue-row)
       .status-cell
       > .row-action-bar:has(> .row-action-secondary ~ .row-action-secondary) {

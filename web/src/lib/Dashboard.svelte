@@ -3809,7 +3809,7 @@
       return button;
     }
 
-    // The row's auto-merge toggle while it is off. It draws a live button
+    // The row's auto-merge switch while it is off. It draws a live button
     // only: a locked one keeps its reason in the dialog's footer.
     function rowEnableOffer(item: PullRequestItem): AutoMergeOffer | null {
       if (!findAction(item, "auto_merge")) return null;
@@ -3931,7 +3931,7 @@
       return button;
     }
 
-    // The row's auto-merge toggle while it is on (#4971). `words` is the wait
+    // The row's auto-merge switch while it is on (#4971). `words` is the wait
     // of a row with no chip. A "Cancelling" chip stands in during the cancel.
     function rowCancelOffer(
       item: PullRequestItem,

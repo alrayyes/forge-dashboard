@@ -150,7 +150,7 @@ test.describe('A waiting row keeps a readable title (#4795)', () => {
             // chip (#5886). The title keeps its room all the same.
             await expect(row.locator('.wait-chip')).toHaveCount(0);
             await expect(
-              row.getByRole('button', { name: 'Auto-merge' }),
+              row.getByRole('switch', { name: 'Auto-merge' }),
             ).toBeVisible();
 
             const m = await row.evaluate((r) => {

@@ -93,9 +93,9 @@ export function appHeldAutoMergeCopy(forge: string) {
     intro: `Auto-merge on ${n} is handled by Forge Dashboard, not ${n} itself. ${n}'s own scheduled merge can't be read back, so this app keeps the intent and does the merging.`,
     items: [
       `It's off for every pull request until you choose "Enable auto-merge" in a ${n} pull request's pop-up. Nothing is merged that you didn't arm.`,
-      `An armed pull request shows a pressed "Auto-merge" button on its row, and its pop-up shows "Auto-merge on" and "Managed by Forge Dashboard". It merges after a refresh once its checks have passed and ${n} says it can merge, with the repo's own merge method.`,
+      `An armed pull request shows its "Auto-merge" switch turned on, and its pop-up shows "Auto-merge on" and "Managed by Forge Dashboard". It merges after a refresh once its checks have passed and ${n} says it can merge, with the repo's own merge method.`,
       `While it waits, the reason is in that button's tooltip and in the pop-up, such as checks still running. Once it stops, the row reads "Stopped" and the pop-up says why: a failed check, a conflict, or a merge ${n} refused.`,
-      `Pressing "Auto-merge" again removes the intent. Closing or merging the pull request elsewhere removes it too.`,
+      `Turning "Auto-merge" off removes the intent. Closing or merging the pull request elsewhere removes it too.`,
       `The merge uses your ${n} token, so it needs permission to merge.`,
     ],
   };
