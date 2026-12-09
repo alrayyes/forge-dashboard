@@ -55,7 +55,7 @@ function draw(answers: { status?: number; hidden?: HiddenPull[] } = {}) {
     toggle: () => byId('hidden-prs-toggle'),
     panel: () => byId('hidden-prs-panel'),
     status: () => byId('hide-status'),
-    items: () => [...document.querySelectorAll('#hidden-prs-list li')],
+    items: () => [...document.querySelectorAll('#hidden-prs-list .row')],
   };
 }
 
@@ -82,7 +82,9 @@ test('opening lists only the hidden ones, and nothing hidden closes it', async (
   await vi.waitFor(() => expect(page.items()).toHaveLength(1));
   expect(page.toggle().getAttribute('aria-expanded')).toBe('true');
   expect(page.panel().hidden).toBe(false);
-  expect(page.items()[0]?.textContent).toContain('o/r #2 Two');
+  expect(page.items()[0]?.textContent).toContain('o/r');
+  expect(page.items()[0]?.textContent).toContain('#2');
+  expect(page.items()[0]?.textContent).toContain('Two');
 
   page.state.sync(0);
   expect(page.panel().hidden).toBe(true);
@@ -134,16 +136,16 @@ test('a name in the list opens that pull request, and Restore does not', async (
   page.state.sync(1);
   page.toggle().click();
   await vi.waitFor(() => expect(page.items()).toHaveLength(1));
-  const [name, restore] = [
-    ...(page.items()[0] as Element).querySelectorAll('button'),
-  ];
+  const row = page.items()[0] as Element;
+  const name = row.querySelector<HTMLButtonElement>('button.title');
+  const restore = row.querySelector<HTMLButtonElement>('.row-action');
 
   name?.click();
   expect(show).toHaveBeenCalledExactlyOnceWith(
     { ...pr, hidden: true },
     name?.id,
   );
-  expect(name?.textContent?.trim()).toBe('o/r #2 Two');
+  expect(name?.textContent).toContain('Two');
   expect(page.posts).toEqual([]);
 
   restore?.click();

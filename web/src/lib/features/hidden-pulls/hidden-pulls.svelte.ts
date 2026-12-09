@@ -7,6 +7,7 @@ import type { Loose, Schema } from '../../data/api.js';
 import { prKey } from '../../data/pull-key.js';
 import { goToSignIn } from '../../data/sign-in.js';
 import { applyHidden, type StreamSnapshot } from '../../data/subject-events.js';
+import type { PullRequestItem } from '../../data/wire.js';
 import {
   hideFailedMessage,
   hidMessage,
@@ -15,10 +16,12 @@ import {
 } from '../../hidden-pull-requests.js';
 import { emptyFooter, type Footer, hiddenFooter } from './footer.js';
 
-export type HiddenPull = Pick<
-  Schema<'PullRequest'>,
-  'repo' | 'number' | 'title' | 'hidden' | 'hiddenUntil'
-> & { forge: string };
+// What hiding needs of a pull request is required. The hidden read is the
+// dashboard's own, so it carries the whole row as the server holds it; the
+// rest is optional here and the row draws what is there (#6483).
+type Hiding = 'repo' | 'number' | 'title' | 'hidden' | 'hiddenUntil';
+export type HiddenPull = Pick<Schema<'PullRequest'>, Hiding> &
+  Partial<Omit<PullRequestItem, Hiding | 'forge'>> & { forge: string };
 
 // The board's rows and the feed's snapshot, as far as hiding needs them.
 type Rows = { dropClosed: (key: string) => void };
