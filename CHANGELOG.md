@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.5.0](https://github.com/alrayyes/forge-dashboard/compare/v15.4.0...v15.5.0) (2026-12-09)
+
+
+### Features
+
+* **web:** draw the Hidden list's rows like the other pull request rows ([#6492](https://github.com/alrayyes/forge-dashboard/issues/6492)) ([09e93d1](https://github.com/alrayyes/forge-dashboard/commit/09e93d10983306d0cead1868e53bffdebc597546))
+
 ## [15.4.0](https://github.com/alrayyes/forge-dashboard/compare/v15.3.0...v15.4.0) (2026-12-09)
 
 
