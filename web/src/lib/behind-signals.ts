@@ -13,6 +13,9 @@ export type BehindPillInput = {
   // The row draws a live Update branch button. The server listing the action
   // isn't enough: a spent rate limit takes the button away (#6339).
   rowDrawsUpdateBranch: boolean;
+  // A Dependabot or Renovate row. Its Update branch is an action beside the
+  // bot's rebase, and the chip is an attribute, so the chip stays (#5430).
+  botRow: boolean;
   // A bot rebase or Update branch was asked for and hasn't timed out.
   rebaseRequested: boolean;
   // An action waits for the rate-limit reset. Every one that can be queued
@@ -23,7 +26,8 @@ export type BehindPillInput = {
 };
 
 // The Out of date chip. On a row it stays out while the row already says it
-// another way: an Update branch button it draws, a confirmed conflict's
+// another way: an Update branch button it draws (a bot row keeps the chip
+// beside it), a confirmed conflict's
 // warning (#3770), or a requested rebase, whose wait chip says the fix is under way. The
 // pop-up keeps it, except beside a confirmed conflict: the pill and the block
 // already say it there (#4531). Wherever the behind block is drawn, row or
@@ -34,7 +38,7 @@ export function showsBehindPill(input: BehindPillInput): boolean {
   if (!input.onRow) return true;
   return !(
     input.settled ||
-    input.rowDrawsUpdateBranch ||
+    (input.rowDrawsUpdateBranch && !input.botRow) ||
     input.rebaseRequested ||
     input.queued
   );
