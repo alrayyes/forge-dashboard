@@ -813,6 +813,9 @@ version of the page, or one the page can't draw, is dropped and the page waits
 for its first answer. A burst of stream messages is written at most every two
 seconds, and the newest as the page is left.
 
+If you changed the issue settings since the kept rows were drawn, the first
+answer filters them again under the new settings, even when no row changed.
+
 ## Which filter choices a page offers
 
 The repo, author and label choices on the pull request, release, bot, and issue
