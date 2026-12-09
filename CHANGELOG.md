@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.5.0](https://github.com/alrayyes/forge-dashboard/compare/v16.4.1...v16.5.0) (2026-12-09)
+
+
+### Features
+
+* **web:** copy the row's state with a failed action's error ([#6633](https://github.com/alrayyes/forge-dashboard/issues/6633)) ([de10a01](https://github.com/alrayyes/forge-dashboard/commit/de10a01ee10f3d7aa7da9e8d681912540c828e95)), closes [#6630](https://github.com/alrayyes/forge-dashboard/issues/6630)
+* **web:** skip the live details read when a kept pull request or issue read is current ([#6623](https://github.com/alrayyes/forge-dashboard/issues/6623)) ([2e1a97f](https://github.com/alrayyes/forge-dashboard/commit/2e1a97fb4b7a3773986fc1c20b6a7b56e839359b)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6622](https://github.com/alrayyes/forge-dashboard/issues/6622)
+
 ## [16.4.1](https://github.com/alrayyes/forge-dashboard/compare/v16.4.0...v16.4.1) (2026-12-09)
 
 
