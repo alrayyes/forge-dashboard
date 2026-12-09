@@ -37,7 +37,6 @@ const PULLS = Array.from({ length: TARGET }, (_, i) => ({
   number: 42 + i,
   title: `Change ${42 + i}`,
 }));
-const OPENED = PULLS[TARGET - 1].number;
 
 const BUILD = {
   name: 'build',
@@ -67,21 +66,23 @@ async function setUp(
   page: Page,
   kept: unknown[] | 404,
   live: unknown[] | { error: string },
+  row = TARGET - 1,
 ) {
+  const opened = PULLS[row].number;
   const calls: string[] = [];
   let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
   await serveChecks(page, async (subject) => {
-    if (subject.number !== OPENED) return [];
+    if (subject.number !== opened) return [];
     calls.push('live');
     await gate;
     return live;
   });
   await page.route(/\/api\/v1\/pull-requests\/checks\?/, (route: Route) => {
     const url = new URL(route.request().url());
-    expect(url.searchParams.get('number')).toBe(String(OPENED));
+    expect(url.searchParams.get('number')).toBe(String(opened));
     calls.push(url.searchParams.get('cached') === 'true' ? 'kept' : 'direct');
     if (kept === 404) {
       return route.fulfill({
@@ -113,7 +114,7 @@ async function setUp(
   // its list first, and the row is meant to be one nothing watches.
   await page
     .locator('#pr-rows .row')
-    .last()
+    .nth(row)
     .getByRole('button', PIPELINE)
     .dispatchEvent('click');
 
@@ -178,5 +179,12 @@ test.describe('pipeline dialog opens on the kept checks', () => {
     release();
     await expect(dialog(page)).toContainText("Couldn't load pipeline checks");
     await noViolations(page);
+  });
+
+  test('a row the board watches makes no kept call', async ({ page }) => {
+    const { calls, release } = await setUp(page, KEPT, LIVE, 0);
+    release();
+    await expect(dialog(page).locator('.pipeline-check')).toHaveCount(2);
+    expect(calls).toEqual(['live']);
   });
 });

@@ -60,4 +60,12 @@ describe('readKeptChecks', () => {
     expect(got).toBeUndefined();
     expect(asked).toBe(false);
   });
+
+  test('gives up on a call that never answers, as on any failure', async () => {
+    const hung = (_url: string, init?: { signal?: AbortSignal }) =>
+      new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(new Error('t'))),
+      );
+    expect(await readKeptChecks(subject, hung, 20)).toBeUndefined();
+  });
 });

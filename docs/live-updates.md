@@ -304,9 +304,13 @@ When it answers 200 the jobs are drawn at once. When it answers 404, or fails,
 nothing is shown and the dialog follows the live list through the stream's
 watch, which is a read of the forge. After a 200 the watch follows too, and its
 list lands over the kept one in place: the jobs keep their order and the
-keyboard stays where it was. A branch has no kept copy and always reads live.
-Every read of a pull request's jobs replaces its copy, whether the pipeline
-dialog, the stream or the MCP tool made it.
+keyboard stays where it was. The kept call is bounded to three seconds and
+counts as a miss when it runs out. The watch starts only after it ends, so that
+a kept answer is never drawn over a newer live one. On a forge that always
+answers 404 every open pays that one round trip before the live read. A branch
+has no kept copy and always reads live. Every read of a pull request's jobs
+replaces its copy, whether the pipeline dialog, the stream or the MCP tool made
+it.
 
 A kept copy is answered only while all of this holds, and otherwise it is a
 miss, never a stale list:
