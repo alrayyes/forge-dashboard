@@ -478,6 +478,10 @@ type PullRequest struct {
 	// merge. Set only while AutoMergeEnabled is true, and empty (omitted)
 	// when the holder isn't known, so a client must not guess it.
 	AutoMergeHeldBy AutoMergeHolder `json:"autoMergeHeldBy,omitempty"`
+	// AutoMergeByAutomation is true when automation, not a person, armed the
+	// forge's auto-merge (#6457). Only set when the forge says who armed it, so
+	// false means a person did or the forge doesn't say, never "checked and no".
+	AutoMergeByAutomation bool `json:"autoMergeByAutomation,omitempty"`
 	// AutoMergeManager says who manages auto-merge on this pull request, armed
 	// or not: this app (it stores the intent and merges) or the forge (its own
 	// auto-merge). Empty (omitted) for a forge this build has no answer for, so

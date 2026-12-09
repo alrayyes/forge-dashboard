@@ -712,6 +712,8 @@ type githubShared struct {
 	// installation (#4576). Both are nil without a GitHub App OAuth client.
 	linked  *oauth.GitHub
 	visible *visibleRepos
+	// ownBot is this app's own bot login, whose auto-merge is a person's click.
+	ownBot string
 }
 
 func (g githubShared) apply(client *github.Client) {
@@ -722,6 +724,7 @@ func (g githubShared) apply(client *github.Client) {
 	if g.heads != nil {
 		client.ShareHeadChecksCache(g.heads)
 	}
+	client.SetOwnBotLogin(g.ownBot)
 	if g.status != nil {
 		client.SetStatusChecker(g.status)
 	}
@@ -833,7 +836,7 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 		githubAppID, githubAppPrivateKey := app()
 		gc := cacheSet.forApp(githubAppID)
 
-		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible}); src != nil {
+		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible, ownBot: os.Getenv("GITHUB_APP_SLUG")}); src != nil {
 			sources = append(sources, src)
 		}
 
