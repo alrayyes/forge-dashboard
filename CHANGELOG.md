@@ -1,5 +1,13 @@
 # Changelog
 
+## [15.14.2](https://github.com/alrayyes/forge-dashboard/compare/v15.14.1...v15.14.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **api:** refuse auto-merge arm and cancel while a merge is under way ([cfe38ef](https://github.com/alrayyes/forge-dashboard/commit/cfe38efd7c75281c6d592e34535b8b4907fe5226)), closes [#6557](https://github.com/alrayyes/forge-dashboard/issues/6557)
+* **api:** refuse auto-merge arm and cancel while a merge is under way ([#6563](https://github.com/alrayyes/forge-dashboard/issues/6563)) ([cfe38ef](https://github.com/alrayyes/forge-dashboard/commit/cfe38efd7c75281c6d592e34535b8b4907fe5226))
+
 ## [15.14.1](https://github.com/alrayyes/forge-dashboard/compare/v15.14.0...v15.14.1) (2026-12-09)
 
 
