@@ -5,6 +5,7 @@ export { createConfirmStep } from './confirm-step.js';
 export { createActionFeedback } from './feedback.js';
 export { postPullAction, retryRefresh } from './requests.js';
 export {
+  AUTO_MERGE_BUSY,
   AUTO_MERGE_RETRYABLE,
   AUTO_MERGED_SEEN_KEY,
   actionRef,

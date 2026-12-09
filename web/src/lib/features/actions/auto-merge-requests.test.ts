@@ -1,5 +1,8 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
-import type { ActionRequestError } from '#lib/action-error.js';
+import {
+  type ActionRequestError,
+  interpretActionFailure,
+} from '#lib/action-error.js';
 import type {
   ActionState,
   DashboardSnapshot,
@@ -7,7 +10,7 @@ import type {
 } from '#lib/data/wire.js';
 import { createAutoMergeRequests } from './auto-merge-requests.js';
 import * as requests from './requests.js';
-import { AUTO_MERGE_RETRYABLE } from './row-state.js';
+import { AUTO_MERGE_BUSY, AUTO_MERGE_RETRYABLE } from './row-state.js';
 
 const item = {
   forge: 'f',
@@ -217,7 +220,7 @@ test('a refused cancel goes to the page to show, focus kept', async () => {
   expect(err).toBe(refused);
   expect(fkey).toBe(`cancel-auto-merge:${KEY}`);
   expect(what).toBe('cancel auto-merge');
-  expect(options).toEqual({ budget: 'graphql' });
+  expect(options).toEqual({ retryable: AUTO_MERGE_BUSY, budget: 'graphql' });
   const next: ActionState = { phase: 'failed' } as unknown as ActionState;
   setState(next);
   expect(cancelling[KEY]).toBe(next);
@@ -283,4 +286,16 @@ test('a cancel with no answer is refused when the forge does not say', async () 
   await settle();
   expect(page.applySnapshot).not.toHaveBeenCalled();
   expect(page.refusal).toHaveBeenCalledTimes(1);
+});
+
+test('a merge under way is a refusal that passes, for arm and cancel alike', () => {
+  const busy = new Error('being merged') as ActionRequestError;
+  busy.status = 409;
+  busy.code = 'not_mergeable';
+  for (const set of [AUTO_MERGE_RETRYABLE, AUTO_MERGE_BUSY]) {
+    expect(interpretActionFailure(busy, () => 'limited', set).kind).toBe(
+      'failed',
+    );
+  }
+  expect(interpretActionFailure(busy, () => 'limited').kind).toBe('locked');
 });
