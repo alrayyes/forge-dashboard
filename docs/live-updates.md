@@ -641,6 +641,17 @@ that carries no `countsByKind`. The links also stay out while the server's first
 refresh is running, and come back when it ends. The page still opens when typed
 into the address bar, and says it is empty.
 
+Every link is a full page load, so each page starts with no counts. The last
+ones the server gave are kept in the tab (`sessionStorage`) and drawn when the
+next page paints, so the numbers and the links don't blank between pages. They
+are a hint: the first real answer replaces them, a first refresh still running
+or an answer with no counts forgets them, and so does a 401 from the session or
+the dashboard read, and signing out, so a visitor with no session never sees
+them. A browser that blocks `sessionStorage` just starts empty, as before. The
+header and the tab bar are also named for a cross-document view transition
+(`@view-transition`), so a browser that supports it draws them from the old page
+into the new one without a flash; with reduced motion nothing animates.
+
 The pages start with their list, with no row of tiles repeating those numbers.
 The result bar under the filter bar says how many rows show: "12 pull requests"
 with no filter, "1 of 12 pull requests" when a filter narrows it. The Failing
