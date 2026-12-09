@@ -136,12 +136,11 @@
   import { parsePick, toggleLabel } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
-  import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
+  import { pageDescription } from "#lib/forge-copy.js";
   import {
     armedToggleTitle,
     holdIfMerging,
     ifMerging,
-    forgeHoldsArmed as forgeHolds,
   } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
@@ -397,6 +396,7 @@
     createRowWaitChips,
     createAutoMergeChoice,
     createAutoMergeRequests,
+    createAutoMergeCells,
     createActionFeedback,
     createAutoUpdate,
     queuedCancels,
@@ -411,7 +411,6 @@
     type SyncedRequest,
     botRequestOf,
     AUTO_MERGED_SEEN_KEY,
-    cancelAutoMergeLabel,
     retryRefresh,
     waiting,
   } from "#lib/features/actions/index.js";
@@ -3595,44 +3594,6 @@
     const doEnableAutoMerge = autoMergeRequests.enable;
     const doCancelAutoMerge = autoMergeRequests.cancel;
 
-    // GitHub only; already-enabled (autoMergePill already shows it) and a
-    // genuine conflict both hide the action rather than lock it — unlike
-    // Merge's own mergeStatus gate, "blocked" (most often pending or
-    // not-yet-required checks) stays available here, since arming
-    // auto-merge ahead of CI finishing is the entire point of the
-    // feature, not a state to wait out first. item.empty is excluded the
-    // same way mergeActionCell excludes it: nothing to merge, so nothing
-    // to arm either.
-    function autoMergeActionCell(item: PullRequestItem): HTMLElement | null {
-      if (!findAction(item, "auto_merge")) return null;
-
-      const key = prKey(item);
-      const entry = autoMergeState[key] || { phase: "idle" };
-
-      if (entry.phase === "locked")
-        return lockedActionButton("Enable auto-merge", lockOf(entry));
-
-      if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item, "graphql");
-        if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Enable auto-merge", proactiveReason);
-      }
-
-      const enabling = entry.phase === "enabling";
-      const button = buttonEl(
-        "row-action",
-        enabling ? "Enabling…" : "Enable auto-merge",
-      );
-      button.type = "button";
-      markPending(button, enabling);
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doEnableAutoMerge(item, button);
-      });
-      return button;
-    }
-
     // The row's auto-merge switch while it is off. It draws a live button
     // only: a locked one keeps its reason in the dialog's footer.
     function rowEnableOffer(item: PullRequestItem): AutoMergeOffer | null {
@@ -3655,29 +3616,16 @@
       !!findAction(item, "cancel_auto_merge") &&
       !readOnlyBecauseRateLimited(proactiveActionLockReason(item, "graphql"));
 
-    function cancelAutoMergeCell(item: PullRequestItem): HTMLElement | null {
-      if (!cancelOpen(item)) return null;
-
-      const requesting =
-        cancelAutoMergeState[prKey(item)]?.phase === "requesting";
-      // One word for it everywhere: Cancel auto-merge (#4663).
-      const button = buttonEl(
-        "row-action",
-        requesting ? "Cancelling…" : "Cancel auto-merge",
-      );
-      button.setAttribute("aria-label", cancelAutoMergeLabel(item, requesting));
-      if (forgeHolds(item))
-        button.title = scheduledOnCopy(item.forge).cancelTitle;
-      button.type = "button";
-      markPending(button, requesting);
-      // The slot is how a redraw finds the relabelled button (#3279).
-      button.dataset.focusSlot = "cancel-auto-merge";
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doCancelAutoMerge(item);
+    const { enableCell: autoMergeActionCell, cancelCell: cancelAutoMergeCell } =
+      createAutoMergeCells({
+        enabling: autoMergeState,
+        cancelling: cancelAutoMergeState,
+        proactiveLock: (item) => proactiveActionLockReason(item, "graphql"),
+        lockedButton: (label, lock) => lockedActionButton(label, lock),
+        cancelOpen: (item) => cancelOpen(item),
+        enable: (item, button) => doEnableAutoMerge(item, button),
+        cancel: (item) => doCancelAutoMerge(item),
       });
-      return button;
-    }
 
     // The row's auto-merge switch while it is on (#4971). `words` is the wait
     // of a row with no chip. While the cancel runs it is busy, not replaced.
