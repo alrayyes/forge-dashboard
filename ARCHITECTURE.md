@@ -873,6 +873,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/auto-merge-choice.ts` does the same for an
   accepted Enable or Cancel auto-merge (`createAutoMergeChoice`), so the row and
   the dialog don't wait for the forced re-read.
+  `web/src/lib/features/actions/auto-merge-requests.ts` makes those two requests
+  (`createAutoMergeRequests`): the state each holds while it runs, its feedback
+  line, and what follows an answer or one that never arrived. The page passes the
+  state maps it walks for locks and holds, and the refusal line.
   `web/src/lib/features/actions/feedback.ts` builds the action feedback
   (`createActionFeedback`): the store over this tab's `sessionStorage`, the inline
   lines, toasts and Activity panel drawn from it, and `failAction`, the Failed

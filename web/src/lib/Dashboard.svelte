@@ -389,7 +389,7 @@
     sameAddress,
     DIALOG_ID_SCOPE,
   } from "#lib/data/pull-key.js";
-  import { lookUpPullRequest, autoMergeOf } from "#lib/data/pull-lookup.js";
+  import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
   import {
     drawNow,
     el,
@@ -404,15 +404,14 @@
   import {
     createConfirmStep,
     createAutoMergeChoice,
+    createAutoMergeRequests,
     createActionFeedback,
     createAutoUpdate,
-    postPullAction,
     actionRef,
     detailsContext,
     lockOf,
     retryFor,
     readOnlyBecauseRateLimited,
-    AUTO_MERGE_RETRYABLE,
     type ConfirmKind,
     botLineInfo,
     queuedBotLabel,
@@ -3643,82 +3642,22 @@
     // framing that it's left for a follow-up rather than folded in here.
     const autoMergeState: Record<string, ActionState> = {};
 
-    // No confirm step — arming auto-merge doesn't merge anything by
-    // itself, the same reasoning doUpdateBranch's own comment gives.
-    function doEnableAutoMerge(
-      item: PullRequestItem,
-      button?: HTMLButtonElement,
-    ) {
-      const key = prKey(item);
-      autoMergeState[key] = { phase: "enabling" };
-      // The row's own button says it itself, as a component.
-      if (button) {
-        markPending(button, true);
-        button.textContent = "Enabling…";
-      }
-      const fkey = `auto-merge:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Enable auto-merge",
-        // No wait kind: the row's switch says it is pending, not a chip (#6508).
-        phase: "working",
-        inline: "Enabling auto-merge…",
-        message: "Enabling auto-merge…",
-        announce: "Enabling auto-merge…",
-        retry: () => doEnableAutoMerge(item, buttonEl("row-action")),
-      });
-      // The switch draws busy with its knob at the target.
-      if (!button) keepFocusAcross(renderPRBoard);
+    const cancelAutoMergeState: Record<string, ActionState> = {};
 
-      postPullAction("/api/v1/pull-requests/auto-merge", item)
-        .then((answer) => {
-          delete autoMergeState[key];
-          feedback.update(fkey, {
-            phase: "done",
-            message: "Auto-merge enabled.",
-            toast: true,
-            announce: "Auto-merge enabled.",
-          });
-          // The server updated the row and published it before it answered,
-          // so the answer draws the new state once and nothing is re-read
-          // (#6464). A later snapshot is believed, or held over by the choice.
-          autoMergeChoice.accept(item, true, answer);
-        })
-        .catch(async (err: ActionRequestError) => {
-          // No status: the request may have run. A fresh snapshot showing
-          // auto-merge on for this pull request means it did. One armed
-          // elsewhere a moment earlier reads the same; the end state is
-          // what was asked for, so that is fine.
-          if (err.status === undefined) {
-            const outcome = await readAmbiguousOutcome(
-              refreshSnapshot,
-              (data) => autoMergeOf(data, key) === true,
-            );
-            if (outcome.ran && outcome.data) {
-              delete autoMergeState[key];
-              feedback.update(fkey, {
-                phase: "done",
-                message: "Auto-merge enabled.",
-                toast: true,
-                announce: "Auto-merge enabled.",
-              });
-              applySnapshot(outcome.data, true);
-              return;
-            }
-          }
-          renderActionRefusal(
-            item,
-            err,
-            fkey,
-            "enable auto-merge",
-            (next) => {
-              autoMergeState[key] = next;
-            },
-            { retryable: AUTO_MERGE_RETRYABLE, budget: "graphql" },
-          );
-        });
-    }
+    // Enable and Cancel auto-merge as requests, in features/actions.
+    const autoMergeRequests = createAutoMergeRequests({
+      enabling: autoMergeState,
+      cancelling: cancelAutoMergeState,
+      feedback,
+      accept: (item, on, answer) => autoMergeChoice.accept(item, on, answer),
+      refusal: renderActionRefusal,
+      redraw: () => keepFocusAcross(renderPRBoard),
+      refreshSnapshot,
+      applySnapshot,
+      keepCancelFocus,
+    });
+    const doEnableAutoMerge = autoMergeRequests.enable;
+    const doCancelAutoMerge = autoMergeRequests.cancel;
 
     // GitHub only; already-enabled (autoMergePill already shows it) and a
     // genuine conflict both hide the action rather than lock it — unlike
@@ -3776,80 +3715,6 @@
     }
 
     // ---- cancel an armed auto-merge ----
-    // On Forgejo the intent is stored here, so cancelling sends nothing to the
-    // forge; on GitHub the server turns off GitHub's own auto-merge. Either
-    // way there is nothing to confirm: arming it again is one click.
-    const cancelAutoMergeState: Record<string, ActionState> = {};
-
-    function doCancelAutoMerge(item: PullRequestItem) {
-      const key = prKey(item);
-      const onForge = forgeHolds(item);
-      const held = scheduledOnCopy(item.forge);
-      const cancelled = onForge ? held.cancelled : "Auto-merge cancelled.";
-      const cancelling = onForge ? held.cancelling : "Cancelling auto-merge…";
-      cancelAutoMergeState[key] = { phase: "requesting" };
-      const fkey = `cancel-auto-merge:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Cancel auto-merge",
-        phase: "working",
-        inline: cancelling,
-        message: cancelling,
-        announce: cancelling,
-        retry: () => doCancelAutoMerge(item),
-      });
-      // After feedback.start, which redraws the row itself: the redraw that
-      // keeps the pressed button focused has to be the last one (#3279).
-      keepFocusAcross(renderPRBoard);
-
-      postPullAction("/api/v1/pull-requests/auto-merge/cancel", item)
-        .then((answer) => {
-          delete cancelAutoMergeState[key];
-          feedback.update(fkey, {
-            phase: "done",
-            message: cancelled,
-            toast: true,
-            announce: cancelled,
-          });
-          autoMergeChoice.accept(item, false, answer);
-        })
-        .catch(async (err: ActionRequestError) => {
-          // No status: the cancel may have run. A fresh snapshot showing
-          // this pull request without auto-merge on means it did.
-          if (err.status === undefined) {
-            const outcome = await readAmbiguousOutcome(
-              refreshSnapshot,
-              // null is the forge not saying, which proves nothing.
-              (data) => autoMergeOf(data, key) === false,
-            );
-            if (outcome.ran && outcome.data) {
-              delete cancelAutoMergeState[key];
-              feedback.update(fkey, {
-                phase: "done",
-                message: cancelled,
-                toast: true,
-                announce: cancelled,
-              });
-              applySnapshot(outcome.data, true);
-              return;
-            }
-          }
-          keepCancelFocus(key, () =>
-            renderActionRefusal(
-              item,
-              err,
-              fkey,
-              "cancel auto-merge",
-              (next) => {
-                cancelAutoMergeState[key] = next;
-              },
-              { budget: "graphql" },
-            ),
-          );
-        });
-    }
-
     const cancelOpen = (item: PullRequestItem) =>
       !!findAction(item, "cancel_auto_merge") &&
       !readOnlyBecauseRateLimited(proactiveActionLockReason(item, "graphql"));
