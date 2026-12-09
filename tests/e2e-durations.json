@@ -51,6 +51,7 @@
   "ci-pill-popover.spec.ts": 1.378,
   "ci-pill-tap-opens.spec.ts": 7.749,
   "ci-status-pulldown-gone.spec.ts": 1.12,
+  "client-side-navigation.spec.ts": 25.0,
   "close-neutral.spec.ts": 5.074,
   "closed-issue-pill.spec.ts": 3.658,
   "closing-issues.spec.ts": 7.461,

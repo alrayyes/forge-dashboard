@@ -68,7 +68,7 @@
           <span class="unreachable-banner-incident">{copy.incident}</span>
         {/if}
         <!-- Facts the server sent about the data on show (#5644). -->
-        {#each copy.older ?? [] as line (line)}
+        {#each copy.older ?? [] as line, i (`${i}:${line}`)}
           <span class="unreachable-banner-incident">{line}</span>
         {/each}
         {#if copy.local}
@@ -119,7 +119,7 @@
             {/if}
           </section>
         {/if}
-        {#each copy.details ?? [] as d (d.forge)}
+        {#each copy.details ?? [] as d, i (`${d.forge}#${i}`)}
           <section class="unreachable-banner-forge">
             <p class="unreachable-banner-what">
               <strong>{d.label}.</strong>
