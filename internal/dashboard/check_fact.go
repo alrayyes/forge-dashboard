@@ -274,8 +274,8 @@ func (l *checkLedger) facts() []CheckFact {
 // read began at began and was applied at at. Only a fact that arrived before the
 // read began is compared: a later one may be newer than what the read saw. A
 // fact that is behind the read has only moved forward, and is not a
-// disagreement. It returns what it recorded.
-func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, began, at time.Time) []CheckDisagreement {
+// disagreement.
+func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, began, at time.Time) {
 	// Deferred first, so it saves after mu is released.
 	defer l.comparisons().flush()
 	l.mu.Lock()
@@ -314,8 +314,6 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 	if over := len(l.found) - maxCheckDisagreements; over > 0 {
 		l.found = slices.Clone(l.found[over:])
 	}
-
-	return found
 }
 
 // differs names the field on which read c says otherwise than fact f, and what
