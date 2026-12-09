@@ -1,0 +1,242 @@
+package dashboard
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// StackMemberState is what one member of a stack looks like on the forge right
+// now, read fresh by the job before it acts on the member. The adapter that
+// fills it must report CIPending for a head whose checks began before the base
+// branch changed: a retarget starts them again, and the job must not merge on
+// the result of the run against the old base.
+type StackMemberState struct {
+	Merged bool
+	// Closed is a pull request closed without merging.
+	Closed bool
+	// Base is the branch it targets.
+	Base string
+	// HeadSHA is the commit the merge is pinned to.
+	HeadSHA string
+	CI      CIStatus
+	// Conflict is a merge conflict the forge has confirmed.
+	Conflict bool
+	// AutoMergeArmed is the forge's own auto-merge being on. The job refuses
+	// such a child and never turns it off.
+	AutoMergeArmed bool
+}
+
+// StackMergeForge is what a job needs from one forge: read a member, merge it,
+// and retarget its child. A forge client already is the last two
+// (PullRequestMerger, PullRequestRetargeter).
+type StackMergeForge interface {
+	PullRequestMerger
+	PullRequestRetargeter
+	StackMember(ctx context.Context, owner, name string, number int) (StackMemberState, error)
+}
+
+// MergeStackStore saves a job's progress. It reports false when the job is no
+// longer stored, so one that was removed stays gone. settings.Store satisfies it.
+type MergeStackStore interface {
+	SaveMergeStackJob(ctx context.Context, job MergeStackJob) (bool, error)
+}
+
+// mergeStackRetry is how long a job leaves a forge that failed on its own side
+// before asking again, and mergeStackRateLimitedRetry the wait on a rate limit
+// whose reset the forge didn't give.
+const (
+	mergeStackRetry            = time.Minute
+	mergeStackRateLimitedRetry = 5 * time.Minute
+)
+
+// StackMerger advances a merge-stack job one step at a time. Every call reads
+// what it needs from the forge first and saves before it returns, so the job
+// can be run again from the store after a crash at any point without merging a
+// member twice: a member already merged is skipped, and the retarget is
+// idempotent.
+type StackMerger struct {
+	Store MergeStackStore
+	Forge StackMergeForge
+	Now   func() time.Time
+}
+
+// Advance does the next piece of work for job and returns the job as saved.
+// A final job, and one backing off until later, come back unchanged and cost no
+// request. A job still waiting (for checks) also comes back unchanged.
+func (m StackMerger) Advance(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
+	if job.Status.Final() || (job.RetryAt != nil && m.Now().Before(*job.RetryAt)) {
+		return job, nil
+	}
+	if job.Status == MergeStackQueued {
+		return m.start(ctx, job)
+	}
+	if job.Phase == MergeStackRetargeting {
+		return m.retarget(ctx, job)
+	}
+
+	return m.merge(ctx, job)
+}
+
+// start checks the stack is one the job merges, then begins at the bottom.
+func (m StackMerger) start(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
+	owner, name, _ := strings.Cut(job.Repo, "/")
+	for _, n := range job.Members[1:] {
+		st, err := m.Forge.StackMember(ctx, owner, name, n)
+		if err != nil {
+			return m.backOff(ctx, job, n, err, merging)
+		}
+		if st.AutoMergeArmed {
+			return m.refuseArmed(ctx, job, n)
+		}
+	}
+	job.Status, job.Phase, job.Step = MergeStackRunning, MergeStackMerging, 0
+
+	return m.progress(ctx, job)
+}
+
+func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
+	owner, name, _ := strings.Cut(job.Repo, "/")
+	n := job.Members[job.Step]
+	st, err := m.Forge.StackMember(ctx, owner, name, n)
+	if err != nil {
+		return m.backOff(ctx, job, n, err, merging)
+	}
+
+	switch {
+	case st.Merged:
+		return m.merged(ctx, job)
+	case st.Closed:
+		return m.fail(ctx, job, ActionAlreadyClosed, fmt.Sprintf("#%d was closed without merging.", n))
+	case job.Step > 0 && st.AutoMergeArmed:
+		return m.refuseArmed(ctx, job, n)
+	case job.Step > 0 && st.Base != job.Base:
+		// The forge didn't retarget it, or not yet. Asking again is free.
+		if err := m.Forge.RetargetPullRequest(ctx, owner, name, n, job.Base); err != nil {
+			return m.backOff(ctx, job, n, err, retargeting)
+		}
+
+		return m.progress(ctx, job)
+	case st.Conflict:
+		return m.fail(ctx, job, ActionConflict, fmt.Sprintf("#%d has conflicts. Resolve them on the forge, then merge the rest by hand.", n))
+	case st.CI == CIFailure || st.CI == CICancelled:
+		return m.fail(ctx, job, ActionChecksFailing, fmt.Sprintf("The checks on #%d are not passing.", n))
+	case st.CI == CIPending:
+		return job, nil
+	}
+
+	if err := m.Forge.MergePullRequest(ctx, owner, name, n, st.HeadSHA); err != nil {
+		return m.backOff(ctx, job, n, err, merging)
+	}
+
+	return m.merged(ctx, job)
+}
+
+// merged records that the member at the current step is merged.
+func (m StackMerger) merged(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
+	if job.Step == len(job.Members)-1 {
+		job.Status, job.Phase, job.Step = MergeStackDone, "", len(job.Members)
+		at := m.Now().UTC()
+		job.FinishedAt = &at
+
+		return m.progress(ctx, job)
+	}
+	job.Phase = MergeStackRetargeting
+
+	return m.progress(ctx, job)
+}
+
+// retarget points the child of the member that merged at the base branch. It
+// does so every time, whatever the forge did, and never relies on the branch
+// being deleted: a branch another open pull request targets is kept.
+func (m StackMerger) retarget(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
+	owner, name, _ := strings.Cut(job.Repo, "/")
+	child := job.Members[job.Step+1]
+	if err := m.Forge.RetargetPullRequest(ctx, owner, name, child, job.Base); err != nil {
+		return m.backOff(ctx, job, child, err, retargeting)
+	}
+	job.Step++
+	job.Phase = MergeStackMerging
+
+	return m.progress(ctx, job)
+}
+
+// progress saves job as having moved on, with no wait or reason left over.
+func (m StackMerger) progress(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
+	job.Code, job.Message, job.RetryAt = "", "", nil
+
+	return m.save(ctx, job)
+}
+
+func (m StackMerger) fail(ctx context.Context, job MergeStackJob, code ActionCode, message string) (MergeStackJob, error) {
+	at := m.Now().UTC()
+	job.Status, job.Code, job.Message, job.RetryAt, job.FinishedAt = MergeStackFailed, code, message, nil, &at
+
+	return m.save(ctx, job)
+}
+
+func (m StackMerger) refuseArmed(ctx context.Context, job MergeStackJob, number int) (MergeStackJob, error) {
+	at := m.Now().UTC()
+	job.Status, job.Code, job.RetryAt, job.FinishedAt = MergeStackRefused, ActionNotMergeable, nil, &at
+	job.Message = fmt.Sprintf("#%d has auto-merge on. Turn it off to merge the stack.", number)
+
+	return m.save(ctx, job)
+}
+
+// stackCall says which call failed, so the reason a person reads names it.
+type stackCall int
+
+const (
+	merging stackCall = iota
+	retargeting
+)
+
+// backOff handles a forge error on member number: a rate limit, the forge's
+// own failure or the forge being unreachable waits, anything else ends the job
+// with the reason.
+func (m StackMerger) backOff(ctx context.Context, job MergeStackJob, number int, err error, call stackCall) (MergeStackJob, error) {
+	refusal := ClassifyActionRefusalFor(PullRequestActionMerge, err, nil)
+	now := m.Now()
+	switch refusal.Code { //nolint:exhaustive // every other code ends the job
+	case ActionRateLimited:
+		retry := now.Add(mergeStackRateLimitedRetry)
+		if refusal.ResetsAt != nil && refusal.ResetsAt.After(now) {
+			retry = *refusal.ResetsAt
+		}
+		job.RetryAt, job.Code, job.Message = &retry, ActionRateLimited, "Rate limited"
+
+		return m.save(ctx, job)
+	case ActionForgeError:
+		return m.waitMinute(ctx, job, refusal.Code, refusal.Message)
+	}
+	if ce, ok := errors.AsType[*ClientError](err); ok && ce.Kind == ForgeErrorUnreachable {
+		return m.waitMinute(ctx, job, ActionForgeUnreachable, "The forge can't be reached")
+	}
+	if call == retargeting {
+		return m.fail(ctx, job, refusal.Code, fmt.Sprintf("Could not retarget #%d: %s", number, refusal.Message))
+	}
+
+	return m.fail(ctx, job, refusal.Code, fmt.Sprintf("#%d: %s", number, refusal.Message))
+}
+
+func (m StackMerger) waitMinute(ctx context.Context, job MergeStackJob, code ActionCode, message string) (MergeStackJob, error) {
+	retry := m.Now().Add(mergeStackRetry)
+	job.RetryAt, job.Code, job.Message = &retry, code, message
+
+	return m.save(ctx, job)
+}
+
+func (m StackMerger) save(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
+	job.UpdatedAt = m.Now().UTC()
+	found, err := m.Store.SaveMergeStackJob(ctx, job)
+	if err != nil {
+		return job, fmt.Errorf("merge stack: save job: %w", err)
+	}
+	if !found {
+		return job, ErrMergeStackJobGone
+	}
+
+	return job, nil
+}

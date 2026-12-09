@@ -21,7 +21,7 @@ auto-merge-filter.spec.ts,9.815,9,4,C,,5.5
 auto-merge-focus.spec.ts,7.39,5,3,A,,3.0
 avatar-placeholder-edge.spec.ts,16.255,7,2,C,web/src/lib/avatar.test.ts,11.6
 awaiting-approval.spec.ts,3.923,5,3,A,,1.6
-back-closes-dialog.spec.ts,,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,0.0
+back-closes-dialog.spec.ts,4.484,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,1.1
 behind-chip.spec.ts,9.718,9,3,C,,6.5
 behind-fix-button.spec.ts,6.387,6,2,C,,4.3
 board-title-width.spec.ts,1.488,5,5,A,,0.0
@@ -118,9 +118,9 @@ forge-odd-ids.spec.ts,2.283,6,0,C,,2.3
 forgejo-auto-merge.spec.ts,10.322,16,5,C,,7.1
 forgejo-token-saved-hint.spec.ts,19.234,1,1,A,,0.0
 github-token-saved-hint.spec.ts,7.26,6,2,C,,4.8
-header-widths.spec.ts,,6,1,C,,0.0
-hidden-attribute-phone.spec.ts,,1,1,A,,0.0
-hidden-list-rows.spec.ts,,5,3,A,,0.0
+header-widths.spec.ts,3.781,6,1,C,,3.2
+hidden-attribute-phone.spec.ts,3.333,1,1,A,,0.0
+hidden-list-rows.spec.ts,14.833,5,3,A,,5.9
 hide-pull-request.spec.ts,12.009,23,7,C,,8.4
 hit-areas.spec.ts,30.097,21,21,A,,0.0
 in-place-dialogs.spec.ts,19.013,21,11,A,,9.1
@@ -182,26 +182,27 @@ mono-figures.spec.ts,1.657,4,0,A,,1.7
 nav-branches-pill-matches-page.spec.ts,0.537,1,0,C,,0.5
 nav-branches-pills.spec.ts,0.981,3,2,A,NavPills.stories.svelte (proven),0.3
 nav-count-reads.spec.ts,3.167,5,2,C,,1.9
+nav-counts-first-paint.spec.ts,6.5,7,2,C,,4.6
 nav-empty-links.spec.ts,10.694,15,4,C,web/src/lib/nav-link-shown.test.ts (proven),7.8
 nav-pill-single-count.spec.ts,7.247,4,4,A,,0.0
 nav-pills-live.spec.ts,3.698,4,1,C,,2.8
 nav-pills.spec.ts,9.72,20,7,C,,6.3
 nav-public-pages.spec.ts,2.542,3,1,C,,1.7
 nav-telemetry-pills.spec.ts,6.662,16,7,C,,3.7
-nav.spec.ts,9.136,12,7,A,web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,3.8
+nav.spec.ts,9.136,12,7,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,3.8
 no-label-wait-title.spec.ts,47.846,1,1,A,,0.0
 one-line-wait.spec.ts,12.003,4,2,A,,6.0
 out-of-date-chip-fit.spec.ts,5.382,1,1,A,,0.0
 out-of-date-filter.spec.ts,14.172,10,3,C,,9.9
 overview-ci-filter-glyphs.spec.ts,19.667,16,8,A,,9.8
-page-landmarks.spec.ts,,1,1,A,,0.0
+page-landmarks.spec.ts,9.807,1,1,A,,0.0
 page-tops.spec.ts,11.635,12,2,C,,9.7
 page-widths.spec.ts,0.801,1,1,A,,0.0
 pager-stepper.spec.ts,18.617,6,6,A,,0.0
 pagination-focus.spec.ts,6.443,5,5,A,,0.0
 phone-action-bar.spec.ts,17.265,5,5,A,,0.0
 phone-card-action-row.spec.ts,6.212,7,7,A,,0.0
-phone-refresh-focus.spec.ts,,4,3,A,,0.0
+phone-refresh-focus.spec.ts,2.016,4,3,A,,0.5
 phone-row-gap.spec.ts,1.862,3,3,A,,0.0
 phone-row-status-gap.spec.ts,18.274,11,11,A,,0.0
 pick-row-click.spec.ts,16.442,8,5,A,,6.2
@@ -213,7 +214,7 @@ pills-axe.spec.ts,18.649,4,4,A,,0.0
 pipeline-check-action-layout.spec.ts,11.244,3,3,A,,0.0
 pipeline-check-states.spec.ts,6.181,9,5,A,,2.7
 pipeline-check-waiting.spec.ts,1.753,2,1,A,,0.9
-pipeline-controls-follow-row.spec.ts,,4,2,A,,0.0
+pipeline-controls-follow-row.spec.ts,5.978,4,2,A,,3.0
 pipeline-dialog-footer.spec.ts,21.209,12,8,A,,7.1
 pipeline-dialog-name.spec.ts,1.569,3,1,C,,1.0
 pipeline-long-check-name.spec.ts,3.943,1,1,A,,0.0
@@ -233,7 +234,7 @@ pr-details-short-viewport.spec.ts,3.66,5,5,A,,0.0
 pr-details-task-lists.spec.ts,3.789,3,3,A,,0.0
 pr-details-title-code.spec.ts,4.576,5,3,A,,1.8
 pr-dialog-actions.spec.ts,31.061,29,14,C,web/src/lib/footer-order.test.ts (proven),16.1
-pr-dialog-header-follows.spec.ts,,2,2,A,,0.0
+pr-dialog-header-follows.spec.ts,1.065,2,2,A,,0.0
 pr-filter-pill.spec.ts,13.116,12,7,A,,5.5
 pr-list-columns.spec.ts,20,14,9,A,web/src/lib/features/rows/list-columns.component.ts (proven),7.1
 pr-repo-column-width.spec.ts,47.591,13,4,C,,32.9
@@ -271,7 +272,7 @@ redundant-row-fields.spec.ts,7.968,7,2,C,,5.7
 reference-links-open-dialog.spec.ts,11.244,12,10,A,web/src/lib/reference-links.test.ts,1.9
 reference-to-pull-request.spec.ts,21.398,19,8,C,,12.4
 refresh-interval.spec.ts,1.546,3,1,C,,1.0
-refresh-on-show.spec.ts,,2,1,A,,0.0
+refresh-on-show.spec.ts,3.195,2,1,A,,1.6
 refresh-queue-focus.spec.ts,3.331,2,2,A,,0.0
 refs-issues-filter.spec.ts,36.094,22,13,A,,14.8
 refs-pills.spec.ts,4.267,8,6,A,,1.1
@@ -343,14 +344,14 @@ startup-state.spec.ts,3.292,3,2,A,,1.1
 status-banner-400.spec.ts,12.009,4,4,A,,0.0
 status-block-height.spec.ts,5.772,4,4,A,,0.0
 status-pill-glyphs.spec.ts,14.457,11,8,A,,3.9
-status-pills-one-line.spec.ts,,4,1,C,,0.0
+status-pills-one-line.spec.ts,4.093,4,1,C,,3.1
 stopped-auto-merge-chip.spec.ts,9.904,9,7,A,,2.2
 stopped-blocked-reason.spec.ts,15.028,6,3,A,,7.5
 stream-after-first-poll.spec.ts,4.087,4,0,C,,4.1
 stream-subject-events.spec.ts,0.639,2,2,A,,0.0
 timezone-select-phone.spec.ts,2.832,5,5,A,,0.0
 timezone.spec.ts,6.189,10,0,C,,6.2
-tip-in-viewport.spec.ts,,4,4,A,,0.0
+tip-in-viewport.spec.ts,10.362,4,4,A,,0.0
 title-filter-clear.spec.ts,21.746,7,6,A,,3.1
 title-hover-text.spec.ts,3.349,9,4,C,web/src/lib/title-hover.test.ts,1.9
 transient-failure-clears.spec.ts,7.371,9,3,C,,4.9
@@ -363,7 +364,7 @@ unreachable-once.spec.ts,16.274,1,1,A,,0.0
 unreachable-stream-fresh.spec.ts,1.647,2,0,C,,1.6
 update-all.spec.ts,12.985,23,8,C,web/src/lib/update-all.test.ts,8.5
 update-branch-on-row.spec.ts,9.156,13,5,C,,5.6
-update-branch-one-place.spec.ts,,3,2,A,,0.0
+update-branch-one-place.spec.ts,12.704,3,2,A,,4.2
 update-branch-request.spec.ts,3.947,10,1,C,,3.6
 upstream-error-banner.spec.ts,2.288,2,1,A,,1.1
 wait-chip-desktop.spec.ts,27.536,10,7,A,web/src/lib/wait-chip.test.ts,8.3
