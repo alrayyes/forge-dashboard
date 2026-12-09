@@ -10,6 +10,7 @@ export {
   postPullAction,
   retryRefresh,
 } from './requests.js';
+export { createRerunCells } from './rerun-cells.js';
 export { createRowQueuedChip } from './row-queued-chip.js';
 export {
   AUTO_MERGE_BUSY,
