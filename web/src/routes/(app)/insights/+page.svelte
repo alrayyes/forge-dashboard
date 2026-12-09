@@ -1270,7 +1270,7 @@
     {/snippet}
 
     <div id="rate-limit-list">
-      {#each lastSnapshot.forges as f (f.forge)}
+      {#each lastSnapshot.forges as f, i (`${f.forge}#${i}`)}
         {@const label = forgeLabelOf(f.forge)}
         <div class="rate-limit-row" data-forge={f.forge}>
           <h3 class="rate-limit-forge-name">{label}</h3>
