@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // handleReleaseDetails serves one published release's title and notes, for the
@@ -39,10 +40,17 @@ func handleReleaseDetails(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		details, err := detailer.GetReleaseDetails(r.Context(), owner, name, tag)
-		if err != nil {
-			slog.Warn("release details fetch failed", "forge", forge, "repo", fullName, "tag", tag, "error", err)
-			forgeReadError(err).write(w)
+		ref := settings.DetailsRef{Forge: forge, Kind: "release", Repo: fullName, ID: tag}
+		details, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), releaseFreshness, func() (dashboard.ReleaseDetails, error) {
+			details, err := detailer.GetReleaseDetails(r.Context(), owner, name, tag)
+			if err != nil {
+				slog.Warn("release details fetch failed", "forge", forge, "repo", fullName, "tag", tag, "error", err)
+			}
+
+			return details, err
+		})
+		if serr != nil {
+			serr.write(w)
 
 			return
 		}
