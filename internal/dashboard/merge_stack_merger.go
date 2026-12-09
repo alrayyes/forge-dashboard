@@ -135,18 +135,29 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 		return m.holdOnChecks(ctx, job, n, st)
 	}
 
-	release, free := m.Merges.Begin(job.Forge, job.Repo, n)
+	free, err := m.mergeMarked(ctx, job, owner, name, n, st.HeadSHA)
 	if !free {
 		// A click or the background pass is merging it; the next pass looks again.
 		return job, nil
 	}
-	err = m.Forge.MergePullRequest(ctx, owner, name, n, st.HeadSHA)
-	release()
 	if err != nil {
 		return m.backOff(ctx, job, n, err, merging)
 	}
 
 	return m.merged(ctx, job)
+}
+
+// mergeMarked merges member n with its marker held for the call only, released
+// even when the call panics. free is false when it was already marked.
+func (m StackMerger) mergeMarked(ctx context.Context, job MergeStackJob, owner, name string, n int, sha string) (free bool, err error) {
+	release, free := m.Merges.Begin(job.Forge, job.Repo, n)
+	if !free {
+		return false, nil
+	}
+	defer release()
+	err = m.Forge.MergePullRequest(ctx, owner, name, n, sha)
+
+	return true, err //nolint:wrapcheck // backOff classifies the forge's own error as is
 }
 
 // hold is what the checks of a member ask of the job.

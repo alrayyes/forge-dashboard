@@ -123,3 +123,23 @@ func TestStackMerger_LeavesAMemberAlreadyBeingMergedAlone(t *testing.T) {
 
 	assert.NotContains(t, forge.calls, "merge #1@sha")
 }
+
+type panickingStackForge struct{ *stackForge }
+
+func (panickingStackForge) MergePullRequest(context.Context, string, string, int, string) error {
+	panic("merge blew up")
+}
+
+func TestStackMerger_ReleasesTheMergeMarkerAfterAPanickingMerge(t *testing.T) {
+	t.Parallel()
+	marks := &dashboard.MergesInFlight{}
+	job := newStackJob()
+	job.Status, job.Phase, job.Step = dashboard.MergeStackRunning, dashboard.MergeStackMerging, 0
+	m := dashboard.StackMerger{Store: newMemStackStore(job), Forge: panickingStackForge{threeStack()}, Now: func() time.Time { return stackNow }, Merges: marks}
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = m.Advance(t.Context(), job)
+	}()
+
+	assert.False(t, marks.Active(dashboard.ForgeGitHub, "o/r", 1))
+}
