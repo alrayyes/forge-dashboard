@@ -395,7 +395,8 @@ base branch makes no protection or ruleset request. An answer where a read
 failed is reused for one minute only, and reads as before: a check the readable
 sources don't name stays unknown. A `branch_protection_rule` or
 `repository_ruleset` delivery drops the repository's answers, so the next read
-asks again. Both events are in the webhook the dashboard sets up. Without a
+asks again, and a read that was already under way when the delivery arrived is
+not kept. Both events are in the webhook the dashboard sets up. Without a
 webhook only the time limit applies, so a rule change shows up within five
 minutes.
 
