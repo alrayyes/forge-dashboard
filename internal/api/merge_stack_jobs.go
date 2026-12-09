@@ -148,6 +148,8 @@ func decodeMergeStackRequest(w http.ResponseWriter, r *http.Request) (mergeStack
 	switch {
 	case json.NewDecoder(r.Body).Decode(&req) != nil:
 		writeJSON(w, http.StatusBadRequest, errorBody("invalid request body"))
+	case !dashboard.Forge(req.Forge).Valid():
+		writeJSON(w, http.StatusBadRequest, errorBody("forge is not one this dashboard knows"))
 	case len(req.Members) < 2 || len(req.Members) > maxStackMembers:
 		writeJSON(w, http.StatusBadRequest, fieldErrorBody("members", "a stack to merge has at least two pull requests"))
 	case overBound(w, bound{"fullName", req.FullName, maxRepoFullNameLen}):
