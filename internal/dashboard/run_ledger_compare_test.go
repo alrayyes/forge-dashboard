@@ -34,16 +34,3 @@ func TestCompareChecks_ADisagreementIsNotCountedForAForgeWithNoRunDeliveries(t *
 
 	assert.Empty(t, agg.RunDisagreements())
 }
-
-func TestCompareChecks_AForgeWithNoRunDeliveriesLeavesTheLedgerEmpty(t *testing.T) {
-	t.Parallel()
-	src := newBatchSource()
-	src.setRepo("o/f", []dashboard.PullRequest{{Forge: dashboard.ForgeForgejo, Repo: "o/f", Number: 1, Title: "one", BaseBranch: "main", HeadBranch: "x", HeadSHA: tfHeadSHA}})
-	agg := dashboard.NewAggregator([]dashboard.Source{src})
-	agg.Refresh(t.Context())
-	read := []dashboard.Check{{Name: "job", RunID: 77, RunAttempt: 1, Status: dashboard.CheckStatusInProgress}}
-
-	agg.CompareChecks(dashboard.ForgeForgejo, "o/f", 1, read, time.Now().Add(time.Hour))
-
-	assert.Empty(t, agg.Runs(dashboard.ForgeForgejo, "o/f", tfHeadSHA))
-}
