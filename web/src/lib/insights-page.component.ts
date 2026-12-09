@@ -283,3 +283,61 @@ test.each([768, 1280])('at %ipx the filters stay open', async (width) => {
     .not.toBeInTheDocument();
   expect(await axeViolations()).toEqual([]);
 });
+
+// The layout keeps reading after the first complete answer, and Insights shows
+// each one: the charts and the rate limits follow, and a reset time that has
+// passed gives way to the next one instead of staying on "resets within a
+// minute".
+test.each([390, 768, 1280])(
+  'a later answer updates the charts and rate limits at %ipx',
+  async (width) => {
+    const budget = (remaining: number, resetsAt: string) => ({
+      name: 'rest',
+      limit: 5000,
+      remaining,
+      resetsAt,
+    });
+    const answer = (
+      pullRequests: object[],
+      remaining: number,
+      resetsAt: string,
+    ) =>
+      ({
+        generatedAt: new Date().toISOString(),
+        forges: [
+          {
+            forge: 'foundry',
+            rateLimits: [budget(remaining, resetsAt)],
+          },
+        ],
+        pullRequests,
+        issues: [],
+        repos: [],
+        firstRefreshDone: true,
+      }) as never;
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const later = new Date(Date.now() + 30 * 60_000).toISOString();
+
+    await page.viewport(width, 844);
+    settleDashboardRead(answer([pull('foundry', 1)], 100, past));
+    await render(Insights);
+    await expect.poll(() => all('#repo-pr-ranking .rank-row').length).toBe(1);
+    await expect
+      .poll(() => all('.rate-limit-reset')[0]?.textContent?.trim())
+      .toContain('resets within a minute');
+
+    settleDashboardRead(
+      answer(
+        [pull('foundry', 1), pull('foundry', 2, { repo: 'a/b' })],
+        4000,
+        later,
+      ),
+    );
+
+    await expect.poll(() => all('#repo-pr-ranking .rank-row').length).toBe(2);
+    await expect
+      .poll(() => all('.rate-limit-reset')[0]?.textContent)
+      .toMatch(/^resets at /);
+    expect(await axeViolations()).toEqual([]);
+  },
+);

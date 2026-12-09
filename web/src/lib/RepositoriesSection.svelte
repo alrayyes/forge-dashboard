@@ -341,17 +341,75 @@
     return () => query.removeEventListener("change", sync);
   });
 
+  // What a person just saved on a row. An answer read before the save landed
+  // would show the old value, so the next answer is checked against it: it is
+  // drawn over a stale row once, then the server's word stands.
+  type Saved = {
+    values: Pick<
+      Repo,
+      | "autoUpdateBranch"
+      | "rebaseBots"
+      | "ignored"
+      | "ignoredPRs"
+      | "ignoredIssues"
+    >;
+    answers: number;
+  };
+  const saved = new Map<string, Saved>();
+  function remember(repo: Repo) {
+    const { autoUpdateBranch, rebaseBots, ignored, ignoredPRs, ignoredIssues } =
+      repo;
+    saved.set(repoKey(repo), {
+      values: {
+        autoUpdateBranch,
+        rebaseBots,
+        ignored,
+        ignoredPRs,
+        ignoredIssues,
+      },
+      answers: 0,
+    });
+  }
+  function takeRepos(list: Repo[]) {
+    repos = list.map((repo) => {
+      const key = repoKey(repo);
+      const mine = saved.get(key);
+      if (!mine) return repo;
+      const stale = (
+        Object.keys(mine.values) as (keyof Saved["values"])[]
+      ).some((k) => repo[k] !== mine.values[k]);
+      if (!stale || mine.answers > 0) {
+        saved.delete(key);
+        return repo;
+      }
+      mine.answers++;
+      return { ...repo, ...mine.values };
+    });
+  }
+
+  // An answer that arrives while a save or a bulk run is going waits here and
+  // is taken when it ends: a swap now would drop the rows being changed.
+  let held: Repo[] | null = null;
+
   // The layout makes the one /api/v1/dashboard read and owns its 401; follow
   // its answers.
   $effect(() => {
     const { state, data } = dashboardRead;
     if (state === "pending") return;
     untrack(() => {
-      repos = (data?.repos as Repo[]) || [];
+      const list = (data?.repos as Repo[]) || [];
+      if (loaded && editing) held = list;
+      else takeRepos(list);
       forges = (data?.forges as typeof forges) || [];
       originProblem = data?.webhookOriginProblem ?? "";
       loaded = true;
     });
+  });
+  $effect(() => {
+    if (editing || !held) return;
+    const list = held;
+    held = null;
+    untrack(() => takeRepos(list));
   });
 
   // Dependabot ignores a GitHub App, so the switch can't work on a repo whose
@@ -431,6 +489,7 @@
     await holdInPlace(control, () => {
       keep(repo);
       repo.autoUpdateBranch = enabled;
+      remember(repo);
       if (!quiet)
         setStatus(
           `Auto-update turned ${enabled ? "on" : "off"} for ${repo.fullName}.`,
@@ -472,6 +531,7 @@
     await holdInPlace(control, () => {
       keep(repo);
       repo.rebaseBots = enabled;
+      remember(repo);
       if (!quiet)
         setStatus(
           `Rebase bots ${enabled ? "on" : "off"} for ${repo.fullName}.`,
@@ -510,6 +570,7 @@
       repo.ignored = true;
       repo.ignoredPRs = scope === "prs" || scope === "both";
       repo.ignoredIssues = scope === "issues" || scope === "both";
+      remember(repo);
       setStatus(
         `${repo.fullName} is now ignored — ${IGNORE_SCOPE_DESCRIPTIONS[scope]}.`,
       );
@@ -539,6 +600,7 @@
       repo.ignored = false;
       repo.ignoredPRs = false;
       repo.ignoredIssues = false;
+      remember(repo);
       setStatus(`${repo.fullName} is no longer ignored.`);
     });
   }
@@ -579,6 +641,9 @@
   const reach = (n: number) =>
     filtersClear ? plural(n) : plural(n, "filtered repo");
   let bulkRunning = $state<string | null>(null);
+  const editing = $derived(
+    Object.keys(busy).length > 0 || bulkRunning !== null,
+  );
 
   async function runBulk(
     control: BulkControl,

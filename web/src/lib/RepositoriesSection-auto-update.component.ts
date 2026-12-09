@@ -224,3 +224,82 @@ test('the message is a polite live region', async () => {
   expect(line().getAttribute('role')).toBe('status');
   expect(line().getAttribute('aria-live')).toBe('polite');
 });
+
+// A poll that arrives while a person's save or bulk run is going waits and is
+// taken when it ends, so it can't swap the rows under them; and one read
+// before the save landed can't flip the toggled row back (#6201).
+
+const rows = () => document.getElementById('repositories-rows')?.textContent;
+const answer = (repos: ReturnType<typeof REPOS>) =>
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    pullRequests: [],
+    issues: [],
+    repos,
+    firstRefreshDone: true,
+  } as never);
+// Writes wait until `release` is called.
+function gateWrites() {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  window.fetch = (async () => {
+    await gate;
+    return new Response(null, { status: 204 });
+  }) as unknown as typeof fetch;
+  return release;
+}
+const on = (name: string) =>
+  [
+    ...document.querySelectorAll(
+      `[aria-label="Auto-update on example/${name}"]`,
+    ),
+  ]
+    .map((el) => el.getAttribute('aria-pressed'))
+    .find((v) => v !== null);
+
+for (const width of [390, 768, 1280]) {
+  test(`${width}px: a poll during a save waits, then is taken`, async () => {
+    await open(width, 'light');
+    const release = gateWrites();
+    const pressing = press('Auto-update on example/one').then(() => true);
+    await new Promise((r) => setTimeout(r, 150));
+    answer([...REPOS(), row('four')]);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(rows()).not.toContain('example/four');
+    release();
+    await pressing;
+    await expect.poll(rows).toContain('example/four');
+    expect(await clean()).toEqual([]);
+  });
+
+  test(`${width}px: a poll during a bulk run waits, then is taken`, async () => {
+    await open(width, 'light');
+    const release = gateWrites();
+    const pressing = press('Turn on auto-update for 3 repos').then(() => true);
+    await new Promise((r) => setTimeout(r, 100));
+    answer([...REPOS(), row('four')]);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(rows()).not.toContain('example/four');
+    release();
+    await pressing;
+    await expect.poll(rows).toContain('example/four');
+    expect(await clean()).toEqual([]);
+  });
+
+  test(`${width}px: an answer read before the save does not flip the row back`, async () => {
+    await open(width, 'light');
+    await press('Auto-update on example/one');
+    await says('Auto-update turned on for example/one.');
+    // Read before the save landed: one still off.
+    answer(REPOS());
+    await new Promise((r) => setTimeout(r, 100));
+    expect(on('one')).toBe('true');
+    // The next answer is the server's word.
+    answer(REPOS());
+    await expect.poll(() => on('one')).toBe('false');
+    expect(await clean()).toEqual([]);
+  });
+}
