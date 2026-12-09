@@ -5608,15 +5608,15 @@ func (c *Client) markRequired(ctx context.Context, owner, name, base string, che
 	if base == "" {
 		return nil
 	}
-	required := map[string]bool{}
-	protKnown := c.protectionContexts(ctx, owner, name, base, required)
-	rulesKnown := c.rulesetContexts(ctx, owner, name, base, required)
+	// Remembered per branch and dropped by a rule delivery, so opening a
+	// panel again costs no protection or ruleset read (#6581).
+	required, known := c.requiredContextSet(ctx, owner, name, base)
 
 	for i := range checks {
 		switch {
 		case required[checks[i].Name]:
 			checks[i].Required = new(true)
-		case protKnown && rulesKnown:
+		case known:
 			checks[i].Required = new(false)
 		}
 	}
