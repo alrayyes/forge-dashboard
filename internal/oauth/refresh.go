@@ -77,9 +77,12 @@ func (s *Source) Token() (*oauth2.Token, error) {
 }
 
 // refreshRejected reports whether the forge answered that this refresh token
-// can't be used: a 400 or 401, or an OAuth error code that says so (GitHub
-// answers 200 with one). A server error, a rate limit or no answer at all says
-// nothing about the token, so none of them count.
+// is dead: the error code invalid_grant or bad_refresh_token (GitHub sends the
+// latter with status 200), or a bare 400 or 401 that names no code. Any other
+// code is left alone on purpose: invalid_client, for one, means the
+// dashboard's own client id or secret is wrong, which signing in again does not
+// fix. A server error, a rate limit or no answer at all says nothing about the
+// token either.
 func refreshRejected(err error) bool {
 	re, ok := errors.AsType[*oauth2.RetrieveError](err)
 	if !ok {
@@ -87,9 +90,11 @@ func refreshRejected(err error) bool {
 	}
 
 	switch re.ErrorCode {
-	case "invalid_grant", "bad_refresh_token", "invalid_client", "unauthorized_client":
+	case "invalid_grant", "bad_refresh_token":
 		return true
+	case "":
+		return re.Response != nil && (re.Response.StatusCode == http.StatusBadRequest || re.Response.StatusCode == http.StatusUnauthorized)
+	default:
+		return false
 	}
-
-	return re.Response != nil && (re.Response.StatusCode == http.StatusBadRequest || re.Response.StatusCode == http.StatusUnauthorized)
 }

@@ -133,3 +133,79 @@ func TestGitHub_Bearer_AGitHubThatIsOnlyDownOrBusyDoesNotMarkTheLink(t *testing.
 		})
 	}
 }
+
+// A refresh that was under way when the link was replaced or removed is about
+// the old pair. If the forge then rejects it, that says nothing about the link
+// that stands now.
+func TestForgejo_Bearer_ARefreshRejectedAfterTheLinkWasReplacedDoesNotMarkTheNewLink(t *testing.T) {
+	t.Parallel()
+
+	conn, forge, store, release := forgejoMidRefresh(t)
+	q := begun(t, conn, forge, forge.server.URL)
+	_, _, err := finish(t.Context(), conn, store, q.Get("state"), goodCode)
+	require.NoError(t, err)
+	forge.mu.Lock()
+	forge.valid = "someone-else"
+	forge.mu.Unlock()
+
+	require.Error(t, release())
+
+	assert.False(t, store.needsSignIn())
+}
+
+func TestForgejo_Bearer_ARefreshRejectedAfterADisconnectDoesNotMarkAnything(t *testing.T) {
+	t.Parallel()
+
+	conn, forge, store, release := forgejoMidRefresh(t)
+	require.NoError(t, conn.Disconnect(t.Context()))
+	forge.mu.Lock()
+	forge.valid = "someone-else"
+	forge.mu.Unlock()
+
+	require.Error(t, release())
+
+	assert.False(t, store.needsSignIn())
+}
+
+func TestGitHub_Bearer_ARefreshRejectedAfterTheLinkWasReplacedDoesNotMarkTheNewLink(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	store := &ghTokens{instance: gh.server.URL, token: expired("ghu-1", "ghr-1")}
+	conn := newGitHubConn(t, gh, store)
+	bearer, ok := conn.Bearer(t.Context())
+	require.True(t, ok)
+	gh.gate, gh.entered = make(chan struct{}), make(chan struct{})
+
+	done := make(chan error, 1)
+	go func() { _, err := bearer(); done <- err }()
+	<-gh.entered
+
+	q := ghBegin(t, conn, gh)
+	_, err := conn.Finish(t.Context(), q.Get("state"), "good-code")
+	require.NoError(t, err)
+	gh.mu.Lock()
+	gh.valid = "someone-else"
+	gh.mu.Unlock()
+	close(gh.gate)
+
+	require.Error(t, <-done)
+	assert.False(t, store.needsSignIn())
+}
+
+// A 401 invalid_client is the dashboard's own client secret being wrong, which
+// a new sign-in by the owner can't fix by itself the way a dead link is fixed.
+func TestForgejo_Bearer_AWrongClientSecretDoesNotMarkTheLink(t *testing.T) {
+	t.Parallel()
+
+	forge := newFakeForgejo(t)
+	forge.invalidClient = true
+	store := staleForgejoLink(t, forge)
+	bearer, ok := newForgejoConn(t, store).Bearer(t.Context(), forge.server.URL)
+	require.True(t, ok)
+
+	_, err := bearer()
+
+	require.Error(t, err)
+	assert.False(t, store.needsSignIn())
+}

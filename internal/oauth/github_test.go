@@ -261,7 +261,12 @@ func (f *fakeGitHub) token(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if form.Get("refresh_token") != f.valid {
-			deny()
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"error":             "bad_refresh_token",
+				"error_description": "denied: " + form.Get("refresh_token") + " " + form.Get("client_secret"),
+			})
 
 			return
 		}

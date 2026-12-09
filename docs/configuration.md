@@ -220,7 +220,8 @@ a refresh but before the new pair is saved, the old refresh token no longer
 works and the link is lost. Sign in again. The dashboard notices when the
 instance refuses a refresh token and reports it as `forgejoOAuthNeedsSignIn`
 (see [Accounts](accounts.md)); a refresh that fails because the instance is
-down or busy doesn't count.
+down or busy doesn't count, and neither does a refusal of the dashboard's own
+client id or secret (`invalid_client`), which signing in again doesn't fix.
 
 **Signing in again** replaces the link without disconnecting first: start the
 same flow while an account is linked. The old link stays saved until the new
@@ -274,7 +275,8 @@ GitHub voids the old refresh token each time it issues a new pair. If the
 process stops after a refresh but before the new pair is saved, the link is
 lost. When GitHub refuses a refresh token the dashboard reports
 `githubOAuthNeedsSignIn`; a refresh that fails because GitHub is down or busy
-doesn't count. Sign in again: starting the flow while an account is linked
+doesn't count, and neither does a refusal of the App's own client id or secret
+(`invalid_client`). Sign in again: starting the flow while an account is linked
 replaces the link, with no disconnect first, and the old one stays saved until
 the new one is. [Disconnecting](accounts.md#disconnecting) removes everything
 saved for GitHub, the saved token and installations included.
