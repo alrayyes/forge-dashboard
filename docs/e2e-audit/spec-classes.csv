@@ -38,7 +38,6 @@ branch-pill-dialog-agree.spec.ts,3.062,4,2,A,,1.5
 branch-pipeline-panel-live.spec.ts,10.027,13,7,A,,4.6
 branch-rerun-checks.spec.ts,10.834,23,9,C,,6.6
 branches-load-failure.spec.ts,3.089,3,1,C,,2.1
-branches-skeleton-contrast.spec.ts,3.139,1,1,A,,0.0
 bulk-actions-header.spec.ts,23.645,9,9,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
 cancel-run.spec.ts,26.117,22,7,C,web/src/lib/cancel-run.test.ts,17.8
 cancelled-only-row.spec.ts,7.235,5,1,C,,5.8
