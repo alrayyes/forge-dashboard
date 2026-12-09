@@ -1,5 +1,13 @@
 # Changelog
 
+## [15.15.1](https://github.com/alrayyes/forge-dashboard/compare/v15.15.0...v15.15.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **dashboard:** mark every merge path in the in-flight guard ([#6578](https://github.com/alrayyes/forge-dashboard/issues/6578)) ([f570de9](https://github.com/alrayyes/forge-dashboard/commit/f570de9efaeadf9d65a9e330c5c7fb2932b3f9fb))
+* **merge:** guard every merge path with one in-flight marker ([f570de9](https://github.com/alrayyes/forge-dashboard/commit/f570de9efaeadf9d65a9e330c5c7fb2932b3f9fb)), closes [#6575](https://github.com/alrayyes/forge-dashboard/issues/6575)
+
 ## [15.15.0](https://github.com/alrayyes/forge-dashboard/compare/v15.14.2...v15.15.0) (2026-12-09)
 
 
