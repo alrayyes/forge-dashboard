@@ -228,7 +228,6 @@ const singleUserSpecs = [
   '**/awaiting-approval.spec.ts',
   '**/bot-rebase-pickup.spec.ts',
   '**/bots-page.spec.ts',
-  '**/branches-skeleton-contrast.spec.ts',
   '**/filter-control-border.spec.ts',
   '**/settings-control-border.spec.ts',
   '**/timezone-select-phone.spec.ts',

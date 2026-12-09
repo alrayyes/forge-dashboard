@@ -60,7 +60,7 @@ spec's file name and it appears in the `lower` column.
 
 | Class                           | Specs | Summed duration |
 | ------------------------------- | ----- | --------------- |
-| A browser-only                  | 202   | 2,245 s         |
+| A browser-only                  | 202   | 2,242 s         |
 | B Go covers the logic           | 3     | 21 s            |
 | C needs a lib or component test | 165   | 1,793 s         |
 | D fully covered below           | 0     | 0 s             |
@@ -621,6 +621,22 @@ One ticket per group, each doing moves with its own mutation proof:
   detail), the footer Close and axe on the list and the detail. The spec's
   4.19 s CI figure is gone from `tests/e2e-durations.json`. The rule was proven
   red by pushing the X down 80 pixels: all eight tests failed.
+
+- The twenty-fourth move, from `branches-skeleton-contrast`: `ListSkeleton`
+  already had stories, so no component changed.
+  `web/src/lib/ListSkeleton.component.ts` draws it in the app's `board` and
+  `list-region` under the app's styles and holds what the spec read: every
+  colour a bar takes across the shimmer clears 1.03:1 against the board in both
+  themes, and so does the plain fill, plus an axe run in each theme. Every list
+  page draws this one component in the same region, so the spec's second step,
+  comparing the Branches page with the list pages, has nothing left to compare.
+  The run cannot emulate reduced motion, so the plain-fill case sets the fill
+  the reduced-motion rule leaves by hand: it guards the token, not that rule.
+  The spec took about 3.1 s over three runs; the component file takes under
+  1 s. `tests/e2e-durations.json` lost the entry. Each rule was proven red by
+  breaking the style sheet: shimmer stops set to the board's colour (both
+  themes) and the light `--neutral-bg` set to white (shimmer and plain fill).
+  The axe run did not turn red under either, since the bars are `aria-hidden`.
 
 ## Mocks match the spec
 

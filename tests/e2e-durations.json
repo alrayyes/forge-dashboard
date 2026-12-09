@@ -37,7 +37,6 @@
   "branch-pipeline-panel-live.spec.ts": 10.027,
   "branch-rerun-checks.spec.ts": 10.834,
   "branches-load-failure.spec.ts": 3.089,
-  "branches-skeleton-contrast.spec.ts": 3.139,
   "bulk-actions-header.spec.ts": 23.645,
   "cancel-run.spec.ts": 26.117,
   "cancelled-only-row.spec.ts": 7.235,
