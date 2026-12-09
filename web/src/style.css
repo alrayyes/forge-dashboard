@@ -2192,7 +2192,8 @@ select.col-filter {
      card in both themes; the status word carries the meaning, not the dot. */
   background: var(--warning);
 }
-.live-updated {
+.live-updated,
+.live-kept {
   color: var(--ink-3);
 }
 .live-control button {
@@ -5148,7 +5149,7 @@ button.pipeline-check-link:disabled {
   }
 }
 
-/* Copy error details (#1323): the button beside a failure, and the box the
+/* Copy error (#1323): the button beside a failure, and the box the
    details land in when the clipboard can't be written. */
 .row-feedback-copy {
   flex: none;

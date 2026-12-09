@@ -44,8 +44,11 @@ func handleForgejoWebhook(appCtx context.Context, store *settings.Store, service
 type deliveryReader func(h http.Header, body []byte) dashboard.Delivery
 
 // recordDelivery notes a verified delivery with the dashboard. A check delivery
-// that names its commit marks the commit too.
+// that names its commit marks the commit too, and so does a workflow run's.
 func recordDelivery(service *dashboard.Service, forge dashboard.Forge, d dashboard.Delivery) {
+	if d.RunCommit != "" {
+		service.RecordCommitDelivery(forge, d.FullName, d.RunCommit)
+	}
 	if d.CheckCommit != "" {
 		service.RecordCheckDelivery(forge, d.FullName, d.CheckCommit)
 
@@ -221,10 +224,16 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 	}
 	if d.FullName != "" {
 		recordDelivery(service, forge, d)
+		if d.Unknown != nil {
+			// An event nothing declares may have changed any pull request or
+			// issue of the repository, so no kept read of one is current.
+			service.RecordDetailsDoubt(forge, d.FullName)
+		}
 	}
 	settleFromDelivery(service, d)
 	service.RecordCheckFacts(d.CheckFacts)
 	service.RecordRunStart(d.RunStart)
+	service.RecordRun(d.Run)
 	w.WriteHeader(http.StatusNoContent)
 	if change := d.Change; change != nil {
 		// A relisting's facts go on record before the read that answers them.

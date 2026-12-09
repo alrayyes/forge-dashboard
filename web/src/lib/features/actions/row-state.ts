@@ -1,4 +1,5 @@
 import type { ActionCode } from '#lib/action-error.js';
+import { appVersion } from '#lib/app-version.js';
 import { forgeHoldsArmed as forgeHolds } from '#lib/auto-merge-adapter.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type {
@@ -11,6 +12,7 @@ import type { ActionRef, BotRequest } from '#lib/feedback.js';
 import { scheduledOnCopy } from '#lib/forge-copy.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { rowClaim } from '#lib/row-claim.js';
+import { rowStateBlock } from '#lib/row-state-block.js';
 
 export function actionRef(item: PullRequestItem): ActionRef {
   return { key: prKey(item), repo: item.repo, number: item.number };
@@ -30,6 +32,7 @@ export function detailsContext(
     forge: item.forge,
     repo: item.repo,
     number: item.number,
+    state: rowStateBlock(item, appVersion()),
   };
 }
 
@@ -57,11 +60,20 @@ export function readOnlyBecauseRateLimited(reason: LockInfo | null): boolean {
   return !rowClaim({ kind: 'action', lock: reason }).actionsOpen;
 }
 
+// The server refuses an auto-merge change with 409 not_mergeable while a
+// merge of the same pull request is under way. That ends by itself, and its
+// own line says to try again, so the switch stays usable instead of locking
+// until the next snapshot (#6574).
+export const AUTO_MERGE_BUSY: ReadonlySet<ActionCode> = new Set([
+  'not_mergeable',
+]);
+
 // A refusal that passes by itself: GitHub rejects arming auto-merge
 // while a non-required check is still running (#621), and the point of
 // arming ahead of CI is to try again once it settles.
 export const AUTO_MERGE_RETRYABLE: ReadonlySet<ActionCode> = new Set([
   'checks_pending',
+  ...AUTO_MERGE_BUSY,
 ]);
 
 export type ConfirmKind = 'merge' | 'close' | 'recreate';

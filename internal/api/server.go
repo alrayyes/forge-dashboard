@@ -103,6 +103,11 @@ type Deps struct {
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
+	// MergesInFlight tracks the merges under way, so auto-merge changes for the
+	// same pull request are refused meanwhile. A click, the background
+	// auto-merge pass and a merge-stack job all mark it, because the composition
+	// root hands the same one to the Service. NewMux makes one when it is nil.
+	MergesInFlight *dashboard.MergesInFlight
 
 	// Database and Dashboard back GET /readyz. Either may be nil, in which
 	// case that check is skipped.
@@ -313,6 +318,9 @@ func NewMux(deps Deps) http.Handler {
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
 	deps.installationsPending = &atomic.Bool{}
+	if deps.MergesInFlight == nil {
+		deps.MergesInFlight = &dashboard.MergesInFlight{}
+	}
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.appNames = newAppNames(deps.ManifestNow)
 	deps.appPermissionOutage = newPermissionOutage(deps.ManifestNow)
@@ -411,6 +419,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/merge-stack-jobs", auth.RequireAuth(deps.AuthStore)(handleMergeStackJobsCreate(deps)))
 	mux.Handle("GET /api/v1/merge-stack-jobs/{id}", auth.RequireAuth(deps.AuthStore)(handleMergeStackJobsGet(deps)))
 	mux.Handle("GET /api/v1/pull-requests/rerunnable", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestRerunnable(deps))))
+	mux.Handle("GET /api/v1/pull-requests/checks", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestChecks(deps))))
 	mux.Handle("GET /api/v1/pull-requests/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestDetails(deps))))
 	mux.Handle("GET /api/v1/releases/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleReleaseDetails(deps))))
 	mux.Handle("POST /api/v1/issues/close", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueClose(deps))))

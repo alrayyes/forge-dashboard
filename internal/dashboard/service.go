@@ -31,6 +31,8 @@ type Service struct {
 	autoMergeStore AutoMergeStore
 	// mergeStackStore is nil until SetMergeStackJobStore is called.
 	mergeStackStore MergeStackJobStore
+	// merges is nil until SetMergesInFlight is called.
+	merges *MergesInFlight
 	// queuedActionStore is nil until SetQueuedActionStore is called.
 	queuedActionStore QueuedActionStore
 	// webhookCreds is nil until SetWebhookUpgrade is called.
@@ -201,6 +203,16 @@ func (s *Service) SetMergeStackJobStore(store MergeStackJobStore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mergeStackStore = store
+}
+
+// SetMergesInFlight makes the background merges of every Aggregator this
+// Service builds from here on mark the pull request in m. Hand the same one to
+// the API, which refuses auto-merge changes while a merge is marked. Call once,
+// before the first Ensure.
+func (s *Service) SetMergesInFlight(m *MergesInFlight) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.merges = m
 }
 
 // MergeStacksChanged delegates to the Aggregator, see
@@ -389,6 +401,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.hidden != nil {
 		opts = append(opts, WithHiddenPullRequests(s.hidden))
 	}
+	opts = append(opts, WithMergesInFlight(s.merges))
 	agg := NewAggregator(sources, opts...)
 	if s.autoUpdateBranchLister != nil {
 		agg.EnableAutoUpdateBranch(scopeAutoUpdateBranch(s.autoUpdateBranchLister, sources))
@@ -795,6 +808,37 @@ func (s *Service) RecordRunStart(start *RunStart) {
 	}
 }
 
+// RecordRun delegates to the Aggregator — see Aggregator.RecordRun. A no-op if
+// none is running or the delivery named no run.
+func (s *Service) RecordRun(run *RunFact) {
+	if run == nil {
+		return
+	}
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordRun(*run)
+	}
+}
+
+// Runs delegates to the Aggregator — see Aggregator.Runs. Nil if none is
+// running.
+func (s *Service) Runs(forge Forge, repo, commit string) []RunFact {
+	if agg := s.aggregator(); agg != nil {
+		return agg.Runs(forge, repo, commit)
+	}
+
+	return nil
+}
+
+// RunsKnownComplete delegates to the Aggregator — see
+// Aggregator.RunsKnownComplete. False if none is running.
+func (s *Service) RunsKnownComplete(forge Forge, repo, commit string) bool {
+	if agg := s.aggregator(); agg != nil {
+		return agg.RunsKnownComplete(forge, repo, commit)
+	}
+
+	return false
+}
+
 // CheckFacts delegates to the Aggregator — see Aggregator.CheckFacts. Nil if
 // none is running.
 func (s *Service) CheckFacts() []CheckFact {
@@ -891,4 +935,56 @@ func (s *Service) Reset() {
 	s.bootStarted = false
 	s.lastForced = time.Time{}
 	s.facts = newComparisonLog(s.now(), s.facts.store)
+}
+
+// KeepChecks delegates to the Aggregator — see Aggregator.KeepChecks. A no-op if
+// none is running.
+func (s *Service) KeepChecks(forge Forge, repo string, number int, basis CheckBasis, checks []Check, began time.Time) {
+	if agg := s.aggregator(); agg != nil {
+		agg.KeepChecks(forge, repo, number, basis, checks, began)
+	}
+}
+
+// KeptChecks delegates to the Aggregator — see Aggregator.KeptChecks. A miss if
+// none is running.
+func (s *Service) KeptChecks(forge Forge, repo string, number int, basis CheckBasis) (KeptChecks, bool) {
+	if agg := s.aggregator(); agg != nil {
+		return agg.KeptChecks(forge, repo, number, basis)
+	}
+
+	return KeptChecks{}, false
+}
+
+// KeepDetails delegates to the Aggregator, see Aggregator.KeepDetails. A no-op
+// if none is running.
+func (s *Service) KeepDetails(forge Forge, repo string, number int, began, readAt time.Time) {
+	if agg := s.aggregator(); agg != nil {
+		agg.KeepDetails(forge, repo, number, began, readAt)
+	}
+}
+
+// DetailsCurrent delegates to the Aggregator, see Aggregator.DetailsCurrent.
+// False if none is running.
+func (s *Service) DetailsCurrent(forge Forge, repo string, number int, readAt time.Time) bool {
+	if agg := s.aggregator(); agg != nil {
+		return agg.DetailsCurrent(forge, repo, number, readAt)
+	}
+
+	return false
+}
+
+// RecordDetailsDoubt delegates to the Aggregator, see
+// Aggregator.RecordDetailsDoubt. A no-op if none is running.
+func (s *Service) RecordDetailsDoubt(forge Forge, repo string) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordDetailsDoubt(forge, repo)
+	}
+}
+
+// RecordCommitDelivery delegates to the Aggregator — see
+// Aggregator.RecordCommitDelivery. A no-op if none is running.
+func (s *Service) RecordCommitDelivery(forge Forge, repo, sha string) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordCommitDelivery(forge, repo, sha)
+	}
 }

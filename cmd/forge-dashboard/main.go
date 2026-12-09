@@ -402,6 +402,9 @@ func run() error {
 
 	service := newService(settingsStore, refreshInterval, ciPollInterval)
 	service.SetWebhookMinInterval(webhookMinInterval)
+	// One marker for the API and the background merges, so they see each other.
+	merges := &dashboard.MergesInFlight{}
+	service.SetMergesInFlight(merges)
 	defer service.Stop()
 
 	// One writer for every request-log row (#902). On the way out it flushes
@@ -425,6 +428,7 @@ func run() error {
 		TrustedProxies: trustedProxies,
 		SettingsStore:  settingsStore,
 		Service:        service,
+		MergesInFlight: merges,
 		Database:       schemaPinger{db: db},
 		Dashboard:      service,
 		APIStats:       apistats.New(),

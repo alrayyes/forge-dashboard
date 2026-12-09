@@ -136,14 +136,14 @@
   import { parsePick, toggleLabel } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
-  import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
+  import { pageDescription } from "#lib/forge-copy.js";
   import {
     armedToggleTitle,
     holdIfMerging,
     ifMerging,
-    forgeHoldsArmed as forgeHolds,
   } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
+  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
 
   import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
@@ -302,19 +302,12 @@
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import {
-    autoMergeChip,
-    reviewDecisionOf,
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
-    armedChipOnRow,
     armedDetails,
     armedRowChip,
-    mergeWaitOnRow,
-    type Chip,
     joinNames,
-    buildWaitChip,
-    queuedChip,
     requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
@@ -351,6 +344,7 @@
     rerunBlockedLock,
     forgeLockReason,
     isReadRow,
+    restBudgetOf,
     spentLimit,
   } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
@@ -360,11 +354,7 @@
   import { isQuietRestart, quietRestart } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
-  import {
-    formatClock,
-    formatTime,
-    onTimezoneChange,
-  } from "#lib/time.svelte.js";
+  import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
@@ -373,7 +363,6 @@
   import {
     type QueuedActionItem,
     type PullRequestItem,
-    type ServerAutoMerged,
     type ServerBotRequest,
     type IssueItem,
     type IssueDialogItem,
@@ -389,7 +378,7 @@
     sameAddress,
     DIALOG_ID_SCOPE,
   } from "#lib/data/pull-key.js";
-  import { lookUpPullRequest, autoMergeOf } from "#lib/data/pull-lookup.js";
+  import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
   import {
     drawNow,
     el,
@@ -403,23 +392,27 @@
   import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
     createConfirmStep,
+    createRowQueuedChip,
+    createRowWaitChips,
     createAutoMergeChoice,
+    createAutoMergeRequests,
+    createAutoMergeCells,
+    createQueueOffers,
+    createRerunCells,
     createActionFeedback,
     createAutoUpdate,
-    postPullAction,
+    createAutoMergedAnnouncer,
+    queuedCancels,
     actionRef,
     detailsContext,
     lockOf,
     retryFor,
     readOnlyBecauseRateLimited,
-    AUTO_MERGE_RETRYABLE,
     type ConfirmKind,
     botLineInfo,
     queuedBotLabel,
     type SyncedRequest,
     botRequestOf,
-    AUTO_MERGED_SEEN_KEY,
-    cancelAutoMergeLabel,
     retryRefresh,
     waiting,
   } from "#lib/features/actions/index.js";
@@ -884,14 +877,14 @@
       return showsBehindPill({
         outOfDate: !!item.outOfDate,
         onRow,
-        conflictShown: conflictShown(item),
+        conflictShown: item.mergeStatus === "conflicting",
         settled: isSettled(item),
         // Listed isn't drawn: not on a spent rate limit.
         rowDrawsUpdateBranch:
           liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
         botRow: item.kind === "dependency",
         rebaseRequested: fixRequested(item),
-        queued: !!item.queued,
+        queued: !!queuedCancel.live(item.queued),
         blockSaysBehind:
           item.status?.code === "behind" && statusShown(item, onRow) !== null,
       })
@@ -1038,51 +1031,16 @@
       return `${idScope}wait-chip-tip-${domSafeId(prKey(pr))}`;
     }
 
-    // What an armed auto-merge has to say, in full. null when there is
-    // nothing to say.
-    function armedChipOf(pr: PullRequestItem): Chip | null {
-      if (!pr.autoMerge) return null;
-      // A wait on CI the pill has already seen finish is a short refresh, and
-      // the words say so (#4663).
-      const stale =
-        pr.autoMerge.state === "waiting" && autoMergeCiWaitIsStale(pr);
-      return stale
-        ? mergeWaitChip("refresh", true, true, pr.pendingChecks)
-        : autoMergeChip({
-            state: pr.autoMerge.state,
-            code: pr.autoMerge.code,
-            message: pr.autoMerge.message,
-            draft: pr.draft,
-            forge: pr.forge,
-            heldBy: pr.autoMergeHeldBy,
-            manager: pr.autoMergeManager,
-            holds: {
-              review: reviewDecisionOf(pr.review?.decision),
-              pendingChecks: pr.pendingChecks,
-            },
-          });
-    }
-
-    // The chip for an armed auto-merge: one short word, so the pills beside it
-    // never shrink; the details dialog has the rest. The button that turns it
-    // off is not in it (#4971). null when there is nothing to say, and for a
-    // plain wait, which the pressed toggle says (#5886).
-    function autoMergeWaitChip(pr: PullRequestItem): HTMLElement | null {
-      const chip = armedChipOf(pr);
-      if (!pr.autoMerge || !chip) return null;
-      const blockedReason = stoppedBlockedReason(pr);
-      if (blockedReason && chip.state === "stopped")
-        chip.detail = blockedReason;
-      // The pressed toggle says it, and its tooltip carries the words (#5886).
-      // A row with no toggle to say it keeps the chip.
-      if (!isSettled(pr) && cancelOpen(pr) && !armedChipOnRow(chip))
-        return null;
-      return buildWaitChip(armedRowChip(chip), {
-        source: "auto-merge",
-        subject: `${pr.repo}#${pr.number}`,
-        tipId: waitChipTipId(pr),
-      });
-    }
+    const rowWaitChips = createRowWaitChips({
+      autoMergeCiWaitIsStale,
+      stoppedBlockedReason,
+      isSettled,
+      cancelOpen: (pr) => cancelOpen(pr),
+      tipId: waitChipTipId,
+      rowWaitOf,
+      enableOffered: (pr) => rowEnableOffer(pr) !== null,
+    });
+    const { armedChipOf, autoMergeWaitChip, unarmedWaitChip } = rowWaitChips;
 
     // The armed state's whole wording, in the details dialog (#4971). The Merge
     // block's reason is left out when the status under it already says it.
@@ -1126,26 +1084,6 @@
         return null;
       if (ciWaitIsStale(pr)) return "refresh";
       return mergeWaitOf(pr);
-    }
-
-    function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
-      const wait = rowWaitOf(pr);
-      // The CI pill says a wait on CI, so it has no chip (#5886).
-      if (!wait || !mergeWaitOnRow(wait)) return null;
-      // The tooltip only names Enable auto-merge where the row draws it.
-      return buildWaitChip(
-        mergeWaitChip(
-          wait,
-          false,
-          rowEnableOffer(pr) !== null,
-          pr.pendingChecks,
-        ),
-        {
-          source: "auto-merge",
-          subject: `${pr.repo}#${pr.number}`,
-          tipId: waitChipTipId(pr),
-        },
-      );
     }
 
     // ---- stacked pull requests (#861) ----
@@ -1283,21 +1221,16 @@
       return dashboard.pulls.find((p) => prKey(p) === key);
     }
 
-    // A rerun the forge accepted is held until CI moves on (the pull request
-    // stops reading failed or changes) or the hold runs out. The row, the
-    // details dialog and the pipeline panel all read this one answer (#1941).
-    // A pure read: evictRerunState does the deleting.
-    function rerunQueued(item: PullRequestItem): boolean {
-      const state = rerunState[prKey(item)];
-      if (state?.phase !== "queued") return false;
-      const live = livePullRequest(item);
-      return (
-        live !== undefined &&
-        live.ci === "failure" &&
-        live.updatedAt === state.updatedAt &&
-        Date.now() - state.queuedAt <= RERUN_HOLD_MS
-      );
-    }
+    const { queued: rerunQueued, cell: rerunChecksActionCell } =
+      createRerunCells({
+        state: rerunState,
+        holdMs: RERUN_HOLD_MS,
+        live: (item) => livePullRequest(item),
+        proactiveLock: (item) => proactiveActionLockReason(item),
+        blockedLock: (item) => rerunBlockedLock(item),
+        lockedButton: (label, lock) => lockedActionButton(label, lock),
+        send: (item, fromRow) => void sendRerun(item, fromRow),
+      });
 
     // Forgets rerun state for pull requests no longer listed, and holds that
     // have been released. Run on each snapshot.
@@ -1356,47 +1289,11 @@
           rerunState[key] = {
             phase: "failed",
             message: err.message,
-            details: failureDetails(err, {
-              action: "rerun-checks",
-              forge: item.forge,
-              repo: item.repo,
-              number: item.number,
-            }),
+            details: failureDetails(err, detailsContext(item, "rerun-checks")),
           };
           return err.message;
         })
         .finally(redraw);
-    }
-
-    // Offered where the server lists rerun_checks and something failed.
-    function rerunChecksActionCell(item: PullRequestItem): HTMLElement | null {
-      if (!findAction(item, "rerun_checks") || item.ci !== "failure")
-        return null;
-      const proactiveReason = proactiveActionLockReason(item);
-      if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-      if (proactiveReason)
-        return lockedActionButton("Rerun failed checks", proactiveReason);
-      // A Forgejo with no rerun route: no click, only the reason.
-      const noRoute = rerunBlockedLock(item);
-      if (noRoute) return lockedActionButton("Rerun failed checks", noRoute);
-      const phase = rerunQueued(item)
-        ? "queued"
-        : rerunState[prKey(item)]?.phase;
-      const button = buttonEl(
-        "row-action",
-        phase === "requesting"
-          ? "Queuing the rerun…"
-          : phase === "queued"
-            ? "Rerun queued"
-            : "Rerun failed checks",
-      );
-      button.type = "button";
-      markPending(button, phase === "requesting" || phase === "queued");
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        void sendRerun(item, true);
-      });
-      return button;
     }
 
     // A failure the feedback store doesn't hold (a rerun, a Hide), in the
@@ -1485,13 +1382,10 @@
       if (queueCell) extras.push(queueCell);
       // An armed row's chip holds no Cancel for a queued action (#4971), so
       // the footer does.
-      if (item.queued && findAction(item, "cancel_auto_merge"))
+      const q = queuedCancel.live(item.queued);
+      if (q && findAction(item, "cancel_auto_merge"))
         extras.push(
-          queuedCancelButton(
-            item,
-            item.queued,
-            `Cancel queued ${QUEUE_VERBS[item.queued.action]}`,
-          ),
+          queuedCancelButton(item, q, `Cancel queued ${QUEUE_VERBS[q.action]}`),
         );
       extras.push(...hideActionCells(item));
       const close = closeActionCell(item);
@@ -2531,7 +2425,8 @@
       // person asked for and can undo.
       // A stopped auto-merge yields to it: its sentence stays as the text
       // line (#4601), so the Cancel is never hidden behind the stopped chip.
-      const stoppedYields = pr.autoMerge?.state === "stopped" && !!pr.queued;
+      const stoppedYields =
+        pr.autoMerge?.state === "stopped" && !!queuedCancel.live(pr.queued);
       const armedWait = stoppedYields ? null : autoMergeWaitChip(pr);
       const heldWait = stoppedYields
         ? queuedWaitChip(pr)
@@ -3340,7 +3235,7 @@
       // (#5088). From 761px that line is only drawn beside a queued action
       // (#4601); otherwise the chip is one word, so the block says it (#4971).
       const saidByStopped = stoppedBlockedReason(item) !== null;
-      if (saidByStopped && item.queued) return null;
+      if (saidByStopped && queuedCancel.live(item.queued)) return null;
       // Merge's slot says it in one line (#4528).
       if (
         (status.code === "checks_pending" ||
@@ -3643,120 +3538,22 @@
     // framing that it's left for a follow-up rather than folded in here.
     const autoMergeState: Record<string, ActionState> = {};
 
-    // No confirm step — arming auto-merge doesn't merge anything by
-    // itself, the same reasoning doUpdateBranch's own comment gives.
-    function doEnableAutoMerge(
-      item: PullRequestItem,
-      button?: HTMLButtonElement,
-    ) {
-      const key = prKey(item);
-      autoMergeState[key] = { phase: "enabling" };
-      // The row's own button says it itself, as a component.
-      if (button) {
-        markPending(button, true);
-        button.textContent = "Enabling…";
-      }
-      const fkey = `auto-merge:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Enable auto-merge",
-        // No wait kind: the row's switch says it is pending, not a chip (#6508).
-        phase: "working",
-        inline: "Enabling auto-merge…",
-        message: "Enabling auto-merge…",
-        announce: "Enabling auto-merge…",
-        retry: () => doEnableAutoMerge(item, buttonEl("row-action")),
-      });
-      // The switch draws busy with its knob at the target.
-      if (!button) keepFocusAcross(renderPRBoard);
+    const cancelAutoMergeState: Record<string, ActionState> = {};
 
-      postPullAction("/api/v1/pull-requests/auto-merge", item)
-        .then((answer) => {
-          delete autoMergeState[key];
-          feedback.update(fkey, {
-            phase: "done",
-            message: "Auto-merge enabled.",
-            toast: true,
-            announce: "Auto-merge enabled.",
-          });
-          // The server updated the row and published it before it answered,
-          // so the answer draws the new state once and nothing is re-read
-          // (#6464). A later snapshot is believed, or held over by the choice.
-          autoMergeChoice.accept(item, true, answer);
-        })
-        .catch(async (err: ActionRequestError) => {
-          // No status: the request may have run. A fresh snapshot showing
-          // auto-merge on for this pull request means it did. One armed
-          // elsewhere a moment earlier reads the same; the end state is
-          // what was asked for, so that is fine.
-          if (err.status === undefined) {
-            const outcome = await readAmbiguousOutcome(
-              refreshSnapshot,
-              (data) => autoMergeOf(data, key) === true,
-            );
-            if (outcome.ran && outcome.data) {
-              delete autoMergeState[key];
-              feedback.update(fkey, {
-                phase: "done",
-                message: "Auto-merge enabled.",
-                toast: true,
-                announce: "Auto-merge enabled.",
-              });
-              applySnapshot(outcome.data, true);
-              return;
-            }
-          }
-          renderActionRefusal(
-            item,
-            err,
-            fkey,
-            "enable auto-merge",
-            (next) => {
-              autoMergeState[key] = next;
-            },
-            { retryable: AUTO_MERGE_RETRYABLE, budget: "graphql" },
-          );
-        });
-    }
-
-    // GitHub only; already-enabled (autoMergePill already shows it) and a
-    // genuine conflict both hide the action rather than lock it — unlike
-    // Merge's own mergeStatus gate, "blocked" (most often pending or
-    // not-yet-required checks) stays available here, since arming
-    // auto-merge ahead of CI finishing is the entire point of the
-    // feature, not a state to wait out first. item.empty is excluded the
-    // same way mergeActionCell excludes it: nothing to merge, so nothing
-    // to arm either.
-    function autoMergeActionCell(item: PullRequestItem): HTMLElement | null {
-      if (!findAction(item, "auto_merge")) return null;
-
-      const key = prKey(item);
-      const entry = autoMergeState[key] || { phase: "idle" };
-
-      if (entry.phase === "locked")
-        return lockedActionButton("Enable auto-merge", lockOf(entry));
-
-      if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item, "graphql");
-        if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return lockedActionButton("Enable auto-merge", proactiveReason);
-      }
-
-      const enabling = entry.phase === "enabling";
-      const button = buttonEl(
-        "row-action",
-        enabling ? "Enabling…" : "Enable auto-merge",
-      );
-      button.type = "button";
-      markPending(button, enabling);
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doEnableAutoMerge(item, button);
-      });
-      return button;
-    }
+    // Enable and Cancel auto-merge as requests, in features/actions.
+    const autoMergeRequests = createAutoMergeRequests({
+      enabling: autoMergeState,
+      cancelling: cancelAutoMergeState,
+      feedback,
+      accept: (item, on, answer) => autoMergeChoice.accept(item, on, answer),
+      refusal: renderActionRefusal,
+      redraw: () => keepFocusAcross(renderPRBoard),
+      refreshSnapshot,
+      applySnapshot,
+      keepCancelFocus,
+    });
+    const doEnableAutoMerge = autoMergeRequests.enable;
+    const doCancelAutoMerge = autoMergeRequests.cancel;
 
     // The row's auto-merge switch while it is off. It draws a live button
     // only: a locked one keeps its reason in the dialog's footer.
@@ -3776,107 +3573,20 @@
     }
 
     // ---- cancel an armed auto-merge ----
-    // On Forgejo the intent is stored here, so cancelling sends nothing to the
-    // forge; on GitHub the server turns off GitHub's own auto-merge. Either
-    // way there is nothing to confirm: arming it again is one click.
-    const cancelAutoMergeState: Record<string, ActionState> = {};
-
-    function doCancelAutoMerge(item: PullRequestItem) {
-      const key = prKey(item);
-      const onForge = forgeHolds(item);
-      const held = scheduledOnCopy(item.forge);
-      const cancelled = onForge ? held.cancelled : "Auto-merge cancelled.";
-      const cancelling = onForge ? held.cancelling : "Cancelling auto-merge…";
-      cancelAutoMergeState[key] = { phase: "requesting" };
-      const fkey = `cancel-auto-merge:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Cancel auto-merge",
-        phase: "working",
-        inline: cancelling,
-        message: cancelling,
-        announce: cancelling,
-        retry: () => doCancelAutoMerge(item),
-      });
-      // After feedback.start, which redraws the row itself: the redraw that
-      // keeps the pressed button focused has to be the last one (#3279).
-      keepFocusAcross(renderPRBoard);
-
-      postPullAction("/api/v1/pull-requests/auto-merge/cancel", item)
-        .then((answer) => {
-          delete cancelAutoMergeState[key];
-          feedback.update(fkey, {
-            phase: "done",
-            message: cancelled,
-            toast: true,
-            announce: cancelled,
-          });
-          autoMergeChoice.accept(item, false, answer);
-        })
-        .catch(async (err: ActionRequestError) => {
-          // No status: the cancel may have run. A fresh snapshot showing
-          // this pull request without auto-merge on means it did.
-          if (err.status === undefined) {
-            const outcome = await readAmbiguousOutcome(
-              refreshSnapshot,
-              // null is the forge not saying, which proves nothing.
-              (data) => autoMergeOf(data, key) === false,
-            );
-            if (outcome.ran && outcome.data) {
-              delete cancelAutoMergeState[key];
-              feedback.update(fkey, {
-                phase: "done",
-                message: cancelled,
-                toast: true,
-                announce: cancelled,
-              });
-              applySnapshot(outcome.data, true);
-              return;
-            }
-          }
-          keepCancelFocus(key, () =>
-            renderActionRefusal(
-              item,
-              err,
-              fkey,
-              "cancel auto-merge",
-              (next) => {
-                cancelAutoMergeState[key] = next;
-              },
-              { budget: "graphql" },
-            ),
-          );
-        });
-    }
-
     const cancelOpen = (item: PullRequestItem) =>
       !!findAction(item, "cancel_auto_merge") &&
       !readOnlyBecauseRateLimited(proactiveActionLockReason(item, "graphql"));
 
-    function cancelAutoMergeCell(item: PullRequestItem): HTMLElement | null {
-      if (!cancelOpen(item)) return null;
-
-      const requesting =
-        cancelAutoMergeState[prKey(item)]?.phase === "requesting";
-      // One word for it everywhere: Cancel auto-merge (#4663).
-      const button = buttonEl(
-        "row-action",
-        requesting ? "Cancelling…" : "Cancel auto-merge",
-      );
-      button.setAttribute("aria-label", cancelAutoMergeLabel(item, requesting));
-      if (forgeHolds(item))
-        button.title = scheduledOnCopy(item.forge).cancelTitle;
-      button.type = "button";
-      markPending(button, requesting);
-      // The slot is how a redraw finds the relabelled button (#3279).
-      button.dataset.focusSlot = "cancel-auto-merge";
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        doCancelAutoMerge(item);
+    const { enableCell: autoMergeActionCell, cancelCell: cancelAutoMergeCell } =
+      createAutoMergeCells({
+        enabling: autoMergeState,
+        cancelling: cancelAutoMergeState,
+        proactiveLock: (item) => proactiveActionLockReason(item, "graphql"),
+        lockedButton: (label, lock) => lockedActionButton(label, lock),
+        cancelOpen: (item) => cancelOpen(item),
+        enable: (item, button) => doEnableAutoMerge(item, button),
+        cancel: (item) => doCancelAutoMerge(item),
       });
-      return button;
-    }
 
     // The row's auto-merge switch while it is on (#4971). `words` is the wait
     // of a row with no chip. While the cancel runs it is busy, not replaced.
@@ -5113,9 +4823,7 @@
       return undefined;
     }
 
-    // ---- the header's bulk actions ----
-    // Each row they ask for goes through its own action, so a failure shows
-    // on its row with that row's retry.
+    // ---- the header's bulk actions: each row goes through its own action ----
     const bulkActions = createBulkActions<PullRequestItem>({
       buttons: () => bulkButtons,
       dialogs: () => bulkDialogs,
@@ -5126,6 +4834,9 @@
       quietly: (send) => feedback.quietly(send),
       focusElsewhere: () => focusFilterBar(),
       redraw: () => keepFocusAcross(renderPRBoard),
+      budget: (forge) => restBudgetOf(dashboard.forges, forge),
+      queue: (item, action) =>
+        queueOffer(item) ? queueForReset(item, action) : Promise.resolve(false),
       rebase: {
         requested: rebaseRequested,
         locked: rebaseLockReason,
@@ -5349,141 +5060,31 @@
     }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
-    // The waiting chip for an action queued for the reset, with Cancel
-    // inside it (#1229), except on an armed pull request, whose one action is
-    // Cancel auto-merge (#4971). The offer to queue is queueActionCell's.
-    function queuedWaitChip(item: PullRequestItem): HTMLElement | null {
-      const queued = item.queued;
-      if (!queued) return null;
-      const chip = queuedChip({
-        time: formatClock(queued.runAt),
-        at: formatTime(queued.runAt),
-        verb: QUEUE_VERBS[queued.action],
+    // The waiting chip is createRowQueuedChip's (#1229, #4971); the offer, its
+    // request and the cancel are createQueueOffers'.
+    const queuedCancel = queuedCancels(redrawAccepted);
+    const queueOffers = createQueueOffers({
+      cancels: queuedCancel,
+      lock: (item) => proactiveActionLockReason(item),
+      actionsOpen: (item) => stateClaim(item).actionsOpen,
+      queueable: queueableAction,
+      verbs: QUEUE_VERBS,
+      labels: QUEUE_LABELS,
+      text: queuedText,
+      announce: (text) => feedback.announce(text),
+      showError: (text) => showError(text),
+      refresh: (keepFocus) => refreshDashboardNow(keepFocus),
+    });
+    const { offer: queueOffer, forReset: queueForReset } = queueOffers;
+    const queueActionCell = (item: PullRequestItem) =>
+      queueOffers.cell(item, (offer: QueueOffer) => footerButtons.queue(offer));
+    const { waitChip: queuedWaitChip, cancelButton: queuedCancelButton } =
+      createRowQueuedChip({
+        cancels: queuedCancel,
+        cancel: (q) => void queueOffers.cancel(q),
+        verbs: QUEUE_VERBS,
+        resetsIn: resetsInText,
       });
-      const cancel = findAction(item, "cancel_auto_merge")
-        ? undefined
-        : queuedCancelButton(item, queued, "Cancel");
-      cancel?.classList.add("wait-chip-action");
-      const resets = el("span", "queued-resets", resetsInText(queued.runAt));
-      resets.setAttribute("aria-hidden", "true");
-      resets.dataset.runAt = queued.runAt;
-      return buildWaitChip(chip, {
-        source: "queued",
-        subject: `${item.repo}#${item.number}`,
-        button: cancel,
-        resets,
-      });
-    }
-
-    function queuedCancelButton(
-      item: PullRequestItem,
-      queued: QueuedActionItem,
-      text: string,
-    ): HTMLButtonElement {
-      const cancel = buttonEl("row-action", text);
-      cancel.type = "button";
-      cancel.dataset.focusSlot = "queued-action";
-      cancel.setAttribute(
-        "aria-label",
-        `Cancel queued ${QUEUE_VERBS[queued.action]} for ${item.repo}#${item.number}`,
-      );
-      cancel.addEventListener("click", () => cancelQueued(queued));
-      return cancel;
-    }
-
-    // The offer to queue what can be done at the reset; null where there is
-    // none to make.
-    function queueOffer(item: PullRequestItem): QueueOffer | null {
-      if (item.queued) return null;
-      // Only while the forge's REST budget is spent: with budget left the
-      // direct button is there, and there is nothing to wait for.
-      const lock = proactiveActionLockReason(item);
-      if (lock?.code !== "rate_limited") return null;
-      // With a host of this kind down, the row may be on that host, and a
-      // queued action would wait for a reset that doesn't bring it back.
-      if (!stateClaim(item).actionsOpen) return null;
-      const action = queueableAction(item);
-      if (!action) return null;
-      const resets = lock.resetsAt ?? "";
-      return {
-        label: `Queue ${QUEUE_VERBS[action]} for ${formatTime(resets)}`,
-        send: () => queueForReset(item, action),
-      };
-    }
-
-    // The pop-up's queue button; a row draws its own from the same offer.
-    function queueActionCell(item: PullRequestItem): HTMLElement | null {
-      const offer = queueOffer(item);
-      if (!offer) return null;
-      return footerButtons.queue(offer);
-    }
-
-    // Resolves to whether the server queued it; a failure has been said.
-    function queueForReset(
-      item: PullRequestItem,
-      action: QueuedActionItem["action"],
-    ): Promise<boolean> {
-      return fetch("/api/v1/queued-actions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          action,
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"QueuedActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 201 || res.status === 200)
-            return res.json().then((q: QueuedActionItem) => {
-              feedback.announce(
-                `${queuedText(q)} for ${item.repo}#${item.number}.`,
-              );
-              return refreshDashboardNow(true);
-            });
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => true)
-        .catch((err: Error) => {
-          showError(
-            `Couldn't queue the ${QUEUE_VERBS[action]} for ${item.repo}#${item.number}: ${err.message}`,
-          );
-          return false;
-        });
-    }
-
-    function cancelQueued(q: QueuedActionItem) {
-      fetch(`/api/v1/queued-actions/${encodeURIComponent(q.id)}`, {
-        method: "DELETE",
-        headers: { Accept: "application/json" },
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (!res.ok && res.status !== 404)
-            throw new Error(`backend answered ${res.status}`);
-          feedback.announce(
-            q.status === "queued"
-              ? `Cancelled ${QUEUE_LABELS[q.action]} for ${q.fullName}#${q.number}.`
-              : "Cleared.",
-          );
-          return refreshDashboardNow();
-        })
-        .catch((err: Error) => {
-          showError(`Couldn't cancel the queued action: ${err.message}`);
-        });
-    }
 
     // The one polite toast for each queued-action outcome that arrives while
     // the page is open. What was already final when the page loaded is not
@@ -7622,41 +7223,9 @@
     });
 
     // ---- main fetch/render loop ----
-    const autoMergedSeen = new Set<string>(
-      (() => {
-        try {
-          return JSON.parse(
-            localStorage.getItem(AUTO_MERGED_SEEN_KEY) ?? "[]",
-          ) as string[];
-        } catch {
-          return [];
-        }
-      })(),
+    const announceAutoMerged = createAutoMergedAnnouncer((message) =>
+      feedback.notify({ title: "Auto-merge", message, announce: message }),
     );
-
-    function announceAutoMerged(merged: ServerAutoMerged[]) {
-      let changed = false;
-      for (const m of merged) {
-        const id = `${m.forge}/${m.fullName}#${m.number}@${m.mergedAt}`;
-        if (autoMergedSeen.has(id)) continue;
-        autoMergedSeen.add(id);
-        changed = true;
-        feedback.notify({
-          title: "Auto-merge",
-          message: m.message,
-          announce: m.message,
-        });
-      }
-      if (!changed) return;
-      try {
-        localStorage.setItem(
-          AUTO_MERGED_SEEN_KEY,
-          JSON.stringify([...autoMergedSeen].slice(-100)),
-        );
-      } catch {
-        // Storage is a convenience: without it a reload may repeat a toast.
-      }
-    }
 
     // The open pipeline panel gets its checks from the stream; this keeps its
     // pull request and the controls that read the row current.
@@ -7731,6 +7300,7 @@
       },
       overlay(pulls, data, startedSeq) {
         syncQueuedActions(data.queuedActions ?? []);
+        queuedCancel.settle(pulls.map((p) => p.queued?.id));
         return autoMergeChoice.withChoices(
           autoUpdate.withChoices(pulls, startedSeq),
           data.generatedAt,
@@ -7772,7 +7342,14 @@
         followOpenPipeline();
         evictRerunState();
       },
-      draw({ data, pulls, userAsked, botChanged, reachabilityChanged }) {
+      draw({
+        data,
+        pulls,
+        userAsked,
+        botChanged,
+        reachabilityChanged,
+        issueSettingsChanged,
+      }) {
         const issues = dashboard.issues;
         updateSharedFilterOptions();
         if (!sharedControlsRestored) {
@@ -7797,6 +7374,8 @@
         followReadOnlyPull();
         if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
           openAddressedIssue(issues);
+        // The kept rows were filtered under the settings of the last page.
+        if (issueSettingsChanged) renderBoth();
       },
     };
 
@@ -7807,9 +7386,14 @@
       startedSeq?: number,
     ) {
       if (destroyed) return;
-      dashboard.apply(data, snapshotPage, userAsked, startedSeq);
+      if (dashboard.apply(data, snapshotPage, userAsked, startedSeq))
+        keptSnapshot.fresh(data);
     }
 
+    // The last page's rows, before the first answer.
+    keptSnapshot.show((data: DashboardSnapshot) =>
+      dashboard.apply(data, snapshotPage),
+    );
     feed.start();
 
     // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
@@ -7875,6 +7459,7 @@
     freshness={connection.freshness}
     paused={livePaused}
     updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
+    kept={keptSnapshot.from !== null}
     onpause={() => togglePause()}
   />
 {/snippet}

@@ -380,13 +380,25 @@ action.
 The checks panel of a GitHub pull request whose head has no check run, no held
 workflow and no failed-to-start workflow yet still reads the base branch's
 required checks, so it lists each one as "Not reported", as the row does. That
-is the branch protection read and the rulesets read, two REST requests, each
-time the panel is opened or refreshed. A token that can't read branch
-protection (it needs admin) makes a third, the branch summary read, which names
-the same required checks to anyone who can read the repository. They go through
-the conditional cache. When none of the three can name the required checks, the
-panel stays empty while the row says pending. A panel with any check listed
-already made them, so it costs nothing more.
+is the branch protection read and the rulesets read, two REST requests. A
+token that can't read branch protection (it needs admin) makes a third, the
+branch summary read, which names the same required checks to anyone who can
+read the repository. They go through the conditional cache. When none of the
+three can name the required checks, the panel stays empty while the row says
+pending. A panel with any check listed reads them too, to mark each check
+required or advisory.
+
+The answer is remembered for each repository and base branch, and the checks
+panel shares it with the "required check hasn't reported yet" rule. A complete
+answer is reused for five minutes, so opening a second pull request on the same
+base branch makes no protection or ruleset request. An answer where a read
+failed is reused for one minute only, and reads as before: a check the readable
+sources don't name stays unknown. A `branch_protection_rule` or
+`repository_ruleset` delivery drops the repository's answers, so the next read
+asks again, and a read that was already under way when the delivery arrived is
+not kept. Both events are in the webhook the dashboard sets up. Without a
+webhook only the time limit applies, so a rule change shows up within five
+minutes.
 
 ## A branch's rules
 
@@ -488,6 +500,17 @@ The read is also made when the server has no rollup for the commit: before the
 first poll after a restart, when the list picks another commit than the row did,
 and without a token. A commit with no check run reads its statuses as it always
 did. The request goes through the conditional cache.
+
+A default branch's list looks through the newest 10 commits for the first with
+checks, since a release bot's `[skip ci]` commit has none. When the newest
+commit has checks, the list costs 3 REST requests: the commits, then its check
+runs and statuses. When it has none, one GraphQL read says which of the 10 have
+a check rollup, and only those are read. A branch whose only checked commit is
+the tenth costs 7 requests, one GraphQL read costing 1 point and 6 REST, where
+it cost 22 REST. A commit that landed after the commits were read is not in
+that answer, so it is read like before. Without a token the GraphQL read is not
+made. If it fails, each commit is asked in turn as before, and a gateway error
+or dropped connection adds a short retry delay first.
 
 A checks list also names each check's workflow. A run says it, except in a
 workflow that sets `run-name:`, where the run carries only that title. A
@@ -726,7 +749,7 @@ The kind says why the request was made:
 | `scoped_webhook`   | A refresh of one repo after a webhook delivery.                                                                                                                                                                                                              |
 | `ci_poll`          | A poll of pull requests with a check still running, or a look for a rerun of a failed one.                                                                                                                                                                   |
 | `auto_merge_poll`  | A poll of pull requests with an armed auto-merge, none of them waiting on a check.                                                                                                                                                                           |
-| `details`          | A pull request, issue, or check list you opened.                                                                                                                                                                                                             |
+| `details`          | A pull request, issue, or check list you opened. A repeat open of a pull request or issue reads nothing when the kept read is `current` and the page skips the live read (GitHub only: [details](pull-request-pages.md#when-the-forge-cant-be-read)).        |
 | `hook_maintenance` | Checking, adding, or upgrading webhooks.                                                                                                                                                                                                                     |
 | `advisories`       | Reading a repo's open Dependabot alerts, or on Forgejo its file tree and lock files, at most every 15 minutes per repo. A failed read, or a first refusal, is tried again after 5. The same read keeps the list, so the dialog opens free until it ages out. |
 | `user_action`      | A button you pressed, a queued action, or auto-merge and auto-update acting for you.                                                                                                                                                                         |

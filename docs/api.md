@@ -13,10 +13,17 @@ as the forge stores it, cut at 20,000 characters, the first 50 comments, a
 release pull request's release notes, and how many review comments on lines of
 code it has, counted but not listed; one GraphQL query on GitHub, up to 53
 requests plus one per page of reviews on Forgejo, which has no batch read),
+`GET /api/v1/pull-requests/checks` for one pull request's jobs, as the pipeline
+dialog lists them: a live read, or with `cached=true` the copy the server kept of
+the last one, which never asks the forge and answers 404 where no kept copy is
+good (a minute old at most, nothing delivered for the head commit since, the
+board row unchanged; always a miss on Forgejo, which reports no status change),
 `GET /api/v1/issues/details` for one issue's description, comments and the items
 related to it (what refers to it and what its own text refers to, `references`),
 the same way (without release notes; for a number that is a pull request it
-also counts the review comments on lines of code),
+also counts the review comments on lines of code), and a `cached=true` answer
+of either carries `current: true` when nothing shown can have changed since the
+read (see [pull request pages](pull-request-pages.md#when-the-forge-cant-be-read)),
 `GET /api/v1/main-branches` for
 the CI status of every default branch, `GET`/`PUT
 /api/v1/settings` for the GitHub/Forgejo configuration — the
@@ -51,6 +58,10 @@ it gave none) and `webhookNextAttemptAt` (when the dashboard asks again). The
 response as a whole carries `webhookOriginProblem` while the public address
 stops hooks from being created, so a client can say it once. See
 [Webhooks](webhooks.md#why-a-repo-has-no-webhook).
+
+`POST /api/v1/pull-requests/auto-merge` and its `/cancel` answer 409
+`not_mergeable` while a merge of the same pull request is under way, and never
+call the forge. Once the merge has finished or failed they behave as before.
 
 `GET/POST /api/v1/queued-actions` and `DELETE /api/v1/queued-actions/{id}` list,
 queue and cancel the actions that wait for a rate limit reset (see

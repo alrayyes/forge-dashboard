@@ -95,29 +95,31 @@ const heldRow = (n: number) =>
 type State = { forges: unknown[]; prs: unknown[] };
 
 async function open(page: Page, state: State) {
+  // The rest of the body is the server's own, so it matches the spec. Read
+  // once, before the page exists: a handler that fetched and read it per
+  // request could still be reading when the test ended and the context closed,
+  // and Playwright then threw "Response has been disposed" into the test.
+  const dashboard = await page.request.get('/api/v1/dashboard');
+  expect(dashboard.ok()).toBe(true);
+  const base = await dashboard.json();
   await page.route(
     /\/api\/v1\/dashboard(\/refresh|\/stream)?(\?.*)?$/,
     (route: Route) => {
       if (route.request().url().includes('/stream')) return route.abort();
-      // The rest of the body is the server's own, so it matches the spec.
-      return route.fetch().then(async (real) => {
-        const base = await real.json();
-        return route.fulfill({
-          response: real,
-          json: {
-            ...base,
-            generatedAt: new Date().toISOString(),
-            readIntervalSeconds: 1,
-            forges: state.forges,
-            pullRequests: state.prs,
-            issues: [],
-            repos: [],
-            hiddenDrafts: 0,
-            firstRefreshDone: true,
-            recentlyStarted: false,
-            ...countFields(navCountsFor(state.prs, 0)),
-          },
-        });
+      return route.fulfill({
+        json: {
+          ...base,
+          generatedAt: new Date().toISOString(),
+          readIntervalSeconds: 1,
+          forges: state.forges,
+          pullRequests: state.prs,
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+          firstRefreshDone: true,
+          recentlyStarted: false,
+          ...countFields(navCountsFor(state.prs, 0)),
+        },
       });
     },
   );

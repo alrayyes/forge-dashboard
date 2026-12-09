@@ -129,10 +129,46 @@ A GitHub check delivery is also kept, in memory and for a day at most, as a
 forge-neutral fact about that check, and set against the next read of the same
 pull request's checks (the panel's, or the MCP tool's). Where the read describes
 the same run attempt differently, the server records which field differed
-(`status` or `conclusion`) and logs it. A fact that is only behind the read is
-not a disagreement. A read that says the same as a fact is counted, once per
-fact. A GitHub commit status delivery is compared the same way, with the
-status of that name only, and counts towards no trust either way.
+and logs it.
+
+A check fact holds the check's name, commit, source, status and conclusion, its
+run, attempt and check id, and what started the run. It also holds the check's
+page address, its job id (a workflow job only), and the times it started and
+finished, each as the `check_run` delivery said it. A `workflow_run` delivery
+adds the run's number, its name and the workflow's name to the facts of that
+run, in the words a read of the run uses. A field a delivery doesn't state stays
+empty, never guessed: another app's check, for example, may carry no times. A
+read that leaves a field out proves nothing about it, so only a field both
+sides state can differ. `url`, `jobId`, `startedAt` and `completedAt` belong to
+one attempt, so they are compared only for an attempt both sides name and
+agree on. `workflow`, `runName` and `runNumber` are the run's, so they are
+always compared, as are `status` and `conclusion`. None of this is on the API.
+
+A GitHub `workflow_run` delivery is also kept in a ledger of runs, per commit
+and run id, in memory and for a day at most. It holds the run's state and
+attempt, never its jobs, and exists because a run held for approval or one that
+failed to start has no job, so no `check_run` delivery names it. A run's state
+only moves forward, a later attempt replaces an earlier one, and approving a
+held run starts it. The ledger holds at most 500 commits and 50 runs for each,
+and forgets the least recently named first.
+
+The server says a commit's runs are known complete only when the ledger has
+heard of one, none is held (waiting, or concluded `action_required`), none was
+dropped to stay within the bounds, and no read has disagreed with it since one
+agreed. Forgejo, which sends no such delivery, is never known complete.
+The next read of the same pull request's checks is set against the ledger. A
+run the read has jobs for and the ledger never heard of counts as a
+disagreement, since a delivery was lost, and so does a run the ledger has
+further along than the read. A held run the read doesn't list is expected. The
+disagreement is logged and kept (at most 200, for a day), and puts the commit
+back to not known complete until a later read agrees. It isn't counted towards
+any trust, and nothing shown depends on the ledger yet. None of this is on the
+API.
+
+A fact that is only behind the read is not a disagreement. A read that says
+the same as a fact is counted, once per fact. A GitHub commit status delivery
+is compared the same way, with the status of that name only, and counts
+towards no trust either way.
 
 Until twenty reads have agreed and none of the same attempt has differed on this
 connection, nothing is shown from these facts: the panel, the rows
@@ -278,6 +314,59 @@ doesn't name stay as they are. Once a connection has sent its first named
 event, the page stops drawing from that connection's whole snapshots. The poll
 still reads the whole snapshot on its schedule and puts right anything an event
 missed.
+
+## The pipeline dialog from the kept copy
+
+The server keeps the last read of each pull request's jobs, in memory, so the
+pipeline dialog can open at once and a repeat open costs the forge nothing. The
+page asks `GET /api/v1/pull-requests/checks` with `cached=true` first, for a
+pull request it isn't already watching (the board watches the rows in view).
+When it answers 200 the jobs are drawn at once. When it answers 404, or fails,
+nothing is shown and the dialog follows the live list through the stream's
+watch, which is a read of the forge. After a 200 the watch follows too, and its
+list lands over the kept one in place: the jobs keep their order and the
+keyboard stays where it was. The kept call is bounded to three seconds and
+counts as a miss when it runs out. The watch starts only after it ends, so that
+a kept answer is never drawn over a newer live one. On a forge that always
+answers 404 every open pays that one round trip before the live read. A branch
+has no kept copy and always reads live. Every read of a pull request's jobs
+replaces its copy, whether the pipeline dialog, the stream or the MCP tool made
+it.
+
+A kept copy is answered only while all of this holds, and otherwise it is a
+miss, never a stale list:
+
+- It was read less than a minute ago.
+- No `check_run`, `workflow_run` or `status` delivery named the pull request's
+  head commit since the read began. A delivery in the same instant counts as
+  since. A `workflow_run` delivery is noted by commit only: it can report a run
+  held for approval or one that never started, which no `check_run` reports,
+  but it doesn't make the repo count as delivering checks.
+- The head commit and the pull request's board row (CI state, check counts,
+  the newest status) are as they were when the read was made. The stream lists
+  again on the same row.
+- The forge reports check changes by webhook. Forgejo sends no event for a
+  commit status, so nothing could say a copy there went out of date: on Forgejo
+  the answer is always a miss and the dialog reads live, as before.
+
+Deliveries are held in memory, so a copy is not kept across a restart either.
+The answer carries `readAt`, the time the read it comes from began.
+
+## The pull request and issue pop-ups from the kept read
+
+The server saves the last read of each pull request's and issue's details
+(`cached=true` answers it at once). It also notes, in memory, when that read
+began. The `cached=true` answer carries `current: true` when no delivery that
+changes what the dialog shows (a comment, review, label, title, edit, close or
+reopen) named the item since the read began, none arrived for the repository
+that no item could be tied to, and the read is no more than 60 seconds old.
+Then the page draws the kept answer and skips the live read: it asks nothing
+more of the forge. Without `current`, or with it false, the page draws the kept
+copy and reads live behind it, as before. A webhook fact for the item still
+updates an open dialog. The page waits only a moment for the kept answer before
+it reads live, so a slow one never holds the dialog back. Forgejo never sets it.
+A reaction has no webhook, so nothing reports one; only the 60-second limit
+bounds how long a new reaction can go unseen.
 
 ## When nobody is looking
 
@@ -716,6 +805,28 @@ supported server sends them, so this is a rule for a server that doesn't, not a
 case to handle. A branch with no pipeline is
 counted as `none`, so a branch's states add up to the total. A repo ignored for
 pull requests is left out of both.
+
+## Rows when you switch pages
+
+The rows work the same way. The last answer the server gave is kept in the tab
+(`sessionStorage`, without the auto-merge announcements and queued requests,
+which belong to the answer that carried them) and drawn on the first frame of
+the next page, through the same handler an answer takes. The live control says
+"last snapshot, may be out of date" beside its own "updated" time until the first
+answer from the server replaces the rows in place, the way any later answer
+does: no redraw of the whole list and no scroll jump. While live updates are
+paused, or the stream is down and no answer comes, the note stays. A page you
+haven't opened in this visit, a deep link or a reload in a new tab, starts with
+the loading state as before. An answer saying the first refresh is still running
+is not kept, a 401 or signing out forgets the rows, and a browser that blocks
+`sessionStorage` just starts empty. An answer that lands after the sign-out is
+not written back, until the session checks out again. A copy stored by another
+version of the page, or one the page can't draw, is dropped and the page waits
+for its first answer. A burst of stream messages is written at most every two
+seconds, and the newest as the page is left.
+
+If you changed the issue settings since the kept rows were drawn, the first
+answer filters them again under the new settings, even when no row changed.
 
 ## Which filter choices a page offers
 

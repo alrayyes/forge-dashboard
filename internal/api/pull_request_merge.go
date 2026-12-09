@@ -68,6 +68,14 @@ func handlePullRequestMerge(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		release, first := deps.MergesInFlight.Begin(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
+		if !first {
+			writeQueueRefusal(w, dashboard.ActionNotMergeable, "This pull request is already being merged.")
+
+			return
+		}
+		defer release()
+
 		if err := merger.MergePullRequest(r.Context(), t.owner, t.name, t.req.Number, req.ExpectedHeadSHA); err != nil {
 			slog.Warn("pull request merge failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 			writeActionRefusal(r.Context(), w, merger, dashboard.PullRequestActionMerge, t.owner, t.name, t.req.Number, err)

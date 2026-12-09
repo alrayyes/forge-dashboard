@@ -1,5 +1,6 @@
 // The way back to Settings after a sign-in or an install on a forge.
 import { parseSetupQuery, setupErrorMessage } from '#lib/setup.js';
+import { type TabStorage, tabStorage } from '#lib/tab-storage.js';
 
 export type SignInReturn = {
   // The card a failure belongs to.
@@ -48,11 +49,15 @@ const KEY = 'settings-github-install';
 // not take over a later first-run setup. Every other page also drops it.
 const FRESH_MS = 30 * 60_000;
 
-type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type Store = TabStorage;
 // A function, because reading window.sessionStorage itself can throw.
 type OpenStore = () => Store;
 
-const session: OpenStore = () => window.sessionStorage;
+const session: OpenStore = () => {
+  const storage = tabStorage();
+  if (!storage) throw new Error('sessionStorage is not available');
+  return storage;
+};
 
 export function rememberInstall(open: OpenStore = session, now = Date.now()) {
   try {

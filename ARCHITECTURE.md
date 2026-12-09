@@ -459,11 +459,12 @@ One Go binary serves all of it. `web/` builds to static files that
   Renovate and Dependabot controls, the status block's fix slot (Update branch
   is never there), from the words and requests the page offers, and keeps
   them through a draw. A row's other actions, Close's confirm step, a settled
-  row's badge, its wait chip and any other fix button in the status block are
-  still built by hand in the page, anew on every draw, and handed over to be put
-  into the row. The page finds the focus on one of them again itself, as it does
-  when the queue button and a Cancel take each other's place, or a Renovate
-  request and its cancel change slot. What a list holds, in order (rows, whole
+  row's badge, a queued action's wait chip and any other fix button in the
+  status block are still built by hand in the page, anew on every draw, and
+  handed over to be put into the row. The page finds the focus on one of them
+  again itself, as it does when the queue button and a Cancel take each
+  other's place, or a Renovate request and its cancel change slot. What a list
+  holds, in order (rows, whole
   stacks and groups), is worked out by `list-layout.ts`, which also finds the
   page holding a row, and `Stacks.pagesOf` splits it into pages. A group's
   heading and the note under it are `GroupHeading.svelte`, and a stack's list is
@@ -866,6 +867,15 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   built on the two modules above. The page passes the action states and its
   functions, and calls `dropWithItsRow` so a row that leaves the list takes its
   armed step with it.
+  `web/src/lib/features/actions/row-wait-chips.ts` is the wait chip of an
+  auto-merge (`createRowWaitChips`): the armed state's chip and words, and the
+  chip for what an unarmed row waits on. The page passes the row's facts
+  (settled, the CI pill gone stale, which actions are open).
+  `web/src/lib/features/actions/row-queued-chip.ts` is the chip for an action
+  queued for the rate-limit reset (`createRowQueuedChip`), with the Cancel
+  button inside it: the button's words, the pending state while the cancel is in
+  flight, and the click that sends nothing while it is. The page passes the
+  cancel state (`queuedCancels`) and the function that sends the cancel.
   `web/src/lib/features/actions/auto-update.ts` is a pull request's automatic
   branch update (`createAutoUpdate`): the checkbox in the dialog and the write
   behind it, where the last click wins, and the accepted choice drawn over
@@ -873,6 +883,24 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/auto-merge-choice.ts` does the same for an
   accepted Enable or Cancel auto-merge (`createAutoMergeChoice`), so the row and
   the dialog don't wait for the forced re-read.
+  `web/src/lib/features/actions/auto-merge-requests.ts` makes those two requests
+  (`createAutoMergeRequests`): the state each holds while it runs, its feedback
+  line, and what follows an answer or one that never arrived. The page passes the
+  state maps it walks for locks and holds, and the refusal line.
+  `web/src/lib/features/actions/auto-merge-cells.ts` draws the two footer buttons
+  (`createAutoMergeCells`): Enable auto-merge, which a lock or a read-only forge
+  turns into a locked button or hides, and Cancel auto-merge with its busy label
+  and focus slot. The page passes the state maps, the lock and the two requests.
+  `web/src/lib/features/actions/rerun-cells.ts` draws the Rerun failed checks
+  button (`createRerunCells`): the busy and queued labels, the lock or hidden
+  state of a read-only forge, and whether a rerun the forge accepted is still
+  held. The page passes the rerun state map, the hold length, the lock and the
+  request.
+  `web/src/lib/features/actions/queue-offers.ts` builds the offer to queue a
+  safe action for the rate limit reset (`createQueueOffers`): when a row gets
+  one, its label, the request that queues it and the one that cancels it. The
+  page passes the cancel state, the lock, the queue's words and what to do with
+  a message or a refresh.
   `web/src/lib/features/actions/feedback.ts` builds the action feedback
   (`createActionFeedback`): the store over this tab's `sessionStorage`, the inline
   lines, toasts and Activity panel drawn from it, and `failAction`, the Failed

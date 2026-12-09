@@ -1,0 +1,91 @@
+// The wait chips an auto-merge draws in a pull request row and its dialog: the
+// armed state's chip, and the chip for what an unarmed row waits on. The page
+// owns the facts (the row's state, the CI pill, which actions are open) and
+// hands them in; what this decides is which chip, and with which words.
+import type { PullRequestItem } from '#lib/data/wire.js';
+import {
+  armedChipOnRow,
+  armedRowChip,
+  autoMergeChip,
+  buildWaitChip,
+  type Chip,
+  type MergeWait,
+  mergeWaitChip,
+  mergeWaitOnRow,
+  reviewDecisionOf,
+} from '#lib/wait-chip.js';
+
+export type RowWaitChipsPage = {
+  // The snapshot says the armed wait is on CI but the pill has moved on.
+  autoMergeCiWaitIsStale: (pr: PullRequestItem) => boolean;
+  stoppedBlockedReason: (pr: PullRequestItem) => string | null;
+  isSettled: (pr: PullRequestItem) => boolean;
+  // The row has a live Cancel auto-merge, which its pressed toggle shows.
+  cancelOpen: (pr: PullRequestItem) => boolean;
+  tipId: (pr: PullRequestItem) => string;
+  // What an unarmed row waits on, null for none.
+  rowWaitOf: (pr: PullRequestItem) => MergeWait | null;
+  // Whether the row draws the Enable auto-merge button.
+  enableOffered: (pr: PullRequestItem) => boolean;
+};
+
+export function createRowWaitChips(page: RowWaitChipsPage) {
+  const subject = (pr: PullRequestItem) => `${pr.repo}#${pr.number}`;
+
+  // What an armed auto-merge has to say, in full. null when there is nothing
+  // to say.
+  function armedChipOf(pr: PullRequestItem): Chip | null {
+    if (!pr.autoMerge) return null;
+    // A wait on CI the pill has already seen finish is a short refresh (#4663).
+    const stale =
+      pr.autoMerge.state === 'waiting' && page.autoMergeCiWaitIsStale(pr);
+    return stale
+      ? mergeWaitChip('refresh', true, true, pr.pendingChecks)
+      : autoMergeChip({
+          state: pr.autoMerge.state,
+          code: pr.autoMerge.code,
+          message: pr.autoMerge.message,
+          draft: pr.draft,
+          forge: pr.forge,
+          heldBy: pr.autoMergeHeldBy,
+          manager: pr.autoMergeManager,
+          holds: {
+            review: reviewDecisionOf(pr.review?.decision),
+            pendingChecks: pr.pendingChecks,
+          },
+        });
+  }
+
+  // The chip for an armed auto-merge: one short word, so the pills beside it
+  // never shrink; the details dialog has the rest. The button that turns it
+  // off is not in it (#4971). null when there is nothing to say, and for a
+  // plain wait, which the pressed toggle says (#5886).
+  function autoMergeWaitChip(pr: PullRequestItem): HTMLElement | null {
+    const chip = armedChipOf(pr);
+    if (!pr.autoMerge || !chip) return null;
+    const blockedReason = page.stoppedBlockedReason(pr);
+    if (blockedReason && chip.state === 'stopped') chip.detail = blockedReason;
+    // The pressed toggle says it, and its tooltip carries the words (#5886). A row
+    // with no toggle to say it keeps the chip.
+    if (!page.isSettled(pr) && page.cancelOpen(pr) && !armedChipOnRow(chip))
+      return null;
+    return buildWaitChip(armedRowChip(chip), {
+      source: 'auto-merge',
+      subject: subject(pr),
+      tipId: page.tipId(pr),
+    });
+  }
+
+  function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
+    const wait = page.rowWaitOf(pr);
+    // The CI pill says a wait on CI, so it has no chip (#5886).
+    if (!wait || !mergeWaitOnRow(wait)) return null;
+    // The tooltip only names Enable auto-merge where the row draws it.
+    return buildWaitChip(
+      mergeWaitChip(wait, false, page.enableOffered(pr), pr.pendingChecks),
+      { source: 'auto-merge', subject: subject(pr), tipId: page.tipId(pr) },
+    );
+  }
+
+  return { armedChipOf, autoMergeWaitChip, unarmedWaitChip };
+}

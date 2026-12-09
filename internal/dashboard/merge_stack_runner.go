@@ -90,8 +90,11 @@ func (a *Aggregator) RunMergeStacks(ctx context.Context) {
 	defer unsubscribe()
 
 	for {
+		// What the board says is read before the pass, so a publish that lands
+		// while the pass saves its progress still differs from it.
+		board := a.mergeStackBoard(ctx)
 		a.ProcessMergeStacks(ctx)
-		seen := a.mergeStackRows(ctx)
+		seen := a.mergeStackRows(ctx, board)
 		timer := time.NewTimer(a.untilNextMergeStack(ctx))
 		if !a.awaitMergeStacks(ctx, cfg, snaps, timer, seen) {
 			return
@@ -111,7 +114,7 @@ func (a *Aggregator) awaitMergeStacks(ctx context.Context, cfg *mergeStacksConfi
 		case <-cfg.wake:
 		case <-timer.C:
 		case _, open := <-snaps:
-			if !open || maps.Equal(seen, a.mergeStackRows(ctx)) {
+			if !open || maps.Equal(seen, a.mergeStackRows(ctx, nil)) {
 				continue
 			}
 		}
@@ -120,9 +123,36 @@ func (a *Aggregator) awaitMergeStacks(ctx context.Context, cfg *mergeStacksConfi
 	}
 }
 
+// mergeStackBoard is what the board says of each member of the live jobs.
+func (a *Aggregator) mergeStackBoard(ctx context.Context) map[string]string {
+	jobs, err := a.stacks.store.LiveMergeStackJobs(ctx)
+	board := map[string]string{}
+	if err != nil {
+		return board
+	}
+	for _, j := range jobs {
+		for _, m := range j.Members {
+			board[boardKey(j, m)] = a.boardFact(j, m)
+		}
+	}
+
+	return board
+}
+
+func boardKey(j MergeStackJob, member int) string {
+	return fmt.Sprintf("%s|%s|%d", j.Forge, j.Repo, member)
+}
+
+func (a *Aggregator) boardFact(j MergeStackJob, member int) string {
+	row, found := a.stackFacts(j.Forge, j.Repo, member)
+
+	return fmt.Sprintf("%t|%s|%s|%s|%v", found, row.HeadSHA, row.BaseBranch, row.CI, row.AutoMergeEnabled != nil && *row.AutoMergeEnabled)
+}
+
 // mergeStackRows is, for each live job, the job's step and what the board says
-// of the member it is at. It changes when a publish touches that member.
-func (a *Aggregator) mergeStackRows(ctx context.Context) map[string]string {
+// of the member it is at. It changes when a publish touches that member. A
+// member in known is taken as known says, not as the board says now.
+func (a *Aggregator) mergeStackRows(ctx context.Context, known map[string]string) map[string]string {
 	jobs, err := a.stacks.store.LiveMergeStackJobs(ctx)
 	rows := make(map[string]string, len(jobs))
 	if err != nil {
@@ -132,8 +162,11 @@ func (a *Aggregator) mergeStackRows(ctx context.Context) map[string]string {
 		if j.Step >= len(j.Members) {
 			continue
 		}
-		row, found := a.stackFacts(j.Forge, j.Repo, j.Members[j.Step])
-		rows[j.ID] = fmt.Sprintf("%d/%s|%t|%s|%s|%s|%v", j.Step, j.Phase, found, row.HeadSHA, row.BaseBranch, row.CI, row.AutoMergeEnabled != nil && *row.AutoMergeEnabled)
+		fact, ok := known[boardKey(j, j.Members[j.Step])]
+		if !ok {
+			fact = a.boardFact(j, j.Members[j.Step])
+		}
+		rows[j.ID] = fmt.Sprintf("%d/%s|%s", j.Step, j.Phase, fact)
 	}
 
 	return rows
@@ -205,9 +238,10 @@ func (a *Aggregator) advanceMergeStack(ctx context.Context, job MergeStackJob) {
 		return
 	}
 	merger := StackMerger{
-		Store: a.stacks.store,
-		Forge: NewStackForge(job.Forge, client, a.stackFacts),
-		Now:   a.now,
+		Store:  a.stacks.store,
+		Forge:  NewStackForge(job.Forge, client, a.stackFacts),
+		Now:    a.now,
+		Merges: a.merges,
 	}
 	for range mergeStackMaxSteps {
 		next, err := merger.Advance(ctx, job)

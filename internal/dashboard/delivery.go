@@ -48,6 +48,7 @@ type FactForgetter interface {
 // anything shown can have moved, and so whether the repository is worth
 // fetching. Anything it can't rule out counts as moved.
 func (a *Aggregator) Delivered(c RepoChange) bool {
+	a.recordDetailsDelivery(c)
 	for _, src := range a.sources {
 		forgetter, ok := src.(FactForgetter)
 		if !ok || src.Forge() != c.Forge {
@@ -130,6 +131,10 @@ type Delivery struct {
 	// check delivery names.
 	Class       EventClass
 	CheckCommit string
+	// RunCommit is the commit a workflow run delivery names. It says a commit's
+	// checks may have changed, but proves no check delivery arrives, so it is
+	// not a CheckCommit.
+	RunCommit string
 	// Change is what the body says moved. Nil leaves the delivery to be fetched.
 	Change *RepoChange
 	// Installation is set for a delivery about an app installation, which is
@@ -143,6 +148,9 @@ type Delivery struct {
 	// RunStart is what a delivery about a run says started it, for the run's
 	// check facts. Nil when it doesn't say.
 	RunStart *RunStart
+	// Run is the state a workflow run delivery gives the run, for the run
+	// ledger. Nil when the delivery isn't about a run or doesn't name its commit.
+	Run *RunFact
 }
 
 // InstallationKind is what happened to an app installation.

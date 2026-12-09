@@ -154,6 +154,14 @@ type Aggregator struct {
 	// seen records the last webhook delivery per repo and event class.
 	seen webhookSeen
 
+	// keptChecks is the last read of each pull request's checks, answered again
+	// while nothing says it is out of date.
+	keptChecks keptChecksStore
+
+	// keptDetails says whether the saved read of a pull request's or issue's
+	// details can still be called current.
+	keptDetails keptDetailsStore
+
 	// snapCache keeps the snapshot across restarts; nil keeps it in memory
 	// only. restored is set when the snapshot started from it, so a page
 	// has something to show without waiting for the first refresh.
@@ -189,9 +197,13 @@ type Aggregator struct {
 	pendingSched pendingSchedule
 	// checkFacts holds what check deliveries said, only to compare with reads.
 	checkFacts checkLedger
+	// runLedger holds the workflow runs deliveries named per commit.
+	runLedger runLedger
 	// hidden names the pull requests the periodic refresh does not read one by
 	// one (#6484); nil reads every one.
 	hidden HiddenPullRequestLister
+	// merges marks the pull requests the background merges are working on. Nil marks nothing.
+	merges *MergesInFlight
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,

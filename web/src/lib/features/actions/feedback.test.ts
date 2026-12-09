@@ -1,11 +1,6 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { createFeedbackStore } from '#lib/feedback.js';
-import { failActionOn, tabStorage } from './feedback.js';
-
-const realWindow = (globalThis as { window?: unknown }).window;
-afterEach(() => {
-  (globalThis as { window?: unknown }).window = realWindow;
-});
+import { failActionOn } from './feedback.js';
 
 const ref = { key: 'k', repo: 'o/r', number: 3 };
 
@@ -60,22 +55,5 @@ describe('the failed line of an action', () => {
     failActionOn(feedback, 'merge:k', 'merge', 'No', false);
     expect(feedback.entries()[0]?.transient).toBeFalsy();
     expect(feedback.entries()[0]?.canRetry).toBe(false);
-  });
-});
-
-describe('the tab storage', () => {
-  test('is the window sessionStorage', () => {
-    const sessionStorage = {} as Storage;
-    (globalThis as { window?: unknown }).window = { sessionStorage };
-    expect(tabStorage()).toBe(sessionStorage);
-  });
-
-  test('is undefined when the browser blocks it', () => {
-    (globalThis as { window?: unknown }).window = {
-      get sessionStorage(): Storage {
-        throw new Error('blocked');
-      },
-    };
-    expect(tabStorage()).toBeUndefined();
   });
 });

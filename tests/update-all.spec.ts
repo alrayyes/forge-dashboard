@@ -575,10 +575,12 @@ test('taking the last counted row removes the button and keeps focus', async ({
   release();
 });
 
-// While the run asks for one row, that row can't be asked again, and a row
-// asked by hand mid-run is not sent a second time (#5134).
+// While the run asks for a row, that row can't be asked again, and a row
+// asked by hand mid-run is not sent a second time (#5134). The run sends two
+// at once, so rows 1 and 2 are held in flight and row 3 is the one asked by
+// hand before the run reaches it.
 test('a row is sent once, by the run or by hand', async ({ page }) => {
-  await open(page, [pr(1), pr(2), pr(4)]);
+  await open(page, [pr(1), pr(2), pr(3), pr(4)]);
   const sent: number[] = [];
   let answer = () => {};
   const held = new Promise<void>((resolve) => {
@@ -588,17 +590,17 @@ test('a row is sent once, by the run or by hand', async ({ page }) => {
   await page.route('**/api/v1/pull-requests/update-branch', async (route) => {
     const { number } = route.request().postDataJSON();
     sent.push(number);
-    if (number === 1) await held;
+    if (number === 1 || number === 2) await held;
     await route.fulfill({ status: 204 });
   });
   const row = (n: number) =>
     page.locator('#pr-rows .row', { hasText: `Change number ${n}` });
-  await page.getByRole('button', { name: 'Update all (3)' }).click();
+  await page.getByRole('button', { name: 'Update all (4)' }).click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Update \d+ pull requests?$/ })
     .click();
-  await expect.poll(() => sent).toEqual([1]);
+  await expect.poll(() => sent).toEqual([1, 2]);
 
   await expect(
     row(1).getByRole('button', { name: 'Update branch' }),
@@ -608,13 +610,14 @@ test('a row is sent once, by the run or by hand', async ({ page }) => {
       footer.getByRole('button', { name: /Queued|Update branch/ }),
     ).toHaveAttribute('aria-disabled', 'true');
   });
-  await viaActionsDialog(row(2), (footer) =>
+  await viaActionsDialog(row(3), (footer) =>
     footer.getByRole('button', { name: 'Update branch' }).click(),
   );
+  await expect.poll(() => sent).toEqual([1, 2, 3]);
   answer();
 
   await expect(page.locator('#update-all-status')).toHaveText(
-    'Update requested for 2.',
+    'Update requested for 3.',
   );
-  expect(sent).toEqual([1, 2, 4]);
+  expect(sent).toEqual([1, 2, 3, 4]);
 });

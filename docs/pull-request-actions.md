@@ -84,10 +84,11 @@ just requested shows its waiting chip and neither the Out of date chip nor the
 "Behind the base branch" block, since the request already does what they ask
 for. When the request times out ("No reply from Dependabot yet") both come back.
 An unconfirmed Forgejo conflict keeps its live Update branch, because updating
-is how it gets confirmed. The pop-up's footer still lists Merge and Update
-branch locked, each with its reason, except Merge while CI is failing. A
-conflict row still keeps a Close, the
-cancel of a pending Renovate rebase and a Merge already confirming or running. A
+is how it gets confirmed, and its "Conflict not confirmed" pill stands alone: a
+bot row draws no Out of date chip beside it either. The pop-up's footer still
+lists Merge and Update branch locked, each with its reason, except Merge while
+CI is failing. A conflict row still keeps a Close, the cancel of a pending
+Renovate rebase and a Merge already confirming or running. A
 pull request that is behind the base branch is a case where a locked Merge
 is not the row's button: the row draws no Merge of its own. The "Behind the base
 branch" note is words only. Update branch is in the action column, drawn the
@@ -148,7 +149,10 @@ same switch
 when you turn it on or off. While the row's own merge is under way (Merging)
 the switch is inert: it is dimmed, `aria-disabled`, still in the tab order, a
 press sends nothing, and its description says the merge is under way. It works
-again when the row leaves Merging, with no reload. Enable
+again when the row leaves Merging, with no reload. If the server
+refuses a change because a merge of that pull request is under way (a merge the
+row didn't start), the row shows the server's line, "Try again once that
+finishes", and the switch stays usable instead of locking. Enable
 and Cancel auto-merge in the dialog do the same. While the request is out the switch
 itself says so
 (below), with no chip beside it. An armed wait draws no chip: the switch
@@ -791,6 +795,18 @@ other codes in the spec, `forge_unreachable` is a blocked reason (see above),
 line, and `not_open` is how a queued action that found its pull request gone is
 recorded; none of them comes back as a refused action's answer. A code the page
 doesn't know is shown like `unknown`: the server's sentence, action clickable.
+A failure line and its toast carry a Copy error button. It puts one JSON block
+on the clipboard for a bug report: the status and body the server answered with
+(or the browser's own error when nothing answered), the action, the time, and
+the row's state when it failed. That state is the forge, repository, number,
+head commit, merge status, whether the conflict is confirmed, the row's status
+code, auto-merge, the check counts, whether it is behind, the allowed actions
+(each with the code of what blocks it) and the dashboard version. It leaves out
+titles, descriptions, comments, avatars and links to people, tokens and
+headers. A failure on something that isn't a pull request row, such as a
+branch's rerun, copies the failure alone. Where the browser gives no clipboard,
+the same text shows in a box to select, and a sentence says so for screen
+readers; a successful copy is announced the same way.
 Update branch is tried a second time on the server first, after a short wait,
 since asking again changes nothing it shouldn't; every other action is left for
 you to retry. A request that gets no answer is not taken as a failure straight
@@ -860,9 +876,12 @@ On the page, a pull request that is behind its base on a forge whose REST budget
 is spent gets a button where Update branch would have been: "Queue update for
 14:32", or `Queue rebase for 14:32` for a Dependabot or Renovate pull request.
 Queueing posts to `/api/v1/queued-actions`. The row then says "Update branch
-queued for 14:32" with a Cancel button. When an outcome arrives while the page
-is open, a polite toast says whether it was done, skipped with the reason
-("Already merged") or failed. No queue button is offered for Merge or
+queued for 14:32" with a Cancel button. Cancel reads "Cancelling…" and ignores
+further clicks while the request runs. Once the server accepts it, the row drops
+the queued action without waiting for the next read. If the server refuses, the
+chip and button come back and the page says why. When an outcome arrives while
+the page is open, a polite toast says whether it was done, skipped with the
+reason ("Already merged") or failed. No queue button is offered for Merge or
 Close, for a pull request that isn't behind, or while the forge has budget left.
 
 A forge that fails a refresh keeps showing its last good pull requests and
@@ -1894,6 +1913,33 @@ asked. It then goes grey with a dashed border, still readable (text 4.5:1,
 border 3:1), and the dialog won't open. A run in progress keeps the accent and
 full contrast. The confirm dialog carries the scope in the title, such as
 `Update 2 pull requests?`, and the confirm button repeats it.
+
+## How wide a bulk action runs
+
+A bulk action sends one request per pull request, a few at a time rather than
+one after another, so a page of rows is done in seconds. Each forge's rows run
+on a pool of their own, fixed at 2, so two forges never share one and a burst
+of concurrent writes never forms. GitHub's secondary limits and a Forgejo
+server's own limits can refuse such a burst. The page names no forge to pick a
+width. Settings has no control for it yet.
+
+The page looks at the forge before each request starts, from the latest
+snapshot:
+
+- A forge that can't be asked, or whose REST budget is spent, gets no new
+  request. When the budget is spent, its unsent rows are queued for the reset
+  if the action can be queued (Update branch, or the row's own bot rebase), and
+  the status line says how many were queued. A rerun can't be queued, and a
+  forge that is down has nothing to wait for. Those rows are only counted.
+- A budget graded low runs one request at a time until it recovers, so the last
+  of it isn't spent on a burst.
+- A request already out when the forge says stop is allowed to finish, and no
+  other starts. The page learns of a refusal from the next snapshot, so a rate
+  limit hit mid-run can let one more request out before the stop shows.
+
+Each row keeps its own outcome: a failure on one doesn't stop the rest, and the
+summary counts it. A row asked for by hand while the run is going is never
+sent twice.
 
 ## Asking every out-of-date bot to catch up
 

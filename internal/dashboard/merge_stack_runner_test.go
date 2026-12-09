@@ -2,9 +2,11 @@ package dashboard_test
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -108,11 +110,50 @@ func (r *stackRig) create(t *testing.T) dashboard.MergeStackJob {
 
 func (r *stackRig) read(t *testing.T, id string) dashboard.MergeStackJob {
 	t.Helper()
-	job, found, err := r.store.MergeStackJob(t.Context(), id)
+	job, err := r.tryRead(t, id)
 	require.NoError(t, err)
-	require.True(t, found)
 
 	return job
+}
+
+// tryRead returns the read error instead of failing, so it is safe to call from
+// the goroutine that assert.Eventually runs its condition on.
+func (r *stackRig) tryRead(t *testing.T, id string) (dashboard.MergeStackJob, error) {
+	t.Helper()
+	job, found, err := r.store.MergeStackJob(t.Context(), id)
+	if err != nil {
+		return dashboard.MergeStackJob{}, fmt.Errorf("read merge stack job %q: %w", id, err)
+	}
+	if !found {
+		return dashboard.MergeStackJob{}, fmt.Errorf("merge stack job %q not found", id)
+	}
+
+	return job, nil
+}
+
+// eventually polls cond against the job until it holds. A read error makes the
+// condition false and is reported from the test goroutine after the wait, so a
+// failed wait shows the real cause instead of crashing a finished test.
+func (r *stackRig) eventually(t *testing.T, id string, cond func(dashboard.MergeStackJob) bool, wait time.Duration) {
+	t.Helper()
+	var lastErr atomic.Pointer[error]
+	ok := assert.Eventually(t, func() bool {
+		job, err := r.tryRead(t, id)
+		if err != nil {
+			lastErr.Store(&err)
+
+			return false
+		}
+		lastErr.Store(nil)
+
+		return cond(job)
+	}, wait, 10*time.Millisecond)
+	if !ok {
+		if err := lastErr.Load(); err != nil {
+			require.NoError(t, *err, "last read of merge stack job %s", id)
+		}
+		t.FailNow()
+	}
 }
 
 func TestProcessMergeStacks_MergesAReadyStackInOnePass(t *testing.T) {
@@ -174,7 +215,7 @@ func TestRunMergeStacks_StartsAJobWhenToldOneWasCreated(t *testing.T) {
 
 	rig.agg.MergeStacksChanged()
 
-	assert.Eventually(t, func() bool { return rig.read(t, job.ID).Status == dashboard.MergeStackDone }, 5*time.Second, 10*time.Millisecond)
+	rig.eventually(t, job.ID, func(j dashboard.MergeStackJob) bool { return j.Status == dashboard.MergeStackDone }, 5*time.Second)
 }
 
 // The checks of #2 are known to run from the webhooks, so looking again costs
@@ -254,14 +295,14 @@ func TestRunMergeStacks_RunsAWaitingJobWhenTheBoardSaysItsChecksAreOver(t *testi
 	go rig.agg.RunMergeStacks(ctx)
 	job := rig.create(t)
 	rig.agg.MergeStacksChanged()
-	require.Eventually(t, func() bool { return rig.read(t, job.ID).Step == 1 }, 5*time.Second, 10*time.Millisecond)
+	rig.eventually(t, job.ID, func(j dashboard.MergeStackJob) bool { return j.Step == 1 }, 5*time.Second)
 
 	done := row
 	done.CI = dashboard.CISuccess
 	rig.src.publish(2, dashboard.CISuccess, done)
 	rig.agg.Refresh(ctx)
 
-	assert.Eventually(t, func() bool { return rig.read(t, job.ID).Status == dashboard.MergeStackDone }, 5*time.Second, 10*time.Millisecond)
+	rig.eventually(t, job.ID, func(j dashboard.MergeStackJob) bool { return j.Status == dashboard.MergeStackDone }, 5*time.Second)
 }
 
 func TestProcessMergeStacks_AFinishedJobDoesNotPromptASnapshot(t *testing.T) {
@@ -318,5 +359,5 @@ func TestRunMergeStacks_ALongStackFinishesAcrossPasses(t *testing.T) {
 
 	rig.agg.MergeStacksChanged()
 
-	assert.Eventually(t, func() bool { return rig.read(t, job.ID).Status == dashboard.MergeStackDone }, 10*time.Second, 10*time.Millisecond)
+	rig.eventually(t, job.ID, func(j dashboard.MergeStackJob) bool { return j.Status == dashboard.MergeStackDone }, 10*time.Second)
 }

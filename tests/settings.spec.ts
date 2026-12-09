@@ -992,9 +992,9 @@ test.describe('settings page', () => {
       await page.click('#token-form button[type="submit"]');
       await expect(page.locator('#token-reveal-field')).toBeVisible();
 
-      await page.click(
-        '.token-copy-button[data-copy-target="token-reveal-value"]',
-      );
+      const copy = page.getByRole('button', { name: 'Copy token' });
+      await expect(copy).toHaveText('Copy token');
+      await copy.click();
 
       await expect(page.locator('#token-status')).toHaveText('Copied.');
       const clipboardText = await page.evaluate(() =>

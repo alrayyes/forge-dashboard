@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -26,18 +27,22 @@ func readDetails[T any](
 ) (T, *statusError) {
 	var zero T
 	if cachedOnly {
-		kept, ok := keptDetails(ctx, deps, ref, freshness)
+		kept, readAt, ok := keptDetails(ctx, deps, ref, freshness)
 		if !ok {
 			return zero, &statusError{status: http.StatusNotFound, message: "nothing was read for this before"}
+		}
+		if n, vouched := detailsRow(ref); vouched {
+			freshness(&kept).Current = deps.Service.DetailsCurrent(dashboard.Forge(ref.Forge), ref.Repo, n, readAt)
 		}
 
 		return kept, nil
 	}
 
+	began := time.Now()
 	details, serr := fetch()
 	if serr != nil {
 		if serr.status == http.StatusTooManyRequests || serr.status == http.StatusBadGateway {
-			if kept, ok := keptDetails(ctx, deps, ref, freshness); ok {
+			if kept, _, ok := keptDetails(ctx, deps, ref, freshness); ok {
 				freshness(&kept).Stale = &dashboard.DetailsStale{Reason: serr.message, ResetsAt: serr.resetsAt}
 
 				return kept, nil
@@ -49,17 +54,43 @@ func readDetails[T any](
 
 	now := time.Now().UTC()
 	freshness(&details).ReadAt = now.Format(time.RFC3339)
-	if body, err := json.Marshal(details); err == nil {
-		if err := deps.SettingsStore.SaveDetails(ctx, ref, body, now); err != nil {
-			slog.Warn("keeping the details read failed", "forge", ref.Forge, "repo", ref.Repo, "error", err)
-		}
-	}
+	saveDetails(ctx, deps, ref, details, now, began)
 
 	return details, nil
 }
 
-// keptDetails is the last read kept under ref, stamped with when it was made.
-func keptDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef, freshness func(*T) *dashboard.DetailsFreshness) (T, bool) {
+// saveDetails keeps a good read under ref and notes when it began, with the time
+// it was saved: a later answer from the kept body names that time to find the
+// start, so no lock is held across the save.
+func saveDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef, details T, now, began time.Time) {
+	body, err := json.Marshal(details)
+	if err != nil {
+		return
+	}
+	if err := deps.SettingsStore.SaveDetails(ctx, ref, body, now); err != nil {
+		slog.Warn("keeping the details read failed", "forge", ref.Forge, "repo", ref.Repo, "error", err)
+
+		return
+	}
+	if n, vouched := detailsRow(ref); vouched {
+		deps.Service.KeepDetails(dashboard.Forge(ref.Forge), ref.Repo, n, began, now)
+	}
+}
+
+// detailsRow is the pull request or issue number of ref, and whether the read is
+// one the server can vouch for: a release isn't, since no delivery names it.
+func detailsRow(ref settings.DetailsRef) (int, bool) {
+	if ref.Kind != "pull-request" && ref.Kind != "issue" {
+		return 0, false
+	}
+	n, err := strconv.Atoi(ref.ID)
+
+	return n, err == nil
+}
+
+// keptDetails is the last read kept under ref, stamped with when it was made,
+// which it returns as saved.
+func keptDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef, freshness func(*T) *dashboard.DetailsFreshness) (T, time.Time, bool) {
 	var kept T
 	body, readAt, ok, err := deps.SettingsStore.LoadDetails(ctx, ref)
 	if err != nil || !ok {
@@ -67,14 +98,14 @@ func keptDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef,
 			slog.Warn("loading the kept details failed", "forge", ref.Forge, "repo", ref.Repo, "error", err)
 		}
 
-		return kept, false
+		return kept, time.Time{}, false
 	}
 	if err := json.Unmarshal(body, &kept); err != nil {
-		return kept, false
+		return kept, time.Time{}, false
 	}
 	*freshness(&kept) = dashboard.DetailsFreshness{ReadAt: readAt.UTC().Format(time.RFC3339)}
 
-	return kept, true
+	return kept, readAt, true
 }
 
 func prFreshness(d *dashboard.PullRequestDetails) *dashboard.DetailsFreshness {
