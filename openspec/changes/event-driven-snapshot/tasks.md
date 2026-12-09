@@ -94,8 +94,10 @@ each; their specs are written when the ticket starts.
       #5249). Done: every event reaches its rows, and a GitHub release's tag is
       compared with the next complete read and counted, and so is a Dependabot
       alert's severity, and so is a branch protection rule's up-to-date
-      requirement. Left: compare rulesets and repositories, and show a kind
-      once the record proves it reliable.
+      requirement. A proven kind of these marks the rows it reaches as
+      rechecking and has them read, and sets nothing else; none is proven yet.
+      Left: evidence from real deliveries, compare rulesets, and show a kind
+      once the record proves it.
 
 ## 8. Fetch and refresh less
 

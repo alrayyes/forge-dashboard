@@ -145,6 +145,16 @@ compared with a read, respectively, have agreed twenty times with none
 differing. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery.
 
+A release, a removed release or a Dependabot alert that states its tag or
+severity sets the same flag on the repository's main branch row, and a branch
+protection rule that names one branch sets it on the pull requests based on it.
+Each kind has its own count, and is trusted only after twenty agreeing
+comparisons and no difference on this connection. None is trusted yet, as no
+real deliveries have been compared, so these deliveries still only have the
+row read again. What the delivery doesn't state (the release's notes, the
+alert's count, the rule's other settings) is never set from it. Forgejo sends
+no such event for a row to show, so nothing changes there.
+
 A trusted check delivery that names the tip of a repository's main branch sets
 the same flag on that row, keeps its status and counts, and has the branch read
 again. The row's CI pill takes the same cue as a pull request's, and loses it
