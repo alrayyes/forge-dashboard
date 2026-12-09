@@ -536,9 +536,9 @@ test.describe('A pull request can have its own automatic branch update', () => {
               enabled: false,
               source: 'repo',
               unavailable: {
-                code: 'release_please',
+                code: 'draft',
                 reason:
-                  'A release-please pull request is never updated automatically: release-please rewrites its own branch with every release.',
+                  'A draft pull request is never updated automatically: its branch is still being worked on.',
               },
             },
           ];

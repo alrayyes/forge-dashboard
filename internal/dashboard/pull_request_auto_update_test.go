@@ -56,15 +56,38 @@ func TestPullRequestAutoUpdate_ADraftIsNeverUpdated_AndSaysWhy(t *testing.T) {
 	assert.NotEmpty(t, got.Unavailable.Reason)
 }
 
-func TestPullRequestAutoUpdate_AReleasePleasePullRequestIsNeverUpdated_AndSaysWhy(t *testing.T) {
-	t.Parallel()
-	pr := dashboard.PullRequest{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Labels: []dashboard.Label{{Name: "autorelease: pending"}}}
+func releasePR() dashboard.PullRequest {
+	return dashboard.PullRequest{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Labels: []dashboard.Label{{Name: "autorelease: pending"}}}
+}
 
-	got := dashboard.PullRequestAutoUpdate(pr, true, nil)
+// A release pull request is kept up to date only when its own switch says so,
+// never because its repo is on: release-please rewrites its branch with every
+// release (#5433).
+func TestPullRequestAutoUpdate_AReleasePullRequestDoesNotFollowTheRepo(t *testing.T) {
+	t.Parallel()
+
+	got := dashboard.PullRequestAutoUpdate(releasePR(), true, nil)
 
 	assert.False(t, got.Enabled)
-	require.NotNil(t, got.Unavailable)
-	assert.Equal(t, dashboard.AutoUpdateReleasePlease, got.Unavailable.Code)
+	assert.Nil(t, got.Unavailable, "the switch works, so there is nothing to explain")
+}
+
+func TestPullRequestAutoUpdate_AReleasePullRequestCanOptIn(t *testing.T) {
+	t.Parallel()
+
+	got := dashboard.PullRequestAutoUpdate(releasePR(), true, new(true))
+
+	assert.Equal(t, dashboard.AutoUpdate{Enabled: true, Source: dashboard.AutoUpdateFromPullRequest}, got)
+}
+
+func TestPullRequestAutoUpdate_ADraftReleasePullRequestIsNeverUpdated(t *testing.T) {
+	t.Parallel()
+	pr := releasePR()
+	pr.Draft = true
+
+	got := dashboard.PullRequestAutoUpdate(pr, false, new(true))
+
+	assert.False(t, got.Enabled)
 }
 
 func TestPullRequestAutoUpdate_AnOrdinaryPullRequestHasNoUnavailableReason(t *testing.T) {

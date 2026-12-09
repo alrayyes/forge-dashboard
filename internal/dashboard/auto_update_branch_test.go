@@ -214,6 +214,24 @@ func TestAggregator_Refresh_BehindUnlabelledReleasePleasePR_NeverUpdated(t *test
 	assert.Empty(t, src.updatedBranches(), "an unlabelled release-please pull request must never get the generic UpdateBranch call")
 }
 
+func TestAggregator_Refresh_BehindDraftReleasePR_WithItsOwnSwitchOn_NeverUpdated(t *testing.T) {
+	t.Parallel()
+
+	src := &fakeBranchUpdaterSource{fakeSource: fakeSource{result: dashboard.Result{ //nolint:modernize // fakeBranchUpdaterSource also carries mu/updated; an unkeyed literal would need every field, not just the embedded one
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		PullRequests: []dashboard.PullRequest{
+			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: true, Draft: true, Labels: []dashboard.Label{{Name: "autorelease: pending"}}},
+		},
+	}}}
+	lister := &fakeAutoUpdateBranchLister{overrides: map[string]bool{"github/alrayyes/a#1": true}}
+
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.EnableAutoUpdateBranch(lister)
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, src.updatedBranches(), "a draft is never updated, whatever its own switch says")
+}
+
 func TestAggregator_Refresh_BehindDraftPR_NeverUpdated(t *testing.T) {
 	t.Parallel()
 

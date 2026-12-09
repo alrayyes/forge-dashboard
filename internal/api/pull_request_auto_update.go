@@ -65,11 +65,12 @@ func setPullRequestAutoUpdateFor(ctx context.Context, deps Deps, req pullRequest
 		return field, serr
 	}
 
-	if _, found := deps.Service.FindPullRequest(dashboard.Forge(req.Forge), req.FullName, req.Number); !found {
+	pr, found := deps.Service.FindPullRequest(dashboard.Forge(req.Forge), req.FullName, req.Number)
+	if !found {
 		return "", &statusError{status: http.StatusNotFound, message: "pull request not found"}
 	}
 
-	if err := saveAutoUpdateChoice(ctx, deps.SettingsStore, req); err != nil {
+	if err := saveAutoUpdateChoice(ctx, deps.SettingsStore, req, dashboard.KindOf(pr, nil) == dashboard.KindRelease); err != nil {
 		slog.Warn("could not save pull request auto-update choice", "error", err)
 
 		return "", &statusError{status: http.StatusInternalServerError, message: "could not save"}
@@ -81,8 +82,8 @@ func setPullRequestAutoUpdateFor(ctx context.Context, deps Deps, req pullRequest
 }
 
 // saveAutoUpdateChoice keeps req's choice only while it differs from the repo's
-// setting, and drops any earlier one otherwise.
-func saveAutoUpdateChoice(ctx context.Context, store *settings.Store, req pullRequestAutoUpdateRequest) error {
+// setting (always off for a release pull request), and drops any earlier one otherwise.
+func saveAutoUpdateChoice(ctx context.Context, store *settings.Store, req pullRequestAutoUpdateRequest, release bool) error {
 	if req.Enabled == nil {
 		return wrapAutoUpdate(store.ClearPullRequestAutoUpdate(ctx, req.Forge, req.FullName, req.Number))
 	}
@@ -91,6 +92,8 @@ func saveAutoUpdateChoice(ctx context.Context, store *settings.Store, req pullRe
 		return wrapAutoUpdate(err)
 	}
 	_, repoEnabled := repos[settings.WebhookDeliveryKey(req.Forge, req.FullName)]
+	// A release pull request ignores the repo's setting (#5433).
+	repoEnabled = repoEnabled && !release
 	if *req.Enabled == repoEnabled {
 		return wrapAutoUpdate(store.ClearPullRequestAutoUpdate(ctx, req.Forge, req.FullName, req.Number))
 	}

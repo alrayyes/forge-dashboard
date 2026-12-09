@@ -1286,8 +1286,8 @@ comments Dependabot would only refuse.
 A repo with a behind pull request can also be brought up to date without a
 click at all, by enabling auto-update-branch for it in Settings. The Update branch
 button then stays off that repo's rows, except to flag a conflict, and on a
-release-please pull request (the pass skips those). The "behind" reason on Merge
-says whether the app or you update the branch. For a
+release-please pull request that has not been switched on itself. The "behind"
+reason on Merge says whether the app or you update the branch. For a
 Dependabot pull request specifically, that background pass drives the same `@dependabot
 rebase` command the manual button does rather than a generic branch update
 — and if that `rebase` leaves the pull request's CI failing, follows up with
@@ -1297,9 +1297,12 @@ treatment as the manual `Renovate: Rebase` button below it — the
 body's `rebase-check` checkbox ticked (or the configured `rebase` label when the
 body has none) instead of a generic branch update, since that's Renovate's
 own rebase/retry trigger, not a comment command.
-The background pass always skips release-please pull requests, so nothing
-writes to a release branch unattended. The manual Update branch button is
-the way to catch one up. A generic update the forge refuses, such as a merge
+The repo's setting never reaches a release-please pull request, so nothing
+writes to a release branch unless someone switched that pull request on. Until
+then the manual Update branch button is the way to catch one up. Switched on,
+it follows the same rules as any pull request: a draft is never updated. The
+pass doesn't check for a conflict or a run held for approval first, so it asks
+the forge, and a generic update the forge refuses, such as for a merge
 conflict, isn't tried again until the pull request changes or an hour passes,
 and any other failure waits five minutes, so a stuck pull request costs one
 request, not one per refresh.
@@ -1340,9 +1343,10 @@ Each pull request can also have its own say, whatever its repo does. Every
 pull request in `GET /api/v1/dashboard` carries its own state under
 `autoUpdate`: whether the pass updates it (`enabled`), where that comes from
 (`source` is `repo` for the repo's setting and `pullRequest` for a choice made
-on this one), and, for a draft or a release-please pull request, the reason
-under `unavailable`, because the pass never touches those however they are
-switched.
+on this one), and, for a draft, the reason under `unavailable`, because the pass
+never touches one however it is switched. A release-please pull request ignores
+its repo's setting: `enabled` is true only for a choice made on it, and the
+choice is kept while the repo is on.
 `POST /api/v1/pull-requests/auto-update` with `enabled` true or false sets it,
 so a pull request you are still testing stays put while the rest of the repo
 keeps updating, or the other way round for one pull request in a repo that

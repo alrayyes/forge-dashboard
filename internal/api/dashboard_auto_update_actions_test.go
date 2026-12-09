@@ -24,7 +24,7 @@ func updateBranchServer(t *testing.T, autoUpdate bool) (srvURL string, sessionCo
 		prs: []dashboard.PullRequest{
 			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: true},
 			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 2, Behind: true, MergeStatus: dashboard.MergeConflicting},
-			// A release-please PR, which auto-update skips on purpose (#1104).
+			// A release-please PR, which follows its own switch, not the repo's (#5433).
 			{
 				Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 3, Author: "alrayyes", Behind: true,
 				MergeStatus: dashboard.MergeBlocked, CI: dashboard.CISuccess,
@@ -112,8 +112,8 @@ func TestDashboard_UpdateBranchIsLeftOutWhereAutoUpdateIsOn(t *testing.T) {
 	assert.Equal(t, "conflict", entries[2]["blocked"].(map[string]any)["code"])
 }
 
-// Auto-update skips release-please pull requests, so nothing else brings one
-// up to date. The row keeps Update branch and Merge says why (#1104).
+// A release-please pull request ignores the repo's setting, so nothing else
+// brings one up to date. The row keeps Update branch and Merge says why (#1104).
 func TestDashboard_ReleasePullRequestKeepsUpdateBranchWhereAutoUpdateIsOn(t *testing.T) {
 	t.Parallel()
 
@@ -121,7 +121,7 @@ func TestDashboard_ReleasePullRequestKeepsUpdateBranchWhereAutoUpdateIsOn(t *tes
 
 	entries := updateBranchEntries(t, srvURL, cookie)
 
-	require.NotNil(t, entries[3], "auto-update skips release PRs, so the user has to")
+	require.NotNil(t, entries[3], "the repo setting skips release PRs, so the user has to")
 	assert.NotContains(t, entries[3], "blocked")
 }
 
@@ -144,5 +144,5 @@ func TestDashboard_BehindReasonSaysWhoUpdatesTheBranch(t *testing.T) {
 	assert.Contains(t, next[1], "update")
 	assert.Contains(t, next[1], "automatically", "auto-update is about to do it")
 	assert.Contains(t, next[3], "Update branch")
-	assert.Contains(t, next[3], "release-please", "auto-update skips it, so say why")
+	assert.Contains(t, next[3], "its own switch", "the repo setting skips it, so say why")
 }

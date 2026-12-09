@@ -70,7 +70,7 @@ func TestAggregator_Refresh_DraftOptedIn_IsStillLeftAlone(t *testing.T) {
 	assert.Empty(t, src.updatedBranches())
 }
 
-func TestAggregator_Refresh_ReleasePleasePROptedIn_IsStillLeftAlone(t *testing.T) {
+func TestAggregator_Refresh_ReleasePleasePROptedIn_IsUpdated(t *testing.T) {
 	t.Parallel()
 	src := &fakeBranchUpdaterSource{fakeSource: fakeSource{result: dashboard.Result{ //nolint:modernize // fakeBranchUpdaterSource also carries mu/updated; an unkeyed literal would need every field
 		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
@@ -84,7 +84,24 @@ func TestAggregator_Refresh_ReleasePleasePROptedIn_IsStillLeftAlone(t *testing.T
 	agg.EnableAutoUpdateBranch(lister)
 	agg.Refresh(t.Context())
 
-	assert.Empty(t, src.updatedBranches())
+	assert.Equal(t, []string{"alrayyes/a#1"}, src.updatedBranches())
+}
+
+// The repo being on doesn't make a release pull request's choice redundant, so
+// the pass keeps it (#5433).
+func TestAggregator_Refresh_KeepsAReleasePullRequestChoiceThatDiffersFromItsEffectiveSetting(t *testing.T) {
+	t.Parallel()
+	src := &fakeBranchUpdaterSource{fakeSource: reachableGitHub(dashboard.PullRequest{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: true, Labels: []dashboard.Label{{Name: "autorelease: pending"}}})}
+	lister := &fakeAutoUpdateBranchLister{
+		enabled:   map[string]struct{}{"github/alrayyes/a": {}},
+		overrides: map[string]bool{"github/alrayyes/a#1": true},
+	}
+
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.EnableAutoUpdateBranch(lister)
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, lister.forgotten)
 }
 
 func TestAggregator_Refresh_OverridesUnreadable_FallsBackToTheRepoSetting(t *testing.T) {
