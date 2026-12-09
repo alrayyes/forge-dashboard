@@ -179,8 +179,7 @@ the forge said, when the limit lifts. `readAt` is when the shown content was
 read. It is the same for every forge. A refusal (403) or a missing item (404)
 stays an error. Adding `cached=true` to the request answers the kept read alone
 without asking the forge, so a pop-up can show something the moment it opens.
-The pop-up shows the notice itself in the web half of
-[#5087](https://github.com/alrayyes/forge-dashboard/issues/5087).
+A pop-up that shows this answer says the content may be out of date.
 
 ## Back closes a dialog
 
