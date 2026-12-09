@@ -31,6 +31,8 @@ type Service struct {
 	autoMergeStore AutoMergeStore
 	// mergeStackStore is nil until SetMergeStackJobStore is called.
 	mergeStackStore MergeStackJobStore
+	// merges is nil until SetMergesInFlight is called.
+	merges *MergesInFlight
 	// queuedActionStore is nil until SetQueuedActionStore is called.
 	queuedActionStore QueuedActionStore
 	// webhookCreds is nil until SetWebhookUpgrade is called.
@@ -201,6 +203,16 @@ func (s *Service) SetMergeStackJobStore(store MergeStackJobStore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mergeStackStore = store
+}
+
+// SetMergesInFlight makes the background merges of every Aggregator this
+// Service builds from here on mark the pull request in m. Hand the same one to
+// the API, which refuses auto-merge changes while a merge is marked. Call once,
+// before the first Ensure.
+func (s *Service) SetMergesInFlight(m *MergesInFlight) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.merges = m
 }
 
 // MergeStacksChanged delegates to the Aggregator, see
@@ -389,6 +401,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.hidden != nil {
 		opts = append(opts, WithHiddenPullRequests(s.hidden))
 	}
+	opts = append(opts, WithMergesInFlight(s.merges))
 	agg := NewAggregator(sources, opts...)
 	if s.autoUpdateBranchLister != nil {
 		agg.EnableAutoUpdateBranch(scopeAutoUpdateBranch(s.autoUpdateBranchLister, sources))

@@ -439,13 +439,20 @@ func (c *Client) addReportedStatuses(ctx context.Context, owner, name, sha strin
 // so it never marks a commit complete; a set that nothing could read (no admin
 // scope) is empty, which sends the settle step to that fallback.
 func (c *Client) requiredContextNames(ctx context.Context, cand missingRequiredCheck) (names map[string]bool, answered bool) {
-	key := cand.owner + "/" + cand.name + "@" + cand.base
+	return c.requiredContextSet(ctx, cand.owner, cand.name, cand.base)
+}
+
+// requiredContextSet is requiredContextNames for a branch by name, and the one
+// read the checks panel shares with the settle step (#6581). The returned map
+// is the cache's own: a caller reads it and never writes it.
+func (c *Client) requiredContextSet(ctx context.Context, owner, name, base string) (names map[string]bool, answered bool) {
+	key := owner + "/" + name + "@" + base
 	if cached, answered, ok := c.requiredChecks.cachedContexts(key); ok {
 		return cached, answered
 	}
 	names = map[string]bool{}
-	protKnown := c.protectionContexts(ctx, cand.owner, cand.name, cand.base, names)
-	rulesKnown := c.rulesetContexts(ctx, cand.owner, cand.name, cand.base, names)
+	protKnown := c.protectionContexts(ctx, owner, name, base, names)
+	rulesKnown := c.rulesetContexts(ctx, owner, name, base, names)
 	answered = protKnown && rulesKnown
 	// The store says whether this answer is the first unreadable one since the
 	// branch was last read in full, so the warning is decided under the same
@@ -454,8 +461,8 @@ func (c *Client) requiredContextNames(ctx context.Context, cand missingRequiredC
 	// decision (onlyChecksCanBlock). A repo that is readable and simply requires
 	// no checks is not worth a warning.
 	if c.requiredChecks.storeContexts(key, names, answered) {
-		slog.Warn("github required checks unreadable; a blocked pull request with no review outstanding reads pending",
-			"forge", dashboard.ForgeGitHub, "repo", cand.owner+"/"+cand.name, "base", cand.base,
+		slog.Warn("github required checks unreadable",
+			"forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "base", base,
 			"protectionRead", protKnown, "rulesetsRead", rulesKnown, "contexts", len(names))
 	}
 
