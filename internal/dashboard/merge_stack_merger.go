@@ -129,12 +129,8 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 		return m.progress(ctx, job)
 	case st.Conflict:
 		return m.fail(ctx, job, ActionConflict, fmt.Sprintf("#%d has conflicts. Resolve them on the forge, then merge the rest by hand.", n))
-	case st.CI == CIFailure || st.CI == CICancelled:
-		return m.fail(ctx, job, ActionChecksFailing, fmt.Sprintf("The checks on #%d are not passing.", n))
-	case st.CI == CIPending && m.Now().Sub(job.UpdatedAt) > MergeStackChecksWait:
-		return m.fail(ctx, job, ActionChecksFailing, fmt.Sprintf("The checks on #%d did not finish within %s.", n, MergeStackChecksWait))
-	case st.CI == CIPending, st.CI == CINone && job.Step > 0 && m.Now().Sub(job.UpdatedAt) < MergeStackSettle:
-		return job, nil
+	case m.checksHold(job, st) != holdNone:
+		return m.holdOnChecks(ctx, job, n, st)
 	}
 
 	if err := m.Forge.MergePullRequest(ctx, owner, name, n, st.HeadSHA); err != nil {
@@ -142,6 +138,45 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 	}
 
 	return m.merged(ctx, job)
+}
+
+// hold is what the checks of a member ask of the job.
+type hold int
+
+const (
+	holdNone hold = iota
+	// holdWait is checks still to come, or no checks that can't be believed yet.
+	holdWait
+	holdFail
+	holdTimeout
+)
+
+// checksHold says what the checks on st ask of job.
+func (m StackMerger) checksHold(job MergeStackJob, st StackMemberState) hold {
+	waited := m.Now().Sub(job.UpdatedAt)
+	switch {
+	case st.CI == CIFailure || st.CI == CICancelled:
+		return holdFail
+	case st.CI == CIPending && waited > MergeStackChecksWait:
+		return holdTimeout
+	case st.CI == CIPending, st.CI == CINone && job.Step > 0 && waited < MergeStackSettle:
+		return holdWait
+	}
+
+	return holdNone
+}
+
+// holdOnChecks ends job for checks that failed or never finished, or leaves it
+// waiting.
+func (m StackMerger) holdOnChecks(ctx context.Context, job MergeStackJob, n int, st StackMemberState) (MergeStackJob, error) {
+	switch m.checksHold(job, st) { //nolint:exhaustive // holdNone and holdWait leave the job as it is
+	case holdFail:
+		return m.fail(ctx, job, ActionChecksFailing, fmt.Sprintf("The checks on #%d are not passing.", n))
+	case holdTimeout:
+		return m.fail(ctx, job, ActionChecksFailing, fmt.Sprintf("The checks on #%d did not finish within %s.", n, MergeStackChecksWait))
+	}
+
+	return job, nil
 }
 
 // merged records that the member at the current step is merged.
