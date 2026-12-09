@@ -132,9 +132,12 @@
 
   // Set by onMount, which owns the poller the move has to nudge.
   let onNavigated: (() => void) | undefined;
-  afterNavigate(({ type }) => {
-    // The first page is what onMount starts from.
-    if (type !== "enter") onNavigated?.();
+  afterNavigate(({ type, from, to }) => {
+    // The first page is what onMount starts from. A move that keeps the path
+    // (the link to the open page, a hash) leaves the page as it was.
+    if (type === "enter") return;
+    if (from && from.url.pathname === to?.url.pathname) return;
+    onNavigated?.();
   });
 
   onMount(() => {
@@ -317,6 +320,10 @@
     // needs a session. Disclaimer and privacy (see isPublicRoute above) stay
     // put on a 401 instead of redirecting.
     let setupChecked = false;
+    // When the server last said this session is good. A click soon after
+    // needs no second question; a session that ended is found on a later one.
+    const SESSION_FRESH_MS = 30_000;
+    let sessionOkAt = 0;
     function checkSession(at: { pathname: string; search: string }) {
       fetch("/api/v1/auth/session", {
         headers: { Accept: "application/json" },
@@ -336,6 +343,7 @@
             return;
           }
           if (gone) return;
+          sessionOkAt = Date.now();
           // A board with nothing linked has nothing to show: the first-login
           // page is where it gets set up (#4026). Public pages stay put.
           if (!isPublicRoute() && !setupChecked) {
@@ -364,7 +372,7 @@
     // keeps what the last answer said.
     onNavigated = () => {
       resetDashboardRead();
-      if (!isPublicRoute()) {
+      if (!isPublicRoute() && Date.now() - sessionOkAt > SESSION_FRESH_MS) {
         checkSession({
           pathname: window.location.pathname,
           search: window.location.search,
