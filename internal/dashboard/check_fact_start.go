@@ -51,7 +51,13 @@ func (l *checkLedger) start(s RunStart, at time.Time) {
 	if l.starts == nil {
 		l.starts = map[runKey]storedRunStart{}
 	}
-	l.starts[runKey{s.Forge, s.Repo, s.RunID}] = storedRunStart{RunStart: s, at: at}
+	key := runKey{s.Forge, s.Repo, s.RunID}
+	// A start that says no more than an earlier one keeps what that said.
+	var merged CheckFact
+	merged.setRun(l.starts[key].RunStart)
+	merged.setRun(s)
+	s.Workflow, s.RunName, s.RunNumber = merged.Workflow, merged.RunName, merged.RunNumber
+	l.starts[key] = storedRunStart{RunStart: s, at: at}
 	for len(l.starts) > maxCheckFacts {
 		var oldest runKey
 		var oldestAt time.Time

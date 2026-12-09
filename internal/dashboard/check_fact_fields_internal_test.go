@@ -182,10 +182,35 @@ func TestCheckLedger_ADifferenceOfAnotherAttemptCountsAgainstNoTrust(t *testing.
 	began := t0.Add(time.Minute)
 	got := l.compare(fact.Forge, fact.Repo, fact.Commit,
 		[]Check{read(func(c *Check) { c.RunAttempt, c.Workflow = 2, "Lint" })}, began, began)
-
 	require.Len(t, got, 1)
-	assert.False(t, got[0].SameVersion)
-	assert.Zero(t, l.comparisons().count(fact.Forge, FactCheck).Differed)
+
+	t.Run("it is recorded as another version", func(t *testing.T) {
+		t.Parallel()
+		assert.False(t, got[0].SameVersion)
+	})
+	t.Run("it is not counted as a difference", func(t *testing.T) {
+		t.Parallel()
+		assert.Zero(t, l.comparisons().count(fact.Forge, FactCheck).Differed)
+	})
+}
+
+func TestCheckLedger_AFactRecordedAfterAnEmptyLaterStartKeepsWhatTheRunSaid(t *testing.T) {
+	t.Parallel()
+	var l checkLedger
+	l.start(runStart(func(s *RunStart) { s.RunName, s.RunNumber = "CI run", 42 }), t0)
+	l.start(runStart(nil), t0)
+	l.record(checkFact(nil), t0)
+	got := l.facts()
+	require.Len(t, got, 1)
+
+	t.Run("run name", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "CI run", got[0].RunName)
+	})
+	t.Run("run number", func(t *testing.T) {
+		t.Parallel()
+		assert.EqualValues(t, 42, got[0].RunNumber)
+	})
 }
 
 func TestCheckLedger_AFactRecordedAfterTheStartGetsTheRunsWords(t *testing.T) {
