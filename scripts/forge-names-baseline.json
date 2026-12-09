@@ -69,7 +69,7 @@
   "web/src/lib/ui/attr-chip-model.ts": 1,
   "web/src/lib/ui/merge-state.ts": 1,
   "web/src/lib/wait-chip.ts": 4,
-  "web/src/lib/webmcp-tools.ts": 18,
+  "web/src/lib/webmcp-tools.ts": 20,
   "web/src/routes/(app)/+page.svelte": 1,
   "web/src/routes/(app)/changelog/+page.svelte": 1,
   "web/src/routes/(app)/insights/+page.svelte": 2,
