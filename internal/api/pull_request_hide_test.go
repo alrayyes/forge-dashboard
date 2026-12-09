@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"strings"
@@ -28,6 +29,23 @@ type hideSource struct {
 	// outageFetches counts the fetches that ran while the source was
 	// unreachable, so a test can wait for the refresh that saw the outage.
 	outageFetches int
+	// repoReads counts the one-repo reads, the kind a webhook asks for.
+	repoReads int
+}
+
+func (s *hideSource) FetchRepo(context.Context, string, string, string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	s.mu.Lock()
+	s.repoReads++
+	s.mu.Unlock()
+
+	return nil, nil, errors.New("not read in this test")
+}
+
+func (s *hideSource) scopedReads() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.repoReads
 }
 
 const hideRepo = "alrayyes/forge-dashboard"
@@ -313,4 +331,20 @@ func TestPullRequestHide_IsKeptWhileItsForgeIsUnreachable(t *testing.T) {
 
 	require.Eventually(t, func() bool { return len(boardNumbers(t, srvURL, cookie, "?includeHidden=true")) == 2 }, pollBudget, 10*time.Millisecond)
 	assert.Equal(t, 1, hiddenCount(t, srvURL, cookie))
+}
+
+// Restoring a pull request reads its repo at once, in full, so the row is current
+// without waiting for the next refresh, which leaves hidden ones unread (#6484).
+func TestPullRequestUnhide_ReadsItsRepoAgain(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, src := newHideServer(t)
+	hide(t, srvURL, cookie, nil)
+	before := src.scopedReads()
+
+	resp := postHide(t, srvURL, cookie, "/api/v1/pull-requests/unhide", map[string]any{"forge": "github", "fullName": hideRepo, "number": 1})
+	_ = resp.Body.Close()
+
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	assert.Eventually(t, func() bool { return src.scopedReads() > before }, pollBudget, 10*time.Millisecond)
 }
