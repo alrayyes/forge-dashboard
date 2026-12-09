@@ -9446,6 +9446,7 @@ components:
         number:
           type: integer
           minimum: 1
+          maximum: 2147483647
           description: |
             The pull request the cancel was made from, if it was made from
             one. The server reads it again with what the repository shows as
