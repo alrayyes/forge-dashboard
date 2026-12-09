@@ -169,6 +169,15 @@
   box-sizing: border-box;
 }
 
+/* The one rule for the hidden attribute. Any author display (inline-flex on a
+   control, the phone touch-target rule) outranks the browser's own
+   [hidden] { display: none }, so a hidden control kept drawing. !important
+   makes the attribute win everywhere, so no control needs its own override
+   (#6175). */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   background: var(--bg);
