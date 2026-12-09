@@ -1,6 +1,8 @@
 <!--
-  The link to the hidden pull requests, in the board's header (#841). The page
-  places it there; its list is HiddenPanel.
+  The switch for the hidden pull requests, in the board's header (#841). The
+  label stays fixed and `aria-pressed` says whether the group is shown, with a
+  filled button and a tick as the visible cue (#6513). The page places it
+  there; its list is HiddenPanel.
 -->
 <script lang="ts">
   import type { HiddenPulls } from "./hidden-pulls.svelte.js";
@@ -12,12 +14,12 @@
   type="button"
   class="hidden-prs-toggle"
   id="hidden-prs-toggle"
-  aria-expanded={hidden.open}
+  aria-pressed={hidden.open}
   aria-controls="hidden-prs-panel"
   hidden={hidden.count === 0}
   onclick={() => hidden.setOpen(!hidden.open)}
 >
-  Hidden ({hidden.count})
+  Show hidden ({hidden.count})
 </button>
 
 <style>
@@ -32,6 +34,27 @@
     border: 1px dashed var(--border-strong);
     border-radius: 6px;
     cursor: pointer;
+  }
+
+  :global(.hidden-prs-toggle:hover):where(*) {
+    border-color: var(--ink-3);
+  }
+
+  :global(.hidden-prs-toggle[aria-pressed="true"]):where(*) {
+    background: var(--pill-active);
+    border: 1px solid var(--pill-active);
+    color: var(--accent-ink);
+  }
+
+  :global(.hidden-prs-toggle[aria-pressed="true"]::before):where(*) {
+    content: "\2713\00a0" / "";
+  }
+
+  @media (forced-colors: active) {
+    :global(.hidden-prs-toggle[aria-pressed="true"]):where(*) {
+      border: 3px solid Highlight;
+      padding: 2px 10px;
+    }
   }
 
   :global(.hidden-prs-toggle[hidden]):where(*) {

@@ -5,9 +5,11 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// The "Behind the base branch" warning carries its own fix button: the server
-// names the action on `status.action` and the page draws that button inside
-// the status line, with no second copy in the row. The pop-up's footer keeps its own list.
+// The "Behind the base branch" warning carries its own fix button where the
+// fix is a bot's rebase: the server names the action on `status.action` and the
+// page draws that button inside the status line, with no second copy in the
+// row. A person's Update branch is in the action column, never in the warning
+// (#6481). The pop-up's footer keeps its own list.
 // https://github.com/alrayyes/forge-dashboard/issues/1943
 
 function pr(overrides: Record<string, unknown> = {}) {
@@ -86,7 +88,17 @@ for (const { name, overrides, button, path } of cases) {
 
     const status = row.locator('.status-area');
     await expect(status).toContainText('Behind the base branch');
-    await expect(status.getByRole('button', { name: button })).toBeVisible();
+    const inWarning = status.getByRole('button', { name: button });
+    if (name === 'a person') {
+      await expect(status.getByRole('button')).toHaveCount(0);
+      await expect(
+        row
+          .locator('.status-cell > .row-action-bar')
+          .getByRole('button', { name: button }),
+      ).toBeVisible();
+    } else {
+      await expect(inWarning).toBeVisible();
+    }
     await expect(row.getByRole('button', { name: button })).toHaveCount(1);
 
     // The pop-up keeps every action in its footer, so its status block
@@ -125,7 +137,7 @@ test('a behind pull request with a conflict puts no button in its warning', asyn
   await expect(status.getByRole('button')).toHaveCount(0);
 });
 
-test('the button in the warning acts once and the row shows the Updating branch chip instead', async ({
+test('Update branch in the action column acts once and the row shows the Updating branch chip instead', async ({
   page,
 }) => {
   let calls = 0;
@@ -134,10 +146,7 @@ test('the button in the warning acts once and the row shows the Updating branch 
     await route.fulfill({ status: 202 });
   });
   const row = await open(page, pr());
-  await row
-    .locator('.status-area')
-    .getByRole('button', { name: 'Update branch' })
-    .click();
+  await row.getByRole('button', { name: 'Update branch' }).click();
   await expect(row.locator('.wait-chip-label')).toHaveText('Updating branch');
   await expect(row.locator('.status-area')).toHaveCount(0);
   await expect(row.getByRole('button', { name: 'Queued…' })).toHaveCount(0);

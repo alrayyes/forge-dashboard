@@ -116,8 +116,8 @@ for (const width of [1100, 1280, 1503, 1700, 1970]) {
       await expect(armed).not.toContainText('Auto-merge on');
       // The button says the row is behind, so no chip repeats it (#6339).
       await expect(armed).not.toContainText('Out of date');
-      // Outlined, in the secondary slot after the toggle (#5886, #6429).
-      await expect(updateOf(armed)).toHaveClass(/row-action-secondary/);
+      // The look of every row action, after the toggle (#6481).
+      await expect(updateOf(armed)).not.toHaveClass(/row-action-secondary/);
       expect((await toggleOf(armed).boundingBox())!.x).toBeLessThan(
         (await updateOf(armed).boundingBox())!.x,
       );

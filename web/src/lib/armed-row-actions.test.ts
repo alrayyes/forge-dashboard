@@ -29,7 +29,7 @@ describe('armedRowActions (#6380)', () => {
   test('draws Update branch where that is what is listed', () => {
     expect(armedRowActions(pr('update_branch'), false, offers)).toEqual({
       ...NONE,
-      update: { ...open, secondary: true },
+      update: open,
     });
   });
 
