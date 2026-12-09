@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.11.1](https://github.com/alrayyes/forge-dashboard/compare/v15.11.0...v15.11.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** keep auto-merge's pending state on the switch, with no re-read ([#6515](https://github.com/alrayyes/forge-dashboard/issues/6515)) ([de4ed96](https://github.com/alrayyes/forge-dashboard/commit/de4ed96c045d01e3197e8bc66ab10c95cd8e0fb6))
+
 ## [15.11.0](https://github.com/alrayyes/forge-dashboard/compare/v15.10.0...v15.11.0) (2026-12-09)
 
 
