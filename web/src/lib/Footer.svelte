@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/state";
+  import { setAppVersion } from "#lib/app-version.js";
   import type { Schema } from "#lib/data/api.js";
   import { currentFooterLink, FOOTER_PAGES } from "#lib/footer-links.js";
 
@@ -27,6 +28,7 @@
       .then((res) => (res.ok ? res.json() : null))
       .then((data: Schema<"Version"> | null) => {
         if (!data?.version) return;
+        setAppVersion(data.version);
         versionState =
           data.version === "dev"
             ? { kind: "dev" }

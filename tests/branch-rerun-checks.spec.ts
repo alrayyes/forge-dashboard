@@ -629,7 +629,10 @@ test.describe('main branches rerun failed checks', () => {
     await page.clock.install();
     const dialog = await openPanel(page, 'failed', { checks: failedCheck });
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
-    const copy = dialog.getByRole('button', { name: 'Copy error details' });
+    const copy = dialog.getByRole('button', {
+      name: 'Copy error',
+      exact: true,
+    });
     await copy.focus();
     await copy.evaluate((el) => el.setAttribute('data-mark', 'same'));
 
@@ -673,7 +676,10 @@ test.describe('main branches rerun failed checks', () => {
       forges,
     });
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
-    const copy = dialog.getByRole('button', { name: 'Copy error details' });
+    const copy = dialog.getByRole('button', {
+      name: 'Copy error',
+      exact: true,
+    });
     await copy.focus();
 
     forges[0] = forgeHealth('github', { reachable: false });

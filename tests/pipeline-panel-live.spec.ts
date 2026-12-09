@@ -628,7 +628,8 @@ test.describe('pipeline panel rerun control through a live redraw', () => {
       .getByRole('button', { name: 'Rerun failed checks' })
       .click();
     const copy = dialog(page).getByRole('button', {
-      name: 'Copy error details',
+      name: 'Copy error',
+      exact: true,
     });
     await copy.focus();
     await expect(copy).toBeFocused();

@@ -1,4 +1,5 @@
 import type { ActionCode } from '#lib/action-error.js';
+import { appVersion } from '#lib/app-version.js';
 import { forgeHoldsArmed as forgeHolds } from '#lib/auto-merge-adapter.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type {
@@ -11,6 +12,7 @@ import type { ActionRef, BotRequest } from '#lib/feedback.js';
 import { scheduledOnCopy } from '#lib/forge-copy.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { rowClaim } from '#lib/row-claim.js';
+import { rowStateBlock } from '#lib/row-state-block.js';
 
 export function actionRef(item: PullRequestItem): ActionRef {
   return { key: prKey(item), repo: item.repo, number: item.number };
@@ -30,6 +32,7 @@ export function detailsContext(
     forge: item.forge,
     repo: item.repo,
     number: item.number,
+    state: rowStateBlock(item, appVersion()),
   };
 }
 
