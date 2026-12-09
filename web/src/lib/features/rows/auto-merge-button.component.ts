@@ -247,7 +247,6 @@ test('goes, and its bar with it, when nothing is offered', () => {
 const action = () => ({ kind: 'open' as const, press: () => {} });
 
 test.each([
-  ['an armed Update branch', { update: { ...action(), secondary: true } }],
   ['an unarmed Update branch', { update: action() }],
   ['a board-built control ahead', { built: { leading: [built('lead')] } }],
 ])('is first in the action bar, with %s', (_, over) => {

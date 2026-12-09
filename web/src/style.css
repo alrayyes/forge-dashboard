@@ -3214,7 +3214,9 @@ select.col-filter {
        reach above would lay one over the other. */
     .row:not(.issue-row)
       .status-cell-armed:has(> .wait-slot:not(:empty))
-      > .row-action-bar:has(> .row-action-secondary ~ .row-action-secondary)
+      > .row-action-bar:has(
+        > .row-action-secondary ~ :is(.row-action-secondary, .row-action-update)
+      )
       > .row-action.row-action-secondary {
       margin-block: 0;
     }

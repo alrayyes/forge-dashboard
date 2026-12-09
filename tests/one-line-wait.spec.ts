@@ -121,15 +121,16 @@ for (const width of [1280, 390]) {
         await expect(row.locator('[aria-disabled="true"]')).toHaveCount(0);
         await expect(row).not.toContainText('Behind the base branch');
         await expect(row.locator('.wait-chip')).toBeVisible();
-        // One line, and the row is no taller than it was with the button and
-        // the message (measured: see the PR body).
+        // One line. The note is words only now (#6481), so the row starts a
+        // button shorter and grows 4px for the chip's own row at 1280px.
+        // At 390px it does not grow.
         expect(await lines(row.locator('.wait-chip-label'))).toBe(1);
         const after = await height(row);
         info.annotations.push({
           type: 'row-height',
           description: `${scheme} ${width}px before ${before} after ${after}`,
         });
-        expect(after).toBeLessThanOrEqual(before);
+        expect(after).toBeLessThanOrEqual(width === 1280 ? before + 4 : before);
         await axeClean(page);
       });
     }

@@ -88,16 +88,14 @@ for (const width of [360, 390, 1280]) {
   });
 }
 
-test('a behind pull request whose warning holds Update branch has no second copy on the row', async ({
+test('a behind pull request with the warning has Update branch once, in the action column, not the warning (#6481)', async ({
   page,
 }) => {
   const row = await open(page, 390, pr({ mergeStatus: 'blocked' }));
   await expect(row.getByRole('button', { name: 'Update branch' })).toHaveCount(
     1,
   );
-  await expect(
-    row.locator('.status-area').getByRole('button', { name: 'Update branch' }),
-  ).toHaveCount(1);
+  await expect(row.locator('.status-area').getByRole('button')).toHaveCount(0);
 });
 
 test('a behind pull request with a known conflict draws no Update branch on its row (#3770)', async ({
@@ -155,7 +153,7 @@ test('a bot pull request draws Update branch on its row beside the Out of date c
 // These two state allowedActions and status themselves, so they test what the
 // row does with the server's answer rather than with the stand-in's table
 // (#3700).
-test('a status fix of update_branch beside a Merge primary draws one Update branch, not a copy on the row too', async ({
+test('a status fix of update_branch beside a Merge primary draws one Update branch, in the action column (#6481)', async ({
   page,
 }) => {
   const row = await open(
@@ -177,9 +175,7 @@ test('a status fix of update_branch beside a Merge primary draws one Update bran
   await expect(row.getByRole('button', { name: 'Update branch' })).toHaveCount(
     1,
   );
-  await expect(
-    row.locator('.status-area').getByRole('button', { name: 'Update branch' }),
-  ).toHaveCount(1);
+  await expect(row.locator('.status-area').getByRole('button')).toHaveCount(0);
 });
 
 test('a behind bot pull request whose allowedActions omit update_branch gets none drawn by the page', async ({

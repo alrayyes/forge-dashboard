@@ -60,7 +60,6 @@ export function pullRow(number: number, over: Over = {}): One {
       dependabot: null,
       dependabotFix: null,
       update: null,
-      updateFix: null,
       chips: [{ name: 'draft', label: 'Draft' }],
       status: null,
       stack: null,

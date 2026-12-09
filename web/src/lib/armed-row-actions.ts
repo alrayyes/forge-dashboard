@@ -1,6 +1,7 @@
 // The buttons beside an armed row's Auto-merge switch that cure a
 // branch behind its base: Update branch (#6370), or a bot's own rebase
-// (#6380). All outlined. Pure: the board hands in how to build each offer.
+// (#6380). A bot's is outlined; Update branch is drawn like any row action
+// (#6481). Pure: the board hands in how to build each offer.
 
 import { type AllowedAction, findAction } from './allowed-actions';
 
@@ -29,7 +30,7 @@ export function armedRowActions<U extends object, R extends object, D>(
   const renovate = listed('renovate_rebase') ? offers.renovate() : null;
   const main = listed('dependabot_rebase') ? offers.dependabot() : null;
   return {
-    update: update && { ...update, secondary },
+    update,
     renovate: renovate && { ...renovate, secondary },
     // The rebase alone: Recreate stays in the pop-up.
     dependabot:

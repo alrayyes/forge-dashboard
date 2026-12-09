@@ -99,14 +99,18 @@ for (const width of [800, 1000]) {
       });
     }
 
-    test('the fix button keeps its 30px target and the block its icon and words', async ({
+    test('Update branch keeps its 30px target in the action column, the block its icon and words', async ({
       page,
     }) => {
       await open(page, width);
-      const area = rowFor(page, 'Behind').locator('.status-area');
+      const row = rowFor(page, 'Behind');
+      const area = row.locator('.status-area');
       await expect(area.locator('svg')).toHaveCount(1);
       await expect(area).toContainText('Behind the base branch');
-      const btn = await area
+      // The note is words only (#6481).
+      await expect(area.getByRole('button')).toHaveCount(0);
+      const btn = await row
+        .locator('.row-action-bar')
         .getByRole('button', { name: 'Update branch' })
         .boundingBox();
       expect(btn!.height).toBeGreaterThanOrEqual(30);
