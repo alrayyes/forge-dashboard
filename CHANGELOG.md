@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.13.1](https://github.com/alrayyes/forge-dashboard/compare/v15.13.0...v15.13.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** make the auto-merge switch inert while the row merges ([#6554](https://github.com/alrayyes/forge-dashboard/issues/6554)) ([bad0996](https://github.com/alrayyes/forge-dashboard/commit/bad099641a7570eda7832caa474c32070a77946d))
+
 ## [15.13.0](https://github.com/alrayyes/forge-dashboard/compare/v15.12.0...v15.13.0) (2026-12-09)
 
 
