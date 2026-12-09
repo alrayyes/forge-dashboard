@@ -253,7 +253,7 @@ test.describe('hiding one pull request (#841)', () => {
     await expect(page.locator('#hidden-prs-toggle')).toBeHidden();
   });
 
-  test('hiding makes a Hidden (N) link appear, counting what the server counts', async ({
+  test('hiding makes a Show hidden (N) button appear, counting what the server counts', async ({
     page,
   }) => {
     await open(page);
@@ -262,7 +262,9 @@ test.describe('hiding one pull request (#841)', () => {
       .getByRole('button', { name: 'Hide this pull request' })
       .click();
 
-    await expect(page.locator('#hidden-prs-toggle')).toHaveText('Hidden (1)');
+    await expect(page.locator('#hidden-prs-toggle')).toHaveText(
+      'Show hidden (1)',
+    );
   });
 });
 
@@ -286,14 +288,55 @@ test.describe('the Hidden list (#841)', () => {
     ).toContainText('Back in 6 days');
   });
 
-  test('the toggle says whether the list is open', async ({ page }) => {
+  test('the toggle says whether the group is shown', async ({ page }) => {
     await open(page, { 1: { until: null } });
     const toggle = page.locator('#hidden-prs-toggle');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
     await toggle.click();
 
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('showing the group leaves the main count and the bulk actions alone, and hiding it returns the list', async ({
+    page,
+  }) => {
+    // All three are out of date, so each would count toward Update all.
+    const behind = {
+      behind: true,
+      allowedActions: [{ action: 'update_branch' }],
+    };
+    const server = standIn(
+      page,
+      { 1: { until: null } },
+      [3, 2, 1].map((n) => makePR(n, behind)),
+    );
+    await server.install();
+    await page.goto('/pull-requests.html');
+    await expect(rows(page)).toHaveCount(2);
+    const count = await page.locator('#result-count').innerText();
+    const update = page.getByRole('button', { name: 'Update all (2)' });
+    await expect(update).toBeVisible();
+    const main = await rows(page).allInnerTexts();
+
+    await page.locator('#hidden-prs-toggle').click();
+    await expect(page.locator('#hidden-prs-list .row')).toHaveCount(1);
+
+    // The page draws its list again, as it does on every stream snapshot.
+    await page.locator('#title-filter').fill('Pull request');
+    await expect(rows(page)).toHaveCount(2);
+    await expect(page.locator('#result-count')).toContainText('2');
+    await expect(update).toBeVisible();
+    await page.locator('#title-filter').fill('');
+    await expect(page.locator('#result-count')).toHaveText(count);
+    await expect(
+      page.getByRole('button', { name: 'Update all (3)' }),
+    ).toHaveCount(0);
+
+    await page.locator('#hidden-prs-toggle').click();
+    await expect(page.locator('#hidden-prs-panel')).toBeHidden();
+    expect(await rows(page).allInnerTexts()).toEqual(main);
+    await expect(page.locator('#result-count')).toHaveText(count);
   });
 
   test('Restore posts for that pull request and the row returns', async ({
@@ -499,7 +542,7 @@ test.describe('hiding while the re-read has not answered (#6431)', () => {
   test('Restore from the Hidden list brings the row back', async ({ page }) => {
     await open(page, { 2: { until: null } });
     await holdReread(page);
-    await page.getByRole('button', { name: /^Hidden/ }).click();
+    await page.getByRole('button', { name: /^Show hidden/ }).click();
     await page.getByRole('button', { name: /^Restore.*#2/ }).click();
 
     await expect(rows(page)).toHaveCount(3);
@@ -532,7 +575,7 @@ test.describe('hiding while the re-read has not answered (#6431)', () => {
     await expect(rowOf(page, 'Renamed three')).toBeVisible();
     await expect(rows(page)).toHaveCount(2);
     await expect(
-      page.getByRole('button', { name: /^Hidden.*1/ }),
+      page.getByRole('button', { name: /^Show hidden.*1/ }),
     ).toBeVisible();
   });
 
@@ -540,7 +583,7 @@ test.describe('hiding while the re-read has not answered (#6431)', () => {
     await installFakeStream(page);
     await open(page, { 2: { until: null } });
     await holdReread(page);
-    await page.getByRole('button', { name: /^Hidden/ }).click();
+    await page.getByRole('button', { name: /^Show hidden/ }).click();
     await page.getByRole('button', { name: /^Restore.*#2/ }).click();
     await expect(rows(page)).toHaveCount(3);
 
@@ -562,11 +605,13 @@ test.describe('hiding while the re-read has not answered (#6431)', () => {
     await page.goto('/pull-requests.html');
     await expect(rows(page)).toHaveCount(3);
     await holdReread(page);
-    await page.getByRole('button', { name: /^Hidden/ }).click();
+    await page.getByRole('button', { name: /^Show hidden/ }).click();
     await page.getByRole('button', { name: /^Restore.*#4/ }).click();
 
     await expect(page.locator('#hide-status')).toContainText('Restored');
-    await expect(page.getByRole('button', { name: /^Hidden/ })).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: /^Show hidden/ }),
+    ).toBeHidden();
     await expect(rows(page)).toHaveCount(3);
   });
 });

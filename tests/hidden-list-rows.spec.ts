@@ -66,7 +66,7 @@ async function open(page: Page) {
   await expect(page.locator('#pr-rows .row').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   const before = seen.length;
-  await page.getByRole('button', { name: /^Hidden/ }).click();
+  await page.getByRole('button', { name: /^Show hidden/ }).click();
   await expect(page.locator('#hidden-prs-panel .row').first()).toBeVisible();
   return { seen, before };
 }

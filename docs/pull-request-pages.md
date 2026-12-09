@@ -624,13 +624,22 @@ to the forge.
 
 A status message says `Hid PR #123 ‘title’.` with an **Undo** button. It stays
 until the next message, and the same restore is in the list below, so it isn't
-lost to a timeout. Once anything is hidden, a **Hidden (N)** button by the list
-header opens that list. Each hidden pull request is drawn as the pull request
-rows above are: repository, title with its labels, author and times, the CI
-and merge-state pills and the comment pill, at the same widths and in the same
-layout. Under the title a plain note says "Hidden until you restore it" or
-"Back in 6 days", and **Restore** sits in the row's action column. With none
-hidden, neither shows.
+lost to a timeout. Once anything is hidden, a **Show hidden (N)** button by the
+list header switches the hidden ones on and off. It keeps its label and says
+its state: pressed (`aria-pressed`) it is filled and carries a tick, with the
+dashed outline of the off state gone. Switched on, the hidden pull requests
+appear as one group above the main list, under a **Hidden (N)** heading that
+labels the region. The group follows the page's sort and active filters, and
+its N counts the ones they let through, while the button's N counts every
+hidden one. When the filters let none through, the group says so. Each hidden
+pull request is drawn as the pull request rows below are: repository, title
+with its labels, author and times, the CI and merge-state pills and the comment
+pill, at the same widths and in the same layout. Under the title a "Hidden"
+marker in text, not colour, is followed by when it comes back ("Hidden until
+you restore it" or "Hidden · Back in 6 days"), and **Restore** sits in the
+row's action column. Switched off, the page is the main list alone. The row
+count, **Update all** and the other bulk actions never count or touch the
+group. With none hidden, neither the button nor the group shows.
 
 The row shows what the server holds for the pull request, so its CI and merge
 state can be old, and opening the list asks no forge
