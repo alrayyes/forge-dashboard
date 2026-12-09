@@ -89,9 +89,12 @@ branch locked, each with its reason, except Merge while CI is failing. A
 conflict row still keeps a Close, the
 cancel of a pending Renovate rebase and a Merge already confirming or running. A
 pull request that is behind the base branch is a case where a locked Merge
-is not the row's button: the row draws no button of its own, because the cure
-(Update branch, or the bot's rebase) sits inside the status block on top of it,
-and the greyed Merge is in the pop-up. A behind bot pull request whose Merge is
+is not the row's button: the row draws no Merge of its own. The "Behind the base
+branch" note is words only. Update branch is in the action column, drawn the
+same way whether the row is plain, armed or carries the note: a filled row
+action like Merge, never inside the note. A bot's rebase sits inside the note on
+top of it, and the greyed Merge is in the pop-up. A behind bot pull request
+whose Merge is
 held back by something else too (checks running, say) draws its rebase on the
 row. Every other action is in the pop-up's footer, one click away, and there is
 no "More actions" menu.
@@ -160,7 +163,7 @@ screen and a screen reader all get it. A waiting row whose chip is its only
 extra, with no button and no merge-state or comment pill, is no taller than a
 normal one. On a list 1191px wide or more, a row with a button or such a pill
 beside the chip puts the chip on a line of its own, because every row shares the
-same columns.
+same columns. The row grows by that line, once, when the chip arrives.
 An armed row with a chip is the exception: its chip stays on the CI pill's line,
 beside the switch, wherever it fits there without lying over a pill, which the
 page measures in the browser. Where it doesn't fit, the chip and the switch make
@@ -476,17 +479,16 @@ the two buttons side by side in the action column, so it is as tall as a row
 with one. The column is wide enough for the pair at 1191px. The column before it
 is about 7.5rem, so a long merge-state label such as "Conflict not confirmed"
 wraps to a second line there and the comment pill keeps its count inside it. Tab
-follows the layout: when the note under the title has a fix button in it, such
-as Update branch on a behind pull request, Tab reaches that button before the CI
-and comment pills. On a phone and on a narrower list the note stays in the
-status cell, and Tab visits the pills first and the button last. On a phone
-(760px and narrower) the card is the title with its labels, chips and note, the
-author and times, one line of pills (the CI pill, then the merge-state and
-comment pills), a divider, and the action across the full width at 44px tall.
-The Passed and Failed pills keep their word beside the counts. A row with no
-action, such as one with failing checks, ends after the pills. The note is plain
-text with no hover or press state. A card with no waiting chip keeps no room for
-one, so it ends at the action; a chip arriving grows it once, downwards.
+follows the layout: Update branch on a behind pull request is in the action
+column at every width, so Tab reaches it after the CI and comment pills. On a
+phone (760px and narrower) the card is the title with its labels, chips and
+note, the author and times, one line of pills (the CI pill, then the merge-state
+and comment pills), a divider, and the action across the full width at 44px
+tall. The Passed and Failed pills keep their word beside the counts. A row with
+no action, such as one with failing checks, ends after the pills. The note is
+plain text with no hover or press state. A card with no waiting chip keeps no
+room for one, so it ends at the action; a chip arriving grows it once,
+downwards.
 
 What a row may claim while its forge can't be asked is decided in one place,
 `rowClaim` in `web/src/lib/row-claim.ts`, mirrored by `ClaimOf` in
@@ -1030,8 +1032,9 @@ in. An armed wait has no chip of its own. What it waits for
 `Waiting for forge`), the line that goes with it and the server's sentence are
 the switch's tooltip and a block at the top of the pop-up. The control is a
 switch: the word `Auto-merge`, then a track and thumb, with no button's fill or
-border. An outlined `Update branch`, or bot rebase, sits right of it on a behind
-pull request. Armed or not, the switch comes first on the row, on
+border. `Update branch` sits right of it on a behind pull request, in the same
+look as on any other row (never inside the note), and a bot rebase is outlined
+there. Armed or not, the switch comes first on the row, on
 screen and in Tab order, and the action button follows it;
 Merge, Recreate and Close are in the pop-up,
 and so are the

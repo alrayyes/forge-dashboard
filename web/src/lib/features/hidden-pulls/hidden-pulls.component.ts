@@ -1,5 +1,7 @@
+import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page as browser } from 'vitest/browser';
 import {
   HiddenPanel,
   type HiddenPull,
@@ -12,6 +14,7 @@ import {
 // tests/hide-pull-request.spec.ts.
 
 const mounted: ReturnType<typeof mount>[] = [];
+const drawn: HiddenPulls[] = [];
 const pr: HiddenPull = {
   forge: 'hub',
   repo: 'o/r',
@@ -20,6 +23,8 @@ const pr: HiddenPull = {
 };
 
 afterEach(() => {
+  // An open list listens for the tab being shown; none outlives its test.
+  for (const state of drawn.splice(0)) state.setOpen(false);
   for (const component of mounted.splice(0)) void unmount(component);
   document.body.replaceChildren();
   vi.unstubAllGlobals();
@@ -40,6 +45,7 @@ function draw(answers: { status?: number; hidden?: HiddenPull[] } = {}) {
     });
   });
   const state = new HiddenPulls();
+  drawn.push(state);
   const refresh = vi.fn(async () => {});
   state.connect(refresh);
   for (const component of [HiddenToggle, HiddenPanel])
@@ -59,19 +65,170 @@ function draw(answers: { status?: number; hidden?: HiddenPull[] } = {}) {
   };
 }
 
+// The page's own filters and sort, which the group follows (#6513).
+type Strings = Record<string, string>;
+const filters = (over: Record<string, Strings> = {}) => ({
+  shared: {} as Strings,
+  pr: {} as Strings,
+  view: {} as Strings,
+  ...over,
+});
+
+const hiddenThree: HiddenPull[] = [
+  {
+    ...pr,
+    number: 3,
+    title: 'Beta',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    author: 'ann',
+  },
+  {
+    ...pr,
+    number: 4,
+    title: 'Alpha',
+    createdAt: '2026-03-01T00:00:00Z',
+    updatedAt: '2026-03-01T00:00:00Z',
+    author: 'bob',
+  },
+  {
+    ...pr,
+    number: 5,
+    title: 'Gamma',
+    createdAt: '2026-02-01T00:00:00Z',
+    updatedAt: '2026-02-01T00:00:00Z',
+    author: 'ann',
+  },
+];
+
+async function groupOf(over: Record<string, Record<string, string>> = {}) {
+  const page = draw({ hidden: hiddenThree });
+  const state = filters(over);
+  page.state.connect(page.refresh, undefined, { filters: () => state });
+  page.state.sync(3);
+  page.toggle().click();
+  await vi.waitFor(() => expect(page.items().length).toBeGreaterThan(0));
+  const titles = () =>
+    page.items().map((row) =>
+      row
+        .querySelector('button.title')
+        ?.textContent?.replace(/^#\d+\s*/, '')
+        .trim(),
+    );
+  return { ...page, filters: state, titles };
+}
+
+for (const width of [390, 768, 1280]) {
+  test(`at ${width}px the toggle shows its state, the group a heading and each row a marker`, async () => {
+    await browser.viewport(width, 900);
+    const group = await groupOf();
+    const background = () => getComputedStyle(group.toggle()).backgroundColor;
+    expect(group.toggle().getAttribute('aria-pressed')).toBe('true');
+    const on = background();
+    group.toggle().click();
+    flushSync();
+    expect(group.toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(group.panel().hidden).toBe(true);
+    expect(background()).not.toBe(on);
+
+    group.toggle().click();
+    flushSync();
+    const heading = document.getElementById(
+      'hidden-prs-heading',
+    ) as HTMLElement;
+    expect(heading.textContent?.trim()).toBe('Hidden (3)');
+    expect(group.panel().getAttribute('role')).toBe('region');
+    expect(group.panel().getAttribute('aria-labelledby')).toBe(heading.id);
+    const rows = group.items();
+    expect(rows).toHaveLength(3);
+    for (const row of rows)
+      expect(row.querySelector('.hidden-marker')?.textContent).toBe('Hidden');
+
+    const result = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(result.violations).toEqual([]);
+  });
+
+  test(`at ${width}px the group follows the page's filters and sort`, async () => {
+    await browser.viewport(width, 900);
+    const group = await groupOf();
+    // The server's order, as the page shows it with no sort chosen.
+    expect(group.titles()).toEqual(['Beta', 'Alpha', 'Gamma']);
+
+    group.filters.view.sort = 'created';
+    group.state.refilter();
+    await vi.waitFor(() =>
+      expect(group.titles()).toEqual(['Alpha', 'Gamma', 'Beta']),
+    );
+
+    group.filters.shared.author = 'hub:ann';
+    group.state.refilter();
+    await vi.waitFor(() => expect(group.titles()).toEqual(['Gamma', 'Beta']));
+    expect(
+      document.getElementById('hidden-prs-heading')?.textContent?.trim(),
+    ).toBe('Hidden (2)');
+    // The toggle still counts every hidden one.
+    expect(group.toggle().textContent?.trim()).toBe('Show hidden (3)');
+
+    group.filters.shared.title = 'nothing like it';
+    group.state.refilter();
+    await vi.waitFor(() => expect(group.titles()).toEqual([]));
+    expect(
+      document.querySelector<HTMLElement>('.hidden-prs-none')?.hidden,
+    ).toBe(false);
+  });
+}
+
+test('a re-render of the page that changes nothing leaves the group, and its focus, alone', async () => {
+  const group = await groupOf();
+  const restore = group
+    .items()[1]
+    ?.querySelector<HTMLElement>('button.hidden-prs-restore');
+  expect(restore).toBeTruthy();
+  restore?.focus();
+  expect(document.activeElement).toBe(restore);
+  const rows = group.items();
+
+  // The page asks again on every render and every stream snapshot.
+  for (let i = 0; i < 3; i++) group.state.refilter();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(group.items()).toEqual(rows);
+  expect(restore?.isConnected).toBe(true);
+  expect(document.activeElement).toBe(restore);
+});
+
+test('a filter changed while the group is closed is applied the moment it opens', async () => {
+  const group = await groupOf();
+  group.toggle().click();
+  flushSync();
+  expect(group.state.open).toBe(false);
+
+  group.filters.shared.author = 'hub:ann';
+  group.state.refilter();
+  // The read that comes with opening has not answered yet.
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  group.toggle().click();
+  flushSync();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(group.titles()).toEqual(['Beta', 'Gamma']);
+});
+
 const dialog = (holds: boolean) => ({
   holds: () => holds,
   fail: vi.fn(),
   close: vi.fn(async () => {}),
 });
 
-test('the link shows only while something is hidden, with the count', () => {
+test('the toggle shows only while something is hidden, with the count', () => {
   const page = draw();
   expect(page.toggle().hidden).toBe(true);
 
   page.state.sync(2);
   expect(page.toggle().hidden).toBe(false);
-  expect(page.toggle().textContent?.trim()).toBe('Hidden (2)');
+  expect(page.toggle().textContent?.trim()).toBe('Show hidden (2)');
 });
 
 test('opening lists only the hidden ones, and nothing hidden closes it', async () => {
@@ -80,7 +237,7 @@ test('opening lists only the hidden ones, and nothing hidden closes it', async (
 
   page.toggle().click();
   await vi.waitFor(() => expect(page.items()).toHaveLength(1));
-  expect(page.toggle().getAttribute('aria-expanded')).toBe('true');
+  expect(page.toggle().getAttribute('aria-pressed')).toBe('true');
   expect(page.panel().hidden).toBe(false);
   expect(page.items()[0]?.textContent).toContain('o/r');
   expect(page.items()[0]?.textContent).toContain('#2');
@@ -88,7 +245,7 @@ test('opening lists only the hidden ones, and nothing hidden closes it', async (
 
   page.state.sync(0);
   expect(page.panel().hidden).toBe(true);
-  expect(page.toggle().getAttribute('aria-expanded')).toBe('false');
+  expect(page.toggle().getAttribute('aria-pressed')).toBe('false');
 });
 
 test('hiding posts, says so and focuses Undo, which restores', async () => {
@@ -219,4 +376,45 @@ test('a refused restore is said in the dialog, which stays open', async () => {
 test('one that is not hidden gets an empty footer', () => {
   const page = draw();
   expect(footerOf(page, pr).host.childElementCount).toBe(0);
+});
+
+// The open Hidden list follows what changes elsewhere (#6434).
+function countReads() {
+  let reads = 0;
+  const answer = async () => {
+    reads++;
+    return Response.json({ pullRequests: [{ ...pr, hidden: true }] });
+  };
+  vi.stubGlobal('fetch', answer);
+  return () => reads;
+}
+
+test('an open list is read again when the hidden count changes', async () => {
+  const page = draw({ hidden: [pr] });
+  page.state.sync(1);
+  page.toggle().click();
+  await vi.waitFor(() => expect(page.items()).toHaveLength(1));
+  const reads = countReads();
+
+  page.state.sync(1);
+  expect(reads()).toBe(0);
+  page.state.sync(2);
+  await vi.waitFor(() => expect(reads()).toBe(1));
+});
+
+test('an open list is read again when the tab is shown, a closed one is not', async () => {
+  const page = draw({ hidden: [pr] });
+  page.state.sync(1);
+  const reads = countReads();
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(reads()).toBe(0);
+
+  page.toggle().click();
+  await vi.waitFor(() => expect(reads()).toBe(1));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.waitFor(() => expect(reads()).toBe(2));
+
+  page.toggle().click();
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(reads()).toBe(2);
 });

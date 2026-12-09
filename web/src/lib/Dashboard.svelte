@@ -262,9 +262,8 @@
     showSettled,
   } from "#lib/action-error.js";
   import { CONFIRM_TIMEOUT_MS } from "#lib/confirm-arm.js";
-  import { type FailureDetails, createFeedbackStore } from "#lib/feedback.js";
+  import type { FailureDetails } from "#lib/feedback.js";
   import { copyButton } from "#lib/copy-details.js";
-  import { mountFeedbackUI } from "#lib/feedback-ui.js";
   import {
     type ClosingIssue,
     closingFold,
@@ -403,6 +402,7 @@
   import {
     createConfirmStep,
     createAutoMergeChoice,
+    createActionFeedback,
     createAutoUpdate,
     postPullAction,
     actionRef,
@@ -644,17 +644,7 @@
     // outlasts every redraw and snapshot.
     // Finished entries survive a reload in this tab (#724); a blocked
     // sessionStorage just means nothing is restored.
-    const feedback = createFeedbackStore(
-      Date.now,
-      (() => {
-        try {
-          return window.sessionStorage;
-        } catch {
-          return undefined;
-        }
-      })(),
-    );
-    const feedbackUI = mountFeedbackUI(feedback, {
+    const { feedback, feedbackUI, failAction } = createActionFeedback({
       liveTarget: () =>
         dialogKey !== null ? (detailsDialog?.liveElement() ?? null) : null,
       countdownText: () => queuedCountdownText(),
@@ -671,31 +661,6 @@
         });
       },
     });
-    // A failed action: the row gets a Failed line (with Retry unless the
-    // failure locked the button), and an error toast that stays.
-    function failAction(
-      actionKey: string,
-      what: string,
-      reason: string,
-      canRetry: boolean,
-      transient = false,
-      details?: FailureDetails,
-    ) {
-      const message = `Couldn't ${what}: ${reason}`;
-      feedback.update(actionKey, {
-        phase: "failed",
-        inline: reason,
-        message,
-        toast: true,
-        announce: message,
-        canRetry,
-        // A failure that passes by itself clears its row line after a few
-        // seconds (#1206).
-        transient,
-        // What Copy holds: the server's whole answer (#1323).
-        details,
-      });
-    }
     // ---- formatting ----
     // ---- row rendering ----
     const titleHover = createTitleHover();
@@ -2558,10 +2523,8 @@
         !!status?.fix && pr.status?.action === "renovate_rebase";
       const dependabotFixes =
         !!status?.fix && pr.status?.action === "dependabot_rebase";
-      const updateFixes =
-        !!status?.fix && pr.status?.action === "update_branch";
       const fix =
-        status?.fix && !renovateFixes && !dependabotFixes && !updateFixes
+        status?.fix && !renovateFixes && !dependabotFixes
           ? statusFixCell(pr)
           : null;
       // An armed wait draws no chip, a wait the pill has seen end included:
@@ -2630,13 +2593,10 @@
         (control) => control !== null && !(control instanceof HTMLElement),
       );
       const ownAt = renovateAt < 0 ? controls.length : renovateAt;
-      const updateFix = updateFixes ? rowUpdateBranchOffer(pr) : null;
       const close =
         settledRow || armed || conflictWarnsAlone(pr)
           ? null
-          : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt), [
-              updateFix,
-            ]);
+          : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt));
       const update = settledRow
         ? null
         : cure
@@ -2644,7 +2604,7 @@
           : unlessRetrySaid(
               rowUpdateBranch(pr),
               [fix, ...controls].filter(isBuilt),
-              [merge, close, updateFix],
+              [merge, close],
             );
       // An armed row never queues from the row (#4971): that is in the pop-up.
       const queue = armed ? null : queueOffer(pr);
@@ -2696,7 +2656,6 @@
             (isDependabot(controls[ownAt]) ? controls[ownAt] : null),
           dependabotFix: dependabotFixes ? dependabotOffer(pr) : null,
           update,
-          updateFix,
           // The CI slot (state and outcome, fixed size) sits beside the
           // attribute cluster (#1563).
           ci: ciPillProps(pr),
@@ -2776,7 +2735,7 @@
     // locked, the greyed Merge with its reason. A pull request with no
     // primary and no locked Merge has no action on the row; its other
     // actions are in the pop-up. The "Behind the base branch" cure is
-    // drawn inside the status block, so the row never repeats it.
+    // Update branch in the action column; the note is words only (#6481).
     function rowActionCell(
       pr: PullRequestItem,
       settledRow: boolean,
@@ -2816,18 +2775,16 @@
     // marks it primary. A behind pull request whose row button is something
     // else (Merge, or nothing) still draws the one the server lists, so the
     // row offers the cure instead of an Out of date chip and a gap (#3691).
-    // Not when the status block already holds it.
     function rowUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
       const primary = primaryAction(pr)?.action === "update_branch";
       const drawn = primary
-        ? statusFixName(pr) !== "update_branch" && !conflictWarnsAlone(pr)
+        ? !conflictWarnsAlone(pr)
         : updateBranchBesidePrimary(pr);
       return drawn ? rowUpdateBranchOffer(pr) : null;
     }
 
     function updateBranchBesidePrimary(pr: PullRequestItem): boolean {
       if (primaryAction(pr)?.action === "update_branch") return false;
-      if (statusFixName(pr) === "update_branch") return false;
       return updateBranchUsable(pr);
     }
 
@@ -3421,7 +3378,10 @@
         // armed row's one button is Cancel auto-merge, so its warning is
         // words only (#4971).
         fix:
-          withFix && !!status.action && !findAction(item, "cancel_auto_merge"),
+          withFix &&
+          !!status.action &&
+          status.action !== "update_branch" &&
+          !findAction(item, "cancel_auto_merge"),
         // On a phone card a stopped auto-merge's text line already says it
         // (#5088).
         saidOnPhone: stoppedBlockedReason(item) !== null,
@@ -3454,6 +3414,8 @@
     function statusFixName(item: PullRequestItem): ActionName | null {
       const action = item.status?.action;
       if (!action || isSettled(item)) return null;
+      // Update branch is the action column's, never the block's (#6481).
+      if (action === "update_branch") return null;
       // The block is left out while the rebase is requested, so the row
       // draws the button itself (#4022).
       if (!showsBehindStatus(item.status?.code, fixRequested(item), true))
@@ -4895,8 +4857,7 @@
     hiddenPulls.connect(
       refreshBoard,
       (item, id) => openPullRequestReadOnly(item as PullRequestItem, id),
-      prRows,
-      feed,
+      { rows: prRows, feed, filters: () => sharedState },
     );
 
     // ---- hide one pull request (#841) ----
@@ -6509,6 +6470,7 @@
           visibleResultCount = visible.length;
           visibleRows = visible;
           bulkActions.setRows(visible as PullRequestItem[]);
+          hiddenPulls.refilter();
           rowFoldsDirty = false;
           if (isPR && view === "pulls")
             watchVisiblePullRequests(

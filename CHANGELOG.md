@@ -1,5 +1,39 @@
 # Changelog
 
+## [15.9.0](https://github.com/alrayyes/forge-dashboard/compare/v15.8.0...v15.9.0) (2026-12-09)
+
+
+### Features
+
+* **api:** add the merge-stack job and keep it in the database ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
+* **api:** add the merge-stack job and keep it in the database ([#6530](https://github.com/alrayyes/forge-dashboard/issues/6530)) ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540))
+
+## [15.8.0](https://github.com/alrayyes/forge-dashboard/compare/v15.7.0...v15.8.0) (2026-12-09)
+
+
+### Features
+
+* **web:** keep the nav counts from the last page and draw them on the first paint ([#6522](https://github.com/alrayyes/forge-dashboard/issues/6522)) ([69675dc](https://github.com/alrayyes/forge-dashboard/commit/69675dc86acbe8809e929d4030e372d15ea1439e))
+
+## [15.7.0](https://github.com/alrayyes/forge-dashboard/compare/v15.6.1...v15.7.0) (2026-12-09)
+
+
+### Features
+
+* **web:** make Hidden a Show hidden toggle with a marked group at the top ([#6516](https://github.com/alrayyes/forge-dashboard/issues/6516)) ([9adc882](https://github.com/alrayyes/forge-dashboard/commit/9adc882a4af825956412cc815cb3ea4149e4f221))
+
+
+### Bug Fixes
+
+* **web:** draw Update branch once, in the action column ([#6510](https://github.com/alrayyes/forge-dashboard/issues/6510)) ([e1d29f6](https://github.com/alrayyes/forge-dashboard/commit/e1d29f69f622c18bc14068325e0cb0f58415b037))
+
+## [15.6.1](https://github.com/alrayyes/forge-dashboard/compare/v15.6.0...v15.6.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** read at once when a hidden tab is shown again ([#6476](https://github.com/alrayyes/forge-dashboard/issues/6476)) ([b5b7955](https://github.com/alrayyes/forge-dashboard/commit/b5b79556d2a763a8c0545c5a18af0c08982a63f2))
+
 ## [15.6.0](https://github.com/alrayyes/forge-dashboard/compare/v15.5.0...v15.6.0) (2026-12-09)
 
 

@@ -5,7 +5,7 @@ import { createRowCells, type UpdateBranchOffer } from './index.js';
 import { type Part, pullRow as row } from './pull-row-fixture.js';
 
 // A row's Update branch is drawn by the row from what the board offers: last in
-// the action bar, or in the status block where it clears the warning. A kept
+// the action bar, never in the status block (#6481). A kept
 // row keeps it, so a redraw leaves focus alone.
 
 const cells = createRowCells({
@@ -87,13 +87,13 @@ test('makes the action bar by itself', () => {
   expect(find('.row-action-bar').firstElementChild).toBe(button());
 });
 
-test('fills the status block where it clears the warning', () => {
+test('leaves the status block words only, the button in the action bar (#6481)', () => {
   const { draw, find, button } = setup();
 
-  draw(row(1, { status, updateFix: open() }));
+  draw(row(1, { status, update: open() }));
 
-  expect(find('.status-area-fix').firstElementChild).toBe(button());
-  expect(find('.row-action-bar')).toBeNull();
+  expect(find('.status-area .row-action')).toBeNull();
+  expect(find('.row-action-bar').contains(button())).toBe(true);
 });
 
 test('a pressed request says Queued and is sent once until the row is drawn again', async () => {

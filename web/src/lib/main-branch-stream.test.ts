@@ -50,6 +50,7 @@ function harness() {
     onPage: (page) => pages.push(page),
     onDown: () => down++,
     onUp: () => up++,
+    onShown: () => () => {},
     schedule: (fn, ms) => {
       const timer = {
         fn: () => {
@@ -202,6 +203,7 @@ describe('followMainBranchPage, whether the stream is down', () => {
       onPage: () => {},
       onDown: () => {},
       onUp: () => {},
+      onShown: () => () => {},
       onStream: (down) => downs.push(down),
       schedule: () => () => {},
     });
@@ -211,5 +213,37 @@ describe('followMainBranchPage, whether the stream is down', () => {
     sources[0].fail();
     expect(downs).toEqual([false, true, false, true]);
     stop();
+  });
+});
+
+describe('followMainBranchPage when the tab is shown again (#6434)', () => {
+  function shown() {
+    let fire: () => void = () => {};
+    let removed = 0;
+    let up = 0;
+    const stop = followMainBranchPage({
+      open: () => new FakeSource(),
+      onPage: () => {},
+      onDown: () => {},
+      onUp: () => up++,
+      schedule: () => () => {},
+      onShown: (fn) => {
+        fire = fn;
+        return () => removed++;
+      },
+    });
+    return { fire: () => fire(), ups: () => up, removed: () => removed, stop };
+  }
+
+  test('reads the page once, as after a gap in the stream', () => {
+    const h = shown();
+    h.fire();
+    expect(h.ups()).toBe(1);
+  });
+
+  test('stops listening when the page is left', () => {
+    const h = shown();
+    h.stop();
+    expect(h.removed()).toBe(1);
   });
 });

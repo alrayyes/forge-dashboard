@@ -27,7 +27,7 @@
     if (!drawn || !hidden.open) return;
     layout = { oneLine: oneLine(), phone: onPhone() };
     drawn.draw(
-      hidden.list,
+      hidden.shown,
       {
         restore: (pr) => void hidden.restore(pr),
         open: (pr, id) => hidden.show(pr, id),
@@ -54,9 +54,13 @@
   });
 
   $effect(() => {
-    void hidden.list;
+    void hidden.shown;
     void hidden.open;
-    draw();
+    // Drawn in a microtask, not in this effect. A draw that empties the
+    // list flushes Svelte again (the keyed list flushes on every put), and a
+    // flush nested in an effect's own flush threw "oncommit of null" from
+    // the each block. The microtask runs after this flush has finished.
+    queueMicrotask(draw);
   });
 </script>
 
@@ -80,9 +84,18 @@
   class="hidden-prs-panel"
   id="hidden-prs-panel"
   role="region"
-  aria-label="Hidden pull requests"
+  aria-labelledby="hidden-prs-heading"
   hidden={!hidden.open}
 >
+  <h2 class="hidden-prs-heading" id="hidden-prs-heading">
+    Hidden ({hidden.list.length === 0 ? hidden.count : hidden.shown.length})
+  </h2>
+  <p
+    class="hidden-prs-none"
+    hidden={hidden.shown.length > 0 || hidden.list.length === 0}
+  >
+    No hidden pull requests match these filters.
+  </p>
   <div class="hidden-rows-region">
     <div class="hidden-rows" id="hidden-prs-list" bind:this={host}></div>
   </div>
@@ -130,6 +143,39 @@
 
   :global(.hidden-prs-panel[hidden]):where(*) {
     display: none;
+  }
+
+  :global(.hidden-prs-heading):where(*) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-sunken);
+  }
+
+  :global(.hidden-prs-none):where(*) {
+    margin: 0;
+    padding: 12px;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  :global(.hidden-prs-none[hidden]):where(*) {
+    display: none;
+  }
+
+  /* The marker is text in a quiet outline, so it never rests on colour
+     alone. */
+  :global(.hidden-marker):where(*) {
+    display: inline-block;
+    padding: 0 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--ink);
   }
 
   /* The comes-back note is plain text under the title, in the row's quiet

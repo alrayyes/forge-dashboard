@@ -427,8 +427,11 @@ One Go binary serves all of it. `web/` builds to static files that
   both, and `filters.ts` re-exports them too. `repo-ref.ts` is how a repo is
   told apart (`repoKey`) and what a repo group header reads of it.
 - **Hiding one pull request** is `web/src/lib/features/hidden-pulls/`: the
-  header's "Hidden (N)" link (`HiddenToggle.svelte`), the status line with its
-  Undo and the list of hidden ones (`HiddenPanel.svelte`), and the state and
+  header's "Show hidden (N)" toggle button (`HiddenToggle.svelte`, `aria-pressed`),
+  the status line with its Undo and the group of hidden ones above the main
+  list under a "Hidden (N)" heading (`HiddenPanel.svelte`), which follows the
+  page's sort and filters through `lib/hidden-list-lens.ts` (a feature may not
+  import the filters feature), and the state and
   requests behind both (`hidden-pulls.svelte.ts`). What goes in the footer
   of the details dialog is `footer.ts`: the two Hide buttons, and for a hidden
   pull request its Restore. The page hands it the count, the read that follows a
@@ -448,21 +451,20 @@ One Go binary serves all of it. `web/` builds to static files that
   confirm step for recreate in place of both, which the footer draws too, one
   command to a button) and Update branch
   (`UpdateBranchButton.svelte`), the last five in the action bar or, for the
-  Renovate and Dependabot controls and Update branch, the status block's fix
-  slot, from the words and requests the page offers, and keeps them through a
-  draw. A row's other actions, Close's confirm step, a settled row's badge, its
-  wait chip and any other fix button in the status block are still built by
-  hand in the page, anew on every draw, and handed over to be put into the row.
-  The page finds the focus on one of them again itself, as it does when the
-  queue button and a Cancel take each other's place, or a Renovate request and
-  its cancel change slot.
-  What a list holds, in order (rows, whole stacks and groups), is worked out by
-  `list-layout.ts`, which also finds the page holding a row, and
-  `Stacks.pagesOf` splits it into pages. A group's heading and the note under it
-  are `GroupHeading.svelte`, and a stack's list is `StackGroup.svelte`, with a
-  member's row in each item. The page buttons under a list are a component,
-  `ListPager.svelte`: a button stays as the page changes, and focus moves only
-  from one that goes disabled or leaves.
+  Renovate and Dependabot controls, the status block's fix slot (Update branch
+  is never there), from the words and requests the page offers, and keeps
+  them through a draw. A row's other actions, Close's confirm step, a settled
+  row's badge, its wait chip and any other fix button in the status block are
+  still built by hand in the page, anew on every draw, and handed over to be put
+  into the row. The page finds the focus on one of them again itself, as it does
+  when the queue button and a Cancel take each other's place, or a Renovate
+  request and its cancel change slot. What a list holds, in order (rows, whole
+  stacks and groups), is worked out by `list-layout.ts`, which also finds the
+  page holding a row, and `Stacks.pagesOf` splits it into pages. A group's
+  heading and the note under it are `GroupHeading.svelte`, and a stack's list is
+  `StackGroup.svelte`, with a member's row in each item. The page buttons under
+  a list are a component, `ListPager.svelte`: a button stays as the page
+  changes, and focus moves only from one that goes disabled or leaves.
 - **What the page needs but keeps no state for** sits beside the feature that
   uses it, so what is left in `Dashboard.svelte` reads or writes the page's own
   state: the wire types, pull request keys and the lookup of one the board
@@ -855,6 +857,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/auto-merge-choice.ts` does the same for an
   accepted Enable or Cancel auto-merge (`createAutoMergeChoice`), so the row and
   the dialog don't wait for the forced re-read.
+  `web/src/lib/features/actions/feedback.ts` builds the action feedback
+  (`createActionFeedback`): the store over this tab's `sessionStorage`, the inline
+  lines, toasts and Activity panel drawn from it, and `failAction`, the Failed
+  line an action ends on. The page passes its live region, countdown text, row
+  reveal and the two re-reads.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
@@ -1007,6 +1014,40 @@ can't fire a tracking pixel when the dialog opens.
   The image route sends its own stricter policy over it. A Go test checks the
   policy against the proxy's host list, and against the hosts
   `web/src/lib/forges.ts` and `web/src/lib/avatar.ts` send through it.
+
+### Merging a stack in order
+
+A merge-stack job holds one stack's pull requests, bottom first, and
+merges them one at a time. It is a record in the `merge_stack_jobs` table, so
+a restart resumes it. No HTTP endpoint starts one yet; that is the next slice.
+
+- **Data.** `dashboard.MergeStackJob` has a status (`queued`, `running`,
+  `done`, `refused`, `failed`), a step (the index of the member it is at; the
+  members below it merged) and, while running, a phase: `merging` or
+  `retargeting`. A final job carries a `code` and a plain-words `message` that
+  name the member and the reason. A repository has one live job per stack:
+  `CreateMergeStackJob` refuses a job whose members overlap a live one.
+- **One piece of work per `Advance`.** `dashboard.StackMerger.Advance` reads the
+  member from the forge, acts, then saves. It never acts on what it saved
+  earlier. A restart after a merge that landed but wasn't saved reads the
+  member as merged and moves on, so nothing merges twice. The merge is pinned
+  to the head commit it read.
+- **Retarget after every parent merge.** The child is pointed at the base with
+  `RetargetPullRequest` whether or not the forge did it, and the job doesn't
+  rely on branch deletion: `DeletePullRequestBranch` keeps a branch another
+  open pull request targets, which is the case for a stacked child. The call
+  is idempotent, so repeating it after a restart is safe. A child still on the
+  parent's branch when its turn comes is retargeted again before the merge.
+- **Stops, and says where.** A member with red or cancelled checks, a conflict,
+  a close without merging or a forge refusal ends the job as `failed`. Pending
+  checks make it wait, with no request in between that a refresh doesn't make.
+- **Auto-merge on a child is refused**, not disarmed: the job ends `refused` and
+  changes nothing. It checks every child when it starts and each child again
+  before merging it.
+- **Rate limits back the job off.** A rate limit, or a forge that fails on its
+  own side, sets `retryAt`; `Advance` does nothing and sends nothing until
+  then. A rate limit says "Rate limited" and waits for the forge's reset, or
+  five minutes when it gave none.
 
 ### What the passkey login covers
 

@@ -8,6 +8,7 @@ import { prKey } from '../../data/pull-key.js';
 import { goToSignIn } from '../../data/sign-in.js';
 import { applyHidden, type StreamSnapshot } from '../../data/subject-events.js';
 import type { PullRequestItem } from '../../data/wire.js';
+import { hiddenLens } from '../../hidden-list-lens.js';
 import {
   hideFailedMessage,
   hidMessage,
@@ -28,6 +29,10 @@ type Rows = { dropClosed: (key: string) => void };
 type Feed = {
   amend: (change: (snapshot: StreamSnapshot) => StreamSnapshot) => void;
 };
+// The page's filters and sort, which the group follows (#6513).
+type Filters = Parameters<typeof hiddenLens>[0];
+// Asked for when read: the page makes its filter state after it connects.
+type Context = { rows?: Rows; feed?: Feed; filters?: () => Filters };
 
 // The pull request's details dialog, as far as hiding needs it.
 export type OpenDialog = {
@@ -86,9 +91,31 @@ export class HiddenPulls {
   open = $state(false);
   status = $state.raw<{ text: string; undo?: () => void } | null>(null);
   list = $state.raw<HiddenPull[]>([]);
+  // Bumped when the page's filters or sort may have changed.
+  #lens = $state(0);
+  #filters: (() => Filters) | undefined;
+  // The group as drawn: the hidden ones the active filters let through, in
+  // the page's sort (#6513).
+  shown = $derived.by(() => {
+    void this.#lens;
+    const next = this.#filters
+      ? hiddenLens(this.#filters(), this.list)
+      : this.list;
+    // The page asks again on every render and stream snapshot. The same rows
+    // in the same order are the same array, so nothing is redrawn and focus
+    // on a Restore stays put.
+    const same =
+      next.length === this.#drawn.length &&
+      next.every((pr, i) => pr === this.#drawn[i]);
+    if (!same) this.#drawn = next;
+    return this.#drawn;
+  });
+  #drawn: readonly HiddenPull[] = [];
   // Takes the row off or puts it back as soon as the server has answered, then
   // asks for the board again, which can take much longer (#6431).
   #moved: (item: HiddenPull, hidden: boolean) => Promise<void> = async () => {};
+
+  #stopShown: (() => void) | undefined;
 
   // Opens the dialog of one in the list, which takes focus back to `triggerId`.
   show: (item: HiddenPull, triggerId: string) => void = () => {};
@@ -96,9 +123,9 @@ export class HiddenPulls {
   connect(
     refresh: () => Promise<void>,
     show = this.show,
-    rows?: Rows,
-    feed?: Feed,
+    { rows, feed, filters }: Context = {},
   ) {
+    this.#filters = filters;
     this.#moved = (item, hidden) => {
       const { hidden: _, hiddenUntil: __, ...shown } = item;
       if (hidden) rows?.dropClosed(prKey(item));
@@ -157,16 +184,43 @@ export class HiddenPulls {
       ?.focus();
   }
 
+  // The page drew its list again, so its filters or sort may have changed.
+  refilter() {
+    // Nothing reads the group in this turn, so it is drawn when Svelte next
+    // flushes, not inside the page's own draw.
+    if (this.open) this.#lens++;
+  }
+
   sync(count: number) {
+    const changed = count !== this.count;
     this.count = count;
-    if (count === 0) this.open = false;
+    if (count === 0) {
+      this.open = false;
+      this.#stopShown?.();
+      this.#stopShown = undefined;
+    }
     flushSync();
+    // The list is what the server says is hidden, so a change of the count
+    // means a change made elsewhere (#6434).
+    if (changed && this.open) void this.#load();
   }
 
   setOpen(open: boolean) {
     this.open = open;
+    // The page's filters may have changed while the group was closed.
+    if (open) this.#lens++;
     flushSync();
-    if (open) void this.#load();
+    this.#stopShown?.();
+    this.#stopShown = undefined;
+    if (!open) return;
+    void this.#load();
+    // A tab shown again may have missed changes made elsewhere.
+    const onShown = () => {
+      if (!document.hidden) void this.#load();
+    };
+    document.addEventListener('visibilitychange', onShown);
+    this.#stopShown = () =>
+      document.removeEventListener('visibilitychange', onShown);
   }
 
   // One message at a time. An Undo rides along when there is something to
