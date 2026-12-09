@@ -995,6 +995,17 @@ skipping them there saves little and the GitHub refresh reads them as before.
 A repo with no webhook can't keep a hidden pull request current: its row stays as
 of the last read until you restore it.
 
+## Merging a stack
+
+A merge-stack job spends requests only when it acts: a read of the
+member it is at, then a merge, then a retarget of its child. While a member's
+checks run it reads that member and waits. When a forge says it is rate limited
+the job records "Rate limited" and the reset time, and sends nothing until the
+reset (five minutes after the failure when the forge gave no reset). A forge
+that fails on its own side is left for a minute. The job doesn't loop on a
+limit. The per-file request table lists the job's forge calls once the
+endpoint that starts a job lands; the job itself makes none.
+
 ## What you can do
 
 - **Connect a GitHub App installation** instead of a token or a linked account,
