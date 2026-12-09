@@ -1,5 +1,13 @@
 # Changelog
 
+## [15.14.1](https://github.com/alrayyes/forge-dashboard/compare/v15.14.0...v15.14.1) (2026-12-09)
+
+
+### Performance Improvements
+
+* **github:** read the main-branch checks list with one history query ([e6bacff](https://github.com/alrayyes/forge-dashboard/commit/e6bacffb582b2cee7712065bdfea647887748f5c)), closes [#6544](https://github.com/alrayyes/forge-dashboard/issues/6544)
+* **github:** read which main-branch commits have checks in one request ([#6550](https://github.com/alrayyes/forge-dashboard/issues/6550)) ([e6bacff](https://github.com/alrayyes/forge-dashboard/commit/e6bacffb582b2cee7712065bdfea647887748f5c))
+
 ## [15.14.0](https://github.com/alrayyes/forge-dashboard/compare/v15.13.1...v15.14.0) (2026-12-09)
 
 
