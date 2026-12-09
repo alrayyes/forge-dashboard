@@ -35,8 +35,10 @@ function setup(
     // Called as a rerun is asked for, to let the forge's state move mid-run.
     onRerun?: () => void;
     budget?: { limit: number; remaining: number; resetsAt: string };
-    // The request for this row number is answered as rate limited.
+    // The refusal of this row number is for the rate limit, as the lock says.
     limitedAt?: number;
+    // What the refusal behind a false answer left on the row.
+    code?: string;
   } = {},
 ) {
   const queuedRows: number[] = [];
@@ -46,6 +48,8 @@ function setup(
   const drawn: Partial<Record<BulkKind, { label: string; show: boolean }>> = {};
   const said: string[] = [];
   const asked: string[] = [];
+  // The rows a refusal has locked, which the lock reads only after the ask.
+  const refused = new Set<number>();
   const confirm: Partial<Record<BulkKind, () => void>> = {};
   const results: (readonly string[])[] = [];
   let open = false;
@@ -114,17 +118,20 @@ function setup(
       queuedActions.push(`${action} ${item.number}`);
       return true;
     },
+    lock: (_kind, item) =>
+      refused.has(item.number)
+        ? { phase: 'locked', code: forge.code ?? 'rate_limited' }
+        : undefined,
     rebase: {
       requested: () => false,
-      locked: () => undefined,
       ask: async (item, bot) => {
         asked.push(`${bot} ${item.number}`);
-        return true;
+        if (item.number === forge.limitedAt) refused.add(item.number);
+        return item.number !== forge.limitedAt;
       },
     },
     update: {
       updating: () => false,
-      locked: () => false,
       controlsHidden: () => false,
       ask: async (item) => {
         asked.push(`update ${item.number}`);
@@ -132,8 +139,8 @@ function setup(
         widest = Math.max(widest, inFlight);
         await Promise.resolve();
         inFlight--;
-        if (item.number === forge.limitedAt) return { rateLimited: true };
-        return true;
+        if (item.number === forge.limitedAt) refused.add(item.number);
+        return item.number !== forge.limitedAt;
       },
       refresh: () => {
         refreshes++;
@@ -355,5 +362,53 @@ describe('bulk actions and the forge limits', () => {
     expect(t.asked).toEqual(['rerun 1', 'rerun 2']);
     expect(t.queuedActions).toEqual([]);
     expect(t.said.at(-1)).toContain("2 not sent: the forge can't be asked");
+  });
+});
+
+describe('a refusal told apart for the rate limit', () => {
+  test('Rebase all stops the forge on a rate limited refusal', async () => {
+    const t = setup(['rebase'], { limitedAt: 1 });
+    t.bulk.setRows([row(1), row(2), row(3), row(4)]);
+    t.bulk.press('rebase');
+    t.confirm.rebase?.();
+    await settle();
+    // 1 and 2 went out together; 3 and 4 never start and are queued.
+    expect(t.asked).toEqual(['renovate 1', 'renovate 2']);
+    expect(t.queuedRows).toEqual([3, 4]);
+  });
+
+  test('Rebase all stops the forge on a rate limited Dependabot refusal', async () => {
+    const t = setup(['rebase'], { limitedAt: 1 });
+    const dependabot = (n: number) =>
+      row(n, {
+        allowedActions: [
+          { action: 'dependabot_rebase' },
+        ] as Row['allowedActions'],
+      });
+    t.bulk.setRows([
+      dependabot(1),
+      dependabot(2),
+      dependabot(3),
+      dependabot(4),
+    ]);
+    t.bulk.press('rebase');
+    t.confirm.rebase?.();
+    await settle();
+    expect(t.asked).toEqual(['dependabot 1', 'dependabot 2']);
+    expect(t.queuedActions).toEqual([
+      'dependabot_rebase 3',
+      'dependabot_rebase 4',
+    ]);
+  });
+
+  test('another refusal does not stop the run', async () => {
+    const t = setup(['rebase'], { limitedAt: 1, code: 'permission' });
+    t.bulk.setRows([row(1), row(2), row(3), row(4)]);
+    t.bulk.press('rebase');
+    t.confirm.rebase?.();
+    await settle();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.asked.length).toBe(4);
+    expect(t.queuedRows).toEqual([]);
   });
 });
