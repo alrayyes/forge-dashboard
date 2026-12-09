@@ -36,7 +36,13 @@ offered while checks run: it does restart them, but only when someone clicks
 it, and a stuck bot pull request is the case it is for. A rebase that is
 already requested is not listed at all, so it is not primary: Renovate's lists
 the cancel instead, and Dependabot's lists nothing, since it has no command to
-withdraw a request. Every other state has no primary action: a blocked, waiting,
+withdraw a request. A behind bot pull request also lists Update branch, on
+GitHub and on Forgejo, beside the rebase: it asks the forge to update the branch
+at once and sends the bot no command, so a stale bot branch catches up without
+waiting for the bot. It is never the primary action of a bot pull request, which
+keeps the rebase, and a conflict, a draft or a pull request that isn't behind
+get it exactly as any other pull request does. Update all keeps its meaning for
+bot pull requests. Every other state has no primary action: a blocked, waiting,
 conflicting, draft or stacked pull request leaves its reason to `status`. A
 blocked action is never primary, and at most one entry is.
 
