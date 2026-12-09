@@ -214,7 +214,10 @@ func TestDashboardStream_SendsAnMCPAutoUpdateChangeAtOnce(t *testing.T) {
 
 // settle drains what a refresh pass still running from the fixture's setup
 // publishes, until the stream has been quiet for a moment. What arrives after
-// that is down to the change under test.
+// that is down to the change under test. It is a bounded settle, not a
+// guarantee: a pass slower than the quiet window on a loaded runner can still
+// leak one snapshot, and a real fix needs a pass-finished signal from the
+// aggregator.
 func settle(heard <-chan dashboard.Snapshot) {
 	for {
 		select {
