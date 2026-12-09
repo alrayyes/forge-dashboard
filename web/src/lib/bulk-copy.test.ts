@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   bulkConfirmTitle,
+  bulkHeldLine,
   bulkItemText,
   bulkRefusalLine,
   bulkRequestSummary,
@@ -50,6 +51,25 @@ describe('bulkRefusalLine', () => {
   test('pairs the row with the forge answer', () => {
     expect(bulkRefusalLine({ repo: 'o/r', number: 9 }, 'no runs')).toBe(
       'o/r #9: no runs',
+    );
+  });
+});
+
+describe('bulkHeldLine', () => {
+  test('says nothing when no row was held', () => {
+    expect(bulkHeldLine(0, 0)).toBe('');
+  });
+  test('says all were queued for the reset', () => {
+    expect(bulkHeldLine(3, 3)).toBe('3 left for the rate limit reset, queued.');
+  });
+  test('says how many were queued when only some could be', () => {
+    expect(bulkHeldLine(3, 1)).toBe(
+      "3 not sent: the forge can't be asked or its rate limit is spent. 1 queued for its reset.",
+    );
+  });
+  test('says none were queued', () => {
+    expect(bulkHeldLine(2, 0)).toBe(
+      "2 not sent: the forge can't be asked or its rate limit is spent.",
     );
   });
 });
