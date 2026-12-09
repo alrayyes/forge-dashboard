@@ -557,6 +557,7 @@
     brokenAvatars = {};
     brokenFilerAvatar = false;
     older = null;
+    keptCopy = false;
     referencedKey = null;
     foundRelated = undefined;
     const ref = refOf(item);
@@ -663,6 +664,8 @@
   // Set when a refresh failed while earlier details are on screen; cleared by
   // the next one that lands.
   let older = $state<string | null>(null);
+  // The details on show are the server's kept copy, until the live read lands.
+  let keptCopy = $state(false);
   // The next change is the user's own: it is not announced.
   let ownAction = false;
   const OLDER_NOTE =
@@ -711,6 +714,64 @@
     return rendered;
   }
 
+  // The read's address for what is open: a release by its tag, a reference
+  // found to be a pull request by its issue number.
+  function detailsUrlOf(current: DetailsTarget): string {
+    const where = `forge=${encodeURIComponent(current.forge)}&fullName=${encodeURIComponent(current.repo)}`;
+
+    return isReleaseTarget(current)
+      ? `/api/v1/releases/details?${where}&tag=${encodeURIComponent(current.tag)}`
+      : `/api/v1/${current.subject === "issue" || isReferenced(current) ? "issues" : "pull-requests"}/details?${where}&number=${current.number}`;
+  }
+
+  // An answer in the one shape the dialog draws. A release answers with its
+  // title and notes: shown through the release-notes section, with no
+  // description and no conversation.
+  function toDetails(current: DetailsTarget, data: unknown, mine: number) {
+    if (!isReleaseTarget(current)) return data as Details;
+    const release = data as Retyped<
+      "ReleaseDetails",
+      { name: string; notes: Body }
+    >;
+    if (release.name && mine === token)
+      target = { ...current, title: release.name };
+
+    return {
+      description: release.notes,
+      comments: [],
+      commentCount: 0,
+      commentsTruncated: false,
+      releaseNotes: release.notes,
+    } as Details;
+  }
+
+  // What the server kept for this item, drawn at once while the live read is
+  // out. A 404 says nothing is kept and any other failure is left to the live
+  // read: both leave the loading state as it was.
+  async function showKept(current: DetailsTarget, mine: number) {
+    try {
+      const res = await fetch(`${detailsUrlOf(current)}&cached=true`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return;
+      const loaded = toDetails(current, await res.json(), mine);
+      // The live read has found it to be a pull request: it decides that.
+      if (loaded.kind === "pullRequest" && !isReleaseTarget(current)) return;
+      const rendered = await renderAll(current, loaded);
+      if (mine !== token || phase === "ready") return;
+      html = rendered;
+      details = loaded;
+      phase = "ready";
+      keptCopy = true;
+      shownReaction = null;
+      showIssueState(current, loaded);
+      showFoundState(target ?? current, loaded);
+      landOnNewest(false);
+    } catch {
+      // The live read reports what is wrong.
+    }
+  }
+
   // `seed` is what the prefetch left for this item: shown as soon as it is
   // rendered, while the read below goes out at once.
   async function load(quiet = false, seed?: Details): Promise<boolean> {
@@ -724,6 +785,7 @@
       html = {};
     }
     let seeded: Promise<void> = Promise.resolve();
+    if (!quiet && !seed) seeded = showKept(current, mine);
     if (seed) {
       seeded = renderAll(current, seed).then((rendered) => {
         if (mine !== token || phase === "ready") return;
@@ -737,13 +799,9 @@
       });
     }
     try {
-      const where = `forge=${encodeURIComponent(current.forge)}&fullName=${encodeURIComponent(current.repo)}`;
-      const res = await fetch(
-        isReleaseTarget(current)
-          ? `/api/v1/releases/details?${where}&tag=${encodeURIComponent(current.tag)}`
-          : `/api/v1/${current.subject === "issue" || isReferenced(current) ? "issues" : "pull-requests"}/details?${where}&number=${current.number}`,
-        { headers: { Accept: "application/json" } },
-      );
+      const res = await fetch(detailsUrlOf(current), {
+        headers: { Accept: "application/json" },
+      });
       if (res.status === 401) {
         goToSignIn();
         return true;
@@ -758,24 +816,7 @@
       }
       // A release answers with its title and notes: shown through the
       // release-notes section, with no description and no conversation.
-      let loaded: Details;
-      if (isReleaseTarget(current)) {
-        const release = data as Retyped<
-          "ReleaseDetails",
-          { name: string; notes: Body }
-        >;
-        loaded = {
-          description: release.notes,
-          comments: [],
-          commentCount: 0,
-          commentsTruncated: false,
-          releaseNotes: release.notes,
-        };
-        if (release.name && mine === token)
-          target = { ...current, title: release.name };
-      } else {
-        loaded = data as Details;
-      }
+      const loaded = toDetails(current, data, mine);
       // A reference the board doesn't list opens as an issue, and the server
       // says when the number is a pull request. Show it as one, from the same
       // answer, so a reload reads the issues endpoint again.
@@ -799,6 +840,7 @@
       if (onScreen && JSON.stringify(onScreen) === JSON.stringify(loaded)) {
         // Nothing changed: the DOM stays exactly as it is.
         older = null;
+        keptCopy = false;
         ownAction = false;
         const kept = detailsCache.get(key);
         if (kept) detailsCache.set(key, { ...kept, readAt: Date.now() });
@@ -812,6 +854,7 @@
       details = loaded;
       phase = "ready";
       older = null;
+      keptCopy = false;
       // Not after the user's own action began while this read was out: what
       // came back may predate it.
       if (ref && detailsCache.generation() === generation)
@@ -852,6 +895,7 @@
           : null;
       if (quiet || phase === "ready") {
         older = limited ? `${OLDER_NOTE} ${limited}` : OLDER_NOTE;
+        keptCopy = false;
         // What is on show is all this open gets: land on it, then stop.
         landOnNewest(true);
 
@@ -1120,6 +1164,14 @@
         <!-- After the content, so a failed refresh moves nothing the reader sees. -->
         {#if older}
           <p class="details-note details-older" role="status">{older}</p>
+        {:else if keptCopy}
+          <p
+            class="details-note details-kept"
+            role="status"
+            data-testid="details-kept"
+          >
+            Showing the copy kept earlier. Reading the latest.
+          </p>
         {/if}
       {/if}
     </div>
