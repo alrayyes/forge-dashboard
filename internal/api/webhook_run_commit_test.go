@@ -25,6 +25,11 @@ func TestWebhook_AWorkflowRunDeliveryMarksItsCommitAndNotTheCheckClass(t *testin
 	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
+	basis := dashboard.CheckBasis{Head: headSHA, Signature: "x"}
+	service.KeepChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis, nil, time.Now())
+	require.Eventually(t, func() bool { _, ok := service.KeptChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis); return ok },
+		time.Second, time.Millisecond)
+
 	body := []byte(`{"action":"requested","workflow_run":{"id":4,"event":"push","status":"queued","head_sha":"` + headSHA +
 		`"},"repository":{"full_name":"alrayyes/runs","name":"runs","owner":{"login":"alrayyes"}}}`)
 	req, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+token, strings.NewReader(string(body)))
@@ -37,9 +42,9 @@ func TestWebhook_AWorkflowRunDeliveryMarksItsCommitAndNotTheCheckClass(t *testin
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
 	assert.Eventually(t, func() bool {
-		_, ok := service.LastCheckDelivery(dashboard.ForgeGitHub, "alrayyes/runs", headSHA)
+		_, ok := service.KeptChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis)
 
-		return ok
+		return !ok
 	}, time.Second, 5*time.Millisecond)
 	_, checksSeen := service.LastDelivery(dashboard.ForgeGitHub, "alrayyes/runs", dashboard.EventClassCheck)
 	assert.False(t, checksSeen)

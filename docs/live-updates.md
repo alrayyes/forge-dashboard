@@ -314,9 +314,10 @@ miss, never a stale list:
   but it doesn't make the repo count as delivering checks.
 - The head commit and the pull request's board row (CI state, check counts,
   the newest status) are as they were when the read was made. The stream lists
-  again on the same row. This is what bounds a Forgejo status change, which has
-  no webhook event: it is a miss once the dashboard's own read has seen it, and
-  at the latest after the minute.
+  again on the same row.
+- The forge reports check changes by webhook. Forgejo sends no event for a
+  commit status, so nothing could say a copy there went out of date: on Forgejo
+  the answer is always a miss and the dialog reads live, as before.
 
 Deliveries are held in memory, so a copy is not kept across a restart either.
 The answer carries `readAt`, the time the read it comes from began.

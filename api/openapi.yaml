@@ -3327,8 +3327,11 @@ paths:
           commit arrived since the read began;
         - the pull request's head commit, and the row the dashboard lists for it
           (its CI state, check counts, newest status), are those the read was made
-          against. A Forgejo status change, which no webhook reports, shows
-          here once the dashboard's own read has seen it.
+          against.
+
+        Forgejo sends no event for a commit status, so nothing could say its copy
+        went out of date: with `cached` it is always a miss, and the client reads
+        as before.
 
         Where it is not good, or nothing was kept, the answer is 404 and says
         so: the client reads without `cached`, as it did before. It is never a

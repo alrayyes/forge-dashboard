@@ -56,6 +56,10 @@ type webhookSeen struct {
 	last    map[seenKey]time.Time
 	stored  map[seenKey]time.Time
 	commits map[commitKey]time.Time
+	// runs is when a workflow run delivery last named each commit. It is
+	// kept apart from commits: a run delivery says nothing about check
+	// deliveries arriving, so it must not hold off the CI poll.
+	runs map[commitKey]time.Time
 }
 
 func (w *webhookSeen) mark(key seenKey, at time.Time) {
@@ -110,6 +114,32 @@ func (w *webhookSeen) markCommit(key commitKey, at time.Time) {
 		}
 	}
 	w.commits[key] = at
+}
+
+// markRun records a workflow run delivery for a commit, forgetting the old ones
+// as markCommit does.
+func (w *webhookSeen) markRun(key commitKey, at time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.runs == nil {
+		w.runs = make(map[commitKey]time.Time)
+	}
+	for k, seen := range w.runs {
+		if at.Sub(seen) > commitRetention {
+			delete(w.runs, k)
+		}
+	}
+	w.runs[key] = at
+}
+
+func (w *webhookSeen) getRun(key commitKey) (time.Time, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	at, ok := w.runs[key]
+
+	return at, ok
 }
 
 func (w *webhookSeen) getCommit(key commitKey) (time.Time, bool) {

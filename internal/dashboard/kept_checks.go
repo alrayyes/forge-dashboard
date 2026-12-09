@@ -80,7 +80,8 @@ func (a *Aggregator) KeepChecks(forge Forge, repo string, number int, basis Chec
 // KeptChecks is the kept read of a pull request's checks when it is still good,
 // and false, a miss, in every other case. It is good when it was read against
 // this basis, no more than keptChecksWindow ago, and no check, workflow run or
-// status delivery named its head commit since the read began. A delivery in the
+// status delivery named its head commit since the read began. A forge whose
+// check events don't arrive by webhook never has a good copy. A delivery in the
 // same instant counts as since, so doubt is a miss. The checks returned are a
 // copy.
 func (a *Aggregator) KeptChecks(forge Forge, repo string, number int, basis CheckBasis) (KeptChecks, bool) {
@@ -94,7 +95,12 @@ func (a *Aggregator) KeptChecks(forge Forge, repo string, number int, basis Chec
 	if a.now().Sub(held.began) >= keptChecksWindow {
 		return KeptChecks{}, false
 	}
-	if last, seen := a.LastCheckDelivery(forge, repo, basis.Head); seen && !last.Before(held.began) {
+	if !checksViaWebhook(forge) {
+		// No event reports a change of status there, so nothing could
+		// invalidate a copy before the window ends: always read live.
+		return KeptChecks{}, false
+	}
+	if last, seen := a.lastDeliveryNaming(forge, repo, basis.Head); seen && !last.Before(held.began) {
 		return KeptChecks{}, false
 	}
 
@@ -102,10 +108,24 @@ func (a *Aggregator) KeptChecks(forge Forge, repo string, number int, basis Chec
 }
 
 // RecordCommitDelivery notes that a delivery named commit sha of forge/repo and
-// says nothing about which event class arrives. A workflow run delivery is one:
+// says nothing about which event class arrives. It is kept apart from check
+// deliveries, so LastCheckDelivery and the CI poll never see it. A workflow run delivery is one:
 // it can report a run no check run was sent for, so a kept read of the commit's
 // checks is out of date, but it proves nothing about check deliveries. The
 // caller has already tied sha to the signed body.
 func (a *Aggregator) RecordCommitDelivery(forge Forge, repo, sha string) {
-	a.seen.markCommit(commitKey{forge, a.credentialFor(forge), repo, sha}, a.now())
+	a.seen.markRun(commitKey{forge, a.credentialFor(forge), repo, sha}, a.now())
+}
+
+// lastDeliveryNaming is the later of the last check delivery and the last
+// workflow run delivery that named the commit.
+func (a *Aggregator) lastDeliveryNaming(forge Forge, repo, sha string) (time.Time, bool) {
+	key := commitKey{forge, a.credentialFor(forge), repo, sha}
+	check, checkSeen := a.seen.getCommit(key)
+	run, runSeen := a.seen.getRun(key)
+	if runSeen && (!checkSeen || run.After(check)) {
+		return run, true
+	}
+
+	return check, checkSeen
 }

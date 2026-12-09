@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"sync/atomic"
@@ -22,7 +23,13 @@ const (
 // keptChecksSource is a GitHub source with one pull request, whose job list
 // reads are counted. A read after the first is a request the forge was spared
 // when this count stays at one.
-type keptChecksSource struct{ listed atomic.Int64 }
+type keptChecksSource struct {
+	listed atomic.Int64
+	// during runs inside a read, after it began and before it is kept.
+	during func()
+	// failing makes a read fail.
+	failing atomic.Bool
+}
 
 func (s *keptChecksSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
@@ -38,6 +45,12 @@ func (s *keptChecksSource) Fetch(_ context.Context) dashboard.Result {
 
 func (s *keptChecksSource) ListChecks(_ context.Context, _, _ string, _ int) ([]dashboard.Check, error) {
 	s.listed.Add(1)
+	if s.during != nil {
+		s.during()
+	}
+	if s.failing.Load() {
+		return nil, errors.New("forge unreachable")
+	}
 
 	return []dashboard.Check{{Name: "test", State: dashboard.CheckSuccess, RunID: 11, RunAttempt: 1, JobID: 21}}, nil
 }
@@ -178,4 +191,31 @@ func TestPullRequestChecks_ANumberThatIsNotAnIntegerIsRefused(t *testing.T) {
 	_ = resp.Body.Close()
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+}
+
+// The read begins, a delivery lands while the forge answers, and the copy is
+// made after: the copy must already be out of date.
+func TestPullRequestChecks_ADeliveryDuringTheReadMakesTheCopyAMiss(t *testing.T) {
+	t.Parallel()
+	f := newKeptChecksFixture(t)
+	f.source.during = func() {
+		f.svc.RecordCheckDelivery(dashboard.ForgeGitHub, keptChecksRepo, keptChecksHead)
+	}
+	f.get(false)
+
+	status, _ := f.get(true)
+
+	assert.Equal(t, http.StatusNotFound, status)
+}
+
+func TestPullRequestChecks_AFailedLiveReadLeavesTheKeptCopyAnswering(t *testing.T) {
+	t.Parallel()
+	f := newKeptChecksFixture(t)
+	f.get(false)
+	f.source.failing.Store(true)
+	f.get(false)
+
+	status, _ := f.get(true)
+
+	assert.Equal(t, http.StatusOK, status)
 }

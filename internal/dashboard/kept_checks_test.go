@@ -200,3 +200,61 @@ func TestKeptChecks_ACopyHandedOutCannotChangeTheKeptOne(t *testing.T) {
 
 	assert.Equal(t, "build", again.Checks[0].Name)
 }
+
+// keepSixtyFiveReads keeps one read for each of pull requests 1 to 65, the
+// first read the oldest, all inside the window.
+func keepSixtyFiveReads(t *testing.T) *dashboard.Aggregator {
+	t.Helper()
+
+	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	agg := dashboard.NewAggregator([]dashboard.Source{newFakeRepoRefresherSource()},
+		dashboard.WithClock(func() time.Time { return now }))
+	for n := 1; n <= 65; n++ {
+		began := now.Add(-time.Duration(66-n) * 10 * time.Millisecond)
+		agg.KeepChecks(dashboard.ForgeGitHub, keptRepo, n, keptBasis, keptRead, began)
+	}
+
+	return agg
+}
+
+func TestKeptChecks_KeepsAtMostSixtyFourAndDropsTheOldestRead(t *testing.T) {
+	t.Parallel()
+
+	_, ok := keepSixtyFiveReads(t).KeptChecks(dashboard.ForgeGitHub, keptRepo, 1, keptBasis)
+
+	assert.False(t, ok)
+}
+
+func TestKeptChecks_KeepsTheSixtyFourNewestReads(t *testing.T) {
+	t.Parallel()
+
+	_, ok := keepSixtyFiveReads(t).KeptChecks(dashboard.ForgeGitHub, keptRepo, 2, keptBasis)
+
+	assert.True(t, ok)
+}
+
+func TestKeptChecks_MissesForAForgeWhoseChecksDoNotArriveByWebhook(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	agg := dashboard.NewAggregator([]dashboard.Source{newFakeRepoRefresherSource()},
+		dashboard.WithClock(func() time.Time { return now }))
+	agg.KeepChecks(dashboard.ForgeForgejo, keptRepo, 7, keptBasis, keptRead, now)
+
+	_, ok := agg.KeptChecks(dashboard.ForgeForgejo, keptRepo, 7, keptBasis)
+
+	assert.False(t, ok)
+}
+
+// A run delivery must not read as a check delivery, or the CI poll would wait
+// for check events that never come for a held or failed-to-start run.
+func TestRecordCommitDelivery_IsNotACheckDelivery(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := keptFixture(t)
+	agg.RecordCommitDelivery(dashboard.ForgeGitHub, keptRepo, keptBasis.Head)
+
+	_, seen := agg.LastCheckDelivery(dashboard.ForgeGitHub, keptRepo, keptBasis.Head)
+
+	assert.False(t, seen)
+}

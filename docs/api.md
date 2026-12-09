@@ -17,7 +17,7 @@ requests plus one per page of reviews on Forgejo, which has no batch read),
 dialog lists them: a live read, or with `cached=true` the copy the server kept of
 the last one, which never asks the forge and answers 404 where no kept copy is
 good (a minute old at most, nothing delivered for the head commit since, the
-board row unchanged),
+board row unchanged; always a miss on Forgejo, which reports no status change),
 `GET /api/v1/issues/details` for one issue's description, comments and the items
 related to it (what refers to it and what its own text refers to, `references`),
 the same way (without release notes; for a number that is a pull request it
