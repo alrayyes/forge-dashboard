@@ -5,14 +5,16 @@ sign you in with GitHub and keep its installations current. This page takes you
 from nothing to a connected board, then lists every setting, so you can also use
 it to check an App you already made.
 
-There are two ways to get one. The easy way is to let the dashboard create the
-App for you from Settings, which even a new board can open: follow
-[Create the App from Settings](#create-the-app-from-settings). The other way is
-to make the App on GitHub yourself and give its identity to the server in
-environment variables: follow everything from
-[Create the App on GitHub](#create-the-app-on-github) on. You can also save an
-App you already have from Settings (see
-[Enter an app you already have in Settings](#enter-an-app-you-already-have-in-settings)).
+Pick the way that fits you:
+
+- **No App yet, and you want the quick way.** Let the dashboard create it from
+  Settings, which even a new board can open. Follow
+  [Create the App from Settings](#create-the-app-from-settings).
+- **An App you already have.** Save it from Settings: follow
+  [Enter an app you already have in Settings](#enter-an-app-you-already-have-in-settings).
+- **No App yet, and you want to make it by hand.** Create it on GitHub and give
+  its identity to the server in environment variables. Follow everything from
+  [Create the App on GitHub](#create-the-app-on-github) on.
 
 ## Before you start
 
@@ -72,12 +74,12 @@ your App and link to it on GitHub, with **Connect GitHub** available. On a new
 board you meet **Authorize with GitHub** on the setup page instead.
 
 If you cancel on GitHub or close the tab, the board never hears of it and
-nothing is saved: start again from step 2. If you
-confirm on GitHub after the hour is up, the board refuses the link and sends you
-to the setup page with `error=app_invalid_state`. Nothing is saved then either:
-open Settings and start again.
-Errors that appear instead are explained under
-[Creating the App from the board](#creating-the-app-from-the-board).
+nothing is saved: start again from step 2. If you confirm on GitHub after the
+hour is up, the board refuses the link and sends you to the setup page, which
+says "That link to create the app had expired or was not started here, so
+nothing was saved. Start again with Create a GitHub App." Open Settings and
+start again. Other errors are listed in the
+[Errors table](#errors).
 
 Then go to [Connect and install](#connect-and-install).
 
@@ -145,18 +147,13 @@ change until the owner accepts it on the installation's page. Until then the App
 has the old permissions, and a refused action says "Resource not accessible by
 integration".
 
-For an App saved in the board, the answer from `GET /api/v1/connections/github/app`
-names each permission from this table that the App lacks, with the level it
-has. Settings doesn't show that list yet, so compare your App's permissions to
-the table yourself. The board reads the App's own permissions from GitHub
-(`GET /app`), so a change still waiting for the owner's acceptance on an
-installation doesn't show. Workflows and Dependabot alerts are optional and
-aren't warnings. An App from the server's variables isn't checked.
-
-The name of an App from the server's variables is read from GitHub too, signed
-with that App's key, since the variables carry none. The read is kept for an
-hour, or a minute after a failure, and a failure leaves the name empty. The
-first read can make the status wait up to five seconds.
+After you save the permissions, GitHub shows the App's settings page again with
+your changes under **Permissions**. For an App saved in the board, the GitHub
+card in **Settings, Connections** lists each permission from this table that the
+App has less of than the board needs, with what it needs and what it has, for
+example "Pull requests: needs write access, has read access". Nothing is
+listed when the App has what it needs. Workflows and Dependabot alerts are
+optional and aren't listed. An App from the server's variables isn't checked.
 
 ## Generate the secrets
 
@@ -173,6 +170,12 @@ On the App's settings page:
    ```
 
    On macOS, `base64` has no `-w` option: use `base64 -i your-key.pem | tr -d '\n'`.
+
+   On Windows PowerShell, use:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("your-key.pem"))
+   ```
 
 ## Set the server variables
 
@@ -264,7 +267,121 @@ to every App with an active webhook, so there is nothing to subscribe to.
   [Webhooks](webhooks.md).
 - **The App's own webhook.** The same applies if you turn it on.
 
-## Which app is used
+## Enter an app you already have in Settings
+
+With no app in effect, the GitHub card shows **Use a GitHub App you already
+have**, under **Create a GitHub App**. Enter the **App ID**, the **Client ID**
+(not the App ID), the **Client secret** and the **Private key** (the whole text
+of the `.pem` file), then choose **Save GitHub App**. The form calls `PUT`,
+described in [Saving an app you already have](#saving-an-app-you-already-have),
+and the app is in effect at once. You should then see the card name the App and
+link to it on GitHub. The secrets are write-only: the form clears
+once the app is saved, and nothing shows them again.
+
+- Without `ENCRYPTION_KEY` the card says so and shows no form, since the
+  secrets couldn't be stored.
+- A key that isn't this App ID's, or a Client ID that isn't the app's, is
+  marked beside that field. Nothing is saved.
+- GitHub can't check the client secret, so the form says a wrong one only shows
+  when you sign in.
+- If GitHub can't be reached, nothing is saved. Try again.
+- If the board answers with an error, the app may already be saved and in
+  effect. Check the app the card shows, and save again if it isn't there: a
+  repeat is safe.
+- **Set up instant updates** is empty to start with, and nothing changes on
+  GitHub unless you tick it. It is off and explained when GitHub can't reach the
+  board's address. Ticked, the form sends `webhook: true`.
+- The card says whether the webhook was set. If it couldn't be, the card says
+  so and offers **Try the webhook again**, which opens the same form with the
+  box ticked: enter the app's details again with the same App ID, and the
+  sign-in and installations stay. With an address GitHub can't reach there is
+  no retry to offer.
+- The card lists each permission the app has less of than the board needs, with
+  what it needs and what it has. Optional ones (Workflows, Dependabot alerts)
+  are not listed, and nothing is said when the permissions couldn't be checked.
+
+## Reset
+
+There are two ways to start over. Pick the one that matches what you want to
+undo.
+
+- **Reset to default** (or **Remove saved app**, when the server has no App of
+  its own) forgets the App you saved in the board. Open **Settings,
+  Connections**, find the GitHub App part of the GitHub card and choose it. The
+  board asks first, then forgets the App and its secrets and leaves the App
+  installed on GitHub. The change applies at once. The card then says whether a
+  linked GitHub sign-in was removed with the App and, if so, whether GitHub
+  confirmed it revoked the access. If GitHub didn't, revoke it in your GitHub
+  settings. If the server answers with an error, the card says to try again. A
+  retry is safe.
+- **Disconnect** keeps the App and removes what the board saved for GitHub. See
+  below.
+
+**Disconnect** on **Settings, Connections** asks GitHub to revoke the App's
+grant for your account, then removes everything the dashboard saved for GitHub:
+the token pair, every installation, a personal access token and the username.
+See [Disconnecting](accounts.md#disconnecting).
+
+It doesn't change the App's identity, which lives in the server variables or
+a saved app, and it leaves the App installed on GitHub. To start over,
+disconnect, then connect and install again.
+
+## Rotate secrets
+
+Rotate one secret at a time and check the board after each.
+
+- **Private key.** Generate a second key on GitHub, replace
+  `GITHUB_APP_PRIVATE_KEY_BASE64`, restart, check the board loads, then delete
+  the old key on GitHub. All installations share the one key.
+- **Client secret.** Generate a second secret on GitHub, replace
+  `GITHUB_APP_CLIENT_SECRET`, restart, then delete the old secret on GitHub.
+
+An App you saved in the board holds its secrets itself, so there is no variable
+to replace. Generate the new secret or key on GitHub first. Then enter the
+details again in the form under **Use a GitHub App you already have**, with the
+same App ID. The sign-in, the installations and the webhook secret stay. A
+different App ID removes them. Delete the old secret or key on GitHub once the
+board works. See [Saving an app you already have](#saving-an-app-you-already-have).
+The form is on the card when no App is in effect, and as **Try the webhook
+again** when the webhook wasn't set. Otherwise save the App with `PUT`.
+
+## Errors
+
+| You see                                                                                                                                                                                            | What to do                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| The dashboard won't start: `GITHUB_APP_PRIVATE_KEY_BASE64 is required when GITHUB_APP_ID is set`                                                                                                   | Set the key, or unset `GITHUB_APP_ID`.                                                                          |
+| The dashboard won't start: `invalid GITHUB_APP_ID`                                                                                                                                                 | Use the numeric App ID, not the client ID or the slug.                                                          |
+| The dashboard won't start: `decode` or `validate GITHUB_APP_PRIVATE_KEY_BASE64`                                                                                                                    | Encode the whole `.pem` file again with `base64 -w0`, from the key of this App.                                 |
+| The dashboard won't start: `GITHUB_APP_SLUG must be the App's URL name`                                                                                                                            | Use letters, digits and hyphens only, and don't start with a hyphen.                                            |
+| **Connect GitHub** is missing in Settings                                                                                                                                                          | Set both `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`, then restart.                                   |
+| GitHub's own page refuses the sign-in over the redirect address                                                                                                                                    | Make **Callback URL** match `RP_ORIGIN` exactly, scheme and port included.                                      |
+| "Authorization was cancelled or denied, so nothing was saved. Start again when you are ready."                                                                                                     | Start again when you're ready.                                                                                  |
+| "That sign-in link had expired or was not started here, so nothing was saved. Start again."                                                                                                        | Start again. A link lasts ten minutes and works once.                                                           |
+| "The forge did not accept the sign-in, so nothing was saved. Check the Client ID and the redirect URI, then try again."                                                                            | Check `GITHUB_APP_CLIENT_ID`, the client secret and the Callback URL.                                           |
+| "The sign-in worked but the account could not be read, so nothing was saved. Try again."                                                                                                           | Try again.                                                                                                      |
+| "Something went wrong saving the link. Nothing was saved. Try again."                                                                                                                              | Try again. If it keeps failing, check the dashboard's log.                                                      |
+| "Something went wrong and nothing was saved. Try again."                                                                                                                                           | Try again. The board had no more specific sentence for this failure.                                            |
+| "That link to create the app had expired or was not started here, so nothing was saved. Start again with Create a GitHub App."                                                                     | Open Settings and choose **Create a GitHub App** again within one hour of starting.                             |
+| "GitHub did not create the app, so nothing was saved. Start again with Create a GitHub App. If it keeps failing, check that the board's address is right."                                         | Start again. If it keeps failing, check `RP_ORIGIN`.                                                            |
+| "GitHub created the app but the board could not save it, so the board holds nothing. Delete the app on GitHub (its settings page has a Delete button), then start again with Create a GitHub App." | Delete the app on its GitHub settings page, then start again.                                                   |
+| "The app was created and saved, but the board could not switch to it at once, and it may already be in use. Check which app is shown here, then repeat Create a GitHub App if it is not."          | The app is saved. Don't delete it. Check which app Settings shows, and save it again if it isn't in use.        |
+| "The board could not finish creating the app, so nothing was saved here. GitHub may still have created it: check your GitHub Apps, delete it there or enter it by hand, then try again."           | Check your GitHub Apps. Delete the app there or enter it by hand, then try again.                               |
+| "The app was created and saved, but the board could not apply it yet. Reload this page in a moment: if it still asks you to set up, start again with Create a GitHub App."                         | Reload the page. If it still asks you to set up, start again.                                                   |
+| "Authorize first, then install the app. Nothing was saved."                                                                                                                                        | Authorize first: **Authorize with GitHub** on the setup page, **Connect GitHub** in Settings.                   |
+| "That installation could not be matched to your account, so it was not saved. Install the app on your own account or an organization you belong to."                                               | Install the App on your own account or an organization you belong to.                                           |
+| "Your installations could not be read from GitHub just now. Use Check again in a moment."                                                                                                          | Press **Check again**.                                                                                          |
+| "Waiting for an organization owner to approve the install."                                                                                                                                        | An organization owner has to approve the installation. Press **Check again** after.                             |
+| "Resource not accessible by integration"                                                                                                                                                           | The App lacks a permission. Add it, then accept the change on the installation's page.                          |
+| "GitHub won't let this app update a branch that changes workflow files."                                                                                                                           | Give the App the Workflows permission, or update the branch by hand.                                            |
+| "Polling only: the forge cannot reach this dashboard."                                                                                                                                             | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                               |
+| An installation stays in the list but fails to read                                                                                                                                                | It was removed or suspended on GitHub. See [Keeping the list current](configuration.md#github-account-sign-in). |
+
+## Reference
+
+The rest of this page is for checking an App you already made, and for anyone
+who calls the board's API. You don't need it to get connected.
+
+### Which app is used
 
 One app is in effect at a time:
 
@@ -304,17 +421,6 @@ GitHub likely refuses. Check the grant on GitHub then. Changing only the
 secrets or the private key of the same app keeps the sign-in and the
 installations. Environment variables are still read only when the board
 starts.
-
-**Settings, Connections** names the app in effect at the top of the GitHub card,
-says whether it was saved there or comes from the server's configuration, and
-links to its page on GitHub. For a saved app, **Reset to default** (or **Remove
-saved app**, when the server has no app of its own) asks first, then calls
-`DELETE`. It forgets the app and its secrets and leaves the app installed on
-GitHub. The change applies at once. The card then says whether a linked GitHub
-sign-in was removed with the app and, if so, whether GitHub confirmed it
-revoked the access, so you know to revoke it in your GitHub settings when it
-didn't. When the server answers with an error, the card says to try again,
-and a retry is safe.
 
 ### At start-up
 
@@ -371,38 +477,6 @@ effect while a later step failed. Read `GET` to see, and send the same request
 again. A repeat is safe, but it may report `signInRemoved: false` and
 `revoked: null`, since the first attempt already removed the sign-in.
 
-### Enter an app you already have in Settings
-
-With no app in effect, the GitHub card shows **Use a GitHub App you already
-have**, under **Create a GitHub App**. Enter the **App ID**, the **Client ID**
-(not the App ID), the **Client secret** and the **Private key** (the whole text
-of the `.pem` file), then choose **Save GitHub App**. The form calls `PUT`,
-described in [Saving an app you already have](#saving-an-app-you-already-have),
-and the app is in effect at once. The secrets are write-only: the form clears
-once the app is saved, and nothing shows them again.
-
-- Without `ENCRYPTION_KEY` the card says so and shows no form, since the
-  secrets couldn't be stored.
-- A key that isn't this App ID's, or a Client ID that isn't the app's, is
-  marked beside that field. Nothing is saved.
-- GitHub can't check the client secret, so the form says a wrong one only shows
-  when you sign in.
-- If GitHub can't be reached, nothing is saved. Try again.
-- If the board answers with an error, the app may already be saved and in
-  effect. Check the app the card shows, and save again if it isn't there: a
-  repeat is safe.
-- **Set up instant updates** is empty to start with, and nothing changes on
-  GitHub unless you tick it. It is off and explained when GitHub can't reach the
-  board's address. Ticked, the form sends `webhook: true`.
-- The card says whether the webhook was set. If it couldn't be, the card says
-  so and offers **Try the webhook again**, which opens the same form with the
-  box ticked: enter the app's details again with the same App ID, and the
-  sign-in and installations stay. With an address GitHub can't reach there is
-  no retry to offer.
-- The card lists each permission the app has less of than the board needs, with
-  what it needs and what it has. Optional ones (Workflows, Dependabot alerts)
-  are not listed, and nothing is said when the permissions couldn't be checked.
-
 ### Creating the App from the board
 
 GitHub can build an App from a manifest, a JSON description of the App, so you
@@ -417,21 +491,12 @@ offers **Create a GitHub App**. Choose **My account** or **An organization**
 the board, and the page says why when not), and press the button. The page
 sends your choices to the route below, then leaves for GitHub in the same tab.
 Confirm the name there and press **Create GitHub App** within one hour. If you
-come back with an error, the section says what happened:
-
-| Error                 | What it means                                     | What to do                                   |
-| --------------------- | ------------------------------------------------- | -------------------------------------------- |
-| `app_creation_failed` | GitHub did not create the app. Nothing was saved. | Start again.                                 |
-| `app_save_failed`     | GitHub made the app but the board holds nothing.  | Delete the app on GitHub, then start again.  |
-| `apply_failed`        | The app is saved and may already be in effect.    | Check which app Settings shows, then repeat. |
-
-The setup page words `app_save_failed` and `apply_failed` the same way, for when
-creation started there and no app is in effect yet: it never says "nothing was
-saved" for `apply_failed`, since the app is saved.
-
-An unknown, used or expired state cannot say where it came from, so
-`app_invalid_state` lands on the setup page, not on Settings. Start again from
-Settings, **Create a GitHub App**.
+come back with an error, the section says what happened. The sentences are in
+the [Errors table](#errors). The redirect carries a code for each:
+`app_creation_failed`, `app_save_failed` and `apply_failed`. The setup page
+words them for the case where creation started there and no app is in effect
+yet. An unknown, used or expired state cannot say where it came from, so
+`app_invalid_state` lands on the setup page, not on Settings.
 
 `webhook=not_set` on the way back means the app is saved without its webhook, so
 instant updates are off. Nothing else is affected. No secret passes through the
@@ -498,7 +563,7 @@ none. The status then reads `savedUnreadable: true`. To recover, either set the
 key the app was saved with back, or remove the saved app with `DELETE` on the
 same path (**Remove saved app** in the GitHub card) and save it again.
 
-## Which credential wins
+### Which credential wins
 
 - An installation wins over a saved personal access token for reading and for
   every action. The token stays saved.
@@ -511,47 +576,3 @@ same path (**Remove saved app** in the GitHub card) and save it again.
   the token's user, because Dependabot refuses commands from an App. With no
   token saved, `@dependabot` commands go out as the linked GitHub account and
   every other comment goes out as the App.
-
-## Reset
-
-**Disconnect** on **Settings, Connections** asks GitHub to revoke the App's
-grant for your account, then removes everything the dashboard saved for GitHub:
-the token pair, every installation, a personal access token and the username.
-See [Disconnecting](accounts.md#disconnecting).
-
-It doesn't change the App's identity, which lives in the server variables or
-a saved app, and it leaves the App installed on GitHub. To start over,
-disconnect, then connect and install again.
-
-## Rotate secrets
-
-Rotate one secret at a time and check the board after each.
-
-- **Private key.** Generate a second key on GitHub, replace
-  `GITHUB_APP_PRIVATE_KEY_BASE64`, restart, check the board loads, then delete
-  the old key on GitHub. All installations share the one key.
-- **Client secret.** Generate a second secret on GitHub, replace
-  `GITHUB_APP_CLIENT_SECRET`, restart, then delete the old secret on GitHub.
-
-## Errors
-
-| You see                                                                                                                 | What to do                                                                                                      |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| The dashboard won't start: `GITHUB_APP_PRIVATE_KEY_BASE64 is required when GITHUB_APP_ID is set`                        | Set the key, or unset `GITHUB_APP_ID`.                                                                          |
-| The dashboard won't start: `invalid GITHUB_APP_ID`                                                                      | Use the numeric App ID, not the client ID or the slug.                                                          |
-| The dashboard won't start: `decode` or `validate GITHUB_APP_PRIVATE_KEY_BASE64`                                         | Encode the whole `.pem` file again with `base64 -w0`, from the key of this App.                                 |
-| The dashboard won't start: `GITHUB_APP_SLUG must be the App's URL name`                                                 | Use letters, digits and hyphens only, and don't start with a hyphen.                                            |
-| **Connect GitHub** is missing in Settings                                                                               | Set both `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`, then restart.                                   |
-| GitHub's own page refuses the sign-in over the redirect address                                                         | Make **Callback URL** match `RP_ORIGIN` exactly, scheme and port included.                                      |
-| "Authorization was cancelled or denied, so nothing was saved."                                                          | Start again when you're ready.                                                                                  |
-| "That sign-in link had expired or was not started here, so nothing was saved."                                          | Start again. A link lasts ten minutes and works once.                                                           |
-| "The forge did not accept the sign-in, so nothing was saved. Check the Client ID and the redirect URI, then try again." | Check `GITHUB_APP_CLIENT_ID`, the client secret and the Callback URL.                                           |
-| "The sign-in worked but the account could not be read, so nothing was saved."                                           | Try again.                                                                                                      |
-| "Authorize first, then install the app. Nothing was saved."                                                             | Authorize first: **Authorize with GitHub** on the setup page, **Connect GitHub** in Settings.                   |
-| "That installation could not be matched to your account, so it was not saved."                                          | Install the App on your own account or an organization you belong to.                                           |
-| "Your installations could not be read from GitHub just now. Use Check again in a moment."                               | Press **Check again**.                                                                                          |
-| "Waiting for an organization owner to approve the install."                                                             | An organization owner has to approve the installation. Press **Check again** after.                             |
-| "Resource not accessible by integration"                                                                                | The App lacks a permission. Add it, then accept the change on the installation's page.                          |
-| "GitHub won't let this app update a branch that changes workflow files."                                                | Give the App the Workflows permission, or update the branch by hand.                                            |
-| "Polling only: the forge cannot reach this dashboard."                                                                  | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                               |
-| An installation stays in the list but fails to read                                                                     | It was removed or suspended on GitHub. See [Keeping the list current](configuration.md#github-account-sign-in). |
