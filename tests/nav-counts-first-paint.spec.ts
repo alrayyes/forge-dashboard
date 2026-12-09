@@ -26,14 +26,45 @@ function makePR(number: number) {
   };
 }
 
-// The answer to the dashboard read, held back by `delayMs` so the page is
-// looked at in the time before the first snapshot lands.
-async function mockDashboard(page: Page, state: { delayMs: number }) {
+// A read the test holds until it says so. `reached` settles when the page has
+// asked, so a test can look at the page while the answer is still out without
+// guessing how long that takes.
+type Held = {
+  reached: Promise<void>;
+  release: () => void;
+  wait: () => Promise<void>;
+  // Says the page asked, without waiting for the release.
+  reach: () => void;
+};
+
+function hold(): Held {
+  let release: () => void = () => {};
+  let reach: () => void = () => {};
+  const released = new Promise<void>((r) => {
+    release = r;
+  });
+  const reached = new Promise<void>((r) => {
+    reach = r;
+  });
+  return {
+    reached,
+    release,
+    reach,
+    wait: () => {
+      reach();
+      return released;
+    },
+  };
+}
+
+// The answer to the dashboard read. While `held` is set the answer waits for
+// the test to release it, so the page is looked at before its first snapshot.
+async function mockDashboard(page: Page, state: { held: Held | null }) {
   const prs = [makePR(1), makePR(2), makePR(3)];
   await page.route(
     /\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/,
     async (route: Route) => {
-      await new Promise((r) => setTimeout(r, state.delayMs));
+      await state.held?.wait();
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -43,67 +74,99 @@ async function mockDashboard(page: Page, state: { delayMs: number }) {
   );
 }
 
+const HINT_KEY = 'forge-dashboard.nav-counts';
+
 const pullsLink = (page: Page) =>
   page.locator('header nav a[href="/pull-requests.html"]');
 
-// The pill as drawn before any snapshot of this page has landed: the answer is
-// held back for four seconds, and the placeholder dash only shows after 200 ms.
-async function expectNumberNotDash(page: Page, startedAt: number) {
-  await page.waitForLoadState('domcontentloaded');
+const storedHint = (page: Page) =>
+  page.evaluate((key) => sessionStorage.getItem(key), HINT_KEY);
+
+// What an earlier page of this tab left behind: seven pull requests, where the
+// mocked dashboard says three, so the two can be told apart.
+async function keepHint(page: Page) {
+  await page.addInitScript((key) => {
+    // Once per tab, so a later page does not bring back what was forgotten.
+    if (sessionStorage.getItem('planted')) return;
+    sessionStorage.setItem('planted', '1');
+    const c = (total: number) => ({ total, failed: 0 });
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        branches: c(4),
+        pullRequests: c(7),
+        issues: c(5),
+        releases: c(1),
+        bots: c(2),
+      }),
+    );
+  }, HINT_KEY);
+}
+
+// The pill as drawn before any snapshot of this page has landed. The fake clock
+// runs past the placeholder's show delay, so a page that would swap the number
+// for a dash has done it by now.
+async function expectNumberNotDash(page: Page, held: Held) {
+  await held.reached;
+  await page.clock.runFor(1_000);
   await expect(pullsLink(page)).toContainText('3');
-  // Seen well inside the held-back answer, so these are the kept numbers.
-  expect(Date.now() - startedAt).toBeLessThan(3_000);
-  await page.waitForTimeout(400);
-  await expect(pullsLink(page)).toContainText('3');
-  expect(Date.now() - startedAt).toBeLessThan(3_500);
   await expect(page.locator('header .nav-pending')).toHaveCount(0);
 }
 
 test('the pills keep their numbers while the next page waits for its first answer', async ({
   page,
 }) => {
-  const state = { delayMs: 0 };
+  const state: { held: Held | null } = { held: null };
+
   await mockDashboard(page, state);
   await page.goto('/pull-requests.html');
   await expect(pullsLink(page)).toContainText('3');
 
-  state.delayMs = 4_000;
-  let startedAt = Date.now();
-  await page.locator('header nav a[href="/"]').click();
-  await expectNumberNotDash(page, startedAt);
+  state.held = hold();
+  await page.locator('header nav a[href="/settings.html"]').click();
+  await expectNumberNotDash(page, state.held);
+  state.held.release();
 
-  startedAt = Date.now();
+  state.held = hold();
+  await page.goto('/');
+  await expectNumberNotDash(page, state.held);
+  state.held.release();
+
+  state.held = hold();
   await page.goto('/disclaimer.html');
-  await expectNumberNotDash(page, startedAt);
+  await expectNumberNotDash(page, state.held);
+  state.held.release();
 
-  startedAt = Date.now();
-  await page.goto('/pull-requests.html');
-  await expectNumberNotDash(page, startedAt);
+  state.held = hold();
+  await page.locator('header nav a[href="/pull-requests.html"]').click();
+  await expectNumberNotDash(page, state.held);
+  state.held.release();
 });
 
 test('the kept numbers give way to the first answer', async ({ page }) => {
-  const state = { delayMs: 0 };
+  const state: { held: Held | null } = { held: null };
   await mockDashboard(page, state);
   await page.goto('/pull-requests.html');
   await expect(pullsLink(page)).toContainText('3');
-  await page.evaluate(() => {
-    const kept = JSON.parse(
-      sessionStorage.getItem('forge-dashboard.nav-counts') ?? '{}',
-    );
-    kept.pullRequests.total = 99;
-    sessionStorage.setItem('forge-dashboard.nav-counts', JSON.stringify(kept));
-  });
-  state.delayMs = 1_000;
+  // The last page left seven, and the server is about to say three.
+  await page.evaluate((key) => {
+    const kept = JSON.parse(sessionStorage.getItem(key) ?? '{}');
+    kept.pullRequests.total = 7;
+    sessionStorage.setItem(key, JSON.stringify(kept));
+  }, HINT_KEY);
+
+  state.held = hold();
   await page.goto('/disclaimer.html');
-  await expect(pullsLink(page)).toContainText('99');
+  await expect(pullsLink(page)).toContainText('7');
+  state.held.release();
   await expect(pullsLink(page)).toContainText('3');
-  await expect(pullsLink(page)).not.toContainText('99');
+  await expect(pullsLink(page)).not.toContainText('7');
 });
 
 test('the view transition leaves the page accessible and the layout alone', async ({
   page,
 }) => {
-  await mockDashboard(page, { delayMs: 0 });
+  await mockDashboard(page, { held: null });
   await page.goto('/pull-requests.html');
   await expect(pullsLink(page)).toContainText('3');
   const box = await page.locator('header').boundingBox();
@@ -120,34 +183,88 @@ test('the view transition leaves the page accessible and the layout alone', asyn
   ).toEqual([]);
 });
 
-test.describe('signed out', () => {
-  test.beforeEach(async ({ context }) => {
-    await context.clearCookies();
-  });
+// What the kept numbers must never do is reach someone with no session. The
+// public pages ask nobody for a session, so they wait for the answer to seed.
+const SESSION = /\/api\/v1\/auth\/session$/;
 
-  test('a kept count is not shown to a visitor with no session', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      const c = (total: number) => ({ total, failed: 0 });
-      sessionStorage.setItem(
-        'forge-dashboard.nav-counts',
-        JSON.stringify({
-          branches: c(4),
-          pullRequests: c(3),
-          issues: c(5),
-          releases: c(1),
-          bots: c(2),
-        }),
-      );
+for (const path of ['/disclaimer.html', '/privacy.html']) {
+  test.describe(`${path} and the kept numbers`, () => {
+    test('no number is drawn before the session answers, and none after a 401', async ({
+      page,
+    }) => {
+      const session = hold();
+      await keepHint(page);
+      await mockDashboard(page, { held: hold() });
+      await page.route(SESSION, async (route) => {
+        await session.wait();
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'unauthorized' }),
+        });
+      });
+      await page.goto(path);
+      await session.reached;
+      await expect(pullsLink(page)).toHaveCount(0);
+
+      session.release();
+      await expect.poll(() => storedHint(page)).toBeNull();
+      await expect(pullsLink(page)).toHaveCount(0);
     });
-    await page.goto('/disclaimer.html');
-    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    await expect(pullsLink(page)).toHaveCount(0);
-    expect(
-      await page.evaluate(() =>
-        sessionStorage.getItem('forge-dashboard.nav-counts'),
-      ),
-    ).toBeNull();
+
+    test('with a session the kept numbers appear once it answers', async ({
+      page,
+    }) => {
+      const session = hold();
+      const state: { held: Held | null } = { held: hold() };
+      await keepHint(page);
+      await mockDashboard(page, state);
+      await page.route(SESSION, async (route) => {
+        await session.wait();
+        await route.continue();
+      });
+      await page.goto(path);
+      await session.reached;
+      await expect(pullsLink(page)).toHaveCount(0);
+
+      session.release();
+      // The dashboard is still out, so these are the kept numbers.
+      await expect(pullsLink(page)).toContainText('7');
+      state.held?.release();
+      await expect(pullsLink(page)).toContainText('3');
+    });
   });
+}
+
+test('a 401 from the dashboard read forgets the kept numbers', async ({
+  page,
+}) => {
+  const asked = hold();
+  await keepHint(page);
+  await page.route(
+    /\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/,
+    async (route) => {
+      asked.reach();
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'unauthorized' }),
+      });
+    },
+  );
+  await page.goto('/settings.html');
+  await asked.reached;
+  await expect.poll(() => storedHint(page)).toBeNull();
+  await expect(pullsLink(page)).toHaveCount(0);
+});
+
+test('signing out forgets the kept numbers', async ({ page }) => {
+  // The dashboard never answers, so nothing writes the numbers back.
+  await keepHint(page);
+  await page.route(/\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/, () => {});
+  await page.goto('/settings.html');
+  await expect(pullsLink(page)).toContainText('7');
+  await page.locator('#logout-button').click();
+  await page.waitForURL(/\/login\.html/);
+  expect(await storedHint(page)).toBeNull();
 });

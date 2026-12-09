@@ -647,10 +647,14 @@ next page paints, so the numbers and the links don't blank between pages. They
 are a hint: the first real answer replaces them, a first refresh still running
 or an answer with no counts forgets them, and so does a 401 from the session or
 the dashboard read, and signing out, so a visitor with no session never sees
-them. A browser that blocks `sessionStorage` just starts empty, as before. The
-header and the tab bar are also named for a cross-document view transition
-(`@view-transition`), so a browser that supports it draws them from the old page
-into the new one without a flash; with reduced motion nothing animates.
+them. The pages that need a session draw them at once, since a 401 there sends
+the visitor to sign in. The public pages (disclaimer and privacy) draw them only
+once the session answers 200, so a tab whose session has expired never shows the
+last visitor's numbers. A browser that blocks `sessionStorage` just starts
+empty, as before. The header and the tab bar are also named for a
+cross-document view transition (`@view-transition`), so a browser that supports
+it draws them from the old page into the new one without a flash; with reduced
+motion nothing animates.
 
 The pages start with their list, with no row of tiles repeating those numbers.
 The result bar under the filter bar says how many rows show: "12 pull requests"

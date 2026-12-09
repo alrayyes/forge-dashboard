@@ -150,8 +150,9 @@
     // /setup must not send a later visit back there. pageshow covers Back.
     forgetInstall();
     // The last page's counts, so the pills are not empty until the first
-    // answer. Cleared below when the session turns out to be gone.
-    seedNavCounts();
+    // answer. Only where a 401 sends the visitor to sign in: a public page has
+    // no one to ask, so it seeds once the session has answered, below.
+    if (!isPublicRoute()) seedNavCounts();
     // Back closes an open dialog where the browser does not do it itself.
     const stopBackClosing = backClosesDialogs(window);
     const onShown = (e: PageTransitionEvent) => {
@@ -347,6 +348,8 @@
           return;
         }
         if (gone) return;
+        // A session exists, so the last page's counts are this visitor's.
+        seedNavCounts();
         // A board with nothing linked has nothing to show: the first-login
         // page is where it gets set up (#4026). Public pages stay put.
         if (!isPublicRoute()) {
