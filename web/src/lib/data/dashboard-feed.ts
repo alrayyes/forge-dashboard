@@ -33,6 +33,8 @@ export type FeedEnv = {
   clearTimeout(timer: Timer | undefined): void;
   now(): number;
   EventSource(): typeof EventSource | undefined;
+  // Calls fn when a hidden tab is shown again; returns how to stop.
+  onShown?(fn: () => void): () => void;
 };
 
 const browser: FeedEnv = {
@@ -43,6 +45,14 @@ const browser: FeedEnv = {
   clearTimeout: (timer) => clearTimeout(timer),
   now: () => Date.now(),
   EventSource: () => globalThis.EventSource,
+  onShown: (fn) => {
+    if (typeof document === 'undefined') return () => {};
+    const shown = () => {
+      if (!document.hidden) fn();
+    };
+    document.addEventListener('visibilitychange', shown);
+    return () => document.removeEventListener('visibilitychange', shown);
+  },
 };
 
 export type FeedPage<S> = {
@@ -386,6 +396,8 @@ export function createDashboardFeed<S>(
     refresh(true);
   }
 
+  let stopShown: (() => void) | undefined;
+
   return {
     // The number of the latest snapshot fetch started.
     get seq(): number {
@@ -394,7 +406,14 @@ export function createDashboardFeed<S>(
     get nextPollAt(): number {
       return nextPollAt;
     },
-    start: () => refresh(),
+    start: () => {
+      refresh();
+      // A browser may throttle or freeze the timers and the stream of a hidden
+      // tab, so a tab shown again reads at once, as the poll does (#6434).
+      stopShown = env.onShown?.(() => {
+        if (!stopped && !pollReadInFlight) refresh(false, true);
+      });
+    },
     followReadInterval,
     forcedSnapshot,
     refreshQuietly,
@@ -404,6 +423,7 @@ export function createDashboardFeed<S>(
     draftsChanged,
     stop() {
       stopped = true;
+      stopShown?.();
       env.clearTimeout(pollTimer);
       env.clearTimeout(streamTimer);
       eventSource?.close();
