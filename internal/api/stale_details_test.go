@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// decodeBody reads and closes resp's body.
 func decodeBody(t *testing.T, resp *http.Response) map[string]any {
 	t.Helper()
 	defer func() { _ = resp.Body.Close() }()
@@ -65,12 +66,15 @@ func TestDetails_ForgeUnreadable_AnswersTheLastReadMarkedStale(t *testing.T) {
 
 	for name, tc := range reads {
 		t.Run(name, func(t *testing.T) {
-			fresh := decodeBody(t, tc.get())
+			first := tc.get()
+			defer func() { _ = first.Body.Close() }()
+			fresh := decodeBody(t, first)
 			assert.Contains(t, fresh, "readAt", "a read says when it was made")
 			assert.NotContains(t, fresh, "stale")
 
 			tc.fail()
 			resp := tc.get()
+			defer func() { _ = resp.Body.Close() }()
 			require.Equal(t, http.StatusOK, resp.StatusCode)
 			stale := decodeBody(t, resp)
 			assert.Equal(t, fresh[tc.keep], stale[tc.keep])
@@ -102,7 +106,9 @@ func TestDetails_NotFound_DropsNothingIntoStale(t *testing.T) {
 
 	source := &fakeDetailerSource{forge: dashboard.ForgeGitHub, details: sampleDetails()}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
-	decodeBody(t, getPullRequestDetails(t, srvURL, cookie, "github", "alrayyes/a", 1))
+	first := getPullRequestDetails(t, srvURL, cookie, "github", "alrayyes/a", 1)
+	defer func() { _ = first.Body.Close() }()
+	decodeBody(t, first)
 
 	source.detailsErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorNotFound, Err: assert.AnError}
 	resp := getPullRequestDetails(t, srvURL, cookie, "github", "alrayyes/a", 1)
@@ -133,11 +139,14 @@ func TestDetails_CachedOnly_AnswersTheKeptReadWithoutAskingTheForge(t *testing.T
 	_ = none.Body.Close()
 	assert.Zero(t, source.lastNumber, "the forge wasn't asked")
 
-	fresh := decodeBody(t, getPullRequestDetails(t, srvURL, cookie, "github", "alrayyes/a", 1))
+	first := getPullRequestDetails(t, srvURL, cookie, "github", "alrayyes/a", 1)
+	defer func() { _ = first.Body.Close() }()
+	fresh := decodeBody(t, first)
 	source.lastNumber = 0
 	source.detailsErr = assert.AnError
 
 	resp := get()
+	defer func() { _ = resp.Body.Close() }()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	kept := decodeBody(t, resp)
 	assert.Equal(t, fresh["description"], kept["description"])

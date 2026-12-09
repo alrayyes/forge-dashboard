@@ -33,12 +33,12 @@ func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullNam
 
 	ref := settings.DetailsRef{Forge: forge, Kind: "pull-request", Repo: fullName, ID: strconv.Itoa(number)}
 
-	return readDetails(ctx, deps, ref, cached, prFreshness, func() (dashboard.PullRequestDetails, error) {
+	return readDetails(ctx, deps, ref, cached, prFreshness, func() (dashboard.PullRequestDetails, *statusError) {
 		details, err := detailer.GetPullRequestDetails(ctx, owner, name, number)
 		if err != nil {
 			slog.Warn("pull request details fetch failed", "forge", forge, "repo", fullName, "number", number, "error", err)
 
-			return details, err
+			return details, forgeReadError(err)
 		}
 		details.ReleaseNotes = releaseNotesOf(deps, dashboard.Forge(forge), fullName, number, details.Description)
 		linkCommenters(details.Comments, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName))

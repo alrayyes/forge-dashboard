@@ -43,29 +43,15 @@ func handleIssueDetails(deps Deps) http.HandlerFunc {
 		}
 
 		ref := settings.DetailsRef{Forge: forge, Kind: "issue", Repo: fullName, ID: strconv.Itoa(number)}
-		details, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), issueFreshness, func() (dashboard.IssueDetails, error) {
+		details, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), issueFreshness, func() (dashboard.IssueDetails, *statusError) {
 			details, err := detailer.GetIssueDetails(r.Context(), owner, name, number)
 			if err != nil {
 				slog.Warn("issue details fetch failed", "forge", forge, "repo", fullName, "number", number, "error", err)
 
-				return details, err
+				return details, forgeReadError(err)
 			}
 
-			base := boardWebBase(deps, dashboard.Forge(forge), fullName)
-			linkCommenters(details.Comments, dashboard.Forge(forge), base)
-			if pr := details.PullRequest; pr != nil {
-				copied := *pr
-				if pr.Author != nil {
-					linked := *pr.Author
-					linked.URL = dashboard.ProfileURL(dashboard.Forge(forge), base, linked.Login)
-					copied.Author = &linked
-				}
-				copied.URL = dashboard.PullRequestURL(dashboard.Forge(forge), base, fullName, number)
-				details.PullRequest = &copied
-			}
-			details.References = withPageURLs(details.References)
-
-			return details, nil
+			return shapeIssueDetails(details, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName), fullName, number), nil
 		})
 		if serr != nil {
 			serr.write(w)
@@ -74,6 +60,25 @@ func handleIssueDetails(deps Deps) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, details)
 	}
+}
+
+// shapeIssueDetails gives a read's people and references the addresses this
+// dashboard shows them at.
+func shapeIssueDetails(details dashboard.IssueDetails, forge dashboard.Forge, base, fullName string, number int) dashboard.IssueDetails {
+	linkCommenters(details.Comments, forge, base)
+	if pr := details.PullRequest; pr != nil {
+		copied := *pr
+		if pr.Author != nil {
+			linked := *pr.Author
+			linked.URL = dashboard.ProfileURL(forge, base, linked.Login)
+			copied.Author = &linked
+		}
+		copied.URL = dashboard.PullRequestURL(forge, base, fullName, number)
+		details.PullRequest = &copied
+	}
+	details.References = withPageURLs(details.References)
+
+	return details
 }
 
 // withPageURLs returns refs with the address that opens each on this

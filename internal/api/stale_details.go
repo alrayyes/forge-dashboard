@@ -22,7 +22,7 @@ import (
 // the moment it opens.
 func readDetails[T any](
 	ctx context.Context, deps Deps, ref settings.DetailsRef, cachedOnly bool,
-	freshness func(*T) *dashboard.DetailsFreshness, fetch func() (T, error),
+	freshness func(*T) *dashboard.DetailsFreshness, fetch func() (T, *statusError),
 ) (T, *statusError) {
 	var zero T
 	if cachedOnly {
@@ -34,9 +34,8 @@ func readDetails[T any](
 		return kept, nil
 	}
 
-	details, err := fetch()
-	if err != nil {
-		serr := forgeReadError(err)
+	details, serr := fetch()
+	if serr != nil {
 		if serr.status == http.StatusTooManyRequests || serr.status == http.StatusBadGateway {
 			if kept, ok := keptDetails(ctx, deps, ref, freshness); ok {
 				freshness(&kept).Stale = &dashboard.DetailsStale{Reason: serr.message, ResetsAt: serr.resetsAt}

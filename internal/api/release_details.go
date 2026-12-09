@@ -41,13 +41,15 @@ func handleReleaseDetails(deps Deps) http.HandlerFunc {
 		}
 
 		ref := settings.DetailsRef{Forge: forge, Kind: "release", Repo: fullName, ID: tag}
-		details, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), releaseFreshness, func() (dashboard.ReleaseDetails, error) {
+		details, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), releaseFreshness, func() (dashboard.ReleaseDetails, *statusError) {
 			details, err := detailer.GetReleaseDetails(r.Context(), owner, name, tag)
 			if err != nil {
 				slog.Warn("release details fetch failed", "forge", forge, "repo", fullName, "tag", tag, "error", err)
+
+				return details, forgeReadError(err)
 			}
 
-			return details, err
+			return details, nil
 		})
 		if serr != nil {
 			serr.write(w)
