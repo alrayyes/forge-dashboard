@@ -139,6 +139,8 @@
   import { pageDescription, scheduledOnCopy } from "#lib/forge-copy.js";
   import {
     armedToggleTitle,
+    holdIfMerging,
+    ifMerging,
     forgeHoldsArmed as forgeHolds,
   } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
@@ -1126,11 +1128,6 @@
       return mergeWaitOf(pr);
     }
 
-    // A row that only waits offers Enable auto-merge as its action (#5064).
-    function unarmedEnableCell(pr: PullRequestItem): AutoMergeOffer | null {
-      return rowWaitOf(pr) ? rowEnableOffer(pr) : null;
-    }
-
     function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
       const wait = rowWaitOf(pr);
       // The CI pill says a wait on CI, so it has no chip (#5886).
@@ -1140,7 +1137,7 @@
         mergeWaitChip(
           wait,
           false,
-          unarmedEnableCell(pr) !== null,
+          rowEnableOffer(pr) !== null,
           pr.pendingChecks,
         ),
         {
@@ -1481,6 +1478,7 @@
         ["cancel_auto_merge", cancelAutoMergeCell(item)],
         ["rerun_checks", rerunChecksActionCell(item)],
       ];
+      holdIfMerging(named, mergeState[prKey(item)]);
       const primary = primaryAction(item)?.action;
       const extras: HTMLElement[] = [];
       const queueCell = queueActionCell(item);
@@ -2567,7 +2565,7 @@
       // keeps the action out of it: Enable auto-merge sits in the action
       // column (#5064).
       const rowEnable =
-        !heldWait && !armed && rowWaitOf(pr) ? unarmedEnableCell(pr) : null;
+        !heldWait && !armed && rowWaitOf(pr) ? rowEnableOffer(pr) : null;
       const closeLock = settledRow
         ? null
         : rowCloseLock(pr, closeState[prKey(pr)]);
@@ -2637,7 +2635,7 @@
           // the same way: a chip and one secondary button share the CI
           // pill's line, so the row is no taller than a chipless one (#5064).
           armed: armed || rowEnable !== null,
-          autoMerge: rowCancel ?? rowEnable,
+          autoMerge: ifMerging(rowCancel ?? rowEnable, mergeState[prKey(pr)]),
           blockedReason: stoppedBlockedReason(pr),
           chips,
           status,
@@ -3129,6 +3127,8 @@
             ?.focus();
         },
       });
+      // The row's auto-merge switch goes inert for the merge (#6509).
+      renderPRBoard();
 
       void fetch("/api/v1/pull-requests/merge", {
         method: "POST",
