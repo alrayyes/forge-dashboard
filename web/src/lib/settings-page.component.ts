@@ -40,6 +40,7 @@ const json = (body: unknown, status = 200) =>
 const ANSWERS = new Map<string, unknown>(Object.entries(FIXTURE.answers));
 const tokens: object[] = [];
 const unstubbed: string[] = [];
+let settingsAnswer: object = {};
 
 function answer(input: RequestInfo | URL, init?: RequestInit) {
   const path = new URL(String(input), window.location.origin).pathname;
@@ -50,6 +51,8 @@ function answer(input: RequestInfo | URL, init?: RequestInit) {
     return json({ ...listed, token }, 201);
   }
   if (method === 'GET' && path === '/api/v1/tokens') return json(tokens);
+  if (method === 'GET' && path === '/api/v1/settings')
+    return json({ ...(ANSWERS.get(path) as object), ...settingsAnswer });
   if (method === 'GET' && ANSWERS.has(path)) return json(ANSWERS.get(path));
   unstubbed.push(`${method} ${path}`);
   return json({ error: 'not stubbed' }, 404);
@@ -93,6 +96,8 @@ type Options = {
   group: string;
   text?: number;
   repos?: object[];
+  // Fields of the settings answer to change from the fresh server's.
+  settings?: object;
 };
 
 function addStyle(content: string) {
@@ -107,7 +112,9 @@ async function open({
   group,
   text = 100,
   repos = [],
+  settings = {},
 }: Options) {
+  settingsAnswer = settings;
   document.documentElement.setAttribute('data-theme', scheme);
   await page.viewport(width, 900);
   window.fetch = answer as typeof fetch;
@@ -154,6 +161,7 @@ async function open({
 afterEach(() => {
   const missed = unstubbed.splice(0);
   tokens.length = 0;
+  settingsAnswer = {};
   window.fetch = realFetch;
   resetDashboardRead();
   for (const style of styles.splice(0)) style.remove();
@@ -451,5 +459,73 @@ for (const scheme of SCHEMES) {
       }
       expect(await violations(document.body, WCAG)).toEqual([]);
     });
+  }
+}
+
+// --- The Forgejo token's saved hint ----------------------------------------
+
+// The token input carried "Leave blank to keep the saved token" only as its
+// placeholder: clipped at 320px, gone on focus, and shown with no token saved.
+// A saved token gets a permanent helper line tied to the input and a short
+// placeholder; none gets neither claim (#3372). Moved from
+// tests/forgejo-token-saved-hint.spec.ts (#5931).
+for (const saved of [true, false]) {
+  for (const width of [320, 390, 1280]) {
+    for (const scheme of SCHEMES) {
+      test(`${saved ? 'a saved' : 'no saved'} Forgejo token at ${width}px, ${scheme}`, async () => {
+        await open({
+          width,
+          scheme,
+          group: 'connections',
+          settings: { forgejoTokenSet: saved },
+        });
+        const input = byId('forgejo-token') as HTMLInputElement;
+        const helper = document.getElementById('forgejo-token-saved');
+        expect(visible(input)).toBe(true);
+        const describedBy = /(^|\s)forgejo-token-saved(\s|$)/;
+
+        if (saved) {
+          await expect
+            .poll(() => visible(byId('forgejo-token-badge')))
+            .toBe(true);
+          expect(helper && visible(helper)).toBe(true);
+          expect(helper?.textContent).toContain('Token saved');
+          expect(helper?.textContent).toContain('Leave blank to keep');
+          expect(input.getAttribute('aria-describedby') ?? '').toMatch(
+            describedBy,
+          );
+          expect(input.placeholder).toBe('Unchanged');
+
+          // The helper sits right under the input, not behind a placeholder.
+          expect(box(helper!).top).toBeGreaterThanOrEqual(box(input).bottom);
+          // It uses the card's width and is not clipped.
+          expect(helper!.scrollWidth).toBeLessThanOrEqual(helper!.clientWidth);
+        } else {
+          expect(visible(byId('forgejo-token-badge'))).toBe(false);
+          expect(helper).toBeNull();
+          expect(input.getAttribute('aria-describedby') ?? '').not.toMatch(
+            describedBy,
+          );
+          expect(input.placeholder).not.toMatch(/saved|keep|blank|unchanged/i);
+        }
+
+        // The placeholder shows whole: it needs no more room than the input
+        // has once its padding is taken off.
+        await expect
+          .poll(() => {
+            const style = getComputedStyle(input);
+            const ctx = document.createElement('canvas').getContext('2d')!;
+            ctx.font = style.font;
+            const room =
+              input.clientWidth -
+              Number.parseFloat(style.paddingLeft) -
+              Number.parseFloat(style.paddingRight);
+            return ctx.measureText(input.placeholder).width <= room;
+          })
+          .toBe(true);
+
+        expect(await violations(document.body, WCAG)).toEqual([]);
+      });
+    }
   }
 }
