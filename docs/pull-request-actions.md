@@ -1300,8 +1300,9 @@ own rebase/retry trigger, not a comment command.
 The repo's setting never reaches a release-please pull request, so nothing
 writes to a release branch unless someone switched that pull request on. Until
 then the manual Update branch button is the way to catch one up. Switched on,
-it follows the same rules as any pull request: never a draft, a conflict or
-run held for approval. A generic update the forge refuses, such as a merge
+it follows the same rules as any pull request: a draft is never updated. The
+pass doesn't check for a conflict or a run held for approval first, so it asks
+the forge, and a generic update the forge refuses, such as for a merge
 conflict, isn't tried again until the pull request changes or an hour passes,
 and any other failure waits five minutes, so a stuck pull request costs one
 request, not one per refresh.

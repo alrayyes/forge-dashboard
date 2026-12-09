@@ -125,13 +125,13 @@ const (
 
 // EnableAutoUpdateBranch turns on the hook that runs after every
 // completed refresh: any pull request the snapshot reports Behind, on a
-// repo lister currently reports enabled, gets brought up to
-// date the same way a manual click would — except a release-please pull
-// request, which only its own switch updates (release-please regenerates its
-// own branch and changelog together on every push to the base branch, so a
-// repo-wide setting would risk fighting its next run). A Dependabot pull request gets DependabotRebaseComment
-// instead of the generic UpdateBranch, mirroring the manual Dependabot:
-// Rebase button, with a follow-up DependabotRecreateComment if that
+// repo lister currently reports enabled, gets brought up to date the same way
+// a manual click would. A release-please pull request is the exception: only
+// its own switch updates it, because release-please regenerates its branch and
+// changelog together on every push to the base branch, and a repo-wide setting
+// would risk fighting its next run. A Dependabot pull request gets
+// DependabotRebaseComment instead of the generic UpdateBranch, mirroring the
+// manual Dependabot: Rebase button, with a follow-up DependabotRecreateComment if that
 // rebase leaves its CI failing (#540). A Renovate pull request instead
 // gets lister's own configured rebase label added (AddLabel), mirroring
 // the manual Renovate: Rebase button — Renovate has no recreate
