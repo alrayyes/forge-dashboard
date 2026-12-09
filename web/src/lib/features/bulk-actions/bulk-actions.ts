@@ -15,12 +15,15 @@ import {
   summaryLine,
 } from '../../bot-rebase-all';
 import {
+  bulkHeldLine,
   bulkRefusalLine,
   bulkRequestSummary,
   bulkRerunSummary,
 } from '../../bulk-copy';
-import { createBulkRun, runBulk } from '../../bulk-run';
+import { createBulkRun, type Pace, runBulk } from '../../bulk-run';
+import type { QueuedActionItem } from '../../data/wire';
 import type { NoticeInput } from '../../feedback';
+import { type RateLimit, rateLimitSeverity } from '../../rate-limit';
 import {
   type Probe,
   type RerunPlan,
@@ -105,6 +108,11 @@ export type BulkPage<Row extends BulkRow> = {
   notify: (notice: NoticeInput) => void;
   // Sends a run's row without that row's own toast.
   quietly: <T>(send: () => T) => T;
+  // A forge's REST budget as the last snapshot has it, so a run can ease off
+  // before it spends the last of it.
+  budget?: (forge: string) => RateLimit | undefined;
+  // Queues that action on a row for the forge's reset; false when it can't be.
+  queue?: (item: Row, action: QueuedActionItem['action']) => Promise<boolean>;
   // Takes focus off a button about to hide under it.
   focusElsewhere: () => void;
   // Redraws the board, keeping focus.
@@ -145,6 +153,32 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     rebase: createBulkRun(),
     rerun: createBulkRun(),
   };
+
+  // Read before each request. A forge that can't be asked, or whose budget is
+  // spent, gets none and its rows are held; a budget running low goes one by one.
+  function pace(forge: string): Pace {
+    if (page.rerun.lockReason(forge)) return 'stop';
+    const budget = page.budget?.(forge);
+    const severity = budget ? rateLimitSeverity(budget) : 'ok';
+    if (severity === 'exceeded') return 'stop';
+    return severity === 'low' ? 'one' : 'go';
+  }
+
+  // Queues the rows a run held back, each with the action the run was for, and
+  // words what happened to them. Without an action nothing is queued: a rerun
+  // can't wait for the reset, so its held rows are only counted.
+  async function settleHeld<T>(
+    held: T[],
+    row: (held: T) => Row,
+    action?: (held: T) => QueuedActionItem['action'],
+  ): Promise<string> {
+    let queued = 0;
+    if (action)
+      for (const h of held) if (await page.queue?.(row(h), action(h))) queued++;
+    return bulkHeldLine(held.length, queued);
+  }
+
+  const joined = (...lines: string[]) => lines.filter(Boolean).join(' ');
 
   function button(
     kind: BulkKind,
@@ -216,6 +250,8 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     // The last run's line goes, so the same words are said again.
     page.say('rebase', '');
     const run = await runBulk(runs.rebase, eligible, {
+      forge: ({ item }) => item.forge,
+      pace,
       key: ({ item }) => page.key(item),
       send: ({ item, bot }) => {
         const asked = page.quietly(() => page.rebase.ask(item, bot));
@@ -226,9 +262,18 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
       changed: drawRebase,
     });
     if (!run) return;
-    const failed = run.answers.filter((r) => !r.answer).length;
+    const failed =
+      run.answers.filter((r) => !r.answer).length + run.failures.length;
     drawRebase();
-    page.say('rebase', bulkRequestSummary('Rebase', run.total, failed));
+    const held = await settleHeld(
+      run.held,
+      (h) => h.item,
+      (h) => (h.bot === 'dependabot' ? 'dependabot_rebase' : 'renovate_rebase'),
+    );
+    page.say(
+      'rebase',
+      joined(bulkRequestSummary('Rebase', run.total, failed), held),
+    );
   }
 
   // ---- Update all, on the Pull requests page (#3011) ----
@@ -294,6 +339,8 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     updateSummed = false;
     page.say('update', '');
     const run = await runBulk(runs.update, chosen, {
+      forge: (item) => item.forge,
+      pace,
       key: page.key,
       send: (item) => {
         const asked = page.quietly(() => page.update.ask(item));
@@ -304,9 +351,18 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
       changed: drawUpdate,
     });
     if (!run) return;
-    const failed = run.answers.filter((r) => !r.answer).length;
+    const failed =
+      run.answers.filter((r) => !r.answer).length + run.failures.length;
+    const held = await settleHeld(
+      run.held,
+      (h) => h,
+      () => 'update_branch',
+    );
     // Said before the draw, so there is a line to move focus to.
-    page.say('update', bulkRequestSummary('Update', run.total, failed));
+    page.say(
+      'update',
+      joined(bulkRequestSummary('Update', run.total, failed), held),
+    );
     updateSummed = true;
     drawUpdate();
     // One catch-up for the whole run. The run is over, so nothing waits on it.
@@ -400,16 +456,24 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     if (eligible.length === 0) return;
     page.say('rerun', '');
     const run = await runBulk(runs.rerun, eligible, {
+      forge: (item) => item.forge,
+      pace,
       key: page.key,
       send: page.rerun.ask,
       changed: drawRerun,
     });
     if (!run) return;
-    const refused = run.answers.flatMap(({ item, answer }) =>
-      answer === null ? [] : [bulkRefusalLine(item, answer)],
-    );
+    const refused = [
+      ...run.answers.flatMap(({ item, answer }) =>
+        answer === null ? [] : [bulkRefusalLine(item, answer)],
+      ),
+      ...run.failures.map(({ item }) =>
+        bulkRefusalLine(item, 'the request failed'),
+      ),
+    ];
     page.rerun.finished();
-    const line = bulkRerunSummary(run.total, refused.length);
+    const held = await settleHeld(run.held, (h) => h);
+    const line = joined(bulkRerunSummary(run.total, refused.length), held);
     page.say('rerun', line);
     if (refused.length === 0) return;
     // Nothing opens over what the reader moved on to (#6192).

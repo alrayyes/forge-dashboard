@@ -1901,6 +1901,33 @@ border 3:1), and the dialog won't open. A run in progress keeps the accent and
 full contrast. The confirm dialog carries the scope in the title, such as
 `Update 2 pull requests?`, and the confirm button repeats it.
 
+## How wide a bulk action runs
+
+A bulk action sends one request per pull request, a few at a time rather than
+one after another, so a page of rows is done in seconds. Each forge's rows run
+on a pool of their own, fixed at 2, so two forges never share one and a burst
+of concurrent writes never forms. GitHub's secondary limits and a Forgejo
+server's own limits can refuse such a burst. The page names no forge to pick a
+width. Settings has no control for it yet.
+
+The page looks at the forge before each request starts, from the latest
+snapshot:
+
+- A forge that can't be asked, or whose REST budget is spent, gets no new
+  request. When the budget is spent, its unsent rows are queued for the reset
+  if the action can be queued (Update branch, or the row's own bot rebase), and
+  the status line says how many were queued. A rerun can't be queued, and a
+  forge that is down has nothing to wait for. Those rows are only counted.
+- A budget graded low runs one request at a time until it recovers, so the last
+  of it isn't spent on a burst.
+- A request already out when the forge says stop is allowed to finish, and no
+  other starts. The page learns of a refusal from the next snapshot, so a rate
+  limit hit mid-run can let one more request out before the stop shows.
+
+Each row keeps its own outcome: a failure on one doesn't stop the rest, and the
+summary counts it. A row asked for by hand while the run is going is never
+sent twice.
+
 ## Asking every out-of-date bot to catch up
 
 The Bots page header has a `Rebase all` button for the whole list. It counts
