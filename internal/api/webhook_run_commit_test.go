@@ -27,8 +27,8 @@ func TestWebhook_AWorkflowRunDeliveryMarksItsCommitAndNotTheCheckClass(t *testin
 
 	basis := dashboard.CheckBasis{Head: headSHA, Signature: "x"}
 	service.KeepChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis, nil, time.Now())
-	require.Eventually(t, func() bool { _, ok := service.KeptChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis); return ok },
-		time.Second, time.Millisecond)
+	_, kept := service.KeptChecks(dashboard.ForgeGitHub, "alrayyes/runs", 1, basis)
+	require.True(t, kept)
 
 	body := []byte(`{"action":"requested","workflow_run":{"id":4,"event":"push","status":"queued","head_sha":"` + headSHA +
 		`"},"repository":{"full_name":"alrayyes/runs","name":"runs","owner":{"login":"alrayyes"}}}`)
