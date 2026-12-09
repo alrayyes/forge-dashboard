@@ -89,7 +89,9 @@
     isUnreachable(f) && !!f.error && f.errorKind !== "rate_limited";
 </script>
 
-{#each forges.filter(shown) as f (f.forge)}
+<!-- Several hosts of one forge kind each have an entry, so the kind alone is
+  not a key: two of them made this block throw. -->
+{#each forges.filter(shown) as f, i (`${f.forge}#${i}`)}
   {@const lines = budgets(f)}
   {@const age = note(f, tick)}
   {#if needsChip(f, limited(f)) || age || lines.length > 0 || cause(f)}
