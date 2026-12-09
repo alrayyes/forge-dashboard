@@ -51,6 +51,14 @@ func (s *Store) CreateMergeStackJob(ctx context.Context, job dashboard.MergeStac
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// Take the write lock before reading. A transaction that reads first holds
+	// a snapshot, and a create that committed since makes its upgrade to a
+	// write fail at once with SQLITE_BUSY, which the busy timeout doesn't
+	// retry. Taking it first makes a second create wait, then see the first.
+	if _, err := tx.ExecContext(ctx, `UPDATE merge_stack_jobs SET id = id WHERE 0`); err != nil {
+		return dashboard.MergeStackJob{}, fmt.Errorf("settings: lock merge stack jobs: %w", err)
+	}
+
 	rows, err := tx.QueryContext(ctx,
 		`SELECT members FROM merge_stack_jobs WHERE forge = ? AND repo_full_name = ? AND status IN `+liveMergeStackStatuses,
 		string(job.Forge), job.Repo)
@@ -99,10 +107,12 @@ func (s *Store) CreateMergeStackJob(ctx context.Context, job dashboard.MergeStac
 	return job, nil
 }
 
-// SaveMergeStackJob writes job's progress and reports whether it is stored.
+// SaveMergeStackJob writes job's progress and reports whether a live job with
+// its ID is stored. A final job takes no more saves, so a stale copy of one
+// can't bring it back to life.
 func (s *Store) SaveMergeStackJob(ctx context.Context, job dashboard.MergeStackJob) (bool, error) {
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE merge_stack_jobs SET step = ?, phase = ?, status = ?, code = ?, message = ?, retry_at = ?, updated_at = ?, finished_at = ? WHERE id = ?`,
+		`UPDATE merge_stack_jobs SET step = ?, phase = ?, status = ?, code = ?, message = ?, retry_at = ?, updated_at = ?, finished_at = ? WHERE id = ? AND status IN `+liveMergeStackStatuses,
 		job.Step, string(job.Phase), string(job.Status), string(job.Code), job.Message, nullTime(job.RetryAt), job.UpdatedAt.UTC(), nullTime(job.FinishedAt), job.ID)
 	if err != nil {
 		return false, fmt.Errorf("settings: save merge stack job: %w", err)

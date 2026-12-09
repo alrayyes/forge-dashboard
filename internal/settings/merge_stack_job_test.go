@@ -1,6 +1,8 @@
 package settings_test
 
 import (
+	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -177,4 +179,56 @@ func TestStore_Init_KeepsAJobAcrossARestart(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, []int{1, 2}, got.Members)
+}
+
+func TestStore_CreateMergeStackJob_OnlyOneOfSeveralAtOnceForTheSameStackGetsIn(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	const tries = 16
+	errs := make([]error, tries)
+	job := newJob(t, 1, 2)
+	var wg sync.WaitGroup
+	for i := range tries {
+		wg.Go(func() {
+			_, errs[i] = store.CreateMergeStackJob(t.Context(), job)
+		})
+	}
+	wg.Wait()
+
+	created, refused := 0, 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			created++
+		case errors.Is(err, dashboard.ErrMergeStackJobActive):
+			refused++
+		default:
+			t.Errorf("a concurrent create failed with %v, want it created or refused as active", err)
+		}
+	}
+	assert.Equal(t, 1, created)
+	assert.Equal(t, tries-1, refused)
+}
+
+func TestStore_SaveMergeStackJob_DoesNotReopenAFinalJob(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	job, err := store.CreateMergeStackJob(t.Context(), newJob(t, 1, 2))
+	require.NoError(t, err)
+	done := job
+	at := jobTime.Add(time.Minute)
+	done.Status, done.FinishedAt, done.UpdatedAt = dashboard.MergeStackFailed, &at, at
+	found, err := store.SaveMergeStackJob(t.Context(), done)
+	require.NoError(t, err)
+	require.True(t, found)
+
+	stale := job
+	stale.Status, stale.Step = dashboard.MergeStackRunning, 1
+	found, err = store.SaveMergeStackJob(t.Context(), stale)
+
+	require.NoError(t, err)
+	assert.False(t, found, "a final job takes no more saves")
+	got, _, err := store.MergeStackJob(t.Context(), job.ID)
+	require.NoError(t, err)
+	assert.Equal(t, dashboard.MergeStackFailed, got.Status)
 }
