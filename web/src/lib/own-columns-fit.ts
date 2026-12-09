@@ -4,6 +4,13 @@
 // repository cell with its name whole, from every pull request row. CSS
 // decides how much of it a row has room for. The CI track needs no measure:
 // the pill has one width in every state.
+//
+// The repository column is one width down the whole list (#470). A row that
+// keeps the list's shared tracks has the list's width, so beside one the
+// own-grid rows take no more than that: asking for the longest name here would
+// start their titles at another x and show a name whole that the next row cuts.
+// The room is handed out only when every row is an own grid, so a list of them
+// still shows its longest name.
 
 export function fitOwnColumns(list: HTMLElement): void {
   const rows = '.row:not(.issue-row)';
@@ -15,7 +22,10 @@ export function fitOwnColumns(list: HTMLElement): void {
       return name.getBoundingClientRect().left - repo.left + name.scrollWidth;
     },
   );
-  set(list, '--repo-need', names);
+  const shared = Array.from(list.querySelectorAll<HTMLElement>(rows)).some(
+    (row) => !getComputedStyle(row).getPropertyValue('--own-repo'),
+  );
+  set(list, '--repo-need', shared ? [] : names);
 }
 
 // A name's width is a whole number of pixels, rounded either way.
