@@ -2,7 +2,12 @@ export { createAutoMergeChoice } from './auto-merge-choice.js';
 export { createAutoUpdate } from './auto-update.js';
 export { createConfirmStep } from './confirm-step.js';
 export { createActionFeedback } from './feedback.js';
-export { postPullAction, retryRefresh } from './requests.js';
+export { queuedCancels } from './queued-cancel.js';
+export {
+  deleteQueuedAction,
+  postPullAction,
+  retryRefresh,
+} from './requests.js';
 export {
   AUTO_MERGE_RETRYABLE,
   AUTO_MERGED_SEEN_KEY,

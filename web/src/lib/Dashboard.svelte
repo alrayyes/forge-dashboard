@@ -404,7 +404,9 @@
     createAutoMergeChoice,
     createActionFeedback,
     createAutoUpdate,
+    deleteQueuedAction,
     postPullAction,
+    queuedCancels,
     actionRef,
     detailsContext,
     lockOf,
@@ -1488,13 +1490,10 @@
       if (queueCell) extras.push(queueCell);
       // An armed row's chip holds no Cancel for a queued action (#4971), so
       // the footer does.
-      if (item.queued && findAction(item, "cancel_auto_merge"))
+      const q = queuedCancel.live(item.queued);
+      if (q && findAction(item, "cancel_auto_merge"))
         extras.push(
-          queuedCancelButton(
-            item,
-            item.queued,
-            `Cancel queued ${QUEUE_VERBS[item.queued.action]}`,
-          ),
+          queuedCancelButton(item, q, `Cancel queued ${QUEUE_VERBS[q.action]}`),
         );
       extras.push(...hideActionCells(item));
       const close = closeActionCell(item);
@@ -2534,7 +2533,8 @@
       // person asked for and can undo.
       // A stopped auto-merge yields to it: its sentence stays as the text
       // line (#4601), so the Cancel is never hidden behind the stopped chip.
-      const stoppedYields = pr.autoMerge?.state === "stopped" && !!pr.queued;
+      const stoppedYields =
+        pr.autoMerge?.state === "stopped" && !!queuedCancel.live(pr.queued);
       const armedWait = stoppedYields ? null : autoMergeWaitChip(pr);
       const heldWait = stoppedYields
         ? queuedWaitChip(pr)
@@ -5357,7 +5357,7 @@
     // inside it (#1229), except on an armed pull request, whose one action is
     // Cancel auto-merge (#4971). The offer to queue is queueActionCell's.
     function queuedWaitChip(item: PullRequestItem): HTMLElement | null {
-      const queued = item.queued;
+      const queued = queuedCancel.live(item.queued);
       if (!queued) return null;
       const chip = queuedChip({
         time: formatClock(queued.runAt),
@@ -5384,14 +5384,18 @@
       queued: QueuedActionItem,
       text: string,
     ): HTMLButtonElement {
-      const cancel = buttonEl("row-action", text);
+      const requesting = queuedCancel.phase(queued.id) === "requesting";
+      const cancel = buttonEl("row-action", requesting ? "Cancelling…" : text);
       cancel.type = "button";
+      markPending(cancel, requesting);
       cancel.dataset.focusSlot = "queued-action";
       cancel.setAttribute(
         "aria-label",
         `Cancel queued ${QUEUE_VERBS[queued.action]} for ${item.repo}#${item.number}`,
       );
-      cancel.addEventListener("click", () => cancelQueued(queued));
+      cancel.addEventListener("click", () => {
+        if (!isPending(cancel)) cancelQueued(queued);
+      });
       return cancel;
     }
 
@@ -5465,18 +5469,12 @@
         });
     }
 
+    const queuedCancel = queuedCancels(() => keepFocusAcross(renderPRBoard));
     function cancelQueued(q: QueuedActionItem) {
-      fetch(`/api/v1/queued-actions/${encodeURIComponent(q.id)}`, {
-        method: "DELETE",
-        headers: { Accept: "application/json" },
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (!res.ok && res.status !== 404)
-            throw new Error(`backend answered ${res.status}`);
+      queuedCancel
+        .run(q.id)
+        .then((sent) => {
+          if (!sent) return;
           feedback.announce(
             q.status === "queued"
               ? `Cancelled ${QUEUE_LABELS[q.action]} for ${q.fullName}#${q.number}.`
@@ -5484,9 +5482,9 @@
           );
           return refreshDashboardNow();
         })
-        .catch((err: Error) => {
-          showError(`Couldn't cancel the queued action: ${err.message}`);
-        });
+        .catch((err: Error) =>
+          showError(`Couldn't cancel the queued action: ${err.message}`),
+        );
     }
 
     // The one polite toast for each queued-action outcome that arrives while
@@ -7735,6 +7733,7 @@
       },
       overlay(pulls, data, startedSeq) {
         syncQueuedActions(data.queuedActions ?? []);
+        queuedCancel.settle(pulls.map((p) => p.queued?.id));
         return autoMergeChoice.withChoices(
           autoUpdate.withChoices(pulls, startedSeq),
           data.generatedAt,
