@@ -3,6 +3,8 @@ import {
   appHoldsAutoMerge,
   armedToggleTitle,
   forgeHoldsArmed,
+  ifMerging,
+  MERGE_UNDER_WAY,
 } from './auto-merge-adapter';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
@@ -69,5 +71,17 @@ describe("the pressed toggle's title", () => {
     expect(armedToggleTitle(mine, 'Waiting for CI.')).toBe('Waiting for CI.');
     expect(armedToggleTitle(held, undefined)).toBe(cancels);
     expect(armedToggleTitle(mine, undefined)).toBeUndefined();
+  });
+});
+
+describe('while the row merges', () => {
+  test('an offer gains the reason only in the merging phase', () => {
+    const offer = { on: true, busy: false };
+    expect(ifMerging(offer, { phase: 'merging' })).toEqual({
+      ...offer,
+      unavailable: MERGE_UNDER_WAY,
+    });
+    expect(ifMerging(offer, { phase: 'idle' })).toBe(offer);
+    expect(ifMerging(null, { phase: 'merging' })).toBeNull();
   });
 });
