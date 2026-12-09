@@ -156,7 +156,7 @@ func TestRunsKnownComplete_IsYesOnceTheHeldRunIsApprovedAndStarts(t *testing.T) 
 
 	agg, _ := ledgerFixture()
 	agg.RecordRun(ledgerRun(1, dashboard.CheckStatusCompleted, "action_required"))
-	agg.RecordRun(ledgerRun(1, dashboard.CheckStatusQueued, ""))
+	agg.RecordRun(ledgerRun(1, dashboard.CheckStatusInProgress, ""))
 
 	assert.True(t, ledgerComplete(agg))
 }
@@ -333,4 +333,34 @@ func TestCompareRuns_KeepsNoMoreDisagreementsThanTheCap(t *testing.T) {
 	}
 
 	assert.Len(t, agg.RunDisagreements(), dashboard.MaxRunDisagreements)
+}
+
+func TestRunsKnownComplete_IsNoWhenAQueuedDeliveryFollowsAHeldRun(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := ledgerFixture()
+	agg.RecordRun(ledgerRun(5, dashboard.CheckStatusCompleted, "action_required"))
+	agg.RecordRun(ledgerRun(5, dashboard.CheckStatusQueued, ""))
+
+	assert.False(t, ledgerComplete(agg))
+}
+
+func TestRunsKnownComplete_IsNoWhenAWaitingDeliveryFollowsAHeldRun(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := ledgerFixture()
+	agg.RecordRun(ledgerRun(5, dashboard.CheckStatusCompleted, "action_required"))
+	agg.RecordRun(ledgerRun(5, dashboard.CheckStatusWaiting, ""))
+
+	assert.False(t, ledgerComplete(agg))
+}
+
+func TestRunsKnownComplete_IsNoWhenAHeldRunIsDeliveredAgain(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := ledgerFixture()
+	agg.RecordRun(ledgerRun(5, dashboard.CheckStatusCompleted, "action_required"))
+	agg.RecordRun(ledgerRun(5, dashboard.CheckStatusCompleted, "action_required"))
+
+	assert.False(t, ledgerComplete(agg))
 }

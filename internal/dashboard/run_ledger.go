@@ -48,15 +48,17 @@ func (r RunFact) Held() bool {
 }
 
 // supersedes reports whether r should replace the run held, which arrived
-// earlier. A later attempt wins. A held run is replaced by anything, since
-// approving it starts it. Otherwise a run only moves forward, so a delivery
+// earlier. A later attempt wins. A held run is replaced only by a state that is
+// further along and not itself held, since approving it starts it, while a
+// queued or waiting delivery of the same attempt may be older or a redelivery.
+// Otherwise a run only moves forward, so a delivery
 // that arrives out of order never takes it back.
 func (r RunFact) supersedes(held RunFact) bool {
 	switch {
 	case r.Attempt != held.Attempt:
 		return r.Attempt > held.Attempt
 	case held.Held():
-		return true
+		return !r.Held() && r.Status.rank() >= 1
 	case r.Held():
 		return held.Status.rank() < 2
 	default:
