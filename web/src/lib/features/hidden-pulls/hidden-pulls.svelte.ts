@@ -90,6 +90,8 @@ export class HiddenPulls {
   // asks for the board again, which can take much longer (#6431).
   #moved: (item: HiddenPull, hidden: boolean) => Promise<void> = async () => {};
 
+  #stopShown: (() => void) | undefined;
+
   // Opens the dialog of one in the list, which takes focus back to `triggerId`.
   show: (item: HiddenPull, triggerId: string) => void = () => {};
 
@@ -158,15 +160,33 @@ export class HiddenPulls {
   }
 
   sync(count: number) {
+    const changed = count !== this.count;
     this.count = count;
-    if (count === 0) this.open = false;
+    if (count === 0) {
+      this.open = false;
+      this.#stopShown?.();
+      this.#stopShown = undefined;
+    }
     flushSync();
+    // The list is what the server says is hidden, so a change of the count
+    // means a change made elsewhere (#6434).
+    if (changed && this.open) void this.#load();
   }
 
   setOpen(open: boolean) {
     this.open = open;
     flushSync();
-    if (open) void this.#load();
+    this.#stopShown?.();
+    this.#stopShown = undefined;
+    if (!open) return;
+    void this.#load();
+    // A tab shown again may have missed changes made elsewhere.
+    const onShown = () => {
+      if (!document.hidden) void this.#load();
+    };
+    document.addEventListener('visibilitychange', onShown);
+    this.#stopShown = () =>
+      document.removeEventListener('visibilitychange', onShown);
   }
 
   // One message at a time. An Undo rides along when there is something to

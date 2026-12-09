@@ -272,6 +272,7 @@ redundant-row-fields.spec.ts,7.968,7,2,C,,5.7
 reference-links-open-dialog.spec.ts,11.244,12,10,A,web/src/lib/reference-links.test.ts,1.9
 reference-to-pull-request.spec.ts,21.398,19,8,C,,12.4
 refresh-interval.spec.ts,1.546,3,1,C,,1.0
+refresh-on-show.spec.ts,,2,1,A,,0.0
 refresh-queue-focus.spec.ts,3.331,2,2,A,,0.0
 refs-issues-filter.spec.ts,36.094,22,13,A,,14.8
 refs-pills.spec.ts,4.267,8,6,A,,1.1

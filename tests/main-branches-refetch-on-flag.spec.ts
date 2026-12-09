@@ -97,7 +97,9 @@ const rows = (page: Page) => page.locator('[data-testid="main-branch-row"]');
 const empty = (page: Page) => page.locator('[data-testid="no-repos"]');
 
 // The layout re-reads the flag when the tab is shown again, which spares the
-// test the 30 s poll once the flag is true.
+// test the 30 s poll once the flag is true. The page also reads its list once
+// when a tab is shown (#6434), so each call adds one request of its own to
+// `branchRequests`, apart from any the flag causes.
 const askForFlag = (page: Page) =>
   page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
@@ -140,7 +142,8 @@ test.describe('Branches refetches when the first refresh finishes (#1729)', () =
     await expect(rows(page)).toHaveCount(1);
     await askForFlag(page);
     await page.waitForResponse('**/api/v1/dashboard');
-    expect(server.branchRequests).toBe(1);
+    // One read for the tab shown again, none for the flag, which stayed true.
+    await expect.poll(() => server.branchRequests).toBe(2);
   });
 
   test('each flip refetches once, a second restart included', async ({
@@ -164,10 +167,12 @@ test.describe('Branches refetches when the first refresh finishes (#1729)', () =
     server.done = false;
     await askForFlag(page);
     await expect(page.locator('.list-region[aria-busy="true"]')).toBeVisible();
+    // The read for the tab shown again, before the flag flips.
+    await expect.poll(() => server.branchRequests).toBe(3);
     server.branches = ['acme/one', 'acme/two'];
     server.done = true;
     await expect(rows(page)).toHaveCount(2);
-    expect(server.branchRequests).toBe(3);
+    expect(server.branchRequests).toBe(4);
   });
 
   test('a failed refetch keeps the previous rows', async ({ page }) => {
@@ -184,9 +189,11 @@ test.describe('Branches refetches when the first refresh finishes (#1729)', () =
     server.done = false;
     await askForFlag(page);
     await expect(page.locator('.list-region[aria-busy="true"]')).toBeVisible();
+    // The read for the tab shown again, before the failing one.
+    await expect.poll(() => server.branchRequests).toBe(2);
     server.failNext = true;
     server.done = true;
-    await expect.poll(() => server.branchRequests).toBe(2);
+    await expect.poll(() => server.branchRequests).toBe(3);
     await expect(rows(page)).toHaveCount(1);
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
