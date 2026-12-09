@@ -870,8 +870,12 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/row-wait-chips.ts` is the wait chip of an
   auto-merge (`createRowWaitChips`): the armed state's chip and words, and the
   chip for what an unarmed row waits on. The page passes the row's facts
-  (settled, the CI pill gone stale, which actions are open). A queued action's
-  chip is still built by hand in the page.
+  (settled, the CI pill gone stale, which actions are open).
+  `web/src/lib/features/actions/row-queued-chip.ts` is the chip for an action
+  queued for the rate-limit reset (`createRowQueuedChip`), with the Cancel
+  button inside it: the button's words, the pending state while the cancel is in
+  flight, and the click that sends nothing while it is. The page passes the
+  cancel state (`queuedCancels`) and the function that sends the cancel.
   `web/src/lib/features/actions/auto-update.ts` is a pull request's automatic
   branch update (`createAutoUpdate`): the checkbox in the dialog and the write
   behind it, where the last click wins, and the accepted choice drawn over

@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.15.2](https://github.com/alrayyes/forge-dashboard/compare/v15.15.1...v15.15.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** keep auto-merge usable after a busy 409 ([#6583](https://github.com/alrayyes/forge-dashboard/issues/6583)) ([19bbfb9](https://github.com/alrayyes/forge-dashboard/commit/19bbfb993c9a118f0989dfea7849e65907bded7b)), closes [#6574](https://github.com/alrayyes/forge-dashboard/issues/6574)
+
 ## [15.15.1](https://github.com/alrayyes/forge-dashboard/compare/v15.15.0...v15.15.1) (2026-12-09)
 
 
