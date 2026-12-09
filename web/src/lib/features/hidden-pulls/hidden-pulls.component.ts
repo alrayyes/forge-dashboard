@@ -12,6 +12,7 @@ import {
 // tests/hide-pull-request.spec.ts.
 
 const mounted: ReturnType<typeof mount>[] = [];
+const drawn: HiddenPulls[] = [];
 const pr: HiddenPull = {
   forge: 'hub',
   repo: 'o/r',
@@ -20,6 +21,8 @@ const pr: HiddenPull = {
 };
 
 afterEach(() => {
+  // An open list listens for the tab being shown; none outlives its test.
+  for (const state of drawn.splice(0)) state.setOpen(false);
   for (const component of mounted.splice(0)) void unmount(component);
   document.body.replaceChildren();
   vi.unstubAllGlobals();
@@ -40,6 +43,7 @@ function draw(answers: { status?: number; hidden?: HiddenPull[] } = {}) {
     });
   });
   const state = new HiddenPulls();
+  drawn.push(state);
   const refresh = vi.fn(async () => {});
   state.connect(refresh);
   for (const component of [HiddenToggle, HiddenPanel])
@@ -219,4 +223,45 @@ test('a refused restore is said in the dialog, which stays open', async () => {
 test('one that is not hidden gets an empty footer', () => {
   const page = draw();
   expect(footerOf(page, pr).host.childElementCount).toBe(0);
+});
+
+// The open Hidden list follows what changes elsewhere (#6434).
+function countReads() {
+  let reads = 0;
+  const answer = async () => {
+    reads++;
+    return Response.json({ pullRequests: [{ ...pr, hidden: true }] });
+  };
+  vi.stubGlobal('fetch', answer);
+  return () => reads;
+}
+
+test('an open list is read again when the hidden count changes', async () => {
+  const page = draw({ hidden: [pr] });
+  page.state.sync(1);
+  page.toggle().click();
+  await vi.waitFor(() => expect(page.items()).toHaveLength(1));
+  const reads = countReads();
+
+  page.state.sync(1);
+  expect(reads()).toBe(0);
+  page.state.sync(2);
+  await vi.waitFor(() => expect(reads()).toBe(1));
+});
+
+test('an open list is read again when the tab is shown, a closed one is not', async () => {
+  const page = draw({ hidden: [pr] });
+  page.state.sync(1);
+  const reads = countReads();
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(reads()).toBe(0);
+
+  page.toggle().click();
+  await vi.waitFor(() => expect(reads()).toBe(1));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.waitFor(() => expect(reads()).toBe(2));
+
+  page.toggle().click();
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(reads()).toBe(2);
 });

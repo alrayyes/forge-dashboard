@@ -34,7 +34,9 @@ class FakeSource {
 
 type Call = { url: string; init: RequestInit };
 
-function harness(opts: { noEventSource?: boolean } = {}) {
+function harness(
+  opts: { noEventSource?: boolean; onShown?: FeedEnv['onShown'] } = {},
+) {
   let now = 0;
   let ids = 0;
   const timers = new Map<number, { at: number; fn: () => void }>();
@@ -76,6 +78,7 @@ function harness(opts: { noEventSource?: boolean } = {}) {
     },
     now: () => now,
     EventSource: () => (opts.noEventSource ? undefined : Source),
+    onShown: opts.onShown,
   };
 
   const feed = createDashboardFeed<Snapshot>(
@@ -650,5 +653,51 @@ describe('what the page hears about the connection', () => {
     await h.answer();
     h.sources[0].emit('board', {});
     expect(h.heard.length).toBe(2);
+  });
+});
+
+describe('a tab shown again (#6434)', () => {
+  function withShown() {
+    let fire: () => void = () => {};
+    let removed = 0;
+    const h = harness({
+      onShown: (fn) => {
+        fire = fn;
+        return () => removed++;
+      },
+    });
+    return { h, fire: () => fire(), removed: () => removed };
+  }
+
+  test('reads the snapshot at once, as the poll does, so rows wait for the pointer', async () => {
+    const { h, fire } = withShown();
+    h.feed.start();
+    await h.answer();
+    const before = h.calls.length;
+
+    fire();
+    await h.answer();
+
+    expect(h.calls.length).toBe(before + 1);
+    expect(h.applied.at(-1)?.[1]).toBe(false);
+  });
+
+  test('adds no second read while one is out', async () => {
+    const { h, fire } = withShown();
+    h.feed.start();
+    await h.answer();
+    const before = h.calls.length;
+
+    fire();
+    fire();
+
+    expect(h.calls.length).toBe(before + 1);
+  });
+
+  test('stops listening with the feed', () => {
+    const { h, removed } = withShown();
+    h.feed.start();
+    h.feed.stop();
+    expect(removed()).toBe(1);
   });
 });

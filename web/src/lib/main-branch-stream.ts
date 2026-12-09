@@ -38,6 +38,10 @@ type Follow = {
   // The stream errored or did not open (true), or opened (false) (#6135).
   onStream?: (down: boolean) => void;
   schedule?: (fn: () => void, ms: number) => () => void;
+  // A hidden tab is shown again (#6434): the stream may have been throttled or
+  // frozen meanwhile, so the page is read once, as after a gap. Returns how to
+  // stop listening.
+  onShown?: (fn: () => void) => () => void;
 };
 
 function openDashboardStream(): StreamSource {
@@ -48,6 +52,15 @@ function openDashboardStream(): StreamSource {
   // The job lists of an open pipeline dialog ride this stream too.
   checkFeed.attach(source as unknown as FeedSource);
   return source as unknown as StreamSource;
+}
+
+function onTabShown(fn: () => void): () => void {
+  if (typeof document === 'undefined') return () => {};
+  const shown = () => {
+    if (!document.hidden) fn();
+  };
+  document.addEventListener('visibilitychange', shown);
+  return () => document.removeEventListener('visibilitychange', shown);
 }
 
 function scheduleTimeout(fn: () => void, ms: number): () => void {
@@ -66,6 +79,7 @@ export function followMainBranchPage({
   onUp,
   onStream,
   schedule = scheduleTimeout,
+  onShown = onTabShown,
 }: Follow): () => void {
   let source: StreamSource | null = null;
   let cancelRetry: (() => void) | null = null;
@@ -127,8 +141,12 @@ export function followMainBranchPage({
   }
 
   connect();
+  const stopShown = onShown(() => {
+    if (!stopped) onUp();
+  });
   return () => {
     stopped = true;
+    stopShown();
     cancelRetry?.();
     source?.close();
   };
