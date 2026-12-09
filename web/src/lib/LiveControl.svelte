@@ -21,6 +21,7 @@
     refreshing = false,
     forges = [],
     freshness = FRESH,
+    kept = false,
   }: {
     paused: boolean;
     updatedAt: string | null;
@@ -34,6 +35,9 @@
     // When the page last heard from the server, and since when the stream has
     // been down (#6135).
     freshness?: Freshness;
+    // The rows are the last snapshot, kept from the page before, until the
+    // first answer replaces them.
+    kept?: boolean;
   } = $props();
 
   let now = $state(Date.now());
@@ -93,6 +97,9 @@
       <span class="live-dot" aria-hidden="true"></span>{status}
     </span>
     {#if updated}<span class="live-updated">{updated}</span>{/if}
+    {#if kept}<span class="live-updated" data-testid="live-kept">
+        last snapshot, may be out of date
+      </span>{/if}
   </span>
   <button
     type="button"

@@ -144,6 +144,7 @@
     forgeHoldsArmed as forgeHolds,
   } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
+  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
 
   import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
@@ -7579,8 +7580,13 @@
     ) {
       if (destroyed) return;
       dashboard.apply(data, snapshotPage, userAsked, startedSeq);
+      keptSnapshot.fresh(data);
     }
 
+    // The last page's rows, before the first answer.
+    keptSnapshot.show((data: DashboardSnapshot) =>
+      dashboard.apply(data, snapshotPage),
+    );
     feed.start();
 
     // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
@@ -7646,6 +7652,7 @@
     freshness={connection.freshness}
     paused={livePaused}
     updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
+    kept={keptSnapshot.from !== null}
     onpause={() => togglePause()}
   />
 {/snippet}

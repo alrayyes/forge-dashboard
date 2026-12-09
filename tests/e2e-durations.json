@@ -197,6 +197,7 @@
   "out-of-date-filter.spec.ts": 14.172,
   "overview-ci-filter-glyphs.spec.ts": 19.667,
   "page-landmarks.spec.ts": 9.807,
+  "page-switch-kept-rows.spec.ts": 6.0,
   "page-tops.spec.ts": 11.635,
   "page-widths.spec.ts": 0.801,
   "pager-stepper.spec.ts": 18.617,

@@ -198,6 +198,7 @@ out-of-date-chip-fit.spec.ts,5.382,1,1,A,,0.0
 out-of-date-filter.spec.ts,14.172,10,3,C,,9.9
 overview-ci-filter-glyphs.spec.ts,19.667,16,8,A,,9.8
 page-landmarks.spec.ts,9.807,1,1,A,,0.0
+page-switch-kept-rows.spec.ts,6.0,3,2,A,,2.0
 page-tops.spec.ts,11.635,12,2,C,,9.7
 page-widths.spec.ts,0.801,1,1,A,,0.0
 pager-stepper.spec.ts,18.617,6,6,A,,0.0

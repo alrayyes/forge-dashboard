@@ -732,6 +732,22 @@ case to handle. A branch with no pipeline is
 counted as `none`, so a branch's states add up to the total. A repo ignored for
 pull requests is left out of both.
 
+## Rows when you switch pages
+
+The rows work the same way. The last answer the server gave is kept in the tab
+(`sessionStorage`, without the auto-merge announcements and queued requests,
+which belong to the answer that carried them) and drawn on the first frame of
+the next page, through the same handler an answer takes. The live control says
+"last snapshot, may be out of date" beside its own "updated" time until the first
+answer from the server replaces the rows in place, the way any later answer
+does: no redraw of the whole list and no scroll jump. While live updates are
+paused, or the stream is down and no answer comes, the note stays. A page you
+haven't opened in this visit, a deep link or a reload in a new tab, starts with
+the loading state as before. An answer saying the first refresh is still running
+is not kept, a 401 or signing out forgets the rows, and a browser that blocks
+`sessionStorage` just starts empty. A burst of stream messages is written at
+most every two seconds, and the newest as the page is left.
+
 ## Which filter choices a page offers
 
 The repo, author and label choices on the pull request, release, bot, and issue
