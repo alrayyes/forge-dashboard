@@ -954,3 +954,56 @@ func (s *GenericSource) FetchMainBranch(ctx context.Context, _, _, fullName stri
 
 	return branch, nil
 }
+
+// PullRequestBase implements PullRequestRetargeter at the Source level by
+// delegating to the client's own.
+func (s *GenericSource) PullRequestBase(ctx context.Context, owner, name string, number int) (string, error) {
+	r, ok := s.client.(PullRequestRetargeter)
+	if !ok {
+		return "", fmt.Errorf("dashboard: %s's client can't read a pull request's base: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.PullRequestBase(ctx, owner, name, number)
+}
+
+// RetargetPullRequest implements PullRequestRetargeter at the Source level.
+func (s *GenericSource) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error {
+	r, ok := s.client.(PullRequestRetargeter)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't retarget pull requests: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.RetargetPullRequest(ctx, owner, name, number, base)
+}
+
+// ReadStackMember implements StackMemberReader at the Source level.
+func (s *GenericSource) ReadStackMember(ctx context.Context, owner, name string, number int) (StackMemberState, error) {
+	r, ok := s.client.(StackMemberReader)
+	if !ok {
+		return StackMemberState{}, fmt.Errorf("dashboard: %s's client can't read a stack member: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.ReadStackMember(ctx, owner, name, number)
+}
+
+// ReadStackMemberChecks implements StackMemberReader at the Source level.
+func (s *GenericSource) ReadStackMemberChecks(ctx context.Context, owner, name string, number int, member StackMemberState) (CIStatus, error) {
+	r, ok := s.client.(StackMemberReader)
+	if !ok {
+		return CINone, fmt.Errorf("dashboard: %s's client can't read a stack member's checks: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.ReadStackMemberChecks(ctx, owner, name, number, member)
+}
+
+// ReadStackMemberArmed implements StackMemberArmedReader at the Source level.
+// A client whose pull request read already says it has no such read, and
+// answers not armed here.
+func (s *GenericSource) ReadStackMemberArmed(ctx context.Context, owner, name string, number int) (bool, error) {
+	r, ok := s.client.(StackMemberArmedReader)
+	if !ok {
+		return false, nil
+	}
+
+	return r.ReadStackMemberArmed(ctx, owner, name, number)
+}
