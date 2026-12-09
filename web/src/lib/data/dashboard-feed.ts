@@ -82,6 +82,13 @@ export function createDashboardFeed<S>(
     current = data;
     page.apply(data, userAsked, startedSeq);
   };
+  // Changes the held snapshot by what the server has just accepted, so a later
+  // stream event is not applied to one that still says otherwise.
+  const amend = (change: (snapshot: StreamSnapshot) => StreamSnapshot) => {
+    if (current === undefined) return;
+    current = change(current as unknown as StreamSnapshot) as unknown as S;
+    page.apply(current, true);
+  };
   // How long to wait between reads of the snapshot. The server says so in
   // every snapshot (readIntervalSeconds, #809), so the page keeps no interval
   // of its own; this is only the wait before the first answer has arrived,
@@ -195,14 +202,26 @@ export function createDashboardFeed<S>(
 
   // A forced re-read whose failure is not worth saying: the poll follows.
   // userAsked false lets the rows wait for the pointer to leave before moving.
+  // Inside the server's refresh cooldown the answer is the old snapshot, which
+  // would bring back what an action just took off, so ask again after the wait
+  // (#6431).
   function refreshQuietly(
     around: Around = plain,
     userAsked = true,
+    again = true,
   ): Promise<void> {
     const seq = ++requestSeq;
-    return forcedSnapshot()
-      .then((data) => {
-        if (data) around(() => deliver(data, userAsked, seq));
+    return postRefresh()
+      .then(async (res) => {
+        if (!res.ok) return;
+        const wait = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
+        if (again && wait >= 1) {
+          await new Promise<void>((done) => env.setTimeout(done, wait * 1000));
+          if (!stopped) await refreshQuietly(around, userAsked, false);
+          return;
+        }
+        const data = (await res.json()) as S;
+        around(() => deliver(data, userAsked, seq));
       })
       .catch(() => {});
   }
@@ -379,6 +398,7 @@ export function createDashboardFeed<S>(
     followReadInterval,
     forcedSnapshot,
     refreshQuietly,
+    amend,
     refreshNow,
     read,
     draftsChanged,

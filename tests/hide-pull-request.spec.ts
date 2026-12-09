@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
+import { installFakeStream, pushNamedStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
@@ -42,7 +43,7 @@ const PRS = [makePR(3), makePR(2), makePR(1)];
 
 // The stand-in server: hides and restores change what the dashboard answers,
 // and the posts are recorded so a test can say what was asked.
-function standIn(page: Page, initial: Record<number, Hidden> = {}) {
+function standIn(page: Page, initial: Record<number, Hidden> = {}, prs = PRS) {
   const hidden = new Map<number, Hidden>(
     Object.entries(initial).map(([n, h]) => [Number(n), h]),
   );
@@ -52,17 +53,17 @@ function standIn(page: Page, initial: Record<number, Hidden> = {}) {
     dashboardBody({
       generatedAt: new Date().toISOString(),
       forges: [forgeHealth('github')],
-      pullRequests: PRS.filter(
-        (p) => includeHidden || !hidden.has(p.number),
-      ).map((p) => {
-        const h = hidden.get(p.number);
-        if (!h) return p;
-        return {
-          ...p,
-          hidden: true,
-          ...(h.until ? { hiddenUntil: h.until } : {}),
-        };
-      }),
+      pullRequests: prs
+        .filter((p) => includeHidden || !hidden.has(p.number))
+        .map((p) => {
+          const h = hidden.get(p.number);
+          if (!h) return p;
+          return {
+            ...p,
+            hidden: true,
+            ...(h.until ? { hiddenUntil: h.until } : {}),
+          };
+        }),
       issues: [],
       hiddenPullRequests: hidden.size,
     });
@@ -463,5 +464,106 @@ test.describe('hiding is accessible (#841)', () => {
       expect(box?.width).toBeGreaterThanOrEqual(24);
       expect(box?.height).toBeGreaterThanOrEqual(24);
     }
+  });
+});
+
+// #6431: the row follows the server's answer to the Hide or Restore, not the
+// re-read of every forge that comes after it.
+test.describe('hiding while the re-read has not answered (#6431)', () => {
+  // The re-read is never answered.
+  const holdReread = (page: Page) =>
+    page.route('**/api/v1/dashboard/refresh*', () => {});
+
+  test('the row leaves, and Undo brings it back where it was', async ({
+    page,
+  }) => {
+    await open(page);
+    await holdReread(page);
+    const footer = await footerOf(page, 'Pull request 2');
+    await footer
+      .getByRole('button', { name: 'Hide this pull request' })
+      .click();
+
+    await expect(rows(page)).toHaveCount(2);
+    const undo = page.locator('#hide-status button');
+    await expect(undo).toBeFocused();
+    await undo.click();
+
+    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page).nth(1)).toContainText('Pull request 2');
+  });
+
+  test('Restore from the Hidden list brings the row back', async ({ page }) => {
+    await open(page, { 2: { until: null } });
+    await holdReread(page);
+    await page.getByRole('button', { name: /^Hidden/ }).click();
+    await page.getByRole('button', { name: /^Restore.*#2/ }).click();
+
+    await expect(rows(page)).toHaveCount(3);
+    await expect(rows(page).nth(1)).toContainText('Pull request 2');
+  });
+
+  // A subject event is applied to the snapshot the page holds.
+  const renameThree = (page: Page) =>
+    pushNamedStream(page, 'subject', {
+      kind: 'pullRequest',
+      forge: 'github',
+      repo: 'alrayyes/forge-dashboard',
+      number: 3,
+      pullRequest: { ...PRS[0], title: 'Renamed three' },
+    });
+
+  test('a hidden row stays away when another one changes', async ({ page }) => {
+    await installFakeStream(page);
+    await open(page);
+    await holdReread(page);
+    const footer = await footerOf(page, 'Pull request 2');
+    await footer
+      .getByRole('button', { name: 'Hide this pull request' })
+      .click();
+    await expect(rows(page)).toHaveCount(2);
+
+    await renameThree(page);
+    await page.mouse.move(0, 0);
+
+    await expect(rowOf(page, 'Renamed three')).toBeVisible();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(
+      page.getByRole('button', { name: /^Hidden.*1/ }),
+    ).toBeVisible();
+  });
+
+  test('a restored row stays when another one changes', async ({ page }) => {
+    await installFakeStream(page);
+    await open(page, { 2: { until: null } });
+    await holdReread(page);
+    await page.getByRole('button', { name: /^Hidden/ }).click();
+    await page.getByRole('button', { name: /^Restore.*#2/ }).click();
+    await expect(rows(page)).toHaveCount(3);
+
+    await renameThree(page);
+    await page.mouse.move(0, 0);
+
+    await expect(rowOf(page, 'Renamed three')).toBeVisible();
+    await expect(rows(page)).toHaveCount(3);
+  });
+
+  test('a restored dependency pull request stays off this list', async ({
+    page,
+  }) => {
+    const server = standIn(page, { 4: { until: null } }, [
+      ...PRS,
+      makePR(4, { kind: 'dependency' }),
+    ]);
+    await server.install();
+    await page.goto('/pull-requests.html');
+    await expect(rows(page)).toHaveCount(3);
+    await holdReread(page);
+    await page.getByRole('button', { name: /^Hidden/ }).click();
+    await page.getByRole('button', { name: /^Restore.*#4/ }).click();
+
+    await expect(page.locator('#hide-status')).toContainText('Restored');
+    await expect(page.getByRole('button', { name: /^Hidden/ })).toBeHidden();
+    await expect(rows(page)).toHaveCount(3);
   });
 });

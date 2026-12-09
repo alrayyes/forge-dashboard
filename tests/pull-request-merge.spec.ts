@@ -90,6 +90,22 @@ test.describe('pull request merge button', () => {
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   });
 
+  // #6431
+  test('a merged row leaves before the re-read answers', async ({ page }) => {
+    await mockDashboard(page, makePR());
+    await page.route('**/api/v1/dashboard/refresh', () => {});
+    await page.route('**/api/v1/pull-requests/merge', (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await page.goto('/pull-requests.html');
+    const row = page.locator('#pr-rows .row');
+
+    await mergeButton(row).click();
+    await row.getByRole('button', { name: 'Confirm merge?' }).click();
+
+    await expect(row).toHaveCount(0);
+  });
+
   test('a mergeable pull request shows a Merge button', async ({ page }) => {
     await mockDashboard(page, makePR({ mergeStatus: 'mergeable' }));
     await page.goto('/pull-requests.html');

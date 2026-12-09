@@ -149,3 +149,23 @@ export function applyBoardFacts(
   for (const key of BOARD_KEYS) delete next[key];
   return { ...next, ...facts } as StreamSnapshot;
 }
+
+// The snapshot after the server took a Hide or a Restore of this pull request:
+// what the next read would say about it and the hidden count.
+export function applyHidden(
+  snapshot: StreamSnapshot,
+  pull: Subject,
+  hidden: boolean,
+): StreamSnapshot {
+  const { forge, repo = '', number } = pull;
+  const next = applySubjectEvent(snapshot, {
+    kind: 'pullRequest',
+    forge: forge as SubjectEvent['forge'],
+    repo,
+    number,
+    removed: hidden,
+    pullRequest: pull,
+  });
+  const count = Number(snapshot.hiddenPullRequests ?? 0) + (hidden ? 1 : -1);
+  return { ...next, hiddenPullRequests: Math.max(0, count) };
+}

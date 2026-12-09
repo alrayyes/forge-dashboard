@@ -142,7 +142,7 @@ test.describe('a refused merge explains itself from the server code', () => {
     await expect(row.locator("button[id^='details-trigger-']")).toBeFocused();
   });
 
-  test('a merge that succeeds leaves focus on the row title while the forge still lists it', async ({
+  test('a merge that succeeds keeps focus on the page while the forge still lists it', async ({
     page,
   }) => {
     await mockBoard(page, [makePR()]);
@@ -155,8 +155,9 @@ test.describe('a refused merge explains itself from the server code', () => {
     const row = await confirmMerge(page);
 
     await expect(page.locator('#feedback-toasts')).toContainText('Merged.');
+    // The row left on the 204 (#6431) and the old snapshot lists it again.
     await expect(row.getByRole('button', { name: 'Merge' })).toBeVisible();
-    await expect(row.locator("button[id^='details-trigger-']")).toBeFocused();
+    await expect(page.locator('body')).not.toBeFocused();
   });
 
   test('already_merged: the row drops off straight away when the refresh shows it gone', async ({
