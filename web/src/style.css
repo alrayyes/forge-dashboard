@@ -1189,6 +1189,37 @@ section.board:has(
   }
 }
 
+/* #6480: in a list narrower than the one-line row, a stopped chip beside a
+   flags pill wrapped under the CI pill, so the three sat on two lines. A track
+   of 26rem holds the CI pill with its Auto-merge chip (200px), the flags pill
+   and the chip (89px) on one line, and Cancel wraps under them. The title
+   keeps 200px from 1025px; up to 1024px it spans the repository track too. */
+@media (width > 760px) {
+  @container (max-width: min(calc(700px + 19rem), 1190px)) {
+    .row:not(.issue-row):has(.status-cell > .status-flags):has(
+      .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
+    ) {
+      grid-template-columns: 240px minmax(0, 1fr) 26rem 22px;
+    }
+    .row:not(.issue-row)
+      .status-cell:has(> .status-flags):has(
+        > .wait-slot > .wait-chip[data-state="stopped"]
+      )
+      > .state-group {
+      flex: 0 0 auto;
+    }
+    /* The note comes after the pills and Cancel in the cell, not between the
+       pills and the chip. */
+    .row:not(.issue-row)
+      .status-cell:has(> .status-flags):has(
+        > .wait-slot > .wait-chip[data-state="stopped"]
+      )
+      > .status-area {
+      order: 1;
+    }
+  }
+}
+
 /* #6210: up to 1024px the 240px repository column left a pull request title
    160px at 768px. The repository sits above the title there, and the two span
    the repository and title tracks, so the status tracks above stay as they
@@ -1474,6 +1505,30 @@ section.board:has(
       )
       > .row-action-bar {
       grid-row: 1 / span 2;
+    }
+    /* #6480: a stopped chip beside a flags pill (comments, a merge state) would
+       lie over it, so it used to take the second line and left the pills on
+       two heights. It takes the flags and action tracks on the first line
+       instead, at the track's end, clear of the flags pill, and Cancel keeps the
+       line under it. The rule does not wait for the measured wrap class, so the
+       chip's place does not change what that measurement finds. It is after the
+       #5064 rules, which it must beat. */
+    .row:not(.issue-row)
+      .status-cell-armed:has(> .status-flags):has(
+        > .wait-slot > .wait-chip[data-state="stopped"]
+      ):has(> .row-action-bar > .row-action) {
+      /* Cancel's target reaches 7px above its line, so the lines sit 4px
+         further apart than the cell's gap, or it would lie under the chip. */
+      row-gap: 8px;
+      > .wait-slot {
+        grid-column: 2 / 4;
+        grid-row: 1;
+        justify-content: flex-end;
+        padding-right: 0;
+      }
+      > .row-action-bar {
+        grid-row: 2;
+      }
     }
     /* Cancel's 44px target takes the 30px of a Merge button (#4945). */
     .row:not(.issue-row) .row-action-bar > .row-action.row-action-secondary {
