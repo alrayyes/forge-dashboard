@@ -415,6 +415,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/merge-stack-jobs", auth.RequireAuth(deps.AuthStore)(handleMergeStackJobsCreate(deps)))
 	mux.Handle("GET /api/v1/merge-stack-jobs/{id}", auth.RequireAuth(deps.AuthStore)(handleMergeStackJobsGet(deps)))
 	mux.Handle("GET /api/v1/pull-requests/rerunnable", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestRerunnable(deps))))
+	mux.Handle("GET /api/v1/pull-requests/checks", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestChecks(deps))))
 	mux.Handle("GET /api/v1/pull-requests/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestDetails(deps))))
 	mux.Handle("GET /api/v1/releases/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleReleaseDetails(deps))))
 	mux.Handle("POST /api/v1/issues/close", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueClose(deps))))
