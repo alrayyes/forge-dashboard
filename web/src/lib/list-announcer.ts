@@ -76,8 +76,9 @@ export function createUnlockWatch(deps: {
   };
 }
 
-// A refused Cancel auto-merge: the Cancelling chip holds focus in place of
-// the toggle, and goes before the toggle is drawn again. With no chip of its
+// A refused Cancel auto-merge: if a pending chip holds focus in place of
+// the toggle (the row's own switch stays busy and focused now, #6508), it goes
+// before the toggle is drawn again. With no chip of its
 // own on the row nothing else catches it, so the toggle gets it back (#5886).
 export function keepCancelFocus(key: string, draw: () => void) {
   const slot = 'cancel-auto-merge';
