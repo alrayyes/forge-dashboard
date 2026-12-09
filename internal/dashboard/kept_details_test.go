@@ -137,6 +137,26 @@ func TestDetailsCurrent_NotAfterAChangeNoRowCanBeTiedTo(t *testing.T) {
 	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7, detailsRead))
 }
 
+func TestDetailsCurrent_NotAfterAnUnfilteredDelivery(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Unfiltered: true})
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7, detailsRead))
+}
+
+func TestDetailsCurrent_NotAfterARelistedDelivery(t *testing.T) {
+	t.Parallel()
+
+	agg, now := detailsFixture(t)
+	*now = now.Add(5 * time.Second)
+	deliver(agg, dashboard.RepoChange{Relisted: true})
+
+	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7, detailsRead))
+}
+
 func TestDetailsCurrent_NotAfterADoubtedRepo(t *testing.T) {
 	t.Parallel()
 
