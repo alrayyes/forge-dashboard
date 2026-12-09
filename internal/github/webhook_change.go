@@ -550,6 +550,7 @@ func (m *Multi) Forget(f dashboard.Fact) {
 func (r *requiredChecks) forgetRules(prefix string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.rulesEpoch++
 	maps.DeleteFunc(r.contexts, func(key string, _ requiredContexts) bool { return strings.HasPrefix(key, prefix) })
 	clear(r.complete)
 }
