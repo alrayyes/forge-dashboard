@@ -129,10 +129,23 @@ A GitHub check delivery is also kept, in memory and for a day at most, as a
 forge-neutral fact about that check, and set against the next read of the same
 pull request's checks (the panel's, or the MCP tool's). Where the read describes
 the same run attempt differently, the server records which field differed
-(`status` or `conclusion`) and logs it. A fact that is only behind the read is
-not a disagreement. A read that says the same as a fact is counted, once per
-fact. A GitHub commit status delivery is compared the same way, with the
-status of that name only, and counts towards no trust either way.
+and logs it.
+
+A check fact holds the check's name, commit, source, status and conclusion, its
+run, attempt and check id, and what started the run. It also holds the check's
+page address, its job id (a workflow job only), and the times it started and
+finished, each as the `check_run` delivery said it. A `workflow_run` delivery
+adds the run's number, its name and the workflow's name to the facts of that
+run, in the words a read of the run uses. A field a delivery doesn't state stays
+empty, never guessed: another app's check, for example, may carry no times. A
+read that leaves a field out proves nothing about it, so only a field both
+sides state can differ: `status`, `conclusion`, `url`, `jobId`, `startedAt`,
+`completedAt`, `workflow`, `runName` or `runNumber`. None of this is on the API.
+
+A fact that is only behind the read is not a disagreement. A read that says
+the same as a fact is counted, once per fact. A GitHub commit status delivery
+is compared the same way, with the status of that name only, and counts
+towards no trust either way.
 
 Until twenty reads have agreed and none of the same attempt has differed on this
 connection, nothing is shown from these facts: the panel, the rows
