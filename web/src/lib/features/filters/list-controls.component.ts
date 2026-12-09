@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { cdp, page } from 'vitest/browser';
 import DateFilters from './DateFilters.svelte';
 import GroupSelect from './GroupSelect.svelte';
 import { drawListControls } from './list-controls.js';
@@ -202,5 +202,131 @@ for (const [state, rows] of Object.entries(states)) {
       });
       expect(result.violations).toEqual([]);
     });
+  }
+}
+
+// The sort select's drawn arrow sits in the select's reserved end padding, so
+// the "Sorted by Last activity" label never runs under it (#4849), and on a
+// phone the select stays on the count's line (#4874). Moved from
+// sort-select-arrow.spec.ts (#5931).
+
+// The result bar as the page draws it, count and Filters button included, so
+// the line can be measured.
+function resultBar(noun: 'issues' | 'pull requests') {
+  const root = document.body.appendChild(document.createElement('div'));
+  const filters = root.appendChild(document.createElement('div'));
+  filters.className = 'filter-bar';
+  const result = filters.appendChild(document.createElement('div'));
+  result.className = 'result-bar';
+  result.innerHTML =
+    '<button type="button" class="filters-trigger" id="filters-button">Filters</button>' +
+    '<p class="result-count" id="result-count"><strong>2</strong> of 2</p>';
+  const wrap = result.appendChild(document.createElement('label'));
+  wrap.className = 'result-sort-wrap';
+  mounted.push(mount(SortSelect, { target: wrap, props: { noun } }));
+  flushSync();
+  return { root, filters };
+}
+
+async function media(name: string, value: string) {
+  await cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name, value }],
+  });
+}
+
+// The select's text box ends left of where its arrow starts, and the shown
+// label fits that box. The arrow is two 5px gradients drawn in the padding.
+function overlap(): string[] {
+  const out: string[] = [];
+  for (const sel of document.querySelectorAll<HTMLSelectElement>(
+    '.filter-bar select.group-select',
+  )) {
+    const r = sel.getBoundingClientRect();
+    if (r.width === 0) continue;
+    const cs = getComputedStyle(sel);
+    const border = parseFloat(cs.borderRightWidth);
+    const textRight = r.right - border - parseFloat(cs.paddingRight);
+    const textLeft =
+      r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+    // The first gradient is the chevron's left arm: 5px wide, inset from the
+    // padding box (inside the border) by the calc(100% - Npx) in its
+    // background-position.
+    const inset = Number(
+      /calc\(100% - ([\d.]+)px\)/.exec(cs.backgroundPosition)?.[1] ?? 0,
+    );
+    const arrowLeft = r.right - border - inset - 5;
+    if (textRight + 2 > arrowLeft)
+      out.push(
+        `${sel.id}: text box ends ${textRight}, under 2px short of arrow at ${arrowLeft}`,
+      );
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) {
+      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const w = ctx.measureText(sel.selectedOptions[0]?.text ?? '').width;
+      if (textLeft + w + 2 > arrowLeft)
+        out.push(
+          `${sel.id}: label ends ${textLeft + w} past arrow at ${arrowLeft}`,
+        );
+    }
+  }
+  return out;
+}
+
+afterEach(() => {
+  document.documentElement.style.removeProperty('font-size');
+});
+
+for (const noun of ['pull requests', 'issues'] as const) {
+  // The 2px of clearance between label and arrow is the margin that decides
+  // whether the select still fits beside Filters and the count; 390px is the
+  // narrowest phone where all three fit one line (320px wraps by design).
+  test(`${noun}: the sort select stays on the count's line at 390px (#4874)`, async () => {
+    await page.viewport(390, 900);
+    resultBar(noun);
+    draw(MANY);
+    const count = document.getElementById('result-count')!;
+    const sort = select('pr-sort-select');
+    expect(sort.hidden).toBe(false);
+    const c = count.getBoundingClientRect();
+    const s = sort.getBoundingClientRect();
+    // The boxes overlap vertically: one line, not a wrapped second one.
+    expect(s.top).toBeLessThan(c.bottom);
+    expect(s.bottom).toBeGreaterThan(c.top);
+  });
+
+  test(`${noun}: forced colors leave the phone sort select its native end padding (#4874)`, async () => {
+    await page.viewport(390, 900);
+    await media('forced-colors', 'active');
+    try {
+      resultBar(noun);
+      draw(MANY);
+      expect(
+        parseFloat(getComputedStyle(select('pr-sort-select')).paddingRight),
+      ).toBeLessThan(16);
+    } finally {
+      await media('forced-colors', 'none');
+    }
+  });
+
+  for (const width of [320, 390, 768, 1280]) {
+    for (const theme of ['light', 'dark'] as const) {
+      for (const text of [100, 175]) {
+        test(`${noun}: the sort label stays left of its arrow at ${width}px, ${theme}, ${text}% text (#4849)`, async () => {
+          await page.viewport(width, 900);
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.setProperty(
+            'font-size',
+            `${text}%`,
+            'important',
+          );
+          const { filters } = resultBar(noun);
+          draw(MANY);
+          expect(select('pr-sort-select').hidden).toBe(false);
+          expect(overlap()).toEqual([]);
+          const result = await axe.run(filters);
+          expect(result.violations).toEqual([]);
+        });
+      }
+    }
   }
 }

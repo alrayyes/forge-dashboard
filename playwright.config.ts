@@ -80,7 +80,6 @@ const singleUserSpecs = [
   '**/stopped-blocked-reason.spec.ts',
   '**/filter-bar-widths.spec.ts',
   '**/filter-bar-overlap.spec.ts',
-  '**/sort-select-arrow.spec.ts',
   '**/filter-bar-one-control.spec.ts',
   '**/hide-pull-request.spec.ts',
   '**/hidden-list-rows.spec.ts',
