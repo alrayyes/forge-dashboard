@@ -143,6 +143,7 @@
     ifMerging,
   } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
+  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
 
   import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
@@ -353,7 +354,7 @@
   import { isQuietRestart, quietRestart } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
-  import { formatTime, onTimezoneChange } from "#lib/time.svelte.js";
+  import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
@@ -362,7 +363,6 @@
   import {
     type QueuedActionItem,
     type PullRequestItem,
-    type ServerAutoMerged,
     type ServerBotRequest,
     type IssueItem,
     type IssueDialogItem,
@@ -397,9 +397,11 @@
     createAutoMergeChoice,
     createAutoMergeRequests,
     createAutoMergeCells,
+    createQueueOffers,
     createRerunCells,
     createActionFeedback,
     createAutoUpdate,
+    createAutoMergedAnnouncer,
     queuedCancels,
     actionRef,
     detailsContext,
@@ -411,7 +413,6 @@
     queuedBotLabel,
     type SyncedRequest,
     botRequestOf,
-    AUTO_MERGED_SEEN_KEY,
     retryRefresh,
     waiting,
   } from "#lib/features/actions/index.js";
@@ -5059,100 +5060,31 @@
     }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
-    // The waiting chip is createRowQueuedChip's (#1229, #4971), and the button
-    // queueActionCell's. This is the offer to queue at the reset, or null.
-    function queueOffer(item: PullRequestItem): QueueOffer | null {
-      if (queuedCancel.live(item.queued)) return null;
-      // Only while the forge's REST budget is spent: with budget left the
-      // direct button is there, and there is nothing to wait for.
-      const lock = proactiveActionLockReason(item);
-      if (lock?.code !== "rate_limited") return null;
-      // With a host of this kind down, the row may be on that host, and a
-      // queued action would wait for a reset that doesn't bring it back.
-      if (!stateClaim(item).actionsOpen) return null;
-      const action = queueableAction(item);
-      if (!action) return null;
-      const resets = lock.resetsAt ?? "";
-      return {
-        label: `Queue ${QUEUE_VERBS[action]} for ${formatTime(resets)}`,
-        send: () => queueForReset(item, action),
-      };
-    }
-
-    // The pop-up's queue button; a row draws its own from the same offer.
-    function queueActionCell(item: PullRequestItem): HTMLElement | null {
-      const offer = queueOffer(item);
-      if (!offer) return null;
-      return footerButtons.queue(offer);
-    }
-
-    // Resolves to whether the server queued it; a failure has been said.
-    function queueForReset(
-      item: PullRequestItem,
-      action: QueuedActionItem["action"],
-    ): Promise<boolean> {
-      return fetch("/api/v1/queued-actions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          action,
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"QueuedActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 201 || res.status === 200)
-            return res.json().then((q: QueuedActionItem) => {
-              feedback.announce(
-                `${queuedText(q)} for ${item.repo}#${item.number}.`,
-              );
-              return refreshDashboardNow(true);
-            });
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => true)
-        .catch((err: Error) => {
-          showError(
-            `Couldn't queue the ${QUEUE_VERBS[action]} for ${item.repo}#${item.number}: ${err.message}`,
-          );
-          return false;
-        });
-    }
-
+    // The waiting chip is createRowQueuedChip's (#1229, #4971); the offer, its
+    // request and the cancel are createQueueOffers'.
     const queuedCancel = queuedCancels(redrawAccepted);
+    const queueOffers = createQueueOffers({
+      cancels: queuedCancel,
+      lock: (item) => proactiveActionLockReason(item),
+      actionsOpen: (item) => stateClaim(item).actionsOpen,
+      queueable: queueableAction,
+      verbs: QUEUE_VERBS,
+      labels: QUEUE_LABELS,
+      text: queuedText,
+      announce: (text) => feedback.announce(text),
+      showError: (text) => showError(text),
+      refresh: (keepFocus) => refreshDashboardNow(keepFocus),
+    });
+    const { offer: queueOffer, forReset: queueForReset } = queueOffers;
+    const queueActionCell = (item: PullRequestItem) =>
+      queueOffers.cell(item, (offer: QueueOffer) => footerButtons.queue(offer));
     const { waitChip: queuedWaitChip, cancelButton: queuedCancelButton } =
       createRowQueuedChip({
         cancels: queuedCancel,
-        cancel: cancelQueued,
+        cancel: (q) => void queueOffers.cancel(q),
         verbs: QUEUE_VERBS,
         resetsIn: resetsInText,
       });
-    function cancelQueued(q: QueuedActionItem) {
-      queuedCancel.run(q.id).then(
-        (sent) => {
-          if (!sent) return;
-          feedback.announce(
-            q.status === "queued"
-              ? `Cancelled ${QUEUE_LABELS[q.action]} for ${q.fullName}#${q.number}.`
-              : "Cleared.",
-          );
-          // The DELETE answered. A refresh that fails is not a failed cancel.
-          return refreshDashboardNow().catch(() => {});
-        },
-        (err: Error) =>
-          showError(`Couldn't cancel the queued action: ${err.message}`),
-      );
-    }
 
     // The one polite toast for each queued-action outcome that arrives while
     // the page is open. What was already final when the page loaded is not
@@ -7291,41 +7223,9 @@
     });
 
     // ---- main fetch/render loop ----
-    const autoMergedSeen = new Set<string>(
-      (() => {
-        try {
-          return JSON.parse(
-            localStorage.getItem(AUTO_MERGED_SEEN_KEY) ?? "[]",
-          ) as string[];
-        } catch {
-          return [];
-        }
-      })(),
+    const announceAutoMerged = createAutoMergedAnnouncer((message) =>
+      feedback.notify({ title: "Auto-merge", message, announce: message }),
     );
-
-    function announceAutoMerged(merged: ServerAutoMerged[]) {
-      let changed = false;
-      for (const m of merged) {
-        const id = `${m.forge}/${m.fullName}#${m.number}@${m.mergedAt}`;
-        if (autoMergedSeen.has(id)) continue;
-        autoMergedSeen.add(id);
-        changed = true;
-        feedback.notify({
-          title: "Auto-merge",
-          message: m.message,
-          announce: m.message,
-        });
-      }
-      if (!changed) return;
-      try {
-        localStorage.setItem(
-          AUTO_MERGED_SEEN_KEY,
-          JSON.stringify([...autoMergedSeen].slice(-100)),
-        );
-      } catch {
-        // Storage is a convenience: without it a reload may repeat a toast.
-      }
-    }
 
     // The open pipeline panel gets its checks from the stream; this keeps its
     // pull request and the controls that read the row current.
@@ -7442,7 +7342,14 @@
         followOpenPipeline();
         evictRerunState();
       },
-      draw({ data, pulls, userAsked, botChanged, reachabilityChanged }) {
+      draw({
+        data,
+        pulls,
+        userAsked,
+        botChanged,
+        reachabilityChanged,
+        issueSettingsChanged,
+      }) {
         const issues = dashboard.issues;
         updateSharedFilterOptions();
         if (!sharedControlsRestored) {
@@ -7467,6 +7374,8 @@
         followReadOnlyPull();
         if (addressedIssue && !firstRefreshPending(data.firstRefreshDone))
           openAddressedIssue(issues);
+        // The kept rows were filtered under the settings of the last page.
+        if (issueSettingsChanged) renderBoth();
       },
     };
 
@@ -7477,9 +7386,14 @@
       startedSeq?: number,
     ) {
       if (destroyed) return;
-      dashboard.apply(data, snapshotPage, userAsked, startedSeq);
+      if (dashboard.apply(data, snapshotPage, userAsked, startedSeq))
+        keptSnapshot.fresh(data);
     }
 
+    // The last page's rows, before the first answer.
+    keptSnapshot.show((data: DashboardSnapshot) =>
+      dashboard.apply(data, snapshotPage),
+    );
     feed.start();
 
     // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
@@ -7545,6 +7459,7 @@
     freshness={connection.freshness}
     paused={livePaused}
     updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
+    kept={keptSnapshot.from !== null}
     onpause={() => togglePause()}
   />
 {/snippet}
