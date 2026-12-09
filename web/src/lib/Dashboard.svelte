@@ -389,7 +389,7 @@
     sameAddress,
     DIALOG_ID_SCOPE,
   } from "#lib/data/pull-key.js";
-  import { lookUpPullRequest, autoMergeOf } from "#lib/data/pull-lookup.js";
+  import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
   import {
     drawNow,
     el,
@@ -407,13 +407,11 @@
     createAutoMergeRequests,
     createActionFeedback,
     createAutoUpdate,
-    postPullAction,
     actionRef,
     detailsContext,
     lockOf,
     retryFor,
     readOnlyBecauseRateLimited,
-    AUTO_MERGE_RETRYABLE,
     type ConfirmKind,
     botLineInfo,
     queuedBotLabel,
