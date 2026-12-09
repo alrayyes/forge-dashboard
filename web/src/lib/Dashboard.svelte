@@ -877,7 +877,7 @@
       return showsBehindPill({
         outOfDate: !!item.outOfDate,
         onRow,
-        conflictShown: conflictShown(item),
+        conflictShown: item.mergeStatus === "conflicting",
         settled: isSettled(item),
         // Listed isn't drawn: not on a spent rate limit.
         rowDrawsUpdateBranch:
