@@ -650,6 +650,11 @@ for (const width of [390, 1280]) {
           (b) => b.getAttribute('aria-label') === `Remove ${text}`,
         ),
       ).toBe(true);
+      await expect
+        .element(
+          page.getByRole('button', { name: `Remove ${text}`, exact: true }),
+        )
+        .toBeVisible();
       // The same text with no spans, in the same box, has the same size.
       const el = code(i);
       const own = box(el);

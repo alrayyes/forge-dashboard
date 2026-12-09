@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
+import { resultBarText } from '../../result-bar.js';
 import DateFilters from './DateFilters.svelte';
 import GroupSelect from './GroupSelect.svelte';
 import { drawListControls } from './list-controls.js';
@@ -39,6 +40,9 @@ const row = (forge: string, repo: string) => ({ forge, repo });
 const first = (repo = 'acme/app') => row('alpha', repo);
 const MANY = [first(), first(), first('acme/lib'), row('beta', 'acme/tool')];
 const ONE = [row('beta', 'acme/tool')];
+// The sort select's e2e data: two rows of one repository, so it offers the
+// Created sort and no Repository one.
+const TWO = [first(), first()];
 
 function draw(
   visibleRows: { forge: string; repo: string }[],
@@ -220,7 +224,14 @@ function resultBar(noun: 'issues' | 'pull requests') {
   result.className = 'result-bar';
   result.innerHTML =
     '<button type="button" class="filters-trigger" id="filters-button">Filters</button>' +
-    '<p class="result-count" id="result-count"><strong>2</strong> of 2</p>';
+    '<p class="result-count" id="result-count"></p>';
+  // The line the page draws with no filter on, as the e2e spec had it: two
+  // items, the number set apart in <strong>. Two digits already wrap the
+  // select at 390px with this stub.
+  const { number, rest } = resultBarText(2, 2, noun, false);
+  const strong = document.createElement('strong');
+  strong.textContent = number;
+  result.querySelector('#result-count')!.replaceChildren(strong, rest);
   const wrap = result.appendChild(document.createElement('label'));
   wrap.className = 'result-sort-wrap';
   mounted.push(mount(SortSelect, { target: wrap, props: { noun } }));
@@ -283,7 +294,7 @@ for (const noun of ['pull requests', 'issues'] as const) {
   test(`${noun}: the sort select stays on the count's line at 390px (#4874)`, async () => {
     await page.viewport(390, 900);
     resultBar(noun);
-    draw(MANY);
+    draw(TWO);
     const count = document.getElementById('result-count')!;
     const sort = select('pr-sort-select');
     expect(sort.hidden).toBe(false);
