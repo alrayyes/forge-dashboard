@@ -8,13 +8,15 @@ type Seen = Pick<Storage, 'getItem' | 'setItem'>;
 // only means a reload may repeat a toast.
 export function createAutoMergedAnnouncer(
   say: (message: string) => void,
-  storage: Seen = localStorage,
+  open: () => Seen = () => localStorage,
 ): (merged: ServerAutoMerged[]) => void {
+  // Reaching localStorage can throw where it is blocked, so it is opened
+  // inside each try.
   const seen = new Set<string>(
     (() => {
       try {
         return JSON.parse(
-          storage.getItem(AUTO_MERGED_SEEN_KEY) ?? '[]',
+          open().getItem(AUTO_MERGED_SEEN_KEY) ?? '[]',
         ) as string[];
       } catch {
         return [];
@@ -32,7 +34,7 @@ export function createAutoMergedAnnouncer(
     }
     if (!changed) return;
     try {
-      storage.setItem(
+      open().setItem(
         AUTO_MERGED_SEEN_KEY,
         JSON.stringify([...seen].slice(-100)),
       );

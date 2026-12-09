@@ -25,19 +25,46 @@ describe('auto-merged announcer', () => {
   test('each merge is announced once, also across a reload', () => {
     const store = memory();
     const said: string[] = [];
-    const announce = createAutoMergedAnnouncer((m) => said.push(m), store);
+    const announce = createAutoMergedAnnouncer(
+      (m) => said.push(m),
+      () => store,
+    );
     announce([merged(1)]);
     announce([merged(1), merged(2)]);
     expect(said).toEqual(['merged 1', 'merged 2']);
-    createAutoMergedAnnouncer((m) => said.push(m), store)([merged(2)]);
+    createAutoMergedAnnouncer(
+      (m) => said.push(m),
+      () => store,
+    )([merged(2)]);
     expect(said).toHaveLength(2);
+  });
+
+  test('a blocked localStorage, which throws on access, still announces', () => {
+    const said: string[] = [];
+    const original = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'localStorage',
+    );
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('SecurityError');
+      },
+    });
+    try {
+      createAutoMergedAnnouncer((m) => said.push(m))([merged(1)]);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'localStorage', original);
+      else Reflect.deleteProperty(globalThis, 'localStorage');
+    }
+    expect(said).toEqual(['merged 1']);
   });
 
   test('a storage that is blocked or holds rubbish still announces', () => {
     const said: string[] = [];
     createAutoMergedAnnouncer(
       (m) => said.push(m),
-      memory('{nope'),
+      () => memory('{nope'),
     )([merged(1)]);
     expect(said).toEqual(['merged 1']);
   });
