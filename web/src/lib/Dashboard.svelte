@@ -5466,7 +5466,7 @@
         });
     }
 
-    const queuedCancel = queuedCancels(() => keepFocusAcross(renderPRBoard));
+    const queuedCancel = queuedCancels(redrawAccepted);
     function cancelQueued(q: QueuedActionItem) {
       queuedCancel.run(q.id).then(
         (sent) => {

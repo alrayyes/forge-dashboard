@@ -417,7 +417,7 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
     await expect(pending).toHaveText('Cancelling…');
     await expect(pending).toHaveAttribute('aria-disabled', 'true');
     await expect(pending).toBeFocused();
-    await pending.click();
+    await pending.click({ force: true });
     expect(sent).toHaveLength(1);
 
     expect(
