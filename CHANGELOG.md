@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.32.2](https://github.com/alrayyes/forge-dashboard/compare/v14.32.1...v14.32.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** move a merged, hidden or restored row on the server's answer ([#6445](https://github.com/alrayyes/forge-dashboard/issues/6445)) ([ffd3c44](https://github.com/alrayyes/forge-dashboard/commit/ffd3c444e0aba741e1d62e3841d74231de6b3cf8))
+
 ## [14.32.1](https://github.com/alrayyes/forge-dashboard/compare/v14.32.0...v14.32.1) (2026-12-08)
 
 

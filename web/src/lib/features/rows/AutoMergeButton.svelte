@@ -1,11 +1,12 @@
 <!--
 @component
-The auto-merge toggle of a row. Its label never changes: pressed says whether
-auto-merge is on, with a check and a tint, so colour does not carry it alone
-(the APG button pattern). The board says what it reads and makes the request. A
-pressed one is busy, and ignores more presses, until the row is drawn again. The
-button stays focusable throughout. The details dialog's footer still builds its
-own Enable and Cancel.
+The auto-merge switch of a row (#6458). Its label never changes: the thumb's
+side and the track's fill say whether auto-merge is on, so colour does not carry
+it alone, and a screen reader hears the switch's state. It is a setting of the
+pull request, so it is not drawn as an action button. The board says what it
+reads and makes the request. A pressed one is busy, and ignores more presses,
+until the row is drawn again. It stays focusable throughout. The details
+dialog's footer still builds its own Enable and Cancel.
 -->
 <script lang="ts" module>
   export type AutoMergeOffer = {
@@ -35,24 +36,25 @@ own Enable and Cancel.
 
 <!-- The slot is how the board has focus follow a request into the wait chip and
      back (#3279). It is the control's own, not one the board lent it, so a draw
-     leaves it. The mark's slot is there in every state, so the toggle is as wide
-     off, on or busy, and the class that lays a waiting row out around the button
-     stays. The mark is a check when on and a spinner while a request is out,
-     both hidden from the name, and a polite line from the board (the feedback
-     line) tells a screen reader what is pending. No whitespace in the label,
-     which is the button's name. Prettier would add some. -->
+     leaves it. The track is the same size off, on and busy, so the control keeps
+     its width, and the class that lays a waiting row out around it stays. The
+     thumb becomes a spinner while a request is out, hidden from the name, and a
+     polite line from the board (the feedback line) tells a screen reader what is
+     pending. No whitespace in the label, which is the switch's name. Prettier
+     would add some. -->
 <!-- prettier-ignore -->
 <button
   type="button"
+  role="switch"
   class="row-action row-action-secondary row-action-toggle row-action-enable"
   data-focus-slot="cancel-auto-merge"
   data-own-focus-slot
-  aria-pressed={offer.on}
+  aria-checked={offer.on}
   aria-disabled={busy ? "true" : undefined}
   data-busy={busy ? "true" : undefined}
   title={offer.title}
   onclick={(event) => press(event.currentTarget)}
-  ><span class="row-action-mark" aria-hidden="true"
-    >{#if busy}<span class="row-action-spinner"></span>{:else if offer.on}✓{/if}</span
-  >Auto-merge</button
+  >Auto-merge<span class="row-action-switch" aria-hidden="true"
+    ><span class={busy ? "row-action-spinner" : "row-action-thumb"}></span></span
+  ></button
 >

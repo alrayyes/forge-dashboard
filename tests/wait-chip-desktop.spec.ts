@@ -289,10 +289,10 @@ test('the phone card has its 59px chip and Cancel on one full-width line', async
   await open(page, 390, merging());
   const chip = await box(row(page).locator('.wait-chip'));
   const cancel = await box(
-    row(page).getByRole('button', {
+    row(page).getByRole('switch', {
       name: 'Auto-merge',
       exact: true,
-      pressed: true,
+      checked: true,
     }),
   );
   const cell = await box(row(page).locator('.status-cell'));

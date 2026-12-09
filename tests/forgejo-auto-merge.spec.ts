@@ -146,10 +146,10 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     // No chip: the pressed toggle is the row's one sign, and the server's
     // sentence is its description (#5886).
     await expect(row.locator('.wait-chip')).toHaveCount(0);
-    const toggle = row.locator('.row-action-bar').getByRole('button', {
+    const toggle = row.locator('.row-action-bar').getByRole('switch', {
       name: 'Auto-merge',
       exact: true,
-      pressed: true,
+      checked: true,
     });
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAccessibleDescription(
@@ -214,7 +214,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
 
     const row = page.locator('#pr-rows .row').first();
     await row
-      .getByRole('button', { name: 'Auto-merge', exact: true, pressed: true })
+      .getByRole('switch', { name: 'Auto-merge', exact: true, checked: true })
       .click();
 
     await expect(row.locator('.attr-chip.auto-merge')).toHaveCount(0);
@@ -316,10 +316,10 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     );
     await page.goto('/pull-requests.html');
     await expect(
-      page.locator('#pr-rows .row').first().getByRole('button', {
+      page.locator('#pr-rows .row').first().getByRole('switch', {
         name: 'Auto-merge',
         exact: true,
-        pressed: true,
+        checked: true,
       }),
     ).toHaveAttribute(
       'title',
@@ -351,10 +351,10 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
     const row = page.locator('#pr-rows .row').first();
     // The name stays Auto-merge, on or off (#5886). The hover text says where
     // the merge is scheduled and what pressing it does.
-    const cancel = row.getByRole('button', {
+    const cancel = row.getByRole('switch', {
       name: 'Auto-merge',
       exact: true,
-      pressed: true,
+      checked: true,
     });
     await expect(cancel).toContainText('Auto-merge');
     await expect(cancel).toHaveAttribute(
@@ -471,7 +471,7 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
     await expect(section).toContainText(CALLOUT);
     await expect(section).toContainText('Enable auto-merge');
     await expect(section).toContainText(
-      'Pressing "Auto-merge" again removes the intent',
+      'Turning "Auto-merge" off removes the intent',
     );
 
     const results = await new AxeBuilder({ page })

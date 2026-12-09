@@ -122,7 +122,7 @@ forgejo-token-saved-hint.spec.ts,19.234,1,1,A,,0.0
 github-token-saved-hint.spec.ts,7.26,6,2,C,,4.8
 header-widths.spec.ts,,6,1,C,,0.0
 hidden-attribute-phone.spec.ts,,1,1,A,,0.0
-hide-pull-request.spec.ts,12.009,17,6,C,,7.8
+hide-pull-request.spec.ts,12.009,22,7,C,,8.2
 hit-areas.spec.ts,30.097,21,21,A,,0.0
 in-place-dialogs.spec.ts,19.013,21,11,A,,9.1
 inline-feedback.spec.ts,14.614,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),6.1
@@ -251,7 +251,7 @@ pull-request-confirm.spec.ts,12.663,26,16,A,,4.9
 pull-request-dependabot-action.spec.ts,10.488,18,3,C,,8.7
 pull-request-merge-refusal.spec.ts,6.881,7,3,C,,3.9
 pull-request-merge-states.spec.ts,5.11,8,3,C,,3.2
-pull-request-merge.spec.ts,13.626,23,5,C,,10.7
+pull-request-merge.spec.ts,13.626,24,5,C,,10.8
 pull-request-number-filter.spec.ts,5.315,9,1,C,,4.7
 pull-request-renovate-rebase.spec.ts,3.881,9,1,C,,3.4
 pull-request-reopen.spec.ts,8.714,9,4,C,,4.8

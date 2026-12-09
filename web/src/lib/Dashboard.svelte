@@ -3219,13 +3219,9 @@
             toast: true,
             announce: "Merged.",
           });
-          // Pulls a fresh snapshot right away rather than waiting out
-          // the rest of the background poll's own interval — the same
-          // call the "Refresh now" button makes — so the just-merged PR
-          // drops off the board as soon as the forge itself reflects
-          // the merge.
-          // The forge already took the action. A refresh that fails is not a
-          // failed action: the next poll brings the board up to date.
+          // The row leaves now; the snapshot that follows can be slow to answer
+          // (#6431). A refresh that fails is not a failed action.
+          prRows.dropClosed(key);
           return refreshBoard();
         })
         .catch((err: ActionRequestError) => {
@@ -3813,7 +3809,7 @@
       return button;
     }
 
-    // The row's auto-merge toggle while it is off. It draws a live button
+    // The row's auto-merge switch while it is off. It draws a live button
     // only: a locked one keeps its reason in the dialog's footer.
     function rowEnableOffer(item: PullRequestItem): AutoMergeOffer | null {
       if (!findAction(item, "auto_merge")) return null;
@@ -3935,7 +3931,7 @@
       return button;
     }
 
-    // The row's auto-merge toggle while it is on (#4971). `words` is the wait
+    // The row's auto-merge switch while it is on (#4971). `words` is the wait
     // of a row with no chip. A "Cancelling" chip stands in during the cancel.
     function rowCancelOffer(
       item: PullRequestItem,
@@ -4903,13 +4899,15 @@
       return feed.forcedSnapshot();
     }
 
-    // The board asks the server again, so the row leaves or returns at once
-    // instead of waiting for the pointer to leave the list.
+    // Asks for the board again, whatever holds the list back.
     function refreshBoard(keepFocus = false): Promise<void> {
       return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
     }
-    hiddenPulls.connect(refreshBoard, (item, triggerId) =>
-      openPullRequestReadOnly(item as PullRequestItem, triggerId),
+    hiddenPulls.connect(
+      refreshBoard,
+      (item, id) => openPullRequestReadOnly(item as PullRequestItem, id),
+      prRows,
+      feed,
     );
 
     // ---- hide one pull request (#841) ----

@@ -35,6 +35,7 @@ export function createKeepPlace(
       inChip
         ? active.closest<HTMLElement>('#pr-rows .row')?.dataset.prKey
         : undefined;
+    const at = key ? shownRows().findIndex((r) => r.dataset.prKey === key) : -1;
     const label = active?.textContent;
     const className = active?.className;
     const slot = active instanceof HTMLElement ? active.dataset.focusSlot : '';
@@ -43,9 +44,18 @@ export function createKeepPlace(
     // Nothing to find while something shown has the focus.
     const now = document.activeElement;
     if (now && now !== document.body && !now.closest('[hidden]')) return;
-    const row = Array.from(
-      document.querySelectorAll<HTMLElement>('#pr-rows .row'),
-    ).find((r) => r.dataset.prKey === key);
+    const rows = shownRows();
+    const row = rows.find((r) => r.dataset.prKey === key);
+    // The row itself went, so the one now in its place takes the focus, or
+    // the filter above an empty list (#6431).
+    if (!row) {
+      const next = rows[Math.min(at, rows.length - 1)];
+      (
+        next?.querySelector<HTMLElement>("button[id^='details-trigger-']") ??
+        document.getElementById('title-filter')
+      )?.focus({ preventScroll: true });
+      return;
+    }
     // A hidden button cannot take focus (the chip of an auto-merge being
     // disarmed hides while its request runs), so only the shown ones count.
     const buttons = Array.from(row?.querySelectorAll('button') ?? []).filter(
@@ -75,6 +85,9 @@ export function createKeepPlace(
       target.dataset.focusSlot = slot;
     target?.focus({ preventScroll: true });
   }
+
+  const shownRows = () =>
+    Array.from(document.querySelectorAll<HTMLElement>('#pr-rows .row'));
 
   function restoreScrollAnchor(anchor: ScrollAnchor) {
     if (!anchor) return;
