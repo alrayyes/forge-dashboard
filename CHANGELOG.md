@@ -1,5 +1,20 @@
 # Changelog
 
+## [15.15.0](https://github.com/alrayyes/forge-dashboard/compare/v15.14.2...v15.15.0) (2026-12-09)
+
+
+### Features
+
+* **dashboard:** hold more of a check on its fact ([e093401](https://github.com/alrayyes/forge-dashboard/commit/e093401a74b401988a5cf51bf90939645aa37f3a)), closes [#6565](https://github.com/alrayyes/forge-dashboard/issues/6565)
+* **dashboard:** hold the check page, job id and times on check facts ([#6570](https://github.com/alrayyes/forge-dashboard/issues/6570)) ([e093401](https://github.com/alrayyes/forge-dashboard/commit/e093401a74b401988a5cf51bf90939645aa37f3a))
+
+
+### Bug Fixes
+
+* **web:** a read answering after the session ended leaves no nav counts hint ([#6572](https://github.com/alrayyes/forge-dashboard/issues/6572)) ([699db98](https://github.com/alrayyes/forge-dashboard/commit/699db989a2fadeef863dfb10f33798524034121c))
+* **web:** show a cancelling state on a queued action and drop it when accepted ([b7aa30d](https://github.com/alrayyes/forge-dashboard/commit/b7aa30dcfea82ee06f46f80032158020b57c62c3)), closes [#6432](https://github.com/alrayyes/forge-dashboard/issues/6432)
+* **web:** show a queued action's cancel as pending and send it once ([#6545](https://github.com/alrayyes/forge-dashboard/issues/6545)) ([b7aa30d](https://github.com/alrayyes/forge-dashboard/commit/b7aa30dcfea82ee06f46f80032158020b57c62c3))
+
 ## [15.14.2](https://github.com/alrayyes/forge-dashboard/compare/v15.14.1...v15.14.2) (2026-12-09)
 
 
