@@ -1,5 +1,13 @@
 # Changelog
 
+## [15.11.2](https://github.com/alrayyes/forge-dashboard/compare/v15.11.1...v15.11.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** keep the shown row copy in step with a held board ([c2d37df](https://github.com/alrayyes/forge-dashboard/commit/c2d37dfe3ce227b4b509507e6bd783e85479aed7)), closes [#6178](https://github.com/alrayyes/forge-dashboard/issues/6178)
+* **web:** let an accepted auto-merge change reach the rows held on screen ([#6542](https://github.com/alrayyes/forge-dashboard/issues/6542)) ([c2d37df](https://github.com/alrayyes/forge-dashboard/commit/c2d37dfe3ce227b4b509507e6bd783e85479aed7))
+
 ## [15.11.1](https://github.com/alrayyes/forge-dashboard/compare/v15.11.0...v15.11.1) (2026-12-09)
 
 
