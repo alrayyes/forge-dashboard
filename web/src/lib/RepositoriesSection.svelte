@@ -347,7 +347,10 @@
     const { state, data } = dashboardRead;
     if (state === "pending") return;
     untrack(() => {
-      repos = (data?.repos as Repo[]) || [];
+      // Rows a person is changing stay as they are: the answer after the save
+      // carries the change, and a swap now would drop it mid-way.
+      const editing = Object.keys(busy).length > 0 || bulkRunning !== null;
+      if (!loaded || !editing) repos = (data?.repos as Repo[]) || [];
       forges = (data?.forges as typeof forges) || [];
       originProblem = data?.webhookOriginProblem ?? "";
       loaded = true;

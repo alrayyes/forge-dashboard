@@ -8,8 +8,11 @@
 //  - While the first refresh runs the server answers with an empty snapshot
 //    that says `firstRefreshDone: false`. Each such answer is shown and the
 //    next replaces it, so the pages agree with the nav pills throughout.
-//  - The first answer that is done (or carries no flag) latches. Later polls
-//    are ignored from then on, so they cannot replace rows a person changed.
+//  - The first answer that is done (or carries no flag) latches. From then on
+//    a later answer still replaces the data, so the charts, rate limits and
+//    filters that read it keep moving (#6201). A page that holds rows a person
+//    is changing decides for itself when to take them (RepositoriesSection).
+//    A later failure is ignored, so one bad poll does not blank a good page.
 //  - A 4xx latches as a failure (the session is gone or the request is wrong,
 //    and a retry would say the same). An aborted read, a network error or a
 //    5xx settles nothing: the page keeps what it has and the next answer
@@ -88,14 +91,16 @@ export function settleDashboardRead(
   status = 0,
   error: string | null = null,
 ) {
-  if (dashboardRead.latched) return;
+  // A latched failure waits for a retry; a latched answer keeps following.
+  if (dashboardRead.latched && (!data || dashboardRead.state === 'failed'))
+    return;
   if (data) {
     registerForgeCapabilities(data.forges);
     dashboardRead.data = data;
     dashboardRead.status = 200;
     dashboardRead.state = 'answered';
     dashboardRead.lastError = null;
-    dashboardRead.latched = data.firstRefreshDone !== false;
+    dashboardRead.latched ||= data.firstRefreshDone !== false;
     return;
   }
   if (status !== 401) dashboardRead.lastError = error;

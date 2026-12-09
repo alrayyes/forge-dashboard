@@ -93,6 +93,30 @@ describe('dashboardRead.lastError', () => {
   });
 });
 
+// After the first complete read the data keeps following the layout's answers,
+// so Insights' charts and rate limits, the polling-only filter and Settings do
+// not stay on the first snapshot (#6201).
+// https://github.com/alrayyes/forge-dashboard/issues/6201
+describe('dashboardRead after the first complete read', () => {
+  beforeEach(() => resetDashboardRead());
+
+  test('a later answer replaces the data', () => {
+    settleDashboardRead({ ...done, generatedAt: 'first' } as never);
+    settleDashboardRead({ ...done, generatedAt: 'second' } as never);
+    expect((dashboardRead.data as { generatedAt?: string }).generatedAt).toBe(
+      'second',
+    );
+    expect(dashboardRead.state).toBe('answered');
+  });
+
+  test('a latched failure still ignores later answers until a retry', () => {
+    settleDashboardRead(null, 403, 'The backend answered with an error (403).');
+    settleDashboardRead(done);
+    expect(dashboardRead.state).toBe('failed');
+    expect(dashboardRead.data).toBeNull();
+  });
+});
+
 describe('retryDashboardRead', () => {
   beforeEach(() => {
     resetDashboardRead();
