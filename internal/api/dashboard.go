@@ -960,21 +960,19 @@ func (idx snapshotIndex) closed(forge, repo string, number int) bool {
 // branch where the repo updates branches itself (#1080): the app is about to
 // do it. A blocked entry stays, since auto-update can't resolve a conflict and
 // the user needs to hear about it. A release-please pull request keeps its
-// offer: auto-update skips it, so nothing else will bring it up to date
-// (#1104). Merge's "behind" reason then says who does.
+// offer until its own switch is on: the repo's setting skips it, so nothing
+// else brings it up to date (#1104, #5433). Merge's "behind" reason says who does.
 func (b boardSettings) allowedActions(pr dashboard.PullRequest) []dashboard.ActionAvailability {
 	actions := dashboard.BlockByForgeKind(
 		dashboard.AllowedActionsOn(pr, b.renovateAuthors, b.now, b.hostsOf(pr)...),
 		b.forges, pr.Forge)
-	_, repoAuto := b.autoUpdateBranch[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)]
-	if dashboard.KindOf(pr, b.renovateAuthors) == dashboard.KindRelease {
-		if !repoAuto {
-			return actions
+	if !b.autoUpdate(pr).Enabled {
+		// A release pull request ignores the repo's setting, so with the repo on
+		// the row says its own switch is the way (#5433).
+		if _, repoAuto := b.autoUpdateBranch[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)]; repoAuto && dashboard.KindOf(pr, b.renovateAuthors) == dashboard.KindRelease {
+			return explainBehind(actions, "Use Update branch, or turn on auto-update for this pull request. A release pull request follows its own switch, not the repo's.")
 		}
 
-		return explainBehind(actions, "Use Update branch. Auto-update skips release-please pull requests, and release-please only rewrites its branch for a new release.")
-	}
-	if !b.autoUpdate(pr).Enabled {
 		return actions
 	}
 	left := slices.DeleteFunc(slices.Clone(actions), func(a dashboard.ActionAvailability) bool {
