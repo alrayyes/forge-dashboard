@@ -307,7 +307,6 @@
     mergeWaitChip,
     armedDetails,
     armedRowChip,
-    type Chip,
     joinNames,
     buildWaitChip,
     queuedChip,

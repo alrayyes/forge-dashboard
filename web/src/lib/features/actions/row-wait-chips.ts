@@ -36,7 +36,7 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
   // to say.
   function armedChipOf(pr: PullRequestItem): Chip | null {
     if (!pr.autoMerge) return null;
-    // A wait on CI the pill has already seen finish is a short refresh.
+    // A wait on CI the pill has already seen finish is a short refresh (#4663).
     const stale =
       pr.autoMerge.state === 'waiting' && page.autoMergeCiWaitIsStale(pr);
     return stale
@@ -58,14 +58,14 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
 
   // The chip for an armed auto-merge: one short word, so the pills beside it
   // never shrink; the details dialog has the rest. The button that turns it
-  // off is not in it. null when there is nothing to say, and for a plain
-  // wait, which the pressed toggle says.
+  // off is not in it (#4971). null when there is nothing to say, and for a
+  // plain wait, which the pressed toggle says (#5886).
   function autoMergeWaitChip(pr: PullRequestItem): HTMLElement | null {
     const chip = armedChipOf(pr);
     if (!pr.autoMerge || !chip) return null;
     const blockedReason = page.stoppedBlockedReason(pr);
     if (blockedReason && chip.state === 'stopped') chip.detail = blockedReason;
-    // The pressed toggle says it, and its tooltip carries the words. A row
+    // The pressed toggle says it, and its tooltip carries the words (#5886). A row
     // with no toggle to say it keeps the chip.
     if (!page.isSettled(pr) && page.cancelOpen(pr) && !armedChipOnRow(chip))
       return null;
@@ -78,7 +78,7 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
 
   function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
     const wait = page.rowWaitOf(pr);
-    // The CI pill says a wait on CI, so it has no chip.
+    // The CI pill says a wait on CI, so it has no chip (#5886).
     if (!wait || !mergeWaitOnRow(wait)) return null;
     // The tooltip only names Enable auto-merge where the row draws it.
     return buildWaitChip(

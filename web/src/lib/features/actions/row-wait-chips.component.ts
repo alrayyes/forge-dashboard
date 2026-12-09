@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { armedRowChip, mergeWaitChip } from '#lib/wait-chip.js';
 import { createRowWaitChips, type RowWaitChipsPage } from './row-wait-chips.js';
 
 const pr = (extra: Partial<PullRequestItem> = {}) =>
@@ -57,4 +58,38 @@ test('a stopped chip names why Merge is blocked', () => {
   const chips = setUp({ stoppedBlockedReason: () => 'CI is failing' });
   const chip = chips.autoMergeWaitChip(armed('stopped', 'checks_failed'));
   expect(chip?.textContent).toContain('CI is failing');
+});
+
+const tipOf = (chip: HTMLElement | null) =>
+  chip?.querySelector('.wait-chip-tip')?.textContent ?? '';
+
+test('an armed wait on CI the pill has finished draws the refresh chip', () => {
+  const row = armed('waiting', 'checks_pending');
+  const fresh = setUp().autoMergeWaitChip(row);
+  const stale = setUp({ autoMergeCiWaitIsStale: () => true }).autoMergeWaitChip(
+    row,
+  );
+  expect(tipOf(stale)).toBe(
+    armedRowChip(mergeWaitChip('refresh', true, true)).tooltip,
+  );
+  expect(tipOf(stale)).not.toBe(tipOf(fresh));
+});
+
+test('a settled row keeps its chip though its toggle is open', () => {
+  const chips = setUp({ cancelOpen: () => true, isSettled: () => true });
+  expect(
+    chips.autoMergeWaitChip(armed('waiting', 'checks_pending')),
+  ).not.toBeNull();
+});
+
+test('the tooltip names Enable auto-merge only where the row draws it', () => {
+  const tip = (enableOffered: boolean) =>
+    tipOf(
+      setUp({
+        rowWaitOf: () => 'conflict-check',
+        enableOffered: () => enableOffered,
+      }).unarmedWaitChip(pr()),
+    );
+  expect(tip(true)).toContain('Enable auto-merge');
+  expect(tip(false)).not.toContain('Enable auto-merge');
 });
