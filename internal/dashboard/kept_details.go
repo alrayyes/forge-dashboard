@@ -20,6 +20,13 @@ type detailsRow struct {
 	number int
 }
 
+// keptRead is the read whose content was saved last for a row: when it began
+// and when it was saved. The save time is what ties it to a body.
+type keptRead struct {
+	began  time.Time
+	readAt time.Time
+}
+
 type detailsRepoKey struct {
 	forge Forge
 	repo  string
@@ -32,42 +39,48 @@ type detailsRepoKey struct {
 // so it must forget the reads too. The zero value is ready.
 type keptDetailsStore struct {
 	mu      sync.Mutex
-	began   map[detailsRow]time.Time
+	began   map[detailsRow]keptRead
 	touched map[detailsRow]time.Time
 	doubted map[detailsRepoKey]time.Time
 }
 
 // KeepDetails notes that a read of the pull request's or issue's details, which
-// began at began, was saved. The caller keeps this and the save in one step, so
-// the start named here is that of the read whose content was saved last.
-func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, began time.Time) {
+// began at began, was saved at readAt. A read saved earlier than the one already
+// noted is ignored, so concurrent saves leave the later one.
+func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, began, readAt time.Time) {
 	s := &a.keptDetails
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if s.began == nil {
-		s.began = map[detailsRow]time.Time{}
+		s.began = map[detailsRow]keptRead{}
 	}
-	s.began[detailsRow{forge, repo, number}] = began
+	row := detailsRow{forge, repo, number}
+	if kept, ok := s.began[row]; ok && kept.readAt.After(readAt) {
+		return
+	}
+	s.began[row] = keptRead{began: began, readAt: readAt}
 	for len(s.began) > maxKeptDetails {
 		var oldest detailsRow
 		var oldestAt time.Time
 		for k, v := range s.began {
-			if oldestAt.IsZero() || v.Before(oldestAt) {
-				oldest, oldestAt = k, v
+			if oldestAt.IsZero() || v.began.Before(oldestAt) {
+				oldest, oldestAt = k, v.began
 			}
 		}
 		delete(s.began, oldest)
 	}
 }
 
-// DetailsCurrent says the saved read of the pull request's or issue's details
-// can be shown as current: it is no more than keptDetailsWindow old, and no
+// DetailsCurrent says the saved read of the pull request's or issue's details,
+// the one saved at readAt, can be shown as current: it is no more than keptDetailsWindow old, and no
 // delivery that changes what it shows arrived for the row, or for its repo with
 // no row to name, since the read began. A forge whose comment, review and label
 // events don't arrive by webhook is never current. A delivery in the same
-// instant counts as since, so doubt is false.
-func (a *Aggregator) DetailsCurrent(forge Forge, repo string, number int) bool {
+// instant counts as since, so doubt is false. A read saved at another time than
+// the one noted, because a newer read has replaced it, is never current: its
+// start isn't known.
+func (a *Aggregator) DetailsCurrent(forge Forge, repo string, number int, readAt time.Time) bool {
 	if c, _ := CapabilitiesOf(forge); !c.DetailsViaWebhook {
 		return false
 	}
@@ -76,8 +89,12 @@ func (a *Aggregator) DetailsCurrent(forge Forge, repo string, number int) bool {
 	defer s.mu.Unlock()
 
 	row := detailsRow{forge, repo, number}
-	began, ok := s.began[row]
-	if !ok || a.now().Sub(began) >= keptDetailsWindow {
+	kept, ok := s.began[row]
+	if !ok || kept.readAt.UnixMicro() != readAt.UnixMicro() {
+		return false
+	}
+	began := kept.began
+	if a.now().Sub(began) >= keptDetailsWindow {
 		return false
 	}
 	if at, seen := s.touched[row]; seen && !at.Before(began) {

@@ -926,17 +926,17 @@ func (s *Service) KeptChecks(forge Forge, repo string, number int, basis CheckBa
 
 // KeepDetails delegates to the Aggregator, see Aggregator.KeepDetails. A no-op
 // if none is running.
-func (s *Service) KeepDetails(forge Forge, repo string, number int, began time.Time) {
+func (s *Service) KeepDetails(forge Forge, repo string, number int, began, readAt time.Time) {
 	if agg := s.aggregator(); agg != nil {
-		agg.KeepDetails(forge, repo, number, began)
+		agg.KeepDetails(forge, repo, number, began, readAt)
 	}
 }
 
 // DetailsCurrent delegates to the Aggregator, see Aggregator.DetailsCurrent.
 // False if none is running.
-func (s *Service) DetailsCurrent(forge Forge, repo string, number int) bool {
+func (s *Service) DetailsCurrent(forge Forge, repo string, number int, readAt time.Time) bool {
 	if agg := s.aggregator(); agg != nil {
-		return agg.DetailsCurrent(forge, repo, number)
+		return agg.DetailsCurrent(forge, repo, number, readAt)
 	}
 
 	return false
