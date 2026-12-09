@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.6.1](https://github.com/alrayyes/forge-dashboard/compare/v15.6.0...v15.6.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** read at once when a hidden tab is shown again ([#6476](https://github.com/alrayyes/forge-dashboard/issues/6476)) ([b5b7955](https://github.com/alrayyes/forge-dashboard/commit/b5b79556d2a763a8c0545c5a18af0c08982a63f2))
+
 ## [15.6.0](https://github.com/alrayyes/forge-dashboard/compare/v15.5.0...v15.6.0) (2026-12-09)
 
 
