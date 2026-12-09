@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { createPullRows } from '#lib/data/row-holds.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { createAutoMergeChoice } from './auto-merge-choice.js';
 
@@ -78,4 +79,40 @@ test('a newer read is believed, and ends the choice', () => {
   const on = { autoMergeEnabled: true };
   expect(choice.withChoices([armed()], LATER)[0]).toMatchObject(on);
   expect(choice.withChoices([armed()], AT)[0]).toMatchObject(on);
+});
+
+test('a held board shows the accepted change to the dialog that reads it (#6178)', () => {
+  const noop = () => {};
+  let held = false;
+  const rows = createPullRows<PullRequestItem>({
+    sort: (items) => items,
+    listed: () => true,
+    draw: noop,
+    adopt: noop,
+    announce: noop,
+    offer: noop,
+    idle: noop,
+    paused: () => false,
+    pointerOnList: () => false,
+    frozen: () => held,
+    followDialog: () => null,
+    dropFailures: noop,
+    refreshDialogChrome: noop,
+  });
+  const offIt = () => ({ ...armed(), ...off }) as PullRequestItem;
+  rows.ingest([offIt()], true, new Set());
+  // A later snapshot lands while the board is held: the screen keeps the
+  // older objects the dialog's footer reads.
+  held = true;
+  rows.ingest([offIt()], false, new Set());
+  const choice = createAutoMergeChoice({
+    generatedAt: () => AT,
+    lists: () => rows.copies(),
+    redraw: noop,
+  });
+  choice.accept(offIt(), true, answer());
+  expect(rows.shown.items[0]).toMatchObject({
+    autoMergeEnabled: true,
+    allowedActions: [{ action: 'cancel_auto_merge' }],
+  });
 });

@@ -301,15 +301,24 @@ describe('pull requests', () => {
     expect(numbers(h.rows.raw)).toEqual([1, 2]);
   });
 
-  test('a change to the copies reaches the raw and the waiting list', () => {
+  test('a change to the copies reaches the raw, the waiting list and the screen', () => {
     const h = pulls();
     h.ingest([item(1)]);
     h.state.frozen = true;
     h.ingest([{ ...item(1) }, item(2)]);
-    expect(h.rows.copies().map(numbers)).toEqual([
-      [1, 2],
-      [1, 2],
-    ]);
+    expect(h.rows.copies().map(numbers)).toEqual([[1, 2], [1, 2], [1]]);
+  });
+});
+
+describe('copies and the rows on screen', () => {
+  test('a change to the copies reaches the rows still on screen', () => {
+    const h = pulls();
+    h.ingest([item(1)]);
+    const onScreen = h.rows.shown.items[0];
+    h.state.frozen = true;
+    h.ingest([{ ...item(1) }]);
+    expect(h.rows.shown.items[0]).toBe(onScreen);
+    expect(h.rows.copies().some((list) => list.includes(onScreen))).toBe(true);
   });
 });
 
