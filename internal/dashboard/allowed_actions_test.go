@@ -645,18 +645,22 @@ func TestAllowedActions_BehindBotPullRequestOffersUpdateBranchBesideItsRebase(t 
 			p.Draft = true
 			p.MergeStatus = dashboard.MergeBlocked
 		})
-		only := func(pr dashboard.PullRequest) []string {
-			var out []string
-			for _, s := range summaryWith(pr, nil) {
-				if strings.HasPrefix(s, "update_branch") || strings.HasPrefix(s, "merge") {
-					out = append(out, s)
-				}
-			}
-
-			return out
-		}
-		assert.Equal(t, only(plain), only(draft))
+		assert.Equal(t, updateAndMergeEntries(plain), updateAndMergeEntries(draft))
 	})
+}
+
+// updateAndMergeEntries is the Merge and Update branch part of a pull
+// request's summary, leaving out the bot actions that only a bot's pull
+// request lists.
+func updateAndMergeEntries(pr dashboard.PullRequest) []string {
+	var out []string
+	for _, s := range summaryWith(pr, nil) {
+		if strings.HasPrefix(s, "update_branch") || strings.HasPrefix(s, "merge") {
+			out = append(out, s)
+		}
+	}
+
+	return out
 }
 
 // A release-please pull request and an edited Dependabot branch have no
