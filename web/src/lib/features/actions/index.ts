@@ -9,6 +9,7 @@ export {
   postPullAction,
   retryRefresh,
 } from './requests.js';
+export { createRowQueuedChip } from './row-queued-chip.js';
 export {
   AUTO_MERGE_BUSY,
   AUTO_MERGE_RETRYABLE,

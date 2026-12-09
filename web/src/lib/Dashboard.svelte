@@ -308,8 +308,6 @@
     armedDetails,
     armedRowChip,
     joinNames,
-    buildWaitChip,
-    queuedChip,
     requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
@@ -355,11 +353,7 @@
   import { isQuietRestart, quietRestart } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
-  import {
-    formatClock,
-    formatTime,
-    onTimezoneChange,
-  } from "#lib/time.svelte.js";
+  import { formatTime, onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
@@ -398,6 +392,7 @@
   import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
     createConfirmStep,
+    createRowQueuedChip,
     createRowWaitChips,
     createAutoMergeChoice,
     createAutoMergeRequests,
@@ -5154,52 +5149,8 @@
     }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
-    // The waiting chip for an action queued for the reset, with Cancel
-    // inside it (#1229), except on an armed pull request, whose one action is
-    // Cancel auto-merge (#4971). The offer to queue is queueActionCell's.
-    function queuedWaitChip(item: PullRequestItem): HTMLElement | null {
-      const queued = queuedCancel.live(item.queued);
-      if (!queued) return null;
-      const chip = queuedChip({
-        time: formatClock(queued.runAt),
-        at: formatTime(queued.runAt),
-        verb: QUEUE_VERBS[queued.action],
-      });
-      const cancel = findAction(item, "cancel_auto_merge")
-        ? undefined
-        : queuedCancelButton(item, queued, "Cancel");
-      cancel?.classList.add("wait-chip-action");
-      const resets = el("span", "queued-resets", resetsInText(queued.runAt));
-      resets.setAttribute("aria-hidden", "true");
-      resets.dataset.runAt = queued.runAt;
-      return buildWaitChip(chip, {
-        source: "queued",
-        subject: `${item.repo}#${item.number}`,
-        button: cancel,
-        resets,
-      });
-    }
-
-    function queuedCancelButton(
-      item: PullRequestItem,
-      queued: QueuedActionItem,
-      text: string,
-    ): HTMLButtonElement {
-      const requesting = queuedCancel.phase(queued.id) === "requesting";
-      const cancel = buttonEl("row-action", requesting ? "Cancelling…" : text);
-      cancel.type = "button";
-      markPending(cancel, requesting);
-      cancel.dataset.focusSlot = "queued-action";
-      cancel.setAttribute(
-        "aria-label",
-        `${requesting ? "Cancelling" : "Cancel"} queued ${QUEUE_VERBS[queued.action]} for ${item.repo}#${item.number}`,
-      );
-      cancel.addEventListener("click", () => {
-        if (!isPending(cancel)) cancelQueued(queued);
-      });
-      return cancel;
-    }
-
+    // The waiting chip for a queued action is createRowQueuedChip's (#1229,
+    // #4971). The offer to queue is queueActionCell's.
     // The offer to queue what can be done at the reset; null where there is
     // none to make.
     function queueOffer(item: PullRequestItem): QueueOffer | null {
@@ -5271,6 +5222,13 @@
     }
 
     const queuedCancel = queuedCancels(redrawAccepted);
+    const { waitChip: queuedWaitChip, cancelButton: queuedCancelButton } =
+      createRowQueuedChip({
+        cancels: queuedCancel,
+        cancel: cancelQueued,
+        verbs: QUEUE_VERBS,
+        resetsIn: resetsInText,
+      });
     function cancelQueued(q: QueuedActionItem) {
       queuedCancel.run(q.id).then(
         (sent) => {
