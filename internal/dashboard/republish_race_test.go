@@ -24,6 +24,50 @@ func (c *numberedSource) Fetch(_ context.Context) dashboard.Result {
 
 func (c *numberedSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
+// raceRound runs one refresh while several goroutines republish nonstop.
+func raceRound(t *testing.T, agg *dashboard.Aggregator) {
+	t.Helper()
+
+	var wg sync.WaitGroup
+
+	done := make(chan struct{})
+
+	wg.Go(func() {
+		defer close(done)
+
+		agg.Refresh(t.Context())
+	})
+
+	for range 8 {
+		wg.Go(func() {
+			for {
+				select {
+				case <-done:
+					return
+				default:
+					agg.Republish()
+				}
+			}
+		})
+	}
+
+	wg.Wait()
+}
+
+// lastBoard drains ch and returns the newest snapshot it held.
+func lastBoard(ch <-chan dashboard.Snapshot) dashboard.Snapshot {
+	var last dashboard.Snapshot
+
+	for {
+		select {
+		case s := <-ch:
+			last = s
+		default:
+			return last
+		}
+	}
+}
+
 func TestAggregator_RepublishRacingRefresh_StreamEndsOnNewestBoard(t *testing.T) {
 	t.Parallel()
 
@@ -36,40 +80,9 @@ func TestAggregator_RepublishRacingRefresh_StreamEndsOnNewestBoard(t *testing.T)
 	stale := 0
 
 	for range 300 {
-		var wg sync.WaitGroup
+		raceRound(t, agg)
 
-		done := make(chan struct{})
-
-		wg.Add(9)
-
-		go func() { defer wg.Done(); defer close(done); agg.Refresh(t.Context()) }()
-		for range 8 {
-			go func() {
-				defer wg.Done()
-
-				for {
-					select {
-					case <-done:
-						return
-					default:
-						agg.Republish()
-					}
-				}
-			}()
-		}
-		wg.Wait()
-
-		var last dashboard.Snapshot
-
-		for drained := false; !drained; {
-			select {
-			case s := <-ch:
-				last = s
-			default:
-				drained = true
-			}
-		}
-
+		last := lastBoard(ch)
 		require.NotEmpty(t, last.PullRequests)
 
 		if last.PullRequests[0].Number != agg.Get().PullRequests[0].Number {
