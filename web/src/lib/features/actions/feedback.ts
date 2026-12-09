@@ -8,16 +8,7 @@ import {
   type FeedbackStore,
 } from '#lib/feedback.js';
 import { type FeedbackUIOptions, mountFeedbackUI } from '#lib/feedback-ui.js';
-
-// This tab's sessionStorage, which keeps finished entries across a reload
-// (#724). A blocked one (it throws on access) just means an empty list.
-export function tabStorage(): EntryStorage | undefined {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return undefined;
-  }
-}
+import { tabStorage } from '#lib/tab-storage.js';
 
 // A failed action: the row gets a Failed line (with Retry unless the failure
 // locked the button), and an error toast that stays.
