@@ -2553,8 +2553,7 @@
           : rowActionCell(pr, settledRow, mergeAction);
       const rebase =
         rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
-      // While the cancel runs the "Cancelling" chip stands in for the
-      // button, and takes its focus.
+      // While the cancel runs the switch is busy and keeps its focus (#6508).
       // An armed wait with no chip of its own says its words on the toggle.
       const armedChip = armedChipOf(pr);
       const rowCancel = armed
@@ -2635,8 +2634,7 @@
             openClosingIssue(pr, issue, triggerId),
           release: view === "releases",
           // The style sheet lays an armed cell out by this and not by the
-          // Cancel button, which the "Cancelling" chip replaces while the
-          // request runs. An unarmed wait with Enable auto-merge is laid out
+          // Cancel button, which stays, busy, while the request runs. An unarmed wait with Enable auto-merge is laid out
           // the same way: a chip and one secondary button share the CI
           // pill's line, so the row is no taller than a chipless one (#5064).
           armed: armed || rowEnable !== null,
@@ -3664,13 +3662,15 @@
         actionKey: fkey,
         ref: actionRef(item),
         label: "Enable auto-merge",
-        kind: "enable-auto-merge",
+        // No wait kind: the row's switch says it is pending, not a chip (#6508).
         phase: "working",
         inline: "Enabling auto-merge…",
         message: "Enabling auto-merge…",
         announce: "Enabling auto-merge…",
         retry: () => doEnableAutoMerge(item, buttonEl("row-action")),
       });
+      // The switch draws busy with its knob at the target.
+      if (!button) keepFocusAcross(renderPRBoard);
 
       postPullAction("/api/v1/pull-requests/auto-merge", item)
         .then((answer) => {
@@ -3681,14 +3681,10 @@
             toast: true,
             announce: "Auto-merge enabled.",
           });
+          // The server updated the row and published it before it answered,
+          // so the answer draws the new state once and nothing is re-read
+          // (#6464). A later snapshot is believed, or held over by the choice.
           autoMergeChoice.accept(item, true, answer);
-          // Same immediate-refresh pattern doMerge/doUpdateBranch already
-          // use, so the row's Auto-merge pill (autoMergePill) reflects
-          // the new state without waiting out the rest of the background
-          // poll's own interval.
-          // The forge already took the action. A refresh that fails is not a
-          // failed action: the next poll brings the board up to date.
-          return refreshBoard(true);
         })
         .catch(async (err: ActionRequestError) => {
           // No status: the request may have run. A fresh snapshot showing
@@ -3771,9 +3767,11 @@
       if (entry.phase === "locked") return null;
       if (entry.phase === "idle" && proactiveActionLockReason(item, "graphql"))
         return null;
+      const busy = entry.phase === "enabling";
       return {
-        on: false,
-        busy: entry.phase === "enabling",
+        // Busy, the knob is already where the request takes it.
+        on: busy,
+        busy,
         press: () => doEnableAutoMerge(item),
       };
     }
@@ -3796,7 +3794,6 @@
         actionKey: fkey,
         ref: actionRef(item),
         label: "Cancel auto-merge",
-        kind: "cancel-auto-merge",
         phase: "working",
         inline: cancelling,
         message: cancelling,
@@ -3817,9 +3814,6 @@
             announce: cancelled,
           });
           autoMergeChoice.accept(item, false, answer);
-          // The forge already took the action. A refresh that fails is not a
-          // failed action: the next poll brings the board up to date.
-          return refreshBoard(true);
         })
         .catch(async (err: ActionRequestError) => {
           // No status: the cancel may have run. A fresh snapshot showing
@@ -3886,17 +3880,16 @@
     }
 
     // The row's auto-merge switch while it is on (#4971). `words` is the wait
-    // of a row with no chip. A "Cancelling" chip stands in during the cancel.
+    // of a row with no chip. While the cancel runs it is busy, not replaced.
     function rowCancelOffer(
       item: PullRequestItem,
       words?: string,
     ): AutoMergeOffer | null {
       if (!cancelOpen(item)) return null;
-      if (cancelAutoMergeState[prKey(item)]?.phase === "requesting")
-        return null;
+      const busy = cancelAutoMergeState[prKey(item)]?.phase === "requesting";
       return {
-        on: true,
-        busy: false,
+        on: !busy,
+        busy,
         title: armedToggleTitle(item, words),
         press: () => doCancelAutoMerge(item),
       };
@@ -4724,6 +4717,10 @@
         dependabotActionState,
         renovateRebaseState,
         cancelRenovateRebaseState,
+        // The switch's request: a snapshot (the stream's, ahead of the answer)
+        // must not redraw the row under it. The answer draws it once (#6508).
+        autoMergeState,
+        cancelAutoMergeState,
       ]);
     }
 

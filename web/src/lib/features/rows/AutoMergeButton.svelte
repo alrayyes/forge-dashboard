@@ -5,12 +5,12 @@ side and the track's fill say whether auto-merge is on, so colour does not carry
 it alone, and a screen reader hears the switch's state. It is a setting of the
 pull request, so it is not drawn as an action button. The board says what it
 reads and makes the request. A pressed one is busy, and ignores more presses,
-until the row is drawn again. It stays focusable throughout. The details
+until the row is drawn again, and its knob is already where it is going. It stays focusable throughout. The details
 dialog's footer still builds its own Enable and Cancel.
 -->
 <script lang="ts" module>
   export type AutoMergeOffer = {
-    /** Auto-merge is on. */
+    /** What the switch shows: while the request is out, where it is going. */
     on: boolean;
     /** The request is out. */
     busy: boolean;
@@ -26,6 +26,10 @@ dialog's footer still builds its own Enable and Cancel.
   // The offer last pressed. Each draw brings a new one.
   let pressed = $state.raw<AutoMergeOffer | null>(null);
   const busy = $derived(offer.busy || pressed === offer);
+  // The knob goes to its target at once. A pressed offer the board has not yet
+  // drawn busy shows the opposite of what it says; one drawn busy already says
+  // where it is going.
+  const on = $derived(pressed === offer && !offer.busy ? !offer.on : offer.on);
 
   function press(button: HTMLButtonElement) {
     if (busy) return;
@@ -49,7 +53,8 @@ dialog's footer still builds its own Enable and Cancel.
   class="row-action row-action-secondary row-action-toggle row-action-enable"
   data-focus-slot="cancel-auto-merge"
   data-own-focus-slot
-  aria-checked={offer.on}
+  aria-checked={on}
+  aria-busy={busy ? "true" : undefined}
   aria-disabled={busy ? "true" : undefined}
   data-busy={busy ? "true" : undefined}
   title={offer.title}

@@ -203,8 +203,8 @@ test.describe('pull request Enable auto-merge action', () => {
     await page.route(
       '**/api/v1/pull-requests/auto-merge',
       async (route: Route) => {
-        // Long enough that the Arming chip is still up when the assertion polls
-        // for it, with the load of a server per worker.
+        // Long enough that the pending state is still up when the assertion
+        // polls for it, with the load of a server per worker.
         await new Promise((resolve) => setTimeout(resolve, 1500));
         return route.fulfill({ status: 204 });
       },
@@ -230,7 +230,9 @@ test.describe('pull request Enable auto-merge action', () => {
       footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
     );
 
-    await expect(row.locator('.wait-chip-label')).toHaveText('Arming');
+    // The pending state is the switch's (auto-merge-switch-steady.spec.ts),
+    // never a chip on the row (#6508).
+    await expect(row.locator('.wait-chip')).toHaveCount(0);
     await expect(page.locator('#feedback-live')).toHaveAttribute(
       'aria-live',
       'polite',

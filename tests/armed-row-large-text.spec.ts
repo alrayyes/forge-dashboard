@@ -140,8 +140,9 @@ for (const [name, pr] of CASES) {
   });
 }
 
-// While the request runs the chip stands in for Cancel (#4971).
-test('320px, 200% text: the cancelling chip is readable (#5171)', async ({
+// While the request runs the switch itself is busy, with no chip beside it
+// (#4971, #6508), and it stays inside the card and readable.
+test('320px, 200% text: the busy switch is readable (#5171)', async ({
   page,
 }) => {
   await page.route('**/api/v1/pull-requests/auto-merge/cancel', () => {});
@@ -149,7 +150,9 @@ test('320px, 200% text: the cancelling chip is readable (#5171)', async ({
   await row
     .getByRole('switch', { name: 'Auto-merge', exact: true, checked: true })
     .click();
-  await expect(row.getByRole('group', { name: /^Cancelling,/ })).toBeVisible();
+  const busy = row.getByRole('switch', { name: 'Auto-merge', exact: true });
+  await expect(busy).toHaveAttribute('aria-busy', 'true');
+  await expect(row.locator('.wait-chip')).toHaveCount(0);
   await expect
     .poll(() => row.evaluate(measure))
     .toMatchObject({
@@ -157,7 +160,8 @@ test('320px, 200% text: the cancelling chip is readable (#5171)', async ({
       cancelClipped: false,
       unreadable: [],
     });
-  expect((await row.evaluate(measure)).words).toBeGreaterThan(0);
+  // A plain wait has no words beside the switch, busy or not.
+  expect((await row.evaluate(measure)).words).toBe(0);
 });
 
 test('320px, 200% text: an armed card has no axe violations (#5171)', async ({

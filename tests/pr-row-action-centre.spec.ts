@@ -642,8 +642,8 @@ for (const width of [1280, 1503, 1920]) {
   }
 }
 
-// The "Cancelling" chip has a detail and no button beside it, and the row it
-// stands in grows no taller while the request runs. Beside it, an idle row's
+// While the cancel runs the switch itself is busy, with no chip added, and the
+// row grows no taller. Beside it, an idle row's
 // toggle is as wide as the armed one and ends at the same right edge: the
 // action column does not move when auto-merge goes on (#5886).
 test('cancelling auto-merge does not make the armed row taller, and the toggle holds its place', async ({
@@ -662,9 +662,8 @@ test('cancelling auto-merge does not make the armed row taller, and the toggle h
       ],
     }),
     pr(2, { ...ARMED, ...COMMENTS }),
-    // The height is measured on a row that has its chip, which is what the
-    // Cancelling chip replaces. A plain wait has none now (#5886), so its row
-    // grows by the chip's line while the request runs.
+    // The height is measured on a row that has its chip: the busy switch
+    // leaves it as it is, and adds none (#6508).
     pr(3, { ...CHIPPED, ...COMMENTS }),
   ]);
   const idle = page.locator('#pr-rows > .row').first();
@@ -696,7 +695,12 @@ test('cancelling auto-merge does not make the armed row taller, and the toggle h
   await chipped
     .getByRole('switch', { name: 'Auto-merge', exact: true, checked: true })
     .click();
-  await expect(chipped.locator('.wait-chip-label')).toHaveText('Cancelling');
+  await expect(
+    chipped.getByRole('switch', { name: 'Auto-merge', exact: true }),
+  ).toHaveAttribute('aria-busy', 'true');
+  await expect(chipped.locator('.wait-chip-label')).not.toHaveText(
+    'Cancelling',
+  );
   expect(await height()).toBeLessThanOrEqual(armed + TOLERANCE);
 });
 
