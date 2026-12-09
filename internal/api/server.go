@@ -103,6 +103,9 @@ type Deps struct {
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
+	// merging tracks the merges under way, so auto-merge changes for the same
+	// pull request are refused meanwhile. Set by NewMux.
+	merging *mergesInFlight
 
 	// Database and Dashboard back GET /readyz. Either may be nil, in which
 	// case that check is skipped.
@@ -313,6 +316,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
 	deps.installationsPending = &atomic.Bool{}
+	deps.merging = newMergesInFlight()
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.appNames = newAppNames(deps.ManifestNow)
 	deps.appPermissionOutage = newPermissionOutage(deps.ManifestNow)
