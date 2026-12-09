@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
+import { holdIfMerging, MERGE_UNDER_WAY } from '#lib/auto-merge-adapter.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { type AutoMergeOffer, createRowCells } from './index.js';
 import { type Part, pullRow as row } from './pull-row-fixture.js';
@@ -212,6 +213,32 @@ test('one the board says is under way is drawn so, and ignores a press', () => {
   expect(said.pressed).toEqual([]);
 });
 
+test('one that cannot be used now is inert, focusable, says why and sends nothing', () => {
+  const { draw, button } = setup();
+  const said = toggle({ on: true, unavailable: 'The merge is under way.' });
+
+  draw(row(1, { autoMerge: said }));
+  button().focus();
+  button().click();
+
+  expect(button().getAttribute('aria-disabled')).toBe('true');
+  expect(button().dataset.unavailable).toBe('true');
+  // Not the pending look: no spinner, no busy mark.
+  expect(button().getAttribute('aria-busy')).toBeNull();
+  expect(button().querySelector('.row-action-spinner')).toBeNull();
+  expect(button().getAttribute('aria-checked')).toBe('true');
+  expect(button().disabled).toBe(false);
+  expect(button().title).toContain('The merge is under way.');
+  expect(document.activeElement).toBe(button());
+  expect(said.pressed).toEqual([]);
+
+  draw(row(1, { autoMerge: toggle({ on: true }) }));
+  button().click();
+
+  expect(button().getAttribute('aria-disabled')).toBeNull();
+  expect(button().dataset.unavailable).toBeUndefined();
+});
+
 test('is the same button after a redraw, with its focus, and presses go to the new offer', () => {
   const { draw, button } = setup();
   draw(row(1, { autoMerge: toggle({ on: true }) }), row(2));
@@ -259,4 +286,42 @@ test.each([
   const bar = [...find('.row-action-bar').children];
   expect(bar).toHaveLength(2);
   expect(bar[0]?.classList).toContain('row-action-toggle');
+});
+
+test('the dialog buttons hold while merging: inert, the reason joins the title, a press goes nowhere', () => {
+  const make = (label: string, title = '') => {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.title = title;
+    document.body.appendChild(button);
+    return button;
+  };
+  const cancel = make('Cancel auto-merge', 'The forge merges it.');
+  const enable = make('Enable auto-merge');
+  const merge = make('Merge');
+  const pressed: string[] = [];
+  for (const b of [cancel, enable, merge])
+    b.addEventListener('click', () => pressed.push(b.textContent ?? ''));
+  const named: [string, HTMLElement | null][] = [
+    ['merge', merge],
+    ['auto_merge', enable],
+    ['cancel_auto_merge', cancel],
+    ['rerun_checks', null],
+  ];
+
+  holdIfMerging(named, { phase: 'idle' });
+  cancel.click();
+  expect(cancel.getAttribute('aria-disabled')).toBeNull();
+  expect(pressed).toEqual(['Cancel auto-merge']);
+
+  pressed.length = 0;
+  holdIfMerging(named, { phase: 'merging' });
+  for (const b of [cancel, enable, merge]) b.click();
+
+  expect(cancel.getAttribute('aria-disabled')).toBe('true');
+  expect(enable.getAttribute('aria-disabled')).toBe('true');
+  expect(merge.getAttribute('aria-disabled')).toBeNull();
+  expect(cancel.title).toBe(`${MERGE_UNDER_WAY} The forge merges it.`);
+  expect(enable.title).toBe(MERGE_UNDER_WAY);
+  expect(pressed).toEqual(['Merge']);
 });

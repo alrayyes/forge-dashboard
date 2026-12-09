@@ -36,3 +36,35 @@ export function armedToggleTitle(
     : undefined;
   return [wait, cancels].filter(Boolean).join(' ') || undefined;
 }
+
+/** Why the switch is inert while the row's own merge runs. */
+export const MERGE_UNDER_WAY = 'The merge is under way.';
+
+/** The row's offer while the merge runs: the switch stays, but is inert. */
+export function ifMerging<T extends object>(
+  offer: T | null,
+  state: { phase: string } | undefined,
+): (T & { unavailable?: string }) | null {
+  return offer && state?.phase === 'merging'
+    ? { ...offer, unavailable: MERGE_UNDER_WAY }
+    : offer;
+}
+
+/**
+ * A dialog button for Enable or Cancel auto-merge while the merge runs:
+ * aria-disabled and still focusable, with the reason, and a press goes nowhere.
+ */
+export function holdIfMerging(
+  named: [string, HTMLElement | null][],
+  state: { phase: string } | undefined,
+) {
+  if (state?.phase !== 'merging') return;
+  for (const [name, cell] of named) {
+    if (!cell || !name.endsWith('auto_merge')) continue;
+    cell.setAttribute('aria-disabled', 'true');
+    cell.title = [MERGE_UNDER_WAY, cell.title].filter(Boolean).join(' ');
+    cell.addEventListener('click', (e) => e.stopImmediatePropagation(), {
+      capture: true,
+    });
+  }
+}

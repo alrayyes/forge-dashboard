@@ -16,6 +16,8 @@ dialog's footer still builds its own Enable and Cancel.
     busy: boolean;
     /** Where the forge holds the merge, what turning it off does to it. */
     title?: string;
+    /** Why it cannot be used now (a merge is under way). Inert, still focusable. */
+    unavailable?: string;
     press(button: HTMLButtonElement): void;
   };
 </script>
@@ -31,8 +33,12 @@ dialog's footer still builds its own Enable and Cancel.
   // where it is going.
   const on = $derived(pressed === offer && !offer.busy ? !offer.on : offer.on);
 
+  const tip = $derived(
+    [offer.unavailable, offer.title].filter(Boolean).join(" ") || undefined,
+  );
+
   function press(button: HTMLButtonElement) {
-    if (busy) return;
+    if (busy || offer.unavailable) return;
     pressed = offer;
     offer.press(button);
   }
@@ -55,9 +61,10 @@ dialog's footer still builds its own Enable and Cancel.
   data-own-focus-slot
   aria-checked={on}
   aria-busy={busy ? "true" : undefined}
-  aria-disabled={busy ? "true" : undefined}
+  aria-disabled={busy || offer.unavailable ? "true" : undefined}
   data-busy={busy ? "true" : undefined}
-  title={offer.title}
+  data-unavailable={offer.unavailable ? "true" : undefined}
+  title={tip}
   onclick={(event) => press(event.currentTarget)}
   >Auto-merge<span class="row-action-switch" aria-hidden="true"
     ><span class={busy ? "row-action-spinner" : "row-action-thumb"}></span></span
