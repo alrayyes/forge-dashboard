@@ -1,5 +1,19 @@
 # Changelog
 
+## [15.6.0](https://github.com/alrayyes/forge-dashboard/compare/v15.5.0...v15.6.0) (2026-12-09)
+
+
+### Features
+
+* **api:** say when a linked sign-in needs signing in again ([#6498](https://github.com/alrayyes/forge-dashboard/issues/6498)) ([b67645b](https://github.com/alrayyes/forge-dashboard/commit/b67645b56ed1930fffa8ba04432fb9194a1423ac)), closes [#5075](https://github.com/alrayyes/forge-dashboard/issues/5075)
+* **dashboard:** offer Update branch beside a bot pull request's rebase ([#6488](https://github.com/alrayyes/forge-dashboard/issues/6488)) ([f065fb7](https://github.com/alrayyes/forge-dashboard/commit/f065fb749cd80923a02f350d26102aaf09d5d0c8)), closes [#5430](https://github.com/alrayyes/forge-dashboard/issues/5430)
+* **forgejo:** flag an auto-merge armed by automation ([#6505](https://github.com/alrayyes/forge-dashboard/issues/6505)) ([917b5e6](https://github.com/alrayyes/forge-dashboard/commit/917b5e6358f2ac0cc04d2c273da6e8df270f2b0f)), closes [#6478](https://github.com/alrayyes/forge-dashboard/issues/6478)
+
+
+### Bug Fixes
+
+* **web:** give every pull request row the one repo column ([#6507](https://github.com/alrayyes/forge-dashboard/issues/6507)) ([3cb2e8b](https://github.com/alrayyes/forge-dashboard/commit/3cb2e8bec9a58011395a9043d05b6ab932a794fe))
+
 ## [15.5.0](https://github.com/alrayyes/forge-dashboard/compare/v15.4.0...v15.5.0) (2026-12-09)
 
 
