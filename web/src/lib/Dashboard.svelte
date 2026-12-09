@@ -3128,6 +3128,8 @@
             ?.focus();
         },
       });
+      // The row's auto-merge switch goes inert for the merge (#6509).
+      renderPRBoard();
 
       void fetch("/api/v1/pull-requests/merge", {
         method: "POST",

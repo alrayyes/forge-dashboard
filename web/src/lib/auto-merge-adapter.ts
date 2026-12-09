@@ -62,7 +62,7 @@ export function holdIfMerging(
   for (const [name, cell] of named) {
     if (!cell || !name.endsWith('auto_merge')) continue;
     cell.setAttribute('aria-disabled', 'true');
-    cell.title = MERGE_UNDER_WAY;
+    cell.title = [MERGE_UNDER_WAY, cell.title].filter(Boolean).join(' ');
     cell.addEventListener('click', (e) => e.stopImmediatePropagation(), {
       capture: true,
     });

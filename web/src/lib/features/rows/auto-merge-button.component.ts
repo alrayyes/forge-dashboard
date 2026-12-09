@@ -1,5 +1,6 @@
 import { tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
+import { holdIfMerging, MERGE_UNDER_WAY } from '#lib/auto-merge-adapter.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { type AutoMergeOffer, createRowCells } from './index.js';
 import { type Part, pullRow as row } from './pull-row-fixture.js';
@@ -285,4 +286,42 @@ test.each([
   const bar = [...find('.row-action-bar').children];
   expect(bar).toHaveLength(2);
   expect(bar[0]?.classList).toContain('row-action-toggle');
+});
+
+test('the dialog buttons hold while merging: inert, the reason joins the title, a press goes nowhere', () => {
+  const make = (label: string, title = '') => {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.title = title;
+    document.body.appendChild(button);
+    return button;
+  };
+  const cancel = make('Cancel auto-merge', 'The forge merges it.');
+  const enable = make('Enable auto-merge');
+  const merge = make('Merge');
+  const pressed: string[] = [];
+  for (const b of [cancel, enable, merge])
+    b.addEventListener('click', () => pressed.push(b.textContent ?? ''));
+  const named: [string, HTMLElement | null][] = [
+    ['merge', merge],
+    ['auto_merge', enable],
+    ['cancel_auto_merge', cancel],
+    ['rerun_checks', null],
+  ];
+
+  holdIfMerging(named, { phase: 'idle' });
+  cancel.click();
+  expect(cancel.getAttribute('aria-disabled')).toBeNull();
+  expect(pressed).toEqual(['Cancel auto-merge']);
+
+  pressed.length = 0;
+  holdIfMerging(named, { phase: 'merging' });
+  for (const b of [cancel, enable, merge]) b.click();
+
+  expect(cancel.getAttribute('aria-disabled')).toBe('true');
+  expect(enable.getAttribute('aria-disabled')).toBe('true');
+  expect(merge.getAttribute('aria-disabled')).toBeNull();
+  expect(cancel.title).toBe(`${MERGE_UNDER_WAY} The forge merges it.`);
+  expect(enable.title).toBe(MERGE_UNDER_WAY);
+  expect(pressed).toEqual(['Merge']);
 });
