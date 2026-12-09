@@ -210,7 +210,7 @@ test('signing in again to a connected Forgejo goes there and back, its address f
   await expectNoViolations(page);
 });
 
-test('a sign-in asks before it discards unsaved edits, and a Save ends the asking, 320px', async ({
+test('a sign-in asks before it discards unsaved edits, and saving them ends the asking, 320px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -237,8 +237,10 @@ test('a sign-in asks before it discards unsaved edits, and a Save ends the askin
     },
   );
   await page.goto('/settings.html#behaviour');
-  const label = page.getByLabel('Renovate rebase label');
-  await label.fill('refresh');
+  // The label saves as the click blurs it; a pattern not yet added is the
+  // Behaviour edit that is still unsaved.
+  const pattern = page.locator('#ignored-pattern');
+  await pattern.fill('^Weekly');
   await page.goto('/settings.html#connections');
 
   const connect = page.getByRole('button', { name: 'Connect GitHub' });
@@ -255,10 +257,12 @@ test('a sign-in asks before it discards unsaved edits, and a Save ends the askin
   await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
   await expect(connect).toBeFocused();
   expect(starts).toBe(0);
-  await expect(label).toHaveValue('refresh');
+  await page.goto('/settings.html#behaviour');
+  await expect(pattern).toHaveValue('^Weekly');
 
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('#connections-status')).toContainText('Saved');
+  await page.locator('#ignored-pattern-field button').click();
+  await expect(page.locator('#issues-status')).toHaveText('Saved.');
+  await page.goto('/settings.html#connections');
   await connect.click();
   await expect(card(page, 'GitHub').getByRole('alert')).toContainText(
     'cancelled or denied',
@@ -400,7 +404,7 @@ test('something typed while the settings load still counts as unsaved', async ({
   await page.goto('/settings.html#behaviour');
   // Filled in by the page's own script, so typing from here on is kept.
   await expect(page.locator('#mcp-url')).toHaveValue(/^http/);
-  await page.getByLabel('Renovate rebase label').fill('refresh');
+  await page.locator('#ignored-pattern').fill('^Weekly');
   settings.release();
 
   await page.goto('/settings.html#connections');
@@ -410,22 +414,22 @@ test('something typed while the settings load still counts as unsaved', async ({
   expect(sent).toEqual([]);
 });
 
-test('only what a Save sent counts as saved, not what was typed while it ran', async ({
+test('only what a save sent counts as saved, not what was typed while it ran', async ({
   page,
 }) => {
   const sent = await answerSignIn(page);
   const settings = await holdSettings(page, 'PUT');
   await page.goto('/settings.html#behaviour');
-  const label = page.getByLabel('Renovate rebase label');
-  await expect(label).toBeEnabled();
-  await label.fill('refresh');
-  await label.press('Enter');
+  const pattern = page.locator('#ignored-pattern');
+  const add = page.locator('#ignored-pattern-field button');
+  await expect(add).toBeEnabled();
+  await pattern.fill('^Weekly');
+  await add.click();
   await expect.poll(() => settings.asked.length).toBe(1);
-  await label.fill('rescan');
+  await pattern.fill('^Other');
   settings.release();
-  await expect(page.locator('#renovate-rebase-label-status')).toHaveText(
-    'Saved.',
-  );
+  await expect(page.locator('#issues-status')).toHaveText('Saved.');
+  await expect(pattern).toHaveValue('^Other');
 
   await page.goto('/settings.html#connections');
   const connect = page.getByRole('button', { name: 'Connect GitHub' });
@@ -434,18 +438,10 @@ test('only what a Save sent counts as saved, not what was typed while it ran', a
   expect(sent).toEqual([]);
   await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
 
-  // Sent trimmed, shown as kept: saved, so nothing to discard.
+  // Added, so saved: nothing left to discard.
   await page.goto('/settings.html#behaviour');
-  await label.fill('rescan ');
-  const answered = page.waitForResponse(
-    (response) => response.request().method() === 'PUT',
-  );
-  await label.press('Tab');
-  await answered;
-  await expect(page.locator('#renovate-rebase-label-status')).toHaveText(
-    'Saved.',
-  );
-  await expect(label).toHaveValue('rescan');
+  await add.click();
+  await expect(page.locator('#issues-status')).toHaveText('Saved.');
   await page.goto('/settings.html#connections');
   await connect.click();
   await expect.poll(() => sent.length).toBe(1);
@@ -1676,7 +1672,7 @@ for (const when of [
     await page.goto('/settings.html#behaviour');
     // Filled in by the page's own script, so typing from here on is kept.
     await expect(page.locator('#mcp-url')).toHaveValue(/^http/);
-    await page.getByLabel('Renovate rebase label').fill('refresh');
+    await page.locator('#ignored-pattern').fill('^Weekly');
     if (early) {
       await expect.poll(() => installationId).toBe(100);
       release();
