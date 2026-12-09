@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.14.0](https://github.com/alrayyes/forge-dashboard/compare/v15.13.1...v15.14.0) (2026-12-09)
+
+
+### Features
+
+* **web:** open a details dialog from the server's kept copy first ([#6553](https://github.com/alrayyes/forge-dashboard/issues/6553)) ([84396d8](https://github.com/alrayyes/forge-dashboard/commit/84396d851a40b3e290b2eb631236803f81e93974)), closes [#6543](https://github.com/alrayyes/forge-dashboard/issues/6543)
+
 ## [15.13.1](https://github.com/alrayyes/forge-dashboard/compare/v15.13.0...v15.13.1) (2026-12-09)
 
 
