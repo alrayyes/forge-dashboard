@@ -1,4 +1,5 @@
 import type { NavCounts } from './nav-counts.svelte';
+import { type TabStorage, tabStorage } from './tab-storage';
 
 // Every page is a full page load, so the nav counts start empty on each one
 // and the pills would blank until the first snapshot lands. The last known
@@ -7,17 +8,7 @@ import type { NavCounts } from './nav-counts.svelte';
 // failed session clears them, and they are never read from another tab.
 export const NAV_COUNTS_HINT_KEY = 'forge-dashboard.nav-counts';
 
-export type HintStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-// A function, because reading window.sessionStorage itself can throw (blocked,
-// private window), and the static build has no window to read it from.
-export function tabStorage(): HintStorage | undefined {
-  try {
-    return typeof window === 'undefined' ? undefined : window.sessionStorage;
-  } catch {
-    return undefined;
-  }
-}
+export type HintStorage = TabStorage;
 
 const KEYS = [
   'branches',
