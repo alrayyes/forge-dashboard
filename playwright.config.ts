@@ -76,6 +76,7 @@ const singleUserSpecs = [
   '**/wide-screen-title.spec.ts',
   '**/wait-chip-desktop.spec.ts',
   '**/stopped-auto-merge-chip.spec.ts',
+  '**/status-pills-one-line.spec.ts',
   '**/stopped-blocked-reason.spec.ts',
   '**/filter-bar-widths.spec.ts',
   '**/filter-bar-overlap.spec.ts',
