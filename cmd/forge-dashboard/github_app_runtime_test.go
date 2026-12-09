@@ -326,11 +326,15 @@ func TestGitHubAppRuntime_OwnBotSlugFollowsTheAppInUse(t *testing.T) {
 	t.Parallel()
 	store := savedSettings(t)
 	rt, _ := newRuntime(t, store, oauth.GitHubURLs{}, githubAppIdentity{})
-	assert.Empty(t, rt.slug(), "no app, no slug: nothing is flagged as automation")
+	slug, inUse := rt.ownBot()
+	assert.Empty(t, slug)
+	assert.False(t, inUse, "no app: a token user is a person, so any bot is automation")
 
 	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
 	_, err := rt.Apply(t.Context())
 	require.NoError(t, err)
 
-	assert.Equal(t, "saved", rt.slug(), "an app saved in the UI is the one excluded")
+	slug, inUse = rt.ownBot()
+	assert.Equal(t, "saved", slug, "an app saved in the UI is the one excluded")
+	assert.True(t, inUse)
 }

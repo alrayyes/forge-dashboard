@@ -106,8 +106,9 @@ type Client struct {
 	logBlobMu   sync.Mutex
 	logBlob     *http.Client
 	webhookPath string
-	// ownBotLogin is this app's own bot account, bare slug (SetOwnBotLogin).
+	// ownBotLogin is this app's own bot account, bare slug (SetOwnBot).
 	ownBotLogin string
+	appInUse    bool
 	// status is GitHub's status page; nil asks nothing (#3633).
 	status dashboard.ProviderStatusSource
 
@@ -5784,12 +5785,18 @@ func (c *Client) logExcerpt(ctx context.Context, owner, name string, id int64) s
 	return dashboard.LogExcerpt(string(body), partial)
 }
 
-// SetOwnBotLogin names this app's own bot account. An auto-merge it armed is a
-// person's click made through the dashboard, so it never counts as automation.
-func (c *Client) SetOwnBotLogin(login string) { c.ownBotLogin = botSlug(login) }
+// SetOwnBot says which App this board acts as. An auto-merge that App's bot
+// armed is a person's click made through the dashboard, so it never counts as
+// automation. With no App in use the board acts as a token user, a person, so
+// any bot counts. With an App in use but its slug unknown the App's account
+// can't be told from another bot's, so nothing counts.
+func (c *Client) SetOwnBot(login string, appInUse bool) {
+	c.ownBotLogin = botSlug(login)
+	c.appInUse = appInUse
+}
 
 // armedByAutomation is true when a bot other than this app armed the merge,
-// and false while the app's own slug is unknown.
+// and false while an App is in use but its slug is unknown.
 func (c *Client) armedByAutomation(r *graphqlAutoMergeRequest) bool {
 	if r == nil || r.EnabledBy == nil {
 		return false
@@ -5807,8 +5814,14 @@ func (c *Client) armedByAutomationREST(m *ghsdk.PullRequestAutoMerge) bool {
 }
 
 func (c *Client) isAutomation(bot bool, login string) bool {
-	// Without the app's own slug its account can't be told from another bot's.
-	return bot && c.ownBotLogin != "" && botSlug(login) != c.ownBotLogin
+	if !bot {
+		return false
+	}
+	if !c.appInUse {
+		return true
+	}
+
+	return c.ownBotLogin != "" && botSlug(login) != c.ownBotLogin
 }
 
 // heldByForge names GitHub as the holder of an enabled auto-merge, and nobody

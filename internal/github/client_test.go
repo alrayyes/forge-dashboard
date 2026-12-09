@@ -1688,16 +1688,18 @@ func TestFetch_FlagsAutoMergeArmedByAutomation(t *testing.T) {
 	cases := []struct {
 		name             string
 		own              string
+		appInUse         bool
 		autoMergeRequest any
 		want             bool
 	}{
-		{"a bot armed it", "forge-dashboard-app", bot, true},
-		{"a person armed it", "forge-dashboard-app", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "User", "login": "ryankes"}}, false},
-		{"this app's own account armed it", "forge-dashboard-app", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "forge-dashboard-app"}}, false},
-		{"an app saved in the board, named as it appears with the bot suffix", "saved-app[bot]", map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "saved-app"}}, false},
-		{"no app slug known flags nothing", "", bot, false},
-		{"nobody is named", "forge-dashboard-app", map[string]any{"mergeMethod": "SQUASH"}, false},
-		{"not armed", "forge-dashboard-app", nil, false},
+		{"a bot armed it", "forge-dashboard-app", true, bot, true},
+		{"a person armed it", "forge-dashboard-app", true, map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "User", "login": "ryankes"}}, false},
+		{"this app's own account armed it", "forge-dashboard-app", true, map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "forge-dashboard-app"}}, false},
+		{"an app saved in the board, named as it appears with the bot suffix", "saved-app[bot]", true, map[string]any{"mergeMethod": "SQUASH", "enabledBy": map[string]any{"__typename": "Bot", "login": "saved-app"}}, false},
+		{"app configured, slug unresolved", "", true, bot, false},
+		{"no app configured, a bot flags", "", false, bot, true},
+		{"nobody is named", "forge-dashboard-app", true, map[string]any{"mergeMethod": "SQUASH"}, false},
+		{"not armed", "forge-dashboard-app", true, nil, false},
 	}
 
 	for _, tc := range cases {
@@ -1741,7 +1743,7 @@ func TestFetch_FlagsAutoMergeArmedByAutomation(t *testing.T) {
 			defer srv.Close()
 
 			client := github.NewClient("test-token", "", srv.URL)
-			client.SetOwnBotLogin(tc.own)
+			client.SetOwnBot(tc.own, tc.appInUse)
 			result := client.Fetch(t.Context())
 
 			require.Len(t, result.PullRequests, 1)
