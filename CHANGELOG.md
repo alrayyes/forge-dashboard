@@ -1,5 +1,17 @@
 # Changelog
 
+## [15.7.0](https://github.com/alrayyes/forge-dashboard/compare/v15.6.1...v15.7.0) (2026-12-09)
+
+
+### Features
+
+* **web:** make Hidden a Show hidden toggle with a marked group at the top ([#6516](https://github.com/alrayyes/forge-dashboard/issues/6516)) ([9adc882](https://github.com/alrayyes/forge-dashboard/commit/9adc882a4af825956412cc815cb3ea4149e4f221))
+
+
+### Bug Fixes
+
+* **web:** draw Update branch once, in the action column ([#6510](https://github.com/alrayyes/forge-dashboard/issues/6510)) ([e1d29f6](https://github.com/alrayyes/forge-dashboard/commit/e1d29f69f622c18bc14068325e0cb0f58415b037))
+
 ## [15.6.1](https://github.com/alrayyes/forge-dashboard/compare/v15.6.0...v15.6.1) (2026-12-09)
 
 
