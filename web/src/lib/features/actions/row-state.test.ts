@@ -29,11 +29,12 @@ describe('what a row action says about itself', () => {
       number: 3,
     });
     expect(detailsContext(item, 'merge:x').action).toBe('merge');
-    expect(detailsContext(item, 'dependabot:x', 'recreate')).toEqual({
+    expect(detailsContext(item, 'dependabot:x', 'recreate')).toMatchObject({
       action: 'recreate',
       forge: 'github',
       repo: 'o/r',
       number: 3,
+      state: { forge: 'github', repo: 'o/r', number: 3 },
     });
   });
 
