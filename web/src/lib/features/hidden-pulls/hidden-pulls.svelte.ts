@@ -98,8 +98,19 @@ export class HiddenPulls {
   // the page's sort (#6513).
   shown = $derived.by(() => {
     void this.#lens;
-    return this.#filters ? hiddenLens(this.#filters(), this.list) : this.list;
+    const next = this.#filters
+      ? hiddenLens(this.#filters(), this.list)
+      : this.list;
+    // The page asks again on every render and stream snapshot. The same rows
+    // in the same order are the same array, so nothing is redrawn and focus
+    // on a Restore stays put.
+    const same =
+      next.length === this.#drawn.length &&
+      next.every((pr, i) => pr === this.#drawn[i]);
+    if (!same) this.#drawn = next;
+    return this.#drawn;
   });
+  #drawn: readonly HiddenPull[] = [];
   // Takes the row off or puts it back as soon as the server has answered, then
   // asks for the board again, which can take much longer (#6431).
   #moved: (item: HiddenPull, hidden: boolean) => Promise<void> = async () => {};
@@ -186,6 +197,8 @@ export class HiddenPulls {
 
   setOpen(open: boolean) {
     this.open = open;
+    // The page's filters may have changed while the group was closed.
+    if (open) this.#lens++;
     flushSync();
     if (open) void this.#load();
   }

@@ -176,6 +176,42 @@ for (const width of [390, 768, 1280]) {
   });
 }
 
+test('a re-render of the page that changes nothing leaves the group, and its focus, alone', async () => {
+  const group = await groupOf();
+  const restore = group
+    .items()[1]
+    ?.querySelector<HTMLElement>('button.hidden-prs-restore');
+  expect(restore).toBeTruthy();
+  restore?.focus();
+  expect(document.activeElement).toBe(restore);
+  const rows = group.items();
+
+  // The page asks again on every render and every stream snapshot.
+  for (let i = 0; i < 3; i++) group.state.refilter();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(group.items()).toEqual(rows);
+  expect(restore?.isConnected).toBe(true);
+  expect(document.activeElement).toBe(restore);
+});
+
+test('a filter changed while the group is closed is applied the moment it opens', async () => {
+  const group = await groupOf();
+  group.toggle().click();
+  flushSync();
+  expect(group.state.open).toBe(false);
+
+  group.filters.shared.author = 'hub:ann';
+  group.state.refilter();
+  // The read that comes with opening has not answered yet.
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  group.toggle().click();
+  flushSync();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(group.titles()).toEqual(['Beta', 'Gamma']);
+});
+
 const dialog = (holds: boolean) => ({
   holds: () => holds,
   fail: vi.fn(),

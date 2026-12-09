@@ -298,6 +298,47 @@ test.describe('the Hidden list (#841)', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('showing the group leaves the main count and the bulk actions alone, and hiding it returns the list', async ({
+    page,
+  }) => {
+    // All three are out of date, so each would count toward Update all.
+    const behind = {
+      behind: true,
+      allowedActions: [{ action: 'update_branch' }],
+    };
+    const server = standIn(
+      page,
+      { 1: { until: null } },
+      [3, 2, 1].map((n) => makePR(n, behind)),
+    );
+    await server.install();
+    await page.goto('/pull-requests.html');
+    await expect(rows(page)).toHaveCount(2);
+    const count = await page.locator('#result-count').innerText();
+    const update = page.getByRole('button', { name: 'Update all (2)' });
+    await expect(update).toBeVisible();
+    const main = await rows(page).allInnerTexts();
+
+    await page.locator('#hidden-prs-toggle').click();
+    await expect(page.locator('#hidden-prs-list .row')).toHaveCount(1);
+
+    // The page draws its list again, as it does on every stream snapshot.
+    await page.locator('#title-filter').fill('Pull request');
+    await expect(rows(page)).toHaveCount(2);
+    await expect(page.locator('#result-count')).toContainText('2');
+    await expect(update).toBeVisible();
+    await page.locator('#title-filter').fill('');
+    await expect(page.locator('#result-count')).toHaveText(count);
+    await expect(
+      page.getByRole('button', { name: 'Update all (3)' }),
+    ).toHaveCount(0);
+
+    await page.locator('#hidden-prs-toggle').click();
+    await expect(page.locator('#hidden-prs-panel')).toBeHidden();
+    expect(await rows(page).allInnerTexts()).toEqual(main);
+    await expect(page.locator('#result-count')).toHaveText(count);
+  });
+
   test('Restore posts for that pull request and the row returns', async ({
     page,
   }) => {

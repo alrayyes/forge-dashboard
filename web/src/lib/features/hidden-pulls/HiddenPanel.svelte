@@ -56,8 +56,10 @@
   $effect(() => {
     void hidden.shown;
     void hidden.open;
-    // The list flushes its own change, which cannot nest in this effect when
-    // a draw empties it.
+    // Drawn in a microtask, not in this effect. A draw that empties the
+    // list flushes Svelte again (the keyed list flushes on every put), and a
+    // flush nested in an effect's own flush threw "oncommit of null" from
+    // the each block. The microtask runs after this flush has finished.
     queueMicrotask(draw);
   });
 </script>
