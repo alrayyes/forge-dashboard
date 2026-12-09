@@ -40,6 +40,7 @@
     epssText,
     filterBySeverity,
     forgeWords,
+    listNote,
     olderNote,
     sameContent,
     summaryOf,
@@ -128,7 +129,7 @@
       return;
     }
     list = result.list;
-    older = result.list.refreshFailed ? olderNote(result.list.readAt) : "";
+    older = listNote(result.list);
     phase = "ready";
   }
 
@@ -155,7 +156,7 @@
       older = olderNote(list?.readAt);
       return;
     }
-    older = result.list.refreshFailed ? olderNote(result.list.readAt) : "";
+    older = listNote(result.list);
     if (list && sameContent(list, result.list)) return;
     await swap(result.list);
   }
