@@ -31,6 +31,22 @@ type ghTokens struct {
 	mu       sync.Mutex
 	instance string
 	token    *oauth2.Token
+	rejected bool
+}
+
+func (m *ghTokens) MarkOAuthNeedsSignIn(_ context.Context, _ string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.rejected = true
+
+	return nil
+}
+
+func (m *ghTokens) needsSignIn() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.rejected
 }
 
 func (m *ghTokens) SaveOAuthToken(_ context.Context, forge, instance string, t *oauth2.Token) error {
@@ -39,7 +55,7 @@ func (m *ghTokens) SaveOAuthToken(_ context.Context, forge, instance string, t *
 	if forge != "github" {
 		panic("wrong forge " + forge)
 	}
-	m.instance, m.token = instance, t
+	m.instance, m.token, m.rejected = instance, t, false
 
 	return nil
 }
@@ -99,6 +115,9 @@ type fakeGitHub struct {
 
 	// refreshFail answers that many refresh calls with a 500 and spends nothing.
 	refreshFail int
+	// rejectWith200 answers a refresh with a stale token the way GitHub does:
+	// status 200 and an error body.
+	rejectWith200 bool
 	// gate, when set, holds every refresh call at the token endpoint until it
 	// is closed. entered is closed when the first one arrives.
 	gate    chan struct{}
@@ -235,8 +254,19 @@ func (f *fakeGitHub) token(w http.ResponseWriter, r *http.Request) {
 
 			return
 		}
+		if form.Get("refresh_token") != f.valid && f.rejectWith200 {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "bad_refresh_token", "error_description": "The refresh token passed is incorrect or expired."})
+
+			return
+		}
 		if form.Get("refresh_token") != f.valid {
-			deny()
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"error":             "bad_refresh_token",
+				"error_description": "denied: " + form.Get("refresh_token") + " " + form.Get("client_secret"),
+			})
 
 			return
 		}

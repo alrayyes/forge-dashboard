@@ -352,6 +352,23 @@ func (s githubSaver) Save(ctx context.Context, token *oauth2.Token) error {
 	return nil
 }
 
+// Rejected records that GitHub refused the refresh token, while the connection
+// this was made for is still the current one.
+func (s githubSaver) Rejected(ctx context.Context) error {
+	s.g.mu.Lock()
+	defer s.g.mu.Unlock()
+
+	if s.g.gen != s.gen {
+		return errDisconnected
+	}
+
+	if err := s.g.store.MarkOAuthNeedsSignIn(ctx, githubForge); err != nil {
+		return fmt.Errorf("oauth: mark token rejected: %w", err)
+	}
+
+	return nil
+}
+
 // readAccount asks GitHub whose token this is. The token goes in a header,
 // never in the URL, and no error here carries it.
 func (g *GitHub) readAccount(ctx context.Context, accessToken string) (string, error) {

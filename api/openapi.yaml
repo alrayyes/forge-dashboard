@@ -5600,6 +5600,15 @@ components:
             Whether a Forgejo account is linked with OAuth. Like `forgejoTokenSet`
             it says only that one is on file; the access and refresh tokens are
             never returned. A linked account wins over a pasted token.
+        forgejoOAuthNeedsSignIn:
+          type: boolean
+          description: |
+            True when the linked Forgejo account is still on file but the
+            instance rejected its refresh token (revoked, expired or access
+            removed), so only signing in again revives it. Absent otherwise.
+            Never set because the instance was unreachable, rate limited or
+            failing: those say nothing about the link. Cleared by a new sign-in
+            or a disconnect.
         githubOAuthConfigured:
           type: boolean
           description: |
@@ -5611,6 +5620,10 @@ components:
           description: |
             Whether a GitHub account is linked through the GitHub App's user
             sign-in. The access and refresh tokens are never returned.
+        githubOAuthNeedsSignIn:
+          type: boolean
+          description: |
+            `forgejoOAuthNeedsSignIn` for the linked GitHub account.
         githubLogin:
           type: string
           description: |
@@ -5760,6 +5773,10 @@ components:
         githubOAuthConfigured:
           type: boolean
         githubOAuthConnected:
+          type: boolean
+        forgejoOAuthNeedsSignIn:
+          type: boolean
+        githubOAuthNeedsSignIn:
           type: boolean
         githubLogin:
           type: string

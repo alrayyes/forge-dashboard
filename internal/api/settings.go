@@ -36,11 +36,17 @@ type SettingsResponse struct {
 	// Never the tokens themselves.
 	ForgejoOAuthConfigured bool `json:"forgejoOAuthConfigured"`
 	ForgejoOAuthConnected  bool `json:"forgejoOAuthConnected"`
+	// ForgejoOAuthNeedsSignIn (#5075) is true when the linked account's refresh
+	// token was rejected, so only signing in again revives it. Absent otherwise,
+	// and never set by a forge that was merely unreachable.
+	ForgejoOAuthNeedsSignIn bool `json:"forgejoOAuthNeedsSignIn,omitempty"`
 
 	// GitHubOAuthConfigured and GitHubOAuthConnected (#3951) are the same two
 	// facts for the GitHub App's user sign-in. Never the tokens themselves.
 	GitHubOAuthConfigured bool `json:"githubOAuthConfigured"`
 	GitHubOAuthConnected  bool `json:"githubOAuthConnected"`
+	// GitHubOAuthNeedsSignIn is ForgejoOAuthNeedsSignIn for GitHub.
+	GitHubOAuthNeedsSignIn bool `json:"githubOAuthNeedsSignIn,omitempty"`
 	// GitHubLogin is the linked account's login, "" when none is linked or
 	// GitHub can't be asked. Never a token.
 	GitHubLogin string `json:"githubLogin"`
@@ -742,6 +748,8 @@ type SettingsSummary struct {
 	ForgejoOAuthConnected     bool     `json:"forgejoOAuthConnected"`
 	GitHubOAuthConfigured     bool     `json:"githubOAuthConfigured"`
 	GitHubOAuthConnected      bool     `json:"githubOAuthConnected"`
+	ForgejoOAuthNeedsSignIn   bool     `json:"forgejoOAuthNeedsSignIn,omitempty"`
+	GitHubOAuthNeedsSignIn    bool     `json:"githubOAuthNeedsSignIn,omitempty"`
 	GitHubLogin               string   `json:"githubLogin"`
 	WebhookConfigured         bool     `json:"webhookConfigured"`
 	RenovateRebaseLabel       string   `json:"renovateRebaseLabel"`
@@ -777,6 +785,16 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		return SettingsSummary{}, errCouldNotLoadSettings
 	}
 
+	forgejoNeedsSignIn, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, forgejoForge)
+	if err != nil {
+		return SettingsSummary{}, errCouldNotLoadSettings
+	}
+
+	githubNeedsSignIn, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, githubForge)
+	if err != nil {
+		return SettingsSummary{}, errCouldNotLoadSettings
+	}
+
 	return SettingsSummary{
 		GitHubUsername:            full.GitHubUsername,
 		GitHubTokenSet:            full.GitHubTokenSet,
@@ -789,6 +807,8 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		ForgejoOAuthConnected:     connected,
 		GitHubOAuthConfigured:     deps.GitHubOAuth.Configured(),
 		GitHubOAuthConnected:      githubConnected,
+		ForgejoOAuthNeedsSignIn:   forgejoNeedsSignIn,
+		GitHubOAuthNeedsSignIn:    githubNeedsSignIn,
 		GitHubLogin:               githubLogin(ctx, deps, githubConnected),
 		WebhookConfigured:         creds.WebhookToken != "" && creds.WebhookSecret != "",
 		RenovateRebaseLabel:       full.RenovateRebaseLabel,
