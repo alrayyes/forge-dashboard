@@ -18,9 +18,12 @@ const WRITE_EVERY_MS = 2000;
 let pending: KeptAnswer | null = null;
 let wroteAt = 0;
 let leaving = false;
+// Set once the session is gone: an answer that lands after that is the last
+// visitor's, and must not be written back as the page is left.
+let ended = false;
 
 function flush(storage: TabStorage | undefined) {
-  if (!pending) return;
+  if (!pending || ended) return;
   keepAnswer(pending, storage);
   pending = null;
   wroteAt = Date.now();
@@ -38,12 +41,25 @@ export const keptSnapshot = {
   ) {
     const kept = readKeptAnswer<S>(storage);
     if (!kept) return;
-    draw(kept);
+    try {
+      draw(kept);
+    } catch {
+      // A copy this page cannot draw is not worth keeping: wait for the
+      // first answer instead.
+      this.forget(storage);
+      ended = false;
+      return;
+    }
     state.from = kept.generatedAt;
+  },
+  // The session checked out: what is kept is this visitor's again.
+  resume() {
+    ended = false;
   },
   // An answer from the server: it replaces the kept one on screen and on disk.
   fresh(answer: KeptAnswer, storage: TabStorage | undefined = tabStorage()) {
     state.from = null;
+    if (ended) return;
     pending = answer;
     if (!leaving && typeof window !== 'undefined') {
       leaving = true;
@@ -54,11 +70,13 @@ export const keptSnapshot = {
   flush,
   // The session is gone: no row is the next visitor's to see.
   forget(storage: TabStorage | undefined = tabStorage()) {
+    ended = true;
     state.from = null;
     pending = null;
     forgetKeptAnswer(storage);
   },
   reset() {
+    ended = false;
     state.from = null;
     pending = null;
     wroteAt = 0;

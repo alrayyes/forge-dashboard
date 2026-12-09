@@ -745,8 +745,11 @@ paused, or the stream is down and no answer comes, the note stays. A page you
 haven't opened in this visit, a deep link or a reload in a new tab, starts with
 the loading state as before. An answer saying the first refresh is still running
 is not kept, a 401 or signing out forgets the rows, and a browser that blocks
-`sessionStorage` just starts empty. A burst of stream messages is written at
-most every two seconds, and the newest as the page is left.
+`sessionStorage` just starts empty. An answer that lands after the sign-out is
+not written back, until the session checks out again. A copy stored by another
+version of the page, or one the page can't draw, is dropped and the page waits
+for its first answer. A burst of stream messages is written at most every two
+seconds, and the newest as the page is left.
 
 ## Which filter choices a page offers
 

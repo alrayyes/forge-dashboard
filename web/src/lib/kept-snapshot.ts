@@ -7,6 +7,9 @@ import { type TabStorage, tabStorage } from './tab-storage';
 // only: never read from another one, and gone with the session.
 export const KEPT_SNAPSHOT_KEY = 'forge-dashboard.kept-snapshot';
 
+// Bump when the answer's shape changes, so an older tab's copy is not drawn.
+export const KEPT_SNAPSHOT_VERSION = 1;
+
 export type KeptAnswer = {
   generatedAt: string;
   firstRefreshDone?: boolean;
@@ -23,7 +26,10 @@ export function keepAnswer(
   if (!storage || answer.firstRefreshDone === false) return;
   const { autoMerged: _toast, queuedActions: _queued, ...rest } = answer;
   try {
-    storage.setItem(KEPT_SNAPSHOT_KEY, JSON.stringify(rest));
+    storage.setItem(
+      KEPT_SNAPSHOT_KEY,
+      JSON.stringify({ version: KEPT_SNAPSHOT_VERSION, answer: rest }),
+    );
   } catch {
     // Too big or blocked: the next page just waits for its first answer.
   }
@@ -38,8 +44,14 @@ export function readKeptAnswer<S extends KeptAnswer>(
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return null;
-    const { generatedAt } = parsed as { generatedAt?: unknown };
-    return typeof generatedAt === 'string' ? (parsed as S) : null;
+    const { version, answer } = parsed as {
+      version?: unknown;
+      answer?: unknown;
+    };
+    if (version !== KEPT_SNAPSHOT_VERSION) return null;
+    if (typeof answer !== 'object' || answer === null) return null;
+    const { generatedAt } = answer as { generatedAt?: unknown };
+    return typeof generatedAt === 'string' ? (answer as S) : null;
   } catch {
     return null;
   }

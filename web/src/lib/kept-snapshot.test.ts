@@ -35,7 +35,9 @@ describe('kept snapshot', () => {
 
   test('a fresh answer is kept, without what only lives for one answer', () => {
     keptSnapshot.fresh(answer, storage);
-    const kept = JSON.parse(storage.data.get(KEPT_SNAPSHOT_KEY) ?? 'null');
+    const kept = JSON.parse(
+      storage.data.get(KEPT_SNAPSHOT_KEY) ?? 'null',
+    ).answer;
     expect(kept.pullRequests).toEqual([{ number: 1 }]);
     expect(kept.autoMerged).toBeUndefined();
     expect(kept.queuedActions).toBeUndefined();
@@ -72,7 +74,10 @@ describe('kept snapshot', () => {
     storage.setItem(KEPT_SNAPSHOT_KEY, '{nope');
     const drawn: unknown[] = [];
     keptSnapshot.show((d) => drawn.push(d), storage);
-    storage.setItem(KEPT_SNAPSHOT_KEY, '{"pullRequests":[]}');
+    storage.setItem(
+      KEPT_SNAPSHOT_KEY,
+      '{"version":1,"answer":{"pullRequests":[]}}',
+    );
     keptSnapshot.show((d) => drawn.push(d), storage);
     expect(drawn).toEqual([]);
   });
@@ -88,10 +93,50 @@ describe('kept snapshot', () => {
     const newer = { ...answer, generatedAt: '2026-12-09T10:00:05Z' };
     keptSnapshot.fresh(newer, storage);
     const kept = () =>
-      JSON.parse(storage.data.get(KEPT_SNAPSHOT_KEY) ?? 'null').generatedAt;
+      JSON.parse(storage.data.get(KEPT_SNAPSHOT_KEY) ?? 'null').answer
+        .generatedAt;
     expect(kept()).toBe('2026-12-09T10:00:00Z');
     keptSnapshot.flush(storage);
     expect(kept()).toBe('2026-12-09T10:00:05Z');
+  });
+
+  test('an answer that lands after the session ended is not kept', () => {
+    keptSnapshot.fresh(answer, storage);
+    keptSnapshot.forget(storage);
+    keptSnapshot.fresh(answer, storage);
+    keptSnapshot.flush(storage);
+    expect(storage.data.size).toBe(0);
+  });
+
+  test('a page that starts again lifts the latch', () => {
+    keptSnapshot.forget(storage);
+    keptSnapshot.resume();
+    keptSnapshot.fresh(answer, storage);
+    keptSnapshot.flush(storage);
+    expect(storage.data.size).toBe(1);
+  });
+
+  test('a snapshot of another shape is ignored', () => {
+    const drawn: unknown[] = [];
+    for (const kept of [
+      { version: 0, answer: { generatedAt: 'x' } },
+      { generatedAt: 'x' },
+    ]) {
+      storage.setItem(KEPT_SNAPSHOT_KEY, JSON.stringify(kept));
+      keptSnapshot.show((d) => drawn.push(d), storage);
+    }
+    expect(drawn).toEqual([]);
+  });
+
+  test('a snapshot the page cannot draw is forgotten, and the page carries on', () => {
+    keptSnapshot.fresh(answer, storage);
+    expect(() =>
+      keptSnapshot.show(() => {
+        throw new Error('shape');
+      }, storage),
+    ).not.toThrow();
+    expect(storage.data.size).toBe(0);
+    expect(keptSnapshot.from).toBeNull();
   });
 
   test('a full or blocked storage leaves the page working', () => {
