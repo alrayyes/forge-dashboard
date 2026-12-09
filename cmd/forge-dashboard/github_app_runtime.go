@@ -52,6 +52,14 @@ func (r *githubAppRuntime) app() (int64, []byte) {
 	return cur.ID, cur.PrivateKeyPEM
 }
 
+// ownBot is the URL name of the App in use now, which is the bot login the
+// forge reports when this app arms a merge, and whether an App is in use at all.
+func (r *githubAppRuntime) ownBot() (slug string, appInUse bool) {
+	cur := r.identity()
+
+	return cur.Slug, cur.ID != 0
+}
+
 // Current is the App in use now.
 func (r *githubAppRuntime) Current() api.GitHubAppInUse {
 	cur := r.identity()
