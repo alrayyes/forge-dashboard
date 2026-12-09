@@ -186,6 +186,9 @@ type Aggregator struct {
 	pendingSched pendingSchedule
 	// checkFacts holds what check deliveries said, only to compare with reads.
 	checkFacts checkLedger
+	// hidden names the pull requests the periodic refresh does not read one by
+	// one (#6484); nil reads every one.
+	hidden HiddenPullRequestLister
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
@@ -913,6 +916,7 @@ func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResul
 	a.mu.RLock()
 	earlier := a.snap
 	a.mu.RUnlock()
+	ctx = a.heldContext(ctx, earlier)
 
 	// Buffered for every source, so a fetch that answers after the deadline
 	// finds room and its goroutine ends.
