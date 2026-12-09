@@ -308,8 +308,6 @@
     armedDetails,
     armedRowChip,
     joinNames,
-    buildWaitChip,
-    queuedChip,
     requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
@@ -355,11 +353,7 @@
   import { isQuietRestart, quietRestart } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
-  import {
-    formatClock,
-    formatTime,
-    onTimezoneChange,
-  } from "#lib/time.svelte.js";
+  import { formatTime, onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
