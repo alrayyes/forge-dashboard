@@ -1,14 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
+import { actionError } from './action-error-helper';
 import { forgeHealth } from './forge-health-helper';
+import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // A Forgejo row the forge says conflicts says so on every page that lists it:
-// a conflict chip and no Out of date chip, and an armed auto-merge that
-// stopped on the conflict reads stopped with the server's words, not as an
-// armed toggle. A refused Update branch that named a conflict leaves the row
-// saying conflicting once the failure is dismissed.
+// a conflict chip and no Out of date chip, beside the stopped auto-merge's
+// words. A refused Update branch that named a conflict leaves the row saying
+// conflicting once the failure is dismissed.
 // https://github.com/alrayyes/forge-dashboard/issues/6629
 
 const STOPPED =
@@ -57,7 +57,12 @@ function pr(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function open(page: Page, width: number, path: string, item: unknown) {
+async function open(
+  page: Page,
+  width: number,
+  path: string,
+  item: { ci: string },
+) {
   await page.setViewportSize({ width, height: 900 });
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
@@ -66,14 +71,20 @@ async function open(page: Page, width: number, path: string, item: unknown) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
+      body: JSON.stringify({
+        ...fullDashboard([item]),
+        forges: [forgeHealth('forgejo')],
+      }),
+    }),
+  );
+  await page.route('**/api/v1/pull-requests/update-branch', (route: Route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('forgejo')],
-          pullRequests: [item],
-          issues: [],
-          repos: [],
-          hiddenDrafts: 0,
+        actionError({
+          code: 'conflict',
+          message: "Can't update cleanly. Resolve the conflict on the forge.",
         }),
       ),
     }),
@@ -169,4 +180,17 @@ test('a Forgejo row with no conflict keeps its Out of date chip', async ({
     }),
   );
   await expect(row).not.toContainText('Conflict');
+});
+
+test('a refused Update branch that names a conflict leaves the row conflicting once dismissed', async ({
+  page,
+}) => {
+  const row = await open(page, 390, '/bots.html', pr());
+  await row.getByRole('button', { name: 'Update branch' }).click();
+  const toast = page.getByRole('button', { name: /^Dismiss notification/ });
+  await expect(toast).toBeVisible();
+  await toast.click();
+  await expect(toast).toHaveCount(0);
+  await expect(row).toContainText('Conflict');
+  await expect(row.locator('.attr-chip.behind')).toHaveCount(0);
 });
