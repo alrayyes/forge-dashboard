@@ -181,6 +181,14 @@ stays an error. Adding `cached=true` to the request answers the kept read alone
 without asking the forge, so a pop-up can show something the moment it opens.
 A pop-up that shows this answer says the content may be out of date.
 
+A pull request, issue or release pop-up that this tab hasn't opened yet asks
+for the kept read first (`cached=true`) and starts the live read at the same
+time. When something is kept, it is drawn at once with the note "Showing the
+copy kept earlier. Reading the latest." and the live answer replaces it in
+place, with no scroll jump or loss of focus. When nothing is kept (404), the
+pop-up shows its loading state as before. If the live read fails, the kept copy
+stays with the out-of-date note.
+
 ## Back closes a dialog
 
 In a browser with
