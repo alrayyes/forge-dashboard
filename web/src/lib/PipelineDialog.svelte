@@ -117,6 +117,7 @@
     pickExcerptJobs,
   } from "#lib/pipeline-excerpts.js";
   import { announceChange, checkKeys, keepOrder } from "#lib/pipeline-live.js";
+  import { readKeptChecks } from "#lib/pipeline-kept.js";
 
   let dialog: HTMLDialogElement;
   let target = $state.raw<PipelineTarget | null>(null);
@@ -129,7 +130,13 @@
   let unwatch: (() => void) | null = null;
   // A dialog that is removed while open (a route change, a story torn down)
   // stops listening, so a late answer does not land on a gone element.
-  onDestroy(() => unwatch?.());
+  // A kept read still out would otherwise watch and draw after teardown, so
+  // the open it belongs to is ended too.
+  onDestroy(() => {
+    excerptRun++;
+    unwatch?.();
+    unwatch = null;
+  });
   // The newest list that arrived while updates were paused, drawn on resume.
   let pending: CheckFeedMessage | null = null;
   // A list asked for on purpose (a retry, a cancel's re-read) is drawn even
@@ -425,8 +432,22 @@
     checks = [];
     runFacts = [];
     unwatch?.();
-    unwatch = checkFeed.watch(next.subject, (event) => onFeed(next, event));
+    unwatch = null;
     dialog.showModal();
+    // A row the page already watches has its list on the way. Any other opens
+    // on the copy the server kept, if it has a good one, and then follows the
+    // live list, which lands over it in place.
+    const mine = excerptRun;
+    const follow = () => {
+      if (mine !== excerptRun) return;
+      unwatch = checkFeed.watch(next.subject, (event) => onFeed(next, event));
+    };
+    if (checkFeed.watching(next.subject)) return follow();
+    void readKeptChecks(next.subject).then((kept) => {
+      if (mine !== excerptRun) return;
+      if (kept?.length) void apply(next, { checks: kept });
+      follow();
+    });
   }
 
   // Live updates were turned back on: draw the list that came in meanwhile.
@@ -532,7 +553,7 @@
     runFacts = nextRuns;
     const line = announceChange(checks, ordered);
     const hadFocus = dialog
-      .querySelector(".pipeline-dialog-body")
+      ?.querySelector(".pipeline-dialog-body")
       ?.contains(document.activeElement);
     checks = ordered;
     const said = reconcileRuns(ordered);

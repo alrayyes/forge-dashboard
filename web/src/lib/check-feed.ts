@@ -236,6 +236,12 @@ export function createCheckFeed({
       });
     },
 
+    // Whether a watch for the subject is held, so its list is on the way or
+    // already here.
+    watching(subject: Subject): boolean {
+      return subjects.has(keyOf(subject));
+    },
+
     // Wants the subject's list. Returns the unsubscribe. A caller that is about
     // to ask for a fresh list sets `fresh`, so it isn't handed the one held.
     watch(

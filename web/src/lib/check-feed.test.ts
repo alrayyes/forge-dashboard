@@ -836,3 +836,15 @@ describe('a stream that never answers', () => {
     expect(got).toEqual([]);
   });
 });
+
+describe('watching', () => {
+  test('says whether the page already watches a subject', () => {
+    const { feed } = harness();
+    expect(feed.watching(pr)).toBe(false);
+    const stop = feed.watch(pr, () => {});
+    expect(feed.watching(pr)).toBe(true);
+    expect(feed.watching(branch)).toBe(false);
+    stop();
+    expect(feed.watching(pr)).toBe(false);
+  });
+});
