@@ -154,3 +154,42 @@ func TestDetails_CachedOnly_AnswersTheKeptReadWithoutAskingTheForge(t *testing.T
 	assert.NotContains(t, kept, "stale")
 	assert.Zero(t, source.lastNumber, "the forge wasn't asked")
 }
+
+// Which failures fall back to the kept read: a forge that can't be reached does,
+// one that refuses the token doesn't.
+func TestDetails_KeptRead_FallsBackOnlyForAForgeThatCantBeRead(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		kind   dashboard.ForgeErrorKind
+		status int
+		stale  bool
+	}{
+		"unreachable":  {dashboard.ForgeErrorUnreachable, http.StatusOK, true},
+		"unauthorized": {dashboard.ForgeErrorUnauthorized, http.StatusForbidden, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			source := &fakeDetailerSource{forge: dashboard.ForgeGitHub, details: sampleDetails()}
+			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+			first := getPullRequestDetails(t, srvURL, cookie, "github", "alrayyes/a", 1)
+			defer func() { _ = first.Body.Close() }()
+			fresh := decodeBody(t, first)
+
+			source.detailsErr = &dashboard.ClientError{Kind: tc.kind, Err: assert.AnError}
+			resp := getPullRequestDetails(t, srvURL, cookie, "github", "alrayyes/a", 1)
+			defer func() { _ = resp.Body.Close() }()
+
+			require.Equal(t, tc.status, resp.StatusCode)
+			body := decodeBody(t, resp)
+			if !tc.stale {
+				assert.NotContains(t, body, "description")
+
+				return
+			}
+			assert.Equal(t, fresh["description"], body["description"])
+			assert.Equal(t, map[string]any{"reason": assert.AnError.Error()}, body["stale"])
+		})
+	}
+}

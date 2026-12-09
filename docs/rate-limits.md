@@ -742,6 +742,9 @@ A few things to know when you read the numbers:
 - The credential is a label, `app:<installation id>`, `token:<short hash>` or
   `public:<username>`. It holds no secret. Two accounts that connect the same
   token share a row, because they share a budget.
+- A details read the forge rate-limits or can't reach is answered from the last
+  read kept for it, when one is kept, marked stale: see
+  [Pull request pages](pull-request-pages.md#when-the-forge-cant-be-read).
 - Forgejo has no GraphQL, so its `graphql` and `graphqlCost` stay zero.
 - `graphqlCost` is what each reply reports in `rateLimit { cost }`, and every
   GraphQL read the dashboard sends asks for it: the full refresh, the CI and

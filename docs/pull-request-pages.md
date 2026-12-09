@@ -169,6 +169,19 @@ but its pop-up does. The count is also read when the pop-up loads, so it can be
 newer than the pill's. A pop-up opened from a `#12` reference to a pull request
 the board doesn't list never mentions line comments.
 
+### When the forge can't be read
+
+The server keeps the last good read of each pull request, issue and release
+pop-up, newest 500, and drops a forge's reads when you disconnect it. When a
+read is rate limited (429) or the forge can't be reached (502) and a read is
+kept, the answer is that read with a `stale` marker: why it failed and, where
+the forge said, when the limit lifts. `readAt` is when the shown content was
+read. It is the same for every forge. A refusal (403) or a missing item (404)
+stays an error. Adding `cached=true` to the request answers the kept read alone
+without asking the forge, so a pop-up can show something the moment it opens.
+The pop-up shows the notice itself in the web half of
+[#5087](https://github.com/alrayyes/forge-dashboard/issues/5087).
+
 ## Back closes a dialog
 
 In a browser with
