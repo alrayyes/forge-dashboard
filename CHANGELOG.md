@@ -1,5 +1,12 @@
 # Changelog
 
+## [15.2.0](https://github.com/alrayyes/forge-dashboard/compare/v15.1.0...v15.2.0) (2026-12-09)
+
+
+### Features
+
+* **api:** show a dialog's last read, marked stale, when the forge can't be read ([#6489](https://github.com/alrayyes/forge-dashboard/issues/6489)) ([83137e7](https://github.com/alrayyes/forge-dashboard/commit/83137e7d25f1b6d015ede6571ee05b8086b1307b)), closes [#5087](https://github.com/alrayyes/forge-dashboard/issues/5087)
+
 ## [15.1.0](https://github.com/alrayyes/forge-dashboard/compare/v15.0.0...v15.1.0) (2026-12-09)
 
 
