@@ -1024,7 +1024,8 @@ can't fire a tracking pixel when the dialog opens.
 
 A merge-stack job holds one stack's pull requests, bottom first, and
 merges them one at a time. It is a record in the `merge_stack_jobs` table, so
-a restart resumes it. The server runs it in the background, see below.
+a restart resumes it. `POST /api/v1/merge-stack-jobs` starts one, and the
+server runs it in the background, see below.
 
 - **Data.** `dashboard.MergeStackJob` has a status (`queued`, `running`,
   `done`, `refused`, `failed`), a step (the index of the member it is at; the
@@ -1050,13 +1051,21 @@ a restart resumes it. The server runs it in the background, see below.
   After a retarget, a read of no checks at all is not believed for two
   minutes, since the forge may not have started them yet.
 - **Auto-merge on a child is refused**, not disarmed: the job ends `refused` and
-  changes nothing. It checks every child when it starts and each child again
-  before merging it.
+  changes nothing. The endpoint refuses it up front where the board knows the
+  flag (`autoMergeEnabled` is set); the job checks every child when it starts
+  and each child again before merging it, which is the backstop where the
+  board doesn't know.
 - **Rate limits back the job off.** A rate limit, or a forge that fails on its
   own side, sets `retryAt`; `Advance` does nothing and sends nothing until
   then. A rate limit says "Rate limited" and waits for the forge's reset, or
   five minutes when it gave none.
 
+- **Starting one.** The endpoint checks the members against the board: each
+  must be on it, and together they must be exactly the stack the board shows,
+  bottom first. A child with auto-merge on is refused before anything is stored,
+  with the `not_mergeable` code and the shared action-error shape. A stack with
+  a live job answers 409. It stores the job, wakes the runner and answers 202;
+  `GET /api/v1/merge-stack-jobs/{id}` reads progress.
 - **Who runs it.** `Aggregator.RunMergeStacks` advances every live job at
   start, when a job is created (`MergeStacksChanged`), at its `retryAt`, when
   a publish of the snapshot changes the row of the member a job is at, and as a
