@@ -61,6 +61,14 @@ async function serveChangelog(page: Page, notes = NOTES) {
 async function answerDetails(page: Page, readable: number[]) {
   const asked: string[] = [];
   await page.route('**/api/v1/issues/details*', (route: Route) => {
+    // The copy the server kept: nothing is kept here, and only live reads are
+    // listed.
+    if (route.request().url().includes('cached=true'))
+      return route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'nothing kept' }),
+      });
     const q = new URL(route.request().url()).searchParams;
     const number = Number(q.get('number'));
     asked.push(`${q.get('fullName')}#${number}`);
