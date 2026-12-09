@@ -20,7 +20,7 @@ func remembering(t *testing.T) *Client {
 		c.requiredChecks.storeContexts("o/"+repo+"@main", map[string]bool{"ci": true}, true, c.requiredChecks.epoch())
 		c.upToDate.Store("o/"+repo+"@main", new(true))
 	}
-	c.requiredChecks.markComplete("abc")
+	c.requiredChecks.markComplete("abc", c.requiredChecks.epoch())
 	c.requiredChecks.storeRuns("abc", nil, nil)
 
 	return c

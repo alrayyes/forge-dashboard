@@ -209,6 +209,9 @@ func (c *Client) settleUnreportedRequiredChecks(ctx context.Context, prs []dashb
 		if c.requiredChecks.isComplete(cand.headOid) {
 			continue
 		}
+		// Noted before the contexts are read, so a rule delivery at any point
+		// until the mark keeps this answer from being remembered (#6585).
+		epoch := c.requiredChecks.epoch()
 		verdict, missing := c.hasUnreportedRequired(ctx, cand)
 		switch verdict {
 		case verdictMissing:
@@ -218,7 +221,7 @@ func (c *Client) settleUnreportedRequiredChecks(ctx context.Context, prs []dashb
 				c.settleUnreported(ctx, prs, cand, nil)
 			}
 		case verdictComplete:
-			c.requiredChecks.markComplete(cand.headOid)
+			c.requiredChecks.markComplete(cand.headOid, epoch)
 		case verdictKeepRollup:
 		}
 	}
@@ -482,9 +485,14 @@ func (r *requiredChecks) isComplete(sha string) bool {
 	return ok
 }
 
-func (r *requiredChecks) markComplete(sha string) {
+// markComplete remembers a commit's required contexts all reported, unless a
+// rule delivery arrived since epoch was noted: a new rule may ask for more.
+func (r *requiredChecks) markComplete(sha string, epoch uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if epoch != r.rulesEpoch {
+		return
+	}
 	if r.complete == nil {
 		r.complete = map[string]struct{}{}
 	}
