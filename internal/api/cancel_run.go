@@ -15,6 +15,9 @@ type cancelRunRequest struct {
 	Forge    string `json:"forge"`
 	FullName string `json:"fullName"`
 	RunID    int64  `json:"runId"`
+	// Number is the pull request the cancel was made from, when it was made
+	// from one. Optional: 0 names none.
+	Number int `json:"number"`
 }
 
 // trackedRepository reports whether the dashboard follows fullName on forge: a
@@ -91,7 +94,7 @@ func handleCancelRun(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		rereadRunning(deps, dashboard.Forge(req.Forge), req.FullName)
+		rereadRunning(deps, dashboard.Forge(req.Forge), req.FullName, req.Number)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

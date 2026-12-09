@@ -152,6 +152,37 @@ func TestCancelRun_ReadsOnlyWhatShowsAsRunning(t *testing.T) {
 	assert.Zero(t, s.source.repoFetchCallCount(rereadRepo))
 }
 
+func TestCancelRun_NamingItsPullRequest_ReadsThatOneToo(t *testing.T) {
+	t.Parallel()
+	running := rereadPR(6, dashboard.CIFailure)
+	running.Checks = dashboard.CheckCounts{Failed: 1, Running: 1}
+	s := newRereadServer(t, &rereadSource{
+		prs: []dashboard.PullRequest{rereadPR(5, dashboard.CIFailure), running, rereadPR(7, dashboard.CISuccess)},
+	})
+
+	body := `{"forge":"github","fullName":"` + rereadRepo + `","runId":77,"number":5}`
+	require.Equal(t, http.StatusNoContent, s.post(t, "/api/v1/checks/cancel-run", body))
+
+	require.Eventually(t, func() bool { return len(s.source.askedNumbers()) > 0 }, pollBudget, 5*time.Millisecond)
+	assert.Equal(t, []string{"5", "6"}, s.source.askedNumbers())
+	assert.Zero(t, s.source.repoFetchCallCount(rereadRepo))
+}
+
+func TestCancelRun_WithoutAPullRequestNumber_ReadsOnlyWhatShowsAsRunning(t *testing.T) {
+	t.Parallel()
+	running := rereadPR(6, dashboard.CIFailure)
+	running.Checks = dashboard.CheckCounts{Failed: 1, Running: 1}
+	s := newRereadServer(t, &rereadSource{
+		prs: []dashboard.PullRequest{rereadPR(5, dashboard.CIFailure), running},
+	})
+
+	require.Equal(t, http.StatusNoContent, s.post(t, "/api/v1/checks/cancel-run", rereadCancelBody))
+
+	require.Eventually(t, func() bool { return len(s.source.askedNumbers()) > 0 }, pollBudget, 5*time.Millisecond)
+	assert.Equal(t, []string{"6"}, s.source.askedNumbers())
+	assert.Zero(t, s.source.repoFetchCallCount(rereadRepo))
+}
+
 func TestCancelRun_NothingShownRunning_ReadsTheRepository(t *testing.T) {
 	t.Parallel()
 	s := newRereadServer(t, &rereadSource{prs: []dashboard.PullRequest{rereadPR(5, dashboard.CIFailure)}})
@@ -179,9 +210,10 @@ func TestReopen_ReadsTheRepositoryAndListsThePullRequestAgain(t *testing.T) {
 func TestAction_RefusedByTheForge_ReadsAndMarksNothing(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ path, body string }{
-		"rerun":  {"/api/v1/pull-requests/rerun-checks", rereadRerunBody},
-		"cancel": {"/api/v1/checks/cancel-run", rereadCancelBody},
-		"reopen": {"/api/v1/pull-requests/reopen", rereadReopenBody},
+		"rerun":                          {"/api/v1/pull-requests/rerun-checks", rereadRerunBody},
+		"cancel":                         {"/api/v1/checks/cancel-run", rereadCancelBody},
+		"cancel naming its pull request": {"/api/v1/checks/cancel-run", `{"forge":"github","fullName":"` + rereadRepo + `","runId":77,"number":5}`},
+		"reopen":                         {"/api/v1/pull-requests/reopen", rereadReopenBody},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

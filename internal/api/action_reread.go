@@ -14,8 +14,8 @@ func rereadPullRequest(deps Deps, t actionTarget) {
 }
 
 // rereadRunning has what a cancelled run may have been part of read again.
-func rereadRunning(deps Deps, forge dashboard.Forge, fullName string) {
-	if !deps.Service.RereadRunning(deps.AppContext, forge, fullName) {
+func rereadRunning(deps Deps, forge dashboard.Forge, fullName string, number int) {
+	if !deps.Service.RereadRunning(deps.AppContext, forge, fullName, number) {
 		deps.Service.RefreshDebounced(deps.AppContext)
 	}
 }

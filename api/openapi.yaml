@@ -2550,7 +2550,8 @@ paths:
         to send.
 
         On success the server reads again what the repository shows as
-        running or waiting, marking those pull requests `rechecking`, or
+        running or waiting, and the pull request named by `number`, marking
+        those pull requests `rechecking`, or
         the whole repository when it shows nothing running.
 
         It is never queued for a rate-limit reset. After the reset the run may
@@ -9442,6 +9443,15 @@ components:
           minimum: 1
           maximum: 9007199254740991
           description: The workflow run to cancel, from a check's `runId`.
+        number:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: |
+            The pull request the cancel was made from, if it was made from
+            one. The server reads it again with what the repository shows as
+            running, even when it isn't shown as running yet. Left out when the
+            cancel came from a default branch.
 
     AllowedAction:
       type: object
