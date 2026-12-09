@@ -262,9 +262,8 @@
     showSettled,
   } from "#lib/action-error.js";
   import { CONFIRM_TIMEOUT_MS } from "#lib/confirm-arm.js";
-  import { type FailureDetails, createFeedbackStore } from "#lib/feedback.js";
+  import type { FailureDetails } from "#lib/feedback.js";
   import { copyButton } from "#lib/copy-details.js";
-  import { mountFeedbackUI } from "#lib/feedback-ui.js";
   import {
     type ClosingIssue,
     closingFold,
@@ -403,6 +402,7 @@
   import {
     createConfirmStep,
     createAutoMergeChoice,
+    createActionFeedback,
     createAutoUpdate,
     postPullAction,
     actionRef,
@@ -644,17 +644,7 @@
     // outlasts every redraw and snapshot.
     // Finished entries survive a reload in this tab (#724); a blocked
     // sessionStorage just means nothing is restored.
-    const feedback = createFeedbackStore(
-      Date.now,
-      (() => {
-        try {
-          return window.sessionStorage;
-        } catch {
-          return undefined;
-        }
-      })(),
-    );
-    const feedbackUI = mountFeedbackUI(feedback, {
+    const { feedback, feedbackUI, failAction } = createActionFeedback({
       liveTarget: () =>
         dialogKey !== null ? (detailsDialog?.liveElement() ?? null) : null,
       countdownText: () => queuedCountdownText(),
@@ -671,31 +661,6 @@
         });
       },
     });
-    // A failed action: the row gets a Failed line (with Retry unless the
-    // failure locked the button), and an error toast that stays.
-    function failAction(
-      actionKey: string,
-      what: string,
-      reason: string,
-      canRetry: boolean,
-      transient = false,
-      details?: FailureDetails,
-    ) {
-      const message = `Couldn't ${what}: ${reason}`;
-      feedback.update(actionKey, {
-        phase: "failed",
-        inline: reason,
-        message,
-        toast: true,
-        announce: message,
-        canRetry,
-        // A failure that passes by itself clears its row line after a few
-        // seconds (#1206).
-        transient,
-        // What Copy holds: the server's whole answer (#1323).
-        details,
-      });
-    }
     // ---- formatting ----
     // ---- row rendering ----
     const titleHover = createTitleHover();
