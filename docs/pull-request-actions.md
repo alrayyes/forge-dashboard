@@ -145,8 +145,9 @@ only. Where the server offers auto-merge (it does while CI runs), the
 switch with one name, off or on (`aria-checked`): the thumb moves right and the
 track fills when it is on, and turning it off cancels. Focus stays on the
 same switch
-when you turn it on; turning it off hands focus to the `Cancelling` chip
-(below). An armed wait draws no chip: the switch shows it is on, and what
+when you turn it on or off. While the request is out the switch itself says so
+(below), with no chip beside it. An armed wait draws no chip: the switch
+shows it is on, and what
 the pull request waits for is the switch's tooltip, which is its accessible
 description, and the pop-up. A chip stays for what the switch can't show:
 `Merging` (a merge under way) and `Stopped` (it needs a person). There is no
@@ -668,7 +669,8 @@ conflicting. A missing review or
 check is named when the refusal's own text names it.
 
 Enable and Cancel auto-merge show on the row and in the pop-up as soon as the
-server accepts them, without waiting for the board to be read again. A read no
+server accepts them. The page does not read the board again after the
+answer. A read no
 newer than that answer doesn't put the old state back. After an enable, the
 pop-up's "Auto-merge on" wording arrives with the next read. A refused request
 changes nothing.
@@ -1022,8 +1024,8 @@ naming the actor or the reason. The fuller explanation is a hint that opens on
 hover and on keyboard focus (the chip takes focus), and a button shows only
 where one exists. The states: `Rebase requested` and then `Rebasing` for a
 Dependabot or Renovate `rebase`, `Recreate requested` for a Dependabot recreate,
-`Updating branch`, `Merging` and `Closing` while the forge answers, `Arming` and
-`Cancelling` for auto-merge, and `Merging` or `Stopped` for an armed auto-merge
+`Updating branch`, `Merging` and `Closing` while the forge answers, and
+`Merging` or `Stopped` for an armed auto-merge
 on either forge, with the `Auto-merge` switch, turned on, in the column Merge sits
 in. An armed wait has no chip of its own. What it waits for
 (`Waiting for CI`, `Waiting for parent`, `Rate limited`, `Waiting for ready`,
@@ -1043,13 +1045,21 @@ accessible name is `Auto-merge` in every state, with `role="switch"`, and
 `aria-checked` says whether it is on. On, the thumb sits right on a filled
 track; off, it sits left on an outlined one, so colour is not the only
 difference. Its target is 44px tall, which reaches into the row's padding. It is
-as wide off, on and while a request is out (the thumb turns into a spinner,
-with `aria-disabled`, so it keeps focus), so the action column keeps its right
-edge. The details pop-up still has its own Enable and Cancel buttons. A screen
-reader hears the pending request from the polite feedback line
-(`Enabling auto-merge…`), not from the switch. Enabling keeps focus on the same
-switch. Cancelling does not: the switch gives way to the `Cancelling` chip,
-which takes keyboard focus, and a refused cancel hands focus back to the switch.
+as wide off, on and while a request is out, so the action column keeps its right
+edge and nothing moves. The pending state lives on the switch: the thumb
+is already where the request takes it, drawn as a spinner so it doesn't read as
+the pale unavailable look, with `aria-busy="true"` and `aria-disabled="true"`.
+It is not the native `disabled`, so the switch stays in the tab order and keeps
+focus, and a press while the request is out sends nothing. No `Arming` or
+`Cancelling` chip appears. While it is pending the board is held, so a stream
+snapshot ahead of the answer doesn't redraw the row; the answer, or the stream
+message if that lands last, draws the settled state once. Nothing re-reads the
+board after the answer: the server published the row before it
+answered. A refused request puts the thumb back and shows the usual failure
+toast. The details pop-up still has its own Enable and Cancel buttons. A screen
+reader hears the pending request and its outcome once, from the polite feedback
+line (`Enabling auto-merge…`), not from the switch. Focus stays on the same
+switch, on and off, and a refused request leaves it there.
 When the forge holds a green pull request for a reason the row knows, the
 tooltip and the pop-up name it instead of `Waiting for forge`: `Waiting for
 review` (a review is required), `Changes requested` (needs a new review),

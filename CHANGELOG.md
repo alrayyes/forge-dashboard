@@ -1,5 +1,28 @@
 # Changelog
 
+## [15.11.1](https://github.com/alrayyes/forge-dashboard/compare/v15.11.0...v15.11.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** keep auto-merge's pending state on the switch, with no re-read ([#6515](https://github.com/alrayyes/forge-dashboard/issues/6515)) ([de4ed96](https://github.com/alrayyes/forge-dashboard/commit/de4ed96c045d01e3197e8bc66ab10c95cd8e0fb6))
+
+## [15.11.0](https://github.com/alrayyes/forge-dashboard/compare/v15.10.0...v15.11.0) (2026-12-09)
+
+
+### Features
+
+* **api:** run merge-stack jobs with GitHub and Forgejo adapters ([#6536](https://github.com/alrayyes/forge-dashboard/issues/6536)) ([6b2732a](https://github.com/alrayyes/forge-dashboard/commit/6b2732a3e783552b5fa0e1e4f41dff3373750d84)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
+* **dashboard:** run merge-stack jobs in the background on GitHub and Forgejo ([#6536](https://github.com/alrayyes/forge-dashboard/issues/6536)) ([6b2732a](https://github.com/alrayyes/forge-dashboard/commit/6b2732a3e783552b5fa0e1e4f41dff3373750d84))
+
+## [15.10.0](https://github.com/alrayyes/forge-dashboard/compare/v15.9.0...v15.10.0) (2026-12-09)
+
+
+### Features
+
+* **dashboard:** let release, advisory and rule facts earn trust per kind ([#6535](https://github.com/alrayyes/forge-dashboard/issues/6535)) ([9ab21f3](https://github.com/alrayyes/forge-dashboard/commit/9ab21f3986939e91c9a5cfb5292f72586275fcbd))
+* **dashboard:** let release, advisory and rule facts earn trust per kind ([#6535](https://github.com/alrayyes/forge-dashboard/issues/6535)) ([9ab21f3](https://github.com/alrayyes/forge-dashboard/commit/9ab21f3986939e91c9a5cfb5292f72586275fcbd)), closes [#5254](https://github.com/alrayyes/forge-dashboard/issues/5254)
+
 ## [15.9.0](https://github.com/alrayyes/forge-dashboard/compare/v15.8.0...v15.9.0) (2026-12-09)
 
 
