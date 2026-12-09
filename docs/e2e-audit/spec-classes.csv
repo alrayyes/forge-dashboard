@@ -213,6 +213,7 @@ pills-axe.spec.ts,18.649,4,4,A,,0.0
 pipeline-check-action-layout.spec.ts,11.244,3,3,A,,0.0
 pipeline-check-states.spec.ts,6.181,9,5,A,,2.7
 pipeline-check-waiting.spec.ts,1.753,2,1,A,,0.9
+pipeline-controls-follow-row.spec.ts,,4,2,A,,0.0
 pipeline-dialog-footer.spec.ts,21.209,12,8,A,,7.1
 pipeline-dialog-name.spec.ts,1.569,3,1,C,,1.0
 pipeline-long-check-name.spec.ts,3.943,1,1,A,,0.0
