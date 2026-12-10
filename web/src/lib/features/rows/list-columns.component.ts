@@ -1,7 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { fitOwnColumns } from '#lib/own-columns-fit.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import {
@@ -16,7 +15,7 @@ import { createRowCells, type PullPart } from './index.js';
 // The pull request list is one grid and every row a subgrid of it, so a column
 // is sized once for all rows: author, dates, check pill, comment pill and
 // action start at the same x whatever a row holds (#5006), and a row with an
-// empty column gives its room to the others (#5126). The rows are drawn by the
+// empty column keeps its width (#6722). The rows are drawn by the
 // page's own row component, under the app's stylesheet, in a Chromium frame the
 // width of each list. Moved from tests/pr-list-columns.spec.ts (#5931). What
 // stays there needs the live page: the stream, the page's own height record,
@@ -307,8 +306,7 @@ const RELEASE_ROWS = [
   }),
 ];
 
-// A row with nothing in the comments column or the action column gives that
-// room back (#5126).
+// Rows with nothing in the comments column, the action column or both.
 const LONG_TITLE =
   'fix(parser): handle nested lists with mixed indentation, trailing whitespace, tabs and unicode bullets. ' +
   'A title this long is far too long for any row to show on one line, so it has to wrap before it is cut. '
@@ -373,7 +371,6 @@ async function open(width: number, rows: PullPart<never>[]) {
   await new Promise((done) =>
     requestAnimationFrame(() => requestAnimationFrame(done)),
   );
-  fitOwnColumns(el);
   await new Promise((done) => requestAnimationFrame(done));
   return el;
 }
@@ -388,14 +385,10 @@ const CELLS = {
 
 interface Row {
   title: string;
-  group: string;
   titleWidth: number;
   lefts: Record<string, number>;
   boxes: { name: string; l: number; r: number; t: number; b: number }[];
 }
-
-const LINES =
-  '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue';
 
 function measure(list: HTMLElement): Row[] {
   return [...list.querySelectorAll<HTMLElement>('.row')].map((r) => {
@@ -429,14 +422,7 @@ function measure(list: HTMLElement): Row[] {
           b: b.bottom - rowBox.top,
         })),
     );
-    const flags = !!r.querySelector('.status-cell > .status-flags');
-    const action = !!r.querySelector('.status-cell > .row-action-bar > *');
     return {
-      // Rows share columns when they fill the same ones (#5126).
-      group:
-        r.querySelector(LINES) || (flags && action)
-          ? 'shared'
-          : `flags ${flags}, action ${action}`,
       title: (r.querySelector('.title-text')?.textContent ?? '')
         .slice(0, 30)
         .replace(/^#\d+ /, ''),
@@ -447,18 +433,17 @@ function measure(list: HTMLElement): Row[] {
   });
 }
 
+// Every cell starts at the same x on every row that has it, whatever the row
+// leaves empty.
 function misaligned(rows: Row[]): string[] {
-  return Object.keys(CELLS).flatMap((name) =>
-    [...new Set(rows.map((r) => r.group))].flatMap((group) => {
-      const have = rows.filter((r) => r.group === group && name in r.lefts);
-      return have
-        .filter((r) => Math.abs(r.lefts[name] - have[0].lefts[name]) > 0.5)
-        .map(
-          (r) =>
-            `${r.title}: ${name} ${r.lefts[name]} ${have[0].lefts[name]} (${group})`,
-        );
-    }),
-  );
+  return Object.keys(CELLS).flatMap((name) => {
+    const have = rows.filter((r) => name in r.lefts);
+    return have
+      .filter((r) => Math.abs(r.lefts[name] - have[0].lefts[name]) > 0.5)
+      .map(
+        (r) => `${r.title}: ${name} ${r.lefts[name]} ${have[0].lefts[name]}`,
+      );
+  });
 }
 
 function overlaps(rows: Row[]): string[] {
@@ -600,60 +585,16 @@ for (const width of [1280, 1920]) {
 }
 
 for (const width of [1280, 1920]) {
-  test(`rows with empty columns, ${width}px: each empty column gives its room to the columns before it`, async () => {
-    const rows = measure(await open(width, EMPTY_ROWS));
-    const by = (title: string) => named(rows, title);
-    const full = by('Full');
-    const arrow = (r: Row) => r.boxes.find((b) => b.name === '.go')?.r ?? 0;
-    // Same arrow on every row, and the author sits closer to it as columns
-    // empty: no comments frees the 120px column, no action the 144px one.
-    for (const r of rows) expect(arrow(r), r.title).toBeCloseTo(arrow(full), 0);
-    expect(by('Action only').lefts.author).toBeGreaterThan(
-      full.lefts.author + 40,
-    );
-    expect(by('Comments only').lefts.author).toBeGreaterThan(
-      full.lefts.author + 130,
-    );
-    expect(by('Bare').lefts.author).toBeGreaterThan(
-      by('Action only').lefts.author + 100,
-    );
-    expect(by('Bare').lefts.author).toBeGreaterThan(
-      by('Comments only').lefts.author + 100,
-    );
-  });
-
-  test(`rows with empty columns, ${width}px: rows that fill the same columns line up and show their repository whole`, async () => {
+  test(`rows with empty columns, ${width}px: an empty column keeps its width`, async () => {
     const list = await open(width, EMPTY_ROWS);
-    expect(misaligned(measure(list))).toEqual([]);
-    // At 1280px a row that keeps the list's tracks has no room to give its
-    // repository: it fills both columns, or spans them with a line of its own.
-    // Nor has a row whose title is down to the 200px it keeps. From 1920px
-    // every row has room. The rows left out are named, so a layout change
-    // can't quietly empty the check.
-    const names = [...list.querySelectorAll<HTMLElement>('.row')].map((r) => {
-      const name = r.querySelector('.repo-name') as HTMLElement;
-      const skipped =
-        width < 1920 &&
-        ((r.querySelector('.title-cell')?.clientWidth ?? 0) <= 200 ||
-          !!r.querySelector(LINES) ||
-          (!!r.querySelector('.status-cell > .status-flags') &&
-            !!r.querySelector('.status-cell > .row-action-bar > *')));
-      return {
-        title: (r.querySelector('.title-text')?.textContent ?? '')
-          .slice(0, 30)
-          .replace(/^#\d+ /, ''),
-        skipped,
-        cut: name.scrollWidth > name.clientWidth,
-      };
-    });
-    expect(names.filter((n) => n.skipped).map((n) => n.title)).toEqual(
-      width >= 1920 ? [] : ['Full', 'Action only'],
+    const rows = measure(list);
+    expect(misaligned(rows)).toEqual([]);
+    const by = (title: string) => named(rows, title);
+    expect(by('Bare').lefts.author).toBeCloseTo(by('Full').lefts.author, 0);
+    expect(by('Comments only').lefts.author).toBeCloseTo(
+      by('Full').lefts.author,
+      0,
     );
-    expect(names.filter((n) => !n.skipped && n.cut)).toEqual([]);
-    expect(
-      measure(list).filter((r) => r.group === 'flags false, action false')
-        .length,
-    ).toBeGreaterThan(2);
   });
 
   test(`rows with empty columns, ${width}px: a title too long for its row wraps to a second line before it is cut`, async () => {
@@ -683,57 +624,8 @@ for (const width of [1280, 1920]) {
   test(`rows with the same filled columns line up beside a long CI pill at ${width}px`, async () => {
     const rows = measure(await open(width, LONG_PILL_ROWS));
     expect(misaligned(rows)).toEqual([]);
-    expect(rows.map((r) => r.group)).toEqual(
-      [
-        'flags false, action false',
-        'flags false, action true',
-        'flags true, action false',
-      ].flatMap((group) => [group, group]),
-    );
     expect(overlaps(rows)).toEqual([]);
     for (const r of rows)
       expect(r.titleWidth, r.title).toBeGreaterThanOrEqual(200);
   });
 }
-
-// The repository column takes what its longest name needs and no more.
-const rooms = (list: HTMLElement) =>
-  [...list.querySelectorAll<HTMLElement>('.row')].map((r) => {
-    const repo = (
-      r.querySelector('.repo') as HTMLElement
-    ).getBoundingClientRect();
-    const name = r.querySelector('.repo-name') as HTMLElement;
-    return {
-      width: repo.width,
-      spare: repo.right - name.getBoundingClientRect().right,
-      cut: name.scrollWidth > name.clientWidth,
-      title: r.querySelector('.title-cell')?.getBoundingClientRect().width ?? 0,
-    };
-  });
-
-test('a short repository name keeps the narrow column and the title takes the rest', async () => {
-  const [full, bare] = rooms(
-    await open(1280, [
-      pr(54, 'Full', { comments: true, repo: 'demo/web' }),
-      pr(52, 'Bare', { actions: 'none', repo: 'demo/web' }),
-    ]),
-  );
-  expect(Math.abs(bare.width - full.width)).toBeLessThanOrEqual(1);
-  // All it gets back from the two empty columns.
-  expect(bare.title).toBeGreaterThan(full.title + 250);
-});
-
-test('the repository column grows to the longest name and stops there', async () => {
-  const [short, longest] = rooms(
-    await open(1280, [
-      pr(52, 'Bare', { actions: 'none' }),
-      pr(53, 'Bare, long repository name', {
-        actions: 'none',
-        repo: 'example-organisation/payments-gateway',
-      }),
-    ]),
-  );
-  expect([short.cut, longest.cut]).toEqual([false, false]);
-  expect(short.width).toBeCloseTo(longest.width, 0);
-  expect(longest.spare).toBeLessThanOrEqual(3);
-});

@@ -58,6 +58,7 @@
   "closed-issue-pill.spec.ts": 3.658,
   "closing-issues.spec.ts": 7.461,
   "comment-pill-newest.spec.ts": 32.648,
+  "comments-column-reserved.spec.ts": 10,
   "conflict-not-confirmed-reason.spec.ts": 3.407,
   "conflict-not-confirmed.spec.ts": 9.337,
   "conflict-row-warning-only.spec.ts": 25.384,
