@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.25.0](https://github.com/alrayyes/forge-dashboard/compare/v16.24.0...v16.25.0) (2026-12-10)
+
+
+### Features
+
+* **api:** let the owner opt a connected forge in to sign-in ([#6763](https://github.com/alrayyes/forge-dashboard/issues/6763)) ([aa2272c](https://github.com/alrayyes/forge-dashboard/commit/aa2272c0d497bc86b6cea30765c5b33388049d77))
+
 ## [16.24.0](https://github.com/alrayyes/forge-dashboard/compare/v16.23.0...v16.24.0) (2026-12-10)
 
 
