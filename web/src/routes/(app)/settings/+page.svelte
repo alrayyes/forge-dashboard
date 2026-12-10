@@ -1334,6 +1334,33 @@
     });
   }
   let savedSnapshots = $state.raw({ connections: "" });
+  // The Connections fields that differ from what is saved, by the name the
+  // person sees, in page order. The Save bar shows while there are any.
+  const changedConnections = $derived.by(() => {
+    const saved = JSON.parse(savedSnapshots.connections || "{}") as Record<
+      string,
+      string
+    >;
+    const now = connectionFields() as Record<string, string>;
+    return Object.keys(now)
+      .filter((field) => now[field] !== (saved[field] ?? ""))
+      .map((field) => FIELD_LABELS[field] ?? field);
+  });
+  // Puts Connections back as it was saved. Nothing is sent.
+  function discardConnections() {
+    const saved = JSON.parse(savedSnapshots.connections || "{}") as ReturnType<
+      typeof connectionFields
+    >;
+    githubToken = saved.githubToken ?? "";
+    githubUsername = saved.githubUsername ?? "";
+    githubAppInstallationId = saved.githubAppInstallationId ?? "";
+    forgejoUrl = saved.forgejoUrl ?? "";
+    forgejoToken = saved.forgejoToken ?? "";
+    forgejoUsername = saved.forgejoUsername ?? "";
+    fieldErrors = behaviourErrors();
+    status = "";
+    statusKind = "";
+  }
   // The groups a sign-in would discard: it leaves the page. In Behaviour only
   // what is typed and not yet saved counts: a pattern not added, a label not
   // yet left.
@@ -1762,6 +1789,22 @@
       border-radius: 8px;
       border: 1px solid transparent;
       cursor: pointer;
+    }
+    .save-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+    .save-bar-text {
+      margin: 0;
+      font-size: 0.84375rem;
+      color: var(--ink-2);
+    }
+    .btn-secondary {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--border);
     }
     .btn-primary {
       background: var(--accent);
@@ -2685,14 +2728,30 @@
             {/if}
           </div>
           <div class="actions">
-            <button
-              type="submit"
-              class="btn btn-primary"
-              id="save-connections-button"
-              disabled={saving || !settingsLoaded}
-            >
-              Save
-            </button>
+            {#if changedConnections.length}
+              <div class="save-bar" id="connections-save-bar">
+                <p class="save-bar-text">
+                  Unsaved changes: {changedConnections.join(", ")}
+                </p>
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  id="save-connections-button"
+                  disabled={saving || !settingsLoaded}
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  id="discard-connections-button"
+                  disabled={saving}
+                  onclick={discardConnections}
+                >
+                  Discard
+                </button>
+              </div>
+            {/if}
             <p
               class={`status${statusKind ? ` ${statusKind}` : ""}`}
               id="connections-status"
