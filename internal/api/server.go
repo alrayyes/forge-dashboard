@@ -424,6 +424,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/merge-stack-jobs/{id}", auth.RequireAuth(deps.AuthStore)(handleMergeStackJobsGet(deps)))
 	mux.Handle("GET /api/v1/pull-requests/rerunnable", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestRerunnable(deps))))
 	mux.Handle("GET /api/v1/pull-requests/checks", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestChecks(deps))))
+	mux.Handle("GET /api/v1/pull-requests/merge-state", auth.RequireAuth(deps.AuthStore)(handlePullRequestMergeState(deps)))
 	mux.Handle("GET /api/v1/pull-requests/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handlePullRequestDetails(deps))))
 	mux.Handle("GET /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleMilestoneIssues(deps))))
 	mux.Handle("GET /api/v1/releases/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleReleaseDetails(deps))))

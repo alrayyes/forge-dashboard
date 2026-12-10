@@ -4100,6 +4100,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		CI:                       ci,
 		Checks:                   checks,
 		MergeStatus:              mergeStatusFromGraphQL(p.MergeStateStatus),
+		MergeRaw:                 dashboard.MergeRaw{MergeState: p.MergeStateStatus},
 		AwaitingWorkflowApproval: awaitingApproval,
 		RunAwaitingApproval:      runAwaiting,
 		FailingOnlyForApproval:   failingOnlyForApproval,

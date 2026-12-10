@@ -437,6 +437,10 @@ type PullRequest struct {
 	// request in the total but not as failed. Server-side only, so the API shape
 	// is unchanged.
 	FailingOnlyForApproval bool `json:"-"`
+	// MergeRaw is what the forge said about mergeability before it became
+	// MergeStatus. Server-side only: MergeStateLog reads it to explain a wait
+	// chip.
+	MergeRaw MergeRaw `json:"-"`
 	// HeadSHA is the commit the pull request's head branch points at (#759).
 	// A bot's rebase moves it, which shows the bot acted even when the pull
 	// request is still reported behind, or wasn't behind to begin with.

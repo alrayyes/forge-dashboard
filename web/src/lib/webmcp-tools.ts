@@ -422,6 +422,15 @@ export function createWebMCPTools(deps: WebMCPToolDeps): WebMCPToolDef[] {
         getJSON(`/api/v1/pull-requests/details?${pullRequestQuery(input)}`),
     },
     {
+      name: 'get_pull_request_merge_state',
+      operationId: 'getPullRequestMergeState',
+      description:
+        "Explain why a pull request shows a wait chip (status unknown, checking for conflicts, waiting for CI): the state it is held in, the forge's own mergeability and merge-state values, the head commit and how many seconds the state has held. Answered from the dashboard's own memory, with no forge budget. A pull request on no wait chip gets a plain explanation (held is false), not an empty result. Take forge, fullName and number from get_dashboard. Read-only.",
+      inputSchema: pullRequestSchema,
+      execute: async (input) =>
+        getJSON(`/api/v1/pull-requests/merge-state?${pullRequestQuery(input)}`),
+    },
+    {
       name: 'list_queued_actions',
       operationId: 'listQueuedActions',
       description:

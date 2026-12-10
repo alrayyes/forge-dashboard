@@ -1273,6 +1273,18 @@ func isBehind(p *gitea.PullRequest) bool {
 	return p.Base.Sha != p.MergeBase
 }
 
+// rawMerge is what Forgejo said about p's mergeability, as MergeRaw words it:
+// the mergeable flag as it came, and whether the base moved past the merge
+// base, the one fact the flag alone can't confirm a conflict from.
+func rawMerge(p *gitea.PullRequest) dashboard.MergeRaw {
+	state := "base_unmoved"
+	if isBehind(p) {
+		state = "base_moved"
+	}
+
+	return dashboard.MergeRaw{Mergeability: strconv.FormatBool(p.Mergeable), MergeState: state}
+}
+
 // isEmpty reports whether p's diff against its base is empty — nil on any
 // of the three (an instance old enough not to report them, per dashboard
 // .PullRequest.Empty's own doc comment) reads as false, not empty, so this
@@ -1453,6 +1465,7 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 		PendingChecks:           ci.pending,
 		LatestStatusID:          ci.latestStatusID,
 		MergeStatus:             verdict.Status,
+		MergeRaw:                rawMerge(p),
 		ConflictConfirmed:       verdict.Confirmed,
 		ConflictFiles:           verdict.Files,
 		Behind:                  isBehind(p),

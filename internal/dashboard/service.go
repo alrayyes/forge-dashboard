@@ -580,6 +580,17 @@ func (s *Service) FindPullRequest(forge Forge, repo string, number int) (PullReq
 	return PullRequest{}, false
 }
 
+// MergeFacts returns why a pull request is on a wait chip, false when it is
+// on none or nothing is running.
+func (s *Service) MergeFacts(forge Forge, repo string, number int) (MergeFacts, bool) {
+	agg := s.aggregator()
+	if agg == nil {
+		return MergeFacts{}, false
+	}
+
+	return agg.MergeFacts(forge, repo, number)
+}
+
 // Running reports whether an Aggregator is refreshing in the background. False
 // right after a process restart — the Service holds no state across one —
 // until something re-Ensures it; a caller can use this to tell "nothing saved
