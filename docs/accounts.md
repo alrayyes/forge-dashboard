@@ -572,7 +572,12 @@ that are on, through `GET /api/v1/auth/methods`.
 forge's consent page. It sets a ten-minute `__Host-fd_login` cookie, and only
 the browser holding it can finish that attempt. A forge that isn't on offer
 answers 404 `not_available`, and at most 100 sign-ins wait at once. The
-callback that finishes the sign-in follows in a later change.
+forge sends the browser back to the same callback a connection uses, and the
+state says which it is. A sign-in needs no session. It checks the cookie, reads
+whose account signed in, and saves nothing. When that is the account you linked
+and allowed, a session starts and the browser goes on to the page it asked for.
+Otherwise it lands on the login page with the reason in the URL, and no
+session starts.
 
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each

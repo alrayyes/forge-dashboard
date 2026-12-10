@@ -1044,6 +1044,18 @@ paths:
         was started. A disconnect that lands while the code is being exchanged
         wins too: nothing is stored, and the browser goes to the page the
         sign-in was started from with `invalid_state`.
+
+        The same address finishes a sign-in to the dashboard begun with
+        `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+        no session. It checks the browser holds the `__Host-fd_login` cookie of
+        that attempt, exchanges the code, and reads the account. It saves
+        nothing and revokes nothing. If the account's id, on Forgejo with its
+        instance, is the one linked and opted in, it starts a session
+        and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+        chosen at begin, else `/`. Anything else redirects to `/login.html` with
+        `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+        `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+        `account_unreadable` or `internal`.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -1242,6 +1254,18 @@ paths:
         was started. A disconnect that lands while the code is being exchanged
         wins too: nothing is stored, and the browser goes to the page the
         sign-in was started from with `invalid_state`.
+
+        The same address finishes a sign-in to the dashboard begun with
+        `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+        no session. It checks the browser holds the `__Host-fd_login` cookie of
+        that attempt, exchanges the code, and reads the account. It saves
+        nothing and revokes nothing. If the account's id, on Forgejo with its
+        instance, is the one linked and opted in, it starts a session
+        and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+        chosen at begin, else `/`. Anything else redirects to `/login.html` with
+        `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+        `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+        `account_unreadable` or `internal`.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       parameters:
