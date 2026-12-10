@@ -2144,35 +2144,3 @@ The branch is deleted after the merge succeeds, and never before. With
 A skipped or failed deletion never turns a merge into a failure. The pull
 request is merged either way, so the caller reads `branchDeletion` to decide
 what to tell the person. Auto-merge doesn't delete branches.
-
-## What each forge says about a conflict
-
-GitHub reports a conflict itself: its pull request carries a merge state that
-says conflicting, so the dashboard shows it as soon as it reads the row.
-
-Forgejo does not. Its pull request has one `mergeable` boolean, and it is false
-for four different states: a conflict, a conflict check still running, a check
-that failed, and a draft. The API returns no status beside it and no list of
-conflicted files, though Forgejo stores both. A check also restarts for every
-open pull request on each push to the base branch, which is why a false flag
-reads "Checking for conflicts" for about 90 seconds before it reads "Conflict
-not confirmed".
-
-What settles a Forgejo conflict is only this:
-
-- A merge or update that Forgejo refused with a 409 naming a conflict. The row
-  then says "Merge conflict" at once and lists the files git named.
-- Running git against both branches, which the server does not do. It would need
-  a clone of every repository.
-
-Reading the flag alone never settles it. A draft is the one other state the API
-tells apart, through its `draft` field.
-
-Forgejo has open requests for the missing facts: `conflicted_files` on the
-pull request
-([Forgejo issue 10796](https://codeberg.org/forgejo/forgejo/issues/10796)) and
-a webhook event when a mergeability check finishes
-([Forgejo issue 15128](https://codeberg.org/forgejo/forgejo/issues/15128)).
-Gitea's equivalent is
-[Gitea issue 40543](https://github.com/go-gitea/gitea/issues/40543).
-When either lands, the window and the "not confirmed" state can go.
