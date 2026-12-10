@@ -5,10 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
 // A default branch whose runs all wait for a runner says so beside its
