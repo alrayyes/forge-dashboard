@@ -160,15 +160,31 @@ func TestFetch_RESTFallback_CarriesTheIssueMilestone(t *testing.T) {
 		writeJSON(t, w, []map[string]any{
 			{"number": 1, "title": "in a milestone", "milestone": map[string]any{
 				"number": 3, "title": "v2.0", "state": "closed", "due_on": "2026-03-31T07:00:00Z",
-				"html_url": milestoneURL, "open_issues": 2, "closed_issues": 5,
+				"html_url": milestoneURL, "open_issues": 9, "closed_issues": 11,
 			}},
 			{"number": 2, "title": "in none", "milestone": nil},
 		})
+	})
+	// REST's own milestone counts include pull requests, so the closed issues
+	// are counted by a search that asks for issues only.
+	var search string
+	mux.HandleFunc("/search/issues", func(w http.ResponseWriter, r *http.Request) {
+		search = r.URL.Query().Get("q")
+		writeJSON(t, w, map[string]any{"total_count": 5, "items": []map[string]any{}})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
 	result := github.NewClient("", "alrayyes", srv.URL).Fetch(t.Context())
 
-	assertMilestones(t, result.Issues)
+	require.Len(t, result.Issues, 2)
+	byNumber := map[int]*dashboard.Milestone{}
+	for _, i := range result.Issues {
+		byNumber[i.Number] = i.Milestone
+	}
+	require.NotNil(t, byNumber[1])
+	assert.Equal(t, 1, byNumber[1].OpenCount, "the open issues the listing holds, pull requests left out")
+	assert.Equal(t, 5, byNumber[1].ClosedCount)
+	assert.Equal(t, `repo:alrayyes/a milestone:"v2.0" is:issue is:closed`, search)
+	assert.Nil(t, byNumber[2])
 }

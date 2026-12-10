@@ -793,6 +793,19 @@ func (s *GenericSource) GetIssueDetails(ctx context.Context, owner, name string,
 	return detailer.GetIssueDetails(ctx, owner, name, number) //nolint:wrapcheck // see above
 }
 
+// GetMilestoneIssues implements MilestoneIssueReader at the Source level, the
+// same shape as GetIssueDetails.
+func (s *GenericSource) GetMilestoneIssues(ctx context.Context, owner, name string, number int, state MilestoneIssueState, cursor string, limit int) (MilestoneIssuesRead, error) {
+	reader, ok := s.client.(MilestoneIssueReader)
+	if !ok {
+		return MilestoneIssuesRead{}, fmt.Errorf("dashboard: %s's client can't read a milestone's issues: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as AddLabel: ErrInvalidCursor and the
+	// forge's error kinds have to survive.
+	return reader.GetMilestoneIssues(ctx, owner, name, number, state, cursor, limit) //nolint:wrapcheck // see above
+}
+
 // GetReleaseDetails implements ReleaseDetailer at the Source level, the same
 // shape as GetIssueDetails.
 func (s *GenericSource) GetReleaseDetails(ctx context.Context, owner, name, tag string) (ReleaseDetails, error) {

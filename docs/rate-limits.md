@@ -626,6 +626,7 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/forgejo/job_log.go`               | 1   | One job's log                                                                                                                                                                                                                                                                                                                                                 | No, Forgejo sends no ETag                    |
 | `internal/forgejo/job_times.go`             | 1   | One job, for its attempt and when its steps started and stopped (see below)                                                                                                                                                                                                                                                                                   | No, Forgejo sends no ETag                    |
 | `internal/forgejo/main_branch.go`           | 3   | Repository, Actions runs, one commit                                                                                                                                                                                                                                                                                                                          | No, Forgejo sends no ETag                    |
+| `internal/forgejo/milestone_issues.go`      | 3   | The milestone, a page of its issues, and a one-item read for the state count the page does not give                                                                                                                                                                                                                                                           | No, Forgejo sends no ETag                    |
 | `internal/forgejo/outgoing_references.go`   | 1   | One issue or pull request for each item the text of a thread names, at most 20                                                                                                                                                                                                                                                                                | No, Forgejo sends no ETag                    |
 | `internal/forgejo/pull_request_body.go`     | 1   | One pull request                                                                                                                                                                                                                                                                                                                                              | No, Forgejo sends no ETag                    |
 | `internal/forgejo/pull_request_details.go`  | 4   | Pull request, comments, reactions                                                                                                                                                                                                                                                                                                                             | No, Forgejo sends no ETag                    |
@@ -1042,6 +1043,34 @@ job. When a forge says it is rate limited the job
 records "Rate limited" and the reset time, and sends nothing until the reset
 (five minutes after the failure when the forge gave no reset). A forge that
 fails on its own side is left for a minute. The job doesn't loop on a limit.
+
+## A milestone's issues
+
+Opening a milestone's issue list reads one page for each repository, saved in
+the details store, so a dialog that is open again reads the saved page first.
+
+- **GitHub** sends one GraphQL request for the milestone, its issue-only
+  counts and the page of issues. It costs one point or so, and a page of 50
+  stays within the query limits.
+- **Forgejo** reads the milestone and a page of its issues, newest created
+  first (`sort=latest`, which the SDK can't send, so the page is a direct
+  request), then one one-item read for the state count the page does not give.
+  The milestone is named by its title in `milestones=`, since Forgejo tries
+  names before IDs; a title with a comma is sent as its ID. Those counts are
+  kept for each milestone while its closed count is unchanged.
+- **The poll** carries the same issue-only counts. On GitHub the repository
+  query asks for `milestones(first:100)` with its counts nested, with no extra
+  request. On Forgejo it reads the counts once for each milestone, kept the
+  same way.
+- **More than 100 milestones** on a GitHub repository are not all in that
+  query, which asks for the first 100 and does not page. A milestone past them
+  keeps its own open and closed counts, which include pull requests, and
+  there is no extra request to correct them.
+- **The REST fallback** counts the closed issues of each milestone with one
+  search request (`/search/issues`, at 30 searches a minute, a budget of its
+  own). The result is kept by repository and milestone while the closed
+  count from the REST listing is unchanged, so a milestone that did not move
+  is not searched again on the next poll.
 
 ## What you can do
 
