@@ -3963,7 +3963,8 @@ footer a.mono:focus-visible {
       46px +
       12px +
       env(safe-area-inset-bottom, 0px) +
-      var(--text-grow)
+      var(--text-grow) +
+      var(--save-bar-h, 0px)
     );
   }
 }

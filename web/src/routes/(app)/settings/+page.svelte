@@ -1361,6 +1361,16 @@
       (field) => now[field] !== (saved[field] ?? ""),
     );
   });
+  // On a phone the bar is held above the bottom nav, so Tab must scroll a
+  // field in clear of it too: style.css adds its height to the page's scroll
+  // padding while it is shown (WCAG 2.2 SC 2.4.11, #6206).
+  let connectionsActionsHeight = $state(0);
+  $effect(() => {
+    if (!changedConnections.length) return;
+    const root = document.documentElement;
+    root.style.setProperty("--save-bar-h", `${connectionsActionsHeight}px`);
+    return () => root.style.removeProperty("--save-bar-h");
+  });
   const changedConnections = $derived(
     changedKeys.map((field) => FIELD_LABELS[field] ?? field),
   );
@@ -2793,7 +2803,7 @@
               </p>
             {/if}
           </div>
-          <div class="actions">
+          <div class="actions" bind:offsetHeight={connectionsActionsHeight}>
             {#if changedConnections.length}
               <div class="save-bar" id="connections-save-bar">
                 <p class="save-bar-text">

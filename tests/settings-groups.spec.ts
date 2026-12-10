@@ -485,3 +485,35 @@ test('the Connections Save bar stays in view above the bottom nav on a phone', a
   await bar.getByRole('button', { name: 'Discard' }).click();
   await expect(bar).toHaveCount(0);
 });
+
+// Tab scrolls a control in only as far as the page's scroll padding, so with
+// the bar held above the bottom nav the padding has to clear the bar too
+// (WCAG 2.2 SC 2.4.11).
+test('tabbing to a lower Connections field leaves it clear of the Save bar on a phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 320 });
+  await page.goto('/settings.html#connections');
+  await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
+  await page.locator('#github-username').fill('typed-not-saved');
+  const bar = page.locator('#connections-save-bar');
+  await expect(bar).toBeVisible();
+  // The field just below the fold, the one before it focused: Tab scrolls
+  // the next field in from below.
+  await page.evaluate(() => {
+    const next = document.querySelector<HTMLElement>('#forgejo-token');
+    const prev = document.querySelector<HTMLElement>('#forgejo-url');
+    if (!next || !prev) throw new Error('fields missing');
+    prev.focus({ preventScroll: true });
+    window.scrollBy(0, next.getBoundingClientRect().top - innerHeight + 4);
+  });
+  await page.keyboard.press('Tab');
+  const field = await page.evaluate(() => {
+    const r = document.activeElement?.getBoundingClientRect();
+    return r ? { bottom: r.bottom, id: document.activeElement?.id } : null;
+  });
+  const barBox = await bar.boundingBox();
+  expect(field).not.toBeNull();
+  expect(barBox).not.toBeNull();
+  expect(field!.bottom).toBeLessThanOrEqual(barBox!.y);
+});
