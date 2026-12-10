@@ -563,6 +563,10 @@
       <p class="problem" role="alert">{back.message}</p>
     {/if}
     {#if view.canSave}
+      <p>
+        The board reads GitHub through a GitHub App that you own. Create one
+        here or enter one you already have.
+      </p>
       <GitHubAppCreate publicAddress={view.publicAddress} {onbusy} />
       {@render form()}
     {:else}

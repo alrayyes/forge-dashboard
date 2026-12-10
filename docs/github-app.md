@@ -232,10 +232,10 @@ You can skip sign-in and paste an installation ID instead.
 3. Paste it into **GitHub App installation ID (optional, takes precedence over
    the token above)** under **Settings, Connections** (a separate field from
    the GitHub App card, below the token) and save. The
-   field says "Not available" when the server has no App.
+   field is hidden until the server has an App.
 
 This way holds one installation: saving another ID replaces it. For a second
-account or organization, use sign-in. The field is greyed out when
+account or organization, use sign-in. The field is hidden when
 `GITHUB_APP_ID` is unset.
 
 ## Webhooks
@@ -486,12 +486,17 @@ It needs `ENCRYPTION_KEY` and `RP_ORIGIN`, and a browser session like the other
 routes.
 
 In Settings, **Connections**, with no app in effect, the GitHub App section
-offers **Create a GitHub App**. Choose **My account** or **An organization**
-(then give its name), decide on instant updates (on only when GitHub can reach
-the board, and the page says why when not), and press the button. The page
-sends your choices to the route below, then leaves for GitHub in the same tab.
-Confirm the name there and press **Create GitHub App** within one hour. If you
-come back with an error, the section says what happened. The sentences are in
+explains the two ways to get one, and offers **Create a GitHub App**. The
+personal access token and username sit below it, under **Or use a personal
+access token**, and the page's own button covers those fields only, not the
+App. The installation ID field is hidden until an app is in effect.
+
+Choose **My account** or **An organization** (then give its name), decide on
+instant updates (on only when GitHub can reach the board, and the page says why
+when not), and press the button. The page sends your choices to the route
+below, then leaves for GitHub in the same tab. Confirm the name there and press
+**Create GitHub App** within one hour. If you come back with an error, the
+section says what happened. The sentences are in
 the [Errors table](#errors). The redirect carries a code for each:
 `app_creation_failed`, `app_save_failed` and `apply_failed`. The setup page
 words them for the case where creation started there and no app is in effect
