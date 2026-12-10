@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.10.0](https://github.com/alrayyes/forge-dashboard/compare/v16.9.0...v16.10.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the milestone as a chip on Issues rows ([#6664](https://github.com/alrayyes/forge-dashboard/issues/6664)) ([0f93e9a](https://github.com/alrayyes/forge-dashboard/commit/0f93e9a3aad3c1dad953991086cb548d15798d9a)), closes [#6246](https://github.com/alrayyes/forge-dashboard/issues/6246)
+
 ## [16.9.0](https://github.com/alrayyes/forge-dashboard/compare/v16.8.0...v16.9.0) (2026-12-10)
 
 
