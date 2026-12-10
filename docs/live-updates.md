@@ -289,6 +289,28 @@ can redraw only that:
   real error: a restart is over by then (the drain is 5 s, the stop grace 10 s
   more).
 
+## The service status
+
+`GET /api/v1/status` answers the phase (`starting`, `ready` or `stopping`) and
+the release tag as `version`, with `Cache-Control: no-store`. It needs no
+sign-in, calls no forge and reads no database, so a page can ask it while the
+stream is down or a read has failed.
+
+- `starting` holds until the first live read of the forges since this process
+  started has finished, whether each forge answered or failed. A server that
+  answers from its saved snapshot is still `starting`, because the snapshot's
+  `firstRefreshDone` is true then. With nothing connected yet there is nothing
+  to read, so the phase is `ready`.
+- `ready` is the rest of the time. A forge that is unreachable later does not
+  change it: that is dashboard data, in `forges`.
+- `stopping` is set when the shutdown drain begins, the moment `/readyz` turns
+  503. The `restarting` stream event follows when the server stops its
+  streams, at the end of the drain. A draining server still answers this
+  resource with 200, and the body carries the phase.
+
+`version` lets a page built from an older release see that a new one was
+deployed.
+
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now
 lets in arrives as changed. The server compares each snapshot with what that
