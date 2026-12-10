@@ -1,0 +1,138 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
+import { fullDashboard } from './server-fields-helper';
+import { test } from './server-fixture';
+import { settle } from './settle-helper';
+
+// With a modal dialog open the page behind it stays put and shows no second
+// scrollbar. The lock is one app-wide rule, so one journey proves the wheel on
+// the pull request dialog and a sweep proves every other <dialog> the pages
+// render gets the same lock.
+
+test.use({ viewport: { width: 390, height: 700 } });
+
+const pr = (number: number) => ({
+  forge: 'github',
+  repo: 'alrayyes/forge-dashboard',
+  number,
+  title: `Pull request ${number}`,
+  url: `https://example.com/${number}`,
+  author: 'claude',
+  draft: false,
+  kind: 'regular',
+  ci: 'success',
+  labels: [] as { name: string; color: string }[],
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  mergeStatus: 'mergeable',
+  behind: false,
+  closesIssues: [],
+});
+
+async function board(page: Page) {
+  const rows = Array.from({ length: 30 }, (_, i) => pr(i + 1));
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  await page.route('**/api/v1/dashboard*', (route) =>
+    route.fulfill({ json: fullDashboard(rows) }),
+  );
+  await page.route('**/api/v1/pull-requests/details*', (route) =>
+    route.fulfill({
+      json: pullRequestDetailsBody({
+        description: {
+          text: 'A description',
+          format: 'markdown',
+          truncated: false,
+          edited: false,
+          reactions: {
+            thumbsUp: { count: 0, logins: [] },
+            thumbsDown: { count: 0, logins: [] },
+          },
+        },
+        comments: [],
+        commentCount: 0,
+        commentsTruncated: false,
+        releaseNotes: null,
+      }),
+    }),
+  );
+  await page.goto('/pull-requests.html');
+  await expect(page.locator('#pr-rows .row').first()).toBeVisible();
+}
+
+const html = (page: Page, prop: string) =>
+  page.evaluate(
+    (p) => getComputedStyle(document.documentElement).getPropertyValue(p),
+    prop,
+  );
+
+test('wheeling past the end of the dialog leaves the page where it was', async ({
+  page,
+}) => {
+  await board(page);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+
+  await page.locator('#pr-rows .row button.title').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await settle(page);
+
+  expect(await html(page, 'overflow-y')).toBe('hidden');
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(
+    width,
+  );
+
+  await dialog.hover();
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 600);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(await html(page, 'overflow-y')).not.toBe('hidden');
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await page.mouse.wheel(0, 300);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(before);
+});
+
+for (const path of ['/pull-requests.html', '/insights.html']) {
+  test(`every modal dialog on ${path} locks the page`, async ({ page }) => {
+    await board(page);
+    await page.goto(path);
+    await settle(page);
+    const found = await page.evaluate(() => {
+      const results: {
+        id: string;
+        locked: boolean;
+        contained: boolean;
+      }[] = [];
+      for (const el of document.querySelectorAll('dialog')) {
+        el.showModal();
+        const scrollers = [el, ...el.querySelectorAll<HTMLElement>('*')].filter(
+          (n) => {
+            const o = getComputedStyle(n).overflowY;
+            return o === 'auto' || o === 'scroll';
+          },
+        );
+        results.push({
+          id: el.id || el.className,
+          locked:
+            getComputedStyle(document.documentElement).overflowY === 'hidden',
+          contained: [el, ...scrollers].every(
+            (n) => getComputedStyle(n).overscrollBehaviorY === 'contain',
+          ),
+        });
+        el.close();
+      }
+      return results;
+    });
+    for (const d of found) {
+      expect(d, d.id).toEqual({ id: d.id, locked: true, contained: true });
+    }
+  });
+}

@@ -178,6 +178,21 @@
   display: none !important;
 }
 
+/* A modal dialog locks the page behind it. The gutter stays reserved so the
+   layout does not shift when the scrollbar goes, and every scroll area inside
+   a modal keeps its wheel and swipe overscroll to itself instead of chaining
+   to the page. */
+html {
+  scrollbar-gutter: stable;
+}
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+dialog:modal,
+dialog:modal * {
+  overscroll-behavior: contain;
+}
+
 body {
   margin: 0;
   background: var(--bg);
