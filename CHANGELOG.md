@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.29.0](https://github.com/alrayyes/forge-dashboard/compare/v16.28.1...v16.29.0) (2026-12-10)
+
+
+### Features
+
+* **api:** finish a sign-in with a connected forge account ([#6777](https://github.com/alrayyes/forge-dashboard/issues/6777)) ([230e4e1](https://github.com/alrayyes/forge-dashboard/commit/230e4e1be035e9600a3e11469491fac34fae6932))
+
 ## [16.28.1](https://github.com/alrayyes/forge-dashboard/compare/v16.28.0...v16.28.1) (2026-12-10)
 
 
