@@ -163,7 +163,7 @@ list-date-columns-root-font-size.spec.ts,15.237,6,4,A,,5.1
 live-control.spec.ts,15.884,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),10.6
 locked-note-align.spec.ts,21.625,6,4,A,,7.2
 long-label-card.spec.ts,5.493,1,1,A,,0.0
-long-label-dialog.spec.ts,12.378,1,1,A,,0.0
+long-label-dialog.spec.ts,12.378,2,2,A,,0.0
 main-branch-advisories-dialog.spec.ts,10.96,9,6,A,,3.7
 main-branch-advisories-forgejo-dialog.spec.ts,8.087,6,3,A,,4.0
 main-branch-advisories.spec.ts,14.411,13,3,C,AdvisoriesNotice.stories.svelte (proven),11.1

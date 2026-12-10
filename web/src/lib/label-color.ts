@@ -46,6 +46,16 @@ export function labelChipColor(color: string | undefined): string | undefined {
   return color && HEX.test(color) ? color.toLowerCase() : undefined;
 }
 
+// The inline style of a coloured chip, or undefined for the neutral one. The
+// rows and the dialogs' header chips draw it, so one label wears one colour
+// wherever it is shown.
+export function labelChipStyle(color: string | undefined): string | undefined {
+  const hex = labelChipColor(color);
+  return hex
+    ? `background-color: #${hex}; border-color: #${hex}; color: ${labelTextColor(hex)}`
+    : undefined;
+}
+
 // The colour each label name wears in the Label filter, by labelKey. A pick is
 // stored by name, so a chip has to look its colour up, and one name can carry
 // different colours in different repos. The rule is that a name gets a colour

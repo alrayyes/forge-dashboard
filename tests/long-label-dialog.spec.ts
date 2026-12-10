@@ -60,7 +60,10 @@ const details = pullRequestDetailsBody({
   releaseNotes: null,
 });
 
-async function mock(page: Page) {
+async function mock(
+  page: Page,
+  labels: { name: string; color: string }[] = [{ name: LONG, color: 'cccccc' }],
+) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
@@ -70,8 +73,8 @@ async function mock(page: Page) {
         dashboardBody({
           generatedAt: NOW,
           forges: [forgeHealth('github')],
-          pullRequests: [PR],
-          issues: [ISSUE],
+          pullRequests: [{ ...PR, labels }],
+          issues: [{ ...ISSUE, labels }],
         }),
       ),
     }),
@@ -136,6 +139,60 @@ test.describe('a long label name stays inside the details dialog (#3403)', () =>
           .analyze();
         expect(results.violations).toEqual([]);
       });
+    }
+  }
+});
+
+// The same label wears the forge's colour in a dialog as on its row, with an
+// ink that clears 4.5:1 (axe checks it). The API always sends a colour, so
+// the neutral chip is covered by attr-chip-model.test.ts. https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
+test.describe('the dialog draws labels in their colour', () => {
+  for (const [name, path, rows, dialogName] of [
+    [
+      'Pull request',
+      '/pull-requests.html',
+      '#pr-rows',
+      /^Pull request details/,
+    ],
+    ['Issue', '/issues.html', '#issue-rows', /^Issue details/],
+  ] as const) {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const width of [390, 768, 1280]) {
+        test(`${name} dialog: coloured chips at ${width}px, ${scheme}`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width, height: 800 });
+          await page.emulateMedia({ colorScheme: scheme });
+          await mock(page, [
+            { name: 'bug', color: 'd73a4a' },
+            { name: 'night', color: '0b0f14' },
+          ]);
+          await page.goto(path);
+          await page
+            .locator(`${rows} > .row`)
+            .first()
+            .getByRole('button', { name: /^#\d+ / })
+            .click();
+          const dialog = page.getByRole('dialog', { name: dialogName });
+          await expect(dialog).toBeVisible();
+          const chips = dialog.locator('.attr-chip.label');
+          await expect(chips).toHaveCount(2);
+          await expect(chips.nth(0)).toHaveCSS(
+            'background-color',
+            'rgb(215, 58, 74)',
+          );
+          await expect(chips.nth(0)).toHaveCSS('color', 'rgb(0, 0, 0)');
+          await expect(chips.nth(1)).toHaveCSS(
+            'background-color',
+            'rgb(11, 15, 20)',
+          );
+          await expect(chips.nth(1)).toHaveCSS('color', 'rgb(255, 255, 255)');
+          const results = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .analyze();
+          expect(results.violations).toEqual([]);
+        });
+      }
     }
   }
 });

@@ -1,3 +1,5 @@
+import { labelChipStyle } from '../label-color';
+
 // What AttrChip.svelte draws: an attribute chip on a row, or one of the chips
 // in the details dialog's header. The facts are read once, as the caller
 // draws, so what is on screen stays as drawn.
@@ -16,6 +18,8 @@ export type AttrChipModel = {
   /** The class after attr-chip, if any. */
   name?: string;
   label: string;
+  /** A label chip's colours, as the row draws them. Absent is neutral. */
+  style?: string;
   icon?: AttrIconName;
   /** A second line of the chip: who holds a Forgejo auto-merge. */
   note?: string;
@@ -27,7 +31,12 @@ export type AttrChipModel = {
 
 /** A chip for each of an item's labels. The server sends none as null. */
 export function labelChips(
-  labels: readonly { name: string }[] | null | undefined,
+  labels: readonly { name: string; color?: string }[] | null | undefined,
 ): AttrChipModel[] {
-  return (labels ?? []).map(({ name }) => ({ name: 'label', label: name }));
+  return (labels ?? []).map(({ name, color }) => {
+    const style = labelChipStyle(color);
+    return style
+      ? { name: 'label', label: name, style }
+      : { name: 'label', label: name };
+  });
 }

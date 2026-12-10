@@ -8,7 +8,7 @@ whitespace sits between elements.
 <script lang="ts">
   import type { DetailsRef } from "#lib/details-cache.js";
   import type { FilterableItem } from "#lib/filters.js";
-  import { labelChipColor, labelTextColor } from "#lib/label-color.js";
+  import { labelChipStyle } from "#lib/label-color.js";
   import { parsePick } from "#lib/label-filter.js";
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
@@ -45,13 +45,9 @@ whitespace sits between elements.
   const chips = $derived(
     shownLabels.map((label, i) => {
       const active = picked.includes(label.name.toLowerCase());
-      const color = labelChipColor(label.color);
       // The active state has its own accent styling (.label-chip.active): a
       // per-label background would fight with it as a signal.
-      const style =
-        color && !active
-          ? `background-color: #${color}; border-color: #${color}; color: ${labelTextColor(color)}`
-          : undefined;
+      const style = active ? undefined : labelChipStyle(label.color);
       return { key: chipKeys[i], name: label.name, active, style };
     }),
   );
