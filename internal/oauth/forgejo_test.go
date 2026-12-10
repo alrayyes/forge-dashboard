@@ -35,6 +35,8 @@ type memoryTokens struct {
 	rejected bool
 	// accountID is the id recorded with the link, 0 when none.
 	accountID int64
+	// recordCalls counts RecordOAuthAccountID calls, whatever they did.
+	recordCalls int
 }
 
 func (m *memoryTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, t *oauth2.Token) error {
@@ -58,11 +60,19 @@ func (m *memoryTokens) LinkedAccount(_ context.Context, _ string) (string, int64
 func (m *memoryTokens) RecordOAuthAccountID(_ context.Context, _, instance string, id int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.recordCalls++
 	if m.token != nil && m.accountID == 0 && m.instance == instance {
 		m.accountID = id
 	}
 
 	return nil
+}
+
+func (m *memoryTokens) recordAttempts() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.recordCalls
 }
 
 func (m *memoryTokens) recordedID() int64 {
@@ -146,6 +156,10 @@ type fakeForgejo struct {
 	// is closed. entered is closed when the first one arrives.
 	gate    chan struct{}
 	entered chan struct{}
+	// userGate, when set, holds GET /api/v1/user until it is closed.
+	// userEntered is closed when the first one arrives.
+	userGate    chan struct{}
+	userEntered chan struct{}
 }
 
 func newFakeForgejo(t *testing.T) *fakeForgejo {
@@ -237,6 +251,14 @@ func (f *fakeForgejo) clientOK(form url.Values) bool {
 }
 
 func (f *fakeForgejo) user(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	gate, entered := f.userGate, f.userEntered
+	f.mu.Unlock()
+	if gate != nil {
+		close(entered)
+		<-gate
+	}
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -734,4 +756,27 @@ func TestForgejo_Bearer_AFailedBackfillLeavesTheConnectionWorking(t *testing.T) 
 	assert.Zero(t, store.recordedID())
 	assert.Equal(t, "refresh-2", store.current().RefreshToken)
 	assert.False(t, store.needsSignIn())
+}
+
+func TestForgejo_Bearer_ABackfillInFlightIsDroppedWhenTheLinkIsEnded(t *testing.T) {
+	t.Parallel()
+
+	forge := newFakeForgejo(t)
+	forge.userGate, forge.userEntered = make(chan struct{}), make(chan struct{})
+	store := &memoryTokens{instance: forge.server.URL, token: &oauth2.Token{
+		AccessToken: "access-1", RefreshToken: "refresh-1", Expiry: time.Now().Add(-time.Minute),
+	}}
+	conn := newForgejoConn(t, store)
+	bearer, ok := conn.Bearer(t.Context(), forge.server.URL)
+	require.True(t, ok)
+
+	done := make(chan error, 1)
+	go func() { _, err := bearer(); done <- err }()
+	<-forge.userEntered
+
+	require.NoError(t, conn.Disconnect(t.Context()))
+	close(forge.userGate)
+	require.NoError(t, <-done)
+
+	assert.Zero(t, store.recordAttempts(), "an id read for the old link must not be written")
 }

@@ -34,6 +34,8 @@ type ghTokens struct {
 	rejected bool
 	// accountID is the id recorded with the link, 0 when none.
 	accountID int64
+	// recordCalls counts RecordOAuthAccountID calls, whatever they did.
+	recordCalls int
 }
 
 func (m *ghTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, t *oauth2.Token) error {
@@ -57,11 +59,19 @@ func (m *ghTokens) LinkedAccount(_ context.Context, _ string) (string, int64, er
 func (m *ghTokens) RecordOAuthAccountID(_ context.Context, _, instance string, id int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.recordCalls++
 	if m.token != nil && m.accountID == 0 && m.instance == instance {
 		m.accountID = id
 	}
 
 	return nil
+}
+
+func (m *ghTokens) recordAttempts() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.recordCalls
 }
 
 func (m *ghTokens) recordedID() int64 {
@@ -926,4 +936,25 @@ func TestGitHub_Bearer_AFailedBackfillLeavesTheConnectionWorking(t *testing.T) {
 	assert.Zero(t, store.recordedID())
 	assert.Equal(t, "ghr-2", store.current().RefreshToken, "the refreshed pair is saved all the same")
 	assert.False(t, store.needsSignIn())
+}
+
+func TestGitHub_Bearer_ABackfillInFlightIsDroppedWhenTheLinkIsEnded(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	gh.userGate, gh.userEntered = make(chan struct{}), make(chan struct{})
+	store := &ghTokens{instance: gh.server.URL, token: expired("ghu-1", "ghr-1")}
+	conn := newGitHubConn(t, gh, store)
+	bearer, ok := conn.Bearer(t.Context())
+	require.True(t, ok)
+
+	done := make(chan error, 1)
+	go func() { _, err := bearer(); done <- err }()
+	<-gh.userEntered
+
+	require.NoError(t, conn.Disconnect(t.Context()))
+	close(gh.userGate)
+	require.NoError(t, <-done)
+
+	assert.Zero(t, store.recordAttempts(), "an id read for the old link must not be written")
 }

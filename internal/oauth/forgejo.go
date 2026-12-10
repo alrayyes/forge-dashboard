@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -100,6 +101,7 @@ type Forgejo struct {
 	mu       sync.Mutex
 	gen      int
 	source   *Source
+	saver    *guardedSaver // the source's saver, which knows when a refresh was saved.
 	instance string
 }
 
@@ -298,17 +300,21 @@ func (f *Forgejo) Bearer(ctx context.Context, instance string) (func() (string, 
 		}
 
 		cfg := f.refreshConfig(ctx, instance)
-		f.source = NewSource(f.ctx, cfg, stored, guardedSaver{f: f, gen: f.gen, instance: instance})
+		saver := &guardedSaver{f: f, gen: f.gen, instance: instance}
+		f.saver = saver
+		f.source = NewSource(f.ctx, cfg, stored, saver)
 		f.instance = instance
 	}
 
-	source := f.source
+	source, saver := f.source, f.saver
 
 	return func() (string, error) {
 		tok, err := source.Token()
 		if err != nil {
 			return "", err
 		}
+
+		saver.backfill(tok.AccessToken)
 
 		return tok.AccessToken, nil
 	}, true
@@ -320,9 +326,11 @@ type guardedSaver struct {
 	f        *Forgejo
 	gen      int
 	instance string
+	// refreshed is set when a refresh was saved and its account id not yet checked.
+	refreshed atomic.Bool
 }
 
-func (g guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
+func (g *guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
@@ -334,21 +342,28 @@ func (g guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
 		return fmt.Errorf("oauth: save token: %w", err)
 	}
 
-	// The refreshed token is saved and valid: use it to fill in a missing id.
-	// Never an error here, the pair is safe and the link works without it.
-	g.f.mu.Unlock()
-	defer g.f.mu.Lock()
-
-	backfillAccountID(ctx, g.f.store, forgejoForge, g.instance,
-		func(ctx context.Context) (Account, error) { return readAccount(ctx, g.instance, token.AccessToken) },
-		g.stillCurrent)
+	// The caller fills in a missing account id once it has let go of the
+	// source's lock: the read is a network call.
+	g.refreshed.Store(true)
 
 	return nil
 }
 
+// backfill gives a link with no account id its id after a refresh was saved,
+// reading it with the token just handed out. It never fails the caller.
+func (g *guardedSaver) backfill(accessToken string) {
+	if !g.refreshed.CompareAndSwap(true, false) {
+		return
+	}
+
+	backfillAccountID(g.f.ctx, g.f.store, forgejoForge, g.instance,
+		func(ctx context.Context) (Account, error) { return readAccount(ctx, g.instance, accessToken) },
+		g.stillCurrent)
+}
+
 // stillCurrent reports whether the connection this saver was made for is
 // still the current one.
-func (g guardedSaver) stillCurrent() bool {
+func (g *guardedSaver) stillCurrent() bool {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
@@ -357,7 +372,7 @@ func (g guardedSaver) stillCurrent() bool {
 
 // Rejected records that the forge refused the refresh token, while the
 // connection this was made for is still the current one.
-func (g guardedSaver) Rejected(ctx context.Context) error {
+func (g *guardedSaver) Rejected(ctx context.Context) error {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
