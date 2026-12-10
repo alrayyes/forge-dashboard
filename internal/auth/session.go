@@ -11,6 +11,17 @@ import (
 // a user, never anything decoded client-side.
 const CookieName = "forge_dashboard_session"
 
+// SessionKind is how a session began. A session that began with a forge
+// account can use the dashboard but not change how the owner signs in.
+type SessionKind string
+
+const (
+	// SessionPasskey began with a passkey ceremony.
+	SessionPasskey SessionKind = "passkey"
+	// SessionForge began with a sign-in through a connected forge account.
+	SessionForge SessionKind = "forge"
+)
+
 // SetSessionCookie sets token as the session cookie on w. secure mirrors
 // whether the request itself arrived over HTTPS — see isHTTPS, called by
 // the handler that has the *http.Request this cookie is a response to.

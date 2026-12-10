@@ -108,7 +108,7 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 			return
 		}
 
-		token, err := deps.AuthService.CreateSession(r.Context())
+		token, err := deps.AuthService.CreateForgeSession(r.Context())
 		if err != nil {
 			slog.Error("forge sign-in: could not start a session", "forge", forge, "err", err)
 			redirectLoginError(w, r, forge, loginErrInternal)
