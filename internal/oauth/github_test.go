@@ -148,6 +148,8 @@ type fakeGitHub struct {
 	valid     string
 	access    string
 	userFails bool
+	// noUserID makes /user answer with a login and no id.
+	noUserID  bool
 	userCalls int
 	// userGate, when set, holds every GET /user until it is closed.
 	// userEntered is closed when the first one arrives.
@@ -348,6 +350,11 @@ func (f *fakeGitHub) user(w http.ResponseWriter, r *http.Request) {
 
 	if f.userFails || r.Header.Get("Authorization") != "Bearer "+f.access {
 		http.Error(w, "no", http.StatusUnauthorized)
+
+		return
+	}
+	if f.noUserID {
+		_ = json.NewEncoder(w).Encode(map[string]any{"login": "x"})
 
 		return
 	}
@@ -957,4 +964,19 @@ func TestGitHub_Bearer_ABackfillInFlightIsDroppedWhenTheLinkIsEnded(t *testing.T
 	require.NoError(t, <-done)
 
 	assert.Zero(t, store.recordAttempts(), "an id read for the old link must not be written")
+}
+
+func TestGitHub_Finish_RefusesAnAccountWithoutAnId(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	gh.noUserID = true
+	store := &ghTokens{}
+	conn := newGitHubConn(t, gh, store)
+	q := ghBegin(t, conn, gh)
+
+	_, err := conn.Finish(t.Context(), q.Get("state"), "good-code")
+
+	require.ErrorIs(t, err, oauth.ErrAccount)
+	assert.Nil(t, store.current())
 }

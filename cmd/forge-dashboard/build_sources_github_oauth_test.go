@@ -85,7 +85,7 @@ func newLinkedGitHub(t *testing.T) *linkedGitHub {
 		f.mu.Lock()
 		login := f.login
 		f.mu.Unlock()
-		_ = json.NewEncoder(w).Encode(map[string]string{"login": login})
+		_ = json.NewEncoder(w).Encode(map[string]any{"login": login, "id": 1001})
 	})
 	mux.HandleFunc("/app/installations/42/access_tokens", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"token": "installation-token", "expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})

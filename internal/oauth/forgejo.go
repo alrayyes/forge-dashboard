@@ -416,7 +416,7 @@ func readAccount(ctx context.Context, instance, accessToken string) (Account, er
 		ID    int64  `json:"id"`
 		Login string `json:"login"`
 	}
-	if err := decode(ctx, dashboard.ForgeForgejo, "/api/v1/user", resp, maxAccountBody, &body); err != nil || body.Login == "" {
+	if err := decode(ctx, dashboard.ForgeForgejo, "/api/v1/user", resp, maxAccountBody, &body); err != nil || body.Login == "" || body.ID == 0 {
 		return Account{}, fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 

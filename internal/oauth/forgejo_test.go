@@ -148,7 +148,9 @@ type fakeForgejo struct {
 	access    string // newest access token
 	userCalls int
 	userFails bool
-	hits      int
+	// noUserID makes /user answer with a login and no id.
+	noUserID bool
+	hits     int
 	// publicClient, when set, makes the instance expect that client id and no
 	// secret, as for a public client the owner registered by hand.
 	publicClient string
@@ -269,6 +271,11 @@ func (f *fakeForgejo) user(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if f.noUserID {
+		_ = json.NewEncoder(w).Encode(map[string]any{"login": "x"})
+
+		return
+	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002})
 }
 
@@ -779,4 +786,19 @@ func TestForgejo_Bearer_ABackfillInFlightIsDroppedWhenTheLinkIsEnded(t *testing.
 	require.NoError(t, <-done)
 
 	assert.Zero(t, store.recordAttempts(), "an id read for the old link must not be written")
+}
+
+func TestForgejo_FinishWith_RefusesAnAccountWithoutAnId(t *testing.T) {
+	t.Parallel()
+
+	forge := newFakeForgejo(t)
+	forge.noUserID = true
+	store := &memoryTokens{}
+	conn := newForgejoConn(t, store)
+	q := begun(t, conn, forge, forge.server.URL)
+
+	_, _, err := finish(t.Context(), conn, store, q.Get("state"), goodCode)
+
+	require.ErrorIs(t, err, oauth.ErrAccount)
+	assert.Nil(t, store.token)
 }

@@ -432,7 +432,7 @@ func (g *GitHub) readAccount(ctx context.Context, accessToken string) (Account, 
 		ID    int64  `json:"id"`
 		Login string `json:"login"`
 	}
-	if err := decode(ctx, dashboard.ForgeGitHub, "/user", resp, maxAccountBody, &body); err != nil || body.Login == "" {
+	if err := decode(ctx, dashboard.ForgeGitHub, "/user", resp, maxAccountBody, &body); err != nil || body.Login == "" || body.ID == 0 {
 		return Account{}, fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 
