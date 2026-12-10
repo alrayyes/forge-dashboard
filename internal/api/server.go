@@ -337,6 +337,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/auth/register/finish", limitAuthAttempts(deps, handleRegisterFinish(deps)))
 	mux.Handle("POST /api/v1/auth/login/begin", limitAuthAttempts(deps, handleLoginBegin(deps.AuthService)))
 	mux.Handle("POST /api/v1/auth/login/finish", limitAuthAttempts(deps, handleLoginFinish(deps)))
+	mux.Handle("POST /api/v1/auth/oauth/{forge}/begin", limitAuthAttempts(deps, handleAuthOAuthBegin(deps)))
 	mux.HandleFunc("POST /api/v1/auth/logout", handleLogout(deps.AuthStore))
 	mux.Handle("GET /api/v1/auth/session", auth.RequireAuth(deps.AuthStore)(handleGetSession()))
 

@@ -277,6 +277,94 @@ paths:
         "429":
           $ref: "#/components/responses/AuthRateLimited"
 
+  /api/v1/auth/oauth/{forge}/begin:
+    post:
+      operationId: beginAuthOAuth
+      x-mcp-excluded: "Pre-login, and a browser consent flow: the owner approves on the forge, which an MCP token cannot do."
+      summary: Start signing in with a connected forge account
+      description: |
+        Unauthenticated, and never cached. Starts a sign-in with the account the
+        owner linked for `forge` and allowed to sign in
+        (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+        consent page. The browser goes there, and the forge sends it back to the
+        connect callback, which finishes the sign-in.
+
+        The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+        `SameSite=Lax` cookie. Only the browser that holds it can finish this
+        attempt, so a sign-in can't be started in one browser and completed in
+        another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+        localhost.
+
+        `next` is the page to open once signed in. It must be a path on this
+        site: one `/` first, never `//` or a backslash, no control characters.
+        Anything else is 400 `invalid_next`.
+
+        A forge that isn't on offer, for any reason, answers the same 404
+        `not_available`: not opted in, not linked, no client on this server, or
+        no account holds a passkey yet. The same list is on
+        `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+        the answer is 429 `rate_limited` with `Retry-After`.
+      tags: [auth]
+      parameters:
+        - name: forge
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [github, forgejo]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthOAuthBeginRequest"
+      responses:
+        "200":
+          description: Where to send the browser.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                enum: [no-store]
+            Set-Cookie:
+              description: The `__Host-fd_login` browser cookie.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthOAuthBeginResponse"
+        "400":
+          description: The body isn't JSON (`invalid_request`), or `next` isn't a path on this site (`invalid_next`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: That forge is not on offer (`not_available`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many sign-ins are waiting (`rate_limited`), or this address is over its allowance.
+          headers:
+            Retry-After:
+              description: Seconds to wait.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server could not start the sign-in (`internal`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/auth/login/finish:
     post:
       operationId: finishLogin
@@ -6021,6 +6109,21 @@ components:
           type: boolean
           description: True only when the instance has zero registered users.
 
+    AuthOAuthBeginRequest:
+      type: object
+      properties:
+        next:
+          type: string
+          maxLength: 2048
+          description: A path on this site to open once signed in.
+          example: /pulls
+    AuthOAuthBeginResponse:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
     AuthMethods:
       type: object
       required: [passkey, registrationOpen, oauth]

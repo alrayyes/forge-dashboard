@@ -25,6 +25,10 @@ const (
 	// useless.
 	attemptTTL = 10 * time.Minute
 
+	// AttemptTTL is attemptTTL for callers that must expire alongside an attempt,
+	// such as the cookie that binds a sign-in to its browser.
+	AttemptTTL = attemptTTL
+
 	accountTimeout = 15 * time.Second
 	maxAccountBody = 1 << 20
 )

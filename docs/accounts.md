@@ -568,5 +568,8 @@ from before that was recorded answers 409; connect the forge again. Linking the
 forge again switches the setting back off. The login page lists only the forges
 that are on, through `GET /api/v1/auth/methods`.
 
-This covers the setting and the list. The sign-in itself follows in later
-changes.
+`POST /api/v1/auth/oauth/{forge}/begin` starts a sign-in and returns the
+forge's consent page. It sets a ten-minute `__Host-fd_login` cookie, and only
+the browser holding it can finish that attempt. A forge that isn't on offer
+answers 404 `not_available`, and at most 100 sign-ins wait at once. The
+callback that finishes the sign-in follows in a later change.
