@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.7.0](https://github.com/alrayyes/forge-dashboard/compare/v16.6.0...v16.7.0) (2026-12-10)
+
+
+### Features
+
+* **web:** save Behaviour changes as they are made ([99cc736](https://github.com/alrayyes/forge-dashboard/commit/99cc736d10d09149384c205457168e8b40df6d3c)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
+* **web:** save Behaviour changes as they are made ([#6641](https://github.com/alrayyes/forge-dashboard/issues/6641)) ([99cc736](https://github.com/alrayyes/forge-dashboard/commit/99cc736d10d09149384c205457168e8b40df6d3c))
+
 ## [16.6.0](https://github.com/alrayyes/forge-dashboard/compare/v16.5.0...v16.6.0) (2026-12-10)
 
 
