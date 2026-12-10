@@ -300,6 +300,19 @@ once the app is saved, and nothing shows them again.
   what it needs and what it has. Optional ones (Workflows, Dependabot alerts)
   are not listed, and nothing is said when the permissions couldn't be checked.
 
+## Replace the secret or key
+
+When you've made a new client secret or private key on GitHub for the App you
+saved in the board, open **Settings, Connections**, find the GitHub App part of
+the GitHub card and choose **Replace secret or key**. The card shows the same
+form as [entering an App you already have](#enter-an-app-you-already-have-in-settings):
+enter the same App ID, the Client ID and the new secret or key. Saving keeps the
+App's sign-in and installations, so you don't connect and install again.
+**Cancel**, or Escape, closes the form and puts focus back on the button. A
+refusal or a failed save is shown in the form, and nothing changes until it
+succeeds. The button is only there for an App saved in the board, not one from
+the server's configuration.
+
 ## Reset
 
 There are two ways to start over. Pick the one that matches what you want to
