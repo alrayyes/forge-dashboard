@@ -11,6 +11,7 @@
     takeRevokeUnconfirmed,
   } from "#lib/features/connections/index.js";
   import Footer from "#lib/Footer.svelte";
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import {
     awaitsApproval,
     continueState,
@@ -388,12 +389,17 @@
     {/if}
 
     {#if loadFailed}
-      <p class="problem" role="alert">
-        The setup details could not be loaded.
+      <p class="problem" role="alert">The setup details could not be loaded.</p>
+      {#snippet retryButton()}
         <button type="button" class="btn btn-secondary" onclick={load}>
           Try again
         </button>
-      </p>
+      {/snippet}
+      <LoadFailureActions
+        failure={{ error: "The setup details could not be loaded." }}
+        retry={retryButton}
+        copyClass="btn btn-secondary"
+      />
     {/if}
 
     {#if facts && gh && fj && next}
