@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import type { MilestoneIssuesReply } from './milestone-issues.js';
 import { createMilestonePager } from './milestone-pager.js';
 
 type Page = { items: number[]; next?: string; open?: number; closed?: number };

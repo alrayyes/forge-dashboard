@@ -1,4 +1,5 @@
 import {
+  type Fetcher,
   type Merged,
   type MilestoneIssue,
   type MilestoneIssuesReply,
@@ -29,7 +30,7 @@ type Sizes = { first: number; more: number };
 type Cursor = string | null | undefined;
 
 export function createMilestonePager(
-  doFetch: typeof fetch,
+  doFetch: Fetcher,
   targets: MilestoneTarget[],
   sizes: Sizes,
 ) {
@@ -70,14 +71,15 @@ export function createMilestonePager(
     limit: number,
     cached: boolean,
   ): Promise<PagerResult | { kind: 'added'; count: number }> {
-    const asks = targets
-      .map((target, i) => ({ target, i, ask: next(i) }))
-      .filter((a) => a.ask !== null);
+    const asks = targets.flatMap((target, i) => {
+      const ask = next(i);
+      return ask ? [{ target, i, ask }] : [];
+    });
     const reads = await Promise.all(
       asks.map((a) =>
         readMilestonePage(doFetch, a.target, {
-          ...a.ask!,
-          limit: Math.min(50, Math.max(1, limit)) as never,
+          ...a.ask,
+          limit: Math.min(50, Math.max(1, limit)),
           cached,
         }),
       ),
@@ -88,7 +90,7 @@ export function createMilestonePager(
       if (read.kind !== 'ready') return;
       const { i, ask } = asks[n];
       const reply = read.reply;
-      (ask!.state === 'open' ? open : closed)[i] = reply.nextCursor ?? null;
+      (ask.state === 'open' ? open : closed)[i] = reply.nextCursor ?? null;
       latest[i] = reply;
       items = [...items, ...reply.items];
       pullRequests = { ...pullRequests, ...reply.pullRequests };

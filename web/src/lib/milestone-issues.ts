@@ -1,4 +1,4 @@
-import type { Query, Schema } from './data/api.js';
+import type { Schema } from './data/api.js';
 
 // What the milestone dialog reads and says: the address of one page of issues,
 // the merge of one reply per repository into one list, and the words of the
@@ -6,6 +6,9 @@ import type { Query, Schema } from './data/api.js';
 
 export type MilestoneIssuesReply = Schema<'MilestoneIssues'>;
 export type MilestoneIssue = Schema<'MilestoneIssue'>;
+/** What a read needs of `fetch`, so a page can hand in its own. */
+export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
+
 export type MilestoneState = 'open' | 'closed';
 
 /** One repository's milestone: the dialog makes one call for each. */
@@ -16,17 +19,14 @@ export type MilestoneTarget = {
   number: number;
 };
 
-type Params = NonNullable<
-  Query<'/api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues'>
->;
-
 export type PageRequest = {
   state: MilestoneState;
   /** Valid only with the state it came from. */
   cursor?: string | null;
   /** Reads what the server kept, with no call to the forge. */
   cached?: boolean;
-  limit?: NonNullable<Params['limit']>;
+  /** One to 50; the server's default is 30. */
+  limit?: number;
 };
 
 export function milestoneUrl(target: MilestoneTarget, page: PageRequest) {
@@ -45,7 +45,7 @@ export type MilestoneRead =
   | { kind: 'error'; message: string };
 
 export async function readMilestonePage(
-  doFetch: typeof fetch,
+  doFetch: Fetcher,
   target: MilestoneTarget,
   page: PageRequest,
 ): Promise<MilestoneRead> {

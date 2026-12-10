@@ -89,14 +89,14 @@ describe('closedByPill', () => {
     expect(pill.href).toBe('https://forge/pull/30');
     expect(pill.newTab).toBe(true);
     expect(pill.word).toBe('Closed by');
-    expect(pill.name).toBe('Closed by pull request #30');
+    expect(pill.name).toBe('Closed by #30, pull request');
   });
   test('another repository is named', () => {
     const pill = closedByPill(
       { repo: 'o/web', number: 3, url: 'https://forge/pull/3' },
       'o/api',
     );
-    expect(pill.name).toBe('Closed by pull request o/web#3');
+    expect(pill.name).toBe('Closed by o/web#3, pull request');
     expect(pill.repoRef).toEqual({ repo: 'o/web', number: '#3' });
   });
 });
