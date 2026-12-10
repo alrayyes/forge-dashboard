@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.14.0](https://github.com/alrayyes/forge-dashboard/compare/v16.13.0...v16.14.0) (2026-12-10)
+
+
+### Features
+
+* **api:** send queuedOnly on linked pull requests ([bef44f5](https://github.com/alrayyes/forge-dashboard/commit/bef44f5cd38b8d6390bb2c4ef2115cee1d1a1c7e)), closes [#6660](https://github.com/alrayyes/forge-dashboard/issues/6660)
+* **api:** send queuedOnly on linked pull requests ([#6681](https://github.com/alrayyes/forge-dashboard/issues/6681)) ([bef44f5](https://github.com/alrayyes/forge-dashboard/commit/bef44f5cd38b8d6390bb2c4ef2115cee1d1a1c7e))
+
 ## [16.13.0](https://github.com/alrayyes/forge-dashboard/compare/v16.12.0...v16.13.0) (2026-12-10)
 
 
