@@ -1,3 +1,7 @@
+<script lang="ts">
+  import LegalBackLink from "#lib/LegalBackLink.svelte";
+</script>
+
 <svelte:head>
   <title>Privacy — Forge Board</title>
   <meta
@@ -52,6 +56,7 @@
 </svelte:head>
 
 <div class="legal-wrap">
+  <LegalBackLink />
   <div class="legal-header">
     <h1>Privacy</h1>
   </div>

@@ -74,6 +74,7 @@ dependabot-stale-actions-layout.spec.ts,5.193,1,1,A,,0.0
 details-kept-current.spec.ts,11.8,2,2,A,,0.0
 dialog-chain-close-focus.spec.ts,29.753,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,15.56,4,1,C,,11.7
+dialog-scroll-lock.spec.ts,3.0,3,3,A,,0.0
 earlier-data-once.spec.ts,14.451,9,5,A,web/src/lib/earlier-data.test.ts,6.4
 error-pages.spec.ts,4.701,4,2,A,ErrorPage.stories.svelte (proven),2.4
 failed-pills-clear-comment.spec.ts,5.912,4,2,A,,3.0
@@ -155,7 +156,7 @@ label-filter-chips.spec.ts,8.602,10,6,A,web/src/lib/label-filter.test.ts,3.4
 label-in-name.spec.ts,1.717,7,6,A,,0.2
 label-multi-select.spec.ts,26.629,26,5,C,,21.5
 landscape-first-row.spec.ts,16.941,5,4,A,,3.4
-legal.spec.ts,4.758,4,2,A,,2.4
+legal.spec.ts,4.758,11,4,C,web/src/lib/legal-back.test.ts,3.0
 linked-pull-request-pipeline.spec.ts,9.773,10,2,C,,7.8
 linked-pull-requests.spec.ts,7.175,14,5,C,web/src/lib/linked-pull-requests.test.ts,4.6
 list-date-columns-root-font-size.spec.ts,15.237,6,4,A,,5.1
@@ -193,14 +194,14 @@ nav-empty-links.spec.ts,10.694,15,4,C,web/src/lib/nav-link-shown.test.ts (proven
 nav-pill-single-count.spec.ts,7.247,4,4,A,,0.0
 nav-pills-live.spec.ts,3.698,4,1,C,,2.8
 nav-pills.spec.ts,9.72,20,7,C,,6.3
-nav-public-pages.spec.ts,2.542,3,1,C,,1.7
+nav-public-pages.spec.ts,2.542,5,3,A,,1.0
 nav-telemetry-pills.spec.ts,6.662,16,7,C,,3.7
 nav.spec.ts,9.136,12,7,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,3.8
 no-label-wait-title.spec.ts,47.846,1,1,A,,0.0
 one-line-wait.spec.ts,12.003,4,2,A,,6.0
 out-of-date-chip-fit.spec.ts,5.382,1,1,A,,0.0
 out-of-date-filter.spec.ts,14.172,10,3,C,,9.9
-overview-ci-filter-glyphs.spec.ts,19.667,16,8,A,,9.8
+overview-ci-filter-glyphs.spec.ts,19.667,18,9,A,,9.8
 page-landmarks.spec.ts,9.807,1,1,A,,0.0
 page-switch-kept-rows.spec.ts,6.0,3,2,A,,2.0
 page-tops.spec.ts,11.635,12,2,C,,9.7
@@ -247,6 +248,7 @@ pr-filter-pill.spec.ts,13.116,12,7,A,,5.5
 pr-list-columns.spec.ts,20,14,9,A,web/src/lib/features/rows/list-columns.component.ts (proven),7.1
 pr-repo-column-width.spec.ts,47.591,13,4,C,,32.9
 pr-row-action-centre.spec.ts,40.936,18,12,A,,13.6
+pr-row-callout-columns.spec.ts,2,1,1,A,,0.0
 pr-row-centering.spec.ts,13.931,21,8,C,,8.6
 pr-title-root-font-size-band.spec.ts,17.101,6,2,C,,11.4
 presence-hidden-tab.spec.ts,0.395,1,0,C,web/src/lib/presence.test.ts,0.4

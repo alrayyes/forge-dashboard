@@ -17,6 +17,7 @@
     "failed",
     "passed",
     "running",
+    "queued",
     "cancelled",
     "awaiting_approval",
     "unknown",
@@ -27,6 +28,7 @@
     "cross",
     "check",
     "arc",
+    "hourglass",
     "stop",
     "pause",
     "question",
@@ -38,6 +40,7 @@
     failed: 3,
     passed: 4,
     running: 2,
+    queued: 1,
     cancelled: 1,
     awaitingApproval: 1,
     unknown: 1,
@@ -65,7 +68,7 @@
     for (const row of el.querySelectorAll<HTMLElement>("[data-row]")) {
       const pressed = row.dataset.row as string;
       const buttons = pills(row);
-      await expect(buttons).toHaveLength(8);
+      await expect(buttons).toHaveLength(9);
       await expect(
         buttons
           .slice(1)

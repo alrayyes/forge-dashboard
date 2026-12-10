@@ -58,6 +58,7 @@ describe('forge pill group', () => {
     expect([...PILL_GROUPS.ci]).toEqual([
       'failing',
       'running',
+      'queued',
       'passing',
       'cancelled',
       'no-checks',
