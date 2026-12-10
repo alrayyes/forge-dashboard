@@ -350,3 +350,36 @@ func TestMilestoneIssues_AForgejoRepositoryIsReadThroughTheGenericSource(t *test
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 }
+
+func TestMilestoneIssues_APageCursorPastTheLastIsRefusedAndNotKept(t *testing.T) {
+	t.Parallel()
+
+	empty := sampleMilestoneRead()
+	empty.Items = []dashboard.MilestoneIssue{}
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: empty}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	query := url.Values{"cursor": {"open:99999.30"}, "state": {"open"}}
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", query)
+	defer func() { _ = resp.Body.Close() }()
+	query.Set("cached", "true")
+	kept := getMilestoneIssues(t, srvURL, cookie, "github", "3", query)
+	defer func() { _ = kept.Body.Close() }()
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Equal(t, http.StatusNotFound, kept.StatusCode, "nothing was saved for the made up cursor")
+}
+
+func TestMilestoneIssues_AnEmptyFirstPageIsAnAnswer(t *testing.T) {
+	t.Parallel()
+
+	empty := sampleMilestoneRead()
+	empty.Items = []dashboard.MilestoneIssue{}
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: empty}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{})
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+}

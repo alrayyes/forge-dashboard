@@ -2,6 +2,7 @@ package api
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -62,7 +63,7 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		forge, fullName, owner, name := req.forge, req.fullName, req.owner, req.name
+		forge, fullName := req.forge, req.fullName
 		number, state, cursor, limit := req.number, req.state, req.cursor, req.limit
 
 		src, _, serr := lookupForgeSource(r.Context(), deps, forge)
@@ -83,17 +84,7 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 			ID: strconv.Itoa(number) + ":" + string(state) + ":" + strconv.Itoa(limit) + ":" + cursor,
 		}
 		read, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), milestoneIssuesFreshness, func() (dashboard.MilestoneIssuesRead, *statusError) {
-			read, err := reader.GetMilestoneIssues(r.Context(), owner, name, number, state, cursor, limit)
-			if err != nil {
-				if errors.Is(err, dashboard.ErrInvalidCursor) {
-					return read, &statusError{status: http.StatusBadRequest, message: badCursor}
-				}
-				warnReadFailed("milestone issues fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
-
-				return read, forgeReadError(err)
-			}
-
-			return read, nil
+			return readMilestonePage(r.Context(), src, reader, req)
 		})
 		if serr != nil {
 			serr.write(w)
@@ -102,6 +93,27 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, joinMilestoneIssues(r, deps, state, read))
 	}
+}
+
+// readMilestonePage asks the forge for one page and says what an answer to the
+// request is.
+func readMilestonePage(ctx context.Context, src dashboard.Source, reader dashboard.MilestoneIssueReader, req milestoneIssuesRequest) (dashboard.MilestoneIssuesRead, *statusError) {
+	read, err := reader.GetMilestoneIssues(ctx, req.owner, req.name, req.number, req.state, req.cursor, req.limit)
+	if err != nil {
+		if errors.Is(err, dashboard.ErrInvalidCursor) {
+			return read, &statusError{status: http.StatusBadRequest, message: badCursor}
+		}
+		warnReadFailed("milestone issues fetch failed", src, req.owner, req.name, "forge", req.forge, "repo", req.fullName, "number", req.number, "error", err)
+
+		return read, forgeReadError(err)
+	}
+	// A page past the last, from a cursor nobody was given, is not a read worth
+	// keeping, and nothing here is an answer to it.
+	if req.cursor != "" && len(read.Items) == 0 {
+		return read, &statusError{status: http.StatusBadRequest, message: badCursor}
+	}
+
+	return read, nil
 }
 
 // milestoneIssuesRequest is a request's path and query, checked.
