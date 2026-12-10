@@ -126,3 +126,18 @@ export function armedSaysCiWait(
     !autoMergeCiWaitIsStale(pr, ciDone)
   );
 }
+
+// The only wait on a row is the forge's own, which passes by itself: a status
+// it hasn't reported, CI running, or the forge checking for conflicts (#4528,
+// #4666). `ciDone` is the pill's say, so a wait it has moved past is none.
+// The page adds the clock that turns an unknown status into a late one.
+export function mergeWaitKind(
+  pr: PullRequestItem,
+  ciDone: boolean,
+): 'status-unknown' | 'conflict-check' | 'ci' | null {
+  const code = findAction(pr, 'merge')?.blocked?.code;
+  if (code === 'status_unknown') return 'status-unknown';
+  if (code !== 'checks_pending') return null;
+  if (ciWaitIsStale(pr, ciDone)) return null;
+  return pr.mergeStatus === 'checking' ? 'conflict-check' : 'ci';
+}
