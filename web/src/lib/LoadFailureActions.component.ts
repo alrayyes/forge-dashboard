@@ -1,0 +1,108 @@
+import { createRawSnippet } from 'svelte';
+import { afterEach, expect, test, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { setAppVersion } from './app-version';
+import LoadFailureActions from './LoadFailureActions.svelte';
+
+afterEach(() => {
+  setAppVersion(undefined);
+  vi.unstubAllGlobals();
+});
+
+const FAILURE = {
+  error: "Couldn't load the pipeline jobs for o/r: forge: GET /x: Not Found",
+  forge: 'Example Forge',
+  repository: 'o/r',
+  branch: 'main',
+};
+
+let retried = 0;
+const retry = createRawSnippet(() => ({
+  render: () => '<button type="button">Retry</button>',
+  setup: (node) => {
+    node.addEventListener('click', () => retried++);
+  },
+}));
+
+function clipboard(writeText: (text: string) => Promise<void>) {
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+}
+
+test('Copy puts the exact text on the clipboard and says so', async () => {
+  setAppVersion('16.17.0');
+  const written: string[] = [];
+  clipboard(async (text) => {
+    written.push(text);
+  });
+  const screen = await render(LoadFailureActions, {
+    retry,
+    failure: FAILURE,
+  });
+
+  await screen.getByRole('button', { name: 'Copy error details' }).click();
+
+  expect(written).toEqual([
+    [
+      FAILURE.error,
+      'Forge: Example Forge',
+      'Repository: o/r',
+      'Branch: main',
+      'App version: 16.17.0',
+    ].join('\n'),
+  ]);
+  await expect
+    .element(screen.getByRole('button', { name: 'Copied error details' }))
+    .toHaveTextContent('Copied');
+  await expect
+    .element(screen.getByRole('status'))
+    .toHaveTextContent('Copied the error details to the clipboard.');
+});
+
+test('a refused clipboard shows the text, selected', async () => {
+  clipboard(async () => {
+    throw new Error('denied');
+  });
+  const screen = await render(LoadFailureActions, {
+    retry,
+    failure: FAILURE,
+  });
+
+  await screen.getByRole('button', { name: 'Copy error details' }).click();
+
+  const box = screen.getByRole('textbox', { name: 'Error details' });
+  await expect
+    .element(box)
+    .toHaveValue(expect.stringContaining('Forge: Example Forge'));
+  const el = box.element() as HTMLTextAreaElement;
+  expect(document.activeElement).toBe(el);
+  expect(el.selectionEnd - el.selectionStart).toBe(el.value.length);
+});
+
+test('Retry still calls its handler', async () => {
+  retried = 0;
+  const screen = await render(LoadFailureActions, {
+    retry,
+    failure: FAILURE,
+  });
+  await screen.getByRole('button', { name: 'Retry' }).click();
+  expect(retried).toBe(1);
+});
+
+test('a Retry that unmounts the panel gets focus back when it returns', async () => {
+  const first = await render(LoadFailureActions, { retry, failure: FAILURE });
+  await first.getByRole('button', { name: 'Retry' }).click();
+  first.unmount();
+
+  const second = await render(LoadFailureActions, { retry, failure: FAILURE });
+
+  await expect
+    .element(second.getByRole('button', { name: 'Retry' }))
+    .toHaveFocus();
+});
+
+test('a panel shown without a Retry press does not take focus', async () => {
+  const screen = await render(LoadFailureActions, { retry, failure: FAILURE });
+  await expect
+    .element(screen.getByRole('button', { name: 'Retry' }))
+    .not.toHaveFocus();
+});

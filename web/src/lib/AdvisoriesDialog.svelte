@@ -28,6 +28,7 @@
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { renderMarkdown } from "#lib/markdown.js";
   import { type Advisories, ago, httpHref } from "#lib/main-branches.js";
   import { formatDateTime } from "#lib/time.svelte.js";
@@ -314,14 +315,25 @@
       {/if}
     {:else if phase === "error"}
       <p class="adv-status adv-error" role="alert">{message}</p>
-      <button
-        type="button"
-        class="adv-ghost"
-        data-testid="advisories-retry"
-        onclick={() => target && load(target)}
-      >
-        Try again
-      </button>
+      {#snippet retryButton()}
+        <button
+          type="button"
+          class="adv-ghost"
+          data-testid="advisories-retry"
+          onclick={() => target && load(target)}
+        >
+          Try again
+        </button>
+      {/snippet}
+      <LoadFailureActions
+        failure={{
+          error: message,
+          forge: forgeName,
+          repository: target?.fullName,
+          branch: target?.branch,
+        }}
+        retry={retryButton}
+      />
     {:else if list?.state === "unknown"}
       <p class="adv-status" data-testid="advisories-unknown" role="status">
         The advisories could not be read. {unreadableText(

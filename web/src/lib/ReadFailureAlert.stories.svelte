@@ -54,6 +54,9 @@
   }}
   play={async ({ canvasElement }) => {
     const retry = within(canvasElement).getByRole("button", { name: "Retry" });
+    // A Retry pressed in an earlier story hands focus back to Retry on mount;
+    // start from the page, as a first visit does.
+    (document.activeElement as HTMLElement | null)?.blur();
     await userEvent.tab();
     await expect(retry).toHaveFocus();
     const style = getComputedStyle(retry);

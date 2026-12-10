@@ -56,19 +56,19 @@ const cases = [
   {
     name: 'GitHub alone',
     forges: [down('github'), up('forgejo')],
-    text: /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*GitHub status\s*Retry\s*$/,
+    text: /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*GitHub status\s*Retry\s*Copy error details\s*$/,
     link: true,
   },
   {
     name: 'Forgejo alone',
     forges: [up('github'), down('forgejo')],
-    text: /^Forgejo is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*Retry\s*$/,
+    text: /^Forgejo is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*Retry\s*Copy error details\s*$/,
     link: false,
   },
   {
     name: 'both',
     forges: [down('github'), down('forgejo')],
-    text: /^GitHub and Forgejo are unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*GitHub status\s*Retry\s*$/,
+    text: /^GitHub and Forgejo are unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*GitHub status\s*Retry\s*Copy error details\s*$/,
     link: true,
   },
 ];

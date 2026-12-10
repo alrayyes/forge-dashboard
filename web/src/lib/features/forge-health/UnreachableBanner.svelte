@@ -8,6 +8,7 @@
     EARLIER_DATA_BANNER_LINE,
     EARLIER_DATA_REFUSED_BANNER_LINE,
   } from "#lib/earlier-data.js";
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { formatTime } from "#lib/time.svelte.js";
   import {
     bannerCopy,
@@ -95,9 +96,23 @@
           {copy.statusLink.label}
         </a>
       {/if}
-      <button type="button" class="unreachable-banner-retry" onclick={onretry}>
-        Retry
-      </button>
+      {#snippet retryButton()}
+        <button
+          type="button"
+          class="unreachable-banner-retry"
+          onclick={onretry}
+        >
+          Retry
+        </button>
+      {/snippet}
+      <LoadFailureActions
+        failure={{
+          error: `${copy.headline} ${copy.detail}`,
+          forge: down.map((d) => d.label).join(", "),
+        }}
+        retry={retryButton}
+        copyClass="unreachable-banner-retry"
+      />
     </div>
     {#if copy.details || copy.shared}
       <details class="unreachable-banner-details">

@@ -36,7 +36,7 @@
   name="One forge"
   args={{ down: [github] }}
   play={async ({ canvasElement, args }) => {
-    const banner = within(canvasElement).getByRole("status");
+    const banner = within(canvasElement).getAllByRole("status")[0];
     await expect(words(banner)).toMatch(
       /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.$/,
     );
@@ -149,7 +149,7 @@
     ],
   }}
   play={async ({ canvasElement }) => {
-    const banner = within(canvasElement).getByRole("status");
+    const banner = within(canvasElement).getAllByRole("status")[0];
     const summary = within(banner).getByText("Details");
     await userEvent.click(summary);
     await expect(summary.closest("details")).toHaveProperty("open", true);

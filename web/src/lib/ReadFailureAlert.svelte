@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import {
     dashboardRead,
     retryDashboardRead,
@@ -20,12 +21,19 @@
 {#if text}
   <div class="error-banner" role="alert">
     <span class="error-banner-text">{text}</span>
-    <button
-      type="button"
-      class="error-banner-retry"
-      onclick={onretry ?? retryDashboardRead}
-    >
-      Retry
-    </button>
+    {#snippet retryButton()}
+      <button
+        type="button"
+        class="error-banner-retry"
+        onclick={onretry ?? retryDashboardRead}
+      >
+        Retry
+      </button>
+    {/snippet}
+    <LoadFailureActions
+      failure={{ error: text }}
+      retry={retryButton}
+      copyClass="error-banner-retry"
+    />
   </div>
 {/if}
