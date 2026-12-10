@@ -32,6 +32,43 @@ type ghTokens struct {
 	instance string
 	token    *oauth2.Token
 	rejected bool
+	// accountID is the id recorded with the link, 0 when none.
+	accountID int64
+}
+
+func (m *ghTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, t *oauth2.Token) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.instance, m.token, m.rejected, m.accountID = instance, t, false, id
+
+	return nil
+}
+
+func (m *ghTokens) LinkedAccount(_ context.Context, _ string) (string, int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.token == nil {
+		return "", 0, settings.ErrNotFound
+	}
+
+	return m.instance, m.accountID, nil
+}
+
+func (m *ghTokens) RecordOAuthAccountID(_ context.Context, _, instance string, id int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.token != nil && m.accountID == 0 && m.instance == instance {
+		m.accountID = id
+	}
+
+	return nil
+}
+
+func (m *ghTokens) recordedID() int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.accountID
 }
 
 func (m *ghTokens) MarkOAuthNeedsSignIn(_ context.Context, _ string) error {
@@ -304,7 +341,7 @@ func (f *fakeGitHub) user(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]string{"login": "octocat"})
+	_ = json.NewEncoder(w).Encode(map[string]any{"login": "octocat", "id": 1001})
 }
 
 func (f *fakeGitHub) setChallenge(c string) {
@@ -838,4 +875,55 @@ func TestGitHub_Configured_IsFalseWithoutAClient(t *testing.T) {
 	assert.False(t, conn.Configured())
 	assert.False(t, oauth.NewGitHub(t.Context(), "", "", ghRedirect, &ghTokens{}).Configured())
 	assert.True(t, oauth.NewGitHub(t.Context(), "a", "b", ghRedirect, &ghTokens{}).Configured())
+}
+
+func TestGitHub_Finish_RecordsTheAccountIdWithTheLink(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	store := &ghTokens{}
+	conn := newGitHubConn(t, gh, store)
+	q := ghBegin(t, conn, gh)
+
+	_, err := conn.Finish(t.Context(), q.Get("state"), "good-code")
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(1001), store.recordedID())
+	assert.Equal(t, "ghr-1", store.current().RefreshToken, "the token is stored as before")
+}
+
+func TestGitHub_Bearer_AFirstRefreshBackfillsTheIdOfALinkWithoutOne(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	store := &ghTokens{instance: gh.server.URL, token: expired("ghu-1", "ghr-1")}
+	conn := newGitHubConn(t, gh, store)
+	bearer, ok := conn.Bearer(t.Context())
+	require.True(t, ok)
+
+	tok, err := bearer()
+
+	require.NoError(t, err)
+	assert.Equal(t, "ghu-2", tok)
+	assert.Equal(t, int64(1001), store.recordedID())
+	assert.Equal(t, "ghr-2", store.current().RefreshToken, "the backfill leaves the rotated pair alone")
+}
+
+func TestGitHub_Bearer_AFailedBackfillLeavesTheConnectionWorking(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	gh.userFails = true
+	store := &ghTokens{instance: gh.server.URL, token: expired("ghu-1", "ghr-1")}
+	conn := newGitHubConn(t, gh, store)
+	bearer, ok := conn.Bearer(t.Context())
+	require.True(t, ok)
+
+	tok, err := bearer()
+
+	require.NoError(t, err)
+	assert.Equal(t, "ghu-2", tok)
+	assert.Zero(t, store.recordedID())
+	assert.Equal(t, "ghr-2", store.current().RefreshToken, "the refreshed pair is saved all the same")
+	assert.False(t, store.needsSignIn())
 }

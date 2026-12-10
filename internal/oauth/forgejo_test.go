@@ -33,6 +33,43 @@ type memoryTokens struct {
 	token    *oauth2.Token
 	saves    int
 	rejected bool
+	// accountID is the id recorded with the link, 0 when none.
+	accountID int64
+}
+
+func (m *memoryTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, t *oauth2.Token) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.instance, m.token, m.rejected, m.accountID = instance, t, false, id
+
+	return nil
+}
+
+func (m *memoryTokens) LinkedAccount(_ context.Context, _ string) (string, int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.token == nil {
+		return "", 0, settings.ErrNotFound
+	}
+
+	return m.instance, m.accountID, nil
+}
+
+func (m *memoryTokens) RecordOAuthAccountID(_ context.Context, _, instance string, id int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.token != nil && m.accountID == 0 && m.instance == instance {
+		m.accountID = id
+	}
+
+	return nil
+}
+
+func (m *memoryTokens) recordedID() int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.accountID
 }
 
 func (m *memoryTokens) MarkOAuthNeedsSignIn(_ context.Context, _ string) error {
@@ -210,7 +247,7 @@ func (f *fakeForgejo) user(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"login": "alice"})
+	_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002})
 }
 
 func (f *fakeForgejo) setChallenge(c string) {
@@ -236,7 +273,7 @@ func newForgejoConn(t *testing.T, store *memoryTokens) *oauth.Forgejo {
 // all these tests look at. What the real saver writes is tested in the API.
 func finish(ctx context.Context, conn *oauth.Forgejo, store oauth.TokenStore, state, code string) (instance, account string, err error) {
 	instance, account, err = conn.FinishWith(ctx, state, code, func(ctx context.Context, link oauth.Link) error {
-		return store.SaveOAuthToken(ctx, "forgejo", link.Instance, link.Token)
+		return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, link.Token)
 	})
 
 	return instance, account, wrapFinish(err)
@@ -645,4 +682,56 @@ func beginAgainst(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo) string 
 	t.Helper()
 
 	return begun(t, conn, forge, forge.server.URL).Get("state")
+}
+
+func TestForgejo_FinishWith_RecordsTheAccountIdWithTheLink(t *testing.T) {
+	t.Parallel()
+
+	forge, store := newFakeForgejo(t), &memoryTokens{}
+	conn := newForgejoConn(t, store)
+
+	connected(t, conn, store, forge)
+
+	assert.Equal(t, int64(2002), store.recordedID())
+	assert.Equal(t, "refresh-1", store.current().RefreshToken, "the token is stored as before")
+}
+
+func TestForgejo_Bearer_AFirstRefreshBackfillsTheIdOfALinkWithoutOne(t *testing.T) {
+	t.Parallel()
+
+	forge := newFakeForgejo(t)
+	store := &memoryTokens{instance: forge.server.URL, token: &oauth2.Token{
+		AccessToken: "access-1", RefreshToken: "refresh-1", Expiry: time.Now().Add(-time.Minute),
+	}}
+	conn := newForgejoConn(t, store)
+	bearer, ok := conn.Bearer(t.Context(), forge.server.URL)
+	require.True(t, ok)
+
+	tok, err := bearer()
+
+	require.NoError(t, err)
+	assert.Equal(t, "access-2", tok)
+	assert.Equal(t, int64(2002), store.recordedID())
+	assert.Equal(t, "refresh-2", store.current().RefreshToken, "the backfill leaves the rotated pair alone")
+}
+
+func TestForgejo_Bearer_AFailedBackfillLeavesTheConnectionWorking(t *testing.T) {
+	t.Parallel()
+
+	forge := newFakeForgejo(t)
+	forge.userFails = true
+	store := &memoryTokens{instance: forge.server.URL, token: &oauth2.Token{
+		AccessToken: "access-1", RefreshToken: "refresh-1", Expiry: time.Now().Add(-time.Minute),
+	}}
+	conn := newForgejoConn(t, store)
+	bearer, ok := conn.Bearer(t.Context(), forge.server.URL)
+	require.True(t, ok)
+
+	tok, err := bearer()
+
+	require.NoError(t, err)
+	assert.Equal(t, "access-2", tok)
+	assert.Zero(t, store.recordedID())
+	assert.Equal(t, "refresh-2", store.current().RefreshToken)
+	assert.False(t, store.needsSignIn())
 }
