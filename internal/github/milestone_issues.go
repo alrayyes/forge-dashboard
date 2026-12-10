@@ -146,22 +146,17 @@ type closingPullRequest struct {
 	} `json:"repository"`
 }
 
-// closedBy picks the pull request that closed an issue: a merged one when the
-// forge names several, else the first. Nil when it names none.
+// closedBy is the merged pull request that closed an issue. A pull request
+// that is open or closed unmerged did not close it, so an issue closed by
+// hand, or one that only has such references, has no closer: nil.
 func closedBy(nodes []closingPullRequest) *dashboard.ClosedBy {
-	if len(nodes) == 0 {
-		return nil
-	}
-	pick := nodes[0]
 	for _, node := range nodes {
 		if node.Merged {
-			pick = node
-
-			break
+			return &dashboard.ClosedBy{Repo: node.Repository.NameWithOwner, Number: node.Number, URL: node.URL}
 		}
 	}
 
-	return &dashboard.ClosedBy{Repo: pick.Repository.NameWithOwner, Number: pick.Number, URL: pick.URL}
+	return nil
 }
 
 var errNoMilestone = errors.New("no such milestone")

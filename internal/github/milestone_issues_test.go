@@ -56,7 +56,7 @@ func TestGetMilestoneIssues_ReadsOpenAndClosedIssuesInOneRequest(t *testing.T) {
 	t.Parallel()
 
 	var queries []graphqlRequestBody
-	closedBy := []map[string]any{{"number": 9, "url": "https://github.com/alrayyes/a/pull/9", "repository": map[string]any{"nameWithOwner": "alrayyes/a"}}}
+	closedBy := []map[string]any{{"number": 9, "merged": true, "url": "https://github.com/alrayyes/a/pull/9", "repository": map[string]any{"nameWithOwner": "alrayyes/a"}}}
 	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{
 		milestoneIssueNode(1, "OPEN", []map[string]any{}),
 		milestoneIssueNode(2, "CLOSED", closedBy),
@@ -150,6 +150,20 @@ func TestGetMilestoneIssues_AMergedClosingPullRequestIsPreferred(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, &dashboard.ClosedBy{Repo: "alrayyes/b", Number: 9, URL: "u9"}, got.Items[0].ClosedBy)
+}
+
+func TestGetMilestoneIssues_AnIssueClosedByHandHasNoCloser(t *testing.T) {
+	t.Parallel()
+
+	closedBy := []map[string]any{
+		{"number": 8, "url": "u8", "merged": false, "repository": map[string]any{"nameWithOwner": "alrayyes/a"}},
+	}
+	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{milestoneIssueNode(2, "CLOSED", closedBy)}, false), nil)
+
+	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesClosed, "", 30)
+
+	require.NoError(t, err)
+	assert.Nil(t, got.Items[0].ClosedBy, "a pull request that is not merged did not close it")
 }
 
 func TestGetMilestoneIssues_ACursorThatIsNotBase64IsInvalid(t *testing.T) {
