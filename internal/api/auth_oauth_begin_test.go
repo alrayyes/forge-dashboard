@@ -249,7 +249,8 @@ func TestAuthOAuthBegin_PastThePendingCap_IsTooManyRequestsWithRetryAfter(t *tes
 	c := optedInGitHub(t)
 
 	for range oauth.MaxPendingLogins {
-		postLoginBegin(t, c.srv.URL, "github", `{}`)
+		first, _ := postLoginBegin(t, c.srv.URL, "github", `{}`)
+		require.Equal(t, http.StatusOK, first.StatusCode)
 	}
 
 	resp, body := postLoginBegin(t, c.srv.URL, "github", `{}`)
