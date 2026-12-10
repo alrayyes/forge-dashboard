@@ -89,6 +89,22 @@ export type Merged = {
 /** Several repositories' replies as one: rows kept, counts summed. */
 export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
   const first = replies[0];
+  // Nothing read yet: an empty whole, not a throw on the first reply.
+  if (!first)
+    return {
+      repos: [],
+      title: '',
+      state: '',
+      dueOn: null,
+      url: null,
+      openCount: 0,
+      closedCount: 0,
+      readAt: '',
+      stale: false,
+      items: [],
+      pullRequests: {},
+      moreUrl: null,
+    };
   const single = replies.length === 1;
   return {
     repos: replies.map((r) => r.repo),

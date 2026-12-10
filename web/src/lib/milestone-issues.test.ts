@@ -83,6 +83,22 @@ describe('readMilestonePage', () => {
 });
 
 describe('mergeReplies', () => {
+  test('no replies is an empty whole, not a throw', () => {
+    expect(mergeReplies([])).toEqual({
+      repos: [],
+      title: '',
+      state: '',
+      dueOn: null,
+      url: null,
+      openCount: 0,
+      closedCount: 0,
+      readAt: '',
+      stale: false,
+      items: [],
+      pullRequests: {},
+      moreUrl: null,
+    });
+  });
   test('one repository passes through', () => {
     const merged = mergeReplies([reply()]);
     expect(merged.items).toHaveLength(1);
