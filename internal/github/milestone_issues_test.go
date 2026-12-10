@@ -175,3 +175,23 @@ func TestGetMilestoneIssues_ACursorThatIsNotBase64IsInvalid(t *testing.T) {
 
 	require.ErrorIs(t, err, dashboard.ErrInvalidCursor)
 }
+
+func TestGetMilestoneIssues_ACursorGitHubDoesNotRecogniseIsInvalid(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{
+			"data": nil,
+			"errors": []map[string]any{{
+				"type": "INVALID_CURSOR_ARGUMENTS", "message": "`Zm9yZ2Vk` does not appear to be a valid cursor.",
+			}},
+		})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	_, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "Zm9yZ2Vk", 30)
+
+	require.ErrorIs(t, err, dashboard.ErrInvalidCursor)
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -86,6 +87,13 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, owner, name string, num
 
 	var resp milestoneIssuesResponse
 	if err := c.graphqlDo(ctx, milestoneIssuesQuery, vars, &resp); err != nil {
+		// Base64 that GitHub never issued gets past the check above and is
+		// refused here. GraphQL errors keep no code, so the message is the
+		// only thing to tell it by, and only when a cursor was sent.
+		if cursor != "" && strings.Contains(err.Error(), "valid cursor") {
+			return dashboard.MilestoneIssuesRead{}, dashboard.ErrInvalidCursor
+		}
+
 		return dashboard.MilestoneIssuesRead{}, asClientError(err)
 	}
 	m := resp.Repository.Milestone
