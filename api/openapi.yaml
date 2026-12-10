@@ -3925,9 +3925,10 @@ paths:
         group asks for each with its own `state`, and keeps one cursor for
         each. Items are ordered by issue number, newest first, within any
         `state`, so a cursor stays valid while issues close. A page holds at
-        most `limit` issues. When more remain, `nextCursor` is the cursor for the next page and
-        `moreUrl` is the milestone's issue list on the forge. `moreUrl` is
-        null when nothing is cut off, which is when `nextCursor` is null.
+        most `limit` issues. When more remain, `nextCursor` is the cursor for
+        the next page and `moreUrl` is the milestone's issue list on the
+        forge. `moreUrl` is null when nothing is cut off, which is when
+        `nextCursor` is null.
 
         Each item is the Issues overview row (see `MilestoneIssue`) with its
         `state`, `closedAt` and `closedBy`. The pull requests that link to an
@@ -4002,17 +4003,21 @@ paths:
             maximum: 50
             default: 30
           description: |
-            The most items one page holds, per repository. A value above 50
-            is read as 50.
+            The most items one page holds, per repository. A value outside 1
+            to 50 is a 400.
         - name: cached
           in: query
           required: false
           schema:
             type: boolean
           description: |
-            When true, answer with the last read kept for this page and don't
-            ask the forge: 404 where none is kept. For showing something the
-            moment a dialog opens, before the live read answers.
+            When true, answer with the last read kept and don't ask the forge.
+            A read is kept for one repository's milestone together with the
+            `state`, `cursor` and `limit` it was asked with, so only a request
+            with the same four finds it. One nothing was read for before, a
+            page, `state` or `limit` included, is the usual 404, "nothing was
+            read for this before". For showing something the moment a dialog
+            opens, before the live read answers.
       responses:
         "200":
           description: The milestone's header and one page of its issues.
@@ -4021,7 +4026,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MilestoneIssues"
         "400":
-          description: "`number` or `limit` wasn't an integer, `state` wasn't one of the three, `cursor` wasn't one this milestone and `state` gave, no credentials are saved for that forge, or that forge's client can't read milestone issues."
+          description: "`number` wasn't an integer, `limit` wasn't an integer from 1 to 50, `state` wasn't one of the three, `cursor` wasn't one this milestone and `state` gave, no credentials are saved for that forge, or that forge's client can't read milestone issues."
           content:
             application/json:
               schema:
@@ -7796,7 +7801,10 @@ components:
           awaitingWorkflowApproval,
           checksIncomplete,
         ]
-      description: One open pull request that will close an issue when it merges.
+      description: |
+        One open pull request that relates to an issue: it will close it when it
+        merges, or it references it, or it mentions it. The relation is named
+        where the pull request is listed against the issue.
       properties:
         forge:
           $ref: "#/components/schemas/Forge"
@@ -8032,8 +8040,9 @@ components:
             `github:alrayyes/hush-hush#12`: its own repository, not always the
             milestone's. It is the exact key the pull request rows of the
             dashboard feed are identified by (forge, `repo` and `number`
-            joined this way, the repository's case as the feed gives it). Only open pull requests the dashboard
-            already holds, so it is empty when nothing links.
+            joined this way, the repository's case as the feed gives it).
+            Only open pull requests the dashboard already holds, so it is
+            empty when nothing links.
           additionalProperties:
             $ref: "#/components/schemas/LinkedPullRequest"
         nextCursor:
@@ -8072,7 +8081,9 @@ components:
         ]
       description: |
         An `Issue` as the Issues overview draws it, with the same fields and
-        meanings, with two differences. `linkedPullRequests`,
+        meanings, re-listed here: every `Issue` field is repeated except the
+        three pull request lists, and a contract test fails when `Issue` gains
+        one this schema lacks. There are two differences. `linkedPullRequests`,
         `mentionedByPullRequests` and `referencedByPullRequests` are one list,
         `linked`, whose entries point at the page's `pullRequests`, so a pull
         request's CI is sent once. And it adds `state`, `closedAt` and
