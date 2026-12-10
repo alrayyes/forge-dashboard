@@ -3924,8 +3924,10 @@ paths:
         (the default). A dialog that shows an Open group and then a Closed
         group asks for each with its own `state`, and keeps one cursor for
         each. Items are ordered by issue number, newest first, within any
-        `state`, so a cursor stays valid while issues close. A page holds at
-        most `limit` issues. When more remain, `nextCursor` is the cursor for
+        `state`. On GitHub a cursor marks an issue, so it stays valid while
+        issues close. On Forgejo it marks a page number, so an issue that
+        changes state between two pages can be skipped or listed twice. A
+        page holds at most `limit` issues. When more remain, `nextCursor` is the cursor for
         the next page and `moreUrl` is the milestone's issue list on the
         forge. `moreUrl` is null when nothing is cut off, which is when
         `nextCursor` is null.
