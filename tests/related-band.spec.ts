@@ -237,7 +237,7 @@ test('an issue dialog pins the closing pull request name: relation, number, draf
   const closedBy = row(dialog, 'Closed by').locator('.linked-pr');
   await expect(closedBy).toHaveCount(1);
   await expect(closedBy).toHaveAccessibleName(
-    'Closed by: PR #142 · Draft Running. 4 of 6 checks done',
+    'Closed by: PR #142 · Draft Running 4/6. 4 of 6 checks done',
   );
   await expect(closedBy).toContainText('PR #142 · Draft');
   await expect(closedBy.locator('.ci-pill').first()).toBeVisible();

@@ -282,7 +282,15 @@ test.describe('the refs pill on an issue row', () => {
           .withRules(['color-contrast', 'label-content-name-mismatch'])
           .analyze();
         expect(results.violations).toEqual([]);
-        expect(results.incomplete).toEqual([]);
+        // axe can't resolve the ground of a word sitting on a pill's fill (the
+        // fill overlaps it) and files it as incomplete. ci-pill-contrast.test.ts
+        // holds each state's ink on its fill to 4.5:1; anything else still fails.
+        const unresolved = results.incomplete.flatMap((rule) =>
+          rule.nodes.filter(
+            (node) => !node.target.join(' ').includes('.filled > .ci-track'),
+          ),
+        );
+        expect(unresolved).toEqual([]);
       });
 
   test('keeps the pills behind a count, worded for references', async ({
