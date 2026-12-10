@@ -96,6 +96,62 @@ test('a refused request is said and resolves false', async () => {
   );
 });
 
+test('queueing several rows refreshes once and says how many were queued', async () => {
+  const refused = {
+    status: 500,
+    headers: new Headers(),
+    json: async () => ({}),
+    text: async () => '',
+  };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce({ status: 201, json: async () => queued })
+    .mockResolvedValueOnce(refused)
+    .mockResolvedValueOnce({ status: 201, json: async () => queued });
+  vi.stubGlobal('fetch', fetchMock);
+  const { offers, page } = setUp();
+  const answers = await offers.forResets([
+    { item: pr({ number: 1 }), action: 'update_branch' },
+    { item: pr({ number: 2 }), action: 'update_branch' },
+    { item: pr({ number: 3 }), action: 'update_branch' },
+  ]);
+  expect(answers).toEqual([true, false, true]);
+  expect(page.announce).toHaveBeenCalledTimes(1);
+  expect(page.announce).toHaveBeenCalledWith(
+    '2 queued for the rate limit reset.',
+  );
+  expect(page.refresh).toHaveBeenCalledTimes(1);
+  expect(page.showError).toHaveBeenCalledTimes(1);
+});
+
+test('queueing rows that all fail neither says nor refreshes', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      status: 500,
+      headers: new Headers(),
+      json: async () => ({}),
+      text: async () => '',
+    }),
+  );
+  const { offers, page } = setUp();
+  expect(
+    await offers.forResets([{ item: pr(), action: 'update_branch' }]),
+  ).toEqual([false]);
+  expect(page.announce).not.toHaveBeenCalled();
+  expect(page.refresh).not.toHaveBeenCalled();
+});
+
+test('a row with no offer is not queued', async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  const { offers } = setUp({ lock: () => null });
+  expect(
+    await offers.forResets([{ item: pr(), action: 'update_branch' }]),
+  ).toEqual([false]);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 test('a session that ended sends the user to sign in', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 401 }));
   const { offers, page } = setUp();
