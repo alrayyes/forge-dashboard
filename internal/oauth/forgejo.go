@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -35,7 +36,15 @@ var errDisconnected = errors.New("oauth: the account was disconnected")
 
 // TokenStore is where the token pair lives. settings.Store implements it.
 type TokenStore interface {
+	// SaveOAuthToken stores a refreshed pair and keeps the account id on file.
 	SaveOAuthToken(ctx context.Context, forge, instance string, token *oauth2.Token) error
+	// SaveOAuthAccount stores the pair of a new link with its account's id.
+	SaveOAuthAccount(ctx context.Context, forge, instance string, accountID int64, token *oauth2.Token) error
+	// LinkedAccount is the instance a link is for and its account id, 0 if
+	// none was recorded.
+	LinkedAccount(ctx context.Context, forge string) (instance string, accountID int64, err error)
+	// RecordOAuthAccountID adds the id to a link that has none.
+	RecordOAuthAccountID(ctx context.Context, forge, instance string, accountID int64) error
 	OAuthToken(ctx context.Context, forge string) (instance string, token *oauth2.Token, err error)
 	DeleteOAuthToken(ctx context.Context, forge string) error
 	// MarkOAuthNeedsSignIn records that the forge rejected the refresh token.
@@ -54,6 +63,8 @@ type ClientStore interface {
 type Link struct {
 	Instance string
 	Account  string
+	// AccountID is the immutable id of the account on the instance.
+	AccountID int64
 	// ClientID is the public client the sign-in used, empty for the server's
 	// own.
 	ClientID string
@@ -90,6 +101,7 @@ type Forgejo struct {
 	mu       sync.Mutex
 	gen      int
 	source   *Source
+	saver    *guardedSaver // the source's saver, which knows when a refresh was saved.
 	instance string
 }
 
@@ -153,10 +165,12 @@ func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveL
 		return "", "", err
 	}
 
-	account, err = readAccount(ctx, instance, token.AccessToken)
+	who, err := readAccount(ctx, instance, token.AccessToken)
 	if err != nil {
 		return "", "", err
 	}
+
+	account = who.Login
 
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -165,7 +179,7 @@ func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveL
 		return "", "", fmt.Errorf("%w: disconnected during the sign-in", ErrInvalidState)
 	}
 
-	if err := save(ctx, Link{Instance: instance, Account: account, ClientID: clientID, Token: token}); err != nil {
+	if err := save(ctx, Link{Instance: instance, Account: account, AccountID: who.ID, ClientID: clientID, Token: token}); err != nil {
 		return "", "", fmt.Errorf("oauth: store link: %w", err)
 	}
 
@@ -286,17 +300,21 @@ func (f *Forgejo) Bearer(ctx context.Context, instance string) (func() (string, 
 		}
 
 		cfg := f.refreshConfig(ctx, instance)
-		f.source = NewSource(f.ctx, cfg, stored, guardedSaver{f: f, gen: f.gen, instance: instance})
+		saver := &guardedSaver{f: f, gen: f.gen, instance: instance}
+		f.saver = saver
+		f.source = NewSource(f.ctx, cfg, stored, saver)
 		f.instance = instance
 	}
 
-	source := f.source
+	source, saver := f.source, f.saver
 
 	return func() (string, error) {
 		tok, err := source.Token()
 		if err != nil {
 			return "", err
 		}
+
+		saver.backfill(tok.AccessToken)
 
 		return tok.AccessToken, nil
 	}, true
@@ -308,9 +326,11 @@ type guardedSaver struct {
 	f        *Forgejo
 	gen      int
 	instance string
+	// refreshed is set when a refresh was saved and its account id not yet checked.
+	refreshed atomic.Bool
 }
 
-func (g guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
+func (g *guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
@@ -322,12 +342,37 @@ func (g guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
 		return fmt.Errorf("oauth: save token: %w", err)
 	}
 
+	// The caller fills in a missing account id once it has let go of the
+	// source's lock: the read is a network call.
+	g.refreshed.Store(true)
+
 	return nil
+}
+
+// backfill gives a link with no account id its id after a refresh was saved,
+// reading it with the token just handed out. It never fails the caller.
+func (g *guardedSaver) backfill(accessToken string) {
+	if !g.refreshed.CompareAndSwap(true, false) {
+		return
+	}
+
+	backfillAccountID(g.f.ctx, g.f.store, forgejoForge, g.instance,
+		func(ctx context.Context) (Account, error) { return readAccount(ctx, g.instance, accessToken) },
+		g.stillCurrent)
+}
+
+// stillCurrent reports whether the connection this saver was made for is
+// still the current one.
+func (g *guardedSaver) stillCurrent() bool {
+	g.f.mu.Lock()
+	defer g.f.mu.Unlock()
+
+	return g.f.gen == g.gen
 }
 
 // Rejected records that the forge refused the refresh token, while the
 // connection this was made for is still the current one.
-func (g guardedSaver) Rejected(ctx context.Context) error {
+func (g *guardedSaver) Rejected(ctx context.Context) error {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
@@ -344,13 +389,13 @@ func (g guardedSaver) Rejected(ctx context.Context) error {
 
 // readAccount asks instance whose token this is. The token goes in a header,
 // never in the URL, and no error here carries it.
-func readAccount(ctx context.Context, instance, accessToken string) (string, error) {
+func readAccount(ctx context.Context, instance, accessToken string) (Account, error) {
 	ctx, cancel := context.WithTimeout(ctx, accountTimeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, instance+"/api/v1/user", nil)
 	if err != nil {
-		return "", fmt.Errorf("%w: build request", ErrAccount)
+		return Account{}, fmt.Errorf("%w: build request", ErrAccount)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+accessToken)
@@ -358,23 +403,24 @@ func readAccount(ctx context.Context, instance, accessToken string) (string, err
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("%w: request failed", ErrAccount)
+		return Account{}, fmt.Errorf("%w: request failed", ErrAccount)
 	}
 
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%w: status %d", ErrAccount, resp.StatusCode)
+		return Account{}, fmt.Errorf("%w: status %d", ErrAccount, resp.StatusCode)
 	}
 
 	var body struct {
+		ID    int64  `json:"id"`
 		Login string `json:"login"`
 	}
-	if err := decode(ctx, dashboard.ForgeForgejo, "/api/v1/user", resp, maxAccountBody, &body); err != nil || body.Login == "" {
-		return "", fmt.Errorf("%w: unexpected answer", ErrAccount)
+	if err := decode(ctx, dashboard.ForgeForgejo, "/api/v1/user", resp, maxAccountBody, &body); err != nil || body.Login == "" || body.ID == 0 {
+		return Account{}, fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 
-	return body.Login, nil
+	return Account{ID: body.ID, Login: body.Login}, nil
 }
 
 // refreshConfig is the client config a refresh for instance runs under. A
