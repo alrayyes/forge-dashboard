@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.9.0](https://github.com/alrayyes/forge-dashboard/compare/v16.8.0...v16.9.0) (2026-12-10)
+
+
+### Features
+
+* **web:** replace the GitHub App secret or key from Settings ([16fb0e9](https://github.com/alrayyes/forge-dashboard/commit/16fb0e9f5ab74dd3b2896bb8348ab44e085bf76b)), closes [#5341](https://github.com/alrayyes/forge-dashboard/issues/5341)
+* **web:** replace the GitHub App secret or key from Settings ([#6650](https://github.com/alrayyes/forge-dashboard/issues/6650)) ([16fb0e9](https://github.com/alrayyes/forge-dashboard/commit/16fb0e9f5ab74dd3b2896bb8348ab44e085bf76b))
+
 ## [16.8.0](https://github.com/alrayyes/forge-dashboard/compare/v16.7.0...v16.8.0) (2026-12-10)
 
 
