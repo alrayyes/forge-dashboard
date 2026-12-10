@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.24.0](https://github.com/alrayyes/forge-dashboard/compare/v16.23.0...v16.24.0) (2026-12-10)
+
+
+### Features
+
+* **settings:** keep the Connections Save bar above the bottom nav on a phone ([#6686](https://github.com/alrayyes/forge-dashboard/issues/6686)) ([db87b55](https://github.com/alrayyes/forge-dashboard/commit/db87b55f95e1981881d53a186ad4e72cd7f813e7))
+
 ## [16.23.0](https://github.com/alrayyes/forge-dashboard/compare/v16.22.2...v16.23.0) (2026-12-10)
 
 
