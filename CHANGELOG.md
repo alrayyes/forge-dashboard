@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.12.0](https://github.com/alrayyes/forge-dashboard/compare/v16.11.0...v16.12.0) (2026-12-10)
+
+
+### Features
+
+* **api:** send a queued-only CI fact beside ci ([a5f4bd0](https://github.com/alrayyes/forge-dashboard/commit/a5f4bd098b8c74ee51f468ea433762c3f499e6a1)), closes [#6660](https://github.com/alrayyes/forge-dashboard/issues/6660)
+* **api:** send a queued-only CI fact beside ci ([#6676](https://github.com/alrayyes/forge-dashboard/issues/6676)) ([a5f4bd0](https://github.com/alrayyes/forge-dashboard/commit/a5f4bd098b8c74ee51f468ea433762c3f499e6a1))
+
 ## [16.11.0](https://github.com/alrayyes/forge-dashboard/compare/v16.10.0...v16.11.0) (2026-12-10)
 
 
