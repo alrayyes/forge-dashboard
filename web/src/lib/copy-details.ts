@@ -19,11 +19,11 @@ export function copyButton(
   copy.className = className;
   // The accessible name keeps the visible word first (WCAG 2.5.3, #4122), so
   // it says Copied while the button does and returns with it.
-  const label = (word: string) => {
-    copy.textContent = word === 'Copy' ? 'Copy error' : word;
-    copy.setAttribute('aria-label', `${word} error`);
+  const label = (copied: boolean) => {
+    copy.textContent = copied ? 'Copied' : 'Copy error';
+    copy.setAttribute('aria-label', copied ? 'Copied error' : 'Copy error');
   };
-  label('Copy');
+  label(false);
   const status = statusRegion();
   copy.addEventListener('click', () => {
     const text = JSON.stringify(details, null, 2);
@@ -31,9 +31,9 @@ export function copyButton(
     status.textContent = '';
     const done = () => {
       status.textContent = COPIED_SENTENCE;
-      label('Copied');
+      label(true);
       window.setTimeout(() => {
-        if (copy.isConnected) label('Copy');
+        if (copy.isConnected) label(false);
       }, COPIED_MS);
     };
     const fallback = () => {

@@ -382,13 +382,16 @@ account and applied by the server, so they follow you to another browser:
   pattern matches anywhere in the title and ignores case, so `^Weekly report`
   leaves out every issue whose title starts with those words. Type a pattern
   in **Pattern**, then press **Add**. **Remove** drops an entry. Blanks and
-  repeats are dropped. Both settings save with the **Save** button.
+  repeats are dropped. Each change saves as you make it, with no Save button:
+  the checkbox on the click, **Add** and **Remove** on the click, and a
+  "Saved." note under the card says it landed. A pattern the server refuses
+  goes back to the **Pattern** box with its error.
   Next to each saved pattern a small label says how many of your open
   issues it hides on its own: "hides 3 issues", "hides 1 issue" or "hides no
   issues", so a typo that matches nothing stands out. An issue that two
   patterns match counts for both. The server does the counting, so the numbers
-  agree with the Issues page. A pattern you just added says "Counted after you
-  save" until the save finishes, and the labels follow each save without a
+  agree with the Issues page. A pattern you just added says "Counted once
+  saved" until the save finishes, and the labels follow each save without a
   reload. When a save comes back before the server can count (your first save,
   or one before the first refresh finished), the labels say "Counting…" and the
   page asks again, up to five times two seconds apart. If no count arrives,
