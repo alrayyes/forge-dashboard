@@ -63,7 +63,8 @@ func accessLogMiddleware(service *dashboard.Service, next http.Handler) http.Han
 
 // accessLogLevel picks the level a request's own outcome earns: 5xx is a
 // real failure, 4xx is a client-caused rejection worth noticing but not
-// alarming over, everything else is routine. /healthz and /readyz get
+// alarming over, everything else is routine. /healthz, /readyz and
+// /api/v1/status (every open page polls it, with no sign-in) get
 // downgraded to Debug on a normal (non-error) response: the container's
 // probes hit them constantly, and logging that at Info would drown out
 // everything real. A genuine failure there still surfaces at its own level,
@@ -74,7 +75,7 @@ func accessLogLevel(path string, status int) slog.Level {
 		return slog.LevelError
 	case status >= http.StatusBadRequest:
 		return slog.LevelWarn
-	case path == "/healthz" || path == "/readyz":
+	case path == "/healthz" || path == "/readyz" || path == "/api/v1/status":
 		return slog.LevelDebug
 	default:
 		return slog.LevelInfo

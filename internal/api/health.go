@@ -151,13 +151,46 @@ type Version struct {
 	APIVersion string `json:"apiVersion"`
 }
 
-// handleVersion answers the release tag this binary was built from. It sits
-// behind a session or API token: a signed-out visitor learns nothing about
-// the release, which is what a version fingerprint is worth to an attacker.
-// /healthz and /readyz carry no version and stay public.
+// handleVersion answers the release tag and the API's major version. It sits
+// behind a session or API token. The release tag alone is also public on
+// /api/v1/status, which a page uses to notice a new deploy. /healthz and
+// /readyz carry no version.
 func handleVersion(version string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, Version{Version: version, APIVersion: apiMajorVersion})
+	}
+}
+
+// Status matches components.schemas.Status in api/openapi.yaml.
+type Status struct {
+	Phase   string `json:"phase"`
+	Version string `json:"version"`
+}
+
+// The phases GET /api/v1/status answers.
+const (
+	phaseStarting = "starting"
+	phaseReady    = "ready"
+	phaseStopping = "stopping"
+)
+
+// handleStatus says which part of its life the process is in, for a page that
+// lost its connection to ask. It needs no session and reads neither the
+// database nor a forge: only the drain flag and the Service's own latch, so a
+// page can poll it while the service restarts. Stopping wins over starting,
+// because a process told to stop is going away whatever its reads did.
+func handleStatus(deps Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		phase := phaseReady
+		switch {
+		case deps.Drain.active():
+			phase = phaseStopping
+		case deps.Service != nil && !deps.Service.FirstLiveReadSettled():
+			phase = phaseStarting
+		}
+
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, Status{Phase: phase, Version: deps.Version})
 	}
 }
 

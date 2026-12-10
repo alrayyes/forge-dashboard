@@ -2,8 +2,9 @@
 
 The version in the footer links to `/changelog.html`, which needs a session like
 the dashboard does, and so does its data, `/changelog.json`: the newest entry is
-the running version, so a signed-out visitor is sent to sign in and never sees
-it. The login page's footer shows no version. The page lists the releases in
+the running version, so a signed-out visitor is sent to sign in and gets neither
+from them. The release tag alone is also public on `/api/v1/status`. The login
+page's footer shows no version. The page lists the releases in
 `CHANGELOG.md`, newest first, 20 at a time with a button for the older ones, and
 makes no request to GitHub. The web build turns `CHANGELOG.md` into
 `/changelog.json` (`scripts/changelog-json.ts`, a build output that isn't
