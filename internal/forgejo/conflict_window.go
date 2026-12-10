@@ -192,3 +192,16 @@ func (c *Client) rememberConflict(owner, name string, number int, err error) {
 		c.conflicts.remember(owner, name, int64(number), refusal.files)
 	}
 }
+
+// namingConflict marks forgejoErr when cause is a refusal that named a
+// conflict, so a caller can tell a confirmed conflict from any other 409.
+func namingConflict(forgejoErr, cause error) error {
+	if _, named := errors.AsType[*conflictRefusal](cause); !named {
+		return forgejoErr
+	}
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](forgejoErr); ok {
+		clientErr.ConflictNamed = true
+	}
+
+	return forgejoErr
+}

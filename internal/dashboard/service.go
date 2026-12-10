@@ -725,6 +725,15 @@ func (s *Service) RecordUpdateRequest(forge Forge, repo string, number int) {
 	}
 }
 
+// RecordConflictConfirmed delegates to the Aggregator, see
+// Aggregator.RecordConflictConfirmed. With none running there is no board to
+// show it on, so it does nothing.
+func (s *Service) RecordConflictConfirmed(forge Forge, repo string, number int) {
+	if agg := s.aggregator(); agg != nil {
+		agg.RecordConflictConfirmed(forge, repo, number)
+	}
+}
+
 // RecordAutoMerge delegates to the Aggregator, see
 // Aggregator.RecordAutoMerge. With none running there is no board to show it on.
 func (s *Service) RecordAutoMerge(forge Forge, repo string, number int, on bool) {

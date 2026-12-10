@@ -1,6 +1,7 @@
 package forgejo_test
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -389,4 +390,30 @@ func TestConflictMemory_AClosedPullRequestDropsIt(t *testing.T) {
 	assert.Equal(t, dashboard.MergeChecking, pr.MergeStatus)
 	assert.Equal(t, "unset", confirmed(pr))
 	assert.Empty(t, pr.ConflictFiles)
+}
+
+func TestConflictMemory_ARefusedUpdateNamingAConflictSaysSoOnTheError(t *testing.T) {
+	t.Parallel()
+
+	s := newConflictServer(t)
+	s.pull(t)
+	s.refuseWith(http.StatusConflict, `{"message":"merge failed because of conflict"}`)
+	_, err := s.client.UpdateBranch(t.Context(), "o", "r", 7)
+
+	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
+	require.True(t, ok)
+	assert.True(t, clientErr.ConflictNamed)
+}
+
+func TestConflictMemory_ARefusedUpdateThatNamesNoConflictDoesNotSaySo(t *testing.T) {
+	t.Parallel()
+
+	s := newConflictServer(t)
+	s.pull(t)
+	s.refuseWith(http.StatusConflict, `{"message":"the head branch has moved"}`)
+	_, err := s.client.UpdateBranch(t.Context(), "o", "r", 7)
+
+	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
+	require.True(t, ok)
+	assert.False(t, clientErr.ConflictNamed)
 }
