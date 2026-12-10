@@ -30,6 +30,10 @@ func TestIsQueuedOnly(t *testing.T) {
 			CI: dashboard.CIPending, AwaitingWorkflowApproval: true,
 			Checks: dashboard.CheckCounts{Waiting: 1, Queued: 1, Held: 1},
 		}, false},
+		{"flagged awaiting approval, no held count", dashboard.PullRequest{
+			CI: dashboard.CIPending, AwaitingWorkflowApproval: true,
+			Checks: dashboard.CheckCounts{Waiting: 1, Queued: 1},
+		}, false},
 		{"held run beside queued job", dashboard.PullRequest{
 			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Waiting: 1, Queued: 1, Held: 1},
 		}, false},
