@@ -307,19 +307,18 @@ test.describe('settings groups', () => {
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     });
 
-    test('Connections and Behaviour: the one Save button saves both groups', async ({
+    test('Behaviour saves as it changes, with no Save button', async ({
       page,
     }) => {
-      await page.goto('/settings.html#connections');
-      await page.locator('#github-username').fill('groups-user');
-      await groupLink(page, 'Behaviour').click();
+      await page.goto('/settings.html#behaviour');
+      await expect(page.locator('#save-button')).toHaveCount(0);
       await page.locator('#renovate-rebase-label').fill('go');
-      await page.locator('#save-button').click();
-      await expect(page.locator('#status')).toContainText(/saved/i);
+      await page.locator('#renovate-rebase-label').press('Enter');
+      await expect(page.locator('#renovate-rebase-label-status')).toHaveText(
+        'Saved.',
+      );
       await page.reload();
       await expect(page.locator('#renovate-rebase-label')).toHaveValue('go');
-      await groupLink(page, 'Connections').click();
-      await expect(page.locator('#github-username')).toHaveValue('groups-user');
     });
 
     test('Connections: its own Save button saves and says so', async ({
@@ -341,93 +340,33 @@ test.describe('settings groups', () => {
     });
   });
 
-  test.describe('a refused save brings the refused field into view', () => {
-    test('a server refusal names a field in another group: that group opens and the field is focused', async ({
+  test.describe('Behaviour and Connections save apart', () => {
+    test('Enter in the rebase label saves it and leaves a Connections edit unsaved', async ({
       page,
     }) => {
       await page.goto('/settings.html#connections');
       await expect(page.locator('#save-connections-button')).toBeEnabled();
-      await page.locator('#forgejo-username').fill('octocat-forgejo');
+      await page.locator('#github-username').fill('unsaved-user');
       await groupLink(page, 'Behaviour').click();
-      await expect(page.locator('#forgejo-username')).toBeHidden();
-      const historyBefore = await page.evaluate(() => history.length);
-      await page.locator('#save-button').click();
-
-      await expect(groupLink(page, 'Connections')).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expect(page.locator('#forgejo-url')).toBeFocused();
-      await expect(page.locator('#connections-status')).toContainText(
-        /Instance URL is required when a Forgejo token or username is set/,
-      );
-      await expect(page.locator('#connections-status')).toBeVisible();
-      expect(new URL(page.url()).hash).toBe('#connections');
-      // The switch replaces the current entry: no history entry of its own.
-      expect(await page.evaluate(() => history.length)).toBe(historyBefore);
-    });
-
-    test('a bad pattern left in the box, saved from another group: Behaviour opens with the box focused and its error shown', async ({
-      page,
-    }) => {
-      await page.goto('/settings.html#behaviour');
-      await expect(page.locator('#save-connections-button')).toBeEnabled();
-      await page.locator('#ignored-pattern').fill('(');
-      await groupLink(page, 'Connections').click();
-      await expect(page.locator('#ignored-pattern')).toBeHidden();
-      await page.locator('#save-connections-button').click();
-
-      await expect(groupLink(page, 'Behaviour')).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expect(page.locator('#ignored-pattern')).toBeFocused();
-      await expect(page.locator('#ignored-titles-error')).toBeVisible();
-      await expect(page.locator('#status')).toBeVisible();
-    });
-  });
-
-  test.describe('a save says when it included edits from another group', () => {
-    test('Connections Save names Behaviour edits', async ({ page }) => {
-      await page.goto('/settings.html#behaviour');
-      await expect(page.locator('#save-connections-button')).toBeEnabled();
-      await page.locator('#renovate-rebase-label').fill('from-behaviour');
-      await groupLink(page, 'Connections').click();
-      await page.locator('#save-connections-button').click();
-      await expect(page.locator('#connections-status')).toHaveText(
-        'Saved, including your changes in Behaviour.',
-      );
-    });
-
-    test('Enter in a field saves that group: only its own edit gives a plain Saved.', async ({
-      page,
-    }) => {
-      await page.goto('/settings.html#behaviour');
-      await expect(page.locator('#save-connections-button')).toBeEnabled();
-      await page.locator('#renovate-rebase-label').fill('enter-saves');
+      await page.locator('#renovate-rebase-label').fill('apart');
       await page.locator('#renovate-rebase-label').press('Enter');
-      await expect(page.locator('#status')).toHaveText('Saved.');
-
+      await expect(page.locator('#renovate-rebase-label-status')).toHaveText(
+        'Saved.',
+      );
+      await page.reload();
+      await expect(page.locator('#renovate-rebase-label')).toHaveValue('apart');
       await groupLink(page, 'Connections').click();
+      await expect(page.locator('#github-username')).not.toHaveValue(
+        'unsaved-user',
+      );
+    });
+
+    test('Enter in a Connections field saves Connections', async ({ page }) => {
+      await page.goto('/settings.html#connections');
+      await expect(page.locator('#save-connections-button')).toBeEnabled();
       await page.locator('#github-username').fill('enter-user');
       await page.locator('#github-username').press('Enter');
       await expect(page.locator('#connections-status')).toHaveText('Saved.');
-    });
-
-    test('Behaviour Save names Connections edits, and a plain save just says Saved.', async ({
-      page,
-    }) => {
-      await page.goto('/settings.html#connections');
-      await expect(page.locator('#save-connections-button')).toBeEnabled();
-      await page.locator('#github-username').fill('from-connections');
-      await groupLink(page, 'Behaviour').click();
-      await page.locator('#save-button').click();
-      await expect(page.locator('#status')).toHaveText(
-        'Saved, including your changes in Connections.',
-      );
-      await page.locator('#renovate-rebase-label').fill('own-edit');
-      await page.locator('#save-button').click();
-      await expect(page.locator('#status')).toHaveText('Saved.');
     });
   });
 

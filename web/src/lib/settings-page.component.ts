@@ -323,14 +323,9 @@ const lastWithGap = (gap?: number) => {
 for (const scheme of SCHEMES) {
   for (const text of [100, 175]) {
     for (const width of WIDTHS) {
-      test(`Save leaves the card gap under it at ${width}px, ${text}%, ${scheme}`, async () => {
+      test(`Behaviour has no Save row and stays axe clean at ${width}px, ${text}%, ${scheme}`, async () => {
         await open({ width, scheme, text, group: 'behaviour' });
-        await expect
-          .poll(() => {
-            const m = saveGap('behaviour');
-            return m.followed && m.below >= m.cardGap - 0.5;
-          })
-          .toBe(true);
+        expect(all('#behaviour .actions').filter(visible)).toEqual([]);
         expect(await violations(byId('behaviour'))).toEqual([]);
       });
 

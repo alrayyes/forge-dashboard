@@ -210,7 +210,7 @@ test('signing in again to a connected Forgejo goes there and back, its address f
   await expectNoViolations(page);
 });
 
-test('a sign-in asks before it discards unsaved edits, and a Save ends the asking, 320px', async ({
+test('a sign-in asks before it discards unsaved edits, and saving them ends the asking, 320px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -237,8 +237,10 @@ test('a sign-in asks before it discards unsaved edits, and a Save ends the askin
     },
   );
   await page.goto('/settings.html#behaviour');
-  const label = page.getByLabel('Renovate rebase label');
-  await label.fill('refresh');
+  // The label saves as the click blurs it; a pattern not yet added is the
+  // Behaviour edit that is still unsaved.
+  const pattern = page.locator('#ignored-pattern');
+  await pattern.fill('^Weekly');
   await page.goto('/settings.html#connections');
 
   const connect = page.getByRole('button', { name: 'Connect GitHub' });
@@ -255,10 +257,12 @@ test('a sign-in asks before it discards unsaved edits, and a Save ends the askin
   await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
   await expect(connect).toBeFocused();
   expect(starts).toBe(0);
-  await expect(label).toHaveValue('refresh');
+  await page.goto('/settings.html#behaviour');
+  await expect(pattern).toHaveValue('^Weekly');
 
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('#connections-status')).toContainText('Saved');
+  await page.locator('#ignored-pattern-field button').click();
+  await expect(page.locator('#issues-status')).toHaveText('Saved.');
+  await page.goto('/settings.html#connections');
   await connect.click();
   await expect(card(page, 'GitHub').getByRole('alert')).toContainText(
     'cancelled or denied',
@@ -400,7 +404,7 @@ test('something typed while the settings load still counts as unsaved', async ({
   await page.goto('/settings.html#behaviour');
   // Filled in by the page's own script, so typing from here on is kept.
   await expect(page.locator('#mcp-url')).toHaveValue(/^http/);
-  await page.getByLabel('Renovate rebase label').fill('refresh');
+  await page.locator('#ignored-pattern').fill('^Weekly');
   settings.release();
 
   await page.goto('/settings.html#connections');
@@ -410,21 +414,22 @@ test('something typed while the settings load still counts as unsaved', async ({
   expect(sent).toEqual([]);
 });
 
-test('only what a Save sent counts as saved, not what was typed while it ran', async ({
+test('only what a save sent counts as saved, not what was typed while it ran', async ({
   page,
 }) => {
   const sent = await answerSignIn(page);
   const settings = await holdSettings(page, 'PUT');
   await page.goto('/settings.html#behaviour');
-  const label = page.getByLabel('Renovate rebase label');
-  const save = page.getByRole('button', { name: 'Save', exact: true });
-  await expect(save).toBeEnabled();
-  await label.fill('refresh');
-  await save.click();
+  const pattern = page.locator('#ignored-pattern');
+  const add = page.locator('#ignored-pattern-field button');
+  await expect(add).toBeEnabled();
+  await pattern.fill('^Weekly');
+  await add.click();
   await expect.poll(() => settings.asked.length).toBe(1);
-  await label.fill('rescan');
+  await pattern.fill('^Other');
   settings.release();
-  await expect(page.locator('#status')).toHaveText('Saved.');
+  await expect(page.locator('#issues-status')).toHaveText('Saved.');
+  await expect(pattern).toHaveValue('^Other');
 
   await page.goto('/settings.html#connections');
   const connect = page.getByRole('button', { name: 'Connect GitHub' });
@@ -433,16 +438,10 @@ test('only what a Save sent counts as saved, not what was typed while it ran', a
   expect(sent).toEqual([]);
   await page.getByRole('button', { name: 'Cancel leaving for GitHub' }).click();
 
-  // Sent trimmed, left on screen as typed: saved all the same.
+  // Added, so saved: nothing left to discard.
   await page.goto('/settings.html#behaviour');
-  await label.fill('rescan ');
-  const answered = page.waitForResponse(
-    (response) => response.request().method() === 'PUT',
-  );
-  await save.click();
-  await answered;
-  await expect(page.locator('#status')).toHaveText('Saved.');
-  await expect(label).toHaveValue('rescan ');
+  await add.click();
+  await expect(page.locator('#issues-status')).toHaveText('Saved.');
   await page.goto('/settings.html#connections');
   await connect.click();
   await expect.poll(() => sent.length).toBe(1);
@@ -465,9 +464,6 @@ test('what is typed while a Save runs stays, and counts as unsaved', async ({
   const address = page.locator('#forgejo-url');
   const forgejoToken = page.locator('#forgejo-token');
   const forgejoUsername = page.locator('#forgejo-username');
-  const hide = page.getByLabel('Hide the Dependency Dashboard issue');
-  const pattern = page.getByLabel('Pattern', { exact: true });
-  const add = page.getByRole('button', { name: 'Add', exact: true });
   await expect(page.locator('#save-connections-button')).toBeEnabled();
   await token.fill('not-a-real-token');
   // Trimmed by the server, so its answer differs from what the field holds.
@@ -475,17 +471,9 @@ test('what is typed while a Save runs stays, and counts as unsaved', async ({
   await address.fill('https://git.example.com ');
   await forgejoToken.fill('not-a-real-token');
   await forgejoUsername.fill(' first ');
-  await page.getByRole('link', { name: 'Behaviour' }).click();
-  await hide.check();
-  await pattern.fill('^Weekly report');
-  await add.click();
-  await page.locator('#save-button').click();
+  await page.locator('#save-connections-button').click();
   await expect.poll(() => settings.asked.length).toBe(1);
 
-  await hide.uncheck();
-  await pattern.fill('^Nightly report');
-  await add.click();
-  await page.getByRole('link', { name: 'Connections' }).click();
   await token.fill('typed-meanwhile');
   await installation.fill('42');
   await username.fill('first-more');
@@ -501,13 +489,8 @@ test('what is typed while a Save runs stays, and counts as unsaved', async ({
   await expect(address).toHaveValue('https://git.example.org');
   await expect(forgejoToken).toHaveValue('typed-meanwhile');
   await expect(forgejoUsername).toHaveValue('first-more');
-  await expect(hide).not.toBeChecked();
-  await expect(page.locator('#ignored-titles li code')).toHaveText([
-    '^Weekly report',
-    '^Nightly report',
-  ]);
   await page.getByRole('button', { name: 'Connect GitHub' }).click();
-  await expect(discards(page, 'Connections and Behaviour')).toBeVisible();
+  await expect(discards(page, 'Connections')).toBeVisible();
 });
 
 // The same Save's answer is what the form follows. The test server can't be
@@ -1141,9 +1124,8 @@ test('after a disconnect the page forgets what it held about the forge', async (
   // The setup details were read again, or the old address would be offered.
   await expect(page.getByLabel('Instance address')).toHaveValue('');
   // The emptied fields are what is saved, not an edit still to be made.
-  await page.getByRole('link', { name: 'Behaviour' }).click();
-  await page.locator('#save-button').click();
-  await expect(page.locator('#status')).toHaveText('Saved.');
+  await page.locator('#save-connections-button').click();
+  await expect(page.locator('#connections-status')).toHaveText('Saved.');
 });
 
 // Either write could undo the other, and only the page knows both are there.
@@ -1690,7 +1672,7 @@ for (const when of [
     await page.goto('/settings.html#behaviour');
     // Filled in by the page's own script, so typing from here on is kept.
     await expect(page.locator('#mcp-url')).toHaveValue(/^http/);
-    await page.getByLabel('Renovate rebase label').fill('refresh');
+    await page.locator('#ignored-pattern').fill('^Weekly');
     if (early) {
       await expect.poll(() => installationId).toBe(100);
       release();

@@ -61,6 +61,7 @@
   "web/src/lib/repo-url.ts": 2,
   "web/src/lib/RepositoriesSection.svelte": 2,
   "web/src/lib/run-log.ts": 2,
+  "web/src/lib/settings-behaviour.component.ts": 3,
   "web/src/lib/settings-groups.ts": 3,
   "web/src/lib/setup-gate.ts": 6,
   "web/src/lib/setup.ts": 55,
@@ -74,5 +75,5 @@
   "web/src/routes/(app)/+page.svelte": 1,
   "web/src/routes/(app)/changelog/+page.svelte": 1,
   "web/src/routes/(app)/insights/+page.svelte": 2,
-  "web/src/routes/(app)/settings/+page.svelte": 216
+  "web/src/routes/(app)/settings/+page.svelte": 215
 }

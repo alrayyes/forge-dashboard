@@ -62,7 +62,7 @@ test('a Behaviour field gets the same wiring', { tag: '@smoke' }, async ({
   await page.goto('/settings.html#behaviour');
   const input = page.locator('#renovate-rebase-label');
   await input.fill('x'.repeat(101));
-  await page.locator('#save-button').click();
+  await input.press('Enter');
 
   const error = page.locator('#renovate-rebase-label-error');
   await expect(error).toBeVisible();

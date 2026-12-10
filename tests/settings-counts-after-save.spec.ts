@@ -69,7 +69,6 @@ const row = (page: Page, text: string) =>
   rows(page).filter({ has: page.locator('code', { hasText: text }) });
 const remove = (page: Page, text: string) =>
   page.getByRole('button', { name: `Remove ${text}` });
-const save = (page: Page) => page.locator('#save-button');
 
 async function addPattern(page: Page, text: string) {
   await section(page).getByRole('textbox', { name: 'Pattern' }).fill(text);
@@ -97,8 +96,7 @@ async function firstSave(page: Page, pattern: string) {
   // count.
   await page.waitForLoadState('networkidle');
   await addPattern(page, pattern);
-  await save(page).click();
-  await expect(page.locator('#status')).toHaveText('Saved.');
+  await expect(page.locator('#issues-status')).toHaveText('Saved.');
 }
 
 test.describe('Settings: counting after the first save (#1676)', () => {
@@ -150,6 +148,8 @@ test.describe('Settings: counting after the first save (#1676)', () => {
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
   });
 
+  // An edit to the list saves at once, so it ends the first save's retries and
+  // starts one run of its own, which reads the counts once they are there.
   test('editing the list stops the retries and keeps the form', async ({
     page,
   }) => {
@@ -158,17 +158,20 @@ test.describe('Settings: counting after the first save (#1676)', () => {
     await expect(row(page, '^Weekly')).toContainText('Counting…');
     await section(page).getByRole('textbox', { name: 'Pattern' }).fill('^half');
     await addPattern(page, '^added');
+    await expect(row(page, '^added')).toContainText('Counting…');
     await section(page)
       .getByRole('textbox', { name: 'Pattern' })
       .fill('^typing');
     const before = server.gets;
-    server.counts = { '^Weekly': 7 };
+    server.counts = { '^Weekly': 7, '^added': 1 };
+    await page.clock.runFor(2000);
+    await expect(row(page, '^Weekly')).toContainText('hides 7 issues');
+    await expect(row(page, '^added')).toContainText('hides 1 issue');
+    // One re-read, then it stopped: not two runs, the old one and the new.
     await page.clock.runFor(2000);
     await page.clock.runFor(2000);
-    await page.clock.runFor(2000);
-    expect(server.gets).toBe(before);
+    expect(server.gets - before).toBe(1);
     await expect(section(page)).not.toContainText('Counting');
-    await expect(row(page, '^added')).toContainText('Counted after you save');
     await expect(rows(page)).toHaveCount(2);
     await expect(
       section(page).getByRole('textbox', { name: 'Pattern' }),
@@ -196,8 +199,6 @@ test.describe('Settings: counting after the first save (#1676)', () => {
     const server = await standIn(page, []);
     await firstSave(page, '^Weekly');
     await addPattern(page, '^second');
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
     await expect(row(page, '^second')).toContainText('Counting…');
     const before = server.gets;
     await untilGets(page, server, before + 5);
@@ -215,6 +216,9 @@ test.describe('Settings: counting after the first save (#1676)', () => {
         await page.emulateMedia({ colorScheme: scheme });
 
         await page.setViewportSize({ width: 360, height: 780 });
+        // A full load each time: the same pattern added to a list that
+        // already holds it is not saved again.
+        await page.goto('about:blank');
 
         await standIn(page, []);
 

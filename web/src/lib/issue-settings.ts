@@ -108,7 +108,7 @@ export function ignoredCountLabel(
   saved: boolean,
   counting = false,
 ): string {
-  if (!saved) return 'Counted after you save';
+  if (!saved) return 'Counted once saved';
   if (typeof count !== 'number' || !Number.isInteger(count) || count < 0)
     return counting ? 'Counting…' : '';
   if (count === 0) return 'hides no issues';
