@@ -905,7 +905,10 @@ merge method the repo actually allows, the same `merge` > `squash` >
 Merge is skipped when the default branch requires linear history.
 A squash, from Merge or from auto-merge, is titled with the pull request's own
 title and its number, `title (#N)`, whatever commits the branch holds, so a stray
-commit message can't become the subject and the changelog entry.
+commit message can't become the subject and the changelog entry. Its body is the
+pull request description, sent explicitly: given a title alone GitHub writes a
+body that repeats the title, which release-please reads as a second commit and
+lists the change twice.
 Available whenever the pull request isn't a genuine conflict — unlike
 Merge, a pending or not-yet-required check doesn't hide it, since
 arming auto-merge ahead of CI finishing is the whole point. It only
