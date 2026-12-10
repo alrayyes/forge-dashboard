@@ -78,7 +78,7 @@ const row = (page: Page, text: string) =>
 const chips = (page: Page) => section(page).locator('.pattern-count');
 const remove = (page: Page, text: string) =>
   page.getByRole('button', { name: `Remove ${text}` });
-const save = (page: Page) => page.locator('#save-button');
+const status = (page: Page) => page.locator('#issues-status');
 
 async function addPattern(page: Page, text: string) {
   await section(page).getByRole('textbox', { name: 'Pattern' }).fill(text);
@@ -148,9 +148,8 @@ test.describe('Settings: ignored title counts (#1676)', () => {
     await expect(chips(page)).toHaveCount(0);
     await addPattern(page, '^new');
     await expect(rows(page)).toHaveCount(2);
-    await expect(section(page)).not.toContainText('Counted after you save');
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
+    await expect(status(page)).toHaveText('Saved.');
+    await expect(section(page)).not.toContainText('Counted once saved');
     expect(server.puts).toBe(1);
     await expect(chips(page)).toHaveCount(0);
     await expect(section(page)).not.toContainText('hides');
@@ -172,19 +171,18 @@ test.describe('Settings: ignored title counts (#1676)', () => {
       release = resolve;
     });
     await addPattern(page, '^fresh');
-    await expect(row(page, '^fresh')).toContainText('Counted after you save');
+    await expect(row(page, '^fresh')).toContainText('Counted once saved');
     await expect(row(page, '^fresh')).not.toContainText('hides');
     await expect(remove(page, '^fresh')).toHaveAccessibleDescription(
-      'Counted after you save',
+      'Counted once saved',
     );
     await expect(row(page, '^three')).toContainText('hides 3 issues');
 
-    await save(page).click();
     // Still waiting for the server: the pattern is still not counted.
-    await expect(save(page)).toBeDisabled();
-    await expect(row(page, '^fresh')).toContainText('Counted after you save');
+    await expect(status(page)).toHaveText('Saving…');
+    await expect(row(page, '^fresh')).toContainText('Counted once saved');
     release();
-    await expect(page.locator('#status')).toHaveText('Saved.');
+    await expect(status(page)).toHaveText('Saved.');
     await expect(row(page, '^fresh')).toContainText('hides 5 issues');
     await expect(row(page, '^fresh')).not.toContainText('Counted after');
     await expect(row(page, '^three')).toContainText('hides 3 issues');
@@ -192,7 +190,7 @@ test.describe('Settings: ignored title counts (#1676)', () => {
     expect(server.gets).toBe(getsAfterLoad);
   });
 
-  test('removing a pattern and saving updates the counts without a reload', async ({
+  test('removing a pattern saves it and updates the counts without a reload', async ({
     page,
   }) => {
     const server = await standInSettings(page, {
@@ -201,13 +199,10 @@ test.describe('Settings: ignored title counts (#1676)', () => {
     });
     await page.goto('/settings.html#behaviour');
     await expect(row(page, '^a')).toContainText('hides 2 issues');
+    server.matches['^b'] = 0;
     await remove(page, '^a').click();
     await expect(rows(page)).toHaveCount(1);
-    // The remaining pattern keeps its last known count while unsaved.
-    await expect(row(page, '^b')).toContainText('hides 1 issue');
-    server.matches['^b'] = 0;
-    await save(page).click();
-    await expect(page.locator('#status')).toHaveText('Saved.');
+    await expect(status(page)).toHaveText('Saved.');
     await expect(row(page, '^b')).toContainText('hides no issues');
     await expect(chips(page)).toHaveCount(1);
   });
@@ -244,8 +239,10 @@ test.describe('Settings: ignored title counts (#1676)', () => {
     for (const scheme of ['light', 'dark'] as const) {
       await test.step(`${scheme}`, async () => {
         await page.emulateMedia({ colorScheme: scheme });
+        // A full load each time, not a hash change on the page before.
+        await page.goto('about:blank');
 
-        await standInSettings(page, {
+        const server = await standInSettings(page, {
           ignoredTitles: ['^three', '^zero'],
           matches: { '^three': 3, '^zero': 0 },
         });
@@ -258,15 +255,18 @@ test.describe('Settings: ignored title counts (#1676)', () => {
           section(page).getByRole('heading', { name: 'Issues' }),
         ).toBeVisible();
 
+        // The pattern is pending while its save is held.
+        let release = () => {};
+        server.hold = new Promise<void>((resolve) => {
+          release = resolve;
+        });
         await addPattern(page, '^pending');
 
         await expect(row(page, '^three')).toContainText('hides 3 issues');
 
         await expect(row(page, '^zero')).toContainText('hides no issues');
 
-        await expect(row(page, '^pending')).toContainText(
-          'Counted after you save',
-        );
+        await expect(row(page, '^pending')).toContainText('Counted once saved');
 
         const results = await new AxeBuilder({ page })
           .include('#issue-settings')
@@ -274,6 +274,7 @@ test.describe('Settings: ignored title counts (#1676)', () => {
           .analyze();
 
         expect(results.violations).toEqual([]);
+        release();
       });
     }
   });
