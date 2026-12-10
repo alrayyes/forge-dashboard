@@ -282,7 +282,19 @@ func fetchImage(ctx context.Context, deps Deps, creds settings.Credentials, prox
 		}
 	}
 
-	return proxy.FetchMax(ctx, raw, limit) //nolint:wrapcheck // the kinds are mapped by imageFailure
+	img, err := proxy.FetchMax(ctx, raw, limit)
+	if err == nil || (!errors.Is(err, imageproxy.ErrNotFound) && !errors.Is(err, imageproxy.ErrForbidden)) {
+		return img, err //nolint:wrapcheck // the kinds are mapped by imageFailure
+	}
+	// A private repository's raw link refuses a request with no session. Only
+	// then is the file read through the API with the account's token.
+	if caps, ok := dashboard.CapabilitiesOf(dashboard.Forge(forge)); ok && caps.RawFileURL != "" {
+		if viaAPI, tried, aerr := privateRawImage(ctx, deps, creds, forge, caps, raw, limit); tried {
+			return viaAPI, aerr
+		}
+	}
+
+	return img, err //nolint:wrapcheck // the kinds are mapped by imageFailure
 }
 
 // signedImage returns the signed address the item's rendered HTML uses for an
