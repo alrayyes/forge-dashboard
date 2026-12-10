@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.22.2](https://github.com/alrayyes/forge-dashboard/compare/v16.22.1...v16.22.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** a failed row action's Retry and Copy error show on the row while its toast is up ([#6732](https://github.com/alrayyes/forge-dashboard/issues/6732)) ([76515c8](https://github.com/alrayyes/forge-dashboard/commit/76515c8ffe2fb5e3015a7082c876d474b4b00b10))
+
 ## [16.22.1](https://github.com/alrayyes/forge-dashboard/compare/v16.22.0...v16.22.1) (2026-12-10)
 
 
