@@ -179,6 +179,21 @@
   display: none !important;
 }
 
+/* A modal dialog locks the page behind it. The gutter is reserved only while
+   it is open, in the same rule that hides the scrollbar, so the layout does
+   not shift when the lock turns on and nothing shifts at rest. And every scroll area inside
+   a modal keeps its wheel and swipe overscroll to itself instead of chaining
+   to the page. The :where() keeps the rule at zero specificity, so a scroll
+   area that sets its own overscroll-behavior (the run log hands the wheel on
+   at its edges) still wins. Locking html needs iOS 16+. */
+html:has(dialog:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+:where(dialog:modal, dialog:modal *) {
+  overscroll-behavior: contain;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -3954,6 +3969,13 @@ footer a.mono:focus-visible {
       env(safe-area-inset-bottom, 0px) +
       var(--text-grow)
     );
+  }
+  /* A page with no tab bar keeps the base room only. */
+  html[data-bare] body {
+    padding-bottom: 64px;
+  }
+  html[data-bare] {
+    scroll-padding-bottom: 0;
   }
   /* Tab scrolls a control in only until it is flush with the viewport
      bottom, which is where the fixed nav sits. Keep it clear: nav height,

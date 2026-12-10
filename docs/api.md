@@ -97,5 +97,9 @@ Three things stay outside the version because something else holds their
 address: `/healthz` and `/readyz`, the forges' webhook routes under
 `/api/webhooks/`, and `GET /api/version`, which reports the release and the
 current `apiVersion`. `/healthz`, `/readyz` and the webhook routes answer
-without a session; `/api/version` needs a session or an API token, so a
-signed-out visitor can't read which release is running.
+without a session; `/api/version` needs a session or an API token.
+
+`GET /api/v1/status` is public and versioned: it says whether the service is
+starting, ready or stopping, and the release tag it runs, so a page can tell a
+restart from a lost connection and notice a new deploy. See
+[Live updates](live-updates.md#the-service-status).

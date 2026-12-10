@@ -307,6 +307,13 @@ Failed number in the menu pill follow one answer from the server, `failingCi`,
 which leaves these pull requests out when held runs are the only failure:
 nothing failed, someone has to approve.
 
+A pull request whose checks all wait for a runner, with none running, carries
+`queuedOnly: true` beside `ci`, which still says `pending`. A default branch
+carries the same fact beside its `status`, which still says `running`. It is
+false when any check runs, when a run is held for approval, and when the forge
+doesn't say which waiting checks are queued. It comes from the counts the
+server already holds, so it costs no forge request.
+
 On GitHub, a workflow run that ends in `startup_failure` creates no jobs, so
 GitHub lists no check for it. The pipeline panel lists it anyway as a failed
 row named for the workflow, with the line "The workflow didn't start, so it ran
@@ -898,7 +905,10 @@ merge method the repo actually allows, the same `merge` > `squash` >
 Merge is skipped when the default branch requires linear history.
 A squash, from Merge or from auto-merge, is titled with the pull request's own
 title and its number, `title (#N)`, whatever commits the branch holds, so a stray
-commit message can't become the subject and the changelog entry.
+commit message can't become the subject and the changelog entry. Its body is the
+pull request description, sent explicitly: given a title alone GitHub writes a
+body that repeats the title, which release-please reads as a second commit and
+lists the change twice.
 Available whenever the pull request isn't a genuine conflict — unlike
 Merge, a pending or not-yet-required check doesn't hide it, since
 arming auto-merge ahead of CI finishing is the whole point. It only

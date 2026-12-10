@@ -137,6 +137,46 @@ paths:
               schema:
                 $ref: "#/components/schemas/RegistrationStatus"
 
+  /api/v1/auth/methods:
+    get:
+      operationId: getAuthMethods
+      x-mcp-excluded: "Pre-login: tells the login page which sign-in buttons to draw. An MCP client already has a token."
+      summary: Which ways of signing in the login page can offer
+      description: |
+        Unauthenticated, and never cached (`Cache-Control: no-store`), because
+        the answer changes the moment a passkey is registered or a forge is
+        linked. `passkey` is true once an account holds a passkey.
+        `registrationOpen` is the same fact as `open` on
+        GET /api/v1/auth/registration-status. While registration is open,
+        `oauth` is empty: a forge sign-in must never stand in for the first
+        passkey.
+
+        `oauth` lists the forges the owner can sign in with: linked, with the
+        account recorded, and opted in to sign-in. The per-forge opt-in in
+        Settings does not exist yet, so no forge is opted in and `oauth` is
+        always empty for now. It carries no host, login or
+        account id, only what the page needs to draw a button.
+      tags: [auth]
+      responses:
+        "200":
+          description: The sign-in methods on offer.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMethods"
+        "500":
+          description: The server could not read its own state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/auth/register/begin:
     post:
       operationId: beginRegistration
@@ -4283,8 +4323,9 @@ paths:
       description: |
         The tag goreleaser stamped the running binary with ("dev" for a
         build outside the release pipeline). Needs a session or an API
-        token: a signed-out visitor learns nothing about the release,
-        since a version tells an attacker which known weaknesses to try.
+        token. It also says which major API version the server speaks. The
+        release tag alone is public, on `GET /api/v1/status`, because a page
+        that lost its connection has to compare it with its own.
         The footer of every signed-in page reads it. It stays at this
         address, outside `/api/v1`, because it says which major versions
         the server speaks.
@@ -4306,6 +4347,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/status:
+    get:
+      operationId: getStatus
+      x-mcp-excluded: "A cheap public probe for a page that lost its connection; an MCP client has the tools it needs."
+      summary: Whether the service is starting, ready or stopping
+      description: |
+        Answers without a session or token, and without a call to either
+        forge or a read of the database, so a page can poll it cheaply while
+        the service restarts. It says which part of its life the server is in,
+        and which release it runs. It is never cached: every answer is read
+        fresh from the running process.
+
+        `starting` holds until the first live read of the forges since this
+        process started has finished, whether each forge answered or failed,
+        or until the grace `/readyz` allows for that first read has run out,
+        so a stuck read can't hold the phase for good. A server that answers
+        from its saved snapshot is still `starting` until then. When nothing
+        is connected yet there is nothing to read, so the phase is `ready`,
+        and connecting a forge later does not turn it back to `starting`.
+        `stopping` is set when the shutdown drain begins. A server in that
+        phase still answers this request with 200: the body carries the
+        phase, where `/readyz` answers 503.
+      tags: [health]
+      responses:
+        "200":
+          description: The phase and the running release.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+              example:
+                phase: ready
+                version: 0.12.1
 
   /api/v1/dashboard:
     get:
@@ -5520,6 +5601,25 @@ components:
             "v" — or "dev" for a build outside the release pipeline.
           examples: ["0.12.1", dev]
 
+    Status:
+      type: object
+      required: [phase, version]
+      properties:
+        phase:
+          type: string
+          enum: [starting, ready, stopping]
+          description: |
+            `starting`: the first live read of the forges since the process
+            started has not finished. `ready`: it has, or there was nothing to
+            read. `stopping`: the server has begun to shut down.
+        version:
+          type: string
+          description: |
+            The release tag this binary was built from, with no leading
+            "v", or "dev" for a build outside the release pipeline. A page
+            built from another release knows a new one was deployed.
+          examples: ["0.12.1", dev]
+
     Error:
       type: object
       required: [error]
@@ -5695,6 +5795,40 @@ components:
         open:
           type: boolean
           description: True only when the instance has zero registered users.
+
+    AuthMethods:
+      type: object
+      required: [passkey, registrationOpen, oauth]
+      properties:
+        passkey:
+          type: boolean
+          description: True once an account holds a passkey.
+        registrationOpen:
+          type: boolean
+          description: True only when the instance has zero registered users.
+        oauth:
+          type: array
+          description: |
+            Forges the owner can sign in with. Empty while registration is open.
+          items:
+            $ref: "#/components/schemas/AuthMethodForge"
+
+    AuthMethodForge:
+      type: object
+      required: [forge, label, icon]
+      properties:
+        forge:
+          type: string
+          enum: [github, forgejo]
+          description: Names the forge in the sign-in routes.
+        label:
+          type: string
+          description: Display name of the forge, such as "GitHub" or "Forgejo".
+          examples: [GitHub]
+        icon:
+          type: string
+          enum: [github, forgejo]
+          description: A stable token the page maps to the forge's brand icon.
 
     WebAuthnCeremonyOptions:
       type: object
@@ -7548,6 +7682,16 @@ components:
             counts some of them. A fact only; the client decides how to say it.
             Always present, and false when the list is complete or the forge
             can't tell.
+        queuedOnly:
+          type: boolean
+          description: |
+            The same fact as `PullRequest.queuedOnly`, so a pill can say a
+            pipeline waits for a runner without opening the pull request: true
+            when `ci` reads `pending`, no check runs, and every unfinished
+            check is known to be queued. False when anything runs, when a run
+            is held for approval, and when the forge does not say which waits
+            are queued. `ci` is unchanged beside it. Always sent; a client that
+            may talk to an older server reads a missing one as false.
 
     Person:
       type: object
@@ -9052,6 +9196,20 @@ components:
           $ref: "#/components/schemas/CIStatus"
         checks:
           $ref: "#/components/schemas/CheckCounts"
+        queuedOnly:
+          type: boolean
+          description: |
+            True when the pipeline is waiting for a runner and nothing has
+            started: `ci` reads `pending`, no check is running, every check that has
+            not finished is known to be queued (`checks.queued` equals
+            `checks.waiting`, and is above 0), and none is held for approval or
+            ungradable. Checks that already finished may sit beside the queued
+            ones. False when anything runs, when a workflow is held for
+            approval (`awaitingWorkflowApproval`, `checks.held`), and when the
+            forge does not say which waiting checks are queued, as with a
+            pending commit status. It is a fact beside `ci`, not a new value of
+            it, so `ci` reads exactly as before. Always sent; a client that
+            may talk to an older server reads a missing one as false.
         mergeStatus:
           $ref: "#/components/schemas/MergeStatus"
         conflictConfirmed:
@@ -10787,6 +10945,20 @@ components:
             the repository's `url`.
         checks:
           $ref: "#/components/schemas/CheckCounts"
+        queuedOnly:
+          type: boolean
+          description: |
+            True when the pipeline is waiting for a runner and nothing has
+            started: `status` reads "running", no check is running, every check
+            that has not finished is known to be queued (`checks.queued` equals
+            `checks.waiting`, and is above 0), and none is held for approval or
+            ungradable. Checks that already finished may sit beside the queued
+            ones. False when anything runs, when a workflow is held for
+            approval (`status` reads "awaiting_approval", or `checks.held` is above 0), and when the
+            forge does not say which waiting checks are queued, as with a
+            pending commit status. It is a fact beside `status`, not a new value of
+            it, so `status` reads exactly as before. Always sent; a client that
+            may talk to an older server reads a missing one as false.
         runs:
           type: array
           items:

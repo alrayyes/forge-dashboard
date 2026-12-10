@@ -413,7 +413,9 @@ test.describe('client-side navigation and the session', () => {
     await expect(page).toHaveURL(/\/privacy\.html$/);
     await expect(page).toHaveTitle('Privacy — Forge Board');
 
-    await header(page, '/').click();
+    // Signed out the header carries the brand alone, and its link is a
+    // non-public route.
+    await page.locator('header .brand').click();
     await expect(page).toHaveURL(/\/login\.html/);
   });
 });
