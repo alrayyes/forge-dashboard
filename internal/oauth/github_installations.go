@@ -119,7 +119,9 @@ func (g *GitHub) Account(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("%w: no usable token", ErrAccount)
 	}
 
-	return g.readAccount(ctx, token)
+	who, err := g.readAccount(ctx, token)
+
+	return who.Login, err
 }
 
 // loginFailureTTL is how long a failed login lookup is remembered, so saves

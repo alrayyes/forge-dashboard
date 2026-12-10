@@ -65,21 +65,53 @@ func (s *Store) OAuthNeedsSignIn(ctx context.Context, forge string) (bool, error
 	return flag != 0, nil
 }
 
-// SaveOAuthToken stores the token pair for forge, encrypted, replacing any
-// earlier pair in one statement. GitHub rotates the refresh token on every
-// refresh, so callers save the new pair as soon as they get it.
+// SaveOAuthToken stores the refreshed token pair for forge, encrypted,
+// replacing any earlier pair in one statement. GitHub rotates the refresh
+// token on every refresh, so callers save the new pair as soon as they get it.
+// The account id recorded with the link stays as it was.
 //
 // instance is the address of the forge that granted the pair. It is sealed
 // with the pair, so a token can only ever be read back together with the host
 // it belongs to, and the whole blob is bound to forge, so it can't be moved to
 // another row.
 func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, token *oauth2.Token) error {
-	return s.writeOAuthToken(ctx, s.db, forge, instance, token)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("settings: save oauth token: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var accountID int64
+
+	// A row that can't be read or opened carries no id worth keeping.
+	if blob, err := s.readOAuthBlob(ctx, tx, forge); err == nil && sameInstance(blob.Instance, instance) {
+		accountID = blob.AccountID
+	}
+
+	if err := s.writeOAuthToken(ctx, tx, forge, instance, accountID, token); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("settings: save oauth token: %w", err)
+	}
+
+	return nil
 }
 
-func (s *Store) writeOAuthToken(ctx context.Context, q queryer, forge, instance string, token *oauth2.Token) error {
+// SaveOAuthAccount stores the token pair of a new link together with the
+// immutable id of the account that granted it, replacing any earlier link.
+func (s *Store) SaveOAuthAccount(ctx context.Context, forge, instance string, accountID int64, token *oauth2.Token) error {
+	return s.writeOAuthToken(ctx, s.db, forge, instance, accountID, token)
+}
+
+func sameInstance(a, b string) bool {
+	return strings.TrimSuffix(a, "/") == strings.TrimSuffix(b, "/")
+}
+
+func (s *Store) writeOAuthToken(ctx context.Context, q queryer, forge, instance string, accountID int64, token *oauth2.Token) error {
 	// The pair is sealed by the cipher below before it reaches the database.
-	raw, err := json.Marshal(sealedToken{Instance: instance, Token: token})
+	raw, err := json.Marshal(sealedToken{Instance: instance, AccountID: accountID, Token: token})
 	if err != nil {
 		return fmt.Errorf("settings: encode oauth token: %w", err)
 	}
@@ -101,37 +133,108 @@ func (s *Store) writeOAuthToken(ctx context.Context, q queryer, forge, instance 
 	return nil
 }
 
-// OAuthToken returns the decrypted token pair for forge and the instance that
-// granted it, or ErrNotFound when the forge was never linked.
-func (s *Store) OAuthToken(ctx context.Context, forge string) (string, *oauth2.Token, error) {
+// readOAuthBlob opens forge's sealed row: ErrNotFound when never linked.
+func (s *Store) readOAuthBlob(ctx context.Context, q queryer, forge string) (sealedToken, error) {
 	var sealed string
 
-	err := s.db.QueryRowContext(ctx, `SELECT token FROM oauth_tokens WHERE forge = ?`, forge).Scan(&sealed)
+	err := q.QueryRowContext(ctx, `SELECT token FROM oauth_tokens WHERE forge = ?`, forge).Scan(&sealed)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil, ErrNotFound
+		return sealedToken{}, ErrNotFound
 	}
 
 	if err != nil {
-		return "", nil, fmt.Errorf("settings: read oauth token: %w", err)
+		return sealedToken{}, fmt.Errorf("settings: read oauth token: %w", err)
 	}
 
 	raw, err := s.cipher.DecryptBound(sealed, oauthAAD(forge))
 	if err != nil {
-		return "", nil, err
+		return sealedToken{}, err
 	}
 
 	var blob sealedToken
 	if err := json.Unmarshal([]byte(raw), &blob); err != nil || blob.Token == nil {
-		return "", nil, fmt.Errorf("settings: decode oauth token: %w", errBadOAuthBlob)
+		return sealedToken{}, fmt.Errorf("settings: decode oauth token: %w", errBadOAuthBlob)
+	}
+
+	return blob, nil
+}
+
+// OAuthToken returns the decrypted token pair for forge and the instance that
+// granted it, or ErrNotFound when the forge was never linked.
+func (s *Store) OAuthToken(ctx context.Context, forge string) (string, *oauth2.Token, error) {
+	blob, err := s.readOAuthBlob(ctx, s.db, forge)
+	if err != nil {
+		return "", nil, err
 	}
 
 	return blob.Instance, blob.Token, nil
 }
 
+// LinkedAccount returns the instance forge is linked to and the immutable id
+// of the linked account, or ErrNotFound when the forge was never linked. The id
+// is 0 for a link made before it was recorded.
+func (s *Store) LinkedAccount(ctx context.Context, forge string) (instance string, id int64, err error) {
+	blob, err := s.readOAuthBlob(ctx, s.db, forge)
+	if err != nil {
+		return "", 0, err
+	}
+
+	return blob.Instance, blob.AccountID, nil
+}
+
+// RecordOAuthAccountID adds the account id to a link that has none, keeping
+// its token pair. It does nothing when forge is not linked, is linked to
+// another instance, or already has an id, so a link that was replaced in the
+// meantime is never touched.
+func (s *Store) RecordOAuthAccountID(ctx context.Context, forge, instance string, id int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("settings: record oauth account: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	blob, err := s.readOAuthBlob(ctx, tx, forge)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if blob.AccountID != 0 || !sameInstance(blob.Instance, instance) {
+		return nil
+	}
+
+	raw, err := json.Marshal(sealedToken{Instance: blob.Instance, AccountID: id, Token: blob.Token})
+	if err != nil {
+		return fmt.Errorf("settings: encode oauth token: %w", err)
+	}
+
+	sealed, err := s.cipher.EncryptBound(string(raw), oauthAAD(forge))
+	if err != nil {
+		return err
+	}
+
+	// updated_at and needs_sign_in stay: this is not a new sign-in.
+	if _, err := tx.ExecContext(ctx, `UPDATE oauth_tokens SET token = ? WHERE forge = ?`, sealed, forge); err != nil {
+		return fmt.Errorf("settings: record oauth account: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("settings: record oauth account: %w", err)
+	}
+
+	return nil
+}
+
 // sealedToken is what the encrypted column holds.
 type sealedToken struct {
-	Instance string        `json:"instance"`
-	Token    *oauth2.Token `json:"token"`
+	Instance string `json:"instance"`
+	// AccountID is the forge's immutable id for the linked account, 0 for a
+	// link sealed before it was recorded.
+	AccountID int64         `json:"accountId,omitempty"`
+	Token     *oauth2.Token `json:"token"`
 }
 
 var errBadOAuthBlob = errors.New("unexpected content")

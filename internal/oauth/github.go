@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -48,7 +49,8 @@ type GitHub struct {
 	mu     sync.Mutex
 	gen    int
 	source *Source
-	login  string // the linked account's login, once known; cleared with the pair.
+	saver  *githubSaver // the source's saver, which knows when a refresh was saved.
+	login  string       // the linked account's login, once known; cleared with the pair.
 
 	now         func() time.Time // the clock, for how long a failed lookup is remembered.
 	loginFailed loginFailure
@@ -127,10 +129,12 @@ func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, 
 		return "", err
 	}
 
-	login, err = g.readAccount(ctx, token.AccessToken)
+	who, err := g.readAccount(ctx, token.AccessToken)
 	if err != nil {
 		return "", err
 	}
+
+	login = who.Login
 
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -139,7 +143,7 @@ func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, 
 		return "", fmt.Errorf("%w: disconnected during the sign-in", ErrInvalidState)
 	}
 
-	if err := g.store.SaveOAuthToken(ctx, githubForge, g.urls.Web, token); err != nil {
+	if err := g.store.SaveOAuthAccount(ctx, githubForge, g.urls.Web, who.ID, token); err != nil {
 		return "", fmt.Errorf("oauth: store token: %w", err)
 	}
 
@@ -305,10 +309,11 @@ func (g *GitHub) Bearer(ctx context.Context) (func() (string, error), bool) {
 			return nil, false
 		}
 
-		g.source = NewSource(g.ctx, g.cfg, stored, githubSaver{g: g, gen: g.gen})
+		g.saver = &githubSaver{g: g, gen: g.gen}
+		g.source = NewSource(g.ctx, g.cfg, stored, g.saver)
 	}
 
-	source, gen := g.source, g.gen
+	source, saver, gen := g.source, g.saver, g.gen
 
 	return func() (string, error) {
 		// A token already in memory is not handed out once the account has
@@ -326,6 +331,8 @@ func (g *GitHub) Bearer(ctx context.Context) (func() (string, error), bool) {
 			return "", err
 		}
 
+		saver.backfill(tok.AccessToken)
+
 		return tok.AccessToken, nil
 	}, true
 }
@@ -335,9 +342,11 @@ func (g *GitHub) Bearer(ctx context.Context) (func() (string, error), bool) {
 type githubSaver struct {
 	g   *GitHub
 	gen int
+	// refreshed is set when a refresh was saved and its account id not yet checked.
+	refreshed atomic.Bool
 }
 
-func (s githubSaver) Save(ctx context.Context, token *oauth2.Token) error {
+func (s *githubSaver) Save(ctx context.Context, token *oauth2.Token) error {
 	s.g.mu.Lock()
 	defer s.g.mu.Unlock()
 
@@ -349,12 +358,37 @@ func (s githubSaver) Save(ctx context.Context, token *oauth2.Token) error {
 		return fmt.Errorf("oauth: save token: %w", err)
 	}
 
+	// The caller fills in a missing account id once it has let go of the
+	// source's lock: the read is a network call.
+	s.refreshed.Store(true)
+
 	return nil
+}
+
+// backfill gives a link with no account id its id after a refresh was saved,
+// reading it with the token just handed out. It never fails the caller.
+func (s *githubSaver) backfill(accessToken string) {
+	if !s.refreshed.CompareAndSwap(true, false) {
+		return
+	}
+
+	backfillAccountID(s.g.ctx, s.g.store, githubForge, s.g.urls.Web,
+		func(ctx context.Context) (Account, error) { return s.g.readAccount(ctx, accessToken) },
+		s.stillCurrent)
+}
+
+// stillCurrent reports whether the connection this saver was made for is
+// still the current one.
+func (s *githubSaver) stillCurrent() bool {
+	s.g.mu.Lock()
+	defer s.g.mu.Unlock()
+
+	return s.g.gen == s.gen
 }
 
 // Rejected records that GitHub refused the refresh token, while the connection
 // this was made for is still the current one.
-func (s githubSaver) Rejected(ctx context.Context) error {
+func (s *githubSaver) Rejected(ctx context.Context) error {
 	s.g.mu.Lock()
 	defer s.g.mu.Unlock()
 
@@ -371,13 +405,13 @@ func (s githubSaver) Rejected(ctx context.Context) error {
 
 // readAccount asks GitHub whose token this is. The token goes in a header,
 // never in the URL, and no error here carries it.
-func (g *GitHub) readAccount(ctx context.Context, accessToken string) (string, error) {
+func (g *GitHub) readAccount(ctx context.Context, accessToken string) (Account, error) {
 	ctx, cancel := context.WithTimeout(ctx, accountTimeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, g.urls.API+"/user", nil)
 	if err != nil {
-		return "", fmt.Errorf("%w: build request", ErrAccount)
+		return Account{}, fmt.Errorf("%w: build request", ErrAccount)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+accessToken)
@@ -385,21 +419,22 @@ func (g *GitHub) readAccount(ctx context.Context, accessToken string) (string, e
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("%w: request failed", ErrAccount)
+		return Account{}, fmt.Errorf("%w: request failed", ErrAccount)
 	}
 
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%w: status %d", ErrAccount, resp.StatusCode)
+		return Account{}, fmt.Errorf("%w: status %d", ErrAccount, resp.StatusCode)
 	}
 
 	var body struct {
+		ID    int64  `json:"id"`
 		Login string `json:"login"`
 	}
-	if err := decode(ctx, dashboard.ForgeGitHub, "/user", resp, maxAccountBody, &body); err != nil || body.Login == "" {
-		return "", fmt.Errorf("%w: unexpected answer", ErrAccount)
+	if err := decode(ctx, dashboard.ForgeGitHub, "/user", resp, maxAccountBody, &body); err != nil || body.Login == "" || body.ID == 0 {
+		return Account{}, fmt.Errorf("%w: unexpected answer", ErrAccount)
 	}
 
-	return body.Login, nil
+	return Account{ID: body.ID, Login: body.Login}, nil
 }
