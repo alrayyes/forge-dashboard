@@ -146,7 +146,7 @@ for (const width of [1440, 1280, 1186, 1124, 1000, 800]) {
   });
 }
 
-test('pills that fit leave the status area at 25.125rem at 1280px', async ({
+test('pills that fit leave the status area at 444px at 1280px', async ({
   page,
 }) => {
   await open(
@@ -157,9 +157,10 @@ test('pills that fit leave the status area at 25.125rem at 1280px', async ({
   const widths = await page
     .locator('#pr-rows > .row .status-cell')
     .evaluateAll((cells) => cells.map((c) => c.getBoundingClientRect().width));
-  // 25.125rem at a 16px root: the CI capsule and its gutter, the comment pill and the
-  // action column's floor, less the gap they share.
-  expect(widths[0]).toBe(402);
+  // At a 16px root: the CI capsule and its gutter (152px), the comment column
+  // that holds a wait chip (140px) and the action column, which a lone Close
+  // pull request button (128px as a track) sets, with the 12px gaps.
+  expect(widths[0]).toBe(444);
 });
 
 // One grid for the list (#5006): a wide pill widens its column for every row,

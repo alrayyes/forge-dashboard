@@ -193,7 +193,7 @@ test('Pull requests: the 100% track widths at 1104px are unchanged and at 1280px
   await open(page, '/pull-requests.html', PR, 100, 1280);
   await expect
     .poll(async () => (await measure(page, PR)).tracks)
-    .toBe('218px 408px 138px 152px 98px 92px 40px');
+    .toBe('218px 366px 138px 152px 140px 92px 40px');
   await open(page, '/pull-requests.html', PR, 100, 1104);
   await expect
     .poll(async () => {

@@ -458,26 +458,28 @@ are. The Releases and Bots pages draw the same list, so their columns line up
 the same way. The status area has three columns: the CI pill, the merge-state
 and comment pills (a Conflicting pill takes the same column as the comment pill,
 and both stack there when a row has both), and the action. Each has a minimum
-width and grows for every row at once when one row needs more. A list with a
-wait chip, such as Still waiting, widens the comment column to 8.75rem so the chip
-sits beside the CI pill on their shared line. The action column
-grows until the buttons of a row sit side by side, and the reason printed under
-a locked Merge can widen it too, up to 13.5rem. Where that would take the title
-under 200px, as with Merge beside a bot's rebase in a 1280px window, the second
-button wraps under the first and that row is taller. The CI pill has one width
-in every state, so it takes the same room from the title of every row. On the
-narrowest of these lists, 1191px to 1207px wide, the title can go down to about
-183px. A row with nothing in the comment column, the action column or both does
-not keep the room for them: its other columns move to the arrow and its
-repository name and title take what is freed. The repository column grows until
-the longest name in the list is whole, up to the same cap as a wide list's, and
-the title gets the rest. That row no longer lines up with rows that fill those
-columns, but rows that fill the same columns do: the CI column is as wide as a
-CI pill, which is the same in every state. A live update that empties or fills a
-column moves that row's pills across. It moves no other row's unless it also
-changes the longest repository name. A row with a waiting chip, a note or an
-armed auto-merge keeps the list's columns. A title still too long wraps to a
-second line and is cut only there. The attribute chips and the status note
+width and grows for every row at once when one row needs more. The comment
+column is 8.75rem, so a wait chip such as Still waiting sits beside the CI pill
+on their shared line, and a chip arriving moves no title. The action column
+starts at 6rem and grows until the buttons of a row sit side by side, and the
+reason printed under a locked Merge can widen it too, up to 13.5rem. Where that
+would take the title under 200px, as with Merge beside a bot's rebase in a
+1280px window, the second button wraps under the first and that row is taller. A
+lone Close pull request button is wider than 6rem, so a list whose only action
+changes between Merge and Close moves its columns by the difference. The CI pill
+has one width in every state, so it takes the same room from the title of every
+row. On the narrowest of these lists, 1191px to 1207px wide, the title can go
+down to about 183px. A row with nothing in the comment column, the action column
+or both does not keep the room for them: its other columns move to the arrow and
+its repository name and title take what is freed. The repository column grows
+until the longest name in the list is whole, up to the same cap as a wide
+list's, and the title gets the rest. That row no longer lines up with rows that
+fill those columns, but rows that fill the same columns do: the CI column is as
+wide as a CI pill, which is the same in every state. A live update that empties
+or fills a column moves that row's pills across. It moves no other row's unless
+it also changes the longest repository name. A row with a waiting chip, a note
+or an armed auto-merge keeps the list's columns. A title still too long wraps to
+a second line and is cut only there. The attribute chips and the status note
 ("Behind the base branch", say) sit under the title, so a row that has one is
 taller and its pills stay centred on the title and the note together. Rarer
 lines (a close cue, a queued note) take a line of their own under the columns.
@@ -495,7 +497,7 @@ share a centre whatever is under them. Only the one-line row keeps the other
 pills and the action on that line. A row with both Merge and Update branch puts
 the two buttons side by side in the action column, so it is as tall as a row
 with one. The column is wide enough for the pair at 1191px. The column before it
-is about 6.125rem, so a long merge-state label such as "Conflict not confirmed"
+is about 8.75rem, so a long merge-state label such as "Conflict not confirmed"
 wraps to a second line there and the comment pill keeps its count inside it. Tab
 follows the layout: Update branch on a behind pull request is in the action
 column at every width, so Tab reaches it after the CI and comment pills. On a

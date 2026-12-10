@@ -57,6 +57,22 @@ const ARMED = {
     message: 'Auto-merge is waiting for the checks to finish.',
   },
 };
+const UNKNOWN_BLOCK = {
+  code: 'status_unknown',
+  message: 'Merge status not known yet',
+};
+// A row holding a wait chip: the forge has not said whether it merges.
+const WAITING = {
+  ci: 'success',
+  autoMergeEnabled: false,
+  mergeStatus: 'unknown',
+  status: UNKNOWN_BLOCK,
+  allowedActions: [
+    { action: 'merge', blocked: UNKNOWN_BLOCK },
+    { action: 'auto_merge' },
+    { action: 'close' },
+  ],
+};
 const FAILING = {
   ci: 'failure',
   checks: { passed: 38, running: 2, failed: 3 },
@@ -66,34 +82,65 @@ const FAILING = {
   allowedActions: [{ action: 'close' }],
 };
 
-const PAGES = [
+const issue = (number: number, over: Record<string, unknown> = {}) => ({
+  forge: 'github',
+  repo: LONGEST_REPO,
+  number,
+  title: `a realistic issue title that is long enough to wrap ${number}`,
+  url: `https://example.com/issues/${number}`,
+  author: 'maintainer',
+  createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+  updatedAt: new Date(Date.now() - number * 1000).toISOString(),
+  ...over,
+});
+
+type Page_ = {
+  name: string;
+  path: string;
+  list: string;
+  rows: unknown[];
+  issues?: ReturnType<typeof issue>[];
+};
+
+const PAGES: Page_[] = [
   {
     name: 'Pull requests',
     path: '/pull-requests.html',
+    list: '#pr-rows',
     rows: [row(1, PLAIN), row(2, ARMED), row(3, FAILING)],
   },
   {
     name: 'Bots',
     path: '/bots.html',
+    list: '#pr-rows',
     rows: [
       row(4, { ...PLAIN, author: 'dependabot[bot]', kind: 'dependency' }),
       row(5, { ...FAILING, author: 'renovate[bot]', kind: 'dependency' }),
     ],
   },
+  {
+    name: 'Issues',
+    path: '/issues.html',
+    list: '#issue-rows',
+    rows: [],
+    issues: [issue(1), issue(2, { author: 'dependabot[bot]' })],
+  },
 ];
 
-async function open(page: Page, width: number, p: (typeof PAGES)[number]) {
+async function open(page: Page, width: number, p: Page_) {
   await page.setViewportSize({ width, height: 1000 });
   await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route('**/api/v1/dashboard*', (r: Route) =>
     r.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(fullDashboard(p.rows)),
+      body: JSON.stringify(fullDashboard(p.rows as never[], p.issues)),
     }),
   );
   await page.goto(p.path);
-  await expect(page.locator('#pr-rows > .row')).toHaveCount(p.rows.length);
+  await expect(page.locator(`${p.list} > .row`)).toHaveCount(
+    p.rows.length + (p.issues?.length ?? 0),
+  );
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise((d) =>
@@ -103,8 +150,8 @@ async function open(page: Page, width: number, p: (typeof PAGES)[number]) {
 }
 
 // The widest any row's cell is, as wide as its content wants.
-async function measure(page: Page) {
-  return page.locator('#pr-rows').evaluate((list) => {
+async function measure(page: Page, listSelector = '#pr-rows') {
+  return page.locator(listSelector).evaluate((list) => {
     const rows = [...list.querySelectorAll(':scope > .row')];
     const widest = (selector: string) =>
       Math.max(
@@ -120,7 +167,9 @@ async function measure(page: Page) {
           return [w];
         }),
       );
-    const tracks = getComputedStyle(list)
+    // The pull request lists are one grid; an issue row is its own.
+    const grid = getComputedStyle(list).display === 'grid' ? list : rows[0];
+    const tracks = getComputedStyle(grid)
       .gridTemplateColumns.split(' ')
       .map(Number.parseFloat);
     const cut = rows
@@ -133,6 +182,7 @@ async function measure(page: Page) {
       titles: rows.map(
         (r) => r.querySelector('.title-cell')?.getBoundingClientRect().width,
       ),
+      heights: rows.map((r) => r.getBoundingClientRect().height),
       content: {
         activity: widest('.activity'),
         ci: widest('.ci-pill'),
@@ -142,48 +192,145 @@ async function measure(page: Page) {
   });
 }
 
+// The wait chip beside the CI pill ("Still waiting" is 173px, with the 144px
+// pill 329px) is the widest thing the two tracks hold, so they are sized for it
+// whether or not a row has one: 152px, a gutter and 140px.
+const COMMENTS_FOR_CHIP = 140;
+
 for (const p of PAGES) {
   test(`${p.name}: 1280px gives the title and the repository name the spare width`, async ({
     page,
   }) => {
     await open(page, 1280, p);
-    const m = await measure(page);
+    const m = await measure(page, p.list);
+
     const [repo, title, activity, ci, comments] = m.tracks;
-    // The longest name is whole. Bots rows lead with a forge badge that takes
-    // 68px of the column, so only the Pull requests column is held to it.
-    if (p.name !== 'Bots') expect(m.cut, 'repository names cut').toEqual([]);
+    // The longest name is whole. A Bots row leads with a forge badge that takes
+    // 68px of the column, so a name can still be cut there: that is accepted,
+    // since the badge is what the page shows and the column is as wide as the
+    // Pull requests one (the same track is asserted below).
+    if (p.name === 'Bots') {
+      expect(m.cut.every((n) => n === LONGEST_REPO)).toBe(true);
+    } else {
+      expect(m.cut, 'repository names cut').toEqual([]);
+    }
     // Each fixed column is no wider than its widest content and a gutter.
     expect(activity, 'activity track').toBeLessThanOrEqual(
       Math.max(m.content.activity, 132) + GUTTER,
     );
-    expect(ci, 'check track').toBeLessThanOrEqual(m.content.ci + GUTTER);
-    if (m.content.comments) {
+    if (p.list === '#pr-rows') {
+      expect(ci, 'check track').toBeLessThanOrEqual(m.content.ci + GUTTER);
       expect(comments, 'comments track').toBeLessThanOrEqual(
-        m.content.comments + GUTTER,
+        Math.max(m.content.comments + GUTTER, COMMENTS_FOR_CHIP),
       );
     }
     // The title has what the columns gave back, and no row's title is
     // narrower than the list's.
     expect(title, 'title track').toBeGreaterThanOrEqual(
-      p.name === 'Bots' ? 330 : 310,
+      p.name === 'Issues' ? 700 : p.name === 'Bots' ? 326 : 266,
     );
-    expect(repo, 'repository track').toBeGreaterThanOrEqual(192 + 18);
+    expect(repo, 'repository track').toBeGreaterThanOrEqual(
+      p.name === 'Issues' ? 280 : 200 + 18,
+    );
     for (const t of m.titles) expect(t).toBe(title);
   });
 }
 
-test('a list with only Merge buttons keeps the action column to what it holds', async ({
+test('a wait chip arriving or going moves no column and no row', async ({
   page,
 }) => {
-  const plain = {
-    name: 'plain',
-    path: '/pull-requests.html',
-    rows: [row(1, PLAIN), row(2, PLAIN)],
+  const quiet = {
+    ...PAGES[0],
+    rows: [
+      row(1, {
+        ...PLAIN,
+        title: 'a title close to the end of a line '.repeat(2),
+      }),
+      row(2, PLAIN),
+    ],
   };
-  await open(page, 1280, plain);
-  const m = await measure(page);
-  const action = m.tracks.at(-2) ?? 0;
-  expect(action, 'action track').toBeLessThanOrEqual(96);
+  const chipped = { ...quiet, rows: [quiet.rows[0], row(2, WAITING)] };
+  await open(page, 1280, quiet);
+  const without = await measure(page);
+  await open(page, 1280, chipped);
+  await expect(page.locator('#pr-rows .wait-chip')).toHaveCount(1);
+  const withChip = await measure(page);
+  // Same tracks, so the same title width, so the same wrapping of every title.
+  expect(withChip.tracks).toEqual(without.tracks);
+  expect(withChip.titles).toEqual(without.titles);
+  // The first row, which nobody touched, keeps its height.
+  expect(withChip.heights[0]).toBe(without.heights[0]);
+});
+
+test('a lone Close button is wider than the action floor and moves the columns by the difference', async ({
+  page,
+}) => {
+  // "Close pull request" (130px) is the one button a row can have alone that
+  // is wider than the 92px floor. A list whose only action flips between
+  // Merge and Close moves its action and title columns by exactly that
+  // difference, and nothing else. Any list with a wider row does not move.
+  const merge = { ...PAGES[0], rows: [row(1, PLAIN)] };
+  const close = {
+    ...PAGES[0],
+    rows: [
+      row(1, {
+        ...PLAIN,
+        allowedActions: [{ action: 'close', primary: true }],
+      }),
+    ],
+  };
+  await open(page, 1280, merge);
+  const a = await measure(page);
+  await open(page, 1280, close);
+  const button = await page
+    .locator('#pr-rows .row-action-bar button')
+    .first()
+    .boundingBox();
+  const b = await measure(page);
+  expect(button?.width, 'Close pull request').toBeGreaterThan(
+    a.tracks.at(-2) ?? 0,
+  );
+  const grew = (b.tracks.at(-2) ?? 0) - (a.tracks.at(-2) ?? 0);
+  expect(grew).toBeGreaterThan(0);
+  expect(a.tracks[1] - b.tracks[1]).toBeCloseTo(grew, 0);
+  expect(b.tracks.slice(2, -2)).toEqual(a.tracks.slice(2, -2));
+  expect(b.tracks[0]).toBe(a.tracks[0]);
+});
+
+test('the compact band keeps the author, the bot chip and the dated line in the cell', async ({
+  page,
+}) => {
+  const long = 'a-maintainer-with-a-very-long-name';
+  const lists: Page_[] = [
+    {
+      ...PAGES[1],
+      rows: [row(4, { ...PLAIN, author: `${long}[bot]`, kind: 'dependency' })],
+    },
+    { ...PAGES[2], issues: [issue(1, { author: `${long}[bot]` })] },
+  ];
+  for (const width of [1000, 1150]) {
+    for (const p of lists) {
+      await open(page, width, p);
+      const fits = await page
+        .locator(`${p.list} .activity`)
+        .evaluate((cell) => {
+          const box = cell.getBoundingClientRect();
+          const outside = [...cell.querySelectorAll<HTMLElement>('*')]
+            .filter((e) => e.getBoundingClientRect().width > 0)
+            .filter((e) => e.getBoundingClientRect().right > box.right + 0.5)
+            .map((e) => e.className);
+          const when = cell.querySelector<HTMLElement>('.activity-when');
+          return {
+            outside,
+            whenCut: when ? when.scrollWidth > when.clientWidth + 1 : false,
+            page: document.documentElement.scrollWidth - window.innerWidth,
+          };
+        });
+      expect(fits.outside, `${p.name} at ${width}px`).toEqual([]);
+      expect(fits.whenCut, `${p.name} date cut at ${width}px`).toBe(false);
+      expect(fits.page).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 for (const p of PAGES) {

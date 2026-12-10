@@ -1055,7 +1055,7 @@ section.board:has(
     grid-column: 4;
   }
 }
-/* Only the narrow end needs a narrower status track. At 820px a label chip
+/* Only the narrow end needs a narrower status track. At 862px a label chip
    with a long name ran under the CI pill even with minmax(0, 1fr), so the
    status track gives up 48px there. Measured with three long labels, the
    overlap on the 280px track ends at 851px; 860px leaves a margin. The cost
@@ -1170,11 +1170,11 @@ section.board:has(
    holds the 123px chip beside it only 1px short of wrapping. A waiting row
    that draws it takes a 282px track, so the chip (up to 139px) and the button
    share the line under the CI pill and the row is no taller than one with
-   Merge. The title keeps its 160px from 820px; a narrower list has no room
+   Merge. The title keeps its 160px from 862px; a narrower list has no room
    to give. From 761px to 819px the 232px track stays and the button wraps
    under the chip: the row is 120px, not 85px (limit, pinned in
    tests/pr-list-columns.spec.ts). */
-@media (width >= 820px) and (width <= 860px) {
+@media (width >= 862px) and (width <= 860px) {
   @container (max-width: min(calc(700px + 19rem), 1190px)) {
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):has(
       .status-cell > .row-action-bar > .row-action-enable
@@ -1317,15 +1317,18 @@ section.board:has(
          (--repo-free, #470), and the 22px arrow. The Activity cell (--act) is
          one track, where the author and the two dates had three. The three
          status tracks hold what the widest row puts in them (#6726): the CI
-         capsule (8.75rem and 4px) with a 8px gutter, the comment pill
-         (6.125rem) and the action column's 6rem floor, each less its share
-         of the 12px gap, which the status cell narrows to 4px. Each grows only for
+         capsule (8.75rem and 4px) with a 8px gutter, the wait chip and the
+         comment pill beside the CI pill ("Still waiting" is 173px, so 8.75rem
+         for the two tracks to hold it on one line) and the action column's
+         floor, 6rem, each less its share of the 12px gap, which the status
+         cell narrows to 4px. The comment track is the same with or without a
+         chip, so a chip arriving or going moves no title. Each grows only for
          content that does not fit it: the CI track to a long pill, as far as
          the title can keep 200px (#4541, #4795), after which the pill wraps.
          The action track is as wide as its row's buttons on one line, and
          where that would take the title under 200px the buttons wrap instead
-         of spilling over the arrow. The title's floor is the list less 820px,
-         so on a list of 1191px it is 371px, and 56px less in a list with a
+         of spilling over the arrow. The title's floor is the list less 862px,
+         so on a list of 1191px it is 329px, and 56px less in a list with a
          stack (#5137). */
       grid-template-columns:
         calc(
@@ -1333,20 +1336,13 @@ section.board:has(
           var(--repo-indent, 0px) +
           18px
         )
-        minmax(min(200px, calc(100% - 820px - var(--repo-indent, 0px))), 1fr)
+        minmax(min(200px, calc(100% - 862px - var(--repo-indent, 0px))), 1fr)
         var(--act)
         minmax(calc(8.75rem + 12px), max-content)
-        minmax(var(--comments-min, 6.125rem), min-content)
+        minmax(8.75rem, min-content)
         fit-content(13.5rem)
         40px;
       column-gap: 12px;
-    }
-    /* A wait chip ("Still waiting" is 173px) sits beside the CI
-       pill on the line they share and spans the CI and comments tracks, which
-       takes the comments track to 8.75rem. A list with no such chip leaves it
-       at the comment pill's width. */
-    :is(#pr-rows, .hidden-rows):has(.wait-slot > .wait-chip) {
-      --comments-min: 8.75rem;
     }
     :is(#pr-rows, .hidden-rows) > * {
       grid-column: 1 / -1;
@@ -1420,7 +1416,8 @@ section.board:has(
     }
     /* The action column's floor, on every row, so it holds when no row has a
        button: fit-content() takes no fixed minimum of its own. The status
-       cell's narrower gap takes 4px off, which leaves a 92px track. */
+       cell's narrower gap takes 4px off, which leaves a 92px track. A lone Close
+       pull request button (130px) is wider and widens the track to fit it. */
     .row:not(.issue-row) .status-cell::after {
       content: "";
       grid-column: 3;
