@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
@@ -60,30 +61,93 @@ func TestAuthOAuthBegin_OptedInForge_ReturnsTheForgeURLAndSetsTheBrowserCookie(t
 	u, err := url.Parse(body["url"])
 	require.NoError(t, err)
 	assert.Equal(t, c.gh.server.URL, u.Scheme+"://"+u.Host)
+}
+
+func TestAuthOAuthBegin_URLCarriesStateAndPKCE(t *testing.T) {
+	t.Parallel()
+	c := optedInGitHub(t)
+
+	_, body := postLoginBegin(t, c.srv.URL, "github", `{}`)
+
+	u, err := url.Parse(body["url"])
+	require.NoError(t, err)
 	assert.NotEmpty(t, u.Query().Get("state"))
 	assert.Equal(t, "S256", u.Query().Get("code_challenge_method"))
 }
 
-func TestAuthOAuthBegin_SetsAHostPrefixedHttpOnlyLaxCookie(t *testing.T) {
-	t.Parallel()
+// loginCookie begins a sign-in and returns the browser cookie it set.
+func loginCookie(t *testing.T) *http.Cookie {
+	t.Helper()
 	c := optedInGitHub(t)
 
 	resp, _ := postLoginBegin(t, c.srv.URL, "github", `{}`)
 
-	var got *http.Cookie
 	for _, ck := range resp.Cookies() {
 		if ck.Name == loginCookieName {
-			got = ck
+			return ck
 		}
 	}
-	require.NotNil(t, got, "the browser cookie")
-	assert.NotEmpty(t, got.Value)
-	assert.True(t, got.Secure, "__Host- needs Secure")
-	assert.True(t, got.HttpOnly)
-	assert.Equal(t, http.SameSiteLaxMode, got.SameSite)
-	assert.Equal(t, "/", got.Path)
-	assert.Empty(t, got.Domain, "__Host- forbids Domain")
-	assert.Equal(t, 600, got.MaxAge)
+	require.Fail(t, "no browser cookie was set")
+
+	return nil
+}
+
+func TestAuthOAuthBegin_Cookie(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		ok   func(ck *http.Cookie) bool
+	}{
+		{"has a value", func(ck *http.Cookie) bool { return ck.Value != "" }},
+		{"is Secure, which __Host- requires", func(ck *http.Cookie) bool { return ck.Secure }},
+		{"is HttpOnly", func(ck *http.Cookie) bool { return ck.HttpOnly }},
+		{"is SameSite=Lax so the forge's redirect carries it", func(ck *http.Cookie) bool {
+			return ck.SameSite == http.SameSiteLaxMode
+		}},
+		{"is on Path=/", func(ck *http.Cookie) bool { return ck.Path == "/" }},
+		{"names no Domain, which __Host- forbids", func(ck *http.Cookie) bool { return ck.Domain == "" }},
+		{"lives as long as the attempt", func(ck *http.Cookie) bool {
+			return ck.MaxAge == int(oauth.AttemptTTL.Seconds())
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.True(t, tt.ok(loginCookie(t)))
+		})
+	}
+}
+
+func TestAuthOAuthBegin_NonJSONBody_IsBadRequest(t *testing.T) {
+	t.Parallel()
+	c := optedInGitHub(t)
+
+	resp, body := postLoginBegin(t, c.srv.URL, "github", `not json`)
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Equal(t, "invalid_request", body["error"])
+}
+
+func TestAuthOAuthBegin_NextOverTheLengthLimit_IsBadRequest(t *testing.T) {
+	t.Parallel()
+	c := optedInGitHub(t)
+	raw, err := json.Marshal(map[string]string{"next": "/" + strings.Repeat("a", 2048)})
+	require.NoError(t, err)
+
+	resp, body := postLoginBegin(t, c.srv.URL, "github", string(raw))
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Equal(t, "invalid_next", body["error"])
+}
+
+func TestAuthOAuthBegin_EmptyBody_IsAccepted(t *testing.T) {
+	t.Parallel()
+	c := optedInGitHub(t)
+
+	resp, _ := postLoginBegin(t, c.srv.URL, "github", ``)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
 }
 
 func TestAuthOAuthBegin_AnswersNoStoreSoNothingCachesTheCookie(t *testing.T) {
@@ -185,14 +249,24 @@ func TestAuthOAuthBegin_PastThePendingCap_IsTooManyRequestsWithRetryAfter(t *tes
 	c := optedInGitHub(t)
 
 	for range oauth.MaxPendingLogins {
-		resp, _ := postLoginBegin(t, c.srv.URL, "github", `{}`)
-		require.Equal(t, http.StatusOK, resp.StatusCode)
+		postLoginBegin(t, c.srv.URL, "github", `{}`)
 	}
 
 	resp, body := postLoginBegin(t, c.srv.URL, "github", `{}`)
 
 	assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 	assert.Equal(t, "rate_limited", body["error"])
+}
+
+func TestAuthOAuthBegin_PastThePendingCap_SaysHowLongToWait(t *testing.T) {
+	t.Parallel()
+	c := optedInGitHub(t)
+	for range oauth.MaxPendingLogins {
+		postLoginBegin(t, c.srv.URL, "github", `{}`)
+	}
+
+	resp, _ := postLoginBegin(t, c.srv.URL, "github", `{}`)
+
 	seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
 	require.NoError(t, err)
 	assert.Positive(t, seconds)

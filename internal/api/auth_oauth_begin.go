@@ -18,9 +18,6 @@ import (
 // and names no Domain, so a sibling subdomain can't set it.
 const loginCookieName = "__Host-fd_login"
 
-// loginAttemptTTL is how long a begun sign-in stays valid, and so the cookie's.
-const loginAttemptTTL = 600
-
 // maxNextLength bounds the page a login returns to.
 const maxNextLength = 2048
 
@@ -67,7 +64,7 @@ func handleAuthOAuthBegin(deps Deps) http.HandlerFunc {
 			writeJSON(w, http.StatusNotFound, errorBody("not_available"))
 		case err != nil:
 			slog.Error("beginning a forge sign-in failed", "forge", forge, "err", err)
-			writeJSON(w, http.StatusInternalServerError, errorBody("could not start the sign-in"))
+			writeJSON(w, http.StatusInternalServerError, errorBody("internal"))
 		default:
 			setLoginCookie(w, browser)
 			writeJSON(w, http.StatusOK, authOAuthBeginResponse{URL: authorizeURL})
@@ -79,7 +76,13 @@ func handleAuthOAuthBegin(deps Deps) http.HandlerFunc {
 // there is an owner, and the forge is linked and opted in.
 func offeredToVisitor(r *http.Request, deps Deps, forge string) (string, bool) {
 	registered, err := deps.AuthService.HasAnyRegisteredUser(r.Context())
-	if err != nil || !registered {
+	if err != nil {
+		slog.Warn("forge sign-in: reading whether an owner exists failed", "err", err)
+
+		return "", false
+	}
+
+	if !registered {
 		return "", false
 	}
 
@@ -164,7 +167,7 @@ func setLoginCookie(w http.ResponseWriter, browser string) {
 		Name:     loginCookieName,
 		Value:    browser,
 		Path:     "/",
-		MaxAge:   loginAttemptTTL,
+		MaxAge:   int(oauth.AttemptTTL.Seconds()),
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
