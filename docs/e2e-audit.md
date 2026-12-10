@@ -33,7 +33,7 @@ spec's file name and it appears in the `lower` column.
 
 - Duration is the per-spec figure in `tests/e2e-durations.json`, in seconds,
   as a CI run on `main` records it with two workers per shard. It sums to about
-  4,060 s over 370 specs. One spec has no recorded
+  4,030 s over 367 specs. One spec has no recorded
   duration yet and counts as 0; the CSV leaves the cell empty.
 - Classes: **A** browser-only (layout, CSS, focus, keyboard, axe, viewport);
   **B** UI over logic a Go test covers; **C** UI over wording or state a unit or
@@ -60,14 +60,14 @@ spec's file name and it appears in the `lower` column.
 
 | Class                           | Specs | Summed duration |
 | ------------------------------- | ----- | --------------- |
-| A browser-only                  | 202   | 2,242 s         |
+| A browser-only                  | 199   | 2,212 s         |
 | B Go covers the logic           | 3     | 21 s            |
 | C needs a lib or component test | 165   | 1,793 s         |
 | D fully covered below           | 0     | 0 s             |
 
 D is empty today. The two specs that qualified (`filter-save-order`,
 `filter-mixed-case`) were deleted earlier with their own mutation proof. The
-upper bound over classes B and C is about 1,287 s of the 4,060 s run, and almost
+upper bound over classes B and C is about 1,287 s of the 4,030 s run, and almost
 none of it is safe to cut until the lower test exists. The order that keeps
 coverage is: write the lower test, prove it red under a mutation, then trim the
 spec.
@@ -637,6 +637,25 @@ One ticket per group, each doing moves with its own mutation proof:
   breaking the style sheet: shimmer stops set to the board's colour (both
   themes) and the light `--neutral-bg` set to white (shimmer and plain fill).
   The axe run did not turn red under either, since the bars are `aria-hidden`.
+- The twenty-fifth to twenty-seventh moves, from
+  `advisories-dialog-button-border`, `advisory-chip-fit` and
+  `advisory-detail-scroll-share`: all three specs are deleted whole, and no
+  component changed. `web/src/lib/AdvisoriesDialog-look.component.ts` mounts the
+  dialog under the app's styles and holds what they read: every control carries
+  the standard border and clears 3:1 (light and dark, 1280 and 390 pixels), the
+  pressed pill's accent fill and its 3-pixel border under forced colours, the
+  32-pixel severity pills with a count and a 44-pixel hit area on a phone, the
+  provider chip's decorative border, a long package name inside its row with the
+  ecosystem kept (320 to 1280 pixels), the detail's scroll area at half a small
+  phone, the footer gone from the detail, Back and the X at 44 pixels, and the
+  focus order. axe does not check colour contrast inside an open modal dialog,
+  so the file runs that rule over a copy of the dialog drawn non-modal and
+  fails if the rule found no text to check. The specs' 29.7 s of CI figures are
+  gone from `tests/e2e-durations.json`. Each rule was proven red by breaking the
+  code: the X and footer Close borders, the package chip's wrapping, the pill
+  height, the forced-colours border, the provider chip's border, the height of the
+  phone dialog, a footer drawn on the detail, the X's phone width, and a
+  faint Close label (contrast).
 
 ## Mocks match the spec
 
