@@ -458,11 +458,17 @@ test('Escape closes it and keeps focus, and it comes back on the next focus', as
   expect(tipOf(pill)).toBeNull();
   expect(document.activeElement).toBe(pill);
 
-  pill.blur();
-  await tick();
-  pill.focus();
-  await tick();
-  expect(tipOf(pill)).not.toBeNull();
+  // Focus leaves and comes back by key. A programmatic focus() leaves
+  // :focus-visible to the browser's guess about the last interaction, which a
+  // slow runner can get wrong.
+  const other = document.createElement('button');
+  document.body.appendChild(other);
+  await userEvent.tab();
+  expect(document.activeElement).toBe(other);
+  await userEvent.tab({ shift: true });
+
+  expect(document.activeElement).toBe(pill);
+  await expect.poll(() => tipOf(pill)).not.toBeNull();
 });
 
 test('Escape that closes the popover goes no further, so it does not close a dialog around the pill', async () => {
