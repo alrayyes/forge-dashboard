@@ -66,21 +66,18 @@
     notice = expiredNotice(query.get("expired"));
     returningTo = returnPageName(destination);
     const failed = query.get("error");
+    const registration = checkRegistrationOpen();
+    const list = await fetchSignInForges();
+    forges = list;
     if (failed) {
-      // Only the label is needed from the forge list, which isn't loaded yet:
-      // say it generally first, then name the forge once it is.
-      const named = query.get("forge");
-      forgeProblem = signInErrorMessage(failed, undefined);
+      // The alert is set once, after the forge list is back, so it names the
+      // forge from the start and a screen reader hears it only once. A list
+      // that failed to load leaves the general wording.
+      const label = list.find((f) => f.forge === query.get("forge"))?.label;
+      forgeProblem = signInErrorMessage(failed, label);
       void focusAfterUpdate(() => forgeAlert);
-      void fetchSignInForges().then((list) => {
-        forges = list;
-        const label = list.find((f) => f.forge === named)?.label;
-        if (label) forgeProblem = signInErrorMessage(failed, label);
-      });
-    } else {
-      void fetchSignInForges().then((list) => (forges = list));
     }
-    registrationOpen = await checkRegistrationOpen();
+    registrationOpen = await registration;
   });
 
   // Back from the forge with the page restored from the back-forward cache:

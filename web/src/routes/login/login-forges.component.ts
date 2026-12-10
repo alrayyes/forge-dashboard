@@ -146,6 +146,42 @@ test('a pageshow that is not a restore leaves the hand-off alone', async () => {
   await expect.element(forgeButton).toBeDisabled();
 });
 
+test('an error from the callback is announced once, already naming the forge', async () => {
+  history.replaceState(null, '', `/?error=access_denied&forge=${first.forge}`);
+  serve(both);
+  await render(LoginPage);
+  const seen: string[] = [];
+  await expect
+    .poll(() => {
+      const text = (
+        document.querySelector('#forge-problem')?.textContent ?? ''
+      ).trim();
+      if (text && seen.at(-1) !== text) seen.push(text);
+      return seen.length;
+    })
+    .toBeGreaterThan(0);
+  await new Promise((r) => setTimeout(r, 100));
+  const text = (
+    document.querySelector('#forge-problem')?.textContent ?? ''
+  ).trim();
+  if (text && seen.at(-1) !== text) seen.push(text);
+  expect(seen).toEqual([`Sign-in was cancelled on ${first.label}.`]);
+});
+
+test('an error with no forge list falls back to the general wording', async () => {
+  history.replaceState(null, '', `/?error=access_denied&forge=${first.forge}`);
+  restore = mockFetch([
+    { match: /registration-status/, body: { open: false } },
+    { match: /auth\/methods/, status: 500, body: { error: 'internal' } },
+  ]);
+  await render(LoginPage);
+  const alert = page.getByRole('alert');
+  await expect
+    .poll(() => (alert.element() as HTMLElement).textContent)
+    .toContain('Sign-in was cancelled on that forge.');
+  await expect.element(alert).toHaveFocus();
+});
+
 test('where the visitor was going travels as next', async () => {
   let body = '';
   history.replaceState(null, '', '/?next=%2Fissues.html');
