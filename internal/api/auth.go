@@ -147,6 +147,11 @@ func handleGetSession(store *auth.Store) http.HandlerFunc {
 		if token, ok := auth.SessionToken(r); ok {
 			var err error
 			if kind, err = store.SessionKind(r.Context(), token); err != nil {
+				if errors.Is(err, auth.ErrNotFound) {
+					writeJSON(w, http.StatusUnauthorized, errorBody("not authenticated"))
+
+					return
+				}
 				writeJSON(w, http.StatusInternalServerError, errorBody("could not read session"))
 
 				return

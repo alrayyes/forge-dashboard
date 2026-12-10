@@ -171,3 +171,31 @@ func TestSessionKind_GetSession_APITokenReportsPasskey(t *testing.T) {
 
 	assert.Equal(t, "passkey", sessionKindOf(t, c.srv.URL, nil, createAPIToken(t, c.srv.URL, c.cookie)))
 }
+
+func TestSessionKind_RegisterFinish_ReportsPasskey(t *testing.T) {
+	t.Parallel()
+
+	_, _, _, body := registerViaRealCeremonyBody(t, newTestServer(t))
+
+	assert.JSONEq(t, `"passkey"`, kindField(t, body))
+}
+
+func TestSessionKind_LoginFinish_ReportsPasskey(t *testing.T) {
+	t.Parallel()
+	srv := newTestServer(t)
+	_, cred, authenticator, _ := registerViaRealCeremonyBody(t, srv)
+
+	_, body := loginWithPasskeyBody(t, srv, cred, authenticator)
+
+	assert.JSONEq(t, `"passkey"`, kindField(t, body))
+}
+
+// kindField returns the raw JSON of the kind property in a SessionUser body.
+func kindField(t *testing.T, body string) string {
+	t.Helper()
+
+	var fields map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(body), &fields))
+
+	return string(fields["kind"])
+}
