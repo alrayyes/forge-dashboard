@@ -1044,6 +1044,30 @@ records "Rate limited" and the reset time, and sends nothing until the reset
 (five minutes after the failure when the forge gave no reset). A forge that
 fails on its own side is left for a minute. The job doesn't loop on a limit.
 
+## A milestone's issues
+
+Opening a milestone's issue list reads one page for each repository, saved in
+the details store, so a dialog that is open again reads the saved page first.
+
+- **GitHub** sends one GraphQL request for the milestone, its issue-only
+  counts and the page of issues. It costs one point or so, and a page of 50
+  stays within the query limits.
+- **Forgejo** reads the milestone and a page of its issues, then one
+  one-item read for each state count the page does not give. Those counts are
+  kept for each milestone while its closed count is unchanged.
+- **The poll** carries the same issue-only counts. On GitHub the repository
+  query asks for `milestones(first:100)` with its counts nested, with no extra
+  request. On Forgejo it reads the counts once for each milestone, kept the
+  same way.
+- **More than 100 milestones** on a GitHub repository are not all in that
+  query. Past the first 100 the poll falls back to REST, where a milestone's
+  counts include pull requests.
+- **The REST fallback** counts the closed issues of each milestone with one
+  search request (`/search/issues`, at 30 searches a minute, a budget of its
+  own). The result is kept by repository and milestone while the closed
+  count from the REST listing is unchanged, so a milestone that did not move
+  costs nothing on the next poll.
+
 ## What you can do
 
 - **Connect a GitHub App installation** instead of a token or a linked account,
