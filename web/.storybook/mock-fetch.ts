@@ -11,6 +11,8 @@ export type MockRoute = {
   headers?: Record<string, string>;
   // Never answers, for a loading state.
   hang?: boolean;
+  // Answers only once this settles, for a test that decides when.
+  until?: Promise<unknown>;
   // Answers this much later, for a slow read.
   delayMs?: number;
   // Called with the request body each time the route answers.
@@ -37,6 +39,8 @@ export function mockFetch(routes: MockRoute[]): () => void {
       status: route.status ?? 200,
       headers: { 'Content-Type': 'application/json', ...route.headers },
     });
+    const { until } = route;
+    if (until) return until.then(() => answer);
     if (!route.delayMs) return Promise.resolve(answer);
     return new Promise<Response>((resolve) =>
       setTimeout(() => resolve(answer), route.delayMs),

@@ -148,24 +148,41 @@ test('a pageshow that is not a restore leaves the hand-off alone', async () => {
 
 test('an error from the callback is announced once, already naming the forge', async () => {
   history.replaceState(null, '', `/?error=access_denied&forge=${first.forge}`);
-  serve(both);
-  await render(LoginPage);
-  const seen: string[] = [];
-  await expect
-    .poll(() => {
-      const text = (
-        document.querySelector('#forge-problem')?.textContent ?? ''
-      ).trim();
-      if (text && seen.at(-1) !== text) seen.push(text);
-      return seen.length;
-    })
-    .toBeGreaterThan(0);
-  await new Promise((r) => setTimeout(r, 100));
-  const text = (
-    document.querySelector('#forge-problem')?.textContent ?? ''
-  ).trim();
-  if (text && seen.at(-1) !== text) seen.push(text);
-  expect(seen).toEqual([`Sign-in was cancelled on ${first.label}.`]);
+  const release = Promise.withResolvers<void>();
+  const registrationAsked = Promise.withResolvers<void>();
+  restore = mockFetch([
+    {
+      match: /registration-status/,
+      body: { open: false },
+      onCall: () => registrationAsked.resolve(),
+    },
+    { match: /auth\/methods/, body: methods(both), until: release.promise },
+  ]);
+  // Every text the alert has held, recorded from before the page loads.
+  const texts: string[] = [];
+  const record = () => {
+    const text = document.querySelector('#forge-problem')?.textContent?.trim();
+    if (text && texts.at(-1) !== text) texts.push(text);
+  };
+  const observer = new MutationObserver(record);
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+  });
+  try {
+    await render(LoginPage);
+    // The page has started loading and is waiting for the forge list.
+    await registrationAsked.promise;
+    expect(document.querySelector('#forge-problem')).toBeNull();
+    release.resolve();
+    const alert = page.getByRole('alert');
+    await expect.element(alert).toHaveFocus();
+    record();
+    expect(texts).toEqual([`Sign-in was cancelled on ${first.label}.`]);
+  } finally {
+    observer.disconnect();
+  }
 });
 
 test('an error with no forge list falls back to the general wording', async () => {
@@ -282,5 +299,6 @@ for (const [width, height] of [
     });
     expect(results.violations).toEqual([]);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(height);
   });
 }
