@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { allowLeaving } from "#lib/settings-leave.js";
   import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
   import { suspendedLabel } from "#lib/setup.js";
@@ -104,6 +105,7 @@
     const link = e.currentTarget as HTMLAnchorElement;
     if (!(await check?.ask(link))) return;
     rememberInstall();
+    allowLeaving();
     window.location.href = link.href;
   }
 

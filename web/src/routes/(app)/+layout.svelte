@@ -2,6 +2,7 @@
   import type { Retyped, Schema } from "#lib/data/api.js";
   import { onMount } from "svelte";
   import { afterNavigate } from "$app/navigation";
+  import { allowLeaving } from "#lib/settings-leave.js";
   import { page } from "$app/state";
   import { syncThemeFromServer } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
@@ -371,7 +372,10 @@
           if (!isPublicRoute() && !setupChecked) {
             setupChecked = true;
             boardNeedsSetup(fetch, at).then((needs) => {
-              if (needs && !gone) window.location.href = "/setup";
+              if (needs && !gone) {
+                allowLeaving();
+                window.location.href = "/setup";
+              }
             });
           }
           if (polling) return;
