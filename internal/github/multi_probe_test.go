@@ -89,7 +89,7 @@ func TestMulti_AWriteOnAFreshMultiUsesTheSharedMemory(t *testing.T) {
 
 	fresh := build()
 	err := fresh.MergePullRequest(t.Context(), "acme", "b", 1, "sha")
-	assert.EqualError(t, err, "two")
+	require.EqualError(t, err, "two")
 	err = fresh.MergePullRequest(t.Context(), "nobody", "x", 1, "sha")
 	assert.ErrorIs(t, err, github.ErrUnknownRepository)
 }
