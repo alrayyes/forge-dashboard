@@ -4321,9 +4321,10 @@ paths:
         fresh from the running process.
 
         `starting` holds until the first live read of the forges since this
-        process started has finished, whether each forge answered or failed.
-        A server that answers from its saved snapshot is still `starting`
-        until then. When nothing is connected yet there is nothing to read, so
+        process started has finished, whether each forge answered or failed,
+        or until the grace `/readyz` allows for that first read has run out,
+        so a stuck read can't hold the phase for good. A server that answers
+        from its saved snapshot is still `starting` until then. When nothing is connected yet there is nothing to read, so
         the phase is `ready`. `stopping` is set when the shutdown drain begins.
         A server in that phase still answers this request with 200: the body
         carries the phase, where `/readyz` answers 503.

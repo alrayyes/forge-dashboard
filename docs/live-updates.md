@@ -297,7 +297,9 @@ sign-in, calls no forge and reads no database, so a page can ask it while the
 stream is down or a read has failed.
 
 - `starting` holds until the first live read of the forges since this process
-  started has finished, whether each forge answered or failed. A server that
+  started has finished, whether each forge answered or failed, or until the
+  grace `/readyz` allows for that first read (30 s from the first start) has
+  run out, so a stuck read can't hold the phase for good. A server that
   answers from its saved snapshot is still `starting`, because the snapshot's
   `firstRefreshDone` is true then. With nothing connected yet there is nothing
   to read, so the phase is `ready`.

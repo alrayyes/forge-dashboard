@@ -185,7 +185,7 @@ func handleStatus(deps Deps) http.HandlerFunc {
 		switch {
 		case deps.Drain.active():
 			phase = phaseStopping
-		case deps.Service != nil && !firstRefreshDone(deps.Service):
+		case deps.Service != nil && !deps.Service.FirstLiveReadSettled():
 			phase = phaseStarting
 		}
 

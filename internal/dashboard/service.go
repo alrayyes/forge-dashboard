@@ -488,6 +488,26 @@ func (s *Service) FirstRefreshComplete() bool {
 	return false
 }
 
+// FirstLiveReadSettled reports whether a page may stop saying the service is
+// starting: the first refresh since this process started has finished,
+// whether each forge answered or failed, or there is nothing to refresh
+// because no Aggregator exists. A first refresh that is stuck doesn't hold it
+// forever: it settles once the same grace /readyz allows has run out. Unlike
+// FirstRefreshComplete it does not count a boot-started Aggregator as settled,
+// since the saved snapshot is shown while that first read is still running.
+func (s *Service) FirstLiveReadSettled() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.latchFirstRefreshLocked()
+
+	if s.refreshedOnce || s.current == nil {
+		return true
+	}
+
+	return s.now().Sub(s.firstStarted) > s.firstRefreshGrace
+}
+
 // SetClock replaces the clock the first-refresh grace is measured on, so a
 // test can move it by hand instead of sleeping. Call before the first Ensure.
 func (s *Service) SetClock(now func() time.Time) {
