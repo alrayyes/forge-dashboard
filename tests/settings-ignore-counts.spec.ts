@@ -239,8 +239,10 @@ test.describe('Settings: ignored title counts (#1676)', () => {
     for (const scheme of ['light', 'dark'] as const) {
       await test.step(`${scheme}`, async () => {
         await page.emulateMedia({ colorScheme: scheme });
+        // A full load each time, not a hash change on the page before.
+        await page.goto('about:blank');
 
-        await standInSettings(page, {
+        const server = await standInSettings(page, {
           ignoredTitles: ['^three', '^zero'],
           matches: { '^three': 3, '^zero': 0 },
         });
@@ -253,6 +255,11 @@ test.describe('Settings: ignored title counts (#1676)', () => {
           section(page).getByRole('heading', { name: 'Issues' }),
         ).toBeVisible();
 
+        // The pattern is pending while its save is held.
+        let release = () => {};
+        server.hold = new Promise<void>((resolve) => {
+          release = resolve;
+        });
         await addPattern(page, '^pending');
 
         await expect(row(page, '^three')).toContainText('hides 3 issues');
@@ -267,6 +274,7 @@ test.describe('Settings: ignored title counts (#1676)', () => {
           .analyze();
 
         expect(results.violations).toEqual([]);
+        release();
       });
     }
   });
