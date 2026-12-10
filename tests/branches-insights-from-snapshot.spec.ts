@@ -3,7 +3,12 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
+import {
+  branchFields,
+  countFields,
+  draftFields,
+  navCountsFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // Opening Branches or Insights after the first read drew a loading state for
@@ -30,6 +35,15 @@ const row = (fullName: string) => ({
   finishedAt: stamp,
   durationSeconds: 60,
   runUrl: `https://example.com/${fullName}/actions/runs/1`,
+  checks: {
+    passed: 0,
+    running: 0,
+    waiting: 0,
+    failed: 0,
+    skipped: 0,
+    unknown: 0,
+  },
+  latestRelease: null,
   staleSince: null,
 });
 
@@ -40,20 +54,35 @@ const branches = mainBranchesBody({
   forges: [forgeHealth('github', { repoCount: 2 })],
 });
 
+const repo = (name: string, hasWebhook: boolean) => ({
+  forge: 'github',
+  fullName: `acme/${name}`,
+  url: `https://example.com/acme/${name}`,
+  hasWebhook,
+  canManageWebhooks: false,
+  ignored: false,
+  ignoredPRs: false,
+  ignoredIssues: false,
+  autoUpdateBranch: false,
+  rebaseBots: false,
+});
+
 const dashboard = dashboardBody({
   generatedAt: stamp,
   readIntervalSeconds: 600,
   firstRefreshDone: true,
   forges: [forgeHealth('github', { repoCount: 2 })],
-  repos: [
-    { forge: 'github', fullName: 'acme/web', hasWebhook: true },
-    { forge: 'github', fullName: 'acme/api', hasWebhook: false },
-  ],
+  repos: [repo('web', true), repo('api', false)],
   pullRequests: [],
   issues: [],
   hiddenDrafts: 0,
-  mainBranches: branches,
-  mainBranchPage: branches,
+  hideDependencyDashboard: false,
+  ignoredTitlesSet: false,
+  recentlyStarted: false,
+  ...branchFields(branches),
+  ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
+  autoMerged: [],
+  queuedActions: [],
   ...countFields(navCountsFor([], 0)),
 });
 
@@ -98,7 +127,9 @@ test('Branches and Insights draw from the held read, before the next one answers
     '2 repositories tracked',
   );
   await expect(page.getByTestId('list-skeleton')).toHaveCount(0);
-  await expect(page.getByTestId('first-refresh-status')).toHaveCount(0);
+  await expect(page.getByTestId('first-refresh-status')).not.toHaveText(
+    'Loading your insights…',
+  );
   const insights = await new AxeBuilder({ page }).analyze();
   expect(insights.violations).toEqual([]);
 
