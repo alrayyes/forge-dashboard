@@ -674,8 +674,10 @@ each commit.
 
 Every change goes through a pull request — nothing is pushed straight to
 `main`. The pull request **title** has to be a valid Conventional Commit
-too — `pr-title.yml` checks it, since a squash merge defaults its commit
-message to the pull request title.
+too — `pr-title.yml` checks it, since a squash merge titles its commit with
+the pull request title and uses the pull request description as the
+body. The repo doesn't list the branch's commits in it, so release-please
+reads one entry per pull request.
 
 Once a pull request's checks are green, squash-merge it and delete the
 branch. [release-please](https://github.com/googleapis/release-please)
