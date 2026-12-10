@@ -294,6 +294,8 @@ func addPullRequestTools(server *mcp.Server, deps Deps) {
 		return nil, details, nil
 	})
 
+	addMergeStateTool(server, deps)
+
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_pull_request_checks",
 		Description: "List every individual check (CI job) on one pull request's head " +
@@ -365,5 +367,25 @@ func addSettingsTool(server *mcp.Server, deps Deps) {
 		}
 
 		return nil, resp, nil
+	})
+}
+
+// addMergeStateTool registers get_pull_request_merge_state (#6806).
+func addMergeStateTool(server *mcp.Server, deps Deps) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_pull_request_merge_state",
+		Description: "Explain why a pull request shows a wait chip (status unknown, checking for " +
+			"conflicts, waiting for CI): the state it is held in, the forge's raw mergeability and " +
+			"merge-state values, the head commit and how many seconds the state has held. " +
+			"Read-only and answered from the dashboard's own memory, so it spends no forge budget. " +
+			"A pull request on no wait chip gets a plain explanation, not an empty result.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input getPullRequestChecksInput) (*mcp.CallToolResult, dashboard.MergeFacts, error) {
+		facts, serr := mergeStateFor(deps, input.Forge, input.FullName, input.Number)
+		if serr != nil {
+			return nil, dashboard.MergeFacts{}, serr
+		}
+
+		return nil, facts, nil
 	})
 }
