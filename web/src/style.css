@@ -3398,16 +3398,9 @@ select.col-filter {
   color: var(--ink-2);
 }
 
-/* A failure whose error toast is on screen keeps its line in the markup but
-   draws only its Copy button, so the sentence shows once (#3914) and the error
-   can still be copied (#6724). An author display:flex
-   beats the UA's [hidden], so say it here. */
+/* An author display:flex beats the UA's [hidden], so say it here. */
 .row-feedback[hidden],
 .row-feedback-line[hidden] {
-  display: none;
-}
-
-.row-feedback-line[data-toasted] > :not(.row-feedback-copy) {
   display: none;
 }
 

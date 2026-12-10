@@ -2,13 +2,14 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionError } from './action-error-helper';
 import { viaActionsDialog } from './actions-dialog-helper';
+import { pickOnly } from './label-filter-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
-// A refused row action offers Copy error on the row while its toast is still
-// up, and copies the same text before and after the toast closes. The
-// sentence still shows once: the row's Copy sits alone while the toast says
-// it, and the row's line returns whole when the toast goes.
+// A refused row action shows the row's failure line at once, with Retry, Copy
+// error and Dismiss, while its toast is up; the toast then carries only the
+// message and Show row. Copy gives the same text before and after the toast
+// closes. When the row isn't on the page the toast keeps Retry and Copy.
 
 const REPO = 'alrayyes/obsidian';
 const REFUSAL = actionError({
@@ -38,12 +39,12 @@ const dependabotPR = {
   ],
 };
 
-async function open(page: Page) {
+async function open(page: Page, prs: object[] = [dependabotPR]) {
   const answer = (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(fullDashboard([dependabotPR])),
+      body: JSON.stringify(fullDashboard(prs)),
     });
   await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route('**/api/v1/dashboard*', answer);
@@ -118,13 +119,31 @@ test.describe('Copy error while the failure toast is open', () => {
             '#feedback-toasts .feedback-toast[data-kind="error"]',
           );
           await expect(toast).toBeVisible();
-          const copy = row.getByRole('button', {
+          // One home for the actions: the row line is up at once with
+          // Retry, Copy error and Dismiss; the toast only tells and points.
+          const line = row.locator('.row-feedback-line[data-phase="failed"]');
+
+          await expect(line).toBeVisible();
+          await expect(
+            line.getByRole('button', { name: /^Retry/ }),
+          ).toBeVisible();
+          await expect(
+            line.getByRole('button', { name: /^Dismiss/ }),
+          ).toBeVisible();
+          const copy = line.getByRole('button', {
             name: 'Copy error',
             exact: true,
           });
           await expect(copy).toBeVisible();
-          // The sentence shows once: the row's own copy of it stays hidden.
-          await expect(row.locator('.row-feedback-text')).toBeHidden();
+          await expect(
+            toast.getByRole('button', { name: 'Show row' }),
+          ).toBeVisible();
+          await expect(
+            toast.getByRole('button', { name: 'Retry' }),
+          ).toHaveCount(0);
+          await expect(
+            toast.getByRole('button', { name: /^Copy/ }),
+          ).toHaveCount(0);
 
           expect(
             (
@@ -143,13 +162,11 @@ test.describe('Copy error while the failure toast is open', () => {
 
           await toast.getByRole('button', { name: /^Dismiss/ }).click();
           await expect(toast).toHaveCount(0);
-          await expect(row.locator('.row-feedback-text')).toBeVisible();
-          const after = row.getByRole('button', {
-            name: /^Copy error|^Copied/,
-          });
-          await expect(after).toHaveCount(1);
+          await expect(line).toBeVisible();
           await page.evaluate(() => navigator.clipboard.writeText(''));
-          await after.click();
+          await line
+            .getByRole('button', { name: /^Copy error|^Copied/ })
+            .click();
           expect(
             await page.evaluate(() => navigator.clipboard.readText()),
           ).toBe(during);
@@ -157,4 +174,40 @@ test.describe('Copy error while the failure toast is open', () => {
       }
     }
   }
+
+  test('a row that is not on the page leaves Retry and Copy error on the toast', async ({
+    page,
+  }) => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/pull-requests/update-branch', async (route) => {
+      await held;
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify(REFUSAL),
+      });
+    });
+    const row = await open(page, [
+      dependabotPR,
+      { ...dependabotPR, number: 245, title: 'Bump bar', author: 'claude' },
+    ]);
+    await ACTIONS[0].start(row);
+    // The row leaves the page (filtered out) before the refusal lands.
+    await pickOnly(page, 'author', 'github:claude');
+    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
+    await expect(page.locator('#pr-rows .row')).not.toContainText('Bump foo');
+    release();
+
+    const toast = page.locator(
+      '#feedback-toasts .feedback-toast[data-kind="error"]',
+    );
+    await expect(toast).toBeVisible();
+    await expect(toast.getByRole('button', { name: 'Retry' })).toBeVisible();
+    await expect(
+      toast.getByRole('button', { name: 'Copy error', exact: true }),
+    ).toBeVisible();
+  });
 });

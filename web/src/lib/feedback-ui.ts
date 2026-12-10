@@ -397,26 +397,9 @@ export function mountFeedbackUI(
     startFailureTimer(id);
   }
 
-  // The failures whose error toast is on screen. The toast says the sentence,
-  // so the row's line for it stays out of sight and out of the accessibility
-  // tree rather than repeat it (#3914). It comes back when the toast goes, so
-  // a failure is never left with no visible copy.
-  function toastedActions(): Set<string> {
-    return new Set(
-      store
-        .visibleToasts()
-        .filter((t) => t.kind === 'error')
-        .map((t) => t.actionKey),
-    );
-  }
-
   function signature(key: string): string {
-    const toasted = toastedActions();
     const lines = inlineEntries(key)
-      .map(
-        (e) =>
-          `${e.id}|${e.phase}|${e.inline}|${e.commentUrl ?? ''}|${toasted.has(e.actionKey)}`,
-      )
+      .map((e) => `${e.id}|${e.phase}|${e.inline}|${e.commentUrl ?? ''}`)
       .join(';');
     const wait = waitFor(key);
     const chip = wait
@@ -425,24 +408,12 @@ export function mountFeedbackUI(
     return `${lines}#${chip}`;
   }
 
-  // `showAll` is the details dialog's: it sits over the toasts, so it keeps
-  // every line.
-  function buildInline(key: string, showAll = false): HTMLElement | null {
+  function buildInline(key: string): HTMLElement | null {
     const entries = inlineEntries(key);
     if (entries.length === 0) return null;
-    const toasted = showAll ? new Set<string>() : toastedActions();
     const wrap = node('div', 'row-feedback');
-    // A toasted failure with details keeps its line for the Copy button, so
-    // the error can be copied while the toast is up; the line's other parts
-    // are hidden by the stylesheet (data-toasted).
-    const stays = (e: ActivityEntry) =>
-      !toasted.has(e.actionKey) ||
-      (!!e.details && (e.phase === 'failed' || e.phase === 'expired'));
-    wrap.hidden = entries.every((e) => !stays(e));
     for (const entry of entries) {
       const line = node('div', 'row-feedback-line');
-      line.hidden = !stays(entry);
-      if (toasted.has(entry.actionKey)) line.dataset.toasted = 'true';
       line.dataset.phase = entry.phase;
       line.appendChild(node('span', 'row-feedback-text', lineText(entry)));
       if (
@@ -654,7 +625,11 @@ export function mountFeedbackUI(
       act.addEventListener('click', run);
       foot.appendChild(act);
     }
-    if (toast.retry) {
+    // One home for the actions (#6724): while the row's own line is on
+    // screen it carries Retry and Copy error, so the toast only tells. With
+    // no row on the page (filtered out, another page) the toast keeps them.
+    const rowHasLine = !!ref && rowElement(ref.key) !== null;
+    if (toast.retry && !rowHasLine) {
       const run = toast.retry;
       const retry = button('feedback-link', 'Retry');
       retry.addEventListener('click', () => {
@@ -663,7 +638,7 @@ export function mountFeedbackUI(
       });
       foot.appendChild(retry);
     }
-    if (toast.kind === 'error' && toast.details)
+    if (toast.kind === 'error' && toast.details && !rowHasLine)
       foot.appendChild(copyButton(toast.details, 'feedback-link'));
     if (foot.childNodes.length > 0) item.appendChild(foot);
 
@@ -816,6 +791,6 @@ export function mountFeedbackUI(
     decorateRow: decorateDrawnRow,
     syncRows,
     tick,
-    inlineLines: (key: string) => buildInline(key, true),
+    inlineLines: (key: string) => buildInline(key),
   };
 }
