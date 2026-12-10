@@ -31,8 +31,13 @@ async function open(kind: Session['kind'], width: number, saved = false) {
   answers.set('/api/v1/auth/session', session);
   if (saved)
     answers.set('/api/v1/settings', {
-      ...(FIXTURE.answers['/api/v1/settings'] as object),
-      forgejoTokenSet: true,
+      ...FIXTURE.answers['/api/v1/settings'],
+      // Whichever forge's token the page asks about is saved.
+      ...Object.fromEntries(
+        Object.keys(FIXTURE.answers['/api/v1/settings'])
+          .filter((key) => key.endsWith('TokenSet'))
+          .map((key) => [key, true]),
+      ),
     });
   window.fetch = ((input: RequestInfo | URL) => {
     const path = new URL(String(input), window.location.origin).pathname;
@@ -99,7 +104,7 @@ test('a forge session sees Disconnect locked with a reason', async () => {
   await open('forge', 390, true);
   const button = () =>
     document.querySelector(
-      'button[aria-label="Disconnect from Forgejo"]',
+      'button[aria-label^="Disconnect from "]',
     ) as HTMLButtonElement;
   await expect.poll(() => button()?.getAttribute('aria-disabled')).toBe('true');
   expect(button().disabled).toBe(false);
