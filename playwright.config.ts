@@ -228,6 +228,7 @@ const singleUserSpecs = [
   '**/tip-in-viewport.spec.ts',
   '**/armed-behind-status.spec.ts',
   '**/armed-wait-reason.spec.ts',
+  '**/enable-after-cancel.spec.ts',
   '**/webmcp.spec.ts',
   '**/actions-dialog-helper.spec.ts',
   '**/row-feedback-persistence.spec.ts',
