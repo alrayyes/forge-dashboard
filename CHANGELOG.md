@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.28.0](https://github.com/alrayyes/forge-dashboard/compare/v16.27.0...v16.28.0) (2026-12-10)
+
+
+### Features
+
+* **web:** sign in with a connected forge from the login page ([#6776](https://github.com/alrayyes/forge-dashboard/issues/6776)) ([a6f5dc7](https://github.com/alrayyes/forge-dashboard/commit/a6f5dc71959bbfb09f75f1642f3517c31f96df23))
+
+
+### Bug Fixes
+
+* **api:** end a milestone's list when a cursor lands past the last issue ([#6773](https://github.com/alrayyes/forge-dashboard/issues/6773)) ([cd98857](https://github.com/alrayyes/forge-dashboard/commit/cd988576e65a1fe6c335f449b7150ce5d089000f)), closes [#6764](https://github.com/alrayyes/forge-dashboard/issues/6764)
+
 ## [16.27.0](https://github.com/alrayyes/forge-dashboard/compare/v16.26.0...v16.27.0) (2026-12-10)
 
 
