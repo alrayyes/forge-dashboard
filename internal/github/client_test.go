@@ -2978,8 +2978,6 @@ func TestUpdateBranch_UnprocessableEntity_IsNotTriedAgain(t *testing.T) {
 func TestUpdateBranch_ServerError_StopsWaitingWhenTheRequestEnds(t *testing.T) {
 	t.Parallel()
 
-	// The server's own answer ends the request, so the handler is sure to have
-	// run however slow the runner is. No timer decides when it ends.
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
@@ -2989,20 +2987,36 @@ func TestUpdateBranch_ServerError_StopsWaitingWhenTheRequestEnds(t *testing.T) {
 		calls.Add(1)
 		w.WriteHeader(http.StatusInternalServerError)
 		writeJSON(t, w, map[string]any{"message": "Server Error"})
-		cancel()
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
 	client := github.NewClient("test-token", "", srv.URL)
-	client.SetServerErrorRetryWait(time.Hour)
+	// The request ends the moment the client starts its retry wait, and the
+	// wait itself never fires, so only the request ending can release it.
+	github.SetWaitForTest(client, func(time.Duration) <-chan time.Time {
+		cancel()
 
-	started := time.Now()
-	_, err := client.UpdateBranch(ctx, "alrayyes", "a", 5)
+		return nil
+	})
 
-	require.Error(t, err)
-	assert.Less(t, time.Since(started), 5*time.Second, "the wait ends with the request, not after the hour")
-	assert.Equal(t, int32(1), calls.Load())
+	type result struct{ err error }
+	done := make(chan result, 1)
+	go func() {
+		_, err := client.UpdateBranch(ctx, "alrayyes", "a", 5)
+		done <- result{err}
+	}()
+
+	select {
+	case got := <-done:
+		var clientErr *dashboard.ClientError
+		require.ErrorAs(t, got.err, &clientErr)
+		assert.Equal(t, http.StatusInternalServerError, clientErr.UpstreamStatus)
+		require.NotErrorIs(t, got.err, context.Canceled)
+		assert.Equal(t, int32(1), calls.Load())
+	case <-time.After(5 * time.Second):
+		t.Fatal("the wait did not end with the request")
+	}
 }
 
 // The first try may have worked and only its answer been lost. GitHub then
