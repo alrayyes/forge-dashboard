@@ -39,7 +39,7 @@ const dependabotPR = {
   ],
 };
 
-async function open(page: Page, prs: object[] = [dependabotPR]) {
+async function open(page: Page, prs: (typeof dependabotPR)[] = [dependabotPR]) {
   const answer = (route: Route) =>
     route.fulfill({
       status: 200,
