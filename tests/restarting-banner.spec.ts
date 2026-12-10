@@ -71,14 +71,14 @@ async function sayRestarting(page: Page) {
 const banner = (page: Page) => page.locator('#error-banner');
 
 test.describe('the restarting event (#5739)', () => {
-  test('says Updating, calmly, then clears when the stream reconnects', async ({
+  test('says Restarting, calmly, then clears when the stream reconnects', async ({
     page,
   }) => {
     await open(page);
     await expect(banner(page)).toHaveCount(0);
 
     await sayRestarting(page);
-    await expect(banner(page)).toHaveText(/Updating\. Back in a moment\./);
+    await expect(banner(page)).toHaveText(/Restarting\. Back in a moment\./);
     await expect(banner(page)).toHaveAttribute('role', 'status');
     await expect(banner(page)).not.toContainText(/GitHub|Forgejo|unreachable/);
     await expect(page.locator('#unreachable-banner')).toHaveCount(0);
@@ -101,7 +101,7 @@ test.describe('the restarting event (#5739)', () => {
     );
     await failed;
     await page.waitForTimeout(300);
-    await expect(banner(page)).toHaveText(/Updating\./);
+    await expect(banner(page)).toHaveText(/Restarting\./);
     await expect(banner(page)).not.toContainText('Could not refresh');
   });
 
