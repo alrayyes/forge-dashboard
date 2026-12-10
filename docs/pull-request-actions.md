@@ -1014,13 +1014,14 @@ all report on the row you acted on, not in a banner at the top of the page. A
 wait shows as one chip in the row's action area (below), and a failure gets a
 status line under the actions: "Failed" with the reason, a Retry button, and a
 Dismiss button. Each pull request in flight has its own. While the failure's
-error toast is showing, the row doesn't show the line, so the reason appears
-once. The line appears when the toast is dismissed, or when a fourth toast
-pushes it out of the stack of three. The pull request's own dialog always
-keeps the line. A failure says one
-plain sentence: the server's own reason when it gave one, or "The forge refused
-this action and gave no reason." The raw error text stays in the server log, and
-off the row. A **Copy** button beside the failure (on the row and in its toast,
+error toast is showing, the row doesn't show the sentence, so the reason
+appears once; the row keeps only its Copy button, so the error can be copied
+while the toast is up. The whole line appears when the toast is dismissed, or
+when a fourth toast pushes it out of the stack of three. The pull request's own
+dialog always keeps the line. A failure says one plain sentence: the server's
+own reason when it gave one, or "The forge refused this action and gave no
+reason." The raw error text stays in the server log, and off the row. A **Copy**
+button beside the failure (on the row and in its toast,
 and under a failed **Rerun failed checks** in the pipeline panel) copies what
 the server really answered, for pasting into a ticket or a chat: one JSON
 object with the HTTP status, the response body as it arrived (the raw `error`

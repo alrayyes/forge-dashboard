@@ -432,10 +432,17 @@ export function mountFeedbackUI(
     if (entries.length === 0) return null;
     const toasted = showAll ? new Set<string>() : toastedActions();
     const wrap = node('div', 'row-feedback');
-    wrap.hidden = entries.every((e) => toasted.has(e.actionKey));
+    // A toasted failure with details keeps its line for the Copy button, so
+    // the error can be copied while the toast is up; the line's other parts
+    // are hidden by the stylesheet (data-toasted).
+    const stays = (e: ActivityEntry) =>
+      !toasted.has(e.actionKey) ||
+      (!!e.details && (e.phase === 'failed' || e.phase === 'expired'));
+    wrap.hidden = entries.every((e) => !stays(e));
     for (const entry of entries) {
       const line = node('div', 'row-feedback-line');
-      line.hidden = toasted.has(entry.actionKey);
+      line.hidden = !stays(entry);
+      if (toasted.has(entry.actionKey)) line.dataset.toasted = 'true';
       line.dataset.phase = entry.phase;
       line.appendChild(node('span', 'row-feedback-text', lineText(entry)));
       if (

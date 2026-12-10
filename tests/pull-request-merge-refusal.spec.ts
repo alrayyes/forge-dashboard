@@ -203,7 +203,7 @@ test.describe('a refused merge explains itself from the server code', () => {
     await expect(
       page.locator('#feedback-toasts .feedback-toast[data-kind="error"]'),
     ).toBeVisible();
-    await expect(row.locator('.row-feedback')).toBeHidden();
+    await expect(row.locator('.row-feedback-text')).toBeHidden();
 
     // The dialog's footer has no hover bubble to carry the reason, so it
     // prints it beside the locked Merge.
@@ -232,7 +232,7 @@ test.describe('a refused merge explains itself from the server code', () => {
     );
     await expect(failed).toContainText('EOF');
     // The reason is said once, in the toast; the row doesn't repeat it (#3914).
-    await expect(row.locator('.row-feedback')).toBeHidden();
+    await expect(row.locator('.row-feedback-text')).toBeHidden();
     await expect(page.locator('#error-banner')).toHaveCount(0);
     await expect(page.locator('#status-banner')).toHaveCount(0);
     const button = row.getByRole('button', { name: 'Merge', exact: true });
@@ -311,7 +311,7 @@ test.describe('a refused merge explains itself from the server code', () => {
     await expect(
       page.locator('#feedback-toasts .feedback-toast[data-kind="error"]'),
     ).toBeVisible();
-    await expect(row.locator('.row-feedback')).toBeHidden();
+    await expect(row.locator('.row-feedback-text')).toBeHidden();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

@@ -63,6 +63,7 @@
   "conflicting-bot-row.spec.ts": 20.0,
   "conflicts-filter.spec.ts": 3.773,
   "copy-failure.spec.ts": 18.874,
+  "copy-while-toast-open.spec.ts": 25.0,
   "csp-img-src.spec.ts": 1.417,
   "dashboard-error-banner.spec.ts": 1.052,
   "dashboard.spec.ts": 67.896,
