@@ -586,6 +586,10 @@ its tooltip.
   }
   /* A link names itself from its text, and the count is no word of that name,
      so the style draws it from the attribute, as with the word on the fill. */
+  /* A settled pill draws no count, and keeps none of its padding. */
+  :global(.linked-pr .ci-count[data-count=""]) {
+    display: none;
+  }
   :global(.linked-pr .ci-count::after) {
     content: attr(data-count);
   }

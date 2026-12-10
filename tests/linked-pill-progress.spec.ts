@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { pushChecks, serveChecks } from './checks-feed-helper';
 import {
   issueDetailsBody,
   pullRequestDetailsBody,
@@ -100,10 +101,17 @@ async function mockBoard(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify(
         fullDashboard(
-          [pullRequest(12, 'pending', CHECKS), pullRequest(13, 'none')],
+          [
+            pullRequest(12, 'pending', CHECKS),
+            pullRequest(13, 'none'),
+            pullRequest(14, 'success', { passed: 4 }),
+            pullRequest(15, 'failure', { passed: 3, failed: 1 }),
+          ],
           [
             issue(1, [linked(12, 'pending', CHECKS)]),
             issue(2, [linked(13, 'none')]),
+            issue(3, [linked(14, 'success', { passed: 4 })]),
+            issue(4, [linked(15, 'failure', { passed: 3, failed: 1 })]),
           ],
         ),
       ),
@@ -193,6 +201,64 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
       expect(results.violations).toEqual([]);
+    });
+
+    test('a settled pill keeps no room for a count', async ({ page }) => {
+      await mockBoard(page);
+      await page.goto('/issues.html');
+      for (const number of [3, 4]) {
+        const pill = issuePill(page, number);
+        await expect(pill).toBeVisible();
+        await expect(pill.locator('.ci-count')).toBeHidden();
+        const edge = await page.evaluate((n) => {
+          const host = [...document.querySelectorAll('#issue-rows .row')].find(
+            (r) => r.textContent?.includes(`Issue ${n}`),
+          );
+          const link = host
+            ?.querySelector('.linked-pr')
+            ?.getBoundingClientRect();
+          const track = host
+            ?.querySelector('.ci-track')
+            ?.getBoundingClientRect();
+          return (link?.right ?? 0) - (track?.right ?? 99);
+        }, number);
+        expect(Math.abs(edge)).toBeLessThanOrEqual(1);
+      }
+    });
+
+    test('a check fact that arrives moves the count on the row', async ({
+      page,
+    }) => {
+      const subject = {
+        kind: 'pull_request' as const,
+        forge: 'github',
+        fullName: REPO,
+        number: 12,
+      };
+      const job = (name: string, status: string, conclusion?: string) => ({
+        name,
+        status,
+        ...(conclusion ? { conclusion } : {}),
+        url: `https://example.com/r/${name}`,
+      });
+      await serveChecks(page, () => [
+        job('a', 'completed', 'success'),
+        job('b', 'in_progress'),
+        job('c', 'in_progress'),
+        job('d', 'queued'),
+      ]);
+      await mockBoard(page);
+      await page.goto('/issues.html');
+      const count = issuePill(page, 1).locator('.ci-count');
+      await expect(count).toHaveAttribute('data-count', '1/4');
+
+      await pushChecks(page, subject, [
+        job('a', 'completed', 'success'),
+        job('b', 'completed', 'success'),
+        job('c', 'completed', 'success'),
+        job('d', 'in_progress'),
+      ]);
+      await expect(count).toHaveAttribute('data-count', '3/4');
     });
 
     test('a pull request with no checks keeps the plain pill', async ({
