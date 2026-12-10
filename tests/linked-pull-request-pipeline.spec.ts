@@ -82,7 +82,7 @@ test.describe('the pipeline on an issue row pill', () => {
       useInnerText: true,
     });
     await expect(pill(page, 1)).toHaveAccessibleName(
-      'closes #12 Running. 4 of 6 checks done, pull request, closes this issue',
+      'closes #12 Running 4/6. 4 of 6 checks done, pull request, closes this issue',
     );
   });
 

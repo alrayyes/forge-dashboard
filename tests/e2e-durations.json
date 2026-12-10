@@ -156,6 +156,7 @@
   "legal.spec.ts": 4.758,
   "linked-pull-request-pipeline.spec.ts": 9.773,
   "linked-pull-requests.spec.ts": 7.175,
+  "linked-pill-progress.spec.ts": 6,
   "list-date-columns-root-font-size.spec.ts": 15.237,
   "live-control.spec.ts": 15.884,
   "locked-note-align.spec.ts": 21.625,
