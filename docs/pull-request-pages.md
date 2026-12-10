@@ -439,7 +439,7 @@ with a keyword is a "Refs" pill instead, not a mention.
 
 ## Activity on a row
 
-One narrow cell, about 170px, holds who the row is from and when: the avatar and
+One narrow cell, about 138px, holds who the row is from and when: the avatar and
 name on top, one dated line below. It replaces the three cells (Author, Created
 and Updated) the row had, so the title gets the width. The line carries its own
 word and no caption: "updated 6m ago" while the list is sorted by Last activity
@@ -494,11 +494,11 @@ and the initial out, so the name gets the room.
 
 ## Long repository names
 
-On a one-line list the repository column grows with the list. It's 168px on pull
+On a one-line list the repository column grows with the list. It's 200px on pull
 request, Releases and Bots rows and 280px on issue rows while the list is
 narrow. On pull request, Releases and Bots rows the extra width goes to that
-column once the list is wider than 1438px (a 1600px window). Issue rows start
-wider, so theirs only grows past a list of about 1550px (a 1720px window). Both
+column once the list is wider than 1406px (a 1560px window). Issue rows start
+wider, so theirs only grows past a list of about 1486px (a 1650px window). Both
 stop at 376px (23.5rem). That fits a repository name of 34 characters, owner
 included, beside the forge badge when several forges show, so a 1920px window
 shows it whole. Rows with every column filled share one column width. A row

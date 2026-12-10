@@ -143,7 +143,15 @@ test.describe('row status grammar (#1563)', () => {
         status: null,
         allowedActions: [{ action, primary: true }],
       });
-    await open(page, [state('pending', 'close')]);
+    // The action track is as wide as the widest button in the list, so a list
+    // holding only this row would move its columns when Close became Merge.
+    // A second row that keeps its Close holds them where a real list does.
+    const anchor = makePR(2, {
+      ci: 'failure',
+      status: null,
+      allowedActions: [{ action: 'close', primary: true }],
+    });
+    await open(page, [state('pending', 'close'), anchor]);
     const row = firstRow(page);
     await expect(
       row.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
@@ -159,7 +167,7 @@ test.describe('row status grammar (#1563)', () => {
     const before = await boxes(page);
     expect(before.slot).not.toBeNull();
 
-    await push(page, [state('failure', 'close')]);
+    await push(page, [state('failure', 'close'), anchor]);
     await expect(
       row.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Failed');
@@ -171,12 +179,12 @@ test.describe('row status grammar (#1563)', () => {
     ).toBeAttached();
     expect(await boxes(page)).toEqual(before);
 
-    await push(page, [state('pending', 'close')]);
+    await push(page, [state('pending', 'close'), anchor]);
     await expect(
       row.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Running');
     await expect(row.locator('.ci-pill')).toHaveAccessibleName('Running');
-    await push(page, [state('success', 'merge')]);
+    await push(page, [state('success', 'merge'), anchor]);
     await expect(
       row.locator('.ci-pill .ci-label:not(.ci-label-over) .ci-word'),
     ).toHaveText('Passed');

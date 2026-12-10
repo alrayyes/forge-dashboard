@@ -187,20 +187,20 @@ test('Pull requests: the tracks are unchanged at 100%', async ({ page }) => {
   }
 });
 
-test('Pull requests: the 100% track widths at 1104px are unchanged and at 1280px the repo track is 16px narrower', async ({
+test('Pull requests: the 100% track widths at 1104px are unchanged and at 1280px the repo track is 32px wider', async ({
   page,
 }) => {
   await open(page, '/pull-requests.html', PR, 100, 1280);
   await expect
     .poll(async () => (await measure(page, PR)).tracks)
-    .toBe('186px 334px 170px 160px 112px 144px 40px');
+    .toBe('218px 408px 138px 152px 98px 92px 40px');
   await open(page, '/pull-requests.html', PR, 100, 1104);
   await expect
     .poll(async () => {
       const tracks = (await measure(page, PR)).tracks.split(' ');
       return tracks.slice(0, 1).concat(tracks.slice(2));
     })
-    .toEqual(['280px', '170px', '280px', '22px']);
+    .toEqual(['280px', '138px', '280px', '22px']);
 });
 
 for (const [name, path, rows] of [

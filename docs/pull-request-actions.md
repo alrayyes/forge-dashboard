@@ -458,7 +458,9 @@ are. The Releases and Bots pages draw the same list, so their columns line up
 the same way. The status area has three columns: the CI pill, the merge-state
 and comment pills (a Conflicting pill takes the same column as the comment pill,
 and both stack there when a row has both), and the action. Each has a minimum
-width and grows for every row at once when one row needs more. The action column
+width and grows for every row at once when one row needs more. A list with a
+wait chip, such as Still waiting, widens the comment column to 8.75rem so the chip
+sits beside the CI pill on their shared line. The action column
 grows until the buttons of a row sit side by side, and the reason printed under
 a locked Merge can widen it too, up to 13.5rem. Where that would take the title
 under 200px, as with Merge beside a bot's rebase in a 1280px window, the second
@@ -493,7 +495,7 @@ share a centre whatever is under them. Only the one-line row keeps the other
 pills and the action on that line. A row with both Merge and Update branch puts
 the two buttons side by side in the action column, so it is as tall as a row
 with one. The column is wide enough for the pair at 1191px. The column before it
-is about 7.5rem, so a long merge-state label such as "Conflict not confirmed"
+is about 6.125rem, so a long merge-state label such as "Conflict not confirmed"
 wraps to a second line there and the comment pill keeps its count inside it. Tab
 follows the layout: Update branch on a behind pull request is in the action
 column at every width, so Tab reaches it after the CI and comment pills. On a

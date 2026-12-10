@@ -72,6 +72,7 @@ const singleUserSpecs = [
   '**/pr-row-action-centre.spec.ts',
   '**/pr-list-columns.spec.ts',
   '**/comments-column-reserved.spec.ts',
+  '**/list-column-tightness.spec.ts',
   '**/pr-row-callout-columns.spec.ts',
   '**/failed-pills-clear-comment.spec.ts',
   '**/wide-screen-title.spec.ts',
