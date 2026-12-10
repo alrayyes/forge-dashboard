@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   let {
     forge,
     onretry,
@@ -11,7 +12,7 @@
 
 <div class="setup-failed">
   <p class="problem" role="status">The setup details could not be loaded.</p>
-  <p>
+  {#snippet retryButton()}
     <button
       type="button"
       class="btn btn-secondary"
@@ -20,5 +21,13 @@
     >
       Try again
     </button>
-  </p>
+  {/snippet}
+  <LoadFailureActions
+    failure={{
+      error: "The setup details could not be loaded.",
+      forge,
+    }}
+    retry={retryButton}
+    copyClass="btn btn-secondary"
+  />
 </div>

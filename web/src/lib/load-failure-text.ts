@@ -15,11 +15,34 @@ export type LoadFailure = {
   version?: string;
 };
 
-// A forge's own message can quote the address it was reached at.
-const ADDRESS = /https?:\/\/\S+/gi;
+// A forge's own message can quote the address it was reached at: a URL, a host,
+// an IP with or without a port, or the "lookup <host>" of a DNS failure. Each
+// is replaced, in this order, so a longer form goes before the part inside it.
+const HEX = '[0-9a-f]{1,4}';
+const ADDRESSES = [
+  /https?:\/\/[^\s"'<>)\]]+/gi,
+  // IPv6, bracketed with a port, compressed, or written in full.
+  /\[[0-9a-f:.]+\](?::\d+)?/gi,
+  new RegExp(
+    `(?<![\\w:])(?:${HEX}(?::${HEX}){0,6})?::(?:${HEX}(?::${HEX}){0,6})?(?!\\w)`,
+    'gi',
+  ),
+  new RegExp(`(?<![\\w:])(?:${HEX}:){7}${HEX}(?!\\w)`, 'gi'),
+  /\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g,
+  // A dotted host name, and a bare name with a port.
+  /\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?\b/gi,
+  /\b[a-z][a-z0-9-]*:\d{2,5}\b/gi,
+];
+const LOOKUP = /\b(lookup )\S+/gi;
+
+const scrub = (line: string) =>
+  ADDRESSES.reduce((text, re) => text.replace(re, '[address]'), line).replace(
+    LOOKUP,
+    '$1[address]',
+  );
 
 export function loadFailureText(f: LoadFailure): string {
-  const lines = [f.error.replace(ADDRESS, '[address]')];
+  const lines = [scrub(f.error)];
   if (f.forge) lines.push(`Forge: ${f.forge}`);
   if (f.repository) lines.push(`Repository: ${f.repository}`);
   if (f.branch) lines.push(`Branch: ${f.branch}`);

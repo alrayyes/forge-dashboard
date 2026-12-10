@@ -44,14 +44,38 @@ describe('loadFailureText', () => {
     );
   });
 
-  test('never carries an instance address', () => {
-    const text = loadFailureText({
-      error:
-        'Get "https://git.example.com:3000/api/v1/repos/o/r": dial tcp 10.0.0.5:3000: refused, see http://10.0.0.5/x',
-      repository: 'o/r',
-    });
-    expect(text).not.toContain('git.example.com');
-    expect(text).not.toContain('http');
-    expect(text).toContain('[address]');
+  test.each([
+    [
+      'Get "https://git.example.com:3000/api/v1/repos/o/r": dial tcp 10.0.0.5:3000: refused, see http://10.0.0.5/x',
+      'Get "[address]": dial tcp [address]: refused, see [address]',
+    ],
+    [
+      'dial tcp 10.0.0.5:3000: connect: connection refused',
+      'dial tcp [address]: connect: connection refused',
+    ],
+    [
+      'lookup git.example.com on 127.0.0.53:53: no such host',
+      'lookup [address] on [address]: no such host',
+    ],
+    [
+      'lookup forgejo on 127.0.0.53:53: no such host',
+      'lookup [address] on [address]: no such host',
+    ],
+    [
+      'dial tcp [2001:db8::1]:3000: i/o timeout',
+      'dial tcp [address]: i/o timeout',
+    ],
+    ['dial tcp ::1: refused', 'dial tcp [address]: refused'],
+    ['dial tcp 2001:db8:0:0:0:0:0:1: refused', 'dial tcp [address]: refused'],
+    ['Get forgejo:3000: refused', 'Get [address]: refused'],
+    ['git.example.com: Not Found', '[address]: Not Found'],
+  ])('never carries an instance address: %s', (error, expected) => {
+    expect(loadFailureText({ error })).toBe(expected);
+  });
+
+  test('leaves the words, paths and times around an address alone', () => {
+    const error =
+      'github: GET /repos/o/r/commits: Not Found at 12:04:16 (status 404)';
+    expect(loadFailureText({ error })).toBe(error);
   });
 });

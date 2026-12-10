@@ -87,3 +87,22 @@ test('Retry still calls its handler', async () => {
   await screen.getByRole('button', { name: 'Retry' }).click();
   expect(retried).toBe(1);
 });
+
+test('a Retry that unmounts the panel gets focus back when it returns', async () => {
+  const first = await render(LoadFailureActions, { retry, failure: FAILURE });
+  await first.getByRole('button', { name: 'Retry' }).click();
+  first.unmount();
+
+  const second = await render(LoadFailureActions, { retry, failure: FAILURE });
+
+  await expect
+    .element(second.getByRole('button', { name: 'Retry' }))
+    .toHaveFocus();
+});
+
+test('a panel shown without a Retry press does not take focus', async () => {
+  const screen = await render(LoadFailureActions, { retry, failure: FAILURE });
+  await expect
+    .element(screen.getByRole('button', { name: 'Retry' }))
+    .not.toHaveFocus();
+});

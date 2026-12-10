@@ -1,9 +1,18 @@
+<script module lang="ts">
+  // When Retry was last pressed. A panel whose Retry unmounts the failure while
+  // it reads again draws it anew if the read fails, and that Retry takes focus
+  // back, so the key that pressed it is still on it. Older than this, the press
+  // is forgotten and a panel shown for another reason takes no focus.
+  const RESTORE_MS = 15_000;
+  let retryPressedAt = Number.NEGATIVE_INFINITY;
+</script>
+
 <script lang="ts">
   // The buttons beside a failed load's message: Retry, and a Copy that puts the
   // error and what was asked for on the clipboard as plain text. One piece for
   // every panel that offers a Retry, so each says and does the same. The
   // wording rule for Copy buttons holds: the visible word names what it copies.
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { appVersion } from "#lib/app-version.js";
   import { type LoadFailure, loadFailureText } from "#lib/load-failure-text.js";
 
@@ -28,6 +37,13 @@
   let fallback = $state<string | null>(null);
   let box = $state<HTMLTextAreaElement>();
   let timer: number | undefined;
+  let root = $state<HTMLElement>();
+
+  onMount(() => {
+    if (Date.now() - retryPressedAt > RESTORE_MS) return;
+    retryPressedAt = Number.NEGATIVE_INFINITY;
+    root?.querySelector<HTMLElement>(".load-failure-retry button")?.focus();
+  });
 
   const done = () => {
     fallback = null;
@@ -58,8 +74,13 @@
   }
 </script>
 
-<div class="load-failure-actions">
-  {@render retry()}
+<div class="load-failure-actions" bind:this={root}>
+  <span
+    class="load-failure-retry"
+    onclickcapture={() => (retryPressedAt = Date.now())}
+  >
+    {@render retry()}
+  </span>
   <button
     type="button"
     class="{copyClass} load-failure-copy"
@@ -89,6 +110,9 @@
   }
   .load-failure-actions :global(.load-failure-copy) {
     min-height: 44px;
+  }
+  .load-failure-retry {
+    display: contents;
   }
   .load-failure-details {
     flex: 1 1 100%;

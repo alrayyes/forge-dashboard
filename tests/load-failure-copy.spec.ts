@@ -148,11 +148,63 @@ test('a refused clipboard selects the text instead', async ({ page }) => {
   await noViolations(page);
 });
 
-test('Retry reads again', async ({ page }) => {
+test('Retry reads again and focus is on it once the read fails again', async ({
+  page,
+}) => {
   const attempts = await failToLoad(page);
   const before = attempts();
   const retry = dialog(page).getByRole('button', { name: 'Retry' });
-  await retry.click();
+  await retry.focus();
+  await retry.press('Enter');
 
   await expect.poll(attempts).toBeGreaterThan(before);
+  await expect(
+    dialog(page).getByRole('button', { name: 'Retry' }),
+  ).toBeFocused();
+});
+
+test('the details dialog gets the same Copy, and Try again keeps focus', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  let reads = 0;
+  await page.route('**/api/v1/pull-requests/details*', (route: Route) => {
+    reads++;
+    return route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'lookup git.example.com: no such host' }),
+    });
+  });
+  await page.route('**/api/v1/dashboard', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(fullDashboard([PULL])),
+    }),
+  );
+  await page.goto('/pull-requests.html');
+  await page.getByRole('button', { name: /^#42 / }).click();
+  const details = page.getByRole('dialog', { name: /^Pull request details/ });
+  const copyIt = details.getByRole('button', { name: 'Copy error details' });
+  await expect(copyIt).toBeVisible();
+  expect((await copyIt.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+
+  await copyIt.click();
+
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('Repository: alrayyes/forge-dashboard');
+  expect(text).toContain('Pull request: #42');
+  expect(text).not.toContain('git.example.com');
+  await noViolations(page);
+
+  const again = details.getByRole('button', { name: 'Try again' });
+  const before = reads;
+  await again.focus();
+  await again.press('Enter');
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect(
+    details.getByRole('button', { name: 'Try again' }),
+  ).toBeFocused();
 });
