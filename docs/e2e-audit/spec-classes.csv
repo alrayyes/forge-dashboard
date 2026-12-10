@@ -73,6 +73,7 @@ dependabot-stale-actions-layout.spec.ts,5.193,1,1,A,,0.0
 details-kept-current.spec.ts,11.8,2,2,A,,0.0
 dialog-chain-close-focus.spec.ts,29.753,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,15.56,4,1,C,,11.7
+dialog-scroll-lock.spec.ts,3.0,3,3,A,,0.0
 earlier-data-once.spec.ts,14.451,9,5,A,web/src/lib/earlier-data.test.ts,6.4
 error-pages.spec.ts,4.701,4,2,A,ErrorPage.stories.svelte (proven),2.4
 failed-pills-clear-comment.spec.ts,5.912,4,2,A,,3.0

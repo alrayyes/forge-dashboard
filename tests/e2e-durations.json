@@ -239,6 +239,7 @@
   "pr-details-task-lists.spec.ts": 3.789,
   "pr-details-title-code.spec.ts": 4.576,
   "pr-dialog-actions.spec.ts": 31.061,
+  "dialog-scroll-lock.spec.ts": 3.0,
   "pr-dialog-header-follows.spec.ts": 1.065,
   "pr-filter-pill.spec.ts": 13.116,
   "pr-list-columns.spec.ts": 20,

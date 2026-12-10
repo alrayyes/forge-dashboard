@@ -667,11 +667,13 @@ for (const [width, height] of [
     // what covers the button (nothing does) and, depending on how the header
     // wraps, files the same finding under `violations` or under `incomplete`
     // ("overlapped by another element"). So accept it from either bucket,
-    // once; any other violation still fails below.
+    // at most once (a modal now locks the page behind it, and with that
+    // layout axe may not raise it at all); any other violation still fails
+    // below.
     const misread = [...forced.violations, ...forced.incomplete].filter(
       (v) => v.id === 'color-contrast' && v.nodes.some(isMerge),
     );
-    expect(misread).toHaveLength(1);
+    expect(misread.length).toBeLessThanOrEqual(1);
     expect(
       forced.violations.filter(
         (v) =>
