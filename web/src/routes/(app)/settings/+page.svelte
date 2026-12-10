@@ -3,7 +3,7 @@
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import Disclosure from "#lib/Disclosure.svelte";
-  import { allowLeaving, shouldAskBeforeLeaving } from "#lib/settings-leave.js";
+  import { allowLeaving, decideLeave } from "#lib/settings-leave.js";
   import { reserveButtons } from "#lib/reserve-buttons.js";
   import { exceptTyped } from "#lib/except-typed.js";
   import { installationIdPayload } from "#lib/installation-id.js";
@@ -1410,22 +1410,20 @@
   // Leaving with edits that are not saved asks first. Following a link in
   // the app asks here; closing or reloading gets the browser's own prompt.
   beforeNavigate((nav) => {
-    if (
-      !shouldAskBeforeLeaving({
-        unsaved: unsavedIds.length > 0,
+    const verdict = decideLeave({
+      unsavedIds,
+      nav: {
         type: nav.type,
+        willUnload: nav.willUnload,
         from: nav.from?.url.pathname ?? "",
         to: nav.to?.url.pathname ?? null,
-      })
-    )
-      return;
-    if (nav.willUnload) nav.cancel();
-    else if (
-      !window.confirm(
-        "You have unsaved changes on this page. Leave and discard them?",
-      )
-    )
-      nav.cancel();
+      },
+      confirm: () =>
+        window.confirm(
+          "You have unsaved changes on this page. Leave and discard them?",
+        ),
+    });
+    if (verdict === "cancel") nav.cancel();
   });
 
   // The card a link names, until it has been scrolled to. A card drawn from
