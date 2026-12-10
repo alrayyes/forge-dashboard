@@ -27,7 +27,13 @@ func (o autoMergeOverride) put(pr *PullRequest) {
 	pr.AutoMergeByAutomation = false
 	if on {
 		pr.AutoMergeHeldBy = AutoMergeHeldByForge
+
+		return
 	}
+	// GitHub reads viewerCanEnableAutoMerge as false while auto-merge is on, so
+	// a row read then carries a refusal that no longer holds. Unknown (nil)
+	// isn't a refusal, and the next fetch reads the real answer (#6698).
+	pr.AutoMergeAllowed = nil
 }
 
 // RecordAutoMerge notes that the forge accepted turning its own auto-merge on

@@ -937,6 +937,7 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	// parent). A failed lookup falls back to the default branch.
 	base := cmp.Or(pr.GetBase().GetRef(), repo.GetDefaultBranch())
 	slog.Debug("github request", "method", http.MethodPut, "url", path)
+	var commitBody string
 	opts := &ghsdk.PullRequestOptions{
 		MergeMethod: mergeMethodFor(repo, c.linearHistoryRequired(ctx, owner, name, base)),
 		SHA:         expectedHeadSHA,
@@ -949,8 +950,17 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 		// changelog entry. Without the lookup GitHub chooses: the merge itself
 		// shouldn't depend on it.
 		opts.CommitTitle = fmt.Sprintf("%s (#%d)", pr.GetTitle(), number)
+		// And its description as the body. Given a title alone GitHub writes
+		// the body itself: the title again plus a closing line. release-please
+		// reads that as a second conventional commit and lists the change twice
+		// (#6540). The repo's own PR_BODY setting does not apply once a title
+		// is sent.
+		commitBody = strings.TrimSpace(pr.GetBody())
+		// go-github leaves commit_message out of the request when it is empty
+		// unless told not to, and GitHub then writes its own body again.
+		opts.DontDefaultIfBlank = true
 	}
-	_, mergeResp, err := c.restClient.PullRequests.Merge(ctx, owner, name, number, "", opts)
+	_, mergeResp, err := c.restClient.PullRequests.Merge(ctx, owner, name, number, commitBody, opts)
 	if err != nil {
 		refused := asClientError(c.restError(ctx, http.MethodPut, path, mergeResp, err))
 		if c.headMovedSince(ctx, owner, name, number, expectedHeadSHA, err) {
@@ -1270,6 +1280,7 @@ query($owner: String!, $name: String!, $number: Int!) {
     pullRequest(number: $number) {
       id
       title
+      body
       baseRefName
     }
   }
@@ -1280,8 +1291,8 @@ query($owner: String!, $name: String!, $number: Int!) {
 // already looked up via autoMergeLookupQuery. GitHub's mutation returns
 // nothing this client needs back, unlike the query above.
 const enablePullRequestAutoMergeMutation = `
-mutation($id: ID!, $method: PullRequestMergeMethod!, $headline: String) {
-  enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: $method, commitHeadline: $headline}) {
+mutation($id: ID!, $method: PullRequestMergeMethod!, $headline: String, $body: String) {
+  enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: $method, commitHeadline: $headline, commitBody: $body}) {
     clientMutationId
   }
 }
@@ -1298,6 +1309,7 @@ type autoMergeLookupResponse struct {
 		PullRequest struct {
 			ID          string `json:"id"`
 			Title       string `json:"title"`
+			Body        string `json:"body"`
 			BaseRefName string `json:"baseRefName"`
 		} `json:"pullRequest"`
 	} `json:"repository"`
@@ -1335,6 +1347,8 @@ func (c *Client) EnableAutoMerge(ctx context.Context, owner, name string, number
 	// The pull request's own title for a squash, as in MergePullRequest.
 	if vars["method"] == "SQUASH" {
 		vars["headline"] = fmt.Sprintf("%s (#%d)", lookup.Repository.PullRequest.Title, number)
+		// With the description as the body, as in MergePullRequest.
+		vars["body"] = strings.TrimSpace(lookup.Repository.PullRequest.Body)
 	}
 	if err := c.graphqlMutate(ctx, enablePullRequestAutoMergeMutation, vars); err != nil {
 		return asClientError(err)

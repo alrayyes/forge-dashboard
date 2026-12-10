@@ -179,6 +179,21 @@
   display: none !important;
 }
 
+/* A modal dialog locks the page behind it. The gutter is reserved only while
+   it is open, in the same rule that hides the scrollbar, so the layout does
+   not shift when the lock turns on and nothing shifts at rest. And every scroll area inside
+   a modal keeps its wheel and swipe overscroll to itself instead of chaining
+   to the page. The :where() keeps the rule at zero specificity, so a scroll
+   area that sets its own overscroll-behavior (the run log hands the wheel on
+   at its edges) still wins. Locking html needs iOS 16+. */
+html:has(dialog:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+:where(dialog:modal, dialog:modal *) {
+  overscroll-behavior: contain;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -1161,8 +1176,8 @@ section.board:has(
 @media (width >= 820px) and (width <= 860px) {
   @container (max-width: min(calc(700px + 19rem), 1190px)) {
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):has(
-      .status-cell > .row-action-bar > .row-action-enable
-    ) {
+        .status-cell > .row-action-bar > .row-action-enable
+      ) {
       grid-template-columns: 240px minmax(0, 1fr) 282px 22px;
     }
   }
@@ -1184,10 +1199,10 @@ section.board:has(
       --wide-status: max(280px, min(25rem, calc(100% - 480px)));
     }
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):not(
-      :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
-    ):has(.status-cell > .row-action-bar):not(
-      :has(.status-cell > .row-action-bar > .row-action-secondary)
-    ) {
+        :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
+      ):has(.status-cell > .row-action-bar):not(
+        :has(.status-cell > .row-action-bar > .row-action-secondary)
+      ) {
       /* An armed row's Cancel takes the line under the chip instead, so its
          title is as wide as a Merge row's (#4971). */
       grid-template-columns: 240px minmax(0, 1fr) var(--wide-status) 22px;
@@ -1196,10 +1211,10 @@ section.board:has(
        the chip (123px) are 434px with their gaps. They take 27.5rem on the
        line under the CI pill, which leaves the title its 200px at 1024px. */
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):not(
-      :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
-    ):has(.status-cell > .row-action-bar > .row-action-enable):has(
-      .status-cell > .row-action-bar > .row-action-group
-    ) {
+        :has(.status-cell > .wait-slot .wait-chip-detail:not(:empty))
+      ):has(.status-cell > .row-action-bar > .row-action-enable):has(
+        .status-cell > .row-action-bar > .row-action-group
+      ) {
       grid-template-columns:
         240px minmax(0, 1fr) max(280px, min(27.5rem, calc(100% - 480px)))
         22px;
@@ -1208,8 +1223,8 @@ section.board:has(
        pill and the Auto-merge attribute chip (200px together), which the 280px
        track cannot hold, so it takes the same wider track. */
     .row:not(.issue-row):has(
-      .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
-    ) {
+        .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
+      ) {
       grid-template-columns: 240px minmax(0, 1fr) var(--wide-status) 22px;
     }
   }
@@ -1223,8 +1238,8 @@ section.board:has(
 @media (width > 760px) {
   @container (max-width: min(calc(700px + 19rem), 1190px)) {
     .row:not(.issue-row):has(.status-cell > .status-flags):has(
-      .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
-    ) {
+        .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
+      ) {
       grid-template-columns: 240px minmax(0, 1fr) 26rem 22px;
     }
     .row:not(.issue-row)
@@ -1638,8 +1653,8 @@ section.board:has(
         }
       }
       &:has(> .row-meta > .status-cell > .row-action-bar:not(:empty)):not(
-        :has(> .row-meta > .status-cell > .status-flags)
-      ) {
+          :has(> .row-meta > .status-cell > .status-flags)
+        ) {
         grid-template-columns:
           var(--own-repo) var(--own-title) var(--act)
           calc(10.25rem - 4px)

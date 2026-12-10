@@ -197,3 +197,31 @@ func TestAccessLog_5xxStatus_LogsAtError(t *testing.T) {
 	assert.Contains(t, logged, "level=ERROR")
 	assert.Contains(t, logged, "status=500")
 }
+
+// A page polls /api/v1/status from every open tab, and it needs no sign-in, so
+// it gets the probes' treatment: Debug on a normal answer.
+func TestAccessLog_Status_SuppressedAtDefaultInfoLevel(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelInfo)
+	srv := newTestServer(t)
+
+	resp, err := testClient(t).Get(srv.URL + "/api/v1/status")
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	assert.Empty(t, logs.String())
+}
+
+func TestAccessLog_Status_StillLoggedAtDebug(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelDebug)
+	srv := newTestServer(t)
+
+	resp, err := testClient(t).Get(srv.URL + "/api/v1/status")
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	logged := logs.String()
+	assert.Contains(t, logged, "level=DEBUG")
+	assert.Contains(t, logged, "path=/api/v1/status")
+}
