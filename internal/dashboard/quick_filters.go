@@ -21,6 +21,23 @@ func IsFailingCI(pr PullRequest) bool {
 	return pr.CI == CIFailure && !pr.FailingOnlyForApproval
 }
 
+// IsQueuedOnly is the queuedOnly fact (#6660): the pipeline waits for a runner
+// and nothing has started. CI reads pending, no check runs, and every
+// unfinished check is known to be queued, so a stuck queue shows apart from
+// progress. A held run, an ungradable check, a wait the forge doesn't call
+// queued and a check list still being read all keep it false. CI itself is
+// untouched.
+func IsQueuedOnly(pr PullRequest) bool {
+	return pr.CI == CIPending && !pr.AwaitingWorkflowApproval && !pr.ChecksIncomplete &&
+		pr.Checks.queuedOnly()
+}
+
+// queuedOnly is the count half of the rule: nothing runs, nothing is held or
+// ungradable, and every waiting check is a known queued one.
+func (c CheckCounts) queuedOnly() bool {
+	return c.Running == 0 && c.Held == 0 && c.Unknown == 0 && c.Queued > 0 && c.Queued == c.Waiting
+}
+
 // IsOutOfDate is the Out of date rule (#4993): the base branch has moved on and
 // something is left to merge. An empty pull request has nothing to update, so
 // the row draws no badge and the quick filter skips it. It is the field each
