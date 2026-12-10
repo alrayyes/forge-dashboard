@@ -35,8 +35,7 @@
 
 ### Features
 
-* **web:** mark Settings tabs Unsaved and ask before leaving with edits ([64f5ae7](https://github.com/alrayyes/forge-dashboard/commit/64f5ae7b504cbc989def0fe2d709b0ce3696a3d7)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
-* **web:** mark Settings tabs Unsaved and ask before leaving with edits ([#6680](https://github.com/alrayyes/forge-dashboard/issues/6680)) ([64f5ae7](https://github.com/alrayyes/forge-dashboard/commit/64f5ae7b504cbc989def0fe2d709b0ce3696a3d7))
+* **web:** mark Settings tabs Unsaved and ask before leaving with edits ([#6680](https://github.com/alrayyes/forge-dashboard/issues/6680)) ([64f5ae7](https://github.com/alrayyes/forge-dashboard/commit/64f5ae7b504cbc989def0fe2d709b0ce3696a3d7)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
 
 
 ### Bug Fixes
@@ -48,16 +47,14 @@
 
 ### Features
 
-* **api:** send a queued-only CI fact beside ci ([a5f4bd0](https://github.com/alrayyes/forge-dashboard/commit/a5f4bd098b8c74ee51f468ea433762c3f499e6a1)), closes [#6660](https://github.com/alrayyes/forge-dashboard/issues/6660)
-* **api:** send a queued-only CI fact beside ci ([#6676](https://github.com/alrayyes/forge-dashboard/issues/6676)) ([a5f4bd0](https://github.com/alrayyes/forge-dashboard/commit/a5f4bd098b8c74ee51f468ea433762c3f499e6a1))
+* **api:** send a queued-only CI fact beside ci ([#6676](https://github.com/alrayyes/forge-dashboard/issues/6676)) ([a5f4bd0](https://github.com/alrayyes/forge-dashboard/commit/a5f4bd098b8c74ee51f468ea433762c3f499e6a1)), closes [#6660](https://github.com/alrayyes/forge-dashboard/issues/6660)
 
 ## [16.11.0](https://github.com/alrayyes/forge-dashboard/compare/v16.10.0...v16.11.0) (2026-12-10)
 
 
 ### Features
 
-* **web:** show the Connections Save bar only for unsaved changes ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
-* **web:** show the Connections Save bar only for unsaved changes ([#6671](https://github.com/alrayyes/forge-dashboard/issues/6671)) ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5))
+* **web:** show the Connections Save bar only for unsaved changes ([#6671](https://github.com/alrayyes/forge-dashboard/issues/6671)) ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
 
 ## [16.10.0](https://github.com/alrayyes/forge-dashboard/compare/v16.9.0...v16.10.0) (2026-12-10)
 
@@ -71,16 +68,14 @@
 
 ### Features
 
-* **web:** replace the GitHub App secret or key from Settings ([16fb0e9](https://github.com/alrayyes/forge-dashboard/commit/16fb0e9f5ab74dd3b2896bb8348ab44e085bf76b)), closes [#5341](https://github.com/alrayyes/forge-dashboard/issues/5341)
-* **web:** replace the GitHub App secret or key from Settings ([#6650](https://github.com/alrayyes/forge-dashboard/issues/6650)) ([16fb0e9](https://github.com/alrayyes/forge-dashboard/commit/16fb0e9f5ab74dd3b2896bb8348ab44e085bf76b))
+* **web:** replace the GitHub App secret or key from Settings ([#6650](https://github.com/alrayyes/forge-dashboard/issues/6650)) ([16fb0e9](https://github.com/alrayyes/forge-dashboard/commit/16fb0e9f5ab74dd3b2896bb8348ab44e085bf76b)), closes [#5341](https://github.com/alrayyes/forge-dashboard/issues/5341)
 
 ## [16.8.0](https://github.com/alrayyes/forge-dashboard/compare/v16.7.0...v16.8.0) (2026-12-10)
 
 
 ### Features
 
-* **web:** queue a bulk run's held rows with one refresh ([836df01](https://github.com/alrayyes/forge-dashboard/commit/836df0181793c35c7c976c63243f69ea100a910f)), closes [#6604](https://github.com/alrayyes/forge-dashboard/issues/6604)
-* **web:** queue a bulk run's held rows with one refresh ([#6651](https://github.com/alrayyes/forge-dashboard/issues/6651)) ([836df01](https://github.com/alrayyes/forge-dashboard/commit/836df0181793c35c7c976c63243f69ea100a910f))
+* **web:** queue a bulk run's held rows with one refresh ([#6651](https://github.com/alrayyes/forge-dashboard/issues/6651)) ([836df01](https://github.com/alrayyes/forge-dashboard/commit/836df0181793c35c7c976c63243f69ea100a910f)), closes [#6604](https://github.com/alrayyes/forge-dashboard/issues/6604)
 
 
 ### Bug Fixes
@@ -92,18 +87,15 @@
 
 ### Features
 
-* **web:** save Behaviour changes as they are made ([99cc736](https://github.com/alrayyes/forge-dashboard/commit/99cc736d10d09149384c205457168e8b40df6d3c)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
-* **web:** save Behaviour changes as they are made ([#6641](https://github.com/alrayyes/forge-dashboard/issues/6641)) ([99cc736](https://github.com/alrayyes/forge-dashboard/commit/99cc736d10d09149384c205457168e8b40df6d3c))
+* **web:** save Behaviour changes as they are made ([#6641](https://github.com/alrayyes/forge-dashboard/issues/6641)) ([99cc736](https://github.com/alrayyes/forge-dashboard/commit/99cc736d10d09149384c205457168e8b40df6d3c)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
 
 ## [16.6.0](https://github.com/alrayyes/forge-dashboard/compare/v16.5.0...v16.6.0) (2026-12-10)
 
 
 ### Features
 
-* **web:** explain the two ways to get a GitHub App in Settings ([75058de](https://github.com/alrayyes/forge-dashboard/commit/75058decbbe07717f57881b0ccf89a3f74e80078)), closes [#5341](https://github.com/alrayyes/forge-dashboard/issues/5341)
-* **web:** explain the two ways to get a GitHub App in Settings ([#6643](https://github.com/alrayyes/forge-dashboard/issues/6643)) ([75058de](https://github.com/alrayyes/forge-dashboard/commit/75058decbbe07717f57881b0ccf89a3f74e80078))
-* **web:** stop a bulk run's forge at a rate limited answer ([0e34d2e](https://github.com/alrayyes/forge-dashboard/commit/0e34d2e163a7cf965954e7a560ee31105400d0dc)), closes [#6603](https://github.com/alrayyes/forge-dashboard/issues/6603)
-* **web:** stop a bulk run's forge at a rate limited answer ([#6645](https://github.com/alrayyes/forge-dashboard/issues/6645)) ([0e34d2e](https://github.com/alrayyes/forge-dashboard/commit/0e34d2e163a7cf965954e7a560ee31105400d0dc))
+* **web:** explain the two ways to get a GitHub App in Settings ([#6643](https://github.com/alrayyes/forge-dashboard/issues/6643)) ([75058de](https://github.com/alrayyes/forge-dashboard/commit/75058decbbe07717f57881b0ccf89a3f74e80078)), closes [#5341](https://github.com/alrayyes/forge-dashboard/issues/5341)
+* **web:** stop a bulk run's forge at a rate limited answer ([#6645](https://github.com/alrayyes/forge-dashboard/issues/6645)) ([0e34d2e](https://github.com/alrayyes/forge-dashboard/commit/0e34d2e163a7cf965954e7a560ee31105400d0dc)), closes [#6603](https://github.com/alrayyes/forge-dashboard/issues/6603)
 
 ## [16.5.0](https://github.com/alrayyes/forge-dashboard/compare/v16.4.1...v16.5.0) (2026-12-09)
 
@@ -142,18 +134,15 @@
 
 ### Features
 
-* **api:** mark a kept pull request or issue read current when nothing changed ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6613](https://github.com/alrayyes/forge-dashboard/issues/6613)
-* **api:** mark a kept pull request or issue read current when nothing changed ([#6616](https://github.com/alrayyes/forge-dashboard/issues/6616)) ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb))
-* **dashboard:** keep a ledger of workflow runs per commit ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6582](https://github.com/alrayyes/forge-dashboard/issues/6582)
-* **dashboard:** keep a ledger of workflow runs per commit ([#6608](https://github.com/alrayyes/forge-dashboard/issues/6608)) ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433))
+* **api:** mark a kept pull request or issue read current when nothing changed ([#6616](https://github.com/alrayyes/forge-dashboard/issues/6616)) ([e76a6c0](https://github.com/alrayyes/forge-dashboard/commit/e76a6c02ac9dcf49d1b7a035d9386c184d3911eb)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6613](https://github.com/alrayyes/forge-dashboard/issues/6613)
+* **dashboard:** keep a ledger of workflow runs per commit ([#6608](https://github.com/alrayyes/forge-dashboard/issues/6608)) ([fa9da71](https://github.com/alrayyes/forge-dashboard/commit/fa9da7107e4dba900f0f092bdb10fc0b2d77a433)), closes [#6532](https://github.com/alrayyes/forge-dashboard/issues/6532) [#6582](https://github.com/alrayyes/forge-dashboard/issues/6582)
 
 ## [16.1.1](https://github.com/alrayyes/forge-dashboard/compare/v16.1.0...v16.1.1) (2026-12-09)
 
 
 ### Bug Fixes
 
-* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622)), closes [#6612](https://github.com/alrayyes/forge-dashboard/issues/6612)
-* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([#6617](https://github.com/alrayyes/forge-dashboard/issues/6617)) ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622))
+* **dashboard:** run a waiting merge-stack job when the board changes mid-pass ([#6617](https://github.com/alrayyes/forge-dashboard/issues/6617)) ([62709e5](https://github.com/alrayyes/forge-dashboard/commit/62709e55822b8ed5c20b73e1c3360ebf91194622)), closes [#6612](https://github.com/alrayyes/forge-dashboard/issues/6612)
 
 ## [16.1.0](https://github.com/alrayyes/forge-dashboard/compare/v16.0.0...v16.1.0) (2026-12-09)
 
@@ -182,8 +171,7 @@
 ### Features
 
 * add a setting to turn off Gravatar and Libravatar avatars ([#6313](https://github.com/alrayyes/forge-dashboard/issues/6313)) ([36e6146](https://github.com/alrayyes/forge-dashboard/commit/36e6146bbf0c9b3167c4d1904af29a659761bc5c)), closes [#5058](https://github.com/alrayyes/forge-dashboard/issues/5058)
-* **api:** add the merge-stack job and keep it in the database ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
-* **api:** add the merge-stack job and keep it in the database ([#6530](https://github.com/alrayyes/forge-dashboard/issues/6530)) ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540))
+* **api:** add the merge-stack job and keep it in the database ([#6530](https://github.com/alrayyes/forge-dashboard/issues/6530)) ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
 * **api:** carry a repository's visibility on Repo ([#6006](https://github.com/alrayyes/forge-dashboard/issues/6006)) ([8a9be00](https://github.com/alrayyes/forge-dashboard/commit/8a9be0058df7afe8b68392f6b2d80f2fda637957))
 * **api:** carry each issue's milestone ([#6262](https://github.com/alrayyes/forge-dashboard/issues/6262)) ([25b20eb](https://github.com/alrayyes/forge-dashboard/commit/25b20eb06b85b876d0da821e8e282505f1dd0456)), closes [#6244](https://github.com/alrayyes/forge-dashboard/issues/6244)
 * **api:** count line comments on a referenced pull request ([#6340](https://github.com/alrayyes/forge-dashboard/issues/6340)) ([3b3fab7](https://github.com/alrayyes/forge-dashboard/commit/3b3fab7dee022fd44876b2919fb92f8ef9f165b9)), closes [#5063](https://github.com/alrayyes/forge-dashboard/issues/5063)
@@ -210,8 +198,7 @@
 * **api:** set the webhook on a GitHub App entered by hand ([#5968](https://github.com/alrayyes/forge-dashboard/issues/5968)) ([6c77245](https://github.com/alrayyes/forge-dashboard/commit/6c77245c015b19ac2e92ac4a2bea471dc6da9da7))
 * **api:** show a dialog's last read, marked stale, when the forge can't be read ([#6489](https://github.com/alrayyes/forge-dashboard/issues/6489)) ([83137e7](https://github.com/alrayyes/forge-dashboard/commit/83137e7d25f1b6d015ede6571ee05b8086b1307b)), closes [#5087](https://github.com/alrayyes/forge-dashboard/issues/5087)
 * **api:** show a proven title edit from its delivery ([#6324](https://github.com/alrayyes/forge-dashboard/issues/6324)) ([8140f41](https://github.com/alrayyes/forge-dashboard/commit/8140f4131ac65efdda795df4bf907e10e4771c1e)), closes [#5251](https://github.com/alrayyes/forge-dashboard/issues/5251)
-* **api:** start and read a merge-stack job ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
-* **api:** start and read a merge-stack job ([#6538](https://github.com/alrayyes/forge-dashboard/issues/6538)) ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a))
+* **api:** start and read a merge-stack job ([#6538](https://github.com/alrayyes/forge-dashboard/issues/6538)) ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
 * **api:** stop sending servesRunningLog and serverLogExcerpts ([#5812](https://github.com/alrayyes/forge-dashboard/issues/5812)) ([29fc606](https://github.com/alrayyes/forge-dashboard/commit/29fc606d7316105d715b9b42e8612d1601481151)), closes [#5807](https://github.com/alrayyes/forge-dashboard/issues/5807)
 * **api:** stop sending the capability fields no page reads ([#6472](https://github.com/alrayyes/forge-dashboard/issues/6472)) ([4277fe6](https://github.com/alrayyes/forge-dashboard/commit/4277fe67fbbf97e3a8ce2d3b00195f107ca13cd7)), closes [#5248](https://github.com/alrayyes/forge-dashboard/issues/5248)
 * **api:** stop sending the image rules in a forge's capabilities ([#5946](https://github.com/alrayyes/forge-dashboard/issues/5946)) ([53e83fb](https://github.com/alrayyes/forge-dashboard/commit/53e83fb0b46189549428476653e7768b49179662))
@@ -235,7 +222,6 @@
 * **dashboard:** hold the check page, job id and times on check facts ([#6570](https://github.com/alrayyes/forge-dashboard/issues/6570)) ([e093401](https://github.com/alrayyes/forge-dashboard/commit/e093401a74b401988a5cf51bf90939645aa37f3a))
 * **dashboard:** leave hidden pull requests out of the periodic refresh ([#6491](https://github.com/alrayyes/forge-dashboard/issues/6491)) ([25880b5](https://github.com/alrayyes/forge-dashboard/commit/25880b569a426da581bc9e135853294c2d9da778)), closes [#6484](https://github.com/alrayyes/forge-dashboard/issues/6484)
 * **dashboard:** let a release pull request be kept up to date on its own switch ([#6493](https://github.com/alrayyes/forge-dashboard/issues/6493)) ([791c21f](https://github.com/alrayyes/forge-dashboard/commit/791c21fd133d5746af2c81f0814c069d57cb59e1)), closes [#5433](https://github.com/alrayyes/forge-dashboard/issues/5433)
-* **dashboard:** let release, advisory and rule facts earn trust per kind ([#6535](https://github.com/alrayyes/forge-dashboard/issues/6535)) ([9ab21f3](https://github.com/alrayyes/forge-dashboard/commit/9ab21f3986939e91c9a5cfb5292f72586275fcbd))
 * **dashboard:** let release, advisory and rule facts earn trust per kind ([#6535](https://github.com/alrayyes/forge-dashboard/issues/6535)) ([9ab21f3](https://github.com/alrayyes/forge-dashboard/commit/9ab21f3986939e91c9a5cfb5292f72586275fcbd)), closes [#5254](https://github.com/alrayyes/forge-dashboard/issues/5254)
 * **dashboard:** mark a pull request doubtful when a review states a verdict ([#6019](https://github.com/alrayyes/forge-dashboard/issues/6019)) ([28e31c2](https://github.com/alrayyes/forge-dashboard/commit/28e31c27bc5818f367801104e03225c2fc9510e4))
 * **dashboard:** mark a pull request doubtful when its head branch is pushed to ([#6011](https://github.com/alrayyes/forge-dashboard/issues/6011)) ([7ce147f](https://github.com/alrayyes/forge-dashboard/commit/7ce147f62a6dec26f45c962706cfb511d4244382))
@@ -298,8 +284,7 @@
 * **api:** read again after a rerun, cancel or reopen ([#6455](https://github.com/alrayyes/forge-dashboard/issues/6455)) ([1eba9d4](https://github.com/alrayyes/forge-dashboard/commit/1eba9d4745c500c4202863b0ebfd98587ee33239)), closes [#6441](https://github.com/alrayyes/forge-dashboard/issues/6441)
 * **api:** read the pull request a run was cancelled from ([#6467](https://github.com/alrayyes/forge-dashboard/issues/6467)) ([39a85f2](https://github.com/alrayyes/forge-dashboard/commit/39a85f231f9bacd1e130902a6a350b608bf638f9)), closes [#6456](https://github.com/alrayyes/forge-dashboard/issues/6456)
 * **api:** read the stream's first snapshot before its headers ([#6237](https://github.com/alrayyes/forge-dashboard/issues/6237)) ([236b7b9](https://github.com/alrayyes/forge-dashboard/commit/236b7b9667f47aa723829081768226641952e0b7)), closes [#6227](https://github.com/alrayyes/forge-dashboard/issues/6227)
-* **api:** refuse auto-merge arm and cancel while a merge is under way ([cfe38ef](https://github.com/alrayyes/forge-dashboard/commit/cfe38efd7c75281c6d592e34535b8b4907fe5226)), closes [#6557](https://github.com/alrayyes/forge-dashboard/issues/6557)
-* **api:** refuse auto-merge arm and cancel while a merge is under way ([#6563](https://github.com/alrayyes/forge-dashboard/issues/6563)) ([cfe38ef](https://github.com/alrayyes/forge-dashboard/commit/cfe38efd7c75281c6d592e34535b8b4907fe5226))
+* **api:** refuse auto-merge arm and cancel while a merge is under way ([#6563](https://github.com/alrayyes/forge-dashboard/issues/6563)) ([cfe38ef](https://github.com/alrayyes/forge-dashboard/commit/cfe38efd7c75281c6d592e34535b8b4907fe5226)), closes [#6557](https://github.com/alrayyes/forge-dashboard/issues/6557)
 * **api:** send hide, ignore and auto-update changes on the stream ([#6447](https://github.com/alrayyes/forge-dashboard/issues/6447)) ([db12987](https://github.com/alrayyes/forge-dashboard/commit/db129877000160c494d5159ac20fe60727122e9e)), closes [#6440](https://github.com/alrayyes/forge-dashboard/issues/6440)
 * **api:** update the board when an issue is closed, reopened or commented on ([#6453](https://github.com/alrayyes/forge-dashboard/issues/6453)) ([f5e891a](https://github.com/alrayyes/forge-dashboard/commit/f5e891a891578e75dd6ae181aa7a72e0eded0ade)), closes [#6442](https://github.com/alrayyes/forge-dashboard/issues/6442)
 * close the targeted-fetch gaps for reopened and cross-repository issues ([#6258](https://github.com/alrayyes/forge-dashboard/issues/6258)) ([8142b51](https://github.com/alrayyes/forge-dashboard/commit/8142b51dd80f677722cef04f7214a6d3793bf22c)), closes [#5694](https://github.com/alrayyes/forge-dashboard/issues/5694)
@@ -401,7 +386,6 @@
 * **web:** say nothing of a restart when the saved rows are minutes old ([#6003](https://github.com/alrayyes/forge-dashboard/issues/6003)) ([36da3f1](https://github.com/alrayyes/forge-dashboard/commit/36da3f178322124d66427a284cdfee33ea594e40)), closes [#5995](https://github.com/alrayyes/forge-dashboard/issues/5995)
 * **web:** say the dashboard is updating instead of blaming the forges ([#6066](https://github.com/alrayyes/forge-dashboard/issues/6066)) ([dd0d6fc](https://github.com/alrayyes/forge-dashboard/commit/dd0d6fc49ca19c1d290b3824cef93f8b8454ef54))
 * **web:** say the full refresh failed when newer reads exist ([#6366](https://github.com/alrayyes/forge-dashboard/issues/6366)) ([f9046b4](https://github.com/alrayyes/forge-dashboard/commit/f9046b4fae8ab2b15db51206a08329f7adf03afa))
-* **web:** send the pull request number when cancelling a run ([#6534](https://github.com/alrayyes/forge-dashboard/issues/6534)) ([7a5baab](https://github.com/alrayyes/forge-dashboard/commit/7a5baab09e84ddab450189863fe48f5e73518764))
 * **web:** send the pull request number when cancelling a run ([#6534](https://github.com/alrayyes/forge-dashboard/issues/6534)) ([7a5baab](https://github.com/alrayyes/forge-dashboard/commit/7a5baab09e84ddab450189863fe48f5e73518764)), closes [#6468](https://github.com/alrayyes/forge-dashboard/issues/6468)
 * **web:** show a cancelling state on a queued action and drop it when accepted ([b7aa30d](https://github.com/alrayyes/forge-dashboard/commit/b7aa30dcfea82ee06f46f80032158020b57c62c3)), closes [#6432](https://github.com/alrayyes/forge-dashboard/issues/6432)
 * **web:** show a locked button's whole reason ([#6425](https://github.com/alrayyes/forge-dashboard/issues/6425)) ([631fedc](https://github.com/alrayyes/forge-dashboard/commit/631fedc22c56f4b78010b94325723245d9c885be))
@@ -461,8 +445,7 @@
 
 ### Bug Fixes
 
-* **api:** refuse auto-merge arm and cancel while a merge is under way ([cfe38ef](https://github.com/alrayyes/forge-dashboard/commit/cfe38efd7c75281c6d592e34535b8b4907fe5226)), closes [#6557](https://github.com/alrayyes/forge-dashboard/issues/6557)
-* **api:** refuse auto-merge arm and cancel while a merge is under way ([#6563](https://github.com/alrayyes/forge-dashboard/issues/6563)) ([cfe38ef](https://github.com/alrayyes/forge-dashboard/commit/cfe38efd7c75281c6d592e34535b8b4907fe5226))
+* **api:** refuse auto-merge arm and cancel while a merge is under way ([#6563](https://github.com/alrayyes/forge-dashboard/issues/6563)) ([cfe38ef](https://github.com/alrayyes/forge-dashboard/commit/cfe38efd7c75281c6d592e34535b8b4907fe5226)), closes [#6557](https://github.com/alrayyes/forge-dashboard/issues/6557)
 
 ## [15.14.1](https://github.com/alrayyes/forge-dashboard/compare/v15.14.0...v15.14.1) (2026-12-09)
 
@@ -498,8 +481,7 @@
 
 ### Features
 
-* **api:** start and read a merge-stack job ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
-* **api:** start and read a merge-stack job ([#6538](https://github.com/alrayyes/forge-dashboard/issues/6538)) ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a))
+* **api:** start and read a merge-stack job ([#6538](https://github.com/alrayyes/forge-dashboard/issues/6538)) ([0563143](https://github.com/alrayyes/forge-dashboard/commit/05631430ea2fb8c3a8e901ed429f7857adaaef7a)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
 
 ## [15.11.2](https://github.com/alrayyes/forge-dashboard/compare/v15.11.1...v15.11.2) (2026-12-09)
 
@@ -529,7 +511,6 @@
 
 ### Features
 
-* **dashboard:** let release, advisory and rule facts earn trust per kind ([#6535](https://github.com/alrayyes/forge-dashboard/issues/6535)) ([9ab21f3](https://github.com/alrayyes/forge-dashboard/commit/9ab21f3986939e91c9a5cfb5292f72586275fcbd))
 * **dashboard:** let release, advisory and rule facts earn trust per kind ([#6535](https://github.com/alrayyes/forge-dashboard/issues/6535)) ([9ab21f3](https://github.com/alrayyes/forge-dashboard/commit/9ab21f3986939e91c9a5cfb5292f72586275fcbd)), closes [#5254](https://github.com/alrayyes/forge-dashboard/issues/5254)
 
 ## [15.9.0](https://github.com/alrayyes/forge-dashboard/compare/v15.8.0...v15.9.0) (2026-12-09)
@@ -537,8 +518,7 @@
 
 ### Features
 
-* **api:** add the merge-stack job and keep it in the database ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
-* **api:** add the merge-stack job and keep it in the database ([#6530](https://github.com/alrayyes/forge-dashboard/issues/6530)) ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540))
+* **api:** add the merge-stack job and keep it in the database ([#6530](https://github.com/alrayyes/forge-dashboard/issues/6530)) ([7be7651](https://github.com/alrayyes/forge-dashboard/commit/7be765123d66f9cc33ddd67678f98c59e70e5540)), closes [#5878](https://github.com/alrayyes/forge-dashboard/issues/5878)
 
 ## [15.8.0](https://github.com/alrayyes/forge-dashboard/compare/v15.7.0...v15.8.0) (2026-12-09)
 
