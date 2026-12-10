@@ -403,7 +403,7 @@ test('Load more stays in the keyboard path while loading, and focus lands on the
     .poll(
       () => dialog.querySelector('[data-testid="ms-announce"]')?.textContent,
     )
-    .toBe('3 more loaded');
+    .toBe('3 more loaded, 33 shown');
   expect(dialog.textContent).not.toContain('Load more');
   const row = dialog.querySelector('[data-milestone-issue-key$="#200"]');
   expect(row).not.toBeNull();

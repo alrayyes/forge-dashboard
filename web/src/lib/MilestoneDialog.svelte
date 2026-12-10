@@ -58,7 +58,8 @@
   let refreshFailed = $state(false);
   let loadingMore = $state(false);
   let moreFailed = $state(false);
-  // Said in a live region once a page arrives: "3 more loaded".
+  // Said in a live region once a page arrives: "30 more loaded, 60 shown". The
+  // running total keeps two pages of one size from reading the same twice.
   let announcement = $state("");
   let moreButton = $state<HTMLButtonElement>();
   let footerStatus = $state<HTMLElement>();
@@ -204,7 +205,7 @@
     const held = document.activeElement === moreButton;
     const added = result.view.items.slice(before);
     view = result.view;
-    announcement = `${added.length} more loaded`;
+    announcement = `${added.length} more loaded, ${result.view.items.length} shown`;
     if (held && !result.view.hasMore) await settleFocus(mine, added);
   }
 
