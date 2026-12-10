@@ -249,6 +249,7 @@
     autoMergeCiWaitIsStale as rowAutoMergeCiWaitIsStale,
     armedSaysCiWait as rowArmedSaysCiWait,
     stoppedCiReason,
+    mergeWaitKind,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -3181,14 +3182,12 @@
     // button (#4528). A pill that has moved on keeps the locked Merge and its
     // pointer to the forge.
     function mergeWaitOf(item: PullRequestItem): MergeWait | null {
-      const code = findAction(item, "merge")?.blocked?.code;
       // A status the forge hasn't reported is the same wait (#4666). Once it
       // has run over two minutes the chip says Still waiting instead.
-      if (code === "status_unknown") return statusUnknownWait(item);
+      const kind = mergeWaitKind(item, ciPillIsDone(item));
+      if (kind === "status-unknown") return statusUnknownWait(item);
       statusUnknownSince.delete(prKey(item));
-      if (code !== "checks_pending") return null;
-      if (ciWaitIsStale(item)) return null;
-      return item.mergeStatus === "checking" ? "conflict-check" : "ci";
+      return kind;
     }
 
     // The wait chip says "Checking for conflicts", so the pill that says
