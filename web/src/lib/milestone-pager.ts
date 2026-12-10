@@ -122,11 +122,18 @@ export function createMilestonePager(
     },
     /** The next page, in the group the last one ended in. */
     async more(): Promise<PagerResult> {
-      const was = { open: [...open], closed: [...closed], items, pullRequests };
+      const was = {
+        open: [...open],
+        closed: [...closed],
+        latest: [...latest],
+        items,
+        pullRequests,
+      };
       const result = await fill(sizes.more, false);
       if (result.kind !== 'ready') {
         open = was.open;
         closed = was.closed;
+        latest = was.latest;
         items = was.items;
         pullRequests = was.pullRequests;
       }
