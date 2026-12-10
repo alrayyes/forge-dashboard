@@ -90,6 +90,10 @@ type MainBranch struct {
 	// are waiting and failed, tallied from what the status was worked out
 	// from, so it costs no request. Always present, all zero when unknown.
 	Checks CheckCounts `json:"checks"`
+	// QueuedOnly is true while Status reads running and every unfinished check
+	// waits for a runner (#6660). Set when the response is built, from the
+	// same rule as a pull request's.
+	QueuedOnly bool `json:"queuedOnly"`
 	// Runs is what each run attempt on the newest commit did: the facts the
 	// status and the counts above were worked out from, left for a page to fold
 	// itself. Nil where the repo has no check.
@@ -191,4 +195,10 @@ func markMainBranchesStale(rows []MainBranch, since time.Time) []MainBranch {
 	}
 
 	return out
+}
+
+// IsQueuedOnly is the queuedOnly fact for a default branch: it reads running
+// and nothing has started. A branch held for approval keeps its own status.
+func (m MainBranch) IsQueuedOnly() bool {
+	return m.Status == MainBranchRunning && m.Checks.queuedOnly()
 }

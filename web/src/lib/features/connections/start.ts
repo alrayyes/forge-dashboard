@@ -1,6 +1,7 @@
 // Starts a sign-in: the answer is the forge's consent page, which the whole
 // browser goes to.
 import type { Schema, Unchecked } from '#lib/data/api.js';
+import { allowLeaving } from '../../settings-leave';
 
 // Goes to the forge and returns null, or returns why it did not, with the
 // server's own words when it gave some.
@@ -19,6 +20,7 @@ export async function startSignIn(
     const data: Unchecked<'ConnectionAuthorizeResponse'> & Unchecked<'Error'> =
       await res.json().catch(() => ({}));
     if (res.ok && typeof data.authorizeUrl === 'string') {
+      allowLeaving();
       window.location.href = data.authorizeUrl;
       return null;
     }

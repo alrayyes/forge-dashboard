@@ -193,7 +193,8 @@ test.describe('settings groups', () => {
     page,
   }) => {
     await page.goto('/settings.html#connections');
-    await expect(page.locator('#save-connections-button')).toBeEnabled();
+    // Settings loaded means the page has hydrated.
+    await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
     await page
       .getByRole('button', { name: 'What does this token need?' })
       .first()
@@ -209,7 +210,8 @@ test.describe('settings groups', () => {
   }) => {
     await page.goto('/settings.html#connections');
     // Settings loaded means the page has hydrated, so clicks reach handlers.
-    await expect(page.locator('#save-connections-button')).toBeEnabled();
+    // Settings loaded means the page has hydrated.
+    await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
     const toggles = page.getByRole('button', {
       name: 'What does this token need?',
     });
@@ -229,7 +231,8 @@ test.describe('settings groups', () => {
       await expect(panel).toBeHidden();
     }
     await page.goto('/settings.html#integrations');
-    await expect(page.locator('#save-connections-button')).toBeEnabled();
+    // Settings loaded means the page has hydrated.
+    await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
   });
 
   test('unsaved edits survive switching groups', async ({ page }) => {
@@ -345,7 +348,8 @@ test.describe('settings groups', () => {
       page,
     }) => {
       await page.goto('/settings.html#connections');
-      await expect(page.locator('#save-connections-button')).toBeEnabled();
+      // Settings loaded means the page has hydrated.
+      await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
       await page.locator('#github-username').fill('unsaved-user');
       await groupLink(page, 'Behaviour').click();
       await page.locator('#renovate-rebase-label').fill('apart');
@@ -361,9 +365,38 @@ test.describe('settings groups', () => {
       );
     });
 
+    test('the Save bar names the edit, has Discard, and passes axe at 360px, light and dark', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto('/settings.html#connections');
+      await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
+      await expect(page.locator('#connections-save-bar')).toHaveCount(0);
+      await page.locator('#github-username').fill('bar-user');
+      const bar = page.locator('#connections-save-bar');
+      await expect(bar).toContainText('GitHub username');
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.violations, scheme).toEqual([]);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > window.innerWidth,
+          ),
+          scheme,
+        ).toBe(false);
+      }
+      await page.getByRole('button', { name: 'Discard' }).click();
+      await expect(bar).toHaveCount(0);
+      await expect(page.locator('#github-username')).not.toHaveValue(
+        'bar-user',
+      );
+    });
+
     test('Enter in a Connections field saves Connections', async ({ page }) => {
       await page.goto('/settings.html#connections');
-      await expect(page.locator('#save-connections-button')).toBeEnabled();
+      // Settings loaded means the page has hydrated.
+      await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
       await page.locator('#github-username').fill('enter-user');
       await page.locator('#github-username').press('Enter');
       await expect(page.locator('#connections-status')).toHaveText('Saved.');
