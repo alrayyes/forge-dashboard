@@ -74,6 +74,8 @@ test('wheeling past the end of the dialog leaves the page where it was', async (
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(0);
   const width = await page.evaluate(() => document.documentElement.clientWidth);
+  // At rest the page reserves no gutter, so no other layout moves.
+  expect(await html(page, 'scrollbar-gutter')).toBe('auto');
 
   await page.locator('#pr-rows .row button.title').first().click();
   const dialog = page.getByRole('dialog');
@@ -81,6 +83,7 @@ test('wheeling past the end of the dialog leaves the page where it was', async (
   await settle(page);
 
   expect(await html(page, 'overflow-y')).toBe('hidden');
+  expect(await html(page, 'scrollbar-gutter')).toBe('stable');
   expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(
     width,
   );
@@ -93,6 +96,7 @@ test('wheeling past the end of the dialog leaves the page where it was', async (
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   expect(await html(page, 'overflow-y')).not.toBe('hidden');
+  expect(await html(page, 'scrollbar-gutter')).toBe('auto');
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
   await page.mouse.wheel(0, 300);
   await expect
