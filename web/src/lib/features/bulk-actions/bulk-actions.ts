@@ -122,8 +122,11 @@ export type BulkPage<Row extends BulkRow> = {
   // A forge's REST budget as the last snapshot has it, so a run can ease off
   // before it spends the last of it.
   budget?: (forge: string) => RateLimit | undefined;
-  // Queues that action on a row for the forge's reset; false when it can't be.
-  queue?: (item: Row, action: QueuedActionItem['action']) => Promise<boolean>;
+  // Queues each row's action for the forge's reset, with one refresh and one
+  // announcement for the lot; one answer per row, false where it can't be.
+  queue?: (
+    rows: { item: Row; action: QueuedActionItem['action'] }[],
+  ) => Promise<boolean[]>;
   // What an action's last refusal left on a row: the lock's phase, its reason
   // and the refusal's code. A rate limit shows here before any snapshot does.
   lock: (kind: BulkKind, item: Row) => RowLock | undefined;
@@ -204,9 +207,12 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     row: (held: T) => Row,
     action?: (held: T) => QueuedActionItem['action'],
   ): Promise<string> {
-    let queued = 0;
-    if (action)
-      for (const h of held) if (await page.queue?.(row(h), action(h))) queued++;
+    const answers = action
+      ? ((await page.queue?.(
+          held.map((h) => ({ item: row(h), action: action(h) })),
+        )) ?? [])
+      : [];
+    const queued = answers.filter(Boolean).length;
     return bulkHeldLine(held.length, queued);
   }
 

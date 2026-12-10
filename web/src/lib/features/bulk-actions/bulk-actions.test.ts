@@ -42,6 +42,8 @@ function setup(
   } = {},
 ) {
   const queuedRows: number[] = [];
+  let queueCalls = 0;
+  const unqueueable = new Set<number>();
   const queuedActions: string[] = [];
   let inFlight = 0;
   let widest = 0;
@@ -113,10 +115,13 @@ function setup(
     },
     redraw: () => {},
     budget: () => forge.budget,
-    queue: async (item, action) => {
-      queuedRows.push(item.number);
-      queuedActions.push(`${action} ${item.number}`);
-      return true;
+    queue: async (rows) => {
+      queueCalls++;
+      for (const { item, action } of rows) {
+        queuedRows.push(item.number);
+        queuedActions.push(`${action} ${item.number}`);
+      }
+      return rows.map(({ item }) => !unqueueable.has(item.number));
     },
     lock: (_kind, item) =>
       refused.has(item.number)
@@ -165,6 +170,8 @@ function setup(
     focused,
     notices,
     queuedRows,
+    queueCalls: () => queueCalls,
+    unqueueable,
     queuedActions,
     widest: () => widest,
     bulk,
@@ -295,8 +302,21 @@ describe('bulk actions and the forge limits', () => {
     await settle();
     expect(t.asked).toEqual([]);
     expect(t.queuedRows).toEqual([2, 3]);
+    expect(t.queueCalls()).toBe(1);
     expect(t.said).toEqual([
       'Update requested for 0. 2 left for the rate limit reset, queued.',
+    ]);
+  });
+
+  test('a held row the server refuses to queue is counted as not queued', async () => {
+    const t = setup(['update'], { locked: true });
+    t.unqueueable.add(3);
+    t.bulk.setRows([row(1), row(2), row(3)]);
+    t.bulk.press('update');
+    t.confirm.update?.();
+    await settle();
+    expect(t.said).toEqual([
+      "Update requested for 0. 2 not sent: the forge can't be asked or its rate limit is spent. 1 queued for its reset.",
     ]);
   });
 
