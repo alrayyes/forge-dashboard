@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.15.0](https://github.com/alrayyes/forge-dashboard/compare/v16.14.0...v16.15.0) (2026-12-10)
+
+
+### Features
+
+* **auth:** report sign-in methods on GET /api/v1/auth/methods ([44c1108](https://github.com/alrayyes/forge-dashboard/commit/44c1108993fd8bc97ab59748ce8579eb615a0194)), closes [#6648](https://github.com/alrayyes/forge-dashboard/issues/6648)
+* **auth:** report sign-in methods on GET /api/v1/auth/methods ([#6682](https://github.com/alrayyes/forge-dashboard/issues/6682)) ([44c1108](https://github.com/alrayyes/forge-dashboard/commit/44c1108993fd8bc97ab59748ce8579eb615a0194))
+
 ## [16.14.0](https://github.com/alrayyes/forge-dashboard/compare/v16.13.0...v16.14.0) (2026-12-10)
 
 
