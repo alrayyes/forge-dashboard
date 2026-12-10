@@ -20,9 +20,9 @@ const TARGET: ItemTarget = {
 };
 
 const none = { count: 0, logins: [] };
-const BODY = {
+const body = (words: number) => ({
   description: {
-    text: 'A long description. '.repeat(80),
+    text: 'A long description. '.repeat(words),
     truncated: false,
     edited: false,
     reactions: { thumbsUp: none, thumbsDown: none },
@@ -30,48 +30,84 @@ const BODY = {
   comments: [],
   commentCount: 0,
   commentsTruncated: false,
-};
+});
 
 const realFetch = window.fetch;
 
-function el(tag: string, text: string, height?: number) {
+function serve(words: number, gate?: Promise<void>) {
+  window.fetch = (async () => {
+    await gate;
+    return new Response(JSON.stringify(body(words)), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as unknown as typeof fetch;
+}
+
+function el(tag: string, text: string, className = '') {
   const node = document.createElement(tag);
   node.textContent = text;
-  if (height) node.style.minHeight = `${height}px`;
+  if (className) node.className = className;
   return node;
 }
 
-async function openTall(width: number, height: number) {
-  window.fetch = (async () =>
-    new Response(JSON.stringify(BODY), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })) as unknown as typeof fetch;
-  await page.viewport(width, height);
-  document.body.style.minHeight = '0';
-  const screen = await render(PullRequestDetailsDialog);
-  screen.component.open(TARGET, 'none');
-  // The tallest header: a status chip with its hint, auto-merge stopped, the
-  // update-branch row, a failed-action line, and a full set of action buttons.
-  const status = el('div', 'Conflict not confirmed', 40);
+// The footer's controls as Dashboard.svelte builds them: the app's own
+// row-action buttons, the first one primary, Close last.
+function button(name: string, className = 'row-action') {
+  const node = el('button', name, className);
+  node.setAttribute('type', 'button');
+  return node;
+}
+
+// The tallest header: a status with its hint, the update-branch option, a
+// failed-action line, and a full set of actions.
+function tallChrome() {
+  const status = el('div', '');
   status.append(
-    el('p', 'Auto-merge stopped on a conflict. Resolve it on the forge.', 60),
+    el('strong', 'Conflict not confirmed'),
+    el(
+      'p',
+      'Auto-merge stopped because the branch has a conflict that could not be confirmed. Resolve it on the forge, then update the branch here.',
+    ),
   );
-  const option = el('label', 'Update branch automatically', 44);
-  const feedback = el('p', 'Could not update the branch: it is out of date.');
-  const actions = ['Enable auto-merge', 'Update branch', 'Rebase', 'Close'].map(
-    (name) => {
-      const button = el('button', name, 44);
-      button.setAttribute('type', 'button');
-      return button;
-    },
+  const option = document.createElement('label');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  option.append(box, ' Update branch automatically');
+  const feedback = el(
+    'p',
+    'Could not update the branch: the forge said it is out of date.',
+    'row-feedback',
   );
-  screen.component.setChrome({
+  const first = button(
+    'Enable auto-merge',
+    'row-action details-action-primary',
+  );
+  return {
     status,
     feedback,
     option,
-    actions,
-  });
+    actions: [
+      first,
+      button('Update branch'),
+      button('Rebase'),
+      button('Close', 'row-action close details-action-close'),
+    ],
+  };
+}
+
+async function openWith(
+  width: number,
+  height: number,
+  words = 400,
+  chrome: ReturnType<typeof tallChrome> | null = tallChrome(),
+) {
+  serve(words);
+  await page.viewport(width, height);
+  document.body.style.minHeight = '0';
+  const screen = await render(PullRequestDetailsDialog);
+  if (chrome) screen.component.setChrome(chrome);
+  screen.component.open(TARGET, 'none');
   await expect.element(page.getByRole('dialog')).toBeVisible();
   await expect
     .poll(() => document.querySelector('.details-skeleton'))
@@ -101,7 +137,7 @@ for (const [width, height] of [
   [1280, 700],
 ] as const) {
   test(`the link to the forge and the actions are fully on screen at ${width}x${height}`, async () => {
-    await openTall(width, height);
+    await openWith(width, height);
     const dialog = document.querySelector('dialog') as HTMLDialogElement;
     // Every control in the footer, whatever the state offers.
     const controls = [
@@ -136,7 +172,7 @@ for (const [width, height] of [
 }
 
 test('the tall pop-up passes axe', async () => {
-  await openTall(390, 700);
+  await openWith(390, 700);
   const result = await axe.run(
     document.querySelector('dialog') as HTMLDialogElement,
     {
@@ -147,4 +183,79 @@ test('the tall pop-up passes axe', async () => {
     },
   );
   expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+});
+
+const dialogEl = () => document.querySelector('dialog') as HTMLDialogElement;
+
+test('a long description still grows the dialog on a desktop', async () => {
+  await openWith(1280, 1000, 4000, null);
+  const body = dialogEl().querySelector('.details-body') as HTMLElement;
+  // Capped at 92dvh (920px) or 900px, not collapsed to the body's floor.
+  expect(dialogEl().getBoundingClientRect().height).toBeGreaterThan(850);
+  expect(body.clientHeight).toBeGreaterThan(600);
+  expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+});
+
+test('the dialog is as tall loading as loaded for a short description', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  serve(3, gate);
+  await page.viewport(1280, 1000);
+  const screen = await render(PullRequestDetailsDialog);
+  screen.component.open(TARGET, 'none');
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  const loading = dialogEl().getBoundingClientRect().height;
+  release();
+  await expect
+    .poll(() => document.querySelector('.details-skeleton'))
+    .toBeNull();
+  expect(dialogEl().getBoundingClientRect().height).toBe(loading);
+});
+
+test('on a phone held sideways the footer sticks in view while the dialog scrolls', async () => {
+  await openWith(800, 360);
+  const dialog = dialogEl();
+  const footer = dialog.querySelector('.details-footer') as HTMLElement;
+  const box = footer.getBoundingClientRect();
+  expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  for (const node of footer.querySelectorAll('a[href], button')) {
+    expect(node.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+  }
+});
+
+test('a release pop-up, with no chrome, keeps its link on screen', async () => {
+  const notes = body(400).description;
+  window.fetch = (async () =>
+    new Response(JSON.stringify({ ...body(1), releaseNotes: notes }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })) as unknown as typeof fetch;
+  await page.viewport(390, 400);
+  const screen = await render(PullRequestDetailsDialog);
+  screen.component.setChrome({
+    status: null,
+    feedback: null,
+    option: null,
+    actions: [],
+  });
+  screen.component.open(
+    {
+      subject: 'release',
+      forge: 'alpha',
+      repo: 'acme/widgets',
+      tag: 'v1.0.0',
+      title: 'v1.0.0',
+      url: 'https://example.com/acme/widgets/releases/tag/v1.0.0',
+    },
+    'none',
+  );
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  const link = dialogEl().querySelector('.details-open-link') as HTMLElement;
+  const box = link.getBoundingClientRect();
+  expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(dialogEl().scrollHeight).toBeLessThanOrEqual(dialogEl().clientHeight);
 });
