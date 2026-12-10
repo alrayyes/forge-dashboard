@@ -470,6 +470,15 @@ for (const width of [390, 768, 1280]) {
     const marks = ['p', 'i', 'b', 'n'].map(markOf);
     expect(marks[3]).toBe('');
     expect(new Set(marks).size).toBe(4);
+    // A letter for each single scope, the tick for both.
+    const glyph = (name: string) =>
+      ignoreMenu(name)
+        .element()
+        .closest('.ignore-control')
+        ?.querySelector('.repo-check text')?.textContent;
+    expect(glyph('p')).toBe('P');
+    expect(glyph('i')).toBe('I');
+    expect(glyph('b')).toBeUndefined();
     // The tip names the scope for the pointer; the select says it to a reader.
     const tip = (name: string) =>
       ignoreMenu(name)

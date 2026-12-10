@@ -1149,8 +1149,8 @@
                       <RepoControlIcon kind="ignore" />
                     </span>
                     {#if scope}
-                      <!-- The badge's shape is the scope: left half for pull
-                           requests, right half for issues, a tick for both. -->
+                      <!-- The badge's shape is the scope: letter P for pull
+                           requests, I for issues, a tick for both. -->
                       <svg
                         class="repo-check"
                         data-scope={scope}
@@ -1170,12 +1170,15 @@
                             stroke-linejoin="round"
                           />
                         {:else}
-                          <path
-                            class="repo-check-half"
-                            d={scope === "prs"
-                              ? "M8 3a5 5 0 0 0 0 10z"
-                              : "M8 3a5 5 0 0 1 0 10z"}
-                          />
+                          <text
+                            class="repo-check-letter"
+                            x="8"
+                            y="8.5"
+                            text-anchor="middle"
+                            dominant-baseline="central"
+                          >
+                            {scope === "prs" ? "P" : "I"}
+                          </text>
                         {/if}
                       </svg>
                     {/if}
@@ -1498,9 +1501,13 @@
     stroke: var(--pill-active);
     pointer-events: none;
   }
-  .repo-check .repo-check-half {
+  /* Bold 11px in the disc's own ink pair, as legible as the tick. */
+  .repo-check .repo-check-letter {
     fill: var(--pill-active);
     stroke: none;
+    font:
+      700 11px/1 system-ui,
+      sans-serif;
   }
   .ignored-scope {
     font-size: 0.75rem;
