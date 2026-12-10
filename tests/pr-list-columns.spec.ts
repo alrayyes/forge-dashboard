@@ -239,7 +239,7 @@ function measure(page: Page): Promise<Row[]> {
       const flags = !!r.querySelector('.status-cell > .status-flags');
       const action = !!r.querySelector('.status-cell > .row-action-bar > *');
       const lines = !!r.querySelector(
-        '.status-cell-armed, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+        '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
       );
       return {
         group:

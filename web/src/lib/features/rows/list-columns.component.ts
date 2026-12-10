@@ -395,7 +395,7 @@ interface Row {
 }
 
 const LINES =
-  '.status-cell-armed, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue';
+  '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue';
 
 function measure(list: HTMLElement): Row[] {
   return [...list.querySelectorAll<HTMLElement>('.row')].map((r) => {
