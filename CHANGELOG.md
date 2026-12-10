@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.30.0](https://github.com/alrayyes/forge-dashboard/compare/v16.29.0...v16.30.0) (2026-12-10)
+
+
+### Features
+
+* **api:** refuse to turn off the last forge sign-in without a passkey ([#6794](https://github.com/alrayyes/forge-dashboard/issues/6794)) ([9a15b57](https://github.com/alrayyes/forge-dashboard/commit/9a15b573359c33d50cc30d9779d153194075ca51))
+
 ## [16.29.0](https://github.com/alrayyes/forge-dashboard/compare/v16.28.1...v16.29.0) (2026-12-10)
 
 
