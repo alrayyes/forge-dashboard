@@ -228,6 +228,7 @@ const codes: [string, string][] = [
   ['account_unreadable', `${first.label} sign-in isn't available right now.`],
   ['forge_unreachable', `${first.label} sign-in isn't available right now.`],
   ['rate_limited', 'Too many sign-in attempts.'],
+  ['internal', "Sign-in didn't work. Try again, or use a passkey."],
 ];
 for (const [code, text] of codes) {
   test(`?error=${code} shows its message in an alert with focus`, async () => {

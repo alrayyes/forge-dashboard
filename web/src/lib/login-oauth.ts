@@ -99,6 +99,7 @@ export function signInErrorMessage(
     case 'account_unreadable':
     case 'forge_unreachable':
       return `${capitalise(forge)} sign-in isn't available right now. Use a passkey.`;
+    case 'internal':
     default:
       return "Sign-in didn't work. Try again, or use a passkey.";
   }

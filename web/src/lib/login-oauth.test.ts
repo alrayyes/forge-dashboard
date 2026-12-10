@@ -50,6 +50,7 @@ describe('signInErrorMessage', () => {
       'rate_limited',
       'Too many sign-in attempts. Wait a moment, then try again.',
     ],
+    ['internal', "Sign-in didn't work. Try again, or use a passkey."],
   ];
   for (const [code, text] of codes) {
     test(`${code} has its own sentence`, () => {
