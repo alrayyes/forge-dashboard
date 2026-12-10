@@ -282,6 +282,7 @@ const singleUserSpecs = [
   '**/issues-number-filter.spec.ts',
   '**/pull-request-number-filter.spec.ts',
   '**/issues-steady.spec.ts',
+  '**/branches-insights-from-snapshot.spec.ts',
   '**/main-branches-choices.spec.ts',
   '**/main-branches-page.spec.ts',
   '**/main-branches-refetch-on-flag.spec.ts',
