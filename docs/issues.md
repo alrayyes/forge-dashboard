@@ -283,9 +283,10 @@ Closed issues are never part of the feed or the snapshot.
   newest issue number down. When the list is cut off, `nextCursor` and
   `moreUrl` are set, and both are null otherwise.
 - A cursor that lands past the last issue, because issues moved while the
-  dialog was open (one was closed, say), is a 400, the same as one that was
-  never given. The answer isn't saved either way. Close the dialog and open it
-  again to read the list from the start.
+  dialog was open (one was closed, say), answers 200 with no items and a null
+  `nextCursor`, so the dialog ends its list with no error. The answer isn't
+  saved, so a cursor nobody was given never becomes a saved read: `cached=true`
+  for it is a 404.
 - Each item has the fields of an issue in the feed, plus `state`, `closedAt`,
   `closedBy` and `linked`. `linked` lists the open pull requests that close,
   reference or mention the issue, and `pullRequests` holds each one's checks

@@ -249,6 +249,69 @@ test('everything shown: the footer says how many are shown, with no Load more', 
   expect(dialog.textContent).not.toContain('Load more');
 });
 
+// Answers a request carrying a cursor with `answer`, and the rest as serve() does.
+function answerCursorWith(answer: () => Response) {
+  const live = window.fetch;
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(input).includes('cursor=')) return live(input, init);
+    calls.push(String(input));
+    return Promise.resolve(answer());
+  }) as typeof fetch;
+}
+
+// Page 1 of a list that has since shifted: 31 were open, two closed, and the
+// saved cursor lands past the end.
+const shifted = () =>
+  reply({
+    openCount: 31,
+    closedCount: 0,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i, title: `Issue ${100 + i}` }),
+    ),
+    nextCursor: 'open:99999.30',
+  });
+
+// A guard on the server contract (#6764): the handler test is the red-first
+// one. The server answers a cursor past the end with 200, no items and a null
+// nextCursor, and the dialog ends its list on that.
+test('Load more past a shifted list ends it: the 200 empty page shows no error and no Load more', async () => {
+  const first = shifted();
+  serve({ kept: first, live: first });
+  answerCursorWith(() =>
+    json({ ...(first as object), items: [], nextCursor: null }),
+  );
+  const { dialog } = await openIt();
+  await page.getByRole('button', { name: 'Load more' }).click();
+
+  await expect.poll(() => calls.some((u) => u.includes('cursor='))).toBe(true);
+  await expect
+    .poll(() => dialog.textContent?.includes('Load more'))
+    .toBe(false);
+  expect(dialog.textContent).not.toContain('Could not load more');
+  expect(dialog.textContent).not.toContain('Retry');
+  expect(dialog.querySelectorAll('[data-milestone-issue-key]')).toHaveLength(
+    30,
+  );
+});
+
+test('Load more answered with a 400 says it could not load more and keeps the button, so the 200 is what ends the list', async () => {
+  const first = shifted();
+  serve({ kept: first, live: first });
+  answerCursorWith(() => json({ error: 'bad cursor' }, 400));
+  const { dialog } = await openIt();
+  await page.getByRole('button', { name: 'Load more' }).click();
+
+  await expect.poll(() => calls.some((u) => u.includes('cursor='))).toBe(true);
+  await expect
+    .element(page.getByRole('alert').filter({ hasText: 'Could not load more' }))
+    .toBeVisible();
+  // The button stays, so Load more is what a person retries with.
+  await expect
+    .element(page.getByRole('button', { name: 'Load more' }))
+    .toBeVisible();
+  expect(dialog.textContent).toContain('Could not load more');
+});
+
 test('a stale list says it may be out of date, in words', async () => {
   const stale = reply({ stale: { reason: 'The forge is not answering' } });
   serve({ kept: stale, live: stale });
