@@ -21,7 +21,7 @@ func forgeEndpoint(f *fakeForge) oauth2.Endpoint {
 func beginLogin(t *testing.T, flow *oauth.Flow, forge *fakeForge) (state, browser string) {
 	t.Helper()
 
-	raw, browser, err := flow.BeginLogin(forgeEndpoint(forge), "https://git.example.com")
+	raw, browser, err := flow.BeginLogin(forgeEndpoint(forge), "https://git.example.com", "/pulls")
 	require.NoError(t, err)
 
 	u, err := url.Parse(raw)
@@ -49,11 +49,27 @@ func TestFlow_CompleteLogin_ExchangesForTheBrowserThatBegan(t *testing.T) {
 	flow := newFlow(t, forge, time.Now)
 	state, browser := beginLogin(t, flow, forge)
 
-	token, instance, err := flow.CompleteLogin(t.Context(), state, browser, "the-code")
+	token, got, err := flow.CompleteLogin(t.Context(), state, browser, "the-code")
 
 	require.NoError(t, err)
 	assert.Equal(t, "access-1", token.AccessToken)
-	assert.Equal(t, "https://git.example.com", instance)
+	assert.Equal(t, "https://git.example.com", got.Instance)
+	assert.Equal(t, "/pulls", got.Next)
+}
+
+func TestFlow_BeginLoginAs_UsesTheNamedPublicClient(t *testing.T) {
+	t.Parallel()
+
+	forge := newFakeForge(t)
+	flow := newFlow(t, forge, time.Now)
+
+	raw, _, err := flow.BeginLoginAs(forgeEndpoint(forge), "https://git.example.com", "public-id", []string{"read:user"}, "")
+	require.NoError(t, err)
+
+	u, err := url.Parse(raw)
+	require.NoError(t, err)
+	assert.Equal(t, "public-id", u.Query().Get("client_id"))
+	assert.Equal(t, "read:user", u.Query().Get("scope"))
 }
 
 func TestFlow_CompleteLogin_FromAnotherBrowser_IsInvalidAndSpendsTheState(t *testing.T) {
@@ -116,15 +132,15 @@ func TestFlow_BeginLogin_PastTheCap_IsRefusedUntilOneExpires(t *testing.T) {
 	flow := newFlow(t, newFakeForge(t), func() time.Time { return now })
 
 	for range oauth.MaxPendingLogins {
-		_, _, err := flow.BeginLogin(oauth2.Endpoint{}, "")
+		_, _, err := flow.BeginLogin(oauth2.Endpoint{}, "", "")
 		require.NoError(t, err)
 	}
 
-	_, _, err := flow.BeginLogin(oauth2.Endpoint{}, "")
+	_, _, err := flow.BeginLogin(oauth2.Endpoint{}, "", "")
 	require.ErrorIs(t, err, oauth.ErrTooManyPending)
 
 	now = now.Add(11 * time.Minute)
-	_, _, err = flow.BeginLogin(oauth2.Endpoint{}, "")
+	_, _, err = flow.BeginLogin(oauth2.Endpoint{}, "", "")
 	assert.NoError(t, err, "expired attempts make room")
 }
 
@@ -134,7 +150,7 @@ func TestFlow_BeginLogin_DoesNotCrowdOutConnectAttempts(t *testing.T) {
 	flow := newFlow(t, newFakeForge(t), time.Now)
 
 	for range oauth.MaxPendingLogins {
-		_, _, err := flow.BeginLogin(oauth2.Endpoint{}, "")
+		_, _, err := flow.BeginLogin(oauth2.Endpoint{}, "", "")
 		require.NoError(t, err)
 	}
 

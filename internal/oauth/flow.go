@@ -42,6 +42,9 @@ type attempt struct {
 	// connects an account. Each kind completes only through its own method, so
 	// a connect callback can never be fed a login state or the other way round.
 	login bool
+	// next is the page a finished login sends the browser to, already checked
+	// by the handler that took it.
+	next string
 	// browser is the hash of the secret held by the browser that began a login.
 	browser [sha256.Size]byte
 }
@@ -162,7 +165,20 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 // account. It returns the forge URL and a secret for the browser to hold in a
 // cookie: only that browser can finish the attempt, which stops a login being
 // planted in someone else's session. The attempt keeps a hash of the secret.
-func (f *Flow) BeginLogin(endpoint oauth2.Endpoint, instance string) (string, string, error) {
+// next is where a finished login sends the browser.
+func (f *Flow) BeginLogin(endpoint oauth2.Endpoint, instance, next string) (string, string, error) {
+	return f.beginLogin(instance, next, func(c *oauth2.Config) { c.Endpoint = endpoint })
+}
+
+// BeginLoginAs is BeginLogin for a public client the owner named: no secret,
+// and the given scopes. The client is the one the account was linked with.
+func (f *Flow) BeginLoginAs(endpoint oauth2.Endpoint, instance, clientID string, scopes []string, next string) (string, string, error) {
+	return f.beginLogin(instance, next, func(c *oauth2.Config) {
+		c.Endpoint, c.ClientID, c.ClientSecret, c.Scopes = endpoint, clientID, "", scopes
+	})
+}
+
+func (f *Flow) beginLogin(instance, next string, adjust func(*oauth2.Config)) (string, string, error) {
 	state := rand.Text()
 	browser := rand.Text()
 	verifier := oauth2.GenerateVerifier()
@@ -184,37 +200,44 @@ func (f *Flow) BeginLogin(endpoint oauth2.Endpoint, instance string) (string, st
 	}
 
 	cfg := f.cfg
-	cfg.Endpoint = endpoint
+	adjust(&cfg)
 
 	f.pending[state] = attempt{
 		cfg: cfg, instance: instance, verifier: verifier, expires: f.now().Add(f.ttl),
-		login: true, browser: sha256.Sum256([]byte(browser)),
+		login: true, next: next, browser: sha256.Sum256([]byte(browser)),
 	}
 
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)), browser, nil
+}
+
+// LoginResult is what a finished login attempt carries back: the instance it
+// was begun for (empty on GitHub) and where to send the browser.
+type LoginResult struct {
+	Instance string
+	Next     string
 }
 
 // CompleteLogin is Complete for an attempt started with BeginLogin. browser is
 // the secret BeginLogin returned, read back from the caller's cookie. A state
 // from a connect attempt, or one with the wrong secret, is ErrInvalidState and
 // never reaches the token endpoint. The state is spent either way.
-func (f *Flow) CompleteLogin(ctx context.Context, state, browser, code string) (*oauth2.Token, string, error) {
+func (f *Flow) CompleteLogin(ctx context.Context, state, browser, code string) (*oauth2.Token, LoginResult, error) {
 	a, ok := f.take(state)
 	if !ok || !a.login {
-		return nil, "", ErrInvalidState
+		return nil, LoginResult{}, ErrInvalidState
 	}
 
 	got := sha256.Sum256([]byte(browser))
 	if browser == "" || subtle.ConstantTimeCompare(got[:], a.browser[:]) != 1 {
-		return nil, "", ErrInvalidState
+		return nil, LoginResult{}, ErrInvalidState
 	}
 
 	token, err := a.cfg.Exchange(withClient(ctx), code, oauth2.VerifierOption(a.verifier))
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %s", ErrExchange, redact(err))
+		return nil, LoginResult{}, fmt.Errorf("%w: %s", ErrExchange, redact(err))
 	}
 
-	return token, a.instance, nil
+	return token, LoginResult{Instance: a.instance, Next: a.next}, nil
 }
 
 // Reconfigure changes the client and drops every pending attempt in one step:
