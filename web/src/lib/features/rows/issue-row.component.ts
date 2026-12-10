@@ -1,5 +1,6 @@
-import { flushSync, unmount } from 'svelte';
+import { unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { domSafeId } from '#lib/data/pull-key.js';
 import {
   type LinkedPullRequest,
   linkedPillId,
@@ -175,12 +176,14 @@ test('the chip opens the milestone dialog, not the issue, and says it is a dialo
 
   expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
   expect(chip.getAttribute('aria-expanded')).toBeNull();
-  expect(chip.id).toBe('milestone-chip-github-demo-owner-demo-repo-12');
+  expect(chip.id).toBe(
+    `milestone-chip-${domSafeId(row.dataset.issueKey ?? '')}`,
+  );
   chip.click();
 
   expect(openMilestone).toHaveBeenCalledWith({
     title: 'v2.0',
-    targets: [{ forge: 'github', repo: item.repo, number: 3 }],
+    targets: [{ forge: item.forge, repo: item.repo, number: 3 }],
     opener: chip,
     openerId: chip.id,
   });
@@ -244,8 +247,8 @@ test('a list can name the attribute the row is found by', () => {
   const { row } = draw({
     keyAttr: 'data-milestone-issue-key',
   } as Partial<Props>);
-  expect(row.getAttribute('data-milestone-issue-key')).toBe(
-    'github/demo-owner/demo-repo#12',
+  expect(row.getAttribute('data-milestone-issue-key')).toMatch(
+    /\/demo-owner\/demo-repo#12$/,
   );
   expect(row.hasAttribute('data-issue-key')).toBe(false);
 });

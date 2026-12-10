@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import {
   closedMilestoneIssue,
+  FORGE,
   fullLinkedPullRequest,
   fullMilestoneIssue,
   fullMilestoneIssues,
@@ -15,8 +16,8 @@ import MilestoneDialog from './MilestoneDialog.svelte';
 // row in it draws, with the app's own styles. The page that hands it a
 // milestone is a chip in an issue row (issue-row.component.ts).
 
-const api = { forge: 'github', repo: 'o/api', number: 1 };
-const web = { forge: 'github', repo: 'o/web', number: 2 };
+const api = { forge: FORGE, repo: 'o/api', number: 1 };
+const web = { forge: FORGE, repo: 'o/web', number: 2 };
 const realFetch = window.fetch;
 
 type Page = Omit<ReturnType<typeof fullMilestoneIssues>, 'items'> & {
@@ -57,7 +58,7 @@ const open = [
   fullMilestoneIssue({
     number: 2,
     title: 'Export is slow',
-    linked: [{ key: 'github:o/api#20', relation: 'closes' }],
+    linked: [{ key: `${FORGE}:o/api#20`, relation: 'closes' }],
   }),
 ];
 const done = [closedMilestoneIssue({ number: 3, title: 'Login loops' })];
@@ -70,15 +71,18 @@ const reply = (over: object = {}) =>
       title: 'v2.0',
       state: 'open',
       dueOn: null,
-      url: 'https://github.com/o/api/milestone/1',
+      url: 'https://forge.example/o/api/milestone/1',
     },
     openCount: 2,
     closedCount: 1,
     items: [...open, ...done],
     pullRequests: {
-      'github:o/api#20': fullLinkedPullRequest({ number: 20, repo: 'o/api' }),
+      [`${FORGE}:o/api#20`]: fullLinkedPullRequest({
+        number: 20,
+        repo: 'o/api',
+      }),
     },
-    moreUrl: 'https://github.com/o/api/milestone/1',
+    moreUrl: 'https://forge.example/o/api/milestone/1',
     ...over,
   });
 
@@ -219,7 +223,7 @@ test('more issues than shown: the footer says how many, offers the forge and Loa
     .toBeVisible();
   const link = dialog.querySelector('.ms-footer a') as HTMLAnchorElement;
   expect(link.textContent).toContain('More on the forge');
-  expect(link.href).toBe('https://github.com/o/api/milestone/1');
+  expect(link.href).toBe('https://forge.example/o/api/milestone/1');
   await expect
     .element(page.getByRole('button', { name: 'Load more' }))
     .toBeVisible();

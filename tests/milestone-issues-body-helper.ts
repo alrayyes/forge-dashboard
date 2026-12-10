@@ -4,6 +4,9 @@
 // what it is about; what the spec states wins.
 
 const NOW = Date.now();
+/** The forge the helper's issues come from. */
+export const FORGE = 'github';
+
 export const minutesAgo = (n: number) =>
   new Date(NOW - n * 60_000).toISOString();
 
@@ -14,7 +17,7 @@ export function fullMilestoneIssue<T extends Over>(issue: T) {
   const number = (issue.number as number | undefined) ?? 1;
   const repo = (issue.repo as string | undefined) ?? 'alrayyes/app';
   return {
-    forge: 'github',
+    forge: FORGE,
     repo,
     number,
     title: `Issue ${number}`,
@@ -55,11 +58,11 @@ export function fullLinkedPullRequest<T extends Over>(pr: T) {
   const number = (pr.number as number | undefined) ?? 20;
   const repo = (pr.repo as string | undefined) ?? 'alrayyes/app';
   return {
-    forge: 'github',
+    forge: FORGE,
     repo,
     number,
     draft: false,
-    pageUrl: `/pull-requests.html?pr=github/${repo}/${number}`,
+    pageUrl: `/pull-requests.html?pr=${FORGE}/${repo}/${number}`,
     ci: 'success',
     checks: {
       passed: 3,
