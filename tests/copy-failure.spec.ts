@@ -201,8 +201,8 @@ test.describe('Copy error on a failed action (#1323)', () => {
             .getByRole('button', { name: 'Confirm recreate?', exact: true })
             .click();
       });
-      // The error toast covers the row at this size; its Copy is the same.
-      await copyIn(page.locator('#feedback-toasts .feedback-toast')).click();
+      // The row's line has Copy at once, beside the toast.
+      await copyIn(row.locator('.row-feedback-line')).click();
 
       expect((await readClipboard(page)).action).toBe(
         `dependabot-${verb.toLowerCase()}`,
@@ -319,14 +319,17 @@ test.describe('Copy error on a failed action (#1323)', () => {
     );
   });
 
-  test('the error toast has Copy too', async ({ page }) => {
+  test('the row has Copy while its toast is up, and the toast leaves it to the row', async ({
+    page,
+  }) => {
     await refuse(page, 'renovate-rebase', 403, REFUSAL);
     const row = await open(page);
     await ACTIONS[4].start(row);
 
     const toast = page.locator('#feedback-toasts .feedback-toast');
-    await expect(copyIn(toast)).toBeVisible();
-    await copyIn(toast).click();
+    await expect(toast).toBeVisible();
+    await expect(copyIn(toast)).toHaveCount(0);
+    await copyIn(row.locator('.row-feedback-line')).click();
     expect((await readClipboard(page)).response).toEqual(REFUSAL);
   });
 

@@ -310,7 +310,8 @@ for (const b of bots) {
         '#feedback-toasts .feedback-toast[data-kind="error"]',
       );
       await expect(toasts).toContainText(`${b.bot} hasn't acted`);
-      await expect(line(page)).toBeHidden();
+      // The row's line is up beside the toast, with the actions.
+      await expect(line(page)).toBeVisible();
       await dismissToasts(page);
       await expect(
         line(page).getByRole('button', {

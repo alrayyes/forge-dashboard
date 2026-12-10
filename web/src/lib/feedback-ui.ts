@@ -174,6 +174,7 @@ export function mountFeedbackUI(
     }
     tickRequested();
     tickWaits();
+    syncToasts();
   }
 
   // ---- bot rebase requests (#707) ----
@@ -397,26 +398,9 @@ export function mountFeedbackUI(
     startFailureTimer(id);
   }
 
-  // The failures whose error toast is on screen. The toast says the sentence,
-  // so the row's line for it stays out of sight and out of the accessibility
-  // tree rather than repeat it (#3914). It comes back when the toast goes, so
-  // a failure is never left with no visible copy.
-  function toastedActions(): Set<string> {
-    return new Set(
-      store
-        .visibleToasts()
-        .filter((t) => t.kind === 'error')
-        .map((t) => t.actionKey),
-    );
-  }
-
   function signature(key: string): string {
-    const toasted = toastedActions();
     const lines = inlineEntries(key)
-      .map(
-        (e) =>
-          `${e.id}|${e.phase}|${e.inline}|${e.commentUrl ?? ''}|${toasted.has(e.actionKey)}`,
-      )
+      .map((e) => `${e.id}|${e.phase}|${e.inline}|${e.commentUrl ?? ''}`)
       .join(';');
     const wait = waitFor(key);
     const chip = wait
@@ -425,17 +409,12 @@ export function mountFeedbackUI(
     return `${lines}#${chip}`;
   }
 
-  // `showAll` is the details dialog's: it sits over the toasts, so it keeps
-  // every line.
-  function buildInline(key: string, showAll = false): HTMLElement | null {
+  function buildInline(key: string): HTMLElement | null {
     const entries = inlineEntries(key);
     if (entries.length === 0) return null;
-    const toasted = showAll ? new Set<string>() : toastedActions();
     const wrap = node('div', 'row-feedback');
-    wrap.hidden = entries.every((e) => toasted.has(e.actionKey));
     for (const entry of entries) {
       const line = node('div', 'row-feedback-line');
-      line.hidden = toasted.has(entry.actionKey);
       line.dataset.phase = entry.phase;
       line.appendChild(node('span', 'row-feedback-text', lineText(entry)));
       if (
@@ -482,7 +461,15 @@ export function mountFeedbackUI(
           `Dismiss failure for ${refText(entry.ref)}`,
         );
         const actionKey = entry.actionKey;
-        dismiss.addEventListener('click', () => store.drop(actionKey));
+        dismiss.addEventListener('click', () => {
+          const row = line.closest<HTMLElement>('.row');
+          // The failure is dismissed, so its toast goes with it.
+          for (const t of store.visibleToasts())
+            if (t.actionKey === actionKey) store.dismissToast(t.id);
+          store.drop(actionKey);
+          // The line is gone with its button: keep focus on the row.
+          if (row?.isConnected) row.focus({ preventScroll: true });
+        });
         line.appendChild(dismiss);
       }
       watchFailureLine(entry, line);
@@ -619,6 +606,47 @@ export function mountFeedbackUI(
     );
   }
 
+  // One home for the actions (#6724): while the row's own line is on screen
+  // it carries Retry and Copy error, so the toast only tells. With no row on
+  // the page (filtered out, another page, gone) the toast keeps them. The
+  // answer changes as rows come and go, so it is checked on every render.
+  function syncToastActions(item: HTMLElement, toast: Toast) {
+    const foot = item.querySelector<HTMLElement>('.feedback-toast-foot');
+    if (!foot) return;
+    const wanted =
+      toast.kind === 'error' &&
+      !(toast.ref && rowElement(toast.ref.key) !== null);
+    const owned = Array.from(
+      foot.querySelectorAll<HTMLElement>('[data-row-action]'),
+    );
+    if (wanted && owned.length === 0) {
+      if (toast.retry) {
+        const run = toast.retry;
+        const retry = button('feedback-link', 'Retry');
+        retry.dataset.rowAction = 'retry';
+        retry.addEventListener('click', () => {
+          store.dismissToast(toast.id);
+          run();
+        });
+        foot.appendChild(retry);
+      }
+      if (toast.details) {
+        const copy = copyButton(toast.details, 'feedback-link');
+        copy.dataset.rowAction = 'copy';
+        foot.appendChild(copy);
+      }
+    } else if (!wanted) {
+      for (const el of owned) {
+        // Focus on a removed button would fall to <body>: Show row is the
+        // toast's own next stop.
+        if (el.contains(document.activeElement))
+          foot.querySelector<HTMLElement>('button')?.focus();
+        el.remove();
+      }
+    }
+    foot.hidden = foot.childNodes.length === 0;
+  }
+
   function buildToast(toast: Toast): HTMLElement {
     const item = node('li', 'feedback-toast');
     item.dataset.kind = toast.kind;
@@ -647,18 +675,8 @@ export function mountFeedbackUI(
       act.addEventListener('click', run);
       foot.appendChild(act);
     }
-    if (toast.retry) {
-      const run = toast.retry;
-      const retry = button('feedback-link', 'Retry');
-      retry.addEventListener('click', () => {
-        store.dismissToast(toast.id);
-        run();
-      });
-      foot.appendChild(retry);
-    }
-    if (toast.kind === 'error' && toast.details)
-      foot.appendChild(copyButton(toast.details, 'feedback-link'));
-    if (foot.childNodes.length > 0) item.appendChild(foot);
+    item.appendChild(foot);
+    syncToastActions(item, toast);
 
     if (toast.kind === 'success') {
       const timer: ToastTimer = {
@@ -781,6 +799,7 @@ export function mountFeedbackUI(
         el = buildToast(toast);
         toastNodes.set(toast.id, el);
       }
+      syncToastActions(el, toast);
       // A later state of the same action (#6185): new words, full time again.
       const words = el.querySelector('.feedback-toast-message');
       if (words && words.textContent !== toast.message) {
@@ -798,6 +817,18 @@ export function mountFeedbackUI(
     }
   }
 
+  // Rows come and go with a filter, a page or a snapshot, which isn't a store
+  // change, so the toasts follow the board's own row list too.
+  function syncToasts() {
+    for (const toast of store.visibleToasts()) {
+      const el = toastNodes.get(toast.id);
+      if (el) syncToastActions(el, toast);
+    }
+  }
+  const rowsHost = document.getElementById('pr-rows');
+  if (rowsHost)
+    new MutationObserver(syncToasts).observe(rowsHost, { childList: true });
+
   function render() {
     renderToasts();
     syncRows();
@@ -809,6 +840,6 @@ export function mountFeedbackUI(
     decorateRow: decorateDrawnRow,
     syncRows,
     tick,
-    inlineLines: (key: string) => buildInline(key, true),
+    inlineLines: (key: string) => buildInline(key),
   };
 }
