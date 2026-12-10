@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.19.0](https://github.com/alrayyes/forge-dashboard/compare/v16.18.1...v16.19.0) (2026-12-10)
+
+
+### Features
+
+* **api:** log why the installation listing failed ([#6718](https://github.com/alrayyes/forge-dashboard/issues/6718)) ([a847760](https://github.com/alrayyes/forge-dashboard/commit/a847760ece1ac104b569a5d8c306ca79155c4e77))
+
+
+### Bug Fixes
+
+* **web:** keep a pull request row's columns when its note sits under the title ([#6713](https://github.com/alrayyes/forge-dashboard/issues/6713)) ([777769e](https://github.com/alrayyes/forge-dashboard/commit/777769e79736d1d900e6a8f830341b3065487e43))
+
 ## [16.18.1](https://github.com/alrayyes/forge-dashboard/compare/v16.18.0...v16.18.1) (2026-12-10)
 
 
