@@ -46,9 +46,18 @@
     startFirstRefreshWait,
   } from "#lib/first-refresh.svelte.js";
   import { goToSignIn, signOut } from "#lib/data/sign-in.js";
+  import { ErrorBanner } from "#lib/features/forge-health/index.js";
+  import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
   import { session as sessionState } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
+
+  const reloadPrompt = {
+    message: "A new version is available.",
+    actionLabel: "Reload",
+    calm: true,
+    onretry: () => location.reload(),
+  };
 
   // SvelteKit's own reactive current-URL, replacing nav.js's
   // `a.pathname === window.location.pathname` DOM query (design.md -
@@ -190,6 +199,7 @@
     // The first dashboard answer can take up to 15 s on a cold start, so the
     // pages start counting now and draw their loading state if it is late.
     const stopFirstRefreshWait = startFirstRefreshWait();
+    const stopServiceStatus = watchServiceStatus();
     // Times on every page below read this; a failure leaves the browser's zone.
     loadTimezone();
 
@@ -428,6 +438,7 @@
       onNavigated = undefined;
       stopPresence?.();
       stopFirstRefreshWait();
+      stopServiceStatus();
       window.clearTimeout(navTimer);
       // A read still out has nobody left to tell.
       navAbort?.abort();
@@ -683,6 +694,10 @@
     {/if}
   </header>
 </div>
+
+<!-- A deploy changed the release: the person picks when to reload, so a
+  dialog or an unsaved setting is never lost to it. -->
+<ErrorBanner id="reload-prompt" error={service.reload ? reloadPrompt : null} />
 
 <main>
   {@render children()}

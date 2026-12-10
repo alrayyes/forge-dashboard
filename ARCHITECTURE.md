@@ -351,9 +351,16 @@ One Go binary serves all of it. `web/` builds to static files that
   `rate-limit-banner.ts`. `ErrorBanner.svelte` draws the banner for a failed
   read or write, told its words and what Retry does (`error-banner.ts`); a
   `calm` message, such as the server's restarting event, draws as a status in
-  neutral colours. `updating.ts` decides when the board says "Updating. Back in
-  a moment.": the restarting event, a read of the dashboard that got no answer
-  or a 502, 503 or 504, or `firstRefreshDone: false` on a snapshot. Then no
+  neutral colours; it takes an `id` and a button word, so the layout's Reload
+  prompt reuses it. `updating.ts` decides when the board says "Updating. Back in
+  a moment.", "Starting up. Back in a moment." or "Restarting. Back in a
+  moment.": the restarting event or a `stopping` status (Restarting), a
+  `starting` status (Starting up), a read of the dashboard that got no answer
+  or a 502, 503 or 504, or `firstRefreshDone: false` on a snapshot (Updating).
+  `updating-banner.ts` holds that state for the page. `service-status.ts` and
+  `service-status.svelte.ts` read `GET /api/v1/status` and keep the phase and
+  the release the page loaded with; the `(app)` layout shows the Reload prompt
+  when a later answer names another release. Then no
   forge is named (the banner for a forge that is down waits for the first
   refresh), the last data stays and row actions are paused. A restart that
   starts from the saved snapshot sends the flag as true, so only the first two

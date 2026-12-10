@@ -5,5 +5,7 @@
 export type BannerError = {
   message: string;
   onretry?: () => void;
+  // The button's word when it is not a retry, such as Reload.
+  actionLabel?: string;
   calm?: boolean;
 };

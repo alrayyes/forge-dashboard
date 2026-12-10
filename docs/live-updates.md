@@ -278,8 +278,8 @@ can redraw only that:
 
 - A `restarting` event, once, when the server starts shutting down. It is the
   last thing on the connection: the stream ends right after it. Its data is
-  exactly `{"restarting":true}`. The board answers with a calm "Updating. Back in
-  a moment." banner (a status, not an alert, and no forge named) instead of a
+  exactly `{"restarting":true}`. The board answers with a calm "Restarting. Back
+  in a moment." banner (a status, not an alert, and no forge named) instead of a
   lost connection, keeps the last data on screen and reconnects as usual. The
   banner clears when the stream opens again, and a failed read while it shows
   doesn't replace it. Anything else in that event is ignored, and so is the
@@ -312,6 +312,23 @@ stream is down or a read has failed.
 
 `version` lets a page built from an older release see that a new one was
 deployed.
+
+### What the page does with it
+
+The page asks when the stream drops, when a read of the dashboard fails, when
+a lazy chunk fails to load, when the tab becomes visible and every minute while
+it is visible. It asks again every 2 s while the phase is not `ready`, so the
+words go as soon as the service is up.
+
+- `starting` puts up the calm "Starting up. Back in a moment." banner, and the
+  banner for a forge that is unreachable stays down until the phase is `ready`,
+  since the first reads of the forges are the thing in progress.
+- `stopping` says "Restarting. Back in a moment.", the same words as the
+  `restarting` event.
+- The first `version` an open page reads is the release it loaded with. When a
+  later answer names another, a "A new version is available." prompt with a
+  Reload button shows on every page. The page never reloads by itself, so an
+  open dialog or an unsaved Settings change stays as it is.
 
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now
