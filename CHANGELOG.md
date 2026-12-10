@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.27.0](https://github.com/alrayyes/forge-dashboard/compare/v16.26.0...v16.27.0) (2026-12-10)
+
+
+### Features
+
+* **api:** begin a sign-in with a connected forge account ([#6766](https://github.com/alrayyes/forge-dashboard/issues/6766)) ([09d89b6](https://github.com/alrayyes/forge-dashboard/commit/09d89b613b45f067780f61d26357be84dbe74b58))
+
 ## [16.26.0](https://github.com/alrayyes/forge-dashboard/compare/v16.25.0...v16.26.0) (2026-12-10)
 
 
