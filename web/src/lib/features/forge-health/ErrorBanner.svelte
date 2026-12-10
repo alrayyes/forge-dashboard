@@ -11,16 +11,19 @@
 
   let {
     error,
+    id = "error-banner",
   }: {
     // What to say; none draws nothing.
     error: BannerError | null;
+    // Another banner on the same page needs an id of its own.
+    id?: string;
   } = $props();
 </script>
 
 {#if error}
   {#key error}
     <div
-      id="error-banner"
+      {id}
       class="error-banner"
       class:calm={error.calm}
       role={error.calm ? "status" : "alert"}
@@ -33,14 +36,18 @@
             class="error-banner-retry"
             onclick={error.onretry}
           >
-            Retry
+            {error.actionLabel ?? "Retry"}
           </button>
         {/snippet}
-        <LoadFailureActions
-          failure={{ error: error.message }}
-          retry={retryButton}
-          copyClass="error-banner-retry"
-        />
+        {#if error.calm}
+          {@render retryButton()}
+        {:else}
+          <LoadFailureActions
+            failure={{ error: error.message }}
+            retry={retryButton}
+            copyClass="error-banner-retry"
+          />
+        {/if}
       {/if}
     </div>
   {/key}

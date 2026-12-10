@@ -54,7 +54,6 @@
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { armedRowActions } from "#lib/armed-row-actions.js";
   import { rowCloseLock } from "#lib/row-close-lock.js";
-  import { fitOwnColumns } from "#lib/own-columns-fit.js";
   import { watchRowFits } from "#lib/row-fit-watch.js";
   import { dropsFailingMerge } from "#lib/failing-merge.js";
   import {
@@ -184,13 +183,15 @@
     RateLimitBanner,
     type RateLimitAlert,
     UnreachableBanner,
-    isUpdating,
-    NO_FAILED_READS,
-    afterFailedRead,
-    nextReadRun,
+    createUpdatingBanner,
     UPDATING_LOCK,
-    UPDATING_MESSAGE,
   } from "#lib/features/forge-health/index.js";
+  import {
+    checkServiceStatus,
+    forgesNotAsked,
+    onServiceStatus,
+    servicePhase,
+  } from "#lib/service-status.svelte.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
 
@@ -534,18 +535,6 @@
   let rateLimitList = $state.raw<RateLimitAlert[]>([]);
   // What the error banner says, if anything.
   let errorBanner = $state.raw<BannerError | null>(null);
-  // The three things that say the dashboard is updating (#5739): the server's
-  // restarting event, a read of its own that failed the way a restart fails,
-  // and its first refresh still running. The calm banner is up while any holds.
-  let restartingNow = false;
-  let readDown = false;
-  // What Retry does on the banner while a failed read is why it shows.
-  let readRetry: (() => void) | undefined;
-  // The run of failed reads behind readDown, so a real outage stops saying
-  // Updating (#5739).
-  let readRun = NO_FAILED_READS;
-  let updatingOn = false;
-  let updatingBanner: BannerError | null = null;
   // The saved picks this page does not offer, said under the filter bar.
   let heldList = $state.raw<HeldPick[]>([]);
   // The phone's chips for what is filtered.
@@ -595,6 +584,19 @@
     const { keepPlace, keepFocusAcross } = createKeepPlace((y) =>
       pointerHold.scrolledTo(y),
     );
+    // The calm "Updating" banner: its rows are drawn again when it comes or goes,
+    // since their actions are paused while it shows.
+    const updating = createUpdatingBanner({
+      firstRefreshDone: () => firstRefresh.done,
+      phase: servicePhase,
+      banner: () => errorBanner,
+      setBanner: (banner) => (errorBanner = banner),
+      redraw: (changed) => {
+        if (destroyed) return;
+        drawNow();
+        if (changed) renderPRBoard();
+      },
+    });
     // The board's first read, poll, forced refreshes and stream. A snapshot
     // drawn on the board goes through applySnapshot. Not every request is here:
     // a merge with an ambiguous outcome posts its own refresh, and the pull
@@ -612,20 +614,12 @@
         // No answer, or a gateway's, is what a restart looks like: say it is
         // updating, not that the backend could not be reached. Any other
         // answer is a real error.
-        const step = afterFailedRead(readRun, err, timedOut, Date.now());
-        readRun = step.run;
-        readDown = step.readDown;
-        // Past the cap it is an outage, whatever the stream last said.
-        if (step.gaveUp) restartingNow = false;
-        if (step.restart) readRetry = retry;
-        syncUpdating();
+        const step = updating.readFailed(err, timedOut, retry);
+        void checkServiceStatus();
         if (step.restart && !step.gaveUp) return;
         showError(dashboardReadFailureMessage(err, timedOut), retry);
       },
-      restarting: (on) => {
-        restartingNow = on;
-        syncUpdating();
-      },
+      restarting: (on) => updating.restarting(on),
       sessionExpired: goToSignIn,
       ...connection.hooks,
       streamUrl: (url) => checkFeed.streamUrl(url),
@@ -777,8 +771,7 @@
     // same. Nothing for a pull request with no checks, which keeps the plain
     // pill.
     function linkedCi(pr: LinkedPullRequest): PillCi | null {
-      // A linked pull request carries only the older boolean, so it is mapped
-      // onto the answer the row reads.
+      // A linked pull request carries only the older boolean: map it to the row's.
       const item = {
         ...pr,
         runAwaitingApproval: pr.awaitingWorkflowApproval
@@ -797,6 +790,7 @@
         badge: { model, earlier: stateClaim(item).earlier },
         label: model.word,
         said: model.name,
+        count: model.count,
       };
     }
 
@@ -2887,7 +2881,7 @@
       // REST's budget decides most writes (#361); arming and disarming
       // auto-merge ask for GraphQL's (#6348). An unreachable forge (#1199) or
       // an updating dashboard (#5739) draws no controls (#360, #755).
-      if (updatingOn) return UPDATING_LOCK;
+      if (updating.on) return UPDATING_LOCK;
       return forgeLockReason(dashboard.forges, row.forge, {
         budget,
         readRow: isReadRow(row),
@@ -3616,7 +3610,7 @@
     // checked against the DOM afterwards: a pull request that left the board
     // (a filter, a page change) takes its armed state with it.
     const prRowsEl = document.getElementById("pr-rows");
-    if (prRowsEl) watchRowFits(prRowsEl, fitOwnColumns, fitArmedChips);
+    if (prRowsEl) watchRowFits(prRowsEl, fitArmedChips);
     if (prRowsEl && typeof ResizeObserver !== "undefined") {
       let was = "";
       new ResizeObserver(() => {
@@ -6030,7 +6024,6 @@
         // the reader back as soon as this returns, and a wrap found a frame
         // later would move the rows under them (#4971).
         if (isPR) {
-          fitOwnColumns(container);
           fitArmedChips(container);
         }
 
@@ -6787,7 +6780,7 @@
       bannerShared = dashboard.sharedFailure;
       // Until the first refresh has finished no forge has been asked, so none
       // is down yet, and the "updating" banner is the one that speaks (#5739).
-      bannerForges = firstRefreshPending(firstRefresh.done)
+      bannerForges = forgesNotAsked(firstRefresh.done)
         ? []
         : downForges(dashboard.forges, {
             recentlyStarted: dashboard.recentlyStarted,
@@ -6828,6 +6821,13 @@
         }),
     });
 
+    // The status resource names the phase, so Starting up shows at once and the
+    // forge banner waits for the forges' first reads.
+    const stopServiceStatus = onServiceStatus(() => {
+      updating.sync();
+      renderUnreachableBanner();
+    });
+
     const stopTick = pageSubscriptions.everySecond([
       () => feedbackUI.tick(),
       () => refreshResetTexts(document),
@@ -6841,35 +6841,6 @@
       if (destroyed) return;
       errorBanner = { message, onretry: onRetry };
       drawNow();
-    }
-
-    // Puts the calm "Updating" banner up while the dashboard is updating and
-    // takes it down when it is not. The rows are drawn again when that changes,
-    // since their actions are paused while it shows.
-    function syncUpdating() {
-      if (destroyed) return;
-      const on = isUpdating({
-        restarting: restartingNow,
-        readDown,
-        firstRefreshDone: firstRefresh.done,
-      });
-      const changed = on !== updatingOn;
-      updatingOn = on;
-      if (on) {
-        if (!changed && errorBanner === updatingBanner) return;
-        updatingBanner = {
-          message: UPDATING_MESSAGE,
-          calm: true,
-          onretry: readDown ? readRetry : undefined,
-        };
-        errorBanner = updatingBanner;
-      } else {
-        if (!changed) return;
-        if (errorBanner === updatingBanner) errorBanner = null;
-        updatingBanner = null;
-      }
-      drawNow();
-      if (changed) renderPRBoard();
     }
 
     function clearError() {
@@ -7229,10 +7200,8 @@
       kind: () => viewKind,
       paused: () => updatesPaused(),
       accept: () => {
-        readDown = false;
-        readRun = nextReadRun(readRun, "success", Date.now());
-        syncUpdating();
-        if (errorBanner !== updatingBanner) clearError();
+        updating.readWorked();
+        if (!updating.showing()) clearError();
       },
       forgesSent(data) {
         feed.followReadInterval(data.readIntervalSeconds);
@@ -7254,7 +7223,7 @@
         // First, so the banner for a forge that is down waits for the first
         // refresh, and the "updating" one shows in its place (#5739).
         setFirstRefresh(data.firstRefreshDone);
-        syncUpdating();
+        updating.sync();
         rateLimitAlerts = computeRateLimitAlerts(dashboard.forges);
         renderRateLimitBanner();
         rateLimitReset.schedule();
@@ -7411,6 +7380,7 @@
 
     return () => {
       destroyed = true;
+      stopServiceStatus();
       leaving.abort();
       Filters.leavePage(page);
       titleHover.destroy();

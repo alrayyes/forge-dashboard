@@ -7,12 +7,15 @@ import {
   isUpdating,
   NO_FAILED_READS,
   nextReadRun,
+  RESTARTING_MESSAGE,
   readDownGaveUp,
   readFailureIsRestart,
+  STARTING_MESSAGE,
   UPDATING_LOCK,
   UPDATING_MAX_FAILED_READS,
   UPDATING_MAX_MS,
   UPDATING_MESSAGE,
+  updatingMessage,
 } from './updating';
 
 // When the page says "Updating. Back in a moment." (#5739): the dashboard is
@@ -189,4 +192,25 @@ test('a real error ends the run and is not a restart', () => {
     gaveUp: false,
     readDown: false,
   });
+});
+
+test('is updating while the service says it is starting or stopping', () => {
+  expect(isUpdating({ ...idle, phase: 'starting' })).toBe(true);
+  expect(isUpdating({ ...idle, phase: 'stopping' })).toBe(true);
+  expect(isUpdating({ ...idle, phase: 'ready' })).toBe(false);
+});
+
+test('says Starting up or Restarting, and Updating for the rest', () => {
+  expect(updatingMessage({ ...idle, phase: 'starting' })).toBe(
+    STARTING_MESSAGE,
+  );
+  expect(STARTING_MESSAGE).toBe('Starting up. Back in a moment.');
+  expect(updatingMessage({ ...idle, restarting: true })).toBe(
+    RESTARTING_MESSAGE,
+  );
+  expect(updatingMessage({ ...idle, phase: 'stopping' })).toBe(
+    RESTARTING_MESSAGE,
+  );
+  expect(RESTARTING_MESSAGE).toBe('Restarting. Back in a moment.');
+  expect(updatingMessage({ ...idle, readDown: true })).toBe(UPDATING_MESSAGE);
 });

@@ -620,7 +620,18 @@
       // values; save the merged state so the server keeps the rest too.
       if (hasTouched()) saveState(saved);
     });
-    load(true);
+    // The layout's dashboard read carries these rows too. Drawn from it, the
+    // page has no loading state to show, and its own read only refreshes them:
+    // the read is then not the first one, so a failure of it keeps the rows.
+    // With no read held (a cold load) the page waits for its own, as before.
+    const heldRows = (
+      dashboardRead.data as { mainBranches?: MainBranches } | null
+    )?.mainBranches;
+    if (heldRows) {
+      apply(heldRows);
+      loading = false;
+    }
+    load(!heldRows);
     return followMainBranchPage({
       onPage: (page) => apply(page),
       onDown: () => load(),

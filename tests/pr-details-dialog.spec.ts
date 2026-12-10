@@ -1345,7 +1345,11 @@ test.describe('pull request details dialog', () => {
     const quietStyles = () =>
       chips.evaluateAll((els) =>
         els
-          .filter((el) => !el.classList.contains('behind'))
+          .filter(
+            (el) =>
+              !el.classList.contains('behind') &&
+              !el.classList.contains('label'),
+          )
           .map((el) => {
             const s = getComputedStyle(el);
             return {
@@ -1356,7 +1360,8 @@ test.describe('pull request details dialog', () => {
           }),
       );
     // Out of date is the one chip with a fill and the warning colour; the
-    // rest stay quiet.
+    // attributes stay quiet. A label wears its forge colour (see
+    // long-label-dialog.spec.ts), so it is left out here.
     await expect
       .poll(async () => {
         const quiet = await quietStyles();
@@ -1367,7 +1372,7 @@ test.describe('pull request details dialog', () => {
         }));
       })
       .toEqual(
-        Array.from({ length: 4 }, () => ({
+        Array.from({ length: 3 }, () => ({
           bg: 'rgba(0, 0, 0, 0)',
           border: '1px',
           sameColour: true,

@@ -14,8 +14,11 @@
 import { BackendStatusError } from '../../dashboard-read-error.js';
 import { firstRefreshPending } from '../../first-refresh.js';
 import type { LockInfo } from '../../lock-info.js';
+import type { ServicePhase } from '../../service-status.js';
 
 export const UPDATING_MESSAGE = 'Updating. Back in a moment.';
+export const STARTING_MESSAGE = 'Starting up. Back in a moment.';
+export const RESTARTING_MESSAGE = 'Restarting. Back in a moment.';
 
 // Actions are paused while it shows: a click would reach a server that is on
 // its way down. A starting forge's code is the read-only one, so every row
@@ -32,14 +35,27 @@ export type UpdatingFacts = {
   readDown: boolean;
   // The latest flag a snapshot carried; undefined when none did.
   firstRefreshDone: boolean | undefined;
+  // What the status resource last said; undefined until it has been read.
+  phase?: ServicePhase;
 };
 
 export function isUpdating(facts: UpdatingFacts): boolean {
   return (
     facts.restarting ||
     facts.readDown ||
+    facts.phase === 'starting' ||
+    facts.phase === 'stopping' ||
     firstRefreshPending(facts.firstRefreshDone)
   );
+}
+
+// The word for what is happening: the server going down says Restarting, a
+// server whose first forge reads are not done says Starting up, and the rest
+// stays the general Updating.
+export function updatingMessage(facts: UpdatingFacts): string {
+  if (facts.restarting || facts.phase === 'stopping') return RESTARTING_MESSAGE;
+  if (facts.phase === 'starting') return STARTING_MESSAGE;
+  return UPDATING_MESSAGE;
 }
 
 // A read that got no answer: the network failed (fetch throws a TypeError) or

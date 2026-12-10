@@ -1,5 +1,33 @@
 # Changelog
 
+## [16.21.0](https://github.com/alrayyes/forge-dashboard/compare/v16.20.0...v16.21.0) (2026-12-10)
+
+
+### Features
+
+* **web:** draw Branches and Insights from the held dashboard read ([#6690](https://github.com/alrayyes/forge-dashboard/issues/6690)) ([07d41a7](https://github.com/alrayyes/forge-dashboard/commit/07d41a73dab1e9b4a3f230ec4bfb202e5a3dbc67))
+* **web:** say Starting up or Restarting and offer a reload on a new version ([#6719](https://github.com/alrayyes/forge-dashboard/issues/6719)) ([623faa9](https://github.com/alrayyes/forge-dashboard/commit/623faa900f18444034966437fe44d7ee65b73e70))
+
+
+### Bug Fixes
+
+* **web:** colour the labels in the issue and pull request dialogs ([#6672](https://github.com/alrayyes/forge-dashboard/issues/6672)) ([4289ef3](https://github.com/alrayyes/forge-dashboard/commit/4289ef314fc9aa4cb716d4005c645ced1b30088d))
+* **web:** keep every row's columns in line when a comments pill is missing ([#6725](https://github.com/alrayyes/forge-dashboard/issues/6725)) ([c58e950](https://github.com/alrayyes/forge-dashboard/commit/c58e9508f22b1eb3c87f9692aebb2df8192357c1))
+
+## [16.20.0](https://github.com/alrayyes/forge-dashboard/compare/v16.19.1...v16.20.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the CI progress in the pill on issue rows and dialogs ([#6675](https://github.com/alrayyes/forge-dashboard/issues/6675)) ([3542ff7](https://github.com/alrayyes/forge-dashboard/commit/3542ff791e4b5bc7ca45fdc28ec65a4905a8ae2e)), closes [#6669](https://github.com/alrayyes/forge-dashboard/issues/6669)
+
+## [16.19.1](https://github.com/alrayyes/forge-dashboard/compare/v16.19.0...v16.19.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **github:** read a second installation's repo with the installation that reported it ([#6721](https://github.com/alrayyes/forge-dashboard/issues/6721)) ([0db0161](https://github.com/alrayyes/forge-dashboard/commit/0db016164505278e397c274f7a1587b7e8533617))
+
 ## [16.19.0](https://github.com/alrayyes/forge-dashboard/compare/v16.18.1...v16.19.0) (2026-12-10)
 
 
