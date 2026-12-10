@@ -87,13 +87,13 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 		var ended dashboard.MilestoneIssuesRead
 		read, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), milestoneIssuesFreshness, func() (dashboard.MilestoneIssuesRead, *statusError) {
 			page, perr := readMilestonePage(r.Context(), src, reader, req)
-			if perr == errPastTheLast {
+			if errors.Is(perr, errPastTheLast) {
 				ended = page
 			}
 
 			return page, perr
 		})
-		if serr == errPastTheLast {
+		if errors.Is(serr, errPastTheLast) {
 			// The list ended where the client was: an empty last page. Nothing
 			// is saved, since a cursor nobody was given is not a read worth keeping.
 			ended.NextCursor, ended.MoreURL = nil, nil
