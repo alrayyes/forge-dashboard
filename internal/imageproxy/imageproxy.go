@@ -337,11 +337,18 @@ func (p *Proxy) read(resp *http.Response, limit int) (Image, error) {
 	if err != nil {
 		return Image{}, ErrUpstream
 	}
+
+	return FromBytes(data, limit)
+}
+
+// FromBytes checks bytes a caller read itself the way the proxy checks a
+// fetched body: at most limit bytes, and a PNG, JPEG, GIF or WebP. The type
+// comes from the bytes: a header is the host's word, and an SVG or HTML page
+// sent as an image must never pass.
+func FromBytes(data []byte, limit int) (Image, error) {
 	if len(data) > limit {
 		return Image{}, ErrTooLarge
 	}
-	// The type comes from the bytes: the header is the host's word, and an
-	// SVG or HTML page sent as an image must never pass.
 	ctype := http.DetectContentType(data[:min(len(data), sniffLen)])
 	switch ctype {
 	case "image/png", "image/jpeg", "image/gif", "image/webp":
