@@ -100,3 +100,55 @@ func TestConnectionSignIn_AnAPIToken_IsRefusedAndStoresNothing(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, on)
 }
+
+// forgeSessionWithoutAPasskey signs in through GitHub, then removes every
+// passkey while the session lives: the state the guard exists for.
+func forgeSessionWithoutAPasskey(t *testing.T, c *ghConnFixture) *http.Cookie {
+	t.Helper()
+
+	session := cookieNamed(beginGitHubLogin(t, c, `{}`).finish(t), "forge_dashboard_session")
+	require.NotNil(t, session, "a forge sign-in session")
+	_, err := c.db.ExecContext(t.Context(), `UPDATE users SET credentials_json = '[]'`)
+	require.NoError(t, err)
+
+	return session
+}
+
+func TestConnectionSignIn_LastForgeWithNoPasskey_IsRefused(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	session := forgeSessionWithoutAPasskey(t, c)
+
+	assert.Equal(t, http.StatusConflict, putSignIn(t, c.srv.URL, "github", `{"enabled":false}`, session))
+}
+
+func TestConnectionSignIn_LastForgeWithNoPasskey_StaysOnWhenRefused(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	session := forgeSessionWithoutAPasskey(t, c)
+
+	putSignIn(t, c.srv.URL, "github", `{"enabled":false}`, session)
+
+	on, err := c.store.SignInEnabled(t.Context(), "github")
+	require.NoError(t, err)
+	assert.True(t, on)
+}
+
+func TestConnectionSignIn_AnotherForgeIsOn_TurnsOffWithNoPasskey(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	linkForge(t, c.store, "forgejo", 7)
+	optIn(t, c.store, "forgejo")
+	session := forgeSessionWithoutAPasskey(t, c)
+
+	assert.Equal(t, http.StatusNoContent, putSignIn(t, c.srv.URL, "github", `{"enabled":false}`, session))
+}
+
+func TestConnectionSignIn_TurningOnWithNoPasskey_IsAllowed(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	linkForge(t, c.store, "forgejo", 7)
+	session := forgeSessionWithoutAPasskey(t, c)
+
+	assert.Equal(t, http.StatusNoContent, putSignIn(t, c.srv.URL, "forgejo", `{"enabled":true}`, session))
+}
