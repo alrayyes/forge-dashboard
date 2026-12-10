@@ -833,6 +833,10 @@ type ClientError struct {
 	// says which went and which didn't, so a refusal doesn't read as though
 	// nothing happened.
 	Partial string
+	// ConflictNamed is set on a refused update or merge whose answer named a
+	// merge conflict itself (Forgejo's git output), not just a 409. It is the
+	// proof a row needs to show the conflict as confirmed.
+	ConflictNamed bool
 	// MayHaveRestarted is set with Partial when a job may be running although
 	// the forge gave no clear answer, so the refusal doesn't tell the person to
 	// try again as though nothing had started.

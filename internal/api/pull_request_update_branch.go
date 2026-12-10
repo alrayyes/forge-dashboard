@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -34,6 +35,7 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 		if err != nil {
 			slog.Warn("pull request branch update failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 			writeActionRefusal(r.Context(), w, updater, dashboard.PullRequestActionUpdateBranch, t.owner, t.name, t.req.Number, err)
+			confirmNamedConflict(deps, t.req.Forge, t.req.FullName, t.req.Number, err)
 
 			return
 		}
@@ -48,5 +50,14 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// confirmNamedConflict shows a refused update's conflict as confirmed when the
+// forge named it. Nothing on the forge changed, so no fetch would say so by
+// itself. A 409 that names no conflict proves nothing and is left alone.
+func confirmNamedConflict(deps Deps, forge, fullName string, number int, err error) {
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok && clientErr.ConflictNamed {
+		deps.Service.RecordConflictConfirmed(dashboard.Forge(forge), fullName, number)
 	}
 }

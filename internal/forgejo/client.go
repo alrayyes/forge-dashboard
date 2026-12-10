@@ -1008,7 +1008,7 @@ func (c *Client) UpdateBranch(ctx context.Context, owner, name string, number in
 	if _, resp, err := c.rawRequest(ctx, http.MethodPost, path, nil); err != nil {
 		c.rememberConflict(owner, name, number, err)
 
-		return false, c.forgejoError(ctx, http.MethodPost, path, resp, err)
+		return false, namingConflict(c.forgejoError(ctx, http.MethodPost, path, resp, err), err)
 	}
 
 	return false, nil
