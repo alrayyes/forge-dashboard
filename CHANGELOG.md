@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.23.0](https://github.com/alrayyes/forge-dashboard/compare/v16.22.2...v16.23.0) (2026-12-10)
+
+
+### Features
+
+* **api:** spec the milestone issues read ([#6753](https://github.com/alrayyes/forge-dashboard/issues/6753)) ([e5bfc3a](https://github.com/alrayyes/forge-dashboard/commit/e5bfc3ad29441b7af7cfc69240b06b56fb5845b0))
+
 ## [16.22.2](https://github.com/alrayyes/forge-dashboard/compare/v16.22.1...v16.22.2) (2026-12-10)
 
 
