@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 // The store is a .svelte.ts module; the preload stands in for its $state rune.
 const {
   dashboardRead,
+  renewDashboardRead,
   resetDashboardRead,
   retryDashboardRead,
   setDashboardRereader,
@@ -161,5 +162,68 @@ describe('retryDashboardRead', () => {
     expect(dashboardRead.lastError).toBe(
       'The backend answered with an error (403).',
     );
+  });
+});
+
+// A move to another page used to wipe the read, so Branches and Insights drew
+// a loading state while the next answer was awaited. The answer already held
+// is what they draw until the next one lands.
+describe('renewDashboardRead', () => {
+  beforeEach(() => resetDashboardRead());
+
+  test('keeps an answer the page can draw at once', () => {
+    settleDashboardRead({ ...done, generatedAt: '2026-12-10T10:00:00Z' });
+    renewDashboardRead();
+    expect(dashboardRead.state).toBe('answered');
+    expect(dashboardRead.data?.generatedAt).toBe('2026-12-10T10:00:00Z');
+  });
+
+  test('keeps an answer from before the first refresh ended, still following', () => {
+    settleDashboardRead({ firstRefreshDone: false, repos: [] });
+    renewDashboardRead();
+    expect(dashboardRead.state).toBe('answered');
+    expect(dashboardRead.latched).toBe(false);
+  });
+
+  test('starts over after a failure, which a retry decides', () => {
+    settleDashboardRead(null, 403, 'The backend answered with an error (403).');
+    renewDashboardRead();
+    expect(dashboardRead.state).toBe('pending');
+    expect(dashboardRead.latched).toBe(false);
+    expect(dashboardRead.status).toBe(0);
+  });
+
+  test('with nothing held, is the cold start', () => {
+    renewDashboardRead();
+    expect(dashboardRead.state).toBe('pending');
+    expect(dashboardRead.data).toBeNull();
+  });
+});
+
+describe('an older answer', () => {
+  beforeEach(() => resetDashboardRead());
+
+  test('does not replace a newer one', () => {
+    settleDashboardRead({ ...done, generatedAt: '2026-12-10T10:00:10Z' });
+    settleDashboardRead({ ...done, generatedAt: '2026-12-10T10:00:00Z' });
+    expect(dashboardRead.data?.generatedAt).toBe('2026-12-10T10:00:10Z');
+  });
+
+  test('an equal or newer one does, and one with no readable time does', () => {
+    settleDashboardRead({ ...done, generatedAt: '2026-12-10T10:00:10Z' });
+    settleDashboardRead({
+      ...done,
+      generatedAt: '2026-12-10T10:00:10Z',
+      repos: [{}],
+    });
+    expect(dashboardRead.data?.repos).toHaveLength(1);
+    settleDashboardRead({
+      ...done,
+      generatedAt: '2026-12-10T10:00:20Z',
+      repos: [],
+    });
+    expect(dashboardRead.data?.generatedAt).toBe('2026-12-10T10:00:20Z');
+    settleDashboardRead({ ...done, repos: [{}, {}] });
+    expect(dashboardRead.data?.repos).toHaveLength(2);
   });
 });
