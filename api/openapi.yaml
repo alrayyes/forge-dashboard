@@ -153,8 +153,8 @@ paths:
 
         `oauth` lists the forges the owner can sign in with: linked, with the
         account recorded, and opted in to sign-in. The per-forge opt-in in
-        Settings is not built yet (#6648, decision D1), so no forge is opted
-        in and `oauth` is always empty for now. It carries no host, login or
+        Settings does not exist yet, so no forge is opted in and `oauth` is
+        always empty for now. It carries no host, login or
         account id, only what the page needs to draw a button.
       tags: [auth]
       responses:
