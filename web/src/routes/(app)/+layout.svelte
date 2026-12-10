@@ -46,6 +46,7 @@
     startFirstRefreshWait,
   } from "#lib/first-refresh.svelte.js";
   import { goToSignIn, signOut } from "#lib/data/sign-in.js";
+  import { session as sessionState } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
 
@@ -84,8 +85,9 @@
   // Whether the session check has found a session: null until it answers. A
   // public page shows the menu and Sign out only to a visitor it found, so a
   // signed-out reader sees the brand alone and not links that lead to sign-in.
-  let signedIn = $state<boolean | null>(null);
-  const showChrome = $derived(!isPublicRoute() || signedIn === true);
+  const showChrome = $derived(
+    !isPublicRoute() || sessionState.signedIn === true,
+  );
 
   // Marks the page for style.css, which keeps no room for a tab bar that is
   // not there.
@@ -362,7 +364,7 @@
           if (res.status === 401) {
             // No session, so no count is this visitor's to see.
             endNavCountsSession();
-            signedIn = false;
+            sessionState.signedIn = false;
             if (!isPublicRoute()) {
               goToSignIn();
             }
@@ -377,7 +379,7 @@
           }
           if (gone) return;
           sessionOkAt = Date.now();
-          signedIn = true;
+          sessionState.signedIn = true;
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
           keptSnapshot.resume();

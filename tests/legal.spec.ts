@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './server-fixture';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -92,4 +92,140 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
       page.locator('a[href*="docs/webhooks.md"]').first(),
     ).toBeVisible();
   });
+  // The way out of a legal page: a link named for where the visitor was.
+  const back = (page: Page) => page.getByRole('link', { name: /^Back to/ });
+  const footerLink = (page: Page, name: string) =>
+    page.locator('footer a', { hasText: name });
+
+  test('from the issues page the link reads Back to Issues, and keeps that across both legal pages', async ({
+    page,
+  }) => {
+    await page.goto('/issues.html');
+    await footerLink(page, 'Disclaimer').click();
+    await expect(page).toHaveURL(/\/disclaimer\.html$/);
+    await expect(back(page)).toHaveText('Back to Issues');
+    await expect(back(page)).toHaveAttribute('href', '/issues.html');
+
+    await footerLink(page, 'Privacy').click();
+    await expect(page).toHaveURL(/\/privacy\.html$/);
+    await expect(back(page)).toHaveText('Back to Issues');
+    await expect(back(page)).toHaveAttribute('href', '/issues.html');
+
+    await footerLink(page, 'Disclaimer').click();
+    await expect(back(page)).toHaveAttribute('href', '/issues.html');
+  });
+
+  test('a plain click goes back in history when the page before is the one named', async ({
+    page,
+  }) => {
+    await page.goto('/issues.html');
+    await footerLink(page, 'Disclaimer').click();
+    await expect(back(page)).toBeVisible();
+    await page.evaluate(() => {
+      const w = window as unknown as { backs: number };
+      w.backs = 0;
+      const real = history.back.bind(history);
+      history.back = () => {
+        w.backs++;
+        real();
+      };
+    });
+
+    await back(page).click();
+    await expect(page).toHaveURL(/\/issues\.html$/);
+    expect(
+      await page.evaluate(() => (window as unknown as { backs: number }).backs),
+    ).toBe(1);
+  });
+
+  test('a legal page opened in a new tab follows the link instead of going back', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/issues.html');
+    const issues = page.url();
+    // The opener is the referrer, but the new tab has no entry before it.
+    const tab = await context.newPage();
+    await tab.goto('/disclaimer.html', { referer: issues });
+    await expect(back(tab)).toHaveText('Back to Issues');
+
+    await back(tab).click();
+    await expect(tab).toHaveURL(/\/issues\.html$/);
+  });
+
+  test('after the other legal page the link follows its address instead of going back', async ({
+    page,
+  }) => {
+    await page.goto('/issues.html');
+    await footerLink(page, 'Disclaimer').click();
+    await footerLink(page, 'Privacy').click();
+    await expect(back(page)).toHaveText('Back to Issues');
+
+    await back(page).click();
+    await expect(page).toHaveURL(/\/issues\.html$/);
+  });
+
+  test('signed out, the link reads Back to sign in', async ({
+    page,
+    context,
+  }) => {
+    await context.clearCookies();
+    for (const { path } of PAGES) {
+      await page.goto(path);
+      await expect(back(page)).toHaveText('Back to sign in');
+      await expect(back(page)).toHaveAttribute('href', '/login.html');
+    }
+  });
+
+  test('opened directly, or from another site, it reads Back to Forge Board', async ({
+    page,
+  }) => {
+    await page.goto('/privacy.html');
+    await expect(back(page)).toHaveText('Back to Forge Board');
+    await expect(back(page)).toHaveAttribute('href', '/');
+
+    await page.goto('/disclaimer.html', {
+      referer: 'https://elsewhere.example/issues.html',
+    });
+    await expect(back(page)).toHaveText('Back to Forge Board');
+    await expect(back(page)).toHaveAttribute('href', '/');
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const { width, height } of [
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1280, height: 800 },
+    ]) {
+      test(`the link is a 44px target and passes axe at ${width}px, ${scheme}`, async ({
+        page,
+        context,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        for (const signedOut of [false, true]) {
+          if (signedOut) await context.clearCookies();
+          await page.goto('/disclaimer.html');
+          await expect(back(page)).toBeVisible();
+          const box = await back(page).boundingBox();
+          expect(box?.height).toBeGreaterThanOrEqual(44);
+
+          // Reachable by Tab, past whatever the header holds.
+          for (let i = 0; i < 12; i++) {
+            if (
+              await back(page).evaluate((el) => el === document.activeElement)
+            )
+              break;
+            await page.keyboard.press('Tab');
+          }
+          await expect(back(page)).toBeFocused();
+
+          const results = await new AxeBuilder({ page })
+            .withTags(AXE_TAGS)
+            .analyze();
+          expect(results.violations).toEqual([]);
+        }
+      });
+    }
+  }
 });
