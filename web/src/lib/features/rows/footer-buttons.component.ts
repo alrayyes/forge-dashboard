@@ -115,6 +115,26 @@ test('draws a locked one with its reason printed beside it', () => {
   buttons.destroy();
 });
 
+test('a locked one with no note of its own still prints its reason', () => {
+  const buttons = createFooterButtons();
+  const bare: MergeOffer = { kind: 'locked', reason: 'Not yet.' };
+  const described: MergeOffer = {
+    kind: 'locked',
+    reason: 'Behind.',
+    describedBy: 'status-1',
+  };
+
+  const cell = buttons.merge(bare);
+  const other = buttons.merge(described);
+
+  expect(cell.className).toBe('row-action-locked row-action-locked-visible');
+  expect(cell.querySelector('.row-action-note-reason')?.textContent).toBe(
+    'Not yet.',
+  );
+  expect(other.className).not.toContain('row-action-locked-visible');
+  buttons.destroy();
+});
+
 test('a build that was used stays, and the one it replaces goes', async () => {
   const buttons = createFooterButtons();
   const first = buttons.merge(open());
