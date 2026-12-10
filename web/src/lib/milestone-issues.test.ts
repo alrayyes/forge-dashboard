@@ -51,7 +51,9 @@ describe('milestoneUrl', () => {
 describe('readMilestonePage', () => {
   const answer = (status: number, body: unknown = {}) =>
     (async () =>
-      new Response(JSON.stringify(body), { status })) as typeof fetch;
+      new Response(JSON.stringify(body), {
+        status,
+      })) as unknown as typeof fetch;
 
   test('a 200 is ready', async () => {
     const read = await readMilestonePage(answer(200, reply()), target, {
@@ -73,7 +75,7 @@ describe('readMilestonePage', () => {
     ).toBe('error');
     const down = (async () => {
       throw new Error('offline');
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
     expect(
       (await readMilestonePage(down, target, { state: 'open' })).kind,
     ).toBe('error');

@@ -37,7 +37,7 @@ function server(pages: Record<string, Page[]>, calls: string[] = []) {
       pullRequests: {},
       nextCursor: list[at + 1] ? String(at + 1) : null,
       moreUrl: `https://forge/${forge}`,
-    } satisfies Partial<MilestoneIssuesReply> as unknown;
+    };
     return new Response(JSON.stringify(body), { status: 200 });
   }) as typeof fetch;
   return doFetch;

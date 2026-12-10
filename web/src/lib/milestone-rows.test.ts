@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import type { LinkedPullRequest } from './linked-pull-requests.js';
-import type { MilestoneIssue } from './milestone-issues.js';
+import type {
+  MilestoneIssue,
+  MilestoneIssuesReply,
+} from './milestone-issues.js';
 import {
   closedByPill,
   groupOf,
   linkedFor,
+  milestonePart,
   rowKeyOf,
 } from './milestone-rows.js';
 
@@ -20,6 +23,7 @@ const issue = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as unknown as MilestoneIssue;
 
+type Linked = MilestoneIssuesReply['pullRequests'][string];
 const pr = (number: number, over: Record<string, unknown> = {}) =>
   ({
     forge: 'github',
@@ -31,7 +35,7 @@ const pr = (number: number, over: Record<string, unknown> = {}) =>
     awaitingWorkflowApproval: false,
     pageUrl: `/pull-requests.html?pr=${number}`,
     ...over,
-  }) as unknown as LinkedPullRequest;
+  }) as unknown as Linked;
 
 describe('rowKeyOf', () => {
   test('is the key the pull request lists use', () => {
@@ -94,5 +98,48 @@ describe('closedByPill', () => {
     );
     expect(pill.name).toBe('Closed by pull request o/web#3');
     expect(pill.repoRef).toEqual({ repo: 'o/web', number: '#3' });
+  });
+});
+
+describe('milestonePart', () => {
+  const handlers = {
+    openIssue: () => {},
+    openLinked: () => {},
+  };
+  test('an open issue draws its linked pull requests, no tag', () => {
+    const part = milestonePart(
+      issue({ linked: [{ key: 'github:o/api#20', relation: 'closes' }] }),
+      { 'github:o/api#20': pr(20) },
+      { forge: false },
+      handlers,
+    );
+    expect(part.row.closed).toBe(false);
+    expect(part.row.keyAttr).toBe('data-milestone-issue-key');
+    expect(part.row.fields.milestone).toBe(false);
+    expect(part.row.pills.flatMap((p) => p.items)).toHaveLength(1);
+    expect(part.row.closedBy).toBeUndefined();
+  });
+  test('a closed issue draws the closing pill and no pipelines', () => {
+    const part = milestonePart(
+      issue({
+        state: 'closed',
+        closedBy: { repo: 'o/api', number: 30, url: 'https://f/30' },
+        linked: [{ key: 'github:o/api#20', relation: 'closes' }],
+      }),
+      { 'github:o/api#20': pr(20) },
+      { forge: false },
+      handlers,
+    );
+    expect(part.row.closed).toBe(true);
+    expect(part.row.closedBy?.href).toBe('https://f/30');
+  });
+  test('a closed issue the forge did not say the closer of has no pill', () => {
+    const part = milestonePart(
+      issue({ state: 'closed' }),
+      {},
+      { forge: false },
+      handlers,
+    );
+    expect(part.row.closedBy).toBeUndefined();
   });
 });

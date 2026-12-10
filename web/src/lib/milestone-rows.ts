@@ -1,5 +1,6 @@
-import { prKey } from './data/pull-key.js';
-import type { LinkedPullRequest } from './linked-pull-requests.js';
+import { domSafeId, prKey } from './data/pull-key.js';
+import { type LinkedPullRequest, linkedRow } from './linked-pull-requests.js';
+import { milestoneCiPill } from './milestone-ci.js';
 import type {
   MilestoneIssue,
   MilestoneIssuesReply,
@@ -68,4 +69,69 @@ export function closedByPill(
           repoRef: { repo: closedBy.repo, number },
         }),
   };
+}
+
+/** What the page tells a row to do; the dialog opens the forge in a new tab. */
+export type MilestoneHandlers = {
+  openIssue: (item: MilestoneIssue, triggerId: string) => void;
+  openLinked: (pr: LinkedPullRequest, triggerId: string) => void;
+};
+
+/** The attribute a dialog row's key goes in, so the page's own rows (which
+ * hold `data-issue-key`) never match it. */
+export const MILESTONE_KEY_ATTR = 'data-milestone-issue-key';
+
+/**
+ * One issue as a row of the Issues overview, minus the milestone chip. An open
+ * row keeps its pipeline pills; a closed one says Closed and names the pull
+ * request that closed it.
+ */
+export function milestonePart(
+  item: MilestoneIssue,
+  pullRequests: MilestoneIssuesReply['pullRequests'],
+  fields: { forge: boolean },
+  handlers: MilestoneHandlers,
+) {
+  const key = rowKeyOf(item);
+  const closed = item.state === 'closed';
+  const linked = linkedFor(item, pullRequests);
+  const ci = closed ? () => null : milestoneCiPill;
+  const row = {
+    rowKey: key,
+    keyAttr: MILESTONE_KEY_ATTR,
+    item: item as never,
+    fields: { forge: fields.forge, repo: true, author: true, milestone: false },
+    logoUrl: undefined,
+    triggerId: `details-trigger-${domSafeId(key)}`,
+    activeLabel: '',
+    onLabelClick: () => {},
+    onOpen: (triggerId: string) => handlers.openIssue(item, triggerId),
+    detailsRef: {
+      forge: item.forge,
+      repo: item.repo,
+      subject: 'issue' as const,
+      number: item.number,
+    },
+    closed,
+    closedBy:
+      closed && item.closedBy
+        ? closedByPill(item.closedBy, item.repo)
+        : undefined,
+    pills: closed
+      ? []
+      : [
+          linkedRow(key, item.repo, linked.closes, ci),
+          linkedRow(`${key}:refs`, item.repo, linked.refs, ci, 'refs'),
+          linkedRow(
+            `${key}:mentions`,
+            item.repo,
+            linked.mentions,
+            ci,
+            'mentions',
+          ),
+        ],
+    onOpenLinked: (pr: LinkedPullRequest, triggerId: string) =>
+      handlers.openLinked(pr, triggerId),
+  };
+  return { kind: 'row' as const, row };
 }
