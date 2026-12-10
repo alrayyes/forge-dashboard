@@ -127,8 +127,8 @@ its tooltip.
     </span><span class="ci-label ci-label-over" aria-hidden="true">
       {@render label(true)}
     </span>
-  </span><span class="ci-count" aria-hidden="true">
-    {model.count}
+  </span><span class="ci-count" aria-hidden="true" data-count={model.count}>
+    {#if announce}{model.count}{/if}
   </span>{#if announce && model.hidden}{" "}<span class="sr-only">
       {model.hidden}
     </span>{/if}{#if announce && earlier}<span class="sr-only">
@@ -543,8 +543,8 @@ its tooltip.
 
   /* A pill that carries its pull request's pipeline: the number, then the state
      as the pill's right segment, behind a divider and flush with its edge, never
-     a capsule of its own (#6400). It is as wide as its words, with no count (the
-     link's own name says the state). */
+     a capsule of its own (#6400). It is as wide as its words, and a run that is
+     going adds its count and fill, as the pull request's own row has them. */
   :global(.linked-pr.with-ci) {
     display: inline-flex;
     align-items: center;
@@ -573,13 +573,21 @@ its tooltip.
   :global(.linked-pr .ci-label) {
     padding: 2px 7px 2px 5px;
   }
-  :global(.linked-pr .ci-count),
   :global(.linked-pr .ci-recheck) {
     display: none;
   }
-  :global(.linked-pr .ci-fill),
-  :global(.linked-pr .ci-label-over) {
-    display: none;
+  /* The run's progress, as on the pull request's own row: the fill grows
+     behind the word and the count follows it, as wide as its digits and no
+     wider, so the pill stays as short as it can on a phone. */
+  :global(.linked-pr .ci-count) {
+    width: auto;
+    align-self: center;
+    padding-right: 7px;
+  }
+  /* A link names itself from its text, and the count is no word of that name,
+     so the style draws it from the attribute, as with the word on the fill. */
+  :global(.linked-pr .ci-count::after) {
+    content: attr(data-count);
   }
   /* A held run on an issue row has a long name: it wraps rather than widen the pill past a phone. */
   :global(.linked-pr.with-ci:has(.ci-pill.awaiting)) {

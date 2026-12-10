@@ -777,8 +777,7 @@
     // same. Nothing for a pull request with no checks, which keeps the plain
     // pill.
     function linkedCi(pr: LinkedPullRequest): PillCi | null {
-      // A linked pull request carries only the older boolean, so it is mapped
-      // onto the answer the row reads.
+      // A linked pull request carries only the older boolean: map it to the row's.
       const item = {
         ...pr,
         runAwaitingApproval: pr.awaitingWorkflowApproval
@@ -797,6 +796,7 @@
         badge: { model, earlier: stateClaim(item).earlier },
         label: model.word,
         said: model.name,
+        count: model.count,
       };
     }
 

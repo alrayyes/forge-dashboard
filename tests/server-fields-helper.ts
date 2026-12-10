@@ -57,16 +57,31 @@ export function fullPullRequest<T extends Row>(pr: T) {
   };
 }
 
-// The whole /api/v1/dashboard body around a list of pull requests.
-export function fullDashboard(pullRequests: Row[]) {
+// An issue as /api/v1/dashboard sends it, with every required field.
+export function fullIssue<T extends object>(issue: T) {
+  return {
+    authorAvatarUrl: '',
+    authorUrl: '',
+    milestone: null,
+    housekeeping: false,
+    linkedPullRequests: [],
+    mentionedByPullRequests: [],
+    referencedByPullRequests: [],
+    ...issue,
+  };
+}
+
+// The whole /api/v1/dashboard body around a list of pull requests, and of
+// issues when a spec has them.
+export function fullDashboard(pullRequests: Row[], issues: object[] = []) {
   const generatedAt = new Date().toISOString();
 
   return {
     generatedAt,
     forges: [forgeHealth('github')],
     pullRequests: pullRequests.map(fullPullRequest),
-    issues: [],
-    openIssueCount: 0,
+    issues: issues.map(fullIssue),
+    openIssueCount: issues.length,
     firstRefreshDone: true,
     ...countFields(navCountsFor(pullRequests, 0)),
     ...branchFields({

@@ -244,7 +244,11 @@ An issue that an open pull request is set to close shows a small link after its
 title and labels: the pull request's number with a hash sign, followed by
 `draft` when it is a draft. A pull request in another repository than the
 issue's adds the repo name before the number. Screen readers hear "Pull
-request", the number, "draft" when it is one, and "closes this issue". A pull
+request", the number, "draft" when it is one, and "closes this issue". While
+its checks run, the link also shows the pipeline's word, its count (such as
+12/44) and the fill that grows with it, as the pull request's own row does, and
+the same in the issue's pop-up and the pull request's. A pull request with no
+checks keeps the plain link. A pull
 request counts when its description closes the issue with a keyword such as
 "closes" or "fixes" and it aims at its repo's default branch, the same rule the
 pull request page uses for the issues it lists.
