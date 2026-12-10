@@ -3920,9 +3920,12 @@ paths:
         or a 404, and a 429 or 502 from the forge answers 200 with the saved
         read and `stale` set. Without a saved read those are errors.
 
-        Items are ordered by issue number, newest first, so a cursor stays
-        valid while issues close. A page holds at most `limit` issues. When
-        more remain, `nextCursor` is the cursor for the next page and
+        `state` picks which issues are listed: `open`, `closed` or `all`
+        (the default). A dialog that shows an Open group and then a Closed
+        group asks for each with its own `state`, and keeps one cursor for
+        each. Items are ordered by issue number, newest first, within any
+        `state`, so a cursor stays valid while issues close. A page holds at
+        most `limit` issues. When more remain, `nextCursor` is the cursor for the next page and
         `moreUrl` is the milestone's issue list on the forge. `moreUrl` is
         null when nothing is cut off, which is when `nextCursor` is null.
 
@@ -3936,7 +3939,11 @@ paths:
         pull request's CI and checks once, with the relation to that issue.
         The relations are the ones the overview row uses.
 
-        `openCount` and `closedCount` in the header count issues only, pull
+        `openCount`, `closedCount` and `items` are for this repository's
+        milestone only, so a page that merges same-named milestones from
+        several repositories adds them up itself. The two counts cover the
+        whole milestone whatever `state` is asked for, so they don't change
+        from one page or `state` to the next. They count issues only, pull
         requests left out, and so do `Milestone.openCount` and
         `Milestone.closedCount` everywhere else. The chip and this list agree.
       tags: [dashboard]
@@ -3971,9 +3978,21 @@ paths:
           schema:
             type: string
           description: |
-            A `nextCursor` from an earlier answer for this same repository
-            and milestone. Opaque: a client passes it back as it is. Absent
-            asks for the first page. One that isn't valid is a 400.
+            A `nextCursor` from an earlier answer for this same repository,
+            milestone and `state`. Opaque: a client passes it back as it is.
+            Absent asks for the first page. A cursor is only valid with the
+            `state` it came from: one given with a different `state`, or one
+            that isn't valid at all, is a 400.
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, closed, all]
+            default: all
+          description: |
+            Which issues to list. `all` lists open and closed together.
+            The header's counts are the whole milestone's whatever this is.
         - name: limit
           in: query
           required: false
@@ -4002,7 +4021,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MilestoneIssues"
         "400":
-          description: "`number` or `limit` wasn't an integer, `cursor` wasn't one this milestone gave, no credentials are saved for that forge, or that forge's client can't read milestone issues."
+          description: "`number` or `limit` wasn't an integer, `state` wasn't one of the three, `cursor` wasn't one this milestone and `state` gave, no credentials are saved for that forge, or that forge's client can't read milestone issues."
           content:
             application/json:
               schema:
@@ -8002,13 +8021,18 @@ components:
           maxItems: 50
           items:
             $ref: "#/components/schemas/MilestoneIssue"
-          description: This page's issues, open and closed, newest first.
+          description: |
+            This page's issues of this repository, newest first by issue
+            number, in the `state` asked for.
         pullRequests:
           type: object
           description: |
             Every pull request that an item's `linked` names, once, keyed by
-            `owner/name#number` of the pull request (its own repository, not
-            always the milestone's). Only open pull requests the dashboard
+            `<forge>:<owner>/<name>#<number>` of the pull request, for example
+            `github:alrayyes/hush-hush#12`: its own repository, not always the
+            milestone's. It is the exact key the pull request rows of the
+            dashboard feed are identified by (forge, `repo` and `number`
+            joined this way, the repository's case as the feed gives it). Only open pull requests the dashboard
             already holds, so it is empty when nothing links.
           additionalProperties:
             $ref: "#/components/schemas/LinkedPullRequest"
@@ -8123,8 +8147,8 @@ components:
       properties:
         key:
           type: string
-          description: A key of the answer's `pullRequests`.
-          examples: ["alrayyes/hush-hush#12"]
+          description: A key of the answer's `pullRequests`, in the same format.
+          examples: ["github:alrayyes/hush-hush#12"]
         relation:
           type: string
           enum: [closes, references, mentions]
