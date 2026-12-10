@@ -242,8 +242,8 @@ Nothing is saved then, not the other patterns, and not the other settings.
 
 An issue in a milestone shows it as a dashed chip with a flag, after its
 labels, so it reads differently from a label chip. The name is cut with an
-ellipsis at about 240px, and 200px on a phone. A screen reader hears
-"Milestone: " and the whole name. A click, a tap or Enter on the chip shows the
+ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
+"Milestone" and then the whole name. A click, a tap or Enter on the chip shows the
 whole name in place and does not open the issue. An issue in no milestone has
 no chip, and neither has a list grouped by milestone, where the heading says it.
 
