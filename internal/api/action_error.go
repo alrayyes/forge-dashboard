@@ -36,8 +36,9 @@ type actionErrorBody struct {
 // that a PR found already merged or closed is always a 409.
 //
 // Shared by every pull request action: Merge, Close, Update branch, Enable
-// auto-merge, and the Dependabot and Renovate rebases.
-func writeActionRefusal(ctx context.Context, w http.ResponseWriter, src any, action dashboard.PullRequestAction, owner, name string, number int, actionErr error) {
+// auto-merge, and the Dependabot and Renovate rebases. It returns the
+// refusal it wrote, for a caller that acts on the code.
+func writeActionRefusal(ctx context.Context, w http.ResponseWriter, src any, action dashboard.PullRequestAction, owner, name string, number int, actionErr error) dashboard.ActionRefusal {
 	var state *dashboard.PullRequestState
 	if !refusalNeedsNoReRead(actionErr) {
 		if reader, ok := src.(dashboard.PullRequestStateReader); ok {
@@ -55,6 +56,8 @@ func writeActionRefusal(ctx context.Context, w http.ResponseWriter, src any, act
 		status = http.StatusConflict
 	}
 	writeRefusal(w, status, refusal, actionErr, "action", string(action), "repo", owner+"/"+name, "number", number)
+
+	return refusal
 }
 
 // refuseIfNotAllowed enforces dashboard.AllowedActions on the server (#978):

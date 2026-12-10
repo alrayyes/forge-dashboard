@@ -33,7 +33,13 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 		accepted, err := updater.UpdateBranch(r.Context(), t.owner, t.name, t.req.Number)
 		if err != nil {
 			slog.Warn("pull request branch update failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
-			writeActionRefusal(r.Context(), w, updater, dashboard.PullRequestActionUpdateBranch, t.owner, t.name, t.req.Number, err)
+			refusal := writeActionRefusal(r.Context(), w, updater, dashboard.PullRequestActionUpdateBranch, t.owner, t.name, t.req.Number, err)
+			// The forge couldn't merge the base in, which is the confirmation a
+			// Forgejo row was waiting for. Nothing on the forge changed, so no
+			// fetch would say so by itself.
+			if refusal.Code == dashboard.ActionConflict {
+				deps.Service.RecordConflictConfirmed(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
+			}
 
 			return
 		}
