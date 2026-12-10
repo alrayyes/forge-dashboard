@@ -2978,6 +2978,9 @@ func TestUpdateBranch_UnprocessableEntity_IsNotTriedAgain(t *testing.T) {
 func TestUpdateBranch_ServerError_StopsWaitingWhenTheRequestEnds(t *testing.T) {
 	t.Parallel()
 
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
 	var calls atomic.Int32
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/alrayyes/a/pulls/5/update-branch", func(w http.ResponseWriter, _ *http.Request) {
@@ -2989,16 +2992,31 @@ func TestUpdateBranch_ServerError_StopsWaitingWhenTheRequestEnds(t *testing.T) {
 	defer srv.Close()
 
 	client := github.NewClient("test-token", "", srv.URL)
-	client.SetServerErrorRetryWait(time.Hour)
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-	defer cancel()
+	// The request ends the moment the client starts its retry wait, and the
+	// wait itself never fires, so only the request ending can release it.
+	github.SetWaitForTest(client, func(time.Duration) <-chan time.Time {
+		cancel()
 
-	started := time.Now()
-	_, err := client.UpdateBranch(ctx, "alrayyes", "a", 5)
+		return nil
+	})
 
-	require.Error(t, err)
-	assert.Less(t, time.Since(started), 5*time.Second, "the wait ends with the request, not after the hour")
-	assert.Equal(t, int32(1), calls.Load())
+	type result struct{ err error }
+	done := make(chan result, 1)
+	go func() {
+		_, err := client.UpdateBranch(ctx, "alrayyes", "a", 5)
+		done <- result{err}
+	}()
+
+	select {
+	case got := <-done:
+		var clientErr *dashboard.ClientError
+		require.ErrorAs(t, got.err, &clientErr)
+		assert.Equal(t, http.StatusInternalServerError, clientErr.UpstreamStatus)
+		require.NotErrorIs(t, got.err, context.Canceled)
+		assert.Equal(t, int32(1), calls.Load())
+	case <-time.After(5 * time.Second):
+		t.Fatal("the wait did not end with the request")
+	}
 }
 
 // The first try may have worked and only its answer been lost. GitHub then
