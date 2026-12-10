@@ -450,7 +450,8 @@ One Go binary serves all of it. `web/` builds to static files that
   draws its own queue button (`QueueButton.svelte`), Merge with its confirm step
   (`MergeButton.svelte`), Close (`CloseButton.svelte`, until it is armed), all
   three of which the footer of the details dialog draws too, from the same
-  offers, through `footer-buttons.ts`, Renovate control
+  offers, through `footer-buttons.ts` (which prints the reason of a locked
+  Merge beside it, since a hover bubble at the edge would clip), Renovate control
   (`RenovateButton.svelte`, a rebase request or its cancel), Dependabot control
   (`DependabotButton.svelte`, the rebase button with recreate in a menu, or the
   confirm step for recreate in place of both, which the footer draws too, one

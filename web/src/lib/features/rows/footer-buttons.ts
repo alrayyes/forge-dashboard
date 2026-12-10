@@ -35,10 +35,19 @@ export function createFooterButtons() {
   }
 
   return {
-    /** The row's Merge for `offer`, as the one element it draws. */
+    /** The row's Merge for `offer`, as the one element it draws. The footer
+     * prints a lock's reason, which a hover bubble at its edge would clip, so
+     * a lock with no note and no description of its own gets an empty note,
+     * which the row's component prints in plain sight. */
     merge(offer: MergeOffer): HTMLElement {
+      const printed: MergeOffer =
+        offer.kind === 'locked' &&
+        offer.note === undefined &&
+        !offer.describedBy
+          ? { ...offer, note: '' }
+          : offer;
       return draw((host) =>
-        mount(MergeButton, { target: host, props: { offer } }),
+        mount(MergeButton, { target: host, props: { offer: printed } }),
       );
     },
     /** The row's Close for `offer`, as the one element it draws. */
