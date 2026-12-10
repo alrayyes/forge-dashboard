@@ -1149,8 +1149,11 @@
                       <RepoControlIcon kind="ignore" />
                     </span>
                     {#if scope}
+                      <!-- The badge's shape is the scope: letter P for pull
+                           requests, I for issues, a tick for both. -->
                       <svg
                         class="repo-check"
+                        data-scope={scope}
                         viewBox="0 0 16 16"
                         width="14"
                         height="14"
@@ -1158,13 +1161,25 @@
                         focusable="false"
                       >
                         <circle cx="8" cy="8" r="8" />
-                        <path
-                          d="m4.5 8.3 2.3 2.3 4.7-4.9"
-                          fill="none"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        />
+                        {#if scope === "both"}
+                          <path
+                            d="m4.5 8.3 2.3 2.3 4.7-4.9"
+                            fill="none"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                        {:else}
+                          <text
+                            class="repo-check-letter"
+                            x="8"
+                            y="8.5"
+                            text-anchor="middle"
+                            dominant-baseline="central"
+                          >
+                            {scope === "prs" ? "P" : "I"}
+                          </text>
+                        {/if}
                       </svg>
                     {/if}
                   </span>
@@ -1485,6 +1500,14 @@
     fill: var(--accent-ink);
     stroke: var(--pill-active);
     pointer-events: none;
+  }
+  /* Bold 11px in the disc's own ink pair, as legible as the tick. */
+  .repo-check .repo-check-letter {
+    fill: var(--pill-active);
+    stroke: none;
+    font:
+      700 11px/1 system-ui,
+      sans-serif;
   }
   .ignored-scope {
     font-size: 0.75rem;
