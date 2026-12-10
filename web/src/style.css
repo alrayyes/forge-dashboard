@@ -179,6 +179,21 @@
   display: none !important;
 }
 
+/* A modal dialog locks the page behind it. The gutter is reserved only while
+   it is open, in the same rule that hides the scrollbar, so the layout does
+   not shift when the lock turns on and nothing shifts at rest. And every scroll area inside
+   a modal keeps its wheel and swipe overscroll to itself instead of chaining
+   to the page. The :where() keeps the rule at zero specificity, so a scroll
+   area that sets its own overscroll-behavior (the run log hands the wheel on
+   at its edges) still wins. Locking html needs iOS 16+. */
+html:has(dialog:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+:where(dialog:modal, dialog:modal *) {
+  overscroll-behavior: contain;
+}
+
 body {
   margin: 0;
   background: var(--bg);
