@@ -39,7 +39,11 @@ export function matchesQuickFilter(
     case 'failing':
       return isFailing(item);
     case 'running':
-      return item.ci === 'pending';
+      // Pending that is not only queued: the server's queuedOnly says which, so
+      // Running and Queued split the pending rows between them.
+      return item.ci === 'pending' && item.queuedOnly !== true;
+    case 'queued':
+      return item.queuedOnly === true;
     case 'passing':
       return item.ci === 'success';
     case 'cancelled':

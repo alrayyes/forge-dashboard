@@ -179,6 +179,21 @@
   display: none !important;
 }
 
+/* A modal dialog locks the page behind it. The gutter is reserved only while
+   it is open, in the same rule that hides the scrollbar, so the layout does
+   not shift when the lock turns on and nothing shifts at rest. And every scroll area inside
+   a modal keeps its wheel and swipe overscroll to itself instead of chaining
+   to the page. The :where() keeps the rule at zero specificity, so a scroll
+   area that sets its own overscroll-behavior (the run log hands the wheel on
+   at its edges) still wins. Locking html needs iOS 16+. */
+html:has(dialog:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+:where(dialog:modal, dialog:modal *) {
+  overscroll-behavior: contain;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -1573,11 +1588,13 @@ section.board:has(
        but rows with the same filled columns do: no track takes its size from
        the row's own content. The list measures what it needs instead
        (own-columns-fit.ts). The repository track grows to --repo-need, the
-       longest name, up to the cap, less what a stacked row is indented by. The
-       CI track is the pill's fixed width, so it needs no measure. A row with a wait chip, a note, an approve link or an armed
-       auto-merge keeps the shared tracks: they lay those out on lines of their
-       own that span them. Which tracks a row has is still CSS alone, with no
-       change to the DOM. */
+       longest name, up to the cap, less what a stacked row is indented by.
+       The CI track is the pill's fixed width, so it needs no measure. A row
+       with a wait chip, a note, an approve link or an armed auto-merge keeps
+       the shared tracks: they lay those out on lines of their own that span
+       them. The note counts wherever it is: from #4502 it sits in the title
+       cell, not the status cell (#6707). Which tracks a row has is still CSS
+       alone, with no change to the DOM. */
     :is(#pr-rows, .hidden-rows) .stack-member > .row {
       --own-border: 2px;
     }
@@ -1585,6 +1602,7 @@ section.board:has(
       .row:not(.issue-row):not(
         :has(
           .status-cell-armed,
+          .title-cell > .status-area,
           .status-cell
             > :is(
               .wait-slot:not(:empty),
@@ -6267,6 +6285,10 @@ footer a[aria-current="page"] {
 .ci-filter-pill[data-status="awaiting_approval"] {
   --mb-tone: var(--warning);
   --mb-tone-bg: var(--warning-bg);
+}
+.ci-filter-pill[data-status="queued"] {
+  --mb-tone: var(--queued);
+  --mb-tone-bg: var(--queued-bg);
 }
 .ci-filter-pill[data-status="cancelled"],
 .ci-filter-pill[data-status="unknown"],

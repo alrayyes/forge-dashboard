@@ -27,6 +27,13 @@ const STATES = [
     bg: '--warning-bg',
   },
   {
+    ci: 'pending',
+    label: 'Queued',
+    glyph: 'hourglass',
+    tone: '--queued',
+    bg: '--queued-bg',
+  },
+  {
     ci: 'success',
     label: 'Passing',
     glyph: 'check',
@@ -71,9 +78,11 @@ async function open(
   page: Page,
   scheme: 'light' | 'dark' = 'light',
   width = 1280,
-  pullRequests: ReturnType<typeof pr>[] = STATES.map(({ ci }, i) =>
-    pr(i + 1, ci),
+  pullRequests: ReturnType<typeof pr>[] = STATES.map(({ ci, label }, i) =>
+    pr(i + 1, ci, { queuedOnly: label === 'Queued' }),
   ),
+  // The pill to wait for; a fixture with no failing row passes another.
+  ready = 'Failing',
 ) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height: 800 });
@@ -102,7 +111,7 @@ async function open(
     // The phone shows the pills in the Filters sheet.
     await page.getByRole('button', { name: /^Filters/ }).click();
   }
-  await expect(visible(page, 'Failing')).toBeVisible();
+  await expect(visible(page, ready)).toBeVisible();
 }
 
 // The bar and the phone sheet each hold a copy of the group; take the one
@@ -339,6 +348,22 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
+for (const scheme of ['light', 'dark'] as const) {
+  for (const width of [390, 768, 1280]) {
+    test(`the CI filter with Queued pressed passes axe and keeps its targets in ${scheme} at ${width}px`, async ({
+      page,
+    }) => {
+      await open(page, scheme, width);
+      await visible(page, 'Queued').click();
+      await expect(visible(page, 'Queued')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expectAxeClean(page);
+    });
+  }
+}
+
 async function expectAxeClean(page: Page) {
   const width = page.viewportSize()?.width ?? 1280;
   const results = await new AxeBuilder({ page })
@@ -410,7 +435,7 @@ test('every CI filter pill ships with aria-pressed, before any script runs', asy
   expect(response.ok()).toBe(true);
   const html = await response.text();
   const pills = html.match(/<button\b[^>]*\bci-filter-pill\b[^>]*>/g) ?? [];
-  // Four states, in the bar and again in the phone sheet.
+  // Every state, in the bar and again in the phone sheet.
   expect(pills.length).toBe(STATES.length * 2);
   for (const pill of pills) {
     expect(pill).toMatch(/\baria-pressed="false"/);
@@ -494,4 +519,32 @@ test('with nothing cancelled the pill is not offered', async ({ page }) => {
       .locator('.filter-bar .quick-pills[data-group="ci"]')
       .locator('[data-pill="cancelled"]'),
   ).toBeHidden();
+});
+
+// Queued (server `queuedOnly`) and Running split the pending rows: a row with
+// one running and one queued check is the server's false, so it stays Running.
+const SPLIT = [
+  pr(1, 'pending', { title: 'Waiting for a runner', queuedOnly: true }),
+  pr(2, 'pending', { title: 'Mixed run', queuedOnly: false }),
+  pr(3, 'pending', { title: 'Plain running', queuedOnly: false }),
+  pr(4, 'success', { title: 'Green run' }),
+];
+
+test('Queued keeps only the queued-only row and Running leaves it out', async ({
+  page,
+}) => {
+  await open(page, 'light', 1280, SPLIT, 'Queued');
+  await expect(visible(page, 'Queued')).toContainText('1');
+  await expect(visible(page, 'Running')).toContainText('2');
+  await visible(page, 'Queued').click();
+  await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
+  expect((await rowTitles(page)).join('|')).toContain('Waiting for a runner');
+  await expect(page.locator('#active-filters')).toContainText('Queued');
+  await page.reload();
+  await expect(visible(page, 'Queued')).toHaveAttribute('aria-pressed', 'true');
+  await visible(page, 'Running').click();
+  await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
+  expect((await rowTitles(page)).join('|')).not.toContain(
+    'Waiting for a runner',
+  );
 });

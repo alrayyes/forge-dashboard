@@ -9,6 +9,7 @@ import {
 } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { goToSignIn, signOut } from './lib/data/sign-in';
 import {
   hasTouched,
   heldPicks,
@@ -16,6 +17,7 @@ import {
   type SharedFilterState,
   touchKey,
 } from './lib/filters';
+import { allowLeaving, leaveAllowed } from './lib/settings-leave';
 import { resetFilterState } from './test-setup';
 
 // A test that leaves filter state behind fails another one under some random
@@ -84,5 +86,51 @@ describe('the unit test preload', () => {
       '$state is not defined',
     );
     expect(run.exitCode).toBe(0);
+  });
+
+  // Leaving on purpose and signing out are module state too. A file that sets
+  // them and doesn't undo them changed the first test of whichever file ran
+  // next (#6702). Each test here leaves both set; the next must find them clear.
+  describe('leave and sign-out state', () => {
+    afterEach(() => {
+      allowLeaving();
+      const { window, fetch } = globalThis;
+      Object.assign(globalThis, {
+        window: {
+          location: {
+            origin: 'https://b.example',
+            pathname: '/',
+            search: '',
+            href: '',
+          },
+        },
+        fetch: () => new Promise(() => {}),
+      });
+      try {
+        signOut();
+      } finally {
+        Object.assign(globalThis, { window, fetch });
+      }
+    });
+
+    for (const n of [1, 2]) {
+      test(`starts clear, run ${n}`, () => {
+        expect(leaveAllowed()).toBe(false);
+        const location = {
+          origin: 'https://b.example',
+          pathname: '/bots.html',
+          search: '',
+          href: '',
+        };
+        const { window } = globalThis;
+        Object.assign(globalThis, { window: { location } });
+        try {
+          goToSignIn();
+        } finally {
+          Object.assign(globalThis, { window });
+        }
+        expect(location.href).toBe('/login.html?next=%2Fbots.html');
+      });
+    }
   });
 });

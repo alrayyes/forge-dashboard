@@ -8,6 +8,7 @@ import type { SharedFilterState } from './shared-filter-state.js';
 export const QUICK_FILTERS = [
   'failing',
   'running',
+  'queued',
   'passing',
   'cancelled',
   'no-checks',
@@ -31,7 +32,7 @@ export const PILL_GROUPS = {
   get forge(): readonly string[] {
     return forgeIds();
   },
-  ci: ['failing', 'running', 'passing', 'cancelled', 'no-checks'],
+  ci: ['failing', 'running', 'queued', 'passing', 'cancelled', 'no-checks'],
   merge: ['conflicting', 'out-of-date', 'behind-base'],
   review: ['ready', 'needs-review', 'review-requested'],
 } as const;
@@ -47,6 +48,7 @@ export const PILL_GROUP_LABELS: Record<PillGroup, string> = {
 export const PILL_LABELS: Record<string, string> = {
   failing: 'Failing',
   running: 'Running',
+  queued: 'Queued',
   passing: 'Passing',
   cancelled: 'Cancelled',
   'no-checks': 'No checks',
