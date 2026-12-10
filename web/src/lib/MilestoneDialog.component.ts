@@ -1,6 +1,6 @@
 import axe from 'axe-core';
-import { afterEach, beforeEach, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import {
   closedMilestoneIssue,
@@ -91,26 +91,28 @@ const reply = (over: object = {}) =>
     ...over,
   });
 
-const openIt = async (targets = [api]) => {
+// What the page hands the dialog to open an issue's or a pull request's
+// pop-up; the stand-ins record what they were asked.
+const asked = () => ({ onOpenIssue: vi.fn(), onOpenLinked: vi.fn() });
+
+const openIt = async (targets = [api], handlers = asked()) => {
   const screen = await render(MilestoneDialog);
   const dialog = document.querySelector('dialog') as HTMLDialogElement;
   const opener = document.createElement('button');
   opener.id = 'chip';
   document.body.appendChild(opener);
-  (screen.component as unknown as { open: (t: object) => void }).open({
+  const target = {
     title: 'v2.0',
     targets,
     opener,
     openerId: 'chip',
-  });
-  const reopen = () =>
-    (screen.component as unknown as { open: (t: object) => void }).open({
-      title: 'v2.0',
-      targets,
-      opener,
-      openerId: 'chip',
-    });
-  return { dialog, opener, reopen };
+    ...handlers,
+  };
+  const open = (screen.component as unknown as { open: (t: object) => void })
+    .open;
+  open(target);
+  const reopen = () => open(target);
+  return { dialog, opener, reopen, handlers };
 };
 
 beforeEach(() => {
@@ -573,4 +575,63 @@ test('each page announces its own count, so a second page of the same size is he
   await page.getByRole('button', { name: 'Load more' }).click();
   await expect.poll(said).toBe('30 more loaded, 90 shown');
   expect(said()).not.toBe(firstSaid);
+});
+
+// An issue's title and a pull request's pill ask the page for its own pop-up,
+// as on the Issues overview, and never leave the dashboard for the forge.
+const WIDTHS = [390, 768, 1280];
+for (const width of WIDTHS) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`at ${width}px in ${theme} mode a title and a pill ask the page for a pop-up, and the dialog stays`, async () => {
+      document.documentElement.setAttribute('data-theme', theme);
+      await page.viewport(width, 900);
+      const opened = vi.spyOn(window, 'open');
+      serve({ kept: reply(), live: reply() });
+      const { dialog, handlers } = await openIt();
+      await expect
+        .element(page.getByRole('button', { name: /Export is slow/ }))
+        .toBeVisible();
+
+      const title = page.getByRole('button', { name: /#2 Export is slow/ });
+      await title.click();
+      expect(handlers.onOpenIssue).toHaveBeenCalledTimes(1);
+      const [item, issueTrigger] = handlers.onOpenIssue.mock.calls[0];
+      expect(item).toMatchObject({
+        forge: FORGE,
+        number: 2,
+        title: 'Export is slow',
+      });
+      expect(issueTrigger).toBe(title.element().id);
+
+      const pill = dialog.querySelector('.linked-pr') as HTMLElement;
+      pill.click();
+      expect(handlers.onOpenLinked).toHaveBeenCalledTimes(1);
+      const [pr, pillTrigger] = handlers.onOpenLinked.mock.calls[0];
+      expect(pr).toMatchObject({ number: 20 });
+      expect(pillTrigger).toBe(pill.id);
+
+      expect(opened).not.toHaveBeenCalled();
+      expect(dialog.open).toBe(true);
+      const results = await axe.run(dialog, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+      });
+      expect(results.violations).toEqual([]);
+      opened.mockRestore();
+      document.documentElement.removeAttribute('data-theme');
+    });
+  }
+}
+
+test('Escape on the dialog closes it and gives focus back to the chip, as before', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog, opener } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  await page.getByRole('button', { name: /#2 Export is slow/ }).click();
+
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(opener);
 });

@@ -143,6 +143,43 @@ test.describe('Issue row milestone chip', () => {
     await expect(chip).toBeFocused();
   });
 
+  test("in the milestone dialog an issue's title and a pull request pill open the page's pop-ups and stay on the page", async ({
+    page,
+    context,
+  }) => {
+    await open(page);
+    const chip = row(page, 'Long milestone').locator('.milestone-chip');
+    await chip.click();
+    const milestone = page.getByRole('dialog', { name: LONG });
+    const title = milestone.getByRole('button', { name: /#2 Export is slow/ });
+    const here = page.url();
+    let tabs = 0;
+    context.on('page', () => tabs++);
+
+    await title.click();
+    const issue = page.getByRole('dialog', { name: /^Issue details/ });
+    await expect(issue).toBeVisible();
+    await expect(milestone).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(issue).toBeHidden();
+    await expect(milestone).toBeVisible();
+    await expect(title).toBeFocused();
+
+    const pill = milestone.locator('button.linked-pr').first();
+    await pill.click();
+    await expect(
+      page.getByRole('dialog', { name: /^(Pull request|Issue) details/ }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(pill).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(milestone).toBeHidden();
+    await expect(chip).toBeFocused();
+    expect(page.url()).toBe(here);
+    expect(tabs).toBe(0);
+  });
+
   for (const width of [390, 768, 1280]) {
     for (const theme of ['light', 'dark'] as const) {
       test(`no violations or overflow at ${width}px in ${theme} mode`, async ({

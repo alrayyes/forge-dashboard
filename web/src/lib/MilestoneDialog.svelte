@@ -1,5 +1,9 @@
 <script module lang="ts">
-  import type { MilestoneTarget } from "#lib/milestone-issues.js";
+  import type {
+    MilestoneIssue,
+    MilestoneTarget,
+  } from "#lib/milestone-issues.js";
+  import type { MilestoneHandlers } from "#lib/milestone-rows.js";
 
   /** What the milestone chip hands the dialog to open it. */
   export type MilestoneDialogTarget = {
@@ -11,6 +15,14 @@
     opener?: HTMLElement | null;
     /** Its id: the control may be drawn again while the dialog is open. */
     openerId?: string;
+    /**
+     * Asks the page that owns the issue and pull request pop-ups to open one,
+     * as its own rows do. The dialog stays open under the pop-up, so Escape
+     * closes the pop-up first and focus goes back to the control in the list.
+     * `triggerId` is that control's id.
+     */
+    onOpenIssue: (item: MilestoneIssue, triggerId: string) => void;
+    onOpenLinked: MilestoneHandlers["openLinked"];
   };
 </script>
 
@@ -77,15 +89,10 @@
     titleHover.destroy();
   });
 
-  const handlers = {
-    openIssue: (item: { url: string }) =>
-      window.open(item.url, "_blank", "noopener,noreferrer"),
-    openLinked: (pr: { pageUrl: string }) =>
-      window.open(
-        new URL(pr.pageUrl, window.location.href).href,
-        "_blank",
-        "noopener,noreferrer",
-      ),
+  // A row's title and pills ask the page that opened the dialog.
+  const handlers: MilestoneHandlers = {
+    openIssue: (item, triggerId) => target?.onOpenIssue(item, triggerId),
+    openLinked: (pr, triggerId) => target?.onOpenLinked(pr, triggerId),
   };
 
   const openItems = $derived(view ? groupOf(view.items, "open") : []);

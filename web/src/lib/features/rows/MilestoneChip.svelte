@@ -7,17 +7,23 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
 -->
 <script lang="ts">
   import { openMilestone } from "#lib/milestone-dialog.js";
+  import type { MilestoneDialogTarget } from "#lib/MilestoneDialog.svelte";
 
   let {
     title,
     id,
     targets,
+    onOpenIssue,
+    onOpenLinked,
   }: {
     title: string;
     /** Stable across redraws, so focus can return to this chip. */
     id: string;
     /** The milestone in each repository it is read from. */
     targets: { forge: string; repo: string; number: number }[];
+    /** What the dialog asks of the page for an issue or a pull request. */
+    onOpenIssue: MilestoneDialogTarget["onOpenIssue"];
+    onOpenLinked: MilestoneDialogTarget["onOpenLinked"];
   } = $props();
 </script>
 
@@ -33,6 +39,8 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
       targets,
       opener: event.currentTarget,
       openerId: id,
+      onOpenIssue,
+      onOpenLinked,
     })}
 >
   <svg
