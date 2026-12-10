@@ -137,6 +137,46 @@ paths:
               schema:
                 $ref: "#/components/schemas/RegistrationStatus"
 
+  /api/v1/auth/methods:
+    get:
+      operationId: getAuthMethods
+      x-mcp-excluded: "Pre-login: tells the login page which sign-in buttons to draw. An MCP client already has a token."
+      summary: Which ways of signing in the login page can offer
+      description: |
+        Unauthenticated, and never cached (`Cache-Control: no-store`), because
+        the answer changes the moment a passkey is registered or a forge is
+        linked. `passkey` is true once an account holds a passkey.
+        `registrationOpen` is the same fact as `open` on
+        GET /api/v1/auth/registration-status. While registration is open,
+        `oauth` is empty: a forge sign-in must never stand in for the first
+        passkey.
+
+        `oauth` lists the forges the owner can sign in with: linked, with the
+        account recorded, and opted in to sign-in. The per-forge opt-in in
+        Settings does not exist yet, so no forge is opted in and `oauth` is
+        always empty for now. It carries no host, login or
+        account id, only what the page needs to draw a button.
+      tags: [auth]
+      responses:
+        "200":
+          description: The sign-in methods on offer.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthMethods"
+        "500":
+          description: The server could not read its own state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/auth/register/begin:
     post:
       operationId: beginRegistration
@@ -5695,6 +5735,40 @@ components:
         open:
           type: boolean
           description: True only when the instance has zero registered users.
+
+    AuthMethods:
+      type: object
+      required: [passkey, registrationOpen, oauth]
+      properties:
+        passkey:
+          type: boolean
+          description: True once an account holds a passkey.
+        registrationOpen:
+          type: boolean
+          description: True only when the instance has zero registered users.
+        oauth:
+          type: array
+          description: |
+            Forges the owner can sign in with. Empty while registration is open.
+          items:
+            $ref: "#/components/schemas/AuthMethodForge"
+
+    AuthMethodForge:
+      type: object
+      required: [forge, label, icon]
+      properties:
+        forge:
+          type: string
+          enum: [github, forgejo]
+          description: Names the forge in the sign-in routes.
+        label:
+          type: string
+          description: Display name of the forge, such as "GitHub" or "Forgejo".
+          examples: [GitHub]
+        icon:
+          type: string
+          enum: [github, forgejo]
+          description: A stable token the page maps to the forge's brand icon.
 
     WebAuthnCeremonyOptions:
       type: object
