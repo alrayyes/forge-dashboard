@@ -362,7 +362,7 @@ for (const width of [390, 1280]) {
 
   test(`${width}px: focus from a bar that goes lands on the first row`, async () => {
     await open(width, [repo('a', { ignored: true, ignoredPRs: true })]);
-    await pill('Ignored', 'Show').click();
+    await pill('Ignored', 'All').click();
     await ignoreMenu('a').selectOptions('');
     await said(/no longer ignored/);
     await press(pill('Ignored', 'Hide'));
@@ -375,7 +375,7 @@ for (const width of [390, 1280]) {
 
   test(`${width}px: one ignored repo keeps the way to see it`, async () => {
     await open(width, [repo('a', { ignored: true, ignoredPRs: true })]);
-    await pill('Ignored', 'Show').click();
+    await pill('Ignored', 'All').click();
     expect(rows()).toHaveLength(1);
   });
 }
@@ -423,6 +423,29 @@ for (const width of [390, 768, 1280]) {
       const middle = (r: DOMRect) => r.left + r.width / 2;
       expect(Math.abs(middle(under) - middle(above))).toBeLessThanOrEqual(1);
     }
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    expect(await clean()).toEqual([]);
+  });
+}
+
+// The owner ignored their private repos and could not find them: the group
+// read Hide, Show, Only, so nothing said "All" (#6796).
+for (const width of [390, 768, 1280]) {
+  test(`${width}px: an All pill lists the ignored repos with the rest, axe clean`, async () => {
+    await open(width, [
+      repo('open'),
+      repo('secret', { ignored: true, ignoredPRs: true, ignoredIssues: true }),
+    ]);
+    expect(rows()).toHaveLength(1);
+    await expect
+      .element(pill('Ignored', 'Hide'))
+      .toHaveAttribute('aria-pressed', 'true');
+    await pill('Ignored', 'All').click();
+    await expect
+      .element(pill('Ignored', 'All'))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(rows()).toHaveLength(2);
+    expect(rows().some((r) => r.includes('owner/secret'))).toBe(true);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
     expect(await clean()).toEqual([]);
   });
