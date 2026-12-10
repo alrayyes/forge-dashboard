@@ -233,7 +233,8 @@ test.describe('update branch request from the server', () => {
     );
     await expect(toasts).toHaveCount(1);
     await expect(toasts).not.toContainText(/five minutes|5 minutes/i);
-    await expect(line(page)).toBeHidden();
+    // The row's line is up beside the toast, with the actions.
+    await expect(line(page)).toBeVisible();
     await dismissToasts(page);
     await expect(
       line(page).getByRole('button', { name: 'Retry' }),

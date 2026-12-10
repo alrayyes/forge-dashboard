@@ -158,6 +158,11 @@ for (const width of [1280, 1600] as const) {
     test('the rows are no taller than they were', async ({ page }) => {
       await open(page, width);
       const r = rows(page);
+      // The refusal's own line is up at once now; take it out, since the
+      // cue's height is what this measures.
+      await r.close
+        .locator('.row-feedback')
+        .evaluate((e) => ((e as HTMLElement).style.display = 'none'));
       const heights = [
         (await box(r.merge)).height,
         (await box(r.close)).height,
