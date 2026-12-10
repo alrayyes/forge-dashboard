@@ -25,6 +25,7 @@ interface PullRequestFixture {
   createdAt: string;
   updatedAt: string;
   ci: string;
+  queuedOnly?: boolean;
 }
 
 interface IssueFixture {
@@ -169,6 +170,7 @@ test.describe('insights page', () => {
         pr('success'),
         pr('failure'),
         pr('pending'),
+        pr('pending', { queuedOnly: true }),
         pr('none'),
       ],
     });
@@ -184,6 +186,9 @@ test.describe('insights page', () => {
     await expect(
       page.locator('[data-ci-status="pending"] .ci-count'),
     ).toHaveText('1');
+    await expect(
+      page.locator('[data-ci-status="queued"] .ci-count'),
+    ).toHaveText('1');
     await expect(page.locator('[data-ci-status="none"] .ci-count')).toHaveText(
       '1',
     );
@@ -191,7 +196,7 @@ test.describe('insights page', () => {
     // The chart is never the only way to read the numbers — a real table
     // carries the same counts for anyone who'd rather read than look at bars.
     const table = page.locator('#ci-status-table');
-    await expect(table.locator('tbody tr')).toHaveCount(5);
+    await expect(table.locator('tbody tr')).toHaveCount(6);
   });
 
   // #1109: the bars already print their numbers, so a second visible table

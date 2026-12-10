@@ -159,8 +159,7 @@ async function open(
 }
 
 // The badge's font is asked for only once a row draws it, so the rows are first
-// measured with the fallback face, 2px wider. The list measures again a frame
-// after the font arrives; until then --repo-need is 3px too long (#5590).
+// measured with the fallback face, 2px wider. Wait for it and a frame more.
 function fontsSettled(page: Page) {
   return page.evaluate(async () => {
     await document.fonts.ready;

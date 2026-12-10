@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { beforeEach } from 'bun:test';
 import { releaseAllHeld, resetModuleState, resetTouched } from './lib/filters';
+import { resetLeave } from './lib/settings-leave';
 
 // The filters module keeps state between tests: which keys the user touched,
 // which saved picks are held back, and the rest of what it remembers (#4215). Test files share it, so one that
@@ -14,6 +15,15 @@ export function resetFilterState(): void {
 }
 
 beforeEach(resetFilterState);
+
+// Leaving on purpose and signing out are module state the same way: a test
+// that sets either changed the first test of the next file (#6702). Every
+// test starts with both cleared. sign-in reaches a rune module, so it loads
+// when a test starts, after the $state stand-in below exists.
+beforeEach(async () => {
+  resetLeave();
+  (await import('./lib/data/sign-in')).resetSigningOut();
+});
 
 // bun loads a .svelte.ts module as plain TypeScript, with no Svelte compiler,
 // so the $state rune is an undefined name there (#4466). A file that reached

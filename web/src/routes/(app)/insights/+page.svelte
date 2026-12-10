@@ -655,6 +655,9 @@
     .ci-bar-fill.ci-warning {
       background: var(--warning);
     }
+    .ci-bar-fill.ci-queued {
+      background: var(--queued);
+    }
     .ci-bar-fill.ci-neutral {
       background: var(--neutral);
     }
