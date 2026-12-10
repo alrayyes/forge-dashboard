@@ -120,12 +120,18 @@ func RequireSession(store *Store) func(http.Handler) http.Handler {
 // personal API token and a passkey session pass as under RequireAuth.
 func RequirePasskeySession(store *Store) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		authed := RequireAuth(store)(next)
-
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// RequireAuth runs first, so an expired or unknown session is a plain
+		// 401 and only a live forge session reaches the kind check.
+		return RequireAuth(store)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if token, ok := SessionToken(r); ok {
 				kind, err := store.SessionKind(r.Context(), token)
-				if err == nil && kind == SessionForge {
+				if err != nil {
+					http.Error(w, "internal error", http.StatusInternalServerError)
+
+					return
+				}
+
+				if kind == SessionForge {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusForbidden)
 					_ = json.NewEncoder(w).Encode(map[string]string{
@@ -137,8 +143,8 @@ func RequirePasskeySession(store *Store) func(http.Handler) http.Handler {
 				}
 			}
 
-			authed.ServeHTTP(w, r)
-		})
+			next.ServeHTTP(w, r)
+		}))
 	}
 }
 

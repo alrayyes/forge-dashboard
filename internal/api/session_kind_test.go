@@ -97,3 +97,31 @@ func TestSessionKind_PasskeySession_CanStartAddingAPasskey(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 }
+
+func TestSessionKind_APIToken_StillPassesTheGuard(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	token := createAPIToken(t, c.srv.URL, c.cookie)
+
+	req, err := http.NewRequest(http.MethodPost, c.srv.URL+"/api/v1/auth/credentials/begin", nil)
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+}
+
+func TestSessionKind_ExpiredForgeSession_IsUnauthorizedNotForbidden(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	session := forgeSession(t, c)
+	_, err := c.db.ExecContext(t.Context(), `UPDATE sessions SET expires_at = '2000-01-01 00:00:00' WHERE token = ?`, session.Value)
+	require.NoError(t, err)
+
+	resp := doJSON(t, http.MethodPost, c.srv.URL+"/api/v1/auth/credentials/begin", "", session)
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}

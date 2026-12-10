@@ -599,6 +599,7 @@ A session started this way is a forge session, and it can't change how you sign
 in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)
 and disconnecting a forge (`DELETE /api/v1/connections/{forge}`) answer 403 with
 `code: passkey_required`, so a stolen forge session can neither make itself
-permanent nor cut you off. Sign in with a passkey to do either. Every other
-action works as in a passkey session. Sessions that were open before the
+permanent nor cut you off. Sign in with a passkey to do either. A personal API
+token isn't a session and is not affected. Every other action works as in a
+passkey session. Sessions that were open before the
 dashboard recorded how they began count as passkey sessions.
