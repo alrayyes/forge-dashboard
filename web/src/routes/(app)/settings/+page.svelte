@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import Disclosure from "#lib/Disclosure.svelte";
+  import { allowLeaving, decideLeave } from "#lib/settings-leave.js";
   import { reserveButtons } from "#lib/reserve-buttons.js";
   import { exceptTyped } from "#lib/except-typed.js";
   import { installationIdPayload } from "#lib/installation-id.js";
@@ -329,6 +331,7 @@
         (await boardNeedsSetup(fetch, at)) &&
         (!githubRevokeUnconfirmed || rememberRevokeUnconfirmed())
       ) {
+        allowLeaving();
         window.location.href = "/setup";
         return;
       }
@@ -1398,6 +1401,31 @@
     return groups;
   });
 
+  const unsavedIds = $derived<SettingsGroupId[]>([
+    ...(changedConnections.length ? (["connections"] as const) : []),
+    ...(ignoredPattern.trim() || renovateRebaseLabel.trim() !== labelSent
+      ? (["behaviour"] as const)
+      : []),
+  ]);
+  // Leaving with edits that are not saved asks first. Following a link in
+  // the app asks here; closing or reloading gets the browser's own prompt.
+  beforeNavigate((nav) => {
+    const verdict = decideLeave({
+      unsavedIds,
+      nav: {
+        type: nav.type,
+        willUnload: nav.willUnload,
+        from: nav.from?.url.pathname ?? "",
+        to: nav.to?.url.pathname ?? null,
+      },
+      confirm: () =>
+        window.confirm(
+          "You have unsaved changes on this page. Leave and discard them?",
+        ),
+    });
+    if (verdict === "cancel") nav.cancel();
+  });
+
   // The card a link names, until it has been scrolled to. A card drawn from
   // what the first read taught the page isn't there yet when the link is
   // followed, so the read's arrival tries again.
@@ -2243,7 +2271,7 @@
   </div>
 
   <div class="settings-layout">
-    <SettingsNav current={group} />
+    <SettingsNav current={group} unsaved={unsavedIds} />
     <div class="settings-panels">
       <div class="group" id="display" hidden={group !== "display"}>
         <div class="card">

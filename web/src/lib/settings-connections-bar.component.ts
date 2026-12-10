@@ -193,7 +193,7 @@ test('a Save with Enter in a field keeps focus in that field', async () => {
   expect(document.activeElement).toBe(el('#forgejo-url'));
 });
 
-test('a refused Save keeps the bar and focus on the Save button', async () => {
+test('a refused Save keeps the bar and focus on the refused field', async () => {
   await open('connections');
   refuse = {
     status: 400,
@@ -206,5 +206,30 @@ test('a refused Save keeps the bar and focus on the Save button', async () => {
     .poll(() => el('#connections-status').textContent)
     .toMatch(/Instance URL/);
   expect(bar()).not.toBeNull();
-  expect(document.activeElement).not.toBe(document.body);
+  await expect.poll(() => document.activeElement).toBe(el('#forgejo-url'));
+});
+
+// The tab says which group holds edits, in words, so colour is not the only cue.
+const tab = (group: string) => el(`.settings-nav a[href="#${group}"]`);
+
+test('the Connections tab says Unsaved while a field differs, and only then', async () => {
+  await open('connections');
+  expect(tab('connections').textContent).not.toContain('Unsaved');
+  await userEvent.fill(el('#forgejo-url'), 'https://other.example.test');
+  await expect.poll(() => tab('connections').textContent).toContain('Unsaved');
+  expect(tab('behaviour').textContent).not.toContain('Unsaved');
+  await userEvent.click(el('#discard-connections-button'));
+  await expect
+    .poll(() => tab('connections').textContent)
+    .not.toContain('Unsaved');
+});
+
+test('the Behaviour tab says Unsaved for a pattern typed but not added', async () => {
+  await open('behaviour');
+  await userEvent.fill(el('#ignored-pattern'), '^Weekly');
+  await expect.poll(() => tab('behaviour').textContent).toContain('Unsaved');
+  await userEvent.click(el('#ignored-pattern-field button'));
+  await expect
+    .poll(() => tab('behaviour').textContent)
+    .not.toContain('Unsaved');
 });

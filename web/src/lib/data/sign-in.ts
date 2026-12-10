@@ -1,5 +1,6 @@
 import { keptSnapshot } from '../kept-snapshot.svelte';
 import { clearNavCountsHint } from '../nav-counts-hint';
+import { allowLeaving } from '../settings-leave';
 
 // Going to the sign-in page and coming back from it. Where to return travels as
 // ?next=, which anyone can write into a link, so it is only ever rebuilt from a
@@ -65,6 +66,7 @@ export function signInPath(from: {
 
 /** Opens `to` in the sign-in page's place, so back doesn't return to it. */
 export function leaveSignIn(to: string): void {
+  allowLeaving();
   window.location.replace(to);
 }
 
@@ -75,6 +77,7 @@ let signingOut = false;
 /** What a 401 does. */
 export function goToSignIn(): void {
   keptSnapshot.forget();
+  allowLeaving();
   window.location.href = signingOut ? SIGN_IN : signInPath(window.location);
 }
 
@@ -84,6 +87,7 @@ export function signOut(): void {
   clearNavCountsHint();
   keptSnapshot.forget();
   fetch('/api/v1/auth/logout', { method: 'POST' }).finally(() => {
+    allowLeaving();
     window.location.href = SIGN_IN;
   });
 }

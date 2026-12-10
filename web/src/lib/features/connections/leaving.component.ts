@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFetch } from '../../../../.storybook/mock-fetch.js';
+import { leaveAllowed, resetLeave } from '../../settings-leave.js';
 import { ForgejoConnection, GitHubConnection } from './index.js';
 
 // What a person is told before a sign-in or an install takes them off
@@ -72,6 +73,7 @@ const unsavedText = /discards your unsaved changes in Behaviour/;
 
 let restore = () => {};
 afterEach(() => {
+  resetLeave();
   restore();
   vi.useRealTimers();
   sessionStorage.clear();
@@ -187,9 +189,12 @@ for (const [link, over] of [
     await expect.element(anchor).toHaveFocus();
     expect(location.hash).toBe('');
 
+    // Settings' own leave prompt must not follow the card's.
+    expect(leaveAllowed()).toBe(false);
     await anchor.click();
     await goOn('GitHub');
     await expect.poll(() => location.hash).toBe('#install');
+    expect(leaveAllowed()).toBe(true);
     // The note that brings the person back to Settings.
     expect(sessionStorage.length).toBe(1);
   });

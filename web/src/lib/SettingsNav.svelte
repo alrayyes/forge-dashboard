@@ -2,7 +2,10 @@
   import { dashboardRead } from "./dashboard-read.svelte.js";
   import { SETTINGS_GROUPS, type SettingsGroupId } from "./settings-groups.js";
 
-  let { current }: { current: SettingsGroupId } = $props();
+  let {
+    current,
+    unsaved = [],
+  }: { current: SettingsGroupId; unsaved?: SettingsGroupId[] } = $props();
 </script>
 
 <nav class="settings-nav" aria-label="Settings groups">
@@ -14,7 +17,12 @@
           aria-current={current === g.id ? "page" : undefined}
           class:current={current === g.id}
         >
-          <span class="label">{g.label}</span>
+          <span class="label">
+            {g.label}
+            {#if unsaved.includes(g.id)}<span class="unsaved">
+                Unsaved
+              </span>{/if}
+          </span>
           <span class="caption">{(dashboardRead.data, g.caption())}</span>
         </a>
       </li>
@@ -60,6 +68,15 @@
   }
   a.current .label {
     font-weight: 700;
+  }
+  .unsaved {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--ink-2);
   }
   .caption {
     display: block;
