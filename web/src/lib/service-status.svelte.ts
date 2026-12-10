@@ -8,6 +8,7 @@ import {
   createServiceStatus,
   NO_STATUS,
   readStatusResource,
+  recheckSoon,
   reloadOffered,
   type ServiceState,
   STATUS_POLL_MS,
@@ -37,8 +38,10 @@ let again: ReturnType<typeof setTimeout> | undefined;
 
 export async function checkServiceStatus(): Promise<void> {
   await status.check();
-  const phase = status.state.phase;
-  if ((phase === 'starting' || phase === 'stopping') && again === undefined) {
+  if (
+    recheckSoon(status.state.phase, document.visibilityState) &&
+    again === undefined
+  ) {
     again = setTimeout(() => {
       again = undefined;
       void checkServiceStatus();

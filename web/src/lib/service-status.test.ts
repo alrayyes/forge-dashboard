@@ -4,6 +4,7 @@ import {
   createServiceStatus,
   NO_STATUS,
   parseStatus,
+  recheckSoon,
   reloadOffered,
   withReading,
 } from './service-status';
@@ -73,4 +74,12 @@ test('one check at a time', async () => {
   });
   await Promise.all([status.check(), status.check()]);
   expect(calls).toBe(1);
+});
+
+test('asks again soon only while not ready and the tab is visible', () => {
+  expect(recheckSoon('starting', 'visible')).toBe(true);
+  expect(recheckSoon('stopping', 'visible')).toBe(true);
+  expect(recheckSoon('ready', 'visible')).toBe(false);
+  expect(recheckSoon(undefined, 'visible')).toBe(false);
+  expect(recheckSoon('starting', 'hidden')).toBe(false);
 });

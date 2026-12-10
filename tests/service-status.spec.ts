@@ -1,8 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { closeStream, installFakeStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
+import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // The page asks GET /api/v1/status what the service is doing. While it is
@@ -12,7 +13,29 @@ import { test } from './server-fixture';
 
 type Status = { phase: 'starting' | 'ready' | 'stopping'; version: string };
 
-async function open(page: Page, status: Status, url = '/pull-requests.html') {
+const pr = {
+  forge: 'github',
+  repo: 'acme/app',
+  number: 42,
+  title: 'Pull request 42',
+  url: 'https://example.com/42',
+  author: 'alice',
+  draft: false,
+  ci: 'success',
+  labels: [],
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  mergeStatus: 'mergeable',
+  behind: false,
+  kind: 'regular',
+};
+
+async function open(
+  page: Page,
+  status: Status,
+  url = '/pull-requests.html',
+  prs: (typeof pr)[] = [],
+) {
   await installFakeStream(page);
   await page.route(/\/api\/v1\/status$/, (route) =>
     route.fulfill({
@@ -22,16 +45,32 @@ async function open(page: Page, status: Status, url = '/pull-requests.html') {
   );
   await page.route(/\/api\/v1\/dashboard(\?.*)?$/, (route) =>
     route.fulfill({
-      json: dashboardBody({
+      json: {
+        ...fullDashboard(prs),
         readIntervalSeconds: 1,
-        generatedAt: new Date().toISOString(),
         forges: [
           forgeHealth('github', { reachable: false, errorKind: 'unreachable' }),
         ],
-        pullRequests: [],
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
+      },
+    }),
+  );
+  await page.route('**/api/v1/pull-requests/details*', (route) =>
+    route.fulfill({
+      json: pullRequestDetailsBody({
+        description: {
+          text: 'Body.',
+          format: 'markdown',
+          truncated: false,
+          edited: false,
+          reactions: {
+            thumbsUp: { count: 0, logins: [] },
+            thumbsDown: { count: 0, logins: [] },
+          },
+        },
+        comments: [],
+        commentCount: 0,
+        commentsTruncated: false,
+        releaseNotes: null,
       }),
     }),
   );
@@ -123,6 +162,21 @@ test.describe('a new version', () => {
         () => (window as unknown as { loadedMarker?: number }).loadedMarker,
       ),
     ).toBe(1);
+  });
+
+  test('leaves an open dialog open', async ({ page }) => {
+    const status: Status = { phase: 'ready', version: '1.0.0' };
+    await open(page, status, '/pull-requests.html', [pr]);
+    await page.getByRole('button', { name: /^#42 / }).click();
+    const dialog = page.getByRole('dialog', { name: /^Pull request details/ });
+    await expect(dialog).toBeVisible();
+
+    status.version = '1.1.0';
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('vite:preloadError')),
+    );
+    await expect(prompt(page)).toHaveText(/A new version is available\./);
+    await expect(dialog).toBeVisible();
   });
 
   test('Reload loads the page again', async ({ page }) => {

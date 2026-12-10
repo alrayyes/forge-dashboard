@@ -43,6 +43,17 @@ export function reloadOffered(state: ServiceState): boolean {
   return state.loadedWith !== undefined && state.version !== state.loadedWith;
 }
 
+// Whether to ask again in a moment: the service is on its way up or down and
+// someone is looking. A hidden tab stops asking, and asks once it is shown.
+export function recheckSoon(
+  phase: ServicePhase | undefined,
+  visibility: string,
+): boolean {
+  return (
+    (phase === 'starting' || phase === 'stopping') && visibility === 'visible'
+  );
+}
+
 // How often a visible page asks while nothing else has made it ask.
 export const STATUS_POLL_MS = 60_000;
 
