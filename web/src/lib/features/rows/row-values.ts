@@ -182,3 +182,20 @@ export function updateBranchBesidePrimary(
   if (primaryAction(pr)?.action === 'update_branch') return false;
   return updateBranchUsable(pr, mergeBusy);
 }
+
+// A merged or closed row is settled: it keeps its badge and offers nothing.
+export function mergePhaseIsSettled(phase: string | undefined): boolean {
+  return phase === 'merged' || phase === 'closed';
+}
+
+// A behind bot pull request whose primary is Merge keeps its rebase in the
+// row beside it. A settled row keeps its badge alone, and a Merge armed for
+// confirmation or running leaves no second button to click beside it. After
+// a refusal the rebase stays: it is the likely cure.
+export function rebaseBesideMergeWanted(
+  pr: PullRequestItem,
+  { mergeBusy, settled }: { mergeBusy: boolean; settled: boolean },
+): boolean {
+  if (!pr.behind || primaryAction(pr)?.action !== 'merge') return false;
+  return !mergeBusy && !settled;
+}

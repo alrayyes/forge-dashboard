@@ -13,7 +13,9 @@ import {
   holderNote,
   liveUpdateBranch,
   mergePhaseIsBusy,
+  mergePhaseIsSettled,
   mergeWaitKind,
+  rebaseBesideMergeWanted,
   relativeTime,
   snapshotWaitsOnCi,
   stoppedCiReason,
@@ -310,6 +312,51 @@ describe('where a row puts Update branch beside a conflict', () => {
         behind([act('merge', true), act('update_branch')]),
         true,
       ),
+    ).toBe(false);
+  });
+});
+
+describe('the rebase beside Merge', () => {
+  const act = (action: string, primary = false) => ({
+    action,
+    ...(primary ? { primary: true } : {}),
+  });
+  const idle = { mergeBusy: false, settled: false };
+  const bot = (over = {}) =>
+    pr({ behind: true, allowedActions: [act('merge', true)], ...over });
+
+  test('a row is settled once merged or closed', () => {
+    expect(mergePhaseIsSettled('merged')).toBe(true);
+    expect(mergePhaseIsSettled('closed')).toBe(true);
+    expect(mergePhaseIsSettled('merging')).toBe(false);
+    expect(mergePhaseIsSettled(undefined)).toBe(false);
+  });
+
+  test('wanted on a behind pull request whose primary is Merge', () => {
+    expect(rebaseBesideMergeWanted(bot(), idle)).toBe(true);
+  });
+
+  test('not wanted when the pull request is not behind', () => {
+    expect(rebaseBesideMergeWanted(bot({ behind: false }), idle)).toBe(false);
+  });
+
+  test('not wanted when the primary is something else or none', () => {
+    const other = bot({ allowedActions: [act('update_branch', true)] });
+    expect(rebaseBesideMergeWanted(other, idle)).toBe(false);
+    expect(rebaseBesideMergeWanted(bot({ allowedActions: [] }), idle)).toBe(
+      false,
+    );
+  });
+
+  test('not wanted while Merge is confirming or running', () => {
+    expect(
+      rebaseBesideMergeWanted(bot(), { mergeBusy: true, settled: false }),
+    ).toBe(false);
+  });
+
+  test('not wanted on a merged or closed row', () => {
+    expect(
+      rebaseBesideMergeWanted(bot(), { mergeBusy: false, settled: true }),
     ).toBe(false);
   });
 });
