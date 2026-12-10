@@ -245,6 +245,9 @@
     isDependabot,
     isRenovate,
     snapshotWaitsOnCi,
+    ciWaitIsStale as rowCiWaitIsStale,
+    autoMergeCiWaitIsStale as rowAutoMergeCiWaitIsStale,
+    armedSaysCiWait as rowArmedSaysCiWait,
     stoppedCiReason,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
@@ -992,34 +995,15 @@
       return status !== "pending" && !awaiting;
     }
 
-    // The snapshot says the wait is on CI but the pill has moved on. The words
-    // follow the pill, so a row never says Passed beside "Waiting for CI".
-    function ciWaitIsStale(pr: PullRequestItem): boolean {
-      return snapshotWaitsOnCi(pr) && ciPillIsDone(pr);
-    }
-
-    // The same for an armed auto-merge, which carries its own code: the row's
-    // status may be another wait (a draft) while the auto-merge still says CI.
-    // Only a snapshot that read CI as pending can go stale: a run that ended
-    // already (a cancelled one) is what the chip names.
-    function autoMergeCiWaitIsStale(pr: PullRequestItem): boolean {
-      return (
-        pr.autoMerge?.code === "checks_pending" &&
-        pr.ci === "pending" &&
-        ciPillIsDone(pr)
-      );
-    }
-
-    // An armed auto-merge waiting on CI is said by the row's toggle and pill,
-    // so the row's status line stays quiet. The pop-up has neither (#5886).
-    function armedSaysCiWait(pr: PullRequestItem): boolean {
-      return (
-        pr.autoMerge?.state === "waiting" &&
-        pr.autoMerge.code === "checks_pending" &&
-        !isSettled(pr) &&
-        !autoMergeCiWaitIsStale(pr)
-      );
-    }
+    const ciWaitIsStale = (pr: PullRequestItem) =>
+      rowCiWaitIsStale(pr, ciPillIsDone(pr));
+    const autoMergeCiWaitIsStale = (pr: PullRequestItem) =>
+      rowAutoMergeCiWaitIsStale(pr, ciPillIsDone(pr));
+    const armedSaysCiWait = (pr: PullRequestItem) =>
+      rowArmedSaysCiWait(pr, {
+        ciDone: ciPillIsDone(pr),
+        settled: isSettled(pr),
+      });
 
     function waitChipTipId(pr: PullRequestItem): string {
       return `${idScope}wait-chip-tip-${domSafeId(prKey(pr))}`;

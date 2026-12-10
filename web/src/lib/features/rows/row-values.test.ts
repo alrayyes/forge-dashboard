@@ -3,7 +3,10 @@ import type { PullRequestItem } from '#lib/data/wire.js';
 import { resetForgeCapabilities } from '#lib/forges.js';
 import { teachShippedForges } from '#lib/forges-fixture.js';
 import {
+  armedSaysCiWait,
+  autoMergeCiWaitIsStale,
   autoUpdateChip,
+  ciWaitIsStale,
   conflictShown,
   earlierWhyId,
   holderNote,
@@ -109,5 +112,54 @@ describe('what a row reads from a pull request', () => {
       false,
     );
     expect(snapshotWaitsOnCi(pr({}))).toBe(false);
+  });
+});
+
+describe('a wait on CI the pill has already left behind', () => {
+  const waiting = pr({
+    status: { code: 'checks_pending' },
+    ci: 'pending',
+    autoMerge: { state: 'waiting', code: 'checks_pending' },
+  });
+
+  test('the snapshot wait is stale only once the pill says the checks are over', () => {
+    expect(ciWaitIsStale(waiting, true)).toBe(true);
+    expect(ciWaitIsStale(waiting, false)).toBe(false);
+    expect(ciWaitIsStale(pr({}), true)).toBe(false);
+  });
+
+  test('an armed wait is stale only when the snapshot read CI as pending', () => {
+    expect(autoMergeCiWaitIsStale(waiting, true)).toBe(true);
+    expect(autoMergeCiWaitIsStale(waiting, false)).toBe(false);
+    expect(
+      autoMergeCiWaitIsStale(pr({ ...waiting, ci: 'cancelled' }), true),
+    ).toBe(false);
+    const other = pr({
+      autoMerge: { state: 'waiting', code: 'draft' },
+      ci: 'pending',
+    });
+    expect(autoMergeCiWaitIsStale(other, true)).toBe(false);
+  });
+
+  test('the row stays quiet about an armed wait on CI unless settled or stale', () => {
+    expect(armedSaysCiWait(waiting, { ciDone: false, settled: false })).toBe(
+      true,
+    );
+    expect(armedSaysCiWait(waiting, { ciDone: true, settled: false })).toBe(
+      false,
+    );
+    expect(armedSaysCiWait(waiting, { ciDone: false, settled: true })).toBe(
+      false,
+    );
+    const stopped = pr({
+      autoMerge: { state: 'stopped', code: 'checks_pending' },
+    });
+    expect(armedSaysCiWait(stopped, { ciDone: false, settled: false })).toBe(
+      false,
+    );
+    const draft = pr({ autoMerge: { state: 'waiting', code: 'draft' } });
+    expect(armedSaysCiWait(draft, { ciDone: false, settled: false })).toBe(
+      false,
+    );
   });
 });

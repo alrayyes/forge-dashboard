@@ -123,9 +123,12 @@ export {
   unlessRetrySaid,
 } from './row-dom.js';
 export {
+  armedSaysCiWait,
+  autoMergeCiWaitIsStale,
   autoUpdateChip,
   CI_LABELS,
   CI_SLOT_GLYPHS,
+  ciWaitIsStale,
   conflictShown,
   earlierWhyId,
   holderNote,
