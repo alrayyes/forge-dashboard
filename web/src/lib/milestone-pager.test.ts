@@ -130,4 +130,39 @@ describe('createMilestonePager', () => {
     fail = false;
     expect((await pager.first()).kind).toBe('ready');
   });
+
+  test('a failed more() keeps nothing half-read, and a retry reads the page once', async () => {
+    let failClosed = true;
+    const ok = server({
+      'o/api:open': [{ items: [1, 2], open: 3 }, { items: [3] }],
+      'o/api:closed': [{ items: [9], closed: 1 }],
+    });
+    const pager = createMilestonePager(
+      (async (...args: Parameters<typeof fetch>) =>
+        failClosed && String(args[0]).includes('state=closed')
+          ? new Response('', { status: 502 })
+          : ok(...args)) as typeof fetch,
+      [api],
+      { first: 2, more: 2 },
+    );
+    const first = await pager.first();
+    if (first.kind !== 'ready') throw new Error('not ready');
+
+    // The Open page arrives, then the Closed one fails. The Open page must
+    // not stay half-merged: a retry would then repeat issue 3 and skip its
+    // cursor. (`latest` is not checked: a retry reads the same repositories
+    // again and replaces it, so no public call can tell it was restored.)
+    const failed = await pager.more();
+    expect(failed.kind).toBe('error');
+
+    const again = await pager.more();
+    expect(again.kind).toBe('error');
+    failClosed = false;
+    const retry = await pager.more();
+    if (retry.kind !== 'ready') throw new Error('not ready');
+    expect(retry.view.items.map((i) => i.number)).toEqual([1, 2, 3, 9]);
+    expect(retry.view.openCount).toBe(3);
+    expect(retry.view.closedCount).toBe(1);
+    expect(retry.view.hasMore).toBe(false);
+  });
 });
