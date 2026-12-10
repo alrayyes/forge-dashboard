@@ -1289,6 +1289,7 @@
           rerunState[key] = {
             phase: "failed",
             message: err.message,
+            code: err.code,
             details: failureDetails(err, detailsContext(item, "rerun-checks")),
           };
           return err.message;
@@ -4812,17 +4813,6 @@
       );
     }
 
-    // The reason a refusal gave when it locked this row's rebase (#5135).
-    function rebaseLockReason(item: PullRequestItem): string | undefined {
-      for (const entry of [
-        dependabotActionState[dependabotActionKey(prKey(item), "rebase")],
-        renovateRebaseState[prKey(item)],
-      ]) {
-        if (entry?.phase === "locked") return entry.reason ?? "";
-      }
-      return undefined;
-    }
-
     // ---- the header's bulk actions: each row goes through its own action ----
     const bulkActions = createBulkActions<PullRequestItem>({
       buttons: () => bulkButtons,
@@ -4835,11 +4825,19 @@
       focusElsewhere: () => focusFilterBar(),
       redraw: () => keepFocusAcross(renderPRBoard),
       budget: (forge) => restBudgetOf(dashboard.forges, forge),
+      lock: (kind, item) =>
+        kind === "update"
+          ? updateBranchState[prKey(item)]
+          : kind === "rerun"
+            ? rerunState[prKey(item)]
+            : (renovateRebaseState[prKey(item)] ??
+              dependabotActionState[
+                dependabotActionKey(prKey(item), "rebase")
+              ]),
       queue: (item, action) =>
         queueOffer(item) ? queueForReset(item, action) : Promise.resolve(false),
       rebase: {
         requested: rebaseRequested,
-        locked: rebaseLockReason,
         ask: (item, bot) =>
           bot === "dependabot"
             ? doDependabotAction(item, "rebase", buttonEl("row-action"))
@@ -4847,7 +4845,6 @@
       },
       update: {
         updating: updateRequested,
-        locked: (item) => updateBranchState[prKey(item)]?.phase === "locked",
         controlsHidden: updateBranchHidden,
         ask: (item) =>
           doUpdateBranch(item, buttonEl("row-action"), { refresh: false }),

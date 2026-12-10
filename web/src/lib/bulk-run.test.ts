@@ -290,6 +290,61 @@ describe('runBulk pace', () => {
     expect(result?.held).toEqual([1, 3]);
   });
 
+  test('a rate limited answer stops that forge at once, with no snapshot', async () => {
+    const sent: number[] = [];
+    const result = await runBulk(createBulkRun(), [1, 2, 3, 4], {
+      key,
+      forge: () => 'github',
+      width: () => 1,
+      // The snapshot still says go: only the answer knows.
+      pace: () => 'go',
+      limited: (answer) => answer === 'limited',
+      send: async (n) => {
+        sent.push(n);
+        return n === 2 ? 'limited' : 'ok';
+      },
+      changed: () => {},
+    });
+    expect(sent).toEqual([1, 2]);
+    expect(result?.held).toEqual([3, 4]);
+    expect(result?.total).toBe(2);
+  });
+
+  test('a rate limited answer on one forge leaves the other lane going', async () => {
+    const sent: number[] = [];
+    const result = await runBulk(createBulkRun(), [1, 2, 3, 4, 5, 6], {
+      key,
+      forge: (n) => (n % 2 ? 'github' : 'forgejo'),
+      width: () => 1,
+      limited: (answer) => answer === 'limited',
+      send: async (n) => {
+        sent.push(n);
+        return n === 1 ? 'limited' : 'ok';
+      },
+      changed: () => {},
+    });
+    expect(sent.sort()).toEqual([1, 2, 4, 6]);
+    expect(result?.held).toEqual([3, 5]);
+  });
+
+  test('a rate limited answer starts no request even with width to spare', async () => {
+    const sent: number[] = [];
+    const result = await runBulk(createBulkRun(), [1, 2, 3, 4], {
+      key,
+      forge: () => 'github',
+      width: () => 2,
+      limited: (answer) => answer === 'limited',
+      send: async (n) => {
+        sent.push(n);
+        return n === 1 ? 'limited' : 'ok';
+      },
+      changed: () => {},
+    });
+    // 1 and 2 went out together; 3 and 4 never start.
+    expect(sent).toEqual([1, 2]);
+    expect(result?.held).toEqual([3, 4]);
+  });
+
   test('a low budget keeps the run to one request at a time', async () => {
     const g = gated();
     const run = runBulk(createBulkRun(), [1, 2, 3], {

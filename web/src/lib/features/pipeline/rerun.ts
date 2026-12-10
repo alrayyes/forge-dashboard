@@ -20,6 +20,8 @@ export type RerunState =
   | {
       phase: 'failed';
       message: string;
+      // The refusal's code, so a bulk run can tell a rate limit apart.
+      code?: string;
       details: FailureDetails;
     };
 
