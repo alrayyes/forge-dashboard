@@ -21,6 +21,7 @@ type milestoneIssuesForge struct {
 	queries []url.Values
 	hasNext bool
 	missing bool
+	title   string
 }
 
 func (f *milestoneIssuesForge) server(t *testing.T) *httptest.Server {
@@ -33,7 +34,7 @@ func (f *milestoneIssuesForge) server(t *testing.T) *httptest.Server {
 			return
 		}
 		// Forgejo's own counts include pull requests: 5 and 9 here.
-		writeJSON(t, w, map[string]any{"id": 42, "title": "v2.0", "state": "open", "due_on": "2026-12-31T00:00:00Z", "open_issues": 5, "closed_issues": 9})
+		writeJSON(t, w, map[string]any{"id": 42, "title": f.milestoneTitle(), "state": "open", "due_on": "2026-12-31T00:00:00Z", "open_issues": 5, "closed_issues": 9})
 	})
 	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -53,6 +54,14 @@ func (f *milestoneIssuesForge) server(t *testing.T) *httptest.Server {
 	t.Cleanup(srv.Close)
 
 	return srv
+}
+
+func (f *milestoneIssuesForge) milestoneTitle() string {
+	if f.title != "" {
+		return f.title
+	}
+
+	return "v2.0"
 }
 
 func (f *milestoneIssuesForge) listQuery() url.Values {
@@ -79,7 +88,8 @@ func TestGetMilestoneIssues_ReadsOneStatesPageOfIssuesOnly(t *testing.T) {
 	q := f.listQuery()
 	assert.Equal(t, "issues", q.Get("type"), "pull requests are left out")
 	assert.Equal(t, "all", q.Get("state"))
-	assert.Equal(t, "42", q.Get("milestones"))
+	assert.Equal(t, "v2.0", q.Get("milestones"), "by name, which Forgejo matches before it tries an ID, so another milestone titled like this one's ID can't stand in for it")
+	assert.Equal(t, "latest", q.Get("sort"), "newest created first, which is newest issue number first")
 	assert.Equal(t, "30", q.Get("limit"))
 	assert.Equal(t, "alrayyes/a", got.Repo)
 	assert.Equal(t, "v2.0", got.Milestone.Title)
@@ -147,4 +157,32 @@ func TestGetMilestoneIssues_AMissingMilestoneIsNotFound(t *testing.T) {
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
 	assert.Equal(t, dashboard.ForgeErrorNotFound, clientErr.Kind)
+}
+
+func TestGetMilestoneIssues_ATitleThatCantBeAListFallsBackToTheID(t *testing.T) {
+	t.Parallel()
+
+	f := &milestoneIssuesForge{title: "v2,0"}
+	srv := f.server(t)
+
+	_, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	assert.Equal(t, "42", f.listQuery().Get("milestones"), "Forgejo splits the filter at commas")
+}
+
+func TestGetMilestoneIssues_AllStatesIsOneCountReadNotTwo(t *testing.T) {
+	t.Parallel()
+
+	f := &milestoneIssuesForge{}
+	srv := f.server(t)
+
+	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	assert.Len(t, f.queries, 2, "the page, and the open count; closed is the page's total less open")
+	assert.Equal(t, 4, got.OpenCount)
+	assert.Equal(t, 7, got.ClosedCount)
 }

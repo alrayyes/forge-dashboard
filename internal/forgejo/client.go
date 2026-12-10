@@ -1634,7 +1634,7 @@ func (c *Client) issueMilestoneCounts(ctx context.Context, owner, name string, i
 		total, seen := closed[m.Number]
 		if !seen {
 			var err error
-			if total, err = c.closedIssues(ctx, owner, name, m.Number, m.ClosedCount); err != nil {
+			if total, err = c.closedIssues(ctx, owner, name, m, m.ClosedCount); err != nil {
 				return err
 			}
 			closed[m.Number] = total
@@ -1647,12 +1647,13 @@ func (c *Client) issueMilestoneCounts(ctx context.Context, owner, name string, i
 	return nil
 }
 
-func (c *Client) closedIssues(ctx context.Context, owner, name string, id, raw int) (int, error) {
+func (c *Client) closedIssues(ctx context.Context, owner, name string, m *dashboard.Milestone, raw int) (int, error) {
+	id := m.Number
 	key := fmt.Sprintf("%s/%s#%d", owner, name, id)
 	if kept, ok := c.milestoneClosed.Load(key); ok && kept.(closedIssueCount).raw == raw {
 		return kept.(closedIssueCount).issues, nil
 	}
-	total, err := c.countIssues(ctx, owner, name, id, dashboard.MilestoneIssuesClosed)
+	total, err := c.countIssues(ctx, owner, name, milestoneFilter(id, m.Title), dashboard.MilestoneIssuesClosed)
 	if err != nil {
 		return 0, err
 	}

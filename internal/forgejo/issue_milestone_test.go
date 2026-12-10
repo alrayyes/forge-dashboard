@@ -26,7 +26,7 @@ func TestListOpenIssues_CarriesTheMilestone(t *testing.T) {
 		if r.URL.Query().Get("state") == "closed" {
 			closedReads.Add(1)
 			assert.Equal(t, "issues", r.URL.Query().Get("type"))
-			assert.Equal(t, "42", r.URL.Query().Get("milestones"))
+			assert.Equal(t, "v2.0", r.URL.Query().Get("milestones"))
 			w.Header().Set("X-Total-Count", "4")
 			writeJSON(t, w, []map[string]any{})
 
