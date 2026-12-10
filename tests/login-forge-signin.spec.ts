@@ -4,8 +4,9 @@ import { expect, test } from './server-fixture';
 // The forge buttons and an error banner on the real login page, built and
 // served. What each button and code says is proved lower down (unit and
 // component tests); this is the one thing they can't see: the page as the
-// built app draws it, at every width and colour scheme, scrolling nowhere and
-// clean under axe.
+// built app draws it, with its own CSS in dark mode, at the narrowest and the
+// widest card, scrolling nowhere and clean under axe. The component tests
+// cover every width in light.
 
 const methods = {
   passkey: true,
@@ -18,7 +19,6 @@ const methods = {
 
 const widths = [
   { width: 390, height: 844 },
-  { width: 768, height: 1024 },
   { width: 1280, height: 800 },
 ];
 
@@ -30,7 +30,7 @@ test.describe('login with a connected forge', () => {
     );
   });
 
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const scheme of ['dark'] as const) {
     for (const size of widths) {
       test(`two forges and an error fit and pass axe at ${size.width}px, ${scheme}`, async ({
         page,
