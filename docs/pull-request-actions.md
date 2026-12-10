@@ -307,6 +307,13 @@ Failed number in the menu pill follow one answer from the server, `failingCi`,
 which leaves these pull requests out when held runs are the only failure:
 nothing failed, someone has to approve.
 
+A pull request whose checks all wait for a runner, with none running, carries
+`queuedOnly: true` beside `ci`, which still says `pending`. A default branch
+carries the same fact beside its `status`, which still says `running`. It is
+false when any check runs, when a run is held for approval, and when the forge
+doesn't say which waiting checks are queued. It comes from the counts the
+server already holds, so it costs no forge request.
+
 On GitHub, a workflow run that ends in `startup_failure` creates no jobs, so
 GitHub lists no check for it. The pipeline panel lists it anyway as a failed
 row named for the workflow, with the line "The workflow didn't start, so it ran

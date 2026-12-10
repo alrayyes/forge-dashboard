@@ -42,6 +42,7 @@ func buildMainBranchesResponse(generatedAt time.Time, forges []dashboard.ForgeHe
 		if rows[i].FailingJobs == nil {
 			rows[i].FailingJobs = []string{}
 		}
+		rows[i].QueuedOnly = rows[i].IsQueuedOnly()
 	}
 
 	return mainBranchesResponse{
