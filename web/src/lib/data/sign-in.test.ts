@@ -1,5 +1,6 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { leaveAllowed, resetLeave } from '../settings-leave';
 import {
   expiredNotice,
   goToSignIn,
@@ -123,6 +124,42 @@ describe('expiredNotice', () => {
   });
 });
 
+describe('leaving on purpose', () => {
+  afterEach(resetLeave);
+
+  // Each of these ends the session or goes to sign in, so an unsaved-edits
+  // prompt there would only cancel it.
+  test('leaveSignIn is not asked about', () => {
+    const { window } = globalThis;
+    Object.assign(globalThis, {
+      window: { location: { replace: () => {} } },
+    });
+    try {
+      leaveSignIn('/bots.html');
+      expect(leaveAllowed()).toBe(true);
+    } finally {
+      Object.assign(globalThis, { window });
+    }
+  });
+
+  test('goToSignIn is not asked about', () => {
+    const location = {
+      origin,
+      pathname: '/settings.html',
+      search: '',
+      href: '',
+    };
+    const { window } = globalThis;
+    Object.assign(globalThis, { window: { location } });
+    try {
+      goToSignIn();
+      expect(leaveAllowed()).toBe(true);
+    } finally {
+      Object.assign(globalThis, { window });
+    }
+  });
+});
+
 describe('leaveSignIn', () => {
   // Back must not lead to a sign-in page that has been used.
   test('replaces the sign-in page in history', () => {
@@ -158,6 +195,30 @@ describe('signing out', () => {
       expect(location.href).toBe('/login.html');
     } finally {
       Object.assign(globalThis, { window, fetch });
+    }
+  });
+
+  test('signing out is not asked about', async () => {
+    resetLeave();
+    const location = {
+      origin,
+      pathname: '/settings.html',
+      search: '',
+      href: '',
+    };
+    const { window, fetch } = globalThis;
+    Object.assign(globalThis, {
+      window: { location },
+      fetch: () => Promise.resolve(new Response()),
+    });
+    try {
+      signOut();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(location.href).toBe('/login.html');
+      expect(leaveAllowed()).toBe(true);
+    } finally {
+      Object.assign(globalThis, { window, fetch });
+      resetLeave();
     }
   });
 });

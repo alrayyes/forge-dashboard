@@ -37,6 +37,8 @@ async function saveAfterTyping(page: Page, typed: string) {
   const field = page.locator('input[name="githubAppInstallationId"]');
   await expect(field).toHaveValue('100');
   await field.fill(typed);
+  // The Save button shows once a field has changed.
+  await page.locator('#github-username').fill('someone');
   await page.click('#save-connections-button');
   await expect.poll(() => sent).toBeDefined();
   return sent;
@@ -83,12 +85,14 @@ test('an ID typed while a Save runs names the one the field showed', async ({
   await page.goto('/settings.html#connections');
   const field = page.locator('input[name="githubAppInstallationId"]');
   await expect(field).toHaveValue('100');
+  await page.locator('#github-username').fill('someone');
   await page.click('#save-connections-button');
   await expect.poll(() => sent.length).toBe(1);
   await field.fill('42');
   release();
   await expect(page.locator('#connections-status')).toHaveText('Saved.');
   await expect(field).toHaveValue('42');
+  await page.locator('#github-username').fill('someone else');
   await page.click('#save-connections-button');
   await expect.poll(() => sent.length).toBe(2);
 

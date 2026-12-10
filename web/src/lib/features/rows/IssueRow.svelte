@@ -7,6 +7,7 @@
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
+  import MilestoneChip from "./MilestoneChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";
@@ -29,7 +30,9 @@
   }: Omit<TitleProps, "item"> & {
     /** What `data-issue-key` says, for the board to find the row by. */
     rowKey: string;
-    item: RepoProps["item"] & TitleProps["item"] & TimesProps["item"];
+    item: RepoProps["item"] &
+      TitleProps["item"] &
+      TimesProps["item"] & { milestone?: { title: string } | null };
     logoUrl: RepoProps["logoUrl"];
     /** What the list leaves out of the row (#5857). */
     fields?: RowFields;
@@ -52,7 +55,9 @@
       {...title}
       {item}
       {titleHover}
-    />{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
+    />{#if item.milestone && (fields?.milestone ?? true)}<MilestoneChip
+        title={item.milestone.title}
+      />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
           {row}
           onopen={onOpenLinked}
         />{/if}{/each}</div><div class="row-meta"><AuthorAndTimes

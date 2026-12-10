@@ -13,6 +13,8 @@ type ForgejoLink struct {
 	Instance string
 	// Account is the name of the signed-in account.
 	Account string
+	// AccountID is the immutable id of the account on the instance.
+	AccountID int64
 	// ClientID is the public client the pair was granted to. Empty forgets any
 	// stored one.
 	ClientID string
@@ -30,7 +32,7 @@ func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := s.writeOAuthToken(ctx, tx, forgejoForge, link.Instance, link.Token); err != nil {
+	if err := s.writeOAuthToken(ctx, tx, forgejoForge, link.Instance, link.AccountID, link.Token); err != nil {
 		return err
 	}
 

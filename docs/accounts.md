@@ -376,6 +376,10 @@ set both, and leaving a token field blank on save keeps whatever was
 saved before, so updating your username doesn't mean re-pasting the
 token too.
 
+Connections shows **Save** and **Discard** only while a field differs from what
+is saved, and the bar names those fields. **Discard** puts the saved values back
+and sends nothing.
+
 The fields stay open while a save runs. A field you change during that time keeps
 your newer value when the save succeeds, and counts as unsaved. The other fields
 show what the server saved.
