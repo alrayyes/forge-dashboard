@@ -59,33 +59,43 @@ func handleAuthMethods(deps Deps) http.HandlerFunc {
 // recorded and that the owner opted in to sign-in with (decision D1 on #6648).
 func offeredForges(ctx context.Context, deps Deps) []authMethodForge {
 	out := []authMethodForge{}
-	if deps.SettingsStore == nil {
-		return out
-	}
 
 	for _, f := range signInForges {
-		on, err := deps.SettingsStore.SignInEnabled(ctx, f.Forge)
-		if err != nil {
-			slog.Warn("auth methods: reading a forge's sign-in opt-in failed", "forge", f.Forge, "err", err)
-
-			continue
-		}
-		if !on {
-			continue
-		}
-
-		_, id, err := deps.SettingsStore.LinkedAccount(ctx, f.Forge)
-		if err != nil {
-			if !errors.Is(err, settings.ErrNotFound) {
-				slog.Warn("auth methods: reading a forge link failed", "forge", f.Forge, "err", err)
-			}
-
-			continue
-		}
-		if id != 0 {
+		if _, ok := signInLink(ctx, deps, f.Forge); ok {
 			out = append(out, f)
 		}
 	}
 
 	return out
+}
+
+// signInLink says whether forge can be signed in with: linked, its account id
+// recorded and the owner opted in. It returns the instance the link names,
+// empty on GitHub.
+func signInLink(ctx context.Context, deps Deps, forge string) (string, bool) {
+	if deps.SettingsStore == nil {
+		return "", false
+	}
+
+	on, err := deps.SettingsStore.SignInEnabled(ctx, forge)
+	if err != nil {
+		slog.Warn("auth methods: reading a forge's sign-in opt-in failed", "forge", forge, "err", err)
+
+		return "", false
+	}
+
+	if !on {
+		return "", false
+	}
+
+	instance, id, err := deps.SettingsStore.LinkedAccount(ctx, forge)
+	if err != nil {
+		if !errors.Is(err, settings.ErrNotFound) {
+			slog.Warn("auth methods: reading a forge link failed", "forge", forge, "err", err)
+		}
+
+		return "", false
+	}
+
+	return instance, id != 0
 }
