@@ -157,5 +157,9 @@ describe('a wait on CI the pill has already left behind', () => {
     expect(armedSaysCiWait(stopped, { ciDone: false, settled: false })).toBe(
       false,
     );
+    const draft = pr({ autoMerge: { state: 'waiting', code: 'draft' } });
+    expect(armedSaysCiWait(draft, { ciDone: false, settled: false })).toBe(
+      false,
+    );
   });
 });
