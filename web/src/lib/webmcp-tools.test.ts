@@ -65,6 +65,7 @@ describe('WebMCP read tools', () => {
       'get_repository_advisories',
       'get_pull_request_checks',
       'get_pull_request_details',
+      'get_pull_request_merge_state',
       'list_queued_actions',
       'get_settings',
       'set_pull_request_auto_update',

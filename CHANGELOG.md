@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.32.0](https://github.com/alrayyes/forge-dashboard/compare/v16.31.0...v16.32.0) (2026-12-10)
+
+
+### Features
+
+* **dashboard:** log the facts behind a wait chip and serve them over MCP ([#6808](https://github.com/alrayyes/forge-dashboard/issues/6808)) ([d62f718](https://github.com/alrayyes/forge-dashboard/commit/d62f718d0b05d80b3f55021f67c071d81af85033)), closes [#6806](https://github.com/alrayyes/forge-dashboard/issues/6806)
+
 ## [16.31.0](https://github.com/alrayyes/forge-dashboard/compare/v16.30.2...v16.31.0) (2026-12-10)
 
 

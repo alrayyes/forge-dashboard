@@ -17,7 +17,9 @@ import (
 // was last successfully assembled, even if a refresh is running right now
 // or every source just failed.
 type Aggregator struct {
-	sources []Source
+	// mergeLog explains the pull requests on a wait chip (#6806).
+	mergeLog *MergeStateLog
+	sources  []Source
 
 	// retired is set once the Service has replaced this Aggregator. What a
 	// refresh still running reads then was read with the old sources' credentials
@@ -332,6 +334,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 	for _, opt := range opts {
 		opt(a)
 	}
+	a.mergeLog = NewMergeStateLog(nil, a.now)
 	a.fetching = make([]atomic.Bool, len(a.sources))
 	a.fetchStarted = make([]atomic.Int64, len(a.sources))
 	a.started = a.now()
@@ -1537,6 +1540,7 @@ func (a *Aggregator) publish(ctx context.Context, snap Snapshot) {
 		return
 	}
 
+	a.mergeLog.Observe(snap.PullRequests)
 	a.notify(snap)
 	a.saveSnapshot(ctx, snap)
 }
@@ -2173,4 +2177,10 @@ func sameTime(a, b *time.Time) bool {
 	}
 
 	return a.Equal(*b)
+}
+
+// MergeFacts returns why a pull request is on a wait chip, false when it is
+// on none.
+func (a *Aggregator) MergeFacts(forge Forge, repo string, number int) (MergeFacts, bool) {
+	return a.mergeLog.Facts(forge, repo, number)
 }

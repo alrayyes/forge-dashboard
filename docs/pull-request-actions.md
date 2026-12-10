@@ -214,6 +214,15 @@ pull request on the forge instead. An armed row follows the pill the same way,
 whatever its status says, when the last refresh read CI as pending: it draws no
 chip, and the refresh words are on the switch and in the pop-up.
 
+To find out why a row is stuck, set `LOG_LEVEL=debug`. The server then logs one
+`merge status held` line when a pull request enters Status unknown, Checking
+for conflicts or Waiting for CI, again when the forge's raw values change, once
+when the state passes two minutes and when it ends. Each line carries the
+forge, repository, number, head commit, the forge's own mergeability and
+merge-state words, and how long the state has held. The same facts are on
+`GET /api/v1/pull-requests/merge-state` and the `get_pull_request_merge_state`
+MCP tool, so an agent can read them without log access.
+
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It
 is the same action the server marks `primary`. The page draws that button inside
