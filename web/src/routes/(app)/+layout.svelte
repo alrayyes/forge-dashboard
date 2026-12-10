@@ -11,6 +11,7 @@
   import { boardNeedsSetup } from "#lib/setup-gate.js";
   import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
   import {
+    renewDashboardRead,
     resetDashboardRead,
     setDashboardRereader,
     settleDashboardRead,
@@ -408,12 +409,14 @@
     checkSession(openedAt ?? { pathname: "/", search: "" });
 
     // This layout stays mounted across a click, so what a page load used to
-    // start over is started over here: the shared read begins again, the
+    // start over is started over here: the shared read is asked again, the
     // session is checked for the new page, and the pills read at once.
+    // The answer the browser already holds stays, so the new page draws from
+    // it at once and the next answer only replaces it; a failure starts over.
     // The first-refresh wait is not restarted: its state is the app's, and
     // keeps what the last answer said.
     onNavigated = () => {
-      resetDashboardRead();
+      renewDashboardRead();
       if (!isPublicRoute() && Date.now() - sessionOkAt > SESSION_FRESH_MS) {
         checkSession({
           pathname: window.location.pathname,

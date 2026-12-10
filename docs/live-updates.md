@@ -852,6 +852,16 @@ seconds, and the newest as the page is left.
 If you changed the issue settings since the kept rows were drawn, the first
 answer filters them again under the new settings, even when no row changed.
 
+Branches and Insights draw from the dashboard read the app already holds. Moving
+to either page keeps the last answer instead of dropping it: Branches lists the
+rows of its `mainBranches`, and Insights its charts, in the first frame, with no
+loading state. Branches then reads its own list once, and the next dashboard
+answer replaces what Insights drew. An answer older than the one held, such as
+a slow read that lands after a newer one, is ignored, and a failed read leaves
+the rows on screen without an alert. After a failure that ended the read (a 4xx),
+or with nothing held (a deep link or a reload), the page waits for its first
+answer and shows the loading state as before.
+
 ## Which filter choices a page offers
 
 The repo, author and label choices on the pull request, release, bot, and issue

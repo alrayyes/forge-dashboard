@@ -38,6 +38,7 @@
   "branch-pill-dialog-agree.spec.ts": 3.062,
   "branch-pipeline-panel-live.spec.ts": 10.027,
   "branch-rerun-checks.spec.ts": 10.834,
+  "branches-insights-from-snapshot.spec.ts": 4.0,
   "branches-load-failure.spec.ts": 3.089,
   "bulk-actions-header.spec.ts": 23.645,
   "cancel-run.spec.ts": 26.117,
