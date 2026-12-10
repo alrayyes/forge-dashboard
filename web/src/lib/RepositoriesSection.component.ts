@@ -450,3 +450,57 @@ for (const width of [390, 768, 1280]) {
     expect(await clean()).toEqual([]);
   });
 }
+
+// The Ignore icon says which scope is ignored, not only that something is
+// (#6797): a different mark for each of the three, and none when not ignored.
+const markOf = (name: string) => {
+  const cell = ignoreMenu(name).element().closest('.ignore-control');
+  return cell?.querySelector('.repo-check')?.outerHTML ?? '';
+};
+
+for (const width of [390, 768, 1280]) {
+  test(`${width}px: the Ignore icon differs for PRs, issues, both and off`, async () => {
+    await open(width, [
+      repo('p', { ignored: true, ignoredPRs: true }),
+      repo('i', { ignored: true, ignoredIssues: true }),
+      repo('b', { ignored: true, ignoredPRs: true, ignoredIssues: true }),
+      repo('n'),
+    ]);
+    await pill('Ignored', 'All').click();
+    const marks = ['p', 'i', 'b', 'n'].map(markOf);
+    expect(marks[3]).toBe('');
+    expect(new Set(marks).size).toBe(4);
+    // The tip names the scope for the pointer; the select says it to a reader.
+    const tip = (name: string) =>
+      ignoreMenu(name)
+        .element()
+        .closest('.ignore-control')
+        ?.getAttribute('data-tip');
+    expect(tip('p')).toContain('pull requests');
+    expect(tip('p')).not.toContain('issues');
+    expect(tip('i')).toContain('issues');
+    expect(tip('i')).not.toContain('pull requests');
+    expect(tip('b')).toContain('pull requests and issues');
+    expect((ignoreMenu('i').element() as HTMLSelectElement).value).toBe(
+      'issues',
+    );
+    expect(await clean()).toEqual([]);
+  });
+
+  test(`${width}px: changing the scope redraws the icon and the row stays put`, async () => {
+    await open(width, four({ ignored: true, ignoredPRs: true }));
+    await pill('Ignored', 'All').click();
+    const menu = ignoreMenu('a');
+    reach(menu);
+    const before = top(menu);
+    const prs = markOf('a');
+    await menu.selectOptions('issues');
+    await said(/is now ignored/);
+    await expect.poll(() => markOf('a')).not.toBe(prs);
+    await expectUnmoved(menu, before);
+    await menu.selectOptions('both');
+    await said(/is now ignored/);
+    expect(markOf('a')).not.toBe('');
+    await expectUnmoved(menu, before);
+  });
+}
