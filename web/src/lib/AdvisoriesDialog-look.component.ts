@@ -123,7 +123,11 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 // skipped rule can't pass: every copy must have had text checked.
 let snapshots: HTMLDialogElement[] = [];
 
-const clean = async (context: Element = document.body) => {
+// `tags` null runs every default rule, best practices included.
+const clean = async (
+  context: Element = document.body,
+  tags: string[] | null = AXE_TAGS,
+) => {
   const copy = dialog().cloneNode(true) as HTMLDialogElement;
   copy.removeAttribute('id');
   copy.removeAttribute('data-testid');
@@ -135,13 +139,14 @@ const clean = async (context: Element = document.body) => {
   snapshots.push(copy);
   return (
     await axe.run(context, {
-      runOnly: AXE_TAGS,
+      ...(tags ? { runOnly: tags } : {}),
       rules: { 'color-contrast': { enabled: false } },
     })
   ).violations.map((v) => `${v.id}: ${v.help}`);
 };
 
 async function contrastClean() {
+  expect(snapshots.length, 'a snapshot was taken').toBeGreaterThan(0);
   (dialog() as HTMLDialogElement).close();
   const found: string[] = [];
   for (const copy of snapshots) {
@@ -248,10 +253,14 @@ test('the pressed pill takes the shared accent fill in light', async () => {
   await userEvent.click(pill);
   await expect.element(pill).toHaveAttribute('aria-pressed', 'true');
   const accent = getComputedStyle(pill);
-  const want = tokenColour(pill, '--pill-active');
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--pill-active)';
+  pill.appendChild(probe);
+  const want = getComputedStyle(probe).color;
+  probe.remove();
   expect(pill.classList.contains('filter-pill')).toBe(true);
-  expect(parse(accent.backgroundColor).rgb).toEqual(want);
-  expect(parse(accent.borderTopColor).rgb).toEqual(want);
+  expect(accent.backgroundColor).toBe(want);
+  expect(accent.borderTopColor).toBe(want);
 });
 
 // The severity filter is the shared FilterPill in a labelled FilterGroup: 32px
@@ -344,11 +353,13 @@ for (const width of [320, 390, 820, 1280]) {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the list with a long package name passes axe in ${scheme}`, async () => {
-    await open(BODIES.longPackage, scheme, { width: 390 });
-    expect(await clean(dialog())).toEqual([]);
-    expect(await contrastClean(), 'contrast').toEqual([]);
-  });
+  for (const width of [320, 390, 820, 1280]) {
+    test(`the list with a long package name passes axe in ${scheme} at ${width}px`, async () => {
+      await open(BODIES.longPackage, scheme, { width });
+      expect(await clean(dialog(), null)).toEqual([]);
+      expect(await contrastClean(), 'contrast').toEqual([]);
+    });
+  }
 }
 
 // The advisory detail leaves most of a small phone to the scrolling body: the
