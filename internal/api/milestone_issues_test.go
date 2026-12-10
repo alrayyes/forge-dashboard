@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -351,7 +352,10 @@ func TestMilestoneIssues_AForgejoRepositoryIsReadThroughTheGenericSource(t *test
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 }
 
-func TestMilestoneIssues_APageCursorPastTheLastIsRefusedAndNotKept(t *testing.T) {
+// The fake reader stands in for one that accepts the cursor: a real GitHub
+// reader would refuse this made-up one as invalid (a 400). A valid cursor past
+// the end is what the reader tests below cover.
+func TestMilestoneIssues_APageCursorPastTheLastEndsTheListAndIsNotKept(t *testing.T) {
 	t.Parallel()
 
 	empty := sampleMilestoneRead()
@@ -366,7 +370,14 @@ func TestMilestoneIssues_APageCursorPastTheLastIsRefusedAndNotKept(t *testing.T)
 	kept := getMilestoneIssues(t, srvURL, cookie, "github", "3", query)
 	defer func() { _ = kept.Body.Close() }()
 
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var body struct {
+		Items      []json.RawMessage `json:"items"`
+		NextCursor *string           `json:"nextCursor"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	assert.Empty(t, body.Items)
+	assert.Nil(t, body.NextCursor, "the list ends")
 	assert.Equal(t, http.StatusNotFound, kept.StatusCode, "nothing was saved for the made up cursor")
 }
 
