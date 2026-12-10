@@ -65,7 +65,12 @@
         "label": "Initial passkey",
         "createdAt": "2026-12-07T12:00:00Z"
       }
-    ]
+    ],
+    "/api/v1/auth/session": {
+      "username": "somebody",
+      "displayName": "Somebody",
+      "kind": "passkey"
+    }
   },
   "newToken": {
     "id": "T-JrDSDFJJJTUMFjLLS96Q",

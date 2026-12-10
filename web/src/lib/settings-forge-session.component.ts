@@ -1,0 +1,117 @@
+import axe from 'axe-core';
+import { afterEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import Settings from '../routes/(app)/settings/+page.svelte';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from './dashboard-read.svelte.js';
+import type { components } from './data/api-schema.js';
+import FIXTURE from './settings-page.fixture.json';
+
+// A session opened through a forge may not add a passkey or disconnect a
+// forge (#6800). The page shows those controls locked, with the reason.
+
+type Session = components['schemas']['SessionUser'];
+const realFetch = window.fetch;
+const LOCKED = 'sign in with a passkey to do this';
+
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+
+async function open(kind: Session['kind'], width: number, saved = false) {
+  const session: Session = { username: 'somebody', displayName: 'S', kind };
+  const answers = new Map<string, unknown>(Object.entries(FIXTURE.answers));
+  answers.set('/api/v1/auth/session', session);
+  if (saved)
+    answers.set('/api/v1/settings', {
+      ...FIXTURE.answers['/api/v1/settings'],
+      // Whichever forge's token the page asks about is saved.
+      ...Object.fromEntries(
+        Object.keys(FIXTURE.answers['/api/v1/settings'])
+          .filter((key) => key.endsWith('TokenSet'))
+          .map((key) => [key, true]),
+      ),
+    });
+  window.fetch = ((input: RequestInfo | URL) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/v1/tokens') return json([]);
+    return answers.has(path)
+      ? json(answers.get(path))
+      : json({ error: 'not stubbed' }, 404);
+  }) as typeof fetch;
+  await page.viewport(width, 900);
+  history.replaceState(history.state, '', '#integrations');
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    pullRequests: [],
+    issues: [],
+    repos: [],
+    firstRefreshDone: true,
+  } as never);
+  await render(Settings);
+  await expect
+    .poll(() => document.getElementById('passkey-list')?.textContent)
+    .toContain('Initial passkey');
+}
+
+afterEach(() => {
+  window.fetch = realFetch;
+  resetDashboardRead();
+  history.replaceState(history.state, '', window.location.pathname);
+});
+
+for (const width of [390, 768, 1280]) {
+  test(`a forge session sees Add passkey locked with a reason at ${width}px`, async () => {
+    await open('forge', width);
+    const add = document.querySelector(
+      '#passkey-form button[type="submit"]',
+    ) as HTMLButtonElement;
+    await expect.poll(() => add.getAttribute('aria-disabled')).toBe('true');
+    expect(add.disabled).toBe(false);
+    const reason = document.getElementById(
+      add.getAttribute('aria-describedby') ?? 'none',
+    );
+    expect(reason?.textContent).toContain(LOCKED);
+    const { violations } = await axe.run(document.body, {
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+
+  test(`a passkey session sees Add passkey as before at ${width}px`, async () => {
+    await open('passkey', width);
+    const add = document.querySelector(
+      '#passkey-form button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(add.getAttribute('aria-disabled')).toBeNull();
+    expect(document.body.textContent).not.toContain(LOCKED);
+    const { violations } = await axe.run(document.body, {
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+}
+
+test('a forge session sees Disconnect locked with a reason', async () => {
+  await open('forge', 390, true);
+  const button = () =>
+    document.querySelector(
+      'button[aria-label^="Disconnect from "]',
+    ) as HTMLButtonElement;
+  await expect.poll(() => button()?.getAttribute('aria-disabled')).toBe('true');
+  expect(button().disabled).toBe(false);
+  button().click();
+  expect(document.body.textContent).not.toContain('Confirm disconnect');
+  const reason = document.getElementById(
+    button().getAttribute('aria-describedby') ?? 'none',
+  );
+  expect(reason?.textContent).toContain(LOCKED);
+});
