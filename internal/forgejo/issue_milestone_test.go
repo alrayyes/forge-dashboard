@@ -67,3 +67,67 @@ func TestListOpenIssues_CarriesTheMilestone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int32(1), closedReads.Load())
 }
+
+// A closed count that can't be read keeps the last one rather than failing the
+// whole repository poll, as GitHub's search fallback does.
+func TestListOpenIssues_AFailedClosedCountKeepsThePreviousOne(t *testing.T) {
+	t.Parallel()
+
+	var raw, failing atomic.Int32
+	raw.Store(5)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("state") == "closed" {
+			if failing.Load() == 1 {
+				http.Error(w, "boom", http.StatusInternalServerError)
+
+				return
+			}
+			w.Header().Set("X-Total-Count", "4")
+			writeJSON(t, w, []map[string]any{})
+
+			return
+		}
+		writeJSON(t, w, []map[string]any{{
+			"number": 1, "html_url": "https://git.example/alrayyes/a/issues/1",
+			"milestone": map[string]any{"id": 42, "title": "v2.0", "state": "open", "open_issues": 2, "closed_issues": raw.Load()},
+		}})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	client := forgejo.NewClient(srv.URL, "test-token", "")
+
+	_, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+	require.NoError(t, err)
+
+	raw.Store(6)
+	failing.Store(1)
+	issues, err := client.ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+
+	require.NoError(t, err)
+	assert.Equal(t, 4, issues[0].Milestone.ClosedCount, "the count from the last good read")
+}
+
+func TestListOpenIssues_AClosedCountNeverReadFallsBackToTheForgesOwn(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("state") == "closed" {
+			http.Error(w, "boom", http.StatusInternalServerError)
+
+			return
+		}
+		writeJSON(t, w, []map[string]any{{
+			"number": 1, "html_url": "https://git.example/alrayyes/a/issues/1",
+			"milestone": map[string]any{"id": 42, "title": "v2.0", "state": "open", "open_issues": 2, "closed_issues": 5},
+		}})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	issues, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenIssues(t.Context(), "alrayyes", "a", "alrayyes/a")
+
+	require.NoError(t, err)
+	assert.Equal(t, 5, issues[0].Milestone.ClosedCount)
+}

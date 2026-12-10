@@ -1603,9 +1603,7 @@ func (c *Client) ListOpenIssues(ctx context.Context, owner, name, repo string) (
 		}
 		opt.Page = resp.NextPage
 	}
-	if err := c.issueMilestoneCounts(ctx, owner, name, issues); err != nil {
-		return nil, err
-	}
+	c.issueMilestoneCounts(ctx, owner, name, issues)
 
 	return issues, nil
 }
@@ -1618,7 +1616,7 @@ type closedIssueCount struct{ raw, issues int }
 // forge's own include pull requests. The open ones are counted from the
 // listing, which holds every open issue. The closed ones are a one item page's
 // total, read again only when the forge's own closed count has moved.
-func (c *Client) issueMilestoneCounts(ctx context.Context, owner, name string, issues []dashboard.Issue) error {
+func (c *Client) issueMilestoneCounts(ctx context.Context, owner, name string, issues []dashboard.Issue) {
 	open := map[int]int{}
 	for _, i := range issues {
 		if i.Milestone != nil {
@@ -1633,33 +1631,37 @@ func (c *Client) issueMilestoneCounts(ctx context.Context, owner, name string, i
 		}
 		total, seen := closed[m.Number]
 		if !seen {
-			var err error
-			if total, err = c.closedIssues(ctx, owner, name, m, m.ClosedCount); err != nil {
-				return err
-			}
+			total = c.closedIssues(ctx, owner, name, m, m.ClosedCount)
 			closed[m.Number] = total
 		}
 		counted := *m
 		counted.OpenCount, counted.ClosedCount = open[m.Number], total
 		issues[idx].Milestone = &counted
 	}
-
-	return nil
 }
 
-func (c *Client) closedIssues(ctx context.Context, owner, name string, m *dashboard.Milestone, raw int) (int, error) {
+// closedIssues is a milestone's closed issue count. A read that fails is a
+// warning, not a failed poll: the last count stays, or the forge's own (pull
+// requests included) when none was ever read.
+func (c *Client) closedIssues(ctx context.Context, owner, name string, m *dashboard.Milestone, raw int) int {
 	id := m.Number
 	key := fmt.Sprintf("%s/%s#%d", owner, name, id)
 	if kept, ok := c.milestoneClosed.Load(key); ok && kept.(closedIssueCount).raw == raw {
-		return kept.(closedIssueCount).issues, nil
+		return kept.(closedIssueCount).issues
 	}
 	total, err := c.countIssues(ctx, owner, name, milestoneFilter(id, m.Title), dashboard.MilestoneIssuesClosed)
 	if err != nil {
-		return 0, err
+		slog.Warn("counting a milestone's closed issues failed; keeping the previous count",
+			"repo", owner+"/"+name, "milestone", id, "error", err)
+		if kept, ok := c.milestoneClosed.Load(key); ok {
+			return kept.(closedIssueCount).issues
+		}
+
+		return raw
 	}
 	c.milestoneClosed.Store(key, closedIssueCount{raw: raw, issues: total})
 
-	return total, nil
+	return total
 }
 
 // toMilestone maps an issue's milestone. Forgejo sends no address for one, so
