@@ -42,4 +42,15 @@ func TestAggregator_RecordConflictConfirmed(t *testing.T) {
 		require.NotNil(t, prs[0].ConflictConfirmed)
 		assert.False(t, *prs[0].ConflictConfirmed)
 	})
+
+	t.Run("a row that is not conflicting is left alone", func(t *testing.T) {
+		t.Parallel()
+		agg, _ := botAggregator(t, newBotSource(botPR("a", true, dashboard.CIFailure)))
+
+		agg.RecordConflictConfirmed(dashboard.ForgeGitHub, "o/r", 7)
+
+		prs := agg.Get().PullRequests
+		assert.Nil(t, prs[0].ConflictConfirmed)
+		assert.NotEqual(t, dashboard.MergeConflicting, prs[0].MergeStatus)
+	})
 }

@@ -3,10 +3,12 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -25,11 +27,35 @@ type mergeCountingSource struct {
 	updates atomic.Int32
 	// updateErr, when set, is what UpdateBranch refuses with.
 	updateErr error
+	mu        sync.Mutex
+}
+
+// Fetch answers what the forge would now: like the Forgejo client, it keeps a
+// refusal that named a conflict for as long as the pull request stays put.
+func (s *mergeCountingSource) Fetch(ctx context.Context) dashboard.Result {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.fakeConfiguredSource.Fetch(ctx)
+}
+
+func (s *mergeCountingSource) rememberNamedConflict(err error) {
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); !ok || !clientErr.ConflictNamed {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.prs {
+		confirmed := true
+		s.prs[i].ConflictConfirmed = &confirmed
+	}
 }
 
 func (s *mergeCountingSource) UpdateBranch(context.Context, string, string, int) (bool, error) {
 	s.updates.Add(1)
 	if s.updateErr != nil {
+		s.rememberNamedConflict(s.updateErr)
+
 		return false, s.updateErr
 	}
 
@@ -204,14 +230,39 @@ func TestPullRequestUpdateBranch_RefusedOnAConflict_ConfirmsTheConflictOnTheBoar
 	srv, cookie, _ := eligibilityBoardRefusing(t, dashboard.PullRequest{
 		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 5, Behind: true,
 		MergeStatus: dashboard.MergeConflicting, ConflictConfirmed: &unconfirmed,
+	}, &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: assert.AnError, ConflictNamed: true})
+
+	resp := postUpdatePullRequestBranch(t, srv.URL, cookie, "github", "alrayyes/a", 5)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusConflict, resp.StatusCode)
+
+	assert.Equal(t, true, conflictConfirmedOnBoard(t, srv.URL, cookie))
+}
+
+// A 409 that never named a conflict proves nothing, and a later fetch would
+// take the hint back, so the row keeps asking.
+func TestPullRequestUpdateBranch_RefusedWithoutNamingAConflict_LeavesTheRowUnconfirmed(t *testing.T) {
+	t.Parallel()
+
+	unconfirmed := false
+	srv, cookie, _ := eligibilityBoardRefusing(t, dashboard.PullRequest{
+		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 5, Behind: true,
+		MergeStatus: dashboard.MergeConflicting, ConflictConfirmed: &unconfirmed,
 	}, &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: assert.AnError})
 
 	resp := postUpdatePullRequestBranch(t, srv.URL, cookie, "github", "alrayyes/a", 5)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusConflict, resp.StatusCode)
 
-	prs, _ := fetchDashboardWith(t, srv.URL, cookie, "?includeDrafts=true")["pullRequests"].([]any)
+	assert.Equal(t, false, conflictConfirmedOnBoard(t, srv.URL, cookie))
+}
+
+func conflictConfirmedOnBoard(t *testing.T, srvURL string, cookie *http.Cookie) any {
+	t.Helper()
+
+	prs, _ := fetchDashboardWith(t, srvURL, cookie, "?includeDrafts=true")["pullRequests"].([]any)
 	require.Len(t, prs, 1)
 	row, _ := prs[0].(map[string]any)
-	assert.Equal(t, true, row["conflictConfirmed"])
+
+	return row["conflictConfirmed"]
 }
