@@ -353,6 +353,7 @@ describe('the Cancelled quick filter', () => {
     expect([...PILL_GROUPS.ci]).toEqual([
       'failing',
       'running',
+      'queued',
       'passing',
       'cancelled',
       'no-checks',

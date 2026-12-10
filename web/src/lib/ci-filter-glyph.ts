@@ -8,6 +8,7 @@ export const GLYPH_STATE: Record<CiFilterStatus, string> = {
   failed: 'failure',
   passed: 'success',
   running: 'running',
+  queued: 'queued',
   cancelled: 'cancelled',
   awaiting_approval: 'awaiting_approval',
   unknown: 'unknown',

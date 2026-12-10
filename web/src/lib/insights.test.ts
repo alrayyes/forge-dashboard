@@ -174,6 +174,23 @@ describe('countByCi', () => {
     );
   });
 
+  test('a queued-only pull request gets the Queued slice, and the slices still add up', () => {
+    const items = [
+      item({ ci: 'pending', queuedOnly: true }),
+      item({ ci: 'pending', queuedOnly: false }),
+      item({ ci: 'pending' }),
+      item({ ci: 'success' }),
+    ];
+
+    const counts = countByCi(items);
+
+    expect([counts.queued, counts.pending]).toEqual([1, 2]);
+    expect(CI_STATES.map((s) => s.key)).toContain('queued');
+    expect(CI_STATES.reduce((sum, s) => sum + counts[s.key], 0)).toBe(
+      items.length,
+    );
+  });
+
   test('a failure that only waits for approval counts as running', () => {
     const counts = countByCi([item({ ci: 'failure', failingCi: false })]);
     expect([counts.pending, counts.failure]).toEqual([1, 0]);

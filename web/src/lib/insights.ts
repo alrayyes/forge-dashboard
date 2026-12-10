@@ -9,32 +9,32 @@ import { ciBucket } from './data/row-matching.js';
 import type { FilterableItem } from './filters';
 import { type PickChoice, pickSummary, repoName } from './label-filter';
 
-// One bar per CI status the API has: the Record makes a new one fail the type
-// check, so the bars keep adding up to the total (#6199).
-const CI_BARS: Record<
-  Schema<'CIStatus'>,
-  { label: string; className: string }
-> = {
+// One bar per CI status the API has, and Queued beside Running for the rows the
+// server says only wait for a runner. The Record makes a new status fail the
+// type check, so the bars keep adding up to the total (#6199).
+type CiBar = Schema<'CIStatus'> | 'queued';
+const CI_BARS: Record<CiBar, { label: string; className: string }> = {
   success: { label: 'Passing', className: 'ci-good' },
   failure: { label: 'Failing', className: 'ci-critical' },
   pending: { label: 'Running', className: 'ci-warning' },
+  queued: { label: 'Queued', className: 'ci-queued' },
   cancelled: { label: 'Cancelled', className: 'ci-neutral' },
   none: { label: 'No checks', className: 'ci-neutral' },
 };
 
-export const CI_STATES = (Object.keys(CI_BARS) as Schema<'CIStatus'>[]).map(
-  (key) => ({ key, ...CI_BARS[key] }),
-);
+export const CI_STATES = (Object.keys(CI_BARS) as CiBar[]).map((key) => ({
+  key,
+  ...CI_BARS[key],
+}));
 
 export function countByCi(items: FilterableItem[]) {
   const counts = Object.fromEntries(CI_STATES.map((s) => [s.key, 0])) as Record<
-    Schema<'CIStatus'>,
+    CiBar,
     number
   >;
   for (const item of items) {
-    const bucket = ciBucket(item);
-    if (bucket && Object.hasOwn(counts, bucket))
-      counts[bucket as Schema<'CIStatus'>]++;
+    const bucket = item.queuedOnly === true ? 'queued' : ciBucket(item);
+    if (bucket && Object.hasOwn(counts, bucket)) counts[bucket as CiBar]++;
   }
   return counts;
 }

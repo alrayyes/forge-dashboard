@@ -112,6 +112,7 @@ export function mainBranchPageOf(statuses: string[]) {
       status,
       commit: null,
       failingJobs: [],
+      queuedOnly: false,
       finishedAt: null,
       durationSeconds: null,
       runUrl: '',

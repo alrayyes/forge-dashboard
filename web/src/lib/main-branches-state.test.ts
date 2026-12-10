@@ -84,6 +84,7 @@ describe('the Branches filter as saved state', () => {
       failed: 0,
       passed: 3,
       running: 4,
+      queued: 0,
       cancelled: 0,
       awaitingApproval: 1,
       unknown: 2,

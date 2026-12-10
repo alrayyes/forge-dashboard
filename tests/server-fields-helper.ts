@@ -39,6 +39,7 @@ export function fullPullRequest<T extends Row>(pr: T) {
     allowedActions: [{ action: 'close' }],
     empty: false,
     failingCi: pr.ci === 'failure',
+    queuedOnly: false,
     outOfDate: false,
     greenBehindBase: false,
     needsReview: false,

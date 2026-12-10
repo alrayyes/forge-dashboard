@@ -96,9 +96,11 @@ filter pill: 32 pixels high, outlined, the accent fill when pressed, a visible
 group label and a count in every pill. On a phone the drawn pill stays 32 pixels
 and the 12 pixels around it count toward the tap, 44 in all. In forced-colours
 mode a pressed pill gets a thick border. The status pills (All, Failing,
-Passing, Running, Cancelled, Waiting for approval, Unknown, No pipeline) keep
-their filter names, like the quick pills on the pull request board, and carry a
-count the page works out from its rows.
+Passing, Running, Queued, Cancelled, Waiting for approval, Unknown, No
+pipeline) keep their filter names, like the quick pills on the pull request
+board, and carry a count the page works out from its rows. Queued keeps the rows
+whose `queuedOnly` is true, and Running leaves them out, so a branch is under
+one of the two. The menu pill for Branches still counts both as running.
 
 A pill's count is the number of rows choosing it would show. So the status
 pills count what the forge, the advisories choice, the search and **Polling

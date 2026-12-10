@@ -60,15 +60,27 @@ export type MainBranch = Omit<
 // The count of a status keeps its own name, but awaiting_approval is
 // awaitingApproval on the wire, like every other field.
 export type MainBranchCounts = Record<
-  Exclude<MainBranchStatus, 'awaiting_approval'> | 'awaitingApproval' | 'total',
+  | Exclude<MainBranchStatus, 'awaiting_approval'>
+  | 'awaitingApproval'
+  | 'queued'
+  | 'total',
   number
 >;
+
+// The status a row is filed under by the filter and the chips: running, except
+// that a row the server says only waits for a runner is queued. The page holds
+// no copy of that rule, it reads queuedOnly.
+export function filedStatus(
+  b: Pick<MainBranch, 'status' | 'queuedOnly'>,
+): MainBranchStatus | 'queued' {
+  return b.status === 'running' && b.queuedOnly === true ? 'queued' : b.status;
+}
 
 // The tally of the rows the page holds. The server sends rows and no counts, so
 // the chips and the nav pill both read this one function. A status the page
 // does not know counts as having no pipeline.
 export function countMainBranches(
-  rows: readonly Pick<MainBranch, 'status'>[],
+  rows: readonly Pick<MainBranch, 'status' | 'queuedOnly'>[],
 ): MainBranchCounts {
   const counts: MainBranchCounts = {
     failed: 0,
@@ -76,15 +88,18 @@ export function countMainBranches(
     running: 0,
     cancelled: 0,
     awaitingApproval: 0,
+    queued: 0,
     unknown: 0,
     none: 0,
     total: rows.length,
   };
-  for (const { status } of rows) {
+  for (const row of rows) {
+    const status = filedStatus(row);
     switch (status) {
       case 'failed':
       case 'passed':
       case 'running':
+      case 'queued':
       case 'cancelled':
       case 'unknown':
         counts[status]++;
@@ -107,12 +122,13 @@ export function statusCount(counts: MainBranchCounts, key: StatusPill): number {
 }
 
 // The Branches nav pill's numbers from the page's own counts, so the pill and
-// the chips are one tally however their two reads fall.
+// the chips are one tally however their two reads fall. The pill has no Queued
+// part, so a queued row stays in its running number.
 export function branchNavCount(counts: MainBranchCounts): NavCount {
   return {
     total: counts.total,
     failed: counts.failed,
-    running: counts.running,
+    running: counts.running + counts.queued,
     passed: counts.passed,
     cancelled: counts.cancelled,
     none: counts.none,
@@ -196,7 +212,7 @@ export function supersedes(
   return Number.isNaN(a) || Number.isNaN(b) || a >= b;
 }
 
-export type StatusPill = 'all' | MainBranchStatus;
+export type StatusPill = 'all' | MainBranchStatus | 'queued';
 export type ForgeFilter = string;
 
 // Any row, only rows with open advisories, or only rows known to have none.
@@ -354,6 +370,11 @@ export function withLiveJobs(
 
     return {
       ...row,
+      // The server's answer holds only until the list says a job runs: a list
+      // can take the fact away, never give it.
+      ...(row.queuedOnly === true && {
+        queuedOnly: status === 'running' && counts.running === 0,
+      }),
       status,
       checks: counts,
       failingJobs: failing,
@@ -379,7 +400,8 @@ export function applyFilter(
 ): MainBranch[] {
   const query = filter.query.trim().toLowerCase();
   return branches.filter((b) => {
-    if (filter.status !== 'all' && b.status !== filter.status) return false;
+    if (filter.status !== 'all' && filedStatus(b) !== filter.status)
+      return false;
     if (filter.forge !== 'all' && b.forge !== filter.forge) return false;
     if (filter.advisories !== 'all' && advisoryChoice(b) !== filter.advisories)
       return false;
@@ -438,7 +460,7 @@ export function offeredStatuses(
 ): Set<StatusPill> {
   const offered = new Set<StatusPill>(['all', filter.status]);
   for (const b of applyFilter(branches, { ...filter, status: 'all' }))
-    offered.add(b.status);
+    offered.add(filedStatus(b));
   return offered;
 }
 
@@ -513,6 +535,7 @@ export const MAIN_BRANCH_STATUSES = [
   'all',
   'failed',
   'running',
+  'queued',
   'passed',
   'cancelled',
   'awaiting_approval',
