@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.11.0](https://github.com/alrayyes/forge-dashboard/compare/v16.10.0...v16.11.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the Connections Save bar only for unsaved changes ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
+* **web:** show the Connections Save bar only for unsaved changes ([#6671](https://github.com/alrayyes/forge-dashboard/issues/6671)) ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5))
+
 ## [16.10.0](https://github.com/alrayyes/forge-dashboard/compare/v16.9.0...v16.10.0) (2026-12-10)
 
 
