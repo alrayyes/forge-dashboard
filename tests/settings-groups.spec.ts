@@ -465,9 +465,9 @@ test.describe('settings groups', () => {
 
 // On a phone the Save bar stays in view while a Connections field is edited,
 // above the bottom tab bar rather than behind it (#6206).
-test('the Connections Save bar stays in view above the bottom nav on a phone', {
-  tag: '@smoke',
-}, async ({ page }) => {
+test('the Connections Save bar stays in view above the bottom nav on a phone', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/settings.html#connections');
   await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
