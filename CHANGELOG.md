@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.30.1](https://github.com/alrayyes/forge-dashboard/compare/v16.30.0...v16.30.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** open an issue's and a pull request's pop-up from the milestone dialog ([#6805](https://github.com/alrayyes/forge-dashboard/issues/6805)) ([b4550f9](https://github.com/alrayyes/forge-dashboard/commit/b4550f9a3c4e9ba09d411e709b24d557eda6d22a))
+
 ## [16.30.0](https://github.com/alrayyes/forge-dashboard/compare/v16.29.0...v16.30.0) (2026-12-10)
 
 
