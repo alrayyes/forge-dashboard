@@ -229,7 +229,7 @@ test('on a phone held sideways the footer sticks in view while the dialog scroll
 test('a release pop-up, with no chrome, keeps its link on screen', async () => {
   const notes = body(400).description;
   window.fetch = (async () =>
-    new Response(JSON.stringify({ ...body(1), releaseNotes: notes }), {
+    new Response(JSON.stringify({ name: 'v1.0.0', notes }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     })) as unknown as typeof fetch;

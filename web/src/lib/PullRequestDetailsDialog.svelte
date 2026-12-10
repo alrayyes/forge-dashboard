@@ -1430,9 +1430,7 @@
     .details-footer {
       position: sticky;
       bottom: 0;
-    }
-    /* Top only: the phone rule below owns the bottom (safe-area inset). */
-    .details-footer {
+      /* Top only: the phone rule below owns the bottom (safe-area inset). */
       padding-top: 8px;
     }
   }
