@@ -157,6 +157,8 @@ test.describe('insights page', () => {
       '/api/v1/presence',
       // The layout's first-login setup gate: plumbing, not a data read.
       '/api/v1/setup',
+      // The layout's service-status read (startup and visibility refresh): plumbing, not a data read.
+      '/api/v1/status',
     ]);
     expect([...apiPaths].filter((p) => !layout.has(p))).toEqual([]);
   });
