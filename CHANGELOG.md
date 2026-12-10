@@ -1,5 +1,28 @@
 # Changelog
 
+## [16.12.0](https://github.com/alrayyes/forge-dashboard/compare/v16.11.0...v16.12.0) (2026-12-10)
+
+
+### Features
+
+* **api:** send a queued-only CI fact beside ci ([a5f4bd0](https://github.com/alrayyes/forge-dashboard/commit/a5f4bd098b8c74ee51f468ea433762c3f499e6a1)), closes [#6660](https://github.com/alrayyes/forge-dashboard/issues/6660)
+* **api:** send a queued-only CI fact beside ci ([#6676](https://github.com/alrayyes/forge-dashboard/issues/6676)) ([a5f4bd0](https://github.com/alrayyes/forge-dashboard/commit/a5f4bd098b8c74ee51f468ea433762c3f499e6a1))
+
+## [16.11.0](https://github.com/alrayyes/forge-dashboard/compare/v16.10.0...v16.11.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the Connections Save bar only for unsaved changes ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
+* **web:** show the Connections Save bar only for unsaved changes ([#6671](https://github.com/alrayyes/forge-dashboard/issues/6671)) ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5))
+
+## [16.10.0](https://github.com/alrayyes/forge-dashboard/compare/v16.9.0...v16.10.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the milestone as a chip on Issues rows ([#6664](https://github.com/alrayyes/forge-dashboard/issues/6664)) ([0f93e9a](https://github.com/alrayyes/forge-dashboard/commit/0f93e9a3aad3c1dad953991086cb548d15798d9a)), closes [#6246](https://github.com/alrayyes/forge-dashboard/issues/6246)
+
 ## [16.9.0](https://github.com/alrayyes/forge-dashboard/compare/v16.8.0...v16.9.0) (2026-12-10)
 
 

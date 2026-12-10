@@ -367,7 +367,12 @@ test('an issue row leaves off the fields the list has settled', () => {
   const list = cells.issueList<LinkedPullRequest>(el);
   const base = row(issue(1));
   if (base.kind !== 'row') throw new Error('not a row');
-  const none = { forge: false, repo: false, author: false };
+  const none = {
+    forge: false,
+    repo: false,
+    author: false,
+    milestone: false,
+  };
   list.draw([{ ...base, row: { ...base.row, fields: none } }, row(issue(2))]);
 
   const [bare, full] = [...el.querySelectorAll('.row')];

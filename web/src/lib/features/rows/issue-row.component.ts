@@ -1,4 +1,4 @@
-import { unmount } from 'svelte';
+import { flushSync, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   type LinkedPullRequest,
@@ -138,6 +138,50 @@ test('the title, a label chip and a linked pill each answer a click', () => {
   expect(opened).toEqual(['details-trigger-x']);
   expect(picked).toEqual(['Bug']);
   expect(linked).toEqual([[21, linkedPillId('x:refs', pull(21))]]);
+});
+
+const milestone = { title: 'v2.0' };
+
+test('an issue in a milestone draws a chip named for it, after the labels', () => {
+  const { row } = draw({ item: { ...item, milestone } });
+  const chip = row.querySelector<HTMLElement>('.milestone-chip');
+
+  expect(chip?.getAttribute('aria-label')).toBe('Milestone: v2.0');
+  expect(chip?.textContent?.trim()).toBe('v2.0');
+  expect(chip?.previousElementSibling?.classList[0]).toBe('label-chip');
+});
+
+test('an issue in no milestone draws no chip', () => {
+  const { row } = draw({ item: { ...item, milestone: null } });
+
+  expect(row.querySelector('.milestone-chip')).toBeNull();
+});
+
+test('a list grouped by milestone leaves the chip off', () => {
+  const { row } = draw({
+    item: { ...item, milestone },
+    fields: { forge: true, repo: true, author: true, milestone: false },
+  });
+
+  expect(row.querySelector('.milestone-chip')).toBeNull();
+});
+
+test('a click on the chip shows the whole name and does not open the issue', () => {
+  const { row, opened } = draw({
+    item: { ...item, milestone: { title: 'A very long milestone name' } },
+  });
+  const chip = row.querySelector<HTMLElement>('.milestone-chip') as HTMLElement;
+
+  expect(chip.getAttribute('aria-expanded')).toBe('false');
+  chip.click();
+  flushSync();
+
+  expect(chip.getAttribute('aria-expanded')).toBe('true');
+  expect(chip.classList.contains('open')).toBe(true);
+  expect(opened).toEqual([]);
+  chip.click();
+  flushSync();
+  expect(chip.getAttribute('aria-expanded')).toBe('false');
 });
 
 test("the row's last cell takes no part in what is seen", () => {

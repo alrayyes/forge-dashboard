@@ -2,6 +2,7 @@
   import type { Retyped, Schema } from "#lib/data/api.js";
   import { onMount } from "svelte";
   import { afterNavigate } from "$app/navigation";
+  import { allowLeaving } from "#lib/settings-leave.js";
   import { page } from "$app/state";
   import { syncThemeFromServer } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
@@ -79,6 +80,19 @@
   function isPublicRoute(): boolean {
     return PUBLIC_ROUTES.some((route) => isCurrentRoute(route));
   }
+
+  // Whether the session check has found a session: null until it answers. A
+  // public page shows the menu and Sign out only to a visitor it found, so a
+  // signed-out reader sees the brand alone and not links that lead to sign-in.
+  let signedIn = $state<boolean | null>(null);
+  const showChrome = $derived(!isPublicRoute() || signedIn === true);
+
+  // Marks the page for style.css, which keeps no room for a tab bar that is
+  // not there.
+  $effect(() => {
+    document.documentElement.toggleAttribute("data-bare", !showChrome);
+    return () => document.documentElement.removeAttribute("data-bare");
+  });
 
   // The numbers each item shows (#1315). The pills are aria-hidden, so each
   // link's own name carries them, opening with the numbers as drawn
@@ -348,6 +362,7 @@
           if (res.status === 401) {
             // No session, so no count is this visitor's to see.
             endNavCountsSession();
+            signedIn = false;
             if (!isPublicRoute()) {
               goToSignIn();
             }
@@ -362,6 +377,7 @@
           }
           if (gone) return;
           sessionOkAt = Date.now();
+          signedIn = true;
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
           keptSnapshot.resume();
@@ -370,7 +386,10 @@
           if (!isPublicRoute() && !setupChecked) {
             setupChecked = true;
             boardNeedsSetup(fetch, at).then((needs) => {
-              if (needs && !gone) window.location.href = "/setup";
+              if (needs && !gone) {
+                allowLeaving();
+                window.location.href = "/setup";
+              }
             });
           }
           if (polling) return;
@@ -446,39 +465,15 @@
         <span class="brand-name">Forge Board</span>
       </div>
     </a>
-    <div class="header-status">
-      <nav class="app-nav" aria-label="Main">
-        <a
-          class="theme-toggle"
-          href="/"
-          aria-label={branchesLabel}
-          title="Branches"
-          aria-current={isCurrentRoute("/") ? "page" : undefined}
-          style="text-decoration:none;"
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <rect width="8" height="8" x="3" y="3" rx="2" /><path
-              d="M7 11v4a2 2 0 0 0 2 2h4"
-            /><rect width="8" height="8" x="13" y="13" rx="2" />
-          </svg>
-          <NavPills pending={navPending} count={branches} />
-        </a>
-        {#if showPulls}
+    {#if showChrome}
+      <div class="header-status">
+        <nav class="app-nav" aria-label="Main">
           <a
             class="theme-toggle"
-            href="/pull-requests.html"
-            aria-label={pullsLabel}
-            title="Pull requests"
-            aria-current={isCurrentRoute("/pull-requests") ? "page" : undefined}
+            href="/"
+            aria-label={branchesLabel}
+            title="Branches"
+            aria-current={isCurrentRoute("/") ? "page" : undefined}
             style="text-decoration:none;"
           >
             <svg
@@ -491,82 +486,135 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <circle cx="18" cy="18" r="3" /><circle
-                cx="6"
-                cy="6"
-                r="3"
-              /><path d="M13 6h3a2 2 0 0 1 2 2v7" /><line
-                x1="6"
-                x2="6"
-                y1="9"
-                y2="21"
-              />
-            </svg><NavPills pending={navPending} count={pulls} />
+              <rect width="8" height="8" x="3" y="3" rx="2" /><path
+                d="M7 11v4a2 2 0 0 0 2 2h4"
+              /><rect width="8" height="8" x="13" y="13" rx="2" />
+            </svg>
+            <NavPills pending={navPending} count={branches} />
           </a>
-        {/if}
-        {#if showReleases}
-          <a
-            class="theme-toggle"
-            href="/releases.html"
-            aria-label={releasesLabel}
-            title="Releases"
-            aria-current={isCurrentRoute("/releases") ? "page" : undefined}
-            style="text-decoration:none;"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
+          {#if showPulls}
+            <a
+              class="theme-toggle"
+              href="/pull-requests.html"
+              aria-label={pullsLabel}
+              title="Pull requests"
+              aria-current={isCurrentRoute("/pull-requests")
+                ? "page"
+                : undefined}
+              style="text-decoration:none;"
             >
-              <path
-                d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
-              /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
-            </svg><NavPills pending={navPending} count={releases} />
-          </a>
-        {/if}
-        {#if showBots}
-          <a
-            class="theme-toggle"
-            href="/bots.html"
-            aria-label={botsLabel}
-            title="Bots"
-            aria-current={isCurrentRoute("/bots") ? "page" : undefined}
-            style="text-decoration:none;"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 8V4H8" /><rect
+              <svg
                 width="16"
-                height="12"
-                x="4"
-                y="8"
-                rx="2"
-              /><path d="M2 14h2" /><path d="M20 14h2" /><path
-                d="M15 13v2"
-              /><path d="M9 13v2" />
-            </svg><NavPills pending={navPending} count={bots} />
-          </a>
-        {/if}
-        {#if showIssues}
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="18" cy="18" r="3" /><circle
+                  cx="6"
+                  cy="6"
+                  r="3"
+                /><path d="M13 6h3a2 2 0 0 1 2 2v7" /><line
+                  x1="6"
+                  x2="6"
+                  y1="9"
+                  y2="21"
+                />
+              </svg><NavPills pending={navPending} count={pulls} />
+            </a>
+          {/if}
+          {#if showReleases}
+            <a
+              class="theme-toggle"
+              href="/releases.html"
+              aria-label={releasesLabel}
+              title="Releases"
+              aria-current={isCurrentRoute("/releases") ? "page" : undefined}
+              style="text-decoration:none;"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
+                /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+              </svg><NavPills pending={navPending} count={releases} />
+            </a>
+          {/if}
+          {#if showBots}
+            <a
+              class="theme-toggle"
+              href="/bots.html"
+              aria-label={botsLabel}
+              title="Bots"
+              aria-current={isCurrentRoute("/bots") ? "page" : undefined}
+              style="text-decoration:none;"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 8V4H8" /><rect
+                  width="16"
+                  height="12"
+                  x="4"
+                  y="8"
+                  rx="2"
+                /><path d="M2 14h2" /><path d="M20 14h2" /><path
+                  d="M15 13v2"
+                /><path d="M9 13v2" />
+              </svg><NavPills pending={navPending} count={bots} />
+            </a>
+          {/if}
+          {#if showIssues}
+            <a
+              class="theme-toggle"
+              href="/issues.html"
+              aria-label={issuesLabel}
+              title="Issues"
+              aria-current={isCurrentRoute("/issues") ? "page" : undefined}
+              style="text-decoration:none;"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" /><circle
+                  cx="12"
+                  cy="12"
+                  r="1"
+                />
+              </svg><NavPills pending={navPending} count={issues} />
+            </a>
+          {/if}
           <a
             class="theme-toggle"
-            href="/issues.html"
-            aria-label={issuesLabel}
-            title="Issues"
-            aria-current={isCurrentRoute("/issues") ? "page" : undefined}
+            href="/insights.html"
+            aria-label="Insights"
+            title="Insights"
+            aria-current={isCurrentRoute("/insights") ? "page" : undefined}
             style="text-decoration:none;"
           >
             <svg
@@ -579,17 +627,40 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="1" />
-            </svg><NavPills pending={navPending} count={issues} />
+              <path d="M3 3v18h18" /><path d="M18.7 8 13 13.7l-3-3L4 16.7" />
+            </svg>
           </a>
-        {/if}
-        <a
+          <a
+            class="theme-toggle"
+            href="/settings.html"
+            aria-label="Settings"
+            title="Settings"
+            aria-current={isCurrentRoute("/settings") ? "page" : undefined}
+            style="text-decoration:none;"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="3" /><path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+              />
+            </svg>
+          </a>
+        </nav>
+        <button
           class="theme-toggle"
-          href="/insights.html"
-          aria-label="Insights"
-          title="Insights"
-          aria-current={isCurrentRoute("/insights") ? "page" : undefined}
-          style="text-decoration:none;"
+          id="logout-button"
+          type="button"
+          aria-label="Sign out"
+          title="Sign out"
+          onclick={signOut}
         >
           <svg
             width="16"
@@ -601,57 +672,13 @@
             stroke-linecap="round"
             stroke-linejoin="round"
           >
-            <path d="M3 3v18h18" /><path d="M18.7 8 13 13.7l-3-3L4 16.7" />
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path
+              d="M16 17l5-5-5-5"
+            /><path d="M21 12H9" />
           </svg>
-        </a>
-        <a
-          class="theme-toggle"
-          href="/settings.html"
-          aria-label="Settings"
-          title="Settings"
-          aria-current={isCurrentRoute("/settings") ? "page" : undefined}
-          style="text-decoration:none;"
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="3" /><path
-              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-            />
-          </svg>
-        </a>
-      </nav>
-      <button
-        class="theme-toggle"
-        id="logout-button"
-        type="button"
-        aria-label="Sign out"
-        title="Sign out"
-        onclick={signOut}
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path
-            d="M16 17l5-5-5-5"
-          /><path d="M21 12H9" />
-        </svg>
-      </button>
-    </div>
+        </button>
+      </div>
+    {/if}
   </header>
 </div>
 
@@ -675,43 +702,16 @@
   so there's no flash-of-missing-nav on first paint and no matchMedia
   listener needed.
 -->
-<nav class="bottom-nav" aria-label="Mobile navigation">
-  <div class="bottom-nav-row">
-    <a
-      class="bottom-nav-link"
-      href="/"
-      aria-label={branchesTabLabel}
-      aria-current={isCurrentRoute("/") ? "page" : undefined}
-    >
-      <NavPills pending={navPending} count={branches} stacked />
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <rect width="8" height="8" x="3" y="3" rx="2" /><rect
-          width="8"
-          height="8"
-          x="13"
-          y="13"
-          rx="2"
-        /><path d="M7 11v4a2 2 0 0 0 2 2h4" />
-      </svg>
-      <span class="bottom-nav-label">Branches</span>
-    </a>
-    {#if showPulls}
+{#if showChrome}
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <div class="bottom-nav-row">
       <a
         class="bottom-nav-link"
-        href="/pull-requests.html"
-        aria-label={pullsTabLabel}
-        aria-current={isCurrentRoute("/pull-requests") ? "page" : undefined}
+        href="/"
+        aria-label={branchesTabLabel}
+        aria-current={isCurrentRoute("/") ? "page" : undefined}
       >
-        <NavPills pending={navPending} count={pulls} stacked />
+        <NavPills pending={navPending} count={branches} stacked />
         <svg
           width="16"
           height="16"
@@ -722,133 +722,162 @@
           stroke-linecap="round"
           stroke-linejoin="round"
         >
-          <circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path
-            d="M13 6h3a2 2 0 0 1 2 2v7"
-          /><line x1="6" x2="6" y1="9" y2="21" />
-        </svg>
-        <span class="bottom-nav-label">PRs</span>
-      </a>
-    {/if}
-    {#if showReleases}
-      <a
-        class="bottom-nav-link"
-        href="/releases.html"
-        aria-label={releasesTabLabel}
-        aria-current={isCurrentRoute("/releases") ? "page" : undefined}
-      >
-        <NavPills pending={navPending} count={releases} stacked />
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
-          /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
-        </svg>
-        <span class="bottom-nav-label">Releases</span>
-      </a>
-    {/if}
-    {#if showBots}
-      <a
-        class="bottom-nav-link"
-        href="/bots.html"
-        aria-label={botsTabLabel}
-        aria-current={isCurrentRoute("/bots") ? "page" : undefined}
-      >
-        <NavPills pending={navPending} count={bots} stacked />
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M12 8V4H8" /><rect
-            width="16"
-            height="12"
-            x="4"
-            y="8"
+          <rect width="8" height="8" x="3" y="3" rx="2" /><rect
+            width="8"
+            height="8"
+            x="13"
+            y="13"
             rx="2"
-          /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path
-            d="M9 13v2"
+          /><path d="M7 11v4a2 2 0 0 0 2 2h4" />
+        </svg>
+        <span class="bottom-nav-label">Branches</span>
+      </a>
+      {#if showPulls}
+        <a
+          class="bottom-nav-link"
+          href="/pull-requests.html"
+          aria-label={pullsTabLabel}
+          aria-current={isCurrentRoute("/pull-requests") ? "page" : undefined}
+        >
+          <NavPills pending={navPending} count={pulls} stacked />
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path
+              d="M13 6h3a2 2 0 0 1 2 2v7"
+            /><line x1="6" x2="6" y1="9" y2="21" />
+          </svg>
+          <span class="bottom-nav-label">PRs</span>
+        </a>
+      {/if}
+      {#if showReleases}
+        <a
+          class="bottom-nav-link"
+          href="/releases.html"
+          aria-label={releasesTabLabel}
+          aria-current={isCurrentRoute("/releases") ? "page" : undefined}
+        >
+          <NavPills pending={navPending} count={releases} stacked />
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
+            /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+          </svg>
+          <span class="bottom-nav-label">Releases</span>
+        </a>
+      {/if}
+      {#if showBots}
+        <a
+          class="bottom-nav-link"
+          href="/bots.html"
+          aria-label={botsTabLabel}
+          aria-current={isCurrentRoute("/bots") ? "page" : undefined}
+        >
+          <NavPills pending={navPending} count={bots} stacked />
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 8V4H8" /><rect
+              width="16"
+              height="12"
+              x="4"
+              y="8"
+              rx="2"
+            /><path d="M2 14h2" /><path d="M20 14h2" /><path
+              d="M15 13v2"
+            /><path d="M9 13v2" />
+          </svg>
+          <span class="bottom-nav-label">Bots</span>
+        </a>
+      {/if}
+      {#if showIssues}
+        <a
+          class="bottom-nav-link"
+          href="/issues.html"
+          aria-label={issuesTabLabel}
+          aria-current={isCurrentRoute("/issues") ? "page" : undefined}
+        >
+          <NavPills pending={navPending} count={issues} stacked />
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="1" />
+          </svg>
+          <span class="bottom-nav-label">Issues</span>
+        </a>
+      {/if}
+      <a
+        class="bottom-nav-link"
+        href="/insights.html"
+        aria-label="Insights"
+        aria-current={isCurrentRoute("/insights") ? "page" : undefined}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 3v18h18" /><path d="M18.7 8 13 13.7l-3-3L4 16.7" />
+        </svg>
+        <span class="bottom-nav-label">Insights</span>
+      </a>
+      <a
+        class="bottom-nav-link"
+        href="/settings.html"
+        aria-label="Settings"
+        aria-current={isCurrentRoute("/settings") ? "page" : undefined}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="3" /><path
+            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
           />
         </svg>
-        <span class="bottom-nav-label">Bots</span>
+        <span class="bottom-nav-label">Settings</span>
       </a>
-    {/if}
-    {#if showIssues}
-      <a
-        class="bottom-nav-link"
-        href="/issues.html"
-        aria-label={issuesTabLabel}
-        aria-current={isCurrentRoute("/issues") ? "page" : undefined}
-      >
-        <NavPills pending={navPending} count={issues} stacked />
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="1" />
-        </svg>
-        <span class="bottom-nav-label">Issues</span>
-      </a>
-    {/if}
-    <a
-      class="bottom-nav-link"
-      href="/insights.html"
-      aria-label="Insights"
-      aria-current={isCurrentRoute("/insights") ? "page" : undefined}
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M3 3v18h18" /><path d="M18.7 8 13 13.7l-3-3L4 16.7" />
-      </svg>
-      <span class="bottom-nav-label">Insights</span>
-    </a>
-    <a
-      class="bottom-nav-link"
-      href="/settings.html"
-      aria-label="Settings"
-      aria-current={isCurrentRoute("/settings") ? "page" : undefined}
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <circle cx="12" cy="12" r="3" /><path
-          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-        />
-      </svg>
-      <span class="bottom-nav-label">Settings</span>
-    </a>
-  </div>
-</nav>
+    </div>
+  </nav>
+{/if}

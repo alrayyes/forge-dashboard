@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import Disclosure from "#lib/Disclosure.svelte";
+  import { allowLeaving, decideLeave } from "#lib/settings-leave.js";
   import { reserveButtons } from "#lib/reserve-buttons.js";
   import { exceptTyped } from "#lib/except-typed.js";
   import { installationIdPayload } from "#lib/installation-id.js";
@@ -329,6 +331,7 @@
         (await boardNeedsSetup(fetch, at)) &&
         (!githubRevokeUnconfirmed || rememberRevokeUnconfirmed())
       ) {
+        allowLeaving();
         window.location.href = "/setup";
         return;
       }
@@ -762,6 +765,14 @@
       return;
     }
 
+    // A Save made from the bar takes the focused button away when it ends, so
+    // the answer is then where focus goes. One made with Enter in a field
+    // leaves focus in it.
+    const fromBar =
+      document
+        .getElementById("connections-save-bar")
+        ?.contains(document.activeElement) ?? false;
+
     if (!(await mayChangeInstance())) return;
 
     // What is valid is the server's call, not the page's: it merges the save
@@ -826,6 +837,10 @@
         followServer(data, undefined, sent.fields);
         status = "Saved.";
         statusKind = "ok";
+        if (fromBar)
+          void tick().then(() =>
+            document.getElementById("connections-status")?.focus(),
+          );
       })
       .catch((err: Error & { field?: string }) => {
         status = err.message || "Could not save settings.";
@@ -1334,6 +1349,44 @@
     });
   }
   let savedSnapshots = $state.raw({ connections: "" });
+  // The Connections fields that differ from what is saved, by the name the
+  // person sees, in page order. The Save bar shows while there are any.
+  const changedKeys = $derived.by(() => {
+    const saved = JSON.parse(savedSnapshots.connections || "{}") as Record<
+      string,
+      string
+    >;
+    const now = connectionFields() as Record<string, string>;
+    return Object.keys(now).filter(
+      (field) => now[field] !== (saved[field] ?? ""),
+    );
+  });
+  const changedConnections = $derived(
+    changedKeys.map((field) => FIELD_LABELS[field] ?? field),
+  );
+  // Puts Connections back as it was saved. Nothing is sent.
+  async function discardConnections() {
+    // The bar goes with the edit, and the button that had focus with it, so
+    // focus goes to the first field that was changed (WCAG 2.4.3).
+    const first = changedKeys[0];
+    const saved = JSON.parse(savedSnapshots.connections || "{}") as ReturnType<
+      typeof connectionFields
+    >;
+    githubToken = saved.githubToken ?? "";
+    githubUsername = saved.githubUsername ?? "";
+    githubAppInstallationId = saved.githubAppInstallationId ?? "";
+    forgejoUrl = saved.forgejoUrl ?? "";
+    forgejoToken = saved.forgejoToken ?? "";
+    forgejoUsername = saved.forgejoUsername ?? "";
+    fieldErrors = behaviourErrors();
+    status = "";
+    statusKind = "";
+    await tick();
+    if (first)
+      document
+        .querySelector<HTMLElement>(`[name="${CSS.escape(first)}"]`)
+        ?.focus();
+  }
   // The groups a sign-in would discard: it leaves the page. In Behaviour only
   // what is typed and not yet saved counts: a pattern not added, a label not
   // yet left.
@@ -1346,6 +1399,31 @@
     if (ignoredPattern.trim() || renovateRebaseLabel.trim() !== labelSent)
       groups.push("Behaviour");
     return groups;
+  });
+
+  const unsavedIds = $derived<SettingsGroupId[]>([
+    ...(changedConnections.length ? (["connections"] as const) : []),
+    ...(ignoredPattern.trim() || renovateRebaseLabel.trim() !== labelSent
+      ? (["behaviour"] as const)
+      : []),
+  ]);
+  // Leaving with edits that are not saved asks first. Following a link in
+  // the app asks here; closing or reloading gets the browser's own prompt.
+  beforeNavigate((nav) => {
+    const verdict = decideLeave({
+      unsavedIds,
+      nav: {
+        type: nav.type,
+        willUnload: nav.willUnload,
+        from: nav.from?.url.pathname ?? "",
+        to: nav.to?.url.pathname ?? null,
+      },
+      confirm: () =>
+        window.confirm(
+          "You have unsaved changes on this page. Leave and discard them?",
+        ),
+    });
+    if (verdict === "cancel") nav.cancel();
   });
 
   // The card a link names, until it has been scrolled to. A card drawn from
@@ -1763,6 +1841,22 @@
       border: 1px solid transparent;
       cursor: pointer;
     }
+    .save-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+    .save-bar-text {
+      margin: 0;
+      font-size: 0.84375rem;
+      color: var(--ink-2);
+    }
+    .btn-secondary {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--border);
+    }
     .btn-primary {
       background: var(--accent);
       color: var(--accent-ink);
@@ -2177,7 +2271,7 @@
   </div>
 
   <div class="settings-layout">
-    <SettingsNav current={group} />
+    <SettingsNav current={group} unsaved={unsavedIds} />
     <div class="settings-panels">
       <div class="group" id="display" hidden={group !== "display"}>
         <div class="card">
@@ -2685,17 +2779,34 @@
             {/if}
           </div>
           <div class="actions">
-            <button
-              type="submit"
-              class="btn btn-primary"
-              id="save-connections-button"
-              disabled={saving || !settingsLoaded}
-            >
-              Save
-            </button>
+            {#if changedConnections.length}
+              <div class="save-bar" id="connections-save-bar">
+                <p class="save-bar-text">
+                  Unsaved changes: {changedConnections.join(", ")}
+                </p>
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  id="save-connections-button"
+                  disabled={saving || !settingsLoaded}
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  id="discard-connections-button"
+                  disabled={saving}
+                  onclick={discardConnections}
+                >
+                  Discard
+                </button>
+              </div>
+            {/if}
             <p
               class={`status${statusKind ? ` ${statusKind}` : ""}`}
               id="connections-status"
+              tabindex="-1"
               role="status"
               aria-live="polite"
             >

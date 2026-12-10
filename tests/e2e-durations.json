@@ -374,5 +374,6 @@
   "wait-chip.spec.ts": 22.093,
   "waiting-for-ci-once.spec.ts": 31.009,
   "webmcp.spec.ts": 3.718,
-  "wide-screen-title.spec.ts": 5.458
+  "wide-screen-title.spec.ts": 5.458,
+  "issue-milestone-chip.spec.ts": 5.0
 }

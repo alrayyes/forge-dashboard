@@ -142,6 +142,7 @@ issue-dialog-live.spec.ts,16.022,24,12,A,,8.0
 issue-dialog-refresh-subject.spec.ts,16.349,3,3,A,,0.0
 issue-dialog.spec.ts,10.029,11,4,C,web/src/lib/issue-dialog-actions.test.ts,6.4
 issue-hide-title-regex.spec.ts,9.837,13,4,C,,6.8
+issue-milestone-chip.spec.ts,5.0,3,2,A,,1.7
 issue-rows-live.spec.ts,1.86,2,1,A,,0.9
 issue-settings-effect.spec.ts,12.868,16,2,C,web/src/lib/issue-settings.test.ts,11.3
 issues-dialog-close-focus.spec.ts,13.021,11,9,A,,2.4
@@ -192,7 +193,7 @@ nav-empty-links.spec.ts,10.694,15,4,C,web/src/lib/nav-link-shown.test.ts (proven
 nav-pill-single-count.spec.ts,7.247,4,4,A,,0.0
 nav-pills-live.spec.ts,3.698,4,1,C,,2.8
 nav-pills.spec.ts,9.72,20,7,C,,6.3
-nav-public-pages.spec.ts,2.542,3,1,C,,1.7
+nav-public-pages.spec.ts,2.542,5,3,A,,1.0
 nav-telemetry-pills.spec.ts,6.662,16,7,C,,3.7
 nav.spec.ts,9.136,12,7,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,3.8
 no-label-wait-title.spec.ts,47.846,1,1,A,,0.0
@@ -317,11 +318,12 @@ settings-counts-after-save.spec.ts,12.495,6,2,C,,8.3
 settings-field-errors.spec.ts,2.389,4,2,B,,1.2
 settings-github-app-create.spec.ts,3.354,2,2,A,,0.0
 settings-github-app.spec.ts,23.935,8,6,A,,6.0
-settings-groups.spec.ts,36.627,19,10,A,web/src/lib/settings-groups.test.ts,17.3
+settings-groups.spec.ts,36.627,20,11,A,web/src/lib/settings-groups.test.ts,16.5
 settings-hint-size.spec.ts,2.832,1,1,A,,0.0
 settings-ignore-counts.spec.ts,5.336,8,2,C,,4.0
 settings-ignore-issues.spec.ts,15.289,19,5,C,,11.3
 settings-installation-previous.spec.ts,3.108,4,0,C,,3.1
+settings-leave.spec.ts,,2,0,C,web/src/lib/settings-leave.test.ts,0.0
 settings-mcp-help.spec.ts,7.682,3,2,A,,2.6
 settings-repositories-clear-filters.spec.ts,7.973,4,4,A,,0.0
 settings-repositories-failing.spec.ts,6.632,4,1,C,,5.0
@@ -332,7 +334,7 @@ settings-repositories-rebase-bots.spec.ts,6.265,7,0,C,,6.3
 settings-repositories-status-line.spec.ts,1.958,3,0,C,,2.0
 settings-repositories-toggle-filters.spec.ts,18.708,5,2,C,,11.2
 settings-repositories.spec.ts,12.87,16,5,C,,8.8
-settings.spec.ts,23.357,47,10,C,web/src/lib/settings-groups.test.ts,18.4
+settings.spec.ts,23.357,47,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,18.4
 shared-dashboard-read.spec.ts,6.946,6,0,C,,6.9
 shared-failure-banner.spec.ts,1.705,2,1,A,,0.9
 show-drafts-by-page.spec.ts,10.336,2,2,A,,0.0
