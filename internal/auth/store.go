@@ -85,7 +85,8 @@ const schema = `
 	CREATE TABLE IF NOT EXISTS sessions (
 		token TEXT PRIMARY KEY,
 		expires_at TIMESTAMP NOT NULL,
-		created_at TIMESTAMP NOT NULL
+		created_at TIMESTAMP NOT NULL,
+		kind TEXT NOT NULL DEFAULT 'passkey'
 	);
 
 	CREATE TABLE IF NOT EXISTS api_tokens (
@@ -167,6 +168,9 @@ func (s *Store) dropInviteMachinery(ctx context.Context) error {
 func (s *Store) addColumnsIfMissing(ctx context.Context) error {
 	migrations := []string{
 		`ALTER TABLE api_tokens ADD COLUMN expires_at TIMESTAMP`,
+		// A session from before the kind existed began with a passkey: forge
+		// sign-in did not exist yet, so nobody is signed out by this.
+		`ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT 'passkey'`,
 	}
 	for _, stmt := range migrations {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
@@ -819,8 +823,14 @@ func (s *Store) DeleteCeremony(ctx context.Context, username, kind string) error
 }
 
 // CreateSession issues a new opaque session token for the owner, valid for
-// ttl.
+// ttl, for a sign-in with a passkey.
 func (s *Store) CreateSession(ctx context.Context, ttl time.Duration) (token string, err error) {
+	return s.CreateSessionOfKind(ctx, ttl, SessionPasskey)
+}
+
+// CreateSessionOfKind is CreateSession for a session that began the way kind
+// says. The kind is fixed for the life of the session.
+func (s *Store) CreateSessionOfKind(ctx context.Context, ttl time.Duration, kind SessionKind) (token string, err error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", fmt.Errorf("auth: generate session token: %w", err)
@@ -829,14 +839,29 @@ func (s *Store) CreateSession(ctx context.Context, ttl time.Duration) (token str
 
 	now := time.Now().UTC()
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO sessions (token, expires_at, created_at) VALUES (?, ?, ?)`,
-		token, now.Add(ttl), now,
+		`INSERT INTO sessions (token, expires_at, created_at, kind) VALUES (?, ?, ?, ?)`,
+		token, now.Add(ttl), now, string(kind),
 	)
 	if err != nil {
 		return "", fmt.Errorf("auth: create session: %w", err)
 	}
 
 	return token, nil
+}
+
+// SessionKind reports how the session behind token began, or ErrNotFound when
+// there is no such session. It does not check expiry: ask UserForSession for that.
+func (s *Store) SessionKind(ctx context.Context, token string) (SessionKind, error) {
+	var kind string
+	err := s.db.QueryRowContext(ctx, `SELECT kind FROM sessions WHERE token = ?`, token).Scan(&kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("auth: load session kind: %w", err)
+	}
+
+	return SessionKind(kind), nil
 }
 
 // UserForSession returns the owner when token is a valid, unexpired session,

@@ -11,10 +11,11 @@ import (
 type SessionUser struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
+	Kind        string `json:"kind"`
 }
 
-func sessionUserOf(u *auth.User) SessionUser {
-	return SessionUser{Username: u.Username, DisplayName: u.DisplayName}
+func sessionUserOf(u *auth.User, kind auth.SessionKind) SessionUser {
+	return SessionUser{Username: u.Username, DisplayName: u.DisplayName, Kind: string(kind)}
 }
 
 func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
@@ -120,7 +121,7 @@ func startSession(w http.ResponseWriter, r *http.Request, deps Deps, u *auth.Use
 	// a first refresh that is already running.
 	warmUpAggregator(r.Context(), deps)
 
-	writeJSON(w, http.StatusOK, sessionUserOf(u))
+	writeJSON(w, http.StatusOK, sessionUserOf(u, auth.SessionPasskey))
 }
 
 func handleLogout(store *auth.Store) http.HandlerFunc {
@@ -133,7 +134,7 @@ func handleLogout(store *auth.Store) http.HandlerFunc {
 	}
 }
 
-func handleGetSession() http.HandlerFunc {
+func handleGetSession(store *auth.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, ok := auth.UserFromContext(r.Context())
 		if !ok {
@@ -141,7 +142,22 @@ func handleGetSession() http.HandlerFunc {
 
 			return
 		}
-		writeJSON(w, http.StatusOK, sessionUserOf(u))
+
+		kind := auth.SessionPasskey
+		if token, ok := auth.SessionToken(r); ok {
+			var err error
+			if kind, err = store.SessionKind(r.Context(), token); err != nil {
+				if errors.Is(err, auth.ErrNotFound) {
+					writeJSON(w, http.StatusUnauthorized, errorBody("not authenticated"))
+
+					return
+				}
+				writeJSON(w, http.StatusInternalServerError, errorBody("could not read session"))
+
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, sessionUserOf(u, kind))
 	}
 }
 

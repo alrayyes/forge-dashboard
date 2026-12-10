@@ -283,6 +283,16 @@ func testEncryptionKey(tb testing.TB) string {
 func registerViaRealCeremony(tb testing.TB, srv *httptest.Server) (*http.Cookie, virtualwebauthn.Credential, virtualwebauthn.Authenticator) {
 	tb.Helper()
 
+	cookie, cred, authenticator, _ := registerViaRealCeremonyBody(tb, srv)
+
+	return cookie, cred, authenticator
+}
+
+// registerViaRealCeremonyBody is registerViaRealCeremony that also returns the
+// body register/finish answered with.
+func registerViaRealCeremonyBody(tb testing.TB, srv *httptest.Server) (*http.Cookie, virtualwebauthn.Credential, virtualwebauthn.Authenticator, string) {
+	tb.Helper()
+
 	rp := virtualwebauthn.RelyingParty{Name: "Forge Board Test", ID: testRPID, Origin: testOrigin}
 	authenticator := virtualwebauthn.NewAuthenticator()
 	cred := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
@@ -308,7 +318,8 @@ func registerViaRealCeremony(tb testing.TB, srv *httptest.Server) (*http.Cookie,
 	)
 	require.NoError(tb, err)
 	defer func() { _ = finishResp.Body.Close() }()
-	require.Equal(tb, http.StatusOK, finishResp.StatusCode, "register/finish body: %s", readAll(tb, finishResp))
+	finishBody := readAll(tb, finishResp)
+	require.Equal(tb, http.StatusOK, finishResp.StatusCode, "register/finish body: %s", finishBody)
 
 	// A discoverable login has no allowCredentials list to narrow by, so the
 	// authenticator answers with the user handle it stored at registration:
@@ -318,12 +329,12 @@ func registerViaRealCeremony(tb testing.TB, srv *httptest.Server) (*http.Cookie,
 
 	for _, c := range finishResp.Cookies() {
 		if c.Name == authpkg.CookieName {
-			return c, cred, authenticator
+			return c, cred, authenticator, finishBody
 		}
 	}
 	tb.Fatal("no session cookie set by register/finish")
 
-	return nil, cred, authenticator
+	return nil, cred, authenticator, ""
 }
 
 // testStores maps a test server's URL to its auth store, so a test of owner-only
@@ -517,6 +528,16 @@ func TestLoginBegin_NobodyRegisteredYet_ReturnsNotFound(t *testing.T) {
 func loginWithPasskey(tb testing.TB, srv *httptest.Server, cred virtualwebauthn.Credential, authenticator virtualwebauthn.Authenticator) *http.Cookie {
 	tb.Helper()
 
+	cookie, _ := loginWithPasskeyBody(tb, srv, cred, authenticator)
+
+	return cookie
+}
+
+// loginWithPasskeyBody is loginWithPasskey that also returns the body
+// login/finish answered with.
+func loginWithPasskeyBody(tb testing.TB, srv *httptest.Server, cred virtualwebauthn.Credential, authenticator virtualwebauthn.Authenticator) (*http.Cookie, string) {
+	tb.Helper()
+
 	rp := virtualwebauthn.RelyingParty{Name: "Forge Board Test", ID: testRPID, Origin: testOrigin}
 	beginResp, err := testClient(tb).Post(srv.URL+"/api/v1/auth/login/begin", "application/json", nil)
 	require.NoError(tb, err)
@@ -531,16 +552,17 @@ func loginWithPasskey(tb testing.TB, srv *httptest.Server, cred virtualwebauthn.
 		strings.NewReader(virtualwebauthn.CreateAssertionResponse(rp, authenticator, cred, *options)))
 	require.NoError(tb, err)
 	defer func() { _ = finishResp.Body.Close() }()
-	require.Equal(tb, http.StatusOK, finishResp.StatusCode, "login/finish body: %s", readAll(tb, finishResp))
+	finishBody := readAll(tb, finishResp)
+	require.Equal(tb, http.StatusOK, finishResp.StatusCode, "login/finish body: %s", finishBody)
 
 	for _, c := range finishResp.Cookies() {
 		if c.Name == authpkg.CookieName {
-			return c
+			return c, finishBody
 		}
 	}
 	tb.Fatal("no session cookie set by login/finish")
 
-	return nil
+	return nil, ""
 }
 
 // Real bug, reported live: a reload between register/begin and

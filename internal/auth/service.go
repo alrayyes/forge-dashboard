@@ -263,6 +263,12 @@ func (s *Service) CreateSession(ctx context.Context) (token string, err error) {
 	return s.store.CreateSession(ctx, SessionTTL)
 }
 
+// CreateForgeSession issues a session token for a sign-in through a connected
+// forge account. It can't add a passkey or disconnect a forge (RequirePasskeySession).
+func (s *Service) CreateForgeSession(ctx context.Context) (token string, err error) {
+	return s.store.CreateSessionOfKind(ctx, SessionTTL, SessionForge)
+}
+
 // HasAnyRegisteredUser reports whether any account has completed
 // registration — an exported wrapper around the Store method of the same
 // name, reachable from outside this package for the public

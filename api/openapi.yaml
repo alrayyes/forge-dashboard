@@ -475,6 +475,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebAuthnCeremonyOptions"
+        "403":
+          description: |
+            The session began with a forge sign-in, which can't add a passkey. The
+            error's `code` is `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -521,6 +529,14 @@ paths:
             `label` was blank or over 64 characters once trimmed (the error
             names `label` as its `field`), or the ceremony failed verification,
             or had already expired.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: |
+            The session began with a forge sign-in, which can't add a passkey. The
+            error's `code` is `passkey_required`: sign in with a passkey first.
           content:
             application/json:
               schema:
@@ -1010,6 +1026,14 @@ paths:
       responses:
         "204":
           description: Disconnected, or there was nothing to disconnect.
+        "403":
+          description: |
+            The session began with a forge sign-in, which can't disconnect a forge. The
+            error's `code` is `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -1217,6 +1241,14 @@ paths:
                       A client may show it or use its own wording.
         "204":
           description: Disconnected and the grant revoked, or there was nothing to disconnect.
+        "403":
+          description: |
+            The session began with a forge sign-in, which can't disconnect a forge. The
+            error's `code` is `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -5978,6 +6010,12 @@ components:
             Present when the rejection is about one field of the request
             body (a settings save, for instance), named as it appears there,
             so a client can mark that input without parsing `error`.
+        code:
+          type: string
+          description: |
+            A stable name for the refusal, present where a client acts on it.
+            `passkey_required` means the session began with a forge sign-in,
+            which can't add a passkey or disconnect a forge.
 
     RateLimitedError:
       description: >-
@@ -6229,12 +6267,20 @@ components:
 
     SessionUser:
       type: object
-      required: [username, displayName]
+      required: [username, displayName, kind]
       properties:
         username:
           type: string
         displayName:
           type: string
+        kind:
+          type: string
+          enum: [passkey, forge]
+          description: |
+            How the session began. A `forge` session started with a connected
+            forge account and can't add a passkey or disconnect a forge. A
+            request with a personal API token and no cookie reports `passkey`,
+            since a token can do both.
 
     SettingsResponse:
       type: object
