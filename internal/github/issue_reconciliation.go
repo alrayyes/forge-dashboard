@@ -337,10 +337,5 @@ func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sin
 
 // repoMilestones maps the milestones a poll read for r.
 func repoMilestones(r graphqlRepo) []*dashboard.Milestone {
-	out := make([]*dashboard.Milestone, 0, len(r.Milestones.Nodes))
-	for i := range r.Milestones.Nodes {
-		out = append(out, mapMilestone(&r.Milestones.Nodes[i]))
-	}
-
-	return out
+	return mapMilestones(r.Milestones.Nodes)
 }

@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"time"
 
@@ -163,10 +164,12 @@ func closedBy(nodes []closingPullRequest) *dashboard.ClosedBy {
 	return &dashboard.ClosedBy{Repo: pick.Repository.NameWithOwner, Number: pick.Number, URL: pick.URL}
 }
 
+var errNoMilestone = errors.New("no such milestone")
+
 func notFoundMilestone(owner, name string, number int) error {
 	return &dashboard.ClientError{
 		Kind: dashboard.ForgeErrorNotFound,
-		Err:  fmt.Errorf("github: milestone #%d not found in %s/%s", number, owner, name),
+		Err:  fmt.Errorf("github: milestone #%d in %s/%s: %w", number, owner, name, errNoMilestone),
 	}
 }
 

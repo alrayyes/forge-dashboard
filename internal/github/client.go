@@ -4336,6 +4336,15 @@ func mapMilestone(m *graphqlMilestone) *dashboard.Milestone {
 	}
 }
 
+func mapMilestones(nodes []graphqlMilestone) []*dashboard.Milestone {
+	out := make([]*dashboard.Milestone, 0, len(nodes))
+	for i := range nodes {
+		out = append(out, mapMilestone(&nodes[i]))
+	}
+
+	return out
+}
+
 // withIssueCounts gives each issue's milestone the issue-only counts of the
 // repository's own milestone read beside it.
 func withIssueCounts(issues []dashboard.Issue, milestones []*dashboard.Milestone) {
@@ -4736,11 +4745,7 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		}
 		page = next.Repository.Issues.PageInfo
 	}
-	milestones := make([]*dashboard.Milestone, 0, len(resp.Repository.Milestones.Nodes))
-	for i := range resp.Repository.Milestones.Nodes {
-		milestones = append(milestones, mapMilestone(&resp.Repository.Milestones.Nodes[i]))
-	}
-	withIssueCounts(issues, milestones)
+	withIssueCounts(issues, mapMilestones(resp.Repository.Milestones.Nodes))
 	if c.issueState.refreshed(startedAt, fullName, issues) {
 		// The board drops a read a later poll overtook, so the next poll has
 		// to fetch this repository although the probe saw nothing move.
@@ -5234,7 +5239,7 @@ func (c *Client) restClosedIssues(ctx context.Context, owner, name, title string
 	const path = "/search/issues"
 	query := fmt.Sprintf(`repo:%s/%s milestone:"%s" is:issue is:closed`, owner, name, strings.ReplaceAll(title, `"`, `\"`))
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
-	result, resp, err := c.restClient.Search.Issues(ctx, query, &ghsdk.SearchOptions{ListOptions: ghsdk.ListOptions{PerPage: 1}})
+	result, resp, err := c.restClient.Search.Issues(ctx, query, &ghsdk.SearchOptions{PerPage: 1})
 	if err != nil {
 		slog.Warn("github milestone closed issue count failed", "forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "error", err)
 

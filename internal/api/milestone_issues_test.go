@@ -44,9 +44,9 @@ func (f *fakeMilestoneSource) GetMilestoneIssues(_ context.Context, owner, name 
 	return f.read, f.readErr
 }
 
-func getMilestoneIssues(t *testing.T, srvURL string, cookie *http.Cookie, forge, fullName string, number string, query url.Values) *http.Response {
+func getMilestoneIssues(t *testing.T, srvURL string, cookie *http.Cookie, forge, number string, query url.Values) *http.Response {
 	t.Helper()
-	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/milestones/"+forge+"/"+fullName+"/"+number+"/issues?"+query.Encode(), nil)
+	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/milestones/"+forge+"/alrayyes/a/"+number+"/issues?"+query.Encode(), nil)
 	require.NoError(t, err)
 	req.AddCookie(cookie)
 	resp, err := testClient(t).Do(req)
@@ -57,12 +57,10 @@ func getMilestoneIssues(t *testing.T, srvURL string, cookie *http.Cookie, forge,
 
 func milestoneIssue(number int, state dashboard.IssueState) dashboard.MilestoneIssue {
 	return dashboard.MilestoneIssue{
-		Issue: dashboard.Issue{
-			Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: number, Title: "Issue " + strconv.Itoa(number),
-			URL: "https://github.com/alrayyes/a/issues/" + strconv.Itoa(number), Author: "demo-a",
-			Labels: []dashboard.Label{},
-		},
-		State: state,
+		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: number, Title: "Issue " + strconv.Itoa(number),
+		URL: "https://github.com/alrayyes/a/issues/" + strconv.Itoa(number), Author: "demo-a",
+		Labels: []dashboard.Label{},
+		State:  state,
 	}
 }
 
@@ -107,7 +105,8 @@ func TestMilestoneIssues_AnswersTheReadWithLinkedPullRequestsJoinedFromTheSnapsh
 	}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{})
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{})
+	defer func() { _ = resp.Body.Close() }()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	body := decodeBody(t, resp)
 
@@ -115,7 +114,7 @@ func TestMilestoneIssues_AnswersTheReadWithLinkedPullRequestsJoinedFromTheSnapsh
 	assert.Equal(t, "a", source.lastName)
 	assert.Equal(t, 3, source.lastNumber)
 	assert.Equal(t, 30, source.lastLimit, "the default page size")
-	assert.Equal(t, "", source.lastCursor)
+	assert.Empty(t, source.lastCursor)
 	assert.Equal(t, dashboard.MilestoneIssuesAll, source.lastState, "all unless asked")
 	assert.Contains(t, body, "readAt")
 	assert.Nil(t, body["nextCursor"])
@@ -150,7 +149,8 @@ func TestMilestoneIssues_ForgeWithNoSupport_Returns400(t *testing.T) {
 	source := &fakeSourceWithoutBranchUpdateSupport{forge: dashboard.ForgeForgejo}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
 
-	resp := getMilestoneIssues(t, srvURL, cookie, "forgejo", "alrayyes/a", "3", url.Values{})
+	resp := getMilestoneIssues(t, srvURL, cookie, "forgejo", "3", url.Values{})
+	defer func() { _ = resp.Body.Close() }()
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
@@ -177,7 +177,8 @@ func TestMilestoneIssues_MalformedInput_Returns400(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", tc.number, tc.query)
+			resp := getMilestoneIssues(t, srvURL, cookie, "github", tc.number, tc.query)
+			defer func() { _ = resp.Body.Close() }()
 			defer func() { _ = resp.Body.Close() }()
 			assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 		})
@@ -193,7 +194,8 @@ func TestMilestoneIssues_PassesTheCursorAndLimitOn(t *testing.T) {
 	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: read}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"cursor": {"closed:1.2"}, "state": {"closed"}, "limit": {"50"}})
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{"cursor": {"closed:1.2"}, "state": {"closed"}, "limit": {"50"}})
+	defer func() { _ = resp.Body.Close() }()
 	body := decodeBody(t, resp)
 
 	assert.Equal(t, "1.2", source.lastCursor, "the state is the handler's, the forge gets its own cursor")
@@ -210,11 +212,14 @@ func TestMilestoneIssues_CachedReadIs404UntilOneWasKept(t *testing.T) {
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 	cached := url.Values{"cached": {"true"}}
 
-	none := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", cached)
+	none := getMilestoneIssues(t, srvURL, cookie, "github", "3", cached)
+	defer func() { _ = none.Body.Close() }()
 	_ = none.Body.Close()
-	live := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{})
+	live := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{})
+	defer func() { _ = live.Body.Close() }()
 	_ = live.Body.Close()
-	kept := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", cached)
+	kept := getMilestoneIssues(t, srvURL, cookie, "github", "3", cached)
+	defer func() { _ = kept.Body.Close() }()
 	body := decodeBody(t, kept)
 
 	assert.Equal(t, http.StatusNotFound, none.StatusCode)
@@ -228,10 +233,12 @@ func TestMilestoneIssues_ForgeUnreadable_AnswersTheLastReadMarkedStale(t *testin
 	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead()}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	first := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{})
+	first := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{})
+	defer func() { _ = first.Body.Close() }()
 	fresh := decodeBody(t, first)
 	source.readErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorUnreachable, Err: assert.AnError}
-	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{})
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{})
+	defer func() { _ = resp.Body.Close() }()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	stale := decodeBody(t, resp)
 
@@ -248,7 +255,8 @@ func TestMilestoneIssues_NothingKeptAndForgeUnreadable_StaysTheError(t *testing.
 	}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{})
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{})
+	defer func() { _ = resp.Body.Close() }()
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
@@ -260,7 +268,8 @@ func TestMilestoneIssues_ACursorTheForgeRefusesIs400(t *testing.T) {
 	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, readErr: dashboard.ErrInvalidCursor}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"cursor": {"all:junk"}})
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{"cursor": {"all:junk"}})
+	defer func() { _ = resp.Body.Close() }()
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
@@ -272,9 +281,10 @@ func TestMilestoneIssues_EachStateIsKeptApartFromTheOthers(t *testing.T) {
 	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead()}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	open := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"state": {"open"}})
+	open := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{"state": {"open"}})
+	defer func() { _ = open.Body.Close() }()
 	_ = open.Body.Close()
-	closedKept := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"state": {"closed"}, "cached": {"true"}})
+	closedKept := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{"state": {"closed"}, "cached": {"true"}})
 	_ = closedKept.Body.Close()
 
 	assert.Equal(t, http.StatusNotFound, closedKept.StatusCode, "an open read isn't the closed one")
@@ -300,7 +310,8 @@ func TestMilestoneIssues_PullRequestKeyIsTheFeedsKey(t *testing.T) {
 	// `${forge}:${repo}#${number}` (web/src/lib/data/pull-key.ts).
 	feedKey := fmt.Sprintf("%v:%v#%v", row["forge"], row["repo"], row["number"])
 
-	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{})
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{})
+	defer func() { _ = resp.Body.Close() }()
 	body := decodeBody(t, resp)
 	pulls, _ := body["pullRequests"].(map[string]any)
 

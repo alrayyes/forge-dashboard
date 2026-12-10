@@ -267,9 +267,9 @@ Closed issues are never part of the feed or the snapshot.
 
 - `state` is `open`, `closed` or `all` (the default). A cursor only works with
   the state it came from; another is a 400.
-- `limit` is 1 to 50, default 30, per repository. Items are newest issue
-  number first. When the list is cut off, `nextCursor` and `moreUrl` are set,
-  and both are null otherwise.
+- `limit` is 1 to 50, default 30, per repository. Items run from the
+  newest issue number down. When the list is cut off, `nextCursor` and
+  `moreUrl` are set, and both are null otherwise.
 - Each item has the fields of an issue in the feed, plus `state`, `closedAt`,
   `closedBy` and `linked`. `linked` lists the open pull requests that close,
   reference or mention the issue, and `pullRequests` holds each one's checks

@@ -66,7 +66,7 @@ func TestGetMilestoneIssues_ReadsOpenAndClosedIssuesInOneRequest(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, queries, 1, "one request per read")
-	assert.Equal(t, float64(30), queries[0].Variables["first"])
+	assert.InDelta(t, 30, queries[0].Variables["first"], 0.001)
 	assert.Equal(t, "alrayyes/a", got.Repo)
 	assert.Equal(t, "v1", got.Milestone.Title)
 	require.NotNil(t, got.Milestone.DueOn)

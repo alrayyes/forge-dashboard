@@ -56,37 +56,14 @@ type milestoneIssueLink struct {
 // old CI status.
 func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		forge, fullName := r.PathValue("forge"), r.PathValue("owner")+"/"+r.PathValue("repo")
-		number, err := strconv.Atoi(r.PathValue("number"))
-		if err != nil || number < 1 {
-			writeJSON(w, http.StatusBadRequest, errorBody("number must be a positive integer"))
+		req, serr := parseMilestoneIssues(r)
+		if serr != nil {
+			serr.write(w)
 
 			return
 		}
-		owner, name, ok := splitFullName(fullName)
-		if !ok {
-			writeJSON(w, http.StatusBadRequest, errorBody(`the repository must be "owner/repo"`))
-
-			return
-		}
-		limit, ok := milestonePageSize(r)
-		if !ok {
-			writeJSON(w, http.StatusBadRequest, errorBody("limit must be an integer from 1 to "+strconv.Itoa(dashboard.MaxMilestoneIssues)))
-
-			return
-		}
-		state, ok := dashboard.ParseMilestoneIssueState(r.URL.Query().Get("state"))
-		if !ok {
-			writeJSON(w, http.StatusBadRequest, errorBody("state must be open, closed or all"))
-
-			return
-		}
-		cursor, ok := cursorForState(r.URL.Query().Get("cursor"), state)
-		if !ok {
-			writeJSON(w, http.StatusBadRequest, errorBody(badCursor))
-
-			return
-		}
+		forge, fullName, owner, name := req.forge, req.fullName, req.owner, req.name
+		number, state, cursor, limit := req.number, req.state, req.cursor, req.limit
 
 		src, _, serr := lookupForgeSource(r.Context(), deps, forge)
 		if serr != nil {
@@ -127,6 +104,40 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 	}
 }
 
+// milestoneIssuesRequest is a request's path and query, checked.
+type milestoneIssuesRequest struct {
+	forge, fullName, owner, name string
+	number, limit                int
+	state                        dashboard.MilestoneIssueState
+	cursor                       string
+}
+
+func parseMilestoneIssues(r *http.Request) (milestoneIssuesRequest, *statusError) {
+	bad := func(message string) (milestoneIssuesRequest, *statusError) {
+		return milestoneIssuesRequest{}, &statusError{status: http.StatusBadRequest, message: message}
+	}
+	req := milestoneIssuesRequest{forge: r.PathValue("forge"), fullName: r.PathValue("owner") + "/" + r.PathValue("repo")}
+	var ok bool
+	var err error
+	if req.number, err = strconv.Atoi(r.PathValue("number")); err != nil || req.number < 1 {
+		return bad("number must be a positive integer")
+	}
+	if req.owner, req.name, ok = splitFullName(req.fullName); !ok {
+		return bad(`the repository must be "owner/repo"`)
+	}
+	if req.limit, ok = milestonePageSize(r); !ok {
+		return bad("limit must be an integer from 1 to " + strconv.Itoa(dashboard.MaxMilestoneIssues))
+	}
+	if req.state, ok = dashboard.ParseMilestoneIssueState(r.URL.Query().Get("state")); !ok {
+		return bad("state must be open, closed or all")
+	}
+	if req.cursor, ok = cursorForState(r.URL.Query().Get("cursor"), req.state); !ok {
+		return bad(badCursor)
+	}
+
+	return req, nil
+}
+
 // milestonePageSize reads limit: 30 when absent, otherwise 1 to the cap.
 func milestonePageSize(r *http.Request) (int, bool) {
 	raw := r.URL.Query().Get("limit")
@@ -164,27 +175,7 @@ func joinMilestoneIssues(r *http.Request, deps Deps, state dashboard.MilestoneIs
 	cited := map[string]dashboard.PullRequest{}
 	items := make([]milestoneIssueView, 0, len(read.Items))
 	for _, item := range read.Items {
-		links := []milestoneIssueLink{}
-		seen := map[string]bool{}
-		for _, group := range []struct {
-			relation string
-			prs      []dashboard.PullRequest
-		}{
-			{linkCloses, closing.For(item.Issue)},
-			{linkReferences, referencing.For(item.Issue)},
-			{linkMentions, mentioning.For(item.Issue)},
-		} {
-			for _, pr := range group.prs {
-				key := dashboard.PullRequestFeedKey(pr.Forge, pr.Repo, pr.Number)
-				if seen[key] {
-					continue
-				}
-				seen[key] = true
-				cited[key] = pr
-				links = append(links, milestoneIssueLink{Key: key, Relation: group.relation})
-			}
-		}
-		slices.SortStableFunc(links, func(a, b milestoneIssueLink) int { return cmp.Compare(a.Key, b.Key) })
+		links := linksFor(item.Issue, closing, referencing, mentioning, cited)
 		items = append(items, milestoneIssueView{
 			MilestoneIssue: item,
 			Housekeeping:   dashboard.IsHousekeepingIssue(item.Issue),
@@ -209,6 +200,34 @@ func joinMilestoneIssues(r *http.Request, deps Deps, state dashboard.MilestoneIs
 		NextCursor:       stateCursor(read.NextCursor, state),
 		MoreURL:          read.MoreURL,
 	}
+}
+
+// linksFor lists the open pull requests tied to an issue, one link each under
+// the strongest relation, and records them in cited.
+func linksFor(issue dashboard.Issue, closing, referencing, mentioning dashboard.ClosingIndex, cited map[string]dashboard.PullRequest) []milestoneIssueLink {
+	links := []milestoneIssueLink{}
+	seen := map[string]bool{}
+	for _, group := range []struct {
+		relation string
+		prs      []dashboard.PullRequest
+	}{
+		{linkCloses, closing.For(issue)},
+		{linkReferences, referencing.For(issue)},
+		{linkMentions, mentioning.For(issue)},
+	} {
+		for _, pr := range group.prs {
+			key := dashboard.PullRequestFeedKey(pr.Forge, pr.Repo, pr.Number)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			cited[key] = pr
+			links = append(links, milestoneIssueLink{Key: key, Relation: group.relation})
+		}
+	}
+	slices.SortStableFunc(links, func(a, b milestoneIssueLink) int { return cmp.Compare(a.Key, b.Key) })
+
+	return links
 }
 
 const badCursor = "cursor isn't one this milestone gave for this state"

@@ -38,8 +38,8 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, owner, name string, num
 	c.recordRequest(ctx, http.MethodGet, base+"/milestones", resp.StatusCode, requestlog.OutcomeSuccess)
 
 	opt := gitea.ListIssueOption{
-		ListOptions: gitea.ListOptions{Page: page, PageSize: limit},
-		State:       giteaState(state), Type: gitea.IssueTypeIssue, Milestones: []string{strconv.Itoa(number)},
+		Page: page, PageSize: limit,
+		State: giteaState(state), Type: gitea.IssueTypeIssue, Milestones: []string{strconv.Itoa(number)},
 	}
 	issues, resp, err := c.sdk.ListRepoIssues(owner, name, opt)
 	if err != nil {
@@ -59,36 +59,12 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, owner, name string, num
 	}
 	// The list's own total is the count of the state it was asked for; the
 	// other state, or both, are one item reads for their totals.
-	counts := map[dashboard.MilestoneIssueState]int{}
-	if state != dashboard.MilestoneIssuesAll {
-		counts[state] = totalCount(resp)
+	if read.OpenCount, read.ClosedCount, err = c.stateCounts(ctx, owner, name, number, state, totalCount(resp)); err != nil {
+		return dashboard.MilestoneIssuesRead{}, err
 	}
-	for _, want := range []dashboard.MilestoneIssueState{dashboard.MilestoneIssuesOpen, dashboard.MilestoneIssuesClosed} {
-		if _, have := counts[want]; have {
-			continue
-		}
-		total, err := c.countIssues(ctx, owner, name, number, want)
-		if err != nil {
-			return dashboard.MilestoneIssuesRead{}, err
-		}
-		counts[want] = total
-	}
-	read.OpenCount, read.ClosedCount = counts[dashboard.MilestoneIssuesOpen], counts[dashboard.MilestoneIssuesClosed]
-
 	for _, i := range issues {
-		item := dashboard.MilestoneIssue{
-			Issue: dashboard.Issue{
-				Forge: dashboard.ForgeForgejo, Repo: fullName, Number: int(i.Index), Title: i.Title, URL: i.HTMLURL,
-				Author: posterLogin(i.Poster), AuthorAvatarURL: posterAvatarURL(i.Poster), Labels: toLabels(i.Labels),
-				CreatedAt: i.Created, UpdatedAt: i.Updated, Milestone: toMilestone(milestone, ""),
-			},
-			State: dashboard.IssueStateOpen,
-		}
+		item := milestoneItem(i, fullName, toMilestone(milestone, ""))
 		item.Milestone.OpenCount, item.Milestone.ClosedCount, item.Milestone.URL = read.OpenCount, read.ClosedCount, moreURL
-		if i.State == gitea.StateClosed {
-			item.State = dashboard.IssueStateClosed
-			item.ClosedAt = i.Closed
-		}
 		read.Items = append(read.Items, item)
 	}
 	if resp.NextPage != 0 {
@@ -99,13 +75,49 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, owner, name string, num
 	return read, nil
 }
 
+// stateCounts is the open and closed issue totals. The list's own total is the
+// one of the state it was asked for; the other, or both, are one item reads.
+func (c *Client) stateCounts(ctx context.Context, owner, name string, number int, state dashboard.MilestoneIssueState, listed int) (int, int, error) {
+	counts := map[dashboard.MilestoneIssueState]int{}
+	if state != dashboard.MilestoneIssuesAll {
+		counts[state] = listed
+	}
+	for _, want := range []dashboard.MilestoneIssueState{dashboard.MilestoneIssuesOpen, dashboard.MilestoneIssuesClosed} {
+		if _, have := counts[want]; have {
+			continue
+		}
+		total, err := c.countIssues(ctx, owner, name, number, want)
+		if err != nil {
+			return 0, 0, err
+		}
+		counts[want] = total
+	}
+
+	return counts[dashboard.MilestoneIssuesOpen], counts[dashboard.MilestoneIssuesClosed], nil
+}
+
+func milestoneItem(i *gitea.Issue, fullName string, milestone *dashboard.Milestone) dashboard.MilestoneIssue {
+	item := dashboard.MilestoneIssue{
+		Forge: dashboard.ForgeForgejo, Repo: fullName, Number: int(i.Index), Title: i.Title, URL: i.HTMLURL,
+		Author: posterLogin(i.Poster), AuthorAvatarURL: posterAvatarURL(i.Poster), Labels: toLabels(i.Labels),
+		CreatedAt: i.Created, UpdatedAt: i.Updated, Milestone: milestone,
+		State: dashboard.IssueStateOpen,
+	}
+	if i.State == gitea.StateClosed {
+		item.State = dashboard.IssueStateClosed
+		item.ClosedAt = i.Closed
+	}
+
+	return item
+}
+
 // countIssues is how many issues, pull requests left out, a milestone holds in
 // one state: a one item page's total.
 func (c *Client) countIssues(ctx context.Context, owner, name string, number int, state dashboard.MilestoneIssueState) (int, error) {
 	path := fmt.Sprintf("/repos/%s/%s/issues", owner, name)
 	opt := gitea.ListIssueOption{
-		ListOptions: gitea.ListOptions{Page: 1, PageSize: 1},
-		State:       giteaState(state), Type: gitea.IssueTypeIssue, Milestones: []string{strconv.Itoa(number)},
+		Page: 1, PageSize: 1,
+		State: giteaState(state), Type: gitea.IssueTypeIssue, Milestones: []string{strconv.Itoa(number)},
 	}
 	_, resp, err := c.sdk.ListRepoIssues(owner, name, opt)
 	if err != nil {
