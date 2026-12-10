@@ -142,7 +142,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]string{"login": "octocat"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"login": "octocat", "id": 1001})
 	})
 	mux.HandleFunc("/user/installations", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+strings.TrimSuffix(ghAccessTok, "1")) {
