@@ -1,11 +1,13 @@
 package github_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -57,6 +59,56 @@ func TestReadRepoImage_RefusesABodyOverTheLimit(t *testing.T) {
 	})
 
 	_, err := client.ReadRepoImage(t.Context(), "octo", "repo", "main", "a.png", 10)
+
+	assert.ErrorIs(t, err, dashboard.ErrRepoFileTooLarge)
+}
+
+// stalledAfter sends the head of a response, then holds the stream open until
+// the client leaves or the test ends: a reader that tries for more than it
+// needs blocks here instead of returning.
+func stalledAfter(t *testing.T, head func(http.ResponseWriter)) http.HandlerFunc {
+	t.Helper()
+	stop := make(chan struct{})
+	t.Cleanup(func() { close(stop) })
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		head(w)
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-stop:
+		}
+	}
+}
+
+// A body that says it is too big is refused from its header, before a byte of
+// it is read.
+func TestReadRepoImage_RefusesADeclaredSizeOverTheLimitWithoutReadingTheBody(t *testing.T) {
+	t.Parallel()
+	client, _ := repoImageClient(t, stalledAfter(t, func(w http.ResponseWriter) {
+		w.Header().Set("Content-Length", "1048576")
+		w.WriteHeader(http.StatusOK)
+	}))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	_, err := client.ReadRepoImage(ctx, "octo", "repo", "main", "a.png", 10)
+
+	assert.ErrorIs(t, err, dashboard.ErrRepoFileTooLarge)
+}
+
+// With no length declared, the read stops one byte past the limit instead of
+// buffering a stream that never ends.
+func TestReadRepoImage_StopsReadingOnePastTheLimitOfAnUndeclaredStream(t *testing.T) {
+	t.Parallel()
+	client, _ := repoImageClient(t, stalledAfter(t, func(w http.ResponseWriter) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(make([]byte, 64))
+	}))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	_, err := client.ReadRepoImage(ctx, "octo", "repo", "main", "a.png", 10)
 
 	assert.ErrorIs(t, err, dashboard.ErrRepoFileTooLarge)
 }

@@ -65,6 +65,14 @@ func (p *privateRaw) api() []rawCall {
 
 func newPrivateRaw(t *testing.T, public bool, apiBody []byte, apiStatus int) *privateRaw {
 	t.Helper()
+
+	return newPrivateRawAnswering(t, public, 0, apiBody, apiStatus)
+}
+
+// newPrivateRawAnswering is newPrivateRaw with the raw host answering every
+// request with rawStatus when it is not zero.
+func newPrivateRawAnswering(t *testing.T, public bool, rawStatus int, apiBody []byte, apiStatus int) *privateRaw {
+	t.Helper()
 	p := &privateRaw{}
 	note := func(r *http.Request) rawCall {
 		return rawCall{uri: r.URL.RequestURI(), auth: r.Header.Get("Authorization"), cookie: r.Header.Get("Cookie")}
@@ -73,6 +81,11 @@ func newPrivateRaw(t *testing.T, public bool, apiBody []byte, apiStatus int) *pr
 		p.mu.Lock()
 		p.rawCalls = append(p.rawCalls, note(r))
 		p.mu.Unlock()
+		if rawStatus != 0 {
+			w.WriteHeader(rawStatus)
+
+			return
+		}
 		if !public {
 			w.WriteHeader(http.StatusNotFound)
 
@@ -158,6 +171,24 @@ func TestImages_APublicRawLinkLoadsWithoutAskingTheAPI(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Empty(t, p.api())
+}
+
+// Only a refusal (404 or 403) says the link needs the account's token. A
+// failing raw host says nothing about access, so it must not cost an API read.
+func TestImages_AFailingRawHostDoesNotFallBackToTheContentsAPI(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			t.Parallel()
+			p := newPrivateRawAnswering(t, false, status, imagesPNG, 0)
+
+			resp := p.get(t, p.link("docs/a.png"))
+			_ = resp.Body.Close()
+
+			assert.Empty(t, p.api())
+		})
+	}
 }
 
 func TestImages_APrivateRawLinkTheInstallationCannotReadIsNotFound(t *testing.T) {
