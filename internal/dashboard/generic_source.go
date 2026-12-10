@@ -770,6 +770,17 @@ func (s *GenericSource) SignedImageURL(ctx context.Context, owner, name string, 
 	return resolver.SignedImageURL(ctx, owner, name, item, link) //nolint:wrapcheck // see above
 }
 
+// ReadRepoImage implements RepoFileReader at the Source level.
+func (s *GenericSource) ReadRepoImage(ctx context.Context, owner, name, ref, path string, limit int) ([]byte, error) {
+	reader, ok := s.client.(RepoFileReader)
+	if !ok {
+		return nil, fmt.Errorf("dashboard: %s's client can't read repository files: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as AddLabel.
+	return reader.ReadRepoImage(ctx, owner, name, ref, path, limit) //nolint:wrapcheck // see above
+}
+
 // GetIssueDetails implements IssueDetailer at the Source level, the same
 // shape as GetPullRequestDetails.
 func (s *GenericSource) GetIssueDetails(ctx context.Context, owner, name string, number int) (IssueDetails, error) {
