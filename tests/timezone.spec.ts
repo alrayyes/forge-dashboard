@@ -180,7 +180,7 @@ test.describe('the time zone control on Settings (#996)', () => {
     expect(res.ok()).toBe(true);
     expect(res.request().postDataJSON()).toEqual({ timezone: 'UTC' });
     await expect(preview).toContainText(/\d{2}:\d{2} UTC/);
-    await expect(page.locator('#timezone-status')).toHaveText('');
+    await expect(page.locator('#timezone-status')).toHaveText('Saved.');
 
     // The reload is the point: it proves the saved zone survives one.
     await page.reload();
