@@ -291,6 +291,7 @@ func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sin
 		for _, i := range r.Issues.Nodes {
 			delta = append(delta, mapIssue(fullName, i))
 		}
+		withIssueCounts(delta, repoMilestones(r))
 
 		if !sincePoll && len(delta) >= r.IssuesTotal.TotalCount {
 			// The very first poll (or any poll made with no since at

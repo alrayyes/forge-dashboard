@@ -2334,15 +2334,24 @@ type graphqlIssue struct {
 	Milestone *graphqlMilestone `json:"milestone"`
 }
 
-// graphqlMilestone's counts include pull requests, as REST's do.
+// graphqlMilestone's openIssueCount and closedIssueCount include pull
+// requests, as REST's do. OpenIssues and ClosedIssues are issue-only totals,
+// read only where the selection asks for them: the repository's own
+// milestones, since a per-issue selection can't hold a nested connection.
 type graphqlMilestone struct {
-	Number           int        `json:"number"`
-	Title            string     `json:"title"`
-	State            string     `json:"state"`
-	DueOn            *time.Time `json:"dueOn"`
-	URL              string     `json:"url"`
-	OpenIssueCount   int        `json:"openIssueCount"`
-	ClosedIssueCount int        `json:"closedIssueCount"`
+	Number           int           `json:"number"`
+	Title            string        `json:"title"`
+	State            string        `json:"state"`
+	DueOn            *time.Time    `json:"dueOn"`
+	URL              string        `json:"url"`
+	OpenIssueCount   int           `json:"openIssueCount"`
+	ClosedIssueCount int           `json:"closedIssueCount"`
+	OpenIssues       *graphqlTotal `json:"openIssues"`
+	ClosedIssues     *graphqlTotal `json:"closedIssues"`
+}
+
+type graphqlTotal struct {
+	TotalCount int `json:"totalCount"`
 }
 
 type graphqlRepo struct {
@@ -2613,6 +2622,8 @@ query($cursor: String, $since: DateTime) {
             url
             openIssueCount
             closedIssueCount
+            openIssues: issues(states: OPEN, first: 1) { totalCount }
+            closedIssues: issues(states: CLOSED, first: 1) { totalCount }
           }
         }
         %[2]s
@@ -2778,6 +2789,8 @@ const appRepoFieldsTemplate = `
         url
         openIssueCount
         closedIssueCount
+        openIssues: issues(states: OPEN, first: 1) { totalCount }
+        closedIssues: issues(states: CLOSED, first: 1) { totalCount }
       }
     }
     %[2]s
@@ -4307,14 +4320,38 @@ func mapMilestone(m *graphqlMilestone) *dashboard.Milestone {
 		return nil
 	}
 
+	open, closed := m.OpenIssueCount, m.ClosedIssueCount
+	if m.OpenIssues != nil && m.ClosedIssues != nil {
+		open, closed = m.OpenIssues.TotalCount, m.ClosedIssues.TotalCount
+	}
+
 	return &dashboard.Milestone{
 		Number:      m.Number,
 		Title:       m.Title,
 		State:       dashboard.MilestoneState(strings.ToLower(m.State)),
 		DueOn:       dashboard.DueDate(m.DueOn),
-		OpenCount:   m.OpenIssueCount,
-		ClosedCount: m.ClosedIssueCount,
+		OpenCount:   open,
+		ClosedCount: closed,
 		URL:         m.URL,
+	}
+}
+
+// withIssueCounts gives each issue's milestone the issue-only counts of the
+// repository's own milestone read beside it.
+func withIssueCounts(issues []dashboard.Issue, milestones []*dashboard.Milestone) {
+	byNumber := make(map[int]*dashboard.Milestone, len(milestones))
+	for _, m := range milestones {
+		byNumber[m.Number] = m
+	}
+	for i := range issues {
+		if issues[i].Milestone == nil {
+			continue
+		}
+		if m, ok := byNumber[issues[i].Milestone.Number]; ok {
+			counted := *issues[i].Milestone
+			counted.OpenCount, counted.ClosedCount = m.OpenCount, m.ClosedCount
+			issues[i].Milestone = &counted
+		}
 	}
 }
 
@@ -4385,6 +4422,19 @@ query($owner: String!, $name: String!) {
           openIssueCount
           closedIssueCount
         }
+      }
+    }
+    milestones(first: 100) {
+      nodes {
+        number
+        title
+        state
+        dueOn
+        url
+        openIssueCount
+        closedIssueCount
+        openIssues: issues(states: OPEN, first: 1) { totalCount }
+        closedIssues: issues(states: CLOSED, first: 1) { totalCount }
       }
     }
   }
@@ -4562,6 +4612,9 @@ type repoQueryResponse struct {
 	Repository *struct {
 		PullRequests graphqlPullRequestsPage `json:"pullRequests"`
 		Issues       graphqlIssuesPage       `json:"issues"`
+		Milestones   struct {
+			Nodes []graphqlMilestone `json:"nodes"`
+		} `json:"milestones"`
 	} `json:"repository"`
 }
 
@@ -4683,6 +4736,11 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		}
 		page = next.Repository.Issues.PageInfo
 	}
+	milestones := make([]*dashboard.Milestone, 0, len(resp.Repository.Milestones.Nodes))
+	for i := range resp.Repository.Milestones.Nodes {
+		milestones = append(milestones, mapMilestone(&resp.Repository.Milestones.Nodes[i]))
+	}
+	withIssueCounts(issues, milestones)
 	if c.issueState.refreshed(startedAt, fullName, issues) {
 		// The board drops a read a later poll overtook, so the next poll has
 		// to fetch this repository although the probe saw nothing move.
@@ -5135,8 +5193,56 @@ func (c *Client) listOpenIssuesREST(ctx context.Context, owner, name, repo strin
 		}
 		opts.ListOptions.Page = resp.NextPage
 	}
+	c.restIssueCounts(ctx, owner, name, issues)
 
 	return issues, nil
+}
+
+// restIssueCounts gives each milestone the counts of issues only: REST's own
+// include pull requests. The open ones are in the listing already; the closed
+// ones are a search per milestone. When a search fails the milestone keeps
+// REST's closed count, pull requests included, until the next read.
+func (c *Client) restIssueCounts(ctx context.Context, owner, name string, issues []dashboard.Issue) {
+	open := map[int]int{}
+	for _, i := range issues {
+		if i.Milestone != nil {
+			open[i.Milestone.Number]++
+		}
+	}
+	closed := map[int]int{}
+	for idx := range issues {
+		m := issues[idx].Milestone
+		if m == nil {
+			continue
+		}
+		total, seen := closed[m.Number]
+		if !seen {
+			var ok bool
+			total, ok = c.restClosedIssues(ctx, owner, name, m.Title)
+			if !ok {
+				total = m.ClosedCount
+			}
+			closed[m.Number] = total
+		}
+		counted := *m
+		counted.OpenCount, counted.ClosedCount = open[m.Number], total
+		issues[idx].Milestone = &counted
+	}
+}
+
+func (c *Client) restClosedIssues(ctx context.Context, owner, name, title string) (int, bool) {
+	const path = "/search/issues"
+	query := fmt.Sprintf(`repo:%s/%s milestone:"%s" is:issue is:closed`, owner, name, strings.ReplaceAll(title, `"`, `\"`))
+	slog.Debug("github request", "method", http.MethodGet, "url", path)
+	result, resp, err := c.restClient.Search.Issues(ctx, query, &ghsdk.SearchOptions{ListOptions: ghsdk.ListOptions{PerPage: 1}})
+	if err != nil {
+		slog.Warn("github milestone closed issue count failed", "forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "error", err)
+
+		return 0, false
+	}
+	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+
+	return result.GetTotal(), true
 }
 
 // ciStatusREST resolves the combined CI result for sha. GitHub Actions
