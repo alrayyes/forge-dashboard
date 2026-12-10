@@ -476,3 +476,38 @@ test('Retry keeps focus in the dialog body when the read starts again', async ()
   expect(dialog.contains(document.activeElement)).toBe(true);
   expect(document.activeElement?.classList.contains('ms-loading')).toBe(true);
 });
+
+test('each page announces its own count, so a second page of the same size is heard again', async () => {
+  const page30 = (from: number, nextCursor: string | null) =>
+    reply({
+      openCount: 90,
+      closedCount: 0,
+      items: Array.from({ length: 30 }, (_, i) =>
+        fullMilestoneIssue({ number: from + i, title: `Issue ${from + i}` }),
+      ),
+      nextCursor,
+    });
+  const pages: Record<string, unknown> = {
+    first: page30(100, 'c1'),
+    c1: page30(200, 'c2'),
+    c2: page30(300, null),
+  };
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('state=closed'))
+      return json({ ...(pages.first as object), items: [], nextCursor: null });
+    const cursor = /cursor=(\w+)/.exec(url)?.[1] ?? 'first';
+    return json(pages[cursor] as object);
+  }) as typeof fetch;
+  const { dialog } = await openIt();
+  const said = () =>
+    dialog.querySelector('[data-testid="ms-announce"]')?.textContent;
+
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect.poll(said).toBe('30 more loaded, 60 shown');
+  const firstSaid = said();
+
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect.poll(said).toBe('30 more loaded, 90 shown');
+  expect(said()).not.toBe(firstSaid);
+});
