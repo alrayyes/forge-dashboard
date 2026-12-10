@@ -4834,8 +4834,7 @@
               dependabotActionState[
                 dependabotActionKey(prKey(item), "rebase")
               ]),
-      queue: (item, action) =>
-        queueOffer(item) ? queueForReset(item, action) : Promise.resolve(false),
+      queue: (rows) => queueForResets(rows),
       rebase: {
         requested: rebaseRequested,
         ask: (item, bot) =>
@@ -5072,7 +5071,7 @@
       showError: (text) => showError(text),
       refresh: (keepFocus) => refreshDashboardNow(keepFocus),
     });
-    const { offer: queueOffer, forReset: queueForReset } = queueOffers;
+    const { offer: queueOffer, forResets: queueForResets } = queueOffers;
     const queueActionCell = (item: PullRequestItem) =>
       queueOffers.cell(item, (offer: QueueOffer) => footerButtons.queue(offer));
     const { waitChip: queuedWaitChip, cancelButton: queuedCancelButton } =

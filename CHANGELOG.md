@@ -1,5 +1,26 @@
 # Changelog
 
+## [16.8.0](https://github.com/alrayyes/forge-dashboard/compare/v16.7.0...v16.8.0) (2026-12-10)
+
+
+### Features
+
+* **web:** queue a bulk run's held rows with one refresh ([836df01](https://github.com/alrayyes/forge-dashboard/commit/836df0181793c35c7c976c63243f69ea100a910f)), closes [#6604](https://github.com/alrayyes/forge-dashboard/issues/6604)
+* **web:** queue a bulk run's held rows with one refresh ([#6651](https://github.com/alrayyes/forge-dashboard/issues/6651)) ([836df01](https://github.com/alrayyes/forge-dashboard/commit/836df0181793c35c7c976c63243f69ea100a910f))
+
+
+### Bug Fixes
+
+* **web:** the logo tile is barely visible in dark mode ([#6652](https://github.com/alrayyes/forge-dashboard/issues/6652)) ([6bbd00c](https://github.com/alrayyes/forge-dashboard/commit/6bbd00c1a53e2642f60db097b1b4308150612871)), closes [#6123](https://github.com/alrayyes/forge-dashboard/issues/6123)
+
+## [16.7.0](https://github.com/alrayyes/forge-dashboard/compare/v16.6.0...v16.7.0) (2026-12-10)
+
+
+### Features
+
+* **web:** save Behaviour changes as they are made ([99cc736](https://github.com/alrayyes/forge-dashboard/commit/99cc736d10d09149384c205457168e8b40df6d3c)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
+* **web:** save Behaviour changes as they are made ([#6641](https://github.com/alrayyes/forge-dashboard/issues/6641)) ([99cc736](https://github.com/alrayyes/forge-dashboard/commit/99cc736d10d09149384c205457168e8b40df6d3c))
+
 ## [16.6.0](https://github.com/alrayyes/forge-dashboard/compare/v16.5.0...v16.6.0) (2026-12-10)
 
 

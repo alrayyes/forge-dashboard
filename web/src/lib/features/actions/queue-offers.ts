@@ -64,11 +64,11 @@ export function createQueueOffers(page: QueueOffersPage) {
     return o ? draw(o) : null;
   }
 
-  // Resolves to whether the server queued it; a failure has been said.
-  function forReset(
+  // The request alone: the row's queued action, or a thrown refusal.
+  function post(
     item: PullRequestItem,
     action: QueuedAction,
-  ): Promise<boolean> {
+  ): Promise<QueuedActionItem> {
     return fetch('/api/v1/queued-actions', {
       method: 'POST',
       headers: {
@@ -81,28 +81,61 @@ export function createQueueOffers(page: QueueOffersPage) {
         fullName: item.repo,
         number: item.number,
       } satisfies Loose<'QueuedActionRequest', { forge: string }>),
-    })
-      .then((res) => {
-        if (res.status === 401) {
-          (page.signIn ?? goToSignIn)();
-          throw new Error('session expired');
-        }
-        if (res.status === 201 || res.status === 200)
-          return res.json().then((q: QueuedActionItem) => {
-            page.announce(`${page.text(q)} for ${item.repo}#${item.number}.`);
-            return page.refresh(true);
-          });
-        return readActionFailure(res).then((err) => {
-          throw err;
-        });
+    }).then((res) => {
+      if (res.status === 401) {
+        (page.signIn ?? goToSignIn)();
+        throw new Error('session expired');
+      }
+      if (res.status === 201 || res.status === 200) return res.json();
+      return readActionFailure(res).then((err) => {
+        throw err;
+      });
+    });
+  }
+
+  const failed = (item: PullRequestItem, action: QueuedAction, err: Error) => {
+    page.showError(
+      `Couldn't queue the ${page.verbs[action]} for ${item.repo}#${item.number}: ${err.message}`,
+    );
+    return false;
+  };
+
+  // Resolves to whether the server queued it; a failure has been said.
+  function forReset(
+    item: PullRequestItem,
+    action: QueuedAction,
+  ): Promise<boolean> {
+    return post(item, action)
+      .then((q) => {
+        page.announce(`${page.text(q)} for ${item.repo}#${item.number}.`);
+        return page.refresh(true);
       })
       .then(() => true)
-      .catch((err: Error) => {
-        page.showError(
-          `Couldn't queue the ${page.verbs[action]} for ${item.repo}#${item.number}: ${err.message}`,
-        );
-        return false;
-      });
+      .catch((err: Error) => failed(item, action, err));
+  }
+
+  // A bulk run's held rows, one after another: a refusal is said on its row,
+  // and the page says how many were queued and refreshes once, after the last,
+  // rather than once per row. One answer per row, false where it wasn't queued.
+  async function forResets(
+    rows: { item: PullRequestItem; action: QueuedAction }[],
+  ): Promise<boolean[]> {
+    const answers: boolean[] = [];
+    for (const { item, action } of rows)
+      answers.push(
+        offer(item)
+          ? await post(item, action).then(
+              () => true,
+              (err: Error) => failed(item, action, err),
+            )
+          : false,
+      );
+    const queued = answers.filter(Boolean).length;
+    if (queued > 0) {
+      page.announce(`${queued} queued for the rate limit reset.`);
+      await page.refresh(true).catch(() => {});
+    }
+    return answers;
   }
 
   function cancel(q: QueuedActionItem): Promise<unknown> {
@@ -122,5 +155,5 @@ export function createQueueOffers(page: QueueOffersPage) {
     );
   }
 
-  return { offer, cell, forReset, cancel };
+  return { offer, cell, forReset, forResets, cancel };
 }

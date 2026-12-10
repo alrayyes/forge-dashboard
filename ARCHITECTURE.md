@@ -898,9 +898,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   request.
   `web/src/lib/features/actions/queue-offers.ts` builds the offer to queue a
   safe action for the rate limit reset (`createQueueOffers`): when a row gets
-  one, its label, the request that queues it and the one that cancels it. The
-  page passes the cancel state, the lock, the queue's words and what to do with
-  a message or a refresh.
+  one, its label, the request that queues it, `forResets` (a bulk run's held
+  rows, with one announcement and one refresh for the lot) and the one that
+  cancels it. The page passes the cancel state, the lock, the queue's words
+  and what to do with a message or a refresh.
   `web/src/lib/features/actions/feedback.ts` builds the action feedback
   (`createActionFeedback`): the store over this tab's `sessionStorage`, the inline
   lines, toasts and Activity panel drawn from it, and `failAction`, the Failed
