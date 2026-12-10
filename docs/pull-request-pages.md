@@ -580,6 +580,12 @@ only when it would show something and not when it matches every pull request. A
 single pill saved before the groups existed (`pr.quick`) is ignored, and the
 next save leaves it out. The pills are the only CI filter: the board header has
 no separate CI status dropdown, on this page, Releases, and Bots. The
+**Queued** pill shows the pull requests whose `queuedOnly` is true: every
+unfinished check waits for a runner and none has started. **Running** leaves
+those out, so a pull request with one check running and one queued is under
+Running only, and a row from a server that sends no `queuedOnly` stays under
+Running. The Insights CI status chart has a matching Queued bar, so its bars
+still add up to the number of open pull requests. The
 **Cancelled** pill shows the pull requests whose row reads Cancelled, the ones
 whose only non-passing runs were cancelled. A pull request doesn't read Passing
 while its row counts a cancelled job.
