@@ -1,7 +1,6 @@
 package api
 
 import (
-	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -46,7 +45,7 @@ func handleIssueDetails(deps Deps) http.HandlerFunc {
 		details, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), issueFreshness, func() (dashboard.IssueDetails, *statusError) {
 			details, err := detailer.GetIssueDetails(r.Context(), owner, name, number)
 			if err != nil {
-				slog.Warn("issue details fetch failed", "forge", forge, "repo", fullName, "number", number, "error", err)
+				warnReadFailed("issue details fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
 
 				return details, forgeReadError(err)
 			}

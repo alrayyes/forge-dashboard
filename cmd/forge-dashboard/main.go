@@ -701,7 +701,7 @@ func buildAppSource(c settings.Credentials, ids []int64, appID int64, key []byte
 		}
 	}
 
-	return github.NewMulti(members)
+	return github.NewMultiWithMemory(members, shared.routes)
 }
 
 // githubShared is what every GitHub client one settings load builds shares:
@@ -719,6 +719,9 @@ type githubShared struct {
 	// installation (#4576). Both are nil without a GitHub App OAuth client.
 	linked  *oauth.GitHub
 	visible *visibleRepos
+	// routes remembers which installation reported each repo, so the Multi a
+	// request builds routes a repo like the one the poller built.
+	routes *github.RouteMemory
 	// ownBot is this app's own bot login, whose auto-merge is a person's click.
 	ownBot string
 	// appInUse is whether a GitHub App is configured at all.
@@ -776,6 +779,7 @@ type githubCaches struct {
 	heads      *github.HeadChecksCache
 	statuses   *github.StatusPresenceCache
 	visible    *visibleRepos
+	routes     *github.RouteMemory
 }
 
 // githubCacheSet hands out the caches of the GitHub App in use, and new ones
@@ -820,6 +824,9 @@ func (c *githubCacheSet) forApp(appID int64) *githubCaches {
 		// Which commits have statuses: a poll's client learns it, and the
 		// checks list's client reads it (#5101).
 		statuses: github.NewStatusPresenceCache(),
+		// Which installation reported each repo, so a source built for one
+		// request routes as the polling one does.
+		routes: github.NewRouteMemory(),
 	}
 	// What the linked GitHub account can read, so a poll doesn't ask for it
 	// every few seconds.
@@ -857,7 +864,7 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 		gc := cacheSet.forApp(githubAppID)
 		ownBot, appInUse := cacheSet.ownBotNow()
 
-		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible, ownBot: ownBot, appInUse: appInUse}); src != nil {
+		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible, routes: gc.routes, ownBot: ownBot, appInUse: appInUse}); src != nil {
 			sources = append(sources, src)
 		}
 

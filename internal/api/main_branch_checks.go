@@ -31,7 +31,7 @@ func resolveMainBranchChecksFor(ctx context.Context, deps Deps, forge, fullName 
 
 	checks, err := checker.ListDefaultBranchChecks(ctx, owner, name)
 	if err != nil {
-		slog.Warn("default branch checks fetch failed", "forge", forge, "repo", fullName, "error", err)
+		warnReadFailed("default branch checks fetch failed", src, owner, name, "forge", forge, "repo", fullName, "error", err)
 
 		return nil, &statusError{status: clientErrorStatus(err), message: err.Error()}
 	}

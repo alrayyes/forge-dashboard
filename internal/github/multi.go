@@ -38,8 +38,9 @@ type Member struct {
 type Multi struct {
 	members []Member
 
-	mu    sync.Mutex
-	owner map[string]route // lower-cased owner/name
+	mu     sync.Mutex
+	owner  map[string]route // lower-cased owner/name
+	memory *RouteMemory     // shared with the Multi values built beside this one; may be nil
 }
 
 // route is the member that reported a repo, and the name as it spelled it.
@@ -52,6 +53,15 @@ type route struct {
 // no member has reported a repo yet.
 func NewMulti(members []Member) *Multi {
 	return &Multi{members: slices.Clone(members), owner: map[string]route{}}
+}
+
+// NewMultiWithMemory is NewMulti with a RouteMemory: every fetch writes what it
+// learned there, and a repo this Multi has not learned yet is routed from it.
+func NewMultiWithMemory(members []Member, memory *RouteMemory) *Multi {
+	m := NewMulti(members)
+	m.memory = memory
+
+	return m
 }
 
 // Forge implements dashboard.Source.
@@ -125,9 +135,24 @@ func (m *Multi) lookup(owner, name string) (int, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	r, ok := m.owner[strings.ToLower(owner+"/"+name)]
+	key := strings.ToLower(owner + "/" + name)
+	if r, ok := m.owner[key]; ok {
+		return r.member, true
+	}
+	if m.memory == nil {
+		return 0, false
+	}
+	id, ok := m.memory.installation(key)
+	if !ok {
+		return 0, false
+	}
+	for i, member := range m.members {
+		if member.ID == id {
+			return i, true
+		}
+	}
 
-	return r.member, ok
+	return 0, false
 }
 
 // Fetch implements dashboard.Source. It reads every member at once and merges
@@ -199,9 +224,23 @@ func (m *Multi) merge(results []dashboard.Result) dashboard.Result {
 	}
 	slices.Sort(out.Unchanged)
 
+	m.remember()
+
 	out.Health.FailedInstallations = failed
 
 	return out
+}
+
+// remember copies the routes to the shared memory. The caller holds m.mu.
+func (m *Multi) remember() {
+	if m.memory == nil {
+		return
+	}
+	routes := make(map[string]int64, len(m.owner))
+	for key, rt := range m.owner {
+		routes[key] = m.members[rt.member].ID
+	}
+	m.memory.replace(routes)
 }
 
 // strictest is the health that stands for installations that all failed. A row
