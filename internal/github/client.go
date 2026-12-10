@@ -955,7 +955,10 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 		// reads that as a second conventional commit and lists the change twice
 		// (#6540). The repo's own PR_BODY setting does not apply once a title
 		// is sent.
-		commitBody = pr.GetBody()
+		commitBody = strings.TrimSpace(pr.GetBody())
+		// go-github leaves commit_message out of the request when it is empty
+		// unless told not to, and GitHub then writes its own body again.
+		opts.DontDefaultIfBlank = true
 	}
 	_, mergeResp, err := c.restClient.PullRequests.Merge(ctx, owner, name, number, commitBody, opts)
 	if err != nil {
@@ -1345,7 +1348,7 @@ func (c *Client) EnableAutoMerge(ctx context.Context, owner, name string, number
 	if vars["method"] == "SQUASH" {
 		vars["headline"] = fmt.Sprintf("%s (#%d)", lookup.Repository.PullRequest.Title, number)
 		// With the description as the body, as in MergePullRequest.
-		vars["body"] = lookup.Repository.PullRequest.Body
+		vars["body"] = strings.TrimSpace(lookup.Repository.PullRequest.Body)
 	}
 	if err := c.graphqlMutate(ctx, enablePullRequestAutoMergeMutation, vars); err != nil {
 		return asClientError(err)
