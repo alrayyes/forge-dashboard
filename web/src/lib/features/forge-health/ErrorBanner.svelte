@@ -6,33 +6,48 @@
   // screen reader hears it again. role="alert" carries an implicit
   // aria-live="assertive", which is how a failed write to a forge surfaces. A
   // calm message is a status instead, said politely.
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import type { BannerError } from "./error-banner.js";
 
   let {
     error,
+    id = "error-banner",
   }: {
     // What to say; none draws nothing.
     error: BannerError | null;
+    // Another banner on the same page needs an id of its own.
+    id?: string;
   } = $props();
 </script>
 
 {#if error}
   {#key error}
     <div
-      id="error-banner"
+      {id}
       class="error-banner"
       class:calm={error.calm}
       role={error.calm ? "status" : "alert"}
     >
       <span class="error-banner-text">{error.message}</span>
       {#if error.onretry}
-        <button
-          type="button"
-          class="error-banner-retry"
-          onclick={error.onretry}
-        >
-          Retry
-        </button>
+        {#snippet retryButton()}
+          <button
+            type="button"
+            class="error-banner-retry"
+            onclick={error.onretry}
+          >
+            {error.actionLabel ?? "Retry"}
+          </button>
+        {/snippet}
+        {#if error.calm}
+          {@render retryButton()}
+        {:else}
+          <LoadFailureActions
+            failure={{ error: error.message }}
+            retry={retryButton}
+            copyClass="error-banner-retry"
+          />
+        {/if}
       {/if}
     </div>
   {/key}

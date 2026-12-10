@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -36,7 +35,7 @@ func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullNam
 	return readDetails(ctx, deps, ref, cached, prFreshness, func() (dashboard.PullRequestDetails, *statusError) {
 		details, err := detailer.GetPullRequestDetails(ctx, owner, name, number)
 		if err != nil {
-			slog.Warn("pull request details fetch failed", "forge", forge, "repo", fullName, "number", number, "error", err)
+			warnReadFailed("pull request details fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
 
 			return details, forgeReadError(err)
 		}

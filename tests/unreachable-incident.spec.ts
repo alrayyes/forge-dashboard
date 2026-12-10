@@ -66,7 +66,7 @@ test('incident: second sentence in the one banner, axe clean, in light and dark 
       const banner = page.locator('#unreachable-banner');
       await expect(page.locator('.unreachable-banner'), where).toHaveCount(1);
       await expect(banner, where).toHaveText(
-        /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\. GitHub reports an incident: Degraded performance\. Affects: Pull Requests\.\s*GitHub status\s*Retry\s*$/,
+        /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\. GitHub reports an incident: Degraded performance\. Affects: Pull Requests\.\s*GitHub status\s*Retry\s*Copy error details\s*$/,
       );
       // The incident is on its own line under the first sentence.
       const incident = banner.locator('.unreachable-banner-incident');
@@ -98,7 +98,7 @@ test('no incident reported: the banner is the same as before', async ({
 
   const banner = page.locator('#unreachable-banner');
   await expect(banner).toHaveText(
-    /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*GitHub status\s*Retry\s*$/,
+    /^GitHub is unreachable\. Showing data from .+, 3h ago\. Retrying automatically\.\s*GitHub status\s*Retry\s*Copy error details\s*$/,
   );
   await expect(banner).not.toContainText('incident');
 });

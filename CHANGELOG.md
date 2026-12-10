@@ -1,5 +1,72 @@
 # Changelog
 
+## [16.22.0](https://github.com/alrayyes/forge-dashboard/compare/v16.21.0...v16.22.0) (2026-12-10)
+
+
+### Features
+
+* **web:** a Copy button beside Retry on a failed load ([#6715](https://github.com/alrayyes/forge-dashboard/issues/6715)) ([e55a2d1](https://github.com/alrayyes/forge-dashboard/commit/e55a2d1e215a5d2f29d7c1846871b10d494c6614))
+* **web:** give the list's title and repo name the spare width ([#6737](https://github.com/alrayyes/forge-dashboard/issues/6737)) ([f8539c9](https://github.com/alrayyes/forge-dashboard/commit/f8539c9be957c49319cd3d50750790b800af7289))
+
+
+### Bug Fixes
+
+* **web:** give a tapped tab feedback and load the page when the move stalls ([#6743](https://github.com/alrayyes/forge-dashboard/issues/6743)) ([ab4f28e](https://github.com/alrayyes/forge-dashboard/commit/ab4f28ef80e2ac45ab20785ca6d249aa01e47172)), closes [#6740](https://github.com/alrayyes/forge-dashboard/issues/6740)
+
+## [16.21.0](https://github.com/alrayyes/forge-dashboard/compare/v16.20.0...v16.21.0) (2026-12-10)
+
+
+### Features
+
+* **web:** draw Branches and Insights from the held dashboard read ([#6690](https://github.com/alrayyes/forge-dashboard/issues/6690)) ([07d41a7](https://github.com/alrayyes/forge-dashboard/commit/07d41a73dab1e9b4a3f230ec4bfb202e5a3dbc67))
+* **web:** say Starting up or Restarting and offer a reload on a new version ([#6719](https://github.com/alrayyes/forge-dashboard/issues/6719)) ([623faa9](https://github.com/alrayyes/forge-dashboard/commit/623faa900f18444034966437fe44d7ee65b73e70))
+
+
+### Bug Fixes
+
+* **web:** colour the labels in the issue and pull request dialogs ([#6672](https://github.com/alrayyes/forge-dashboard/issues/6672)) ([4289ef3](https://github.com/alrayyes/forge-dashboard/commit/4289ef314fc9aa4cb716d4005c645ced1b30088d))
+* **web:** keep every row's columns in line when a comments pill is missing ([#6725](https://github.com/alrayyes/forge-dashboard/issues/6725)) ([c58e950](https://github.com/alrayyes/forge-dashboard/commit/c58e9508f22b1eb3c87f9692aebb2df8192357c1))
+
+## [16.20.0](https://github.com/alrayyes/forge-dashboard/compare/v16.19.1...v16.20.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the CI progress in the pill on issue rows and dialogs ([#6675](https://github.com/alrayyes/forge-dashboard/issues/6675)) ([3542ff7](https://github.com/alrayyes/forge-dashboard/commit/3542ff791e4b5bc7ca45fdc28ec65a4905a8ae2e)), closes [#6669](https://github.com/alrayyes/forge-dashboard/issues/6669)
+
+## [16.19.1](https://github.com/alrayyes/forge-dashboard/compare/v16.19.0...v16.19.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **github:** read a second installation's repo with the installation that reported it ([#6721](https://github.com/alrayyes/forge-dashboard/issues/6721)) ([0db0161](https://github.com/alrayyes/forge-dashboard/commit/0db016164505278e397c274f7a1587b7e8533617))
+
+## [16.19.0](https://github.com/alrayyes/forge-dashboard/compare/v16.18.1...v16.19.0) (2026-12-10)
+
+
+### Features
+
+* **api:** log why the installation listing failed ([#6718](https://github.com/alrayyes/forge-dashboard/issues/6718)) ([a847760](https://github.com/alrayyes/forge-dashboard/commit/a847760ece1ac104b569a5d8c306ca79155c4e77))
+
+
+### Bug Fixes
+
+* **web:** keep a pull request row's columns when its note sits under the title ([#6713](https://github.com/alrayyes/forge-dashboard/issues/6713)) ([777769e](https://github.com/alrayyes/forge-dashboard/commit/777769e79736d1d900e6a8f830341b3065487e43))
+
+## [16.18.1](https://github.com/alrayyes/forge-dashboard/compare/v16.18.0...v16.18.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** reset the signing-out state between sign-in tests ([#6705](https://github.com/alrayyes/forge-dashboard/issues/6705)) ([7d7afcc](https://github.com/alrayyes/forge-dashboard/commit/7d7afcc5f0f29e9d61912d344a0903e4e3913fd4)), closes [#6702](https://github.com/alrayyes/forge-dashboard/issues/6702)
+
+## [16.18.0](https://github.com/alrayyes/forge-dashboard/compare/v16.17.0...v16.18.0) (2026-12-10)
+
+
+### Features
+
+* **web:** filter queued pull requests and branches apart from running ([#6689](https://github.com/alrayyes/forge-dashboard/issues/6689)) ([3edd1a2](https://github.com/alrayyes/forge-dashboard/commit/3edd1a279f052469c551372ff8f62a48b02c53a1))
+
 ## [16.17.0](https://github.com/alrayyes/forge-dashboard/compare/v16.16.0...v16.17.0) (2026-12-10)
 
 

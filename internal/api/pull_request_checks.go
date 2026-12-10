@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -50,7 +49,7 @@ func readPullRequestChecks(ctx context.Context, deps Deps, forge, fullName strin
 	began := time.Now()
 	checks, err := checker.ListChecks(ctx, owner, name, number)
 	if err != nil {
-		slog.Warn("pull request checks fetch failed", "forge", forge, "repo", fullName, "number", number, "error", err)
+		warnReadFailed("pull request checks fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
 
 		return nil, time.Time{}, &statusError{status: clientErrorStatus(err), message: err.Error()}
 	}

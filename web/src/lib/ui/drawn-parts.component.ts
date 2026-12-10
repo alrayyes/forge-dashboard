@@ -53,3 +53,30 @@ test('a header that takes the place of another releases the old one', async () =
   expect(shown(first)).toBe('');
   expect(shown(next)).toBe('Conflictingnext');
 });
+
+// A label chip wears the forge's colour; the attribute chips beside it (Draft,
+// Bot, Auto-merge) are quiet outlines and never get a colour style.
+test('only a label chip carries a colour style', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  parts.drawChips(host, [
+    { name: 'draft', label: 'Draft' },
+    { name: 'bot', label: 'Bot' },
+    {
+      name: 'label',
+      label: 'bug',
+      style: 'background-color: rgb(215, 58, 74);',
+    },
+  ]);
+  await tick();
+
+  const styled = [...host.querySelectorAll('.attr-chip')].map((chip) => ({
+    name: chip.className,
+    style: chip.getAttribute('style'),
+  }));
+  expect(styled).toEqual([
+    { name: 'attr-chip draft', style: null },
+    { name: 'attr-chip bot', style: null },
+    { name: 'attr-chip label', style: 'background-color: rgb(215, 58, 74);' },
+  ]);
+});

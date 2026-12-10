@@ -154,6 +154,10 @@ func SetRetryWaitForTest(c *Client, record func(time.Duration)) {
 	}
 }
 
+// SetWaitForTest replaces the timer between retries with wait, so a test can
+// act at the moment the client starts waiting.
+func SetWaitForTest(c *Client, wait func(time.Duration) <-chan time.Time) { c.wait = wait }
+
 // SetRenderedBodyClockForTest makes the rendered-body cache read now instead
 // of the wall clock.
 func (c *Client) SetRenderedBodyClockForTest(now func() time.Time) { c.renderedBodies.now = now }

@@ -57,6 +57,17 @@ describe('a pill that carries a pipeline', () => {
     expect(name).toContain(linkedPillText(pr(), 'alrayyes/app', ci, 'closes'));
   });
 
+  test('names the count the pill draws, so the name holds the visible text', () => {
+    const going = { ...ci, count: '4/5' };
+    const name = linkedPillName(pr(), 'alrayyes/app', going);
+    expect(name).toBe(
+      'closes #12 Running 4/5. 4 of 5 checks done, 1 failed, pull request, closes this issue',
+    );
+    expect(
+      linkedDialogName(pr(), 'alrayyes/app', going, 'closes', 'issue'),
+    ).toContain('Running 4/5. 4 of 5 checks done');
+  });
+
   test('an incomplete check list says so in the name, as the row does (#4299)', () => {
     const counting = {
       badge: ci.badge,

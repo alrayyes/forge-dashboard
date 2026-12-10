@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { Retyped, Schema } from "#lib/data/api.js";
   import { onMount } from "svelte";
-  import { afterNavigate } from "$app/navigation";
+  import { afterNavigate, beforeNavigate } from "$app/navigation";
+  import { createStallGuard } from "#lib/stalled-navigation.js";
   import { allowLeaving } from "#lib/settings-leave.js";
-  import { page } from "$app/state";
+  import { navigating, page } from "$app/state";
   import { syncThemeFromServer } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
   import Footer from "#lib/Footer.svelte";
@@ -11,6 +12,7 @@
   import { boardNeedsSetup } from "#lib/setup-gate.js";
   import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
   import {
+    renewDashboardRead,
     resetDashboardRead,
     setDashboardRereader,
     settleDashboardRead,
@@ -46,9 +48,18 @@
     startFirstRefreshWait,
   } from "#lib/first-refresh.svelte.js";
   import { goToSignIn, signOut } from "#lib/data/sign-in.js";
+  import { ErrorBanner } from "#lib/features/forge-health/index.js";
+  import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
   import { session as sessionState } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
+
+  const reloadPrompt = {
+    message: "A new version is available.",
+    actionLabel: "Reload",
+    calm: true,
+    onretry: () => location.reload(),
+  };
 
   // SvelteKit's own reactive current-URL, replacing nav.js's
   // `a.pathname === window.location.pathname` DOM query (design.md -
@@ -60,6 +71,13 @@
   // keep their ".html" address, because that is the file the server has, and
   // src/hooks.ts reroutes it to the route on a click; the address bar, and so
   // currentPath, still carries ".html". Both forms are matched here.
+  function isOpening(route: string): boolean {
+    return (
+      openingPath !== null &&
+      (openingPath === route || openingPath === `${route}.html`)
+    );
+  }
+
   function isCurrentRoute(route: string): boolean {
     return (
       currentPath === route ||
@@ -159,7 +177,21 @@
 
   // Set by onMount, which owns the poller the move has to nudge.
   let onNavigated: (() => void) | undefined;
+  // A tap on a tab shows at once, and a move that stalls (the next page's code
+  // hangs on a weak connection) loads the page the plain way (#6740).
+  let openingPath = $state<string | null>(null);
+  const stallGuard = createStallGuard({
+    waiting: () => navigating.to !== null,
+    load: (href) => window.location.assign(href),
+    onChange: () => (openingPath = stallGuard.pending),
+  });
+  $effect(() => () => stallGuard.finish());
+  beforeNavigate(({ type, willUnload, to }) => {
+    if (type !== "link" || willUnload || !to) return;
+    stallGuard.start(to.url.pathname, to.url.href);
+  });
   afterNavigate(({ type, from, to }) => {
+    stallGuard.finish();
     // The first page is what onMount starts from. A move that keeps the path
     // (the link to the open page, a hash) leaves the page as it was.
     if (type === "enter") return;
@@ -190,6 +222,7 @@
     // The first dashboard answer can take up to 15 s on a cold start, so the
     // pages start counting now and draw their loading state if it is late.
     const stopFirstRefreshWait = startFirstRefreshWait();
+    const stopServiceStatus = watchServiceStatus();
     // Times on every page below read this; a failure leaves the browser's zone.
     loadTimezone();
 
@@ -408,12 +441,14 @@
     checkSession(openedAt ?? { pathname: "/", search: "" });
 
     // This layout stays mounted across a click, so what a page load used to
-    // start over is started over here: the shared read begins again, the
+    // start over is started over here: the shared read is asked again, the
     // session is checked for the new page, and the pills read at once.
+    // The answer the browser already holds stays, so the new page draws from
+    // it at once and the next answer only replaces it; a failure starts over.
     // The first-refresh wait is not restarted: its state is the app's, and
     // keeps what the last answer said.
     onNavigated = () => {
-      resetDashboardRead();
+      renewDashboardRead();
       if (!isPublicRoute() && Date.now() - sessionOkAt > SESSION_FRESH_MS) {
         checkSession({
           pathname: window.location.pathname,
@@ -428,6 +463,7 @@
       onNavigated = undefined;
       stopPresence?.();
       stopFirstRefreshWait();
+      stopServiceStatus();
       window.clearTimeout(navTimer);
       // A read still out has nobody left to tell.
       navAbort?.abort();
@@ -684,6 +720,10 @@
   </header>
 </div>
 
+<!-- A deploy changed the release: the person picks when to reload, so a
+  dialog or an unsaved setting is never lost to it. -->
+<ErrorBanner id="reload-prompt" error={service.reload ? reloadPrompt : null} />
+
 <main>
   {@render children()}
 </main>
@@ -712,6 +752,7 @@
         href="/"
         aria-label={branchesTabLabel}
         aria-current={isCurrentRoute("/") ? "page" : undefined}
+        aria-busy={isOpening("/") || undefined}
       >
         <NavPills pending={navPending} count={branches} stacked />
         <svg
@@ -740,6 +781,7 @@
           href="/pull-requests.html"
           aria-label={pullsTabLabel}
           aria-current={isCurrentRoute("/pull-requests") ? "page" : undefined}
+          aria-busy={isOpening("/pull-requests") || undefined}
         >
           <NavPills pending={navPending} count={pulls} stacked />
           <svg
@@ -765,6 +807,7 @@
           href="/releases.html"
           aria-label={releasesTabLabel}
           aria-current={isCurrentRoute("/releases") ? "page" : undefined}
+          aria-busy={isOpening("/releases") || undefined}
         >
           <NavPills pending={navPending} count={releases} stacked />
           <svg
@@ -790,6 +833,7 @@
           href="/bots.html"
           aria-label={botsTabLabel}
           aria-current={isCurrentRoute("/bots") ? "page" : undefined}
+          aria-busy={isOpening("/bots") || undefined}
         >
           <NavPills pending={navPending} count={bots} stacked />
           <svg
@@ -821,6 +865,7 @@
           href="/issues.html"
           aria-label={issuesTabLabel}
           aria-current={isCurrentRoute("/issues") ? "page" : undefined}
+          aria-busy={isOpening("/issues") || undefined}
         >
           <NavPills pending={navPending} count={issues} stacked />
           <svg
@@ -843,6 +888,7 @@
         href="/insights.html"
         aria-label="Insights"
         aria-current={isCurrentRoute("/insights") ? "page" : undefined}
+        aria-busy={isOpening("/insights") || undefined}
       >
         <svg
           width="16"
@@ -863,6 +909,7 @@
         href="/settings.html"
         aria-label="Settings"
         aria-current={isCurrentRoute("/settings") ? "page" : undefined}
+        aria-busy={isOpening("/settings") || undefined}
       >
         <svg
           width="16"

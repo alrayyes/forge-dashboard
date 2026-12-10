@@ -1,6 +1,8 @@
 package api_test
 
 import (
+	"bytes"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"testing"
@@ -400,4 +402,25 @@ func TestSetupGet_WhenInstallationsCannotBeListed_KeepsTheSavedSuspension(t *tes
 	require.NoError(t, err)
 	require.Len(t, saved, 1)
 	assert.Equal(t, settingspkg.InstallationSuspended, saved[0].Status)
+}
+
+// The warning is the only trace of why Connections says the App is not
+// installed, so it has to carry GitHub's answer.
+func TestSetupGet_WhenInstallationsCannotBeListed_LogsWhyAndWhatIsSaved(t *testing.T) {
+	var logs bytes.Buffer
+
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(200, "acme-org"))
+	c.signIn(t, "setup")
+	c.gh.lists(http.StatusForbidden)
+
+	c.setupInstallations(t)
+
+	assert.Contains(t, logs.String(), "could not list the user's installations")
+	assert.Contains(t, logs.String(), "status 403")
+	assert.Contains(t, logs.String(), "saved=1")
 }

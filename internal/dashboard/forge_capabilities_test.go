@@ -43,6 +43,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			},
 			AvatarHosts:            []string{"avatars.githubusercontent.com", "repository-images.githubusercontent.com"},
 			SignedAttachmentPrefix: "https://github.com/user-attachments/",
+			RawFileURL:             "https://raw.githubusercontent.com/",
 			BadgeTone:              "slate",
 			BotLoginSuffix:         "[bot]",
 			BotProfilePages:        map[string]string{"dependabot": "dependabot", "renovate": "apps/renovate"},
@@ -83,7 +84,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			v := reflect.ValueOf(got)
 			for i := range v.NumField() {
 				name := v.Type().Field(i).Name
-				if v.Field(i).Kind() == reflect.String && name != "StatusPageURL" && name != "RateLimitDocsURL" && name != "SignedAttachmentPrefix" && name != "BotLoginSuffix" {
+				if v.Field(i).Kind() == reflect.String && name != "StatusPageURL" && name != "RateLimitDocsURL" && name != "SignedAttachmentPrefix" && name != "RawFileURL" && name != "BotLoginSuffix" {
 					assert.NotEmpty(t, v.Field(i).String(), name)
 				}
 			}

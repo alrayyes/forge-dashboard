@@ -118,12 +118,12 @@ const TRACKS_100: Record<string, Record<string, string>> = {
   '#issue-rows': {
     '320': '218px 16px',
     '390': '288px 16px',
-    '1280': '280px 674px 170px 22px',
+    '1280': '280px 706px 138px 22px',
   },
   '#pr-rows': {
     '320': '218px 16px',
     '390': '288px 16px',
-    '1280': '186px 334px 170px 160px 112px 144px 40px',
+    '1280': '198px 346px 138px 152px 140px 132px 40px',
   },
 };
 

@@ -49,6 +49,47 @@ func routeTo[T any](m *Multi, owner, name string) (T, error) {
 	return t, nil
 }
 
+// readFrom is a read of owner/name. When a fetch has reported the repo, the
+// owning installation answers. When none has (just after a start), it asks the
+// installations in turn and returns the first answer that is not Not Found, so
+// a repo of a later installation still opens. Each installation is asked at
+// most once. A repo none can read keeps the first installation's Not Found.
+func readFrom[T, R any](m *Multi, owner, name string, call func(T) (R, error)) (R, error) {
+	var zero R
+	if len(m.members) == 0 {
+		return zero, fmt.Errorf("github: no installation %w", errCannot)
+	}
+	first, known := m.lookup(owner, name)
+	if known || len(m.members) == 1 {
+		t, err := routeTo[T](m, owner, name)
+		if err != nil {
+			return zero, err
+		}
+
+		return call(t)
+	}
+	var firstErr error
+	for i := range m.members {
+		idx := (first + i) % len(m.members)
+		t, ok := m.members[idx].Source.(T)
+		if !ok {
+			continue
+		}
+		r, err := call(t)
+		if err == nil || !isNotFound(err) {
+			return r, err
+		}
+		if firstErr == nil {
+			firstErr = err
+		}
+	}
+	if firstErr == nil {
+		return zero, fmt.Errorf("github: installation %d %w", m.members[first].ID, errCannot)
+	}
+
+	return zero, firstErr
+}
+
 // CancelRun implements dashboard.RunCanceler.
 func (m *Multi) CancelRun(ctx context.Context, owner, name string, runID int64) error {
 	t, err := routeWrite[dashboard.RunCanceler](m, owner, name)
@@ -77,6 +118,19 @@ func (m *Multi) SignedImageURL(ctx context.Context, owner, name string, item das
 	}
 
 	return t.SignedImageURL(ctx, owner, name, item, link)
+}
+
+// ReadRepoImage implements dashboard.RepoFileReader. Only a repo an installation
+// has reported is read: a link can name any owner and repo, and the answer must
+// not turn the server into a reader of repos it doesn't show.
+func (m *Multi) ReadRepoImage(ctx context.Context, owner, name, ref, path string, limit int) ([]byte, error) {
+	if _, known := m.lookup(owner, name); !known {
+		return nil, fmt.Errorf("%w: %s/%s", ErrUnknownRepository, owner, name)
+	}
+
+	return readFrom(m, owner, name, func(t dashboard.RepoFileReader) ([]byte, error) {
+		return t.ReadRepoImage(ctx, owner, name, ref, path, limit)
+	})
 }
 
 // PullRequestBody implements dashboard.PullRequestBodyEditor.
@@ -111,12 +165,9 @@ func (m *Multi) FetchMainBranch(ctx context.Context, owner, name, fullName strin
 
 // GetPullRequestDetails implements dashboard.PullRequestDetailer.
 func (m *Multi) GetPullRequestDetails(ctx context.Context, owner, name string, number int) (dashboard.PullRequestDetails, error) {
-	t, err := routeTo[dashboard.PullRequestDetailer](m, owner, name)
-	if err != nil {
-		return dashboard.PullRequestDetails{}, err
-	}
-
-	return t.GetPullRequestDetails(ctx, owner, name, number)
+	return readFrom(m, owner, name, func(t dashboard.PullRequestDetailer) (dashboard.PullRequestDetails, error) {
+		return t.GetPullRequestDetails(ctx, owner, name, number)
+	})
 }
 
 // RerunFailedChecks implements dashboard.ChecksRerunner.
@@ -301,22 +352,16 @@ func (m *Multi) FetchRepo(ctx context.Context, owner, name, fullName string) ([]
 
 // ListChecks implements dashboard.PullRequestChecker.
 func (m *Multi) ListChecks(ctx context.Context, owner, name string, number int) ([]dashboard.Check, error) {
-	t, err := routeTo[dashboard.PullRequestChecker](m, owner, name)
-	if err != nil {
-		return nil, err
-	}
-
-	return t.ListChecks(ctx, owner, name, number)
+	return readFrom(m, owner, name, func(t dashboard.PullRequestChecker) ([]dashboard.Check, error) {
+		return t.ListChecks(ctx, owner, name, number)
+	})
 }
 
 // ListDefaultBranchChecks implements dashboard.DefaultBranchChecker.
 func (m *Multi) ListDefaultBranchChecks(ctx context.Context, owner, name string) ([]dashboard.Check, error) {
-	t, err := routeTo[dashboard.DefaultBranchChecker](m, owner, name)
-	if err != nil {
-		return nil, err
-	}
-
-	return t.ListDefaultBranchChecks(ctx, owner, name)
+	return readFrom(m, owner, name, func(t dashboard.DefaultBranchChecker) ([]dashboard.Check, error) {
+		return t.ListDefaultBranchChecks(ctx, owner, name)
+	})
 }
 
 // DependabotAck implements dashboard.DependabotAckReader.
@@ -371,12 +416,9 @@ func (m *Multi) CommentIssue(ctx context.Context, owner, name string, number int
 
 // GetIssueDetails implements dashboard.IssueDetailer.
 func (m *Multi) GetIssueDetails(ctx context.Context, owner, name string, number int) (dashboard.IssueDetails, error) {
-	t, err := routeTo[dashboard.IssueDetailer](m, owner, name)
-	if err != nil {
-		return dashboard.IssueDetails{}, err
-	}
-
-	return t.GetIssueDetails(ctx, owner, name, number)
+	return readFrom(m, owner, name, func(t dashboard.IssueDetailer) (dashboard.IssueDetails, error) {
+		return t.GetIssueDetails(ctx, owner, name, number)
+	})
 }
 
 // GetReleaseDetails implements dashboard.ReleaseDetailer.

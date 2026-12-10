@@ -250,16 +250,16 @@ a {
    the pages line up. */
 :root {
   --wrap-max: max(1220px, min(90vw, 1800px));
-  /* #470: a list's repo column takes the width the list has past 1270px, up
+  /* #470: a list's repo column takes the width the list has past 1206px, up
      to --repo-cap, where a 34 character name fits beside the forge badge and
-     the logo. So a 168px pull request column starts to grow at a 1438px list
-     (a 1600px window), where the title has 440px, and a 280px issue column at
-     1550px. 100cqi is read where the value is used, so it is the width of the
+     the logo. So a 180px pull request column starts to grow at a 1386px list
+     (a 1540px window), where the title has 510px, and a 280px issue column at
+     1486px. 100cqi is read where the value is used, so it is the width of the
      nearest container around the columns: the list. In rem, so the threshold
-     and the cap follow the text, with the threshold held at 1270px for small
+     and the cap follow the text, with the threshold held at 1206px for small
      text, which would otherwise start it while the title has nothing to
      spare. */
-  --repo-free: calc(100cqi - max(1270px, 79.375rem));
+  --repo-free: calc(100cqi - max(1206px, 75.375rem));
   --repo-cap: 23.5rem;
   /* The toolbar's padding. */
   --toolbar-pad-top: 4px;
@@ -500,6 +500,14 @@ header,
 
 .bottom-nav-link:hover {
   color: var(--ink);
+}
+
+/* The tab just tapped, while its page is still on the way (#6740). Colour and
+   outline only, so no tab moves. */
+.bottom-nav-link[aria-busy="true"] {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .bottom-nav-link:focus-visible {
@@ -1015,16 +1023,17 @@ section.board:has(
      squeezes the title. Drop the
      author, created and updated columns across that range so the 1fr
      title and the status cell stay on screen.
-     The Activity cell (the author and one dated line) is one track, 170px
-     (#5868). #3829: it grows with the root font size (max(170px, 8.5rem) is
-     170px up to a 20px root), because its text follows it and a fixed track
+     The Activity cell (the author and one dated line) is one track, 138px
+     (#5868, #6726): the widest it holds is a bot's name with its chip, 132px.
+     #3829: it grows with the root font size (max(138px, 8.625rem) is 138px up
+     to a 16px root), because its text follows it and a fixed track
      let the dated line run out of the cell at 200%. It grows by the width
      the line needs and no more, so the title keeps most of what it had. The
      title track is minmax(0, 1fr) so a long title cannot widen the row. When
      the list is too narrow for the tracks (see the @container rule below) the
      compact layout takes over. */
   grid-template-columns: 280px minmax(0, 1fr) var(--act) 280px 22px;
-  --act: max(170px, 8.5rem);
+  --act: max(138px, 8.625rem);
   gap: 12px;
   align-items: center;
   padding: 12px 18px;
@@ -1309,30 +1318,36 @@ section.board:has(
 @media (width > 760px) {
   @container (min-width: max(1191px, 74.5rem)) {
     :is(#pr-rows, .hidden-rows) {
-      --act: max(170px, 8.5rem);
+      --act: max(138px, 8.625rem);
       display: grid;
-      /* The outer tracks include the row's 18px padding: a 168px repo column
-         (#4596), which grows with the list (--repo-free, #470), and the
-         22px arrow. The Activity cell (--act) is one track, where the author and
-         the two dates had three. The three status tracks are the 10.25rem,
-         7.5rem and 9.25rem slots less their share of the 12px gap, which the
-         status cell narrows to 4px. Each grows only for content that does not
-         fit it: the CI track to a long pill, as far as the title can keep
-         200px (#4541, #4795), after which the pill wraps. The action track is
-         as wide as its row's buttons on one line, and where that would take
-         the title under 200px the buttons wrap instead of spilling over the
-         arrow. The title's floor is the list less 894px, so on a list of 1191px
-         it is 297px, and 56px less in a list with a stack (#5137). */
+      /* The outer tracks include the row's 18px padding: a 180px repo column,
+         which holds a 21 character name and grows with the list
+         (--repo-free, #470), and the 22px arrow. The Activity cell (--act) is
+         one track, where the author and the two dates had three. The three
+         status tracks hold what the widest row puts in them (#6726): the CI
+         capsule (8.75rem and 4px) with a 8px gutter, the wait chip and the
+         comment pill beside the CI pill ("Still waiting" is 173px, so 8.75rem
+         for the two tracks to hold it on one line) and the action column's
+         floor, 8.5rem, each less its share of the 12px gap, which the status
+         cell narrows to 4px. The comment track is the same with or without a
+         chip, so a chip arriving or going moves no title. Each grows only for
+         content that does not fit it: the CI track to a long pill, as far as
+         the title can keep 200px (#4541, #4795), after which the pill wraps.
+         The action track is as wide as its row's buttons on one line, and
+         where that would take the title under 200px the buttons wrap instead
+         of spilling over the arrow. The title's floor is the list less 842px,
+         so on a list of 1191px it is 349px, and 56px less in a list with a
+         stack (#5137). */
       grid-template-columns:
         calc(
-          max(168px, min(var(--repo-free), var(--repo-cap))) +
+          max(180px, min(var(--repo-free), var(--repo-cap))) +
           var(--repo-indent, 0px) +
           18px
         )
-        minmax(min(200px, calc(100% - 894px - var(--repo-indent, 0px))), 1fr)
+        minmax(min(200px, calc(100% - 842px - var(--repo-indent, 0px))), 1fr)
         var(--act)
-        minmax(calc(10.25rem - 4px), max-content)
-        minmax(calc(7.5rem - 8px), min-content)
+        minmax(calc(8.75rem + 12px), max-content)
+        minmax(8.75rem, min-content)
         fit-content(13.5rem)
         40px;
       column-gap: 12px;
@@ -1409,12 +1424,14 @@ section.board:has(
     }
     /* The action column's floor, on every row, so it holds when no row has a
        button: fit-content() takes no fixed minimum of its own. The status
-       cell's narrower gap takes 4px off, which leaves a 144px track. */
+       cell's narrower gap takes 4px off, which leaves a 132px track, as wide
+       as the widest single button, Close pull request, so a list whose only
+       action turns from Merge into Close moves no column. */
     .row:not(.issue-row) .status-cell::after {
       content: "";
       grid-column: 3;
       grid-row: 1;
-      width: 9.25rem;
+      width: 8.5rem;
     }
     /* Sentences wrap inside the three tracks and never widen them. */
     .row:not(.issue-row) .status-cell > .auto-merge-status,
@@ -1581,96 +1598,9 @@ section.board:has(
       display: none;
     }
 
-    /* #5126: a row with nothing in the comments column, the action column or
-       both keeps no room for them. It is a grid of its own with the tracks it
-       uses, so its title and repository take what is freed and its other
-       columns move to the arrow. Such a row no longer lines up with the rest,
-       but rows with the same filled columns do: no track takes its size from
-       the row's own content. The list measures what it needs instead
-       (own-columns-fit.ts). The repository track grows to --repo-need, the
-       longest name, up to the cap, less what a stacked row is indented by. The
-       CI track is the pill's fixed width, so it needs no measure. A row with a wait chip, a note, an approve link or an armed
-       auto-merge keeps the shared tracks: they lay those out on lines of their
-       own that span them. Which tracks a row has is still CSS alone, with no
-       change to the DOM. */
-    :is(#pr-rows, .hidden-rows) .stack-member > .row {
-      --own-border: 2px;
-    }
-    :is(#pr-rows, .hidden-rows)
-      .row:not(.issue-row):not(
-        :has(
-          .status-cell-armed,
-          .status-cell
-            > :is(
-              .wait-slot:not(:empty),
-              .status-area,
-              .auto-merge-status,
-              .approve-link,
-              .row-lock-cue
-            )
-        )
-      ) {
-      --own-indent: calc(var(--stack-depth, 0) * 18px + var(--own-border, 0px));
-      --own-repo-floor: calc(
-        max(168px, min(var(--repo-free), var(--repo-cap))) +
-        var(--repo-indent, 0px)
-      );
-      --own-repo-full: max(
-        var(--own-repo-floor),
-        min(var(--repo-need, 0px), var(--repo-cap)) +
-        var(--repo-indent, 0px)
-      );
-      --own-repo: minmax(
-        calc(var(--own-repo-floor) - var(--own-indent)),
-        calc(var(--own-repo-full) - var(--own-indent))
-      );
-      --own-title: minmax(min(200px, calc(100% - 586px)), 1fr);
-      & > .go {
-        grid-column: -2 / -1;
-      }
-      /* No action: the floor that keeps the action column's width goes too. */
-      &:not(:has(> .row-meta > .status-cell > .row-action-bar:not(:empty))) {
-        .status-cell::after {
-          display: none;
-        }
-        &:not(:has(> .row-meta > .status-cell > .status-flags)) {
-          grid-template-columns:
-            var(--own-repo) var(--own-title) var(--act)
-            10.25rem
-            22px;
-          .status-cell {
-            grid-column: 4 / 5;
-          }
-        }
-        &:has(> .row-meta > .status-cell > .status-flags) {
-          grid-template-columns:
-            var(--own-repo) var(--own-title) var(--act)
-            calc(10.25rem - 4px)
-            calc(7.5rem - 4px) 22px;
-          .status-cell {
-            grid-column: 4 / 6;
-          }
-        }
-      }
-      &:has(> .row-meta > .status-cell > .row-action-bar:not(:empty)):not(
-        :has(> .row-meta > .status-cell > .status-flags)
-      ) {
-        grid-template-columns:
-          var(--own-repo) var(--own-title) var(--act)
-          calc(10.25rem - 4px)
-          13.5rem 22px;
-        .status-cell {
-          grid-column: 4 / 6;
-        }
-        .status-cell > .row-action-bar {
-          grid-column: 2;
-        }
-        .status-cell::after {
-          display: none;
-        }
-      }
-    }
-    /* #5126: a title too long for what its row has left wraps to a second line
+    /* A row with an empty comments or action column keeps its width, so every
+       row's columns start at the same x (#6722). #5126: a title too long for
+       what its row has left wraps to a second line
        and is cut only there. */
     .row:not(.issue-row) .title-text {
       display: -webkit-box;
@@ -6283,6 +6213,10 @@ footer a[aria-current="page"] {
 .ci-filter-pill[data-status="awaiting_approval"] {
   --mb-tone: var(--warning);
   --mb-tone-bg: var(--warning-bg);
+}
+.ci-filter-pill[data-status="queued"] {
+  --mb-tone: var(--queued);
+  --mb-tone-bg: var(--queued-bg);
 }
 .ci-filter-pill[data-status="cancelled"],
 .ci-filter-pill[data-status="unknown"],
