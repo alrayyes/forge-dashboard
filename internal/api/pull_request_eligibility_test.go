@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -36,7 +37,12 @@ func (s *mergeCountingSource) Fetch(ctx context.Context) dashboard.Result {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.fakeConfiguredSource.Fetch(ctx)
+	res := s.fakeConfiguredSource.Fetch(ctx)
+	// A copy, so the board never shares memory with what the fake changes
+	// later: only the handler's own amend can put a confirmed row there.
+	res.PullRequests = slices.Clone(res.PullRequests)
+
+	return res
 }
 
 func (s *mergeCountingSource) rememberNamedConflict(err error) {
@@ -45,10 +51,12 @@ func (s *mergeCountingSource) rememberNamedConflict(err error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i := range s.prs {
+	rows := slices.Clone(s.prs)
+	for i := range rows {
 		confirmed := true
-		s.prs[i].ConflictConfirmed = &confirmed
+		rows[i].ConflictConfirmed = &confirmed
 	}
+	s.prs = rows
 }
 
 func (s *mergeCountingSource) UpdateBranch(context.Context, string, string, int) (bool, error) {
