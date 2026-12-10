@@ -28,6 +28,7 @@
     "cross",
     "check",
     "arc",
+    "hourglass",
     "stop",
     "pause",
     "question",
@@ -67,7 +68,7 @@
     for (const row of el.querySelectorAll<HTMLElement>("[data-row]")) {
       const pressed = row.dataset.row as string;
       const buttons = pills(row);
-      await expect(buttons).toHaveLength(8);
+      await expect(buttons).toHaveLength(9);
       await expect(
         buttons
           .slice(1)

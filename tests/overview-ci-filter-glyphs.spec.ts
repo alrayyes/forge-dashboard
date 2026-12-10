@@ -81,6 +81,8 @@ async function open(
   pullRequests: ReturnType<typeof pr>[] = STATES.map(({ ci, label }, i) =>
     pr(i + 1, ci, { queuedOnly: label === 'Queued' }),
   ),
+  // The pill to wait for; a fixture with no failing row passes another.
+  ready = 'Failing',
 ) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height: 800 });
@@ -109,7 +111,7 @@ async function open(
     // The phone shows the pills in the Filters sheet.
     await page.getByRole('button', { name: /^Filters/ }).click();
   }
-  await expect(visible(page, 'Failing')).toBeVisible();
+  await expect(visible(page, ready)).toBeVisible();
 }
 
 // The bar and the phone sheet each hold a copy of the group; take the one
@@ -531,7 +533,7 @@ const SPLIT = [
 test('Queued keeps only the queued-only row and Running leaves it out', async ({
   page,
 }) => {
-  await open(page, 'light', 1280, SPLIT);
+  await open(page, 'light', 1280, SPLIT, 'Queued');
   await expect(visible(page, 'Queued')).toContainText('1');
   await expect(visible(page, 'Running')).toContainText('2');
   await visible(page, 'Queued').click();
