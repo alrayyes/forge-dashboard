@@ -1,5 +1,18 @@
 # Changelog
 
+## [16.22.0](https://github.com/alrayyes/forge-dashboard/compare/v16.21.0...v16.22.0) (2026-12-10)
+
+
+### Features
+
+* **web:** a Copy button beside Retry on a failed load ([#6715](https://github.com/alrayyes/forge-dashboard/issues/6715)) ([e55a2d1](https://github.com/alrayyes/forge-dashboard/commit/e55a2d1e215a5d2f29d7c1846871b10d494c6614))
+* **web:** give the list's title and repo name the spare width ([#6737](https://github.com/alrayyes/forge-dashboard/issues/6737)) ([f8539c9](https://github.com/alrayyes/forge-dashboard/commit/f8539c9be957c49319cd3d50750790b800af7289))
+
+
+### Bug Fixes
+
+* **web:** give a tapped tab feedback and load the page when the move stalls ([#6743](https://github.com/alrayyes/forge-dashboard/issues/6743)) ([ab4f28e](https://github.com/alrayyes/forge-dashboard/commit/ab4f28ef80e2ac45ab20785ca6d249aa01e47172)), closes [#6740](https://github.com/alrayyes/forge-dashboard/issues/6740)
+
 ## [16.21.0](https://github.com/alrayyes/forge-dashboard/compare/v16.20.0...v16.21.0) (2026-12-10)
 
 
