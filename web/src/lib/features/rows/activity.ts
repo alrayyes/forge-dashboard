@@ -2,8 +2,8 @@
 // has no column caption, so the date carries its own word, and the tip holds
 // both exact times.
 
-/** Which of a row's two dates the cell shows. */
-export type Dated = 'updated' | 'created';
+/** Which of a row's dates the cell shows. */
+export type Dated = 'updated' | 'created' | 'closed';
 
 /** "Sorted by Created" dates a row by when it was opened; every other sort,
  * Last activity included, by its last activity. */
@@ -13,7 +13,8 @@ export function datedBy(sort: string | undefined): Dated {
 
 /** The word before the age: "updated 6m ago", "opened 3d ago". */
 export function activityWord(dated: Dated): string {
-  return dated === 'created' ? 'opened' : 'updated';
+  if (dated === 'created') return 'opened';
+  return dated === 'closed' ? 'closed' : 'updated';
 }
 
 /** Both exact times, one per line, for the tip. `said` words one time. */

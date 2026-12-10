@@ -1,10 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import {
+  closedMilestoneIssue,
+  fullLinkedPullRequest,
+  fullMilestoneIssue,
+  fullMilestoneIssues,
+} from './milestone-issues-body-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // An issue row in a milestone shows it as a dashed chip, cut with an ellipsis,
-// whose full name is its accessible name and which opens in place on a click.
+// whose full name is its accessible name and which opens the milestone's
+// dialog on a click, with the issues the server lists for it.
 
 const LONG =
   'A milestone with a very long name that cannot fit on one line of a phone';
@@ -46,6 +53,47 @@ async function open(page: Page) {
       body: JSON.stringify(fullDashboard([], ISSUES)),
     }),
   );
+  await page.route('**/api/v1/milestones/**', (route) => {
+    const closed = route.request().url().includes('state=closed');
+    const body = fullMilestoneIssues({
+      repo: 'alrayyes/app',
+      milestone: {
+        number: 1,
+        // The dialog is named for what the server says, the chip's milestone.
+        title: LONG,
+        state: 'open',
+        dueOn: null,
+        url: 'https://github.com/alrayyes/app/milestone/1',
+      },
+      openCount: 2,
+      closedCount: 1,
+      items: closed
+        ? [closedMilestoneIssue({ number: 3, title: 'Login loops' })]
+        : [
+            fullMilestoneIssue({
+              number: 1,
+              title: 'Search forgets the filter',
+            }),
+            fullMilestoneIssue({
+              number: 2,
+              title: 'Export is slow',
+              linked: [{ key: 'github:alrayyes/app#20', relation: 'closes' }],
+            }),
+          ],
+      pullRequests: {
+        'github:alrayyes/app#20': fullLinkedPullRequest({
+          number: 20,
+          repo: 'alrayyes/app',
+        }),
+      },
+      moreUrl: 'https://github.com/alrayyes/app/milestone/1',
+    });
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    });
+  });
   await page.goto('/issues.html');
   await expect(page.locator('#issue-rows > .row')).toHaveCount(ISSUES.length);
 }
@@ -68,25 +116,31 @@ test.describe('Issue row milestone chip', () => {
     ).toHaveCount(0);
   });
 
-  test('a long name is cut, and a click shows all of it without opening the issue', async ({
+  test('a long name is cut, and a click opens the milestone dialog, not the issue', async ({
     page,
   }) => {
     await open(page);
     const chip = row(page, 'Long milestone').locator('.milestone-chip');
     await expect(chip).toHaveAccessibleName(`Milestone: ${LONG}`);
+    await expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
     const name = chip.locator('.milestone-name');
-    const cut = () => name.evaluate((el) => el.scrollWidth > el.clientWidth);
-    expect(await cut()).toBe(true);
+    expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+      true,
+    );
     expect((await chip.boundingBox())?.width).toBeLessThanOrEqual(240);
 
     await chip.click();
-    await expect(chip).toHaveAttribute('aria-expanded', 'true');
-    expect(await cut()).toBe(false);
-    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    const dialog = page.getByRole('dialog', { name: LONG });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: /Search forgets the filter/ }),
+    ).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: /Closed/ })).toBeVisible();
+    await expect(dialog.locator('.milestone-chip')).toHaveCount(0);
 
-    await chip.focus();
-    await page.keyboard.press('Enter');
-    await expect(chip).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(chip).toBeFocused();
   });
 
   for (const width of [390, 768, 1280]) {
@@ -102,16 +156,16 @@ test.describe('Issue row milestone chip', () => {
           expect((await chip.boundingBox())?.width).toBeLessThanOrEqual(200);
         }
         await chip.click();
+        const dialog = page.getByRole('dialog');
+        await expect(
+          dialog.getByRole('button', { name: /Login loops/ }),
+        ).toBeVisible();
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze();
         expect(results.violations).toEqual([]);
         expect(
-          await page.evaluate(
-            () =>
-              document.documentElement.scrollWidth >
-              document.documentElement.clientWidth,
-          ),
+          await dialog.evaluate((el) => el.scrollWidth > el.clientWidth),
         ).toBe(false);
       });
     }

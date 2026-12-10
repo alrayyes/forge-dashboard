@@ -1,0 +1,513 @@
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import {
+  closedMilestoneIssue,
+  FORGE,
+  fullLinkedPullRequest,
+  fullMilestoneIssue,
+  fullMilestoneIssues,
+  minutesAgo,
+} from '../../../tests/milestone-issues-body-helper';
+import { domSafeId } from './data/pull-key.js';
+import { createRowCells } from './features/rows/index.js';
+import { linkedRow } from './linked-pull-requests.js';
+import MilestoneDialog from './MilestoneDialog.svelte';
+import { rowKeyOf } from './milestone-rows.js';
+import { createTitleHover } from './title-hover.js';
+
+// The milestone dialog: what it reads, what it says in each state, and what a
+// row in it draws, with the app's own styles. The page that hands it a
+// milestone is a chip in an issue row (issue-row.component.ts).
+
+const api = { forge: FORGE, repo: 'o/api', number: 1 };
+const web = { forge: FORGE, repo: 'o/web', number: 2 };
+const realFetch = window.fetch;
+
+type Page = Omit<ReturnType<typeof fullMilestoneIssues>, 'items'> & {
+  items: ReturnType<typeof fullMilestoneIssue>[];
+};
+
+const json = (body: object, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+// What the server answers: the cached read (`cached=true`) from `kept`, any
+// other from `live`. A page holds both states; the server answers each
+// `state=` with the items in it, and a number is a status for an empty body.
+type Server = { kept?: Page | number; live?: Page | number };
+const calls: string[] = [];
+function serve(server: Server) {
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    const answer = url.includes('cached=true') ? server.kept : server.live;
+    if (answer === undefined) return json({}, 404);
+    if (typeof answer === 'number') return json({}, answer);
+    // A cursor asks for the next page, which has nothing more.
+    if (url.includes('cursor='))
+      return json({ ...answer, items: [], nextCursor: null });
+    const want = url.includes('state=closed') ? 'closed' : 'open';
+    return json({
+      ...answer,
+      items: answer.items.filter((item) => item.state === want),
+    });
+  }) as typeof fetch;
+}
+
+const open = [
+  fullMilestoneIssue({ number: 1, title: 'Search forgets the filter' }),
+  fullMilestoneIssue({
+    number: 2,
+    title: 'Export is slow',
+    linked: [{ key: `${FORGE}:o/api#20`, relation: 'closes' }],
+  }),
+];
+const done = [closedMilestoneIssue({ number: 3, title: 'Login loops' })];
+
+const reply = (over: object = {}) =>
+  fullMilestoneIssues({
+    repo: 'o/api',
+    milestone: {
+      number: 1,
+      title: 'v2.0',
+      state: 'open',
+      dueOn: null,
+      url: 'https://forge.example/o/api/milestone/1',
+    },
+    openCount: 2,
+    closedCount: 1,
+    items: [...open, ...done],
+    pullRequests: {
+      [`${FORGE}:o/api#20`]: fullLinkedPullRequest({
+        number: 20,
+        repo: 'o/api',
+      }),
+    },
+    moreUrl: 'https://forge.example/o/api/milestone/1',
+    ...over,
+  });
+
+const openIt = async (targets = [api]) => {
+  const screen = await render(MilestoneDialog);
+  const dialog = document.querySelector('dialog') as HTMLDialogElement;
+  const opener = document.createElement('button');
+  opener.id = 'chip';
+  document.body.appendChild(opener);
+  (screen.component as unknown as { open: (t: object) => void }).open({
+    title: 'v2.0',
+    targets,
+    opener,
+    openerId: 'chip',
+  });
+  const reopen = () =>
+    (screen.component as unknown as { open: (t: object) => void }).open({
+      title: 'v2.0',
+      targets,
+      opener,
+      openerId: 'chip',
+    });
+  return { dialog, opener, reopen };
+};
+
+beforeEach(() => {
+  calls.length = 0;
+});
+afterEach(() => {
+  window.fetch = realFetch;
+  document.getElementById('chip')?.remove();
+});
+
+test('the first read is what the server kept, then a live read replaces it', async () => {
+  serve({ kept: reply({ readAt: minutesAgo(30) }), live: reply() });
+  await openIt();
+
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+  await expect.element(page.getByText('Read 4 minutes ago.')).toBeVisible();
+  expect(calls[0]).toContain('cached=true');
+  expect(calls.some((url) => !url.includes('cached=true'))).toBe(true);
+});
+
+test('the header says the progress in words, on a meter with a name', async () => {
+  serve({ kept: reply(), live: reply() });
+  await openIt();
+
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  const meter = page.getByRole('meter');
+  await expect.element(meter).toHaveAccessibleName('1 of 3 closed');
+  await expect.element(meter).toHaveAttribute('aria-valuenow', '1');
+  await expect.element(meter).toHaveAttribute('aria-valuemax', '3');
+});
+
+test('Open and Closed are headed with their counts, and rows are the overview rows with no milestone chip', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+
+  await expect
+    .element(page.getByRole('heading', { name: 'Open 2' }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('heading', { name: 'Closed 1' }))
+    .toBeVisible();
+  expect(dialog.querySelectorAll('.row.issue-row')).toHaveLength(3);
+  expect(dialog.querySelector('.milestone-chip')).toBeNull();
+  // The page's own rows are found by data-issue-key, so the dialog's differ.
+  expect(dialog.querySelector('[data-issue-key]')).toBeNull();
+  expect(dialog.querySelectorAll('[data-milestone-issue-key]')).toHaveLength(3);
+});
+
+test('an open row keeps its pipeline pill, a closed one says Closed in words with the pull request that closed it', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Login loops/ }))
+    .toBeVisible();
+
+  const openRow = dialog.querySelector(
+    '[data-milestone-issue-key$="#2"]',
+  ) as HTMLElement;
+  expect(openRow.querySelector('.ci-pill')).not.toBeNull();
+  const closedRow = dialog.querySelector(
+    '[data-milestone-issue-key$="#3"]',
+  ) as HTMLElement;
+  expect(closedRow.querySelector('.state-tag')?.textContent).toContain(
+    'Closed',
+  );
+  expect(closedRow.querySelector('.ci-pill')).toBeNull();
+  expect(closedRow.textContent).toContain('Closed by');
+  expect(closedRow.textContent).toContain('closed 3d ago');
+});
+
+test('while loading it says so, and the list is busy', async () => {
+  window.fetch = (() => new Promise(() => {})) as unknown as typeof fetch;
+  const { dialog } = await openIt();
+
+  await expect.element(page.getByText('Loading issues')).toBeVisible();
+  expect(dialog.querySelector('.ms-body')?.getAttribute('aria-busy')).toBe(
+    'true',
+  );
+  expect(dialog.querySelector('[data-testid="list-skeleton"]')).not.toBeNull();
+});
+
+test('a failed read says so and Retry reads again', async () => {
+  serve({ live: 502 });
+  await openIt();
+
+  await expect
+    .element(page.getByText("Could not load this milestone's issues."))
+    .toBeVisible();
+  serve({ kept: reply(), live: reply() });
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+});
+
+test('a milestone with no issues says so', async () => {
+  const none = reply({ items: [], openCount: 0, closedCount: 0 });
+  serve({ kept: none, live: none });
+  await openIt();
+
+  await expect
+    .element(page.getByText('No issues in this milestone.'))
+    .toBeVisible();
+});
+
+test('more issues than shown: the footer says how many, offers the forge and Load more', async () => {
+  const more = reply({
+    openCount: 40,
+    closedCount: 0,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i, title: `Issue ${100 + i}` }),
+    ),
+    nextCursor: 'c1',
+  });
+  serve({ kept: more, live: more });
+  const { dialog } = await openIt();
+
+  await expect
+    .element(page.getByText('Showing 30 of 40', { exact: false }))
+    .toBeVisible();
+  const link = dialog.querySelector('.ms-footer a') as HTMLAnchorElement;
+  expect(link.textContent).toContain('More on the forge');
+  expect(link.href).toBe('https://forge.example/o/api/milestone/1');
+  await expect
+    .element(page.getByRole('button', { name: 'Load more' }))
+    .toBeVisible();
+});
+
+test('everything shown: the footer says how many are shown, with no Load more', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+
+  await expect.element(page.getByText('3 shown')).toBeVisible();
+  expect(dialog.textContent).not.toContain('Load more');
+});
+
+test('a stale list says it may be out of date, in words', async () => {
+  const stale = reply({ stale: { reason: 'The forge is not answering' } });
+  serve({ kept: stale, live: stale });
+  await openIt();
+
+  await expect
+    .element(page.getByText('This list may be out of date.'))
+    .toBeVisible();
+});
+
+test('a live read that fails keeps what was kept and says it may be old', async () => {
+  serve({ kept: reply(), live: 502 });
+  await openIt();
+
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText('This list may be out of date.'))
+    .toBeVisible();
+});
+
+test('several repositories: one call each, one summary, no forge link', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt([api, web]);
+
+  await expect.element(page.getByText('2 repositories')).toBeVisible();
+  expect(
+    calls.filter((u) => u.includes('/o/web/2/issues')).length,
+  ).toBeGreaterThan(0);
+  expect(
+    calls.filter((u) => u.includes('/o/api/1/issues')).length,
+  ).toBeGreaterThan(0);
+  await expect.element(page.getByText(/\d+ shown/)).toBeVisible();
+  expect(dialog.querySelector('.ms-footer a')).toBeNull();
+});
+
+test('closing gives focus back to the chip that opened it', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog, opener } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+
+  await page.getByRole('button', { name: 'Close' }).first().click();
+
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(opener);
+});
+
+test('no accessibility violations, with a list, and with an error', async () => {
+  serve({
+    kept: reply({ stale: { reason: 'x' } }),
+    live: reply({ stale: { reason: 'x' } }),
+  });
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Login loops/ }))
+    .toBeVisible();
+  const results = await axe.run(dialog, {
+    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+  });
+  expect(results.violations).toEqual([]);
+});
+
+test('closed while a page is being read, the next opening can load more', async () => {
+  const many = reply({
+    openCount: 40,
+    closedCount: 0,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i, title: `Issue ${100 + i}` }),
+    ),
+    nextCursor: 'c1',
+  });
+  serve({ kept: many, live: many });
+  const answer = window.fetch;
+  let release = () => {};
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes('cursor=')
+      ? new Promise<Response>((resolve) => {
+          release = () =>
+            resolve(json({ ...(many as object), items: [], nextCursor: null }));
+        })
+      : answer(input, init)) as typeof fetch;
+  const { dialog, reopen } = await openIt();
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Loading' }))
+    .toHaveAttribute('aria-disabled', 'true');
+
+  const shut = new Promise((resolve) =>
+    dialog.addEventListener('close', resolve, { once: true }),
+  );
+  dialog.close();
+  await shut;
+  release();
+  await new Promise((resolve) => setTimeout(resolve));
+  window.fetch = answer;
+  reopen();
+
+  await expect
+    .element(page.getByRole('button', { name: 'Load more' }))
+    .not.toHaveAttribute('aria-disabled', 'true');
+});
+
+test('Load more stays in the keyboard path while loading, and focus lands on the first new row when it goes away', async () => {
+  const first = reply({
+    openCount: 33,
+    closedCount: 0,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i, title: `Issue ${100 + i}` }),
+    ),
+    nextCursor: 'c1',
+  });
+  const last = reply({
+    openCount: 33,
+    closedCount: 0,
+    items: [200, 201, 202].map((number) =>
+      fullMilestoneIssue({ number, title: `Issue ${number}` }),
+    ),
+    nextCursor: null,
+  });
+  serve({ kept: first, live: first });
+  const answer = window.fetch;
+  const hold: { release: (() => void) | null } = { release: null };
+  // The Closed group has nothing, so the last Open page is the end.
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes('state=closed')
+      ? Promise.resolve(
+          json({ ...(first as object), items: [], nextCursor: null }),
+        )
+      : String(input).includes('cursor=')
+        ? new Promise<Response>((resolve) => {
+            hold.release = () => resolve(json(last as object));
+          })
+        : answer(input, init)) as typeof fetch;
+  const { dialog } = await openIt();
+  const button = page.getByRole('button', { name: 'Load more' });
+  await expect.element(button).not.toHaveAttribute('aria-disabled', 'true');
+  const el = button.element() as HTMLButtonElement;
+  el.focus();
+  el.click();
+
+  const loading = page.getByRole('button', { name: 'Loading' });
+  await expect.element(loading).toHaveAttribute('aria-disabled', 'true');
+  expect(loading.element()).not.toHaveProperty('disabled', true);
+  expect(document.activeElement).toBe(loading.element());
+
+  await expect.poll(() => hold.release).not.toBeNull();
+  hold.release?.();
+  await expect
+    .poll(
+      () => dialog.querySelector('[data-testid="ms-announce"]')?.textContent,
+    )
+    .toBe('3 more loaded, 33 shown');
+  expect(dialog.textContent).not.toContain('Load more');
+  const row = dialog.querySelector('[data-milestone-issue-key$="#200"]');
+  expect(row).not.toBeNull();
+  await expect.poll(() => row?.contains(document.activeElement)).toBe(true);
+  const result = await axe.run(dialog);
+  expect(result.violations).toEqual([]);
+});
+
+test('no id is used twice while the dialog is open on an issue the page lists too', async () => {
+  serve({ kept: reply(), live: reply() });
+  const item = open[1];
+  const key = rowKeyOf(item as never);
+  const list = document.createElement('div');
+  document.body.appendChild(list);
+  const cells = createRowCells({
+    ago: () => '',
+    titleHover: createTitleHover(),
+    prefetch: { enter: () => {}, leave: () => {} },
+  });
+  const linkedPr = fullLinkedPullRequest({ number: 20, repo: 'o/api' });
+  cells.issueList<never>(list).draw([
+    {
+      kind: 'row',
+      row: {
+        rowKey: key,
+        item: item as never,
+        fields: { forge: true, repo: true, author: true, milestone: true },
+        logoUrl: undefined,
+        triggerId: `details-trigger-${domSafeId(key)}`,
+        activeLabel: '',
+        onLabelClick: () => {},
+        onOpen: () => {},
+        detailsRef: {
+          forge: item.forge,
+          repo: item.repo,
+          subject: 'issue',
+          number: item.number,
+        },
+        pills: [linkedRow(key, item.repo, [linkedPr as never], () => null)],
+        onOpenLinked: () => {},
+        timeZone: 'UTC',
+      } as never,
+    },
+  ]);
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }).last())
+    .toBeVisible();
+  await expect
+    .poll(() => dialog.querySelector('[id^="linked-pill-"]'))
+    .not.toBeNull();
+  expect(list.querySelector('[id^="linked-pill-"]')).not.toBeNull();
+
+  const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  cells.destroy();
+  list.remove();
+});
+
+test('Retry keeps focus in the dialog body when the read starts again', async () => {
+  serve({ live: 502 });
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: 'Retry' }))
+    .toBeVisible();
+  window.fetch = (() => new Promise(() => {})) as unknown as typeof fetch;
+  await page.getByRole('button', { name: 'Retry' }).click();
+
+  await expect.element(page.getByText('Loading issues')).toBeVisible();
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement?.classList.contains('ms-loading')).toBe(true);
+});
+
+test('each page announces its own count, so a second page of the same size is heard again', async () => {
+  const page30 = (from: number, nextCursor: string | null) =>
+    reply({
+      openCount: 90,
+      closedCount: 0,
+      items: Array.from({ length: 30 }, (_, i) =>
+        fullMilestoneIssue({ number: from + i, title: `Issue ${from + i}` }),
+      ),
+      nextCursor,
+    });
+  const pages: Record<string, unknown> = {
+    first: page30(100, 'c1'),
+    c1: page30(200, 'c2'),
+    c2: page30(300, null),
+  };
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('state=closed'))
+      return json({ ...(pages.first as object), items: [], nextCursor: null });
+    const cursor = /cursor=(\w+)/.exec(url)?.[1] ?? 'first';
+    return json(pages[cursor] as object);
+  }) as typeof fetch;
+  const { dialog } = await openIt();
+  const said = () =>
+    dialog.querySelector('[data-testid="ms-announce"]')?.textContent;
+
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect.poll(said).toBe('30 more loaded, 60 shown');
+  const firstSaid = said();
+
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect.poll(said).toBe('30 more loaded, 90 shown');
+  expect(said()).not.toBe(firstSaid);
+});

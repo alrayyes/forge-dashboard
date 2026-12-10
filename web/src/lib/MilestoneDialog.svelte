@@ -1,0 +1,675 @@
+<script module lang="ts">
+  import type { MilestoneTarget } from "#lib/milestone-issues.js";
+
+  /** What the milestone chip hands the dialog to open it. */
+  export type MilestoneDialogTarget = {
+    /** The milestone's title, shown before the first read arrives. */
+    title: string;
+    /** One repository each: the dialog makes one call for every one. */
+    targets: MilestoneTarget[];
+    /** The control to give focus back to when the dialog closes. */
+    opener?: HTMLElement | null;
+    /** Its id: the control may be drawn again while the dialog is open. */
+    openerId?: string;
+  };
+</script>
+
+<script lang="ts">
+  // One milestone's issues, Open above Closed, drawn as the Issues overview's
+  // own rows. A native modal like the advisories dialog: Escape, the close
+  // button and a click on the backdrop close it, and focus goes back to the
+  // chip that opened it. The first read is what the server kept, so the list
+  // shows at once, and a live read follows and replaces it.
+  import { onDestroy, tick } from "svelte";
+  import { goToSignIn } from "#lib/data/sign-in.js";
+  import {
+    createRowCells,
+    relativeTime,
+    whenWritten,
+  } from "#lib/features/rows/index.js";
+  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import {
+    dueFacts,
+    footerText,
+    readText,
+    summaryOf,
+  } from "#lib/milestone-issues.js";
+  import {
+    createMilestonePager,
+    type PagerView,
+  } from "#lib/milestone-pager.js";
+  import {
+    groupOf,
+    MILESTONE_KEY_ATTR,
+    milestonePart,
+    rowKeyOf,
+  } from "#lib/milestone-rows.js";
+  import { createTitleHover } from "#lib/title-hover.js";
+
+  const PAGE = 30;
+
+  let dialog: HTMLDialogElement;
+  let target = $state<MilestoneDialogTarget | null>(null);
+  let phase = $state<"loading" | "ready" | "error">("loading");
+  let message = $state("");
+  let view = $state.raw<PagerView | null>(null);
+  // The live read is on its way, or it failed and the list is what was kept.
+  let refreshing = $state(false);
+  let refreshFailed = $state(false);
+  let loadingMore = $state(false);
+  let moreFailed = $state(false);
+  // Said in a live region once a page arrives: "30 more loaded, 60 shown". The
+  // running total keeps two pages of one size from reading the same twice.
+  let announcement = $state("");
+  let moreButton = $state<HTMLButtonElement>();
+  let footerStatus = $state<HTMLElement>();
+  let request = 0;
+  let pager: ReturnType<typeof createMilestonePager> | null = null;
+
+  const titleHover = createTitleHover();
+  const cells = createRowCells({
+    ago: relativeTime,
+    titleHover,
+    prefetch: { enter() {}, leave() {} },
+  });
+  onDestroy(() => {
+    cells.destroy();
+    titleHover.destroy();
+  });
+
+  const handlers = {
+    openIssue: (item: { url: string }) =>
+      window.open(item.url, "_blank", "noopener,noreferrer"),
+    openLinked: (pr: { pageUrl: string }) =>
+      window.open(
+        new URL(pr.pageUrl, window.location.href).href,
+        "_blank",
+        "noopener,noreferrer",
+      ),
+  };
+
+  const openItems = $derived(view ? groupOf(view.items, "open") : []);
+  const closedItems = $derived(view ? groupOf(view.items, "closed") : []);
+  const total = $derived(view ? view.openCount + view.closedCount : 0);
+  const due = $derived(view ? dueFacts(view.dueOn, view.state) : null);
+  const stale = $derived(Boolean(view?.stale) || refreshFailed);
+  const meter = $derived(
+    view && total > 0 ? Math.round((view.closedCount / total) * 100) : 0,
+  );
+
+  const partsOf = (items: typeof openItems) =>
+    items.map((item) =>
+      milestonePart(
+        item,
+        view?.pullRequests ?? {},
+        { forge: new Set(view?.items.map((i) => i.forge)).size > 1 },
+        handlers,
+      ),
+    );
+
+  // One keyed list in a group's element, drawn again as its issues change.
+  const listFor = (items: () => typeof openItems) => (el: HTMLElement) => {
+    const list = cells.issueList<never>(el);
+    let gone = false;
+    // A draw flushes the page's pending effects, which cannot be done from
+    // inside one: it waits for the turn after.
+    $effect(() => {
+      const parts = partsOf(items());
+      queueMicrotask(() => {
+        if (!gone) list.draw(parts as never);
+      });
+    });
+    return () => {
+      gone = true;
+      list.destroy();
+    };
+  };
+
+  // Retry is gone once the read starts again: focus moves to the status so a
+  // keyboard user stays in the body, not back at the dialog.
+  const keepFocus = (el: HTMLElement) => {
+    if (retried) el.focus();
+    retried = false;
+  };
+  let retried = false;
+
+  export function open(next: MilestoneDialogTarget) {
+    if (dialog.open) return;
+    target = next;
+    view = null;
+    void load(next);
+    dialog.showModal();
+  }
+
+  async function load(next: MilestoneDialogTarget) {
+    const mine = ++request;
+    phase = "loading";
+    refreshing = false;
+    refreshFailed = false;
+    moreFailed = false;
+    loadingMore = false;
+    announcement = "";
+    pager = createMilestonePager(
+      (input, init) => fetch(input, init),
+      next.targets,
+      {
+        first: PAGE,
+        more: PAGE,
+      },
+    );
+    const kept = await pager.first({ cached: true });
+    if (mine !== request) return;
+    if (kept.kind === "signed-out") return goToSignIn();
+    if (kept.kind === "ready") {
+      view = kept.view;
+      phase = "ready";
+      refreshing = true;
+    }
+    const live = await pager.first();
+    if (mine !== request) return;
+    refreshing = false;
+    if (live.kind === "signed-out") return goToSignIn();
+    if (live.kind === "ready") {
+      view = live.view;
+      phase = "ready";
+      return;
+    }
+    if (view) {
+      // What was kept stays, and says it may be old.
+      refreshFailed = true;
+      return;
+    }
+    message =
+      live.kind === "missing"
+        ? "This milestone is not on the forge any more."
+        : "Could not load this milestone's issues.";
+    phase = "error";
+  }
+
+  async function more() {
+    if (!pager || loadingMore || refreshing) return;
+    const mine = request;
+    const before = view?.items.length ?? 0;
+    loadingMore = true;
+    moreFailed = false;
+    const result = await pager.more();
+    if (mine !== request) return;
+    loadingMore = false;
+    if (result.kind === "signed-out") return goToSignIn();
+    if (result.kind !== "ready") {
+      moreFailed = true;
+      return;
+    }
+    // The button is removed with the last page: if it held focus, focus must
+    // land somewhere in the body, not fall back to the dialog.
+    const held = document.activeElement === moreButton;
+    const added = result.view.items.slice(before);
+    view = result.view;
+    announcement = `${added.length} more loaded, ${result.view.items.length} shown`;
+    if (held && !result.view.hasMore) await settleFocus(mine, added);
+  }
+
+  // The first new row in the order they are drawn (Open, then Closed), else
+  // the footer status.
+  async function settleFocus(mine: number, added: typeof openItems) {
+    await tick();
+    await new Promise((resolve) => setTimeout(resolve));
+    if (mine !== request) return;
+    const first = added.find((i) => i.state === "open") ?? added[0];
+    const row = first
+      ? dialog.querySelector<HTMLElement>(
+          `[${MILESTONE_KEY_ATTR}="${CSS.escape(rowKeyOf(first))}"]`,
+        )
+      : null;
+    const inRow = row?.querySelector<HTMLElement>("a[href], button");
+    if (row && !inRow) row.tabIndex = -1;
+    (inRow ?? row ?? footerStatus)?.focus();
+  }
+
+  function closed() {
+    request++;
+    loadingMore = false;
+    moreFailed = false;
+    const done = target;
+    target = null;
+    view = null;
+    pager = null;
+    const back = done?.openerId && document.getElementById(done.openerId);
+    (back || done?.opener)?.focus();
+  }
+
+  function outside(event: MouseEvent) {
+    if (event.target === dialog) dialog.close();
+  }
+
+  const readAge = $derived(view ? whenWritten(view.readAt) : "");
+</script>
+
+<dialog
+  bind:this={dialog}
+  id="milestone-dialog"
+  class="ms-dialog"
+  aria-labelledby="ms-title"
+  onclose={closed}
+  onclick={outside}
+  data-testid="milestone-dialog"
+>
+  <div class="ms-header">
+    <div class="ms-heading">
+      <h2 class="ms-title" id="ms-title">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
+        </svg>
+        <span>{view?.title ?? target?.title ?? ""}</span>
+      </h2>
+      {#if target}
+        <p class="ms-sub">
+          {summaryOf(view?.repos ?? target.targets.map((t) => t.repo))}
+        </p>
+      {/if}
+      {#if due}
+        <p class="ms-due" class:overdue={due.overdue}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            {#if due.overdue}
+              <path d="M12 4l9 16H3zM12 10v4M12 17.5v.01" />
+            {:else}
+              <path
+                d="M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+              />
+            {/if}
+          </svg>
+          <span>{due.text}</span>
+        </p>
+      {/if}
+      {#if view && total > 0}
+        <div class="ms-progress">
+          <p class="ms-progress-text" id="ms-progress">
+            {view.closedCount} of {total} closed
+          </p>
+          <div
+            class="ms-meter"
+            role="meter"
+            aria-labelledby="ms-progress"
+            aria-valuemin="0"
+            aria-valuemax={total}
+            aria-valuenow={view.closedCount}
+            aria-valuetext="{view.closedCount} of {total} closed"
+          >
+            <span style:width="{meter}%"></span>
+          </div>
+        </div>
+      {/if}
+      {#if view}
+        <p class="ms-read">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+          </svg>
+          <span>{readText(readAge)}</span>
+          {#if stale}<span class="ms-stale">
+              This list may be out of date.
+            </span>{/if}
+        </p>
+      {/if}
+    </div>
+    <button
+      type="button"
+      class="ms-close-x"
+      aria-label="Close"
+      onclick={() => dialog.close()}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="ms-body" aria-busy={phase === "loading"}>
+    {#if phase === "loading"}
+      <p class="ms-loading" role="status" tabindex="-1" {@attach keepFocus}>
+        Loading issues
+      </p>
+      <ListSkeleton rows={5} />
+    {:else if phase === "error"}
+      <div class="ms-error" role="alert">
+        <p>{message}</p>
+        <button
+          type="button"
+          class="ms-btn"
+          onclick={() => {
+            retried = true;
+            if (target) void load(target);
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    {:else if view && view.items.length === 0}
+      <p class="ms-empty">No issues in this milestone.</p>
+    {/if}
+    <section
+      class="ms-section"
+      aria-labelledby="ms-open-heading"
+      hidden={phase !== "ready" || openItems.length === 0}
+    >
+      <h3 class="ms-group" id="ms-open-heading">
+        Open <span class="group-count">{view?.openCount ?? 0}</span>
+      </h3>
+      <div class="ms-list" {@attach listFor(() => openItems)}></div>
+    </section>
+    <section
+      class="ms-section"
+      aria-labelledby="ms-closed-heading"
+      hidden={phase !== "ready" || closedItems.length === 0}
+    >
+      <h3 class="ms-group" id="ms-closed-heading">
+        Closed <span class="group-count">{view?.closedCount ?? 0}</span>
+      </h3>
+      <div class="ms-list" {@attach listFor(() => closedItems)}></div>
+    </section>
+  </div>
+
+  <div class="ms-footer">
+    {#if phase === "ready" && view}
+      <p class="ms-footer-text" tabindex="-1" bind:this={footerStatus}>
+        {footerText(
+          view.items.length,
+          total,
+        )}{#if view.hasMore && view.moreUrl}.
+          <a href={view.moreUrl} target="_blank" rel="noopener noreferrer">
+            More on the forge<span class="sr-only"> (opens in a new tab)</span>
+          </a>{/if}
+        {#if moreFailed}<span class="ms-more-error" role="alert">
+            Could not load more.
+          </span>{/if}
+      </p>
+    {/if}
+    <p class="sr-only" role="status" data-testid="ms-announce">
+      {announcement}
+    </p>
+    <div class="ms-footer-actions">
+      {#if phase === "ready" && view?.hasMore}
+        <button
+          type="button"
+          class="ms-btn primary"
+          bind:this={moreButton}
+          aria-disabled={loadingMore || refreshing}
+          onclick={more}
+        >
+          {loadingMore ? "Loading" : "Load more"}
+        </button>
+      {/if}
+      <button type="button" class="ms-btn" onclick={() => dialog.close()}>
+        Close
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  .ms-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(980px, 100vw);
+    max-width: 100vw;
+    height: min(86vh, 900px);
+    max-height: 100%;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+  .ms-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ms-dialog::backdrop {
+    background: var(--backdrop);
+  }
+  .ms-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+  }
+  .ms-heading {
+    min-width: 0;
+    flex: 1;
+  }
+  .ms-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .ms-title svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 3px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--ink-2);
+  }
+  .ms-sub {
+    margin: 4px 0 0;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    overflow-wrap: anywhere;
+  }
+  .ms-due,
+  .ms-read {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+  }
+  .ms-due {
+    margin: 8px 0 0;
+    font-size: 0.8125rem;
+  }
+  .ms-read {
+    margin: 6px 0 0;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    font-size: 0.78125rem;
+  }
+  .ms-due svg,
+  .ms-read svg,
+  .ms-close-x svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ms-due.overdue {
+    color: var(--critical);
+    font-weight: 500;
+  }
+  .ms-stale {
+    font-weight: 600;
+    color: var(--warning);
+  }
+  .ms-progress {
+    margin: 10px 0 0;
+    max-width: 420px;
+  }
+  .ms-progress-text {
+    font-size: 0.8125rem;
+    color: var(--ink);
+    margin: 0 0 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ms-meter {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--control-border);
+    overflow: hidden;
+  }
+  .ms-meter > span {
+    display: block;
+    height: 100%;
+    background: var(--good);
+    border-radius: 999px;
+  }
+  .ms-close-x {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--control-border);
+    background: var(--surface-sunken);
+    color: var(--ink-2);
+    flex: none;
+    cursor: pointer;
+  }
+  .ms-close-x svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2;
+  }
+  .ms-body {
+    padding: 0 0 8px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+  }
+  .ms-section[hidden] {
+    display: none;
+  }
+  /* Each list is the container the rows' column rules measure. */
+  .ms-list {
+    container-type: inline-size;
+  }
+  .ms-list :global(.row:last-child) {
+    border-bottom: 0;
+  }
+  .ms-group {
+    margin: 0;
+    padding: 12px 18px 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 2;
+    border-bottom: 1px solid var(--border);
+  }
+  .group-count {
+    font-weight: 500;
+  }
+  .ms-empty {
+    margin: 0;
+    padding: 28px 18px;
+    color: var(--ink-2);
+    font-size: 0.84375rem;
+  }
+  .ms-loading {
+    margin: 0;
+    padding: 14px 18px 0;
+    color: var(--ink-2);
+    font-size: 0.84375rem;
+  }
+  .ms-body :global(.list-skeleton) {
+    padding: 0 18px;
+  }
+  .ms-error {
+    padding: 24px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .ms-error p {
+    margin: 0;
+    color: var(--critical);
+    font-size: 0.84375rem;
+    font-weight: 500;
+  }
+  .ms-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 18px;
+    border-top: 1px solid var(--border);
+    flex: none;
+  }
+  .ms-footer-text {
+    margin: 0 auto 0 0;
+    min-width: 0;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .ms-footer-text a {
+    color: var(--accent);
+    text-underline-offset: 2px;
+  }
+  .ms-more-error {
+    color: var(--critical);
+  }
+  .ms-footer-actions {
+    display: flex;
+    gap: 8px;
+    flex: none;
+    margin-left: auto;
+  }
+  .ms-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+  .ms-btn.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .ms-btn[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.7;
+  }
+  @media (width <= 760px) {
+    .ms-dialog {
+      inset: auto 0 0 0;
+      margin: 0;
+      width: 100vw;
+      height: 92vh;
+      border-radius: 14px 14px 0 0;
+    }
+  }
+</style>

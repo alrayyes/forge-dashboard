@@ -243,9 +243,21 @@ Nothing is saved then, not the other patterns, and not the other settings.
 An issue in a milestone shows it as a dashed chip with a flag, after its
 labels, so it reads differently from a label chip. The name is cut with an
 ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
-"Milestone" and then the whole name. A click, a tap or Enter on the chip shows the
-whole name in place and does not open the issue. An issue in no milestone has
-no chip.
+"Milestone" and then the whole name. A click, a tap or Enter on the chip opens a
+dialog for the milestone and does not open the issue. The dialog shows the
+milestone's name, how many of its issues are closed, its due date and when the
+list was read. Its issues are drawn as the same rows as this page, in two
+groups, Open above Closed, each with its count. A row keeps its pull request
+relations: an open issue shows the pull requests that close, reference or
+mention it, and a closed one says which pull request closed it when the forge
+says. The first page of 30 shows at once from what the server kept, and a live
+read replaces it. When more issues wait, the footer says how many of the total
+are shown and offers Load more and a link to the milestone on the forge. Load
+more stays in the keyboard order while it reads. When the last page arrives,
+focus moves to the first new row. Each page, a screen reader hears how many more
+were loaded and how many are shown. Escape, the close button, the Close button,
+and a click outside close the dialog, and focus returns to the chip.
+An issue in no milestone has no chip.
 
 A milestone's open and closed counts are of issues only. Pull requests in the
 milestone are left out, so the counts agree with the issues its list shows.

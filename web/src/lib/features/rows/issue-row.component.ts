@@ -1,10 +1,12 @@
-import { flushSync, unmount } from 'svelte';
+import { unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { domSafeId } from '#lib/data/pull-key.js';
 import {
   type LinkedPullRequest,
   linkedPillId,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
+import { openMilestone } from '#lib/milestone-dialog.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 
@@ -12,6 +14,8 @@ vi.mock('svelte', async (original) => {
   const real = await original<typeof import('svelte')>();
   return { ...real, unmount: vi.fn(real.unmount) };
 });
+
+vi.mock('#lib/milestone-dialog.js', () => ({ openMilestone: vi.fn() }));
 
 // An issue row is drawn whole, element included, at the end of a list.
 
@@ -140,7 +144,7 @@ test('the title, a label chip and a linked pill each answer a click', () => {
   expect(linked).toEqual([[21, linkedPillId('x:refs', pull(21))]]);
 });
 
-const milestone = { title: 'v2.0' };
+const milestone = { number: 3, title: 'v2.0' };
 
 test('an issue in a milestone draws a chip named for it, after the labels', () => {
   const { row } = draw({ item: { ...item, milestone } });
@@ -166,22 +170,24 @@ test('a list grouped by milestone leaves the chip off', () => {
   expect(row.querySelector('.milestone-chip')).toBeNull();
 });
 
-test('a click on the chip shows the whole name and does not open the issue', () => {
-  const { row, opened } = draw({
-    item: { ...item, milestone: { title: 'A very long milestone name' } },
-  });
+test('the chip opens the milestone dialog, not the issue, and says it is a dialog', () => {
+  const { row, opened } = draw({ item: { ...item, milestone } });
   const chip = row.querySelector<HTMLElement>('.milestone-chip') as HTMLElement;
 
-  expect(chip.getAttribute('aria-expanded')).toBe('false');
+  expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(chip.getAttribute('aria-expanded')).toBeNull();
+  expect(chip.id).toBe(
+    `milestone-chip-${domSafeId(row.dataset.issueKey ?? '')}`,
+  );
   chip.click();
-  flushSync();
 
-  expect(chip.getAttribute('aria-expanded')).toBe('true');
-  expect(chip.classList.contains('open')).toBe(true);
+  expect(openMilestone).toHaveBeenCalledWith({
+    title: 'v2.0',
+    targets: [{ forge: item.forge, repo: item.repo, number: 3 }],
+    opener: chip,
+    openerId: chip.id,
+  });
   expect(opened).toEqual([]);
-  chip.click();
-  flushSync();
-  expect(chip.getAttribute('aria-expanded')).toBe('false');
 });
 
 test("the row's last cell takes no part in what is seen", () => {
@@ -199,4 +205,50 @@ test('destroy lets go of the list', () => {
 
   expect(unmount).toHaveBeenCalledTimes(1);
   expect(row.isConnected).toBe(false);
+});
+
+// A closed issue in a milestone's list (the milestone dialog).
+const closedBy = {
+  href: 'https://example.com/pull/30',
+  newTab: true,
+  className: 'linked-pr',
+  name: 'Closed by pull request #30, merged',
+  tipped: false,
+  word: 'Closed by',
+  text: '#30 ',
+  merged: 'Merged',
+};
+
+test('a closed row says Closed in words, and names the pull request that closed it', () => {
+  const { row } = draw({
+    closed: true,
+    closedBy,
+    item: { ...item, closedAt: '2026-01-03T00:00:00Z' },
+    pills: [],
+  } as Partial<Props>);
+  expect(row.classList.contains('is-closed')).toBe(true);
+  expect(row.querySelector('.state-tag')?.textContent).toContain('Closed');
+  const pill = row.querySelector('a.linked-pr') as HTMLAnchorElement;
+  expect(pill.getAttribute('aria-label')).toBe(
+    'Closed by pull request #30, merged',
+  );
+  expect(pill.querySelector('.ci-pill')).toBeNull();
+  expect(row.querySelector('.activity-when')?.textContent).toContain('closed');
+  expect(row.querySelector('.activity-when')?.textContent).toContain('at 03');
+});
+
+test('an open row has no Closed tag', () => {
+  const { row } = draw();
+  expect(row.classList.contains('is-closed')).toBe(false);
+  expect(row.querySelector('.state-tag')).toBeNull();
+});
+
+test('a list can name the attribute the row is found by', () => {
+  const { row } = draw({
+    keyAttr: 'data-milestone-issue-key',
+  } as Partial<Props>);
+  expect(row.getAttribute('data-milestone-issue-key')).toMatch(
+    /\/demo-owner\/demo-repo#12$/,
+  );
+  expect(row.hasAttribute('data-issue-key')).toBe(false);
 });

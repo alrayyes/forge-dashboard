@@ -13,6 +13,7 @@ test('every other sort dates a row by its last activity', () => {
 test('each date has its own word, since the cell has no caption', () => {
   expect(activityWord('updated')).toBe('updated');
   expect(activityWord('created')).toBe('opened');
+  expect(activityWord('closed')).toBe('closed');
 });
 
 test('the tip gives both exact timestamps, opened first', () => {
