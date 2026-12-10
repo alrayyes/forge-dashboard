@@ -81,14 +81,14 @@ func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, toke
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var accountID int64
+	next := sealedToken{Instance: instance, Token: token}
 
-	// A row that can't be read or opened carries no id worth keeping.
+	// A row that can't be read or opened carries no id or opt-in worth keeping.
 	if blob, err := s.readOAuthBlob(ctx, tx, forge); err == nil && sameInstance(blob.Instance, instance) {
-		accountID = blob.AccountID
+		next.AccountID, next.SignIn = blob.AccountID, blob.SignIn
 	}
 
-	if err := s.writeOAuthToken(ctx, tx, forge, instance, accountID, token); err != nil {
+	if err := s.writeOAuthBlob(ctx, tx, forge, next); err != nil {
 		return err
 	}
 
@@ -102,16 +102,16 @@ func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, toke
 // SaveOAuthAccount stores the token pair of a new link together with the
 // immutable id of the account that granted it, replacing any earlier link.
 func (s *Store) SaveOAuthAccount(ctx context.Context, forge, instance string, accountID int64, token *oauth2.Token) error {
-	return s.writeOAuthToken(ctx, s.db, forge, instance, accountID, token)
+	return s.writeOAuthBlob(ctx, s.db, forge, sealedToken{Instance: instance, AccountID: accountID, Token: token})
 }
 
 func sameInstance(a, b string) bool {
 	return strings.TrimSuffix(a, "/") == strings.TrimSuffix(b, "/")
 }
 
-func (s *Store) writeOAuthToken(ctx context.Context, q queryer, forge, instance string, accountID int64, token *oauth2.Token) error {
+func (s *Store) writeOAuthBlob(ctx context.Context, q queryer, forge string, blob sealedToken) error {
 	// The pair is sealed by the cipher below before it reaches the database.
-	raw, err := json.Marshal(sealedToken{Instance: instance, AccountID: accountID, Token: token})
+	raw, err := json.Marshal(blob)
 	if err != nil {
 		return fmt.Errorf("settings: encode oauth token: %w", err)
 	}
@@ -206,7 +206,24 @@ func (s *Store) RecordOAuthAccountID(ctx context.Context, forge, instance string
 		return nil
 	}
 
-	raw, err := json.Marshal(sealedToken{Instance: blob.Instance, AccountID: id, Token: blob.Token})
+	blob.AccountID = id
+
+	if err := s.rewriteOAuthBlob(ctx, tx, forge, blob); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("settings: record oauth account: %w", err)
+	}
+
+	return nil
+}
+
+// rewriteOAuthBlob seals blob back into forge's existing row. updated_at and
+// needs_sign_in stay: changing what is recorded about a link is not a new
+// sign-in to the forge.
+func (s *Store) rewriteOAuthBlob(ctx context.Context, q queryer, forge string, blob sealedToken) error {
+	raw, err := json.Marshal(blob)
 	if err != nil {
 		return fmt.Errorf("settings: encode oauth token: %w", err)
 	}
@@ -216,13 +233,8 @@ func (s *Store) RecordOAuthAccountID(ctx context.Context, forge, instance string
 		return err
 	}
 
-	// updated_at and needs_sign_in stay: this is not a new sign-in.
-	if _, err := tx.ExecContext(ctx, `UPDATE oauth_tokens SET token = ? WHERE forge = ?`, sealed, forge); err != nil {
-		return fmt.Errorf("settings: record oauth account: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("settings: record oauth account: %w", err)
+	if _, err := q.ExecContext(ctx, `UPDATE oauth_tokens SET token = ? WHERE forge = ?`, sealed, forge); err != nil {
+		return fmt.Errorf("settings: rewrite oauth token: %w", err)
 	}
 
 	return nil
@@ -233,8 +245,12 @@ type sealedToken struct {
 	Instance string `json:"instance"`
 	// AccountID is the forge's immutable id for the linked account, 0 for a
 	// link sealed before it was recorded.
-	AccountID int64         `json:"accountId,omitempty"`
-	Token     *oauth2.Token `json:"token"`
+	AccountID int64 `json:"accountId,omitempty"`
+	// SignIn is the owner's opt-in to sign in to the dashboard with this
+	// account. It sits in the sealed blob so a database edit can't switch it
+	// on, and a new link starts without it.
+	SignIn bool          `json:"signIn,omitempty"`
+	Token  *oauth2.Token `json:"token"`
 }
 
 var errBadOAuthBlob = errors.New("unexpected content")

@@ -32,7 +32,7 @@ func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := s.writeOAuthToken(ctx, tx, forgejoForge, link.Instance, link.AccountID, link.Token); err != nil {
+	if err := s.writeOAuthBlob(ctx, tx, forgejoForge, sealedToken{Instance: link.Instance, AccountID: link.AccountID, Token: link.Token}); err != nil {
 		return err
 	}
 
