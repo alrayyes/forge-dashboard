@@ -1,5 +1,15 @@
 # Changelog
 
+## [16.6.0](https://github.com/alrayyes/forge-dashboard/compare/v16.5.0...v16.6.0) (2026-12-10)
+
+
+### Features
+
+* **web:** explain the two ways to get a GitHub App in Settings ([75058de](https://github.com/alrayyes/forge-dashboard/commit/75058decbbe07717f57881b0ccf89a3f74e80078)), closes [#5341](https://github.com/alrayyes/forge-dashboard/issues/5341)
+* **web:** explain the two ways to get a GitHub App in Settings ([#6643](https://github.com/alrayyes/forge-dashboard/issues/6643)) ([75058de](https://github.com/alrayyes/forge-dashboard/commit/75058decbbe07717f57881b0ccf89a3f74e80078))
+* **web:** stop a bulk run's forge at a rate limited answer ([0e34d2e](https://github.com/alrayyes/forge-dashboard/commit/0e34d2e163a7cf965954e7a560ee31105400d0dc)), closes [#6603](https://github.com/alrayyes/forge-dashboard/issues/6603)
+* **web:** stop a bulk run's forge at a rate limited answer ([#6645](https://github.com/alrayyes/forge-dashboard/issues/6645)) ([0e34d2e](https://github.com/alrayyes/forge-dashboard/commit/0e34d2e163a7cf965954e7a560ee31105400d0dc))
+
 ## [16.5.0](https://github.com/alrayyes/forge-dashboard/compare/v16.4.1...v16.5.0) (2026-12-09)
 
 
