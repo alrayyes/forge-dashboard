@@ -71,6 +71,7 @@ const singleUserSpecs = [
   '**/pr-row-centering.spec.ts',
   '**/pr-row-action-centre.spec.ts',
   '**/pr-list-columns.spec.ts',
+  '**/comments-column-reserved.spec.ts',
   '**/pr-row-callout-columns.spec.ts',
   '**/failed-pills-clear-comment.spec.ts',
   '**/wide-screen-title.spec.ts',
@@ -285,6 +286,7 @@ const singleUserSpecs = [
   '**/issues-number-filter.spec.ts',
   '**/pull-request-number-filter.spec.ts',
   '**/issues-steady.spec.ts',
+  '**/branches-insights-from-snapshot.spec.ts',
   '**/main-branches-choices.spec.ts',
   '**/main-branches-page.spec.ts',
   '**/main-branches-refetch-on-flag.spec.ts',
@@ -385,6 +387,7 @@ const singleUserSpecs = [
   '**/settings-github-app-create.spec.ts',
   '**/armed-row-large-text.spec.ts',
   '**/restarting-banner.spec.ts',
+  '**/service-status.spec.ts',
   '**/route-teardown.spec.ts',
   '**/hidden-attribute-phone.spec.ts',
 ];
