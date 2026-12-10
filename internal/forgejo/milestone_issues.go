@@ -149,3 +149,6 @@ func milestonePage(cursor string, limit int) (int, bool) {
 
 	return page, true
 }
+
+// The handler finds this through dashboard.MilestoneIssueReader.
+var _ dashboard.MilestoneIssueReader = (*Client)(nil)

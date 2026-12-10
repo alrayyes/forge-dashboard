@@ -169,3 +169,6 @@ func notFoundMilestone(owner, name string, number int) error {
 		Err:  fmt.Errorf("github: milestone #%d not found in %s/%s", number, owner, name),
 	}
 }
+
+// The handler finds this through dashboard.MilestoneIssueReader.
+var _ dashboard.MilestoneIssueReader = (*Client)(nil)

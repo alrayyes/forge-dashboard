@@ -247,6 +247,36 @@ ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
 whole name in place and does not open the issue. An issue in no milestone has
 no chip.
 
+A milestone's open and closed counts are of issues only. Pull requests in the
+milestone are left out, so the counts agree with the issues its list shows.
+GitHub counts them in its own totals, so the dashboard asks for the issue-only
+ones. Forgejo counts them in its own totals too, so the dashboard counts the
+open issues from its listing and reads the closed ones again only when
+Forgejo's own closed count moves. When GitHub's REST fallback is in use, the
+closed count comes from a search, and if that search fails the milestone keeps
+GitHub's own closed count until the next read.
+
+### A milestone's issues, open and closed
+
+`GET /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues` lists the
+issues of one milestone in one repository, open and closed, for a dialog. It
+reads the forge once per open dialog and saves the answer, so `cached=true`
+returns the saved read, or a 404 when there is none. When the forge refuses
+with a rate limit or is unreachable, the saved read comes back marked `stale`.
+Closed issues are never part of the feed or the snapshot.
+
+- `state` is `open`, `closed` or `all` (the default). A cursor only works with
+  the state it came from; another is a 400.
+- `limit` is 1 to 50, default 30, per repository. Items are newest issue
+  number first. When the list is cut off, `nextCursor` and `moreUrl` are set,
+  and both are null otherwise.
+- Each item has the fields of an issue in the feed, plus `state`, `closedAt`,
+  `closedBy` and `linked`. `linked` lists the open pull requests that close,
+  reference or mention the issue, and `pullRequests` holds each one's checks
+  once, under the same key the feed's rows use.
+- `closedBy` is the pull request that closed the issue. GitHub gives it.
+  Forgejo's issue read doesn't, so it is always null there.
+
 ## Pull requests that close an issue
 
 An issue that an open pull request is set to close shows a small link after its
