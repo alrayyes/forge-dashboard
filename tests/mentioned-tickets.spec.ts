@@ -684,7 +684,23 @@ test.describe('the pull request dialog', () => {
           await expect(
             issueDialog(page).getByRole('button', { name: 'Close issue' }),
           ).toBeVisible();
+          // A dialog hides before its close handler runs, and that handler
+          // discards a read still out. Reopening in between left the next
+          // open loading for good (#6780), so wait for the event itself.
+          await page.evaluate(() => {
+            (window as { closedOnce?: Promise<void> }).closedOnce = new Promise(
+              (resolve) => {
+                for (const dialog of document.querySelectorAll('dialog[open]'))
+                  dialog.addEventListener('close', () => resolve(), {
+                    once: true,
+                  });
+              },
+            );
+          });
           await page.keyboard.press('Escape');
+          await page.evaluate(
+            () => (window as { closedOnce?: Promise<void> }).closedOnce,
+          );
           await expect(issueDialog(page)).toBeHidden();
         }
       });
