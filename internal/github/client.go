@@ -22,6 +22,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,6 +112,11 @@ type Client struct {
 	appInUse    bool
 	// status is GitHub's status page; nil asks nothing (#3633).
 	status dashboard.ProviderStatusSource
+
+	// restClosed keeps each milestone's closed issue count from the REST
+	// fallback's search, by repo and milestone, so the search repeats only
+	// when REST's own closed count moves.
+	restClosed sync.Map
 
 	// renderedBodies holds items' rendered HTML for a few minutes (#3682).
 	renderedBodies *RenderedBodyCache
@@ -5223,7 +5229,7 @@ func (c *Client) restIssueCounts(ctx context.Context, owner, name string, issues
 		total, seen := closed[m.Number]
 		if !seen {
 			var ok bool
-			total, ok = c.restClosedIssues(ctx, owner, name, m.Title)
+			total, ok = c.restClosedIssues(ctx, owner, name, m)
 			if !ok {
 				total = m.ClosedCount
 			}
@@ -5235,9 +5241,36 @@ func (c *Client) restIssueCounts(ctx context.Context, owner, name string, issues
 	}
 }
 
-func (c *Client) restClosedIssues(ctx context.Context, owner, name, title string) (int, bool) {
+// closedIssueCount is a milestone's closed issues as a search counted them,
+// and the closed count REST gave then, pull requests included.
+type closedIssueCount struct {
+	raw    int
+	issues int
+}
+
+// searchName is what a login or repository name can be on GitHub. Anything
+// else would bend the search query it is written into, so it isn't searched.
+var searchName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// searchQuoted is title as the quoted value of a search qualifier: the
+// backslash first, so the one the quote adds isn't doubled.
+func searchQuoted(title string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(title, `\`, `\\`), `"`, `\"`)
+}
+
+// restClosedIssues counts a milestone's closed issues with a search, or keeps
+// the count of the last one while REST's own closed count for the milestone
+// (m.ClosedCount, pull requests included) hasn't moved.
+func (c *Client) restClosedIssues(ctx context.Context, owner, name string, m *dashboard.Milestone) (int, bool) {
+	if !searchName.MatchString(owner) || !searchName.MatchString(name) {
+		return 0, false
+	}
+	key := fmt.Sprintf("%s/%s#%d", owner, name, m.Number)
+	if kept, ok := c.restClosed.Load(key); ok && kept.(closedIssueCount).raw == m.ClosedCount {
+		return kept.(closedIssueCount).issues, true
+	}
 	const path = "/search/issues"
-	query := fmt.Sprintf(`repo:%s/%s milestone:"%s" is:issue is:closed`, owner, name, strings.ReplaceAll(title, `"`, `\"`))
+	query := fmt.Sprintf(`repo:%s/%s milestone:"%s" is:issue is:closed`, owner, name, searchQuoted(m.Title))
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	result, resp, err := c.restClient.Search.Issues(ctx, query, &ghsdk.SearchOptions{PerPage: 1})
 	if err != nil {
@@ -5246,6 +5279,7 @@ func (c *Client) restClosedIssues(ctx context.Context, owner, name, title string
 		return 0, false
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+	c.restClosed.Store(key, closedIssueCount{raw: m.ClosedCount, issues: result.GetTotal()})
 
 	return result.GetTotal(), true
 }
