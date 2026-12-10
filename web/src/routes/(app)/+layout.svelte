@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { Retyped, Schema } from "#lib/data/api.js";
   import { onMount } from "svelte";
-  import { afterNavigate } from "$app/navigation";
+  import { afterNavigate, beforeNavigate } from "$app/navigation";
+  import { createStallGuard } from "#lib/stalled-navigation.js";
   import { allowLeaving } from "#lib/settings-leave.js";
-  import { page } from "$app/state";
+  import { navigating, page } from "$app/state";
   import { syncThemeFromServer } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
   import Footer from "#lib/Footer.svelte";
@@ -70,6 +71,13 @@
   // keep their ".html" address, because that is the file the server has, and
   // src/hooks.ts reroutes it to the route on a click; the address bar, and so
   // currentPath, still carries ".html". Both forms are matched here.
+  function isOpening(route: string): boolean {
+    return (
+      openingPath !== null &&
+      (openingPath === route || openingPath === `${route}.html`)
+    );
+  }
+
   function isCurrentRoute(route: string): boolean {
     return (
       currentPath === route ||
@@ -169,7 +177,21 @@
 
   // Set by onMount, which owns the poller the move has to nudge.
   let onNavigated: (() => void) | undefined;
+  // A tap on a tab shows at once, and a move that stalls (the next page's code
+  // hangs on a weak connection) loads the page the plain way (#6740).
+  let openingPath = $state<string | null>(null);
+  const stallGuard = createStallGuard({
+    waiting: () => navigating.to !== null,
+    load: (href) => window.location.assign(href),
+    onChange: () => (openingPath = stallGuard.pending),
+  });
+  $effect(() => () => stallGuard.finish());
+  beforeNavigate(({ type, willUnload, to }) => {
+    if (type !== "link" || willUnload || !to) return;
+    stallGuard.start(to.url.pathname, to.url.href);
+  });
   afterNavigate(({ type, from, to }) => {
+    stallGuard.finish();
     // The first page is what onMount starts from. A move that keeps the path
     // (the link to the open page, a hash) leaves the page as it was.
     if (type === "enter") return;
@@ -730,6 +752,7 @@
         href="/"
         aria-label={branchesTabLabel}
         aria-current={isCurrentRoute("/") ? "page" : undefined}
+        aria-busy={isOpening("/") || undefined}
       >
         <NavPills pending={navPending} count={branches} stacked />
         <svg
@@ -758,6 +781,7 @@
           href="/pull-requests.html"
           aria-label={pullsTabLabel}
           aria-current={isCurrentRoute("/pull-requests") ? "page" : undefined}
+          aria-busy={isOpening("/pull-requests") || undefined}
         >
           <NavPills pending={navPending} count={pulls} stacked />
           <svg
@@ -783,6 +807,7 @@
           href="/releases.html"
           aria-label={releasesTabLabel}
           aria-current={isCurrentRoute("/releases") ? "page" : undefined}
+          aria-busy={isOpening("/releases") || undefined}
         >
           <NavPills pending={navPending} count={releases} stacked />
           <svg
@@ -808,6 +833,7 @@
           href="/bots.html"
           aria-label={botsTabLabel}
           aria-current={isCurrentRoute("/bots") ? "page" : undefined}
+          aria-busy={isOpening("/bots") || undefined}
         >
           <NavPills pending={navPending} count={bots} stacked />
           <svg
@@ -839,6 +865,7 @@
           href="/issues.html"
           aria-label={issuesTabLabel}
           aria-current={isCurrentRoute("/issues") ? "page" : undefined}
+          aria-busy={isOpening("/issues") || undefined}
         >
           <NavPills pending={navPending} count={issues} stacked />
           <svg
@@ -861,6 +888,7 @@
         href="/insights.html"
         aria-label="Insights"
         aria-current={isCurrentRoute("/insights") ? "page" : undefined}
+        aria-busy={isOpening("/insights") || undefined}
       >
         <svg
           width="16"
@@ -881,6 +909,7 @@
         href="/settings.html"
         aria-label="Settings"
         aria-current={isCurrentRoute("/settings") ? "page" : undefined}
+        aria-busy={isOpening("/settings") || undefined}
       >
         <svg
           width="16"

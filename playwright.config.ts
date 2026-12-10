@@ -100,6 +100,7 @@ const singleUserSpecs = [
   '**/bottom-nav-focus-order.spec.ts',
   '**/bottom-nav-focus-padding.spec.ts',
   '**/bottom-nav-labels.spec.ts',
+  '**/bottom-nav-tap.spec.ts',
   '**/bottom-nav-text-size.spec.ts',
   '**/polling-only.spec.ts',
   '**/settings-repositories.spec.ts',
