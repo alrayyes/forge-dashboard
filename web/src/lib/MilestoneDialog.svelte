@@ -20,7 +20,7 @@
   // button and a click on the backdrop close it, and focus goes back to the
   // chip that opened it. The first read is what the server kept, so the list
   // shows at once, and a live read follows and replaces it.
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
     createRowCells,
@@ -38,7 +38,12 @@
     createMilestonePager,
     type PagerView,
   } from "#lib/milestone-pager.js";
-  import { groupOf, milestonePart } from "#lib/milestone-rows.js";
+  import {
+    groupOf,
+    MILESTONE_KEY_ATTR,
+    milestonePart,
+    rowKeyOf,
+  } from "#lib/milestone-rows.js";
   import { createTitleHover } from "#lib/title-hover.js";
 
   const PAGE = 30;
@@ -53,6 +58,10 @@
   let refreshFailed = $state(false);
   let loadingMore = $state(false);
   let moreFailed = $state(false);
+  // Said in a live region once a page arrives: "3 more loaded".
+  let announcement = $state("");
+  let moreButton = $state<HTMLButtonElement>();
+  let footerStatus = $state<HTMLElement>();
   let request = 0;
   let pager: ReturnType<typeof createMilestonePager> | null = null;
 
@@ -138,6 +147,7 @@
     refreshFailed = false;
     moreFailed = false;
     loadingMore = false;
+    announcement = "";
     pager = createMilestonePager(
       (input, init) => fetch(input, init),
       next.targets,
@@ -176,16 +186,43 @@
   }
 
   async function more() {
-    if (!pager || loadingMore) return;
+    if (!pager || loadingMore || refreshing) return;
     const mine = request;
+    const before = view?.items.length ?? 0;
     loadingMore = true;
     moreFailed = false;
     const result = await pager.more();
     if (mine !== request) return;
     loadingMore = false;
     if (result.kind === "signed-out") return goToSignIn();
-    if (result.kind === "ready") view = result.view;
-    else moreFailed = true;
+    if (result.kind !== "ready") {
+      moreFailed = true;
+      return;
+    }
+    // The button is removed with the last page: if it held focus, focus must
+    // land somewhere in the body, not fall back to the dialog.
+    const held = document.activeElement === moreButton;
+    const added = result.view.items.slice(before);
+    view = result.view;
+    announcement = `${added.length} more loaded`;
+    if (held && !result.view.hasMore) await settleFocus(mine, added);
+  }
+
+  // The first new row in the order they are drawn (Open, then Closed), else
+  // the footer status.
+  async function settleFocus(mine: number, added: typeof openItems) {
+    await tick();
+    await new Promise((resolve) => setTimeout(resolve));
+    if (mine !== request) return;
+    const first = added.find((i) => i.state === "open") ?? added[0];
+    const row = first
+      ? dialog.querySelector<HTMLElement>(
+          `[${MILESTONE_KEY_ATTR}="${CSS.escape(rowKeyOf(first))}"]`,
+        )
+      : null;
+    const inRow = row?.querySelector<HTMLElement>("a[href], button");
+    if (row && !inRow) row.tabIndex = -1;
+    (inRow ?? row ?? footerStatus)?.focus();
   }
 
   function closed() {
@@ -332,7 +369,7 @@
 
   <div class="ms-footer">
     {#if phase === "ready" && view}
-      <p class="ms-footer-text">
+      <p class="ms-footer-text" tabindex="-1" bind:this={footerStatus}>
         {footerText(
           view.items.length,
           total,
@@ -345,12 +382,16 @@
           </span>{/if}
       </p>
     {/if}
+    <p class="sr-only" role="status" data-testid="ms-announce">
+      {announcement}
+    </p>
     <div class="ms-footer-actions">
       {#if phase === "ready" && view?.hasMore}
         <button
           type="button"
           class="ms-btn primary"
-          disabled={loadingMore || refreshing}
+          bind:this={moreButton}
+          aria-disabled={loadingMore || refreshing}
           onclick={more}
         >
           {loadingMore ? "Loading" : "Load more"}
@@ -617,7 +658,7 @@
     color: var(--accent-ink);
     border-color: var(--accent);
   }
-  .ms-btn:disabled {
+  .ms-btn[aria-disabled="true"] {
     cursor: default;
     opacity: 0.7;
   }

@@ -337,7 +337,7 @@ test('closed while a page is being read, the next opening can load more', async 
   await page.getByRole('button', { name: 'Load more' }).click();
   await expect
     .element(page.getByRole('button', { name: 'Loading' }))
-    .toBeDisabled();
+    .toHaveAttribute('aria-disabled', 'true');
 
   const shut = new Promise((resolve) =>
     dialog.addEventListener('close', resolve, { once: true }),
@@ -351,7 +351,65 @@ test('closed while a page is being read, the next opening can load more', async 
 
   await expect
     .element(page.getByRole('button', { name: 'Load more' }))
-    .toBeEnabled();
+    .not.toHaveAttribute('aria-disabled', 'true');
+});
+
+test('Load more stays in the keyboard path while loading, and focus lands on the first new row when it goes away', async () => {
+  const first = reply({
+    openCount: 33,
+    closedCount: 0,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i, title: `Issue ${100 + i}` }),
+    ),
+    nextCursor: 'c1',
+  });
+  const last = reply({
+    openCount: 33,
+    closedCount: 0,
+    items: [200, 201, 202].map((number) =>
+      fullMilestoneIssue({ number, title: `Issue ${number}` }),
+    ),
+    nextCursor: null,
+  });
+  serve({ kept: first, live: first });
+  const answer = window.fetch;
+  const hold: { release: (() => void) | null } = { release: null };
+  // The Closed group has nothing, so the last Open page is the end.
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes('state=closed')
+      ? Promise.resolve(
+          json({ ...(first as object), items: [], nextCursor: null }),
+        )
+      : String(input).includes('cursor=')
+        ? new Promise<Response>((resolve) => {
+            hold.release = () => resolve(json(last as object));
+          })
+        : answer(input, init)) as typeof fetch;
+  const { dialog } = await openIt();
+  const button = page.getByRole('button', { name: 'Load more' });
+  await expect.element(button).not.toHaveAttribute('aria-disabled', 'true');
+  const el = button.element() as HTMLButtonElement;
+  el.focus();
+  el.click();
+
+  const loading = page.getByRole('button', { name: 'Loading' });
+  await expect.element(loading).toHaveAttribute('aria-disabled', 'true');
+  expect(loading.element()).not.toHaveProperty('disabled', true);
+  expect(document.activeElement).toBe(loading.element());
+
+  await expect.poll(() => hold.release).not.toBeNull();
+  hold.release?.();
+  await expect
+    .poll(
+      () => dialog.querySelector('[data-testid="ms-announce"]')?.textContent,
+    )
+    .toBe('3 more loaded');
+  expect(dialog.textContent).not.toContain('Load more');
+  const row = dialog.querySelector('[data-milestone-issue-key$="#200"]');
+  expect(row).not.toBeNull();
+  await expect.poll(() => row?.contains(document.activeElement)).toBe(true);
+  const result = await axe.run(dialog);
+  expect(result.violations).toEqual([]);
 });
 
 test('no id is used twice while the dialog is open on an issue the page lists too', async () => {
