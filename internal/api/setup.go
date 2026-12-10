@@ -217,10 +217,8 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 		gh.Account = account
 	}
 
-	listed, err := deps.GitHubOAuth.UserInstallations(ctx)
-	if err != nil {
-		slog.Warn("setup: could not list the user's installations")
-
+	listed, listErr := deps.GitHubOAuth.UserInstallations(ctx)
+	if listErr != nil {
 		gh.InstallationsUnavailable = true
 	} else {
 		saveListedOnRead(ctx, deps, epoch, listed)
@@ -233,6 +231,10 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 	}
 
 	if gh.InstallationsUnavailable {
+		// With none saved the Connections page says the App is not installed,
+		// so the reason GitHub's list failed is the only lead.
+		slog.Warn("setup: could not list the user's installations", "error", listErr, "saved", len(stored))
+
 		gh.Installations = savedSetupInstallations(stored)
 	} else {
 		gh.Installations = listedSetupInstallations(listed, stored)
