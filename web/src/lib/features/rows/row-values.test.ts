@@ -189,6 +189,21 @@ describe('the wait Merge is blocked on', () => {
     ).toBe('conflict-check');
   });
 
+  test('an unknown status is a wait whatever the pill says', () => {
+    expect(mergeWaitKind(blocked('status_unknown'), true)).toBe(
+      'status-unknown',
+    );
+  });
+
+  test('the conflict check is a wait the pill cannot end', () => {
+    expect(
+      mergeWaitKind(
+        blocked('checks_pending', { mergeStatus: 'checking' }),
+        true,
+      ),
+    ).toBe('conflict-check');
+  });
+
   test('a wait the pill has moved past is none', () => {
     const stale = blocked('checks_pending', {
       status: { code: 'checks_pending' },
