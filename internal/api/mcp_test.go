@@ -468,7 +468,18 @@ func TestMCP_GetPullRequestDetails_ReturnsTheSameJSONAsTheHTTPEndpoint(t *testin
 	defer func() { _ = resp.Body.Close() }()
 	var httpContent map[string]any
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&httpContent))
-	assert.Equal(t, httpContent, plainStructured(t, result))
+	mcpContent, ok := plainStructured(t, result).(map[string]any)
+	require.True(t, ok, "the tool result is an object")
+	// Each read stamps readAt at one-second resolution, so two reads can straddle a second.
+	// Check it is a time, then compare everything else.
+	for name, content := range map[string]map[string]any{"http": httpContent, "mcp": mcpContent} {
+		readAt, ok := content["readAt"].(string)
+		require.True(t, ok, "%s body carries a readAt", name)
+		_, err := time.Parse(time.RFC3339, readAt)
+		require.NoError(t, err, "%s readAt is RFC 3339", name)
+		delete(content, "readAt")
+	}
+	assert.Equal(t, httpContent, mcpContent)
 	assert.Equal(t, "alrayyes", source.lastOwner)
 	assert.Equal(t, 42, source.lastNumber)
 }
