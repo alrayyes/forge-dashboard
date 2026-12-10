@@ -1473,6 +1473,10 @@
       color: var(--ink-2);
       margin: 0 0 4px;
     }
+    .card .token-heading {
+      margin: 0 0 4px;
+      font-size: 0.9375rem;
+    }
     .card .hint {
       font-size: 0.78125rem;
       color: var(--ink-3);
@@ -2214,8 +2218,10 @@
                 />
               </div>
             {/if}
+            <h3 class="token-heading">Or use a personal access token</h3>
             <p class="hint">
-              A token sees every repo it can push to, private included.
+              A token sees every repo it can push to, private included. The Save
+              button below covers these fields, not the app.
             </p>
             <div class="field">
               <label for="github-token">
@@ -2322,7 +2328,7 @@
                 </p>
               </Disclosure>
             </div>
-            <div class="field">
+            <div class="field" hidden={!githubAppConfigured}>
               <label for="github-app-installation-id">
                 GitHub App installation ID (optional, takes precedence over the
                 token above)
@@ -2367,8 +2373,6 @@
                     GitHub App setup page
                   </a>; accept the change on the installation if you added any
                   later.
-                {:else}
-                  Not available — this server has no GitHub App configured.
                 {/if}
               </p>
             </div>
