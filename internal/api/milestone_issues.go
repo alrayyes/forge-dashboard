@@ -1,0 +1,196 @@
+package api
+
+import (
+	"cmp"
+	"net/http"
+	"slices"
+	"strconv"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
+)
+
+// Relations of a pull request to an issue, as the milestone issues reply names
+// them. The overview row's own relation for a reference is "refs".
+const (
+	linkCloses     = "closes"
+	linkReferences = "references"
+	linkMentions   = "mentions"
+)
+
+// milestoneIssuesResponse is components.schemas.MilestoneIssues.
+type milestoneIssuesResponse struct {
+	dashboard.DetailsFreshness
+	Repo         string                       `json:"repo"`
+	Milestone    dashboard.MilestoneHeader    `json:"milestone"`
+	OpenCount    int                          `json:"openCount"`
+	ClosedCount  int                          `json:"closedCount"`
+	Items        []milestoneIssueView         `json:"items"`
+	PullRequests map[string]linkedPullRequest `json:"pullRequests"`
+	NextCursor   *string                      `json:"nextCursor"`
+	MoreURL      *string                      `json:"moreUrl"`
+}
+
+// milestoneIssueView is components.schemas.MilestoneIssue: an issue as the
+// overview draws it, with its pull requests as one list of links.
+type milestoneIssueView struct {
+	dashboard.MilestoneIssue
+	Housekeeping bool                 `json:"housekeeping"`
+	AuthorURL    string               `json:"authorUrl"`
+	Linked       []milestoneIssueLink `json:"linked"`
+}
+
+// milestoneIssueLink is components.schemas.MilestoneIssueLink.
+type milestoneIssueLink struct {
+	Key      string `json:"key"`
+	Relation string `json:"relation"`
+}
+
+// handleMilestoneIssues serves one page of one milestone's issues, open and
+// closed, for the milestone dialog. A GET that reads the forge on demand, once
+// per open dialog, and never feeds the snapshot: a closed issue is not board
+// data. The forge's read is kept, and the pull requests that link to each issue
+// are joined from the snapshot on every answer, so a kept read never holds an
+// old CI status.
+func handleMilestoneIssues(deps Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		forge, fullName := r.PathValue("forge"), r.PathValue("owner")+"/"+r.PathValue("repo")
+		number, err := strconv.Atoi(r.PathValue("number"))
+		if err != nil || number < 1 {
+			writeJSON(w, http.StatusBadRequest, errorBody("number must be a positive integer"))
+
+			return
+		}
+		owner, name, ok := splitFullName(fullName)
+		if !ok {
+			writeJSON(w, http.StatusBadRequest, errorBody(`the repository must be "owner/repo"`))
+
+			return
+		}
+		limit, ok := milestonePageSize(r)
+		if !ok {
+			writeJSON(w, http.StatusBadRequest, errorBody("limit must be an integer from 1 to "+strconv.Itoa(dashboard.MaxMilestoneIssues)))
+
+			return
+		}
+		cursor := r.URL.Query().Get("cursor")
+
+		src, _, serr := lookupForgeSource(r.Context(), deps, forge)
+		if serr != nil {
+			serr.write(w)
+
+			return
+		}
+		reader, serr := capabilityFor[dashboard.MilestoneIssueReader](src, forge, "doesn't support reading a milestone's issues")
+		if serr != nil {
+			serr.write(w)
+
+			return
+		}
+
+		ref := settings.DetailsRef{
+			Forge: forge, Kind: "milestone-issues", Repo: fullName,
+			ID: strconv.Itoa(number) + ":" + strconv.Itoa(limit) + ":" + cursor,
+		}
+		read, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), milestoneIssuesFreshness, func() (dashboard.MilestoneIssuesRead, *statusError) {
+			read, err := reader.GetMilestoneIssues(r.Context(), owner, name, number, cursor, limit)
+			if err != nil {
+				warnReadFailed("milestone issues fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
+
+				return read, forgeReadError(err)
+			}
+
+			return read, nil
+		})
+		if serr != nil {
+			serr.write(w)
+
+			return
+		}
+		writeJSON(w, http.StatusOK, joinMilestoneIssues(r, deps, read))
+	}
+}
+
+// milestonePageSize reads limit: 30 when absent, otherwise 1 to the cap.
+func milestonePageSize(r *http.Request) (int, bool) {
+	raw := r.URL.Query().Get("limit")
+	if raw == "" {
+		return dashboard.DefaultMilestoneIssues, true
+	}
+	n, err := strconv.Atoi(raw)
+
+	return n, err == nil && n >= 1 && n <= dashboard.MaxMilestoneIssues
+}
+
+func milestoneIssuesFreshness(d *dashboard.MilestoneIssuesRead) *dashboard.DetailsFreshness {
+	return &d.DetailsFreshness
+}
+
+// joinMilestoneIssues adds each item's linked pull requests, from the open ones
+// the snapshot holds, with no forge call.
+func joinMilestoneIssues(r *http.Request, deps Deps, read dashboard.MilestoneIssuesRead) milestoneIssuesResponse {
+	ctx := r.Context()
+	warmUpAggregator(ctx, deps)
+	deps.Service.WaitFirstRefresh(ctx, deps.firstLoadWait())
+	snap := deps.Service.Get()
+	board := loadBoardSettings(ctx, deps.SettingsStore)
+
+	visible := make([]dashboard.PullRequest, 0, len(snap.PullRequests))
+	for _, pr := range snap.PullRequests {
+		if !board.ignored[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)].PRs {
+			visible = append(visible, pr)
+		}
+	}
+	closing := dashboard.PullRequestsClosing(visible)
+	referencing := dashboard.PullRequestsReferencing(visible)
+	mentioning := dashboard.PullRequestsMentioning(visible)
+
+	cited := map[string]dashboard.PullRequest{}
+	items := make([]milestoneIssueView, 0, len(read.Items))
+	for _, item := range read.Items {
+		links := []milestoneIssueLink{}
+		seen := map[string]bool{}
+		for _, group := range []struct {
+			relation string
+			prs      []dashboard.PullRequest
+		}{
+			{linkCloses, closing.For(item.Issue)},
+			{linkReferences, referencing.For(item.Issue)},
+			{linkMentions, mentioning.For(item.Issue)},
+		} {
+			for _, pr := range group.prs {
+				key := pr.Repo + "#" + strconv.Itoa(pr.Number)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				cited[key] = pr
+				links = append(links, milestoneIssueLink{Key: key, Relation: group.relation})
+			}
+		}
+		slices.SortStableFunc(links, func(a, b milestoneIssueLink) int { return cmp.Compare(a.Key, b.Key) })
+		items = append(items, milestoneIssueView{
+			MilestoneIssue: item,
+			Housekeeping:   dashboard.IsHousekeepingIssue(item.Issue),
+			AuthorURL:      dashboard.ProfileURL(item.Forge, dashboard.WebBase(item.URL, item.Repo), item.Author),
+			Linked:         links,
+		})
+	}
+
+	pulls := make(map[string]linkedPullRequest, len(cited))
+	for key, pr := range cited {
+		pulls[key] = board.pullRequestPills([]dashboard.PullRequest{pr})[0]
+	}
+
+	return milestoneIssuesResponse{
+		DetailsFreshness: read.DetailsFreshness,
+		Repo:             read.Repo,
+		Milestone:        read.Milestone,
+		OpenCount:        read.OpenCount,
+		ClosedCount:      read.ClosedCount,
+		Items:            items,
+		PullRequests:     pulls,
+		NextCursor:       read.NextCursor,
+		MoreURL:          read.MoreURL,
+	}
+}
