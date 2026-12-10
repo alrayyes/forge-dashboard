@@ -365,7 +365,7 @@ test.describe('settings page', () => {
     );
   });
 
-  test('the GitHub App installation ID field is disabled with an explanatory hint when no App is configured (#620)', async ({
+  test('the GitHub App installation ID field is disabled and hidden, with no hint, when no App is configured (#620)', async ({
     page,
   }) => {
     // The default, realistic state for this test environment — nothing
@@ -375,12 +375,10 @@ test.describe('settings page', () => {
 
     const input = page.locator('#github-app-installation-id');
     await expect(input).toBeDisabled();
-    await expect(
-      page.locator('#github-app-installation-id-hint'),
-    ).toContainText(/no github app configured/i);
-    await expect(
-      page.locator('#github-app-installation-id-hint'),
-    ).not.toContainText(/rate-limit/i);
+    await expect(input).toBeHidden();
+    await expect(page.locator('#github-app-installation-id-hint')).toHaveText(
+      '',
+    );
   });
 
   test("a configured GitHub App is called yours while its name isn't known (#5345)", async ({

@@ -45,6 +45,17 @@ import {
 
 export type BulkKind = 'update' | 'rebase' | 'rerun';
 
+// What a refusal left on a row's action.
+export type RowLock = { phase?: string; reason?: string; code?: string };
+
+// A row's answer when the forge refused it as rate limited, apart from other
+// refusals, so the run stops sending on that forge (#6603). The message is the
+// refusal's own words.
+type RateLimited = { rateLimited: true; message?: string };
+
+const isRateLimited = (answer: unknown): answer is RateLimited =>
+  typeof answer === 'object' && answer !== null && 'rateLimited' in answer;
+
 export type BulkButtonState = {
   show: boolean;
   label: string;
@@ -113,20 +124,20 @@ export type BulkPage<Row extends BulkRow> = {
   budget?: (forge: string) => RateLimit | undefined;
   // Queues that action on a row for the forge's reset; false when it can't be.
   queue?: (item: Row, action: QueuedActionItem['action']) => Promise<boolean>;
+  // What an action's last refusal left on a row: the lock's phase, its reason
+  // and the refusal's code. A rate limit shows here before any snapshot does.
+  lock: (kind: BulkKind, item: Row) => RowLock | undefined;
   // Takes focus off a button about to hide under it.
   focusElsewhere: () => void;
   // Redraws the board, keeping focus.
   redraw: () => void;
   rebase: {
-    // A request already made, and the reason a refusal locked the row with.
     requested: (item: Row) => boolean;
-    locked: (item: Row) => string | undefined;
     // False when the request was refused.
     ask: (item: Row, bot: Bot) => Promise<boolean>;
   };
   update: {
     updating: (item: Row) => boolean;
-    locked: (item: Row) => boolean;
     controlsHidden: (item: Row) => boolean;
     ask: (item: Row) => Promise<boolean>;
     // Reads the board again, once for a whole run.
@@ -153,6 +164,27 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     rebase: createBulkRun(),
     rerun: createBulkRun(),
   };
+
+  // The reason a refusal gave when it locked the row's action, or undefined.
+  function rowLocked(kind: BulkKind, item: Row): string | undefined {
+    const lock = page.lock(kind, item);
+    return lock?.phase === 'locked' ? (lock.reason ?? '') : undefined;
+  }
+
+  // A row's answer, as RateLimited when the refusal behind it was the forge's
+  // rate limit. A request that went through (true, or null for a rerun) never is.
+  async function told<T extends boolean | string | null>(
+    kind: BulkKind,
+    item: Row,
+    answer: Promise<T>,
+  ): Promise<T | RateLimited> {
+    const result = await answer;
+    if (result === true || result === null) return result;
+    if (page.lock(kind, item)?.code !== 'rate_limited') return result;
+    return typeof result === 'string'
+      ? { rateLimited: true, message: result }
+      : { rateLimited: true };
+  }
 
   // Read before each request. A forge that can't be asked, or whose budget is
   // spent, gets none and its rows are held; a budget running low goes one by one.
@@ -193,7 +225,8 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
   function rebasePlan() {
     return rebaseAllPlan(rows, {
       requested: page.rebase.requested,
-      locked: page.rebase.locked,
+      // A refusal locked the row: the reason it gave (#5135).
+      locked: (item) => rowLocked('rebase', item),
     });
   }
 
@@ -252,9 +285,12 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     const run = await runBulk(runs.rebase, eligible, {
       forge: ({ item }) => item.forge,
       pace,
+      limited: isRateLimited,
       key: ({ item }) => page.key(item),
       send: ({ item, bot }) => {
-        const asked = page.quietly(() => page.rebase.ask(item, bot));
+        const asked = page.quietly(() =>
+          told('rebase', item, page.rebase.ask(item, bot)),
+        );
         // The row and its dialog say it is being asked for.
         page.redraw();
         return asked;
@@ -263,7 +299,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     });
     if (!run) return;
     const failed =
-      run.answers.filter((r) => !r.answer).length + run.failures.length;
+      run.answers.filter((r) => r.answer !== true).length + run.failures.length;
     drawRebase();
     const held = await settleHeld(
       run.held,
@@ -285,7 +321,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     return updateAllPlan(rows, {
       updating: page.update.updating,
       // A refusal locked the row: it shows Retry, not Update branch (#5135).
-      locked: page.update.locked,
+      locked: (item) => rowLocked('update', item) !== undefined,
       // Rows that draw no Update branch are not offered either (#3971).
       controlsHidden: page.update.controlsHidden,
     });
@@ -341,9 +377,12 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     const run = await runBulk(runs.update, chosen, {
       forge: (item) => item.forge,
       pace,
+      limited: isRateLimited,
       key: page.key,
       send: (item) => {
-        const asked = page.quietly(() => page.update.ask(item));
+        const asked = page.quietly(() =>
+          told('update', item, page.update.ask(item)),
+        );
         // The row and its dialog say it is being asked for.
         page.redraw();
         return asked;
@@ -352,7 +391,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     });
     if (!run) return;
     const failed =
-      run.answers.filter((r) => !r.answer).length + run.failures.length;
+      run.answers.filter((r) => r.answer !== true).length + run.failures.length;
     const held = await settleHeld(
       run.held,
       (h) => h,
@@ -458,14 +497,24 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     const run = await runBulk(runs.rerun, eligible, {
       forge: (item) => item.forge,
       pace,
+      limited: isRateLimited,
       key: page.key,
-      send: page.rerun.ask,
+      send: (item) => told('rerun', item, page.rerun.ask(item)),
       changed: drawRerun,
     });
     if (!run) return;
     const refused = [
       ...run.answers.flatMap(({ item, answer }) =>
-        answer === null ? [] : [bulkRefusalLine(item, answer)],
+        answer === null
+          ? []
+          : [
+              bulkRefusalLine(
+                item,
+                isRateLimited(answer)
+                  ? (answer.message ?? 'the forge is rate limited')
+                  : answer,
+              ),
+            ],
       ),
       ...run.failures.map(({ item }) =>
         bulkRefusalLine(item, 'the request failed'),

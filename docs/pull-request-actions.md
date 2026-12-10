@@ -1934,8 +1934,10 @@ snapshot:
 - A budget graded low runs one request at a time until it recovers, so the last
   of it isn't spent on a burst.
 - A request already out when the forge says stop is allowed to finish, and no
-  other starts. The page learns of a refusal from the next snapshot, so a rate
-  limit hit mid-run can let one more request out before the stop shows.
+  other starts. A row answered as rate limited stops its forge at once, without
+  waiting for the next snapshot: the forge's unsent rows are held and queued
+  like any other held rows, and the other forges keep going. A request that
+  went out alongside it still finishes.
 
 Each row keeps its own outcome: a failure on one doesn't stop the rest, and the
 summary counts it. A row asked for by hand while the run is going is never

@@ -315,7 +315,7 @@ settings-control-border.spec.ts,1.854,2,2,A,,0.0
 settings-counts-after-save.spec.ts,12.495,6,2,C,,8.3
 settings-field-errors.spec.ts,2.389,4,2,B,,1.2
 settings-github-app-create.spec.ts,3.354,2,2,A,,0.0
-settings-github-app.spec.ts,23.935,6,5,A,,4.0
+settings-github-app.spec.ts,23.935,7,5,A,,6.8
 settings-groups.spec.ts,36.627,19,10,A,web/src/lib/settings-groups.test.ts,17.3
 settings-hint-size.spec.ts,2.832,1,1,A,,0.0
 settings-ignore-counts.spec.ts,5.336,8,2,C,,4.0

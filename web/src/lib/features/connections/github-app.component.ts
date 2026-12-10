@@ -157,6 +157,15 @@ async function fill(
   }
 }
 
+test('with no app it explains the two ways to get one', async () => {
+  server(status({ app: null }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/GitHub App that you own/))
+    .toBeVisible();
+});
+
 test('with no app a form offers to enter the one the owner has', async () => {
   const methods = server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});
