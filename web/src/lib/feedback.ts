@@ -18,6 +18,9 @@ export type FailureDetails = {
   forge: string;
   repo: string;
   number?: number;
+  // The row's state when it failed, from row-state-block.ts. Absent for a
+  // failure on something that isn't a pull request row.
+  state?: Record<string, unknown>;
   at: string;
 };
 

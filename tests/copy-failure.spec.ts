@@ -141,13 +141,13 @@ const ACTIONS: {
 ];
 
 const copyIn = (scope: Locator) =>
-  scope.getByRole('button', { name: 'Copy error details' });
+  scope.getByRole('button', { name: 'Copy error', exact: true });
 
 async function readClipboard(page: Page): Promise<Record<string, unknown>> {
   return JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
 }
 
-test.describe('Copy error details on a failed action (#1323)', () => {
+test.describe('Copy error on a failed action (#1323)', () => {
   test.beforeEach(async ({ context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   });
@@ -363,9 +363,113 @@ test.describe('Copy error details on a failed action (#1323)', () => {
   });
 });
 
+// Copy also carries the row's state, named field by field, so a bug report
+// shows what the dashboard knew when the action failed.
+test.describe('Copy error carries the row state', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    // A stubbed clipboard: the page's own writes land in window.__copied.
+    await page.addInitScript(() => {
+      (window as unknown as { __copied: string[] }).__copied = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: (text: string) => {
+            (window as unknown as { __copied: string[] }).__copied.push(text);
+            return Promise.resolve();
+          },
+        },
+        configurable: true,
+      });
+    });
+  });
+
+  test('the copy holds the failure and the row state, and nothing about people', async ({
+    page,
+  }) => {
+    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    const row = await open(
+      page,
+      makePR({
+        headSha: 'b'.repeat(40),
+        conflictConfirmed: false,
+        checks: {
+          passed: 2,
+          running: 0,
+          waiting: 0,
+          failed: 1,
+          skipped: 0,
+          unknown: 0,
+        },
+        authorAvatarUrl: 'https://avatars.example/claude.png',
+        author: 'claude',
+        body: 'Private description',
+      }),
+    );
+    await ACTIONS[4].start(row);
+    await dismissToasts(page);
+
+    const copy = copyIn(row.locator('.row-feedback-line'));
+    await expect(copy).toHaveText('Copy error');
+    await copy.click();
+    await expect(page.locator('#copy-error-status')).not.toBeEmpty();
+
+    const [text] = await page.evaluate(
+      () => (window as unknown as { __copied: string[] }).__copied,
+    );
+    const payload = JSON.parse(text);
+    expect(payload.response).toEqual(REFUSAL);
+    expect(payload.state).toMatchObject({
+      forge: 'forgejo',
+      repo: REPO,
+      number: 244,
+      headSha: 'b'.repeat(40),
+      mergeStatus: 'mergeable',
+      conflictConfirmed: false,
+      behind: true,
+      checks: {
+        passed: 2,
+        running: 0,
+        waiting: 0,
+        failed: 1,
+        skipped: 0,
+        unknown: 0,
+      },
+    });
+    expect(
+      payload.state.allowedActions.map((a: { action: string }) => a.action),
+    ).toContain('renovate_rebase');
+    expect(text).not.toContain('Update dependency foo');
+    expect(text).not.toContain('avatars.example');
+    expect(text).not.toContain('Private description');
+    expect(text).not.toContain('example.com/244');
+  });
+
+  test('the outcome is announced, and the journey passes axe', async ({
+    page,
+  }) => {
+    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    const row = await open(page);
+    await ACTIONS[4].start(row);
+    await dismissToasts(page);
+
+    await copyIn(row.locator('.row-feedback-line')).click();
+    await expect(page.locator('#copy-error-status')).toHaveText(
+      'Copied the error and the row state to the clipboard.',
+    );
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+  });
+});
+
 // Rerun failed checks fails inside the pipeline panel, not on the row, so its
 // failure has its own line there (#1323, criterion 1).
-test.describe('Copy error details on a failed Rerun failed checks (#1323)', () => {
+test.describe('Copy error on a failed Rerun failed checks (#1323)', () => {
   test.beforeEach(async ({ context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   });
@@ -479,7 +583,7 @@ test.describe('Copy error details on a failed Rerun failed checks (#1323)', () =
   });
 });
 
-test.describe('Copy error details without a clipboard (#1323)', () => {
+test.describe('Copy error without a clipboard (#1323)', () => {
   test.beforeEach(async ({ page }) => {
     // An insecure context or a refused permission: writeText rejects.
     await page.addInitScript(() => {
@@ -506,5 +610,8 @@ test.describe('Copy error details without a clipboard (#1323)', () => {
     await expect(
       row.getByRole('textbox', { name: 'Error details' }),
     ).toBeVisible();
+    await expect(page.locator('#copy-error-status')).toHaveText(
+      "Couldn't use the clipboard. The details are shown to select and copy.",
+    );
   });
 });
