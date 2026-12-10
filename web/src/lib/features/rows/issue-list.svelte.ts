@@ -51,7 +51,8 @@ export function createIssueList<T>(
         ...said.row,
         item: { ...said.row.item },
         ago: (iso: string) => page.ago(iso),
-        dated: page.dated?.() ?? 'updated',
+        // A closed issue is dated by when it closed, whatever the sort.
+        dated: said.row.closed ? 'closed' : (page.dated?.() ?? 'updated'),
       },
     };
   }

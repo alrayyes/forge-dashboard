@@ -4,9 +4,11 @@
   // the author and times, and the arrow. No text between the elements, as the
   // row's grid and flex cells expect.
   import type { ComponentProps } from "svelte";
+  import ItemPill from "#lib/ui/ItemPill.svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
-  import type { PillRow } from "#lib/ui/pill-model.js";
+  import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
+  import ClosedTag from "./ClosedTag.svelte";
   import MilestoneChip from "./MilestoneChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
@@ -26,9 +28,12 @@
     dated,
     pills,
     onOpenLinked,
+    closed = false,
+    closedBy,
+    keyAttr = "data-issue-key",
     ...title
   }: Omit<TitleProps, "item"> & {
-    /** What `data-issue-key` says, for the board to find the row by. */
+    /** What the key attribute says, for the board to find the row by. */
     rowKey: string;
     item: RepoProps["item"] &
       TitleProps["item"] &
@@ -42,6 +47,14 @@
     /** The linked pull requests, one row per relation; an empty one is left out. */
     pills: PillRow<T>[];
     onOpenLinked: (linked: T, triggerId: string) => void;
+    /** A closed issue (the milestone dialog): a Closed tag in words, the title
+     * struck through and dimmed. */
+    closed?: boolean;
+    /** The pull request that closed it, a link, with no pipeline. */
+    closedBy?: LinkPillModel;
+    /** The attribute the key is written to. A second list on the page names
+     * its own, so the board never finds a row that is not its own. */
+    keyAttr?: string;
   } = $props();
 </script>
 
@@ -49,15 +62,15 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<div class="row issue-row" data-issue-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
+{#if item}<div class={["row", "issue-row", closed && "is-closed"]} {...{ [keyAttr]: rowKey }}><RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
       {item}
       {titleHover}
-    />{#if item.milestone && (fields?.milestone ?? true)}<MilestoneChip
+    />{#if closed}<ClosedTag />{/if}{#if item.milestone && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
-      />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
+      />{/if}{#if closedBy}<ItemPill pill={closedBy} />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
           {row}
           onopen={onOpenLinked}
         />{/if}{/each}</div><div class="row-meta"><AuthorAndTimes
