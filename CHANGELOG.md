@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.19.1](https://github.com/alrayyes/forge-dashboard/compare/v16.19.0...v16.19.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **github:** read a second installation's repo with the installation that reported it ([#6721](https://github.com/alrayyes/forge-dashboard/issues/6721)) ([0db0161](https://github.com/alrayyes/forge-dashboard/commit/0db016164505278e397c274f7a1587b7e8533617))
+
 ## [16.19.0](https://github.com/alrayyes/forge-dashboard/compare/v16.18.1...v16.19.0) (2026-12-10)
 
 
