@@ -1063,8 +1063,9 @@ the details store, so a dialog that is open again reads the saved page first.
   request. On Forgejo it reads the counts once for each milestone, kept the
   same way.
 - **More than 100 milestones** on a GitHub repository are not all in that
-  query. Past the first 100 the poll falls back to REST, where a milestone's
-  counts include pull requests.
+  query, which asks for the first 100 and does not page. A milestone past them
+  keeps its own open and closed counts, which include pull requests, and
+  there is no extra request to correct them.
 - **The REST fallback** counts the closed issues of each milestone with one
   search request (`/search/issues`, at 30 searches a minute, a budget of its
   own). The result is kept by repository and milestone while the closed
