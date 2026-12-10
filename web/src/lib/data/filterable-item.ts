@@ -59,6 +59,8 @@ type IssueFields = {
   housekeeping?: boolean;
   // The pull requests that will close the issue, and those that only
   // reference it.
+  // The milestone the issue is in, or null for none; the chip shows its title.
+  milestone?: { title: string } | null;
   linkedPullRequests?: unknown[];
   referencedByPullRequests?: unknown[];
 };
