@@ -203,7 +203,7 @@ test.describe('a refused merge explains itself from the server code', () => {
     await expect(
       page.locator('#feedback-toasts .feedback-toast[data-kind="error"]'),
     ).toBeVisible();
-    await expect(row.locator('.row-feedback')).toBeHidden();
+    await expect(row.locator('.row-feedback-text')).toBeVisible();
 
     // The dialog's footer has no hover bubble to carry the reason, so it
     // prints it beside the locked Merge.
@@ -231,8 +231,8 @@ test.describe('a refused merge explains itself from the server code', () => {
       '#feedback-toasts .feedback-toast[data-kind="error"]',
     );
     await expect(failed).toContainText('EOF');
-    // The reason is said once, in the toast; the row doesn't repeat it (#3914).
-    await expect(row.locator('.row-feedback')).toBeHidden();
+    // The row's own line carries the reason and its actions at once.
+    await expect(row.locator('.row-feedback-text')).toContainText('EOF');
     await expect(page.locator('#error-banner')).toHaveCount(0);
     await expect(page.locator('#status-banner')).toHaveCount(0);
     const button = row.getByRole('button', { name: 'Merge', exact: true });
@@ -268,7 +268,7 @@ test.describe('a refused merge explains itself from the server code', () => {
       body: { error: 'boom', code: 'unknown', message: 'Something broke.' },
     },
   ]) {
-    test(`${refusal.name}: the reason shows once (the toast), is announced once, and the row line returns when the toast is dismissed`, async ({
+    test(`${refusal.name}: the row line shows the reason at once, the reason is announced once, and the row line stays when the toast is dismissed`, async ({
       page,
     }) => {
       await mockBoard(page, [makePR()]);
@@ -282,13 +282,13 @@ test.describe('a refused merge explains itself from the server code', () => {
       );
       const shown = refusal.shown ?? (refusal.body.message as string);
       await expect(toast).toContainText(shown);
-      // One visible copy: the row doesn't repeat the toast's sentence.
-      await expect(row.locator('.row-feedback-text')).toBeHidden();
+      // The row's line says it at once, beside the toast.
+      await expect(row.locator('.row-feedback-text')).toContainText(shown);
       // The live region still speaks it, once, and it isn't an alert.
       await expect(page.locator('#feedback-live')).toContainText(shown);
       await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
-      // With the toast gone the row is the only copy, so it comes back.
+      // With the toast gone the row's line is still there.
       await toast.getByRole('button', { name: /dismiss/i }).click();
       await expect(toast).toHaveCount(0);
       await expect(row.locator('.row-feedback-text')).toBeVisible();
@@ -311,7 +311,7 @@ test.describe('a refused merge explains itself from the server code', () => {
     await expect(
       page.locator('#feedback-toasts .feedback-toast[data-kind="error"]'),
     ).toBeVisible();
-    await expect(row.locator('.row-feedback')).toBeHidden();
+    await expect(row.locator('.row-feedback-text')).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

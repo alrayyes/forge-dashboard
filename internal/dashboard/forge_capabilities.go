@@ -74,6 +74,11 @@ type ForgeCapabilities struct {
 	// serves only at a signed link found in the item's rendered body, or empty
 	// when it has none. The server then looks that link up before fetching.
 	SignedAttachmentPrefix string `json:"-"`
+	// RawFileURL is the address prefix of a repository file served by its
+	// plain path (owner/repo/ref/path), or empty when the forge has none. A
+	// private repository's file there answers no one without a session, so the
+	// server reads it through the API when the link as written fails.
+	RawFileURL string `json:"-"`
 	// BadgeTone is the tone the forge's badge takes: one of the BadgeTone
 	// constants. "none" is an answer (the forge has no tone); "unknown" is
 	// sent for a forge this build has no entry for. Never empty in a response.
@@ -156,6 +161,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		// Avatars and repository logos live on two more (#3467).
 		AvatarHosts:            []string{"avatars.githubusercontent.com", "repository-images.githubusercontent.com"},
 		SignedAttachmentPrefix: "https://github.com/user-attachments/",
+		RawFileURL:             "https://raw.githubusercontent.com/",
 		BotLoginSuffix:         "[bot]",
 		// Pages checked to exist. A bot's login is not its page: Dependabot's
 		// is an organisation at /dependabot (/apps/dependabot only lands on a

@@ -194,10 +194,12 @@ test('an error toast stays until it is dismissed, and the row then shows a Faile
   vi.advanceTimersByTime(7500);
   expect(toasts()).toHaveLength(1);
 
-  // The toast says it, so the row doesn't repeat it (#3914) ...
-  expect(line(3)?.hidden).toBe(true);
+  // The row's line is up at once and carries the actions; the toast only
+  // tells and points at the row.
+  expect(line(3)?.hidden).toBe(false);
+  expect(toast.textContent).not.toContain('Retry');
 
-  // ... until the toast is dismissed.
+  // Dismissing the toast leaves the line.
   close(toast).click();
   expect(toasts()).toHaveLength(0);
   expect(line(3)?.hidden).toBe(false);

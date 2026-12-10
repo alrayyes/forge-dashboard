@@ -120,6 +120,19 @@ func (m *Multi) SignedImageURL(ctx context.Context, owner, name string, item das
 	return t.SignedImageURL(ctx, owner, name, item, link)
 }
 
+// ReadRepoImage implements dashboard.RepoFileReader. Only a repo an installation
+// has reported is read: a link can name any owner and repo, and the answer must
+// not turn the server into a reader of repos it doesn't show.
+func (m *Multi) ReadRepoImage(ctx context.Context, owner, name, ref, path string, limit int) ([]byte, error) {
+	if _, known := m.lookup(owner, name); !known {
+		return nil, fmt.Errorf("%w: %s/%s", ErrUnknownRepository, owner, name)
+	}
+
+	return readFrom(m, owner, name, func(t dashboard.RepoFileReader) ([]byte, error) {
+		return t.ReadRepoImage(ctx, owner, name, ref, path, limit)
+	})
+}
+
 // PullRequestBody implements dashboard.PullRequestBodyEditor.
 func (m *Multi) PullRequestBody(ctx context.Context, owner, name string, number int) (string, error) {
 	t, err := routeTo[dashboard.PullRequestBodyEditor](m, owner, name)

@@ -1424,12 +1424,10 @@ func (c *Client) UpdateBranch(ctx context.Context, owner, name string, number in
 	// GitHub answered with its own 5xx. Updating a branch is idempotent, so
 	// one more try after a short wait is safe, and a one-off failure is the
 	// usual cause. The wait ends with the request.
-	timer := time.NewTimer(c.serverErrorRetryWait())
-	defer timer.Stop()
 	select {
 	case <-ctx.Done():
 		return accepted, err
-	case <-timer.C:
+	case <-c.waitFor(c.serverErrorRetryWait()):
 	}
 
 	accepted, err = c.updateBranchOnce(ctx, owner, name, number)

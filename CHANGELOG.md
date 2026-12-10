@@ -1,5 +1,26 @@
 # Changelog
 
+## [16.23.0](https://github.com/alrayyes/forge-dashboard/compare/v16.22.2...v16.23.0) (2026-12-10)
+
+
+### Features
+
+* **api:** spec the milestone issues read ([#6753](https://github.com/alrayyes/forge-dashboard/issues/6753)) ([e5bfc3a](https://github.com/alrayyes/forge-dashboard/commit/e5bfc3ad29441b7af7cfc69240b06b56fb5845b0))
+
+## [16.22.2](https://github.com/alrayyes/forge-dashboard/compare/v16.22.1...v16.22.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** a failed row action's Retry and Copy error show on the row while its toast is up ([#6732](https://github.com/alrayyes/forge-dashboard/issues/6732)) ([76515c8](https://github.com/alrayyes/forge-dashboard/commit/76515c8ffe2fb5e3015a7082c876d474b4b00b10))
+
+## [16.22.1](https://github.com/alrayyes/forge-dashboard/compare/v16.22.0...v16.22.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **api:** read a private repo's raw image through the contents API ([#6752](https://github.com/alrayyes/forge-dashboard/issues/6752)) ([0aa2f40](https://github.com/alrayyes/forge-dashboard/commit/0aa2f40af16efd8c210aa1f3fd6ef84b922a8f3f))
+
 ## [16.22.0](https://github.com/alrayyes/forge-dashboard/compare/v16.21.0...v16.22.0) (2026-12-10)
 
 
