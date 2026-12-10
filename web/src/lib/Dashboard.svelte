@@ -1360,8 +1360,9 @@
         const badge = mergeActionCell(item);
         return badge ? [badge] : [];
       }
+      const mergeNow = mergeOffer(item);
       const named: [ActionName, HTMLElement | null][] = [
-        ["merge", footerMergeCell(item)],
+        ["merge", mergeNow ? footerButtons.merge(mergeNow) : null],
         ["update_branch", updateBranchActionCell(item)],
         ["dependabot_rebase", dependabotRebaseCell(item)],
         [
@@ -3360,26 +3361,9 @@
         : null;
     }
 
-    // Always offered for an open pull request (#705): clickable when
-    // mergeNotReady has nothing to say, locked with a visible reason
-    // otherwise. The footer draws the row's own component from the same offer.
-    function footerMergeCell(item: PullRequestItem): HTMLElement | null {
-      const offer = mergeOffer(item);
-      if (!offer) return null;
-      // The footer prints the reason, which a hover bubble at its edge would
-      // clip. The focus finds the confirm step a press arms by itself, the
-      // footer's refresh putting it back by position.
-      const footer: MergeOffer =
-        offer.kind === "locked" &&
-        offer.note === undefined &&
-        !offer.describedBy
-          ? { ...offer, note: "" }
-          : offer;
-      return footerButtons.merge(footer);
-    }
-
     // What Merge is on a pull request that is still open, said once for the
-    // row and the pop-up's footer, which each draw it.
+    // row and the pop-up's footer, which each draw it. Always offered while
+    // open (#705): clickable when nothing holds it, else locked with a reason.
     function mergeOffer(item: PullRequestItem): MergeOffer | null {
       // The server decides whether Merge applies and, when it can't be
       // taken yet, why (#805): empty, conflicting, draft, waiting on CI,
@@ -4834,8 +4818,7 @@
               dependabotActionState[
                 dependabotActionKey(prKey(item), "rebase")
               ]),
-      queue: (item, action) =>
-        queueOffer(item) ? queueForReset(item, action) : Promise.resolve(false),
+      queue: (rows) => queueForResets(rows),
       rebase: {
         requested: rebaseRequested,
         ask: (item, bot) =>
@@ -5072,7 +5055,7 @@
       showError: (text) => showError(text),
       refresh: (keepFocus) => refreshDashboardNow(keepFocus),
     });
-    const { offer: queueOffer, forReset: queueForReset } = queueOffers;
+    const { offer: queueOffer, forResets: queueForResets } = queueOffers;
     const queueActionCell = (item: PullRequestItem) =>
       queueOffers.cell(item, (offer: QueueOffer) => footerButtons.queue(offer));
     const { waitChip: queuedWaitChip, cancelButton: queuedCancelButton } =
