@@ -35,6 +35,7 @@ bots-page.spec.ts,8.064,9,4,C,,4.5
 bottom-nav-focus-order.spec.ts,1.099,3,3,A,,0.0
 bottom-nav-focus-padding.spec.ts,1.505,1,1,A,,0.0
 bottom-nav-labels.spec.ts,2.128,1,1,A,,0.0
+bottom-nav-tap.spec.ts,36.0,5,2,C,,21.6
 bottom-nav-text-size.spec.ts,6.794,7,5,A,,1.9
 branch-pill-dialog-agree.spec.ts,3.062,4,2,A,,1.5
 branch-pipeline-panel-live.spec.ts,10.027,13,7,A,,4.6
@@ -162,8 +163,10 @@ legal.spec.ts,4.758,11,4,C,web/src/lib/legal-back.test.ts,3.0
 linked-pill-progress.spec.ts,6,7,5,A,web/src/lib/linked-pill-model.test.ts,1.7
 linked-pull-request-pipeline.spec.ts,9.773,10,2,C,,7.8
 linked-pull-requests.spec.ts,7.175,14,5,C,web/src/lib/linked-pull-requests.test.ts,4.6
+list-column-tightness.spec.ts,15,7,4,A,,6.4
 list-date-columns-root-font-size.spec.ts,15.237,6,4,A,,5.1
 live-control.spec.ts,15.884,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),10.6
+load-failure-copy.spec.ts,8.0,5,5,A,,0.0
 locked-note-align.spec.ts,21.625,6,5,A,,3.6
 long-label-card.spec.ts,5.493,1,1,A,,0.0
 long-label-dialog.spec.ts,12.378,2,2,A,,0.0
