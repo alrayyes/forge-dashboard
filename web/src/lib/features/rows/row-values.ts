@@ -93,3 +93,36 @@ export function stoppedCiReason(pr: PullRequestItem): string | null {
 export function snapshotWaitsOnCi(pr: PullRequestItem): boolean {
   return pr.status?.code === 'checks_pending' && pr.mergeStatus !== 'checking';
 }
+
+// The snapshot says the wait is on CI but the pill (`ciDone`) has moved on.
+// The words follow the pill, so a row never says Passed beside "Waiting for CI".
+export function ciWaitIsStale(pr: PullRequestItem, ciDone: boolean): boolean {
+  return snapshotWaitsOnCi(pr) && ciDone;
+}
+
+// The same for an armed auto-merge, which carries its own code: the row's
+// status may be another wait (a draft) while the auto-merge still says CI.
+// Only a snapshot that read CI as pending can go stale: a run that ended
+// already (a cancelled one) is what the chip names.
+export function autoMergeCiWaitIsStale(
+  pr: PullRequestItem,
+  ciDone: boolean,
+): boolean {
+  return (
+    pr.autoMerge?.code === 'checks_pending' && pr.ci === 'pending' && ciDone
+  );
+}
+
+// An armed auto-merge waiting on CI is said by the row's toggle and pill, so
+// the row's status line stays quiet. The pop-up has neither (#5886).
+export function armedSaysCiWait(
+  pr: PullRequestItem,
+  { ciDone, settled }: { ciDone: boolean; settled: boolean },
+): boolean {
+  return (
+    pr.autoMerge?.state === 'waiting' &&
+    pr.autoMerge.code === 'checks_pending' &&
+    !settled &&
+    !autoMergeCiWaitIsStale(pr, ciDone)
+  );
+}
