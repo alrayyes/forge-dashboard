@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
-// A failure's error toast carries the reason beside the row's own line. A
-// test that is about the toast gone dismisses the toasts first.
+// Dismisses every error toast on the page, one by one, so a test can look at
+// the row after the toasts are gone.
 export async function dismissToasts(page: Page) {
   const toasts = page.locator('#feedback-toasts .feedback-toast');
   await expect(toasts.first()).toBeVisible();

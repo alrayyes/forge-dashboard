@@ -1018,8 +1018,10 @@ Dismiss button. Each pull request in flight has its own. While the failure's
 error toast is showing, the row's line is still there, so the actions have one
 home: Retry, Copy error and Dismiss sit on the row, and the toast only says the
 reason and offers Show row. When the row isn't on the page (filtered out, or on
-another page) the toast keeps Retry and Copy error instead. The line stays when
-the toast is dismissed. The pull request's own dialog always keeps the line. A
+another page) the toast keeps Retry and Copy error instead, and it follows the
+row: the buttons move to the toast when the row leaves the page and back when
+it returns. Dismiss on the row closes the failure's toast too; dismissing the
+toast leaves the line. The pull request's own dialog always keeps the line. A
 failure says one plain sentence: the server's own reason when it gave one, or
 "The forge refused this action and gave no reason." The raw error text stays in
 the server log, and off the row. A **Copy** button beside the failure (on the

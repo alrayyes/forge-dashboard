@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionError } from './action-error-helper';
 import { viaActionsDialog } from './actions-dialog-helper';
-import { pickOnly } from './label-filter-helper';
+import { clearPicks, pickOnly } from './label-filter-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
@@ -175,9 +175,15 @@ test.describe('Copy error while the failure toast is open', () => {
     }
   }
 
-  test('a row that is not on the page leaves Retry and Copy error on the toast', async ({
-    page,
-  }) => {
+  const toastOf = (page: Page) =>
+    page.locator('#feedback-toasts .feedback-toast[data-kind="error"]');
+  const retryOn = (page: Page) =>
+    toastOf(page).getByRole('button', { name: 'Retry' });
+  const copyOn = (page: Page) =>
+    toastOf(page).getByRole('button', { name: 'Copy error', exact: true });
+
+  // A refusal held back until `release()`, so the row can be moved first.
+  async function holdRefusal(page: Page) {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -190,24 +196,152 @@ test.describe('Copy error while the failure toast is open', () => {
         body: JSON.stringify(REFUSAL),
       });
     });
-    const row = await open(page, [
-      dependabotPR,
-      { ...dependabotPR, number: 245, title: 'Bump bar', author: 'claude' },
-    ]);
+    return release;
+  }
+
+  const two = [
+    dependabotPR,
+    { ...dependabotPR, number: 245, title: 'Bump bar', author: 'claude' },
+  ];
+
+  test('a row filtered out before the refusal lands leaves Retry and Copy error on the toast', async ({
+    page,
+  }) => {
+    const release = await holdRefusal(page);
+    const row = await open(page, two);
     await ACTIONS[0].start(row);
-    // The row leaves the page (filtered out) before the refusal lands.
     await pickOnly(page, 'author', 'github:claude');
     await expect(page.locator('#pr-rows .row')).toHaveCount(1);
-    await expect(page.locator('#pr-rows .row')).not.toContainText('Bump foo');
     release();
 
-    const toast = page.locator(
-      '#feedback-toasts .feedback-toast[data-kind="error"]',
-    );
-    await expect(toast).toBeVisible();
-    await expect(toast.getByRole('button', { name: 'Retry' })).toBeVisible();
+    await expect(retryOn(page)).toBeVisible();
+    await expect(copyOn(page)).toBeVisible();
+
+    // The filter is cleared and the row is back: the toast hands them over.
+    await clearPicks(page, 'author');
     await expect(
-      toast.getByRole('button', { name: 'Copy error', exact: true }),
+      page.locator('#pr-rows .row .row-feedback-line[data-phase="failed"]'),
     ).toBeVisible();
+    await expect(retryOn(page)).toHaveCount(0);
+    await expect(copyOn(page)).toHaveCount(0);
+  });
+
+  test('a row filtered out while the toast is up gives Retry and Copy error to the toast', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/pull-requests/update-branch', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify(REFUSAL),
+      }),
+    );
+    const row = await open(page, two);
+    await ACTIONS[0].start(row);
+    await expect(toastOf(page)).toBeVisible();
+    await expect(retryOn(page)).toHaveCount(0);
+
+    await pickOnly(page, 'author', 'github:claude');
+    await expect(retryOn(page)).toBeVisible();
+    await expect(copyOn(page)).toBeVisible();
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await copyOn(page).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      '"status": 409',
+    );
+  });
+
+  test('a row paged away while the toast is up gives Retry and Copy error to the toast', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/pull-requests/update-branch', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify(REFUSAL),
+      }),
+    );
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      ...dependabotPR,
+      number: 300 + i,
+      title: `Bump pkg${i}`,
+    }));
+    const row = await open(page, many);
+    await ACTIONS[0].start(row);
+    await expect(toastOf(page)).toBeVisible();
+    await expect(retryOn(page)).toHaveCount(0);
+
+    await page
+      .getByRole('button', { name: 'Next', exact: true })
+      .first()
+      .click();
+    await expect(retryOn(page)).toBeVisible();
+    await expect(copyOn(page)).toBeVisible();
+  });
+
+  test('a snapshot that drops the row gives Retry and Copy error to the toast', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/pull-requests/update-branch', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify(REFUSAL),
+      }),
+    );
+    const row = await open(page, two);
+    await ACTIONS[0].start(row);
+    await expect(toastOf(page)).toBeVisible();
+    await expect(retryOn(page)).toHaveCount(0);
+
+    const without = (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(fullDashboard([two[1]])),
+      });
+    await page.route('**/api/v1/dashboard*', without);
+    await page.route('**/api/v1/dashboard/refresh*', without);
+    await page.getByRole('button', { name: 'Refresh now' }).click();
+    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
+    await expect(retryOn(page)).toBeVisible();
+    await expect(copyOn(page)).toBeVisible();
+  });
+
+  test('Dismiss on the row closes the toast and keeps focus on the row', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/pull-requests/update-branch', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify(REFUSAL),
+      }),
+    );
+    const row = await open(page);
+    await ACTIONS[0].start(row);
+    await expect(toastOf(page)).toBeVisible();
+    await row
+      .locator('.row-feedback-line')
+      .getByRole('button', { name: /^Dismiss/ })
+      .click();
+    await expect(toastOf(page)).toHaveCount(0);
+    await expect(row.locator('.row-feedback-line')).toHaveCount(0);
+    await expect(row).toBeFocused();
+  });
+
+  test('Retry on the toast, with the row gone, leaves focus somewhere usable', async ({
+    page,
+  }) => {
+    const release = await holdRefusal(page);
+    const row = await open(page, two);
+    await ACTIONS[0].start(row);
+    await pickOnly(page, 'author', 'github:claude');
+    release();
+    await retryOn(page).click();
+    await expect(toastOf(page)).toHaveCount(0);
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
+      'BODY',
+    );
   });
 });
