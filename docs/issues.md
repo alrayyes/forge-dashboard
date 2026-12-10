@@ -257,6 +257,12 @@ more stays in the keyboard order while it reads. When the last page arrives,
 focus moves to the first new row. Each page, a screen reader hears how many more
 were loaded and how many are shown. Escape, the close button, the Close button,
 and a click outside close the dialog, and focus returns to the chip.
+
+A row's title opens the issue's pop-up, as on this page, and a pull request pill
+opens that pull request's pop-up here, without leaving the page. The milestone
+dialog stays open under the pop-up. Escape closes the pop-up first and focus
+goes back to the title or pill that opened it, and a second Escape closes the
+milestone dialog.
 An issue in no milestone has no chip.
 
 A milestone's open and closed counts are of issues only. Pull requests in the

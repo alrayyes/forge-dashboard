@@ -146,7 +146,7 @@ issue-dialog-live.spec.ts,16.022,24,12,A,,8.0
 issue-dialog-refresh-subject.spec.ts,16.349,3,3,A,,0.0
 issue-dialog.spec.ts,10.029,11,4,C,web/src/lib/issue-dialog-actions.test.ts,6.4
 issue-hide-title-regex.spec.ts,9.837,13,4,C,,6.8
-issue-milestone-chip.spec.ts,5.0,3,2,A,,1.7
+issue-milestone-chip.spec.ts,5.0,4,3,A,,1.2
 issue-rows-live.spec.ts,1.86,2,1,A,,0.9
 issue-settings-effect.spec.ts,12.868,16,2,C,web/src/lib/issue-settings.test.ts,11.3
 issues-dialog-close-focus.spec.ts,13.021,11,9,A,,2.4

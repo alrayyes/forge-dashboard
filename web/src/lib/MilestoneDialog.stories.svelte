@@ -95,6 +95,8 @@
         title: milestone.title,
         targets: [{ forge: "github", repo: "alrayyes/app", number: 1 }],
         opener: e.currentTarget,
+        onOpenIssue: () => {},
+        onOpenLinked: () => {},
       })}
   >
     Show milestone

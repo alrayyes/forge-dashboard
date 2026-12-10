@@ -2586,8 +2586,11 @@
             "refs",
           ),
         ],
-        onOpenLinked: (linked: LinkedPullRequest, triggerId: string) =>
-          void openLinkedPullRequest(linked, triggerId),
+        onOpenLinked: openLinkedPullRequest,
+        milestoneOpens: {
+          onOpenIssue: openListedIssue,
+          onOpenLinked: openLinkedPullRequest,
+        },
       };
       return { kind: "row", row };
     }
