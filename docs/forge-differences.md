@@ -2,34 +2,35 @@
 
 The dashboard does the same on GitHub and Forgejo, with the exceptions below.
 Each row says what you notice and what the dashboard does about it. A forge
-not named in a row works the same as the other.
+not named in a row works the same as the other. The list covers what changes
+how you use the dashboard. It isn't every difference.
 
-Where an upstream request is open, the row links it. When one ships, the
-workaround in that row can go.
+Upstream requests for the merge-conflict gap are linked under
+[Merge conflicts](#merge-conflicts). When one ships, the workaround can go.
 
 ## On Forgejo
 
-| What Forgejo lacks                                                       | What you notice                                                                                                           | What the dashboard does                                                                                                  |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| A merge-conflict status                                                  | "Conflict not confirmed" after about 90 seconds of a false `mergeable` flag. See [conflicts](#merge-conflicts).           | A refused merge or update that names a conflict confirms it.                                                             |
-| A commit status webhook event                                            | A status from CI outside Actions shows up later than the rest of a pull request.                                          | The dashboard polls it while CI is pending, failed or cancelled. See [Webhooks](webhooks.md).                            |
-| An event for a milestone edit                                            | A milestone edit shows at the next poll.                                                                                  | The next scheduled read.                                                                                                 |
-| Events for review threads, repository changes and runs held for approval | Those changes show at the next poll.                                                                                      | The next scheduled read. See [Webhooks](webhooks.md).                                                                    |
-| Events for advisories and branch rules                                   | Those changes show at the next poll.                                                                                      | The next scheduled read.                                                                                                 |
-| Dependency alerts                                                        | Advisories come from the repo's lock files, matched against OSV. A repo with no lock file reads unknown, with the reason. | See [Main branches](main-branches.md#forgejo-advisories).                                                                |
-| Dependabot commands                                                      | The `@dependabot` actions don't show.                                                                                     | None. Dependabot doesn't run on Forgejo.                                                                                 |
-| A status page                                                            | A Forgejo row has no status link.                                                                                         | None.                                                                                                                    |
-| A rate limit                                                             | Forgejo reports no request budget. A limit can come from a proxy in front of the instance.                                | When a proxy refuses an action, the reset time is read from its `Retry-After` header. See [Rate limits](rate-limits.md). |
-| GraphQL                                                                  | A Forgejo account costs more requests: one scoped refresh per repo.                                                       | See [Rate limits](rate-limits.md).                                                                                       |
-| A cheap change check at start                                            | A Forgejo account is read in full at every start. So is a GitHub account with no webhook set up.                          | None. See [Rate limits](rate-limits.md).                                                                                 |
-| A branch-protection read without admin                                   | Checks land under "Not known if required" with a token that isn't an admin's.                                             | Use an admin token for the account.                                                                                      |
-| Token revocation                                                         | Disconnect deletes the dashboard's copy. The grant stays valid on the instance until you remove it there.                 | None.                                                                                                                    |
+| What Forgejo lacks                                                       | What you notice                                                                                                                                                                                                             | What the dashboard does                                                                                                  |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| A merge-conflict status                                                  | On a pull request whose base has moved, a false `mergeable` flag reads "Checking for conflicts", then "Conflict not confirmed" after about 90 seconds. Otherwise it reads blocked. See [Merge conflicts](#merge-conflicts). | A refused merge or update that names a conflict confirms it.                                                             |
+| A commit status webhook event                                            | A status from CI outside Actions shows up later than the rest of a pull request.                                                                                                                                            | The dashboard polls it while CI is pending, failed or cancelled. See [Webhooks](webhooks.md).                            |
+| An event for a milestone edit                                            | A milestone edit shows at the next poll.                                                                                                                                                                                    | The next scheduled read.                                                                                                 |
+| Events for review threads, repository changes and runs held for approval | Those changes show at the next poll.                                                                                                                                                                                        | The next scheduled read. See [Webhooks](webhooks.md).                                                                    |
+| Events for advisories and branch rules                                   | Those changes show at the next poll.                                                                                                                                                                                        | The next scheduled read.                                                                                                 |
+| Dependency alerts                                                        | Advisories come from the repo's lock files, matched against OSV, and only while `OSV_ADVISORIES` is on. Off, a Forgejo row reads unknown with the reason.                                                                   | See [Main branches](main-branches.md#forgejo-advisories).                                                                |
+| Dependabot commands                                                      | The `@dependabot` actions don't show.                                                                                                                                                                                       | None. Dependabot doesn't run on Forgejo.                                                                                 |
+| A status page                                                            | When Forgejo can't be reached, the banner has no status link and no incident line. A self-hosted instance has no status page.                                                                                               | None.                                                                                                                    |
+| A rate limit                                                             | Forgejo reports no request budget. A limit can come from a proxy in front of the instance.                                                                                                                                  | When a proxy refuses an action, the reset time is read from its `Retry-After` header. See [Rate limits](rate-limits.md). |
+| GraphQL                                                                  | The CI poll makes one scoped refresh per repo, and Forgejo sends no ETag, so no read is conditional. A Forgejo account costs more requests.                                                                                 | See [Rate limits](rate-limits.md).                                                                                       |
+| A cheap change check                                                     | A Forgejo account is read in full at every refresh. So is a GitHub repo with no webhook.                                                                                                                                    | None. See [Rate limits](rate-limits.md).                                                                                 |
+| A branch-protection read without admin                                   | Checks land under "Not known if required" with a token that isn't an admin's.                                                                                                                                               | Use an admin token for the account.                                                                                      |
+| Token revocation                                                         | On a linked Forgejo account, Disconnect deletes the dashboard's copy. The grant stays valid on the instance.                                                                                                                | Remove it there, under Settings, Applications, Authorized OAuth2 Applications.                                           |
 
 ## On GitHub
 
-| What GitHub lacks                   | What you notice                                          | What the dashboard does                 |
-| ----------------------------------- | -------------------------------------------------------- | --------------------------------------- |
-| A log you can read while a job runs | A running check has no Show output, only Open on GitHub. | Open it on GitHub, or wait for the end. |
+| What GitHub lacks                   | What you notice                                                                              | What the dashboard does                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| A log you can read while a job runs | A running check has no Show output, only Watch on GitHub. A queued one reads Open on GitHub. | Watch it on GitHub, or wait for the end. |
 
 ## Merge conflicts
 
@@ -42,7 +43,9 @@ that failed, and a draft. The API returns no status beside it and no list of
 conflicted files, though Forgejo stores both. A check also restarts for every
 open pull request on each push to the base branch, which is why a false flag
 reads "Checking for conflicts" for about 90 seconds before it reads "Conflict
-not confirmed".
+not confirmed". That only happens on a pull request whose base has moved past
+the merge base. With the base unmoved, a false flag reads blocked. A new push
+restarts the 90 seconds.
 
 What settles a Forgejo conflict is only this:
 
