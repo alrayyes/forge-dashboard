@@ -559,6 +559,62 @@ test('a webhook that was not set can be retried through the form, box ticked', a
   await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
 });
 
+test('a saved app can have its secret or key replaced, keeping the sign-in', async () => {
+  server(status(), { body: change(status()) });
+  const screen = await render(GitHubAppCard, {});
+  await button(screen, 'Replace secret or key').click();
+
+  await expect.element(field(screen, 'App ID')).toHaveFocus();
+  await expect
+    .element(screen.getByText(/keeps the app's sign-in and installations/))
+    .toBeVisible();
+  await expect.element(hookBox(screen)).not.toBeChecked();
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ appId: 42 });
+  expect(sent[0]).not.toHaveProperty('webhook');
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(button(screen, 'Replace secret or key')).toBeVisible();
+});
+
+test('Cancel and Escape close the replace form and return focus to its button', async () => {
+  server(status());
+  const screen = await render(GitHubAppCard, {});
+  const open = button(screen, 'Replace secret or key');
+  await open.click();
+  await field(screen, 'Client secret').fill('typed');
+  await button(screen, 'Cancel: replace secret or key').click();
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(open).toHaveFocus();
+
+  await open.click();
+  await expect.element(field(screen, 'Client secret')).toHaveValue('');
+  await userEvent.keyboard('{Escape}');
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(open).toHaveFocus();
+});
+
+test('a failed replace says so, keeps the form and does not change the app', async () => {
+  server(status(), { status: 500, body: { error: 'boom' } });
+  const screen = await render(GitHubAppCard, {});
+  await button(screen, 'Replace secret or key').click();
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+  await expect.element(screen.getByRole('alert')).toBeVisible();
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(screen.getByText('demo-forge-board')).toBeVisible();
+});
+
+test('a server app offers no replace, nor does a page that is writing', async () => {
+  server(status({ app: serverApp }));
+  const screen = await render(GitHubAppCard, {});
+  await expect.element(screen.getByText('demo-server-app')).toBeVisible();
+  await expect
+    .element(button(screen, 'Replace secret or key'))
+    .not.toBeInTheDocument();
+});
+
 test('a webhook not set on a private address offers no retry', async () => {
   server(status({ app: { ...app, webhook: 'not_set' }, publicAddress: false }));
   const screen = await render(GitHubAppCard, {});

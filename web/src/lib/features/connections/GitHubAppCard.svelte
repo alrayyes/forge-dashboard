@@ -107,8 +107,12 @@
   let fields = $state<AppFields>(empty());
   let fieldErrors = $state<Partial<Record<AppField, string>>>({});
   let saving = $state(false);
-  // The form is open on a saved app, to try its webhook again.
-  let retrying = $state(false);
+  // The form is open on a saved app: to try its webhook again, or to replace
+  // its client secret or private key with the same App ID.
+  let formFor = $state<"" | "webhook" | "replace">("");
+  const retrying = $derived(formFor === "webhook");
+  const replacing = $derived(formFor === "replace");
+  let replaceButton = $state<HTMLButtonElement>();
   let formError = $state("");
   const inputs: Partial<Record<AppField, HTMLElement>> = {};
   const FIELD_ORDER: AppField[] = [
@@ -128,18 +132,30 @@
     fieldErrors = {};
     formError = "";
     done = "";
-    retrying = true;
+    formFor = "webhook";
     await tick();
     inputs.appId?.focus();
   }
 
-  async function stopRetry() {
-    retrying = false;
+  async function replaceSecret() {
+    fields = empty();
+    fieldErrors = {};
+    formError = "";
+    error = "";
+    done = "";
+    formFor = "replace";
+    await tick();
+    inputs.appId?.focus();
+  }
+
+  async function stopForm() {
+    const was = formFor;
+    formFor = "";
     fields = empty();
     fieldErrors = {};
     formError = "";
     await tick();
-    retryButton?.focus();
+    (was === "replace" ? replaceButton : retryButton)?.focus();
   }
 
   const describedby = (name: AppField, hint?: string) =>
@@ -176,7 +192,7 @@
     onbusy?.(false);
     if (result.kind === "saved") {
       fields = empty();
-      retrying = false;
+      formFor = "";
       view = result.view;
       onapp?.(result.view);
       error = "";
@@ -309,12 +325,21 @@
 {#snippet form()}
   <div class="app-form" role="group" aria-labelledby="github-app-form-title">
     <h4 id="github-app-form-title">
-      {retrying ? "Try the webhook again" : "Use a GitHub App you already have"}
+      {retrying
+        ? "Try the webhook again"
+        : replacing
+          ? "Replace the secret or key"
+          : "Use a GitHub App you already have"}
     </h4>
     {#if retrying}
       <p>
         Enter the app's details again, with the same App ID. The board keeps the
         app's sign-in and installations.
+      </p>
+    {:else if replacing}
+      <p>
+        Enter the app's details again, with the same App ID and the new client
+        secret or private key. Saving keeps the app's sign-in and installations.
       </p>
     {/if}
     {@render input(
@@ -384,13 +409,15 @@
         disabled={blocked && !saving}
         onclick={save}
       />
-      {#if retrying}
+      {#if formFor}
         <ConnectionButton
           label="Cancel"
           busyLabel="Cancel"
-          name="Cancel: try the webhook again"
+          name={replacing
+            ? "Cancel: replace secret or key"
+            : "Cancel: try the webhook again"}
           disabled={saving}
-          onclick={stopRetry}
+          onclick={stopForm}
         />
       {/if}
     </ConnectionActions>
@@ -400,8 +427,10 @@
 <!-- Escape closes the confirmation it is pressed in, not every open one. -->
 <svelte:window
   onkeydown={(e) => {
-    if (e.key !== "Escape" || !confirming || busy) return;
-    if (scope?.contains(e.target as Node)) cancel();
+    if (e.key !== "Escape" || busy || saving) return;
+    if (!scope?.contains(e.target as Node)) return;
+    if (confirming) cancel();
+    else if (formFor && view?.app) stopForm();
   }}
 />
 
@@ -489,7 +518,7 @@
           </ConnectionActions>
         {/if}
       {/if}
-      {#if retrying}
+      {#if formFor}
         {@render form()}
       {/if}
     {/if}
@@ -525,6 +554,15 @@
             onclick={cancel}
           />
         {:else}
+          {#if view.app?.source === "saved" && view.canSave && !formFor}
+            <ConnectionButton
+              label="Replace secret or key"
+              busyLabel="Replace secret or key"
+              disabled={blocked}
+              bind:element={replaceButton}
+              onclick={replaceSecret}
+            />
+          {/if}
           <ConnectionButton
             {label}
             busyLabel={label}
