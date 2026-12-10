@@ -125,3 +125,49 @@ func TestSessionKind_ExpiredForgeSession_IsUnauthorizedNotForbidden(t *testing.T
 
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 }
+
+// sessionKindOf reads kind from GET /auth/session for the given credentials.
+func sessionKindOf(t *testing.T, srvURL string, cookie *http.Cookie, bearer string) string {
+	t.Helper()
+
+	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/auth/session", nil)
+	require.NoError(t, err)
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	resp, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	var body struct {
+		Kind string `json:"kind"`
+	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+
+	return body.Kind
+}
+
+func TestSessionKind_GetSession_ReportsPasskey(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+
+	assert.Equal(t, "passkey", sessionKindOf(t, c.srv.URL, c.cookie, ""))
+}
+
+func TestSessionKind_GetSession_ReportsForge(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+
+	assert.Equal(t, "forge", sessionKindOf(t, c.srv.URL, forgeSession(t, c), ""))
+}
+
+func TestSessionKind_GetSession_APITokenReportsPasskey(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+
+	assert.Equal(t, "passkey", sessionKindOf(t, c.srv.URL, nil, createAPIToken(t, c.srv.URL, c.cookie)))
+}
