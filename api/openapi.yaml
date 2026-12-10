@@ -8037,7 +8037,7 @@ components:
           description: |
             Every pull request that an item's `linked` names, once, keyed by
             `<forge>:<owner>/<name>#<number>` of the pull request, for example
-            `github:alrayyes/hush-hush#12`: its own repository, not always the
+            `github:alrayyes/hush-hush#7`: its own repository, not always the
             milestone's. It is the exact key the pull request rows of the
             dashboard feed are identified by (forge, `repo` and `number`
             joined this way, the repository's case as the feed gives it).
@@ -8159,7 +8159,7 @@ components:
         key:
           type: string
           description: A key of the answer's `pullRequests`, in the same format.
-          examples: ["github:alrayyes/hush-hush#12"]
+          examples: ["github:alrayyes/hush-hush#7"]
         relation:
           type: string
           enum: [closes, references, mentions]
