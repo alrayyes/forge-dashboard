@@ -160,6 +160,43 @@ test('with no app the token fields sit under "Or use a personal access token"', 
   await expectNoViolations(page);
 });
 
+// Replace secret or key (#5341): the same App ID, a new secret or key, and the
+// sign-in and installations stay.
+test('a saved app has its secret or key replaced through the form', async ({
+  page,
+}) => {
+  const methods = await answerApp(page, status({}), undefined, {
+    code: 200,
+    json: { status: status({}), signInRemoved: false, revoked: null },
+  });
+  await page.goto('/settings.html#connections');
+
+  const section = page.locator('.github-app');
+  await section.getByRole('button', { name: 'Replace secret or key' }).click();
+  await expect(section.getByLabel('App ID')).toBeFocused();
+  await expectNoViolations(page);
+
+  await page.keyboard.press('Escape');
+  await expect(section.getByLabel('App ID')).toHaveCount(0);
+  await expect(
+    section.getByRole('button', { name: 'Replace secret or key' }),
+  ).toBeFocused();
+
+  await section.getByRole('button', { name: 'Replace secret or key' }).click();
+  await section.getByLabel('App ID').fill('42');
+  await section.getByLabel('Client ID').fill('Iv1.demo');
+  await section.getByLabel('Client secret').fill('shh');
+  await section
+    .getByLabel('Private key')
+    .fill(
+      '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----',
+    );
+  await section.getByRole('button', { name: 'Save GitHub App' }).click();
+  await expect(section.getByLabel('App ID')).toHaveCount(0);
+  expect(methods).toEqual(['GET', 'PUT']);
+  await expectNoViolations(page);
+});
+
 // The card is mounted by the GitHub sign-in, which the page shows once the
 // settings are read. With them unreadable there is no GitHub part to Settings
 // at all, so no app card and no read of the app either.
