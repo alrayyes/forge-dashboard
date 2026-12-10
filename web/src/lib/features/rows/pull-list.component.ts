@@ -413,7 +413,12 @@ test('the board is handed each row it drew, every time', () => {
 
 // A field the filters have settled is left off every row, a stack's too (#5857).
 test('rows in a stack leave off the fields the list has settled', () => {
-  const none = { forge: false, repo: false, author: false };
+  const none = {
+    forge: false,
+    repo: false,
+    author: false,
+    milestone: false,
+  };
   const { el, draw } = setup();
   draw([
     row(1, { fields: none }),
