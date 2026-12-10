@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { backTarget, rememberedOrigin } from './legal-back';
+import { backTarget, rememberedOrigin, stepsBack } from './legal-back';
 
 // The link back from Disclaimer and Privacy: where it goes and what it says.
 // Nothing off-site or unknown is ever a destination.
@@ -80,5 +80,24 @@ describe('backTarget', () => {
       href: '/',
       label: 'Back to Forge Board',
     });
+  });
+});
+
+describe('stepsBack', () => {
+  const at = (movedHere: boolean, previous: string, origin: string | null) =>
+    stepsBack({ movedHere, previous, origin, site: ORIGIN });
+
+  test('is true when this tab moved here from the page named', () => {
+    expect(at(true, `${ORIGIN}/issues.html`, '/issues.html')).toBe(true);
+  });
+
+  test('is false for a page loaded fresh, whose tab may have no earlier entry', () => {
+    // A new tab carries its opener as the referrer but no history to go back to.
+    expect(at(false, `${ORIGIN}/issues.html`, '/issues.html')).toBe(false);
+  });
+
+  test('is false when the page before is not the one named', () => {
+    expect(at(true, `${ORIGIN}/privacy.html`, '/issues.html')).toBe(false);
+    expect(at(true, `${ORIGIN}/issues.html`, null)).toBe(false);
   });
 });

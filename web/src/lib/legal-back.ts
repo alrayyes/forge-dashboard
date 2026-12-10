@@ -72,3 +72,22 @@ export function backTarget(input: {
   if (page) return { href: page.href, label: `Back to ${page.name}` };
   return { href: FRONT, label: 'Back to Forge Board' };
 }
+
+/**
+ * Whether the link may call `history.back()`: only when this tab moved here
+ * from the page named, so an entry before this one is known to exist. A page
+ * loaded fresh knows its referrer, but a new tab opened from that page has
+ * the referrer and no earlier entry, and Back would do nothing.
+ */
+export function stepsBack(input: {
+  movedHere: boolean;
+  previous: string;
+  origin: string | null;
+  site: string;
+}): boolean {
+  return (
+    input.movedHere &&
+    input.origin !== null &&
+    appPageHref(input.previous, input.site) === input.origin
+  );
+}

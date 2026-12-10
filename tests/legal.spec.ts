@@ -138,6 +138,21 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
     ).toBe(1);
   });
 
+  test('a legal page opened in a new tab follows the link instead of going back', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/issues.html');
+    const issues = page.url();
+    // The opener is the referrer, but the new tab has no entry before it.
+    const tab = await context.newPage();
+    await tab.goto('/disclaimer.html', { referer: issues });
+    await expect(back(tab)).toHaveText('Back to Issues');
+
+    await back(tab).click();
+    await expect(tab).toHaveURL(/\/issues\.html$/);
+  });
+
   test('after the other legal page the link follows its address instead of going back', async ({
     page,
   }) => {

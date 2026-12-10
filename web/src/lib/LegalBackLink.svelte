@@ -1,23 +1,20 @@
 <script lang="ts">
   import { afterNavigate } from "$app/navigation";
-  import {
-    appPageHref,
-    backTarget,
-    rememberedOrigin,
-  } from "#lib/legal-back.js";
+  import { backTarget, rememberedOrigin, stepsBack } from "#lib/legal-back.js";
   import { session } from "#lib/session-state.svelte.js";
   import { tabStorage } from "#lib/tab-storage.js";
 
   // The way out of Disclaimer and Privacy, for someone who opened one from a
   // footer and has no menu to leave by. It is a real link, so it works in a
-  // new tab and without scripts. Where it goes is the page the visitor was on
+  // new tab (middle-click, or a page opened there) and without scripts. Where it goes is the page the visitor was on
   // before the first legal page, kept for the tab so a hop between the two
   // legal pages does not lose it.
   const KEY = "legal-back-origin";
 
   let origin = $state<string | null>(null);
-  // Whether the history entry before this one is that page, so Back lands on
-  // it as it was left (scroll position, filters) and adds no entry.
+  // Whether this tab moved here from that page, so an entry before this one
+  // exists and Back lands on it as it was left (scroll position, filters). A
+  // page loaded fresh, such as one opened in a new tab, never claims it.
   let previousIsOrigin = $state(false);
 
   afterNavigate(({ from }) => {
@@ -35,8 +32,12 @@
       /* storage refused: the link still works for this page */
     }
     origin = next;
-    previousIsOrigin =
-      next !== null && appPageHref(previous, location.origin) === next;
+    previousIsOrigin = stepsBack({
+      movedHere: from !== null,
+      previous,
+      origin: next,
+      site: location.origin,
+    });
   });
 
   const target = $derived(backTarget({ signedIn: session.signedIn, origin }));
