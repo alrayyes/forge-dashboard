@@ -4,9 +4,9 @@ import { test } from './server-fixture';
 // Leaving Settings with edits that are not saved asks first (#6206).
 // https://github.com/alrayyes/forge-dashboard/issues/6206
 
-test('a Connections edit marks its tab Unsaved and following a nav link asks first', async ({
-  page,
-}) => {
+test('a Connections edit marks its tab Unsaved and following a nav link asks first', {
+  tag: '@smoke',
+}, async ({ page }) => {
   await page.goto('/settings.html#connections');
   await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
   const tab = page.locator('.settings-nav a[href="#connections"]');
@@ -32,9 +32,9 @@ test('a Connections edit marks its tab Unsaved and following a nav link asks fir
   await expect(page).not.toHaveURL(/\/settings\.html/);
 });
 
-test('switching group, or leaving a clean form, does not ask', async ({
-  page,
-}) => {
+test('switching group, or leaving a clean form, does not ask', {
+  tag: '@smoke',
+}, async ({ page }) => {
   let asked = 0;
   page.on('dialog', (dialog) => {
     asked += 1;
