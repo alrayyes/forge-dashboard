@@ -285,3 +285,22 @@ func TestAggregator_ALateReadAndTheHeldAutoMergeState(t *testing.T) {
 		})
 	}
 }
+
+// While auto-merge is armed GitHub reads viewerCanEnableAutoMerge as false, so
+// the row carries autoMergeAllowed:false. Once the cancel is recorded that read
+// is stale and must not hide Enable auto-merge.
+func TestAggregator_RecordAutoMergeOffDropsTheStaleNotAllowedRead(t *testing.T) {
+	t.Parallel()
+
+	armed := autoMergePR(true)
+	notAllowed := false
+	armed.AutoMergeAllowed = &notAllowed
+	agg, _ := botAggregator(t, newBotSource(armed))
+
+	recordAutoMerge(agg, false)
+
+	snap := agg.Get()
+	require.Len(t, snap.PullRequests, 1)
+	_, blocked := dashboard.AutoMergeBlock(snap.PullRequests[0])
+	assert.False(t, blocked, "Enable auto-merge is offered straight after a cancel")
+}
