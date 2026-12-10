@@ -132,10 +132,9 @@ export function dueFacts(
   return { text: `Due ${when}`, overdue: false };
 }
 
-/** "Read 4 minutes ago.", and in words when the list may be old. */
-export function readText(age: string, stale: boolean): string {
-  const read = `Read ${age}.`;
-  return stale ? `${read} This list may be out of date.` : read;
+/** "Read 4 minutes ago." The dialog says "may be out of date" beside it. */
+export function readText(age: string): string {
+  return `Read ${age}.`;
 }
 
 /** The repository, or how many there are. */

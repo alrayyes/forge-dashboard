@@ -115,6 +115,14 @@
     };
   };
 
+  // Retry is gone once the read starts again: focus moves to the status so a
+  // keyboard user stays in the body, not back at the dialog.
+  const keepFocus = (el: HTMLElement) => {
+    if (retried) el.focus();
+    retried = false;
+  };
+  let retried = false;
+
   export function open(next: MilestoneDialogTarget) {
     if (dialog.open) return;
     target = next;
@@ -129,6 +137,7 @@
     refreshing = false;
     refreshFailed = false;
     moreFailed = false;
+    loadingMore = false;
     pager = createMilestonePager(
       (input, init) => fetch(input, init),
       next.targets,
@@ -181,6 +190,8 @@
 
   function closed() {
     request++;
+    loadingMore = false;
+    moreFailed = false;
     const done = target;
     target = null;
     view = null;
@@ -255,7 +266,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
           </svg>
-          <span>{readText(readAge, false)}</span>
+          <span>{readText(readAge)}</span>
           {#if stale}<span class="ms-stale">
               This list may be out of date.
             </span>{/if}
@@ -276,7 +287,9 @@
 
   <div class="ms-body" aria-busy={phase === "loading"}>
     {#if phase === "loading"}
-      <p class="ms-loading" role="status">Loading issues</p>
+      <p class="ms-loading" role="status" tabindex="-1" {@attach keepFocus}>
+        Loading issues
+      </p>
       <ListSkeleton rows={5} />
     {:else if phase === "error"}
       <div class="ms-error" role="alert">
@@ -284,7 +297,10 @@
         <button
           type="button"
           class="ms-btn"
-          onclick={() => target && load(target)}
+          onclick={() => {
+            retried = true;
+            if (target) void load(target);
+          }}
         >
           Retry
         </button>

@@ -153,13 +153,8 @@ describe('dueFacts', () => {
 });
 
 describe('readText', () => {
-  test('fresh data says when it was read', () => {
-    expect(readText('4 minutes ago', false)).toBe('Read 4 minutes ago.');
-  });
-  test('stale data says so in words', () => {
-    expect(readText('4 minutes ago', true)).toBe(
-      'Read 4 minutes ago. This list may be out of date.',
-    );
+  test('says when it was read', () => {
+    expect(readText('4 minutes ago')).toBe('Read 4 minutes ago.');
   });
 });
 

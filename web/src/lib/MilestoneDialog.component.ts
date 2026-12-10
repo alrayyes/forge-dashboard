@@ -10,7 +10,12 @@ import {
   fullMilestoneIssues,
   minutesAgo,
 } from '../../../tests/milestone-issues-body-helper';
+import { domSafeId } from './data/pull-key.js';
+import { createRowCells } from './features/rows/index.js';
+import { linkedRow } from './linked-pull-requests.js';
 import MilestoneDialog from './MilestoneDialog.svelte';
+import { rowKeyOf } from './milestone-rows.js';
+import { createTitleHover } from './title-hover.js';
 
 // The milestone dialog: what it reads, what it says in each state, and what a
 // row in it draws, with the app's own styles. The page that hands it a
@@ -98,7 +103,14 @@ const openIt = async (targets = [api]) => {
     opener,
     openerId: 'chip',
   });
-  return { dialog, opener };
+  const reopen = () =>
+    (screen.component as unknown as { open: (t: object) => void }).open({
+      title: 'v2.0',
+      targets,
+      opener,
+      openerId: 'chip',
+    });
+  return { dialog, opener, reopen };
 };
 
 beforeEach(() => {
@@ -261,7 +273,7 @@ test('a live read that fails keeps what was kept and says it may be old', async 
 
 test('several repositories: one call each, one summary, no forge link', async () => {
   serve({ kept: reply(), live: reply() });
-  await openIt([api, web]);
+  const { dialog } = await openIt([api, web]);
 
   await expect.element(page.getByText('2 repositories')).toBeVisible();
   expect(
@@ -270,6 +282,8 @@ test('several repositories: one call each, one summary, no forge link', async ()
   expect(
     calls.filter((u) => u.includes('/o/api/1/issues')).length,
   ).toBeGreaterThan(0);
+  await expect.element(page.getByText(/\d+ shown/)).toBeVisible();
+  expect(dialog.querySelector('.ms-footer a')).toBeNull();
 });
 
 test('closing gives focus back to the chip that opened it', async () => {
@@ -298,4 +312,109 @@ test('no accessibility violations, with a list, and with an error', async () => 
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
   });
   expect(results.violations).toEqual([]);
+});
+
+test('closed while a page is being read, the next opening can load more', async () => {
+  const many = reply({
+    openCount: 40,
+    closedCount: 0,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i, title: `Issue ${100 + i}` }),
+    ),
+    nextCursor: 'c1',
+  });
+  serve({ kept: many, live: many });
+  const answer = window.fetch;
+  let release = () => {};
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes('cursor=')
+      ? new Promise<Response>((resolve) => {
+          release = () =>
+            resolve(json({ ...(many as object), items: [], nextCursor: null }));
+        })
+      : answer(input, init)) as typeof fetch;
+  const { dialog, reopen } = await openIt();
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect
+    .element(page.getByRole('button', { name: 'Loading' }))
+    .toBeDisabled();
+
+  const shut = new Promise((resolve) =>
+    dialog.addEventListener('close', resolve, { once: true }),
+  );
+  dialog.close();
+  await shut;
+  release();
+  await new Promise((resolve) => setTimeout(resolve));
+  window.fetch = answer;
+  reopen();
+
+  await expect
+    .element(page.getByRole('button', { name: 'Load more' }))
+    .toBeEnabled();
+});
+
+test('no id is used twice while the dialog is open on an issue the page lists too', async () => {
+  serve({ kept: reply(), live: reply() });
+  const item = open[1];
+  const key = rowKeyOf(item as never);
+  const list = document.createElement('div');
+  document.body.appendChild(list);
+  const cells = createRowCells({
+    ago: () => '',
+    titleHover: createTitleHover(),
+    prefetch: { enter: () => {}, leave: () => {} },
+  });
+  const linkedPr = fullLinkedPullRequest({ number: 20, repo: 'o/api' });
+  cells.issueList<never>(list).draw([
+    {
+      kind: 'row',
+      row: {
+        rowKey: key,
+        item: item as never,
+        fields: { forge: true, repo: true, author: true, milestone: true },
+        logoUrl: undefined,
+        triggerId: `details-trigger-${domSafeId(key)}`,
+        activeLabel: '',
+        onLabelClick: () => {},
+        onOpen: () => {},
+        detailsRef: {
+          forge: item.forge,
+          repo: item.repo,
+          subject: 'issue',
+          number: item.number,
+        },
+        pills: [linkedRow(key, item.repo, [linkedPr as never], () => null)],
+        onOpenLinked: () => {},
+        timeZone: 'UTC',
+      } as never,
+    },
+  ]);
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }).last())
+    .toBeVisible();
+  await expect
+    .poll(() => dialog.querySelector('[id^="linked-pill-"]'))
+    .not.toBeNull();
+  expect(list.querySelector('[id^="linked-pill-"]')).not.toBeNull();
+
+  const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  cells.destroy();
+  list.remove();
+});
+
+test('Retry keeps focus in the dialog body when the read starts again', async () => {
+  serve({ live: 502 });
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: 'Retry' }))
+    .toBeVisible();
+  window.fetch = (() => new Promise(() => {})) as unknown as typeof fetch;
+  await page.getByRole('button', { name: 'Retry' }).click();
+
+  await expect.element(page.getByText('Loading issues')).toBeVisible();
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement?.classList.contains('ms-loading')).toBe(true);
 });

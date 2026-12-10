@@ -95,6 +95,7 @@ export function milestonePart(
   const key = rowKeyOf(item);
   const closed = item.state === 'closed';
   const linked = linkedFor(item, pullRequests);
+  const owned = `ms:${key}`;
   const ci = closed ? () => null : milestoneCiPill;
   const row = {
     rowKey: key,
@@ -102,7 +103,8 @@ export function milestonePart(
     item: item as never,
     fields: { forge: fields.forge, repo: true, author: true, milestone: false },
     logoUrl: undefined,
-    triggerId: `details-trigger-${domSafeId(key)}`,
+    // Not the page row's ids: the same issue may be listed behind the dialog.
+    triggerId: `milestone-trigger-${domSafeId(key)}`,
     activeLabel: '',
     onLabelClick: () => {},
     onOpen: (triggerId: string) => handlers.openIssue(item, triggerId),
@@ -120,10 +122,10 @@ export function milestonePart(
     pills: closed
       ? []
       : [
-          linkedRow(key, item.repo, linked.closes, ci),
-          linkedRow(`${key}:refs`, item.repo, linked.refs, ci, 'refs'),
+          linkedRow(owned, item.repo, linked.closes, ci),
+          linkedRow(`${owned}:refs`, item.repo, linked.refs, ci, 'refs'),
           linkedRow(
-            `${key}:mentions`,
+            `${owned}:mentions`,
             item.repo,
             linked.mentions,
             ci,

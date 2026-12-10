@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { domSafeId } from './data/pull-key.js';
+import { linkedPillId } from './linked-pull-requests.js';
 import type {
   MilestoneIssue,
   MilestoneIssuesReply,
@@ -118,6 +120,24 @@ describe('milestonePart', () => {
     expect(part.row.fields.milestone).toBe(false);
     expect(part.row.pills.flatMap((p) => p.items)).toHaveLength(1);
     expect(part.row.closedBy).toBeUndefined();
+  });
+  test('its ids are its own, so the page row for the same issue shares none', () => {
+    const item = issue({
+      linked: [{ key: 'github:o/api#20', relation: 'closes' }],
+    });
+    const part = milestonePart(
+      item,
+      { 'github:o/api#20': pr(20) },
+      { forge: false },
+      handlers,
+    );
+    const key = rowKeyOf(item);
+    expect(part.row.triggerId).not.toBe(`details-trigger-${domSafeId(key)}`);
+    expect(part.row.triggerId).toStartWith('milestone-trigger-');
+    const row = part.row.pills.find((p) => p.items.length > 0);
+    const shown = row?.items[0] as never;
+    expect(row?.pill(shown).id).toStartWith('linked-pill-ms-');
+    expect(row?.pill(shown).id).not.toBe(linkedPillId(key, shown));
   });
   test('a closed issue draws the closing pill and no pipelines', () => {
     const part = milestonePart(
