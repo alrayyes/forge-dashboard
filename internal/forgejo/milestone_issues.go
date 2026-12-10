@@ -124,6 +124,7 @@ func (c *Client) countIssues(ctx context.Context, owner, name, filter string, st
 		Page: 1, PageSize: 1,
 		State: giteaState(state), Type: gitea.IssueTypeIssue, Milestones: []string{filter},
 	}
+	slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
 	_, resp, err := c.sdk.ListRepoIssues(owner, name, opt)
 	if err != nil {
 		return 0, c.forgejoError(ctx, http.MethodGet, path, resp, err)
