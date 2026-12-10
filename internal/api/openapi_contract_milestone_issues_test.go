@@ -37,6 +37,24 @@ func TestContract_MilestoneIssuesMatchTheSpec(t *testing.T) {
 	}
 }
 
+// A cursor past the last issue answers an empty page that ends the list, and
+// that reply is what the spec says it is.
+func TestContract_MilestoneIssuesPastTheLastMatchTheSpec(t *testing.T) {
+	t.Parallel()
+
+	empty := sampleMilestoneRead()
+	empty.Items = []dashboard.MilestoneIssue{}
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: empty}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	req, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones/github/alrayyes/a/3/issues?state=open&cursor=open:99999.30", cookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
+	assert.Contains(t, string(got.body), `"items":[]`)
+	assert.Contains(t, string(got.body), `"nextCursor":null`)
+}
+
 // MilestoneIssue re-lists the Issue fields, so a field Issue gains has to be
 // added to it or left out on purpose.
 func TestContract_MilestoneIssueRelistsEveryIssueField(t *testing.T) {

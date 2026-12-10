@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
@@ -83,9 +84,22 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 			Forge: forge, Kind: "milestone-issues", Repo: fullName,
 			ID: strconv.Itoa(number) + ":" + string(state) + ":" + strconv.Itoa(limit) + ":" + cursor,
 		}
+		var ended dashboard.MilestoneIssuesRead
 		read, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), milestoneIssuesFreshness, func() (dashboard.MilestoneIssuesRead, *statusError) {
-			return readMilestonePage(r.Context(), src, reader, req)
+			page, perr := readMilestonePage(r.Context(), src, reader, req)
+			if perr == errPastTheLast {
+				ended = page
+			}
+
+			return page, perr
 		})
+		if serr == errPastTheLast {
+			// The list ended where the client was: an empty last page. Nothing
+			// is saved, since a cursor nobody was given is not a read worth keeping.
+			ended.NextCursor, ended.MoreURL = nil, nil
+			ended.ReadAt = time.Now().UTC().Format(time.RFC3339)
+			read, serr = ended, nil
+		}
 		if serr != nil {
 			serr.write(w)
 
@@ -107,14 +121,17 @@ func readMilestonePage(ctx context.Context, src dashboard.Source, reader dashboa
 
 		return read, forgeReadError(err)
 	}
-	// A page past the last, from a cursor nobody was given, is not a read worth
-	// keeping, and nothing here is an answer to it.
 	if req.cursor != "" && len(read.Items) == 0 {
-		return read, &statusError{status: http.StatusBadRequest, message: badCursor}
+		return read, errPastTheLast
 	}
 
 	return read, nil
 }
+
+// errPastTheLast marks a page past the last issue, from a cursor that issues
+// closing moved off the end (or that nobody was given). It isn't a failure: the
+// handler answers it with an empty last page, and readDetails doesn't save it.
+var errPastTheLast = &statusError{status: http.StatusOK, message: "no issues past this cursor"}
 
 // milestoneIssuesRequest is a request's path and query, checked.
 type milestoneIssuesRequest struct {
