@@ -67,6 +67,7 @@ conflict-row-warning-only.spec.ts,25.384,9,5,A,,11.3
 conflicting-bot-row.spec.ts,20.0,4,1,C,,15.0
 conflicts-filter.spec.ts,3.773,5,1,C,,3.0
 copy-failure.spec.ts,18.874,18,5,C,CopyDetails.stories.svelte (proven),13.6
+copy-while-toast-open.spec.ts,25.0,7,4,A,,10.7
 csp-img-src.spec.ts,1.417,3,1,C,,0.9
 dashboard-error-banner.spec.ts,1.052,3,1,C,,0.7
 dashboard.spec.ts,67.896,100,15,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,57.7
@@ -166,7 +167,7 @@ list-column-tightness.spec.ts,15,7,4,A,,6.4
 list-date-columns-root-font-size.spec.ts,15.237,6,4,A,,5.1
 live-control.spec.ts,15.884,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),10.6
 load-failure-copy.spec.ts,8.0,5,5,A,,0.0
-locked-note-align.spec.ts,21.625,6,4,A,,7.2
+locked-note-align.spec.ts,21.625,6,5,A,,3.6
 long-label-card.spec.ts,5.493,1,1,A,,0.0
 long-label-dialog.spec.ts,12.378,2,2,A,,0.0
 main-branch-advisories-dialog.spec.ts,10.96,9,6,A,,3.7

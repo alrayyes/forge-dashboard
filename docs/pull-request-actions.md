@@ -620,7 +620,7 @@ cancelled` when the time runs out. A line under the buttons reminds you that
 Escape or a click elsewhere cancels. Only one Merge or Close is armed at a time,
 and double-clicking Merge arms it without confirming. If the forge still refuses,
 the server re-reads the pull request and answers with a code and a short reason.
-A toast shows it, and the row's own line appears once you dismiss the toast. The
+A toast tells it, and the row's own line shows it at once, with the actions. The
 reasons are: already merged or closed (the row switches to "Merged", a purple
 pill with a merge glyph, or to a plain "Closed", and drops off the list on the
 next snapshot), a conflict, behind the base branch, a check pending or failing,
@@ -805,7 +805,8 @@ other codes in the spec, `forge_unreachable` is a blocked reason (see above),
 line, and `not_open` is how a queued action that found its pull request gone is
 recorded; none of them comes back as a refused action's answer. A code the page
 doesn't know is shown like `unknown`: the server's sentence, action clickable.
-A failure line and its toast carry a Copy error button. It puts one JSON block
+A failure line carries a Copy error button, and so does its toast when the row
+isn't on the page. It puts one JSON block
 on the clipboard for a bug report: the status and body the server answered with
 (or the browser's own error when nothing answered), the action, the time, and
 the row's state when it failed. That state is the forge, repository, number,
@@ -1017,13 +1018,17 @@ all report on the row you acted on, not in a banner at the top of the page. A
 wait shows as one chip in the row's action area (below), and a failure gets a
 status line under the actions: "Failed" with the reason, a Retry button, and a
 Dismiss button. Each pull request in flight has its own. While the failure's
-error toast is showing, the row doesn't show the line, so the reason appears
-once. The line appears when the toast is dismissed, or when a fourth toast
-pushes it out of the stack of three. The pull request's own dialog always
-keeps the line. A failure says one
-plain sentence: the server's own reason when it gave one, or "The forge refused
-this action and gave no reason." The raw error text stays in the server log, and
-off the row. A **Copy** button beside the failure (on the row and in its toast,
+error toast is showing, the row's line is still there, so the actions have one
+home: Retry, Copy error and Dismiss sit on the row, and the toast only says the
+reason and offers Show row. When the row isn't on the page (filtered out, or on
+another page) the toast keeps Retry and Copy error instead, and it follows the
+row: the buttons move to the toast when the row leaves the page and back when
+it returns. Dismiss on the row closes the failure's toast too; dismissing the
+toast leaves the line. The pull request's own dialog always keeps the line. A
+failure says one plain sentence: the server's own reason when it gave one, or
+"The forge refused this action and gave no reason." The raw error text stays in
+the server log, and off the row. A **Copy** button beside the failure (on the
+row, in the toast when no row is on the page,
 and under a failed **Rerun failed checks** in the pipeline panel) copies what
 the server really answered, for pasting into a ticket or a chat: one JSON
 object with the HTTP status, the response body as it arrived (the raw `error`
