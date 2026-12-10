@@ -17,6 +17,9 @@
 //    and a retry would say the same). An aborted read, a network error or a
 //    5xx settles nothing: the page keeps what it has and the next answer
 //    decides.
+// A move to another page keeps an answer (renewDashboardRead), so the page draws
+// it at once; a failure, or nothing held, starts over as a cold load does. An
+// answer older than the one held never replaces it.
 // `state` is "pending" until the first answer or latched failure. `status` is
 // the HTTP status of a latched failure. `lastError` is the message for the
 // latest read that failed (a 5xx, a network error, or a 4xx other than 401,
@@ -38,6 +41,8 @@ export type DashboardReadData = Retyped<
     issues?: unknown[];
     settingsHiddenIssueCount?: number;
     firstRefreshDone?: boolean;
+    // When the server built this answer, to tell a slow one from a newer one.
+    generatedAt?: string;
     // Why no hook can be created while the public address stays as it is
     // (#4682).
     webhookOriginProblem?: string;
@@ -86,6 +91,29 @@ export function resetDashboardRead() {
   dashboardRead.lastError = null;
 }
 
+// A move to another page. What the last answer said is what the next page draws
+// at once, and the next answer only replaces it, so Branches and Insights show
+// no loading state for a read the browser already holds. Nothing held, or a
+// latched failure, starts over as a cold load does.
+export function renewDashboardRead() {
+  if (dashboardRead.state === 'answered') {
+    dashboardRead.lastError = null;
+    return;
+  }
+  resetDashboardRead();
+}
+
+// An answer older than the one held is a slow read that lost the race with a
+// newer one. A time that can't be read counts as newer, so nothing is dropped
+// over it.
+function olderThanHeld(data: DashboardReadData): boolean {
+  const held = dashboardRead.data?.generatedAt;
+  if (!held || !data.generatedAt) return false;
+  const a = Date.parse(data.generatedAt);
+  const b = Date.parse(held);
+  return !Number.isNaN(a) && !Number.isNaN(b) && a < b;
+}
+
 export function settleDashboardRead(
   data: DashboardReadData | null,
   status = 0,
@@ -95,6 +123,7 @@ export function settleDashboardRead(
   if (dashboardRead.latched && (!data || dashboardRead.state === 'failed'))
     return;
   if (data) {
+    if (olderThanHeld(data)) return;
     registerForgeCapabilities(data.forges);
     dashboardRead.data = data;
     dashboardRead.status = 200;
