@@ -37,7 +37,7 @@ function plural(n: number, unit: string): string {
 }
 
 /** What to tell a visitor whose address the server has limited. */
-function waitMessage(err: ApiError): string {
+export function waitMessage(err: ApiError): string {
   const seconds = err.retryAfter;
   if (seconds === undefined || seconds < 1) {
     return 'Too many sign-in attempts. Wait a moment, then try again.';

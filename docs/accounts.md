@@ -573,3 +573,19 @@ forge's consent page. It sets a ten-minute `__Host-fd_login` cookie, and only
 the browser holding it can finish that attempt. A forge that isn't on offer
 answers 404 `not_available`, and at most 100 sign-ins wait at once. The
 callback that finishes the sign-in follows in a later change.
+
+Under the passkey button the login page draws one "Sign in with {forge}" button
+for each forge on that list, below an "or" divider. The server sends each
+forge's label and icon, and the page keeps no list of its own. With none on
+offer, the card is the passkey card alone. A button posts to
+`POST /api/v1/auth/oauth/{forge}/begin` with the page the visitor was heading
+for as `next`, then goes to the address that comes back. A 429 shows the wait
+from `Retry-After`; any other failure says the forge's sign-in isn't available
+and to use a passkey.
+
+When a sign-in fails on the forge's side, the page opens with `?error=<code>`
+and `forge=<forge>`, and shows one sentence for the code in an alert that takes
+focus: `access_denied`, `invalid_state`, `not_linked`, `not_available`,
+`needs_reconnect`, `no_account`, `exchange_failed`, `account_unreadable`,
+`forge_unreachable`, `rate_limited` or `internal`. The `not_linked` sentence is
+the same for every mismatch and never names the account that tried.
