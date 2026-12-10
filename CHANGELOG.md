@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.16.0](https://github.com/alrayyes/forge-dashboard/compare/v16.15.0...v16.16.0) (2026-12-10)
+
+
+### Features
+
+* **api:** a public status resource that says starting, ready or stopping ([3b4b9f1](https://github.com/alrayyes/forge-dashboard/commit/3b4b9f1e4330c789296b2be5e5defbfbf784dcb9)), closes [#6697](https://github.com/alrayyes/forge-dashboard/issues/6697)
+* **api:** a public status resource that says starting, ready or stopping ([#6699](https://github.com/alrayyes/forge-dashboard/issues/6699)) ([3b4b9f1](https://github.com/alrayyes/forge-dashboard/commit/3b4b9f1e4330c789296b2be5e5defbfbf784dcb9))
+
+
+### Bug Fixes
+
+* **api:** offer Enable auto-merge right after a cancel ([5e7a99e](https://github.com/alrayyes/forge-dashboard/commit/5e7a99e56b924eb875716d6a11122b3242a4e6a1)), closes [#6698](https://github.com/alrayyes/forge-dashboard/issues/6698)
+* **api:** offer Enable auto-merge right after a cancel ([#6700](https://github.com/alrayyes/forge-dashboard/issues/6700)) ([5e7a99e](https://github.com/alrayyes/forge-dashboard/commit/5e7a99e56b924eb875716d6a11122b3242a4e6a1))
+
 ## [16.15.0](https://github.com/alrayyes/forge-dashboard/compare/v16.14.0...v16.15.0) (2026-12-10)
 
 
