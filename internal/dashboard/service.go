@@ -57,6 +57,11 @@ type Service struct {
 	// refresh, so a later replacement (mid-refresh) can't flip a serving
 	// process back to unready.
 	firstRefreshSeen bool
+	// firstLiveReadSettled latches once FirstLiveReadSettled has answered true,
+	// so a page told the service is ready is never told it is starting again,
+	// as when a forge is connected after boot and its first Aggregator starts.
+	// Reset clears it.
+	firstLiveReadSettled bool
 	// firstRefreshGrace is how long an Aggregator's first refresh is waited
 	// for before the process counts as ready anyway (#893).
 	firstRefreshGrace time.Duration
@@ -481,6 +486,30 @@ func (s *Service) FirstRefreshComplete() bool {
 	}
 	if s.current.agg.FirstRefreshDone() || s.now().Sub(s.firstStarted) > s.firstRefreshGrace {
 		s.firstRefreshSeen = true
+
+		return true
+	}
+
+	return false
+}
+
+// FirstLiveReadSettled reports whether a page may stop saying the service is
+// starting: the first refresh since this process started has finished,
+// whether each forge answered or failed, or there is nothing to refresh
+// because no Aggregator exists. A first refresh that is stuck doesn't hold it
+// forever: it settles once the same grace /readyz allows has run out. Unlike
+// FirstRefreshComplete it does not count a boot-started Aggregator as settled,
+// since the saved snapshot is shown while that first read is still running.
+// Once it answers true it keeps answering true until Reset.
+func (s *Service) FirstLiveReadSettled() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.latchFirstRefreshLocked()
+
+	if s.firstLiveReadSettled || s.refreshedOnce || s.current == nil ||
+		s.now().Sub(s.firstStarted) > s.firstRefreshGrace {
+		s.firstLiveReadSettled = true
 
 		return true
 	}
@@ -931,6 +960,7 @@ func (s *Service) Reset() {
 
 	s.refreshedOnce = false
 	s.firstRefreshSeen = false
+	s.firstLiveReadSettled = false
 	s.firstStarted = time.Time{}
 	s.bootStarted = false
 	s.lastForced = time.Time{}
