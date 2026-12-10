@@ -2394,6 +2394,64 @@ func TestMergePullRequest_Squash_TitlesTheCommitWithThePullRequestTitle(t *testi
 	assert.Equal(t, "docs(openspec): archive a change (#5)", mergeBody["commit_title"])
 }
 
+func TestMergePullRequest_Squash_BodiesTheCommitWithThePullRequestDescription(t *testing.T) {
+	t.Parallel()
+
+	var mergeBody map[string]any
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/alrayyes/a", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"allow_squash_merge": true})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/pulls/5", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"number": 5, "title": "feat(web): add a tab", "body": "Why it matters.\n\nRefs #9"})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/pulls/5/merge", func(w http.ResponseWriter, r *http.Request) {
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&mergeBody))
+		writeJSON(t, w, map[string]any{"merged": true})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+
+	require.NoError(t, err)
+	// Sending only a title makes GitHub write the body itself, as the title
+	// again plus a closing line, which release-please reads as a second commit.
+	assert.Equal(t, "Why it matters.\n\nRefs #9", mergeBody["commit_message"])
+}
+
+func TestMergePullRequest_Squash_BlankDescription_SendsAnEmptyBody(t *testing.T) {
+	t.Parallel()
+
+	for name, description := range map[string]string{"empty": "", "whitespace only": " \n\t\n"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var mergeBody map[string]any
+			mux := http.NewServeMux()
+			mux.HandleFunc("/repos/alrayyes/a", func(w http.ResponseWriter, _ *http.Request) {
+				writeJSON(t, w, map[string]any{"allow_squash_merge": true})
+			})
+			mux.HandleFunc("/repos/alrayyes/a/pulls/5", func(w http.ResponseWriter, _ *http.Request) {
+				writeJSON(t, w, map[string]any{"number": 5, "title": "feat(web): add a tab", "body": description})
+			})
+			mux.HandleFunc("/repos/alrayyes/a/pulls/5/merge", func(w http.ResponseWriter, r *http.Request) {
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&mergeBody))
+				writeJSON(t, w, map[string]any{"merged": true})
+			})
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+
+			err := github.NewClient("test-token", "", srv.URL).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+
+			require.NoError(t, err)
+			// Left out, the body is GitHub's own: the title again plus a closing line.
+			assert.Contains(t, mergeBody, "commit_message")
+			assert.Empty(t, mergeBody["commit_message"])
+		})
+	}
+}
+
 func TestMergePullRequest_Squash_PullRequestLookupFails_StillMerges(t *testing.T) {
 	t.Parallel()
 
@@ -3457,6 +3515,70 @@ func TestEnableAutoMerge_Squash_TitlesTheCommitWithThePullRequestTitle(t *testin
 
 	require.NoError(t, err)
 	assert.Equal(t, "docs(openspec): archive a change (#5)", mutationVars["headline"])
+}
+
+func TestEnableAutoMerge_Squash_BodiesTheCommitWithThePullRequestDescription(t *testing.T) {
+	t.Parallel()
+
+	var mutationVars map[string]any
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		body := readGraphQLRequest(t, r)
+		if strings.Contains(body.Query, "enablePullRequestAutoMerge") {
+			mutationVars = body.Variables
+			writeJSON(t, w, map[string]any{"data": map[string]any{"enablePullRequestAutoMerge": map[string]any{"clientMutationId": nil}}})
+
+			return
+		}
+		writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+			"squashMergeAllowed": true,
+			"defaultBranchRef":   map[string]any{"name": "main"},
+			"pullRequest":        map[string]any{"id": "PR_kwABC", "title": "feat(web): add a tab", "body": "Why it matters.\n\nRefs #9"},
+		}}})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	err := github.NewClient("test-token", "", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	assert.Equal(t, "Why it matters.\n\nRefs #9", mutationVars["body"])
+}
+
+func TestEnableAutoMerge_Squash_BlankDescription_SendsAnEmptyBody(t *testing.T) {
+	t.Parallel()
+
+	for name, description := range map[string]string{"empty": "", "whitespace only": " \n\t\n"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var mutationVars map[string]any
+			mux := http.NewServeMux()
+			mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+				body := readGraphQLRequest(t, r)
+				if strings.Contains(body.Query, "enablePullRequestAutoMerge") {
+					mutationVars = body.Variables
+					writeJSON(t, w, map[string]any{"data": map[string]any{"enablePullRequestAutoMerge": map[string]any{"clientMutationId": nil}}})
+
+					return
+				}
+				writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+					"squashMergeAllowed": true,
+					"defaultBranchRef":   map[string]any{"name": "main"},
+					"pullRequest":        map[string]any{"id": "PR_kwABC", "title": "feat(web): add a tab", "body": description},
+				}}})
+			})
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+
+			err := github.NewClient("test-token", "", srv.URL).EnableAutoMerge(t.Context(), "alrayyes", "a", 5)
+
+			require.NoError(t, err)
+			// An empty string, not null: null leaves GitHub to write its own body.
+			assert.Contains(t, mutationVars, "body")
+			assert.Empty(t, mutationVars["body"])
+		})
+	}
 }
 
 func TestEnableAutoMerge_RepoAllowsOnlyRebase_UsesRebase(t *testing.T) {
