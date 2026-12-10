@@ -553,3 +553,19 @@ a change since it loaded counts.
 An upgrade takes the address saved at that moment as the owner of the choices
 you already have. If Forgejo was disconnected then, nothing says where they were
 made, and your next Forgejo connection deletes them.
+
+## Signing in with a connected forge account
+
+A connected GitHub or Forgejo account can also open the dashboard, once you
+allow it. The setting is per forge and off for every new link:
+`PUT /api/v1/connections/{forge}/sign-in` with `{"enabled": true}`, from a
+signed-in browser session. A personal API token is refused with 403, since the
+setting widens who can get in.
+
+Turning it on needs the account id recorded when the forge was linked. A link
+from before that was recorded answers 409; connect the forge again. Linking the
+forge again switches the setting back off. The login page lists only the forges
+that are on, through `GET /api/v1/auth/methods`.
+
+This is the first slice of #6648: the setting and the list. The sign-in itself
+follows in later changes.
