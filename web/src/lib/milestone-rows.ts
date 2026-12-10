@@ -71,7 +71,7 @@ export function closedByPill(
   };
 }
 
-/** What the page tells a row to do; the dialog opens the forge in a new tab. */
+/** What a row asks of the page that owns the pop-ups. */
 export type MilestoneHandlers = {
   openIssue: (item: MilestoneIssue, triggerId: string) => void;
   openLinked: (pr: LinkedPullRequest, triggerId: string) => void;

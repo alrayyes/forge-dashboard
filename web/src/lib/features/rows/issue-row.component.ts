@@ -54,6 +54,8 @@ type Props = Extract<IssuePart<LinkedPullRequest>, { kind: 'row' }>['row'];
 const drawRow = (list: HTMLElement, row: Props) =>
   cells.issueList<LinkedPullRequest>(list).draw([{ kind: 'row', row }]);
 
+const milestoneOpens = { onOpenIssue: vi.fn(), onOpenLinked: vi.fn() };
+
 function draw(over: Partial<Props> = {}) {
   const list = document.createElement('div');
   document.body.appendChild(list);
@@ -79,6 +81,7 @@ function draw(over: Partial<Props> = {}) {
     onOpen: (id) => opened.push(id),
     onLabelClick: (name) => picked.push(name),
     onOpenLinked: (pr, id) => linked.push([pr.number, id]),
+    milestoneOpens,
     ...over,
   });
   const row = list.lastElementChild as HTMLElement;
@@ -186,6 +189,8 @@ test('the chip opens the milestone dialog, not the issue, and says it is a dialo
     targets: [{ forge: item.forge, repo: item.repo, number: 3 }],
     opener: chip,
     openerId: chip.id,
+    onOpenIssue: milestoneOpens.onOpenIssue,
+    onOpenLinked: milestoneOpens.onOpenLinked,
   });
   expect(opened).toEqual([]);
 });

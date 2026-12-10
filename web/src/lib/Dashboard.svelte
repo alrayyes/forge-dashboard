@@ -1914,20 +1914,23 @@
       issue: ClosingIssue,
       triggerId: string,
     ) {
-      const wanted = {
-        forge: pr.forge,
-        repo: issue.repo,
-        number: issue.number,
-      };
-      // Listed, the dialog has the row's title and filer. Unlisted (closed,
-      // hidden by a setting, a repo not tracked), it has only the reference,
-      // and the dialog says plainly if the forge cannot show the issue.
-      openIssueDialog(
-        findAddressedIssue(dashboard.issues, wanted) ?? {
-          ...wanted,
+      openListedIssue(
+        {
+          forge: pr.forge,
+          repo: issue.repo,
+          number: issue.number,
           title: `Issue #${issue.number}`,
           url: issue.url,
         },
+        triggerId,
+      );
+    }
+
+    // Listed, the dialog has the row's filer; unlisted (closed, hidden, repo
+    // not tracked), only what the caller knows, and it says if the forge can't.
+    function openListedIssue(item: IssueDialogItem, triggerId: string) {
+      openIssueDialog(
+        findAddressedIssue(dashboard.issues, item) ?? item,
         triggerId,
         drawnFallback(POPUP_CANDIDATES),
       );
@@ -2110,13 +2113,7 @@
       const wanted = addressedIssue;
       if (!wanted) return;
       addressedIssue = null;
-      const here = new URL(window.location.href);
-      here.searchParams.delete("issue");
-      history.replaceState(
-        history.state,
-        "",
-        here.pathname + here.search + here.hash,
-      );
+      dropFromAddress("issue");
       const found = findAddressedIssue(listed, wanted);
       if (found) {
         // No row was clicked, so point focus at the issue's own title; if
@@ -2589,8 +2586,11 @@
             "refs",
           ),
         ],
-        onOpenLinked: (linked: LinkedPullRequest, triggerId: string) =>
-          void openLinkedPullRequest(linked, triggerId),
+        onOpenLinked: openLinkedPullRequest,
+        milestoneOpens: {
+          onOpenIssue: openListedIssue,
+          onOpenLinked: openLinkedPullRequest,
+        },
       };
       return { kind: "row", row };
     }

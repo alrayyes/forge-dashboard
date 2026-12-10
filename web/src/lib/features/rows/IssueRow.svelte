@@ -29,6 +29,7 @@
     dated,
     pills,
     onOpenLinked,
+    milestoneOpens,
     closed = false,
     closedBy,
     keyAttr = "data-issue-key",
@@ -50,6 +51,12 @@
     /** The linked pull requests, one row per relation; an empty one is left out. */
     pills: PillRow<T>[];
     onOpenLinked: (linked: T, triggerId: string) => void;
+    /** What the milestone dialog asks of the page: open an issue's or a pull
+     * request's pop-up. Rows that draw no milestone chip leave it out. */
+    milestoneOpens?: Pick<
+      ComponentProps<typeof MilestoneChip>,
+      "onOpenIssue" | "onOpenLinked"
+    >;
     /** A closed issue (the milestone dialog): a Closed tag in words, the title
      * struck through and dimmed. */
     closed?: boolean;
@@ -71,7 +78,7 @@
       {...title}
       {item}
       {titleHover}
-    />{#if closed}<ClosedTag />{/if}{#if item.milestone && (fields?.milestone ?? true)}<MilestoneChip
+    />{#if closed}<ClosedTag />{/if}{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
         id="milestone-chip-{domSafeId(rowKey)}"
         targets={[
@@ -81,6 +88,7 @@
             number: item.milestone.number,
           },
         ]}
+        {...milestoneOpens}
       />{/if}{#if closedBy}<ItemPill pill={closedBy} />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
           {row}
           onopen={onOpenLinked}

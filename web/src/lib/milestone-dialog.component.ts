@@ -18,6 +18,8 @@ test('the first call mounts the dialog and opens it', async () => {
     title: 'v2.0',
     targets: [{ forge: FORGE, repo: 'o/api', number: 1 }],
     opener: document.body,
+    onOpenIssue: () => {},
+    onOpenLinked: () => {},
   });
 
   await expect
