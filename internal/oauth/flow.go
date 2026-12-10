@@ -3,6 +3,8 @@ package oauth
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"sync"
@@ -21,12 +23,27 @@ var ErrInvalidState = errors.New("oauth: unknown, used or expired state")
 // reached. Nothing was stored.
 var ErrExchange = errors.New("oauth: code exchange failed")
 
+// MaxPendingLogins caps the sign-in attempts held in memory at once. Beginning
+// one needs no session, so without a cap anyone could grow the map.
+const MaxPendingLogins = 100
+
+// ErrTooManyPending is what BeginLogin answers while MaxPendingLogins attempts
+// are waiting. The handler turns it into a 429.
+var ErrTooManyPending = errors.New("oauth: too many sign-in attempts pending")
+
 type attempt struct {
 	cfg      oauth2.Config
 	instance string
 	verifier string
 	returnTo ReturnTo
 	expires  time.Time
+
+	// login marks an attempt to sign in to the dashboard, as opposed to one that
+	// connects an account. Each kind completes only through its own method, so
+	// a connect callback can never be fed a login state or the other way round.
+	login bool
+	// browser is the hash of the secret held by the browser that began a login.
+	browser [sha256.Size]byte
 }
 
 // Flow runs the authorization code grant with PKCE (S256) against one forge.
@@ -106,7 +123,7 @@ func (f *Flow) CompleteWith(ctx context.Context, state, code string) (*oauth2.To
 // when it was a public one (no secret), and "" otherwise.
 func (f *Flow) complete(ctx context.Context, state, code string) (*oauth2.Token, string, string, error) {
 	a, ok := f.take(state)
-	if !ok {
+	if !ok || a.login {
 		return nil, "", "", ErrInvalidState
 	}
 
@@ -139,6 +156,65 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl)}
 
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
+}
+
+// BeginLogin starts an attempt to sign in to the dashboard with the forge's
+// account. It returns the forge URL and a secret for the browser to hold in a
+// cookie: only that browser can finish the attempt, which stops a login being
+// planted in someone else's session. The attempt keeps a hash of the secret.
+func (f *Flow) BeginLogin(endpoint oauth2.Endpoint, instance string) (string, string, error) {
+	state := rand.Text()
+	browser := rand.Text()
+	verifier := oauth2.GenerateVerifier()
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.dropExpired()
+
+	logins := 0
+	for _, a := range f.pending {
+		if a.login {
+			logins++
+		}
+	}
+
+	if logins >= MaxPendingLogins {
+		return "", "", ErrTooManyPending
+	}
+
+	cfg := f.cfg
+	cfg.Endpoint = endpoint
+
+	f.pending[state] = attempt{
+		cfg: cfg, instance: instance, verifier: verifier, expires: f.now().Add(f.ttl),
+		login: true, browser: sha256.Sum256([]byte(browser)),
+	}
+
+	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)), browser, nil
+}
+
+// CompleteLogin is Complete for an attempt started with BeginLogin. browser is
+// the secret BeginLogin returned, read back from the caller's cookie. A state
+// from a connect attempt, or one with the wrong secret, is ErrInvalidState and
+// never reaches the token endpoint. The state is spent either way.
+func (f *Flow) CompleteLogin(ctx context.Context, state, browser, code string) (*oauth2.Token, string, error) {
+	a, ok := f.take(state)
+	if !ok || !a.login {
+		return nil, "", ErrInvalidState
+	}
+
+	got := sha256.Sum256([]byte(browser))
+	if browser == "" || subtle.ConstantTimeCompare(got[:], a.browser[:]) != 1 {
+		return nil, "", ErrInvalidState
+	}
+
+	token, err := a.cfg.Exchange(withClient(ctx), code, oauth2.VerifierOption(a.verifier))
+	if err != nil {
+		return nil, "", fmt.Errorf("%w: %s", ErrExchange, redact(err))
+	}
+
+	return token, a.instance, nil
 }
 
 // Reconfigure changes the client and drops every pending attempt in one step:
