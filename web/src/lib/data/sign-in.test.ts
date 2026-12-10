@@ -5,6 +5,7 @@ import {
   expiredNotice,
   goToSignIn,
   leaveSignIn,
+  resetSigningOut,
   returnPageName,
   returnPath,
   signInPath,
@@ -177,26 +178,8 @@ describe('leaveSignIn', () => {
   });
 });
 
-// Signing out lasts as long as the page does, so this stays the last test.
 describe('signing out', () => {
-  test('a read refused meanwhile does not ask to come back', () => {
-    const location = { origin, pathname: '/bots.html', search: '', href: '' };
-    const { window, fetch } = globalThis;
-    Object.assign(globalThis, {
-      window: { location },
-      fetch: () => new Promise(() => {}),
-    });
-    try {
-      goToSignIn();
-      expect(location.href).toBe('/login.html?next=%2Fbots.html');
-
-      signOut();
-      goToSignIn();
-      expect(location.href).toBe('/login.html');
-    } finally {
-      Object.assign(globalThis, { window, fetch });
-    }
-  });
+  afterEach(resetSigningOut);
 
   test('signing out is not asked about', async () => {
     resetLeave();
@@ -219,6 +202,25 @@ describe('signing out', () => {
     } finally {
       Object.assign(globalThis, { window, fetch });
       resetLeave();
+    }
+  });
+
+  test('a read refused meanwhile does not ask to come back', () => {
+    const location = { origin, pathname: '/bots.html', search: '', href: '' };
+    const { window, fetch } = globalThis;
+    Object.assign(globalThis, {
+      window: { location },
+      fetch: () => new Promise(() => {}),
+    });
+    try {
+      goToSignIn();
+      expect(location.href).toBe('/login.html?next=%2Fbots.html');
+
+      signOut();
+      goToSignIn();
+      expect(location.href).toBe('/login.html');
+    } finally {
+      Object.assign(globalThis, { window, fetch });
     }
   });
 });

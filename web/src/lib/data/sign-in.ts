@@ -81,6 +81,11 @@ export function goToSignIn(): void {
   window.location.href = signingOut ? SIGN_IN : signInPath(window.location);
 }
 
+/** Forgets that the owner is signing out. For tests, which share the module. */
+export function resetSigningOut(): void {
+  signingOut = false;
+}
+
 export function signOut(): void {
   signingOut = true;
   // The next visitor of this tab has no counts to be shown.
