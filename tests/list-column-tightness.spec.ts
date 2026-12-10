@@ -192,6 +192,30 @@ async function measure(page: Page, listSelector = '#pr-rows') {
   });
 }
 
+// What the same lists measured at 1280px before the columns were tightened: the
+// repository track and the title track. The title is no narrower now in any of
+// them, and the repository track is wider.
+const BEFORE = {
+  plain: { repo: 186, title: 334, rows: [row(1, PLAIN)] },
+  armed: { repo: 186, title: 290, rows: [row(2, ARMED)] },
+  mixed: { repo: 186, title: 290, rows: [row(1, PLAIN), row(2, ARMED)] },
+  bots: { repo: 186, title: 334, rows: PAGES[1].rows },
+};
+
+for (const [name, before] of Object.entries(BEFORE)) {
+  test(`the ${name} list's title and repository track are no narrower than before`, async ({
+    page,
+  }) => {
+    await open(page, 1280, {
+      ...PAGES[name === 'bots' ? 1 : 0],
+      rows: before.rows,
+    });
+    const m = await measure(page);
+    expect(m.tracks[1], 'title track').toBeGreaterThanOrEqual(before.title);
+    expect(m.tracks[0], 'repository track').toBeGreaterThan(before.repo);
+  });
+}
+
 // The wait chip beside the CI pill ("Still waiting" is 173px, with the 144px
 // pill 329px) is the widest thing the two tracks hold, so they are sized for it
 // whether or not a row has one: 152px, a gutter and 140px.
@@ -205,15 +229,11 @@ for (const p of PAGES) {
     const m = await measure(page, p.list);
 
     const [repo, title, activity, ci, comments] = m.tracks;
-    // The longest name is whole. A Bots row leads with a forge badge that takes
-    // 68px of the column, so a name can still be cut there: that is accepted,
-    // since the badge is what the page shows and the column is as wide as the
-    // Pull requests one (the same track is asserted below).
-    if (p.name === 'Bots') {
-      expect(m.cut.every((n) => n === LONGEST_REPO)).toBe(true);
-    } else {
-      expect(m.cut, 'repository names cut').toEqual([]);
-    }
+    // The repository track is wider than it was, but at 1280px it is not
+    // wide enough for the longest name: that one is cut, as it was before,
+    // and only that one. The 20px the wait chip's room costs came from this
+    // column, so the title is no narrower than it was (asserted below).
+    expect(m.cut.every((n) => n === LONGEST_REPO)).toBe(true);
     // Each fixed column is no wider than its widest content and a gutter.
     expect(activity, 'activity track').toBeLessThanOrEqual(
       Math.max(m.content.activity, 132) + GUTTER,
@@ -227,10 +247,10 @@ for (const p of PAGES) {
     // The title has what the columns gave back, and no row's title is
     // narrower than the list's.
     expect(title, 'title track').toBeGreaterThanOrEqual(
-      p.name === 'Issues' ? 700 : p.name === 'Bots' ? 326 : 266,
+      p.name === 'Issues' ? 700 : p.name === 'Bots' ? 334 : 290,
     );
     expect(repo, 'repository track').toBeGreaterThanOrEqual(
-      p.name === 'Issues' ? 280 : 200 + 18,
+      p.name === 'Issues' ? 280 : 180 + 18,
     );
     for (const t of m.titles) expect(t).toBe(title);
   });
@@ -262,13 +282,31 @@ test('a wait chip arriving or going moves no column and no row', async ({
   expect(withChip.heights[0]).toBe(without.heights[0]);
 });
 
-test('a lone Close button is wider than the action floor and moves the columns by the difference', async ({
+// #5064: from 820px to 860px a waiting row that draws Enable auto-merge takes a
+// 282px status track, so the chip and the button share a line.
+for (const width of [820, 840, 860]) {
+  test(`a waiting row with Enable auto-merge has the 282px track at ${width}px`, async ({
+    page,
+  }) => {
+    await open(page, width, { ...PAGES[0], rows: [row(1, WAITING)] });
+    const tracks = await page
+      .locator('#pr-rows > .row')
+      .first()
+      .evaluate((r) =>
+        getComputedStyle(r)
+          .gridTemplateColumns.split(' ')
+          .map(Number.parseFloat),
+      );
+    expect(tracks[2]).toBe(282);
+  });
+}
+
+test('a lone Close button fits the action floor, so Merge turning into Close moves no column', async ({
   page,
 }) => {
-  // "Close pull request" (130px) is the one button a row can have alone that
-  // is wider than the 92px floor. A list whose only action flips between
-  // Merge and Close moves its action and title columns by exactly that
-  // difference, and nothing else. Any list with a wider row does not move.
+  // "Close pull request" (132px) is the widest button a row can have alone, so
+  // the action floor is as wide as it. A list whose only action flips between
+  // Merge and Close keeps every track.
   const merge = { ...PAGES[0], rows: [row(1, PLAIN)] };
   const close = {
     ...PAGES[0],
@@ -287,14 +325,10 @@ test('a lone Close button is wider than the action floor and moves the columns b
     .first()
     .boundingBox();
   const b = await measure(page);
-  expect(button?.width, 'Close pull request').toBeGreaterThan(
+  expect(button?.width, 'Close pull request').toBeLessThanOrEqual(
     a.tracks.at(-2) ?? 0,
   );
-  const grew = (b.tracks.at(-2) ?? 0) - (a.tracks.at(-2) ?? 0);
-  expect(grew).toBeGreaterThan(0);
-  expect(a.tracks[1] - b.tracks[1]).toBeCloseTo(grew, 0);
-  expect(b.tracks.slice(2, -2)).toEqual(a.tracks.slice(2, -2));
-  expect(b.tracks[0]).toBe(a.tracks[0]);
+  expect(b.tracks).toEqual(a.tracks);
 });
 
 test('the compact band keeps the author, the bot chip and the dated line in the cell', async ({

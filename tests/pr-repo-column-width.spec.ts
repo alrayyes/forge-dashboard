@@ -232,10 +232,10 @@ const oneWidth = (rows: { repo: number }[]) =>
 // The view, how to open it, and the repo column's width at 1280px: what it
 // was before it grew.
 const VIEWS = [
-  ['Pull requests', {}, 200],
-  ['grouped by repository', { groupBy: 'repo' }, 200],
-  ['Bots', { path: '/bots.html' }, 200],
-  ['Releases', { path: '/releases.html' }, 200],
+  ['Pull requests', {}, 180],
+  ['grouped by repository', { groupBy: 'repo' }, 180],
+  ['Bots', { path: '/bots.html' }, 180],
+  ['Releases', { path: '/releases.html' }, 180],
   ['Issues', { path: '/issues.html' }, 280],
   ['Issues grouped', { path: '/issues.html', groupBy: 'repo' }, 280],
 ] as const;
@@ -395,7 +395,7 @@ for (const [size, percent] of [
     expect(rows.find((r) => r.name === NAME_34)?.title).toBeGreaterThanOrEqual(
       220,
     );
-    expect(Math.round(rows[0].repo)).toBe(200);
+    expect(Math.round(rows[0].repo)).toBe(180);
   });
 }
 

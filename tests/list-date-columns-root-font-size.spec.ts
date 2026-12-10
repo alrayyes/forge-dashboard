@@ -123,7 +123,7 @@ const TRACKS_100: Record<string, Record<string, string>> = {
   '#pr-rows': {
     '320': '218px 16px',
     '390': '288px 16px',
-    '1280': '218px 366px 138px 152px 140px 92px 40px',
+    '1280': '198px 346px 138px 152px 140px 132px 40px',
   },
 };
 

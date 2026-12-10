@@ -461,54 +461,53 @@ and both stack there when a row has both), and the action. Each has a minimum
 width and grows for every row at once when one row needs more. The comment
 column is 8.75rem, so a wait chip such as Still waiting sits beside the CI pill
 on their shared line, and a chip arriving moves no title. The action column
-starts at 6rem and grows until the buttons of a row sit side by side, and the
-reason printed under a locked Merge can widen it too, up to 13.5rem. Where that
-would take the title under 200px, as with Merge beside a bot's rebase in a
-1280px window, the second button wraps under the first and that row is taller. A
-lone Close pull request button is wider than 6rem, so a list whose only action
-changes between Merge and Close moves its columns by the difference. The CI pill
-has one width in every state, so it takes the same room from the title of every
-row. On the narrowest of these lists, 1191px to 1207px wide, the title can go
-down to about 183px. A row with nothing in the comment column, the action column
-or both does not keep the room for them: its other columns move to the arrow and
-its repository name and title take what is freed. The repository column grows
-until the longest name in the list is whole, up to the same cap as a wide
-list's, and the title gets the rest. That row no longer lines up with rows that
-fill those columns, but rows that fill the same columns do: the CI column is as
-wide as a CI pill, which is the same in every state. A live update that empties
-or fills a column moves that row's pills across. It moves no other row's unless
-it also changes the longest repository name. A row with a waiting chip, a note
-or an armed auto-merge keeps the list's columns. A title still too long wraps to
-a second line and is cut only there. The attribute chips and the status note
-("Behind the base branch", say) sit under the title, so a row that has one is
-taller and its pills stay centred on the title and the note together. Rarer
-lines (a close cue, a queued note) take a line of their own under the columns.
-The waiting chip never moves a column. On a row with no button and no
-merge-state or comment pill it sits after the CI pill, and the row is no taller
-than one without a chip. Otherwise it takes a line of its own under them,
-starting where the CI pill starts, and the author and dates centre on the two
-lines. A waiting chip with a second line, such as `Rebase requested` with the
-bot's name, takes that line too, so you can read all of it. Its detail is cut
-short with an ellipsis, with the whole text in the tooltip, when there isn't
-room for it. A narrower list keeps the wrapping status cell, with the chips and
-the note in it, which is a stack of lines at 280px wide. The repo, the title and
-the arrow start at the top of the row, so the CI pill and the title's first line
-share a centre whatever is under them. Only the one-line row keeps the other
-pills and the action on that line. A row with both Merge and Update branch puts
-the two buttons side by side in the action column, so it is as tall as a row
-with one. The column is wide enough for the pair at 1191px. The column before it
-is about 8.75rem, so a long merge-state label such as "Conflict not confirmed"
-wraps to a second line there and the comment pill keeps its count inside it. Tab
-follows the layout: Update branch on a behind pull request is in the action
-column at every width, so Tab reaches it after the CI and comment pills. On a
-phone (760px and narrower) the card is the title with its labels, chips and
-note, the author and times, one line of pills (the CI pill, then the merge-state
-and comment pills), a divider, and the action across the full width at 44px
-tall. The Passed and Failed pills keep their word beside the counts. A row with
-no action, such as one with failing checks, ends after the pills. The note is
-plain text with no hover or press state. A card with no waiting chip keeps no
-room for one, so it ends at the action; a chip arriving grows it once,
-downwards.
+starts at 8.5rem, as wide as the Close pull request button, and grows until
+the buttons of a row sit side by side, and the reason printed under a locked
+Merge can widen it too, up to 13.5rem. Where that would take the title under
+200px, as with Merge beside a bot's rebase in a 1280px window, the second button
+wraps under the first and that row is taller. A row's button turning from Merge
+into Close moves no column. The CI pill has one width in every state, so it
+takes the same room from the title of every row. On the narrowest of these
+lists, 1191px to 1207px wide, the title can go down to about 183px. A row with
+nothing in the comment column, the action column or both does not keep the room
+for them: its other columns move to the arrow and its repository name and title
+take what is freed. The repository column grows until the longest name in the
+list is whole, up to the same cap as a wide list's, and the title gets the rest.
+That row no longer lines up with rows that fill those columns, but rows that
+fill the same columns do: the CI column is as wide as a CI pill, which is the
+same in every state. A live update that empties or fills a column moves that
+row's pills across. It moves no other row's unless it also changes the longest
+repository name. A row with a waiting chip, a note or an armed auto-merge keeps
+the list's columns. A title still too long wraps to a second line and is cut
+only there. The attribute chips and the status note ("Behind the base branch",
+say) sit under the title, so a row that has one is taller and its pills stay
+centred on the title and the note together. Rarer lines (a close cue, a queued
+note) take a line of their own under the columns. The waiting chip never moves a
+column. On a row with no button and no merge-state or comment pill it sits after
+the CI pill, and the row is no taller than one without a chip. Otherwise it
+takes a line of its own under them, starting where the CI pill starts, and the
+author and dates centre on the two lines. A waiting chip with a second line,
+such as `Rebase requested` with the bot's name, takes that line too, so you can
+read all of it. Its detail is cut short with an ellipsis, with the whole text in
+the tooltip, when there isn't room for it. A narrower list keeps the wrapping
+status cell, with the chips and the note in it, which is a stack of lines at
+280px wide. The repo, the title and the arrow start at the top of the row, so
+the CI pill and the title's first line share a centre whatever is under them.
+Only the one-line row keeps the other pills and the action on that line. A row
+with both Merge and Update branch puts the two buttons side by side in the
+action column, so it is as tall as a row with one. The column is wide enough for
+the pair at 1191px. The column before it is about 8.75rem, so a long merge-state
+label such as "Conflict not confirmed" wraps to a second line there and the
+comment pill keeps its count inside it. Tab follows the layout: Update branch on
+a behind pull request is in the action column at every width, so Tab reaches it
+after the CI and comment pills. On a phone (760px and narrower) the card is the
+title with its labels, chips and note, the author and times, one line of pills
+(the CI pill, then the merge-state and comment pills), a divider, and the action
+across the full width at 44px tall. The Passed and Failed pills keep their word
+beside the counts. A row with no action, such as one with failing checks, ends
+after the pills. The note is plain text with no hover or press state. A card
+with no waiting chip keeps no room for one, so it ends at the action; a chip
+arriving grows it once, downwards.
 
 What a row may claim while its forge can't be asked is decided in one place,
 `rowClaim` in `web/src/lib/row-claim.ts`, mirrored by `ClaimOf` in
