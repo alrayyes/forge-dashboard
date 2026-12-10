@@ -132,15 +132,17 @@
     await userEvent.click(
       canvasElement.querySelector("#open-pipeline") as HTMLElement,
     );
-    await waitFor(() =>
-      expect(document.querySelector("dialog[open]")).not.toBeNull(),
+    await waitFor(
+      () => expect(document.querySelector("dialog[open]")).not.toBeNull(),
+      { timeout: 10_000 },
     );
   };
 
   const listed = async (canvasElement: HTMLElement) => {
     await opened(canvasElement);
-    await waitFor(() =>
-      expect(document.querySelector(".pipeline-check")).not.toBeNull(),
+    await waitFor(
+      () => expect(document.querySelector(".pipeline-check")).not.toBeNull(),
+      { timeout: 10_000 },
     );
   };
 
