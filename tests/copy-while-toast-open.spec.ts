@@ -338,10 +338,15 @@ test.describe('Copy error while the failure toast is open', () => {
     await ACTIONS[0].start(row);
     await pickOnly(page, 'author', 'github:claude');
     release();
+    // The Retry goes out again and is refused again, which raises a new toast.
+    // Hold that answer, so the toast being gone is a state that stays, not a
+    // gap a slow runner can miss (#6762).
+    const releaseRetry = await holdRefusal(page);
     await retryOn(page).click();
     await expect(toastOf(page)).toHaveCount(0);
     expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
       'BODY',
     );
+    releaseRetry();
   });
 });
