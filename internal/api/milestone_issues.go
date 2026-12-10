@@ -2,9 +2,11 @@ package api
 
 import (
 	"cmp"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
@@ -73,7 +75,18 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		cursor := r.URL.Query().Get("cursor")
+		state, ok := dashboard.ParseMilestoneIssueState(r.URL.Query().Get("state"))
+		if !ok {
+			writeJSON(w, http.StatusBadRequest, errorBody("state must be open, closed or all"))
+
+			return
+		}
+		cursor, ok := cursorForState(r.URL.Query().Get("cursor"), state)
+		if !ok {
+			writeJSON(w, http.StatusBadRequest, errorBody(badCursor))
+
+			return
+		}
 
 		src, _, serr := lookupForgeSource(r.Context(), deps, forge)
 		if serr != nil {
@@ -90,11 +103,14 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 
 		ref := settings.DetailsRef{
 			Forge: forge, Kind: "milestone-issues", Repo: fullName,
-			ID: strconv.Itoa(number) + ":" + strconv.Itoa(limit) + ":" + cursor,
+			ID: strconv.Itoa(number) + ":" + string(state) + ":" + strconv.Itoa(limit) + ":" + cursor,
 		}
 		read, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), milestoneIssuesFreshness, func() (dashboard.MilestoneIssuesRead, *statusError) {
-			read, err := reader.GetMilestoneIssues(r.Context(), owner, name, number, cursor, limit)
+			read, err := reader.GetMilestoneIssues(r.Context(), owner, name, number, state, cursor, limit)
 			if err != nil {
+				if errors.Is(err, dashboard.ErrInvalidCursor) {
+					return read, &statusError{status: http.StatusBadRequest, message: badCursor}
+				}
 				warnReadFailed("milestone issues fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
 
 				return read, forgeReadError(err)
@@ -107,7 +123,7 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		writeJSON(w, http.StatusOK, joinMilestoneIssues(r, deps, read))
+		writeJSON(w, http.StatusOK, joinMilestoneIssues(r, deps, state, read))
 	}
 }
 
@@ -128,7 +144,7 @@ func milestoneIssuesFreshness(d *dashboard.MilestoneIssuesRead) *dashboard.Detai
 
 // joinMilestoneIssues adds each item's linked pull requests, from the open ones
 // the snapshot holds, with no forge call.
-func joinMilestoneIssues(r *http.Request, deps Deps, read dashboard.MilestoneIssuesRead) milestoneIssuesResponse {
+func joinMilestoneIssues(r *http.Request, deps Deps, state dashboard.MilestoneIssueState, read dashboard.MilestoneIssuesRead) milestoneIssuesResponse {
 	ctx := r.Context()
 	warmUpAggregator(ctx, deps)
 	deps.Service.WaitFirstRefresh(ctx, deps.firstLoadWait())
@@ -159,7 +175,7 @@ func joinMilestoneIssues(r *http.Request, deps Deps, read dashboard.MilestoneIss
 			{linkMentions, mentioning.For(item.Issue)},
 		} {
 			for _, pr := range group.prs {
-				key := pr.Repo + "#" + strconv.Itoa(pr.Number)
+				key := dashboard.PullRequestFeedKey(pr.Forge, pr.Repo, pr.Number)
 				if seen[key] {
 					continue
 				}
@@ -190,7 +206,30 @@ func joinMilestoneIssues(r *http.Request, deps Deps, read dashboard.MilestoneIss
 		ClosedCount:      read.ClosedCount,
 		Items:            items,
 		PullRequests:     pulls,
-		NextCursor:       read.NextCursor,
+		NextCursor:       stateCursor(read.NextCursor, state),
 		MoreURL:          read.MoreURL,
 	}
+}
+
+const badCursor = "cursor isn't one this milestone gave for this state"
+
+// cursorForState reads a cursor off the query: "<state>:<the forge's cursor>".
+// A cursor only works with the state it came from, so one for another state,
+// or one with no state, is not valid. Empty asks for the first page.
+func cursorForState(raw string, state dashboard.MilestoneIssueState) (string, bool) {
+	if raw == "" {
+		return "", true
+	}
+
+	return strings.CutPrefix(raw, string(state)+":")
+}
+
+// stateCursor is the cursor a reader gave, marked with the state it is for.
+func stateCursor(next *string, state dashboard.MilestoneIssueState) *string {
+	if next == nil {
+		return nil
+	}
+	marked := string(state) + ":" + *next
+
+	return &marked
 }

@@ -2,6 +2,8 @@ package dashboard
 
 import (
 	"context"
+	"errors"
+	"strconv"
 	"time"
 )
 
@@ -10,6 +12,39 @@ const MaxMilestoneIssues = 50
 
 // DefaultMilestoneIssues is the page size when the caller names none.
 const DefaultMilestoneIssues = 30
+
+// MilestoneIssueState picks which of a milestone's issues a read lists.
+type MilestoneIssueState string
+
+// The states a milestone issues read can be asked for.
+const (
+	MilestoneIssuesAll    MilestoneIssueState = "all"
+	MilestoneIssuesOpen   MilestoneIssueState = "open"
+	MilestoneIssuesClosed MilestoneIssueState = "closed"
+)
+
+// ParseMilestoneIssueState reads a state, "all" when empty.
+func ParseMilestoneIssueState(raw string) (MilestoneIssueState, bool) {
+	switch s := MilestoneIssueState(raw); s {
+	case "":
+		return MilestoneIssuesAll, true
+	case MilestoneIssuesAll, MilestoneIssuesOpen, MilestoneIssuesClosed:
+		return s, true
+	}
+
+	return "", false
+}
+
+// ErrInvalidCursor is what a reader returns for a cursor it didn't give.
+var ErrInvalidCursor = errors.New("invalid cursor")
+
+// PullRequestFeedKey is the key a pull request is known by to the web: the
+// string the dashboard feed's rows are identified by, and the one the
+// milestone issues reply keys its pull requests with. The repository keeps the
+// case the forge gave it.
+func PullRequestFeedKey(forge Forge, repo string, number int) string {
+	return string(forge) + ":" + repo + "#" + strconv.Itoa(number)
+}
 
 // MilestoneHeader is the milestone a MilestoneIssuesRead is about. Matches
 // components.schemas.MilestoneIssues.milestone.
@@ -56,9 +91,11 @@ type MilestoneIssuesRead struct {
 }
 
 // MilestoneIssueReader is implemented by a Source that can read one page of a
-// milestone's open and closed issues on demand. cursor is empty for the first
-// page and otherwise a NextCursor the same reader gave. Like the other details
+// milestone's open and closed issues on demand. state picks the issues listed; the
+// counts cover both whatever it is. cursor is empty for the first page and
+// otherwise a NextCursor the same reader gave for the same state, or the reader
+// returns ErrInvalidCursor. Like the other details
 // reads it is never part of a refresh: the dialog is its only caller.
 type MilestoneIssueReader interface {
-	GetMilestoneIssues(ctx context.Context, owner, name string, number int, cursor string, limit int) (MilestoneIssuesRead, error)
+	GetMilestoneIssues(ctx context.Context, owner, name string, number int, state MilestoneIssueState, cursor string, limit int) (MilestoneIssuesRead, error)
 }
