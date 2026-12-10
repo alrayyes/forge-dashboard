@@ -762,6 +762,14 @@
       return;
     }
 
+    // A Save made from the bar takes the focused button away when it ends, so
+    // the answer is then where focus goes. One made with Enter in a field
+    // leaves focus in it.
+    const fromBar =
+      document
+        .getElementById("connections-save-bar")
+        ?.contains(document.activeElement) ?? false;
+
     if (!(await mayChangeInstance())) return;
 
     // What is valid is the server's call, not the page's: it merges the save
@@ -826,6 +834,10 @@
         followServer(data, undefined, sent.fields);
         status = "Saved.";
         statusKind = "ok";
+        if (fromBar)
+          void tick().then(() =>
+            document.getElementById("connections-status")?.focus(),
+          );
       })
       .catch((err: Error & { field?: string }) => {
         status = err.message || "Could not save settings.";
@@ -1336,18 +1348,24 @@
   let savedSnapshots = $state.raw({ connections: "" });
   // The Connections fields that differ from what is saved, by the name the
   // person sees, in page order. The Save bar shows while there are any.
-  const changedConnections = $derived.by(() => {
+  const changedKeys = $derived.by(() => {
     const saved = JSON.parse(savedSnapshots.connections || "{}") as Record<
       string,
       string
     >;
     const now = connectionFields() as Record<string, string>;
-    return Object.keys(now)
-      .filter((field) => now[field] !== (saved[field] ?? ""))
-      .map((field) => FIELD_LABELS[field] ?? field);
+    return Object.keys(now).filter(
+      (field) => now[field] !== (saved[field] ?? ""),
+    );
   });
+  const changedConnections = $derived(
+    changedKeys.map((field) => FIELD_LABELS[field] ?? field),
+  );
   // Puts Connections back as it was saved. Nothing is sent.
-  function discardConnections() {
+  async function discardConnections() {
+    // The bar goes with the edit, and the button that had focus with it, so
+    // focus goes to the first field that was changed (WCAG 2.4.3).
+    const first = changedKeys[0];
     const saved = JSON.parse(savedSnapshots.connections || "{}") as ReturnType<
       typeof connectionFields
     >;
@@ -1360,6 +1378,11 @@
     fieldErrors = behaviourErrors();
     status = "";
     statusKind = "";
+    await tick();
+    if (first)
+      document
+        .querySelector<HTMLElement>(`[name="${CSS.escape(first)}"]`)
+        ?.focus();
   }
   // The groups a sign-in would discard: it leaves the page. In Behaviour only
   // what is typed and not yet saved counts: a pattern not added, a label not
@@ -2755,6 +2778,7 @@
             <p
               class={`status${statusKind ? ` ${statusKind}` : ""}`}
               id="connections-status"
+              tabindex="-1"
               role="status"
               aria-live="polite"
             >

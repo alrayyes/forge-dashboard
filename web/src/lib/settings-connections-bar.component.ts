@@ -163,3 +163,48 @@ test('the Save bar has no axe violations', async () => {
   const result = await axe.run(el('#connections-save-bar'));
   expect(result.violations).toEqual([]);
 });
+
+// The bar unmounts with the edit, so the focused button goes with it: focus
+// has to land somewhere stable, not drop to the body (WCAG 2.4.3).
+test('Discard by keyboard leaves focus on the field that was edited', async () => {
+  await open('connections');
+  await userEvent.fill(el('#forgejo-url'), 'https://other.example.test');
+  el('#discard-connections-button').focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(bar).toBeNull();
+  expect(document.activeElement).toBe(el('#forgejo-url'));
+});
+
+test('a successful Save by keyboard moves focus to the Saved. status', async () => {
+  await open('connections');
+  await userEvent.fill(el('#forgejo-url'), 'https://other.example.test');
+  el('#save-connections-button').focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => text('#connections-status')).toBe('Saved.');
+  await expect.poll(bar).toBeNull();
+  expect(document.activeElement).toBe(el('#connections-status'));
+});
+
+test('a Save with Enter in a field keeps focus in that field', async () => {
+  await open('connections');
+  await userEvent.fill(el('#forgejo-url'), 'https://other.example.test');
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => text('#connections-status')).toBe('Saved.');
+  expect(document.activeElement).toBe(el('#forgejo-url'));
+});
+
+test('a refused Save keeps the bar and focus on the Save button', async () => {
+  await open('connections');
+  refuse = {
+    status: 400,
+    body: { error: 'forgejoUrl must be a URL', field: 'forgejoUrl' },
+  };
+  await userEvent.fill(el('#forgejo-url'), 'nope');
+  el('#save-connections-button').focus();
+  await userEvent.keyboard('{Enter}');
+  await expect
+    .poll(() => el('#connections-status').textContent)
+    .toMatch(/Instance URL/);
+  expect(bar()).not.toBeNull();
+  expect(document.activeElement).not.toBe(document.body);
+});
