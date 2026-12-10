@@ -11,6 +11,7 @@ import {
   earlierWhyId,
   holderNote,
   liveUpdateBranch,
+  mergeWaitKind,
   relativeTime,
   snapshotWaitsOnCi,
   stoppedCiReason,
@@ -161,5 +162,58 @@ describe('a wait on CI the pill has already left behind', () => {
     expect(armedSaysCiWait(draft, { ciDone: false, settled: false })).toBe(
       false,
     );
+  });
+});
+
+describe('the wait Merge is blocked on', () => {
+  const blocked = (code: string, over: Record<string, unknown> = {}) =>
+    pr({
+      allowedActions: [{ action: 'merge', blocked: { code } }],
+      ...over,
+    });
+
+  test('a status the forge has not reported is its own wait', () => {
+    expect(mergeWaitKind(blocked('status_unknown'), false)).toBe(
+      'status-unknown',
+    );
+  });
+
+  test('pending checks are a wait on CI, or on the conflict check', () => {
+    const ci = blocked('checks_pending');
+    expect(mergeWaitKind(ci, false)).toBe('ci');
+    expect(
+      mergeWaitKind(
+        blocked('checks_pending', { mergeStatus: 'checking' }),
+        false,
+      ),
+    ).toBe('conflict-check');
+  });
+
+  test('an unknown status is a wait whatever the pill says', () => {
+    expect(mergeWaitKind(blocked('status_unknown'), true)).toBe(
+      'status-unknown',
+    );
+  });
+
+  test('the conflict check is a wait the pill cannot end', () => {
+    expect(
+      mergeWaitKind(
+        blocked('checks_pending', { mergeStatus: 'checking' }),
+        true,
+      ),
+    ).toBe('conflict-check');
+  });
+
+  test('a wait the pill has moved past is none', () => {
+    const stale = blocked('checks_pending', {
+      status: { code: 'checks_pending' },
+    });
+    expect(mergeWaitKind(stale, true)).toBeNull();
+    expect(mergeWaitKind(stale, false)).toBe('ci');
+  });
+
+  test('any other block, or none, is no wait', () => {
+    expect(mergeWaitKind(blocked('conflict'), false)).toBeNull();
+    expect(mergeWaitKind(pr({}), false)).toBeNull();
   });
 });

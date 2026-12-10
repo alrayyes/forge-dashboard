@@ -134,6 +134,7 @@ export {
   earlierWhyId,
   holderNote,
   liveUpdateBranch,
+  mergeWaitKind,
   onePage,
   relativeTime,
   SEGMENTED_CI,
