@@ -25,10 +25,15 @@ const json = (body: unknown, status = 200) =>
     }),
   );
 
-async function open(kind: Session['kind'], width: number) {
+async function open(kind: Session['kind'], width: number, saved = false) {
   const session: Session = { username: 'somebody', displayName: 'S', kind };
   const answers = new Map<string, unknown>(Object.entries(FIXTURE.answers));
   answers.set('/api/v1/auth/session', session);
+  if (saved)
+    answers.set('/api/v1/settings', {
+      ...(FIXTURE.answers['/api/v1/settings'] as object),
+      forgejoTokenSet: true,
+    });
   window.fetch = ((input: RequestInfo | URL) => {
     const path = new URL(String(input), window.location.origin).pathname;
     if (path === '/api/v1/tokens') return json([]);
@@ -89,3 +94,19 @@ for (const width of [390, 768, 1280]) {
     expect(violations.map((v) => v.id)).toEqual([]);
   });
 }
+
+test('a forge session sees Disconnect locked with a reason', async () => {
+  await open('forge', 390, true);
+  const button = () =>
+    document.querySelector(
+      'button[aria-label="Disconnect from Forgejo"]',
+    ) as HTMLButtonElement;
+  await expect.poll(() => button()?.getAttribute('aria-disabled')).toBe('true');
+  expect(button().disabled).toBe(false);
+  button().click();
+  expect(document.body.textContent).not.toContain('Confirm disconnect');
+  const reason = document.getElementById(
+    button().getAttribute('aria-describedby') ?? 'none',
+  );
+  expect(reason?.textContent).toContain(LOCKED);
+});

@@ -47,6 +47,19 @@ const noContent = () => new Response(null, { status: 204 });
 const status = (code: number) => new Response('{}', { status: code });
 
 describe('disconnect', () => {
+  test("403 passkey_required says why, in the server's words", async () => {
+    const refusal = Response.json(
+      { error: 'sign in with a passkey to do this', code: 'passkey_required' },
+      { status: 403 },
+    );
+    const { fetcher } = server(refusal, linked);
+    expect(await disconnect('github', linked, fetcher)).toEqual({
+      kind: 'failed',
+      settings: linked,
+      message: 'sign in with a passkey to do this',
+    });
+  });
+
   test('204 removes, with the settings read again', async () => {
     const { calls, fetcher } = server(noContent(), githubGone);
     expect(await disconnect('github', linked, fetcher)).toEqual({
