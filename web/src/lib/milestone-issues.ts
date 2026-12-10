@@ -1,0 +1,149 @@
+import type { Query, Schema } from './data/api.js';
+
+// What the milestone dialog reads and says: the address of one page of issues,
+// the merge of one reply per repository into one list, and the words of the
+// header. No markup and no page state, so it is tested on its own.
+
+export type MilestoneIssuesReply = Schema<'MilestoneIssues'>;
+export type MilestoneIssue = Schema<'MilestoneIssue'>;
+export type MilestoneState = 'open' | 'closed';
+
+/** One repository's milestone: the dialog makes one call for each. */
+export type MilestoneTarget = {
+  forge: string;
+  /** `owner/name`. */
+  repo: string;
+  number: number;
+};
+
+type Params = NonNullable<
+  Query<'/api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues'>
+>;
+
+export type PageRequest = {
+  state: MilestoneState;
+  /** Valid only with the state it came from. */
+  cursor?: string | null;
+  /** Reads what the server kept, with no call to the forge. */
+  cached?: boolean;
+  limit?: NonNullable<Params['limit']>;
+};
+
+export function milestoneUrl(target: MilestoneTarget, page: PageRequest) {
+  const query = [`state=${page.state}`];
+  if (page.cursor) query.push(`cursor=${encodeURIComponent(page.cursor)}`);
+  if (page.limit) query.push(`limit=${page.limit}`);
+  if (page.cached) query.push('cached=true');
+  return `/api/v1/milestones/${target.forge}/${target.repo}/${target.number}/issues?${query.join('&')}`;
+}
+
+export type MilestoneRead =
+  | { kind: 'ready'; reply: MilestoneIssuesReply }
+  | { kind: 'signed-out' }
+  /** Nothing is kept for a `cached` read, or the milestone is gone. */
+  | { kind: 'missing' }
+  | { kind: 'error'; message: string };
+
+export async function readMilestonePage(
+  doFetch: typeof fetch,
+  target: MilestoneTarget,
+  page: PageRequest,
+): Promise<MilestoneRead> {
+  try {
+    const response = await doFetch(milestoneUrl(target, page), {
+      headers: { Accept: 'application/json' },
+    });
+    if (response.status === 401) return { kind: 'signed-out' };
+    if (response.status === 404) return { kind: 'missing' };
+    if (!response.ok)
+      return {
+        kind: 'error',
+        message: `The server answered ${response.status}`,
+      };
+    return { kind: 'ready', reply: await response.json() };
+  } catch (err) {
+    return {
+      kind: 'error',
+      message: err instanceof Error ? err.message : 'The read failed',
+    };
+  }
+}
+
+export type Merged = {
+  repos: string[];
+  title: string;
+  state: string;
+  dueOn: string | null;
+  url: string | null;
+  openCount: number;
+  closedCount: number;
+  /** The oldest read, since the list is only as fresh as that. */
+  readAt: string;
+  stale: boolean;
+  items: MilestoneIssue[];
+  pullRequests: MilestoneIssuesReply['pullRequests'];
+  /** The forge page of the milestone; one repository only. */
+  moreUrl: string | null;
+};
+
+/** Several repositories' replies as one: rows kept, counts summed. */
+export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
+  const first = replies[0];
+  const single = replies.length === 1;
+  return {
+    repos: replies.map((r) => r.repo),
+    title: first.milestone.title,
+    state: first.milestone.state,
+    dueOn: first.milestone.dueOn ?? null,
+    url: single ? (first.milestone.url ?? null) : null,
+    openCount: replies.reduce((n, r) => n + r.openCount, 0),
+    closedCount: replies.reduce((n, r) => n + r.closedCount, 0),
+    readAt: replies
+      .map((r) => r.readAt)
+      .reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a)),
+    stale: replies.some((r) => r.stale != null),
+    items: replies.flatMap((r) => r.items),
+    pullRequests: Object.assign({}, ...replies.map((r) => r.pullRequests)),
+    moreUrl: single ? (first.moreUrl ?? null) : null,
+  };
+}
+
+const DAY = 86_400_000;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The due line: "Due Dec 24", or "Overdue by 3 days" in words. */
+export function dueFacts(
+  dueOn: string | null | undefined,
+  state: string,
+  now: number = Date.now(),
+): { text: string; overdue: boolean } | null {
+  if (!dueOn) return null;
+  const due = Date.parse(dueOn);
+  if (!Number.isFinite(due)) return null;
+  const days = Math.floor((now - due) / DAY);
+  if (state !== 'closed' && days >= 1) {
+    return { text: `Overdue by ${plural(days, 'day')}`, overdue: true };
+  }
+  const when = new Date(due).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  return { text: `Due ${when}`, overdue: false };
+}
+
+/** "Read 4 minutes ago.", and in words when the list may be old. */
+export function readText(age: string, stale: boolean): string {
+  const read = `Read ${age}.`;
+  return stale ? `${read} This list may be out of date.` : read;
+}
+
+/** The repository, or how many there are. */
+export function summaryOf(repos: string[]): string {
+  return repos.length === 1 ? repos[0] : `${repos.length} repositories`;
+}
+
+/** The sentence under a group's list: how many are shown of how many. */
+export function footerText(shown: number, total: number): string {
+  return shown < total ? `Showing ${shown} of ${total}` : `${shown} shown`;
+}
