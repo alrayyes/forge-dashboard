@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.20.0](https://github.com/alrayyes/forge-dashboard/compare/v16.19.1...v16.20.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the CI progress in the pill on issue rows and dialogs ([#6675](https://github.com/alrayyes/forge-dashboard/issues/6675)) ([3542ff7](https://github.com/alrayyes/forge-dashboard/commit/3542ff791e4b5bc7ca45fdc28ec65a4905a8ae2e)), closes [#6669](https://github.com/alrayyes/forge-dashboard/issues/6669)
+
 ## [16.19.1](https://github.com/alrayyes/forge-dashboard/compare/v16.19.0...v16.19.1) (2026-12-10)
 
 
