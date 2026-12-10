@@ -3658,6 +3658,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/pull-requests/merge-state:
+    get:
+      operationId: getPullRequestMergeState
+      summary: Say why a pull request is on a wait chip
+      description: |
+        The facts behind a "Status unknown", "Checking for conflicts" or
+        "Waiting for CI" chip: the state the pull request is held in, the
+        forge's raw mergeability and merge-state values, the head commit and
+        how long the state has held. Answered from what the dashboard's own
+        refreshes saw, with no forge call. The same facts go to the server log
+        at debug level, one line per change.
+
+        `mergeability` and `mergeState` are the forge's words, unmapped.
+        GitHub reports its `mergeStateStatus` in `mergeState` and nothing in
+        `mergeability`. Forgejo reports its mergeable flag in `mergeability`
+        and, in `mergeState`, whether the base branch moved past the merge base
+        (`base_moved` or `base_unmoved`).
+
+        A pull request on no wait chip, or one the dashboard doesn't list,
+        answers 200 with `held: false` and an `explanation`, not an empty body.
+      tags: [pull-requests]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Forge"
+        - name: fullName
+          in: query
+          required: true
+          schema:
+            type: string
+          description: '"owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.'
+        - name: number
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: Matching a PullRequest.number from GET /api/v1/dashboard.
+      responses:
+        "200":
+          description: The facts behind the wait chip, or why there are none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeFacts"
+        "400":
+          description: '`number` wasn''t an integer, `fullName` wasn''t "owner/repo", or `forge` is unknown.'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/pull-requests/details:
     get:
       operationId: getPullRequestDetails
@@ -8466,6 +8526,50 @@ components:
           format: date-time
           description: When the read these checks come from began. Always set by this endpoint.
 
+    MergeFacts:
+      type: object
+      required:
+        [
+          forge,
+          fullName,
+          number,
+          held,
+          explanation,
+          state,
+          mergeability,
+          mergeState,
+          headSha,
+          heldForSeconds,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+        number:
+          type: integer
+        held:
+          type: boolean
+          description: False when the pull request is on no wait chip. The fields below are then empty.
+        explanation:
+          type: string
+          description: Why there is nothing to report. Empty when `held` is true.
+        state:
+          type: string
+          description: The chip. Empty when `held` is false.
+          enum: ["", unknown, checking, waiting_for_ci]
+        mergeability:
+          type: string
+          description: The forge's own mergeable value, unmapped.
+        mergeState:
+          type: string
+          description: The forge's own merge-state value, unmapped.
+        headSha:
+          type: string
+        heldForSeconds:
+          type: integer
+          format: int64
+          description: How long the state has held.
     PullRequestDetails:
       type: object
       required:

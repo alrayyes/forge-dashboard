@@ -33,7 +33,7 @@ spec's file name and it appears in the `lower` column.
 
 - Duration is the per-spec figure in `tests/e2e-durations.json`, in seconds,
   as a CI run on `main` records it with two workers per shard. It sums to about
-  4,030 s over 367 specs. One spec has no recorded
+  4,250 s over 383 specs. One spec has no recorded
   duration yet and counts as 0; the CSV leaves the cell empty.
 - Classes: **A** browser-only (layout, CSS, focus, keyboard, axe, viewport);
   **B** UI over logic a Go test covers; **C** UI over wording or state a unit or
@@ -60,14 +60,14 @@ spec's file name and it appears in the `lower` column.
 
 | Class                           | Specs | Summed duration |
 | ------------------------------- | ----- | --------------- |
-| A browser-only                  | 199   | 2,212 s         |
+| A browser-only                  | 212   | 2,387 s         |
 | B Go covers the logic           | 3     | 21 s            |
-| C needs a lib or component test | 165   | 1,793 s         |
+| C needs a lib or component test | 168   | 1,841 s         |
 | D fully covered below           | 0     | 0 s             |
 
 D is empty today. The two specs that qualified (`filter-save-order`,
 `filter-mixed-case`) were deleted earlier with their own mutation proof. The
-upper bound over classes B and C is about 1,287 s of the 4,030 s run, and almost
+upper bound over classes B and C is about 1,863 s of the 4,250 s run, and almost
 none of it is safe to cut until the lower test exists. The order that keeps
 coverage is: write the lower test, prove it red under a mutation, then trim the
 spec.
@@ -656,6 +656,27 @@ One ticket per group, each doing moves with its own mutation proof:
   height, the forced-colours border, the provider chip's border, the height of the
   phone dialog, a footer drawn on the detail, the X's phone width, and a
   faint Close label (contrast).
+- The twenty-eighth to thirtieth moves, from `author-link-focus-ring`,
+  `pipeline-dialog-footer` and `pipeline-dialog-name`: all three specs are
+  deleted whole, and no component changed.
+  `web/src/lib/features/rows/author-link-focus-ring.component.ts` draws the
+  page's own list under the app's styles and reads the focused author link: a
+  solid ring of 2 pixels or more that reaches no further than the link's box,
+  so every clipping ancestor holds it, at 390 and 1280 pixels in both themes,
+  with the ring clearing 3:1, the row not moving when focus leaves, axe, and
+  the cell still hidden at 768 and 820 pixels.
+  `web/src/lib/PipelineDialog-look.component.ts` mounts the pipeline dialog
+  with a stubbed job list on the stream and holds the name of the dialog, the run
+  link's footer (on screen in five sizes, both themes and 4 or 40 checks, at
+  200% root font, 44 pixels high and outlined, the safe-area inset, last in tab
+  order, the run link's wording and address) and axe. axe does not check colour
+  contrast inside an open modal dialog, so that file runs the rule over
+  a copy of the dialog drawn non-modal and fails if the rule found no text, and
+  it computes the run link's text and border ratios itself. Each rule was
+  proven red by breaking the code: the ring's offset, colour and removal, the
+  three rules that drop the author cell, the scrolling body above the footer, its
+  safe-area padding, the button's height, border, width and colour, and the
+  `aria-labelledby` on the dialog.
 
 ## Mocks match the spec
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [16.32.0](https://github.com/alrayyes/forge-dashboard/compare/v16.31.0...v16.32.0) (2026-12-10)
+
+
+### Features
+
+* **dashboard:** log the facts behind a wait chip and serve them over MCP ([#6808](https://github.com/alrayyes/forge-dashboard/issues/6808)) ([d62f718](https://github.com/alrayyes/forge-dashboard/commit/d62f718d0b05d80b3f55021f67c071d81af85033)), closes [#6806](https://github.com/alrayyes/forge-dashboard/issues/6806)
+
+## [16.31.0](https://github.com/alrayyes/forge-dashboard/compare/v16.30.2...v16.31.0) (2026-12-10)
+
+
+### Features
+
+* **auth:** keep forge sign-in sessions off passkey changes ([#6798](https://github.com/alrayyes/forge-dashboard/issues/6798)) ([b7f1a61](https://github.com/alrayyes/forge-dashboard/commit/b7f1a61085d1ed298d48284f8537f1a6b4946c43))
+* **web:** show the ignored scope in the Ignore icon's badge ([#6807](https://github.com/alrayyes/forge-dashboard/issues/6807)) ([fcd2e76](https://github.com/alrayyes/forge-dashboard/commit/fcd2e76d6f7e3a2632df95703d8080683b81a2e8))
+
 ## [16.30.2](https://github.com/alrayyes/forge-dashboard/compare/v16.30.1...v16.30.2) (2026-12-10)
 
 
