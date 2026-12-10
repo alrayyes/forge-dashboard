@@ -59,7 +59,8 @@ async function open(page: Page) {
       repo: 'alrayyes/app',
       milestone: {
         number: 1,
-        title: 'v2.0',
+        // The dialog is named for what the server says, the chip's milestone.
+        title: LONG,
         state: 'open',
         dueOn: null,
         url: 'https://github.com/alrayyes/app/milestone/1',
