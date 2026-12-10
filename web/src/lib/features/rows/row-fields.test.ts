@@ -1,6 +1,12 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { rowFields, showAuthor, showForgePill, showRepo } from './row-fields';
+import {
+  rowFields,
+  showAuthor,
+  showForgePill,
+  showMilestone,
+  showRepo,
+} from './row-fields';
 
 const rows = (...forges: string[]) => forges.map((forge) => ({ forge }));
 
@@ -39,11 +45,12 @@ describe('showAuthor', () => {
   });
 });
 
-test('rowFields reads all three decisions at once', () => {
+test('rowFields reads all four decisions at once', () => {
   expect(rowFields(rows('a', 'b'), { repo: 'x', author: '' })).toEqual({
     forge: true,
     repo: false,
     author: true,
+    milestone: true,
   });
 });
 
@@ -61,4 +68,11 @@ test('a list grouped by repo leaves the repo name to the heading', () => {
 test('the Bots page names the forge for rows of one forge', () => {
   expect(rowFields(rows('a', 'a'), {}, '', 'bots').forge).toBe(true);
   expect(rowFields(rows('a', 'a'), {}, '', 'pulls').forge).toBe(false);
+});
+
+test('a list grouped by milestone leaves the milestone to the heading', () => {
+  expect(showMilestone('milestone')).toBe(false);
+  expect(showMilestone('repo')).toBe(true);
+  expect(showMilestone('')).toBe(true);
+  expect(rowFields(rows('a'), {}, 'milestone').milestone).toBe(false);
 });

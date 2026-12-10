@@ -238,6 +238,15 @@ that names `ignoredTitles` and the entry, counted from 1 in the list as sent,
 and says why, as in `ignoredTitles entry 2 ("("): missing closing )`.
 Nothing is saved then, not the other patterns, and not the other settings.
 
+## Milestone
+
+An issue in a milestone shows it as a dashed chip with a flag, after its
+labels, so it reads differently from a label chip. The name is cut with an
+ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
+"Milestone" and then the whole name. A click, a tap or Enter on the chip shows the
+whole name in place and does not open the issue. An issue in no milestone has
+no chip.
+
 ## Pull requests that close an issue
 
 An issue that an open pull request is set to close shows a small link after its
