@@ -55,7 +55,8 @@ export type BulkResult<Item, Answer> = {
 // A few at a time per forge, each forge on its own width, so a page of rows is
 // done in seconds and a forge still sees a bounded trickle. Rows asked for since
 // the run began are skipped and left out of the total. Rows whose forge says stop
-// are returned in `held`, unsent, for the caller to queue. The run is cleared
+// are returned in `held`, unsent, for the caller to queue, and so are the rows
+// of a forge whose answer said rate limited, from that answer on. The run is cleared
 // before this returns. Null when a run is already going.
 export async function runBulk<Item, Answer>(
   holder: BulkRunHolder,
@@ -69,6 +70,9 @@ export async function runBulk<Item, Answer>(
     forge?: (item: Item) => string;
     width?: (forge: string) => number;
     pace?: (forge: string) => Pace;
+    // True for an answer that says the forge is rate limited. The forge's lane
+    // stops there, ahead of the snapshot that would say it (#6603).
+    limited?: (answer: Answer) => boolean;
   },
 ): Promise<BulkResult<Item, Answer> | null> {
   if (holder.active()) return null;
@@ -77,6 +81,8 @@ export async function runBulk<Item, Answer>(
   const forgeOf = options.forge ?? (() => '');
   const widthOf = options.width ?? forgeWidth;
   const paceOf = options.pace ?? (() => 'go' as Pace);
+  // Forges that answered rate limited during this run.
+  const limitedForges = new Set<string>();
   const answered = new Map<number, Answer>();
   const failures: { item: Item; error: unknown; at: number }[] = [];
   const held: { item: Item; at: number }[] = [];
@@ -109,7 +115,7 @@ export async function runBulk<Item, Answer>(
                 step();
                 continue;
               }
-              const pace = paceOf(forge);
+              const pace = limitedForges.has(forge) ? 'stop' : paceOf(forge);
               if (pace === 'stop') {
                 for (; next < rows.length; next++) {
                   held.push({ item: items[rows[next]], at: rows[next] });
@@ -127,7 +133,10 @@ export async function runBulk<Item, Answer>(
               Promise.resolve()
                 .then(() => options.send(item))
                 .then(
-                  (answer) => void answered.set(at, answer),
+                  (answer) => {
+                    answered.set(at, answer);
+                    if (options.limited?.(answer)) limitedForges.add(forge);
+                  },
                   (error) => void failures.push({ item, error, at }),
                 )
                 .finally(() => {
