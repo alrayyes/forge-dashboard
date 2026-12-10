@@ -14,6 +14,7 @@
     { key: "failed", label: "Failing" },
     { key: "passed", label: "Passing" },
     { key: "running", label: "Running" },
+    { key: "queued", label: "Queued" },
     { key: "cancelled", label: "Cancelled" },
     { key: "awaiting_approval", label: "Waiting for approval" },
     { key: "unknown", label: "Unknown" },
