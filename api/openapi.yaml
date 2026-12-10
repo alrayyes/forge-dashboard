@@ -978,7 +978,7 @@ paths:
       summary: Allow, or stop allowing, sign-in with a connected forge account
       description: |
         The per-forge opt-in for signing in to the dashboard with the account
-        linked for that forge (#6648). Off for every new link, and reset when
+        linked for that forge. Off for every new link, and reset when
         the forge is linked again. Turning it on needs the account id recorded
         at link time; a link from before that was recorded answers 409 and
         needs reconnecting. A browser session only: a personal API token is

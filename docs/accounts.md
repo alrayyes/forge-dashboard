@@ -567,5 +567,5 @@ from before that was recorded answers 409; connect the forge again. Linking the
 forge again switches the setting back off. The login page lists only the forges
 that are on, through `GET /api/v1/auth/methods`.
 
-This is the first slice of #6648: the setting and the list. The sign-in itself
-follows in later changes.
+This covers the setting and the list. The sign-in itself follows in later
+changes.
