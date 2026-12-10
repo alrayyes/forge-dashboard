@@ -2447,7 +2447,7 @@ func TestMergePullRequest_Squash_BlankDescription_SendsAnEmptyBody(t *testing.T)
 			require.NoError(t, err)
 			// Left out, the body is GitHub's own: the title again plus a closing line.
 			assert.Contains(t, mergeBody, "commit_message")
-			assert.Equal(t, "", mergeBody["commit_message"])
+			assert.Empty(t, mergeBody["commit_message"])
 		})
 	}
 }
@@ -3576,7 +3576,7 @@ func TestEnableAutoMerge_Squash_BlankDescription_SendsAnEmptyBody(t *testing.T) 
 			require.NoError(t, err)
 			// An empty string, not null: null leaves GitHub to write its own body.
 			assert.Contains(t, mutationVars, "body")
-			assert.Equal(t, "", mutationVars["body"])
+			assert.Empty(t, mutationVars["body"])
 		})
 	}
 }
