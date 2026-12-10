@@ -940,7 +940,7 @@ at the next full pass, at the latest the sixth refresh. After an upgrade, a repo
 that wasn't read again also lacks any field the new version added until then.
 
 Forgejo has no such probe here, so a Forgejo account is read in full at every
-start. So is a GitHub account with no webhook set up.
+refresh. So is a GitHub account with no webhook set up.
 
 The webhook check still runs for a skipped repo, as the same conditional
 request it always was, so a repo that loses its webhook is noticed and fetched
