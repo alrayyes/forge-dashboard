@@ -34,6 +34,22 @@ func (p *pairStore) OAuthToken(context.Context, string) (string, *oauth2.Token, 
 	return p.instance, p.token, nil
 }
 
+func (p *pairStore) SaveOAuthAccount(_ context.Context, _, instance string, _ int64, t *oauth2.Token) error {
+	p.instance, p.token = instance, t
+
+	return nil
+}
+
+func (p *pairStore) LinkedAccount(context.Context, string) (string, int64, error) {
+	if p.token == nil {
+		return "", 0, settings.ErrNotFound
+	}
+
+	return p.instance, 0, nil
+}
+
+func (p *pairStore) RecordOAuthAccountID(context.Context, string, string, int64) error { return nil }
+
 func (p *pairStore) MarkOAuthNeedsSignIn(context.Context, string) error { return nil }
 
 func (p *pairStore) DeleteOAuthToken(context.Context, string) error {

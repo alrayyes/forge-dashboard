@@ -131,6 +131,8 @@ test('on a phone the inputs and buttons stay 44px tall', async ({ page }) => {
   await standIn(page, ['gravatar.example']);
   await page.goto('/settings.html#connections');
   await expect(page.locator(note)).toBeVisible();
+  // The Save button shows once a field has changed.
+  await page.locator('#forgejo-username').fill('someone');
 
   for (const sel of [
     '#forgejo-url',

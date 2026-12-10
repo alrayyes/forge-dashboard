@@ -1,5 +1,28 @@
 # Changelog
 
+## [16.11.0](https://github.com/alrayyes/forge-dashboard/compare/v16.10.0...v16.11.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the Connections Save bar only for unsaved changes ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
+* **web:** show the Connections Save bar only for unsaved changes ([#6671](https://github.com/alrayyes/forge-dashboard/issues/6671)) ([2c569b8](https://github.com/alrayyes/forge-dashboard/commit/2c569b8bd2875ce3e091f17d256ea6a29db29bd5))
+
+## [16.10.0](https://github.com/alrayyes/forge-dashboard/compare/v16.9.0...v16.10.0) (2026-12-10)
+
+
+### Features
+
+* **web:** show the milestone as a chip on Issues rows ([#6664](https://github.com/alrayyes/forge-dashboard/issues/6664)) ([0f93e9a](https://github.com/alrayyes/forge-dashboard/commit/0f93e9a3aad3c1dad953991086cb548d15798d9a)), closes [#6246](https://github.com/alrayyes/forge-dashboard/issues/6246)
+
+## [16.9.0](https://github.com/alrayyes/forge-dashboard/compare/v16.8.0...v16.9.0) (2026-12-10)
+
+
+### Features
+
+* **web:** replace the GitHub App secret or key from Settings ([16fb0e9](https://github.com/alrayyes/forge-dashboard/commit/16fb0e9f5ab74dd3b2896bb8348ab44e085bf76b)), closes [#5341](https://github.com/alrayyes/forge-dashboard/issues/5341)
+* **web:** replace the GitHub App secret or key from Settings ([#6650](https://github.com/alrayyes/forge-dashboard/issues/6650)) ([16fb0e9](https://github.com/alrayyes/forge-dashboard/commit/16fb0e9f5ab74dd3b2896bb8348ab44e085bf76b))
+
 ## [16.8.0](https://github.com/alrayyes/forge-dashboard/compare/v16.7.0...v16.8.0) (2026-12-10)
 
 

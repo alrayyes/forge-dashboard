@@ -57,6 +57,8 @@ type PullRequestFields = {
 type IssueFields = {
   // True for a bot's housekeeping issue; the server decides (#980).
   housekeeping?: boolean;
+  // The milestone the issue is in, or null for none; the chip shows its title.
+  milestone?: { title: string } | null;
   // The pull requests that will close the issue, and those that only
   // reference it.
   linkedPullRequests?: unknown[];
