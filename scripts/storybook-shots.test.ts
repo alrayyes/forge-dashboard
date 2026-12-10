@@ -327,30 +327,63 @@ test('closes a browser that opens after a shot has thrown', async () => {
   const { shooter, closed } = standIn();
   let opened = 0;
   const taken: string[] = [];
+  // The test, not a timer, decides when the third browser finishes opening and
+  // learns when it has been closed.
+  const thirdOpening = Promise.withResolvers<void>();
+  const thirdMayOpen = Promise.withResolvers<void>();
+  const thirdClosed = Promise.withResolvers<void>();
   const run = shootAll(
     desktop('a--stuck', 'a--first', 'a--broken', 'a--next'),
     2,
     { shotMs: 100, closeMs: 30 },
     {
       ...shooter,
-      // The third browser, for the stuck shot's slot, is slow to open.
+      // The third browser, for the stuck shot's slot, opens only when released.
       open: async () => {
         const browser = ++opened;
-        if (browser === 3) await Bun.sleep(60);
+        if (browser === 3) {
+          thirdOpening.resolve();
+          await thirdMayOpen.promise;
+        }
         return browser;
+      },
+      close: async (browser) => {
+        await shooter.close(browser);
+        if (browser === 3) thirdClosed.resolve();
       },
       shoot: async (_browser, { id }) => {
         taken.push(id);
         if (id === 'a--stuck') return never();
-        await Bun.sleep(60);
-        // Thrown while that third browser is still opening.
-        if (id === 'a--broken') throw new Error('broken');
+        // Ends well inside the stuck shot's limit, so the next shot starts
+        // later than it and its own limit runs out later too. Timers fire in
+        // due order, so the stuck shot is given up, and its slot's browser
+        // starts opening, before that next shot can be.
+        if (id === 'a--first') await Bun.sleep(30);
+        // Throws only once the third browser is opening, however slow the
+        // runner.
+        if (id === 'a--broken') {
+          await thirdOpening.promise;
+          throw new Error('broken');
+        }
         return id;
       },
     },
   );
   await expect(run).rejects.toThrow('broken');
-  await Bun.sleep(80);
+  // The run has failed while the third browser is still opening.
+  expect(closed.sort((a, b) => a - b)).toEqual([1, 2]);
+  thirdMayOpen.resolve();
+  // Bounded only so a missing close fails with the closed list, not a hang.
+  let giveUp: Timer | undefined;
+  const late = new Promise<never>((_, reject) => {
+    giveUp = setTimeout(
+      () => reject(new Error(`third browser never closed; closed ${closed}`)),
+      2000,
+    );
+  });
+  await Promise.race([thirdClosed.promise, late]).finally(() =>
+    clearTimeout(giveUp),
+  );
   expect(taken).toEqual(['a--stuck', 'a--first', 'a--broken']);
   expect(closed.sort((a, b) => a - b)).toEqual([1, 2, 3]);
 });
