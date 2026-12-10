@@ -110,6 +110,42 @@ test('pressing a forge button posts to its begin route and goes to the url', asy
   expect(JSON.parse(body)).toEqual({});
 });
 
+test('a persisted pageshow after leaving for the forge makes the page usable again', async () => {
+  serve(both);
+  await render(LoginPage);
+  const forgeButton = page.getByRole('button', {
+    name: `Sign in with ${first.label}`,
+  });
+  const passkeyButton = page.getByRole('button', {
+    name: 'Sign in with a passkey',
+  });
+  await userEvent.click(forgeButton);
+  await expect.poll(() => window.location.hash).toBe('#consent');
+  // While the hand-off runs nothing else on the card can be started.
+  await expect.element(forgeButton).toBeDisabled();
+  await expect.element(passkeyButton).toBeDisabled();
+  // Back from the forge with the page restored from the back-forward cache.
+  window.dispatchEvent(
+    new PageTransitionEvent('pageshow', { persisted: true }),
+  );
+  await expect.element(forgeButton).toBeEnabled();
+  await expect.element(passkeyButton).toBeEnabled();
+});
+
+test('a pageshow that is not a restore leaves the hand-off alone', async () => {
+  serve(both);
+  await render(LoginPage);
+  const forgeButton = page.getByRole('button', {
+    name: `Sign in with ${first.label}`,
+  });
+  await userEvent.click(forgeButton);
+  await expect.poll(() => window.location.hash).toBe('#consent');
+  window.dispatchEvent(
+    new PageTransitionEvent('pageshow', { persisted: false }),
+  );
+  await expect.element(forgeButton).toBeDisabled();
+});
+
 test('where the visitor was going travels as next', async () => {
   let body = '';
   history.replaceState(null, '', '/?next=%2Fissues.html');

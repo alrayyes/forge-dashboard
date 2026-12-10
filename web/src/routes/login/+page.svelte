@@ -83,6 +83,12 @@
     registrationOpen = await checkRegistrationOpen();
   });
 
+  // Back from the forge with the page restored from the back-forward cache:
+  // the hand-off never finished here, so the card must be usable again.
+  function restored(event: PageTransitionEvent) {
+    if (event.persisted) forgePending = null;
+  }
+
   async function signInWithForge(forge: SignInForge) {
     forgePending = forge.forge;
     forgeProblem = "";
@@ -243,6 +249,8 @@
   }
 </script>
 
+<svelte:window onpageshow={restored} />
+
 <svelte:head>
   <title>Sign in — Forge Board</title>
   <meta
@@ -386,7 +394,9 @@
             class="btn btn-primary"
             id="login-submit"
             bind:this={loginButton}
-            disabled={!passkeysSupported || loginSubmitting}
+            disabled={!passkeysSupported ||
+              loginSubmitting ||
+              forgePending !== null}
           >
             <svg
               viewBox="0 -960 960 960"
@@ -404,7 +414,7 @@
               type="button"
               class="btn btn-secondary"
               id="show-register"
-              disabled={!passkeysSupported}
+              disabled={!passkeysSupported || forgePending !== null}
               onclick={showRegister}
             >
               Register a new passkey instead
