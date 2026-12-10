@@ -540,7 +540,7 @@ type Milestone struct {
 	State  MilestoneState `json:"state"`
 	// DueOn is a calendar date (2006-01-02), nil when there is none.
 	DueOn *string `json:"dueOn"`
-	// OpenCount and ClosedCount are the forge's own, pull requests included.
+	// OpenCount and ClosedCount are issues only, pull requests left out.
 	OpenCount   int    `json:"openCount"`
 	ClosedCount int    `json:"closedCount"`
 	URL         string `json:"url"`
