@@ -2978,20 +2978,24 @@ func TestUpdateBranch_UnprocessableEntity_IsNotTriedAgain(t *testing.T) {
 func TestUpdateBranch_ServerError_StopsWaitingWhenTheRequestEnds(t *testing.T) {
 	t.Parallel()
 
+	// The server's own answer ends the request, so the handler is sure to have
+	// run however slow the runner is. No timer decides when it ends.
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
 	var calls atomic.Int32
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/alrayyes/a/pulls/5/update-branch", func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
 		w.WriteHeader(http.StatusInternalServerError)
 		writeJSON(t, w, map[string]any{"message": "Server Error"})
+		cancel()
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
 	client := github.NewClient("test-token", "", srv.URL)
 	client.SetServerErrorRetryWait(time.Hour)
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-	defer cancel()
 
 	started := time.Now()
 	_, err := client.UpdateBranch(ctx, "alrayyes", "a", 5)
