@@ -100,6 +100,18 @@ test('wheeling past the end of the dialog leaves the page where it was', async (
     .toBeGreaterThan(before);
 });
 
+const expected: Record<string, string[]> = {
+  '/pull-requests.html': [
+    'details-dialog',
+    'filter-sheet',
+    'image-lightbox',
+    'pipeline-dialog',
+    'rerun-all-dialog',
+    'update-all-dialog',
+  ],
+  '/insights.html': ['insights-filter-sheet'],
+};
+
 for (const path of ['/pull-requests.html', '/insights.html']) {
   test(`every modal dialog on ${path} locks the page`, async ({ page }) => {
     await board(page);
@@ -116,11 +128,13 @@ for (const path of ['/pull-requests.html', '/insights.html']) {
         const scrollers = [el, ...el.querySelectorAll<HTMLElement>('*')].filter(
           (n) => {
             const o = getComputedStyle(n).overflowY;
-            return o === 'auto' || o === 'scroll';
+            return (
+              (o === 'auto' || o === 'scroll') && !n.matches('.run-output-text')
+            );
           },
         );
         results.push({
-          id: el.id || el.className,
+          id: el.id || el.classList[0],
           locked:
             getComputedStyle(document.documentElement).overflowY === 'hidden',
           contained: [el, ...scrollers].every(
@@ -131,8 +145,46 @@ for (const path of ['/pull-requests.html', '/insights.html']) {
       }
       return results;
     });
+    // Not vacuous: the dialogs each page renders are named.
+    expect(found.map((d) => d.id).sort()).toEqual(expected[path].sort());
     for (const d of found) {
       expect(d, d.id).toEqual({ id: d.id, locked: true, contained: true });
     }
   });
 }
+
+// The other modal callers (advisories, the bulk-action confirms, the wide log,
+// the image viewer) are not in the DOM until opened. They share the rule, so
+// it is asserted against a dialog built here, with a scroll area inside, and
+// the run log's own `auto` is proven to survive it.
+test('a rendered modal and its scroll areas follow the shared rule', async ({
+  page,
+}) => {
+  await board(page);
+  const result = await page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.innerHTML =
+      '<div id="area" style="overflow-y:auto;height:50px"><p style="height:400px">x</p></div>' +
+      '<pre class="run-output-text" style="overflow-y:auto;height:50px">y</pre>';
+    document.body.append(dialog);
+    dialog.showModal();
+    const get = (sel: string) =>
+      getComputedStyle(dialog.querySelector(sel) as Element)
+        .overscrollBehaviorY;
+    const out = {
+      locked: getComputedStyle(document.documentElement).overflowY,
+      dialog: getComputedStyle(dialog).overscrollBehaviorY,
+      area: get('#area'),
+      log: get('.run-output-text'),
+    };
+    dialog.close();
+    dialog.remove();
+    return out;
+  });
+  expect(result).toEqual({
+    locked: 'hidden',
+    dialog: 'contain',
+    area: 'contain',
+    log: 'auto',
+  });
+});
