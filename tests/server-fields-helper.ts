@@ -57,11 +57,15 @@ export function fullPullRequest<T extends Row>(pr: T) {
   };
 }
 
-// An issue as /api/v1/dashboard sends it, with every required field.
+// An issue as /api/v1/dashboard sends it: every field the schema requires,
+// with the quiet value for what a spec does not state.
 export function fullIssue<T extends object>(issue: T) {
   return {
+    url: '',
+    author: 'claude',
     authorAvatarUrl: '',
     authorUrl: '',
+    labels: [],
     milestone: null,
     housekeeping: false,
     linkedPullRequests: [],
@@ -71,9 +75,12 @@ export function fullIssue<T extends object>(issue: T) {
   };
 }
 
-// The whole /api/v1/dashboard body around a list of pull requests, and of
-// issues when a spec has them.
-export function fullDashboard(pullRequests: Row[], issues: object[] = []) {
+// The whole /api/v1/dashboard body around a list of pull requests, and
+// optionally of issues.
+export function fullDashboard(
+  pullRequests: Row[],
+  issues: Parameters<typeof fullIssue>[0][] = [],
+) {
   const generatedAt = new Date().toISOString();
 
   return {
