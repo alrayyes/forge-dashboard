@@ -143,3 +143,19 @@ func TestAuthMethods_NeverRevealsTheLinkedAccount(t *testing.T) {
 	assert.NotContains(t, body, "987654")
 	assert.NotContains(t, body, "forgejo.example")
 }
+
+func TestAuthMethods_OnlyOneForgeOptedIn_ListsOnlyThatForge(t *testing.T) {
+	t.Parallel()
+	onlyGitHub := func(d *api.Deps) {
+		d.SignInOptIn = func(_ context.Context, forge string) bool { return forge == "github" }
+	}
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, onlyGitHub)
+	registerViaRealCeremony(t, srv)
+	linkForge(t, store, "github", 42)
+	linkForge(t, store, "forgejo", 7)
+
+	_, body := getMethods(t, srv.URL)
+
+	assert.JSONEq(t, `{"passkey":true,"registrationOpen":false,"oauth":[
+		{"forge":"github","label":"GitHub","icon":"github"}]}`, body)
+}
