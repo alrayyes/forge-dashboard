@@ -1066,7 +1066,7 @@ the details store, so a dialog that is open again reads the saved page first.
   search request (`/search/issues`, at 30 searches a minute, a budget of its
   own). The result is kept by repository and milestone while the closed
   count from the REST listing is unchanged, so a milestone that did not move
-  costs nothing on the next poll.
+  is not searched again on the next poll.
 
 ## What you can do
 
