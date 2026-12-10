@@ -587,5 +587,5 @@ When a sign-in fails on the forge's side, the page opens with `?error=<code>`
 and `forge=<forge>`, and shows one sentence for the code in an alert that takes
 focus: `access_denied`, `invalid_state`, `not_linked`, `not_available`,
 `needs_reconnect`, `no_account`, `exchange_failed`, `account_unreadable`,
-`forge_unreachable` or `rate_limited`. The `not_linked` sentence is the same for
-every mismatch and never names the account that tried.
+`forge_unreachable`, `rate_limited` or `internal`. The `not_linked` sentence is
+the same for every mismatch and never names the account that tried.
