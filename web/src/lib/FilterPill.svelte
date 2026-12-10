@@ -5,6 +5,7 @@
     | "failed"
     | "passed"
     | "running"
+    | "queued"
     | "cancelled"
     | "awaiting_approval"
     | "unknown"

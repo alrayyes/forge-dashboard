@@ -22,6 +22,7 @@ const counts: MainBranchCounts = {
   failed: 2,
   passed: 64,
   running: 4,
+  queued: 0,
   cancelled: 0,
   awaitingApproval: 0,
   unknown: 2,

@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.18.1](https://github.com/alrayyes/forge-dashboard/compare/v16.18.0...v16.18.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** reset the signing-out state between sign-in tests ([#6705](https://github.com/alrayyes/forge-dashboard/issues/6705)) ([7d7afcc](https://github.com/alrayyes/forge-dashboard/commit/7d7afcc5f0f29e9d61912d344a0903e4e3913fd4)), closes [#6702](https://github.com/alrayyes/forge-dashboard/issues/6702)
+
+## [16.18.0](https://github.com/alrayyes/forge-dashboard/compare/v16.17.0...v16.18.0) (2026-12-10)
+
+
+### Features
+
+* **web:** filter queued pull requests and branches apart from running ([#6689](https://github.com/alrayyes/forge-dashboard/issues/6689)) ([3edd1a2](https://github.com/alrayyes/forge-dashboard/commit/3edd1a279f052469c551372ff8f62a48b02c53a1))
+
 ## [16.17.0](https://github.com/alrayyes/forge-dashboard/compare/v16.16.0...v16.17.0) (2026-12-10)
 
 
