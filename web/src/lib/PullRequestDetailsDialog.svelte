@@ -88,6 +88,7 @@
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { forgeLabelOf } from "#lib/forges.js";
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { imageSourceFor } from "#lib/image-source.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
@@ -1154,9 +1155,23 @@
       {:else if phase === "error"}
         <div class="details-error" role="alert">
           <p>{errorMessage}</p>
-          <button type="button" class="details-retry" onclick={retry}>
-            Try again
-          </button>
+          {#snippet retryButton()}
+            <button type="button" class="details-retry" onclick={retry}>
+              Try again
+            </button>
+          {/snippet}
+          <LoadFailureActions
+            failure={{
+              error: errorMessage,
+              forge: forgeLabel,
+              repository: target.repo,
+              pullRequest:
+                target.subject === "release" || target.subject === "issue"
+                  ? undefined
+                  : target.number,
+            }}
+            retry={retryButton}
+          />
         </div>
       {:else if details}
         {#if releaseNotes}

@@ -21,6 +21,8 @@
     // footerRunLink.
     failureUrl?: () => string | undefined;
     forgeName?: string;
+    // The branch a main-branch dialog follows, named in a failed load's copy.
+    branch?: string;
     // Live updates are paused: a new list waits until they are back.
     paused?: () => boolean;
     // The log excerpts a hover already read, and the reads left of the five.
@@ -75,6 +77,7 @@
   import type { CopyFlow } from "#lib/copy-flow.svelte.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { CHECK_GLYPHS } from "#lib/check-glyphs.js";
   import { createSpeaker } from "#lib/live-region.js";
@@ -950,13 +953,25 @@
     {:else if phase === "error"}
       <div class="pipeline-error" role="alert">
         <p>{message}</p>
-        <button
-          type="button"
-          class="row-action"
-          onclick={() => target && retry(target)}
-        >
-          Retry
-        </button>
+        {#snippet retryButton()}
+          <button
+            type="button"
+            class="row-action"
+            onclick={() => target && retry(target)}
+          >
+            Retry
+          </button>
+        {/snippet}
+        <LoadFailureActions
+          failure={{
+            error: message,
+            forge: target ? forgeLabel(target) : undefined,
+            repository: target?.repo.fullName,
+            branch: target?.branch,
+            pullRequest: target?.subject.number,
+          }}
+          retry={retryButton}
+        />
       </div>
     {:else if checks.length === 0}
       <p class="pipeline-status">{target?.emptyText ?? ""}</p>

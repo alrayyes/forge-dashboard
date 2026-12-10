@@ -160,6 +160,7 @@ linked-pull-request-pipeline.spec.ts,9.773,10,2,C,,7.8
 linked-pull-requests.spec.ts,7.175,14,5,C,web/src/lib/linked-pull-requests.test.ts,4.6
 list-date-columns-root-font-size.spec.ts,15.237,6,4,A,,5.1
 live-control.spec.ts,15.884,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),10.6
+load-failure-copy.spec.ts,8.0,4,3,A,,2.0
 locked-note-align.spec.ts,21.625,6,4,A,,7.2
 long-label-card.spec.ts,5.493,1,1,A,,0.0
 long-label-dialog.spec.ts,12.378,1,1,A,,0.0

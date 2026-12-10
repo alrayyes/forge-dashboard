@@ -24,6 +24,7 @@ export type PipelineBase = Pick<
   | 'errorText'
   | 'runUrl'
   | 'forgeName'
+  | 'branch'
 >;
 
 export function pipelineTarget(s: PipelineSubject): PipelineBase {
@@ -45,5 +46,6 @@ export function pipelineTarget(s: PipelineSubject): PipelineBase {
       : `Couldn't load the pipeline jobs for ${fullName}`,
     runUrl: s.runUrl,
     forgeName: forgeLabelOf(forge),
+    branch: s.branch,
   };
 }
