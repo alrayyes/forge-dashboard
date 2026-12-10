@@ -25,7 +25,12 @@ const json = (body: unknown, status = 200) =>
     }),
   );
 
-async function open(kind: Session['kind'], width: number, saved = false) {
+async function open(
+  kind: Session['kind'],
+  width: number,
+  saved = false,
+  hash = '#integrations',
+) {
   const session: Session = { username: 'somebody', displayName: 'S', kind };
   const answers = new Map<string, unknown>(Object.entries(FIXTURE.answers));
   answers.set('/api/v1/auth/session', session);
@@ -47,7 +52,7 @@ async function open(kind: Session['kind'], width: number, saved = false) {
       : json({ error: 'not stubbed' }, 404);
   }) as typeof fetch;
   await page.viewport(width, 900);
-  history.replaceState(history.state, '', '#integrations');
+  history.replaceState(history.state, '', hash);
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
     forges: [],
@@ -100,18 +105,35 @@ for (const width of [390, 768, 1280]) {
   });
 }
 
-test('a forge session sees Disconnect locked with a reason', async () => {
-  await open('forge', 390, true);
-  const button = () =>
-    document.querySelector(
-      'button[aria-label^="Disconnect from "]',
-    ) as HTMLButtonElement;
-  await expect.poll(() => button()?.getAttribute('aria-disabled')).toBe('true');
-  expect(button().disabled).toBe(false);
-  button().click();
-  expect(document.body.textContent).not.toContain('Confirm disconnect');
-  const reason = document.getElementById(
-    button().getAttribute('aria-describedby') ?? 'none',
-  );
-  expect(reason?.textContent).toContain(LOCKED);
-});
+for (const width of [390, 768, 1280]) {
+  test(`a forge session sees Disconnect locked with a reason at ${width}px`, async () => {
+    // Disconnect lives in the Connections group, so open that one.
+    await open('forge', width, true, '#connections');
+    const button = () =>
+      document.querySelector(
+        'button[aria-label^="Disconnect from "]',
+      ) as HTMLButtonElement;
+    await expect
+      .poll(() => button()?.getAttribute('aria-disabled'))
+      .toBe('true');
+    expect(button().disabled).toBe(false);
+    // The group is drawn, not hidden.
+    expect(button().getBoundingClientRect().height).toBeGreaterThan(0);
+    if (width === 390)
+      expect(button().getBoundingClientRect().height).toBeGreaterThanOrEqual(
+        44,
+      );
+    button().focus();
+    expect(document.activeElement).toBe(button());
+    button().click();
+    expect(document.body.textContent).not.toContain('Confirm disconnect');
+    const reason = document.getElementById(
+      button().getAttribute('aria-describedby') ?? 'none',
+    );
+    expect(reason?.textContent).toContain(LOCKED);
+    const { violations } = await axe.run(document.body, {
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+}
