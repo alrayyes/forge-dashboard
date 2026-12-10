@@ -1,5 +1,18 @@
 # Changelog
 
+## [16.17.0](https://github.com/alrayyes/forge-dashboard/compare/v16.16.0...v16.17.0) (2026-12-10)
+
+
+### Features
+
+* **web:** add a back link to the Disclaimer and Privacy pages ([#6692](https://github.com/alrayyes/forge-dashboard/issues/6692)) ([7a436c9](https://github.com/alrayyes/forge-dashboard/commit/7a436c9120657cb5c038f67d9abd415e73ff1ec2))
+
+
+### Bug Fixes
+
+* **release:** send the pull request description as the squash body ([#6693](https://github.com/alrayyes/forge-dashboard/issues/6693)) ([86691ec](https://github.com/alrayyes/forge-dashboard/commit/86691ec7dac7bc435115e800852a70018b3a2588))
+* **web:** lock page scroll behind an open modal dialog ([#6670](https://github.com/alrayyes/forge-dashboard/issues/6670)) ([9309bcd](https://github.com/alrayyes/forge-dashboard/commit/9309bcd079f52db8061475f6b7a453ee3aa7eab0)), closes [#6667](https://github.com/alrayyes/forge-dashboard/issues/6667)
+
 ## [16.16.0](https://github.com/alrayyes/forge-dashboard/compare/v16.15.0...v16.16.0) (2026-12-10)
 
 
