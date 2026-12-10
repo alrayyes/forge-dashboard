@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -24,6 +25,7 @@ type fakeMilestoneSource struct {
 	lastOwner  string
 	lastName   string
 	lastNumber int
+	lastState  dashboard.MilestoneIssueState
 	lastCursor string
 	lastLimit  int
 	reads      int
@@ -35,8 +37,8 @@ func (f *fakeMilestoneSource) Fetch(_ context.Context) dashboard.Result {
 	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}, PullRequests: f.prs}
 }
 
-func (f *fakeMilestoneSource) GetMilestoneIssues(_ context.Context, owner, name string, number int, cursor string, limit int) (dashboard.MilestoneIssuesRead, error) {
-	f.lastOwner, f.lastName, f.lastNumber, f.lastCursor, f.lastLimit = owner, name, number, cursor, limit
+func (f *fakeMilestoneSource) GetMilestoneIssues(_ context.Context, owner, name string, number int, state dashboard.MilestoneIssueState, cursor string, limit int) (dashboard.MilestoneIssuesRead, error) {
+	f.lastOwner, f.lastName, f.lastNumber, f.lastState, f.lastCursor, f.lastLimit = owner, name, number, state, cursor, limit
 	f.reads++
 
 	return f.read, f.readErr
@@ -114,6 +116,7 @@ func TestMilestoneIssues_AnswersTheReadWithLinkedPullRequestsJoinedFromTheSnapsh
 	assert.Equal(t, 3, source.lastNumber)
 	assert.Equal(t, 30, source.lastLimit, "the default page size")
 	assert.Equal(t, "", source.lastCursor)
+	assert.Equal(t, dashboard.MilestoneIssuesAll, source.lastState, "all unless asked")
 	assert.Contains(t, body, "readAt")
 	assert.Nil(t, body["nextCursor"])
 	assert.Nil(t, body["moreUrl"])
@@ -125,9 +128,9 @@ func TestMilestoneIssues_AnswersTheReadWithLinkedPullRequestsJoinedFromTheSnapsh
 	assert.Equal(t, "open", first["state"])
 	assert.Nil(t, first["closedAt"])
 	assert.Equal(t, []any{
-		map[string]any{"key": "alrayyes/a#10", "relation": "closes"},
-		map[string]any{"key": "alrayyes/a#11", "relation": "references"},
-		map[string]any{"key": "alrayyes/a#12", "relation": "mentions"},
+		map[string]any{"key": "github:alrayyes/a#10", "relation": "closes"},
+		map[string]any{"key": "github:alrayyes/a#11", "relation": "references"},
+		map[string]any{"key": "github:alrayyes/a#12", "relation": "mentions"},
 	}, first["linked"], "each pull request once, under the first relation that fits")
 	second, _ := items[1].(map[string]any)
 	assert.Equal(t, "closed", second["state"])
@@ -137,7 +140,7 @@ func TestMilestoneIssues_AnswersTheReadWithLinkedPullRequestsJoinedFromTheSnapsh
 	pulls, ok := body["pullRequests"].(map[string]any)
 	require.True(t, ok)
 	assert.Len(t, pulls, 3, "each pull request once")
-	pr10, _ := pulls["alrayyes/a#10"].(map[string]any)
+	pr10, _ := pulls["github:alrayyes/a#10"].(map[string]any)
 	assert.Equal(t, "success", pr10["ci"])
 }
 
@@ -163,11 +166,14 @@ func TestMilestoneIssues_MalformedInput_Returns400(t *testing.T) {
 		number string
 		query  url.Values
 	}{
-		"number":      {"abc", url.Values{}},
-		"zero number": {"0", url.Values{}},
-		"limit text":  {"3", url.Values{"limit": {"many"}}},
-		"limit zero":  {"3", url.Values{"limit": {"0"}}},
-		"limit over":  {"3", url.Values{"limit": {"51"}}},
+		"number":                  {"abc", url.Values{}},
+		"zero number":             {"0", url.Values{}},
+		"limit text":              {"3", url.Values{"limit": {"many"}}},
+		"limit zero":              {"3", url.Values{"limit": {"0"}}},
+		"limit over":              {"3", url.Values{"limit": {"51"}}},
+		"state":                   {"3", url.Values{"state": {"merged"}}},
+		"cursor with no state":    {"3", url.Values{"cursor": {"1.2"}}},
+		"cursor of another state": {"3", url.Values{"cursor": {"open:1.2"}, "state": {"closed"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -187,12 +193,13 @@ func TestMilestoneIssues_PassesTheCursorAndLimitOn(t *testing.T) {
 	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: read}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"cursor": {"1.2"}, "limit": {"50"}})
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"cursor": {"closed:1.2"}, "state": {"closed"}, "limit": {"50"}})
 	body := decodeBody(t, resp)
 
-	assert.Equal(t, "1.2", source.lastCursor)
+	assert.Equal(t, "1.2", source.lastCursor, "the state is the handler's, the forge gets its own cursor")
+	assert.Equal(t, dashboard.MilestoneIssuesClosed, source.lastState)
 	assert.Equal(t, 50, source.lastLimit)
-	assert.Equal(t, "2.2", body["nextCursor"])
+	assert.Equal(t, "closed:2.2", body["nextCursor"], "a cursor says which state it came from")
 	assert.Equal(t, more, body["moreUrl"])
 }
 
@@ -245,4 +252,60 @@ func TestMilestoneIssues_NothingKeptAndForgeUnreadable_StaysTheError(t *testing.
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+}
+
+func TestMilestoneIssues_ACursorTheForgeRefusesIs400(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, readErr: dashboard.ErrInvalidCursor}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"cursor": {"all:junk"}})
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+}
+
+func TestMilestoneIssues_EachStateIsKeptApartFromTheOthers(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	open := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"state": {"open"}})
+	_ = open.Body.Close()
+	closedKept := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{"state": {"closed"}, "cached": {"true"}})
+	_ = closedKept.Body.Close()
+
+	assert.Equal(t, http.StatusNotFound, closedKept.StatusCode, "an open read isn't the closed one")
+}
+
+func TestMilestoneIssues_PullRequestKeyIsTheFeedsKey(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeMilestoneSource{
+		forge: dashboard.ForgeGitHub, read: sampleMilestoneRead(),
+		prs: []dashboard.PullRequest{openPR(10, []int{1}, nil, nil)},
+	}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	var feed map[string]any
+	require.Eventually(t, func() bool {
+		feed = fetchDashboard(t, srvURL, cookie)
+		rows, _ := feed["pullRequests"].([]any)
+
+		return len(rows) == 1
+	}, pollBudget, 10*time.Millisecond)
+	row, _ := feed["pullRequests"].([]any)[0].(map[string]any)
+	// The web builds a row's key from forge, repo and number as
+	// `${forge}:${repo}#${number}` (web/src/lib/data/pull-key.ts).
+	feedKey := fmt.Sprintf("%v:%v#%v", row["forge"], row["repo"], row["number"])
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "alrayyes/a", "3", url.Values{})
+	body := decodeBody(t, resp)
+	pulls, _ := body["pullRequests"].(map[string]any)
+
+	assert.Contains(t, pulls, feedKey)
+	items, _ := body["items"].([]any)
+	first, _ := items[0].(map[string]any)
+	assert.Equal(t, []any{map[string]any{"key": feedKey, "relation": "closes"}}, first["linked"])
 }
