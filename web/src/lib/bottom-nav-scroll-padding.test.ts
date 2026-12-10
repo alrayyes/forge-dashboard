@@ -23,11 +23,11 @@ describe('bottom nav scroll padding', () => {
   const header = '\n@media (max-width: 420px) {';
   const phone = block(css, header);
 
-  test('html reserves the nav height, gap and safe-area inset on phones', () => {
+  test('html reserves the nav height, gap, safe-area inset and the Save bar, when shown, on phones', () => {
     const m = phone.match(/(?:^|\s)html\s*\{([^}]*)\}/);
     expect(m).not.toBeNull();
     expect(m?.[1].replace(/\s+/g, ' ')).toContain(
-      'scroll-padding-bottom: calc( 46px + 12px + env(safe-area-inset-bottom, 0px) + var(--text-grow) )',
+      'scroll-padding-bottom: calc( 46px + 12px + env(safe-area-inset-bottom, 0px) + var(--text-grow) + var(--save-bar-h, 0px) )',
     );
   });
 

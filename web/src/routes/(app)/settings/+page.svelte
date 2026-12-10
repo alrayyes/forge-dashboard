@@ -1361,6 +1361,16 @@
       (field) => now[field] !== (saved[field] ?? ""),
     );
   });
+  // On a phone the bar is held above the bottom nav, so Tab must scroll a
+  // field in clear of it too: style.css adds its height to the page's scroll
+  // padding while it is shown (WCAG 2.2 SC 2.4.11, #6206).
+  let connectionsActionsHeight = $state(0);
+  $effect(() => {
+    if (!changedConnections.length) return;
+    const root = document.documentElement;
+    root.style.setProperty("--save-bar-h", `${connectionsActionsHeight}px`);
+    return () => root.style.removeProperty("--save-bar-h");
+  });
   const changedConnections = $derived(
     changedKeys.map((field) => FIELD_LABELS[field] ?? field),
   );
@@ -1846,6 +1856,21 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px 12px;
+    }
+    /* On a phone the bar follows the person down the long Connections group,
+       held just above the fixed bottom tab bar: its height, the gap over it
+       and the safe-area inset, as style.css clears them for focus (#6206). */
+    @media (max-width: 420px) {
+      .actions:has(.save-bar) {
+        position: sticky;
+        bottom: calc(
+          46px + 12px + env(safe-area-inset-bottom, 0px) + var(--text-grow, 0px)
+        );
+        z-index: 15;
+        padding: 10px 0;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+      }
     }
     .save-bar-text {
       margin: 0;
@@ -2778,7 +2803,7 @@
               </p>
             {/if}
           </div>
-          <div class="actions">
+          <div class="actions" bind:offsetHeight={connectionsActionsHeight}>
             {#if changedConnections.length}
               <div class="save-bar" id="connections-save-bar">
                 <p class="save-bar-text">
