@@ -462,3 +462,26 @@ test.describe('settings groups', () => {
     }
   });
 });
+
+// On a phone the Save bar stays in view while a Connections field is edited,
+// above the bottom tab bar rather than behind it (#6206).
+test('the Connections Save bar stays in view above the bottom nav on a phone', {
+  tag: '@smoke',
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/settings.html#connections');
+  await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
+  await page.locator('#github-username').fill('typed-not-saved');
+  const bar = page.locator('#connections-save-bar');
+  await expect(bar).toBeVisible();
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  const barBox = await bar.boundingBox();
+  const navBox = await page.locator('.bottom-nav').boundingBox();
+  expect(barBox).not.toBeNull();
+  expect(navBox).not.toBeNull();
+  expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(navBox!.y);
+  // Its buttons are still the way to save or discard.
+  await expect(bar.getByRole('button', { name: 'Save' })).toBeVisible();
+  await bar.getByRole('button', { name: 'Discard' }).click();
+  await expect(bar).toHaveCount(0);
+});
