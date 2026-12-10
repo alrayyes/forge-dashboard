@@ -125,7 +125,6 @@ export function createMilestonePager(
       const was = {
         open: [...open],
         closed: [...closed],
-        latest: [...latest],
         items,
         pullRequests,
       };
@@ -133,7 +132,6 @@ export function createMilestonePager(
       if (result.kind !== 'ready') {
         open = was.open;
         closed = was.closed;
-        latest = was.latest;
         items = was.items;
         pullRequests = was.pullRequests;
       }
