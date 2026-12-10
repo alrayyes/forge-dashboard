@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.30.2](https://github.com/alrayyes/forge-dashboard/compare/v16.30.1...v16.30.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** label the Ignored filter's all view "All" ([#6802](https://github.com/alrayyes/forge-dashboard/issues/6802)) ([3337e2d](https://github.com/alrayyes/forge-dashboard/commit/3337e2dceb280d03f7d5aa67f24148f3eb3a9d24))
+
 ## [16.30.1](https://github.com/alrayyes/forge-dashboard/compare/v16.30.0...v16.30.1) (2026-12-10)
 
 
