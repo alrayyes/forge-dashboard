@@ -185,6 +185,7 @@
     load: (href) => window.location.assign(href),
     onChange: () => (openingPath = stallGuard.pending),
   });
+  $effect(() => () => stallGuard.finish());
   beforeNavigate(({ type, willUnload, to }) => {
     if (type !== "link" || willUnload || !to) return;
     stallGuard.start(to.url.pathname, to.url.href);
@@ -751,7 +752,7 @@
         href="/"
         aria-label={branchesTabLabel}
         aria-current={isCurrentRoute("/") ? "page" : undefined}
-        data-pending={isOpening("/") || undefined}
+        aria-busy={isOpening("/") || undefined}
       >
         <NavPills pending={navPending} count={branches} stacked />
         <svg
@@ -780,7 +781,7 @@
           href="/pull-requests.html"
           aria-label={pullsTabLabel}
           aria-current={isCurrentRoute("/pull-requests") ? "page" : undefined}
-          data-pending={isOpening("/pull-requests") || undefined}
+          aria-busy={isOpening("/pull-requests") || undefined}
         >
           <NavPills pending={navPending} count={pulls} stacked />
           <svg
@@ -806,7 +807,7 @@
           href="/releases.html"
           aria-label={releasesTabLabel}
           aria-current={isCurrentRoute("/releases") ? "page" : undefined}
-          data-pending={isOpening("/releases") || undefined}
+          aria-busy={isOpening("/releases") || undefined}
         >
           <NavPills pending={navPending} count={releases} stacked />
           <svg
@@ -832,7 +833,7 @@
           href="/bots.html"
           aria-label={botsTabLabel}
           aria-current={isCurrentRoute("/bots") ? "page" : undefined}
-          data-pending={isOpening("/bots") || undefined}
+          aria-busy={isOpening("/bots") || undefined}
         >
           <NavPills pending={navPending} count={bots} stacked />
           <svg
@@ -864,7 +865,7 @@
           href="/issues.html"
           aria-label={issuesTabLabel}
           aria-current={isCurrentRoute("/issues") ? "page" : undefined}
-          data-pending={isOpening("/issues") || undefined}
+          aria-busy={isOpening("/issues") || undefined}
         >
           <NavPills pending={navPending} count={issues} stacked />
           <svg
@@ -887,7 +888,7 @@
         href="/insights.html"
         aria-label="Insights"
         aria-current={isCurrentRoute("/insights") ? "page" : undefined}
-        data-pending={isOpening("/insights") || undefined}
+        aria-busy={isOpening("/insights") || undefined}
       >
         <svg
           width="16"
@@ -908,7 +909,7 @@
         href="/settings.html"
         aria-label="Settings"
         aria-current={isCurrentRoute("/settings") ? "page" : undefined}
-        data-pending={isOpening("/settings") || undefined}
+        aria-busy={isOpening("/settings") || undefined}
       >
         <svg
           width="16"

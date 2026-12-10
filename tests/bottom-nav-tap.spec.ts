@@ -1,12 +1,6 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import {
-  branchFields,
-  countFields,
-  draftFields,
-  mainBranchPageFor,
-} from './nav-counts-helper';
+import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/6740
@@ -23,63 +17,56 @@ const TABS = [
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 780 } });
 
-const pageOf = (total: number, failed: number) => ({
-  total,
-  running: 0,
-  failed,
-  passed: total - failed,
-  cancelled: 0,
-  noChecks: 0,
-  behind: 0,
+const row = (
+  number: number,
+  title: string,
+  extra: { kind?: string; ci?: string } = {},
+) => ({
+  forge: 'github',
+  repo: 'alrayyes/forge-dashboard',
+  number,
+  title,
+  url: `https://example.com/pulls/${number}`,
+  author: 'alrayyes',
+  draft: false,
+  kind: 'regular',
+  ci: 'success',
+  labels: [],
+  createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+  updatedAt: new Date(Date.now() - 60_000).toISOString(),
+  mergeStatus: 'mergeable',
+  behind: false,
+  ...extra,
 });
 
-// The Branches rows, with the check counts the API schema requires.
-function branches(total: number, failed: number) {
-  const rows = JSON.parse(JSON.stringify(mainBranchPageFor(total, failed)));
-  for (const row of rows.branches ?? [])
-    row.checks = { unknown: 0, ...row.checks };
-  return rows;
-}
-
-let tick = 0;
+// Every tab carries a count, so the bar has its seven tabs and its pills.
 async function withCounts(page: Page) {
   await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
   await page.route('**/api/v1/dashboard*', (route) => {
-    tick++;
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [],
-          ...countFields({
-            pullRequests: pageOf(27 + (tick % 3), 5),
-            issues: pageOf(9, 0),
-            releases: pageOf(2, 0),
-            bots: pageOf(14, 1),
-          }),
-          ...draftFields({
-            pullRequests: 0,
-            issues: 0,
-            releases: 0,
-            bots: 0,
-          }),
-          ...branchFields(branches(12, 3)),
-          firstRefreshDone: true,
-          repos: [],
-          hiddenDrafts: 0,
-          autoMerged: [],
-          queuedActions: [],
-          readIntervalSeconds: 60,
-          recentlyStarted: false,
-          hideDependencyDashboard: false,
-          ignoredTitlesSet: false,
-        }),
-      ),
-    });
+    const body = fullDashboard(
+      [
+        row(1, 'A change'),
+        row(2, 'Another change', { ci: 'failure' }),
+        row(3, 'Release 1.2.0', { kind: 'release' }),
+        row(4, 'Bump a dependency', { kind: 'dependency', ci: 'failure' }),
+      ],
+      [
+        {
+          forge: 'github',
+          repo: 'alrayyes/forge-dashboard',
+          number: 5,
+          title: 'An issue',
+          url: 'https://example.com/issues/5',
+          author: 'alrayyes',
+          labels: [],
+          createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+          updatedAt: new Date(Date.now() - 60_000).toISOString(),
+        },
+      ],
+    );
+    body.navCounts.issues = { total: 9 };
+    body.countsByKind.issues = { total: 9 };
+    return route.fulfill({ json: body });
   });
 }
 
@@ -133,22 +120,76 @@ test.describe('bottom nav taps (#6740)', () => {
     expect(await boxes()).toEqual(before);
   });
 
-  test('a tap whose page code is slow to arrive still opens the page', async ({
+  // The 63 taps above cannot reproduce a weak connection: they guard against a
+  // tab that misses a tap for any other reason. What does lose a tap is the
+  // next page's code taking long to arrive.
+  test('a tap whose page code is slow shows at once, then loads the page', async ({
     page,
   }) => {
     await withCounts(page);
     await page.goto('/insights.html');
     await expect(page.locator('.bottom-nav-label')).toHaveCount(7);
     // The next page's code never answers, as on a stalled connection.
-    // Reloading fetches the page itself, which is not held.
-    await page.route('**/_app/immutable/**', () => {});
+    const stalled = () => {};
+    await page.route('**/_app/immutable/**', stalled);
     const tab = page.locator('.bottom-nav-link:has-text("Releases")');
     await tab.tap();
     // The tap shows at once, before the page arrives.
-    await expect(tab).toHaveAttribute('data-pending', 'true');
+    await expect(tab).toHaveAttribute('aria-busy', 'true');
+    await expect(page).toHaveURL(/insights/);
+    // The connection recovers; the fallback is a full load of the page.
+    await page.unroute('**/_app/immutable/**', stalled);
     await page.waitForURL((u) => path(u.href) === '/releases', {
       timeout: 8000,
-      waitUntil: 'commit',
+      waitUntil: 'load',
     });
+    await expect(page.getByText('Release 1.2.0')).toBeVisible();
   });
+
+  test('a move the Settings page cancels leaves no tab lit and no reload', async ({
+    page,
+  }) => {
+    await withCounts(page);
+    await page.goto('/settings.html#connections');
+    await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
+    await page.locator('#github-username').fill('typed-not-saved');
+    let loads = 0;
+    page.on('load', () => loads++);
+    page.once('dialog', (dialog) => void dialog.dismiss());
+    const tab = page.locator('.bottom-nav-link:has-text("Releases")');
+    await tab.tap();
+    await expect(page.locator('#github-username')).toHaveValue(
+      'typed-not-saved',
+    );
+    // Well past the four seconds a stalled move waits.
+    const lit: boolean[] = [];
+    for (let i = 0; i < 12; i++) {
+      lit.push((await tab.getAttribute('aria-busy')) === 'true');
+      await page.waitForTimeout(500);
+    }
+    expect(lit).not.toContain(true);
+    await expect(page).toHaveURL(/settings\.html/);
+    expect(loads).toBe(0);
+  });
+
+  const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the pending tab passes axe (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await withCounts(page);
+      await page.goto('/insights.html');
+      await expect(page.locator('.bottom-nav-label')).toHaveCount(7);
+      // The state a stalled tap leaves for four seconds, held still for axe.
+      await page.evaluate(() =>
+        document
+          .querySelector('.bottom-nav-link[href="/releases.html"]')
+          ?.setAttribute('aria-busy', 'true'),
+      );
+      const results = await new AxeBuilder({ page })
+        .withTags(AXE_TAGS)
+        .include('.bottom-nav')
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
 });
