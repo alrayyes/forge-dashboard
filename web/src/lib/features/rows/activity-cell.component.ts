@@ -138,10 +138,10 @@ for (const theme of ['light', 'dark'] as const) {
         ).toBeLessThanOrEqual(0);
         const activity = one(first, '.activity');
         if (width >= 1280) {
-          // The cell is 170px, the title keeps what the two dates gave back.
+          // The cell is 138px, the title keeps what the two dates gave back.
           const cell = activity.getBoundingClientRect().width;
-          expect(cell).toBeGreaterThanOrEqual(168);
-          expect(cell).toBeLessThanOrEqual(172);
+          expect(cell).toBeGreaterThanOrEqual(134);
+          expect(cell).toBeLessThanOrEqual(138);
           expect(
             one(first, '.title-cell').getBoundingClientRect().width,
           ).toBeGreaterThanOrEqual(width === 1920 ? 600 : 300);

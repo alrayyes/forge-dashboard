@@ -47,7 +47,7 @@ type Counts = {
 };
 const SUCCESS: Counts = { passed: 13, running: 0, waiting: 0, failed: 0 };
 const RUNNING: Counts = { passed: 4, running: 2, waiting: 0, failed: 0 };
-// A pill with more counts than the 10.25rem slot holds.
+// A pill with more counts than the CI slot holds.
 const LONG_PILL: Counts = {
   passed: 128,
   running: 17,
