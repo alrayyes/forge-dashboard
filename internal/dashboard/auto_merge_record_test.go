@@ -285,3 +285,57 @@ func TestAggregator_ALateReadAndTheHeldAutoMergeState(t *testing.T) {
 		})
 	}
 }
+
+func armedNotAllowedPR() dashboard.PullRequest {
+	pr := autoMergePR(true)
+	notAllowed := false
+	pr.AutoMergeAllowed = &notAllowed
+
+	return pr
+}
+
+func assertEnableOffered(t *testing.T, snap dashboard.Snapshot) {
+	t.Helper()
+
+	require.Len(t, snap.PullRequests, 1)
+	var offered []dashboard.ActionName
+	for _, a := range dashboard.AllowedActions(snap.PullRequests[0], nil) {
+		offered = append(offered, a.Action)
+	}
+	assert.Contains(t, offered, dashboard.ActionAutoMerge, "Enable auto-merge is offered after a cancel")
+}
+
+// While auto-merge is armed GitHub reads viewerCanEnableAutoMerge as false, so
+// the row carries autoMergeAllowed:false. Once the cancel is recorded that read
+// is stale and must not hide Enable auto-merge (#6698).
+func TestAggregator_RecordAutoMergeOffOffersEnableAutoMerge(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := botAggregator(t, newBotSource(armedNotAllowedPR()))
+
+	recordAutoMerge(agg, false)
+
+	assertEnableOffered(t, agg.Get())
+}
+
+func TestAggregator_RecordAutoMergeOffOffersEnableAfterAnEarlierReadOfTheArmedRow(t *testing.T) {
+	t.Parallel()
+
+	src := newBotSource(armedNotAllowedPR())
+	agg, _ := botAggregator(t, src)
+	gate, started := make(chan struct{}), make(chan struct{})
+	src.mu.Lock()
+	src.gate, src.started = gate, started
+	src.mu.Unlock()
+	done := make(chan struct{})
+	go func() { agg.Refresh(t.Context()); close(done) }()
+	<-started
+
+	recordAutoMerge(agg, false)
+	close(gate)
+	<-done
+
+	snap := agg.Get()
+	assertAutoMerge(t, snap, false)
+	assertEnableOffered(t, snap)
+}
