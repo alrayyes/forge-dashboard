@@ -55,9 +55,10 @@ export function addressFocus(item: PullRequestItem) {
 
 // Dropped from the address once it is answered, so a reload does not
 // open it again. An answer that failed keeps it, and a reload tries again.
-export const dropFromAddress = () => {
+// `pr` unless told otherwise; the Issues page names `issue`.
+export const dropFromAddress = (param = 'pr') => {
   const here = new URL(window.location.href);
-  here.searchParams.delete('pr');
+  here.searchParams.delete(param);
   history.replaceState(
     history.state,
     '',
