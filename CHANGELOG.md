@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.26.0](https://github.com/alrayyes/forge-dashboard/compare/v16.25.0...v16.26.0) (2026-12-10)
+
+
+### Features
+
+* **api:** serve a milestone's open and closed issues on demand ([#6755](https://github.com/alrayyes/forge-dashboard/issues/6755)) ([25eeca9](https://github.com/alrayyes/forge-dashboard/commit/25eeca95f796b6491750ac5bd52d3ece91fead16))
+* **web:** open a milestone's issues, open and closed, in a dialog ([#6760](https://github.com/alrayyes/forge-dashboard/issues/6760)) ([5b005a8](https://github.com/alrayyes/forge-dashboard/commit/5b005a8d83544e2af34516b4ff4c7ef9012eb209))
+
 ## [16.25.0](https://github.com/alrayyes/forge-dashboard/compare/v16.24.0...v16.25.0) (2026-12-10)
 
 
