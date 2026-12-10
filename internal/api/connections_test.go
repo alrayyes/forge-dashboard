@@ -116,7 +116,7 @@ func newFakeForgejoInstance(t *testing.T) *fakeForgejoInstance {
 
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]string{"login": "alice"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002})
 	})
 	f.server = httptest.NewServer(mux)
 	t.Cleanup(f.server.Close)
