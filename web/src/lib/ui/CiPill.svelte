@@ -577,15 +577,19 @@ its tooltip.
     display: none;
   }
   /* The run's progress, as on the pull request's own row: the fill grows
-     behind the word and the count follows it, as wide as its digits and no
+     behind the word and the count sits before it, as wide as its digits and no
      wider, so the pill stays as short as it can on a phone. */
   :global(.linked-pr .ci-count) {
     width: auto;
     align-self: center;
-    padding-right: 7px;
+    /* Before the state, so the state stays the pill's right segment. */
+    order: -1;
   }
-  /* A settled pill draws no count, and keeps none of its padding. */
-  :global(.linked-pr .ci-count[data-count=""]) {
+  /* A settled pill is its word alone: no count, none of its padding, and no
+     fill, as before. Only a run that is going draws them. */
+  :global(.linked-pr .ci-count[data-count=""]),
+  :global(.linked-pr .ci-pill:has(.ci-count[data-count=""]) .ci-fill),
+  :global(.linked-pr .ci-pill:has(.ci-count[data-count=""]) .ci-label-over) {
     display: none;
   }
   /* A link names itself from its text, and the count is no word of that name,
