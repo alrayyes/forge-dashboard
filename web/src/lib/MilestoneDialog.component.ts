@@ -249,6 +249,29 @@ test('everything shown: the footer says how many are shown, with no Load more', 
   expect(dialog.textContent).not.toContain('Load more');
 });
 
+test('Load more after the list shifted ends the list, with no error and no Load more', async () => {
+  // 31 were open, two closed since: the saved cursor lands past the end, and
+  // the server answers an empty last page (#6764).
+  const first = reply({
+    openCount: 31,
+    closedCount: 0,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i, title: `Issue ${100 + i}` }),
+    ),
+    nextCursor: 'open:99999.30',
+  });
+  serve({ kept: first, live: first });
+  const { dialog } = await openIt();
+  await page.getByRole('button', { name: 'Load more' }).click();
+
+  await expect.poll(() => calls.some((u) => u.includes('cursor='))).toBe(true);
+  await expect
+    .poll(() => dialog.textContent?.includes('Load more'))
+    .toBe(false);
+  expect(dialog.textContent).not.toContain('Could not load more');
+  expect(dialog.textContent).not.toContain('Retry');
+});
+
 test('a stale list says it may be out of date, in words', async () => {
   const stale = reply({ stale: { reason: 'The forge is not answering' } });
   serve({ kept: stale, live: stale });
