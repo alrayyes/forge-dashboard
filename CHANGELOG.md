@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.22.1](https://github.com/alrayyes/forge-dashboard/compare/v16.22.0...v16.22.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **api:** read a private repo's raw image through the contents API ([#6752](https://github.com/alrayyes/forge-dashboard/issues/6752)) ([0aa2f40](https://github.com/alrayyes/forge-dashboard/commit/0aa2f40af16efd8c210aa1f3fd6ef84b922a8f3f))
+
 ## [16.22.0](https://github.com/alrayyes/forge-dashboard/compare/v16.21.0...v16.22.0) (2026-12-10)
 
 
