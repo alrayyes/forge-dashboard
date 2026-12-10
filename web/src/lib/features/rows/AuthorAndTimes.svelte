@@ -23,7 +23,10 @@ between it and its neighbours: it would become text there.
 
   interface Props {
     item: Pick<FilterableItem, "forge" | "author" | "createdAt" | "updatedAt"> &
-      Partial<Pick<Schema<"PullRequest">, "authorUrl" | "authorAvatarUrl">>;
+      Partial<Pick<Schema<"PullRequest">, "authorUrl" | "authorAvatarUrl">> & {
+        /** When a closed issue was closed, for a row dated "closed". */
+        closedAt?: string | null;
+      };
     // How old a time is, in the page's own words.
     ago: (iso: string) => string;
     titleHover: TitleHover;
@@ -51,7 +54,11 @@ between it and its neighbours: it would become text there.
   // A bot's "[bot]" is a small tag after the name, not part of it.
   const parts = $derived(authorParts(item.author ?? ""));
   const dateIso = $derived(
-    (dated === "created" ? item.createdAt : item.updatedAt) ?? "",
+    (dated === "created"
+      ? item.createdAt
+      : dated === "closed"
+        ? (item.closedAt ?? item.updatedAt)
+        : item.updatedAt) ?? "",
   );
   const avatarAddress = $derived(`${item.forge} ${item.authorAvatarUrl ?? ""}`);
 
