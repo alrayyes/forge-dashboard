@@ -251,6 +251,8 @@
     stoppedCiReason,
     mergeWaitKind,
     mergePhaseIsBusy,
+    mergePhaseIsSettled,
+    rebaseBesideMergeWanted,
     conflictWarnsAlone as rowConflictWarnsAlone,
     updateBranchBesidePrimary as rowUpdateBranchBesidePrimary,
   } from "#lib/features/rows/index.js";
@@ -2662,11 +2664,8 @@
     function rebaseBesideMerge(
       pr: PullRequestItem,
     ): HTMLElement | RenovateOffer | DependabotOffer | null {
-      if (!pr.behind || primaryAction(pr)?.action !== "merge") return null;
-      // A merged or closed row keeps its badge alone, and a Merge armed for
-      // confirmation or running leaves no second button to click beside it.
-      // After a refusal the rebase stays: it is the likely cure.
-      if (mergeBusy(pr) || isSettled(pr)) return null;
+      const busy = { mergeBusy: mergeBusy(pr), settled: isSettled(pr) };
+      if (!rebaseBesideMergeWanted(pr, busy)) return null;
       return (
         rowRenovateRebase(pr) ??
         cancelRenovateRebaseOffer(pr) ??
@@ -2872,8 +2871,7 @@
     }
 
     function isSettled(item: PullRequestItem): boolean {
-      const phase = mergeState[prKey(item)]?.phase;
-      return phase === "merged" || phase === "closed";
+      return mergePhaseIsSettled(mergeState[prKey(item)]?.phase);
     }
 
     // Renders the server's answer to a refused action (#751): the same for
