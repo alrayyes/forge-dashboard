@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // A pull request row with a callout under its title (a merge conflict, or
@@ -33,6 +32,7 @@ function pr(number: number, repo: string, over: Record<string, unknown> = {}) {
     updatedAt: new Date(Date.now() - number * 1000).toISOString(),
     mergeStatus: 'mergeable',
     behind: false,
+    kind: 'regular',
     reviewComments: 2,
     unresolvedThreads: 1,
     ...MERGE,
@@ -41,15 +41,31 @@ function pr(number: number, repo: string, over: Record<string, unknown> = {}) {
 }
 
 const BEHIND = { code: 'behind', message: 'Behind the base branch' };
+const CONFLICT = {
+  code: 'conflict',
+  message: 'Merge conflict',
+  next: 'Resolve it on the forge to unlock Merge',
+};
 const LONG_REPO = 'alrayyes/forge-dashboard-with-an-unreasonably-long-name';
 const ROWS = [
   pr(1, 'alrayyes/forge-dashboard'),
   pr(2, LONG_REPO),
-  pr(3, LONG_REPO, { mergeStatus: 'conflicting', conflictConfirmed: true }),
+  pr(3, LONG_REPO, {
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+    status: CONFLICT,
+    readyToMerge: false,
+    allowedActions: [
+      { action: 'merge', blocked: CONFLICT },
+      { action: 'close' },
+    ],
+  }),
   pr(4, LONG_REPO, {
     behind: true,
     mergeStatus: 'blocked',
     status: BEHIND,
+    outOfDate: true,
+    readyToMerge: false,
     allowedActions: [{ action: 'merge', blocked: BEHIND }, { action: 'close' }],
   }),
   pr(5, 'alrayyes/forge-dashboard'),
@@ -64,17 +80,7 @@ async function open(page: Page, width: number) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: ROWS,
-          issues: [],
-          openIssueCount: 0,
-          repos: [],
-          hiddenDrafts: 0,
-        }),
-      ),
+      body: JSON.stringify(fullDashboard(ROWS)),
     }),
   );
   await page.goto('/pull-requests.html');
