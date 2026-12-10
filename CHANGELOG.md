@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.28.1](https://github.com/alrayyes/forge-dashboard/compare/v16.28.0...v16.28.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **dashboard:** confirm a conflict once the forge refuses to update the branch ([#6779](https://github.com/alrayyes/forge-dashboard/issues/6779)) ([adb4fc5](https://github.com/alrayyes/forge-dashboard/commit/adb4fc5c912bea398aaf6822b0bd2ad6cd297a1f)), closes [#6778](https://github.com/alrayyes/forge-dashboard/issues/6778)
+
 ## [16.28.0](https://github.com/alrayyes/forge-dashboard/compare/v16.27.0...v16.28.0) (2026-12-10)
 
 
