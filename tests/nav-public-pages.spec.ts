@@ -114,4 +114,54 @@ test.describe('signed out', () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     expect(asked).toBe(false);
   });
+
+  // The page is for reading, so a signed-out visitor gets the brand and
+  // nothing that only leads to sign-in.
+  for (const { width, height } of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    for (const path of ['/disclaimer.html', '/privacy.html']) {
+      test(`signed out at ${width}px, ${path} shows only the brand and no tab bar`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(path);
+
+        await expect(
+          page.getByRole('heading', { level: 1 }).first(),
+        ).toBeVisible();
+        await expect(page.locator('header .brand')).toBeVisible();
+        await expect(page.locator('header nav')).toHaveCount(0);
+        await expect(page.locator('#logout-button')).toHaveCount(0);
+        await expect(page.locator('nav.bottom-nav')).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(
+          0,
+        );
+        // No room is kept for a bar that is not there.
+        const padding = await page.evaluate(() =>
+          parseFloat(getComputedStyle(document.body).paddingBottom),
+        );
+        expect(padding).toBeLessThanOrEqual(64);
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+              .analyze()
+          ).violations,
+        ).toEqual([]);
+      });
+    }
+  }
+});
+
+test('signed in at 390px, the disclaimer keeps the tab bar and Sign out', async ({
+  page,
+}) => {
+  await mockDashboard(page, [makePR(1, 'regular')], 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/disclaimer.html');
+
+  await expect(page.locator('nav.bottom-nav')).toBeVisible();
+  await expect(page.locator('#logout-button')).toBeVisible();
 });
