@@ -351,10 +351,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `rate-limit-banner.ts`. `ErrorBanner.svelte` draws the banner for a failed
   read or write, told its words and what Retry does (`error-banner.ts`); a
   `calm` message, such as the server's restarting event, draws as a status in
-  neutral colours; it takes an `id` and a button word, so the layout's Reload
-  prompt reuses it. `updating.ts` decides when the board says "Updating. Back in
-  a moment.", "Starting up. Back in a moment." or "Restarting. Back in a
-  moment.": the restarting event or a `stopping` status (Restarting), a
+  neutral colours; its element id and button word can be set, so the layout's
+  Reload prompt reuses it. `updating.ts` decides when the board says "Updating.
+  Back in a moment.", "Starting up. Back in a moment." or "Restarting. Back in
+  a moment.": the restarting event or a `stopping` status (Restarting), a
   `starting` status (Starting up), a read of the dashboard that got no answer
   or a 502, 503 or 504, or `firstRefreshDone: false` on a snapshot (Updating).
   `updating-banner.ts` holds that state for the page. `service-status.ts` and
