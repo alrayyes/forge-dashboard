@@ -6261,6 +6261,10 @@ footer a[aria-current="page"] {
   --mb-tone: var(--warning);
   --mb-tone-bg: var(--warning-bg);
 }
+.ci-filter-pill[data-status="queued"] {
+  --mb-tone: var(--queued);
+  --mb-tone-bg: var(--queued-bg);
+}
 .ci-filter-pill[data-status="cancelled"],
 .ci-filter-pill[data-status="unknown"],
 .ci-filter-pill[data-status="none"] {

@@ -17,6 +17,7 @@ export const CI_PILL_STATUS: Record<
 > = {
   failing: 'failed',
   running: 'running',
+  queued: 'queued',
   passing: 'passed',
   cancelled: 'cancelled',
   'no-checks': 'none',
