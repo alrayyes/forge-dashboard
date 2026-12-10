@@ -3955,6 +3955,13 @@ footer a.mono:focus-visible {
       var(--text-grow)
     );
   }
+  /* A page with no tab bar keeps the base room only. */
+  html[data-bare] body {
+    padding-bottom: 64px;
+  }
+  html[data-bare] {
+    scroll-padding-bottom: 0;
+  }
   /* Tab scrolls a control in only until it is flush with the viewport
      bottom, which is where the fixed nav sits. Keep it clear: nav height,
      the gap above it, and the safe-area inset. WCAG 2.2 SC 2.4.11. */
