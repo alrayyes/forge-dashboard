@@ -1258,6 +1258,7 @@
     width: min(720px, calc(100vw - 32px));
     max-width: 100vw;
     max-height: min(90vh, 900px);
+    max-height: min(90dvh, 900px);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -1298,10 +1299,15 @@
     .details-dialog[open] {
       margin: 4vh auto auto;
       max-height: min(92vh, 900px);
+      max-height: min(92dvh, 900px);
     }
   }
+  /* The room as a flex basis, not a minimum: it holds the height steady, and
+     yields when the header and footer leave less, so the body scrolls and the
+     dialog never does (#6815). */
   .details-body {
-    min-height: min(360px, 40vh);
+    flex: 1 1 min(360px, 40vh);
+    flex: 1 1 min(360px, 40dvh);
   }
   .details-body:focus-visible {
     outline-offset: -2px;
@@ -1422,7 +1428,9 @@
   @media (width <= 480px) {
     .details-dialog {
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
+      max-height: 100vh;
       max-height: 100dvh;
       border-radius: 0;
       border: none;
