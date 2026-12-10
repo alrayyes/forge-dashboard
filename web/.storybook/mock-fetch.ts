@@ -7,6 +7,8 @@ export type MockRoute = {
   match: RegExp;
   status?: number;
   body?: unknown;
+  // Response headers, such as Retry-After.
+  headers?: Record<string, string>;
   // Never answers, for a loading state.
   hang?: boolean;
   // Answers this much later, for a slow read.
@@ -33,7 +35,7 @@ export function mockFetch(routes: MockRoute[]): () => void {
       return Promise.resolve(new Response(null, { status: 204 }));
     const answer = new Response(JSON.stringify(route.body ?? {}), {
       status: route.status ?? 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...route.headers },
     });
     if (!route.delayMs) return Promise.resolve(answer);
     return new Promise<Response>((resolve) =>

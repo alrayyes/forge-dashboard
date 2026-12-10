@@ -7,6 +7,7 @@
     prepareRequestOptions,
   } from "#lib/webauthn.js";
   import Footer from "#lib/Footer.svelte";
+  import ForgeSignInButtons from "#lib/ForgeSignInButtons.svelte";
   import {
     expiredNotice,
     leaveSignIn,
@@ -20,6 +21,18 @@
     loginFailureTracker,
     registrationFailure,
   } from "#lib/login-flow.js";
+  import {
+    beginForgeSignIn,
+    fetchSignInForges,
+    forgeSignInProblem,
+    signInErrorMessage,
+    type SignInForge,
+  } from "#lib/login-oauth.js";
+
+  // The passkey mark: Material Symbols "passkey", outlined (Apache-2.0),
+  // vendored so nothing is fetched. Drawn on a 960px grid.
+  const PASSKEY_ICON =
+    "M120-160v-94q0-38 19-65t49-41q67-30 128.5-45T440-420q26 0 50.5 2.5T541-410q-5 58 21.5 109.5T640-220v60H120ZM760-13l-60-60v-186q-44-13-72-49.5T600-393q0-58 41-99t99-41q58 0 99 41t41 99q0 45-25.5 80T790-263l50 50-60 60 60 60-80 80ZM440-500q-63 0-106.5-43.5T290-650q0-63 43.5-106.5T440-800q63 0 106.5 43.5T590-650q0 63-43.5 106.5T440-500Zm328.5 115.5Q780-396 780-413t-11.5-28.5Q757-453 740-453t-28.5 11.5Q700-430 700-413t11.5 28.5Q723-373 740-373t28.5-11.5Z";
 
   let mode = $state<"login" | "register">("login");
 
@@ -35,6 +48,13 @@
   let returningTo = $state<string | null>(null);
   let notice = $state<string | null>(null);
 
+  // The forges the server offers a sign-in for, and what went wrong with the
+  // last try: a code the callback sent back, or a begin call that failed.
+  let forges = $state<SignInForge[]>([]);
+  let forgeProblem = $state("");
+  let forgePending = $state<string | null>(null);
+  let forgeAlert = $state<HTMLElement>();
+
   // Outside the (app) route group — no session yet, so none of its
   // shared header/nav chrome applies — but the shared Footer component
   // (version string included) is still rendered on this page too, same
@@ -45,8 +65,39 @@
     destination = returnPath(query.get("next"), origin);
     notice = expiredNotice(query.get("expired"));
     returningTo = returnPageName(destination);
+    const failed = query.get("error");
+    if (failed) {
+      // Only the label is needed from the forge list, which isn't loaded yet:
+      // say it generally first, then name the forge once it is.
+      const named = query.get("forge");
+      forgeProblem = signInErrorMessage(failed, undefined);
+      void focusAfterUpdate(() => forgeAlert);
+      void fetchSignInForges().then((list) => {
+        forges = list;
+        const label = list.find((f) => f.forge === named)?.label;
+        if (label) forgeProblem = signInErrorMessage(failed, label);
+      });
+    } else {
+      void fetchSignInForges().then((list) => (forges = list));
+    }
     registrationOpen = await checkRegistrationOpen();
   });
+
+  async function signInWithForge(forge: SignInForge) {
+    forgePending = forge.forge;
+    forgeProblem = "";
+    try {
+      const url = await beginForgeSignIn(
+        forge.forge,
+        destination === "/" ? null : destination,
+      );
+      window.location.assign(url);
+    } catch (err) {
+      forgeProblem = forgeSignInProblem(err, forge.label);
+      forgePending = null;
+      await focusAfterUpdate(() => forgeAlert);
+    }
+  }
 
   const nextLoginFailure = loginFailureTracker();
 
@@ -260,6 +311,11 @@
       text-align: center;
     }
     .btn-primary {
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
       background: var(--accent);
       color: var(--accent-ink);
     }
@@ -306,7 +362,13 @@
       </svg>
     </div>
     <h1>Forge Board</h1>
-    <p class="sub">Sign in with a passkey — no password, ever.</p>
+    <p class="sub">
+      {#if forges.length > 0 && mode === "login"}
+        Use a passkey, or the forge account linked to this board.
+      {:else}
+        Sign in with a passkey — no password, ever.
+      {/if}
+    </p>
     {#if notice}
       <p class="sub" id="session-ended">{notice}</p>
     {/if}
@@ -326,6 +388,15 @@
             bind:this={loginButton}
             disabled={!passkeysSupported || loginSubmitting}
           >
+            <svg
+              viewBox="0 -960 960 960"
+              width="20"
+              height="20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d={PASSKEY_ICON} />
+            </svg>
             Sign in with a passkey
           </button>
           {#if registrationOpen}
@@ -341,6 +412,12 @@
           {/if}
         </div>
       </form>
+      <ForgeSignInButtons
+        {forges}
+        pending={forgePending}
+        disabled={loginSubmitting}
+        onpick={signInWithForge}
+      />
     {:else}
       <form id="register-form" onsubmit={submitRegister}>
         <div class="auth-actions">
@@ -363,6 +440,18 @@
           </button>
         </div>
       </form>
+    {/if}
+
+    {#if forgeProblem}
+      <p
+        class="status error"
+        id="forge-problem"
+        bind:this={forgeAlert}
+        tabindex="-1"
+        role="alert"
+      >
+        {forgeProblem}
+      </p>
     {/if}
 
     <p
