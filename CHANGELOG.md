@@ -1,5 +1,18 @@
 # Changelog
 
+## [16.13.0](https://github.com/alrayyes/forge-dashboard/compare/v16.12.0...v16.13.0) (2026-12-10)
+
+
+### Features
+
+* **web:** mark Settings tabs Unsaved and ask before leaving with edits ([64f5ae7](https://github.com/alrayyes/forge-dashboard/commit/64f5ae7b504cbc989def0fe2d709b0ce3696a3d7)), closes [#6206](https://github.com/alrayyes/forge-dashboard/issues/6206)
+* **web:** mark Settings tabs Unsaved and ask before leaving with edits ([#6680](https://github.com/alrayyes/forge-dashboard/issues/6680)) ([64f5ae7](https://github.com/alrayyes/forge-dashboard/commit/64f5ae7b504cbc989def0fe2d709b0ce3696a3d7))
+
+
+### Bug Fixes
+
+* **web:** hide the menu and Sign out from signed-out visitors on Disclaimer and Privacy ([#6662](https://github.com/alrayyes/forge-dashboard/issues/6662)) ([36e728a](https://github.com/alrayyes/forge-dashboard/commit/36e728a52d2ee20ba64a699ecd4b3a21daecf16c)), closes [#6656](https://github.com/alrayyes/forge-dashboard/issues/6656)
+
 ## [16.12.0](https://github.com/alrayyes/forge-dashboard/compare/v16.11.0...v16.12.0) (2026-12-10)
 
 
