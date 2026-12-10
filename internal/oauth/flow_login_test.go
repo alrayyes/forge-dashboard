@@ -83,7 +83,7 @@ func TestFlow_CompleteLogin_FromAnotherBrowser_IsInvalidAndSpendsTheState(t *tes
 	require.ErrorIs(t, err, oauth.ErrInvalidState)
 
 	_, _, err = flow.CompleteLogin(t.Context(), state, browser, "the-code")
-	assert.ErrorIs(t, err, oauth.ErrInvalidState, "a wrong guess burns the attempt")
+	require.ErrorIs(t, err, oauth.ErrInvalidState, "a wrong guess burns the attempt")
 	assert.Empty(t, forge.exchanges(), "nothing reached the token endpoint")
 }
 
