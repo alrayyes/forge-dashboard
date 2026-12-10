@@ -320,3 +320,33 @@ func TestMilestoneIssues_PullRequestKeyIsTheFeedsKey(t *testing.T) {
 	first, _ := items[0].(map[string]any)
 	assert.Equal(t, []any{map[string]any{"key": feedKey, "relation": "closes"}}, first["linked"])
 }
+
+// forgejoShapedClient is what internal/forgejo.Client offers GenericSource,
+// the Source a Forgejo repository is really read through.
+type forgejoShapedClient struct{ read dashboard.MilestoneIssuesRead }
+
+func (forgejoShapedClient) ListRepos(context.Context) ([]dashboard.RepoRef, error) { return nil, nil }
+
+func (forgejoShapedClient) ListOpenPullRequests(context.Context, string, string, string) ([]dashboard.PullRequest, error) {
+	return nil, nil
+}
+
+func (forgejoShapedClient) ListOpenIssues(context.Context, string, string, string) ([]dashboard.Issue, error) {
+	return nil, nil
+}
+
+func (c forgejoShapedClient) GetMilestoneIssues(context.Context, string, string, int, dashboard.MilestoneIssueState, string, int) (dashboard.MilestoneIssuesRead, error) {
+	return c.read, nil
+}
+
+func TestMilestoneIssues_AForgejoRepositoryIsReadThroughTheGenericSource(t *testing.T) {
+	t.Parallel()
+
+	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, forgejoShapedClient{read: sampleMilestoneRead()}, 1)
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "forgejo", "3", url.Values{})
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+}

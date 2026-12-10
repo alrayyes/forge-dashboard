@@ -408,6 +408,13 @@ func (m *Multi) GetIssueDetails(ctx context.Context, owner, name string, number 
 	})
 }
 
+// GetMilestoneIssues implements dashboard.MilestoneIssueReader.
+func (m *Multi) GetMilestoneIssues(ctx context.Context, owner, name string, number int, state dashboard.MilestoneIssueState, cursor string, limit int) (dashboard.MilestoneIssuesRead, error) {
+	return readFrom(m, owner, name, func(t dashboard.MilestoneIssueReader) (dashboard.MilestoneIssuesRead, error) {
+		return t.GetMilestoneIssues(ctx, owner, name, number, state, cursor, limit)
+	})
+}
+
 // GetReleaseDetails implements dashboard.ReleaseDetailer.
 func (m *Multi) GetReleaseDetails(ctx context.Context, owner, name, tag string) (dashboard.ReleaseDetails, error) {
 	t, err := routeTo[dashboard.ReleaseDetailer](m, owner, name)
