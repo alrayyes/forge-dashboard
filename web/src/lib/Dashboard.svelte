@@ -250,6 +250,9 @@
     armedSaysCiWait as rowArmedSaysCiWait,
     stoppedCiReason,
     mergeWaitKind,
+    mergePhaseIsBusy,
+    conflictWarnsAlone as rowConflictWarnsAlone,
+    updateBranchBesidePrimary as rowUpdateBranchBesidePrimary,
   } from "#lib/features/rows/index.js";
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
@@ -914,20 +917,8 @@
       );
     }
 
-    // The conflict's warning stands in for the row's button: the primary is
-    // Merge, Update branch or none. A Close, a pending rebase's cancel and a
-    // Merge already confirming or running keep their place (#3770).
     function conflictWarnsAlone(item: PullRequestItem): boolean {
-      if (!conflictShown(item)) return false;
-      const phase = mergeState[prKey(item)]?.phase;
-      if (phase === "confirming" || phase === "merging") return false;
-      if (findAction(item, "cancel_renovate_rebase")) return false;
-      const primary = primaryAction(item)?.action;
-      return (
-        primary === undefined ||
-        primary === "merge" ||
-        primary === "update_branch"
-      );
+      return rowConflictWarnsAlone(item, mergeBusy(item));
     }
 
     // Silent unless auto-merge is genuinely enabled — autoMergeEnabled
@@ -2657,18 +2648,11 @@
     }
 
     function updateBranchBesidePrimary(pr: PullRequestItem): boolean {
-      if (primaryAction(pr)?.action === "update_branch") return false;
-      return updateBranchUsable(pr);
-    }
-
-    function updateBranchUsable(pr: PullRequestItem): boolean {
-      if (!pr.behind || !findAction(pr, "update_branch")) return false;
-      return !conflictShown(pr) && !mergeBusy(pr);
+      return rowUpdateBranchBesidePrimary(pr, mergeBusy(pr));
     }
 
     function mergeBusy(pr: PullRequestItem): boolean {
-      const phase = mergeState[prKey(pr)]?.phase;
-      return phase === "confirming" || phase === "merging";
+      return mergePhaseIsBusy(mergeState[prKey(pr)]?.phase);
     }
 
     // A behind bot pull request the forge still calls mergeable has Merge as

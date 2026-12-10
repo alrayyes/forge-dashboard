@@ -8,14 +8,18 @@ import {
   autoUpdateChip,
   ciWaitIsStale,
   conflictShown,
+  conflictWarnsAlone,
   earlierWhyId,
   holderNote,
   liveUpdateBranch,
+  mergePhaseIsBusy,
   mergeWaitKind,
   relativeTime,
   snapshotWaitsOnCi,
   stoppedCiReason,
   unconfirmedConflict,
+  updateBranchBesidePrimary,
+  updateBranchUsable,
 } from './row-values.js';
 
 const pr = (over: Record<string, unknown>) =>
@@ -215,5 +219,97 @@ describe('the wait Merge is blocked on', () => {
   test('any other block, or none, is no wait', () => {
     expect(mergeWaitKind(blocked('conflict'), false)).toBeNull();
     expect(mergeWaitKind(pr({}), false)).toBeNull();
+  });
+});
+
+describe('where a row puts Update branch beside a conflict', () => {
+  const act = (action: string, primary = false) => ({
+    action,
+    ...(primary ? { primary: true } : {}),
+  });
+  const conflicting = (actions: unknown[], over = {}) =>
+    pr({ mergeStatus: 'conflicting', allowedActions: actions, ...over });
+
+  test('a merge is busy while it confirms or runs', () => {
+    expect(mergePhaseIsBusy('confirming')).toBe(true);
+    expect(mergePhaseIsBusy('merging')).toBe(true);
+    expect(mergePhaseIsBusy('locked')).toBe(false);
+    expect(mergePhaseIsBusy(undefined)).toBe(false);
+  });
+
+  test('a conflict warns alone over Merge, Update branch or no button', () => {
+    for (const primary of [act('merge', true), act('update_branch', true)]) {
+      expect(conflictWarnsAlone(conflicting([primary]), false)).toBe(true);
+    }
+    expect(conflictWarnsAlone(conflicting([]), false)).toBe(true);
+  });
+
+  test('a Close keeps its place beside the conflict', () => {
+    expect(conflictWarnsAlone(conflicting([act('close', true)]), false)).toBe(
+      false,
+    );
+  });
+
+  test('a pending rebase keeps its cancel beside the conflict', () => {
+    const cancel = conflicting([
+      act('cancel_renovate_rebase'),
+      act('merge', true),
+    ]);
+    expect(conflictWarnsAlone(cancel, false)).toBe(false);
+  });
+
+  test('a busy Merge keeps its place beside the conflict', () => {
+    expect(conflictWarnsAlone(conflicting([act('merge', true)]), true)).toBe(
+      false,
+    );
+  });
+
+  test('no conflict shown, nothing to warn alone', () => {
+    expect(conflictWarnsAlone(pr({ mergeStatus: 'clean' }), false)).toBe(false);
+    const doubted = conflicting([], { conflictConfirmed: false });
+    expect(conflictWarnsAlone(doubted, false)).toBe(false);
+  });
+
+  const behind = (actions: unknown[], over = {}) =>
+    pr({ behind: true, allowedActions: actions, ...over });
+
+  test('Update branch is usable on a behind pull request that lists it', () => {
+    expect(updateBranchUsable(behind([act('update_branch')]), false)).toBe(
+      true,
+    );
+  });
+
+  test('Update branch is not usable when not behind, unlisted, in conflict or busy', () => {
+    expect(
+      updateBranchUsable(pr({ allowedActions: [act('update_branch')] }), false),
+    ).toBe(false);
+    expect(updateBranchUsable(behind([]), false)).toBe(false);
+    expect(
+      updateBranchUsable(
+        behind([act('update_branch')], { mergeStatus: 'conflicting' }),
+        false,
+      ),
+    ).toBe(false);
+    expect(updateBranchUsable(behind([act('update_branch')]), true)).toBe(
+      false,
+    );
+  });
+
+  test('beside the primary only when the primary is something else', () => {
+    expect(
+      updateBranchBesidePrimary(
+        behind([act('merge', true), act('update_branch')]),
+        false,
+      ),
+    ).toBe(true);
+    expect(
+      updateBranchBesidePrimary(behind([act('update_branch', true)]), false),
+    ).toBe(false);
+    expect(
+      updateBranchBesidePrimary(
+        behind([act('merge', true), act('update_branch')]),
+        true,
+      ),
+    ).toBe(false);
   });
 });

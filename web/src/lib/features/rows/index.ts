@@ -131,9 +131,11 @@ export {
   CI_SLOT_GLYPHS,
   ciWaitIsStale,
   conflictShown,
+  conflictWarnsAlone,
   earlierWhyId,
   holderNote,
   liveUpdateBranch,
+  mergePhaseIsBusy,
   mergeWaitKind,
   onePage,
   relativeTime,
@@ -141,4 +143,5 @@ export {
   snapshotWaitsOnCi,
   stoppedCiReason,
   unconfirmedConflict,
+  updateBranchBesidePrimary,
 } from './row-values.js';
