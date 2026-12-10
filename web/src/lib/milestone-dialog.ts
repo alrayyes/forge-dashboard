@@ -1,4 +1,4 @@
-import { mount } from 'svelte';
+import { flushSync, mount } from 'svelte';
 import MilestoneDialog, {
   type MilestoneDialogTarget,
 } from './MilestoneDialog.svelte';
@@ -10,6 +10,10 @@ import MilestoneDialog, {
 let dialog: { open: (target: MilestoneDialogTarget) => void } | undefined;
 
 export function openMilestone(target: MilestoneDialogTarget) {
-  dialog ??= mount(MilestoneDialog, { target: document.body });
+  // mount() leaves its effects pending, and the dialog element is bound in one.
+  if (!dialog) {
+    dialog = mount(MilestoneDialog, { target: document.body });
+    flushSync();
+  }
   dialog.open(target);
 }
