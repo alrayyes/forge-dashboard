@@ -113,6 +113,35 @@ func RequireSession(store *Store) func(http.Handler) http.Handler {
 	}
 }
 
+// RequirePasskeySession is RequireAuth for the actions that change how the
+// owner signs in or what is connected: a session that began with a forge
+// account is refused with a 403 and the code passkey_required, so a stolen
+// forge session can neither make itself permanent nor cut the owner off. A
+// personal API token and a passkey session pass as under RequireAuth.
+func RequirePasskeySession(store *Store) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		authed := RequireAuth(store)(next)
+
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if token, ok := SessionToken(r); ok {
+				kind, err := store.SessionKind(r.Context(), token)
+				if err == nil && kind == SessionForge {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusForbidden)
+					_ = json.NewEncoder(w).Encode(map[string]string{
+						"error": "sign in with a passkey to do this",
+						"code":  "passkey_required",
+					})
+
+					return
+				}
+			}
+
+			authed.ServeHTTP(w, r)
+		})
+	}
+}
+
 func unauthorized(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnauthorized)

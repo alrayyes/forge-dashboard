@@ -594,3 +594,11 @@ focus: `access_denied`, `invalid_state`, `not_linked`, `not_available`,
 `needs_reconnect`, `no_account`, `exchange_failed`, `account_unreadable`,
 `forge_unreachable`, `rate_limited` or `internal`. The `not_linked` sentence is
 the same for every mismatch and never names the account that tried.
+
+A session started this way is a forge session, and it can't change how you sign
+in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)
+and disconnecting a forge (`DELETE /api/v1/connections/{forge}`) answer 403 with
+`code: passkey_required`, so a stolen forge session can neither make itself
+permanent nor cut you off. Sign in with a passkey to do either. Every other
+action works as in a passkey session. Sessions that were open before the
+dashboard recorded how they began count as passkey sessions.
