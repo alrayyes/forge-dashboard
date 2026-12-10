@@ -15,6 +15,7 @@ after the words, as text for a screen reader.
   let {
     name,
     label,
+    style,
     icon,
     note,
     earlier,
@@ -29,6 +30,7 @@ after the words, as text for a screen reader.
 <!-- No whitespace between the nodes. -->
 <span
   class={name ? `attr-chip ${name}` : "attr-chip"}
+  {style}
   data-claim={earlier ? "carried_over" : undefined}
   data-forge={stale?.forge}
   title={stale ? stale.message : earlier || undefined}
