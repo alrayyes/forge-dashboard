@@ -352,6 +352,9 @@ func TestMilestoneIssues_AForgejoRepositoryIsReadThroughTheGenericSource(t *test
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 }
 
+// The fake reader stands in for one that accepts the cursor: a real GitHub
+// reader would refuse this made-up one as invalid (a 400). A valid cursor past
+// the end is what the reader tests below cover.
 func TestMilestoneIssues_APageCursorPastTheLastEndsTheListAndIsNotKept(t *testing.T) {
 	t.Parallel()
 

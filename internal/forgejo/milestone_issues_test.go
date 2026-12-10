@@ -20,6 +20,7 @@ type milestoneIssuesForge struct {
 	mu      sync.Mutex
 	queries []url.Values
 	hasNext bool
+	empty   bool
 	missing bool
 	title   string
 }
@@ -44,6 +45,11 @@ func (f *milestoneIssuesForge) server(t *testing.T) *httptest.Server {
 		w.Header().Set("X-Total-Count", strconv.Itoa(totals[r.URL.Query().Get("state")]))
 		if f.hasNext && r.URL.Query().Get("limit") == "2" {
 			w.Header().Set("Link", `<`+"http://"+r.Host+r.URL.Path+`?page=`+strconv.Itoa(2)+`&limit=2>; rel="next"`)
+		}
+		if f.empty {
+			writeJSON(t, w, []map[string]any{})
+
+			return
 		}
 		writeJSON(t, w, []map[string]any{
 			{"number": 3, "title": "Open", "state": "open", "html_url": "https://git.example/alrayyes/a/issues/3", "closed_at": nil, "user": map[string]any{"login": "demo-a"}},
@@ -130,6 +136,19 @@ func TestGetMilestoneIssues_ACursorAsksForItsPage(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "3", f.listQuery().Get("page"))
+}
+
+func TestGetMilestoneIssues_AValidCursorPastTheLastPageIsEmptyNotAnError(t *testing.T) {
+	t.Parallel()
+
+	f := &milestoneIssuesForge{empty: true}
+	srv := f.server(t)
+
+	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesOpen, "99.2", 2)
+
+	require.NoError(t, err)
+	assert.Empty(t, got.Items)
+	assert.Nil(t, got.NextCursor)
 }
 
 func TestGetMilestoneIssues_ACursorForAnotherPageSizeOrNoneAtAllIsInvalid(t *testing.T) {
