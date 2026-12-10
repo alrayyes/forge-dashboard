@@ -56,11 +56,6 @@ type Deps struct {
 
 	SettingsStore *settings.Store
 
-	// SignInOptIn says whether the owner turned forge sign-in on for a forge.
-	// That setting is not built yet (#6648, decision D1), so nil means every
-	// forge is off and GET /api/v1/auth/methods lists none.
-	SignInOptIn func(ctx context.Context, forge string) bool
-
 	// ForgejoOAuth links a Forgejo account with OAuth (#3951). Nil, or one with
 	// no client id and secret, leaves the connection routes answering 400.
 	ForgejoOAuth *oauth.Forgejo
@@ -375,6 +370,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps))))
+	mux.Handle("PUT /api/v1/connections/{forge}/sign-in", auth.RequireSession(deps.AuthStore)(handleConnectionSignIn(deps)))
 	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
 	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppSave(deps)))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))

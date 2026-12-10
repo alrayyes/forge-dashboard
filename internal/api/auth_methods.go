@@ -55,20 +55,25 @@ func handleAuthMethods(deps Deps) http.HandlerFunc {
 	}
 }
 
-// offeredForges is the seam for forge sign-in: the forges that are linked, have
-// their account id recorded and are opted in. The opt-in is the owner's
-// decision D1 on #6648 and has no storage yet, so with no SignInOptIn set
-// nothing is opted in and the list is empty.
+// offeredForges lists the forges that are linked, have their account id
+// recorded and that the owner opted in to sign-in with (decision D1 on #6648).
 func offeredForges(ctx context.Context, deps Deps) []authMethodForge {
 	out := []authMethodForge{}
-	if deps.SignInOptIn == nil || deps.SettingsStore == nil {
+	if deps.SettingsStore == nil {
 		return out
 	}
 
 	for _, f := range signInForges {
-		if !deps.SignInOptIn(ctx, f.Forge) {
+		on, err := deps.SettingsStore.SignInEnabled(ctx, f.Forge)
+		if err != nil {
+			slog.Warn("auth methods: reading a forge's sign-in opt-in failed", "forge", f.Forge, "err", err)
+
 			continue
 		}
+		if !on {
+			continue
+		}
+
 		_, id, err := deps.SettingsStore.LinkedAccount(ctx, f.Forge)
 		if err != nil {
 			if !errors.Is(err, settings.ErrNotFound) {

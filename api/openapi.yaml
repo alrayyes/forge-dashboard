@@ -152,10 +152,9 @@ paths:
         passkey.
 
         `oauth` lists the forges the owner can sign in with: linked, with the
-        account recorded, and opted in to sign-in. The per-forge opt-in in
-        Settings does not exist yet, so no forge is opted in and `oauth` is
-        always empty for now. It carries no host, login or
-        account id, only what the page needs to draw a button.
+        account recorded, and opted in to sign-in
+        (`PUT /api/v1/connections/{forge}/sign-in`, off by default). It carries
+        no host, login or account id, only what the page needs to draw a button.
       tags: [auth]
       responses:
         "200":
@@ -968,6 +967,66 @@ paths:
           description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
           description: An API token was presented without a session cookie, and it is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/connections/{forge}/sign-in:
+    put:
+      operationId: setConnectionSignIn
+      x-mcp-excluded: "Cookie-session only: it widens who can open the dashboard, and the spec refuses a personal API token with 403."
+      summary: Allow, or stop allowing, sign-in with a connected forge account
+      description: |
+        The per-forge opt-in for signing in to the dashboard with the account
+        linked for that forge. Off for every new link, and reset when
+        the forge is linked again. Turning it on needs the account id recorded
+        at link time; a link from before that was recorded answers 409 and
+        needs reconnecting. A browser session only: a personal API token is
+        refused with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - name: forge
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [github, forgejo]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectionSignInRequest"
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          description: The body is not JSON or leaves out `enabled`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not a forge, or that forge is not connected.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The link has no account recorded. Reconnect the forge first.
           content:
             application/json:
               schema:
@@ -6480,6 +6539,12 @@ components:
         list, never an address; any other value is refused with 400.
       enum: [setup, settings]
       maxLength: 8
+    ConnectionSignInRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
     ConnectionAuthorizeResponse:
       type: object
       required: [authorizeUrl]

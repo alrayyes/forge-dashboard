@@ -1,14 +1,12 @@
 package api_test
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"testing"
 	"time"
 
-	"github.com/alrayyes/forge-dashboard/internal/api"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,8 +27,13 @@ func getMethods(t *testing.T, baseURL string) (http.Header, string) {
 	return resp.Header, string(raw)
 }
 
-func optedInEverywhere(d *api.Deps) {
-	d.SignInOptIn = func(context.Context, string) bool { return true }
+// optIn turns forge sign-in on for a forge that is already linked.
+func optIn(t *testing.T, store *settingspkg.Store, forges ...string) {
+	t.Helper()
+
+	for _, forge := range forges {
+		require.NoError(t, store.SetSignIn(t.Context(), forge, true))
+	}
 }
 
 func linkForge(t *testing.T, store *settingspkg.Store, forge string, id int64) {
@@ -68,7 +71,7 @@ func TestAuthMethods_AfterARegistration_ReportsThePasskey(t *testing.T) {
 	assert.JSONEq(t, `{"passkey":true,"registrationOpen":false,"oauth":[]}`, body)
 }
 
-func TestAuthMethods_LinkedButNoOptInStorageYet_ListsNoForge(t *testing.T) {
+func TestAuthMethods_LinkedButNotOptedIn_ListsNoForge(t *testing.T) {
 	t.Parallel()
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0)
 	registerViaRealCeremony(t, srv)
@@ -81,10 +84,11 @@ func TestAuthMethods_LinkedButNoOptInStorageYet_ListsNoForge(t *testing.T) {
 
 func TestAuthMethods_LinkedAndOptedIn_ListsTheForgeWithItsLabelAndIcon(t *testing.T) {
 	t.Parallel()
-	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, optedInEverywhere)
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0)
 	registerViaRealCeremony(t, srv)
 	linkForge(t, store, "github", 42)
 	linkForge(t, store, "forgejo", 7)
+	optIn(t, store, "github", "forgejo")
 
 	_, body := getMethods(t, srv.URL)
 
@@ -93,11 +97,12 @@ func TestAuthMethods_LinkedAndOptedIn_ListsTheForgeWithItsLabelAndIcon(t *testin
 		{"forge":"forgejo","label":"Forgejo","icon":"forgejo"}]}`, body)
 }
 
-func TestAuthMethods_OptedInButNeverLinked_ListsNoForge(t *testing.T) {
+func TestAuthMethods_OnlyTheLinkedForgeIsListed(t *testing.T) {
 	t.Parallel()
-	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, optedInEverywhere)
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0)
 	registerViaRealCeremony(t, srv)
 	linkForge(t, store, "github", 42)
+	optIn(t, store, "github")
 
 	_, body := getMethods(t, srv.URL)
 
@@ -107,7 +112,7 @@ func TestAuthMethods_OptedInButNeverLinked_ListsNoForge(t *testing.T) {
 
 func TestAuthMethods_LinkWithoutARecordedAccountId_ListsNoForge(t *testing.T) {
 	t.Parallel()
-	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, optedInEverywhere)
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0)
 	registerViaRealCeremony(t, srv)
 	linkForge(t, store, "github", 0)
 
@@ -118,8 +123,9 @@ func TestAuthMethods_LinkWithoutARecordedAccountId_ListsNoForge(t *testing.T) {
 
 func TestAuthMethods_RegistrationOpen_ListsNoForgeEvenWhenLinkedAndOptedIn(t *testing.T) {
 	t.Parallel()
-	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, optedInEverywhere)
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0)
 	linkForge(t, store, "github", 42)
+	optIn(t, store, "github")
 
 	_, body := getMethods(t, srv.URL)
 
@@ -128,9 +134,10 @@ func TestAuthMethods_RegistrationOpen_ListsNoForgeEvenWhenLinkedAndOptedIn(t *te
 
 func TestAuthMethods_NeverRevealsTheLinkedAccount(t *testing.T) {
 	t.Parallel()
-	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, optedInEverywhere)
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0)
 	registerViaRealCeremony(t, srv)
 	linkForge(t, store, "forgejo", 987654)
+	optIn(t, store, "forgejo")
 
 	_, body := getMethods(t, srv.URL)
 
@@ -146,13 +153,11 @@ func TestAuthMethods_NeverRevealsTheLinkedAccount(t *testing.T) {
 
 func TestAuthMethods_OnlyOneForgeOptedIn_ListsOnlyThatForge(t *testing.T) {
 	t.Parallel()
-	onlyGitHub := func(d *api.Deps) {
-		d.SignInOptIn = func(_ context.Context, forge string) bool { return forge == "github" }
-	}
-	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, onlyGitHub)
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0)
 	registerViaRealCeremony(t, srv)
 	linkForge(t, store, "github", 42)
 	linkForge(t, store, "forgejo", 7)
+	optIn(t, store, "github")
 
 	_, body := getMethods(t, srv.URL)
 
