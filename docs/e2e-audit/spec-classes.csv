@@ -58,6 +58,7 @@ close-neutral.spec.ts,5.074,6,5,A,,0.8
 closed-issue-pill.spec.ts,3.658,4,3,A,,0.9
 closing-issues.spec.ts,7.461,12,6,A,web/src/lib/closing-issues.test.ts,3.7
 comment-pill-newest.spec.ts,32.648,23,20,A,,4.3
+comments-column-reserved.spec.ts,10,2,1,A,web/src/lib/features/details/comments.test.ts,5.0
 conflict-not-confirmed-reason.spec.ts,3.407,4,1,C,,2.6
 conflict-not-confirmed.spec.ts,9.337,4,1,C,,7.0
 conflict-row-warning-only.spec.ts,25.384,9,5,A,,11.3
@@ -244,7 +245,7 @@ pr-details-title-code.spec.ts,4.576,5,3,A,,1.8
 pr-dialog-actions.spec.ts,31.061,29,14,C,web/src/lib/footer-order.test.ts (proven),16.1
 pr-dialog-header-follows.spec.ts,1.065,2,2,A,,0.0
 pr-filter-pill.spec.ts,13.116,12,7,A,,5.5
-pr-list-columns.spec.ts,20,14,9,A,web/src/lib/features/rows/list-columns.component.ts (proven),7.1
+pr-list-columns.spec.ts,20,10,5,A,web/src/lib/features/rows/list-columns.component.ts (proven),10.0
 pr-repo-column-width.spec.ts,47.591,13,4,C,,32.9
 pr-row-action-centre.spec.ts,40.936,18,12,A,,13.6
 pr-row-callout-columns.spec.ts,2,1,1,A,,0.0
