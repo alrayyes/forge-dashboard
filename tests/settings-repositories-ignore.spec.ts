@@ -139,8 +139,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(pill('Hide')).toHaveAttribute('aria-pressed', 'true');
         await expect(rows).toHaveText([/owner\/a/]);
 
-        await pill('Show').click();
-        await expect(pill('Show')).toHaveAttribute('aria-pressed', 'true');
+        await pill('All').click();
+        await expect(pill('All')).toHaveAttribute('aria-pressed', 'true');
         await expect(rows).toHaveCount(2);
         await expect(rows.nth(1)).toContainText('Ignored: issues');
         await expect(
@@ -172,7 +172,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(rows.first()).toContainText('Ignored:');
 
         const group = page.getByRole('group', { name: 'Ignored' });
-        await group.getByRole('button', { name: 'Show' }).click();
+        await group.getByRole('button', { name: 'All' }).click();
         await group.getByRole('button', { name: 'Hide' }).click();
         await expect(rows).toHaveText([/owner\/b/]);
       });
