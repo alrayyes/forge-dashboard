@@ -464,7 +464,7 @@ test('what is typed while a Save runs stays, and counts as unsaved', async ({
   const address = page.locator('#forgejo-url');
   const forgejoToken = page.locator('#forgejo-token');
   const forgejoUsername = page.locator('#forgejo-username');
-  await expect(page.locator('#save-connections-button')).toBeEnabled();
+  await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
   await token.fill('not-a-real-token');
   // Trimmed by the server, so its answer differs from what the field holds.
   await username.fill(' first ');
@@ -712,11 +712,10 @@ test('disconnecting empties the form, and the last forge opens /setup with the w
   await expect(page.locator('#forgejo-username')).toHaveValue('');
   await expect(page).toHaveURL(/\/settings\.html/);
 
-  // A Save now must not put anything back, and one made while a disconnect is
-  // still running is held off.
+  // Nothing is left to save, so nothing can be put back, and a Save made while
+  // a disconnect is still running is held off.
   const save = page.locator('#save-connections-button');
-  await save.click();
-  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+  await expect(page.locator('#connections-save-bar')).toHaveCount(0);
   const after = await (await page.request.get('/api/v1/settings')).json();
   expect(after).toMatchObject({
     forgejoUrl: '',
@@ -725,6 +724,7 @@ test('disconnecting empties the form, and the last forge opens /setup with the w
   });
 
   await disconnect('GitHub');
+  await page.locator('#forgejo-username').fill('typed-meanwhile');
   await save.click();
   await expect(page.locator('#connections-status')).toHaveText(
     'Wait for the disconnect to finish, then save.',
@@ -983,8 +983,8 @@ test('what one disconnect reads also empties the other forge, so Save restores n
   await expect(card(page, 'GitHub').getByRole('status').first()).toContainText(
     'GitHub did not confirm the revocation.',
   );
-  await page.locator('#save-connections-button').click();
-  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+  // The emptied fields are what is saved, so there is nothing left to save.
+  await expect(page.locator('#connections-save-bar')).toHaveCount(0);
   expect(
     await (await page.request.get('/api/v1/settings')).json(),
   ).toMatchObject({ githubUsername: '', forgejoUrl: '' });
@@ -1025,6 +1025,8 @@ test('a Save that reads first says what it found, or goes to sign in', async ({
 
   const save = page.locator('#save-connections-button');
   github = false;
+  // The Save button shows once a field has changed.
+  await page.locator('#forgejo-username').fill('typed-meanwhile');
   await save.click();
   await expect(page.locator('#connections-status')).toHaveText(
     'What is saved for GitHub changed on the server, so nothing was saved. Check the fields, then save.',
@@ -1070,6 +1072,7 @@ test('a revocation found by a Save goes to /setup with the last forge', async ({
   await page.waitForLoadState('networkidle');
 
   github = false;
+  await page.locator('#forgejo-username').fill('typed-meanwhile');
   await page.locator('#save-connections-button').click();
   await expect(page.locator('#connections-status')).toContainText(
     'What is saved for GitHub changed on the server',
@@ -1113,6 +1116,7 @@ test('after a disconnect the page forgets what it held about the forge', async (
     },
   );
   await page.goto('/settings.html#connections');
+  await page.locator('#forgejo-username').fill('refused-name');
   await page.locator('#save-connections-button').click();
   const refused = page.locator('#forgejo-username-error');
   await expect(refused).toBeVisible();
@@ -1124,8 +1128,7 @@ test('after a disconnect the page forgets what it held about the forge', async (
   // The setup details were read again, or the old address would be offered.
   await expect(page.getByLabel('Instance address')).toHaveValue('');
   // The emptied fields are what is saved, not an edit still to be made.
-  await page.locator('#save-connections-button').click();
-  await expect(page.locator('#connections-status')).toHaveText('Saved.');
+  await expect(page.locator('#connections-save-bar')).toHaveCount(0);
 });
 
 // Either write could undo the other, and only the page knows both are there.
@@ -1183,6 +1186,7 @@ test('a Save or a disconnect holds off the other disconnects', async ({
   });
   await expect(forgejo).toBeEnabled();
 
+  await page.locator('#forgejo-username').fill('typed-meanwhile');
   await page.locator('#save-connections-button').click();
   await expect(github).toBeDisabled();
   await expect(forgejo).toBeDisabled();
@@ -1382,7 +1386,8 @@ for (const when of [
       '/settings.html?error=installations_unavailable&forge=github#connections',
     );
     const save = page.locator('#save-connections-button');
-    if (!early) await expect(save).toBeEnabled();
+    if (!early)
+      await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
     const unsaved = page.locator('input[name="forgejoUsername"]');
     await unsaved.fill('not-yet-saved');
     if (when === 'on Check again') {
@@ -1521,7 +1526,7 @@ for (const when of [
 
     await page.goto('/settings.html#connections');
     const save = page.locator('#save-connections-button');
-    await expect(save).toBeEnabled();
+    await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
     await page.waitForLoadState('networkidle');
     await disconnect(page, 'Forgejo');
     if (atSave) {
@@ -1533,6 +1538,7 @@ for (const when of [
       // The server gets to the disconnect after all.
       forgejo = false;
       armed = true;
+      await page.locator('#forgejo-username').fill('typed-meanwhile');
       await save.click();
       await expect(page.locator('#connections-status')).toContainText(
         'changed on the server',
@@ -1548,6 +1554,7 @@ for (const when of [
     await expect(
       page.locator('input[name="githubAppInstallationId"]'),
     ).toHaveValue('100');
+    await page.locator('#forgejo-username').fill('typed-meanwhile');
     await save.click();
     // The Save's own setup read is the one held, here.
     if (!atSave && when === 'after a disconnect that failed')
@@ -1596,6 +1603,7 @@ test('a refused field keeps its error through Check again', async ({
   );
   await page.goto('/settings.html#connections');
   await page.waitForLoadState('networkidle');
+  await page.locator('#forgejo-username').fill('refused-name');
   await page.locator('#save-connections-button').click();
   const refused = page.locator('#forgejo-username-error');
   await expect(refused).toBeVisible();
