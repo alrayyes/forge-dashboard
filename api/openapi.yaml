@@ -6264,12 +6264,20 @@ components:
 
     SessionUser:
       type: object
-      required: [username, displayName]
+      required: [username, displayName, kind]
       properties:
         username:
           type: string
         displayName:
           type: string
+        kind:
+          type: string
+          enum: [passkey, forge]
+          description: |
+            How the session began. A `forge` session started with a connected
+            forge account and can't add a passkey or disconnect a forge. A
+            request with a personal API token and no cookie reports `passkey`,
+            since a token can do both.
 
     SettingsResponse:
       type: object
