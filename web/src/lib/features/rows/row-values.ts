@@ -1,4 +1,4 @@
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction, primaryAction } from '#lib/allowed-actions.js';
 import { autoUpdateBadge } from '#lib/auto-update.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
@@ -140,4 +140,45 @@ export function mergeWaitKind(
   if (code !== 'checks_pending') return null;
   if (ciWaitIsStale(pr, ciDone)) return null;
   return pr.mergeStatus === 'checking' ? 'conflict-check' : 'ci';
+}
+
+// A Merge that is confirming or running holds its place on the row.
+export function mergePhaseIsBusy(phase: string | undefined): boolean {
+  return phase === 'confirming' || phase === 'merging';
+}
+
+// The conflict's warning stands in for the row's button: the primary is
+// Merge, Update branch or none. A Close, a pending rebase's cancel and a
+// Merge already confirming or running (`mergeBusy`) keep their place
+// (#3770).
+export function conflictWarnsAlone(
+  item: PullRequestItem,
+  mergeBusy: boolean,
+): boolean {
+  if (!conflictShown(item)) return false;
+  if (mergeBusy) return false;
+  if (findAction(item, 'cancel_renovate_rebase')) return false;
+  const primary = primaryAction(item)?.action;
+  return (
+    primary === undefined || primary === 'merge' || primary === 'update_branch'
+  );
+}
+
+// A behind pull request the server lists Update branch for, with no
+// conflict to fix first and no Merge in flight.
+export function updateBranchUsable(
+  pr: PullRequestItem,
+  mergeBusy: boolean,
+): boolean {
+  if (!pr.behind || !findAction(pr, 'update_branch')) return false;
+  return !conflictShown(pr) && !mergeBusy;
+}
+
+// Update branch drawn beside a primary that is something else (#3691).
+export function updateBranchBesidePrimary(
+  pr: PullRequestItem,
+  mergeBusy: boolean,
+): boolean {
+  if (primaryAction(pr)?.action === 'update_branch') return false;
+  return updateBranchUsable(pr, mergeBusy);
 }
