@@ -20,6 +20,12 @@ export {
 } from './return.js';
 export { default as SignInCheck } from './SignInCheck.svelte';
 export {
+  both as signInForgesFixture,
+  first as firstSignInForgeFixture,
+  second as secondSignInForgeFixture,
+} from './sign-in-fixture.js';
+export { signInIconPath } from './sign-in-icons.js';
+export {
   FORGE_NAMES,
   type Forge,
   warnForgejoChoices,

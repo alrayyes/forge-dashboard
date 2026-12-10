@@ -355,6 +355,7 @@ const singleUserSpecs = [
   '**/card-spacing.spec.ts',
   '**/page-widths.spec.ts',
   '**/auth.spec.ts',
+  '**/login-forge-signin.spec.ts',
   '**/error-pages.spec.ts',
   '**/label-multi-select.spec.ts',
   '**/label-filter-chips.spec.ts',
