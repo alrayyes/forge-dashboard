@@ -5,6 +5,7 @@ import {
   linkedPillId,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
+import { openMilestone } from '#lib/milestone-dialog.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 
@@ -12,6 +13,8 @@ vi.mock('svelte', async (original) => {
   const real = await original<typeof import('svelte')>();
   return { ...real, unmount: vi.fn(real.unmount) };
 });
+
+vi.mock('#lib/milestone-dialog.js', () => ({ openMilestone: vi.fn() }));
 
 // An issue row is drawn whole, element included, at the end of a list.
 
@@ -140,7 +143,7 @@ test('the title, a label chip and a linked pill each answer a click', () => {
   expect(linked).toEqual([[21, linkedPillId('x:refs', pull(21))]]);
 });
 
-const milestone = { title: 'v2.0' };
+const milestone = { number: 3, title: 'v2.0' };
 
 test('an issue in a milestone draws a chip named for it, after the labels', () => {
   const { row } = draw({ item: { ...item, milestone } });
@@ -166,22 +169,22 @@ test('a list grouped by milestone leaves the chip off', () => {
   expect(row.querySelector('.milestone-chip')).toBeNull();
 });
 
-test('a click on the chip shows the whole name and does not open the issue', () => {
-  const { row, opened } = draw({
-    item: { ...item, milestone: { title: 'A very long milestone name' } },
-  });
+test('the chip opens the milestone dialog, not the issue, and says it is a dialog', () => {
+  const { row, opened } = draw({ item: { ...item, milestone } });
   const chip = row.querySelector<HTMLElement>('.milestone-chip') as HTMLElement;
 
-  expect(chip.getAttribute('aria-expanded')).toBe('false');
+  expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(chip.getAttribute('aria-expanded')).toBeNull();
+  expect(chip.id).toBe('milestone-chip-github-demo-owner-demo-repo-12');
   chip.click();
-  flushSync();
 
-  expect(chip.getAttribute('aria-expanded')).toBe('true');
-  expect(chip.classList.contains('open')).toBe(true);
+  expect(openMilestone).toHaveBeenCalledWith({
+    title: 'v2.0',
+    targets: [{ forge: 'github', repo: item.repo, number: 3 }],
+    opener: chip,
+    openerId: chip.id,
+  });
   expect(opened).toEqual([]);
-  chip.click();
-  flushSync();
-  expect(chip.getAttribute('aria-expanded')).toBe('false');
 });
 
 test("the row's last cell takes no part in what is seen", () => {

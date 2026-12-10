@@ -4,6 +4,7 @@
   // the author and times, and the arrow. No text between the elements, as the
   // row's grid and flex cells expect.
   import type { ComponentProps } from "svelte";
+  import { domSafeId } from "#lib/data/pull-key.js";
   import ItemPill from "#lib/ui/ItemPill.svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
@@ -37,7 +38,9 @@
     rowKey: string;
     item: RepoProps["item"] &
       TitleProps["item"] &
-      TimesProps["item"] & { milestone?: { title: string } | null };
+      TimesProps["item"] & {
+        milestone?: { number: number; title: string } | null;
+      };
     logoUrl: RepoProps["logoUrl"];
     /** What the list leaves out of the row (#5857). */
     fields?: RowFields;
@@ -70,6 +73,14 @@
       {titleHover}
     />{#if closed}<ClosedTag />{/if}{#if item.milestone && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
+        id="milestone-chip-{domSafeId(rowKey)}"
+        targets={[
+          {
+            forge: item.forge,
+            repo: item.repo,
+            number: item.milestone.number,
+          },
+        ]}
       />{/if}{#if closedBy}<ItemPill pill={closedBy} />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
           {row}
           onopen={onOpenLinked}

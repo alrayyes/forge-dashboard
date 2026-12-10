@@ -1,22 +1,39 @@
 <!--
 @component
 The milestone of an issue, as a dashed chip with a flag, apart from the solid
-label chips. The name is cut with an ellipsis; a click, a tap or Enter shows
-all of it, in place, and does not open the issue. The accessible name always
+label chips. The name is cut with an ellipsis; a click, a tap or Enter opens
+the milestone's dialog and does not open the issue. The accessible name always
 has the whole of it. No whitespace between nodes: the row's cells expect none.
 -->
 <script lang="ts">
-  let { title }: { title: string } = $props();
+  import { openMilestone } from "#lib/milestone-dialog.js";
 
-  let open = $state(false);
+  let {
+    title,
+    id,
+    targets,
+  }: {
+    title: string;
+    /** Stable across redraws, so focus can return to this chip. */
+    id: string;
+    /** The milestone in each repository it is read from. */
+    targets: { forge: string; repo: string; number: number }[];
+  } = $props();
 </script>
 
 <button
   type="button"
-  class={open ? "milestone-chip open" : "milestone-chip"}
+  class="milestone-chip"
+  {id}
   aria-label="Milestone: {title}"
-  aria-expanded={open}
-  onclick={() => (open = !open)}
+  aria-haspopup="dialog"
+  onclick={(event) =>
+    openMilestone({
+      title,
+      targets,
+      opener: event.currentTarget,
+      openerId: id,
+    })}
 >
   <svg
     viewBox="0 0 16 16"
@@ -50,9 +67,6 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
     flex: none;
     cursor: pointer;
   }
-  :global(.milestone-chip.open):where(*) {
-    max-width: 100%;
-  }
   :global(.milestone-chip:focus-visible):where(*) {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
@@ -73,17 +87,9 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  :global(.milestone-chip.open .milestone-name):where(*) {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: left;
-  }
   @media (max-width: 600px) {
     :global(.milestone-chip):where(*) {
       max-width: min(200px, 100%);
-    }
-    :global(.milestone-chip.open):where(*) {
-      max-width: 100%;
     }
   }
 </style>
