@@ -46,3 +46,63 @@ func (f *Forgejo) BeginLogin(ctx context.Context, instance, next string) (author
 
 	return f.flow.BeginLogin(endpoint(instance), instance, next)
 }
+
+// LoginIdentity is who a forge says completed a sign-in, and where to go next.
+type LoginIdentity struct {
+	// Instance is the Forgejo address the attempt named, empty on GitHub.
+	Instance string
+	// AccountID is the forge's immutable numeric account id.
+	AccountID int64
+	// Next is the page chosen when the sign-in began, "" when none was.
+	Next string
+}
+
+// IsLogin says whether state is a pending sign-in to the dashboard, as opposed
+// to a connection. It leaves the attempt pending.
+func (f *Flow) IsLogin(state string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	_, a, ok := f.find(state)
+
+	return ok && a.login
+}
+
+// IsLogin is Flow.IsLogin for a GitHub attempt.
+func (g *GitHub) IsLogin(state string) bool { return g.flow.IsLogin(state) }
+
+// IsLogin is Flow.IsLogin for a Forgejo attempt.
+func (f *Forgejo) IsLogin(state string) bool { return f.flow.IsLogin(state) }
+
+// FinishLogin completes a GitHub sign-in: it checks the state and that browser
+// is the one that began it, exchanges the code and reads whose account it is.
+// The token is used once and dropped: nothing is saved and nothing is revoked,
+// so a sign-in never touches the connection.
+func (g *GitHub) FinishLogin(ctx context.Context, state, browser, code string) (LoginIdentity, error) {
+	token, res, err := g.flow.CompleteLogin(ctx, state, browser, code)
+	if err != nil {
+		return LoginIdentity{}, err
+	}
+
+	who, err := g.readAccount(ctx, token.AccessToken)
+	if err != nil {
+		return LoginIdentity{}, err
+	}
+
+	return LoginIdentity{AccountID: who.ID, Next: res.Next}, nil
+}
+
+// FinishLogin is GitHub.FinishLogin for the Forgejo instance the attempt named.
+func (f *Forgejo) FinishLogin(ctx context.Context, state, browser, code string) (LoginIdentity, error) {
+	token, res, err := f.flow.CompleteLogin(ctx, state, browser, code)
+	if err != nil {
+		return LoginIdentity{}, err
+	}
+
+	who, err := readAccount(ctx, res.Instance, token.AccessToken)
+	if err != nil {
+		return LoginIdentity{}, err
+	}
+
+	return LoginIdentity{Instance: res.Instance, AccountID: who.ID, Next: res.Next}, nil
+}
