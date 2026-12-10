@@ -339,6 +339,7 @@ const singleUserSpecs = [
   '**/segment-single-choice.spec.ts',
   '**/mentioned-tickets.spec.ts',
   '**/linked-pull-requests.spec.ts',
+  '**/linked-pill-progress.spec.ts',
   '**/filter-choices-board.spec.ts',
   '**/filter-single-option.spec.ts',
   '**/pull-request-reopen.spec.ts',

@@ -59,6 +59,8 @@ export type PillCi = {
   badge: CiPillDraw;
   label: string;
   said: string;
+  /** The count drawn beside the word while a run goes ("12/44"), else none. */
+  count?: string;
 };
 
 /** Draws a linked pull request's pipeline, or null when it has none to show. */
@@ -122,6 +124,12 @@ const headOf = (pr: LinkedPullRequest, issueRepo: string) =>
 const numberOf = (pr: LinkedPullRequest, issueRepo: string) =>
   sameRepo(pr.repo, issueRepo) ? `#${pr.number}` : `${pr.repo}#${pr.number}`;
 
+/** What the pipeline says in the pill's name: its word, the count drawn beside it, then the rest. */
+const ciSaid = (ci: PillCi) =>
+  ci.count
+    ? `${ci.label} ${ci.count}${ci.said.slice(ci.label.length)}`
+    : ci.said;
+
 /** The word of a pipeline as the pill's text reads it. Its count is drawn for the eye only. */
 const ciText = (ci: PillCi) => ci.label;
 
@@ -158,7 +166,7 @@ export function linkedPillName(
   const head = worded(headOf(pr, issueRepo), relation);
   const says = relation === 'refs' ? 'references, does not close' : relation;
   const noun = stated(pr) ? '' : `${nounOf(pr).toLowerCase()}, `;
-  const shown = ci ? `${head} ${ci.said}` : head;
+  const shown = ci ? `${head} ${ciSaid(ci)}` : head;
   return `${shown}, ${noun}${says} this issue`;
 }
 
@@ -181,7 +189,7 @@ export function linkedDialogName(
   const head = stated(pr)
     ? headOf(pr, issueRepo)
     : `${nounOf(pr)} ${numberOf(pr, issueRepo)}${stateOf(pr)}`;
-  const said = ci ? ci.said : '';
+  const said = ci ? ciSaid(ci) : '';
   const name = `${relationLabel(side, relation)}: ${said ? `${head} ${said}` : head}`;
   return external ? `${name}, opens on the forge in a new tab` : name;
 }
