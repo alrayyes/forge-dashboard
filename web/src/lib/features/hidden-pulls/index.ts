@@ -7,5 +7,4 @@ export { default as HiddenToggle } from './HiddenToggle.svelte';
 export {
   type HiddenPull,
   HiddenPulls,
-  type OpenDialog,
 } from './hidden-pulls.svelte.js';

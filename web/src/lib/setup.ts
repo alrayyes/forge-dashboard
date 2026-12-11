@@ -8,7 +8,7 @@ import type { Schema } from './data/api.js';
 
 export type SetupInstallation = Schema<'SetupInstallation'>;
 export type SetupGitHub = Schema<'SetupGitHub'>;
-export type SetupForgejo = Schema<'SetupForgejo'>;
+type SetupForgejo = Schema<'SetupForgejo'>;
 export type SetupFacts = Schema<'SetupResponse'>;
 
 // The server's error codes are an extensible enum, so a code this table has
@@ -69,13 +69,9 @@ export function parseSetupQuery(search: string): SetupQuery {
   };
 }
 
-export type StepState = 'done' | 'current' | 'todo';
+type StepState = 'done' | 'current' | 'todo';
 
-export type InstallState =
-  | 'not-installed'
-  | 'waiting'
-  | 'connected'
-  | 'suspended';
+type InstallState = 'not-installed' | 'waiting' | 'connected' | 'suspended';
 
 export type InstallRow = {
   key: string;
@@ -85,7 +81,7 @@ export type InstallRow = {
   organization: boolean;
 };
 
-export type RepoState =
+type RepoState =
   // The board has not finished a refresh, so zero means "not known yet".
   'counting' | 'none' | 'ready' | 'blocked';
 

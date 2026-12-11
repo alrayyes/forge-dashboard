@@ -126,7 +126,7 @@ forge-health-live-region.spec.ts,7.326,8,0,C,,7.3
 forge-odd-ids.spec.ts,2.186,6,0,C,,2.2
 forgejo-auto-merge.spec.ts,9.265,16,5,C,,6.4
 github-token-saved-hint.spec.ts,9.514,6,2,C,,6.3
-header-widths.spec.ts,6.573,6,1,C,,5.5
+header-widths.spec.ts,6.573,7,1,C,,5.6
 hidden-attribute-phone.spec.ts,6.774,1,1,A,,0.0
 hidden-list-rows.spec.ts,16.345,5,3,A,,6.5
 hide-pull-request.spec.ts,18.125,23,7,C,,12.6
@@ -145,7 +145,7 @@ issue-dialog-live.spec.ts,13.979,24,12,A,,7.0
 issue-dialog-refresh-subject.spec.ts,16.03,3,3,A,,0.0
 issue-dialog.spec.ts,8.896,11,4,C,web/src/lib/issue-dialog-actions.test.ts,5.7
 issue-hide-title-regex.spec.ts,11.923,13,4,C,,8.3
-issue-milestone-chip.spec.ts,7.187,4,3,A,,1.8
+issue-milestone-chip.spec.ts,7.187,7,6,A,,1.0
 issue-rows-live.spec.ts,1.598,2,1,A,,0.8
 issue-settings-effect.spec.ts,12.053,16,2,C,web/src/lib/issue-settings.test.ts,10.5
 issues-dialog-close-focus.spec.ts,12.868,11,9,A,,2.3
@@ -391,5 +391,4 @@ upstream-error-banner.spec.ts,3.235,2,1,A,,1.6
 wait-chip-desktop.spec.ts,41.605,10,7,A,web/src/lib/wait-chip.test.ts,12.5
 wait-chip.spec.ts,21.298,19,6,C,web/src/lib/wait-chip.test.ts,14.6
 waiting-for-ci-once.spec.ts,41.077,15,5,C,,27.4
-webmcp.spec.ts,2.255,7,6,A,web/src/lib/webmcp-parity.test.ts;web/src/lib/webmcp-tools.test.ts,0.3
 wide-screen-title.spec.ts,7.776,6,3,A,,3.9

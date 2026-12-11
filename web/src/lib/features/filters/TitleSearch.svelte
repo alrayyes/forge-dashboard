@@ -3,6 +3,9 @@
   // button, with the list of titles it offers. The page finds them by id, fills
   // the list and wires the clear button and the slash key itself.
   import { MAX_TITLE } from "./persistence.js";
+
+  // The Issues page matches milestone titles too, so its box says so.
+  let { milestones = false }: { milestones?: boolean } = $props();
 </script>
 
 <span class="search-wrap">
@@ -12,8 +15,10 @@
     data-col="title"
     type="text"
     maxlength={MAX_TITLE}
-    placeholder="Title or #number"
-    aria-label="Filter by title"
+    placeholder={milestones
+      ? "Title, milestone or #number"
+      : "Title or #number"}
+    aria-label={milestones ? "Filter by title or milestone" : "Filter by title"}
     aria-keyshortcuts="/"
     list="shared-title-options"
     autocomplete="off"

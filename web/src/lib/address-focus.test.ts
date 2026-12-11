@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   ADDRESS_CANDIDATES,
   chainedReturn,
+  createFocusChain,
   focusFallback,
   POPUP_CANDIDATES,
 } from './address-focus';
@@ -111,5 +112,47 @@ describe('focusFallback over the pop-up candidates', () => {
   test('takes any list it is given', () => {
     expect(focusFallback(['a', 'b', 'c'], drawnIds('b', 'c'))).toBe('b');
     expect(focusFallback(['a', 'b', 'c'], drawnIds())).toBe('c');
+  });
+});
+
+// The chain of dialogs that replace one another (#4351, #6973): focus goes back
+// to what opened the first, until a dialog opens from anything else.
+describe('createFocusChain', () => {
+  const chain = () => createFocusChain((id) => id.startsWith('row-'));
+
+  test('a swap from a control that is on the page returns to it', () => {
+    const c = chain();
+    c.end('row-title');
+    expect(c.swap('row-pill')).toBe('row-pill');
+  });
+
+  test('a swap from a control that is gone returns to what opened the dialog', () => {
+    const c = chain();
+    c.end('row-title');
+    expect(c.swap('pill-in-dialog')).toBe('row-title');
+  });
+
+  test('a later swap keeps what the first one sent focus to', () => {
+    const c = chain();
+    c.end('row-title');
+    const first = c.swap('pill-in-dialog');
+    c.end(first);
+    expect(c.swap('another-pill-in-dialog')).toBe('row-title');
+  });
+
+  test('a dialog opened from anything else ends the chain', () => {
+    const c = chain();
+    c.end('row-title');
+    c.swap('pill-in-dialog');
+    c.end('row-other');
+    expect(c.swap('pill-in-dialog')).toBe('row-other');
+  });
+
+  test('where the dialog that is open came from, for a control inside it', () => {
+    const c = chain();
+    c.end('row-title');
+    expect(c.origin()).toBe('row-title');
+    c.end(c.swap('pill-in-dialog'));
+    expect(c.origin()).toBe('row-title');
   });
 });

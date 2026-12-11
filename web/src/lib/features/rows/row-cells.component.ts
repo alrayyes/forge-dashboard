@@ -356,7 +356,6 @@ function drawTitle(
         prefetch,
         item: pr,
         triggerId: 'details-trigger-x',
-        activeLabel: '',
         detailsRef: ref,
         onOpen: (id) => opened.push(id),
         ...over,
@@ -381,7 +380,7 @@ test('draws the open button, two label chips and a counted +N at once', () => {
 
 test('a label chip shows its colour as a dot, filtered or not', () => {
   const el = host();
-  drawTitle(el, { activeLabel: 'bug' });
+  drawTitle(el);
   const [bug, docs] = el.querySelectorAll('.label-chip');
 
   // Neither the chip nor the label it names carries a "picked" state.
@@ -396,25 +395,12 @@ test('a label chip shows its colour as a dot, filtered or not', () => {
   ).toBe('--label-dot: #ededed;');
 });
 
-test('a chip for the label being filtered looks as it does without the filter (#6949)', () => {
-  const looks = (activeLabel: string) => {
-    const el = host();
-    drawTitle(el, { activeLabel });
-    const chip = el.querySelector('.label-chip') as HTMLElement;
-    const css = getComputedStyle(chip);
-    const dot = getComputedStyle(chip, '::before');
-    return [
-      css.backgroundColor,
-      css.color,
-      css.borderTopColor,
-      dot.backgroundColor,
-    ];
-  };
-
-  const plain = looks('');
-  expect(looks('bug')).toEqual(plain);
+test('a chip has no solid accent fill, whatever the label filter (#6949)', () => {
+  const el = host();
+  drawTitle(el);
+  const chip = el.querySelector('.label-chip') as HTMLElement;
   // Not the solid accent fill the chip had when it matched (#6851).
-  expect(plain[0]).toBe('rgba(0, 0, 0, 0)');
+  expect(getComputedStyle(chip).backgroundColor).toBe('rgba(0, 0, 0, 0)');
 });
 
 function more(el: HTMLElement) {
@@ -451,7 +437,7 @@ test('+N is a button named by its count, closed until it is pressed', () => {
 
 test('the +N popover lists every label as plain text, on click only', () => {
   const el = host();
-  drawTitle(el, { activeLabel: 'third' });
+  drawTitle(el);
   more(el)?.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
   flushSync();
   expect(popover(el)?.matches(':popover-open')).not.toBe(true);
@@ -512,7 +498,7 @@ test('a scoped label draws its scope muted inside the whole name', () => {
 
 test('a label chip is plain text: no button, link, role, name, tab stop or press state', () => {
   const el = host();
-  drawTitle(el, { activeLabel: 'bug' });
+  drawTitle(el);
 
   for (const chip of el.querySelectorAll('.label-chip')) {
     expect(chip.tagName).toBe('SPAN');

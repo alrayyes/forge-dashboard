@@ -107,15 +107,16 @@ for (const width of [768, 820, 900]) {
   });
 }
 
+// Up to 760px the tab bar carries the navigation (#6170), so the header holds
+// only the mark.
 for (const width of [421, 430, 600, 760]) {
-  test(`at ${width}px the navigation wraps beside the mark, with no sideways scroll`, async ({
+  test(`at ${width}px the tab bar replaces the header navigation, with no sideways scroll`, async ({
     page,
   }) => {
     await open(page, width);
 
-    const brand = await box(page, 'header .brand');
-    const nav = await box(page, '.app-nav');
-    expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);
+    await expect(page.locator('.app-nav')).toBeHidden();
+    await expect(page.locator('.bottom-nav')).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }
@@ -138,7 +139,7 @@ test('above the range the name shows', async ({ page }) => {
   expect((await box(page, '.brand-name')).width).toBeGreaterThan(50);
 });
 
-for (const width of [421, 768, 820]) {
+for (const width of [768, 820]) {
   test(`at ${width}px with 200% text the header does not scroll sideways`, async ({
     page,
   }) => {
@@ -152,6 +153,17 @@ for (const width of [421, 768, 820]) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }
+
+test('at 421px with 200% text the tab bar stays inside the width', async ({
+  page,
+}) => {
+  await open(page, 421);
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+
+  const bar = await box(page, '.bottom-nav');
+  expect(bar.x + bar.width).toBeLessThanOrEqual(421);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`the compact header has no axe violations, ${scheme}`, async ({

@@ -4,7 +4,7 @@
 // so the tab can show it, and if the move has not finished in time it gives
 // up and loads the page the plain way, which the browser shows progress for.
 
-export const STALL_MS = 4000;
+const STALL_MS = 4000;
 
 export interface StallGuard {
   /** The path being opened, or null when no navigation is waiting. */

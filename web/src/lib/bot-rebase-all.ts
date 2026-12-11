@@ -20,14 +20,14 @@ export type RebaseRow = {
 
 export type Bot = 'dependabot' | 'renovate';
 
-export type Eligible<T extends RebaseRow> = { item: T; bot: Bot };
+type Eligible<T extends RebaseRow> = { item: T; bot: Bot };
 
 // A row behind its base that Rebase all won't ask, and why, in the words the
 // row itself uses (#3281).
-export type LeftOut<T extends RebaseRow> = { item: T; reason: string };
+type LeftOut<T extends RebaseRow> = { item: T; reason: string };
 
-export const REQUESTED_REASON = 'Rebase requested.';
-export const NO_REBASE_REASON = 'No rebase is offered for this pull request.';
+const REQUESTED_REASON = 'Rebase requested.';
+const NO_REBASE_REASON = 'No rebase is offered for this pull request.';
 
 export type RebasePlan<T extends RebaseRow> = {
   eligible: Eligible<T>[];

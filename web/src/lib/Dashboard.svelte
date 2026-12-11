@@ -72,7 +72,7 @@
   } from "#lib/list-announcer.js";
   import {
     ADDRESS_CANDIDATES,
-    chainedReturn,
+    createFocusChain,
     POPUP_CANDIDATES,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
@@ -375,7 +375,6 @@
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
-  import { registerWebMCPTools } from "#lib/webmcp-tools.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
     type QueuedActionItem,
@@ -440,6 +439,7 @@
     noOutgoing,
     attributesSignature,
     labelsOf,
+    popUpMilestone,
     addressFocus,
     dropFromAddress,
   } from "#lib/features/details/index.js";
@@ -992,16 +992,6 @@
       return chips.filter((chip) => chip !== null);
     }
 
-    // A details header's own part of the attribute tier: the group the dialog
-    // adopts, with its chips.
-    function headerCluster(name: string, chips: AttrChipModel[]): HTMLElement {
-      const cluster = el("div", "attr-cluster");
-      cluster.setAttribute("role", "group");
-      cluster.setAttribute("aria-label", name);
-      headerParts.drawChips(cluster, chips);
-      return cluster;
-    }
-
     // A failing-CI row whose auto-merge stopped draws no Merge button of its
     // own: the Failed pill and the status block say why (#4944).
     function stoppedBlockedReason(pr: PullRequestItem): string | null {
@@ -1138,7 +1128,7 @@
         if (version) chips.push({ name: "mono", label: `v${version}` });
       }
       chips.push(...labelChips(item.labels));
-      const attributes = headerCluster("Attributes", chips);
+      const attributes = headerParts.cluster("Attributes", chips);
       // The tickets it closes, references and mentions sit in the Related
       // band, not here (#4220).
       const related = relatedBandData(
@@ -1702,29 +1692,13 @@
     // Bumped each time a dialog opens. An answer that was asked for before the
     // reader opened another one is stale and opens nothing (#4328).
     let dialogOpens = 0;
-    // Where focus goes when the last dialog of a chain closes (#4351): the
-    // first swap's trigger, since the pill a later swap was clicked on lives in
-    // a dialog that is gone by then. Null outside a chain.
-    let swappedFocus: string | null = null;
-    // What opened the dialog that is open now. A swap out of it goes back to the
-    // pill it was clicked from only when that pill is on the page; a pill that
-    // sits on the other page's rows is not, so it goes back to this (#4360).
-    let openedFrom = "";
-    function swapFocus(own: string): string {
-      const drawn =
-        (document.getElementById(own)?.getClientRects().length ?? 0) > 0;
-      swappedFocus = chainedReturn(swappedFocus, drawn ? own : openedFrom);
-      return swappedFocus;
-    }
-    // A dialog that opens with any other trigger than the chain's is not a
-    // swap (a row, the address, a reference to something else), so the chain
-    // is over, whichever way the earlier one ended: a close, a lookup that
-    // found nothing, or one that answered after the reader moved on. This is
-    // the only place the chain is cleared, so no early return can leak it.
-    function endChainUnlessSwap(triggerId: string) {
-      if (swappedFocus !== triggerId) swappedFocus = null;
-      openedFrom = triggerId;
-    }
+    // Where focus goes when the last dialog of a chain closes (#4351, #4360).
+    // A dialog opened with any trigger but the chain's ends the chain, whatever
+    // way the earlier one ended; `end` is the only place it is cleared.
+    const chain = createFocusChain(
+      (id) => (document.getElementById(id)?.getClientRects().length ?? 0) > 0,
+    );
+    const { swap: swapFocus, end: endChainUnlessSwap } = chain;
     let issueDialog: {
       forge: string;
       repo: string;
@@ -1958,6 +1932,19 @@
         drawnFallback(POPUP_CANDIDATES),
       );
     }
+    const milestoneOpens = {
+      onOpenIssue: openListedIssue,
+      onOpenLinked: openLinkedPullRequest,
+    };
+    // The pop-up's chip swaps the pop-up for the milestone's dialog (#6973).
+    const popUpOpens = {
+      ...milestoneOpens,
+      leave: (then: (back: string) => void) => {
+        const back = chain.origin();
+        afterDetailsClosed = () => then(back);
+        detailsDialog?.close();
+      },
+    };
 
     // A `#12` or `owner/repo#12` in the dialog's text (#3744): the open dialog
     // closes, then the item's opens, with focus going back to what opened the
@@ -2256,7 +2243,11 @@
       item: IssueDialogItem,
       outgoing: OutgoingRows,
     ): Omit<DetailsStatus, "state"> {
-      const attributes = headerCluster("Labels", labelChips(item.labels));
+      const attributes = headerParts.cluster(
+        "Labels",
+        labelChips(item.labels),
+        popUpMilestone(item, popUpOpens),
+      );
       // The pull requests that close, reference or mention it sit in the
       // Related band. Links, so a modified click still opens the page in a new
       // tab, but a plain click swaps this dialog for the pull request's.
@@ -2390,10 +2381,7 @@
     let issueFields: RowFields = ALL_FIELDS;
 
     // What the pull request list draws for one pull request.
-    function pullPart(
-      pr: PullRequestItem,
-      activeLabel: string,
-    ): PullRow<ClosingIssue> {
+    function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
       // Found already merged or closed: the badge replaces Merge, and
       // nothing else on the row has anything left to do. The row draws the
       // rest of the offers itself.
@@ -2497,7 +2485,6 @@
           logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
             ?.logoUrl,
           triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
-          activeLabel,
           onOpen: (triggerId) => openDetailsDialog(pr, triggerId),
           detailsRef: {
             forge: pr.forge,
@@ -2569,10 +2556,7 @@
     }
 
     // What the issue list draws for one issue.
-    function issuePart(
-      issue: IssueItem,
-      activeLabel: string,
-    ): IssuePart<LinkedPullRequest> {
+    function issuePart(issue: IssueItem): IssuePart<LinkedPullRequest> {
       const key = prKey(issue);
       const row = {
         rowKey: key,
@@ -2581,7 +2565,6 @@
         logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
           ?.logoUrl,
         triggerId: `details-trigger-${domSafeId(key)}`,
-        activeLabel,
         onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
         detailsRef: {
           forge: issue.forge,
@@ -2600,10 +2583,7 @@
           ),
         ],
         onOpenLinked: openLinkedPullRequest,
-        milestoneOpens: {
-          onOpenIssue: openListedIssue,
-          onOpenLinked: openLinkedPullRequest,
-        },
+        milestoneOpens,
       };
       return { kind: "row", row };
     }
@@ -4589,9 +4569,7 @@
 
     // Draws just these rows again, each where it stands.
     function replaceIssueRows(items: IssueItem[]) {
-      issueList?.replace(
-        items.map((item) => issuePart(item, sharedState.shared.label)),
-      );
+      issueList?.replace(items.map((item) => issuePart(item)));
     }
 
     function reconcileIssues(): boolean {
@@ -5789,7 +5767,7 @@
       // The pull request list is a keyed list, told what it holds.
       function drawPulls(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          pullPart(item as PullRequestItem, sharedState.shared.label);
+          pullPart(item as PullRequestItem);
         pullList?.draw(
           parts.map((p) => {
             if (p.kind === "heading") return p;
@@ -5811,7 +5789,7 @@
       // stack.
       function drawIssues(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          issuePart(item as IssueItem, sharedState.shared.label);
+          issuePart(item as IssueItem);
         issueList?.draw(
           parts.map((p) =>
             p.kind === "heading"
@@ -7290,28 +7268,6 @@
     );
     feed.start();
 
-    // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
-    // Experimental browser API -- document.modelContext only exists in
-    // Chrome 149+/Edge 150+ behind an Origin Trial (or the local
-    // about:flags#enable-webmcp-testing flag) as of this writing, so this
-    // is a no-op everywhere else rather than something to feature-detect
-    // around at every call site. Lets an in-browser AI agent call this
-    // page's own already-authenticated fetch layer directly -- the exact
-    // same feed and applySnapshot() the first read and the poll
-    // already use, never a parallel path to the same data, and riding
-    // on the browser's own session cookie exactly like the page's own
-    // poll does, so no token or credential ever passes through this
-    // tool. Calling it also syncs the visible UI (applySnapshot), so an
-    // agent and the person watching the page never see it disagree —
-    // the WebMCP explainer's own "synchronize visual UI state" guidance.
-    registerWebMCPTools(
-      {
-        getDashboard: () => feed.read(),
-        onSessionExpired: goToSignIn,
-      },
-      document.modelContext,
-    );
-
     syncDraftsPreference = pageSubscriptions.syncDraftsPreference({
       syncToggle: syncDraftsToggle,
       draftsChanged: () => feed.draftsChanged(),
@@ -7532,7 +7488,7 @@
     <!-- Phones (#828): this row stays when the rest of the controls fold
          into the Filters sheet. Everywhere else it just flows. -->
     <div class="filter-bar-top">
-      <TitleSearch />
+      <TitleSearch milestones={view === "issues"} />
     </div>
     <ActiveFilters chips={shownChips} />
     <div class="filter-controls" id="filter-controls">

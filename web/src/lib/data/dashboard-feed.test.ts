@@ -302,7 +302,7 @@ describe('the forced reads', () => {
     expect(seen).toEqual([0, 1]);
   });
 
-  test('read applies what it returns, for the WebMCP tool', async () => {
+  test('read applies what it returns', async () => {
     const h = harness();
     const done = h.feed.read();
     expect(h.feed.seq).toBe(1);

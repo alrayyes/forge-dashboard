@@ -1,5 +1,34 @@
 # Changelog
 
+## [16.56.0](https://github.com/alrayyes/forge-dashboard/compare/v16.55.0...v16.56.0) (2026-12-11)
+
+
+### Features
+
+* **web:** show an issue's milestone in its pop-up ([#7019](https://github.com/alrayyes/forge-dashboard/issues/7019)) ([9c144f4](https://github.com/alrayyes/forge-dashboard/commit/9c144f4d4fd60d8bb8453b6aa22f114a16e630b5))
+
+## [16.55.0](https://github.com/alrayyes/forge-dashboard/compare/v16.54.1...v16.55.0) (2026-12-11)
+
+
+### Features
+
+* **web:** cut the phone menu to five tabs with a More sheet ([#6959](https://github.com/alrayyes/forge-dashboard/issues/6959)) ([7284120](https://github.com/alrayyes/forge-dashboard/commit/7284120e3dcb030a348febcf0c177915bcd3be8f))
+* **web:** match milestone titles in the Issues title search ([#7021](https://github.com/alrayyes/forge-dashboard/issues/7021)) ([2c67255](https://github.com/alrayyes/forge-dashboard/commit/2c67255f43d841e0e90830fdbe80f0867d7bf7a3)), closes [#6999](https://github.com/alrayyes/forge-dashboard/issues/6999)
+
+## [16.54.1](https://github.com/alrayyes/forge-dashboard/compare/v16.54.0...v16.54.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** an open milestone dialog reads again when its issues change ([#7008](https://github.com/alrayyes/forge-dashboard/issues/7008)) ([2d67f20](https://github.com/alrayyes/forge-dashboard/commit/2d67f20e1b783bc4fee2c33f82bdde8bbf397725))
+
+## [16.54.0](https://github.com/alrayyes/forge-dashboard/compare/v16.53.0...v16.54.0) (2026-12-11)
+
+
+### Features
+
+* **web:** give the sign-in-expired banner a Sign in button ([#7000](https://github.com/alrayyes/forge-dashboard/issues/7000)) ([0529e72](https://github.com/alrayyes/forge-dashboard/commit/0529e721d06a44edc28baa03c151751145ec55be)), closes [#6954](https://github.com/alrayyes/forge-dashboard/issues/6954)
+
 ## [16.53.0](https://github.com/alrayyes/forge-dashboard/compare/v16.52.1...v16.53.0) (2026-12-11)
 
 
