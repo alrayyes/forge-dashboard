@@ -109,3 +109,4 @@ OAuth
 ESLint
 proselint
 [Rr]etarget(s|ed|ing)?
+Shiki

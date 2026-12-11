@@ -29,6 +29,7 @@
   import FilterPill from "#lib/FilterPill.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
+  import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import { type Advisories, ago, httpHref } from "#lib/main-branches.js";
   import { formatDateTime } from "#lib/time.svelte.js";
@@ -562,8 +563,10 @@
   {#if item.description}
     <h3 class="adv-h3">Description</h3>
     {#if html[item.number]}
-      <!-- nosemgrep: svelte-at-html -- html holds only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text, never raw forge text -->
-      <div class="markdown adv-description">{@html html[item.number]}</div>
+      <div class="markdown adv-description" use:highlightCode>
+        <!-- nosemgrep: svelte-at-html -- html holds only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text, never raw forge text -->
+        {@html html[item.number]}
+      </div>
     {:else}
       <p class="adv-status">Loading the description&hellip;</p>
     {/if}

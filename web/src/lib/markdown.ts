@@ -46,6 +46,9 @@
 //     `target` and `rel`, so a body of them renders about four times larger.
 // The library is imported on first use, so the dashboard's own chunk doesn't
 // carry it.
+// A fenced block is drawn plain here, with its language as a class. Its colour
+// is added in place afterwards by highlight-dom.ts, so this stays synchronous
+// and its output stays escaped text (#6841).
 import type MarkdownIt from 'markdown-it';
 import type { ImageSource } from './image-source';
 

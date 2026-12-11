@@ -16,6 +16,17 @@
      the pill takes a step darker for margin (#3317). */
   --pill-active: #0c6972;
   --pill-active-count-opacity: 1;
+  /* Code block token colours (#6841): 4.5:1 on --surface and --surface-sunken,
+     checked by code-palette.test.ts. */
+  --tok-token-comment: #566274;
+  --tok-token-keyword: #b01366;
+  --tok-token-string: #0b6a3a;
+  --tok-token-string-expression: #0a6559;
+  --tok-token-constant: #0a58b5;
+  --tok-token-function: #7134c4;
+  --tok-token-parameter: #8a4600;
+  --tok-token-punctuation: #48566a;
+  --tok-token-link: #076a92;
 
   /* #1e9e6b (the obvious mid-green) reads fine as a decorative dot but
      fails WCAG AA as text: 3.41:1 on --surface, 3.04:1 on --good-bg,
@@ -98,6 +109,15 @@
     --ink-3: #7c8aa0;
     --accent: #3fc7d1;
     --accent-ink: #06181a;
+    --tok-token-comment: #9aa7b8;
+    --tok-token-keyword: #ff8fc4;
+    --tok-token-string: #8be0a4;
+    --tok-token-string-expression: #7fe0cc;
+    --tok-token-constant: #7db8ff;
+    --tok-token-function: #c9a4ff;
+    --tok-token-parameter: #ffb86b;
+    --tok-token-punctuation: #aab5c4;
+    --tok-token-link: #6fd0f0;
     --pill-active: var(--accent);
     --pill-active-count-opacity: 0.85;
 
@@ -139,6 +159,15 @@
   --ink-3: #7c8aa0;
   --accent: #3fc7d1;
   --accent-ink: #06181a;
+  --tok-token-comment: #9aa7b8;
+  --tok-token-keyword: #ff8fc4;
+  --tok-token-string: #8be0a4;
+  --tok-token-string-expression: #7fe0cc;
+  --tok-token-constant: #7db8ff;
+  --tok-token-function: #c9a4ff;
+  --tok-token-parameter: #ffb86b;
+  --tok-token-punctuation: #aab5c4;
+  --tok-token-link: #6fd0f0;
   --pill-active: var(--accent);
   --pill-active-count-opacity: 0.85;
 
@@ -6339,4 +6368,41 @@ footer a[aria-current="page"] {
 }
 [data-tip-dismissed].wait-chip .wait-chip-tip {
   pointer-events: none;
+}
+
+/* Code block tokens (#6841): highlight-dom.ts wraps a token in a span with one
+   of these classes; the text is the author's, only the colour is ours. */
+.tok-constant {
+  color: var(--tok-token-constant);
+}
+.tok-string {
+  color: var(--tok-token-string);
+}
+.tok-comment {
+  color: var(--tok-token-comment);
+}
+.tok-keyword {
+  color: var(--tok-token-keyword);
+}
+.tok-parameter {
+  color: var(--tok-token-parameter);
+}
+.tok-function {
+  color: var(--tok-token-function);
+}
+.tok-string-expression {
+  color: var(--tok-token-string-expression);
+}
+.tok-punctuation {
+  color: var(--tok-token-punctuation);
+}
+.tok-link {
+  color: var(--tok-token-link);
+}
+
+/* code tokens, forced colours */
+@media (forced-colors: active) {
+  [class^="tok-"] {
+    color: inherit;
+  }
 }
