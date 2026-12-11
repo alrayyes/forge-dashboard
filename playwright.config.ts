@@ -6,6 +6,7 @@ import { unlistedSpecs } from './scripts/unlisted-e2e-specs';
 // between tests (tests/server-fixture.ts). Every spec must be listed here.
 const singleUserSpecs = [
   '**/header-widths.spec.ts',
+  '**/signin-expired-banner.spec.ts',
   'phone-refresh-focus.spec.ts',
   '**/activity-cell.spec.ts',
   '**/ci-pill-popover.spec.ts',
@@ -76,7 +77,7 @@ const singleUserSpecs = [
   '**/failed-pills-clear-comment.spec.ts',
   '**/wide-screen-title.spec.ts',
   '**/wait-chip-desktop.spec.ts',
-  '**/stopped-auto-merge-chip.spec.ts',
+  '**/stopped-merge-chip.spec.ts',
   '**/status-pills-one-line.spec.ts',
   '**/stopped-blocked-reason.spec.ts',
   '**/filter-bar-widths.spec.ts',
@@ -236,7 +237,6 @@ const singleUserSpecs = [
   '**/tip-in-viewport.spec.ts',
   '**/armed-behind-status.spec.ts',
   '**/armed-wait-reason.spec.ts',
-  '**/webmcp.spec.ts',
   '**/actions-dialog-helper.spec.ts',
   '**/row-feedback-persistence.spec.ts',
   '**/allowed-actions.spec.ts',

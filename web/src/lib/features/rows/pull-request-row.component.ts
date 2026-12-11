@@ -76,7 +76,6 @@ const status = {
   message: 'Behind the base branch.',
   next: 'Update the branch.',
   fix: false,
-  saidOnPhone: false,
   stacked: false,
   earlier: null,
 };
@@ -121,7 +120,6 @@ function draw(
     ],
     release: true,
     armed: false,
-    blockedReason: null,
     closeLock: null,
     queue: null,
     mergeAction: null,
@@ -326,22 +324,17 @@ test('draws the status block with its words, and no marks it was not given', () 
   expect(area.querySelector('.status-area-fix')).toBeNull();
 });
 
-test('marks a status block said on a phone, stacked, or an earlier answer', () => {
+test('marks a status block stacked, or an earlier answer', () => {
   const { row } = draw({
     status: {
       ...status,
-      saidOnPhone: true,
       stacked: true,
       earlier: 'Earlier.',
     },
   });
   const area = at(row, '.status-area');
 
-  expect(classes(area)).toEqual([
-    'status-area',
-    'status-area-said-on-phone',
-    'status-area-stacked',
-  ]);
+  expect(classes(area)).toEqual(['status-area', 'status-area-stacked']);
   expect(area.dataset.claim).toBe('carried_over');
   expect(area.title).toBe('Earlier.');
   expect(classes(area.lastElementChild)).toEqual(['sr-only']);

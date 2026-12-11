@@ -26,6 +26,7 @@
 // which sends the page to sign-in), cleared by the next answer. It does not
 // settle anything: it only lets a page say the data did not load (#3212).
 
+import { failedRead } from './dashboard-read-error.js';
 import type { Retyped } from './data/api.js';
 import { type ForgeCapabilities, registerForgeCapabilities } from './forges';
 
@@ -61,6 +62,8 @@ export const dashboardRead = $state<{
   // The status behind `lastError`, 0 for a read that got no answer. Kept for
   // the error page's Copy (#6937); it settles nothing either.
   lastErrorStatus: number;
+  // The dashboard's X-Request-Id on that answer, when it had one (#6937).
+  lastErrorRequestId: string | undefined;
 }>({
   state: 'pending',
   data: null,
@@ -68,6 +71,7 @@ export const dashboardRead = $state<{
   latched: false,
   lastError: null,
   lastErrorStatus: 0,
+  lastErrorRequestId: undefined,
 });
 
 // The layout owns the read; it registers how to run it again so a page's Retry
@@ -94,6 +98,7 @@ export function resetDashboardRead() {
   dashboardRead.latched = false;
   dashboardRead.lastError = null;
   dashboardRead.lastErrorStatus = 0;
+  dashboardRead.lastErrorRequestId = undefined;
 }
 
 // A move to another page. What the last answer said is what the next page draws
@@ -123,6 +128,7 @@ export function settleDashboardRead(
   data: DashboardReadData | null,
   status = 0,
   error: string | null = null,
+  requestId?: string,
 ) {
   // A latched failure waits for a retry; a latched answer keeps following.
   if (dashboardRead.latched && (!data || dashboardRead.state === 'failed'))
@@ -140,10 +146,18 @@ export function settleDashboardRead(
   if (status !== 401) {
     dashboardRead.lastError = error;
     dashboardRead.lastErrorStatus = status;
+    dashboardRead.lastErrorRequestId = requestId;
   }
   if (status < 400 || status >= 500) return;
   dashboardRead.data = null;
   dashboardRead.status = status;
   dashboardRead.state = 'failed';
   dashboardRead.latched = true;
+}
+
+// A read the server answered with an error status: what the banner says, and
+// the dashboard's X-Request-Id off the answer for the error page's Copy (#6937).
+export function settleFailedRead(res: Response) {
+  const failed = failedRead(res);
+  settleDashboardRead(null, failed.status, failed.message, failed.requestId);
 }

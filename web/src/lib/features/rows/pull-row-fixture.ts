@@ -48,7 +48,6 @@ export function pullRow(number: number, over: Over = {}): One {
       pills: [],
       release: false,
       armed: false,
-      blockedReason: null,
       closeLock: null,
       queue: null,
       autoMerge: null,

@@ -196,7 +196,6 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       pills: [],
       release: spec.release ?? false,
       armed: false,
-      blockedReason: null,
       closeLock: null,
       queue: null,
       mergeAction: null,

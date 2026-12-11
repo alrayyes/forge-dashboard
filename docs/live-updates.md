@@ -457,6 +457,15 @@ snapshot time after its last read. A forge nothing was read from keeps the
 unreachable wording, and so do a failure with no kind, a wrong token or instance
 URL, and an upstream error, which says what the forge answered.
 
+A forge whose failure the server kinds as `signin_expired` (the linked
+account's token no longer works) is not down, so the banner heads it "GitHub
+needs you to sign in again." and says the sign-in expired or was revoked. It
+offers a button labelled "Sign in", which opens the sign-in page and brings you
+back to the page you were on. It draws no Retry and no status link for that
+forge, since reading again fails the same way. Beside a forge that is truly
+down, Retry and that forge's status link stay. The copied error details carry
+the line `GitHub error kind: signin_expired`.
+
 At 320px with the text at 400% the banner's sentence and its Status page and
 Retry controls break inside a long word instead of running past the screen, so
 the page doesn't scroll sideways. The rate-limit and read-error banners already
@@ -806,10 +815,14 @@ failing means no red pill. A page with nothing to show leaves the navigation:
 the Pull requests, Releases, Bots and Issues links are not in the header or the
 phone's tab bar while their total is 0. Branches always shows. A count that
 isn't known yet is not drawn either: until the first snapshot answers, the
-header and tab bar hold only Branches, Insights, Settings and the page you are
-on, and the other links come in as their counts arrive. The menu grows that way,
-and a count that reaches 0 removes its link. The page you are on keeps its own
-link until you leave it. A snapshot that fails at page load leaves the counts
+header holds only Branches, Insights, Settings and the page you are on, and
+the tab bar only Branches and More, and the other links come in as their counts
+arrive. On a phone (760px and below) the bar is Branches, PRs, Bots, Issues and
+More; Bots comes and goes with its count. More opens a sheet with Releases (the
+same rule), Insights, Settings and Sign out, last. The More tab shows a red dot
+when Releases has something failing. The menus grow as counts arrive, and a
+count that reaches 0 removes its link. The page you are on keeps its own link
+until you leave it. A snapshot that fails at page load leaves the counts
 unknown until a later read succeeds, which the page makes within the poll
 interval. A failed read after that keeps the last counts, and so does a snapshot
 that carries no `countsByKind`. The links also stay out while the server's first

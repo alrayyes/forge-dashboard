@@ -51,6 +51,7 @@
     max-width: 720px;
     margin: 0 auto;
     padding: 28px 0 64px;
+    overflow-wrap: anywhere;
   }
   @media (max-width: 600px) {
     .legal-wrap {

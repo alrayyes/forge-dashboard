@@ -206,6 +206,65 @@ describe('bannerCopy', () => {
     expect(c.detail).not.toContain('Something went wrong');
   });
 
+  describe('an expired sign-in (#6954)', () => {
+    const expired: DownForge = { ...gh, errorKind: 'signin_expired' };
+
+    test('is headed as a sign-in to redo, not as unreachable, with Sign in and no Retry or status link', () => {
+      const c = bannerCopy([expired], fmt);
+      expect(c.headline).toBe('GitHub needs you to sign in again.');
+      expect(c.signIn).toBe(true);
+      expect(c.retry).toBe(false);
+      expect(c.statusLink).toBeUndefined();
+    });
+
+    test('names the forge it is about, whichever forge that is', () => {
+      const c = bannerCopy([{ ...fj, errorKind: 'signin_expired' }], fmt);
+      expect(c.headline).toBe('Forgejo needs you to sign in again.');
+      expect(c.detail).toContain('Your sign-in with Forgejo has expired');
+    });
+
+    test('beside a forge that is down keeps Retry and that forge status link, and says both', () => {
+      const c = bannerCopy(
+        [expired, { ...fj, statusPageUrl: 'https://s/' }],
+        fmt,
+      );
+      expect(c.headline).toBe(
+        'Forgejo is unreachable. GitHub needs you to sign in again.',
+      );
+      expect(c.signIn).toBe(true);
+      expect(c.retry).toBe(true);
+      expect(c.statusLink?.label).toBe('Forgejo status');
+    });
+
+    test('offers no Sign in for any other cause', () => {
+      for (const errorKind of [
+        'unreachable',
+        'unauthorized',
+        'unknown',
+        'rate_limited',
+      ]) {
+        const c = bannerCopy([{ ...gh, errorKind }], fmt);
+        expect(c.signIn).toBe(false);
+        expect(c.retry).toBe(true);
+      }
+    });
+
+    test('the copied details carry the cause code under the forge label', () => {
+      const c = bannerCopy(
+        [expired, { ...fj, errorKind: 'signin_expired' }],
+        fmt,
+      );
+      expect(
+        bannerFactLines(c, [expired, { ...fj, errorKind: 'signin_expired' }]),
+      ).toEqual(
+        expect.arrayContaining([
+          'GitHub error kind: signin_expired',
+          'Forgejo error kind: signin_expired',
+        ]),
+      );
+    });
+  });
+
   test('a bad instance URL says so, and the retry sentence is not repeated', () => {
     const c = bannerCopy([{ ...fj, errorKind: 'not_found' }, gh], fmt);
     expect(c.detail).toContain('Check the instance URL in Settings.');

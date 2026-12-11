@@ -6,8 +6,7 @@ import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // A Forgejo row the forge says conflicts says so on every page that lists it:
-// a conflict chip and no Out of date chip, beside the stopped auto-merge's
-// words. A refused Update branch that named a conflict leaves the row saying
+// a conflict chip and no Out of date chip, and no Stopped chip over it. A refused Update branch that named a conflict leaves the row saying
 // conflicting once the failure is dismissed.
 // https://github.com/alrayyes/forge-dashboard/issues/6629
 
@@ -117,7 +116,7 @@ const PAGES = [
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [390, 820, 1280]) {
     for (const { name, path, item } of PAGES) {
-      test(`${name} page, ${scheme}, ${width}px: a conflicting row says so, with a stopped auto-merge`, async ({
+      test(`${name} page, ${scheme}, ${width}px: a conflicting row says so once, though its auto-merge stopped`, async ({
         page,
       }) => {
         await page.emulateMedia({ colorScheme: scheme });
@@ -127,8 +126,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(row.locator('.attr-chip.behind')).toHaveCount(0);
         await expect(row).not.toContainText('Out of date');
 
-        // The stopped auto-merge says so in the server's words.
-        await expect(row).toContainText('Stopped');
+        // The Conflict chip says it; Stopped is not repeated on top (#6482).
+        await expect(row).not.toContainText('Stopped');
 
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

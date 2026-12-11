@@ -78,7 +78,6 @@
 				"web/src/lib/settings-page.component.ts",
 				"web/src/lib/ui/ci-pill-model.ts",
 				"web/src/lib/wait-chip.ts",
-				"web/src/lib/webmcp-parity.test.ts",
 				"web/src/routes/(app)/+page.svelte",
 				"web/src/routes/(app)/settings/+page.svelte",
 				"web/src/routes/setup/+page.svelte"

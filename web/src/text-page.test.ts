@@ -95,6 +95,8 @@ describe('the shell', () => {
   });
 
   test('wraps a long word instead of overflowing a narrow screen', () => {
-    expect(shell).toMatch(/overflow-wrap:\s*anywhere/);
+    // On the outer wrapper, so the h1 outside the card wraps too (#6957).
+    const wrap = shell.match(/\.legal-wrap\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(wrap).toMatch(/overflow-wrap:\s*anywhere/);
   });
 });

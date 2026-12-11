@@ -248,7 +248,7 @@ const WAITS = [
   ['a parent', armedOn('waiting', 'stacked'), 0],
   ['a review', armedOn('waiting', 'review_required'), 0],
   ['a rate limit', armedOn('waiting', 'rate_limited'), 0],
-  ['a stopped auto-merge', armedOn('stopped', 'checks_failing'), 1],
+  ['a stopped auto-merge', armedOn('stopped', 'merge_refused'), 0],
   ['a merge under way', armedOn('waiting', ''), 1],
 ] as const;
 
@@ -261,7 +261,7 @@ for (const [name, pr, chips] of WAITS) {
     await expect(updateOf(armed)).toHaveCount(1);
     await expect(updateOf(armed)).toBeVisible();
     await expect(toggleOf(armed)).toBeVisible();
-    // The toggle says it is on; only Stopped and Merging add a chip.
+    // The toggle says it is on; only Merging adds a wait chip (Stopped is the merge-state chip, #6482).
     await expect(armed.locator('.wait-chip')).toHaveCount(chips);
     await expect(armed).not.toContainText('Auto-merge on');
   });

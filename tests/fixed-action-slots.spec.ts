@@ -17,6 +17,11 @@ import { test } from './server-fixture';
 
 const SCHEMES = ['light', 'dark'] as const;
 const TOLERANCE = 1;
+// How far a primary's left edge may differ between rows. The slot is 93px and
+// the widest label button is 95px, and text widths differ by a fraction of a
+// pixel between machines, so edges were measured up to 4.3px apart. A real
+// regression, such as a slab or a shifted slot, moves it by 10px or more.
+const EDGE_TOLERANCE = 6;
 function pr(number: number, over: Record<string, unknown> = {}) {
   return {
     forge: 'github',
@@ -136,9 +141,11 @@ for (const width of [1280, 390] as const) {
         TOLERANCE,
       );
       // The slot is 93px, the switch's width. The widest label, Update branch,
-      // is 95px, so a slot's left edge may differ by that much.
+      // is 95px, so a slot's left edge may differ a little (EDGE_TOLERANCE).
       if (width === 1280)
-        expect(Math.abs(p.left - primaries[0].left)).toBeLessThanOrEqual(3);
+        expect(Math.abs(p.left - primaries[0].left)).toBeLessThanOrEqual(
+          EDGE_TOLERANCE,
+        );
       // Never a slab across the card.
       expect(p.width).toBeLessThan(220);
     }

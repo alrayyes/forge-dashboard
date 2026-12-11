@@ -1,5 +1,33 @@
 # Changelog
 
+## [16.54.1](https://github.com/alrayyes/forge-dashboard/compare/v16.54.0...v16.54.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** an open milestone dialog reads again when its issues change ([#7008](https://github.com/alrayyes/forge-dashboard/issues/7008)) ([2d67f20](https://github.com/alrayyes/forge-dashboard/commit/2d67f20e1b783bc4fee2c33f82bdde8bbf397725))
+
+## [16.54.0](https://github.com/alrayyes/forge-dashboard/compare/v16.53.0...v16.54.0) (2026-12-11)
+
+
+### Features
+
+* **web:** give the sign-in-expired banner a Sign in button ([#7000](https://github.com/alrayyes/forge-dashboard/issues/7000)) ([0529e72](https://github.com/alrayyes/forge-dashboard/commit/0529e721d06a44edc28baa03c151751145ec55be)), closes [#6954](https://github.com/alrayyes/forge-dashboard/issues/6954)
+
+## [16.53.0](https://github.com/alrayyes/forge-dashboard/compare/v16.52.1...v16.53.0) (2026-12-11)
+
+
+### Features
+
+* **web:** copy the dashboard's request id in failure facts ([#6998](https://github.com/alrayyes/forge-dashboard/issues/6998)) ([5bc8cb2](https://github.com/alrayyes/forge-dashboard/commit/5bc8cb2a39a0e87c33e8dbd27a65079a7af8004b))
+
+## [16.52.1](https://github.com/alrayyes/forge-dashboard/compare/v16.52.0...v16.52.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** wrap the legal page heading inside a 320px screen at 400% text ([#6968](https://github.com/alrayyes/forge-dashboard/issues/6968)) ([2d15074](https://github.com/alrayyes/forge-dashboard/commit/2d1507497954c64ca3c7e9966afc476a9d24c0f7)), closes [#6957](https://github.com/alrayyes/forge-dashboard/issues/6957)
+
 ## [16.52.0](https://github.com/alrayyes/forge-dashboard/compare/v16.51.0...v16.52.0) (2026-12-11)
 
 
