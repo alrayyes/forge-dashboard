@@ -25,8 +25,11 @@ import type { PullRequestFold } from './pr-fold';
 // with no pipeline or a pull request with no checks has its own neutral count
 // (#3241). Issues carries none of them. Branches also carries `none` (#1531),
 // the ones with no pipeline, so its six parts (failed, passed, cancelled,
-// running, awaiting approval, none) add up to the total; the other pages
-// carry `noChecks` instead.
+// running, awaiting approval, none) add up to the total. The other pages
+// carry `noChecks` instead of `none`, plus `awaitingApproval`, so their six
+// parts (failed, passed, cancelled, running, awaiting approval, no checks)
+// add up too. `behindBase` and `inConflict` are facts about the same pull
+// requests, not parts (#4656).
 export type NavCount = Retyped<'NavIssueCount', { total: number }> &
   Retyped<
     'NavPullRequestCount',

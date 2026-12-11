@@ -7,8 +7,8 @@ import { test } from './server-fixture';
 
 // The "N behind the base branch" chip on the Bots page (#4624). It is not the
 // Out of date pill reworded: Out of date lists every behind pull request, any
-// CI, and the chip counts and lists only the green ones, the rule behind the Bots
-// menu pill (navCounts.bots.behind, internal/api/nav_counts.go).
+// CI, and the chip counts and lists only the green ones (greenBehindBase,
+// internal/api/nav_counts.go). The menu pills use a different fact, behindBase.
 
 const bump = (number: number, overrides: Record<string, unknown> = {}) => ({
   forge: 'github',
