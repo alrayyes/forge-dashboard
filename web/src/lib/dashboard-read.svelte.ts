@@ -93,6 +93,7 @@ export function resetDashboardRead() {
   dashboardRead.status = 0;
   dashboardRead.latched = false;
   dashboardRead.lastError = null;
+  dashboardRead.lastErrorStatus = 0;
 }
 
 // A move to another page. What the last answer said is what the next page draws

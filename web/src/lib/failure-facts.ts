@@ -26,12 +26,16 @@ export type ErrorPageFacts = {
   requestId?: string;
 };
 
+// A page address is whatever the visitor typed, so an email-shaped piece of it
+// is replaced. A page name like /releases.html is left as it is.
+const EMAIL_IN_PATH = /[^\s/@]+@[^\s/]+/g;
+
 export function errorPageFailure(
   f: ErrorPageFacts,
 ): Omit<LoadFailure, 'version'> {
   const exact = [
     `Status: ${f.status}`,
-    `Page: ${f.path}`,
+    `Page: ${f.path.replace(EMAIL_IN_PATH, '[address]')}`,
     `Time: ${f.time.toISOString()}`,
   ];
   if (f.requestId) exact.push(`Request ID: ${f.requestId}`);

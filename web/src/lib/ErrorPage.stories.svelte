@@ -125,3 +125,30 @@
     ).toHaveTextContent("Copied");
   }}
 />
+
+<!-- No read failed: nothing to name, so the text has no Failing call line. -->
+<Story
+  name="Server error copy, no failed read"
+  args={{ status: 500 }}
+  beforeEach={() => {
+    page.url = new URL("/releases.html", "https://dashboard.example.test");
+    dashboardRead.lastError = null;
+    const written: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void written.push(text) },
+    });
+    (window as unknown as { __written: string[] }).__written = written;
+    return () => Reflect.deleteProperty(navigator, "clipboard");
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Copy error details" }),
+    );
+    const written = (window as unknown as { __written: string[] }).__written;
+    await waitFor(() => expect(written).toHaveLength(1));
+    await expect(written[0]).toContain("Page: /releases.html");
+    await expect(written[0]).not.toContain("Failing call");
+  }}
+/>

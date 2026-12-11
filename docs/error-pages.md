@@ -20,12 +20,15 @@ itself.
 ## Copy error details
 
 Once the app is running, the error page has a **Copy error details** button
-beside the links (the prerendered files run no script, so they don't). It puts
-a short list on the clipboard and says **Copied** for a moment. The list is a
-fixed set of fields, never the page's state: the status, the page's path
-without its query, the time the page appeared, the failing call's route
-pattern with its status or "network error" (`GET /api/v1/dashboard`, only when
-that read failed), and the release. A request id would go in the list when the
+beside the links. The prerendered files run no script, and the server's own 404
+and 500 are those files, so they never show it. Only an error the app's router
+meets does, which makes it rare in practice. The button puts a short list on
+the clipboard and says **Copied** for a moment. The list is a fixed set of
+fields, never the page's state: the status, the page's path without its query
+(an email-shaped piece of it, which a mistyped address can hold, is replaced
+with `[address]`), the time the page appeared, the failing call's route pattern
+with its status or "network error" (`GET /api/v1/dashboard`, only when that
+read failed), and the release. A request id would go in the list when the
 response carried one; the web can't read one yet, so none is copied today. No
 cookie, token, filter value or address goes in.
 

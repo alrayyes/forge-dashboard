@@ -63,3 +63,10 @@ test('a field outside the list never reaches the text', () => {
   const g = { status: 500, time, filters: secret };
   expect(loadFailureText(filterSaveFailure(g))).not.toContain('private');
 });
+
+test('an email-shaped piece of the path is replaced, a page name is not', () => {
+  const page = (path: string) =>
+    loadFailureText(errorPageFailure({ status: 404, path, time }));
+  expect(page('/foo@bar.com')).toContain('Page: /[address]');
+  expect(page('/releases.html')).toContain('Page: /releases.html');
+});
