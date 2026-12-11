@@ -42,6 +42,8 @@ export function fullPullRequest<T extends Row>(pr: T) {
     queuedOnly: false,
     outOfDate: false,
     greenBehindBase: false,
+    navBehind: false,
+    navConflict: false,
     needsReview: false,
     readyToMerge: pr.ci === 'success' && !pr.draft,
     autoUpdate: { enabled: false, source: 'repo', unavailable: null },

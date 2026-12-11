@@ -2,13 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
+import { countFields, navCountsFor, navFactsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The "N behind the base branch" chip on the Bots page (#4624). It is not the
 // Out of date pill reworded: Out of date lists every behind pull request, any
-// CI, and the chip counts and lists only the green ones, the rule behind the Bots
-// menu pill (navCounts.bots.behind, internal/api/nav_counts.go).
+// CI, and the chip counts and lists only the green ones (greenBehindBase,
+// internal/api/nav_counts.go). The menu pills use a different fact, behindBase.
 
 const bump = (number: number, overrides: Record<string, unknown> = {}) => ({
   forge: 'github',
@@ -42,13 +42,12 @@ const withBase = (pullRequests: unknown[]) =>
     behindBase: p.behind,
   }));
 
-// The server sends each pull request's own greenBehindBase, the rule the menu
-// pill counts. The generated nav-counts table is that rule here, so the mock
-// reads the fact from it instead of repeating the conditions (#4990).
+// The server sends each pull request's own greenBehindBase, the chip's rule. The
+// generated nav-counts table is that rule here, so the mock reads the fact from it instead of repeating the conditions (#4990).
 const withFact = (pullRequests: unknown[]) =>
   (pullRequests as Record<string, unknown>[]).map((p) => ({
     ...p,
-    greenBehindBase: navCountsFor(withBase([p]), 0).bots.behind === 1,
+    ...navFactsFor(withBase([p])[0]),
   }));
 
 function mockDashboard(page: Page, pullRequests: unknown[]) {
@@ -71,7 +70,6 @@ function mockDashboard(page: Page, pullRequests: unknown[]) {
 }
 
 const SHEET = 'dialog#filter-sheet';
-const MENU_BEHIND = 'header nav a[href="/bots.html"] .nav-behind';
 // The bar's group, or on a phone the open Filters sheet's.
 const chip = (page: Page, scope = '.filter-bar') =>
   page
@@ -105,18 +103,21 @@ test.describe('the behind chip (#4624)', () => {
     await expect(rows(page)).toHaveCount(4);
   });
 
-  test("the chip's number is the Bots menu pill's", async ({ page }) => {
+  test("the chip's number is the green bot pull requests behind their base", async ({
+    page,
+  }) => {
     await mockDashboard(page, SNAPSHOT);
     await page.goto('/bots.html');
-    const expected = String(navCountsFor(withBase(SNAPSHOT), 0).bots.behind);
+    const expected = String(
+      withFact(SNAPSHOT).filter(
+        (p) => (p as { greenBehindBase: boolean }).greenBehindBase,
+      ).length,
+    );
     expect(expected).toBe('2');
-    await expect(page.locator(MENU_BEHIND)).toHaveText(expected);
     await expect(chip(page)).toHaveText(`${expected} behind the base branch`);
   });
 
-  test('a draft is not counted, as in the menu pill, even with Show drafts on', async ({
-    page,
-  }) => {
+  test('a draft is not counted, even with Show drafts on', async ({ page }) => {
     await mockDashboard(page, [
       ...SNAPSHOT,
       bump(5, { behind: true, draft: true }),
@@ -124,7 +125,6 @@ test.describe('the behind chip (#4624)', () => {
     await page.goto('/bots.html');
     await page.locator('#show-drafts-toggle').click();
     await expect(rows(page)).toHaveCount(5);
-    await expect(page.locator(MENU_BEHIND)).toHaveText('2');
     await expect(chip(page)).toHaveText('2 behind the base branch');
   });
 

@@ -22,7 +22,9 @@ const part = (total: number, failed: number) => ({
   passed: total - failed,
   cancelled: 0,
   noChecks: 0,
-  behind: 0,
+  awaitingApproval: 0,
+  behindBase: 0,
+  inConflict: 0,
 });
 
 async function open(page: Page, width: number) {

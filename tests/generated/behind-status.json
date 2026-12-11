@@ -71,6 +71,8 @@
       "queuedOnly": false,
       "outOfDate": true,
       "greenBehindBase": false,
+      "navBehind": true,
+      "navConflict": false,
       "reviewRequestedFromMe": false,
       "autoMerge": {
         "state": "waiting",
@@ -155,6 +157,8 @@
       "queuedOnly": false,
       "outOfDate": true,
       "greenBehindBase": false,
+      "navBehind": true,
+      "navConflict": false,
       "reviewRequestedFromMe": false,
       "autoMerge": {
         "state": "waiting",

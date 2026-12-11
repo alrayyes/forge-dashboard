@@ -23,7 +23,9 @@ const part = (total: number, failed = 0) => ({
   passed: 0,
   cancelled: 0,
   noChecks: 0,
-  behind: 0,
+  awaitingApproval: 0,
+  behindBase: 0,
+  inConflict: 0,
 });
 const raw: ServerCounts = {
   regular: part(3, 1),

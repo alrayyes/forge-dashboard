@@ -18,6 +18,9 @@ type Mock = {
   // Behind its base branch, and with nothing left to merge (#4629).
   behindBase?: boolean;
   empty?: boolean;
+  // In conflict with its base (#4656); a row's `mergeStatus` says it too.
+  conflicting?: boolean;
+  mergeStatus?: string;
 };
 
 type Page = {
@@ -27,7 +30,10 @@ type Page = {
   passed: number;
   cancelled: number;
   noChecks: number;
-  behind: number;
+  awaitingApproval: number;
+  // Facts beside the parts above, not parts of the total (#4656).
+  behindBase: number;
+  inConflict: number;
 };
 
 const states = [
@@ -45,8 +51,45 @@ const empty = (): Page => ({
   passed: 0,
   cancelled: 0,
   noChecks: 0,
-  behind: 0,
+  awaitingApproval: 0,
+  behindBase: 0,
+  inConflict: 0,
 });
+
+function rowFor(pr: Mock) {
+  const kind = pr.kind ?? 'regular';
+  const ci = pr.ci ?? 'none';
+  const conflicting = pr.conflicting ?? pr.mergeStatus === 'conflicting';
+  const row = table.pullRequests.find(
+    (r) =>
+      r.kind === kind &&
+      r.ci === ci &&
+      r.draft === Boolean(pr.draft) &&
+      r.hidden === Boolean(pr.hidden) &&
+      r.behindBase === Boolean(pr.behindBase) &&
+      r.empty === Boolean(pr.empty) &&
+      r.conflicting === Boolean(conflicting),
+  );
+  if (!row)
+    throw new Error(
+      `nav-counts fixture has no row for kind "${kind}", ci "${ci}": widen the combinations in internal/api/nav_counts_fixture_test.go`,
+    );
+
+  return row;
+}
+
+// What the server says about one pull request's own place in the counts: the
+// behind chip's answer (#4990) and the two nav facts (#4656), read from the
+// table so a mock repeats no rule.
+export function navFactsFor(pr: unknown) {
+  const row = rowFor(pr as Mock);
+
+  return {
+    greenBehindBase: row.greenBehind === 1,
+    navBehind: row.navBehind === 1,
+    navConflict: row.navConflict === 1,
+  };
+}
 
 export function navCountsFor(pullRequests: unknown[], openIssueCount: number) {
   const pages: Record<string, Page> = {
@@ -55,31 +98,18 @@ export function navCountsFor(pullRequests: unknown[], openIssueCount: number) {
     bots: empty(),
   };
   for (const pr of pullRequests as Mock[]) {
-    const kind = pr.kind ?? 'regular';
-    const ci = pr.ci ?? 'none';
-    const row = table.pullRequests.find(
-      (r) =>
-        r.kind === kind &&
-        r.ci === ci &&
-        r.draft === Boolean(pr.draft) &&
-        r.hidden === Boolean(pr.hidden) &&
-        r.behindBase === Boolean(pr.behindBase) &&
-        r.empty === Boolean(pr.empty),
-    );
-    if (!row)
-      throw new Error(
-        `nav-counts fixture has no row for kind "${kind}", ci "${ci}": widen the combinations in internal/api/nav_counts_fixture_test.go`,
-      );
+    const row = rowFor(pr);
     if (!row.page) continue;
     const page = pages[row.page];
     page.total++;
     const state = states.find((s) => s === row.state);
     if (!state)
       throw new Error(
-        `nav-counts fixture row for kind "${kind}", ci "${ci}" names state "${row.state}", which this helper does not count`,
+        `nav-counts fixture row for kind "${row.kind}", ci "${row.ci}" names state "${row.state}", which this helper does not count`,
       );
     page[state]++;
-    page.behind += row.behind;
+    page.behindBase += row.navBehind;
+    page.inConflict += row.navConflict;
   }
 
   return {
@@ -139,7 +169,23 @@ const byKind = (pages: ByPage) => ({
   dependency: pages.bots,
 });
 
-export function countFields<T extends ByPage>(navCounts: T) {
+// The three numbers beside the parts a mock rarely cares about (#4656): a page
+// that doesn't set them holds none.
+const FACTS = { awaitingApproval: 0, behindBase: 0, inConflict: 0 };
+
+const withFacts = (page: unknown) =>
+  page && typeof page === 'object' && 'failed' in page
+    ? { ...FACTS, ...page }
+    : page;
+
+export function countFields<T extends ByPage>(given: T) {
+  const navCounts = {
+    ...given,
+    pullRequests: withFacts(given.pullRequests),
+    releases: withFacts(given.releases),
+    bots: withFacts(given.bots),
+  } as T;
+
   return {
     navCounts,
     countsByKind: { ...byKind(navCounts), issues: navCounts.issues },

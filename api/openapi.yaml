@@ -9893,6 +9893,8 @@ components:
           failingCi,
           outOfDate,
           greenBehindBase,
+          navBehind,
+          navConflict,
           needsReview,
           autoUpdate,
         ]
@@ -10435,8 +10437,20 @@ components:
           description: |
             True when this is a green dependency pull request that is behind
             its base branch with something left to merge, and isn't a draft or
-            hidden: what the "behind the base branch" chip lists, and what the
-            Bots menu pill's `behind` number counts. Always present.
+            hidden: what the "behind the base branch" chip lists. Always
+            present.
+        navBehind:
+          type: boolean
+          description: |
+            True when this pull request is in its page's `behindBase` nav
+            count: behind its base branch with something left to merge, CI not
+            failing, not a draft, not hidden. Always present.
+        navConflict:
+          type: boolean
+          description: |
+            True when this pull request is in its page's `inConflict` nav
+            count: in conflict with its base branch at any CI state, not a
+            draft, not hidden. Always present.
         needsReview:
           type: boolean
           description: |
@@ -11217,15 +11231,26 @@ components:
 
     NavPullRequestCount:
       type: object
-      required: [total, running, failed, passed, cancelled, noChecks, behind]
+      required:
+        [
+          total,
+          running,
+          failed,
+          passed,
+          cancelled,
+          noChecks,
+          awaitingApproval,
+          behindBase,
+          inConflict,
+        ]
       description: |
         The numbers for one group of pull requests. `running`, `failed`,
-        `passed` and
-        `cancelled` count the pull requests whose CI is pending, failing,
-        succeeded and cancelled, and `noChecks` those with no checks at all.
-        One held for workflow approval is in `total` only, so the numbers
-        need not add up. `behind` is not a part of `total` at all: it is a note
-        on `passed`. All seven are always present.
+        `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+        each pull request is in exactly one of them, so they add up to it.
+        `behindBase` and `inConflict` are not parts of `total`. They are facts
+        about the same pull requests, so a client can mark the group that holds
+        one. A draft, a hidden pull request and an empty one (behind only) are
+        counted nowhere. All nine are always present.
       properties:
         total:
           type: integer
@@ -11261,13 +11286,28 @@ components:
             How many of them have no checks (CI `none`). Not counted as
             running: nothing is pending, so there is nothing to wait for
             that the pull request itself can show.
-        behind:
+        awaitingApproval:
           type: integer
           minimum: 0
           description: |
-            How many of the `passed` ones are behind their base branch, with
-            something left to merge. Counted for `dependency` pull
-            requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
+            How many of them failed only because workflow runs wait for
+            someone to approve them (`awaitingWorkflowApproval`). Nothing
+            failed, so they are not in `failed`.
+        behindBase:
+          type: integer
+          minimum: 0
+          description: |
+            How many of them are behind their base branch with something left
+            to merge (`outOfDate`) and have CI that is not failing. Any kind of
+            pull request counts, on every page. Not a part of `total`: it is
+            the sum of the pull requests' `navBehind`.
+        inConflict:
+          type: integer
+          minimum: 0
+          description: |
+            How many of them are in conflict with their base branch, whatever
+            their CI. Not a part of `total`: it is the sum of the pull requests'
+            `navConflict`.
 
     NavIssueCount:
       type: object

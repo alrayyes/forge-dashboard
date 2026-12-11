@@ -73,6 +73,8 @@ function pr(number: number, over: Record<string, unknown> = {}) {
     failingCi: false,
     outOfDate: false,
     greenBehindBase: false,
+    navBehind: false,
+    navConflict: false,
     needsReview: false,
     autoUpdate: { enabled: false, source: 'repo', unavailable: null },
     ...over,

@@ -68,9 +68,10 @@ export function matchesQuickFilter(
       // the page holds no copy of the rule (#4993).
       return item.outOfDate === true;
     case 'behind-base':
-      // The server's own answer, the one navCounts.bots.behind counts, so the
-      // chip's number is the Bots menu pill's and the page holds no copy of the
-      // rule (#4990). Out of date is wider, any CI. The chip only appears where
+      // The server's own answer, the green-dependency rule behind the chip's
+      // number, so the page holds no copy of the rule (#4990). The menu pills
+      // count the wider navBehind fact instead. Out of date is wider still,
+      // any CI. The chip only appears where
       // offerPills finds a match, so a page with none draws no chip.
       return item.greenBehindBase === true;
     default:
