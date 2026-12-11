@@ -262,6 +262,40 @@ describe('limitEntries, edge cases', () => {
   });
 });
 
+describe('limitEntries, fence kinds', () => {
+  test('a tilde fence hides its bullets and a backtick one does not close it', () => {
+    const notes = '~~~\n* in\n```\n* in\n~~~\n* a\n* b';
+    expect(limitEntries(notes, 1)).toEqual({
+      text: '~~~\n* in\n```\n* in\n~~~\n* a',
+      hidden: 1,
+    });
+  });
+
+  test('a backtick line with a backtick in its info string opens no fence', () => {
+    const notes = '``` a`b\n* a\n* b';
+    expect(limitEntries(notes, 1)).toEqual({
+      text: '``` a`b\n* a',
+      hidden: 1,
+    });
+  });
+
+  test('a tilde line with a backtick in its info string still opens a fence', () => {
+    const notes = '~~~ a`b\n* in\n~~~\n* a\n* b';
+    expect(limitEntries(notes, 1)).toEqual({
+      text: '~~~ a`b\n* in\n~~~\n* a',
+      hidden: 1,
+    });
+  });
+
+  test('a closing fence may be longer than the opener', () => {
+    const notes = '```\n* in\n`````\n* a\n* b';
+    expect(limitEntries(notes, 1)).toEqual({
+      text: '```\n* in\n`````\n* a',
+      hidden: 1,
+    });
+  });
+});
+
 describe('pickRendered', () => {
   test('uses the notes for the key, else the ones already shown for the release', () => {
     expect(pickRendered({ '1.0.0': 'short' }, '1.0.0:all', '1.0.0')).toBe(
