@@ -60,7 +60,6 @@
 				"web/src/lib/markdown.ts",
 				"web/src/lib/nav-labels.test.ts",
 				"web/src/lib/pipeline-excerpts.ts",
-				"web/src/lib/prefetch.ts",
 				"web/src/lib/pressed-tick-scope.test.ts",
 				"web/src/lib/regex-tokens.ts",
 				"web/src/lib/row-state-block.ts",
