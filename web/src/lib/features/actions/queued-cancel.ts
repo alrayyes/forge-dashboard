@@ -3,7 +3,7 @@ import { deleteQueuedAction } from './requests.js';
 // What a Cancel on a queued action has done so far (#6432). "requesting"
 // is the DELETE in flight; "cancelled" is the server's yes, kept until a
 // snapshot no longer lists the action so the row doesn't draw it back.
-export type QueuedCancelPhase = 'requesting' | 'cancelled';
+type QueuedCancelPhase = 'requesting' | 'cancelled';
 
 export interface QueuedCancels {
   // False when this id is already being cancelled or is cancelled: send nothing.

@@ -410,6 +410,7 @@ func run() error {
 	// One marker for the API and the background merges, so they see each other.
 	merges := &dashboard.MergesInFlight{}
 	service.SetMergesInFlight(merges)
+	service.SetRefreshFailureRecorder(refreshFailureEvents{serverEvents})
 	defer service.Stop()
 
 	// One writer for every request-log row (#902). On the way out it flushes

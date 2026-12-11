@@ -32,6 +32,32 @@ export function createUpdatingBanner(page: {
   let on = false;
   let mine: BannerError | null = null;
 
+  // Puts the banner up, or leaves it as it is when nothing about it changed.
+  // False when there is nothing to redraw.
+  function raise(
+    facts: Parameters<typeof updatingMessage>[0],
+    changed: boolean,
+  ) {
+    const message = updatingMessage(facts);
+    if (!changed && page.banner() === mine && mine?.message === message)
+      return false;
+    mine = {
+      message,
+      calm: true,
+      onretry: readDown ? readRetry : undefined,
+    };
+    page.setBanner(mine);
+    return true;
+  }
+
+  // Takes the banner down when it was showing. False when it was already down.
+  function lower(changed: boolean) {
+    if (!changed) return false;
+    if (page.banner() === mine) page.setBanner(null);
+    mine = null;
+    return true;
+  }
+
   function sync() {
     const facts = {
       restarting,
@@ -42,21 +68,7 @@ export function createUpdatingBanner(page: {
     const now = isUpdating(facts);
     const changed = now !== on;
     on = now;
-    if (now) {
-      const message = updatingMessage(facts);
-      if (!changed && page.banner() === mine && mine?.message === message)
-        return;
-      mine = {
-        message,
-        calm: true,
-        onretry: readDown ? readRetry : undefined,
-      };
-      page.setBanner(mine);
-    } else {
-      if (!changed) return;
-      if (page.banner() === mine) page.setBanner(null);
-      mine = null;
-    }
+    if (now ? !raise(facts, changed) : !lower(changed)) return;
     page.redraw(changed);
   }
 

@@ -85,7 +85,7 @@ export function moreEntriesLabel(hidden: number): string {
   return `Show ${hidden} more ${hidden === 1 ? 'entry' : 'entries'}`;
 }
 
-export const RETRY_MS = 5000;
+const RETRY_MS = 5000;
 
 // `done` gets the HTML, or null when the render failed.
 export function createNoteRenderer(

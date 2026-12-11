@@ -250,14 +250,18 @@ Nothing is saved then, not the other patterns, and not the other settings.
 
 ## Milestone
 
-An issue in a milestone shows it as a dashed chip with a flag, after its labels,
-so it reads differently from a label chip. The name is cut with an ellipsis at
-about 240px, and 200px on a phone. A screen reader hears the word "Milestone"
-and then the whole name. A click, a tap or Enter on the chip opens a dialog for
-the milestone and does not open the issue. Like the pull request pills, the chip
-underlines its text when the pointer rests on it. The dialog shows the
-milestone's name, how many of its issues are closed, its due date and when the
-list was read. Its issues are drawn as the same rows as this page, in two
+An issue in a milestone shows it as a dashed chip with a flag, after its
+labels, so it reads differently from a label chip. The name is cut with an
+ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
+"Milestone" and then the whole name. A click, a tap or Enter on the chip opens a
+dialog for the milestone and does not open the issue. Like the pull request
+pills, the chip underlines its text on hover. The dialog shows the
+milestone's name with an Open or Closed pill (once the first read has arrived),
+how many of its issues are closed, its due date and when the list was read. A
+milestone in one repository has an Open on button in the footer, beside Close,
+that opens it on the forge in a new tab. One merged from several repositories
+has no such button: each repository name under the title is a link to its
+milestone instead. Its issues are drawn as the same rows as this page, in two
 groups, Open above Closed, each with its count. A row keeps its pull request
 relations: an open issue shows the pull requests that close, reference or
 mention it, and a closed one says which pull request closed it when the forge
@@ -265,20 +269,25 @@ says. The first page of 30 shows at once from what the server kept, and a live
 read replaces it. While the dialog is open, a dashboard update that adds,
 changes or removes an issue of that milestone reads it again, so the list
 doesn't go stale. An update with nothing new for the milestone reads nothing.
-When more issues wait, the footer says how many of the total are shown and
-offers Load more and a link to the milestone on the forge. Load more stays in
-the keyboard order while it reads. When the last page arrives, focus moves to
-the first new row. Each page, a screen reader hears how many more were loaded
-and how many are shown. Escape, the close button, the Close button, and a click
-outside close the dialog, and focus returns to the chip.
+When more issues wait, the footer says how many of the total
+are shown and offers Load more and a link to the milestone on the forge. Load
+more stays in the keyboard order while it reads. When the last page arrives,
+focus moves to the first new row. Each page, a screen reader hears how many more
+were loaded and how many are shown. Escape, the close button, the Close button,
+and a click outside close the dialog, and focus returns to the chip.
 
 A row's title opens the issue's pop-up, as on this page, and a pull request pill
-opens that pull request's pop-up here, without leaving the page. The milestone
-dialog stays open under the pop-up. Escape closes the pop-up first and focus
-goes back to the title or pill that opened it, and a second Escape closes the
-milestone dialog.
-An issue's pop-up shows the same chip, among its labels, and opens the same
-dialog, with Escape giving focus back to the chip.
+opens that pull request's pop-up here, without leaving the page. The pop-up
+replaces the milestone dialog: it closes, so one dialog is open and nothing is
+stacked under the pop-up. A screen reader hears the pop-up announced as a new
+dialog, with focus starting inside it. Escape or the close button ends the
+whole chain, not a step back to the milestone dialog, and focus goes back to the
+control on the page that opened the first dialog, the row's chip.
+An issue's pop-up shows the same chip, among its labels. Its click replaces the
+pop-up with the milestone dialog the same way, and a title or pill there
+replaces that dialog in turn. Closing the last one puts focus back on the row's
+title or the chip that opened the first dialog, and never on something that is
+gone. A pull request in an issue's pop-up replaces the pop-up too.
 An issue in no milestone has no chip.
 
 A milestone's open and closed counts are of issues only. Pull requests in the

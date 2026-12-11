@@ -12,7 +12,6 @@ export { default as RevokeWarning } from './RevokeWarning.svelte';
 export {
   forgetInstall,
   parseSignInReturn,
-  rememberInstall,
   rememberRevokeUnconfirmed,
   type SignInReturn,
   takeInstallReturn,

@@ -116,7 +116,7 @@ export function needsChip(h: StartingHealth, rateLimited: boolean): boolean {
 
 // A read this young, next to the snapshot that reports it, is current: the
 // forge answered a moment ago, whatever the last full refresh did (#6823).
-export const FRESH_READ_MS = 60_000;
+const FRESH_READ_MS = 60_000;
 
 // Marks a forge whose freshest read is under a minute older than the snapshot
 // that reports it. Decided once, when the snapshot arrives, from the snapshot's
