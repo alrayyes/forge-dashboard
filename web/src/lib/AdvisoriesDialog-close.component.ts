@@ -1,10 +1,10 @@
-import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import AdvisoriesDialog, {
   type AdvisoriesTarget,
 } from './AdvisoriesDialog.svelte';
+import { dialogAxe } from './dialog-axe';
 
 // The close X stays in the top-right corner of the advisories dialog, level
 // with the title, at every width. On a phone the header used to wrap, which
@@ -76,6 +76,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  axeFor.reset();
   window.fetch = realFetch;
   document.querySelector('dialog')?.close();
   document.documentElement.removeAttribute('data-theme');
@@ -105,12 +106,14 @@ function expectTopRight(label: string, width: number) {
   );
 }
 
-const clean = async () =>
-  (
-    await axe.run(document.body, {
-      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
-    })
-  ).violations.map((v) => `${v.id}: ${v.help}`);
+// axe skips colour contrast inside an open modal dialog, so the shared helper
+// also checks a copy drawn non-modal. `contrastClean` closes the dialog, so a
+// test calls it last.
+const axeFor = dialogAxe(
+  () => page.getByTestId('advisories-dialog').element() as HTMLDialogElement,
+);
+const clean = () =>
+  axeFor.clean(document.body, ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
 
 for (const width of [320, 390, 820, 1280]) {
   test(`advisories dialog at ${width}px: the X is top-right while the list loads`, async () => {
@@ -160,5 +163,6 @@ for (const width of [320, 390, 820, 1280]) {
       .element(page.getByTestId('advisory-open-on-forge'))
       .toBeVisible();
     expect(await clean(), 'detail').toEqual([]);
+    expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
   });
 }

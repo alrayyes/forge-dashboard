@@ -7,6 +7,7 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
+import { dialogAxe } from './dialog-axe';
 
 // The Insights page, mounted with the app's styles over a stubbed API.
 
@@ -204,7 +205,17 @@ test('a phone folds the filters behind a button with a summary', async () => {
   await trigger.click();
   expect(sheet()?.open).toBe(true);
   await page.getByLabelText('Filter by title').fill('nothing like it');
-  expect(await axeViolations()).toEqual([]);
+  // axe skips contrast inside the open sheet, so the helper keeps a copy of it
+  // and checks that at the end, once the sheet has closed.
+  const sheetAxe = dialogAxe(() => sheet() as HTMLDialogElement);
+  expect(
+    await sheetAxe.clean(document.body, [
+      'wcag2a',
+      'wcag2aa',
+      'wcag21a',
+      'wcag21aa',
+    ]),
+  ).toEqual([]);
   await page.getByRole('button', { name: 'Done' }).click();
 
   expect(sheet()?.open).toBe(false);
@@ -221,6 +232,7 @@ test('a phone folds the filters behind a button with a summary', async () => {
   await expect
     .poll(() => document.activeElement?.textContent?.trim())
     .toBe('Filters');
+  expect(await sheetAxe.contrastClean(), 'contrast').toEqual([]);
 });
 
 test('the phone summary names picks as their controls write them', async () => {

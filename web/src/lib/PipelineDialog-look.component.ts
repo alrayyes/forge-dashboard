@@ -1,8 +1,8 @@
-import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../.storybook/mock-feed';
+import { dialogAxe } from './dialog-axe';
 import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';
 import type { Check } from './pipeline-checks';
 
@@ -86,7 +86,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  snapshots = [];
+  axeFor.reset();
   restore();
   document.querySelector('dialog')?.close();
   document.documentElement.removeAttribute('data-theme');
@@ -132,45 +132,12 @@ async function insideViewport() {
 // axe skips colour contrast inside an open modal dialog (its nodes come back
 // inapplicable, issue #6795), so a live run says nothing about contrast. Two
 // checks stand in. `clean` keeps a copy of the dialog and `contrastClean` runs
-// axe's rule over the copies once the dialog is closed, drawn non-modal; it
-// fails if the rule found no text to check. `expectReadable` computes the
+// axe's rule over the copies once the dialog is closed, drawn non-modal (the
+// shared helper in dialog-axe.ts); it fails if the rule found no text to check. `expectReadable` computes the
 // ratio itself for the one control this file is about.
-let snapshots: HTMLDialogElement[] = [];
-
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-async function clean() {
-  const copy = dialog().cloneNode(true) as HTMLDialogElement;
-  copy.setAttribute('open', '');
-  copy.style.position = 'fixed';
-  copy.style.zIndex = '2147483647';
-  snapshots.push(copy);
-  return (
-    await axe.run(document.body, {
-      runOnly: AXE_TAGS,
-      rules: { 'color-contrast': { enabled: false } },
-    })
-  ).violations.map((v) => `${v.id}: ${v.help}`);
-}
-
-async function contrastClean() {
-  expect(snapshots.length, 'a snapshot was taken').toBeGreaterThan(0);
-  dialog().close();
-  const found: string[] = [];
-  for (const copy of snapshots) {
-    document.body.appendChild(copy);
-    try {
-      const result = await axe.run(copy, {
-        runOnly: { type: 'rule', values: ['color-contrast'] },
-      });
-      expect(result.passes.length, 'contrast was checked').toBeGreaterThan(0);
-      found.push(...result.violations.map((v) => `${v.id}: ${v.help}`));
-    } finally {
-      copy.remove();
-    }
-  }
-  return found;
-}
+const axeFor = dialogAxe(dialog);
+const clean = axeFor.clean;
+const contrastClean = axeFor.contrastClean;
 
 type Rgb = [number, number, number];
 
@@ -430,4 +397,5 @@ test('forced colors keep the run link a bordered button and pass axe', async () 
     Number.parseFloat(getComputedStyle(link()).borderTopWidth),
   ).toBeGreaterThan(0);
   expect(await clean(), 'axe').toEqual([]);
+  expect(await contrastClean(), 'contrast').toEqual([]);
 });

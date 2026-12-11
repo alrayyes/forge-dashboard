@@ -1,10 +1,10 @@
-import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import AdvisoriesDialog, {
   type AdvisoriesTarget,
 } from './AdvisoriesDialog.svelte';
+import { dialogAxe } from './dialog-axe';
 
 // What the advisories dialog looks like: its controls carry the standard
 // button border, the severity pills are the shared 32px pill, a long package
@@ -98,7 +98,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  snapshots = [];
+  axeFor.reset();
   window.fetch = realFetch;
   document.querySelector('dialog')?.close();
   document.documentElement.removeAttribute('data-theme');
@@ -114,55 +114,12 @@ const inDialog = (sel: string) => {
 };
 const byTestId = (id: string) => page.getByTestId(id).element() as HTMLElement;
 
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-// axe skips colour contrast inside an open modal dialog (its nodes come back
-// inapplicable), so the live run says nothing about contrast. `clean` keeps a
-// copy of the dialog as it looks at that moment, and `contrastClean` runs the
-// contrast rule over the copies once the dialog is closed, drawn non-modal. A
-// skipped rule can't pass: every copy must have had text checked.
-let snapshots: HTMLDialogElement[] = [];
-
-// `tags` null runs every default rule, best practices included.
-const clean = async (
-  context: Element = document.body,
-  tags: string[] | null = AXE_TAGS,
-) => {
-  const copy = dialog().cloneNode(true) as HTMLDialogElement;
-  copy.removeAttribute('id');
-  copy.removeAttribute('data-testid');
-  copy.setAttribute('open', '');
-  // A non-modal dialog sits in the page's flow; pin it on screen.
-  copy.style.position = 'fixed';
-  copy.style.inset = '0';
-  copy.style.zIndex = '2147483647';
-  snapshots.push(copy);
-  return (
-    await axe.run(context, {
-      ...(tags ? { runOnly: tags } : {}),
-      rules: { 'color-contrast': { enabled: false } },
-    })
-  ).violations.map((v) => `${v.id}: ${v.help}`);
-};
-
-async function contrastClean() {
-  expect(snapshots.length, 'a snapshot was taken').toBeGreaterThan(0);
-  (dialog() as HTMLDialogElement).close();
-  const found: string[] = [];
-  for (const copy of snapshots) {
-    document.body.appendChild(copy);
-    try {
-      const result = await axe.run(copy, {
-        runOnly: { type: 'rule', values: ['color-contrast'] },
-      });
-      expect(result.passes.length, 'contrast was checked').toBeGreaterThan(0);
-      found.push(...result.violations.map((v) => `${v.id}: ${v.help}`));
-    } finally {
-      copy.remove();
-    }
-  }
-  return found;
-}
+// axe skips colour contrast inside an open modal dialog, so the live run says
+// nothing about it. The shared helper checks contrast on a copy drawn
+// non-modal; `contrastClean` closes the dialog, so each test calls it last.
+const axeFor = dialogAxe(() => dialog() as HTMLDialogElement);
+const clean = axeFor.clean;
+const contrastClean = axeFor.contrastClean;
 
 type Rgb = [number, number, number];
 

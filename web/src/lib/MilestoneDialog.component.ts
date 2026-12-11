@@ -1,4 +1,3 @@
-import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -11,6 +10,7 @@ import {
   minutesAgo,
 } from '../../../tests/milestone-issues-body-helper';
 import { domSafeId } from './data/pull-key.js';
+import { dialogAxe } from './dialog-axe';
 import { createRowCells } from './features/rows/index.js';
 import { linkedRow } from './linked-pull-requests.js';
 import MilestoneDialog from './MilestoneDialog.svelte';
@@ -373,10 +373,11 @@ test('no accessibility violations, with a list, and with an error', async () => 
   await expect
     .element(page.getByRole('button', { name: /Login loops/ }))
     .toBeVisible();
-  const results = await axe.run(dialog, {
-    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
-  });
-  expect(results.violations).toEqual([]);
+  const axeFor = dialogAxe(() => dialog);
+  expect(
+    await axeFor.clean(dialog, ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']),
+  ).toEqual([]);
+  expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
 });
 
 test('closed while a page is being read, the next opening can load more', async () => {
@@ -473,8 +474,9 @@ test('Load more stays in the keyboard path while loading, and focus lands on the
   const row = dialog.querySelector('[data-milestone-issue-key$="#200"]');
   expect(row).not.toBeNull();
   await expect.poll(() => row?.contains(document.activeElement)).toBe(true);
-  const result = await axe.run(dialog);
-  expect(result.violations).toEqual([]);
+  const axeFor = dialogAxe(() => dialog);
+  expect(await axeFor.clean(dialog, null)).toEqual([]);
+  expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
 });
 
 test('no id is used twice while the dialog is open on an issue the page lists too', async () => {
@@ -611,10 +613,16 @@ for (const width of WIDTHS) {
 
       expect(opened).not.toHaveBeenCalled();
       expect(dialog.open).toBe(true);
-      const results = await axe.run(dialog, {
-        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
-      });
-      expect(results.violations).toEqual([]);
+      const axeFor = dialogAxe(() => dialog);
+      expect(
+        await axeFor.clean(dialog, [
+          'wcag2a',
+          'wcag2aa',
+          'wcag21a',
+          'wcag21aa',
+        ]),
+      ).toEqual([]);
+      expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
       opened.mockRestore();
       document.documentElement.removeAttribute('data-theme');
     });
