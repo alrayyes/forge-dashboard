@@ -14,6 +14,10 @@ export type LoadFailure = {
   // More facts, one per line, after the error line. Each goes through the same
   // scrub as the error.
   facts?: string[];
+  // Lines a caller builds from a fixed list of fields, such as a path or a
+  // status, written as given. The scrub would take a page name like
+  // /releases.html for a host. A caller passes nothing it didn't pick by name.
+  exact?: string[];
   // The release the page runs, when the footer has learned it.
   version?: string;
 };
@@ -47,7 +51,11 @@ const scrub = (line: string) =>
   );
 
 export function loadFailureText(f: LoadFailure): string {
-  const lines = [scrub(f.error), ...(f.facts ?? []).map(scrub)];
+  const lines = [
+    scrub(f.error),
+    ...(f.facts ?? []).map(scrub),
+    ...(f.exact ?? []),
+  ];
   if (f.forge) lines.push(`Forge: ${f.forge}`);
   if (f.repository) lines.push(`Repository: ${f.repository}`);
   if (f.branch) lines.push(`Branch: ${f.branch}`);

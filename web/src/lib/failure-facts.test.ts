@@ -1,0 +1,72 @@
+import { expect, test } from 'bun:test';
+import { errorPageFailure, filterSaveFailure } from './failure-facts';
+import { loadFailureText } from './load-failure-text';
+
+const time = new Date('2026-12-11T15:09:42.000Z');
+
+test('the error page copies status, path, time and the failing call', () => {
+  const text = loadFailureText({
+    ...errorPageFailure({
+      status: 500,
+      path: '/releases.html',
+      time,
+      call: { status: 502 },
+    }),
+    version: '9.2.9',
+  });
+  expect(text).toBe(
+    [
+      'Error 500',
+      'Status: 500',
+      'Page: /releases.html',
+      'Time: 2026-12-11T15:09:42.000Z',
+      'Failing call: GET /api/v1/dashboard (502)',
+      'App version: 9.2.9',
+    ].join('\n'),
+  );
+});
+
+test('the error page adds a request id only when it has one', () => {
+  const lines = (requestId?: string) =>
+    loadFailureText(
+      errorPageFailure({ status: 404, path: '/nope', time, requestId }),
+    );
+  expect(lines()).not.toContain('Request ID');
+  expect(lines('abc-123')).toContain('Request ID: abc-123');
+});
+
+test('a read that got no answer says network error', () => {
+  const text = loadFailureText(
+    errorPageFailure({ status: 500, path: '/', time, call: { status: 0 } }),
+  );
+  expect(text).toContain('Failing call: GET /api/v1/dashboard (network error)');
+});
+
+test('the filters notice copies the route, the status and the time', () => {
+  expect(loadFailureText(filterSaveFailure({ status: 403, time }))).toBe(
+    [
+      'Filters were not saved on the server',
+      'Request: PUT /api/v1/settings/filter-state',
+      'Status: 403',
+      'Time: 2026-12-11T15:09:42.000Z',
+    ].join('\n'),
+  );
+  expect(loadFailureText(filterSaveFailure({ status: null, time }))).toContain(
+    'Status: network error',
+  );
+});
+
+test('a field outside the list never reaches the text', () => {
+  const secret = 'session=abc; token=xyz; label=private';
+  const f = { status: 500, path: '/', time, cookie: secret, token: secret };
+  expect(loadFailureText(errorPageFailure(f))).not.toContain('abc');
+  const g = { status: 500, time, filters: secret };
+  expect(loadFailureText(filterSaveFailure(g))).not.toContain('private');
+});
+
+test('an email-shaped piece of the path is replaced, a page name is not', () => {
+  const page = (path: string) =>
+    loadFailureText(errorPageFailure({ status: 404, path, time }));
+  expect(page('/foo@bar.com')).toContain('Page: /[address]');
+  expect(page('/releases.html')).toContain('Page: /releases.html');
+});
