@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.52.1](https://github.com/alrayyes/forge-dashboard/compare/v16.52.0...v16.52.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** wrap the legal page heading inside a 320px screen at 400% text ([#6968](https://github.com/alrayyes/forge-dashboard/issues/6968)) ([2d15074](https://github.com/alrayyes/forge-dashboard/commit/2d1507497954c64ca3c7e9966afc476a9d24c0f7)), closes [#6957](https://github.com/alrayyes/forge-dashboard/issues/6957)
+
 ## [16.52.0](https://github.com/alrayyes/forge-dashboard/compare/v16.51.0...v16.52.0) (2026-12-11)
 
 
