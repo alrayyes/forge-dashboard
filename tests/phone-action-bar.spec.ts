@@ -149,9 +149,10 @@ for (const [name, extra] of Object.entries(shapes)) {
       // The narrow rule applies at the breakpoint and not above it.
       const merge = m.buttons.find((b) => b.label === 'Merge');
       if (merge) {
-        // A lone action fills the card's line (#4502); with Update branch
-        // beside it the narrow rule keeps both on one line (#3691).
-        if (m.buttons.length === 1) expect(merge.w, msg).toBeGreaterThan(200);
+        // A lone action is as wide as its label, in the right-hand slot, not
+        // a slab across the card (#5886, which replaced #4502); with Update
+        // branch beside it the narrow rule keeps both on one line (#3691).
+        if (m.buttons.length === 1) expect(merge.w, msg).toBeLessThan(200);
         else if (width > BREAKPOINT)
           expect(merge.w, msg).toBeGreaterThanOrEqual(119.5);
         else expect(merge.w, msg).toBeLessThanOrEqual(100.5);
@@ -163,7 +164,7 @@ for (const [name, extra] of Object.entries(shapes)) {
   }
 }
 
-test('a locked Merge keeps its height and place when Update branch goes away', async ({
+test('a locked Merge keeps its height and moves to the right-hand slot when Update branch goes away', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -197,10 +198,11 @@ test('a locked Merge keeps its height and place when Update branch goes away', a
   await expect(page.locator('#pr-rows > .row').first()).toBeVisible();
   await expect.poll(async () => (await measure(page)).buttons.length).toBe(1);
   const alone = (await measure(page)).buttons[0];
-  // A lone action now fills the card's line (#4502); height and left edge hold.
-  expect(alone.w).toBeGreaterThanOrEqual(both.w);
+  // A lone action takes the right-hand slot (#5886): its height holds and it is
+  // no wider than a slab across the card, ending where the pair ended.
+  expect(alone.w).toBeLessThan(200);
   expect(alone.h).toBeCloseTo(both.h, 0);
-  expect(alone.x).toBeCloseTo(both.x, 0);
+  expect(alone.x + alone.w).toBeGreaterThanOrEqual(both.x + both.w);
 });
 
 test('axe finds nothing on the locked Merge + Update row in light and dark', async ({

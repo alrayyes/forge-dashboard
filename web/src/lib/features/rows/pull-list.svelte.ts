@@ -9,6 +9,7 @@ import type { Dated } from './activity.js';
 import { type HeadingProps, headingLine } from './heading-line.js';
 import { keepingFocus } from './keep-focus.js';
 import { createKeyedList } from './keyed-list.svelte.js';
+import { mergeIsSolid } from './one-solid.js';
 import PullList, {
   type PullLine,
   type PullRowLine,
@@ -131,8 +132,13 @@ export function createPullRows() {
       if (toggle) toggle.after(...built.leading);
       else bar.prepend(...built.leading);
     }
-    for (const action of built.actions)
-      at('.row-action-bar').appendChild(action);
+    // A live Merge is the row's solid button and stands last, in the
+    // right-hand slot (#5886): what the board builds goes in before it.
+    const bar = at('.row-action-bar');
+    const solidMerge = mergeIsSolid(said.row.mergeAction)
+      ? bar.lastElementChild
+      : null;
+    for (const action of built.actions) bar.insertBefore(action, solidMerge);
     if (built.fix) at('.status-area-fix').appendChild(built.fix);
     const place = rowNotes(row);
     const filling: Filling = { place, built, waitSlot, why: null };

@@ -117,7 +117,7 @@ const BEFORE_HEIGHT = { 1280: [88, 101], 1600: [88, 101] } as const;
 
 for (const width of [1280, 1600] as const) {
   test.describe(`at ${width}px (#4602)`, () => {
-    test('the locked Merge and its note start where the pills do', async ({
+    test('the locked Merge and its note sit in the right-hand slot, aligned to each other', async ({
       page,
     }) => {
       await open(page, width);
@@ -125,16 +125,21 @@ for (const width of [1280, 1600] as const) {
       const note = merge.locator('.row-action-note');
       const btn = merge.locator('.row-action-locked .row-action');
       const bar = merge.locator('.row-action-bar');
+      const block = merge.locator('.row-action-locked');
       const n = await box(note);
       const b = await box(btn);
       const s = await box(bar);
-      // The button and its note share the action slot's left edge.
-      expect(Math.abs(b.left - s.left)).toBeLessThanOrEqual(1);
-      expect(Math.abs(n.left - s.left)).toBeLessThanOrEqual(1);
+      const k = await box(block);
+      // #5886: the locked Merge is the row's primary, so it takes the
+      // right-hand slot: the block ends at the bar's right edge.
+      expect(Math.abs(k.right - s.right)).toBeLessThanOrEqual(1);
+      // The button and its note still share one left edge, the block's.
+      expect(Math.abs(b.left - k.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(n.left - k.left)).toBeLessThanOrEqual(1);
       expect(await note.evaluate((e) => getComputedStyle(e).textAlign)).toBe(
         'left',
       );
-      // The slot is where the next row's live button would be.
+      // The note stays inside the slot.
       expect(n.right).toBeLessThanOrEqual(s.right + 1);
     });
 
