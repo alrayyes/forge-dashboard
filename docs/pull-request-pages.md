@@ -120,6 +120,15 @@ draw them; they become plain Unicode characters, never images, and code stays
 as written. Emoticons like `:)` aren't touched. The library and its emoji
 table load the first time a pop-up opens.
 
+A fenced code block whose info string names a language (` ```go `, ` ```diff `)
+is coloured by that language, in the pull request, release and issue pop-ups,
+the Advisories dialog and the changelog page. It draws plain first and takes its
+colours in place when the grammar has loaded, so the text and the box don't
+move. A block with no language or an unknown one stays plain, as does any block
+over 200,000 characters. Colours are never the only carrier: forced colours
+shows plain text. The grammars ([Shiki](https://shiki.style/)) load one at a
+time, only when a block needs one.
+
 The header's repository name links to the repository on the forge. The number
 is plain text: the pop-up is already that item's, and the Open on button in its
 footer is the way to the forge. In the description, release notes and
