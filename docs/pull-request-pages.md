@@ -456,9 +456,10 @@ its accessible name is the whole label. A row shows two labels. With more, a
 **+N** button follows, named "N more labels", with `aria-expanded`. Press it
 (click, tap, Enter or Space; hovering does nothing) to open a popover with every
 label. Escape or a press outside closes it, and Escape puts focus back on the
-button. Each label, in the row or the popover, is a "Filter by label" button and
-is pressed while it is the active filter. The meta line stays one height whether
-a row has none, two or nine labels.
+button. Each label, in the row or the popover, is plain text: clicking it opens
+the row's dialog like the rest of the row and does not change a filter. The
+Labels select filters, and a label picked there shows the active style. The
+meta line stays one height whether a row has none, two or nine labels.
 
 ## Activity on a row
 

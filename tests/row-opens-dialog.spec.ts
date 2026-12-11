@@ -299,7 +299,20 @@ test.describe('a pull request row opens its dialog: saved choices', () => {
     expect(kept).toBe(true);
   });
 
-  test('the CI pill and a label do what they did and do not open the dialog', async ({
+  test('a label chip is plain text: a click on it opens the dialog like the rest of the row', async ({
+    page,
+  }) => {
+    const chip = row(page).locator('.label-chip').first();
+    expect(await chip.evaluate((el) => el.tagName)).toBe('SPAN');
+    await expect(chip).toHaveCSS('cursor', 'auto');
+    // Forced, as a real click is: the stretched title sits over the chip, so
+    // Playwright's own check would wait for a hit the chip cannot receive.
+    await chip.click({ force: true });
+    await expect(dialog(page)).toBeVisible();
+    await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
+  });
+
+  test('the CI pill does what it did and does not open the dialog', async ({
     page,
   }) => {
     await row(page).getByRole('button', PIPELINE).click();
@@ -307,9 +320,5 @@ test.describe('a pull request row opens its dialog: saved choices', () => {
     await expect(
       page.getByRole('dialog', { name: 'Pipeline checks' }),
     ).toBeVisible();
-    await page.keyboard.press('Escape');
-    await row(page).locator('.label-chip').click();
-    await expect(dialog(page)).toBeHidden();
-    await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
   });
 });

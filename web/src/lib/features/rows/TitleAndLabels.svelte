@@ -1,9 +1,10 @@
 <!--
 @component
 The start of a row's Title cell: the button that opens the row's dialog and up
-to two label chips and a counted "+N" for the rest. The row draws the cell and
-puts its pills after these, and the one-line row and a phone move more nodes in
-after those, so no whitespace sits between elements.
+to two label chips and a counted "+N" for the rest. A chip is plain text, so a
+click on one is a click on the row (#6872). The row draws the cell and puts its
+pills after these, and the one-line row and a phone move more nodes in after
+those, so no whitespace sits between elements.
 -->
 <script lang="ts">
   import type { DetailsRef } from "#lib/details-cache.js";
@@ -25,7 +26,6 @@ after those, so no whitespace sits between elements.
     prefetch: { enter(ref: DetailsRef): void; leave(): void };
     titleHover: TitleHover;
     onOpen: (triggerId: string) => void;
-    onLabelClick: (name: string) => void;
   }
 
   let {
@@ -36,7 +36,6 @@ after those, so no whitespace sits between elements.
     prefetch,
     titleHover,
     onOpen,
-    onLabelClick,
   }: Props = $props();
 
   const SHOWN = 2;
@@ -112,11 +111,6 @@ after those, so no whitespace sits between elements.
     box.style.top = `${at.bottom + 4}px`;
   }
 
-  function pick(name: string) {
-    close();
-    onLabelClick(name);
-  }
-
   let wasDrag: ((event: MouseEvent) => boolean) | undefined;
   function guardDrag(button: HTMLElement) {
     wasDrag = dragGuard(button);
@@ -165,23 +159,15 @@ after those, so no whitespace sits between elements.
     <span class="num">#{item.number}</span>
     {item.title}
   </span>
-</button>{#snippet chipButton(
-  chip: (typeof chips)[number],
-  pickIt: (name: string) => void,
-)}<button
-    type="button"
+</button>{#snippet chipText(chip: (typeof chips)[number])}<span
     class={chip.active ? "label-chip active" : "label-chip"}
     style={chip.style}
-    aria-label="Filter by label: {chip.name}"
-    aria-pressed={chip.active}
-    onclick={() => pickIt(chip.name)}
   >
     {#if chip.scope}<span class="label-scope">
         {chip.scope}
       </span>{/if}{chip.value}
-  </button>{/snippet}{#each shown as chip (chip.key)}{@render chipButton(
+  </span>{/snippet}{#each shown as chip (chip.key)}{@render chipText(
     chip,
-    onLabelClick,
   )}{/each}{#if hidden > 0}<button
     type="button"
     class="label-more"
@@ -200,7 +186,7 @@ after those, so no whitespace sits between elements.
       aria-label="All labels"
       {@attach place}
     >
-      {#each chips as chip (chip.key)}{@render chipButton(chip, pick)}{/each}
+      {#each chips as chip (chip.key)}{@render chipText(chip)}{/each}
     </div>{/if}{/if}
 
 <style>
@@ -268,10 +254,9 @@ after those, so no whitespace sits between elements.
   }
 
   :global(.label-chip):where(*) {
-    /* Above .title::after's stretched-link overlay, same reason as
-       .ci-pill — otherwise the chip would be unreachable under it. */
-    position: relative;
-    z-index: 1;
+    /* Not positioned, so it sits under .title::after's stretched-link
+       overlay: a click on the chip lands on the title, as one on the rest of
+       the row does (#6872). */
     font-family: inherit;
     font-size: 0.65625rem;
     color: var(--ink-2);
@@ -280,7 +265,6 @@ after those, so no whitespace sits between elements.
     border-radius: 999px;
     padding: 1px 7px;
     flex: none;
-    cursor: pointer;
   }
 
   /* A label name has no length limit, so a chip wraps its text inside the
@@ -292,10 +276,6 @@ after those, so no whitespace sits between elements.
     overflow-wrap: anywhere;
   }
 
-  :global(.label-chip:focus-visible):where(*) {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
   /* The counted "+N": an outlined chip with a dashed edge and no dot, so it
      reads as "more" and not as a label. */
   :global(.label-more):where(*) {
@@ -337,21 +317,6 @@ after those, so no whitespace sits between elements.
     border: 1px solid var(--border-strong);
     border-radius: 8px;
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
-  }
-  /* In the popover each chip is its own target, 24px tall (44px on a phone),
-     so its hit area is the chip itself and never reaches a neighbour's. */
-  :global(:root body .label-popover .label-chip) {
-    display: inline-flex;
-    align-items: center;
-    min-height: 24px;
-  }
-  :global(:root body .label-popover .label-chip)::after {
-    inset: 0;
-  }
-  @media (width <= 760px) {
-    :global(:root body .label-popover .label-chip) {
-      min-height: var(--tap, 44px);
-    }
   }
   :global(.label-popover:not(:popover-open)):where(*) {
     display: none;

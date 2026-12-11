@@ -649,7 +649,7 @@ function listenForLeaving(): void {
 // The server sync is what debouncedCol controls: pass the column that
 // just changed when it was a free-text keystroke (only "title" today)
 // to delay that one; omit it (every discrete control — a <select>, a
-// radio, a checkbox, "Clear filters," a label chip click) to sync
+// radio, a checkbox, "Clear filters") to sync
 // immediately, flushing any debounced title write still pending first
 // so the two can never land out of order.
 export function saveState(
