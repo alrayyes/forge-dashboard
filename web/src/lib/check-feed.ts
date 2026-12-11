@@ -138,6 +138,65 @@ export function createCheckFeed({
     return !open && source?.readyState === CLOSED;
   }
 
+  // Files the attempt an event names: no key is a fresh listing, a gone key
+  // retires the attempt, any other replaces it.
+  function keep(
+    held: Map<string, Held>,
+    body: Subject &
+      RunFacts &
+      Pick<Schema<'RunEvent'>, 'key' | 'gone'> &
+      Retyped<'RunEvent', { checks?: Check[] | null }>,
+  ) {
+    if (!body.key) held.clear();
+    else if (body.gone) held.delete(body.key);
+    else
+      held.set(body.key, {
+        checks: body.checks ?? [],
+        facts: factsOf(body),
+      });
+  }
+
+  // Files one "run" event: an error ends the subject's list, a key adds or
+  // retires an attempt, and the last event of a listing tells the listeners.
+  function onRun(event: { data?: string }) {
+    let body: Subject &
+      RunFacts &
+      Pick<Schema<'RunEvent'>, 'key' | 'gone' | 'final' | 'error'> &
+      Retyped<'RunEvent', { checks?: Check[] | null }>;
+    try {
+      body = JSON.parse(event.data ?? '');
+    } catch {
+      return;
+    }
+    const subject = keyOf(body);
+    // An event that outlived its watchers has nobody to tell, and must
+    // not leave an entry behind.
+    if (!listeners.has(subject) && !waiters.get(subject)?.size) return;
+    if (body.error) {
+      // The next listing starts from empty, since it names every run.
+      runs.delete(subject);
+      listed.delete(subject);
+      failed.set(subject, body.error);
+      tell(subject, { error: body.error });
+      return;
+    }
+    const held = runs.get(subject) ?? new Map<string, Held>();
+    runs.set(subject, held);
+    keep(held, body);
+    // A listing is told once, at its last event, so a page is not
+    // redrawn for every run in it.
+    if (body.final) {
+      listed.add(subject);
+      failed.delete(subject);
+      tell(subject, messageOf(held));
+    } else {
+      // Under way, what is held is part old and part new, or an error the
+      // listing replaces: not an answer to hand a listener that joins now.
+      listed.delete(subject);
+      failed.delete(subject);
+    }
+  }
+
   function send(refresh: boolean) {
     if (!open) return;
     const body = JSON.stringify({
@@ -190,50 +249,7 @@ export function createCheckFeed({
         failed.clear();
         tellAll({ error: DOWN });
       });
-      next.addEventListener('run', (event) => {
-        let body: Subject &
-          RunFacts &
-          Pick<Schema<'RunEvent'>, 'key' | 'gone' | 'final' | 'error'> &
-          Retyped<'RunEvent', { checks?: Check[] | null }>;
-        try {
-          body = JSON.parse(event.data ?? '');
-        } catch {
-          return;
-        }
-        const subject = keyOf(body);
-        // An event that outlived its watchers has nobody to tell, and must
-        // not leave an entry behind.
-        if (!listeners.has(subject) && !waiters.get(subject)?.size) return;
-        if (body.error) {
-          // The next listing starts from empty, since it names every run.
-          runs.delete(subject);
-          listed.delete(subject);
-          failed.set(subject, body.error);
-          tell(subject, { error: body.error });
-          return;
-        }
-        const held = runs.get(subject) ?? new Map<string, Held>();
-        runs.set(subject, held);
-        if (!body.key) held.clear();
-        else if (body.gone) held.delete(body.key);
-        else
-          held.set(body.key, {
-            checks: body.checks ?? [],
-            facts: factsOf(body),
-          });
-        // A listing is told once, at its last event, so a page is not
-        // redrawn for every run in it.
-        if (body.final) {
-          listed.add(subject);
-          failed.delete(subject);
-          tell(subject, messageOf(held));
-        } else {
-          // Under way, what is held is part old and part new, or an error the
-          // listing replaces: not an answer to hand a listener that joins now.
-          listed.delete(subject);
-          failed.delete(subject);
-        }
-      });
+      next.addEventListener('run', onRun);
     },
 
     // Whether a watch for the subject is held, so its list is on the way or

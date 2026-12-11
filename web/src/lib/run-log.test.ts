@@ -660,6 +660,11 @@ describe('parseLogLines', () => {
     ]);
   });
 
+  test('a yellow code after a red one does not lower an error to a warning', () => {
+    const [line] = parseLogLines('\u001b[31mbad \u001b[33mworse\u001b[0m');
+    expect(line.kind).toBe('error');
+  });
+
   test('keeps blank lines and ignores a trailing newline', () => {
     expect(parseLogLines('a\n\nb\n').map((l) => l.text)).toEqual([
       'a',
