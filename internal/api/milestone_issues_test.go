@@ -481,3 +481,28 @@ func TestMilestoneIssues_NothingKeptStaysA404WhenTheBoardCannotAnswer(t *testing
 		})
 	}
 }
+
+func TestMilestoneIssues_TheBoardAnswerHandsOutNoCursorWhenLimitCutsIt(t *testing.T) {
+	t.Parallel()
+
+	other := boardIssue(11, 3)
+	other.Repo = "alrayyes/other"
+	source := &fakeMilestoneSource{
+		forge: dashboard.ForgeGitHub, read: sampleMilestoneRead(),
+		issues: []dashboard.Issue{boardIssue(4, 3), boardIssue(9, 3), boardIssue(6, 3), other},
+	}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3",
+		url.Values{"cached": {"true"}, "state": {"open"}, "limit": {"2"}})
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	body := decodeBody(t, resp)
+
+	numbers := []any{}
+	for _, item := range body["items"].([]any) {
+		numbers = append(numbers, item.(map[string]any)["number"])
+	}
+	assert.Equal(t, []any{float64(9), float64(6)}, numbers, "the requested repository's issues only, cut to limit")
+	assert.Nil(t, body["nextCursor"], "a partial answer can't be paged: the live read pages")
+}
