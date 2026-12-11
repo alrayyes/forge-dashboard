@@ -65,13 +65,19 @@ func (b *Buffer) Done() <-chan struct{} { return b.done }
 func (b *Buffer) drain(ctx context.Context) {
 	defer close(b.done)
 
-	var lastWarn time.Time
+	var (
+		lastWarn    time.Time
+		lastDropped uint64
+	)
 
 	write := func(e Event) {
-		if err := b.write(e); err != nil && time.Since(lastWarn) >= warnEvery {
-			lastWarn = time.Now()
+		err := b.write(e)
+		dropped := b.Dropped()
 
-			slog.Warn("server events: could not write events", "error", err, "dropped", b.Dropped())
+		if (err != nil || dropped != lastDropped) && time.Since(lastWarn) >= warnEvery {
+			lastWarn, lastDropped = time.Now(), dropped
+
+			slog.Warn("server events: events were lost or could not be written", "error", err, "dropped", dropped)
 		}
 	}
 

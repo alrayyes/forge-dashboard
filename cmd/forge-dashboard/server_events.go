@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 )
@@ -27,4 +28,20 @@ func buildServerEvents(ctx context.Context, db *sql.DB) (*serverevent.Buffer, er
 	}
 
 	return serverevent.NewBuffer(ctx, store, eventBufferSize), nil
+}
+
+// eventFlushTimeout is how long shutdown waits for the buffered events to be
+// written. The database is closed with the process, so this is the last
+// chance; a stuck write must not hold the exit for long.
+const eventFlushTimeout = 3 * time.Second
+
+// waitForEvents blocks until the event buffer has written what is left, or
+// timeout passes. It reports whether the flush finished.
+func waitForEvents(done <-chan struct{}, timeout time.Duration) bool {
+	select {
+	case <-done:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
 }
