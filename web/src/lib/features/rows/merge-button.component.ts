@@ -4,8 +4,8 @@ import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type MergeOffer } from './index.js';
 import { type Part, pullRow as row } from './pull-row-fixture.js';
 
-// A row's Merge is drawn by the row from what the board offers, first in the
-// action bar, with its confirm step. A kept row keeps it, and the focus goes
+// A row's Merge is drawn by the row from what the board offers, in the
+// action bar (last when it is the solid button, #5886), with its confirm step. A kept row keeps it, and the focus goes
 // with it from Merge to the confirm step.
 
 const cells = createRowCells({
@@ -80,20 +80,53 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('stands first in the action bar, in its group', () => {
+test('stands in the action bar, in its group', () => {
   const { draw, find, button } = setup();
 
   draw(row(1, { mergeAction: open(), built: { actions: [built('other')] } }));
 
   expect(classes(find('.row-action-bar'))).toEqual([
-    'row-action-group',
     'other',
+    'row-action-group',
   ]);
   expect(classes(find('.row-action-group'))).toEqual(['row-action']);
   expect(button().type).toBe('button');
   expect(button().id).toBe('merge-arm-x');
   expect(button().textContent).toBe('Merge');
   expect(button().getAttribute('aria-disabled')).toBeNull();
+});
+
+test('a live Merge stands last, in the right-hand slot, after what sits beside it (#5886)', () => {
+  const { draw, find } = setup();
+
+  draw(
+    row(1, {
+      mergeAction: open(),
+      update: { kind: 'open', press: () => {} },
+      built: { actions: [built('rebase')] },
+    }),
+  );
+
+  expect(classes(find('.row-action-bar'))).toEqual([
+    'row-action row-action-update row-action-outlined',
+    'rebase',
+    'row-action-group',
+  ]);
+});
+
+test("a locked Merge keeps its place ahead of Update branch, the row's solid", () => {
+  const { draw, find } = setup();
+
+  draw(
+    row(1, {
+      mergeAction: locked(),
+      update: { kind: 'open', press: () => {} },
+    }),
+  );
+
+  expect(classes(find('.row-action-bar')).at(-1)).toBe(
+    'row-action row-action-update',
+  );
 });
 
 test('a press tells the board and leaves the focus where it was', async () => {

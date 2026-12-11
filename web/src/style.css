@@ -1492,9 +1492,30 @@ section.board:has(
       display: flex;
       flex-direction: row;
       flex-wrap: wrap;
-      justify-content: flex-start;
+      justify-content: flex-end;
       align-items: center;
       gap: 4px;
+    }
+    /* #5886: two slots. The primary is the bar's last control and takes the
+       right-hand slot, a fixed width, so it has the same x on every row; what
+       sits beside it is on its left. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action:last-child {
+      min-width: 93px;
+      justify-content: center;
+    }
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > :is(
+        .row-action-group,
+        .row-action-locked:not(.row-action-locked-visible)
+      ):last-child
+      > .row-action {
+      min-width: 93px;
+      justify-content: center;
     }
     .row:not(.issue-row)
       .status-cell
@@ -3927,22 +3948,12 @@ footer a.mono:focus-visible {
     min-width: 120px;
     padding-inline: 20px;
   }
-  /* A lone action fills the line (#4502). */
-  .row-action-bar > :only-child,
-  .row-action-bar
-    > .row-action-locked:only-child:not(.row-action-locked-visible),
-  .row-action-bar > .row-action-group:only-child:not(.confirm-group) {
-    flex: 1 1 100%;
-  }
-  .row-action-bar > :only-child .row-action,
-  .row-action-bar
-    > .row-action-group:only-child:not(.confirm-group)
-    > .row-action,
-  .row-action-bar
-    > .row-action-locked:only-child:not(.row-action-locked-visible)
-    > .row-action,
-  .row-action-bar > .row-action:only-child {
-    flex: 1 1 auto;
+  /* #5886: two slots. The primary is the bar's last control and ends at the
+     card's right edge on every row, content width and not a slab (it was a
+     full-width one, #4502); a secondary beside it is on its left, on the same
+     line. */
+  .row-action-bar > :last-child:not(.row-action-locked-visible, .merge-wait) {
+    margin-inline-start: auto;
   }
   /* At 320px the bar is 246px and two 120px minimums plus the gap need more,
      so the pair gives up a little width before it would wrap (#4099). */
