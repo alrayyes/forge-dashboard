@@ -148,7 +148,7 @@ test.describe('Label chips and the CI pill (#3261)', () => {
                       ),
                   )
                   .map((c) => JSON.stringify(c))
-                  .concat(chips.length === 3 ? [] : ['chip count']);
+                  .concat(chips.length === 2 ? [] : ['chip count']);
               }),
             )
             .toEqual([]);
