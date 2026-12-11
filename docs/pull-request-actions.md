@@ -54,8 +54,7 @@ A row with auto-merge armed has the `Auto-merge` switch, turned on, in its actio
 column, whatever the server marks primary. The one other button is the cure on a
 pull request behind its base: `Update branch`, or the Renovate or Dependabot
 rebase for a bot's (below). Merge, Recreate and Close stay in the pop-up's
-footer, and a "Behind the base branch" block keeps its words without its
-button. Where an armed row has a
+footer. Where an armed row has a
 chip, on a phone it and
 the switch share one line under the pills, with no divider, so the chip adds no
 line for the button. Where the card can't give the chip 9rem beside the switch,
@@ -63,8 +62,8 @@ as at 320px, or at large text, the chip takes the whole line and the switch the
 next one. At some sizes in between (390px at 125% text, 430px at 125% to 150%,
 600px at 125% to 200%) the chip stays on the CI pill's line and only the switch
 moves down. The switch is the full width whenever it has a line to itself. A
-stopped auto-merge draws no chip there, and its switch takes the line after the
-divider.
+stopped auto-merge draws no wait chip there, and its switch takes the line after
+the divider.
 
 The row draws one button: the primary action, or, while Merge is locked, the
 greyed Merge with its reason. A pull request with neither draws none, so a
@@ -82,22 +81,26 @@ note, like the pills, starts at the left of its slot, and the Close-locked cue
 starts at the CI pill; a narrower list right-aligns them with the button, and a
 phone card left-aligns them. A confirmed conflict (the forge says conflicting
 and, on Forgejo, a refusal named it) draws its warning alone: no locked Merge,
-no locked Update branch and no Out of date chip, since none of them unlocks
+no locked Update branch and no Behind chip, since none of them unlocks
 anything the warning doesn't name. A behind bot pull request whose rebase was
-just requested shows its waiting chip and neither the Out of date chip nor the
-"Behind the base branch" block, since the request already does what they ask
-for. When the request times out ("No reply from Dependabot yet") both come back.
+just requested shows its waiting chip and no Behind chip, since the request
+already does what it asks for. When the request times out ("No reply from
+Dependabot yet") the chip comes back.
 An unconfirmed Forgejo conflict keeps its live Update branch, because updating
 is how it gets confirmed (a refusal that names the conflict confirms it, even on
 a row still checking), and its "Conflict not confirmed" pill stands alone: a bot
-row draws no Out of date chip beside it either. The pop-up's footer still lists
+row draws no Behind chip beside it either. The pop-up's footer still lists
 Merge and Update branch locked, each with its reason, except Merge while CI is
 failing. A conflict row still keeps a Close, the cancel of a pending Renovate
 rebase and a Merge already confirming or running. A pull request that is behind
 the base branch is a case where a locked Merge is not the row's button: the row
-draws no Merge of its own. The "Behind the base branch" note is words only.
-Update branch is in the action column, drawn the same way whether the row is
-plain, armed or carries the note, never inside the note. A row has one solid
+draws no Merge of its own. A behind row says so with one chip beside the CI
+pill, "Behind main" (the base branch's name, or "Behind base" when the server
+sent none), and no boxed note under the title. The chip's longer words, "Bring
+it up to date to unlock Merge", are text a screen reader reads, not a hover. A
+conflict outranks it, and so does the forge not having answered yet; it
+outranks a wait for CI and an armed auto-merge. Update branch is in the action
+column, drawn the same way whether the row is plain or armed. A row has one solid
 accent button, the action that finishes the job: Merge when it is offered,
 otherwise a bot's rebase as the row's main button. A bot's rebase, with
 Dependabot's chevron, is outlined while a live Merge sits beside it, so a
@@ -180,11 +183,12 @@ itself says so
 shows it is on, and what
 the pull request waits for is the switch's tooltip, which is its accessible
 description, and the pop-up. A chip stays for what the switch can't show:
-`Merging` (a merge under way) and `Stopped` (it needs a person). There is no
+`Merging` (a merge under way). A stopped one is the `Stopped` chip in the
+merge-state slot, below. There is no
 locked Merge and no dashed placeholder. Where an armed pull request is behind
 and Update branch or a bot's rebase is listed, the row draws that button,
 outlined, right of the switch, whatever auto-merge waits for, and beside a
-`Merging` or `Stopped` chip too. A blocked one is locked with its reason.
+`Merging` chip or the `Stopped` chip too. A blocked one is locked with its reason.
 Dependabot's is the rebase alone, with no Recreate menu. A confirmed conflict
 (its warning stands alone) and an action already queued are the exceptions. The
 longer explanation of a chip is its tooltip, which opens on hover and on
@@ -269,10 +273,9 @@ The order in the footer is the primary action first, then the others, then Close
 pull request last. The status block under the pop-up's header is the same
 `status` message the row shows, and a locked Merge in the footer is described by
 it. Their ids carry a `dlg-` prefix, so the row and the pop-up never repeat one.
-One more difference: on a phone card, a stopped auto-merge's text line already
-ends with "Blocked, CI is failing", so the card draws no status block, and
-neither does a stopped row with a queued action, whose line beside the queued
-chip says it. The pop-up keeps its own.
+One more difference: a stopped auto-merge has no text line of its own any more
+(it is the `Stopped` chip below), so a phone card draws the status block like a
+wide row does. The pop-up keeps its own.
 
 A pull request stacked on another open one shows a chip with only its place, such
 as `Stack 2 of 3`. The dependency is said once, in the note on the child, which
@@ -413,25 +416,21 @@ says it is armed, and a second chip under the title would make the row taller
 than a normal one. The pop-up keeps the chip.
 Attributes are quiet outlined chips with a small icon and no fill or motion,
 in a cluster under the title, with the labels, never inside the CI slot.
-`Out of date` is the one exception: it is drawn for every pull request that is
-behind its base and has something left to merge, on the overview and the Bots
-page alike, except on a
-row that already says it another way: a live Update branch button the row
-draws (a Dependabot or Renovate row keeps the chip beside that button), a
-confirmed conflict's warning, the "Behind the base branch" block, or a
-requested bot rebase or Update branch, including one queued for the rate-limit
-reset (the waiting chip says the fix is under way). A row on a spent rate limit
-draws no Update branch button, so it keeps the chip, armed or not, and a bot row
-keeps it either way. A stacked
-pull request follows the same rules. The pop-up
-drops the chip whenever it draws that block, and beside a confirmed
-conflict, where the pill and the status block already say it. An Update
-branch locked by that conflict is described by the block rather than printing
-its reason again. The Out of date quick filter and the badge read one answer the
-server sends on each pull request, `outOfDate`, so the page holds no copy of the
-rule. The Update all count still reads `behind`. The Out of date pill is drawn
-in the warning colour on a tinted fill with a larger icon and heavier text, so a
-stale pull request stands out. It is readable in both themes
+`Out of date` is the one exception, and only in the details pop-up: a row
+says the same thing with the merge-state chip beside the CI pill ("Behind
+main"), so it draws no `Out of date` chip. The chip is left off while a bot
+rebase or an Update branch is requested or queued for the rate-limit reset (the
+waiting chip says the fix is under way) and beside a confirmed conflict. The
+pop-up's header draws the same "Behind main" chip beside the CI pill, in place of
+the `Out of date` chip and the "Behind the base branch" block. While the chip is
+left off the pop-up keeps the block, and a confirmed conflict outranks both.
+An Update branch locked by that conflict is described by the conflict's words
+rather than printing its reason again. The Out of date quick filter and the
+badge read one answer the server sends on each pull request, `outOfDate`, so the
+page holds no copy of the rule. The Update all count still reads `behind`. The Out
+of date pill is drawn in the warning colour on a tinted fill with a larger icon
+and heavier text, so a stale pull request stands out. It is readable in both
+themes
 (4.5:1 for the words, 3:1 for the outline).
 
 Next to Out of date in the Merge group, the Bots page draws a chip that reads
@@ -448,9 +447,11 @@ pressing one lets go of the other. Pressing the chip again clears it, it turns
 amber while pressed, and it is not drawn when no pull request qualifies.
 
 Blocked stays a merge pill, since it says what the merge needs. A confirmed
-conflict draws no pill on the row or in the pop-up: the "Merge conflict" status
-block says it, and the file names of a refused merge stay as a line of text. A
-row with no status block keeps the Conflicting pill, as the sole statement.
+conflict on a row is the red "Conflict" chip beside the CI pill and no boxed
+note: the server's words ("Merge conflict", and what to do) stay on the page as
+hidden text that a locked button is described by, and the file names of a refused
+merge stay as a line of text. The pop-up still draws its "Merge conflict" status
+block and no chip.
 Forgejo has one `mergeable` flag. It is false for a conflict and also while the
 forge rechecks after a base push, so a Forgejo pull request that is false with a
 moved base says "Checking for conflicts" (`mergeStatus: checking`) for about 90
@@ -965,23 +966,14 @@ A pull request you didn't arm is never merged. Checks that fail, conflicts, a
 draft, a stack parent that hasn't merged yet or no checks at all keep it
 waiting, and it merges once that clears. The switch's tooltip and the pop-up say
 which: `Waiting for CI`, `Waiting for parent`, `Rate limited` and so on. One
-that has stopped (a failed check, a conflict, or a refused merge, including a
-token without merge permission) is the same kind of chip, `Stopped`, with an
-alert icon and no button of its own. From 761px of window width it sits on the
-status pill's line, and a row stopped by failing CI also prints "Blocked, CI is
-failing" in its status block, so the reason is read without hovering. On the
-wide list (1191px of list width or more) the chip follows the armed row's rule
-above, so where it doesn't fit beside the pills it takes a line of its own with
-the switch. On a phone it stays the text line it was, and so does a stopped row
-that has a queued action (an Update branch waiting for a rate-limit reset): that
-row keeps its queued chip, with the sentence as text beside it and the queued
-action's Cancel in the pop-up. The chip is as wide as its one word, so a long
-refusal never widens it: the server's whole sentence is in the pop-up and is the
-chip's tooltip, which opens on hover and on keyboard focus and is the chip's
-accessible description. You can move the pointer onto the tooltip without it
-closing, and Escape closes it until the pointer and focus have left the chip. On
-a list narrower than 1191px, from 861px, the status column widens to make room
-for it, as it does for a chip with a button. When the server merges one it tells
+that has stopped because the forge refused the merge (including a token without
+merge permission), or because the pull request went empty, draws a `Stopped`
+chip in the merge-state slot, beside the CI pill, with the forge's reason as
+text next to it. A failed check is the Failed pill's to say and a conflict is
+the Conflict chip's, so neither is a `Stopped` chip. The Auto-merge switch keeps
+its fixed label and is described by the reason text, so a screen reader reads
+both. The row has no `Stopped:` text line, no stopped wait chip and no boxed
+note. The same words are in the pop-up. When the server merges one it tells
 the page, which shows "Auto-merged owner/repo#N after checks passed" for the
 next few minutes. If Forgejo refuses the merge, the server doesn't ask again
 until the pull request changes (a rate limit or an unreachable forge is retried
@@ -1001,8 +993,7 @@ than the single blocked code, which names only the first reason. A Merge already
 confirming or running stays until it finishes. The reason is said once, in the
 action area. That is the status block, which you read without hovering: "CI is
 failing" on an unarmed row, and the server's "Blocked, CI is failing" on a row
-whose auto-merge stopped. On a phone the stopped row's text line ends with those
-words instead of a block. The chip's tooltip and the pop-up have them too. Other
+whose auto-merge stopped. The pop-up has them too. Other
 rows drop a blocked Merge too (a conflict, a branch that is behind, a waiting
 chip, an armed row), so failing CI is one of several cases, not the only one.
 
@@ -1097,7 +1088,7 @@ hover and on keyboard focus (the chip takes focus), and a button shows only
 where one exists. The states: `Rebase requested` and then `Rebasing` for a
 Dependabot or Renovate `rebase`, `Recreate requested` for a Dependabot recreate,
 `Updating branch`, `Merging` and `Closing` while the forge answers, and
-`Merging` or `Stopped` for an armed auto-merge
+`Merging` for an armed auto-merge
 on either forge, with the `Auto-merge` switch, turned on, in the column Merge sits
 in. An armed wait has no chip of its own. What it waits for
 (`Waiting for CI`, `Waiting for parent`, `Rate limited`, `Waiting for ready`,
@@ -1179,7 +1170,7 @@ measures all of it.
 
 The server's auto-merge sentences never name a forge. Where one would, it says
 "the forge" and the page swaps in the forge's capability label (GitHub,
-Forgejo), in the chip's tooltip and in the stopped line on a phone. The server
+Forgejo), in the Stopped chip's reason text and the switch's description. The server
 sends the facts and the code, the page owns the wording.
 
 An armed pull request that is behind says whether that is what holds it. Where

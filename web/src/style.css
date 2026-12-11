@@ -452,8 +452,9 @@ header,
 
 /* ---- mobile bottom tab bar (mobile-bottom-nav) ----
    Hidden by default (desktop/tablet keeps the header's own .app-nav);
-   shown below the breakpoint named in the @media (max-width: 420px)
-   block further down, which is also where .app-nav gets display:none.
+   shown from the @media (width <= 760px) block further down, which is also
+   where .app-nav gets display:none. The ticket says "below 760px"; the block
+   is <= 760px like the rest of the phone layout, so 760px itself has the bar.
    Fixed to the viewport bottom rather than sticky — this layout's own
    page content isn't a single min-height:100vh flex column the bar could
    sit at the natural end of (see (app)/+layout.svelte: the header's
@@ -471,6 +472,7 @@ header,
   background: var(--surface);
   border-top: 1px solid var(--border);
   box-shadow: var(--shadow);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .bottom-nav-row {
@@ -481,11 +483,9 @@ header,
   /* Sized by its word, then the spare width shared out evenly. Equal widths
      left a long word wider than its tab on a phone, running into its
      neighbours (#3288). min-width keeps a short word like "PRs" a wide
-     target: 44px from 322px up (hit-areas.spec.ts), and 32px below it,
-     over WCAG 2.5.8's 24px. 322px is the seven tabs measured at 319px
-     (PRs and Bots at 44px, the other five by their word), rounded up. */
+     target (hit-areas.spec.ts); five tabs at 44px fit from 220px. */
   flex: 1 1 auto;
-  min-width: 32px;
+  min-width: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -496,22 +496,16 @@ header,
   /* min-height plus the row's own padding keeps every tab's touch target
      at least 44px tall, this account's craft convention for a control an
      axe-core scan and a real thumb both have to reach comfortably. */
-  min-height: 44px;
+  min-height: 64px;
   padding: 6px 4px;
   color: var(--ink-2);
   text-decoration: none;
   border-radius: var(--radius);
 }
 
-@media (min-width: 322px) {
-  .bottom-nav-link {
-    min-width: 44px;
-  }
-}
-
 /* Larger text (#3816, #3830). The width is in text sizes (em), so it follows
    the browser's font size: 304px at the default size and 608px at 200% for
-   19 of them. The seven tabs fit one row down to 320px at the default size,
+   19 of them. The five tabs fit one row down to 320px at the default size,
    but their words grow with the text and the tabs don't, so at larger sizes
    the labels ran into each other. Here the tabs size by their word and drop to
    another row when a word no longer fits.
@@ -788,18 +782,14 @@ header,
 }
 
 .bottom-nav-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
 }
-/* Seven tabs share a bar of 380px or less: a little smaller, and the tab's
-   own padding gives its room to the word (#1315). */
+/* Five tabs share a bar of 380px or less: the tab's own padding gives its
+   room to the word (#1315). The word stays 12px (#6170). */
 @media (width <= 380px) {
   .bottom-nav-link {
     padding-inline: 1px;
-  }
-  .bottom-nav-label {
-    font-size: 0.625rem;
-    letter-spacing: -0.01em;
   }
 }
 
@@ -1312,45 +1302,6 @@ section.board:has(
         240px minmax(0, 1fr) max(280px, min(27.5rem, calc(100% - 480px)))
         22px;
     }
-    /* #4601: a stopped auto-merge chip (162px) shares the line with the CI
-       pill and the Auto-merge attribute chip (200px together), which the 280px
-       track cannot hold, so it takes the same wider track. */
-    .row:not(.issue-row):has(
-      .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
-    ) {
-      grid-template-columns: 240px minmax(0, 1fr) var(--wide-status) 22px;
-    }
-  }
-}
-
-/* #6480: in a list narrower than the one-line row, a stopped chip beside a
-   flags pill wrapped under the CI pill, so the three sat on two lines. A track
-   of 26rem holds the CI pill with its Auto-merge chip (200px), the flags pill
-   and the chip (89px) on one line, and Cancel wraps under them. The title
-   keeps 200px from 1025px; up to 1024px it spans the repository track too. */
-@media (width > 760px) {
-  @container (max-width: min(calc(700px + 19rem), 1190px)) {
-    .row:not(.issue-row):has(.status-cell > .status-flags):has(
-      .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
-    ) {
-      grid-template-columns: 240px minmax(0, 1fr) 26rem 22px;
-    }
-    .row:not(.issue-row)
-      .status-cell:has(> .status-flags):has(
-        > .wait-slot > .wait-chip[data-state="stopped"]
-      )
-      > .state-group {
-      flex: 0 0 auto;
-    }
-    /* The note comes after the pills and Cancel in the cell, not between the
-       pills and the chip. */
-    .row:not(.issue-row)
-      .status-cell:has(> .status-flags):has(
-        > .wait-slot > .wait-chip[data-state="stopped"]
-      )
-      > .status-area {
-      order: 1;
-    }
   }
 }
 
@@ -1670,30 +1621,6 @@ section.board:has(
       > .row-action-bar {
       grid-row: 1 / span 2;
     }
-    /* #6480: a stopped chip beside a flags pill (comments, a merge state) would
-       lie over it, so it used to take the second line and left the pills on
-       two heights. It takes the flags and action tracks on the first line
-       instead, at the track's end, clear of the flags pill, and Cancel keeps the
-       line under it. The rule does not wait for the measured wrap class, so the
-       chip's place does not change what that measurement finds. It is after the
-       #5064 rules, which it must beat. */
-    .row:not(.issue-row)
-      .status-cell-armed:has(> .status-flags):has(
-        > .wait-slot > .wait-chip[data-state="stopped"]
-      ):has(> .row-action-bar > .row-action) {
-      /* Cancel's target reaches 7px above its line, so the lines sit 4px
-         further apart than the cell's gap, or it would lie under the chip. */
-      row-gap: 8px;
-      > .wait-slot {
-        grid-column: 2 / 4;
-        grid-row: 1;
-        justify-content: flex-end;
-        padding-right: 0;
-      }
-      > .row-action-bar {
-        grid-row: 2;
-      }
-    }
     /* Cancel's 44px target takes the 30px of a Merge button (#4945). */
     .row:not(.issue-row) .row-action-bar > .row-action.row-action-secondary {
       margin-block: -7px;
@@ -1759,13 +1686,6 @@ section.board:has(
       .status-cell:has(> .wait-slot:not(:empty)):not(
         :has(> .wait-slot .wait-chip-detail:not(:empty))
       ):has(> .status-flags)
-      > .state-group {
-      flex: 0 1 auto;
-    }
-    /* #4601: the stopped chip is as wide as its words (162px), so with the CI
-       pill (104px) it fits the 280px track's first line. */
-    .row:not(.issue-row)
-      .status-cell:has(> .wait-slot > .wait-chip[data-state="stopped"])
       > .state-group {
       flex: 0 1 auto;
     }
@@ -2043,6 +1963,14 @@ select.col-filter {
   height: 16px;
   border-radius: inherit;
   object-fit: cover;
+}
+/* A milestone's repository and how much of it is closed, after its name. */
+.pick-detail {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  text-align: right;
 }
 .pick-group {
   display: block;
@@ -2423,8 +2351,11 @@ select.col-filter {
   flex: none;
   white-space: nowrap;
 }
-.linked-pr:hover,
-.linked-pr-more:hover {
+/* The one hover cue of a pill that opens something: its text underlines. A
+   colour change or a dimming would take coloured text below 4.5:1, and an
+   underline leaves it as it is (the CI link pill does the same, CiPill.svelte).
+   A new interactive pill joins this list. Inert pills are not on it. */
+:is(.linked-pr, .linked-pr-more, .milestone-chip):hover {
   text-decoration: underline;
 }
 .linked-pr:focus-visible,
@@ -2562,12 +2493,6 @@ select.col-filter {
   line-height: 1.4;
   text-align: left;
 }
-/* #5088: the phone card's stopped line already has the words. */
-@media (width <= 760px) {
-  .status-area.status-area-said-on-phone {
-    display: none;
-  }
-}
 
 /* #4600: on a list narrower than the one-line row the block sits in the 280px
    status cell, between the pills and the actions, where it read as a banner
@@ -2585,14 +2510,6 @@ select.col-filter {
   }
 }
 
-/* A stopped auto-merge is a text line on the phone card (StatusCell), which
-   draws neither the wait chip nor its slot (#4601). */
-@media (width <= 760px) {
-  .wait-chip[data-state="stopped"],
-  .wait-slot:has(> .wait-chip[data-state="stopped"]) {
-    display: none;
-  }
-}
 /* Same "above .title::after's stretched-link overlay" reasoning .ci-pill
    already needs — a real button, not a badge, so it gets the same
    cursor/focus-visible treatment too.
@@ -3841,12 +3758,9 @@ footer a.mono:focus-visible {
      button's width, so both wrap under the pills together. The chip needs
      9rem for its words: where the card can't give it that beside Cancel, as
      at 320px with large text, it takes the line and Cancel the next one, the
-     full width (#5171). A stopped auto-merge draws no chip here, so its
-     Cancel keeps its own tier. */
+     full width (#5171). */
   .row:not(.issue-row)
-    .status-cell-armed:has(
-      > .wait-slot > .wait-chip:not([data-state="stopped"], [hidden])
-    ) {
+    .status-cell-armed:has(> .wait-slot > .wait-chip:not([hidden])) {
     > .wait-slot {
       flex: 1 0 min(100%, max(100% - 5.5rem - 6px, 9rem));
     }
@@ -3871,9 +3785,9 @@ footer a.mono:focus-visible {
      box reaches past what is left of the line beside the chip, which keeps
      the chip and the button together under the pills. */
   .row:not(.issue-row)
-    .status-cell-armed:has(
-      > .wait-slot > .wait-chip:not([data-state="stopped"], [hidden])
-    ):has(> .row-action-bar > .row-action-enable) {
+    .status-cell-armed:has(> .wait-slot > .wait-chip:not([hidden])):has(
+      > .row-action-bar > .row-action-enable
+    ) {
     > .state-group {
       flex: 1 0 9rem;
     }
@@ -3981,16 +3895,16 @@ footer a.mono:focus-visible {
   header {
     padding-top: 20px;
   }
+}
 
-  /* mobile-bottom-nav's own breakpoint: 420px is the narrowest of
-     style.css's existing @media (max-width: …) rules (860/760/420/480)
-     and the only one that already touches `header` itself
-     (padding-top above, added for the header's own icon row crowding/
-     wrapping at this width) — reused here rather than a new number, so
-     the bottom tab bar takes over at the same width the header already
-     treats as "mobile." display: none/flex, not visibility/opacity, so
-     the inactive surface's links drop out of tab order too. */
-  .app-nav {
+/* The phone bar (#6170) takes over from the header's own icons at the width
+   the rest of the phone layout does: 760px, not the 420px it used to start at.
+   display: none/block, not visibility/opacity, so the inactive surface's links
+   drop out of tab order too. The header's Sign out goes with them: it is the
+   last row of the More sheet. */
+@media (width <= 760px) {
+  .app-nav,
+  #logout-button {
     display: none;
   }
   .bottom-nav {
@@ -4001,17 +3915,15 @@ footer a.mono:focus-visible {
      nothing at the default size. */
   :root {
     --text-grow: max(0px, (1rem - 16px) * 10);
+    /* The bar's height with its top border, before the safe-area inset. */
+    --bottom-nav-h: 66px;
   }
-  /* Reserves room for the now-fixed .bottom-nav so it doesn't cover the
-     last bit of page content — added on top of body's own base 64px
-     (declared above, unconditionally) rather than replacing it, so
-     whatever that base spacing was already for (the footer) keeps it;
-     only needed while the bar itself is shown, so it's scoped to this
-     same media query. */
+  /* Reserves room for the fixed .bottom-nav so it doesn't cover the last bit
+     of page content, on top of body's own base 64px (the footer's). */
   body {
     padding-bottom: calc(
       64px +
-      44px +
+      64px +
       12px +
       env(safe-area-inset-bottom, 0px) +
       var(--text-grow)
@@ -4029,12 +3941,152 @@ footer a.mono:focus-visible {
      the gap above it, and the safe-area inset. WCAG 2.2 SC 2.4.11. */
   html {
     scroll-padding-bottom: calc(
-      46px +
+      var(--bottom-nav-h) +
       12px +
       env(safe-area-inset-bottom, 0px) +
       var(--text-grow) +
       var(--save-bar-h, 0px)
     );
+  }
+}
+
+/* ---- the More tab and its sheet (#6170) ----
+   The tab is a button that looks like its neighbours. The dot is a red mark on
+   the icon for a failure inside the sheet; the tab's name says it in words. */
+button.bottom-nav-link {
+  position: relative;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.more-dot {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 4px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--critical);
+  border: 2px solid var(--surface);
+  box-sizing: content-box;
+}
+@media (forced-colors: active) {
+  .more-dot {
+    forced-color-adjust: none;
+    background: Mark;
+    border-color: Canvas;
+  }
+}
+
+/* A modal <dialog> pinned to the bottom edge, like the filter sheet: the
+   browser traps focus, closes on Escape and hands focus back to More. No
+   animation, so reduced motion has nothing to turn off. */
+.more-sheet:not([open]) {
+  display: none;
+}
+.more-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 88vh;
+  margin: 0;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+.more-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+.more-handle {
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.more-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 16px;
+}
+.more-head h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.more-close {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.more-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.more-list li + li {
+  border-top: 1px solid var(--border);
+}
+.more-row {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+/* The pill comes first in the markup, so the link's name opens with the
+   numbers it shows (WCAG 2.5.3), and is drawn at the row's end. */
+.more-row .nav-pills {
+  order: 2;
+  margin-inline-start: auto;
+}
+.more-row[aria-current="page"] {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.more-signout {
+  color: var(--critical);
+}
+.more-row:focus-visible,
+.more-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .more-sheet[open] {
+    border: 1px solid CanvasText;
+  }
+  .more-row[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .more-signout {
+    color: LinkText;
   }
 }
 

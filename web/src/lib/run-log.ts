@@ -474,7 +474,7 @@ export async function copyPending(
 
 // How a line of output reads: plain text, a warning, an error, or the header
 // of a step. The dialog gives each a cue that isn't colour (WCAG 1.4.1).
-export type LogLineKind = 'plain' | 'warning' | 'error' | 'step';
+type LogLineKind = 'plain' | 'warning' | 'error' | 'step';
 
 export type LogLine = {
   kind: LogLineKind;
@@ -505,33 +505,46 @@ export function parseLogLines(text: string): LogLine[] {
   const raw = text.split(/\r?\n/);
   if (raw.length > 1 && raw[raw.length - 1] === '') raw.pop();
 
-  return raw.map((full) => {
-    let hint: LogLineKind = 'plain';
-    for (const m of full.matchAll(ANSI)) {
-      const codes = (m[1] ?? '').split(';');
-      if (codes.some((c) => c === '31' || c === '91')) hint = 'error';
-      else if (hint === 'plain' && codes.some((c) => c === '33' || c === '93'))
-        hint = 'warning';
-    }
-    let rest = full.replace(ANSI_ANY, '');
-    const stamp = STAMP.exec(rest);
-    if (stamp) rest = rest.slice(stamp[0].length);
-    const out: LogLine = { kind: hint, text: rest };
-    // To the millisecond: a longer fraction would outgrow the column.
-    if (stamp) out.time = stamp[1].replace(/(\.\d{3})\d+/, '$1');
-    if (STEP.test(rest)) {
-      out.kind = 'step';
-      out.text = rest.replace(/^(?:##\[group\]|---\s+|\+\+\+\s+)/, '');
-    } else if (ERROR_WORD.test(rest)) {
-      out.kind = 'error';
-      out.text = rest.replace(/^##\[error\]/, '');
-    } else if (WARNING_WORD.test(rest)) {
-      out.kind = 'warning';
-      out.text = rest.replace(/^##\[warning\]/, '');
-    }
+  return raw.map(parseLine);
+}
 
-    return out;
-  });
+// The level a line's colour codes give it: a red code is an error, a yellow
+// one a warning unless a red one came, and none is plain.
+function colourHint(full: string): LogLineKind {
+  let hint: LogLineKind = 'plain';
+  for (const m of full.matchAll(ANSI)) {
+    const codes = (m[1] ?? '').split(';');
+    if (codes.some((c) => c === '31' || c === '91')) hint = 'error';
+    else if (hint === 'plain' && codes.some((c) => c === '33' || c === '93'))
+      hint = 'warning';
+  }
+  return hint;
+}
+
+// What the words of a line say about it, which wins over its colour: the
+// level and the text with its marker cut, or null when they say nothing.
+function wordLevel(rest: string): Pick<LogLine, 'kind' | 'text'> | null {
+  if (STEP.test(rest))
+    return {
+      kind: 'step',
+      text: rest.replace(/^(?:##\[group\]|---\s+|\+\+\+\s+)/, ''),
+    };
+  if (ERROR_WORD.test(rest))
+    return { kind: 'error', text: rest.replace(/^##\[error\]/, '') };
+  if (WARNING_WORD.test(rest))
+    return { kind: 'warning', text: rest.replace(/^##\[warning\]/, '') };
+  return null;
+}
+
+function parseLine(full: string): LogLine {
+  const hint = colourHint(full);
+  let rest = full.replace(ANSI_ANY, '');
+  const stamp = STAMP.exec(rest);
+  if (stamp) rest = rest.slice(stamp[0].length);
+  const out: LogLine = { kind: hint, text: rest };
+  // To the millisecond: a longer fraction would outgrow the column.
+  if (stamp) out.time = stamp[1].replace(/(\.\d{3})\d+/, '$1');
+  return { ...out, ...wordLevel(rest) };
 }
 
 // What a log with errors says above itself: the line it opened on, by the
@@ -555,25 +568,33 @@ const JSON_MAX_LINES = 500;
 // that leaves a string open (a JSON string can't run over a line end).
 type Depth = { net: number; low: number; bad: boolean };
 
+type Scan = { net: number; low: number; inString: boolean; escaped: boolean };
+
 function depthOf(line: LogLine): Depth {
-  let net = 0;
-  let low = 0;
-  let inString = false;
-  let escaped = false;
+  const scan: Scan = { net: 0, low: 0, inString: false, escaped: false };
   for (const ch of line.text) {
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (ch === '\\') escaped = true;
-      else if (ch === '"') inString = false;
-    } else if (ch === '"') inString = true;
-    else if (ch === '{' || ch === '[') net++;
+    if (scan.inString) inside(scan, ch);
+    else if (ch === '"') scan.inString = true;
+    else if (ch === '{' || ch === '[') scan.net++;
     else if (ch === '}' || ch === ']') {
-      net--;
-      if (net < low) low = net;
+      scan.net--;
+      if (scan.net < scan.low) scan.low = scan.net;
     }
   }
 
-  return { net, low, bad: line.kind !== 'plain' || inString };
+  return {
+    net: scan.net,
+    low: scan.low,
+    bad: line.kind !== 'plain' || scan.inString,
+  };
+}
+
+// One character inside a JSON string: a backslash escapes the next, and an
+// unescaped quote closes it.
+function inside(scan: Scan, ch: string) {
+  if (scan.escaped) scan.escaped = false;
+  else if (ch === '\\') scan.escaped = true;
+  else if (ch === '"') scan.inString = false;
 }
 
 // Where a JSON value that opens on line `start` ends: the index of the line on
@@ -592,6 +613,36 @@ function jsonEnd(depths: Depth[], start: number): number {
   return -1;
 }
 
+// The entry for lines `start` to `end` when together they parse as JSON, or
+// null when they don't.
+function jsonBlock(
+  lines: LogLine[],
+  start: number,
+  end: number,
+): LogLine | null {
+  const text = lines
+    .slice(start, end + 1)
+    .map((l) => l.text)
+    .join('\n');
+  let json: string;
+  try {
+    // A preview only: a big integer loses precision and integer-like keys
+    // move first. The expanded text is the raw dump.
+    json = JSON.stringify(JSON.parse(text));
+  } catch {
+    return null;
+  }
+  const block: LogLine = {
+    kind: 'plain',
+    text,
+    from: start + 1,
+    to: end + 1,
+    json,
+  };
+  if (lines[start].time) block.time = lines[start].time;
+  return block;
+}
+
 // Gathers consecutive lines that together are one JSON object or array (it
 // opens at the start of a line and parses) into one entry: the text keeps its
 // indentation, the time is the first line's, and from/to name the raw lines.
@@ -605,32 +656,11 @@ export function groupJsonBlocks(lines: LogLine[]): LogLine[] {
     const line = lines[i];
     const opens = line.kind === 'plain' && /^[{[]/.test(line.text);
     const end = opens ? jsonEnd(depths, i) : -1;
-    if (end > i) {
-      const text = lines
-        .slice(i, end + 1)
-        .map((l) => l.text)
-        .join('\n');
-      let json: string | undefined;
-      try {
-        // A preview only: a big integer loses precision and integer-like keys
-        // move first. The expanded text is the raw dump.
-        json = JSON.stringify(JSON.parse(text));
-      } catch {
-        json = undefined;
-      }
-      if (json !== undefined) {
-        const block: LogLine = {
-          kind: 'plain',
-          text,
-          from: i + 1,
-          to: end + 1,
-          json,
-        };
-        if (line.time) block.time = line.time;
-        out.push(block);
-        i = end + 1;
-        continue;
-      }
+    const block = end > i ? jsonBlock(lines, i, end) : null;
+    if (block) {
+      out.push(block);
+      i = end + 1;
+      continue;
     }
     out.push({ ...line, from: i + 1, to: i + 1 });
     i++;

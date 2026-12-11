@@ -121,16 +121,18 @@ for (const width of [1280, 390]) {
         await expect(row.locator('[aria-disabled="true"]')).toHaveCount(0);
         await expect(row).not.toContainText('Behind the base branch');
         await expect(row.locator('.wait-chip')).toBeVisible();
-        // One line. The note is words only now (#6481), so the row starts a
-        // button shorter and grows 4px for the chip's own row at 1280px.
-        // At 390px it does not grow.
+        // One line. The Behind chip gives way to the wait chip, which takes
+        // its own line at 1280px (one 21px line); at 390px the row does not
+        // grow.
         expect(await lines(row.locator('.wait-chip-label'))).toBe(1);
         const after = await height(row);
         info.annotations.push({
           type: 'row-height',
           description: `${scheme} ${width}px before ${before} after ${after}`,
         });
-        expect(after).toBeLessThanOrEqual(width === 1280 ? before + 4 : before);
+        expect(after).toBeLessThanOrEqual(
+          width === 1280 ? before + 24 : before,
+        );
         await axeClean(page);
       });
     }

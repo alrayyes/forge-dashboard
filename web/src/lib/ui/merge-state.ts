@@ -22,16 +22,27 @@ export type MergeFacts = {
   lineSaysChecking?: boolean;
   /** The status block already says "Merge conflict" (#4655). */
   blockSaysConflict?: boolean;
+  /** The auto-merge stopped and needs a person (rowState's chip is Stopped,
+   * #6482). Its reason is drawn as text and named by the switch. */
+  stopped?: { reason: string; id: string };
+  /** A confirmed conflict drawn as a chip, not a boxed note (#4655): the
+   * server's words as hidden text. */
+  conflictText?: { text: string; id: string };
+  /** The branch is behind its base (rowState's chip is Behind, #4578). The
+   * chip says the label; the longer words are visually hidden text. */
+  behind?: { label: string; text: string; id: string };
 };
 
 export type MergeParts = {
   pill?: { status: string; label: string; earlier: string };
   /** Plain words beside the pill, or on their own. */
   where?: { text: string; id?: string };
+  /** Words for a screen reader only, which the chip's explanation is. */
+  hidden?: { text: string; id: string };
 };
 
 const LABELS: Record<string, string> = {
-  conflicting: 'Conflicting',
+  conflicting: 'Conflict',
   blocked: 'Blocked',
   checking: 'Checking for conflicts',
 };
@@ -49,33 +60,54 @@ function conflictWhere(files: string[]): string {
 // noise. "blocked" is also silent while ci is "pending" (#418: the forge says
 // blocked until required checks complete) or "failure" (#1561: the failing CI
 // pill says why). A real conflict is true whatever ci says.
-export function mergeParts({
-  status,
-  ci,
-  conflict,
-  earlier,
-  lineSaysChecking = false,
-  blockSaysConflict = false,
-}: MergeFacts): MergeParts | null {
-  if (status === 'blocked' && !showBlockedChip(status, ci)) return null;
-  if (status === 'checking' && lineSaysChecking) return null;
-  // Forgejo's flag stayed false and no refusal named a conflict (#3308). The
-  // server leaves it at that, so the pill says so and prints why: the reason
-  // is text, never behind a tap or a hover (#4531).
+function stoppedParts(stopped: NonNullable<MergeFacts['stopped']>): MergeParts {
+  return {
+    pill: { status: 'stopped', label: 'Stopped', earlier: '' },
+    where: { text: stopped.reason, id: stopped.id },
+  };
+}
+
+// Forgejo's flag stayed false and no refusal named a conflict (#3308). The
+// server leaves it at that, so the pill says so and prints why: the reason
+// is text, never behind a tap or a hover (#4531).
+function unconfirmedParts(
+  status: MergeFacts['status'],
+  conflict: MergeFacts['conflict'],
+): MergeParts | null {
   if (
-    status === 'conflicting' &&
-    conflict.confirmed === false &&
-    conflict.reason &&
-    conflict.reasonId
+    status !== 'conflicting' ||
+    conflict.confirmed !== false ||
+    !conflict.reason ||
+    !conflict.reasonId
   )
-    return {
-      pill: {
-        status: 'unconfirmed',
-        label: 'Conflict not confirmed',
-        earlier: '',
-      },
-      where: { text: conflict.reason, id: conflict.reasonId },
-    };
+    return null;
+  return {
+    pill: {
+      status: 'unconfirmed',
+      label: 'Conflict not confirmed',
+      earlier: '',
+    },
+    where: { text: conflict.reason, id: conflict.reasonId },
+  };
+}
+
+function behindParts(
+  behind: NonNullable<MergeFacts['behind']>,
+  earlier: MergeFacts['earlier'],
+): MergeParts {
+  return {
+    pill: { status: 'behind', label: behind.label, earlier },
+    hidden: { text: behind.text, id: behind.id },
+  };
+}
+
+function labelledParts(
+  status: MergeFacts['status'],
+  conflict: MergeFacts['conflict'],
+  earlier: MergeFacts['earlier'],
+  blockSaysConflict: boolean,
+  conflictText?: MergeFacts['conflictText'],
+): MergeParts | null {
   const label = LABELS[status];
   if (!label) return null;
   const text =
@@ -84,5 +116,34 @@ export function mergeParts({
   // The block says the conflict; only the files it adds stay (#4655).
   if (status === 'conflicting' && blockSaysConflict)
     return where ? { where } : null;
-  return { pill: { status, label, earlier }, where };
+  const pill = { status, label, earlier };
+  return conflictText ? { pill, where, hidden: conflictText } : { pill, where };
+}
+
+export function mergeParts({
+  status,
+  ci,
+  conflict,
+  earlier,
+  lineSaysChecking = false,
+  blockSaysConflict = false,
+  stopped,
+  behind,
+  conflictText,
+}: MergeFacts): MergeParts | null {
+  // One chip at most: a conflict outranks Stopped, which outranks the rest
+  // (#6482). The reason is text beside the chip, never behind a hover.
+  if (stopped && status !== 'conflicting') return stoppedParts(stopped);
+  if (behind && status !== 'conflicting') return behindParts(behind, earlier);
+  if (status === 'blocked' && !showBlockedChip(status, ci)) return null;
+  if (status === 'checking' && lineSaysChecking) return null;
+  const unconfirmed = unconfirmedParts(status, conflict);
+  if (unconfirmed) return unconfirmed;
+  return labelledParts(
+    status,
+    conflict,
+    earlier,
+    blockSaysConflict,
+    conflictText,
+  );
 }

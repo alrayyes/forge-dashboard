@@ -22,12 +22,12 @@ import { rowClaim } from './row-claim';
 
 // The response's shapes, from api/openapi.yaml, which describes the fields.
 export type MainBranchStatus = Schema<'MainBranchStatus'>;
-export type MainBranchCommit = Schema<'MainBranchCommit'>;
-export type MainBranchRelease = Schema<'MainBranchRelease'>;
+type MainBranchCommit = Schema<'MainBranchCommit'>;
+type MainBranchRelease = Schema<'MainBranchRelease'>;
 
 // From api/openapi.yaml, which describes each field. `unknown` is no answer,
 // never zero.
-export type AdvisorySeverity = Schema<'AdvisorySeverity'>;
+type AdvisorySeverity = Schema<'AdvisorySeverity'>;
 export type AdvisoryReason = Schema<'AdvisoryReason'>;
 export type Advisories = Schema<'Advisories'>;
 
@@ -70,7 +70,7 @@ export type MainBranchCounts = Record<
 // The status a row is filed under by the filter and the chips: running, except
 // that a row the server says only waits for a runner is queued. The page holds
 // no copy of that rule, it reads queuedOnly.
-export function filedStatus(
+function filedStatus(
   b: Pick<MainBranch, 'status' | 'queuedOnly'>,
 ): MainBranchStatus | 'queued' {
   return b.status === 'running' && b.queuedOnly === true ? 'queued' : b.status;
@@ -186,18 +186,6 @@ export type MainBranches = Omit<Schema<'MainBranches'>, 'forges' | 'branches'> &
       branches: MainBranch[];
     }
   >;
-
-// A main branch page without the run facts on its rows, for an agent that pays
-// for every token and reads the jobs from get_main_branch_checks. Returns a new
-// page and leaves the one it was given as it was.
-export function withoutRunFacts<T extends { branches: object[] }>(page: T): T {
-  return {
-    ...page,
-    branches: page.branches.map(
-      ({ runs: _runs, ...row }: { runs?: unknown }) => row,
-    ),
-  };
-}
 
 // Whether next may replace current. A read that was slow can answer after a
 // newer stream message; the older rows then stay out. A time that can't be
@@ -694,7 +682,7 @@ export function advisoryUnknownReason(
   return shared;
 }
 
-export type AdvisoryNoticeReason = Exclude<AdvisoryReason, 'not_enabled'>;
+type AdvisoryNoticeReason = Exclude<AdvisoryReason, 'not_enabled'>;
 
 // What the page says about one advisory source, keyed by the source the forge's
 // capabilities name (advisorySource), never by the forge's own name. A forge

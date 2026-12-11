@@ -5,10 +5,11 @@
 // beside a failed load's Retry.
 
 import type { LoadFailure } from './load-failure-text';
+import { cleanRequestId } from './request-id';
 
 // The one read the error page can name. Its route pattern, never the address
 // it was reached at.
-export const DASHBOARD_READ_ROUTE = 'GET /api/v1/dashboard';
+const DASHBOARD_READ_ROUTE = 'GET /api/v1/dashboard';
 
 // What a read answered, in words: the status, or that no answer came.
 const answered = (status: number) =>
@@ -21,8 +22,8 @@ export type ErrorPageFacts = {
   time: Date;
   // The API call that failed on the way here, when one did.
   call?: { status: number };
-  // Only when the response carried one. The web has no way to read it yet, so
-  // pages leave it out until the server sends it back to the page.
+  // The dashboard's X-Request-Id, only when the response carried one. Dropped
+  // here too unless it has the shape the API spec defines.
   requestId?: string;
 };
 
@@ -38,7 +39,8 @@ export function errorPageFailure(
     `Page: ${f.path.replace(EMAIL_IN_PATH, '[address]')}`,
     `Time: ${f.time.toISOString()}`,
   ];
-  if (f.requestId) exact.push(`Request ID: ${f.requestId}`);
+  const id = cleanRequestId(f.requestId);
+  if (id) exact.push(`Request ID: ${id}`);
   if (f.call)
     exact.push(
       `Failing call: ${DASHBOARD_READ_ROUTE} (${answered(f.call.status)})`,
@@ -50,19 +52,20 @@ export type FilterSaveFacts = {
   // The status the server answered, or null when no answer came.
   status: number | null;
   time: Date;
+  requestId?: string;
 };
 
-export const FILTER_SAVE_ROUTE = 'PUT /api/v1/settings/filter-state';
+const FILTER_SAVE_ROUTE = 'PUT /api/v1/settings/filter-state';
 
 export function filterSaveFailure(
   f: FilterSaveFacts,
 ): Omit<LoadFailure, 'version'> {
-  return {
-    error: 'Filters were not saved on the server',
-    exact: [
-      `Request: ${FILTER_SAVE_ROUTE}`,
-      `Status: ${answered(f.status ?? 0)}`,
-      `Time: ${f.time.toISOString()}`,
-    ],
-  };
+  const exact = [
+    `Request: ${FILTER_SAVE_ROUTE}`,
+    `Status: ${answered(f.status ?? 0)}`,
+    `Time: ${f.time.toISOString()}`,
+  ];
+  const id = cleanRequestId(f.requestId);
+  if (id) exact.push(`Request ID: ${id}`);
+  return { error: 'Filters were not saved on the server', exact };
 }

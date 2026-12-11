@@ -43,19 +43,19 @@ export type DownForge = {
 
 export type SharedFailure = Schema<'SharedFailure'>;
 
-export type ForgeFailure = Schema<'ForgeFailure'>;
+type ForgeFailure = Schema<'ForgeFailure'>;
 
 // One forge's details, for the person who opens them (#4977): what kind of
 // refresh failed and the facts the server recorded. It says what happened, not
 // why, since the server doesn't know the cause.
-export type FailureDetails = {
+type FailureDetails = {
   forge: string;
   label: string;
   what: string;
   facts: { term: string; value: string }[];
 };
 
-export type ProviderStatus = Schema<'ProviderStatus'>;
+type ProviderStatus = Schema<'ProviderStatus'>;
 
 export type BannerCopy = {
   headline: string;
@@ -63,6 +63,12 @@ export type BannerCopy = {
   // The first down forge with a status page to link; a self-hosted forge may
   // have none (#1301).
   statusLink?: { label: string; url: string };
+  // Whether a forge's sign-in has to be redone, so the banner offers Sign in
+  // (#6954). It is the one fix the reader can make from here.
+  signIn: boolean;
+  // Whether asking again can help. Not when every forge named needs a sign-in:
+  // the same read would fail the same way.
+  retry: boolean;
   // A second sentence when a forge itself reports an incident (#3633).
   incident?: string;
   // Per forge that carries a failure; none when no forge does.
@@ -90,6 +96,9 @@ type Format = {
 // to it (#6344).
 const isLimited = (f: DownForge) => f.errorKind === 'rate_limited';
 
+// The linked account's token no longer works (#6936). The forge is not down.
+const isExpired = (f: DownForge) => f.errorKind === 'signin_expired';
+
 function headlineOf(f: DownForge): string {
   if (isRefreshOnly(f)) return `${f.label}'s last full refresh failed.`;
   // "Is reached" only while a reset is known to be ahead.
@@ -97,6 +106,7 @@ function headlineOf(f: DownForge): string {
     return f.limitResetsAt
       ? `${f.label}'s rate limit is reached.`
       : `${f.label}'s rate limit stopped the last read.`;
+  if (isExpired(f)) return `${f.label} needs you to sign in again.`;
   if (f.startupGap) return `${f.label} is starting up.`;
   if (f.errorKind === 'upstream_error' && f.upstreamError)
     return `${f.upstreamError}.`;
@@ -259,12 +269,21 @@ function statusLinkOf(down: DownForge[]): BannerCopy['statusLink'] {
     : undefined;
 }
 
+function expiredSentence(expired: DownForge[]): string {
+  return expired.length === 1
+    ? headlineOf(expired[0])
+    : `${joinLabels(expired.map((f) => f.label))} need you to sign in again.`;
+}
+
 // The forges that did not answer share one sentence, those whose full refresh
 // alone failed another, and the rate-limited ones a third.
 function headlineFor(down: DownForge[], local: boolean): string {
   const partial = down.filter(isRefreshOnly);
   const limited = down.filter(isLimited);
-  const others = down.filter((f) => !isRefreshOnly(f) && !isLimited(f));
+  const expired = down.filter(isExpired);
+  const others = down.filter(
+    (f) => !isRefreshOnly(f) && !isLimited(f) && !isExpired(f),
+  );
   const sentences: string[] = [];
   if (others.length === 1) sentences.push(headlineOf(others[0]));
   else if (others.length > 1) {
@@ -292,6 +311,7 @@ function headlineFor(down: DownForge[], local: boolean): string {
         : `Rate limits stopped the last read of ${names}.`,
     );
   }
+  if (expired.length > 0) sentences.push(expiredSentence(expired));
   return sentences.join(' ');
 }
 
@@ -356,8 +376,10 @@ export function bannerCopy(
   // A status page and an incident report are about outages. A throttle with no
   // budget behind it may be one: a server error that asks for a retry arrives as
   // rate_limited too.
+  // A sign-in that expired is no outage of the forge's.
   const outages = ordered.filter(
-    (f) => !isLimited(f) || !(f.limitResetsAt || f.limitResetAt),
+    (f) =>
+      !isExpired(f) && (!isLimited(f) || !(f.limitResetsAt || f.limitResetAt)),
   );
   const dates = datesOf(ordered, fmt);
   const { since, before } = dates;
@@ -387,6 +409,8 @@ export function bannerCopy(
     detail: before + text + after,
     age: since ? { since, before, text, after } : undefined,
     statusLink: statusLinkOf(outages),
+    signIn: ordered.some(isExpired),
+    retry: !ordered.every(isExpired),
     incident: incidentOf(outages),
   };
 }

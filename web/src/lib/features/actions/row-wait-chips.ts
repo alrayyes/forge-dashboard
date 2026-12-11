@@ -18,7 +18,6 @@ import {
 export type RowWaitChipsPage = {
   // The snapshot says the armed wait is on CI but the pill has moved on.
   autoMergeCiWaitIsStale: (pr: PullRequestItem) => boolean;
-  stoppedBlockedReason: (pr: PullRequestItem) => string | null;
   isSettled: (pr: PullRequestItem) => boolean;
   // The row has a live Cancel auto-merge, which its pressed toggle shows.
   cancelOpen: (pr: PullRequestItem) => boolean;
@@ -63,8 +62,9 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
   function autoMergeWaitChip(pr: PullRequestItem): HTMLElement | null {
     const chip = armedChipOf(pr);
     if (!pr.autoMerge || !chip) return null;
-    const blockedReason = page.stoppedBlockedReason(pr);
-    if (blockedReason && chip.state === 'stopped') chip.detail = blockedReason;
+    // A stopped auto-merge is the merge-state chip beside the CI pill, not a
+    // wait chip (#6482): a refusal is that chip's, a failing check the CI pill's.
+    if (chip.state === 'stopped') return null;
     // The pressed toggle says it, and its tooltip carries the words (#5886). A row
     // with no toggle to say it keeps the chip.
     if (!page.isSettled(pr) && page.cancelOpen(pr) && !armedChipOnRow(chip))

@@ -24,7 +24,7 @@ type Act = {
   open: (pr: HiddenPull, triggerId: string) => void;
 };
 
-export const hiddenTriggerId = (pr: HiddenPull) =>
+const hiddenTriggerId = (pr: HiddenPull) =>
   `hidden-pr-${pr.forge}-${pr.repo}-${pr.number}`;
 
 function restoreButton(pr: HiddenPull, press: () => void): HTMLElement {
@@ -57,7 +57,7 @@ function say(titleCell: HTMLElement, pr: HiddenPull) {
   titleCell.appendChild(note);
 }
 
-export function hiddenParts(
+function hiddenParts(
   list: readonly HiddenPull[],
   act: Act,
 ): PullPart<unknown>[] {
@@ -82,7 +82,6 @@ export function hiddenParts(
         fields,
         logoUrl: undefined,
         triggerId,
-        activeLabel: '',
         // Read only when the pointer rests on a title; the list gives the
         // row a prefetch that does nothing.
         detailsRef: {

@@ -8,6 +8,7 @@ import {
   matchesRefs,
 } from '../../data/row-matching.js';
 import { carriesAny, labelKey, parsePick } from '../../label-filter.js';
+import { carriesMilestone } from './milestone-pick.js';
 import { effectiveForge } from './pill-groups.js';
 import { titleRuleHides } from './title-rule.js';
 
@@ -22,12 +23,16 @@ export function minutesAgo(iso: string): number {
 // that start with it. The # is optional and does not change what matches, so a
 // year or a version in a title stays findable and a title that holds `#1884`
 // as typed does too. Issues, pull requests and Bot PRs all match this way.
+// An issue also matches the title of its milestone, so a release or a goal
+// lists its issues; a row with no milestone matches on its own title only.
 export function matchesTitleTerm(item: FilterableItem, term: string): boolean {
-  const inTitle = item.title.toLowerCase().includes(term);
-  if (item.number === undefined) return inTitle;
+  const inText =
+    item.title.toLowerCase().includes(term) ||
+    (item.milestone?.title.toLowerCase().includes(term) ?? false);
+  if (item.number === undefined) return inText;
   const digits = /^#?(\d+)$/.exec(term.trim());
-  if (!digits) return inTitle;
-  return String(item.number).startsWith(digits[1]) || inTitle;
+  if (!digits) return inText;
+  return String(item.number).startsWith(digits[1]) || inText;
 }
 
 // shared carries the fields that apply to both pull requests and
@@ -68,6 +73,9 @@ export function failingFilters(
     failing.push('updated');
   // Any of the picked labels (shared.label holds one or several).
   if (!carriesAny(item.labels, shared.label)) failing.push('label');
+  // Only issues are in a milestone here; a pull request is never held back by it.
+  if (!isPR && !carriesMilestone(item.milestone, shared.milestone))
+    failing.push('milestone');
   for (const group of ['ci', 'merge', 'review'] as const)
     if (isPR && !matchesQuickFilter(item, extra?.[group])) failing.push(group);
   if (isPR && !matchesAutoMerge(item, extra?.autoMerge))
@@ -97,6 +105,7 @@ export type PoolKey =
   | 'repo'
   | 'author'
   | 'label'
+  | 'milestone'
   | 'forge'
   | 'created'
   | 'updated';

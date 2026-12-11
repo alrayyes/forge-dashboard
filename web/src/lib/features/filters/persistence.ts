@@ -13,6 +13,8 @@ import {
   splitLabels,
   unionLabels,
 } from '../../label-filter.js';
+import { requestIdOf } from '../../request-id.js';
+import { milestoneName, milestoneText } from './milestone-pick.js';
 import { AGE_RANGES, FILTER_NAMES, pickGroup, refsKey } from './offers.js';
 import {
   activePill,
@@ -273,7 +275,7 @@ function dropNonStringTitleRule(state: SharedFilterState): void {
 export const MAX_TITLE = 200;
 
 // The filters that hold a list of picks.
-const PICK_KEYS = ['label', 'repo', 'author'];
+const PICK_KEYS = ['label', 'repo', 'author', 'milestone'];
 
 // A saved Label pick over the limits the server holds it to (a cookie from an
 // earlier build, or a hand-edited one) would make every later save a 400 that
@@ -319,6 +321,7 @@ const PICK_WORDS: Record<string, string> = {
   label: 'label',
   repo: 'repo',
   author: 'author',
+  milestone: 'milestone',
 };
 
 // One sentence for what a saved pick lost, e.g. "The Label filter no longer
@@ -328,7 +331,12 @@ export function droppedPicksText(
 ): string {
   return dropped
     .map(({ key, names }) => {
-      const shown = key === 'repo' ? names.map(repoName) : names;
+      const shown =
+        key === 'repo'
+          ? names.map(repoName)
+          : key === 'milestone'
+            ? names.map(milestoneName)
+            : names;
       const word = PICK_WORDS[key] ?? key;
       return `Your ${word} filter held more than fits, so these were dropped: ${shown.join(', ')}.`;
     })
@@ -369,7 +377,7 @@ export function holdStale(
 // and the rest stay picked. True if any were set aside.
 export function reconcilePick(
   state: SharedFilterState,
-  key: 'label' | 'repo' | 'author',
+  key: 'label' | 'repo' | 'author' | 'milestone',
   offered: string[],
   hold: boolean,
 ): boolean {
@@ -418,6 +426,7 @@ export function heldPicks(): HeldPick[] {
       h.key === 'created' || h.key === 'updated' ? AGE_RANGES : [];
     text = choices.find((c) => c.value === h.value)?.label ?? text;
     if (h.key === 'label') text = parsePick(h.value).join(', ');
+    if (h.key === 'milestone') text = milestoneText(h.value);
     return {
       group: h.group,
       key: h.key,
@@ -504,8 +513,8 @@ const REFUSED_TEXT =
   "Your filters were not saved on the server, so another device won't see them.";
 
 // `status` is what the server answered, or null when nothing came back. It
-// goes only into the Copy beside the notice (#6937).
-function showRefusedNotice(status: number | null): void {
+// and `requestId` go only into the Copy beside the notice (#6937).
+function showRefusedNotice(status: number | null, requestId?: string): void {
   if (typeof document?.getElementById !== 'function') return;
   if (document.getElementById(REFUSED_NOTICE_ID)) return;
   // A div, not a p: the Copy is a block of its own inside it.
@@ -522,7 +531,7 @@ function showRefusedNotice(status: number | null): void {
   else document.body?.prepend(note);
   // Loaded when needed: it brings the component, which the unit tests can't.
   void import('./save-refused-copy.js')
-    .then((m) => m.addCopy(note, status))
+    .then((m) => m.addCopy(note, status, requestId))
     .catch(() => {});
 }
 
@@ -531,7 +540,8 @@ function clearRefusedNotice(): void {
   document.getElementById(REFUSED_NOTICE_ID)?.remove();
 }
 
-let refusedHandler: (status: number | null) => void = showRefusedNotice;
+let refusedHandler: (status: number | null, requestId?: string) => void =
+  showRefusedNotice;
 
 // Shown by tests that drive the real notice.
 export { showRefusedNotice };
@@ -539,7 +549,7 @@ export { showRefusedNotice };
 // For tests: what happens when the server refuses a save. Null puts the
 // notice back.
 export function setSaveRefusedHandler(
-  handler: ((status: number | null) => void) | null,
+  handler: ((status: number | null, requestId?: string) => void) | null,
 ): void {
   refusedHandler = handler ?? showRefusedNotice;
 }
@@ -578,7 +588,7 @@ function sendFilterState(state: SharedFilterState, again = false): void {
       // get the same answer); the reader is told instead of left to find the
       // filter gone on another device.
       if (!res.ok) {
-        refusedHandler(res.status);
+        refusedHandler(res.status, requestIdOf(res.headers));
         return;
       }
       clearRefusedNotice();

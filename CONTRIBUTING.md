@@ -143,8 +143,8 @@ bun run check:tests        # tsc over the tests; Playwright itself never type-ch
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
 bun run lint:forges        # no new line in web/src decides from a forge's name
 bun run lint:dashboard-size # Dashboard.svelte is no longer than at the merge base
-bun run lint:dead          # Knip: unused files, exports and dependencies in web/ (report-only)
-bun run lint:dupes         # jscpd: copy-pasted blocks in web/src (report-only)
+bun run lint:dead          # Knip: unused files, exports and dependencies in web/
+bun run lint:dupes         # jscpd: copy-pasted blocks in web/src
 bun run format:check       # bun run lint:md, lint:api, lint:prose, lint:mechanics too
 ```
 
@@ -187,24 +187,27 @@ exemptions below it keeps the last word.
 
 ### Dead code and copy-paste reports
 
-Two commands report what Biome can't see, over `web/`. Both are report-only for
-now: they exit 0, CI prints them, and no finding fails a build. They
-become gates once the findings are cleared or grandfathered in a commented list,
-as `biome.grandfathered.jsonc` does.
+Two commands check what Biome can't see, over `web/`. Both are gates: the lint
+job in CI fails on a new unused export or a new clone, so clear the finding
+or, for a namespace member Knip can't trace, list it in `knip.jsonc` with a
+comment saying why.
 
-- `bun run lint:dead` runs [Knip](https://knip.dev) with `knip.json`. Its entry
+- `bun run lint:dead` runs [Knip](https://knip.dev) with `knip.jsonc`. Its entry
   points are the SvelteKit routes and hooks, tests, stories, and Storybook and
   Vitest config; a file or export nothing reaches from those is reported. It
-  lists unused files, exports, exported types and dependencies.
+  lists unused files, exports, exported types and dependencies, and exits
+  non-zero on any finding, so it gates in CI.
 - `bun run lint:dupes` runs [jscpd](https://github.com/kucherenko/jscpd) with
   `.jscpd.json` over `web/src`: blocks of at least 8 lines and 100 tokens, tests
   and stories excluded. The summary table gives clones and duplicated lines.
+  `threshold` is the share of duplicated lines that fails the run, set to what
+  the code has now, so a new clone fails CI.
 
 To clear a finding, delete the dead code, or for a duplicate pull the shared
 part into one function or component. An export that only a test imports should
 move into the test or lose its `export`. A real false positive (something loaded
-by name, by a tool Knip has no plugin for) goes in `knip.json`'s `entry` or
-`ignore`, with a comment in the pull request on why. Never raise the jscpd
+by name, by a tool Knip has no plugin for) goes in `knip.jsonc`'s `entry` or
+`ignoreIssues`, with a comment in the file on why. Never raise the jscpd
 thresholds to hide a clone.
 
 ### Skipped tests and exports in tests
@@ -647,7 +650,8 @@ skipped without a word.
   migrated incrementally, one page at a time, now complete.
   `web/src/routes/(app)` is that route group's own shared layout
   (header, nav — a persistent top nav plus a mobile bottom tab bar
-  below `web/src/style.css`'s 420px breakpoint, real Svelte state —
+  (`web/src/lib/BottomNav.svelte`, with its More sheet) at 760px and below,
+  real Svelte state —
   a shared `Footer` component (`web/src/lib/Footer.svelte`, real Svelte
   state, also used directly by `web/src/routes/login`), theme
   sync), and every page under it gets that chrome, including the

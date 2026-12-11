@@ -42,6 +42,15 @@ function counts(checks: NonNullable<RowStateSource['checks']>) {
   return out;
 }
 
+function autoMergeBlock(row: RowStateSource): Record<string, unknown> | null {
+  if (row.autoMergeEnabled == null && !row.autoMerge) return null;
+  const autoMerge: Record<string, unknown> = {};
+  if (row.autoMergeEnabled != null) autoMerge.enabled = row.autoMergeEnabled;
+  if (row.autoMerge?.state) autoMerge.state = row.autoMerge.state;
+  if (row.autoMerge?.code) autoMerge.code = row.autoMerge.code;
+  return autoMerge;
+}
+
 export function rowStateBlock(
   row: RowStateSource,
   version: string | undefined,
@@ -56,13 +65,8 @@ export function rowStateBlock(
   if (row.conflictConfirmed !== undefined)
     block.conflictConfirmed = row.conflictConfirmed;
   if (row.status?.code) block.status = { code: row.status.code };
-  if (row.autoMergeEnabled != null || row.autoMerge) {
-    const autoMerge: Record<string, unknown> = {};
-    if (row.autoMergeEnabled != null) autoMerge.enabled = row.autoMergeEnabled;
-    if (row.autoMerge?.state) autoMerge.state = row.autoMerge.state;
-    if (row.autoMerge?.code) autoMerge.code = row.autoMerge.code;
-    block.autoMerge = autoMerge;
-  }
+  const autoMerge = autoMergeBlock(row);
+  if (autoMerge) block.autoMerge = autoMerge;
   if (row.checks) block.checks = counts(row.checks);
   if (row.behind !== undefined) block.behind = row.behind;
   if (row.allowedActions)

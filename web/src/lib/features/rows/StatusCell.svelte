@@ -1,8 +1,8 @@
 <!--
 @component
 A pull request row's status cell: the CI pill, the attribute chip cluster, the
-link that approves a held run, the merge-state and comment pills, a stopped
-auto-merge's line, the status block, the wait chip's slot, the action bar and
+link that approves a held run, the merge-state chip (a stopped
+auto-merge's Stopped among them) and comment pill, the status block, the wait chip's slot, the action bar and
 the cue for a locked Close, and the queue button. Merge, Close, the Renovate and
 Dependabot controls and Update branch are drawn here, in the bar or the status
 block's fix slot;
@@ -21,7 +21,6 @@ values.
   import MergeState from "#lib/ui/MergeState.svelte";
   import { type MergeFacts, mergeParts } from "#lib/ui/merge-state.js";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
-  import { autoMergeWording } from "#lib/wait-chip.js";
   import { mergeIsSolid, solidBeside } from "./one-solid.js";
   import ReviewPill from "./ReviewPill.svelte";
   import AutoMergeButton, {
@@ -45,8 +44,6 @@ values.
       forge: string;
       url: string;
       runAwaitingApproval?: string | null;
-      autoMerge?: { state: string; message: string } | null;
-      queued?: object | null;
     };
     /** Auto-merge is on, so the cell is laid out around its Cancel. */
     armed: boolean;
@@ -69,15 +66,11 @@ values.
     dependabotFix: DependabotOffer | null;
     /** The bar's Update branch, last in it. */
     update: UpdateBranchOffer | null;
-    /** Why Merge is blocked, said beside a stopped auto-merge (#4944). */
-    blockedReason: string | null;
     /** The attribute tier's chips (#1563); the cluster is drawn without any. */
     chips: AttrChipModel[];
     /** What the pull request is waiting on or blocked by; null for nothing. */
     status:
       | (ComponentProps<typeof StatusBlock> & {
-          /** A stopped auto-merge's line says it on a phone (#5088). */
-          saidOnPhone: boolean;
           /** A stacked reason, which the row gives its width (#4775). */
           stacked: boolean;
           /** The earlier-answer words, while the forge can't be asked. */
@@ -106,7 +99,6 @@ values.
     dependabot,
     dependabotFix,
     update,
-    blockedReason,
     chips,
     status,
     closeLock,
@@ -149,17 +141,6 @@ values.
         }
       : null,
   );
-  // An armed pull request that has stopped needs a person, so it reads as a
-  // line led by the state, never by colour alone. On a phone the card keeps
-  // this text line. From 761px the same words are the wait chip's stopped
-  // state instead (#4601), and CSS shows one of the two. One that is only
-  // waiting is said by the Auto-merge switch, and keeps a chip only
-  // where the toggle can't say it (#5886).
-  const stopped = $derived(
-    item.autoMerge?.state === "stopped"
-      ? autoMergeWording(item.autoMerge.message, item.forge)
-      : null,
-  );
 </script>
 
 {#snippet fixButton()}{#if renovateFix}<RenovateButton
@@ -171,9 +152,7 @@ values.
     />{/if}{/snippet}
 
 <!-- No whitespace between the nodes: the board reads the cell's text, and an
-     empty slot has to match :empty. Prettier would add some. A stopped row
-     with a queued action keeps its line at every width, as the queued chip
-     takes the slot (#4601). A refused Close locks a button that lives in the
+     empty slot has to match :empty. Prettier would add some. A refused Close locks a button that lives in the
      pop-up, so the row says so in words. -->
 <!-- prettier-ignore -->
 <div class={armed ? "status-cell status-cell-armed" : "status-cell"}>
@@ -185,14 +164,8 @@ values.
       aria-label={approve.ariaLabel}
     >{approve.text}</a>{/if}{#if mergeState || commented}<div class="status-flags">{#if mergeState}<MergeState
           merge={mergeState}
-        />{/if}{#if commented}<ReviewPill {...review} />{/if}</div>{/if}{#if stopped !== null}<span
-      class={`auto-merge-status stopped${item.queued ? " no-chip" : ""}`}
-    >
-      <strong>{"Stopped: "}</strong>{stopped}{#if blockedReason}<span
-          class="auto-merge-blocked"
-        >{` ${blockedReason}`}</span>{/if}
-    </span>{/if}{#if status}<div
-      class={`status-area${status.saidOnPhone ? " status-area-said-on-phone" : ""}${status.stacked ? " status-area-stacked" : ""}`}
+        />{/if}{#if commented}<ReviewPill {...review} />{/if}</div>{/if}{#if status}<div
+      class={`status-area${status.stacked ? " status-area-stacked" : ""}`}
       data-claim={status.earlier ? "carried_over" : undefined}
       title={status.earlier ?? undefined}
     ><StatusBlock
@@ -266,20 +239,6 @@ values.
     gap: 6px;
     flex-wrap: wrap;
     justify-content: flex-end;
-  }
-  /* Why an armed pull request hasn't merged: the state leads in bold text, so
-     it never rests on colour. */
-  :global(.auto-merge-status):where(*) {
-    font-size: 0.75rem;
-    color: var(--ink);
-  }
-  /* #4601: from 761px the same words are the wait chip's stopped state, which
-     is content-sized and sits on the status pill's line. The phone card keeps
-     the text line, and draws neither the chip nor its slot. */
-  @media (width > 760px) {
-    :global(.auto-merge-status:not(.no-chip)):where(*) {
-      display: none;
-    }
   }
   /* The reason comes from the forge; a long unbroken one wraps in the cue
      instead of pushing the row wider. */

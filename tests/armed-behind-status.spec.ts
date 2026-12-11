@@ -72,7 +72,6 @@ test.describe('an armed pull request that is behind (#3428)', () => {
       `Waiting for update: The branch must be up to date. ${strictMessage}`,
     );
     await expect(row(page)).not.toContainText('Waiting for CI');
-    await expect(row(page).locator('.auto-merge-status')).toHaveCount(0);
     await expect(
       row(page).getByRole('button', { name: 'Update branch', exact: true }),
     ).toBeVisible();
@@ -97,7 +96,9 @@ test.describe('an armed pull request that is behind (#3428)', () => {
       row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
     ).toHaveAccessibleDescription(`Waiting for CI. ${cancelledMessage}`);
     await expect(row(page)).not.toContainText('Waiting for update');
-    await expect(row(page)).not.toContainText('up to date');
+    await expect(row(page).locator('.merge-pill.behind')).toHaveText(
+      'Behind main',
+    );
   });
 
   test('a refused update (conflict) stays stopped and the armed state stays visible', async ({
@@ -127,10 +128,14 @@ test.describe('an armed pull request that is behind (#3428)', () => {
       }),
     );
 
-    await expect(row(page).locator('.auto-merge-status')).toContainText(
-      'Stopped: Auto-merge stopped: merge conflict. Resolve it on GitHub and it carries on.',
+    // The conflict is the Conflict chip's to say: no Stopped chip on top
+    // (#6482), and the switch's description keeps the server's words.
+    await expect(row(page).locator('.merge-pill.stopped')).toHaveCount(0);
+    await expect(
+      row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
+    ).toHaveAccessibleDescription(
+      /Auto-merge stopped: merge conflict\. Resolve it on GitHub and it carries on\./,
     );
-    await expect(row(page)).toContainText('Auto-merge');
   });
 
   // One test loops both themes and the phone, tablet and desktop widths: the
@@ -204,7 +209,7 @@ const spent = (pr: MockPR) => {
   });
 };
 
-test('an armed, behind row says so by its button alone, whatever it waits on (#6339, #6370)', async ({
+test('an armed, behind row says so with its chip and its button, whatever it waits on (#6339, #6370)', async ({
   page,
 }) => {
   for (const code of ['checks_pending', 'review_required']) {
@@ -216,14 +221,14 @@ test('an armed, behind row says so by its button alone, whatever it waits on (#6
       row(page).getByRole('button', { name: 'Update branch', exact: true }),
       code,
     ).toBeVisible();
-    await expect(
-      row(page).getByText('Out of date', { exact: true }),
-      code,
-    ).toHaveCount(0);
+    await expect(row(page).locator('.merge-pill.behind'), code).toHaveText(
+      'Behind main',
+    );
+    await expect(row(page).getByText('Out of date'), code).toHaveCount(0);
   }
 });
 
-test('an armed, behind row with no button says Out of date on a phone, a tablet and a desktop (#6339)', async ({
+test('an armed, behind row with no button says Behind main on a phone, a tablet and a desktop (#6339)', async ({
   page,
 }) => {
   for (const width of [390, 768, 1280]) {
@@ -231,10 +236,7 @@ test('an armed, behind row with no button says Out of date on a phone, a tablet 
     await page.setViewportSize({ width, height: 900 });
     await open(page, armedRunning(), spent(armedRunning()));
 
-    await expect(
-      row(page).getByText('Out of date', { exact: true }),
-      where,
-    ).toBeVisible();
+    await expect(row(page).locator('.merge-pill.behind'), where).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
       where,
@@ -248,7 +250,7 @@ test('an armed, behind row with no button says Out of date on a phone, a tablet 
 
 // The rate limit takes the button away, and the queued wait chip already says
 // the fix is under way, armed or not.
-test('a behind row with a fix queued for the reset adds no Out of date chip (#6339)', async ({
+test('a behind row with a fix queued for the reset adds no Behind chip (#6339)', async ({
   page,
 }) => {
   const pr = armedRunning();
@@ -280,10 +282,9 @@ test('a behind row with a fix queued for the reset adds no Out of date chip (#63
     );
 
     await expect(row(page).locator('.wait-chip').first(), action).toBeVisible();
-    await expect(
-      row(page).getByText('Out of date', { exact: true }),
-      action,
-    ).toHaveCount(0);
+    await expect(row(page).locator('.merge-pill.behind'), action).toHaveCount(
+      0,
+    );
   }
 });
 
@@ -299,7 +300,7 @@ test('a behind stacked child says so by its button, armed or not (#6339)', async
       message: 'Stacked on #1. Merge that one first.',
     },
   };
-  const outOfDate = row(page).getByText('Out of date', { exact: true });
+  const outOfDate = row(page).getByText('Out of date');
 
   await open(page, {
     ...armedRunning(),

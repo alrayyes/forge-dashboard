@@ -2,6 +2,8 @@ package serverevent
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -54,6 +56,31 @@ type Event struct {
 	Code string
 	// Actor is the account that acted, or "anonymous".
 	Actor string
+	// Attrs are the facts a kind of event needs beyond the fields above: a
+	// forge call names its forge, credential and error kind here. The
+	// recorder picks every key, and a value is a fixed word or a number, or
+	// text the recorder scrubbed itself. At most MaxAttrs are kept, each key
+	// and value clipped like any other field.
+	Attrs map[string]string
+}
+
+// MaxAttrs is the most attributes one event keeps.
+const MaxAttrs = 12
+
+// clipAttrs returns attrs cut to MaxAttrs entries, smallest keys first so
+// the same event always keeps the same ones, each key and value clipped.
+func clipAttrs(attrs map[string]string) map[string]string {
+	if len(attrs) == 0 {
+		return nil
+	}
+	keys := slices.Sorted(maps.Keys(attrs))
+	keys = keys[:min(len(keys), MaxAttrs)]
+	out := make(map[string]string, len(keys))
+	for _, k := range keys {
+		out[clip(k)] = clip(attrs[k])
+	}
+
+	return out
 }
 
 // clip cuts s to at most MaxFieldLength bytes without splitting a character.

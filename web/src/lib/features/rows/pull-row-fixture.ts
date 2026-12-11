@@ -39,7 +39,6 @@ export function pullRow(number: number, over: Over = {}): One {
       item,
       logoUrl: undefined,
       triggerId: `details-trigger-${number}`,
-      activeLabel: '',
       detailsRef: {
         forge: 'github',
         repo: REPO,
@@ -49,7 +48,6 @@ export function pullRow(number: number, over: Over = {}): One {
       pills: [],
       release: false,
       armed: false,
-      blockedReason: null,
       closeLock: null,
       queue: null,
       autoMerge: null,

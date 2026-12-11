@@ -146,6 +146,7 @@ async function measure(page: Page): Promise<Measure[]> {
         '.review-pill',
         '.activity',
         '.wait-chip',
+        '.merge-pill',
         '.row-action-bar button',
       ]) {
         const e = r.querySelector(s);
@@ -180,10 +181,21 @@ for (const width of [1280, 390]) {
         .poll(async () =>
           (await measure(page)).flatMap((m) => {
             const pill = m.centres['.ci-pill'];
-            const stacked = m.centres['.wait-chip'] - pill > TOLERANCE;
+            const chip = m.centres['.wait-chip'] ?? m.centres['.merge-pill'];
+            const stacked = chip - pill > TOLERANCE;
+            // The Behind chip over the review pill: the CI pill centres on
+            // the pair, so neither is on its line.
+            const pair =
+              Math.abs(
+                (m.centres['.merge-pill'] ?? NaN) -
+                  (m.centres['.review-pill'] ?? NaN),
+              ) > TOLERANCE;
             const beside = ['.review-pill', '.row-action-bar'];
             return Object.entries(m.centres)
               .filter(([n]) => !stacked || beside.includes(n))
+              .filter(
+                ([n]) => !pair || !['.merge-pill', '.review-pill'].includes(n),
+              )
               .filter(([n]) => !phone || ['.review-pill'].includes(n))
               .filter(
                 ([n, c]) => n !== '.ci-pill' && Math.abs(c - pill) > TOLERANCE,
@@ -426,7 +438,7 @@ async function geometry(page: Page) {
         titleWidth: r.querySelector('.title-cell')!.clientWidth,
         under:
           r.querySelector(
-            '.status-area, .title-cell .attr-chip:not(.label-chip)',
+            '.status-area, .merge-where, .title-cell .attr-chip:not(.label-chip)',
           )?.textContent ?? '',
         overlaps,
       };
@@ -445,11 +457,10 @@ for (const width of [1000, 1280, 1503]) {
           pr(i + 2, { title: v.name, ...v.pr, ...shape.extra }),
         ),
       ]);
-      // Only a stopped auto-merge keeps its chip: the pressed toggle says the
-      // other waits (#5886). The rows without a chip are measured all the same.
-      await expect(page.locator('.wait-chip')).toHaveCount(
-        PULLS.filter((v) => v.name === 'a stopped auto-merge').length,
-      );
+      // The pressed toggle says the waits (#5886) and a stopped auto-merge is
+      // the merge-state chip (#6482), so no row has a wait chip here. The rows
+      // without one are measured all the same.
+      await expect(page.locator('.wait-chip')).toHaveCount(0);
       const rows = await geometry(page);
       const merge = rows.find((r) => r.title.endsWith('Merge'))!;
       const trace = JSON.stringify(rows);
@@ -465,11 +476,15 @@ for (const width of [1000, 1280, 1503]) {
         // narrower list wraps the cell, where Cancel's line costs a few pixels.
         // A row with a reason line (under the title, or in a wrapped cell) is
         // taller by that line.
+        // The Behind chip is a line of its own here too, where it can't sit
+        // beside the pills.
         if (!r.under)
           expect(
             r.height - merge.height,
             `${r.title}: ${trace}`,
-          ).toBeLessThanOrEqual(width >= 1280 ? 36 : 8);
+          ).toBeLessThanOrEqual(
+            width >= 1280 ? 36 : /behind/.test(r.title) ? 60 : 8,
+          );
       }
     });
   }
@@ -998,6 +1013,9 @@ const SAYS = [
     },
     word: 'Stopped',
     says: ['Blocked, CI is failing', 'Auto-merge stopped: a check failed.'],
+    // The Failed pill says the check, so no Stopped chip: the switch keeps the
+    // server's sentence (#6482).
+    rowSays: ['Auto-merge stopped: a check failed.'],
   },
 ];
 
@@ -1007,11 +1025,12 @@ for (const state of SAYS) {
   }) => {
     await open(page, 1280, [pr(7, state.pr)]);
     const row = page.locator('#pr-rows > .row');
-    if (state.word === 'Auto-merge on') {
+    if (state.word === 'Auto-merge on' || state.word === 'Stopped') {
       // A plain wait draws no chip: the pressed toggle says it is on, and its
       // description has the whole wording (#5886).
       await expect(row.locator('.wait-chip')).toHaveCount(0);
-      for (const words of state.says)
+      await expect(row.locator('.merge-pill.stopped')).toHaveCount(0);
+      for (const words of ('rowSays' in state && state.rowSays) || state.says)
         await expect(
           row.getByRole('switch', {
             name: 'Auto-merge',
@@ -1050,7 +1069,7 @@ for (const width of [390, 1024, 1191, 1280, 1440]) {
       ...SAYS.map((s, i) => pr(i + 2, { title: s.name, ...s.pr, ...COMMENTS })),
     ]);
     await expect(page.locator('.wait-chip')).toHaveCount(
-      SAYS.filter((s) => s.word !== 'Auto-merge on').length,
+      SAYS.filter((s) => !['Auto-merge on', 'Stopped'].includes(s.word)).length,
     );
     const pills = page.locator('#pr-rows .review-pill');
     await expect(pills).toHaveCount(SAYS.length + 1);

@@ -8,6 +8,7 @@ import type { AttrChipModel } from './attr-chip-model.js';
 import CiPill from './CiPill.svelte';
 import { listenCiPill } from './ci-pill-listen.js';
 import MergeState from './MergeState.svelte';
+import MilestoneChip from './MilestoneChip.svelte';
 import { type MergeFacts, mergeParts } from './merge-state.js';
 import StatusBlock from './StatusBlock.svelte';
 
@@ -52,6 +53,13 @@ export function createDrawnParts() {
       if (chips.length === 0) return;
       keep(host, mount(AttrChips, { target: host, props: { chips } }));
     },
+    /** Draws an issue's milestone chip at the end of `host`. */
+    drawMilestone(
+      host: HTMLElement,
+      props: ComponentProps<typeof MilestoneChip>,
+    ) {
+      keep(host, mount(MilestoneChip, { target: host, props }));
+    },
     /** Draws a CI pill at the end of `host`. The props are plain values: a
      * row's pill stays as it was drawn until the board draws the row again. */
     drawCi(host: HTMLElement, props: ComponentProps<typeof CiPill>) {
@@ -85,7 +93,7 @@ export function createHeaderParts() {
   const parts = createDrawnParts();
   const pruneAfterAdoption = () => void tick().then(parts.prune);
 
-  return {
+  const header = {
     drawStatusBlock(
       host: HTMLElement,
       props: ComponentProps<typeof StatusBlock>,
@@ -102,10 +110,33 @@ export function createHeaderParts() {
       parts.drawChips(host, chips);
       pruneAfterAdoption();
     },
+    drawMilestone(
+      host: HTMLElement,
+      props: ComponentProps<typeof MilestoneChip>,
+    ) {
+      parts.drawMilestone(host, props);
+      pruneAfterAdoption();
+    },
+    /** A header's own part of the attribute tier: the group the dialog adopts,
+     * with its chips and, for an issue in a milestone, the milestone's chip. */
+    cluster(
+      name: string,
+      chips: AttrChipModel[],
+      milestone?: ComponentProps<typeof MilestoneChip> | null,
+    ) {
+      const cluster = document.createElement('div');
+      cluster.className = 'attr-cluster';
+      cluster.setAttribute('role', 'group');
+      cluster.setAttribute('aria-label', name);
+      header.drawChips(cluster, chips);
+      if (milestone) header.drawMilestone(cluster, milestone);
+      return cluster;
+    },
     drawCi(host: HTMLElement, props: ComponentProps<typeof CiPill>) {
       parts.drawCi(host, props);
       pruneAfterAdoption();
     },
     destroy: parts.destroy,
   };
+  return header;
 }

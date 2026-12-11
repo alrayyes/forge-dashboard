@@ -25,8 +25,9 @@ A reason is one of two kinds.
 - **Someone has to act.** The branch is behind its base, the pull request is a
   draft, a check failed, there is a merge conflict, or workflow runs are
   waiting for approval. The reason names the fix:
-  - Behind the base branch: use Update branch. A Dependabot or Renovate pull
-    request offers that bot's rebase instead. On a row with auto-merge armed,
+  - Behind the base branch (the row's "Behind main" chip): use Update
+    branch. A Dependabot or Renovate pull request offers that bot's rebase
+    instead. On a row with auto-merge armed,
     both are in the details pop-up.
   - Draft: mark it ready for review on the forge.
   - A failing check: fix it. The CI pill and the list of checks show which.
@@ -50,9 +51,10 @@ Auto-merge asks the forge to merge a pull request once it can. An armed row
 shows its Auto-merge switch, turned on, where a Merge button would be. That is the
 only button in its action column: Merge, Update branch and the rest are in the
 details pop-up. The row adds a chip in three cases: it is merging, it has
-stopped, or it waits on CI and Update branch is offered, where the chip doubles
-as the Update branch button. The server reports one of two states, `waiting` or
-`stopped`, and a message that says why.
+stopped for a reason a person must read (a `Stopped` chip with the reason as
+text beside it, in the merge-state slot), or it waits on CI and Update branch
+is offered, where the chip doubles as the Update branch button. The server
+reports one of two states, `waiting` or `stopped`, and a message that says why.
 
 Turning it on or off shows on every open page as soon as the server has
 accepted it. A read of the forge that started before then can't put the old
@@ -66,7 +68,9 @@ state back. A later one can, so a change made on the forge itself still shows.
   auto-merge carries on without you.
 - **Stopped.** A check failed, there is a merge conflict, or the forge refused
   the merge, for example over a permission. The message reads "Auto-merge
-  stopped:" and the cause. Auto-merge stays armed. After a failed check or a
+  stopped:" and the cause. The row draws the `Stopped` chip only for a refusal
+  or an empty pull request; a failed check is the Failed pill and a conflict is
+  the Conflict chip. Auto-merge stays armed. After a failed check or a
   conflict it carries on once checks pass or the conflict is resolved. A refusal
   needs whatever the forge said to be fixed first. If the pull request goes
   empty because its branch landed some other way, nothing is left to merge, so

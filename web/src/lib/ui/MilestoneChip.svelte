@@ -15,6 +15,7 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
     targets,
     onOpenIssue,
     onOpenLinked,
+    leave,
   }: {
     title: string;
     /** Stable across redraws, so focus can return to this chip. */
@@ -24,7 +25,28 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
     /** What the dialog asks of the page for an issue or a pull request. */
     onOpenIssue: MilestoneDialogTarget["onOpenIssue"];
     onOpenLinked: MilestoneDialogTarget["onOpenLinked"];
+    /**
+     * A chip inside a dialog: closes that dialog, then calls `then` with the id
+     * to give focus back to when the milestone's dialog closes, so one dialog
+     * is open. Absent on the page's own rows.
+     */
+    leave?: (then: (back: string) => void) => void;
   } = $props();
+
+  function open(event: MouseEvent & { currentTarget: HTMLElement }) {
+    const opener = event.currentTarget;
+    const show = (openerId: string, from: HTMLElement | null) =>
+      openMilestone({
+        title,
+        targets,
+        opener: from,
+        openerId,
+        onOpenIssue,
+        onOpenLinked,
+      });
+    if (leave) leave((back) => show(back, null));
+    else show(id, opener);
+  }
 </script>
 
 <button
@@ -33,15 +55,7 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
   {id}
   aria-label="Milestone: {title}"
   aria-haspopup="dialog"
-  onclick={(event) =>
-    openMilestone({
-      title,
-      targets,
-      opener: event.currentTarget,
-      openerId: id,
-      onOpenIssue,
-      onOpenLinked,
-    })}
+  onclick={open}
 >
   <svg
     viewBox="0 0 16 16"
@@ -94,6 +108,11 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* In a pop-up's attribute cluster, which is never narrower than its widest
+     chip, a share of the cluster is no cap at all: a fixed one cuts the name. */
+  :global(.attr-cluster > .milestone-chip) {
+    max-width: 200px;
   }
   @media (max-width: 600px) {
     :global(.milestone-chip):where(*) {

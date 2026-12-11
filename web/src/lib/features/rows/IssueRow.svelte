@@ -10,7 +10,7 @@
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ClosedTag from "./ClosedTag.svelte";
-  import MilestoneChip from "./MilestoneChip.svelte";
+  import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";

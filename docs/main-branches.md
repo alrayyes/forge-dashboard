@@ -234,10 +234,9 @@ request offers **Try again**. The pill on a Forgejo row opens the same dialog,
 described under [Forgejo advisories](#forgejo-advisories).
 `GET /api/v1/main-branches/advisories?forge=github&fullName=owner/repo` (or
 `forge=forgejo`) answers the list for the dialog. An MCP client reads the same
-list with the `get_repository_advisories` tool, and the in-page WebMCP tool of
-that name does the same. An alerts list that cannot be read comes back as
-unknown with the reason, never as an empty list, so an assistant does not
-report a clean repo.
+list with the `get_repository_advisories` tool. An alerts list that cannot be
+read comes back as unknown with the reason, never as an empty list, so an
+assistant does not report a clean repo.
 
 ## Forgejo advisories
 
@@ -327,8 +326,8 @@ directive counts as left out too. The pill then says "At least 3 advisories,
 high", and a count of zero says "None found, partly checked" instead of
 passing for a clean repo. A partly checked zero is in neither **Has advisories**
 nor **No advisories** in the filter, since it proves neither.
-The MCP `get_main_branches` tool and the in-page WebMCP tool say the same in their
-descriptions, so an agent doesn't read a partial zero as a clean repo.
+The MCP `get_main_branches` tool says the same in its description, so an
+agent doesn't read a partial zero as a clean repo.
 
 The page does not flag an unknown Forgejo row that has no reason, since most
 repos have no lock file, and nothing is said while advisories are off. It does
@@ -465,8 +464,7 @@ cheaply:
   attempt with its status and its jobs, so a client can work out the pill from
   the same facts. That costs no request, and a GitHub row carries them too.
   The snapshot, `GET /api/v1/dashboard` and `GET /api/v1/main-branches` send
-  them. The MCP tools `get_main_branches` and `get_dashboard`, and the in-page
-  WebMCP tools of the same names, leave them out, since
+  them. The MCP tools `get_main_branches` and `get_dashboard` leave them out, since
   `get_main_branch_checks` lists the same jobs. The MCP `get_dashboard` sends
   the rows as `mainBranches` only. The snapshot grows by those job
   lists, up to 50 checks for each GitHub repo.

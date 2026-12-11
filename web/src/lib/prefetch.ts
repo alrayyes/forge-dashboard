@@ -37,7 +37,7 @@ export const PREFETCH_DELAY_MS = 120;
 export const PREFETCH_GRACE_MS = 8_000;
 export const PREFETCH_TTL_MS = 60_000;
 
-export type Warmer = ReturnType<typeof createWarmer>;
+type Warmer = ReturnType<typeof createWarmer>;
 
 export function createWarmer(options: WarmerOptions) {
   const delayMs = options.delayMs ?? PREFETCH_DELAY_MS;
@@ -73,20 +73,26 @@ export function createWarmer(options: WarmerOptions) {
     for (const [key, entry] of done) if (key !== keep) letGo(entry);
   }
 
+  // Whether the read already done for `key` still answers: held, or fresh. A
+  // stale one is dropped, and a pending release is called off either way.
+  function serves(key: string): boolean {
+    const known = done.get(key);
+    if (!known) return false;
+    if (known.releaseTimer !== undefined) {
+      clear(known.releaseTimer);
+      known.releaseTimer = undefined;
+    }
+    if (known.release) return true;
+    if (!known.held && now() - known.at < ttlMs) return true;
+    done.delete(key);
+    return false;
+  }
+
   return {
     enter(key: string) {
       if (destroyed || !enabled()) return;
       if (options.exclusive) releaseExcept(key);
-      const known = done.get(key);
-      if (known) {
-        if (known.releaseTimer !== undefined) {
-          clear(known.releaseTimer);
-          known.releaseTimer = undefined;
-        }
-        if (known.release) return;
-        if (!known.held && now() - known.at < ttlMs) return;
-        done.delete(key);
-      }
+      if (serves(key)) return;
       if (pending.has(key)) return;
       pending.set(
         key,

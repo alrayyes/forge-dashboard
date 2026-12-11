@@ -48,6 +48,7 @@
   import {
     dropsBehindMerge,
     fixRequested as anyFixRequested,
+    behindChipFacts,
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
@@ -71,7 +72,7 @@
   } from "#lib/list-announcer.js";
   import {
     ADDRESS_CANDIDATES,
-    chainedReturn,
+    createFocusChain,
     POPUP_CANDIDATES,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
@@ -233,6 +234,7 @@
     CI_SLOT_GLYPHS,
     unconfirmedConflict,
     earlierWhyId,
+    conflictChipText,
     conflictShown,
     liveUpdateBranch,
     holderNote,
@@ -314,12 +316,14 @@
     hideButtons,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
+  import { rowState } from "#lib/row-state.js";
   import {
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
     armedDetails,
     armedRowChip,
+    autoMergeWording,
     joinNames,
     requestedAnnouncement,
     type WaitKind,
@@ -371,7 +375,6 @@
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
-  import { registerWebMCPTools } from "#lib/webmcp-tools.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
     type QueuedActionItem,
@@ -436,6 +439,7 @@
     noOutgoing,
     attributesSignature,
     labelsOf,
+    popUpMilestone,
     addressFocus,
     dropFromAddress,
   } from "#lib/features/details/index.js";
@@ -838,9 +842,37 @@
         earlier: stateClaim(item).earlier,
         lineSaysChecking: checkingLineShown(item),
         blockSaysConflict: conflictBlockShown(item, onRow),
+        stopped: onRow ? stoppedFacts(item) : undefined,
+        behind: behindFacts(item),
+        conflictText: onRow
+          ? conflictChipText(item, statusAreaId(item))
+          : undefined,
       };
     }
 
+    // The "Behind <base>" chip. Its words keep the old note's id (#4578).
+    const behindFacts = (item: PullRequestItem): MergeFacts["behind"] =>
+      behindChipFacts(
+        item,
+        {
+          settled: isSettled(item),
+          rebaseRequested: fixRequested(item),
+          queued: !!queuedCancel.live(item.queued),
+        },
+        statusAreaId(item),
+      );
+
+    // A refused merge or an empty pull request: the chip and its reason as
+    // text (#6482). rowState decides, so a conflict is never Stopped too.
+    function stoppedFacts(item: PullRequestItem): MergeFacts["stopped"] {
+      if (rowState(item).chip !== "stopped" || !item.autoMerge)
+        return undefined;
+      const id = `${idScope}stopped-reason-${domSafeId(prKey(item))}`;
+      return {
+        reason: autoMergeWording(item.autoMerge.message, item.forge),
+        id,
+      };
+    }
     // The id of the printed words that say why a conflict locks a button: the
     // unconfirmed pill's reason, or the status block's. Undefined when the
     // locked button has to print its own.
@@ -877,35 +909,24 @@
       return `${idScope}conflict-reason-${domSafeId(prKey(item))}`;
     }
 
-    // The Out of date chip. showsBehindPill says when it is left out.
+    // The pop-up's Out of date chip; a row has its Behind chip instead.
     function behindPill(
       item: PullRequestItem,
       onRow = false,
     ): AttrChipModel | null {
+      if (onRow) return null;
       return showsBehindPill({
         outOfDate: !!item.outOfDate,
-        onRow,
         conflictShown: item.mergeStatus === "conflicting",
-        settled: isSettled(item),
-        // Listed isn't drawn: not on a spent rate limit.
-        rowDrawsUpdateBranch:
-          liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
-        botRow: item.kind === "dependency",
-        rebaseRequested: fixRequested(item),
-        queued: !!queuedCancel.live(item.queued),
+        chipSaysBehind: !!behindFacts(item),
         blockSaysBehind:
-          item.status?.code === "behind" && statusShown(item, onRow) !== null,
+          item.status?.code === "behind" && statusShown(item, false) !== null,
       })
-        ? behindChip(item)
+        ? claimedChip("behind", "Out of date", item)
         : null;
     }
 
-    function behindChip(item: PullRequestItem): AttrChipModel {
-      return claimedChip("behind", "Out of date", item);
-    }
-
-    // An attribute chip that reports a forge's fact, with the earlier-answer
-    // words claimed() puts on other pills. Read once, as the chip is drawn.
+    // An attribute chip with the earlier-answer words claimed() puts on pills.
     function claimedChip(
       name: "auto-merge" | "behind",
       label: string,
@@ -971,19 +992,8 @@
       return chips.filter((chip) => chip !== null);
     }
 
-    // A details header's own part of the attribute tier: the group the dialog
-    // adopts, with its chips.
-    function headerCluster(name: string, chips: AttrChipModel[]): HTMLElement {
-      const cluster = el("div", "attr-cluster");
-      cluster.setAttribute("role", "group");
-      cluster.setAttribute("aria-label", name);
-      headerParts.drawChips(cluster, chips);
-      return cluster;
-    }
-
-    // A failing-CI row whose auto-merge stopped says why Merge is blocked next
-    // to the stopped state, in the chip's detail line or the phone's text line,
-    // and draws no Merge button of its own (#4944).
+    // A failing-CI row whose auto-merge stopped draws no Merge button of its
+    // own: the Failed pill and the status block say why (#4944).
     function stoppedBlockedReason(pr: PullRequestItem): string | null {
       return idScope === "" ? stoppedCiReason(pr) : null;
     }
@@ -1010,7 +1020,6 @@
 
     const rowWaitChips = createRowWaitChips({
       autoMergeCiWaitIsStale,
-      stoppedBlockedReason,
       isSettled,
       cancelOpen: (pr) => cancelOpen(pr),
       tipId: waitChipTipId,
@@ -1094,9 +1103,8 @@
       const slot = el("div", "ci-slot");
       headerParts.drawCi(slot, ciPillProps(item, false));
       state.appendChild(slot);
-      // Mergeable draws nothing, as on the row.
-      // Built in the dialog's scope, so the unconfirmed reason's id is the
-      // one the footer's buttons are described by (#4531).
+      // Built in the dialog's scope, so the ids are the ones the footer's
+      // buttons are described by (#4531).
       idScope = DIALOG_ID_SCOPE;
       let merge: MergeFacts;
       try {
@@ -1114,13 +1122,13 @@
         !conflictShown(item) &&
         !chips.some((chip) => chip.name === "behind")
       )
-        chips.push(behindChip(item));
+        chips.push(claimedChip("behind", "Out of date", item));
       if (item.kind === "release") {
         const version = releaseVersion(item.title);
         if (version) chips.push({ name: "mono", label: `v${version}` });
       }
       chips.push(...labelChips(item.labels));
-      const attributes = headerCluster("Attributes", chips);
+      const attributes = headerParts.cluster("Attributes", chips);
       // The tickets it closes, references and mentions sit in the Related
       // band, not here (#4220).
       const related = relatedBandData(
@@ -1684,29 +1692,13 @@
     // Bumped each time a dialog opens. An answer that was asked for before the
     // reader opened another one is stale and opens nothing (#4328).
     let dialogOpens = 0;
-    // Where focus goes when the last dialog of a chain closes (#4351): the
-    // first swap's trigger, since the pill a later swap was clicked on lives in
-    // a dialog that is gone by then. Null outside a chain.
-    let swappedFocus: string | null = null;
-    // What opened the dialog that is open now. A swap out of it goes back to the
-    // pill it was clicked from only when that pill is on the page; a pill that
-    // sits on the other page's rows is not, so it goes back to this (#4360).
-    let openedFrom = "";
-    function swapFocus(own: string): string {
-      const drawn =
-        (document.getElementById(own)?.getClientRects().length ?? 0) > 0;
-      swappedFocus = chainedReturn(swappedFocus, drawn ? own : openedFrom);
-      return swappedFocus;
-    }
-    // A dialog that opens with any other trigger than the chain's is not a
-    // swap (a row, the address, a reference to something else), so the chain
-    // is over, whichever way the earlier one ended: a close, a lookup that
-    // found nothing, or one that answered after the reader moved on. This is
-    // the only place the chain is cleared, so no early return can leak it.
-    function endChainUnlessSwap(triggerId: string) {
-      if (swappedFocus !== triggerId) swappedFocus = null;
-      openedFrom = triggerId;
-    }
+    // Where focus goes when the last dialog of a chain closes (#4351, #4360).
+    // A dialog opened with any trigger but the chain's ends the chain, whatever
+    // way the earlier one ended; `end` is the only place it is cleared.
+    const chain = createFocusChain(
+      (id) => (document.getElementById(id)?.getClientRects().length ?? 0) > 0,
+    );
+    const { swap: swapFocus, end: endChainUnlessSwap } = chain;
     let issueDialog: {
       forge: string;
       repo: string;
@@ -1940,6 +1932,19 @@
         drawnFallback(POPUP_CANDIDATES),
       );
     }
+    const milestoneOpens = {
+      onOpenIssue: openListedIssue,
+      onOpenLinked: openLinkedPullRequest,
+    };
+    // The pop-up's chip swaps the pop-up for the milestone's dialog (#6973).
+    const popUpOpens = {
+      ...milestoneOpens,
+      leave: (then: (back: string) => void) => {
+        const back = chain.origin();
+        afterDetailsClosed = () => then(back);
+        detailsDialog?.close();
+      },
+    };
 
     // A `#12` or `owner/repo#12` in the dialog's text (#3744): the open dialog
     // closes, then the item's opens, with focus going back to what opened the
@@ -2238,7 +2243,11 @@
       item: IssueDialogItem,
       outgoing: OutgoingRows,
     ): Omit<DetailsStatus, "state"> {
-      const attributes = headerCluster("Labels", labelChips(item.labels));
+      const attributes = headerParts.cluster(
+        "Labels",
+        labelChips(item.labels),
+        popUpMilestone(item, popUpOpens),
+      );
       // The pull requests that close, reference or mention it sit in the
       // Related band. Links, so a modified click still opens the page in a new
       // tab, but a plain click swaps this dialog for the pull request's.
@@ -2372,10 +2381,7 @@
     let issueFields: RowFields = ALL_FIELDS;
 
     // What the pull request list draws for one pull request.
-    function pullPart(
-      pr: PullRequestItem,
-      activeLabel: string,
-    ): PullRow<ClosingIssue> {
+    function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
       // Found already merged or closed: the badge replaces Merge, and
       // nothing else on the row has anything left to do. The row draws the
       // rest of the offers itself.
@@ -2398,14 +2404,8 @@
       // A queued action (Update branch at the rate-limit reset) keeps its
       // chip and its Cancel over the unarmed wait: it is the one thing the
       // person asked for and can undo.
-      // A stopped auto-merge yields to it: its sentence stays as the text
-      // line (#4601), so the Cancel is never hidden behind the stopped chip.
-      const stoppedYields =
-        pr.autoMerge?.state === "stopped" && !!queuedCancel.live(pr.queued);
-      const armedWait = stoppedYields ? null : autoMergeWaitChip(pr);
-      const heldWait = stoppedYields
-        ? queuedWaitChip(pr)
-        : (armedWait ?? queuedWaitChip(pr));
+      const armedWait = autoMergeWaitChip(pr);
+      const heldWait = armedWait ?? queuedWaitChip(pr);
       const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
       const rowWait = heldWait ?? unarmedWait;
       // The row draws one control: the action the server marked primary,
@@ -2426,9 +2426,10 @@
       const rowCancel = armed
         ? rowCancelOffer(
             pr,
-            !armedWait && !stoppedYields && armedChip
+            !armedWait && armedChip && !stoppedFacts(pr)
               ? armedRowChip(armedChip).tooltip
               : undefined,
+            stoppedFacts(pr)?.id,
           )
         : null;
       // An unarmed wait says its status in the chip, or in the CI pill, and
@@ -2484,7 +2485,6 @@
           logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
             ?.logoUrl,
           triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
-          activeLabel,
           onOpen: (triggerId) => openDetailsDialog(pr, triggerId),
           detailsRef: {
             forge: pr.forge,
@@ -2505,7 +2505,6 @@
           // pill's line, so the row is no taller than a chipless one (#5064).
           armed: armed || rowEnable !== null,
           autoMerge: ifMerging(rowCancel ?? rowEnable, mergeState[prKey(pr)]),
-          blockedReason: stoppedBlockedReason(pr),
           chips,
           status,
           stack: stackLines(pr),
@@ -2557,10 +2556,7 @@
     }
 
     // What the issue list draws for one issue.
-    function issuePart(
-      issue: IssueItem,
-      activeLabel: string,
-    ): IssuePart<LinkedPullRequest> {
+    function issuePart(issue: IssueItem): IssuePart<LinkedPullRequest> {
       const key = prKey(issue);
       const row = {
         rowKey: key,
@@ -2569,7 +2565,6 @@
         logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
           ?.logoUrl,
         triggerId: `details-trigger-${domSafeId(key)}`,
-        activeLabel,
         onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
         detailsRef: {
           forge: issue.forge,
@@ -2588,10 +2583,7 @@
           ),
         ],
         onOpenLinked: openLinkedPullRequest,
-        milestoneOpens: {
-          onOpenIssue: openListedIssue,
-          onOpenLinked: openLinkedPullRequest,
-        },
+        milestoneOpens,
       };
       return { kind: "row", row };
     }
@@ -3192,11 +3184,6 @@
       // The row's marker and the notice above the list say it (#5127).
       if (withFix && isSaidAbove(status)) return null;
       if (ciWaitIsStale(item)) return null;
-      // On a phone card a stopped auto-merge's text line already says it
-      // (#5088). From 761px that line is only drawn beside a queued action
-      // (#4601); otherwise the chip is one word, so the block says it (#4971).
-      const saidByStopped = stoppedBlockedReason(item) !== null;
-      if (saidByStopped && queuedCancel.live(item.queued)) return null;
       // Merge's slot says it in one line (#4528).
       if (
         (status.code === "checks_pending" ||
@@ -3206,9 +3193,10 @@
         return null;
       if (withFix && snapshotWaitsOnCi(item) && armedSaysCiWait(item))
         return null;
-      // The requested rebase is the fix the message asks for (#4022).
-      if (!showsBehindStatus(status.code, fixRequested(item), withFix))
+      // The chip says behind, and a row's chip says conflict (#4578, #4655).
+      if (!showsBehindStatus(status.code, withFix || !!behindFacts(item)))
         return null;
+      if (withFix && conflictChipText(item, "")) return null;
       // The pill already says it, and holds the reason (#3965).
       if (unconfirmedConflict(item) && status.code === "conflict") return null;
       return status;
@@ -3237,9 +3225,6 @@
           !!status.action &&
           status.action !== "update_branch" &&
           !findAction(item, "cancel_auto_merge"),
-        // On a phone card a stopped auto-merge's text line already says it
-        // (#5088).
-        saidOnPhone: stoppedBlockedReason(item) !== null,
         // A stacked pull request's reason is a sentence, and the row gives it
         // the width of the row (#4775).
         stacked: status.code === "stacked",
@@ -3254,9 +3239,8 @@
     function dialogStatusArea(item: PullRequestItem): HTMLElement | null {
       const model = statusModel(item, false);
       if (!model) return null;
-      const { saidOnPhone, stacked, earlier, ...block } = model;
+      const { stacked, earlier, ...block } = model;
       const area = el("div", "status-area");
-      if (saidOnPhone) area.classList.add("status-area-said-on-phone");
       if (stacked) area.classList.add("status-area-stacked");
       headerParts.drawStatusBlock(area, block);
       return earlier === null ? area : claimed(area, item);
@@ -3271,10 +3255,8 @@
       if (!action || isSettled(item)) return null;
       // Update branch is the action column's, never the block's (#6481).
       if (action === "update_branch") return null;
-      // The block is left out while the rebase is requested, so the row
-      // draws the button itself (#4022).
-      if (!showsBehindStatus(item.status?.code, fixRequested(item), true))
-        return null;
+      // A row draws no behind block, so it draws the button itself (#4578).
+      if (!showsBehindStatus(item.status?.code, true)) return null;
       // The row draws the Dependabot control from an offer, so there is no
       // button to look for.
       const drawn =
@@ -3348,8 +3330,8 @@
       )
         return null;
       if (merge.blocked) {
-        // Failing CI with auto-merge stopped: the status block or the
-        // stopped line carries the reason, so no button and no note (#4944).
+        // Failing CI with auto-merge stopped: the status block carries the
+        // reason, so no button and no note (#4944).
         if (stoppedBlockedReason(item)) return null;
         // The CI pill or the waiting chip says it, once (#4663, #5886).
         if (rowWaitOf(item)) return null;
@@ -3396,11 +3378,7 @@
           idScope === "" && snapshotWaitsOnCi(item) && armedSaysCiWait(item)
             ? waitChipTipId(item)
             : !item.status ||
-                !showsBehindStatus(
-                  item.status.code,
-                  fixRequested(item),
-                  idScope === "",
-                )
+                !showsBehindStatus(item.status.code, idScope === "")
               ? undefined
               : unconfirmedConflict(item) && item.status.code === "conflict"
                 ? conflictReasonId(item)
@@ -3537,6 +3515,7 @@
     function rowCancelOffer(
       item: PullRequestItem,
       words?: string,
+      describedby?: string,
     ): AutoMergeOffer | null {
       if (!cancelOpen(item)) return null;
       const busy = cancelAutoMergeState[prKey(item)]?.phase === "requesting";
@@ -3544,6 +3523,7 @@
         on: !busy,
         busy,
         title: armedToggleTitle(item, words),
+        describedby,
         press: () => doCancelAutoMerge(item),
       };
     }
@@ -4589,9 +4569,7 @@
 
     // Draws just these rows again, each where it stands.
     function replaceIssueRows(items: IssueItem[]) {
-      issueList?.replace(
-        items.map((item) => issuePart(item, sharedState.shared.label)),
-      );
+      issueList?.replace(items.map((item) => issuePart(item)));
     }
 
     function reconcileIssues(): boolean {
@@ -5593,12 +5571,13 @@
       skipTitleSuggestions = false,
       holdPicks = !sharedControlsRestored,
     ): boolean {
-      // Repo, Author and Label hold several picks: the ones this page does not
-      // offer are set aside, the rest stay picked.
+      // Repo, Author, Label and Milestone (issues only) hold several picks: the
+      // ones this page does not offer are set aside, the rest stay picked.
       const stalePicks = picks.refresh(
         sharedState,
         (key) => sharedPoolExcluding(key),
         holdPicks,
+        !pullsView,
       );
       if (!skipTitleSuggestions) offerTitles();
       // The fixed choices offer only what the results have too (#1427): the
@@ -5789,7 +5768,7 @@
       // The pull request list is a keyed list, told what it holds.
       function drawPulls(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          pullPart(item as PullRequestItem, sharedState.shared.label);
+          pullPart(item as PullRequestItem);
         pullList?.draw(
           parts.map((p) => {
             if (p.kind === "heading") return p;
@@ -5811,7 +5790,7 @@
       // stack.
       function drawIssues(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          issuePart(item as IssueItem, sharedState.shared.label);
+          issuePart(item as IssueItem);
         issueList?.draw(
           parts.map((p) =>
             p.kind === "heading"
@@ -6254,6 +6233,7 @@
         label: document.getElementById("shared-label-filter"),
         repo: document.getElementById("shared-repo-filter"),
         author: document.getElementById("shared-author-filter"),
+        milestone: document.getElementById("shared-milestone-filter"),
       },
       applyPicks,
     );
@@ -6600,10 +6580,10 @@
       // pull-request ones live in sharedState.pr, the rest in shared.
       const prKeys = ["status", "ci", "merge", "review", "autoMerge", "refs"];
       for (const filter of failing) {
-        if (filter === "label" || filter === "repo" || filter === "author") {
+        if (["label", "repo", "author", "milestone"].includes(filter)) {
           // A pick control is cleared through the pick itself, so its ticks
           // go with it whether or not the page is still reconciling.
-          savePick(sharedState, filter, []);
+          savePick(sharedState, filter as PickKey, []);
           continue;
         }
         const group = prKeys.includes(filter) ? "pr" : "shared";
@@ -7290,28 +7270,6 @@
     );
     feed.start();
 
-    // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
-    // Experimental browser API -- document.modelContext only exists in
-    // Chrome 149+/Edge 150+ behind an Origin Trial (or the local
-    // about:flags#enable-webmcp-testing flag) as of this writing, so this
-    // is a no-op everywhere else rather than something to feature-detect
-    // around at every call site. Lets an in-browser AI agent call this
-    // page's own already-authenticated fetch layer directly -- the exact
-    // same feed and applySnapshot() the first read and the poll
-    // already use, never a parallel path to the same data, and riding
-    // on the browser's own session cookie exactly like the page's own
-    // poll does, so no token or credential ever passes through this
-    // tool. Calling it also syncs the visible UI (applySnapshot), so an
-    // agent and the person watching the page never see it disagree —
-    // the WebMCP explainer's own "synchronize visual UI state" guidance.
-    registerWebMCPTools(
-      {
-        getDashboard: () => feed.read(),
-        onSessionExpired: goToSignIn,
-      },
-      document.modelContext,
-    );
-
     syncDraftsPreference = pageSubscriptions.syncDraftsPreference({
       syncToggle: syncDraftsToggle,
       draftsChanged: () => feed.draftsChanged(),
@@ -7532,7 +7490,7 @@
     <!-- Phones (#828): this row stays when the rest of the controls fold
          into the Filters sheet. Everywhere else it just flows. -->
     <div class="filter-bar-top">
-      <TitleSearch />
+      <TitleSearch milestones={view === "issues"} />
     </div>
     <ActiveFilters chips={shownChips} />
     <div class="filter-controls" id="filter-controls">
@@ -7556,18 +7514,12 @@
            button's own text does, so the wrapper and its label are not drawn
            there. The label is hidden from assistive technology because the
            button's own name ("Filter by repo: ...") already says it. -->
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Repository</span>
-        <div id="shared-repo-filter"></div>
-      </div>
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Author</span>
-        <div id="shared-author-filter"></div>
-      </div>
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Label</span>
-        <div id="shared-label-filter"></div>
-      </div>
+      {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
+        <div class="sheet-field">
+          <span class="sheet-field-label" aria-hidden="true">{name}</span>
+          <div id="shared-{key}-filter"></div>
+        </div>
+      {/each}
       <DateFilters />
     </div>
     <!-- Last in the bar, so the pills above it appearing or going moves

@@ -26,7 +26,7 @@ export type Probe =
   | { rerunnable: false; reason: string }
   | { unknown: true };
 
-export type LeftOut<T extends RerunRow> = { item: T; reason: string };
+type LeftOut<T extends RerunRow> = { item: T; reason: string };
 
 export type RerunPlan<T extends RerunRow> = {
   eligible: T[];
@@ -41,8 +41,8 @@ export type RerunPlan<T extends RerunRow> = {
 };
 
 export const QUEUED_REASON = 'A rerun is already queued.';
-export const NOT_OFFERED_REASON = 'No rerun is offered for this pull request.';
-export const NOTHING_TO_RERUN_REASON =
+const NOT_OFFERED_REASON = 'No rerun is offered for this pull request.';
+const NOTHING_TO_RERUN_REASON =
   "Failing on an external CI, or no job ran. It can't be rerun from here.";
 
 type PlanOptions<T extends RerunRow> = {

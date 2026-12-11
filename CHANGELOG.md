@@ -1,5 +1,64 @@
 # Changelog
 
+## [16.58.1](https://github.com/alrayyes/forge-dashboard/compare/v16.58.0...v16.58.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** clear two unused exports that fail the dead-code check ([#7047](https://github.com/alrayyes/forge-dashboard/issues/7047)) ([5273145](https://github.com/alrayyes/forge-dashboard/commit/527314573d7425faade14c02c161bcb79e3e72b0))
+
+## [16.58.0](https://github.com/alrayyes/forge-dashboard/compare/v16.57.0...v16.58.0) (2026-12-11)
+
+
+### Features
+
+* **web:** filter Issues by milestone ([#7041](https://github.com/alrayyes/forge-dashboard/issues/7041)) ([8e86581](https://github.com/alrayyes/forge-dashboard/commit/8e86581e6a9d969bb2747291f6c481b6abbc3936))
+
+## [16.57.0](https://github.com/alrayyes/forge-dashboard/compare/v16.56.0...v16.57.0) (2026-12-11)
+
+
+### Features
+
+* **dashboard:** record a forge-call event for every failed refresh ([#7018](https://github.com/alrayyes/forge-dashboard/issues/7018)) ([54196da](https://github.com/alrayyes/forge-dashboard/commit/54196daeb176f868d6ce5f029ee9a4c6d54e117c))
+* **web:** a dialog opened from another dialog replaces it ([#7031](https://github.com/alrayyes/forge-dashboard/issues/7031)) ([29ce76e](https://github.com/alrayyes/forge-dashboard/commit/29ce76efc99a79956a2be86ff795491ba76fa90a))
+* **web:** show a milestone's state and a link to the forge in its dialog ([#7033](https://github.com/alrayyes/forge-dashboard/issues/7033)) ([e586c3f](https://github.com/alrayyes/forge-dashboard/commit/e586c3f95baaa26e06a6cb8b40241eacdac4ddf2))
+
+## [16.56.0](https://github.com/alrayyes/forge-dashboard/compare/v16.55.0...v16.56.0) (2026-12-11)
+
+
+### Features
+
+* **web:** show an issue's milestone in its pop-up ([#7019](https://github.com/alrayyes/forge-dashboard/issues/7019)) ([9c144f4](https://github.com/alrayyes/forge-dashboard/commit/9c144f4d4fd60d8bb8453b6aa22f114a16e630b5))
+
+## [16.55.0](https://github.com/alrayyes/forge-dashboard/compare/v16.54.1...v16.55.0) (2026-12-11)
+
+
+### Features
+
+* **web:** cut the phone menu to five tabs with a More sheet ([#6959](https://github.com/alrayyes/forge-dashboard/issues/6959)) ([7284120](https://github.com/alrayyes/forge-dashboard/commit/7284120e3dcb030a348febcf0c177915bcd3be8f))
+* **web:** match milestone titles in the Issues title search ([#7021](https://github.com/alrayyes/forge-dashboard/issues/7021)) ([2c67255](https://github.com/alrayyes/forge-dashboard/commit/2c67255f43d841e0e90830fdbe80f0867d7bf7a3)), closes [#6999](https://github.com/alrayyes/forge-dashboard/issues/6999)
+
+## [16.54.1](https://github.com/alrayyes/forge-dashboard/compare/v16.54.0...v16.54.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** an open milestone dialog reads again when its issues change ([#7008](https://github.com/alrayyes/forge-dashboard/issues/7008)) ([2d67f20](https://github.com/alrayyes/forge-dashboard/commit/2d67f20e1b783bc4fee2c33f82bdde8bbf397725))
+
+## [16.54.0](https://github.com/alrayyes/forge-dashboard/compare/v16.53.0...v16.54.0) (2026-12-11)
+
+
+### Features
+
+* **web:** give the sign-in-expired banner a Sign in button ([#7000](https://github.com/alrayyes/forge-dashboard/issues/7000)) ([0529e72](https://github.com/alrayyes/forge-dashboard/commit/0529e721d06a44edc28baa03c151751145ec55be)), closes [#6954](https://github.com/alrayyes/forge-dashboard/issues/6954)
+
+## [16.53.0](https://github.com/alrayyes/forge-dashboard/compare/v16.52.1...v16.53.0) (2026-12-11)
+
+
+### Features
+
+* **web:** copy the dashboard's request id in failure facts ([#6998](https://github.com/alrayyes/forge-dashboard/issues/6998)) ([5bc8cb2](https://github.com/alrayyes/forge-dashboard/commit/5bc8cb2a39a0e87c33e8dbd27a65079a7af8004b))
+
 ## [16.52.1](https://github.com/alrayyes/forge-dashboard/compare/v16.52.0...v16.52.1) (2026-12-11)
 
 

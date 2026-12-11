@@ -5,14 +5,18 @@ import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/6740
 
+// The bar's own tabs; Releases, Insights and Settings live in the More sheet.
 const TABS = [
   ['Branches', '/'],
   ['PRs', '/pull-requests'],
-  ['Releases', '/releases'],
   ['Bots', '/bots'],
   ['Issues', '/issues'],
-  ['Insights', '/insights'],
-  ['Settings', '/settings'],
+] as const;
+const FROM = [
+  ...TABS.map(([, p]) => p),
+  '/releases',
+  '/insights',
+  '/settings',
 ] as const;
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 780 } });
@@ -39,7 +43,7 @@ const row = (
   ...extra,
 });
 
-// Every tab carries a count, so the bar has its seven tabs and its pills.
+// Every tab carries a count, so the bar has its five tabs and its pills.
 async function withCounts(page: Page) {
   await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
   await page.route('**/api/v1/dashboard*', (route) => {
@@ -78,9 +82,9 @@ test.describe('bottom nav taps (#6740)', () => {
   }) => {
     await withCounts(page);
     const misses: string[] = [];
-    for (const [, from] of TABS) {
+    for (const from of FROM) {
       await page.goto(from === '/' ? '/' : `${from}.html`);
-      await expect(page.locator('.bottom-nav-label')).toHaveCount(7);
+      await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
       for (let round = 0; round < 3; round++) {
         for (const [name, to] of TABS) {
           const link = page.locator(
@@ -96,7 +100,7 @@ test.describe('bottom nav taps (#6740)', () => {
           } catch {
             misses.push(`${name} from ${path(page.url())}`);
           }
-          await expect(page.locator('.bottom-nav-label')).toHaveCount(7);
+          await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
         }
       }
     }
@@ -106,7 +110,7 @@ test.describe('bottom nav taps (#6740)', () => {
   test('a tapped tab keeps its box while :hover sticks', async ({ page }) => {
     await withCounts(page);
     await page.goto('/insights.html');
-    await expect(page.locator('.bottom-nav-label')).toHaveCount(7);
+    await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
     const boxes = () =>
       page.$$eval('.bottom-nav-link', (ls) =>
         ls.map((l) => {
@@ -120,7 +124,7 @@ test.describe('bottom nav taps (#6740)', () => {
     expect(await boxes()).toEqual(before);
   });
 
-  // The 63 taps above cannot reproduce a weak connection: they guard against a
+  // The taps above cannot reproduce a weak connection: they guard against a
   // tab that misses a tap for any other reason. What does lose a tap is the
   // next page's code taking long to arrive.
   test('a tap whose page code is slow shows at once, then loads the page', async ({
@@ -128,22 +132,22 @@ test.describe('bottom nav taps (#6740)', () => {
   }) => {
     await withCounts(page);
     await page.goto('/insights.html');
-    await expect(page.locator('.bottom-nav-label')).toHaveCount(7);
+    await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
     // The next page's code never answers, as on a stalled connection.
     const stalled = () => {};
     await page.route('**/_app/immutable/**', stalled);
-    const tab = page.locator('.bottom-nav-link:has-text("Releases")');
+    const tab = page.locator('.bottom-nav-link:has-text("Issues")');
     await tab.tap();
     // The tap shows at once, before the page arrives.
     await expect(tab).toHaveAttribute('aria-busy', 'true');
     await expect(page).toHaveURL(/insights/);
     // The connection recovers; the fallback is a full load of the page.
     await page.unroute('**/_app/immutable/**', stalled);
-    await page.waitForURL((u) => path(u.href) === '/releases', {
+    await page.waitForURL((u) => path(u.href) === '/issues', {
       timeout: 8000,
       waitUntil: 'load',
     });
-    await expect(page.getByText('Release 1.2.0')).toBeVisible();
+    await expect(page.getByText('An issue')).toBeVisible();
   });
 
   test('a move the Settings page cancels leaves no tab lit and no reload', async ({
@@ -156,7 +160,7 @@ test.describe('bottom nav taps (#6740)', () => {
     let loads = 0;
     page.on('load', () => loads++);
     page.once('dialog', (dialog) => void dialog.dismiss());
-    const tab = page.locator('.bottom-nav-link:has-text("Releases")');
+    const tab = page.locator('.bottom-nav-link:has-text("Issues")');
     await tab.tap();
     await expect(page.locator('#github-username')).toHaveValue(
       'typed-not-saved',
@@ -178,11 +182,11 @@ test.describe('bottom nav taps (#6740)', () => {
       await page.emulateMedia({ colorScheme: scheme });
       await withCounts(page);
       await page.goto('/insights.html');
-      await expect(page.locator('.bottom-nav-label')).toHaveCount(7);
+      await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
       // The state a stalled tap leaves for four seconds, held still for axe.
       await page.evaluate(() =>
         document
-          .querySelector('.bottom-nav-link[href="/releases.html"]')
+          .querySelector('.bottom-nav-link[href="/issues.html"]')
           ?.setAttribute('aria-busy', 'true'),
       );
       const results = await new AxeBuilder({ page })

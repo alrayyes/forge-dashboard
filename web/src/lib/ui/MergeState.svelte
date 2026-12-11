@@ -32,9 +32,13 @@ text for a screen reader. mergeParts() says what to draw.
       {merge.where.text}
     </span>{/if}{/snippet}
 
+{#snippet hidden()}{#if merge.hidden}<span class="sr-only" id={merge.hidden.id}>
+      {merge.hidden.text}
+    </span>{/if}{/snippet}
+
 {#if merge.pill && merge.where}<span class="merge-state">
-    {@render pill()}{@render where()}
-  </span>{:else}{@render pill()}{@render where()}{/if}
+    {@render pill()}{@render where()}{@render hidden()}
+  </span>{:else}{@render pill()}{@render where()}{@render hidden()}{/if}
 
 <style>
   /* Plain :global(), with no :where() to scope by: the classes say exactly
@@ -108,11 +112,16 @@ text for a screen reader. mergeParts() says what to draw.
     display: none;
   }
 
+  /* Stopped (#6482) is a state that needs a person, in the pair Blocked uses. */
+  :global(.merge-pill.stopped),
+  :global(.merge-pill.behind),
   :global(.merge-pill.blocked) {
     background: var(--warning-bg);
     color: var(--warning);
   }
 
+  :global(.merge-pill.stopped .dot),
+  :global(.merge-pill.behind .dot),
   :global(.merge-pill.blocked .dot) {
     background: var(--warning);
   }

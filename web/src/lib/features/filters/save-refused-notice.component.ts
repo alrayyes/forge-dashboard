@@ -58,3 +58,10 @@ test('the notice still says what happened', async () => {
     .poll(() => page.getByRole('alert').element().textContent)
     .toContain('Your filters were not saved on the server');
 });
+
+test('Copy adds the request id the answer carried', async () => {
+  const written = clipboard();
+  showRefusedNotice(500, 'req-7');
+  await page.getByRole('button', { name: 'Copy error details' }).click();
+  expect(written[0].split('\n').at(-1)).toBe('Request ID: req-7');
+});
