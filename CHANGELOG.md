@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.60.0](https://github.com/alrayyes/forge-dashboard/compare/v16.59.0...v16.60.0) (2026-12-11)
+
+
+### Features
+
+* **api:** carry the milestone's description and dates in the issues header ([#7013](https://github.com/alrayyes/forge-dashboard/issues/7013)) ([054b8a9](https://github.com/alrayyes/forge-dashboard/commit/054b8a98b7bf31f30e9a15b5367e13421883dd27))
+
 ## [16.59.0](https://github.com/alrayyes/forge-dashboard/compare/v16.58.1...v16.59.0) (2026-12-11)
 
 
