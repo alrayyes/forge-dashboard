@@ -154,24 +154,22 @@ for (const scheme of ['light', 'dark'] as const) {
       });
 
       if (width >= 1100) {
-        test('a behind row has the chip and no note, the conflict note stays in its column', async ({
+        test('a behind row has the chip and no note, a conflict row has its own chip', async ({
           page,
         }) => {
           await open(page, width);
           const noted = rowOf(page, 4);
           await expect(noted.locator('.status-area')).toHaveCount(0);
           await expect(noted.locator('.merge-pill.behind')).toBeVisible();
-          const conflict = await rowOf(page, 5).evaluate((r) => ({
-            note: r.querySelector('.status-area')!.getBoundingClientRect()
-              .width,
-            title: r.querySelector('.title-cell')!.getBoundingClientRect()
-              .width,
-          }));
+          const conflict = rowOf(page, 5);
+          await expect(conflict.locator('.status-area')).toHaveCount(0);
+          await expect(
+            conflict.locator('.merge-pill.conflicting'),
+          ).toBeVisible();
           // The behind row keeps its action column with Update branch in it.
           await expect(
             noted.locator('.row-action-bar .row-action'),
           ).toHaveCount(1);
-          expect(conflict.note).toBeLessThanOrEqual(conflict.title + 1);
         });
       }
     });

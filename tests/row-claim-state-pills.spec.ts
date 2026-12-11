@@ -111,9 +111,9 @@ async function open(page: Page, forge: Forge, reachable: boolean) {
 
 const PILLS = [
   '.ci-pill',
-  // A confirmed conflict is the status block's words, not a pill (#4655).
-  '.status-area',
-  '.attr-chip.behind',
+  // A confirmed conflict is the Conflict chip, and out of date the Behind chip.
+  '.merge-pill.conflicting',
+  '.merge-pill.behind',
   '.attr-chip.auto-merge',
 ];
 
@@ -185,7 +185,7 @@ for (const forge of ['forgejo', 'github'] as const) {
     await expect(
       page
         .locator('#pr-rows > .row')
-        .locator('.attr-chip.behind')
+        .locator('.merge-pill.behind')
         .first()
         .locator('.sr-only'),
     ).toHaveText(/earlier answer from \d+m ago/);

@@ -234,6 +234,7 @@
     CI_SLOT_GLYPHS,
     unconfirmedConflict,
     earlierWhyId,
+    conflictChipText,
     conflictShown,
     liveUpdateBranch,
     holderNote,
@@ -842,7 +843,10 @@
         lineSaysChecking: checkingLineShown(item),
         blockSaysConflict: conflictBlockShown(item, onRow),
         stopped: onRow ? stoppedFacts(item) : undefined,
-        behind: onRow ? behindFacts(item) : undefined,
+        behind: behindFacts(item),
+        conflictText: onRow
+          ? conflictChipText(item, statusAreaId(item))
+          : undefined,
       };
     }
 
@@ -858,9 +862,8 @@
         statusAreaId(item),
       );
 
-    // A refused merge or an empty pull request: the chip beside the CI pill
-    // and its reason as text (#6482). One place decides (rowState), so a
-    // failing check or a conflict is never repeated as Stopped.
+    // A refused merge or an empty pull request: the chip and its reason as
+    // text (#6482). rowState decides, so a conflict is never Stopped too.
     function stoppedFacts(item: PullRequestItem): MergeFacts["stopped"] {
       if (rowState(item).chip !== "stopped" || !item.autoMerge)
         return undefined;
@@ -915,19 +918,15 @@
       return showsBehindPill({
         outOfDate: !!item.outOfDate,
         conflictShown: item.mergeStatus === "conflicting",
+        chipSaysBehind: !!behindFacts(item),
         blockSaysBehind:
           item.status?.code === "behind" && statusShown(item, false) !== null,
       })
-        ? behindChip(item)
+        ? claimedChip("behind", "Out of date", item)
         : null;
     }
 
-    function behindChip(item: PullRequestItem): AttrChipModel {
-      return claimedChip("behind", "Out of date", item);
-    }
-
-    // An attribute chip that reports a forge's fact, with the earlier-answer
-    // words claimed() puts on other pills. Read once, as the chip is drawn.
+    // An attribute chip with the earlier-answer words claimed() puts on pills.
     function claimedChip(
       name: "auto-merge" | "behind",
       label: string,
@@ -1114,9 +1113,8 @@
       const slot = el("div", "ci-slot");
       headerParts.drawCi(slot, ciPillProps(item, false));
       state.appendChild(slot);
-      // Mergeable draws nothing, as on the row.
-      // Built in the dialog's scope, so the unconfirmed reason's id is the
-      // one the footer's buttons are described by (#4531).
+      // Built in the dialog's scope, so the ids are the ones the footer's
+      // buttons are described by (#4531).
       idScope = DIALOG_ID_SCOPE;
       let merge: MergeFacts;
       try {
@@ -1134,7 +1132,7 @@
         !conflictShown(item) &&
         !chips.some((chip) => chip.name === "behind")
       )
-        chips.push(behindChip(item));
+        chips.push(claimedChip("behind", "Out of date", item));
       if (item.kind === "release") {
         const version = releaseVersion(item.title);
         if (version) chips.push({ name: "mono", label: `v${version}` });
@@ -3215,8 +3213,10 @@
         return null;
       if (withFix && snapshotWaitsOnCi(item) && armedSaysCiWait(item))
         return null;
-      // A row says behind with its chip, not a block (#4578).
-      if (!showsBehindStatus(status.code, withFix)) return null;
+      // The chip says behind, and a row's chip says conflict (#4578, #4655).
+      if (!showsBehindStatus(status.code, withFix || !!behindFacts(item)))
+        return null;
+      if (withFix && conflictChipText(item, "")) return null;
       // The pill already says it, and holds the reason (#3965).
       if (unconfirmedConflict(item) && status.code === "conflict") return null;
       return status;

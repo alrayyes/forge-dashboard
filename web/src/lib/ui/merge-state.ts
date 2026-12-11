@@ -25,6 +25,9 @@ export type MergeFacts = {
   /** The auto-merge stopped and needs a person (rowState's chip is Stopped,
    * #6482). Its reason is drawn as text and named by the switch. */
   stopped?: { reason: string; id: string };
+  /** A confirmed conflict drawn as a chip, not a boxed note (#4655): the
+   * server's words as hidden text. */
+  conflictText?: { text: string; id: string };
   /** The branch is behind its base (rowState's chip is Behind, #4578). The
    * chip says the label; the longer words are visually hidden text. */
   behind?: { label: string; text: string; id: string };
@@ -39,7 +42,7 @@ export type MergeParts = {
 };
 
 const LABELS: Record<string, string> = {
-  conflicting: 'Conflicting',
+  conflicting: 'Conflict',
   blocked: 'Blocked',
   checking: 'Checking for conflicts',
 };
@@ -88,9 +91,12 @@ function unconfirmedParts(
   };
 }
 
-function behindParts(behind: NonNullable<MergeFacts['behind']>): MergeParts {
+function behindParts(
+  behind: NonNullable<MergeFacts['behind']>,
+  earlier: MergeFacts['earlier'],
+): MergeParts {
   return {
-    pill: { status: 'behind', label: behind.label, earlier: '' },
+    pill: { status: 'behind', label: behind.label, earlier },
     hidden: { text: behind.text, id: behind.id },
   };
 }
@@ -100,6 +106,7 @@ function labelledParts(
   conflict: MergeFacts['conflict'],
   earlier: MergeFacts['earlier'],
   blockSaysConflict: boolean,
+  conflictText?: MergeFacts['conflictText'],
 ): MergeParts | null {
   const label = LABELS[status];
   if (!label) return null;
@@ -109,7 +116,8 @@ function labelledParts(
   // The block says the conflict; only the files it adds stay (#4655).
   if (status === 'conflicting' && blockSaysConflict)
     return where ? { where } : null;
-  return { pill: { status, label, earlier }, where };
+  const pill = { status, label, earlier };
+  return conflictText ? { pill, where, hidden: conflictText } : { pill, where };
 }
 
 export function mergeParts({
@@ -121,14 +129,21 @@ export function mergeParts({
   blockSaysConflict = false,
   stopped,
   behind,
+  conflictText,
 }: MergeFacts): MergeParts | null {
   // One chip at most: a conflict outranks Stopped, which outranks the rest
   // (#6482). The reason is text beside the chip, never behind a hover.
   if (stopped && status !== 'conflicting') return stoppedParts(stopped);
-  if (behind && status !== 'conflicting') return behindParts(behind);
+  if (behind && status !== 'conflicting') return behindParts(behind, earlier);
   if (status === 'blocked' && !showBlockedChip(status, ci)) return null;
   if (status === 'checking' && lineSaysChecking) return null;
   const unconfirmed = unconfirmedParts(status, conflict);
   if (unconfirmed) return unconfirmed;
-  return labelledParts(status, conflict, earlier, blockSaysConflict);
+  return labelledParts(
+    status,
+    conflict,
+    earlier,
+    blockSaysConflict,
+    conflictText,
+  );
 }

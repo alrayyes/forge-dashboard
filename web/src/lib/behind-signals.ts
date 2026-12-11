@@ -34,6 +34,8 @@ export type BehindPillInput = {
   // The server's Out of date answer: behind with something left to merge.
   outOfDate: boolean;
   conflictShown: boolean;
+  // The header's "Behind <base>" chip is drawn and says it.
+  chipSaysBehind: boolean;
   // The "Behind the base branch" block is drawn and says it in words.
   blockSaysBehind: boolean;
 };
@@ -42,7 +44,12 @@ export type BehindPillInput = {
 // conflict (#4531) and wherever the behind block says it in words (#4655). A
 // row has no such chip: its merge-state chip is "Behind <base>" (#4578).
 export function showsBehindPill(input: BehindPillInput): boolean {
-  return input.outOfDate && !input.conflictShown && !input.blockSaysBehind;
+  return (
+    input.outOfDate &&
+    !input.conflictShown &&
+    !input.chipSaysBehind &&
+    !input.blockSaysBehind
+  );
 }
 
 export type BehindChipInput = {
@@ -62,14 +69,14 @@ export function showsBehindChip(input: BehindChipInput): boolean {
   return !(input.settled || input.rebaseRequested || input.queued);
 }
 
-// The "Behind the base branch" status block. A row draws none: the chip says
-// it and Update branch, in the action column, is the fix (#4578). The pop-up
-// keeps its block.
+// The "Behind the base branch" status block. Where the chip is drawn (a row,
+// the pop-up's header) it says it and draws none; Update branch is the fix
+// (#4578, #4655). The pop-up keeps the block while its chip stays quiet.
 export function showsBehindStatus(
   code: string | undefined,
-  onRow: boolean,
+  chipDrawn: boolean,
 ): boolean {
-  return !(onRow && code === 'behind');
+  return !(chipDrawn && code === 'behind');
 }
 
 // A fix the row already asked for, so its own chip says it: a bot rebase or an

@@ -421,12 +421,13 @@ says the same thing with the merge-state chip beside the CI pill ("Behind
 main"), so it draws no `Out of date` chip. The chip is left off while a bot
 rebase or an Update branch is requested or queued for the rate-limit reset (the
 waiting chip says the fix is under way) and beside a confirmed conflict. The
-pop-up drops its chip whenever it draws the "Behind the base branch" block, and
-beside a confirmed conflict, where the pill and the status block already say it.
-An Update branch locked by that conflict is described by the block rather than
-printing its reason again. The Out of date quick filter and the badge read
-one answer the server sends on each pull request, `outOfDate`, so the page
-holds no copy of the rule. The Update all count still reads `behind`. The Out
+pop-up's header draws the same "Behind main" chip beside the CI pill, in place of
+the `Out of date` chip and the "Behind the base branch" block. While the chip is
+left off the pop-up keeps the block, and a confirmed conflict outranks both.
+An Update branch locked by that conflict is described by the conflict's words
+rather than printing its reason again. The Out of date quick filter and the
+badge read one answer the server sends on each pull request, `outOfDate`, so the
+page holds no copy of the rule. The Update all count still reads `behind`. The Out
 of date pill is drawn in the warning colour on a tinted fill with a larger icon
 and heavier text, so a stale pull request stands out. It is readable in both
 themes
@@ -446,9 +447,11 @@ pressing one lets go of the other. Pressing the chip again clears it, it turns
 amber while pressed, and it is not drawn when no pull request qualifies.
 
 Blocked stays a merge pill, since it says what the merge needs. A confirmed
-conflict draws no pill on the row or in the pop-up: the "Merge conflict" status
-block says it, and the file names of a refused merge stay as a line of text. A
-row with no status block keeps the Conflicting pill, as the sole statement.
+conflict on a row is the red "Conflict" chip beside the CI pill and no boxed
+note: the server's words ("Merge conflict", and what to do) stay on the page as
+hidden text that a locked button is described by, and the file names of a refused
+merge stay as a line of text. The pop-up still draws its "Merge conflict" status
+block and no chip.
 Forgejo has one `mergeable` flag. It is false for a conflict and also while the
 forge rechecks after a base push, so a Forgejo pull request that is false with a
 moved base says "Checking for conflicts" (`mergeStatus: checking`) for about 90

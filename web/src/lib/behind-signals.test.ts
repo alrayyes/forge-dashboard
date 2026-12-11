@@ -13,6 +13,7 @@ import {
 const behindRow = {
   outOfDate: true,
   conflictShown: false,
+  chipSaysBehind: false,
   blockSaysBehind: false,
 };
 
@@ -25,6 +26,10 @@ describe('showsBehindPill (the pop-up)', () => {
 
   test('a behind pull request with nothing else saying it draws the pill', () => {
     expect(showsBehindPill(behindRow)).toBe(true);
+  });
+
+  test("the header's Behind chip drops the pill (#4655)", () => {
+    expect(showsBehindPill({ ...behindRow, chipSaysBehind: true })).toBe(false);
   });
 
   test('a confirmed conflict drops the pill (#4531)', () => {

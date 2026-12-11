@@ -120,7 +120,7 @@ test.describe('a behind release-please pull request (#1104)', () => {
     });
     await expect(merge).toHaveAttribute('aria-disabled', 'true');
     await expect(merge).toHaveAccessibleDescription(
-      /Behind the base branch.*Use Update branch\./,
+      /Behind base.*Use Update branch\./,
     );
     await closeActionsDialog(dialog);
 

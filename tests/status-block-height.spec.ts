@@ -72,7 +72,7 @@ const rowFor = (page: Page, title: string) =>
 // gutters. 1000px is the audit's measurement.
 for (const width of [800, 1000]) {
   test.describe(`status block height at ${width}px (#4600)`, () => {
-    for (const title of ['Draft', 'Conflicting']) {
+    for (const title of ['Draft']) {
       test(`${title}: the block is its text, its fix button and 4px above and below, no more`, async ({
         page,
       }) => {
@@ -98,6 +98,15 @@ for (const width of [800, 1000]) {
         expect(m.block).toBeLessThanOrEqual(m.words + m.fix + 8 + 0.5);
       });
     }
+
+    test('Conflicting is the Conflict chip, with no block', async ({
+      page,
+    }) => {
+      await open(page, width);
+      const row = rowFor(page, 'Conflicting');
+      await expect(row.locator('.status-area')).toHaveCount(0);
+      await expect(row.locator('.merge-pill.conflicting')).toBeVisible();
+    });
 
     test('Update branch keeps its 30px target in the action column, and a behind row has the chip, no block', async ({
       page,

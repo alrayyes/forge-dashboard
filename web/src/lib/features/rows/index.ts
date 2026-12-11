@@ -130,6 +130,7 @@ export {
   CI_LABELS,
   CI_SLOT_GLYPHS,
   ciWaitIsStale,
+  conflictChipText,
   conflictShown,
   conflictWarnsAlone,
   earlierWhyId,

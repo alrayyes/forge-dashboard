@@ -33,10 +33,10 @@ test('a header that is only built leaves the one on screen drawn', async () => {
   await tick();
 
   const unused = build('unused');
-  expect(shown(first)).toBe('Conflictingfirst');
+  expect(shown(first)).toBe('Conflictfirst');
   await tick();
 
-  expect(shown(first)).toBe('Conflictingfirst');
+  expect(shown(first)).toBe('Conflictfirst');
   // Never adopted, so let go of.
   expect(shown(unused)).toBe('');
 });
@@ -51,7 +51,7 @@ test('a header that takes the place of another releases the old one', async () =
   await tick();
 
   expect(shown(first)).toBe('');
-  expect(shown(next)).toBe('Conflictingnext');
+  expect(shown(next)).toBe('Conflictnext');
 });
 
 // A label chip carries the forge's colour as a dot; the attribute chips beside it (Draft,

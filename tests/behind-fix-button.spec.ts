@@ -120,13 +120,16 @@ test('a behind Dependabot pull request still has Recreate in the dialog', async 
   ).toBeVisible();
 });
 
-test('a behind pull request with a conflict puts no button in its warning', async ({
+test('a behind pull request with a conflict is the Conflict chip alone, with no button', async ({
   page,
 }) => {
   const row = await open(page, pr({ mergeStatus: 'conflicting' }));
-  const status = row.locator('.status-area');
-  await expect(status).toContainText('Merge conflict');
-  await expect(status.getByRole('button')).toHaveCount(0);
+  await expect(row.locator('.merge-pill')).toHaveText('Conflict');
+  await expect(row.locator('.status-area')).toHaveCount(0);
+  await expect(row.locator('.status-flags .sr-only')).toContainText(
+    'Merge conflict',
+  );
+  await expect(row.locator('.merge-pill.behind')).toHaveCount(0);
 });
 
 test('Update branch in the action column acts once and the row shows the Updating branch chip instead', async ({
