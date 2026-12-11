@@ -9,10 +9,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/hostname"
 	"github.com/alrayyes/forge-dashboard/internal/imageproxy"
+	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
@@ -148,6 +151,39 @@ func imageRefusalLevel(err error) slog.Level {
 	return slog.LevelWarn
 }
 
+// hostRefusals tells each host the proxy refused once. The page asks again on
+// every render, so the refusal is worth one Info line and one event per host,
+// not one per request.
+type hostRefusals struct{ seen sync.Map }
+
+// first is whether host has not been refused before, and remembers it.
+func (h *hostRefusals) first(host string) bool {
+	_, loaded := h.seen.LoadOrStore(host, struct{}{})
+
+	return !loaded
+}
+
+// noteUnlistedHost records, once per host, that the proxy refused an image
+// because its host is not on the list (#6741). The host is all it keeps: the
+// path and query of an embedded image can carry a signature.
+func noteUnlistedHost(ctx context.Context, deps Deps, seen *hostRefusals, forge, raw string, err error) {
+	if !errors.Is(err, imageproxy.ErrHostNotListed) {
+		return
+	}
+	u, perr := url.Parse(raw)
+	if perr != nil || u.Hostname() == "" || !seen.first(u.Hostname()) {
+		return
+	}
+	slog.InfoContext(ctx, "image refused: host is not on the list", "forge", forge, "host", u.Hostname())
+	if deps.ServerEvents == nil {
+		return
+	}
+	_ = deps.ServerEvents.Record(ctx, serverevent.Event{
+		At: time.Now(), Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityInfo, Subject: "image",
+		Code: "refused", Attrs: map[string]string{"forge": forge, "host": u.Hostname(), "kind": "image"},
+	})
+}
+
 // noteSkippedAvatar remembers the host of an avatar the proxy refused only
 // because it isn't the saved instance's, so Settings can say so (#3683). Only a
 // forge that reads from its own instance has such a host.
@@ -168,6 +204,7 @@ func noteSkippedAvatar(deps Deps, q url.Values, raw string, err error) {
 // party for it and a private repository's token stays on the server (#3405).
 func handleImage(deps Deps) http.HandlerFunc {
 	limits := newImageLimits(deps)
+	refused := &hostRefusals{}
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -209,6 +246,7 @@ func handleImage(deps Deps) http.HandlerFunc {
 		}
 		if err != nil {
 			noteSkippedAvatar(deps, q, raw, err)
+			noteUnlistedHost(r.Context(), deps, refused, q.Get("forge"), raw, err)
 			slog.Log(r.Context(), imageRefusalLevel(err), "image fetch refused or failed", "forge", q.Get("forge"), "kind", err)
 			writeImageFailure(w, err)
 
