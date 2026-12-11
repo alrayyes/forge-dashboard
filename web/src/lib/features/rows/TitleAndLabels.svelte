@@ -19,8 +19,6 @@ those, so no whitespace sits between elements.
     item: Pick<FilterableItem, "title" | "labels"> & { number: number };
     /** Stable, so a dialog can hand focus back after a redraw. */
     triggerId: string;
-    /** The shared label filter. A chip no longer shows it (#6949). */
-    activeLabel: string;
     detailsRef: DetailsRef;
     prefetch: { enter(ref: DetailsRef): void; leave(): void };
     titleHover: TitleHover;
