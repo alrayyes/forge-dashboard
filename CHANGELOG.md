@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.36.0](https://github.com/alrayyes/forge-dashboard/compare/v16.35.0...v16.36.0) (2026-12-11)
+
+
+### Features
+
+* **web:** name the new release in the reload banner ([#6873](https://github.com/alrayyes/forge-dashboard/issues/6873)) ([379cd18](https://github.com/alrayyes/forge-dashboard/commit/379cd184e32852377b431c307b809d49fa8848e6)), closes [#6871](https://github.com/alrayyes/forge-dashboard/issues/6871)
+* **web:** say which filter emptied the list and offer to show everything ([#6854](https://github.com/alrayyes/forge-dashboard/issues/6854)) ([6c6e470](https://github.com/alrayyes/forge-dashboard/commit/6c6e470f06060fa5886b930f3d2dd5742aa8c823)), closes [#6126](https://github.com/alrayyes/forge-dashboard/issues/6126)
+
 ## [16.35.0](https://github.com/alrayyes/forge-dashboard/compare/v16.34.0...v16.35.0) (2026-12-11)
 
 
