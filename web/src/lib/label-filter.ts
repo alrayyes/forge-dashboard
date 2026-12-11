@@ -10,7 +10,7 @@
 // matches without regard to case.
 
 import { avatarSrc, noteImageFailed } from './avatar';
-import { labelTextColor } from './label-color';
+import { labelChipStyle } from './label-color';
 import { labelKey } from './label-name';
 
 const SEPARATOR = '\n';
@@ -275,15 +275,13 @@ export function pickImageNode(
   return wrap;
 }
 
-// A chip's look: the label's colour behind its name, with the ink the rows use,
-// or the neutral chip when it has none. Set on the name, so the checkbox and the
-// accessible name are untouched.
+// A chip's look: the outlined chip with the label's colour as a dot, or no dot
+// when it has none. Set on the name, so the checkbox and the accessible name
+// are untouched.
 function styleChip(name: HTMLElement, choice: PickChoice) {
   name.classList.toggle('pick-chip', !!choice.chip);
   const color = choice.chip?.color;
-  name.style.backgroundColor = color ? `#${color}` : '';
-  name.style.borderColor = color ? `#${color}` : '';
-  name.style.color = color ? labelTextColor(color) : '';
+  name.style.cssText = labelChipStyle(color) ?? '';
 }
 
 // A group of checkboxes behind a disclosure button, not a native

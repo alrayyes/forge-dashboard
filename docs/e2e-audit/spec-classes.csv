@@ -151,7 +151,8 @@ issues-page.spec.ts,10.226,8,2,C,,7.7
 issues-steady.spec.ts,7.524,18,7,C,,4.6
 label-chip-one-line.spec.ts,34.519,1,1,A,,0.0
 label-chip-pill-overlap.spec.ts,13.923,2,2,A,,0.0
-label-filter-chips.spec.ts,8.602,10,6,A,web/src/lib/label-filter.test.ts,3.4
+label-chips-row.spec.ts,,6,4,A,,0.0
+label-filter-chips.spec.ts,8.602,10,5,A,web/src/lib/label-filter.test.ts,4.3
 label-in-name.spec.ts,1.717,7,6,A,,0.2
 label-multi-select.spec.ts,26.629,26,5,C,,21.5
 landscape-first-row.spec.ts,16.941,5,4,A,,3.4

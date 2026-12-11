@@ -113,6 +113,10 @@ function chipProblems(source: string): string[] {
     const selectors = m[1].replace(/\/\*[\s\S]*?\*\//g, '');
     if (!/\.attr-chip\b/.test(selectors) || selectors.trim() === '.attr-chip')
       continue;
+    // The label dot is a decoration, aria-hidden and never text: its colour is
+    // the forge's own, and the chip's ink and fill stay as measured here.
+    if (/::before\s*$/.test(selectors.trim()) && /--label-dot/.test(selectors))
+      continue;
     // The Merged chip's pair is measured in merged-pill-contrast.test.ts.
     if (selectors.trim() === '.attr-chip.merged-pill') continue;
     if (selectors.trim() === '.attr-chip.behind') {

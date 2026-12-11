@@ -15,18 +15,15 @@ test('no labels, whether null or left out, is no chips', () => {
   expect(labelChips(undefined)).toEqual([]);
 });
 
-// The chip wears the forge's label colour, as the row's chip does: the same
-// rule (labelChipColor, labelTextColor), so one label looks the same in both.
-test('a label with a colour carries the ink and fill of the row chip', () => {
+// The chip is the outlined chip with the forge's label colour as a dot: the
+// same rule (labelChipStyle) as the row's chip, so one label looks the same in
+// both. The colour never fills the chip or sets its ink.
+test('a label with a colour carries the dot colour only', () => {
   expect(labelChips([{ name: 'bug', color: 'D73A4A' }])).toEqual([
-    {
-      name: 'label',
-      label: 'bug',
-      style: 'background-color: #d73a4a; border-color: #d73a4a; color: #000000',
-    },
+    { name: 'label', label: 'bug', style: '--label-dot: #d73a4a' },
   ]);
-  expect(labelChips([{ name: 'dark', color: '000000' }])[0]?.style).toContain(
-    'color: #ffffff',
+  expect(labelChips([{ name: 'dark', color: '000000' }])[0]?.style).toBe(
+    '--label-dot: #000000',
   );
 });
 
