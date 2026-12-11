@@ -20,7 +20,12 @@ test.describe('Use with an AI client', { tag: '@smoke' }, () => {
       `${new URL(baseURL as string).origin}/api/v1/mcp`,
     );
     await expect(section).toContainText('Authorization: Bearer <token>');
-    await expect(section).toContainText('claude mcp add --transport http');
+    // Why a browser test: the example is rendered text inside the settings
+    // page, and no lower layer builds that page's snippet.
+    await expect(section).toContainText(
+      'claude mcp add -s user --transport http forge-dashboard',
+    );
+    await expect(section).not.toContainText('Bearer sk-');
     await expect(section).toContainText('Request headers');
   });
 
