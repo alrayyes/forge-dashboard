@@ -716,6 +716,97 @@ test('a partial answer whose live read fails keeps the open issues and stops say
     .toBeVisible();
   expect(dialog.textContent).not.toContain('Loading closed issues');
   expect(dialog.querySelector('[role="meter"]')).toBeNull();
+  await expect
+    .element(page.getByText('Closed issues could not be loaded.'))
+    .toBeVisible();
+  const axeFor = dialogAxe(() => dialog);
+  expect(
+    await axeFor.clean(dialog, ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']),
+  ).toEqual([]);
+  expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
+});
+
+test('once the live read replaced the list there are no accessibility violations', async () => {
+  serve({ kept: board(), live: reply() }, true);
+  const { dialog } = await openIt();
+  await expect.element(page.getByText('Loading closed issues')).toBeVisible();
+  release();
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+
+  const axeFor = dialogAxe(() => dialog);
+  expect(
+    await axeFor.clean(dialog, ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']),
+  ).toEqual([]);
+  expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
+});
+
+test('closed and reopened mid-read, an older reply landing late changes nothing', async () => {
+  let lateOld: () => void = () => {};
+  let liveReads = 0;
+  const stale = reply({
+    items: [fullMilestoneIssue({ number: 9, title: 'Stale reply' })],
+    openCount: 1,
+    closedCount: 0,
+  });
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('cached=true')) return json(board());
+    const nth = ++liveReads;
+    if (nth === 1)
+      await new Promise<void>((resolve) => {
+        lateOld = resolve;
+      });
+    return json(nth === 1 ? stale : reply());
+  }) as typeof fetch;
+  const { dialog, reopen } = await openIt();
+  await expect.element(page.getByText('Loading closed issues')).toBeVisible();
+
+  const shut = new Promise((resolve) =>
+    dialog.addEventListener('close', resolve, { once: true }),
+  );
+  dialog.close();
+  await shut;
+  reopen();
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  lateOld();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  expect(dialog.textContent).not.toContain('Stale reply');
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+});
+
+test('one status element carries the closed issues from loading to failed or arrived', async () => {
+  serve({ kept: board(), live: reply() }, true);
+  const { dialog } = await openIt();
+  const status = () =>
+    dialog
+      .querySelector('#ms-closed-heading')
+      ?.parentElement?.querySelector('[role="status"]') as HTMLElement;
+  await expect.element(page.getByText('Loading closed issues')).toBeVisible();
+  const first = status();
+  expect(first.closest('[aria-busy="true"]')).toBeNull();
+
+  release();
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  expect(status()).toBe(first);
+  expect(first.textContent?.trim()).toBe('');
+});
+
+test('one status element goes from loading to the failure message', async () => {
+  serve({ kept: board(), live: 502 }, true);
+  const { dialog } = await openIt();
+  const status = () =>
+    dialog
+      .querySelector('#ms-closed-heading')
+      ?.parentElement?.querySelector('[role="status"]') as HTMLElement;
+  await expect.element(page.getByText('Loading closed issues')).toBeVisible();
+  const first = status();
+
+  release();
+  await expect
+    .element(page.getByText('Closed issues could not be loaded.'))
+    .toBeVisible();
+  expect(status()).toBe(first);
 });
 
 test('several repositories, one partial: no progress until every reply is complete', async () => {
