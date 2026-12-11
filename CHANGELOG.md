@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.43.2](https://github.com/alrayyes/forge-dashboard/compare/v16.43.1...v16.43.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** do not call a forge unreachable while its freshest read is under a minute old ([#6921](https://github.com/alrayyes/forge-dashboard/issues/6921)) ([972f81b](https://github.com/alrayyes/forge-dashboard/commit/972f81b98e9bf1ae5b3154ea3291b637e1d0170a))
+
 ## [16.43.1](https://github.com/alrayyes/forge-dashboard/compare/v16.43.0...v16.43.1) (2026-12-11)
 
 
