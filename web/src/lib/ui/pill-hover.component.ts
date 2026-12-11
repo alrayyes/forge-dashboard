@@ -49,3 +49,11 @@ test('an inert pill keeps its text plain and the default cursor on hover', async
   expect(decoration(label)).toBe('none');
   expect(getComputedStyle(label).cursor).not.toBe('pointer');
 });
+
+test('a "+N more" pill underlines on hover', async () => {
+  const more = pill(
+    '<button class="linked-pr-more" type="button">+2 more</button>',
+  );
+  await userEvent.hover(more);
+  expect(decoration(more)).toBe('underline');
+});
