@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +24,8 @@ func newStore(t *testing.T, limits serverevent.Limits, clock func() time.Time) *
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	s := serverevent.NewStore(db, limits, clock)
+	s, err := serverevent.NewStore(db, limits, clock)
+	require.NoError(t, err)
 	require.NoError(t, s.Init(context.Background()))
 
 	return s
@@ -181,4 +183,98 @@ func TestRecord_KeepsOnlyTheFieldsItNames_AndBoundsTheirLength(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.LessOrEqual(t, len(page.Events[0].Subject), serverevent.MaxFieldLength)
+}
+
+func TestNewStore_RejectsLimitsOutOfRange(t *testing.T) {
+	t.Parallel()
+	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "events.db")))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	for name, mutate := range map[string]func(*serverevent.Limits){
+		"zero read cap":  func(l *serverevent.Limits) { l.MaxRead = 0 },
+		"negative rows":  func(l *serverevent.Limits) { l.MaxRows = -1 },
+		"zero retention": func(l *serverevent.Limits) { l.Retention = 0 },
+	} {
+		l := defaults()
+		mutate(&l)
+		_, err := serverevent.NewStore(db, l, nil)
+		require.ErrorIs(t, err, serverevent.ErrLimit, name)
+	}
+}
+
+func TestRecord_ClipsMultibyteAndInvalidUTF8Safely(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+	ctx := context.Background()
+	e := at(0, serverevent.SeverityInfo)
+	e.Subject = strings.Repeat("é", 150)        // 300 bytes, cut inside a rune
+	e.Actor = "\xff" + strings.Repeat("a", 300) // invalid byte first
+	require.NoError(t, s.Record(ctx, e))
+
+	page, err := s.Read(ctx, serverevent.Query{})
+
+	require.NoError(t, err)
+	require.Len(t, page.Events, 1)
+	assert.Equal(t, strings.Repeat("é", 100), page.Events[0].Subject)
+	assert.NotEmpty(t, page.Events[0].Actor)
+	assert.LessOrEqual(t, len(page.Events[0].Actor), serverevent.MaxFieldLength)
+}
+
+func TestRecord_RefusesAnUnknownType(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+	e := at(0, serverevent.SeverityInfo)
+	e.Type = "user said: hello"
+
+	require.ErrorIs(t, s.Record(context.Background(), e), serverevent.ErrType)
+}
+
+func TestRecord_AZeroTimeMeansNow(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+	ctx := context.Background()
+	e := at(0, serverevent.SeverityInfo)
+	e.At = time.Time{}
+	require.NoError(t, s.Record(ctx, e))
+
+	page, err := s.Read(ctx, serverevent.Query{})
+
+	require.NoError(t, err)
+	require.Len(t, page.Events, 1)
+	assert.True(t, page.Events[0].At.Equal(t0))
+}
+
+func TestRead_UntilExcludesLaterEvents_AndALimitBelowTheCapCuts(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0.Add(time.Hour) })
+	ctx := context.Background()
+	for _, d := range []time.Duration{-3 * time.Minute, -2 * time.Minute, -time.Minute, time.Minute} {
+		require.NoError(t, s.Record(ctx, at(d, serverevent.SeverityInfo)))
+	}
+
+	page, err := s.Read(ctx, serverevent.Query{Until: t0, Limit: 3})
+	require.NoError(t, err)
+	assert.Len(t, page.Events, 3)
+	assert.False(t, page.Cut, "exactly the limit matched")
+
+	page, err = s.Read(ctx, serverevent.Query{Until: t0, Limit: 2})
+	require.NoError(t, err)
+	assert.Len(t, page.Events, 2)
+	assert.True(t, page.Cut)
+}
+
+func TestRead_LeavesOutEventsPastRetentionEvenBeforeAPruneRuns(t *testing.T) {
+	t.Parallel()
+	now := t0
+	s := newStore(t, defaults(), func() time.Time { return now })
+	ctx := context.Background()
+	require.NoError(t, s.Record(ctx, at(0, serverevent.SeverityInfo)))
+	now = t0.Add(serverevent.DefaultRetention + time.Second)
+
+	page, err := s.Read(ctx, serverevent.Query{})
+
+	require.NoError(t, err)
+	assert.Empty(t, page.Events)
+	assert.True(t, page.Earliest.IsZero())
 }

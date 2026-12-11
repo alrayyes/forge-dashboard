@@ -1,6 +1,8 @@
 package serverevent
 
 import (
+	"errors"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -55,14 +57,29 @@ type Event struct {
 }
 
 // clip cuts s to at most MaxFieldLength bytes without splitting a character.
+// Bytes that aren't valid UTF-8 are replaced first, so the stored text is
+// always valid.
 func clip(s string) string {
+	s = strings.ToValidUTF8(s, "\uFFFD")
 	if len(s) <= MaxFieldLength {
 		return s
 	}
-	s = s[:MaxFieldLength]
-	for !utf8.ValidString(s) {
-		s = s[:len(s)-1]
+	cut := MaxFieldLength
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
 	}
 
-	return s
+	return s[:cut]
+}
+
+// ErrType is what Record returns for a type that isn't one of the constants.
+var ErrType = errors.New("serverevent: unknown event type")
+
+func (t Type) valid() bool {
+	switch t {
+	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall:
+		return true
+	}
+
+	return false
 }

@@ -45,12 +45,15 @@ type Store struct {
 }
 
 // NewStore returns a store over db. now is the clock; nil means time.Now.
-func NewStore(db *sql.DB, limits Limits, now func() time.Time) *Store {
+func NewStore(db *sql.DB, limits Limits, now func() time.Time) (*Store, error) {
+	if err := limits.Validate(); err != nil {
+		return nil, err
+	}
 	if now == nil {
 		now = time.Now
 	}
 
-	return &Store{db: db, limits: limits, now: now}
+	return &Store{db: db, limits: limits, now: now}, nil
 }
 
 // Init creates the table if it isn't there. Safe to call on every start.
@@ -66,6 +69,12 @@ func (s *Store) Init(ctx context.Context) error {
 // arrived since the last prune. A failed prune is logged, not returned: the
 // event is stored, and the next prune tries again.
 func (s *Store) Record(ctx context.Context, e Event) error {
+	if !e.Type.valid() {
+		return fmt.Errorf("%w: %q", ErrType, clip(string(e.Type)))
+	}
+	if e.At.IsZero() {
+		e.At = s.now()
+	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO server_events (at_ms, type, severity, subject, method, status, duration_ms, code, actor)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -76,8 +85,11 @@ func (s *Store) Record(ctx context.Context, e Event) error {
 	}
 
 	if s.pruneDue() {
-		if err := s.Prune(ctx); err != nil {
+		// Detached, so a request cancelled right after its insert doesn't
+		// fail the prune and cost the store a minute.
+		if err := s.Prune(context.WithoutCancel(ctx)); err != nil {
 			slog.Warn("server events: prune failed", "error", err)
+			s.pruneFailed()
 		}
 	}
 
@@ -97,6 +109,14 @@ func (s *Store) pruneDue() bool {
 	}
 
 	return false
+}
+
+// pruneFailed makes the next Record try again instead of waiting a minute.
+func (s *Store) pruneFailed() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.lastPrune = time.Time{}
 }
 
 // Prune drops everything past the retention window first, then the oldest rows
@@ -157,7 +177,8 @@ func (s *Store) Read(ctx context.Context, q Query) (Page, error) {
 		limit = q.Limit
 	}
 
-	query, args := q.sql(limit)
+	cutoff := s.now().Add(-s.limits.Retention).UnixMilli()
+	query, args := q.sql(limit, cutoff)
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -179,11 +200,13 @@ func (s *Store) Read(ctx context.Context, q Query) (Page, error) {
 		page.Events = append(page.Events, e)
 	}
 
-	earliest, err := s.earliest(ctx)
+	earliest, err := s.earliest(ctx, cutoff)
 	if err != nil {
 		return Page{}, err
 	}
 	page.Earliest = earliest
+	// Cut also means "the range starts before the oldest kept event", so a
+	// young store says so too: the reader can't tell pruned from never there.
 	if !q.Since.IsZero() && !earliest.IsZero() && q.Since.Before(earliest) {
 		page.Cut = true
 	}
@@ -191,9 +214,10 @@ func (s *Store) Read(ctx context.Context, q Query) (Page, error) {
 	return page, nil
 }
 
-func (s *Store) earliest(ctx context.Context) (time.Time, error) {
+// earliest is the oldest event still inside retention, whatever the filters.
+func (s *Store) earliest(ctx context.Context, cutoff int64) (time.Time, error) {
 	var ms sql.NullInt64
-	if err := s.db.QueryRowContext(ctx, `SELECT MIN(at_ms) FROM server_events`).Scan(&ms); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT MIN(at_ms) FROM server_events WHERE at_ms >= ?`, cutoff).Scan(&ms); err != nil {
 		return time.Time{}, fmt.Errorf("serverevent: earliest: %w", err)
 	}
 	if !ms.Valid {
@@ -205,10 +229,10 @@ func (s *Store) earliest(ctx context.Context) (time.Time, error) {
 
 // sql is the select for q, newest first, asking for one row past limit so the
 // caller can tell whether more matched.
-func (q Query) sql(limit int) (string, []any) {
+func (q Query) sql(limit int, cutoff int64) (string, []any) {
 	query := `SELECT at_ms, type, severity, subject, method, status, duration_ms, code, actor
-		FROM server_events WHERE severity >= ?`
-	args := []any{int(q.MinSeverity)}
+		FROM server_events WHERE severity >= ? AND at_ms >= ?`
+	args := []any{int(q.MinSeverity), cutoff}
 	if !q.Since.IsZero() {
 		query += " AND at_ms >= ?"
 		args = append(args, q.Since.UnixMilli())
