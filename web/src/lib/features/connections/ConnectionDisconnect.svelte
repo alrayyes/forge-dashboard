@@ -12,6 +12,7 @@
     type SavedConnection,
   } from "./state.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
+  import { PASSKEY_REQUIRED, session } from "#lib/session-state.svelte.js";
 
   // A card's row of actions: what the card offers, then Disconnect and its
   // confirmation. Only the saved-data facts decide whether there is one.
@@ -128,11 +129,18 @@
           busyLabel="Disconnect"
           name={`Disconnect from ${name}`}
           disabled={blocked}
+          locked={session.kind === "forge"}
+          describedby={session.kind === "forge"
+            ? `disconnect-${forge}-locked`
+            : undefined}
           bind:element={disconnectButton}
           onclick={open}
         />
       {/if}
     </ConnectionActions>
+    {#if session.kind === "forge" && !confirming}
+      <p class="hint" id={`disconnect-${forge}-locked`}>{PASSKEY_REQUIRED}</p>
+    {/if}
   </div>
 {/if}
 

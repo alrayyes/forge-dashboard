@@ -413,6 +413,7 @@
           if (gone) return;
           sessionOkAt = Date.now();
           sessionState.signedIn = true;
+          sessionState.kind = session.kind;
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
           keptSnapshot.resume();
