@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.49.0](https://github.com/alrayyes/forge-dashboard/compare/v16.48.0...v16.49.0) (2026-12-11)
+
+
+### Features
+
+* **web:** say to sign in again when the forge sign-in has expired ([#6953](https://github.com/alrayyes/forge-dashboard/issues/6953)) ([bfc6b68](https://github.com/alrayyes/forge-dashboard/commit/bfc6b68d4c2cf2f39f9b54754080afb63f5f6db9))
+
 ## [16.48.0](https://github.com/alrayyes/forge-dashboard/compare/v16.47.0...v16.48.0) (2026-12-11)
 
 
