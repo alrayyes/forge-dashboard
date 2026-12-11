@@ -1,4 +1,3 @@
-import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -6,6 +5,7 @@ import AdvisoriesDialog, {
   type AdvisoriesTarget,
 } from './AdvisoriesDialog.svelte';
 import type { AdvisoryList } from './advisories-dialog.js';
+import { dialogAxe } from './dialog-axe';
 
 // The advisories dialog opens at once: the row's count and severity sit in its
 // header before any list arrives, a kept list shows without a loading line, a
@@ -113,6 +113,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  axeFor.reset();
   window.fetch = realFetch;
   document.querySelector('dialog')?.close();
   document.documentElement.removeAttribute('data-theme');
@@ -131,12 +132,14 @@ const boxOf = (id: string) => {
 };
 const textOf = (id: string) => byId(id).element().textContent?.trim();
 
-const clean = async () =>
-  (
-    await axe.run(document.body, {
-      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
-    })
-  ).violations.map((v) => `${v.id}: ${v.help}`);
+// axe skips colour contrast inside an open modal dialog, so the shared helper
+// also checks a copy drawn non-modal. `contrastClean` closes the dialog, so a
+// test calls it last.
+const axeFor = dialogAxe(
+  () => byId('advisories-dialog').element() as HTMLDialogElement,
+);
+const clean = () =>
+  axeFor.clean(document.body, ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
 
 const body = () => document.querySelector('.adv-body') as HTMLElement;
 const rowBoxes = () =>
@@ -179,6 +182,7 @@ for (const viewport of VIEWPORTS) {
     expect(boxOf('advisories-dialog')).toEqual(loadingDialog);
     expect(boxOf('advisories-header')).toEqual(loadingHeader);
     expect(await clean(), 'ready').toEqual([]);
+    expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
   });
 
   test(`${at}: a row with a kept list shows no loading line`, async () => {
@@ -264,6 +268,7 @@ for (const viewport of VIEWPORTS) {
       .toContain('Read 4 min ago.');
     expect(boxOf('advisories-older').height).toBe(slot.height);
     expect(await clean(), 'read time on open').toEqual([]);
+    expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
   });
 
   test(`${at}: a failed refresh keeps the list and says it is older`, async () => {
@@ -286,6 +291,7 @@ for (const viewport of VIEWPORTS) {
     expect(boxOf('advisories-older').height).toBe(slot.height);
     expect(rows().first().element().getBoundingClientRect()).toEqual(firstRow);
     expect(await clean(), 'older').toEqual([]);
+    expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
   });
 
   test(`${at}: the list has room to scroll at this height`, async () => {
@@ -298,6 +304,7 @@ for (const viewport of VIEWPORTS) {
     expect(dialog.y + dialog.height).toBeLessThanOrEqual(viewport.height);
     expect(body().getBoundingClientRect().height).toBeGreaterThan(120);
     expect(await clean(), 'ready at this height').toEqual([]);
+    expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
   });
 
   test(`${at}: an aged-out list that could not be read is shown as older on open`, async () => {
@@ -319,6 +326,7 @@ for (const viewport of VIEWPORTS) {
     expect(boxOf('advisories-older').height).toBe(slot.height);
     expect(boxOf('advisories-header')).toEqual(header);
     expect(await clean(), 'older on open').toEqual([]);
+    expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
   });
 
   test(`${at}: after a refresh the header says what the list says`, async () => {
