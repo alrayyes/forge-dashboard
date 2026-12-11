@@ -112,6 +112,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test.describe(`Update branch at ${width}px, ${scheme} (#6481)`, () => {
       test.use({ colorScheme: scheme });
 
+      // "One look" means one look apart from the outlined modifier (#6851).
       test('is in the action column, never in the note, one look on every row', async ({
         page,
       }) => {
@@ -132,7 +133,13 @@ for (const scheme of ['light', 'dark'] as const) {
             }),
           ).toHaveCount(1);
           shapes.push({
-            cls: await update.getAttribute('class'),
+            // The same button everywhere, but for the fill: outlined beside a
+            // live Merge, solid alone (#6851, one-solid-per-row.spec.ts).
+            cls:
+              (await update.getAttribute('class'))?.replace(
+                ' row-action-outlined',
+                '',
+              ) ?? null,
             height: (await update.boundingBox())!.height,
           });
         }

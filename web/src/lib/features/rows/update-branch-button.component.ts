@@ -1,7 +1,11 @@
 import { tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { createTitleHover } from '#lib/title-hover.js';
-import { createRowCells, type UpdateBranchOffer } from './index.js';
+import {
+  createRowCells,
+  type DependabotOffer,
+  type UpdateBranchOffer,
+} from './index.js';
 import { type Part, pullRow as row } from './pull-row-fixture.js';
 
 // A row's Update branch is drawn by the row from what the board offers: last in
@@ -192,4 +196,160 @@ test('goes, and its bar with it, when nothing is offered', () => {
 
   expect(button()).toBeNull();
   expect(find('.row-action-bar')).toBeNull();
+});
+
+// One solid per row (#6851): Merge, or the bot's rebase, is the row's one
+// solid button when it is live. Update branch is solid only when nothing live
+// and solid sits beside it, and outlined otherwise. The colours themselves are
+// measured in the browser spec `one-solid-per-row`.
+const mergeOpen = { kind: 'open' as const, id: 'merge-arm-1', press: () => {} };
+const mergeRetry = {
+  kind: 'locked' as const,
+  reason: 'Checks are still running.',
+  retry: () => {},
+};
+const mergeGreyed = {
+  kind: 'locked' as const,
+  reason: 'Checks are still running.',
+};
+const bot = {
+  label: 'Rebase',
+  press: () => {},
+  pending: false,
+};
+
+test.each([
+  ['Merge is offered', { mergeAction: mergeOpen }, true],
+  ['Merge is a live Retry', { mergeAction: mergeRetry }, true],
+  [
+    'Merge is the confirm step',
+    { mergeAction: { ...mergeOpen, kind: 'merging' as const } },
+    true,
+  ],
+  ['Merge is greyed', { mergeAction: mergeGreyed }, false],
+  ['a Renovate rebase is the main button', { renovate: bot }, true],
+  [
+    'a Renovate rebase is outlined beside the switch',
+    { renovate: { ...bot, secondary: true } },
+    false,
+  ],
+  ['a locked Renovate rebase', { renovate: { ...bot, lock: 'no' } }, false],
+  ['nothing else is drawn', {}, false],
+])('Update branch is outlined when %s: %s', (_name, over, outlined) => {
+  const { draw, find } = setup();
+
+  draw(row(1, { update: open(), ...over } as never));
+
+  expect(
+    find('.row-action-update').classList.contains('row-action-outlined'),
+  ).toBe(outlined);
+});
+
+test('a greyed Update branch is not marked outlined', () => {
+  const { draw, button } = setup();
+
+  draw(row(1, { update: locked(), mergeAction: mergeOpen }));
+
+  expect(button().classList.contains('row-action-outlined')).toBe(false);
+});
+
+// A bot's rebase gives up its fill the same way when a live Merge sits beside
+// it, whichever slot draws it. Its chevron toggle is part of the same control.
+const rebaseCommand = {
+  kind: 'open' as const,
+  action: 'rebase' as const,
+  id: 'dependabot-rebase-1',
+  label: 'Dependabot: Rebase',
+  press: () => {},
+};
+const dependabotMain = (): DependabotOffer => ({
+  kind: 'single',
+  main: rebaseCommand,
+});
+const dependabotSplit = (): DependabotOffer => ({
+  kind: 'split',
+  main: rebaseCommand,
+  recreate: {
+    kind: 'open',
+    action: 'recreate',
+    id: 'recreate-item-1',
+    label: 'Dependabot: Recreate',
+    press: () => {},
+  },
+  toggleId: 'toggle-1',
+  menuId: 'menu-1',
+  open: false,
+  toggle: () => {},
+});
+const dependabotConfirm = (): DependabotOffer => ({
+  kind: 'confirm',
+  id: 'confirm-1',
+  noteId: 'note-1',
+  armKey: 'k',
+  groupLabel: 'Confirm',
+  durationMs: 1000,
+  elapsedMs: 0,
+  confirm: () => {},
+  cancel: () => {},
+});
+
+const botButtons = (el: HTMLElement) => [
+  ...el.querySelectorAll<HTMLElement>(
+    '[data-bot-action], [data-focus-slot="renovate-rebase"], .split-button-toggle',
+  ),
+];
+
+test.each([
+  ['a Renovate rebase', { renovate: bot }],
+  ['a Dependabot rebase', { dependabot: dependabotMain() }],
+  ['a Dependabot split with its chevron', { dependabot: dependabotSplit() }],
+  ['a Renovate rebase in the fix slot', { renovateFix: bot, status }],
+  [
+    'a Dependabot rebase in the fix slot',
+    { dependabotFix: dependabotSplit(), status },
+  ],
+])('%s is outlined beside a live Merge', (_name, over) => {
+  const { draw, find } = setup();
+
+  draw(row(1, { mergeAction: mergeOpen, ...over } as never));
+
+  const buttons = botButtons(find('.status-cell'));
+  expect(buttons.length).toBeGreaterThan(0);
+  for (const b of buttons) {
+    expect(b.classList.contains('row-action-outlined'), b.outerHTML).toBe(true);
+  }
+});
+
+test.each([
+  ['a Renovate rebase', { renovate: bot }],
+  ['a Dependabot split', { dependabot: dependabotSplit() }],
+  [
+    'a Dependabot rebase in the fix slot',
+    { dependabotFix: dependabotMain(), status },
+  ],
+])('%s stays solid when no live Merge sits beside it', (_name, over) => {
+  const { draw, find } = setup();
+
+  draw(row(1, { mergeAction: mergeGreyed, ...over } as never));
+
+  for (const b of botButtons(find('.status-cell'))) {
+    expect(b.classList.contains('row-action-outlined'), b.outerHTML).toBe(
+      false,
+    );
+  }
+});
+
+test('the Dependabot confirm step is the warning tint, never outlined', () => {
+  const { draw, find } = setup();
+
+  draw(
+    row(1, {
+      mergeAction: mergeOpen,
+      dependabot: dependabotConfirm(),
+    } as never),
+  );
+
+  for (const b of botButtons(find('.status-cell'))) {
+    expect(b.classList.contains('row-action-outlined')).toBe(false);
+  }
 });

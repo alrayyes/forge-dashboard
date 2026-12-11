@@ -28,7 +28,10 @@ own.
 </script>
 
 <script lang="ts">
-  let { offer }: { offer: RenovateOffer } = $props();
+  let {
+    offer,
+    outlined = false,
+  }: { offer: RenovateOffer; outlined?: boolean } = $props();
 
   const reasonId = $props.id();
   const look = $derived(
@@ -36,6 +39,8 @@ own.
       ? "row-action row-action-secondary row-action-bot"
       : "row-action",
   );
+  // Beside a live Merge it gives up its fill (#6851).
+  const openLook = $derived(outlined ? `${look} row-action-outlined` : look);
   // The offer last pressed. Each draw brings a new one.
   let pressed = $state.raw<RenovateOffer | null>(null);
 
@@ -63,7 +68,7 @@ own.
     ></span
   >{:else}<button
     type="button"
-    class={look}
+    class={openLook}
     data-focus-slot="renovate-rebase"
     data-own-focus-slot
     aria-disabled={offer.pending || pressed === offer ? "true" : undefined}

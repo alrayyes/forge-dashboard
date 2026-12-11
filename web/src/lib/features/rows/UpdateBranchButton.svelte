@@ -22,7 +22,10 @@ its own.
 </script>
 
 <script lang="ts">
-  let { offer }: { offer: UpdateBranchOffer } = $props();
+  let {
+    offer,
+    outlined = false,
+  }: { offer: UpdateBranchOffer; outlined?: boolean } = $props();
 
   const reasonId = $props.id();
   const label = "Update branch";
@@ -43,7 +46,7 @@ its own.
 <!-- prettier-ignore -->
 {#if offer.kind === "open"}<button
     type="button"
-    class={`${look} row-action-update`}
+    class={`${look} row-action-update${outlined ? " row-action-outlined" : ""}`}
     aria-disabled={pressed === offer ? "true" : undefined}
     onclick={(event) => press(event.currentTarget)}
     >{pressed === offer ? "Queued…" : label}</button
