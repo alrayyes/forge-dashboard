@@ -420,6 +420,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/pull-requests/dependabot-action", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestDependabotAction(deps))))
 	mux.Handle("POST /api/v1/pull-requests/renovate-rebase", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestRenovateRebase(deps))))
 	mux.Handle("POST /api/v1/pull-requests/renovate-rebase/cancel", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestRenovateRebaseCancel(deps))))
+	mux.Handle("POST /api/v1/pull-requests/bot-rebase", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestBotRebase(deps))))
+	mux.Handle("POST /api/v1/pull-requests/bot-rebase/cancel", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestBotRebaseCancel(deps))))
 	mux.Handle("GET /api/v1/queued-actions", auth.RequireAuth(deps.AuthStore)(handleQueuedActionsList(deps)))
 	mux.Handle("POST /api/v1/queued-actions", auth.RequireAuth(deps.AuthStore)(handleQueuedActionsCreate(deps)))
 	mux.Handle("DELETE /api/v1/queued-actions/{id}", auth.RequireAuth(deps.AuthStore)(handleQueuedActionsCancel(deps)))
