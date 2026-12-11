@@ -21,14 +21,14 @@ func TestWithLog_SaysWhetherTheLogCanBeReadNow(t *testing.T) {
 		check dashboard.Check
 		want  dashboard.LogAvailability
 	}{
-		{"finished job", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckSuccess, JobID: 1}, dashboard.LogYes},
-		{"failed job", dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckFailure, JobID: 1}, dashboard.LogYes},
-		{"running on a forge that serves it", dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckRunning, JobID: 1}, dashboard.LogYes},
-		{"running on a forge that doesn't", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckRunning, JobID: 1}, dashboard.LogNo},
-		{"queued", dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckQueued, JobID: 1}, dashboard.LogNo},
-		{"skipped", dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckSkipped, JobID: 1}, dashboard.LogNo},
-		{"no job to read", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckSuccess}, dashboard.LogNo},
-		{"held for approval", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckAwaitingApproval, JobID: 1}, dashboard.LogNo},
+		{"finished job", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckSuccess, JobID: 1}, dashboard.LogIsAvailable},
+		{"failed job", dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckFailure, JobID: 1}, dashboard.LogIsAvailable},
+		{"running on a forge that serves it", dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckRunning, JobID: 1}, dashboard.LogIsAvailable},
+		{"running on a forge that doesn't", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckRunning, JobID: 1}, dashboard.LogIsUnavailable},
+		{"queued", dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckQueued, JobID: 1}, dashboard.LogIsUnavailable},
+		{"skipped", dashboard.ForgeForgejo, dashboard.Check{State: dashboard.CheckSkipped, JobID: 1}, dashboard.LogIsUnavailable},
+		{"no job to read", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckSuccess}, dashboard.LogIsUnavailable},
+		{"held for approval", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckAwaitingApproval, JobID: 1}, dashboard.LogIsUnavailable},
 		{"a state nobody can grade", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckUnknown, JobID: 1}, dashboard.LogUnknown},
 		{"a state added after this build", dashboard.ForgeGitHub, dashboard.Check{State: dashboard.CheckState("made_up"), JobID: 1}, dashboard.LogUnknown},
 		{"a forge this build doesn't know", dashboard.Forge("future"), dashboard.Check{State: dashboard.CheckRunning, JobID: 1}, dashboard.LogUnknown},

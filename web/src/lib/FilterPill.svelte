@@ -18,7 +18,7 @@
   import { GLYPH_STATE } from "#lib/ci-filter-glyph.js";
   import CheckGlyphs from "#lib/ui/CheckGlyphs.svelte";
 
-  // The one pill every filter group draws (#4279): 32px high, outlined, filled
+  // The one pill every filter group draws (#4279): 32px high, outlined, tinted
   // with the accent when pressed, and a count in it. A group of these sits in a
   // FilterGroup, which labels it. `status` gives the pill the CI pill's glyph
   // and tone (#4221, #4246); without it the pill is plain. `pressed` is the

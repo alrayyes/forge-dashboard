@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.39.0](https://github.com/alrayyes/forge-dashboard/compare/v16.38.0...v16.39.0) (2026-12-11)
+
+
+### Features
+
+* **web:** selected filters, the current page and a switch that is on are a tint ([#6895](https://github.com/alrayyes/forge-dashboard/issues/6895)) ([5b745a6](https://github.com/alrayyes/forge-dashboard/commit/5b745a6d538ddb55c84a5e3d4f626ebd9b15fe89))
+
+## [16.38.0](https://github.com/alrayyes/forge-dashboard/compare/v16.37.1...v16.38.0) (2026-12-11)
+
+
+### Features
+
+* **serverevent:** a bounded store for what the server did ([#6862](https://github.com/alrayyes/forge-dashboard/issues/6862)) ([5ae5790](https://github.com/alrayyes/forge-dashboard/commit/5ae5790820738851a0927ca8d523f01dcee55d75))
+
 ## [16.37.1](https://github.com/alrayyes/forge-dashboard/compare/v16.37.0...v16.37.1) (2026-12-11)
 
 

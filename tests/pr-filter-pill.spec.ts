@@ -5,7 +5,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // The pull request page draws its Forge and CI groups with the one shared
-// filter pill (#4279): 32px high, outlined, accent fill when pressed, a
+// filter pill (#4279): 32px high, outlined, accent tint when pressed, a
 // visible group label and a count in every pill. On a phone the same pills
 // sit in the Filters sheet beside Repository, Author and Label dropdowns that
 // each have a visible label, and the footer says how many results it shows. A
@@ -192,7 +192,7 @@ test('the Forge counts follow an Author pick like every other group', async ({
   expect(await count('CI', 'All')).toBe('2');
 });
 
-test('a pressed pill is filled with the accent and an unpressed one is not', async ({
+test('a pressed pill is tinted and an unpressed one is not', async ({
   page,
 }) => {
   await open(page, 1280);

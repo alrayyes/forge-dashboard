@@ -136,14 +136,21 @@ export function forgeChoices(
   return [...known, ...[...forges].filter((f) => !known.includes(f))];
 }
 
-// Each group's choices, the default first.
+// Each group's choices in the order they are drawn: All first in every group.
 const VIEWS = {
-  ignored: ['active', 'all', 'only'],
+  ignored: ['all', 'active', 'only'],
   autoUpdate: ['all', 'on', 'off'],
   rebaseBots: ['all', 'on', 'off'],
 } as const;
 
 export type ViewGroup = keyof typeof VIEWS;
+
+// What a group shows when nothing is picked. Not always the first choice.
+const DEFAULT_VIEW: Record<ViewGroup, string> = {
+  ignored: 'active',
+  autoUpdate: 'all',
+  rebaseBots: 'all',
+};
 
 // The choices a group draws: one only when picking it would give a different,
 // non-empty list, or it is the active one. The default comes with them, so a
@@ -154,7 +161,8 @@ export function viewChoices(
   filter: RepositoriesFilter,
   group: ViewGroup,
 ): string[] {
-  const [fallback, ...others] = VIEWS[group];
+  const fallback = DEFAULT_VIEW[group];
+  const others = VIEWS[group].filter((view) => view !== fallback);
   const picked: string = filter[group] ?? fallback;
   const list = (view: string) =>
     filterRepos(repos, { ...filter, [group]: view });
@@ -167,7 +175,9 @@ export function viewChoices(
       (next.length !== shown.size || !next.every((r) => shown.has(r)))
     );
   });
-  return offered.length > 0 ? [fallback, ...offered] : [];
+  if (offered.length === 0) return [];
+  const drawn = new Set([fallback, ...offered]);
+  return VIEWS[group].filter((view) => drawn.has(view));
 }
 
 // A row kept after a toggle is still on screen, so it counts too.

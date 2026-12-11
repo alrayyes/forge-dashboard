@@ -279,7 +279,7 @@ func TestCheckStream_EachCheckCarriesStatusAndConclusionNotState(t *testing.T) {
 
 	check := feed.nextRun(t)["checks"].([]any)[0].(map[string]any)
 
-	assert.Equal(t, map[string]any{"name": "build", "status": "completed", "conclusion": "timed_out", "logAvailable": "no", "url": ""}, check)
+	assert.Equal(t, map[string]any{"name": "build", "status": "completed", "conclusion": "timed_out", "logAvailable": "unavailable", "url": ""}, check)
 }
 
 func TestCheckStream_EachCheckSaysWhetherItsLogCanBeReadNow(t *testing.T) {
@@ -298,7 +298,7 @@ func TestCheckStream_EachCheckSaysWhetherItsLogCanBeReadNow(t *testing.T) {
 	for _, c := range checks {
 		got[c.(map[string]any)["name"].(string)] = c.(map[string]any)["logAvailable"]
 	}
-	assert.Equal(t, map[string]any{"build": "no", "done": "yes"}, got, "GitHub serves a log once the job finishes")
+	assert.Equal(t, map[string]any{"build": "unavailable", "done": "available"}, got, "GitHub serves a log once the job finishes")
 }
 
 func TestCheckStream_ARerunReplacesItsAttemptAndTheOldOneIsGone(t *testing.T) {
