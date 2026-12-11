@@ -62,7 +62,10 @@ const (
 	// ActionRerunUnsupported: the forge has no route to rerun checks (a
 	// Forgejo older than version 17).
 	ActionRerunUnsupported ActionCode = "rerun_unsupported"
-	ActionUnknown          ActionCode = "unknown"
+	// ActionUnsupported: the dependency bot has no such action (Renovate
+	// has no recreate) or doesn't run on that forge (Dependabot on Forgejo).
+	ActionUnsupported ActionCode = "unsupported"
+	ActionUnknown     ActionCode = "unknown"
 )
 
 // ActionRefusal is the classified outcome of a refused action. Message is

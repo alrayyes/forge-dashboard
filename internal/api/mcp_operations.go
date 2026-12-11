@@ -69,6 +69,8 @@ var mcpPending = []string{
 	"postPullRequestDependabotAction",
 	"postPullRequestRenovateRebase",
 	"cancelPullRequestRenovateRebase",
+	"postPullRequestBotRebase",
+	"cancelPullRequestBotRebase",
 	"queueAction",
 	"cancelQueuedAction",
 	"refreshDashboard",
