@@ -17,9 +17,9 @@
     openerId?: string;
     /**
      * Asks the page that owns the issue and pull request pop-ups to open one,
-     * as its own rows do. The dialog stays open under the pop-up, so Escape
-     * closes the pop-up first and focus goes back to the control in the list.
-     * `triggerId` is that control's id.
+     * as its own rows do. The dialog closes first, so the pop-up replaces it
+     * and Escape or Close ends the chain, with focus going back to the control
+     * that opened this dialog. `triggerId` is that control's id.
      */
     onOpenIssue: (item: MilestoneIssue, triggerId: string) => void;
     onOpenLinked: MilestoneHandlers["openLinked"];
@@ -59,6 +59,7 @@
     milestonePart,
     rowKeyOf,
   } from "#lib/milestone-rows.js";
+  import { forgeLabelOf } from "#lib/forges.js";
   import { createTitleHover } from "#lib/title-hover.js";
 
   const PAGE = 30;
@@ -98,9 +99,24 @@
   });
 
   // A row's title and pills ask the page that opened the dialog.
+  // The pop-up replaces the dialog, so one dialog is open and Escape ends the
+  // chain. The row's own control is gone with the dialog, so focus goes back to
+  // what opened it, which the page is told as the trigger.
+  let afterClose: (() => void) | null = null;
+  function replaceWith(
+    ask: (to: MilestoneDialogTarget, triggerId: string) => void,
+    own: string,
+  ) {
+    const to = target;
+    if (!to) return;
+    afterClose = () => ask(to, to.openerId ?? to.opener?.id ?? own);
+    dialog.close();
+  }
   const handlers: MilestoneHandlers = {
-    openIssue: (item, triggerId) => target?.onOpenIssue(item, triggerId),
-    openLinked: (pr, triggerId) => target?.onOpenLinked(pr, triggerId),
+    openIssue: (item, own) =>
+      replaceWith((to, id) => to.onOpenIssue(item, id), own),
+    openLinked: (pr, own) =>
+      replaceWith((to, id) => to.onOpenLinked(pr, id), own),
   };
 
   const openItems = $derived(view ? groupOf(view.items, "open") : []);
@@ -304,6 +320,10 @@
     target = null;
     view = null;
     pager = null;
+    const next = afterClose;
+    afterClose = null;
+    // Replaced: the page opens its pop-up, which places focus itself.
+    if (next) return next();
     const back = done?.openerId && document.getElementById(done.openerId);
     (back || done?.opener)?.focus();
   }
@@ -311,6 +331,16 @@
   function outside(event: MouseEvent) {
     if (event.target === dialog) dialog.close();
   }
+
+  // Known only once a read has arrived.
+  const stateWord = $derived(
+    view?.state === "closed" ? "Closed" : view?.state === "open" ? "Open" : "",
+  );
+  const forgeName = $derived(
+    forgeLabelOf(target?.targets[0]?.forge ?? view?.items[0]?.forge ?? ""),
+  );
+  const ownPage = $derived(view && view.repos.length === 1 ? view.url : null);
+  const repoPages = $derived(view && view.repos.length > 1 ? view.pages : []);
 
   const readAge = $derived(view ? whenWritten(view.readAt) : "");
 </script>
@@ -326,16 +356,44 @@
 >
   <div class="ms-header">
     <div class="ms-heading">
-      <h2 class="ms-title" id="ms-title">
-        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-          <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
-        </svg>
-        <span>{view?.title ?? target?.title ?? ""}</span>
-      </h2>
+      <div class="ms-titlerow">
+        <h2 class="ms-title" id="ms-title">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
+          </svg>
+          <span>{view?.title ?? target?.title ?? ""}</span>
+        </h2>
+        {#if stateWord}
+          <span class="ms-state" class:closed={view?.state === "closed"}>
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              {#if view?.state === "closed"}
+                <circle cx="8" cy="8" r="6" /><path
+                  d="m5.5 8 1.8 1.8L10.8 6.3"
+                />
+              {:else}
+                <circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="1.5" />
+              {/if}
+            </svg>{stateWord}
+          </span>
+        {/if}
+      </div>
       {#if target}
         <p class="ms-sub">
           {summaryOf(view?.repos ?? target.targets.map((t) => t.repo))}
         </p>
+      {/if}
+      {#if repoPages.length > 0}
+        <ul class="ms-repos">
+          {#each repoPages as repoPage, i (i)}
+            <li>
+              <a href={repoPage.url} target="_blank" rel="noopener noreferrer">
+                {repoPage.repo}<span class="sr-only">
+                  (opens in a new tab)
+                </span>
+              </a>
+            </li>
+          {/each}
+        </ul>
       {/if}
       {#if due}
         <p class="ms-due" class:overdue={due.overdue}>
@@ -487,6 +545,16 @@
           {loadingMore ? "Loading" : "Load more"}
         </button>
       {/if}
+      {#if ownPage}
+        <a
+          class="ms-btn"
+          href={ownPage}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open on {forgeName}<span class="sr-only"> (opens in a new tab)</span>
+        </a>
+      {/if}
       <button type="button" class="ms-btn" onclick={() => dialog.close()}>
         Close
       </button>
@@ -530,6 +598,57 @@
   .ms-heading {
     min-width: 0;
     flex: 1;
+  }
+  .ms-titlerow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 10px;
+  }
+  .ms-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    margin-top: 1px;
+    padding: 1px 8px;
+    border: 1px solid var(--good);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--good);
+    background: var(--good-bg);
+  }
+  .ms-state.closed {
+    border-color: var(--merged);
+    color: var(--merged);
+    background: var(--merged-bg);
+  }
+  .ms-state svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ms-repos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.78125rem;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  .ms-repos a {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent);
+    text-underline-offset: 2px;
   }
   .ms-title {
     margin: 0;
@@ -746,6 +865,9 @@
     font-size: 0.8125rem;
     cursor: pointer;
   }
+  a.ms-btn {
+    text-decoration: none;
+  }
   .ms-btn.primary {
     background: var(--accent);
     color: var(--accent-ink);
@@ -756,6 +878,10 @@
     opacity: 0.7;
   }
   @media (width <= 760px) {
+    .ms-footer-actions .ms-btn,
+    .ms-repos a {
+      min-height: 44px;
+    }
     .ms-dialog {
       inset: auto 0 0 0;
       margin: 0;

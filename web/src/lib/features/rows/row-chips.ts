@@ -4,7 +4,11 @@
 // open) and hands them in; what this decides is which pill or chip, and with
 // which words.
 import { findAction } from '#lib/allowed-actions.js';
-import { showsBehindPill, showsBehindStatus } from '#lib/behind-signals.js';
+import {
+  behindChipFacts,
+  showsBehindPill,
+  showsBehindStatus,
+} from '#lib/behind-signals.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { isEarlierData, isSaidAbove } from '#lib/earlier-data.js';
@@ -27,6 +31,7 @@ import {
   autoUpdateChip,
   CI_LABELS,
   CI_SLOT_GLYPHS,
+  conflictChipText,
   conflictShown,
   holderNote,
   liveUpdateBranch,
@@ -158,12 +163,27 @@ export function createRowChips(page: RowChipsPage) {
       lineSaysChecking: page.checkingLineShown(item),
       blockSaysConflict: conflictBlockShown(item, onRow),
       stopped: onRow ? stoppedFacts(item) : undefined,
+      behind: behindFacts(item),
+      conflictText: onRow
+        ? conflictChipText(item, page.statusAreaId(item))
+        : undefined,
     };
   }
 
-  // A refused merge or an empty pull request: the chip beside the CI pill
-  // and its reason as text (#6482). One place decides (rowState), so a
-  // failing check or a conflict is never repeated as Stopped.
+  // The "Behind <base>" chip. Its words keep the old note's id (#4578).
+  const behindFacts = (item: PullRequestItem): MergeFacts['behind'] =>
+    behindChipFacts(
+      item,
+      {
+        settled: page.isSettled(item),
+        rebaseRequested: page.fixRequested(item),
+        queued: !!page.queuedLive(item.queued),
+      },
+      page.statusAreaId(item),
+    );
+
+  // A refused merge or an empty pull request: the chip and its reason as
+  // text (#6482). rowState decides, so a conflict is never Stopped too.
   function stoppedFacts(item: PullRequestItem): MergeFacts['stopped'] {
     if (rowState(item).chip !== 'stopped' || !item.autoMerge) return undefined;
     const id = `${page.idScope()}stopped-reason-${domSafeId(prKey(item))}`;
@@ -173,35 +193,24 @@ export function createRowChips(page: RowChipsPage) {
     };
   }
 
-  // The Out of date chip. showsBehindPill says when it is left out.
+  // The pop-up's Out of date chip; a row has its Behind chip instead.
   function behindPill(
     item: PullRequestItem,
     onRow = false,
   ): AttrChipModel | null {
+    if (onRow) return null;
     return showsBehindPill({
       outOfDate: !!item.outOfDate,
-      onRow,
       conflictShown: item.mergeStatus === 'conflicting',
-      settled: page.isSettled(item),
-      // Listed isn't drawn: not on a spent rate limit.
-      rowDrawsUpdateBranch:
-        liveUpdateBranch(item) && page.rowUpdateBranchOffer(item) !== null,
-      botRow: item.kind === 'dependency',
-      rebaseRequested: page.fixRequested(item),
-      queued: !!page.queuedLive(item.queued),
+      chipSaysBehind: !!behindFacts(item),
       blockSaysBehind:
-        item.status?.code === 'behind' && statusShown(item, onRow) !== null,
+        item.status?.code === 'behind' && statusShown(item, false) !== null,
     })
-      ? behindChip(item)
+      ? claimedChip('behind', 'Out of date', item)
       : null;
   }
 
-  function behindChip(item: PullRequestItem): AttrChipModel {
-    return claimedChip('behind', 'Out of date', item);
-  }
-
-  // An attribute chip that reports a forge's fact, with the earlier-answer
-  // words claimed() puts on other pills. Read once, as the chip is drawn.
+  // An attribute chip with the earlier-answer words claimed() puts on pills.
   function claimedChip(
     name: 'auto-merge' | 'behind',
     label: string,
@@ -271,12 +280,16 @@ export function createRowChips(page: RowChipsPage) {
     if (withFix && isSaidAbove(status)) return null;
     if (page.ciWaitIsStale(item)) return null;
     if (waitSaysIt(item, status.code, withFix)) return null;
-    // The requested rebase is the fix the message asks for (#4022).
-    if (!showsBehindStatus(status.code, page.fixRequested(item), withFix))
-      return null;
+    if (chipSaysIt(item, status.code, withFix)) return null;
     // The pill already says it, and holds the reason (#3965).
     if (unconfirmedConflict(item) && status.code === 'conflict') return null;
     return status;
+  }
+
+  // The chip says behind, and a row's chip says conflict (#4578, #4655).
+  function chipSaysIt(item: PullRequestItem, code: string, withFix: boolean) {
+    if (!showsBehindStatus(code, withFix || !!behindFacts(item))) return true;
+    return withFix && !!conflictChipText(item, '');
   }
 
   // Merge's slot, or an armed row's chip, says the wait in one line (#4528).
@@ -329,7 +342,6 @@ export function createRowChips(page: RowChipsPage) {
     mergeFacts,
     stoppedFacts,
     behindPill,
-    behindChip,
     claimedChip,
     conflictBlockShown,
     autoMergePill,

@@ -71,7 +71,7 @@
   } from "#lib/list-announcer.js";
   import {
     ADDRESS_CANDIDATES,
-    chainedReturn,
+    createFocusChain,
     POPUP_CANDIDATES,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
@@ -695,7 +695,6 @@
       mergeFacts,
       stoppedFacts,
       behindPill,
-      behindChip,
       claimedChip,
       conflictBlockShown,
       autoMergePill,
@@ -931,9 +930,8 @@
       const slot = el("div", "ci-slot");
       headerParts.drawCi(slot, ciPillProps(item, false));
       state.appendChild(slot);
-      // Mergeable draws nothing, as on the row.
-      // Built in the dialog's scope, so the unconfirmed reason's id is the
-      // one the footer's buttons are described by (#4531).
+      // Built in the dialog's scope, so the ids are the ones the footer's
+      // buttons are described by (#4531).
       idScope = DIALOG_ID_SCOPE;
       let merge: MergeFacts;
       try {
@@ -951,7 +949,7 @@
         !conflictShown(item) &&
         !chips.some((chip) => chip.name === "behind")
       )
-        chips.push(behindChip(item));
+        chips.push(claimedChip("behind", "Out of date", item));
       if (item.kind === "release") {
         const version = releaseVersion(item.title);
         if (version) chips.push({ name: "mono", label: `v${version}` });
@@ -1521,29 +1519,13 @@
     // Bumped each time a dialog opens. An answer that was asked for before the
     // reader opened another one is stale and opens nothing (#4328).
     let dialogOpens = 0;
-    // Where focus goes when the last dialog of a chain closes (#4351): the
-    // first swap's trigger, since the pill a later swap was clicked on lives in
-    // a dialog that is gone by then. Null outside a chain.
-    let swappedFocus: string | null = null;
-    // What opened the dialog that is open now. A swap out of it goes back to the
-    // pill it was clicked from only when that pill is on the page; a pill that
-    // sits on the other page's rows is not, so it goes back to this (#4360).
-    let openedFrom = "";
-    function swapFocus(own: string): string {
-      const drawn =
-        (document.getElementById(own)?.getClientRects().length ?? 0) > 0;
-      swappedFocus = chainedReturn(swappedFocus, drawn ? own : openedFrom);
-      return swappedFocus;
-    }
-    // A dialog that opens with any other trigger than the chain's is not a
-    // swap (a row, the address, a reference to something else), so the chain
-    // is over, whichever way the earlier one ended: a close, a lookup that
-    // found nothing, or one that answered after the reader moved on. This is
-    // the only place the chain is cleared, so no early return can leak it.
-    function endChainUnlessSwap(triggerId: string) {
-      if (swappedFocus !== triggerId) swappedFocus = null;
-      openedFrom = triggerId;
-    }
+    // Where focus goes when the last dialog of a chain closes (#4351, #4360).
+    // A dialog opened with any trigger but the chain's ends the chain, whatever
+    // way the earlier one ended; `end` is the only place it is cleared.
+    const chain = createFocusChain(
+      (id) => (document.getElementById(id)?.getClientRects().length ?? 0) > 0,
+    );
+    const { swap: swapFocus, end: endChainUnlessSwap } = chain;
     let issueDialog: {
       forge: string;
       repo: string;
@@ -1780,6 +1762,15 @@
     const milestoneOpens = {
       onOpenIssue: openListedIssue,
       onOpenLinked: openLinkedPullRequest,
+    };
+    // The pop-up's chip swaps the pop-up for the milestone's dialog (#6973).
+    const popUpOpens = {
+      ...milestoneOpens,
+      leave: (then: (back: string) => void) => {
+        const back = chain.origin();
+        afterDetailsClosed = () => then(back);
+        detailsDialog?.close();
+      },
     };
 
     // A `#12` or `owner/repo#12` in the dialog's text (#3744): the open dialog
@@ -2082,7 +2073,7 @@
       const attributes = headerParts.cluster(
         "Labels",
         labelChips(item.labels),
-        popUpMilestone(item, milestoneOpens),
+        popUpMilestone(item, popUpOpens),
       );
       // The pull requests that close, reference or mention it sit in the
       // Related band. Links, so a modified click still opens the page in a new
@@ -3033,10 +3024,8 @@
       if (!action || isSettled(item)) return null;
       // Update branch is the action column's, never the block's (#6481).
       if (action === "update_branch") return null;
-      // The block is left out while the rebase is requested, so the row
-      // draws the button itself (#4022).
-      if (!showsBehindStatus(item.status?.code, fixRequested(item), true))
-        return null;
+      // A row draws no behind block, so it draws the button itself (#4578).
+      if (!showsBehindStatus(item.status?.code, true)) return null;
       // The row draws the Dependabot control from an offer, so there is no
       // button to look for.
       const drawn =
@@ -3158,11 +3147,7 @@
           idScope === "" && snapshotWaitsOnCi(item) && armedSaysCiWait(item)
             ? waitChipTipId(item)
             : !item.status ||
-                !showsBehindStatus(
-                  item.status.code,
-                  fixRequested(item),
-                  idScope === "",
-                )
+                !showsBehindStatus(item.status.code, idScope === "")
               ? undefined
               : unconfirmedConflict(item) && item.status.code === "conflict"
                 ? conflictReasonId(item)
@@ -5355,12 +5340,13 @@
       skipTitleSuggestions = false,
       holdPicks = !sharedControlsRestored,
     ): boolean {
-      // Repo, Author and Label hold several picks: the ones this page does not
-      // offer are set aside, the rest stay picked.
+      // Repo, Author, Label and Milestone (issues only) hold several picks: the
+      // ones this page does not offer are set aside, the rest stay picked.
       const stalePicks = picks.refresh(
         sharedState,
         (key) => sharedPoolExcluding(key),
         holdPicks,
+        !pullsView,
       );
       if (!skipTitleSuggestions) offerTitles();
       // The fixed choices offer only what the results have too (#1427): the
@@ -6016,6 +6002,7 @@
         label: document.getElementById("shared-label-filter"),
         repo: document.getElementById("shared-repo-filter"),
         author: document.getElementById("shared-author-filter"),
+        milestone: document.getElementById("shared-milestone-filter"),
       },
       applyPicks,
     );
@@ -6362,10 +6349,10 @@
       // pull-request ones live in sharedState.pr, the rest in shared.
       const prKeys = ["status", "ci", "merge", "review", "autoMerge", "refs"];
       for (const filter of failing) {
-        if (filter === "label" || filter === "repo" || filter === "author") {
+        if (["label", "repo", "author", "milestone"].includes(filter)) {
           // A pick control is cleared through the pick itself, so its ticks
           // go with it whether or not the page is still reconciling.
-          savePick(sharedState, filter, []);
+          savePick(sharedState, filter as PickKey, []);
           continue;
         }
         const group = prKeys.includes(filter) ? "pr" : "shared";
@@ -7296,18 +7283,12 @@
            button's own text does, so the wrapper and its label are not drawn
            there. The label is hidden from assistive technology because the
            button's own name ("Filter by repo: ...") already says it. -->
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Repository</span>
-        <div id="shared-repo-filter"></div>
-      </div>
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Author</span>
-        <div id="shared-author-filter"></div>
-      </div>
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Label</span>
-        <div id="shared-label-filter"></div>
-      </div>
+      {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
+        <div class="sheet-field">
+          <span class="sheet-field-label" aria-hidden="true">{name}</span>
+          <div id="shared-{key}-filter"></div>
+        </div>
+      {/each}
       <DateFilters />
     </div>
     <!-- Last in the bar, so the pills above it appearing or going moves

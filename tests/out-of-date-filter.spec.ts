@@ -59,7 +59,7 @@ const BOTS = [
     behind: true,
   }),
   makePR(14, {
-    title: 'Bot up to date',
+    title: 'Bot current',
     author: 'dependabot[bot]',
     kind: 'dependency',
   }),
@@ -94,7 +94,7 @@ test.describe('Out of date badge and quick filter', () => {
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   });
 
-  test('the overview leaves the badge off a behind pull request whose Update branch is live, and off one that is not behind (#3770)', async ({
+  test('the overview draws the Behind chip beside a live Update branch, and none on a pull request that is not behind or is empty', async ({
     page,
   }) => {
     await mockDashboard(page, PULLS);
@@ -105,16 +105,14 @@ test.describe('Out of date badge and quick filter', () => {
     await expect(
       row('Alpha behind').getByRole('button', { name: 'Update branch' }),
     ).toBeEnabled();
-    for (const title of [
-      'Alpha behind',
-      'Bravo current',
-      'Charlie empty behind',
-      'Delta draft behind',
-    ])
-      await expect(row(title).locator('.attr-chip.behind')).toHaveCount(0);
+    await expect(row('Alpha behind').locator('.merge-pill.behind')).toHaveCount(
+      1,
+    );
+    for (const title of ['Bravo current', 'Charlie empty behind'])
+      await expect(row(title).locator('.merge-pill.behind')).toHaveCount(0);
   });
 
-  test('the overview badges a behind pull request that has no live Update branch', async ({
+  test('the overview draws the Behind chip on a pull request that has no live Update branch', async ({
     page,
   }) => {
     await mockDashboard(page, [
@@ -126,31 +124,31 @@ test.describe('Out of date badge and quick filter', () => {
       }),
     ]);
     await page.goto('/pull-requests.html');
-    const badge = rows(page).locator('.attr-chip.behind');
-    await expect(badge).toHaveText('Out of date');
-    await expect(badge.locator('svg')).toHaveCount(1);
+    const badge = rows(page).locator('.merge-pill.behind');
+    await expect(badge).toHaveText('Behind base');
+    await expect(badge.locator('.dot')).toHaveCount(1);
   });
 
-  test('the bots view badges Dependabot and Renovate with or without a rebase action', async ({
+  test('the bots view draws the Behind chip on Dependabot and Renovate with or without a rebase action', async ({
     page,
   }) => {
     await mockDashboard(page, BOTS);
     await page.goto('/bots.html');
     await expect(rows(page)).toHaveCount(4);
-    await expect(page.locator('#pr-rows .attr-chip.behind')).toHaveCount(3);
+    await expect(page.locator('#pr-rows .merge-pill.behind')).toHaveCount(3);
     await expect(
-      rows(page).filter({ hasText: 'Bot up to date' }).locator('.behind'),
+      rows(page).filter({ hasText: 'Bot current' }).locator('.behind'),
     ).toHaveCount(0);
   });
 
-  test('the badge is the warning colour and a screen reader hears it once', async ({
+  test('the chip is the warning colour and a screen reader hears it once', async ({
     page,
   }) => {
     await mockDashboard(page, BOTS);
     await page.goto('/bots.html');
     const badge = rows(page)
       .filter({ hasText: 'Bot behind without a rebase' })
-      .locator('.attr-chip.behind');
+      .locator('.merge-pill.behind');
     // The token is resolved in the same read as the badge, so a re-render
     // between the two cannot leave them out of step.
     await expect
@@ -162,16 +160,17 @@ test.describe('Out of date badge and quick filter', () => {
           const warning = getComputedStyle(probe).color;
           probe.remove();
           const s = getComputedStyle(el);
-          return [s.color === warning, s.borderTopColor === warning];
+          return [s.color === warning];
         }),
       )
-      .toEqual([true, true]);
-    // The icon is decoration; the words are the one thing announced.
-    await expect(badge.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      .toEqual([true]);
+    // The dot is decoration; the chip's words are announced once, and the
+    // longer explanation is the one hidden text.
+    await expect(badge).toHaveText('Behind base');
     await expect(
       rows(page)
         .filter({ hasText: 'Bot behind without a rebase' })
-        .getByText('Out of date'),
+        .locator('.sr-only'),
     ).toHaveCount(1);
   });
 
@@ -211,7 +210,7 @@ test.describe('Out of date badge and quick filter', () => {
     await page.goto('/bots.html');
     await pill(page, 'Out of date').click();
     await expect(rows(page)).toHaveCount(3);
-    await expect(page.locator('#pr-rows')).not.toContainText('Bot up to date');
+    await expect(page.locator('#pr-rows')).not.toContainText('Bot current');
   });
 
   test('the choice survives a reload', async ({ page }) => {

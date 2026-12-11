@@ -60,8 +60,8 @@ type Phase =
 
 type Retry = 'comment' | 'close' | 'reopen';
 
-export const CLOSED_STATUS = 'Closed. Reopen it if that was a mistake.';
-export const BLANK_COMMENT =
+const CLOSED_STATUS = 'Closed. Reopen it if that was a mistake.';
+const BLANK_COMMENT =
   'Write a comment first, or choose Close issue to close it without one.';
 
 // How long after a close of ours a read saying "open" is not believed: a

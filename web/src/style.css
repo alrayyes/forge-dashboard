@@ -1964,6 +1964,14 @@ select.col-filter {
   border-radius: inherit;
   object-fit: cover;
 }
+/* A milestone's repository and how much of it is closed, after its name. */
+.pick-detail {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  text-align: right;
+}
 .pick-group {
   display: block;
 }
@@ -2343,8 +2351,11 @@ select.col-filter {
   flex: none;
   white-space: nowrap;
 }
-.linked-pr:hover,
-.linked-pr-more:hover {
+/* The one hover cue of a pill that opens something: its text underlines. A
+   colour change or a dimming would take coloured text below 4.5:1, and an
+   underline leaves it as it is (the CI link pill does the same, CiPill.svelte).
+   A new interactive pill joins this list. Inert pills are not on it. */
+:is(.linked-pr, .linked-pr-more, .milestone-chip):hover {
   text-decoration: underline;
 }
 .linked-pr:focus-visible,

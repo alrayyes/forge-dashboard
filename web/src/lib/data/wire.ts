@@ -26,7 +26,7 @@ export type QueuedActionItem = Omit<Schema<'QueuedAction'>, 'forge'> &
 // fields are the contract's own; one is optional when the page also copes
 // with a server that doesn't send it. The rest are declared here, looser than
 // the contract or through a type of the page's own.
-export type PullRequestWire = Schema<'PullRequest'>;
+type PullRequestWire = Schema<'PullRequest'>;
 
 export type PullRequestItem = FilterableItem &
   Pick<PullRequestWire, 'number' | 'url' | 'draft' | 'behind' | 'empty'> &
@@ -35,6 +35,7 @@ export type PullRequestItem = FilterableItem &
       PullRequestWire,
       | 'authorAvatarUrl'
       | 'authorUrl'
+      | 'baseBranch'
       | 'conflictConfirmed'
       | 'headSha'
       | 'conflictFiles'
@@ -77,7 +78,7 @@ export type PullRequestItem = FilterableItem &
     }
   >;
 
-export type ServerAutoMergeStatus = Schema<'AutoMergeStatus'>;
+type ServerAutoMergeStatus = Schema<'AutoMergeStatus'>;
 
 export type ServerAutoMerged = Omit<Schema<'AutoMergedPullRequest'>, 'forge'> &
   Retyped<
@@ -161,7 +162,7 @@ export type DashboardSnapshot = Pick<Schema<'Dashboard'>, 'generatedAt'> &
     }
   >;
 
-export type ActionPhase =
+type ActionPhase =
   | 'idle'
   | 'confirming'
   | 'merging'

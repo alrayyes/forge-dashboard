@@ -16,7 +16,7 @@ export type PrefetchDeps = {
 };
 
 // After a failed lookup the forge is left alone for this long.
-export const RETRY_AFTER_MS = 30_000;
+const RETRY_AFTER_MS = 30_000;
 
 export function createReferencePrefetcher(deps: PrefetchDeps) {
   const now = deps.now ?? Date.now;

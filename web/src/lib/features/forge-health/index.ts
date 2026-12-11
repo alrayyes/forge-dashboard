@@ -20,19 +20,5 @@ export {
   downForges,
   type SharedFailure,
 } from './unreachable-banner.js';
-export {
-  afterFailedRead,
-  isUpdating,
-  NO_FAILED_READS,
-  nextReadRun,
-  RESTARTING_MESSAGE,
-  readDownGaveUp,
-  readFailureIsRestart,
-  STARTING_MESSAGE,
-  UPDATING_LOCK,
-  UPDATING_MAX_FAILED_READS,
-  UPDATING_MAX_MS,
-  UPDATING_MESSAGE,
-  updatingMessage,
-} from './updating.js';
+export { UPDATING_LOCK } from './updating.js';
 export { createUpdatingBanner } from './updating-banner.js';

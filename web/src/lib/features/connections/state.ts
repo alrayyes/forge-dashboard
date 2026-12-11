@@ -119,7 +119,7 @@ export function disconnectConfirmation(
   ];
 }
 
-export type InstallAccount = { id: number; account: string };
+type InstallAccount = { id: number; account: string };
 
 export type GitHubInstall = {
   state:

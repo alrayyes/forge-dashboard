@@ -905,11 +905,9 @@ jobs:
         env:
           DASHBOARD_SIZE_BASE_REF: ${{ github.base_ref }}
         run: bun run lint:dashboard-size
-      # Report-only until the findings are cleared or grandfathered (#6833):
-      # both scripts exit 0, so this step prints and never fails the job.
-      - name: dead code report (Knip)
+      - name: dead code (Knip)
         run: bun run lint:dead
-      - name: duplicate code report (jscpd)
+      - name: duplicate code (jscpd)
         run: bun run lint:dupes
       - name: package.json order
         run: bun run lint:pkg
