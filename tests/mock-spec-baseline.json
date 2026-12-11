@@ -10397,7 +10397,6 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
-    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoMerge type",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
