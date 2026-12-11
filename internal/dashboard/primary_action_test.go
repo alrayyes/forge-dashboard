@@ -51,7 +51,7 @@ func TestAllowedActions_PrimaryAction(t *testing.T) {
 		{"ready to merge: Merge", ghPR(nil), []string{"merge"}},
 		{"ready and several actions available: only Merge", ghPR(func(p *dashboard.PullRequest) { p.Behind = true; p.Forge = dashboard.ForgeForgejo }), []string{"merge"}},
 		{"unstable with an optional check pending: Merge", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeUnstable; p.CI = dashboard.CIPending }), []string{"merge"}},
-		{"unstable with failing CI: none, the status area explains", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeUnstable; p.CI = dashboard.CIFailure }), []string{}},
+		{"unstable with failing CI: Rerun failed, Merge is open but not the fix", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeUnstable; p.CI = dashboard.CIFailure }), []string{"rerun_checks"}},
 		{"empty: Close", ghPR(func(p *dashboard.PullRequest) { p.Empty = true }), []string{"close"}},
 		{"empty and behind: Close", ghPR(func(p *dashboard.PullRequest) { p.Empty = true; p.Behind = true }), []string{"close"}},
 		{"behind and not mergeable: Update branch", ghPR(func(p *dashboard.PullRequest) { p.Behind = true; p.MergeStatus = dashboard.MergeBlocked }), []string{"update_branch"}},
@@ -141,7 +141,29 @@ func TestAllowedActions_PrimaryAction(t *testing.T) {
 		{"conflicting: none", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeConflicting }), []string{}},
 		{"draft: none", ghPR(func(p *dashboard.PullRequest) { p.Draft = true }), []string{}},
 		{"CI pending: none", ghPR(func(p *dashboard.PullRequest) { p.CI = dashboard.CIPending }), []string{}},
-		{"CI failing and blocked: none, not Rerun checks", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeBlocked; p.CI = dashboard.CIFailure }), []string{}},
+		{"CI failing and blocked: Rerun failed", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeBlocked; p.CI = dashboard.CIFailure }), []string{"rerun_checks"}},
+		{"CI failing, conflicting: none, a person resolves the conflict", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeConflicting; p.CI = dashboard.CIFailure }), []string{}},
+		{"CI failing, draft: none", ghPR(func(p *dashboard.PullRequest) {
+			p.Draft = true
+			p.MergeStatus = dashboard.MergeBlocked
+			p.CI = dashboard.CIFailure
+		}), []string{}},
+		{"CI failing, stacked: none", ghPR(func(p *dashboard.PullRequest) {
+			p.StackedOn = &dashboard.StackRef{Number: 840}
+			p.MergeStatus = dashboard.MergeBlocked
+			p.CI = dashboard.CIFailure
+		}), []string{}},
+		{"CI failing only for workflow approval: none, nothing failed", ghPR(func(p *dashboard.PullRequest) {
+			p.MergeStatus = dashboard.MergeBlocked
+			p.CI = dashboard.CIFailure
+			p.FailingOnlyForApproval = true
+			p.AwaitingWorkflowApproval = true
+		}), []string{}},
+		{"CI failing and behind: Update branch stays primary", ghPR(func(p *dashboard.PullRequest) {
+			p.Behind = true
+			p.MergeStatus = dashboard.MergeBlocked
+			p.CI = dashboard.CIFailure
+		}), []string{"update_branch"}},
 		{"blocked by the forge: none", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeBlocked }), []string{}},
 		{"merge status unknown: none", ghPR(func(p *dashboard.PullRequest) { p.MergeStatus = dashboard.MergeUnknown }), []string{}},
 		{"stacked: none", ghPR(func(p *dashboard.PullRequest) { p.StackedOn = &dashboard.StackRef{Number: 840} }), []string{}},
