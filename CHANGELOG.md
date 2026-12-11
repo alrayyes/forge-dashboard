@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.44.0](https://github.com/alrayyes/forge-dashboard/compare/v16.43.2...v16.44.0) (2026-12-11)
+
+
+### Features
+
+* **api:** mark Rerun failed as the primary action of a pull request with failing CI ([#6931](https://github.com/alrayyes/forge-dashboard/issues/6931)) ([2a4f267](https://github.com/alrayyes/forge-dashboard/commit/2a4f2670ae0261a22ff051ba5432ab55409fa1bd))
+
 ## [16.43.2](https://github.com/alrayyes/forge-dashboard/compare/v16.43.1...v16.43.2) (2026-12-11)
 
 
