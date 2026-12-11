@@ -197,7 +197,7 @@ test.each([
   ],
   ['.bottom-nav-link[aria-current="page"]', /outline:\s*2px solid Highlight/],
   [
-    '.row-action-toggle[aria-checked="true"]',
+    '[role="switch"][aria-checked="true"]',
     /(?:border|outline)[^;]*(?:Highlight|CanvasText)/,
   ],
 ])('forced colours marks %s without colour alone', (selector, mark) => {

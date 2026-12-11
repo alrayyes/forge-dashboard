@@ -101,10 +101,9 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
     }
 
     // Raising the root font size (#3398) must not push a page sideways. A
-    // long link or code word used to overflow once the body grew to 16px. 400%
-    // was already broken before this change (the shell around the page, not
-    // the text) and is not covered here.
-    for (const zoom of [200]) {
+    // long link or code word used to overflow once the body grew to 16px. The
+    // h1 sits outside the card, so at 400% it needs the wrap too (#6957).
+    for (const zoom of [200, 300, 400]) {
       test(`${path} has no sideways scroll at 320px with ${zoom}% text`, async ({
         page,
       }) => {

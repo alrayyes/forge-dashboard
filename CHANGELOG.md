@@ -1,5 +1,26 @@
 # Changelog
 
+## [16.52.1](https://github.com/alrayyes/forge-dashboard/compare/v16.52.0...v16.52.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** wrap the legal page heading inside a 320px screen at 400% text ([#6968](https://github.com/alrayyes/forge-dashboard/issues/6968)) ([2d15074](https://github.com/alrayyes/forge-dashboard/commit/2d1507497954c64ca3c7e9966afc476a9d24c0f7)), closes [#6957](https://github.com/alrayyes/forge-dashboard/issues/6957)
+
+## [16.52.0](https://github.com/alrayyes/forge-dashboard/compare/v16.51.0...v16.52.0) (2026-12-11)
+
+
+### Features
+
+* **web:** put a row's solid button in the right-hand slot, not a full-width slab ([#6948](https://github.com/alrayyes/forge-dashboard/issues/6948)) ([c81ff82](https://github.com/alrayyes/forge-dashboard/commit/c81ff82245303fa77ba86f323801247f78dc0288))
+
+## [16.51.0](https://github.com/alrayyes/forge-dashboard/compare/v16.50.0...v16.51.0) (2026-12-11)
+
+
+### Features
+
+* **web:** the pull request pop-up's automatic update is the shared switch ([#6956](https://github.com/alrayyes/forge-dashboard/issues/6956)) ([802c378](https://github.com/alrayyes/forge-dashboard/commit/802c378d58f7667192e7e45d1df424ad7b1ba33e))
+
 ## [16.50.0](https://github.com/alrayyes/forge-dashboard/compare/v16.49.0...v16.50.0) (2026-12-11)
 
 
