@@ -1,7 +1,7 @@
-import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { AXE_TAGS, dialogAxe } from './dialog-axe';
 import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';
@@ -173,16 +173,10 @@ for (const [width, height] of [
 
 test('the tall pop-up passes axe', async () => {
   await openWith(390, 700);
-  const result = await axe.run(
-    document.querySelector('dialog') as HTMLDialogElement,
-    {
-      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-      // axe skips contrast inside a modal dialog, and the pop-up's colours are
-      // covered by its look test.
-      rules: { 'color-contrast': { enabled: false } },
-    },
-  );
-  expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  const axeFor = dialogAxe(() => dialogEl());
+  expect(await axeFor.clean(dialogEl(), AXE_TAGS)).toEqual([]);
+  // axe skips contrast inside a modal dialog; the helper checks a copy.
+  expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
 });
 
 const dialogEl = () => document.querySelector('dialog') as HTMLDialogElement;
