@@ -26,6 +26,7 @@
 // which sends the page to sign-in), cleared by the next answer. It does not
 // settle anything: it only lets a page say the data did not load (#3212).
 
+import { failedRead } from './dashboard-read-error.js';
 import type { Retyped } from './data/api.js';
 import { type ForgeCapabilities, registerForgeCapabilities } from './forges';
 
@@ -152,4 +153,11 @@ export function settleDashboardRead(
   dashboardRead.status = status;
   dashboardRead.state = 'failed';
   dashboardRead.latched = true;
+}
+
+// A read the server answered with an error status: what the banner says, and
+// the dashboard's X-Request-Id off the answer for the error page's Copy (#6937).
+export function settleFailedRead(res: Response) {
+  const failed = failedRead(res);
+  settleDashboardRead(null, failed.status, failed.message, failed.requestId);
 }
