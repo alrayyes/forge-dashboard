@@ -187,10 +187,10 @@ exemptions below it keeps the last word.
 
 ### Dead code and copy-paste reports
 
-Two commands report what Biome can't see, over `web/`. Both are report-only for
-now: they exit 0, CI prints them, and no finding fails a build. They
-become gates once the findings are cleared or grandfathered in a commented list,
-as `biome.grandfathered.jsonc` does.
+Two commands check what Biome can't see, over `web/`. Both are gates: the lint
+job in CI fails on a new unused export or a new clone, so clear the finding
+or, for a namespace member Knip can't trace, list it in `knip.jsonc` with a
+comment saying why.
 
 - `bun run lint:dead` runs [Knip](https://knip.dev) with `knip.jsonc`. Its entry
   points are the SvelteKit routes and hooks, tests, stories, and Storybook and
