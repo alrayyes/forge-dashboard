@@ -7,6 +7,12 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+// botAnswer is BotOf's two results as one value to compare.
+type botAnswer struct {
+	Name  dashboard.BotName
+	IsBot bool
+}
+
 func TestBotOf_NamesTheBotFromTheAuthor(t *testing.T) {
 	t.Parallel()
 
@@ -28,8 +34,7 @@ func TestBotOf_NamesTheBotFromTheAuthor(t *testing.T) {
 
 			got, ok := dashboard.BotOf(tc.pr, tc.authors)
 
-			assert.Equal(t, tc.isBot, ok)
-			assert.Equal(t, tc.want, got)
+			assert.Equal(t, botAnswer{tc.want, tc.isBot}, botAnswer{got, ok})
 		})
 	}
 }

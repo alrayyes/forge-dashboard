@@ -37,94 +37,93 @@ func botRebasePayload(action string) map[string]any {
 	return map[string]any{"forge": "github", "fullName": "alrayyes/a", "number": 5, "action": action}
 }
 
-func TestPullRequestBotRebase_PicksTheBotsOwnMechanismFromTheAuthor(t *testing.T) {
-	t.Parallel()
-
-	t.Run("a dependabot rebase is a comment", func(t *testing.T) {
-		t.Parallel()
-
-		srv, cookie, src := botCallsBoard(t, humanPR("dependabot[bot]"))
-
-		status, _ := postBotRebase(t, srv.URL, "/api/v1/pull-requests/bot-rebase", cookie, botRebasePayload("rebase"))
-
-		assert.Equal(t, http.StatusNoContent, status)
-		assert.Equal(t, int32(1), src.comments.Load())
-	})
-	t.Run("a dependabot recreate is a comment", func(t *testing.T) {
-		t.Parallel()
-
-		srv, cookie, src := botCallsBoard(t, humanPR("dependabot[bot]"))
-
-		status, _ := postBotRebase(t, srv.URL, "/api/v1/pull-requests/bot-rebase", cookie, botRebasePayload("recreate"))
-
-		assert.Equal(t, http.StatusNoContent, status)
-		assert.Equal(t, int32(1), src.comments.Load())
-	})
-	t.Run("a renovate rebase is the rebase label", func(t *testing.T) {
-		t.Parallel()
-
-		srv, cookie, src := botCallsBoard(t, humanPR("renovate[bot]"))
-
-		status, _ := postBotRebase(t, srv.URL, "/api/v1/pull-requests/bot-rebase", cookie, botRebasePayload("rebase"))
-
-		assert.Equal(t, http.StatusNoContent, status)
-		assert.Equal(t, int32(1), src.labels.Load())
-	})
+// botOutcome is all one request did: what it answered and what reached the
+// forge, so a test asserts it in one comparison.
+type botOutcome struct {
+	Status   int
+	Code     string
+	Comments int32
+	Labels   int32
 }
 
-func TestPullRequestBotRebase_RefusesWithoutAskingTheForge(t *testing.T) {
-	t.Parallel()
+func askBot(t *testing.T, author, path string, payload map[string]any) botOutcome {
+	t.Helper()
+	srv, cookie, src := botCallsBoard(t, humanPR(author))
+	status, got := postBotRebase(t, srv.URL, path, cookie, payload)
+	code, _ := got["code"].(string)
 
-	for name, tc := range map[string]struct {
-		author, action, code string
-	}{
-		"renovate has no recreate": {"renovate[bot]", "recreate", "unsupported"},
-		"a person's pull request":  {"alice", "rebase", "not_mergeable"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			srv, cookie, src := botCallsBoard(t, humanPR(tc.author))
-
-			status, got := postBotRebase(t, srv.URL, "/api/v1/pull-requests/bot-rebase", cookie, botRebasePayload(tc.action))
-
-			assert.Equal(t, http.StatusConflict, status)
-			assert.Equal(t, tc.code, got["code"])
-			assert.Zero(t, src.comments.Load()+src.labels.Load(), "the forge must not be asked")
-		})
-	}
+	return botOutcome{Status: status, Code: code, Comments: src.comments.Load(), Labels: src.labels.Load()}
 }
 
-func TestPullRequestBotRebase_UnknownAction_Returns400(t *testing.T) {
+const (
+	botRebasePath = "/api/v1/pull-requests/bot-rebase"
+	botCancelPath = "/api/v1/pull-requests/bot-rebase/cancel"
+)
+
+func botCancelPayload() map[string]any {
+	return map[string]any{"forge": "github", "fullName": "alrayyes/a", "number": 5}
+}
+
+func TestPullRequestBotRebase_ADependabotRebaseIsOneComment(t *testing.T) {
 	t.Parallel()
 
-	srv, cookie, _ := botCallsBoard(t, humanPR("dependabot[bot]"))
+	got := askBot(t, "dependabot[bot]", botRebasePath, botRebasePayload("rebase"))
 
-	status, _ := postBotRebase(t, srv.URL, "/api/v1/pull-requests/bot-rebase", cookie, botRebasePayload("close"))
+	assert.Equal(t, botOutcome{Status: http.StatusNoContent, Comments: 1}, got)
+}
 
-	assert.Equal(t, http.StatusBadRequest, status)
+func TestPullRequestBotRebase_ADependabotRecreateIsOneComment(t *testing.T) {
+	t.Parallel()
+
+	got := askBot(t, "dependabot[bot]", botRebasePath, botRebasePayload("recreate"))
+
+	assert.Equal(t, botOutcome{Status: http.StatusNoContent, Comments: 1}, got)
+}
+
+func TestPullRequestBotRebase_ARenovateRebaseIsTheRebaseLabel(t *testing.T) {
+	t.Parallel()
+
+	got := askBot(t, "renovate[bot]", botRebasePath, botRebasePayload("rebase"))
+
+	assert.Equal(t, botOutcome{Status: http.StatusNoContent, Labels: 1}, got)
+}
+
+func TestPullRequestBotRebase_RenovateHasNoRecreate_AndTheForgeIsNotAsked(t *testing.T) {
+	t.Parallel()
+
+	got := askBot(t, "renovate[bot]", botRebasePath, botRebasePayload("recreate"))
+
+	assert.Equal(t, botOutcome{Status: http.StatusConflict, Code: "unsupported"}, got)
+}
+
+func TestPullRequestBotRebase_APersonsPullRequestIsRefused_AndTheForgeIsNotAsked(t *testing.T) {
+	t.Parallel()
+
+	got := askBot(t, "alice", botRebasePath, botRebasePayload("rebase"))
+
+	assert.Equal(t, botOutcome{Status: http.StatusConflict, Code: "not_mergeable"}, got)
+}
+
+func TestPullRequestBotRebase_UnknownAction_Returns400_AndTheForgeIsNotAsked(t *testing.T) {
+	t.Parallel()
+
+	got := askBot(t, "dependabot[bot]", botRebasePath, botRebasePayload("close"))
+
+	assert.Equal(t, botOutcome{Status: http.StatusBadRequest}, got)
 }
 
 func TestPullRequestBotRebaseCancel_OnADependabotPullRequest_IsUnsupported(t *testing.T) {
 	t.Parallel()
 
-	srv, cookie, _ := botCallsBoard(t, humanPR("dependabot[bot]"))
+	got := askBot(t, "dependabot[bot]", botCancelPath, botCancelPayload())
 
-	status, got := postBotRebase(t, srv.URL, "/api/v1/pull-requests/bot-rebase/cancel", cookie,
-		map[string]any{"forge": "github", "fullName": "alrayyes/a", "number": 5})
-
-	assert.Equal(t, http.StatusConflict, status)
-	assert.Equal(t, "unsupported", got["code"])
+	assert.Equal(t, botOutcome{Status: http.StatusConflict, Code: "unsupported"}, got)
 }
 
 func TestPullRequestBotRebaseCancel_WithNothingAskedOfRenovate_IsRefusedLikeTheRenovateCancel(t *testing.T) {
 	t.Parallel()
 
-	srv, cookie, _ := botCallsBoard(t, humanPR("renovate[bot]"))
+	got := askBot(t, "renovate[bot]", botCancelPath, botCancelPayload())
 
-	status, got := postBotRebase(t, srv.URL, "/api/v1/pull-requests/bot-rebase/cancel", cookie,
-		map[string]any{"forge": "github", "fullName": "alrayyes/a", "number": 5})
-
-	assert.Equal(t, http.StatusConflict, status)
-	assert.Equal(t, "not_mergeable", got["code"])
+	assert.Equal(t, botOutcome{Status: http.StatusConflict, Code: "not_mergeable"}, got)
 }

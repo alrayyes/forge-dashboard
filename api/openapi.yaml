@@ -3538,7 +3538,8 @@ paths:
             Not done, and nothing was sent to the forge unless the forge
             itself refused. `code` says why: `unsupported` (the bot has no
             such action, or doesn't run on that forge), `not_mergeable`
-            (the pull request isn't a dependency bot's), `already_requested`
+            (the pull request isn't a dependency bot's, or isn't on the
+            board yet), `already_requested`
             (a Renovate rebase is already asked for), or
             `dependabot_unavailable` (the GitHub credential is an App with
             no personal token saved, which Dependabot ignores).
@@ -3617,7 +3618,8 @@ paths:
           description: |
             Nothing was changed. `unsupported` when the pull request's bot
             has nothing to take back, or `not_mergeable` when no rebase
-            was asked for.
+            was asked for, the pull request isn't a dependency bot's, or
+            it isn't on the board yet.
           content:
             application/json:
               schema:

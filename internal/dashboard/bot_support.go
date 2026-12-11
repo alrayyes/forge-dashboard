@@ -21,7 +21,7 @@ func BotOf(pr PullRequest, renovateAuthors []string) (BotName, bool) {
 func BotSupports(bot BotName, forge Forge, action BotAction) bool {
 	switch bot {
 	case BotDependabot:
-		return forge == ForgeGitHub
+		return forge == ForgeGitHub && (action == BotRebase || action == BotRecreate)
 	case BotRenovate:
 		return action == BotRebase
 	default:
