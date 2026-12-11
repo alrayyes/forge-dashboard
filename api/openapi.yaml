@@ -6847,6 +6847,7 @@ components:
           settingsUrl,
           fallback,
           missingPermissions,
+          installations,
           webhook,
         ]
       properties:
@@ -6885,6 +6886,17 @@ components:
           type: [array, "null"]
           items:
             $ref: "#/components/schemas/GitHubAppPermission"
+        installations:
+          type: array
+          description: |
+            Each saved installation with the permissions it has not accepted.
+            GitHub holds a permission the app gained later until an owner of
+            the installation accepts it, so `missingPermissions` can be empty
+            while one organization still lacks a permission. Empty for a
+            server app, and in the answer to a save, which does not read
+            installations.
+          items:
+            $ref: "#/components/schemas/GitHubAppInstallation"
         webhook:
           type: string
           enum: [unmanaged, set, not_set]
@@ -6900,6 +6912,21 @@ components:
             the app saved and in effect, and a repeat `PUT` with
             `webhook: true` retries. Saving the same app again without
             `webhook` keeps the state.
+    GitHubAppInstallation:
+      type: object
+      required: [id, accountLogin, missingPermissions]
+      properties:
+        id:
+          type: integer
+          format: int64
+        accountLogin:
+          type: string
+          description: The account or organization; empty when never recorded.
+        missingPermissions:
+          description: Null means they could not be checked; an empty list means nothing is missing.
+          type: [array, "null"]
+          items:
+            $ref: "#/components/schemas/GitHubAppPermission"
     GitHubAppFallback:
       type: object
       required: [source, appId, name]

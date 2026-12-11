@@ -87,3 +87,32 @@ func TestAppVerifier_NoAnswerIsUnreachable(t *testing.T) {
 
 	require.ErrorIs(t, err, github.ErrAppUnreachable)
 }
+
+func TestAppVerifier_InstallationPermissions_ReadsWhatTheInstallationAccepted(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/app/installations/77" || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+			http.Error(w, "unexpected request", http.StatusTeapot)
+
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":77,"account":{"login":"acme"},"permissions":{"metadata":"read","contents":"read"}}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	got, err := github.NewAppVerifier(srv.URL).InstallationPermissions(t.Context(), 222, string(testAppPrivateKeyPEM), 77)
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"metadata": "read", "contents": "read"}, got)
+}
+
+func TestAppVerifier_InstallationPermissions_AnUnknownInstallationIsUnreachableNotEmpty(t *testing.T) {
+	t.Parallel()
+
+	srv := appServer(t, http.StatusNotFound, `{}`)
+
+	_, err := github.NewAppVerifier(srv.URL).InstallationPermissions(t.Context(), 222, string(testAppPrivateKeyPEM), 77)
+
+	require.ErrorIs(t, err, github.ErrAppUnreachable)
+}

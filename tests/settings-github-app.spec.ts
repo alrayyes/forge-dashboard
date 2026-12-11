@@ -22,6 +22,7 @@ const saved = {
   settingsUrl: 'https://github.com/apps/demo-forge-board',
   fallback: { source: 'server', appId: 7, name: 'demo-server-app' },
   missingPermissions: null,
+  installations: [],
   webhook: 'unmanaged',
 };
 

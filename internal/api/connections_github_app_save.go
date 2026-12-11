@@ -39,6 +39,13 @@ type GitHubAppVerifier interface {
 	Verify(ctx context.Context, appID int64, privateKeyPEM string) (GitHubAppIdentity, error)
 }
 
+// InstallationPermissionReader is what a GitHubAppVerifier may also do: read
+// what one installation of the App has accepted, which can be less than the
+// App was granted. A verifier without it leaves installations unchecked.
+type InstallationPermissionReader interface {
+	InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (map[string]string, error)
+}
+
 // GitHubAppInput matches components.schemas.GitHubAppInput.
 type GitHubAppInput struct {
 	AppID        int64  `json:"appId"`
