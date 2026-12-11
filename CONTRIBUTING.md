@@ -179,6 +179,14 @@ exemptions below it keeps the last word.
   no single tangled function. Length counts the closures a function holds, so it
   flags that style and not the tangle that cognitive complexity finds inside it.
 
+### Skipped tests and exports in tests
+
+`suspicious/noSkippedTests` and `suspicious/noExportsInTest` are errors in
+`biome.json`, so `test.skip(...)`, `.fixme` and an export from a test file fail
+`bun run lint:js`. A conditional skip is flagged too: declare the test only
+where it applies, inside a condition.
+`scripts/biome-test-rules.test.ts` proves both rules are on.
+
 ### Dependency advisories
 
 A pull request that changes `go.mod`, `go.sum`, `package.json` or `bun.lock`
