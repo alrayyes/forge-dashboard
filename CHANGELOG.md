@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.40.0](https://github.com/alrayyes/forge-dashboard/compare/v16.39.0...v16.40.0) (2026-12-11)
+
+
+### Features
+
+* **api:** answer a cached milestone read from the board's open issues ([#6896](https://github.com/alrayyes/forge-dashboard/issues/6896)) ([3541aaa](https://github.com/alrayyes/forge-dashboard/commit/3541aaa276f6901b212835acc3f09067f745278e))
+
+
+### Bug Fixes
+
+* **web:** draw All first in the Settings Ignored filter ([#6899](https://github.com/alrayyes/forge-dashboard/issues/6899)) ([99e34ef](https://github.com/alrayyes/forge-dashboard/commit/99e34effaa1d091e465e07650f366350ddfeff2f))
+
 ## [16.39.0](https://github.com/alrayyes/forge-dashboard/compare/v16.38.0...v16.39.0) (2026-12-11)
 
 
