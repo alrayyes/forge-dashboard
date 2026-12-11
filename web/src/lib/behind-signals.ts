@@ -1,57 +1,82 @@
+import type { PullRequestItem } from './data/wire.js';
+import { rowState } from './row-state.js';
+
 // What a row says about being behind the base branch, and when it stays
 // quiet because something else already says it. Pure, so the rules are
 // pinned without drawing a row.
 
+export type BehindChipFacts = { label: string; text: string; id: string };
+
+// The row's "Behind <base>" chip and its hidden words, or undefined when the
+// row says it another way. The words are the server's own next step where it
+// has one (a release pull request says why auto-update skips it), else the
+// general one.
+export function behindChipFacts(
+  item: PullRequestItem,
+  quiet: BehindChipInput,
+  id: string,
+): BehindChipFacts | undefined {
+  const { chip, chipLabel } = rowState(item);
+  if (chip !== 'behind' || chipLabel === null || !showsBehindChip(quiet))
+    return undefined;
+  const next =
+    item.status?.code === 'behind' && item.status.next
+      ? item.status.next
+      : 'Bring it up to date to unlock Merge';
+  return {
+    label: chipLabel,
+    text: `${chipLabel}. ${next.replace(/\.?$/, '.')}`,
+    id,
+  };
+}
+
 export type BehindPillInput = {
   // The server's Out of date answer: behind with something left to merge.
   outOfDate: boolean;
-  // A row in the list, not the details pop-up.
-  onRow: boolean;
   conflictShown: boolean;
+  // The header's "Behind <base>" chip is drawn and says it.
+  chipSaysBehind: boolean;
+  // The "Behind the base branch" block is drawn and says it in words.
+  blockSaysBehind: boolean;
+};
+
+// The details pop-up's Out of date chip. It stays out beside a confirmed
+// conflict (#4531) and wherever the behind block says it in words (#4655). A
+// row has no such chip: its merge-state chip is "Behind <base>" (#4578).
+export function showsBehindPill(input: BehindPillInput): boolean {
+  return (
+    input.outOfDate &&
+    !input.conflictShown &&
+    !input.chipSaysBehind &&
+    !input.blockSaysBehind
+  );
+}
+
+export type BehindChipInput = {
   // Merged or closed: its row keeps that badge alone.
   settled: boolean;
-  // The row draws a live Update branch button. The server listing the action
-  // isn't enough: a spent rate limit takes the button away (#6339).
-  rowDrawsUpdateBranch: boolean;
-  // A Dependabot or Renovate row. Its Update branch is an action beside the
-  // bot's rebase, and the chip is an attribute, so the chip stays (#5430).
-  botRow: boolean;
   // A bot rebase or Update branch was asked for and hasn't timed out.
   rebaseRequested: boolean;
   // An action waits for the rate-limit reset. Every one that can be queued
   // brings the branch up to date.
   queued: boolean;
-  // The "Behind the base branch" block is drawn and says it in words.
-  blockSaysBehind: boolean;
 };
 
-// The Out of date chip. On a row it stays out while the row already says it
-// another way: an Update branch button it draws (a bot row keeps the chip
-// beside it), a confirmed conflict's warning (#3770), or a requested rebase,
-// whose wait chip says the fix is under way. The pop-up keeps it, except beside a confirmed conflict: the pill and the block
-// already say it there (#4531). Wherever the behind block is drawn, row or
-// pop-up, the block is the one statement and the chip goes (#4655).
-export function showsBehindPill(input: BehindPillInput): boolean {
-  if (!input.outOfDate) return false;
-  if (input.conflictShown || input.blockSaysBehind) return false;
-  if (!input.onRow) return true;
-  return !(
-    input.settled ||
-    (input.rowDrawsUpdateBranch && !input.botRow) ||
-    input.rebaseRequested ||
-    input.queued
-  );
+// Whether a row draws its "Behind <base>" chip. The chip stays out while the
+// row already says the fix is under way, by the wait chip of a requested
+// rebase or a queued action, and on a merged or closed row (#4578).
+export function showsBehindChip(input: BehindChipInput): boolean {
+  return !(input.settled || input.rebaseRequested || input.queued);
 }
 
-// The "Behind the base branch" status block. A requested rebase on a row
-// already does what it tells the reader to do. Every other status, and the
-// pop-up, keeps its block.
+// The "Behind the base branch" status block. Where the chip is drawn (a row,
+// the pop-up's header) it says it and draws none; Update branch is the fix
+// (#4578, #4655). The pop-up keeps the block while its chip stays quiet.
 export function showsBehindStatus(
   code: string | undefined,
-  rebaseRequested: boolean,
-  onRow: boolean,
+  chipDrawn: boolean,
 ): boolean {
-  return !(onRow && code === 'behind' && rebaseRequested);
+  return !(chipDrawn && code === 'behind');
 }
 
 // A fix the row already asked for, so its own chip says it: a bot rebase or an

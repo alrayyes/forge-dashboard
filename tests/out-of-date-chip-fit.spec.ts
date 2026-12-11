@@ -3,8 +3,8 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// The Out of date chip keeps its icon and words on one line and inside its own
-// box, beside an Auto-merge chip and a running CI pill. Mocks
+// The Behind chip keeps its icon and words on one line and inside its own
+// box, beside a running CI pill. Mocks
 // /api/v1/dashboard only.
 // https://github.com/alrayyes/forge-dashboard/issues/3250
 //
@@ -74,13 +74,13 @@ async function open(
 for (const path of ['/bots.html', '/pull-requests.html']) {
   for (const scheme of ['light', 'dark'] as const) {
     for (const width of [390, 820, 1280, 1935]) {
-      test(`Out of date chip fits its box on ${path} at ${width}px, ${scheme} (#3250)`, async ({
+      test(`Behind chip fits its box on ${path} at ${width}px, ${scheme} (#3250)`, async ({
         page,
       }) => {
         await open(page, path, width, scheme);
-        const chip = page.locator('#pr-rows .attr-chip.behind');
+        const chip = page.locator('#pr-rows .merge-pill.behind');
         await expect(chip).toBeVisible();
-        await expect(chip).toHaveText(/Out of date/);
+        await expect(chip).toHaveText(/^Behind /);
 
         // Re-measured until every check holds, so a layout still settling on a
         // loaded runner doesn't fail the test. A chip with no box, or no text

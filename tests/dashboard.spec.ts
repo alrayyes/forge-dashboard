@@ -2051,15 +2051,16 @@ test.describe('dashboard page', () => {
       await expect(page.locator('.merge-pill')).toHaveCount(0);
     });
 
-    test('a conflicting pull request shows the conflict block, not a pill', async ({
+    test('a conflicting pull request shows the Conflict chip, not a boxed note', async ({
       page,
     }) => {
       await mockDashboard(page, [pr({ mergeStatus: 'conflicting' })]);
       await page.goto('/pull-requests.html');
 
-      // The status block says it once, so there is no pill (#4655).
-      await expect(page.locator('#pr-rows .merge-pill')).toHaveCount(0);
-      await expect(page.locator('#pr-rows .status-area')).toContainText(
+      // The Conflict chip says it once, with no boxed note (#4655).
+      await expect(page.locator('#pr-rows .merge-pill')).toHaveText('Conflict');
+      await expect(page.locator('#pr-rows .status-area')).toHaveCount(0);
+      await expect(page.locator('#pr-rows .sr-only')).toContainText(
         'Merge conflict',
       );
     });
@@ -2118,7 +2119,7 @@ test.describe('dashboard page', () => {
       await expect(pill).toContainText('Blocked');
     });
 
-    test('a conflicting pull request shows the conflict block even while CI is still running — a real conflict, not a completion gate', async ({
+    test('a conflicting pull request shows the Conflict chip even while CI is still running — a real conflict, not a completion gate', async ({
       page,
     }) => {
       await mockDashboard(page, [
@@ -2126,9 +2127,10 @@ test.describe('dashboard page', () => {
       ]);
       await page.goto('/pull-requests.html');
 
-      // The status block says it once, so there is no pill (#4655).
-      await expect(page.locator('#pr-rows .merge-pill')).toHaveCount(0);
-      await expect(page.locator('#pr-rows .status-area')).toContainText(
+      // The Conflict chip says it once, with no boxed note (#4655).
+      await expect(page.locator('#pr-rows .merge-pill')).toHaveText('Conflict');
+      await expect(page.locator('#pr-rows .status-area')).toHaveCount(0);
+      await expect(page.locator('#pr-rows .sr-only')).toContainText(
         'Merge conflict',
       );
     });
@@ -2190,19 +2192,19 @@ test.describe('dashboard page', () => {
     // Confirmed live: hush-hush-python#153 showed
     // "out-of-date with the base branch" on GitHub with nothing on this
     // dashboard reflecting it.
-    test('a behind Dependabot pull request shows the Out of date pill', async ({
+    test('a behind Dependabot pull request shows the Behind chip', async ({
       page,
     }) => {
       await mockDashboard(page, [pr({ author: 'dependabot', behind: true })]);
       // Bot pull requests are on the Bots page (#1192).
       await page.goto('/bots.html');
 
-      const pill = page.locator('#pr-rows .attr-chip.behind');
+      const pill = page.locator('#pr-rows .merge-pill.behind');
       await expect(pill).toHaveCount(1);
-      await expect(pill).toContainText('Out of date');
+      await expect(pill).toContainText('Behind');
     });
 
-    test('a behind Renovate pull request shows the Out of date pill', async ({
+    test('a behind Renovate pull request shows the Behind chip', async ({
       page,
     }) => {
       await mockDashboard(page, [
@@ -2211,9 +2213,9 @@ test.describe('dashboard page', () => {
       // Bot pull requests are on the Bots page (#1192).
       await page.goto('/bots.html');
 
-      const pill = page.locator('#pr-rows .attr-chip.behind');
+      const pill = page.locator('#pr-rows .merge-pill.behind');
       await expect(pill).toHaveCount(1);
-      await expect(pill).toContainText('Out of date');
+      await expect(pill).toContainText('Behind');
     });
 
     // A behind pull request with a live Update branch button on its row has

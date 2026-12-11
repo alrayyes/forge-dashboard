@@ -335,16 +335,20 @@ test.describe('row status grammar (#1563)', () => {
       .toEqual({ count: 2, state: [] });
   });
 
-  test('draft, out of date and auto-merge sit in the attribute cluster', async ({
+  test('draft and auto-merge sit in the attribute cluster, out of date is the merge-state chip', async ({
     page,
   }) => {
     await open(page, [everything()], '/bots.html');
     const cluster = firstRow(page).locator('.attr-cluster');
-    for (const name of ['Draft', 'Out of date', 'Auto-merge']) {
+    for (const name of ['Draft', 'Auto-merge']) {
       await expect(
         cluster.locator('.attr-chip', { hasText: name }),
       ).toBeVisible();
     }
+    // Out of date is the merge-state chip beside the CI pill now.
+    await expect(
+      firstRow(page).locator('.merge-pill.behind', { hasText: 'Behind' }),
+    ).toBeVisible();
     await expect(firstRow(page).locator('.ci-slot .attr-chip')).toHaveCount(0);
     // Draft is no longer a badge beside the title.
     await expect(firstRow(page).locator('.draft-badge')).toHaveCount(0);
@@ -406,7 +410,7 @@ test.describe('row status grammar (#1563)', () => {
 
         await open(page, [everything()], '/bots.html');
 
-        await expect(firstRow(page).locator('.attr-chip')).toHaveCount(3);
+        await expect(firstRow(page).locator('.attr-chip')).toHaveCount(2);
 
         const results = await new AxeBuilder({ page })
           .withTags(AXE_TAGS)

@@ -220,9 +220,11 @@ test.describe('phone row status gap (#3834)', () => {
         .toBeLessThanOrEqual(MAX_DIVIDER_GAP);
     });
 
-    // The user's own tap makes the chip appear. The card grows, downwards:
-    // nothing above it moves and the page keeps its scroll position.
-    test(`${width}px: a tap that shows a chip grows the card downwards only`, async ({
+    // The user's own tap swaps the chip: the Behind chip gives way to the
+    // wait chip. The card resizes at its bottom edge only: nothing above it
+    // moves and the page keeps its scroll position. It may end shorter than it
+    // began, since the Behind chip (on its own line at 320px) is gone.
+    test(`${width}px: a tap that swaps the chip moves nothing above the card`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
@@ -271,12 +273,12 @@ test.describe('phone row status gap (#3834)', () => {
       await expect
         .poll(async () => {
           const { scrollY, ...m } = await marks();
-          return { ...m, grew: m.height >= before.height, height: 0 };
+          return { ...m, settled: m.height > 0, height: 0 };
         })
         .toEqual({
           title: before.title,
           pill: before.pill,
-          grew: true,
+          settled: true,
           height: 0,
         });
     });

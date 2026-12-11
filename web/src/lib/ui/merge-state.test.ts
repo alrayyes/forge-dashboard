@@ -37,3 +37,54 @@ describe('mergeParts with a stopped auto-merge (#6482)', () => {
     expect(mergeParts(facts())).toBeNull();
   });
 });
+
+describe('mergeParts with a behind chip (#4578)', () => {
+  const behind = {
+    label: 'Behind main',
+    text: 'Behind main. Bring it up to date to unlock Merge.',
+    id: 'status-area-1',
+  };
+
+  test('draws the chip with its explanation as hidden text', () => {
+    expect(mergeParts(facts({ behind }))).toEqual({
+      pill: { status: 'behind', label: 'Behind main', earlier: '' },
+      hidden: { text: behind.text, id: behind.id },
+    });
+  });
+
+  test('carries the earlier-answer words while the forge cannot be asked', () => {
+    const earlier = 'earlier answer from 10m ago';
+    expect(mergeParts(facts({ behind, earlier }))?.pill?.earlier).toBe(earlier);
+  });
+
+  test('Stopped outranks it', () => {
+    expect(mergeParts(facts({ behind, stopped }))?.pill?.status).toBe(
+      'stopped',
+    );
+  });
+
+  test('a conflict outranks it', () => {
+    expect(
+      mergeParts(facts({ behind, status: 'conflicting' }))?.pill?.status,
+    ).toBe('conflicting');
+  });
+});
+
+describe('mergeParts with a confirmed conflict (#4655)', () => {
+  test('the chip says Conflict and the server words are hidden text', () => {
+    const conflictText = { text: 'Merge conflict. Resolve it.', id: 'c-1' };
+    expect(
+      mergeParts(
+        facts({
+          status: 'conflicting',
+          conflict: { files: ['a.txt'] },
+          conflictText,
+        }),
+      ),
+    ).toEqual({
+      pill: { status: 'conflicting', label: 'Conflict', earlier: '' },
+      where: { text: 'In a.txt' },
+      hidden: conflictText,
+    });
+  });
+});

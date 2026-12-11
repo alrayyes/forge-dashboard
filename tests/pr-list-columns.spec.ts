@@ -520,13 +520,15 @@ for (const width of [1280]) {
 // phone's meta line) are 8px taller than before; the others are unchanged.
 // At 820px the long pill's row is the exception: its pill ran past the
 // status track and now wraps inside it (#5118).
+// At 820px a behind row with Update branch and Merge is a line taller: the
+// Behind chip takes the room the two buttons shared.
 // Up to 1024px a row is 28px taller again: the repository sits on a line of
 // its own above the title (#6210).
 const HEIGHTS = {
   1190: [85, 78, 85, 85, 85, 85, 85, 127, 62, 84],
   1024: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
   861: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
-  820: [113, 106, 113, 114, 113, 113, 113, 172.5, 77, 112],
+  820: [113, 106, 113, 114, 113, 113, 149, 172.5, 77, 112],
   390: [233, 218, 233, 233, 233, 257, 233, 221, 168, 299],
 };
 

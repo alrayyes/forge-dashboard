@@ -48,6 +48,7 @@
   import {
     dropsBehindMerge,
     fixRequested as anyFixRequested,
+    behindChipFacts,
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
@@ -233,6 +234,7 @@
     CI_SLOT_GLYPHS,
     unconfirmedConflict,
     earlierWhyId,
+    conflictChipText,
     conflictShown,
     liveUpdateBranch,
     holderNote,
@@ -841,12 +843,27 @@
         lineSaysChecking: checkingLineShown(item),
         blockSaysConflict: conflictBlockShown(item, onRow),
         stopped: onRow ? stoppedFacts(item) : undefined,
+        behind: behindFacts(item),
+        conflictText: onRow
+          ? conflictChipText(item, statusAreaId(item))
+          : undefined,
       };
     }
 
-    // A refused merge or an empty pull request: the chip beside the CI pill
-    // and its reason as text (#6482). One place decides (rowState), so a
-    // failing check or a conflict is never repeated as Stopped.
+    // The "Behind <base>" chip. Its words keep the old note's id (#4578).
+    const behindFacts = (item: PullRequestItem): MergeFacts["behind"] =>
+      behindChipFacts(
+        item,
+        {
+          settled: isSettled(item),
+          rebaseRequested: fixRequested(item),
+          queued: !!queuedCancel.live(item.queued),
+        },
+        statusAreaId(item),
+      );
+
+    // A refused merge or an empty pull request: the chip and its reason as
+    // text (#6482). rowState decides, so a conflict is never Stopped too.
     function stoppedFacts(item: PullRequestItem): MergeFacts["stopped"] {
       if (rowState(item).chip !== "stopped" || !item.autoMerge)
         return undefined;
@@ -892,35 +909,24 @@
       return `${idScope}conflict-reason-${domSafeId(prKey(item))}`;
     }
 
-    // The Out of date chip. showsBehindPill says when it is left out.
+    // The pop-up's Out of date chip; a row has its Behind chip instead.
     function behindPill(
       item: PullRequestItem,
       onRow = false,
     ): AttrChipModel | null {
+      if (onRow) return null;
       return showsBehindPill({
         outOfDate: !!item.outOfDate,
-        onRow,
         conflictShown: item.mergeStatus === "conflicting",
-        settled: isSettled(item),
-        // Listed isn't drawn: not on a spent rate limit.
-        rowDrawsUpdateBranch:
-          liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
-        botRow: item.kind === "dependency",
-        rebaseRequested: fixRequested(item),
-        queued: !!queuedCancel.live(item.queued),
+        chipSaysBehind: !!behindFacts(item),
         blockSaysBehind:
-          item.status?.code === "behind" && statusShown(item, onRow) !== null,
+          item.status?.code === "behind" && statusShown(item, false) !== null,
       })
-        ? behindChip(item)
+        ? claimedChip("behind", "Out of date", item)
         : null;
     }
 
-    function behindChip(item: PullRequestItem): AttrChipModel {
-      return claimedChip("behind", "Out of date", item);
-    }
-
-    // An attribute chip that reports a forge's fact, with the earlier-answer
-    // words claimed() puts on other pills. Read once, as the chip is drawn.
+    // An attribute chip with the earlier-answer words claimed() puts on pills.
     function claimedChip(
       name: "auto-merge" | "behind",
       label: string,
@@ -1097,9 +1103,8 @@
       const slot = el("div", "ci-slot");
       headerParts.drawCi(slot, ciPillProps(item, false));
       state.appendChild(slot);
-      // Mergeable draws nothing, as on the row.
-      // Built in the dialog's scope, so the unconfirmed reason's id is the
-      // one the footer's buttons are described by (#4531).
+      // Built in the dialog's scope, so the ids are the ones the footer's
+      // buttons are described by (#4531).
       idScope = DIALOG_ID_SCOPE;
       let merge: MergeFacts;
       try {
@@ -1117,7 +1122,7 @@
         !conflictShown(item) &&
         !chips.some((chip) => chip.name === "behind")
       )
-        chips.push(behindChip(item));
+        chips.push(claimedChip("behind", "Out of date", item));
       if (item.kind === "release") {
         const version = releaseVersion(item.title);
         if (version) chips.push({ name: "mono", label: `v${version}` });
@@ -3188,9 +3193,10 @@
         return null;
       if (withFix && snapshotWaitsOnCi(item) && armedSaysCiWait(item))
         return null;
-      // The requested rebase is the fix the message asks for (#4022).
-      if (!showsBehindStatus(status.code, fixRequested(item), withFix))
+      // The chip says behind, and a row's chip says conflict (#4578, #4655).
+      if (!showsBehindStatus(status.code, withFix || !!behindFacts(item)))
         return null;
+      if (withFix && conflictChipText(item, "")) return null;
       // The pill already says it, and holds the reason (#3965).
       if (unconfirmedConflict(item) && status.code === "conflict") return null;
       return status;
@@ -3249,10 +3255,8 @@
       if (!action || isSettled(item)) return null;
       // Update branch is the action column's, never the block's (#6481).
       if (action === "update_branch") return null;
-      // The block is left out while the rebase is requested, so the row
-      // draws the button itself (#4022).
-      if (!showsBehindStatus(item.status?.code, fixRequested(item), true))
-        return null;
+      // A row draws no behind block, so it draws the button itself (#4578).
+      if (!showsBehindStatus(item.status?.code, true)) return null;
       // The row draws the Dependabot control from an offer, so there is no
       // button to look for.
       const drawn =
@@ -3374,11 +3378,7 @@
           idScope === "" && snapshotWaitsOnCi(item) && armedSaysCiWait(item)
             ? waitChipTipId(item)
             : !item.status ||
-                !showsBehindStatus(
-                  item.status.code,
-                  fixRequested(item),
-                  idScope === "",
-                )
+                !showsBehindStatus(item.status.code, idScope === "")
               ? undefined
               : unconfirmedConflict(item) && item.status.code === "conflict"
                 ? conflictReasonId(item)

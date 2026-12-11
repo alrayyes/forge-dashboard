@@ -25,8 +25,9 @@ A reason is one of two kinds.
 - **Someone has to act.** The branch is behind its base, the pull request is a
   draft, a check failed, there is a merge conflict, or workflow runs are
   waiting for approval. The reason names the fix:
-  - Behind the base branch: use Update branch. A Dependabot or Renovate pull
-    request offers that bot's rebase instead. On a row with auto-merge armed,
+  - Behind the base branch (the row's "Behind main" chip): use Update
+    branch. A Dependabot or Renovate pull request offers that bot's rebase
+    instead. On a row with auto-merge armed,
     both are in the details pop-up.
   - Draft: mark it ready for review on the forge.
   - A failing check: fix it. The CI pill and the list of checks show which.

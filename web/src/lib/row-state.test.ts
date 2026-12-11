@@ -90,9 +90,28 @@ const chips: [string, Record<string, unknown>, MergeChip][] = [
   ],
   ['armed and waiting', { autoMerge: waiting('checks_pending') }, 'waiting'],
   [
-    'waiting outranks behind',
+    'behind outranks an armed wait',
     { behind: true, autoMerge: waiting('behind') },
+    'behind',
+  ],
+  [
+    'behind outranks CI still running',
+    {
+      behind: true,
+      ci: 'pending',
+      allowedActions: blocked('checks_pending'),
+    },
+    'behind',
+  ],
+  [
+    'the forge not having said outranks behind',
+    { behind: true, allowedActions: blocked('status_unknown') },
     'waiting',
+  ],
+  [
+    'an empty pull request has nothing to update',
+    { behind: true, empty: true },
+    'none',
   ],
   ['behind', { behind: true }, 'behind'],
   ['behind with a failed check', { behind: true, ci: 'failure' }, 'behind'],
@@ -104,6 +123,39 @@ const chips: [string, Record<string, unknown>, MergeChip][] = [
   ['mergeability not known yet', { mergeStatus: 'unknown' }, 'none'],
   ['CI running and nothing else to say', { ci: 'pending' }, 'none'],
 ];
+
+describe('the chip text', () => {
+  const label = (over: Record<string, unknown>) => rowState(pr(over)).chipLabel;
+
+  test.each<[string, Record<string, unknown>, string | null]>([
+    ['nothing to say', {}, null],
+    ['conflict', { mergeStatus: 'conflicting' }, 'Conflict'],
+    ['stopped', { autoMerge: stopped('permission') }, 'Stopped'],
+    [
+      'waiting for the forge',
+      { allowedActions: blocked('status_unknown') },
+      'Waiting for the forge',
+    ],
+    [
+      'behind names the base',
+      { behind: true, baseBranch: 'main' },
+      'Behind main',
+    ],
+    [
+      'behind with an empty base',
+      { behind: true, baseBranch: '' },
+      'Behind base',
+    ],
+    ['behind with no base at all', { behind: true }, 'Behind base'],
+    [
+      'behind with a blank base',
+      { behind: true, baseBranch: '  ' },
+      'Behind base',
+    ],
+  ])('%s', (_name, over, want) => {
+    expect(label(over)).toBe(want);
+  });
+});
 
 describe('rowState', () => {
   test.each(chips)('chip: %s', (_name, over, chip) => {

@@ -96,7 +96,7 @@ const PRS = [
     ],
   }),
   pr(3, { title: 'Plain behind' }),
-  pr(4, { title: 'Up to date', behind: false }),
+  pr(4, { title: 'Caught up', behind: false }),
 ];
 
 for (const width of [360, 390, 1280]) {
@@ -109,8 +109,11 @@ for (const width of [360, 390, 1280]) {
       page,
     }) => {
       const r = row(page, 'Refused with conflict');
-      await expect(r.locator('.merge-pill')).toHaveCount(0);
-      await expect(r.locator('.status-area')).toContainText('Merge conflict');
+      await expect(r.locator('.merge-pill.conflicting')).toHaveText('Conflict');
+      await expect(r.locator('.status-area')).toHaveCount(0);
+      await expect(r.locator('.status-flags .sr-only')).toContainText(
+        'Merge conflict',
+      );
       await expect(
         r.getByRole('button', { name: 'Merge', exact: true }),
       ).toHaveCount(0);
@@ -211,7 +214,7 @@ test('AC5: the Out of date quick filter still keeps every behind pull request', 
   await open(page, 1280, PRS);
   await page.getByRole('button', { name: /^Out of date/ }).click();
   await expect(page.locator('#pr-rows > .row')).toHaveCount(3);
-  await expect(row(page, 'Up to date')).toHaveCount(0);
+  await expect(row(page, 'Caught up')).toHaveCount(0);
 });
 
 // A Merge already confirming or running keeps its place on the row when a

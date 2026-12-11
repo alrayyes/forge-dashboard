@@ -153,33 +153,23 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(results.violations).toEqual([]);
       });
 
-      // Narrower, the note sits in the status cell.
-
       if (width >= 1100) {
-        test('the behind note is as wide as the conflict note', async ({
+        test('a behind row has the chip and no note, a conflict row has its own chip', async ({
           page,
         }) => {
           await open(page, width);
           const noted = rowOf(page, 4);
-          const w = await noted.evaluate((r) => ({
-            note: r.querySelector('.status-area')!.getBoundingClientRect()
-              .width,
-            title: r.querySelector('.title-cell')!.getBoundingClientRect()
-              .width,
-          }));
-          const conflict = await rowOf(page, 5).evaluate((r) => ({
-            note: r.querySelector('.status-area')!.getBoundingClientRect()
-              .width,
-            title: r.querySelector('.title-cell')!.getBoundingClientRect()
-              .width,
-          }));
-          // The failed row keeps its action column, so the note stays inside
-          // its title column instead of taking the action column too.
+          await expect(noted.locator('.status-area')).toHaveCount(0);
+          await expect(noted.locator('.merge-pill.behind')).toBeVisible();
+          const conflict = rowOf(page, 5);
+          await expect(conflict.locator('.status-area')).toHaveCount(0);
+          await expect(
+            conflict.locator('.merge-pill.conflicting'),
+          ).toBeVisible();
+          // The behind row keeps its action column with Update branch in it.
           await expect(
             noted.locator('.row-action-bar .row-action'),
           ).toHaveCount(1);
-          expect(w.note).toBeLessThanOrEqual(w.title + 1);
-          expect(conflict.note).toBeLessThanOrEqual(conflict.title + 1);
         });
       }
     });

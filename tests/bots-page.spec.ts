@@ -143,11 +143,7 @@ test.describe('Bots page (#1192)', () => {
     await expect(page.locator('#pr-rows .attr-chip.bot')).toHaveCount(0);
     await expect(page.locator('#pr-rows')).not.toContainText(/\bBot\b/);
     // The pill is the only thing dropped: the behind row says so still.
-    await expect(
-      page.locator('#pr-rows .attr-cluster .attr-chip', {
-        hasText: 'Out of date',
-      }),
-    ).toHaveCount(1);
+    await expect(page.locator('#pr-rows .merge-pill.behind')).toHaveCount(1);
   });
 
   test(`rows without the pill have no axe violations in light and dark, desktop and 390px, and fit there`, async ({

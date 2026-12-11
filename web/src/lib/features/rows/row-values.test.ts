@@ -7,6 +7,7 @@ import {
   autoMergeCiWaitIsStale,
   autoUpdateChip,
   ciWaitIsStale,
+  conflictChipText,
   conflictShown,
   conflictWarnsAlone,
   earlierWhyId,
@@ -44,6 +45,26 @@ describe('what a row reads from a pull request', () => {
     expect(ago(5)).toBe('5m ago');
     expect(ago(180)).toBe('3h ago');
     expect(ago(2880)).toBe('2d ago');
+  });
+
+  test('a confirmed conflict hands its words to the chip as hidden text', () => {
+    const status = {
+      code: 'conflict',
+      message: 'Merge conflict',
+      next: 'Resolve it on the forge to unlock Merge.',
+    };
+    const known = pr({ mergeStatus: 'conflicting', status });
+    expect(conflictChipText(known, 'why')).toEqual({
+      text: 'Merge conflict. Resolve it on the forge to unlock Merge.',
+      id: 'why',
+    });
+    const doubted = pr({
+      mergeStatus: 'conflicting',
+      conflictConfirmed: false,
+      status,
+    });
+    expect(conflictChipText(doubted, 'why')).toBeUndefined();
+    expect(conflictChipText(pr({ status }), 'why')).toBeUndefined();
   });
 
   test('a conflict is shown unless the forge flag was never confirmed', () => {

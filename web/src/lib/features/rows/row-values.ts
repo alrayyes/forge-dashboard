@@ -71,6 +71,19 @@ export function conflictShown(item: PullRequestItem): boolean {
   return rowState(item).conflict === 'confirmed';
 }
 
+// A confirmed conflict's chip says "Conflict"; the server's words on what it
+// is and what to do stay on the page as hidden text, which a locked Merge
+// button is described by (#4655).
+export function conflictChipText(
+  item: PullRequestItem,
+  id: string,
+): { text: string; id: string } | undefined {
+  const status = item.status;
+  if (!conflictShown(item) || status?.code !== 'conflict') return undefined;
+  const words = [status.message, status.next].filter(Boolean);
+  return { text: words.join('. ').replace(/\.\.$/, '.'), id };
+}
+
 // The server lists Update branch and it is open to press.
 export function liveUpdateBranch(item: PullRequestItem): boolean {
   const update = findAction(item, 'update_branch');

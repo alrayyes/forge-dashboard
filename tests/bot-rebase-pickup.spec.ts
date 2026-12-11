@@ -212,10 +212,12 @@ for (const b of bots) {
       page,
     }) => {
       await page.goto('/bots.html');
-      // The block says it, so there is no Out of date chip (#4655).
-      await expect(row(page).getByText('Behind the base branch')).toBeVisible();
+      // The Behind chip says it, so there is no Out of date chip.
+      await expect(row(page).locator('.merge-pill.behind')).toBeVisible();
       await expect(row(page).getByText('Out of date')).toHaveCount(0);
       await request(page);
+      // The request already does what the chip asks for, so it goes.
+      await expect(row(page).locator('.merge-pill.behind')).toHaveCount(0);
 
       await expect(label(page)).toHaveText('Rebase requested');
       await expect(chip(page).locator('.wait-chip-detail')).toContainText(
