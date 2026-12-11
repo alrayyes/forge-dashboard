@@ -488,7 +488,11 @@ test('the Connections Save bar stays in view above the bottom nav on a phone', a
 
 // Tab scrolls a control in only as far as the page's scroll padding, so with
 // the bar held above the bottom nav the padding has to clear the bar too
-// (WCAG 2.2 SC 2.4.11).
+// (WCAG 2.2 SC 2.4.11). This needs a real browser: the result is scroll and
+// layout geometry (scroll-padding, fixed boxes, where Tab's scroll
+// stops), which jsdom and unit tests do not compute. The field is placed
+// straddling the padded edge, because a field that starts fully off-screen is
+// centred by the browser and the padding never decides its position (#6891).
 test('tabbing to a lower Connections field leaves it clear of the Save bar on a phone', async ({
   page,
 }) => {
@@ -520,7 +524,14 @@ test('tabbing to a lower Connections field leaves it clear of the Save bar on a 
     const prev = document.querySelector<HTMLElement>('#forgejo-url');
     if (!next || !prev) throw new Error('fields missing');
     prev.focus({ preventScroll: true });
-    window.scrollBy(0, next.getBoundingClientRect().top - innerHeight + 4);
+    // Leave the field straddling the padded edge: its top inside the
+    // scrollport, its bottom under the padding. Tab then scrolls the least
+    // that clears it, so the padding decides where it stops.
+    const padding = parseFloat(
+      getComputedStyle(document.documentElement).scrollPaddingBottom,
+    );
+    const edge = innerHeight - padding;
+    window.scrollBy(0, next.getBoundingClientRect().top - (edge - 10));
   });
   await page.keyboard.press('Tab');
   // Tab's scroll is still moving when press() returns, so wait until the
@@ -545,5 +556,9 @@ test('tabbing to a lower Connections field leaves it clear of the Save bar on a 
     .toBe(true);
   const settled = await read();
   expect(settled).not.toBeNull();
-  expect(settled?.fieldBottom).toBeLessThanOrEqual(settled?.barY ?? -1);
+  // The padding keeps a 12px gap above the bar. Asking for 11 (a pixel of
+  // rounding) fails when the padding is 4px short.
+  expect(
+    (settled?.barY ?? -1) - (settled?.fieldBottom ?? 0),
+  ).toBeGreaterThanOrEqual(11);
 });
