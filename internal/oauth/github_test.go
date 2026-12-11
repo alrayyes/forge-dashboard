@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
@@ -979,4 +981,19 @@ func TestGitHub_Finish_RefusesAnAccountWithoutAnId(t *testing.T) {
 
 	require.ErrorIs(t, err, oauth.ErrAccount)
 	assert.Nil(t, store.current())
+}
+
+func TestGitHub_Account_ARefusedRefresh_SaysTheSigninExpiredAndStaysAnAccountError(t *testing.T) {
+	t.Parallel()
+
+	gh := newFakeGitHub(t)
+	conn, _ := linkedGitHub(t, gh, time.Now().Add(-time.Minute))
+	gh.refreshFail = 1
+
+	_, err := conn.Account(t.Context())
+
+	require.ErrorIs(t, err, oauth.ErrAccount)
+	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
+	require.True(t, ok, "a refresh that cannot renew the token says the sign-in no longer works")
+	assert.Equal(t, dashboard.ForgeErrorSigninExpired, clientErr.Kind)
 }

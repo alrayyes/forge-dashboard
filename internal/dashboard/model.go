@@ -603,7 +603,11 @@ const (
 	// real conflict or a state that changed since the dashboard's last
 	// refresh.
 	ForgeErrorConflict ForgeErrorKind = "conflict"
-	ForgeErrorUnknown  ForgeErrorKind = "unknown"
+	// ForgeErrorSigninExpired is a read that needs the connected user's
+	// sign-in and had no usable token: the person must sign in again.
+	// Nothing was asked of the forge, so it is not ForgeErrorUnauthorized.
+	ForgeErrorSigninExpired ForgeErrorKind = "signin_expired"
+	ForgeErrorUnknown       ForgeErrorKind = "unknown"
 )
 
 // forgeErrorDetails maps each ForgeErrorKind to a plain-language sentence
@@ -614,12 +618,13 @@ const (
 // user ID 511318" string there, internal phrasing including a numeric
 // account ID nobody outside this codebase should see).
 var forgeErrorDetails = map[ForgeErrorKind]string{
-	ForgeErrorUnreachable:  "The forge didn't respond, or the connection to it failed.",
-	ForgeErrorUpstream:     "The forge answered, but with a server error. It should recover on its own.",
-	ForgeErrorUnauthorized: "The saved credential was rejected — it may be missing, expired, or revoked.",
-	ForgeErrorNotFound:     "The configured instance URL doesn't match anything reachable.",
-	ForgeErrorRateLimited:  "This account's request budget with the forge is used up for now.",
-	ForgeErrorConflict:     "The forge reported the change is no longer possible as requested.",
+	ForgeErrorUnreachable:   "The forge didn't respond, or the connection to it failed.",
+	ForgeErrorUpstream:      "The forge answered, but with a server error. It should recover on its own.",
+	ForgeErrorUnauthorized:  "The saved credential was rejected — it may be missing, expired, or revoked.",
+	ForgeErrorNotFound:      "The configured instance URL doesn't match anything reachable.",
+	ForgeErrorRateLimited:   "This account's request budget with the forge is used up for now.",
+	ForgeErrorConflict:      "The forge reported the change is no longer possible as requested.",
+	ForgeErrorSigninExpired: "The sign-in with the forge has expired or was revoked. Sign in again.",
 }
 
 // HumanizeForgeError returns forgeErrorDetails' sentence for kind, or a
