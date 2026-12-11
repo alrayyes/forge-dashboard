@@ -4,6 +4,7 @@ import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import * as Filters from '#lib/filters.js';
 import { scheduledOnCopy } from '#lib/forge-copy.js';
+import { rowState } from '#lib/row-state.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
 
 // How old a row is, in the page's own words.
@@ -46,7 +47,7 @@ export const CI_SLOT_GLYPHS: Record<string, string> = {
 // The pill says it, with its reason; Merge is described by that reason
 // instead of the row's status block saying the same words again (#3965).
 export function unconfirmedConflict(item: PullRequestItem): boolean {
-  return item.mergeStatus === 'conflicting' && item.conflictConfirmed === false;
+  return rowState(item).conflict === 'unconfirmed';
 }
 
 export function earlierWhyId(item: PullRequestItem): string {
@@ -58,7 +59,7 @@ export function earlierWhyId(item: PullRequestItem): string {
 // same test as the server's conflictKnown. The row then shows the warning
 // and no control it contradicts (#3770).
 export function conflictShown(item: PullRequestItem): boolean {
-  return item.mergeStatus === 'conflicting' && item.conflictConfirmed !== false;
+  return rowState(item).conflict === 'confirmed';
 }
 
 // The server lists Update branch and it is open to press.
@@ -135,11 +136,7 @@ export function mergeWaitKind(
   pr: PullRequestItem,
   ciDone: boolean,
 ): 'status-unknown' | 'conflict-check' | 'ci' | null {
-  const code = findAction(pr, 'merge')?.blocked?.code;
-  if (code === 'status_unknown') return 'status-unknown';
-  if (code !== 'checks_pending') return null;
-  if (ciWaitIsStale(pr, ciDone)) return null;
-  return pr.mergeStatus === 'checking' ? 'conflict-check' : 'ci';
+  return rowState(pr, { ciDone }).wait;
 }
 
 // A Merge that is confirming or running holds its place on the row.

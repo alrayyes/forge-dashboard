@@ -187,9 +187,7 @@ test.describe('Label filter: several labels, matching any', () => {
     await expect(labelButton(page)).toHaveText('All labels');
   });
 
-  test('clicking a label on a row adds it to the pick, and clicking it again removes it', async ({
-    page,
-  }) => {
+  test('clicking a label on a row leaves the pick alone', async ({ page }) => {
     await open(page);
     await toggleLabels(page, 'bug');
     await expect(prRows(page)).toHaveCount(2);
@@ -197,15 +195,9 @@ test.describe('Label filter: several labels, matching any', () => {
     await prRows(page)
       .nth(1)
       .locator('.label-chip', { hasText: 'docs' })
-      .click();
-    await expect(labelButton(page)).toHaveText('2 labels');
-    await expect(prRows(page)).toHaveCount(3);
-
-    await prRows(page)
-      .first()
-      .locator('.label-chip', { hasText: 'bug' })
-      .click();
-    await expect(labelButton(page)).toHaveText('docs');
+      // Forced: the row's stretched title sits over the chip, as for a user.
+      .click({ force: true });
+    await expect(labelButton(page)).toHaveText('bug');
     await expect(prRows(page)).toHaveCount(2);
   });
 

@@ -9,7 +9,6 @@ type Count = NavCount | null;
 export type PillKind =
   | 'failed'
   | 'passed'
-  | 'behind'
   | 'cancelled'
   | 'running'
   | 'awaiting'
@@ -18,11 +17,10 @@ export type PillKind =
   | 'noChecks';
 
 // The counts after the total, in the order the pill draws them (#1563): the
-// outcomes (failing, passing, then the passing ones behind their base,
-// #4282, then cancelled, #3958), then the running state,
+// outcomes (failing, passing, then cancelled, #3958), then the running state,
 // then the branches held for approval (#2024), then the branches without a
-// pipeline. Behind is a subset of passed on the wire, so the check mark shows
-// passed minus behind and a pull request sits in one chip (#5792). Zero is
+// pipeline. They split the total (#4656): behind and in conflict are facts
+// beside them, drawn as markers and not as numbers. Zero is
 // never drawn or spoken (#1439). The pill
 // (NavPills.svelte) and both names below build from this one list, so the
 // order and the zero rule cannot drift apart (#1944).
@@ -31,16 +29,7 @@ export function pillParts(
 ): { kind: PillKind; n: number; words: string }[] {
   return [
     { kind: 'failed' as const, n: count.failed, words: 'failing' },
-    {
-      kind: 'passed' as const,
-      n: Math.max(0, (count.passed ?? 0) - (count.behind ?? 0)),
-      words: 'passing',
-    },
-    {
-      kind: 'behind' as const,
-      n: count.behind ?? 0,
-      words: 'behind the base branch',
-    },
+    { kind: 'passed' as const, n: count.passed ?? 0, words: 'passing' },
     { kind: 'cancelled' as const, n: count.cancelled ?? 0, words: 'cancelled' },
     { kind: 'running' as const, n: count.running ?? 0, words: 'running' },
     {
@@ -68,13 +57,39 @@ export function pillParts(
 // rest sit in no category), the total says something the counts don't. The
 // pill and both names ask here, so what is drawn and what is spoken agree.
 export function showTotal(count: NonNullable<Count>): boolean {
-  // Behind is a category of its own now that passed excludes it (#5792).
   const parts = pillParts(count);
   return !(parts.length === 1 && parts[0].n === count.total);
 }
 
+export type MarkerKind = 'conflict' | 'behind';
+
+// The two markers on a pill's corner (#4656): a red conflict glyph and an
+// amber up arrow, drawn without numbers. They are facts beside the parts, so
+// the drawn numbers still add up to the total. The conflict marker comes
+// first, since fixing a conflict by hand is the heavier job. The words carry
+// the counts, and the name and the tooltip speak them in this order too.
+// Zero is never listed.
+export function pillMarkers(
+  count: NonNullable<Count>,
+): { kind: MarkerKind; n: number; words: string }[] {
+  return [
+    {
+      kind: 'conflict' as const,
+      n: count.inConflict ?? 0,
+      words: 'in conflict',
+    },
+    {
+      kind: 'behind' as const,
+      n: count.behindBase ?? 0,
+      words: 'behind the base branch',
+    },
+  ].filter((marker) => marker.n > 0);
+}
+
 function states(count: NonNullable<Count>): string {
-  const parts = pillParts(count).map((p) => `${p.n} ${p.words}`);
+  const parts = [...pillParts(count), ...pillMarkers(count)].map(
+    (p) => `${p.n} ${p.words}`,
+  );
   return parts.length ? `, ${parts.join(', ')}` : '';
 }
 
@@ -102,4 +117,13 @@ export function headerLabel(name: string, count: Count): string {
 export function tabLabel(short: string, count: Count): string {
   if (!count || count.total === 0) return short;
   return `${drawn(count)} ${short}${states(count)}`;
+}
+
+// The tooltip on a header icon: the name without the drawn numbers, then the
+// counts in words, markers included (#4656). The icon's own name says the same
+// for assistive tech; this is what a pointer reader sees.
+export function headerTitle(name: string, count: Count): string {
+  if (!count || count.total === 0) return name;
+  const total = showTotal(count) ? `, ${count.total} total` : '';
+  return `${name}${total}${states(count)}`;
 }

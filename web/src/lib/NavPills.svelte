@@ -1,13 +1,15 @@
 <script lang="ts">
   import type { NavCount } from "#lib/nav-counts.svelte.js";
-  import { pillParts, showTotal } from "#lib/nav-labels.js";
+  import { pillMarkers, pillParts, showTotal } from "#lib/nav-labels.js";
 
   // One pill (#1439, #1563): a neutral total, then the outcomes, failed and
   // passed, then a thin divider and the state, running, and for Branches the
   // ones without a pipeline (#1531), each with its own glyph. Colour is never
   // alone: the glyph says the state without it, and the link's own name says
   // it in words, so the pill is aria-hidden. Nothing at all for a page with
-  // nothing in it, and a zero is never drawn. The total is left out when it
+  // nothing in it, and a zero is never drawn. Behind the base branch and in
+  // conflict are not parts: each is a glyph with no number at the end of the
+  // pill, the conflict first (#4656). The total is left out when it
   // would only repeat the one count beside it (#3489).
   let {
     count,
@@ -22,6 +24,9 @@
   // The counts after the total, in the order and with the zero rule the link's
   // name uses too (#1944): both come from pillParts.
   const parts = $derived(count ? pillParts(count) : []);
+  // The two markers on the corner (#4656): no numbers, so the numbers above
+  // still add up to the total. The words carry the counts, in the name.
+  const markers = $derived(count ? pillMarkers(count) : []);
 </script>
 
 {#if pending}
@@ -75,25 +80,6 @@
             aria-hidden="true"
           >
             <circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />
-          </svg>{part.n}
-        </span>
-      {:else if part.kind === "behind"}
-        <!-- Green bot pull requests whose base has moved on (#4282): a bare
-           up arrow, the one glyph here with no circle round it, so it reads
-           apart from the failed and passed counts without the colour. -->
-        <span class="nav-count nav-behind">
-          <svg
-            width="11"
-            height="11"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 19V5M5 12l7-7 7 7" />
           </svg>{part.n}
         </span>
       {:else if part.kind === "cancelled"}
@@ -218,6 +204,45 @@
           >
             <circle cx="12" cy="12" r="10" stroke-dasharray="4 4" />
           </svg>{part.n}
+        </span>
+      {/if}
+    {/each}
+    {#each markers as marker (marker.kind)}
+      {" "}
+      {#if marker.kind === "conflict"}
+        <!-- A triangle with a bar, apart from the failed count's circle. -->
+        <span class="nav-marker nav-marker-conflict">
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+            /><path d="M12 9v4" /><path d="M12 17h.01" />
+          </svg>
+        </span>
+      {:else}
+        <span class="nav-marker nav-marker-behind">
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
         </span>
       {/if}
     {/each}

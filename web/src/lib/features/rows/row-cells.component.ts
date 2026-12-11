@@ -348,7 +348,6 @@ function drawTitle(
   over: Partial<ComponentProps<typeof TitleAndLabels>> = {},
 ) {
   const opened: string[] = [];
-  const picked: string[] = [];
   part(
     mount(TitleAndLabels, {
       target: el,
@@ -360,15 +359,14 @@ function drawTitle(
         activeLabel: '',
         detailsRef: ref,
         onOpen: (id) => opened.push(id),
-        onLabelClick: (name) => picked.push(name),
         ...over,
       },
     }),
   );
-  return { opened, picked };
+  return { opened };
 }
 
-test('draws the open button and the first three label chips at once', () => {
+test('draws the open button, two label chips and a counted +N at once', () => {
   const el = host();
   drawTitle(el);
 
@@ -378,34 +376,140 @@ test('draws the open button and the first three label chips at once', () => {
   expect(title.getAttribute('aria-label')).toBe(`#7 ${pr.title}`);
   expect(title.querySelector('.title-text > .num')?.textContent).toBe('#7');
   // One real space, and nothing else between the parts or the chips.
-  expect(el.textContent).toBe(`#7 ${pr.title}Bugdocsthird`);
+  expect(el.textContent).toBe(`#7 ${pr.title}Bugdocs+2`);
 });
 
-test('a label chip shows its colour, unless it is the one filtering', () => {
+test('a label chip shows its colour as a dot, unless it is the one filtering', () => {
   const el = host();
   drawTitle(el, { activeLabel: 'bug' });
-  const [bug, docs, third] = el.querySelectorAll('.label-chip');
+  const [bug, docs] = el.querySelectorAll('.label-chip');
 
   expect(bug?.classList.contains('active')).toBe(true);
-  expect(bug?.getAttribute('aria-pressed')).toBe('true');
   expect(bug?.hasAttribute('style')).toBe(false);
   expect(docs?.hasAttribute('style')).toBe(false);
-  expect(docs?.getAttribute('aria-pressed')).toBe('false');
-  expect(docs?.getAttribute('aria-label')).toBe('Filter by label: docs');
-  expect(third?.getAttribute('style')).toBe(
-    'background-color: rgb(237, 237, 237); border-color: rgb(237, 237, 237); color: rgb(0, 0, 0);',
+  // A label in the popover wears its dot as a row's chip does.
+  more(el)?.click();
+  flushSync();
+  expect(
+    popover(el)?.querySelectorAll('.label-chip')[2]?.getAttribute('style'),
+  ).toBe('--label-dot: #ededed;');
+});
+
+function more(el: HTMLElement) {
+  return el.querySelector<HTMLButtonElement>('button.label-more');
+}
+
+function popover(el: HTMLElement) {
+  return el.querySelector<HTMLElement>('.label-popover');
+}
+
+test('two labels or fewer have no +N, and nothing is cut', () => {
+  for (const labels of [[], [{ name: 'a' }], [{ name: 'a' }, { name: 'b' }]]) {
+    const el = host();
+    drawTitle(el, { item: { ...pr, labels } });
+    expect(el.querySelectorAll('.label-chip')).toHaveLength(labels.length);
+    expect(more(el)).toBeNull();
+  }
+});
+
+test('+N is a button named by its count, closed until it is pressed', () => {
+  const el = host();
+  drawTitle(el);
+  const button = more(el);
+  expect(button?.textContent?.trim()).toBe('+2');
+  expect(button?.getAttribute('aria-label')).toBe('2 more labels');
+  expect(button?.getAttribute('aria-expanded')).toBe('false');
+
+  const one = host();
+  drawTitle(one, {
+    item: { ...pr, labels: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] },
+  });
+  expect(more(one)?.getAttribute('aria-label')).toBe('1 more label');
+});
+
+test('the +N popover lists every label as plain text, on click only', () => {
+  const el = host();
+  drawTitle(el, { activeLabel: 'third' });
+  more(el)?.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+  flushSync();
+  expect(popover(el)?.matches(':popover-open')).not.toBe(true);
+
+  more(el)?.click();
+  flushSync();
+  expect(more(el)?.getAttribute('aria-expanded')).toBe('true');
+  const chips = [...(popover(el)?.querySelectorAll('.label-chip') ?? [])];
+  expect(chips.map((chip) => chip.textContent?.trim())).toEqual([
+    'Bug',
+    'docs',
+    'third',
+    'fourth',
+  ]);
+  expect(popover(el)?.querySelectorAll('button')).toHaveLength(0);
+
+  // The button toggles it shut again.
+  more(el)?.click();
+  flushSync();
+  expect(more(el)?.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('Escape closes the popover and focus returns to +N', () => {
+  const el = host();
+  drawTitle(el);
+  more(el)?.click();
+  flushSync();
+  more(el)?.focus();
+
+  popover(el)?.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+  );
+  flushSync();
+  expect(more(el)?.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(more(el));
+});
+
+test('a press outside closes the popover', () => {
+  const el = host();
+  drawTitle(el);
+  more(el)?.click();
+  flushSync();
+
+  document.body.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true }),
+  );
+  flushSync();
+  expect(more(el)?.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('a scoped label draws its scope muted inside the whole name', () => {
+  const el = host();
+  drawTitle(el, { item: { ...pr, labels: [{ name: 'kind/bug' }] } });
+  const chip = el.querySelector('.label-chip');
+  expect(chip?.querySelector('.label-scope')?.textContent).toBe('kind/');
+  expect(chip?.textContent?.trim()).toBe('kind/bug');
+});
+
+test('a label chip is plain text: no button, link, role, name, tab stop or press state', () => {
+  const el = host();
+  drawTitle(el, { activeLabel: 'bug' });
+
+  for (const chip of el.querySelectorAll('.label-chip')) {
+    expect(chip.tagName).toBe('SPAN');
+    for (const attr of ['role', 'tabindex', 'aria-label', 'aria-pressed']) {
+      expect(chip.hasAttribute(attr), attr).toBe(false);
+    }
+  }
+  expect(el.querySelectorAll('button.label-chip, a.label-chip')).toHaveLength(
+    0,
   );
 });
 
-test('the title opens its dialog and a chip filters by its label', () => {
+test('the title opens its dialog', () => {
   const el = host();
-  const { opened, picked } = drawTitle(el);
+  const { opened } = drawTitle(el);
 
   el.querySelector<HTMLElement>('button.title')?.click();
-  el.querySelector<HTMLElement>('.label-chip')?.click();
 
   expect(opened).toEqual(['details-trigger-x']);
-  expect(picked).toEqual(['Bug']);
   expect(prefetched).toEqual(['leave']);
 });
 

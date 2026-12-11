@@ -498,6 +498,21 @@ test('tabbing to a lower Connections field leaves it clear of the Save bar on a 
   await page.locator('#github-username').fill('typed-not-saved');
   const bar = page.locator('#connections-save-bar');
   await expect(bar).toBeVisible();
+  // The page's scroll padding takes the bar's height from a custom property
+  // the page sets after the bar appears. Tab before that and it scrolls
+  // with the old padding, which leaves the field behind the bar.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const height = document.querySelector<HTMLElement>(
+          '#connections-save-bar',
+        )?.parentElement?.offsetHeight;
+        const set =
+          document.documentElement.style.getPropertyValue('--save-bar-h');
+        return height ? set === `${height}px` : false;
+      }),
+    )
+    .toBe(true);
   // The field just below the fold, the one before it focused: Tab scrolls
   // the next field in from below.
   await page.evaluate(() => {
@@ -508,12 +523,27 @@ test('tabbing to a lower Connections field leaves it clear of the Save bar on a 
     window.scrollBy(0, next.getBoundingClientRect().top - innerHeight + 4);
   });
   await page.keyboard.press('Tab');
-  const field = await page.evaluate(() => {
-    const r = document.activeElement?.getBoundingClientRect();
-    return r ? { bottom: r.bottom, id: document.activeElement?.id } : null;
-  });
-  const barBox = await bar.boundingBox();
-  expect(field).not.toBeNull();
-  expect(barBox).not.toBeNull();
-  expect(field!.bottom).toBeLessThanOrEqual(barBox!.y);
+  // Tab's scroll is still moving when press() returns, so wait until the
+  // field and the bar hold the same position across two reads in a row
+  // before comparing them. The assertion itself stays as strict as before.
+  const read = () =>
+    page.evaluate(() => {
+      const f = document.activeElement?.getBoundingClientRect();
+      const b = document
+        .querySelector('#connections-save-bar')
+        ?.getBoundingClientRect();
+      return f && b ? { fieldBottom: f.bottom, barY: b.y } : null;
+    });
+  let last: string | undefined;
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await read());
+      const settled = now !== 'null' && now === last;
+      last = now;
+      return settled;
+    })
+    .toBe(true);
+  const settled = await read();
+  expect(settled).not.toBeNull();
+  expect(settled?.fieldBottom).toBeLessThanOrEqual(settled?.barY ?? -1);
 });

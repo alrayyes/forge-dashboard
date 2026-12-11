@@ -2452,10 +2452,9 @@ test.describe('dashboard page', () => {
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
     });
 
-    test('clicking a label chip filters to that label, marks the chip active, and clicking it again clears the filter', async ({
+    test('a label chip is plain text: clicking it changes no filter, and axe finds nothing', async ({
       page,
     }) => {
-      // The real label chips, as rendered before any is clicked.
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
@@ -2464,38 +2463,23 @@ test.describe('dashboard page', () => {
       const bugChip = page
         .locator('#issue-rows .row', { hasText: 'A bug report' })
         .locator('.label-chip', { hasText: 'kind/bug' });
-      await bugChip.click();
-
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-      await expect(page.locator('#issue-rows > .row')).toContainText(
-        'A bug report',
+      expect(await bugChip.evaluate((el) => el.tagName)).toBe('SPAN');
+      await expect(bugChip).toHaveCSS('cursor', 'auto');
+      await expect(page.getByRole('button', { name: /kind\/bug/ })).toHaveCount(
+        0,
       );
-      await expect(bugChip).toHaveClass(/active/);
-      await expect(bugChip).toHaveAttribute('aria-pressed', 'true');
 
-      await bugChip.click();
+      const url = page.url();
+      // Forced: the row's stretched title sits over the chip, as for a user.
+      await bugChip.click({ force: true });
+
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
+      await expect(labelButton(page)).toHaveText('All labels');
       await expect(bugChip).not.toHaveClass(/active/);
+      expect(page.url()).toBe(url);
     });
 
-    test('clicking a label chip does not also open the issue', async ({
-      page,
-    }) => {
-      let navigated = false;
-      page.on('popup', () => {
-        navigated = true;
-      });
-
-      await page
-        .locator('#issue-rows .row', { hasText: 'A bug report' })
-        .locator('.label-chip')
-        .click();
-
-      await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-      expect(navigated).toBe(false);
-    });
-
-    test('label filtering is shared: clicking a chip on the issues page also filters the pull requests page', async ({
+    test('label filtering is shared: picking a label on the issues page also filters the pull requests page', async ({
       page,
     }) => {
       // Label is one of the shared fields now — override the fixture with
@@ -2569,9 +2553,7 @@ test.describe('dashboard page', () => {
       await page.goto('/issues.html');
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
 
-      await page
-        .locator('#issue-rows .label-chip', { hasText: 'kind/bug' })
-        .click();
+      await toggleLabels(page, 'kind/bug');
       await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
 
       // The label is shared state, so the pull request page is filtered
@@ -2603,22 +2585,6 @@ test.describe('dashboard page', () => {
 
       await clearLabels(page);
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
-    });
-
-    test('clicking a label chip keeps the label filter in sync', async ({
-      page,
-    }) => {
-      await page
-        .locator('#issue-rows .label-chip', { hasText: 'kind/bug' })
-        .click();
-      await expect(labelButton(page)).toHaveText('kind/bug');
-      expect(await pickedLabels(page)).toEqual(['kind/bug']);
-
-      await page
-        .locator('#issue-rows .label-chip', { hasText: 'kind/bug' })
-        .click();
-      await expect(labelButton(page)).toHaveText('All labels');
-      expect(await pickedLabels(page)).toEqual([]);
     });
 
     test('a label beyond the first three chips on an item is still clearable via the select, even with no chip on screen to click', async ({
@@ -2736,17 +2702,25 @@ test.describe('dashboard page', () => {
       const darkChip = page.locator('#issue-rows .label-chip', {
         hasText: 'kind/bug',
       });
-      await expect(darkChip).toHaveCSS('background-color', 'rgb(83, 25, 231)');
-      await expect(darkChip).toHaveCSS('color', 'rgb(255, 255, 255)');
+      await expect(darkChip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      expect(
+        await darkChip.evaluate(
+          (el) => getComputedStyle(el, '::before').backgroundColor,
+        ),
+      ).toBe('rgb(83, 25, 231)');
 
       const lightChip = page.locator('#issue-rows .label-chip', {
         hasText: 'kind/docs',
       });
-      await expect(lightChip).toHaveCSS(
-        'background-color',
-        'rgb(254, 242, 192)',
+      expect(
+        await lightChip.evaluate(
+          (el) => getComputedStyle(el, '::before').backgroundColor,
+        ),
+      ).toBe('rgb(254, 242, 192)');
+      // The same ink whatever the forge's colour.
+      expect(await lightChip.evaluate((el) => getComputedStyle(el).color)).toBe(
+        await darkChip.evaluate((el) => getComputedStyle(el).color),
       );
-      await expect(lightChip).toHaveCSS('color', 'rgb(0, 0, 0)');
     });
   });
 

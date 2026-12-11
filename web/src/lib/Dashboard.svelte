@@ -87,6 +87,8 @@
   import {
     ActiveFilters,
     activeFilterChips,
+    createEmptyBoard,
+    EmptyResults,
     createFilterSheet,
     AutoMergeSegment,
     chipsSignature,
@@ -132,7 +134,6 @@
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { offerAction } from "#lib/shown-list.js";
-  import { parsePick, toggleLabel } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
@@ -548,6 +549,8 @@
   let heldList = $state.raw<HeldPick[]>([]);
   // The phone's chips for what is filtered.
   let shownChips = $state.raw<FilterChip[]>([]);
+  // The message over a list the filters emptied (#6126).
+  const empty = createEmptyBoard(() => view === "issues" && withSettings);
   // Drops one of them: the board sets it once it has the saved state to change.
   let clearHeldPick: (pick: HeldPick) => void = () => {};
   // True until the server says this viewer's first refresh has finished
@@ -2369,7 +2372,6 @@
     // What the pull request list draws for one pull request.
     function pullPart(
       pr: PullRequestItem,
-      onLabelClick: (name: string) => void,
       activeLabel: string,
     ): PullRow<ClosingIssue> {
       // Found already merged or closed: the badge replaces Merge, and
@@ -2481,7 +2483,6 @@
             ?.logoUrl,
           triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
           activeLabel,
-          onLabelClick,
           onOpen: (triggerId) => openDetailsDialog(pr, triggerId),
           detailsRef: {
             forge: pr.forge,
@@ -2556,7 +2557,6 @@
     // What the issue list draws for one issue.
     function issuePart(
       issue: IssueItem,
-      onLabelClick: (name: string) => void,
       activeLabel: string,
     ): IssuePart<LinkedPullRequest> {
       const key = prKey(issue);
@@ -2568,7 +2568,6 @@
           ?.logoUrl,
         triggerId: `details-trigger-${domSafeId(key)}`,
         activeLabel,
-        onLabelClick,
         onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
         detailsRef: {
           forge: issue.forge,
@@ -4590,9 +4589,7 @@
     // Draws just these rows again, each where it stands.
     function replaceIssueRows(items: IssueItem[]) {
       issueList?.replace(
-        items.map((item) =>
-          issuePart(item, handleLabelClick, sharedState.shared.label),
-        ),
+        items.map((item) => issuePart(item, sharedState.shared.label)),
       );
     }
 
@@ -5761,20 +5758,11 @@
       );
     }
 
-    // A label chip on a row ticks the label, or unticks it when it is
-    // already picked.
-    function handleLabelClick(label: string) {
-      applyPicks(
-        "label",
-        toggleLabel(parsePick(sharedState.shared.label), label),
-      );
-    }
-
     // ---- board state + render ----
     function createBoard(
       containerId: string,
       emptyId: string,
-      noResultsId: string,
+      setNoResults: (none: boolean) => void,
       isPR: boolean,
       idPrefix: string,
       extraState: Record<string, string>,
@@ -5800,11 +5788,7 @@
       // The pull request list is a keyed list, told what it holds.
       function drawPulls(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          pullPart(
-            item as PullRequestItem,
-            handleLabelClick,
-            sharedState.shared.label,
-          );
+          pullPart(item as PullRequestItem, sharedState.shared.label);
         pullList?.draw(
           parts.map((p) => {
             if (p.kind === "heading") return p;
@@ -5826,11 +5810,7 @@
       // stack.
       function drawIssues(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          issuePart(
-            item as IssueItem,
-            handleLabelClick,
-            sharedState.shared.label,
-          );
+          issuePart(item as IssueItem, sharedState.shared.label);
         issueList?.draw(
           parts.map((p) =>
             p.kind === "heading"
@@ -6000,9 +5980,7 @@
 
         const emptyEl = document.getElementById(emptyId);
         if (emptyEl) emptyEl.hidden = state.items.length !== 0;
-        const noResults = document.getElementById(noResultsId);
-        if (noResults)
-          noResults.hidden = visible.length !== 0 || state.items.length === 0;
+        setNoResults(visible.length === 0 && state.items.length !== 0);
 
         if (isPR === pullsView) {
           visibleResultCount = visible.length;
@@ -6165,7 +6143,7 @@
     const prBoard = createBoard(
       "pr-rows",
       "pr-empty",
-      "pr-no-results",
+      (none) => empty.set("pr", none),
       true,
       "pr",
       sharedState.pr,
@@ -6174,7 +6152,7 @@
     const issueBoard = createBoard(
       "issue-rows",
       "issue-empty",
-      "issue-no-results",
+      (none) => empty.set("issue", none),
       false,
       "issue",
       sharedState.issue,
@@ -6588,6 +6566,7 @@
     function renderFilterChrome() {
       renderHeldNote();
       const chips = filterChips();
+      empty.draw(chips, sharedState, dashboard);
       filterSheet.render({
         filters: chips.length,
         results: visibleResultCount,
@@ -7717,9 +7696,7 @@
                 ? "No bot pull requests are open. Nothing to review."
                 : "No open pull requests."}
           </p>
-          <p class="no-results" id="pr-no-results" hidden>
-            No pull requests match these filters.
-          </p>
+          <EmptyResults {...empty.props("pr", view)} />
           <div class="pagination" id="pr-pagination" hidden>
             <div class="pagination-pages" id="pr-pagination-pages">
               <ListPager {...pagers.pr} />
@@ -7800,9 +7777,7 @@
         <div hidden={loadingFirst}>
           <div id="issue-rows"></div>
           <p class="empty-state" id="issue-empty" hidden>No open issues.</p>
-          <p class="no-results" id="issue-no-results" hidden>
-            No issues match these filters.
-          </p>
+          <EmptyResults {...empty.props("issue", view)} />
           <div class="pagination" id="issue-pagination" hidden>
             <div class="pagination-pages" id="issue-pagination-pages">
               <ListPager {...pagers.issue} />

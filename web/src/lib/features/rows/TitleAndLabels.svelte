@@ -1,15 +1,17 @@
 <!--
 @component
 The start of a row's Title cell: the button that opens the row's dialog and up
-to three label chips. The row draws the cell and puts its pills after these,
-and the one-line row and a phone move more nodes in after those, so no
-whitespace sits between elements.
+to two label chips and a counted "+N" for the rest. A chip is plain text, so a
+click on one is a click on the row (#6872). The row draws the cell and puts its
+pills after these, and the one-line row and a phone move more nodes in after
+those, so no whitespace sits between elements.
 -->
 <script lang="ts">
   import type { DetailsRef } from "#lib/details-cache.js";
   import type { FilterableItem } from "#lib/filters.js";
   import { labelChipStyle } from "#lib/label-color.js";
   import { parsePick } from "#lib/label-filter.js";
+  import { labelParts } from "#lib/label-name.js";
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
   import { uniqueKeys } from "#lib/ui/unique-keys.js";
@@ -24,7 +26,6 @@ whitespace sits between elements.
     prefetch: { enter(ref: DetailsRef): void; leave(): void };
     titleHover: TitleHover;
     onOpen: (triggerId: string) => void;
-    onLabelClick: (name: string) => void;
   }
 
   let {
@@ -35,22 +36,80 @@ whitespace sits between elements.
     prefetch,
     titleHover,
     onOpen,
-    onLabelClick,
   }: Props = $props();
 
+  const SHOWN = 2;
   const picked = $derived(parsePick(activeLabel));
-  const shownLabels = $derived((item.labels || []).slice(0, 3));
+  const allLabels = $derived(item.labels || []);
   // By name, so a chip that stays keeps its button when the row is drawn again.
-  const chipKeys = $derived(uniqueKeys(shownLabels.map((label) => label.name)));
+  const chipKeys = $derived(uniqueKeys(allLabels.map((label) => label.name)));
   const chips = $derived(
-    shownLabels.map((label, i) => {
+    allLabels.map((label, i) => {
       const active = picked.includes(label.name.toLowerCase());
       // The active state has its own accent styling (.label-chip.active): a
-      // per-label background would fight with it as a signal.
+      // dot beside it would fight with it as a signal.
       const style = active ? undefined : labelChipStyle(label.color);
-      return { key: chipKeys[i], name: label.name, active, style };
+      return {
+        key: chipKeys[i],
+        name: label.name,
+        active,
+        style,
+        ...labelParts(label.name),
+      };
     }),
   );
+  const shown = $derived(chips.slice(0, SHOWN));
+  // Nothing is hidden without a count: the rest are one press away.
+  const hidden = $derived(chips.length - SHOWN);
+
+  // The "+N" is a toggletip: a button that opens on click, tap, Enter or
+  // Space, and never on hover. Escape or a press outside closes it, and focus
+  // returns to the button after Escape.
+  let moreButton: HTMLButtonElement | undefined = $state();
+  let listOpen = $state(false);
+  const popoverId = $derived(`${triggerId}-labels`);
+
+  function close(refocus = false) {
+    listOpen = false;
+    if (refocus) moreButton?.focus();
+  }
+
+  $effect(() => {
+    if (!listOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close(true);
+    };
+    const onPress = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && moreButton?.contains(target)) return;
+      if (target && document.getElementById(popoverId)?.contains(target))
+        return;
+      close();
+    };
+    const onMove = () => close();
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPress);
+    // The popover is placed from the button, so it closes if the page moves.
+    document.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPress);
+      document.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
+    };
+  });
+
+  // In the top layer, so no row or list clips it, and placed under the button.
+  function place(box: HTMLElement) {
+    box.showPopover();
+    const at = moreButton?.getBoundingClientRect();
+    if (!at) return;
+    const width = box.offsetWidth;
+    const left = Math.max(8, Math.min(at.left, window.innerWidth - width - 8));
+    box.style.left = `${left}px`;
+    box.style.top = `${at.bottom + 4}px`;
+  }
 
   let wasDrag: ((event: MouseEvent) => boolean) | undefined;
   function guardDrag(button: HTMLElement) {
@@ -100,16 +159,35 @@ whitespace sits between elements.
     <span class="num">#{item.number}</span>
     {item.title}
   </span>
-</button>{#each chips as chip (chip.key)}<button
-    type="button"
+</button>{#snippet chipText(chip: (typeof chips)[number])}<span
     class={chip.active ? "label-chip active" : "label-chip"}
     style={chip.style}
-    aria-label="Filter by label: {chip.name}"
-    aria-pressed={chip.active}
-    onclick={() => onLabelClick(chip.name)}
   >
-    {chip.name}
-  </button>{/each}
+    {#if chip.scope}<span class="label-scope">
+        {chip.scope}
+      </span>{/if}{chip.value}
+  </span>{/snippet}{#each shown as chip (chip.key)}{@render chipText(
+    chip,
+  )}{/each}{#if hidden > 0}<button
+    type="button"
+    class="label-more"
+    bind:this={moreButton}
+    aria-label="{hidden} more {hidden === 1 ? 'label' : 'labels'}"
+    aria-expanded={listOpen}
+    aria-controls={listOpen ? popoverId : undefined}
+    onclick={() => (listOpen = !listOpen)}
+  >
+    +{hidden}
+  </button>{#if listOpen}<div
+      id={popoverId}
+      class="label-popover"
+      popover="manual"
+      role="group"
+      aria-label="All labels"
+      {@attach place}
+    >
+      {#each chips as chip (chip.key)}{@render chipText(chip)}{/each}
+    </div>{/if}{/if}
 
 <style>
   /* :global(...):where(*), as in AuthorAndTimes.svelte: the row layout rules in
@@ -176,19 +254,17 @@ whitespace sits between elements.
   }
 
   :global(.label-chip):where(*) {
-    /* Above .title::after's stretched-link overlay, same reason as
-       .ci-pill — otherwise the chip would be unreachable under it. */
-    position: relative;
-    z-index: 1;
+    /* Not positioned, so it sits under .title::after's stretched-link
+       overlay: a click on the chip lands on the title, as one on the rest of
+       the row does (#6872). */
     font-family: inherit;
     font-size: 0.65625rem;
     color: var(--ink-2);
-    background: var(--surface-sunken);
+    background: transparent;
     border: 1px solid var(--border);
     border-radius: 999px;
     padding: 1px 7px;
     flex: none;
-    cursor: pointer;
   }
 
   /* A label name has no length limit, so a chip wraps its text inside the
@@ -200,10 +276,52 @@ whitespace sits between elements.
     overflow-wrap: anywhere;
   }
 
-  :global(.label-chip:focus-visible):where(*) {
+  /* The counted "+N": an outlined chip with a dashed edge and no dot, so it
+     reads as "more" and not as a label. */
+  :global(.label-more):where(*) {
+    position: relative;
+    z-index: 1;
+    font-family: inherit;
+    font-size: 0.65625rem;
+    color: var(--ink-2);
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: 999px;
+    padding: 1px 7px;
+    flex: none;
+    cursor: pointer;
+  }
+  :global(.label-more:focus-visible):where(*) {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
+  :global(.label-more[aria-expanded="true"]):where(*) {
+    border-color: var(--accent);
+  }
+
+  /* Every label, listed. The chips inside wrap as they do in the row. */
+  :global(.label-popover):where(*) {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    box-sizing: border-box;
+    max-width: min(24rem, calc(100vw - 16px));
+    max-height: 50vh;
+    overflow: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  }
+  :global(.label-popover:not(:popover-open)):where(*) {
+    display: none;
+  }
+
   :global(.label-chip.active):where(*) {
     background: var(--accent);
     color: var(--accent-ink);

@@ -120,7 +120,7 @@ test.describe('Label chips and the CI pill (#3261)', () => {
           await page.goto(path);
           const row = page.locator('#pr-rows > .row').first();
           await expect(row).toBeVisible();
-          await expect(row.locator('.label-chip')).toHaveCount(3);
+          await expect(row.locator('.label-chip')).toHaveCount(2);
 
           // Chips and pill are read together and re-measured until every chip
           // is laid out and clear of the pill. An unrendered box never passes.
@@ -148,7 +148,7 @@ test.describe('Label chips and the CI pill (#3261)', () => {
                       ),
                   )
                   .map((c) => JSON.stringify(c))
-                  .concat(chips.length === 3 ? [] : ['chip count']);
+                  .concat(chips.length === 2 ? [] : ['chip count']);
               }),
             )
             .toEqual([]);

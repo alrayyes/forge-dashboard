@@ -159,7 +159,7 @@ test.describe('Branches advisories filter (#2588)', () => {
 
     await page.getByRole('searchbox').fill('clean');
     await expect(page.getByTestId('no-match')).toContainText(
-      'Nothing matches these filters.',
+      'No branches match these filters',
     );
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.getByTestId('main-branch-row')).toHaveCount(5);

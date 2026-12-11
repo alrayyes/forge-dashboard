@@ -134,7 +134,7 @@ test.describe('Label chips stay on one line (#4789)', () => {
       await page.goto('/bots.html');
       const row = page.locator('#pr-rows > .row').first();
       await expect(row).toBeVisible();
-      await expect(row.locator('.label-chip')).toHaveCount(3);
+      await expect(row.locator('.label-chip')).toHaveCount(2);
 
       const scale = text / 100;
       const measure = () =>

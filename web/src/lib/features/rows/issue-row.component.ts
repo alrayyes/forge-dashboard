@@ -60,7 +60,6 @@ function draw(over: Partial<Props> = {}) {
   const list = document.createElement('div');
   document.body.appendChild(list);
   const opened: string[] = [];
-  const picked: string[] = [];
   const linked: [number, string][] = [];
   drawRow(list, {
     rowKey: 'github/demo-owner/demo-repo#12',
@@ -79,13 +78,12 @@ function draw(over: Partial<Props> = {}) {
       linkedRow('x:refs', item.repo, [pull(21, true)], () => null, 'refs'),
     ],
     onOpen: (id) => opened.push(id),
-    onLabelClick: (name) => picked.push(name),
     onOpenLinked: (pr, id) => linked.push([pr.number, id]),
     milestoneOpens,
     ...over,
   });
   const row = list.lastElementChild as HTMLElement;
-  return { row, opened, picked, linked };
+  return { row, opened, linked };
 }
 
 const shape = (el: Element) => [...el.children].map((c) => c.classList[0]);
@@ -135,15 +133,13 @@ test('an issue with no linked pull request draws no pill group', () => {
   expect(row.querySelector('.linked-prs')).toBeNull();
 });
 
-test('the title, a label chip and a linked pill each answer a click', () => {
-  const { row, opened, picked, linked } = draw();
+test('the title and a linked pill each answer a click', () => {
+  const { row, opened, linked } = draw();
 
   row.querySelector<HTMLElement>('button.title')?.click();
-  row.querySelector<HTMLElement>('.label-chip')?.click();
   row.querySelectorAll<HTMLElement>('button.linked-pr')[1]?.click();
 
   expect(opened).toEqual(['details-trigger-x']);
-  expect(picked).toEqual(['Bug']);
   expect(linked).toEqual([[21, linkedPillId('x:refs', pull(21))]]);
 });
 

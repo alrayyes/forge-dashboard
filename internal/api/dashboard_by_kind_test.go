@@ -53,7 +53,7 @@ func TestDashboard_CountsByKind(t *testing.T) {
 	for kind, total := range map[string]float64{"regular": 1, "dependency": 3, "release": 3} {
 		assert.InDelta(t, total, counts[kind].(map[string]any)["total"], 0, kind)
 	}
-	assert.InDelta(t, 1, counts["dependency"].(map[string]any)["behind"], 0)
+	assert.InDelta(t, 1, counts["dependency"].(map[string]any)["behindBase"], 0)
 
 	assert.Equal(t, map[string]any{"regular": 1.0, "dependency": 2.0, "release": 0.0}, snap["hiddenDraftsByKind"])
 }

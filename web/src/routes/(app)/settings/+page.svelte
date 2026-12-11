@@ -3361,7 +3361,7 @@
             <ul>
               <li>
                 Claude Code: run
-                <pre>claude mcp add --transport http forge-dashboard {mcpUrl} --header "Authorization: Bearer &lt;token&gt;"</pre>
+                <pre>claude mcp add -s user --transport http forge-dashboard {mcpUrl} --header "Authorization: Bearer &lt;token&gt;"</pre>
               </li>
               <li>
                 Claude (claude.ai and Claude Desktop): open Customize, then

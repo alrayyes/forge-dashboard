@@ -1,6 +1,13 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { headerLabel, pillParts, showTotal, tabLabel } from './nav-labels';
+import {
+  headerLabel,
+  headerTitle,
+  pillMarkers,
+  pillParts,
+  showTotal,
+  tabLabel,
+} from './nav-labels';
 
 // What assistive tech hears for a nav item with counts, with no browser. The
 // layout feeds every nav item through these two functions, so the wording for
@@ -289,63 +296,94 @@ describe('pillParts', () => {
     );
   });
 
-  test('draws the pull requests behind their base after the passing ones, and says so in words (#4282)', () => {
-    // 7 passing, 3 of them behind: the check mark shows the other 4 (#5792).
-    const count = { total: 12, failed: 2, passed: 7, behind: 3 };
+  test('behind and conflict are not parts, so they are not drawn as numbers (#4656)', () => {
+    const count = {
+      total: 12,
+      failed: 2,
+      passed: 7,
+      behindBase: 3,
+      inConflict: 1,
+    };
     expect(pillParts(count)).toEqual([
       { kind: 'failed', n: 2, words: 'failing' },
-      { kind: 'passed', n: 4, words: 'passing' },
-      { kind: 'behind', n: 3, words: 'behind the base branch' },
+      { kind: 'passed', n: 7, words: 'passing' },
     ]);
     expect(headerLabel('Bots', count)).toBe(
-      '12 2 4 3, Bots, 12 total, 2 failing, 4 passing, 3 behind the base branch',
-    );
-    expect(tabLabel('Bots', count)).toBe(
-      '12 2 4 3 Bots, 2 failing, 4 passing, 3 behind the base branch',
+      '12 2 7, Bots, 12 total, 2 failing, 7 passing, 1 in conflict, 3 behind the base branch',
     );
   });
 
-  test('each pull request sits in one chip: passed minus behind (#5792)', () => {
-    const kinds = (passed: number, behind: number) =>
-      pillParts({ total: 5, failed: 0, passed, behind }).map((p) => [
-        p.kind,
-        p.n,
-      ]);
-    // Zero behind: the check mark alone.
-    expect(kinds(4, 0)).toEqual([['passed', 4]]);
-    // Some behind: both chips, summing to passed.
-    expect(kinds(4, 1)).toEqual([
-      ['passed', 3],
-      ['behind', 1],
-    ]);
-    // All behind: the up arrow alone, no check mark.
-    expect(kinds(2, 2)).toEqual([['behind', 2]]);
-    // Nothing passing: neither chip.
-    expect(kinds(0, 0)).toEqual([]);
+  test('a pull request held for approval is a part, so the parts add up (#4656)', () => {
+    const count = { total: 3, failed: 1, passed: 1, awaitingApproval: 1 };
+    expect(pillParts(count).reduce((sum, p) => sum + p.n, 0)).toBe(3);
+  });
+});
+
+// The two markers on a pill's corner (#4656): facts beside the parts, drawn
+// without numbers, so the drawn numbers still add up to the total. The words
+// carry the counts, in the same order the markers sit: conflict first.
+describe('pillMarkers', () => {
+  const BASE = { total: 8, failed: 2, passed: 6 };
+
+  test('is empty when nothing is behind or in conflict, and never lists a zero', () => {
+    expect(pillMarkers(BASE)).toEqual([]);
+    expect(pillMarkers({ ...BASE, behindBase: 0, inConflict: 0 })).toEqual([]);
   });
 
-  test('two green bot pull requests both behind read as one up arrow (#5792)', () => {
-    const count = { total: 2, failed: 0, passed: 2, behind: 2 };
-    expect(showTotal(count)).toBe(false);
-    expect(headerLabel('Bots', count)).toBe(
-      '2, Bots, 2 behind the base branch',
-    );
-    expect(tabLabel('Bots', count)).toBe('2 Bots, 2 behind the base branch');
-  });
-
-  test('says nothing about behind when none are (#4282)', () => {
+  test('puts the conflict marker first when both show', () => {
     expect(
-      pillParts({ total: 4, failed: 0, passed: 4, behind: 0 }).map(
-        (p) => p.kind,
-      ),
-    ).toEqual(['passed']);
+      pillMarkers({ ...BASE, behindBase: 1, inConflict: 3 }).map((m) => m.kind),
+    ).toEqual(['conflict', 'behind']);
   });
 
-  test('behind is a category of its own, so the total comes back beside it (#5792)', () => {
-    const count = { total: 4, failed: 0, passed: 4, behind: 2 };
-    expect(showTotal(count)).toBe(true);
-    expect(headerLabel('Bots', count)).toBe(
-      '4 2 2, Bots, 4 total, 2 passing, 2 behind the base branch',
+  test('carries each count and its words', () => {
+    expect(pillMarkers({ ...BASE, behindBase: 2 })).toEqual([
+      { kind: 'behind', n: 2, words: 'behind the base branch' },
+    ]);
+    expect(pillMarkers({ ...BASE, inConflict: 1 })).toEqual([
+      { kind: 'conflict', n: 1, words: 'in conflict' },
+    ]);
+  });
+
+  test('never changes the numbers the pill draws', () => {
+    const plain = headerLabel('Bots', BASE);
+    const marked = headerLabel('Bots', { ...BASE, behindBase: 1 });
+    expect(marked.startsWith('8 2 6, Bots')).toBe(true);
+    expect(plain.startsWith('8 2 6, Bots')).toBe(true);
+  });
+});
+
+describe('the counts in words for the markers', () => {
+  const BOTS = { total: 8, failed: 2, passed: 6, behindBase: 1, inConflict: 1 };
+
+  test('the header name says them after the parts', () => {
+    expect(headerLabel('Bots', BOTS)).toBe(
+      '8 2 6, Bots, 8 total, 2 failing, 6 passing, 1 in conflict, 1 behind the base branch',
     );
+  });
+
+  test('the tab name says them too', () => {
+    expect(tabLabel('Bots', BOTS)).toBe(
+      '8 2 6 Bots, 2 failing, 6 passing, 1 in conflict, 1 behind the base branch',
+    );
+  });
+
+  test('a single marker is said alone', () => {
+    expect(
+      headerLabel('Releases', {
+        total: 3,
+        failed: 0,
+        passed: 3,
+        inConflict: 2,
+      }),
+    ).toBe('3, Releases, 3 passing, 2 in conflict');
+  });
+
+  test('the tooltip is the name without the drawn numbers', () => {
+    expect(headerTitle('Bots', BOTS)).toBe(
+      'Bots, 8 total, 2 failing, 6 passing, 1 in conflict, 1 behind the base branch',
+    );
+    expect(headerTitle('Bots', null)).toBe('Bots');
+    expect(headerTitle('Bots', { total: 0, failed: 0 })).toBe('Bots');
   });
 });

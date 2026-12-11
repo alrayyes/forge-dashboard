@@ -18,19 +18,23 @@ const navCountsFixturePath = "../../tests/generated/nav-counts.json"
 // navCountsContribution is what one pull request adds to the badges: the page
 // it lands on and which number it raises beside the total ("running", "failed",
 // "passed", or "noChecks" for a pull request with no checks). Page is empty
-// when the badges leave it out (a draft or a hidden one). Behind is 1 when it
-// also raises the page's behind count (#4629), which sits beside State: a
-// pull request behind its base branch, with something left to merge.
+// when the badges leave it out (a draft or a hidden one). NavBehind and
+// NavConflict are 1 when it also raises the page's behindBase or inConflict
+// count (#4629, #4656), which sit beside State. GreenBehind is 1 when it is on
+// the behind chip's list.
 type navCountsContribution struct {
-	Kind       string `json:"kind"`
-	CI         string `json:"ci"`
-	Draft      bool   `json:"draft"`
-	Hidden     bool   `json:"hidden"`
-	BehindBase bool   `json:"behindBase"`
-	Empty      bool   `json:"empty"`
-	Page       string `json:"page"`
-	State      string `json:"state"`
-	Behind     int    `json:"behind"`
+	Kind        string `json:"kind"`
+	CI          string `json:"ci"`
+	Draft       bool   `json:"draft"`
+	Hidden      bool   `json:"hidden"`
+	BehindBase  bool   `json:"behindBase"`
+	Empty       bool   `json:"empty"`
+	Conflict    bool   `json:"conflicting"`
+	Page        string `json:"page"`
+	State       string `json:"state"`
+	NavBehind   int    `json:"navBehind"`
+	NavConflict int    `json:"navConflict"`
+	GreenBehind int    `json:"greenBehind"`
 }
 
 type navCountsFixture struct {
@@ -45,7 +49,7 @@ func buildNavCounts(pullRequests []pullRequestView) navCounts {
 
 // contributionOf runs the server's own buildNavCounts on the one item and reads
 // the answer back through its JSON, so a renamed field changes the table.
-func contributionOf(t *testing.T, counts navCounts) (page, state string, behind int) {
+func contributionOf(t *testing.T, counts navCounts) (page, state string, behind, conflict int) {
 	t.Helper()
 
 	raw, err := json.Marshal(counts)
@@ -57,21 +61,21 @@ func contributionOf(t *testing.T, counts navCounts) (page, state string, behind 
 		if numbers["total"] != 1 {
 			continue
 		}
-		page, state, behind = name, "none", numbers["behind"]
+		page, state, behind, conflict = name, "none", numbers["behindBase"], numbers["inConflict"]
 		for key, n := range numbers {
-			// Behind sits beside the CI state, not instead of it.
-			if key != "total" && key != "behind" && n == 1 {
+			// Behind and conflict sit beside the CI state, not instead of it.
+			if key != "total" && key != "behindBase" && key != "inConflict" && n == 1 {
 				state = key
 			}
 		}
 	}
 
-	return page, state, behind
+	return page, state, behind, conflict
 }
 
 // navCountsFixtureViews is every combination of kind, CI state, draft and
 // hidden, level with its base, then every one behind it with and without
-// something left to merge (#4629).
+// something left to merge (#4629), each in conflict or not (#4656).
 func navCountsFixtureViews() []pullRequestView {
 	kinds := []dashboard.PullRequestKind{dashboard.KindRegular, dashboard.KindRelease, dashboard.KindDependency}
 	cis := []dashboard.CIStatus{dashboard.CINone, dashboard.CIPending, dashboard.CISuccess, dashboard.CIFailure, dashboard.CICancelled}
@@ -81,14 +85,7 @@ func navCountsFixtureViews() []pullRequestView {
 	var views []pullRequestView
 	for _, kind := range kinds {
 		for _, ci := range cis {
-			for _, flags := range [][2]bool{{false, false}, {false, true}, {true, false}, {true, true}} {
-				for _, base := range bases {
-					view := pullRequestView{Kind: kind}
-					view.CI, view.Draft, view.Hidden = ci, flags[0], flags[1]
-					view.Behind, view.Empty = base[0], base[1]
-					views = append(views, view)
-				}
-			}
+			views = append(views, navCountsFixtureFlagViews(kind, ci, bases)...)
 		}
 	}
 
@@ -103,10 +100,15 @@ func buildNavCountsFixture(t *testing.T) []byte {
 			"UPDATE_FIXTURES=1 go test ./internal/api -run TestNavCountsFixture.",
 	}
 	for _, view := range navCountsFixtureViews() {
-		page, state, behind := contributionOf(t, buildNavCounts([]pullRequestView{view}))
+		page, state, behind, conflict := contributionOf(t, buildNavCounts([]pullRequestView{view}))
+		green := 0
+		if view.countsAsBehind() {
+			green = 1
+		}
 		file.PullRequests = append(file.PullRequests, navCountsContribution{
 			Kind: string(view.Kind), CI: string(view.CI), Draft: view.Draft, Hidden: view.Hidden,
-			BehindBase: view.Behind, Empty: view.Empty, Page: page, State: state, Behind: behind,
+			BehindBase: view.Behind, Empty: view.Empty, Conflict: view.MergeStatus == dashboard.MergeConflicting,
+			Page: page, State: state, NavBehind: behind, NavConflict: conflict, GreenBehind: green,
 		})
 	}
 
@@ -139,4 +141,25 @@ func TestNavCountsFixture_IsCurrent(t *testing.T) {
 	require.NoError(t, err, "the fixture is missing: run UPDATE_FIXTURES=1 go test ./internal/api -run TestNavCountsFixture")
 	require.True(t, bytes.Equal(want, got),
 		"tests/generated/nav-counts.json is stale: run UPDATE_FIXTURES=1 go test ./internal/api -run TestNavCountsFixture and commit the result")
+}
+
+// navCountsFixtureFlagViews is every draft, hidden, base and conflict
+// combination for one kind and CI state.
+func navCountsFixtureFlagViews(kind dashboard.PullRequestKind, ci dashboard.CIStatus, bases [][2]bool) []pullRequestView {
+	var views []pullRequestView
+	for _, flags := range [][2]bool{{false, false}, {false, true}, {true, false}, {true, true}} {
+		for _, base := range bases {
+			for _, conflict := range []bool{false, true} {
+				view := pullRequestView{Kind: kind}
+				view.CI, view.Draft, view.Hidden = ci, flags[0], flags[1]
+				view.Behind, view.Empty = base[0], base[1]
+				if conflict {
+					view.MergeStatus = dashboard.MergeConflicting
+				}
+				views = append(views, view)
+			}
+		}
+	}
+
+	return views
 }
