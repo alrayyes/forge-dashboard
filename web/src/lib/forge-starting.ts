@@ -88,6 +88,21 @@ export function quietRestart<F extends StartingHealth>(
   });
 }
 
+// The forges as the health bar, the live region and the causes are told them:
+// each marked for a fresh read against the snapshot's own time (#6823), then a
+// quiet restart read as an ordinary forge. One place, so every page words a
+// snapshot the way the banner does.
+export function healthFacts<F extends StartingHealth>(
+  forges: readonly F[] | undefined,
+  generatedAt: string | null | undefined,
+  now = Date.now(),
+): F[] {
+  return quietRestart(
+    (forges ?? []).map((f) => markFreshRead(f, generatedAt)),
+    now,
+  );
+}
+
 // Whether the forge gets a chip under the header (#3681). A reachable forge
 // with current rows and budget left has nothing to act on, so it draws none;
 // the page's own fresh rows and "updated" time already show it answered.
@@ -110,7 +125,7 @@ export const FRESH_READ_MS = 60_000;
 // as it is.
 export function markFreshRead<F extends { freshestReadAt?: string }>(
   f: F,
-  generatedAt: string | undefined,
+  generatedAt: string | null | undefined,
 ): F {
   if (!f.freshestReadAt || !generatedAt) return f;
   const age = Date.parse(generatedAt) - Date.parse(f.freshestReadAt);

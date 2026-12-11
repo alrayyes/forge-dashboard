@@ -259,6 +259,23 @@ describe('a read just before the snapshot (#6823)', () => {
     expect(marked('2026-01-02T10:00:30Z')).toBe(true);
     expect(marked('2026-01-02T10:00:00Z')).toBeUndefined();
   });
+
+  test('59.999s before the snapshot is fresh, 60s is not', () => {
+    expect(marked('2026-01-02T10:00:00.001Z')).toBe(true);
+    expect(marked('2026-01-02T10:00:00.000Z')).toBeUndefined();
+  });
+
+  test('a read after the snapshot is not fresh', () => {
+    expect(marked('2026-01-02T10:01:00.001Z')).toBeUndefined();
+  });
+
+  test('a snapshot with no time marks nothing', () => {
+    const h = harness();
+    h.apply({ generatedAt: '', forges: [entry(T1)] as Forge[] });
+    expect(
+      (h.store.forges[0] as { freshRead?: boolean }).freshRead,
+    ).toBeUndefined();
+  });
 });
 
 describe('forges', () => {
