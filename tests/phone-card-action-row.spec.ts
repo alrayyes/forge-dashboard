@@ -5,8 +5,8 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // On a phone the one control a row draws sits in its own action row: after a
-// hairline divider, full-width and 44px tall (#4502 replaced the compact button
-// of #3691), so the thumb finds it. The
+// hairline divider, 44px tall, in the right-hand slot and not full width (#5886 replaced
+// #4502, which replaced the compact button of #3691), so the thumb finds it. The
 // 44px is WCAG 2.5.5 (AAA); 2.5.8 (AA) asks 24px.
 // https://github.com/alrayyes/forge-dashboard/issues/898
 
@@ -64,7 +64,7 @@ const cases = [
 
 for (const width of [360, 390]) {
   for (const { name, overrides } of cases) {
-    test(`${width}px: ${name} is one full-width 44px button after a divider`, async ({
+    test(`${width}px: ${name} is one 44px button in the right-hand slot after a divider`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -77,7 +77,11 @@ for (const width of [360, 390]) {
       const box = await btn.boundingBox();
       const barBox = await bar.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
-      expect(box?.width).toBeGreaterThan((barBox?.width ?? 0) * 0.9);
+      expect(box?.width).toBeLessThan((barBox?.width ?? 0) * 0.6);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeCloseTo(
+        (barBox?.x ?? 0) + (barBox?.width ?? 0),
+        0,
+      );
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
@@ -137,7 +141,7 @@ test('a failing-CI row draws no Merge and says why in the status block', async (
   await expect(row.getByText('CI is failing')).toBeVisible();
 });
 
-test('a plain Merge is centred by the phone bar rule, full width', async ({
+test('a plain Merge is centred by the phone bar rule, as wide as its label', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
@@ -152,7 +156,7 @@ test('a plain Merge is centred by the phone bar rule, full width', async ({
         (el) => Number.parseFloat(getComputedStyle(el).width) || 0,
       );
       const bar = (await row.locator('.row-action-bar').boundingBox())?.width;
-      return width > 0 && width > (bar ?? 0) * 0.9;
+      return width > 0 && width < (bar ?? 0) * 0.6;
     })
     .toBe(true);
 });
