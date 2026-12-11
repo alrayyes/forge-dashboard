@@ -255,7 +255,7 @@ test.describe('pipeline check states (#1473)', () => {
         ...factsOf('running'),
         url,
         jobId: 2,
-        logAvailable: 'no',
+        logAvailable: 'unavailable',
       },
     ]);
     await page.goto('/pull-requests.html');

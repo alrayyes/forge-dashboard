@@ -74,7 +74,7 @@ func TestWebhook_CheckFactsAreComparedWithALaterReadAndNeverShown(t *testing.T) 
 	assert.Equal(t, dashboard.FactCheck, got[0].Kind)
 	assert.True(t, got[0].SameVersion)
 	assert.Equal(t, map[string]any{"checks": []any{
-		map[string]any{"name": "build", "status": "in_progress", "logAvailable": "no", "url": "https://github.com/alrayyes/tempus-fugit/actions/runs/5/job/1", "runId": float64(5)},
+		map[string]any{"name": "build", "status": "in_progress", "logAvailable": "unavailable", "url": "https://github.com/alrayyes/tempus-fugit/actions/runs/5/job/1", "runId": float64(5)},
 	}}, plainStructured(t, result), "what the read said is what is returned")
 	assert.Equal(t, before, service.Get().PullRequests[0], "no row moved")
 }

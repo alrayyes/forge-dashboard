@@ -229,9 +229,9 @@ One Go binary serves all of it. `web/` builds to static files that
   `unknown` when no cost was read, never zero points. The forge-API stats
   `budgets` list the same `rateLimits` per forge.
   The two log abilities are also answered per check, so a client needn't read
-  them: `dashboard.WithLog` puts `logAvailable` (`yes`, `no` or `unknown`, never
-  `no` for an answer the server lacks) and, for a failed job whose list carries
-  no excerpt, `excerptUrl` on each check.
+  them: `dashboard.WithLog` puts `logAvailable` (`available`, `unavailable`
+  or `unknown`, never `unavailable` for an answer the server lacks) and, for
+  a failed job whose list carries no excerpt, `excerptUrl` on each check.
   Likewise a pull request found by its bare number carries its own `url` in
   the issue details (`dashboard.PullRequestURL`, from the forge's path
   segment), so a client builds no address; it is left out when the board holds

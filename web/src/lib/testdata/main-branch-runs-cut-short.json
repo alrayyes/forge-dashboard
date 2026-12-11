@@ -28,7 +28,7 @@
           "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 1,
-          "logAvailable": "yes"
+          "logAvailable": "available"
         },
         {
           "name": "unit",
@@ -41,7 +41,7 @@
           "workflow": "ci",
           "startedAt": "2026-10-10T09:01:00Z",
           "jobAttempt": 1,
-          "logAvailable": "yes"
+          "logAvailable": "available"
         }
       ]
     }

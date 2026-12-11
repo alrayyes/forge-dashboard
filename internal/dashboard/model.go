@@ -251,7 +251,7 @@ type Check struct {
 	// LogAvailable says whether the job's log can be read now, and ExcerptURL
 	// where a failed job's excerpt is read from when the list doesn't carry it.
 	// WithLog sets both on the way out, so the page needs no forge name or
-	// capability to choose. "unknown" is the server not knowing, never "no".
+	// capability to choose. "unknown" is the server not knowing, never "unavailable".
 	LogAvailable LogAvailability `json:"logAvailable,omitempty"`
 	ExcerptURL   string          `json:"excerptUrl,omitempty"`
 	// NotReported marks a required check the base branch names that no job or

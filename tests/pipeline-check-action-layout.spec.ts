@@ -23,7 +23,7 @@ const ROWS = [
     ...factsOf('running'),
     url: run,
     jobId: 3,
-    logAvailable: 'no',
+    logAvailable: 'unavailable',
   },
   { name: 'queued-job', ...factsOf('queued'), url: run, jobId: 4 },
   { name: 'external-check', ...factsOf('success'), url: `${run}/x` },
