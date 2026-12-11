@@ -132,16 +132,31 @@ afterEach(() => {
   document.getElementById('chip')?.remove();
 });
 
-test('the first read is what the server kept, then a live read replaces it', async () => {
+test('a complete cached answer is the whole read: drawn as kept, with no second read', async () => {
   serve({ kept: reply({ readAt: minutesAgo(30) }), live: reply() });
   await openIt();
 
   await expect
     .element(page.getByRole('button', { name: /Search forgets the filter/ }))
     .toBeVisible();
-  await expect.element(page.getByText('Read 4 minutes ago.')).toBeVisible();
+  await expect.element(page.getByText('Read 30 minutes ago.')).toBeVisible();
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  expect(calls).toHaveLength(2); // the open group, then the closed one
+  expect(calls.every((url) => url.includes('cached=true'))).toBe(true);
+  expect(document.querySelector('dialog')?.textContent).not.toContain(
+    'Loading closed issues',
+  );
+});
+
+test('nothing kept: the live read follows and draws', async () => {
+  serve({ live: reply() });
+  await openIt();
+
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
   expect(calls[0]).toContain('cached=true');
-  expect(calls.some((url) => !url.includes('cached=true'))).toBe(true);
+  expect(liveCalls().length).toBeGreaterThan(0);
 });
 
 test('the header says the progress in words, on a meter with a name', async () => {
@@ -328,18 +343,6 @@ test('a stale list says it may be out of date, in words', async () => {
   serve({ kept: stale, live: stale });
   await openIt();
 
-  await expect
-    .element(page.getByText('This list may be out of date.'))
-    .toBeVisible();
-});
-
-test('a live read that fails keeps what was kept and says it may be old', async () => {
-  serve({ kept: reply(), live: 502 });
-  await openIt();
-
-  await expect
-    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
-    .toBeVisible();
   await expect
     .element(page.getByText('This list may be out of date.'))
     .toBeVisible();
@@ -677,10 +680,11 @@ test('a partial answer draws the open issues at once, with the closed count load
   expect(dialog.querySelector('.ms-progress')).toBeNull();
   expect(dialog.querySelector('[role="meter"]')).toBeNull();
   expect(dialog.textContent).not.toMatch(/of \d+ closed/);
-  const results = await axe.run(dialog, {
-    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
-  });
-  expect(results.violations).toEqual([]);
+  const axeFor = dialogAxe(() => dialog);
+  expect(
+    await axeFor.clean(dialog, ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']),
+  ).toEqual([]);
+  expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
   release();
 });
 
@@ -712,14 +716,6 @@ test('a partial answer whose live read fails keeps the open issues and stops say
     .toBeVisible();
   expect(dialog.textContent).not.toContain('Loading closed issues');
   expect(dialog.querySelector('[role="meter"]')).toBeNull();
-});
-
-test('a complete cached answer draws as before, with its closed count', async () => {
-  serve({ kept: reply(), live: reply() });
-  const { dialog } = await openIt();
-
-  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
-  expect(dialog.textContent).not.toContain('Loading closed issues');
 });
 
 test('several repositories, one partial: no progress until every reply is complete', async () => {

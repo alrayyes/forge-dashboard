@@ -289,9 +289,11 @@ Closed issues are never part of the feed or the snapshot.
   and `closedCount: null`, so the dialog has something to draw at once. The
   dialog draws it with the closed count and the Closed group loading, hides
   the progress bar and "N of M closed", then reads again without `cached` and
-  replaces the list with the live read (`complete: true`). Over several
-  repositories the progress shows only once every reply is complete. If that
-  live read fails, the open issues stay, marked as possibly out of date.
+  replaces the list with the live read (`complete: true`). A saved read
+  (`complete: true`) is the whole answer: the dialog draws it and makes no
+  second read. Over several repositories the progress shows only once every
+  reply is complete. If the live read fails, the open issues stay, marked as
+  possibly out of date.
 - `state` is `open`, `closed` or `all` (the default). A cursor only works with
   the state it came from; another is a 400.
 - `limit` is 1 to 50, default 30, per repository. Items run from the
