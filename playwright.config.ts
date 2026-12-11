@@ -6,6 +6,7 @@ import { unlistedSpecs } from './scripts/unlisted-e2e-specs';
 // between tests (tests/server-fixture.ts). Every spec must be listed here.
 const singleUserSpecs = [
   '**/header-widths.spec.ts',
+  '**/signin-expired-banner.spec.ts',
   'phone-refresh-focus.spec.ts',
   '**/activity-cell.spec.ts',
   '**/ci-pill-popover.spec.ts',
