@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -141,4 +142,47 @@ func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, priva
 	deps.appPermissionOutage.recovered()
 
 	return missingAppPermissions(identity.Permissions)
+}
+
+// checkInstallationPermissions lists each saved installation with what it has
+// not accepted. A permission the App gained later is held by GitHub until an
+// owner of the installation accepts it, so the App-wide list can be complete
+// while one organization still lacks it. Nil MissingPermissions means that
+// installation could not be checked.
+func checkInstallationPermissions(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) ([]GitHubAppInstallation, error) {
+	stored, err := deps.SettingsStore.Installations(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read installations: %w", err)
+	}
+
+	out := make([]GitHubAppInstallation, 0, len(stored))
+	reader, canRead := deps.GitHubAppVerifier.(InstallationPermissionReader)
+
+	for _, in := range stored {
+		row := GitHubAppInstallation{ID: in.ID, AccountLogin: in.AccountLogin}
+
+		if canRead {
+			row.MissingPermissions = readInstallationPermissions(ctx, deps, reader, appID, privateKeyPEM, in.ID)
+		}
+
+		out = append(out, row)
+	}
+
+	return out, nil
+}
+
+func readInstallationPermissions(ctx context.Context, deps Deps, reader InstallationPermissionReader, appID int64, privateKeyPEM string, id int64) []GitHubAppPermission {
+	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
+	defer cancel()
+
+	granted, err := reader.InstallationPermissions(ctx, appID, privateKeyPEM, id)
+	if err != nil {
+		if deps.appPermissionOutage.failed() {
+			slog.Warn("github app: could not read an installation's permissions", "installation", id, "error", err)
+		}
+
+		return nil
+	}
+
+	return missingAppPermissions(granted)
 }
