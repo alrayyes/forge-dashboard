@@ -35,6 +35,7 @@ export type PullRequestItem = FilterableItem &
       PullRequestWire,
       | 'authorAvatarUrl'
       | 'authorUrl'
+      | 'baseBranch'
       | 'conflictConfirmed'
       | 'headSha'
       | 'conflictFiles'

@@ -146,6 +146,7 @@ async function measure(page: Page): Promise<Measure[]> {
         '.review-pill',
         '.activity',
         '.wait-chip',
+        '.merge-pill',
         '.row-action-bar button',
       ]) {
         const e = r.querySelector(s);
@@ -180,10 +181,21 @@ for (const width of [1280, 390]) {
         .poll(async () =>
           (await measure(page)).flatMap((m) => {
             const pill = m.centres['.ci-pill'];
-            const stacked = m.centres['.wait-chip'] - pill > TOLERANCE;
+            const chip = m.centres['.wait-chip'] ?? m.centres['.merge-pill'];
+            const stacked = chip - pill > TOLERANCE;
+            // The Behind chip over the review pill: the CI pill centres on
+            // the pair, so neither is on its line.
+            const pair =
+              Math.abs(
+                (m.centres['.merge-pill'] ?? NaN) -
+                  (m.centres['.review-pill'] ?? NaN),
+              ) > TOLERANCE;
             const beside = ['.review-pill', '.row-action-bar'];
             return Object.entries(m.centres)
               .filter(([n]) => !stacked || beside.includes(n))
+              .filter(
+                ([n]) => !pair || !['.merge-pill', '.review-pill'].includes(n),
+              )
               .filter(([n]) => !phone || ['.review-pill'].includes(n))
               .filter(
                 ([n, c]) => n !== '.ci-pill' && Math.abs(c - pill) > TOLERANCE,
@@ -464,11 +476,15 @@ for (const width of [1000, 1280, 1503]) {
         // narrower list wraps the cell, where Cancel's line costs a few pixels.
         // A row with a reason line (under the title, or in a wrapped cell) is
         // taller by that line.
+        // The Behind chip is a line of its own here too, where it can't sit
+        // beside the pills.
         if (!r.under)
           expect(
             r.height - merge.height,
             `${r.title}: ${trace}`,
-          ).toBeLessThanOrEqual(width >= 1280 ? 36 : 8);
+          ).toBeLessThanOrEqual(
+            width >= 1280 ? 36 : /behind/.test(r.title) ? 60 : 8,
+          );
       }
     });
   }
