@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.43.0](https://github.com/alrayyes/forge-dashboard/compare/v16.42.0...v16.43.0) (2026-12-11)
+
+
+### Features
+
+* **web:** copy the unreachable banner's failure facts with its sentence ([#6916](https://github.com/alrayyes/forge-dashboard/issues/6916)) ([2545e27](https://github.com/alrayyes/forge-dashboard/commit/2545e27410d6950391385529abcd7ef23361a3ca)), closes [#6912](https://github.com/alrayyes/forge-dashboard/issues/6912)
+
 ## [16.42.0](https://github.com/alrayyes/forge-dashboard/compare/v16.41.0...v16.42.0) (2026-12-11)
 
 
