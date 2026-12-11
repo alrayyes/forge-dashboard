@@ -5,6 +5,7 @@ import {
   NO_STATUS,
   parseStatus,
   recheckSoon,
+  reloadMessage,
   reloadOffered,
   withReading,
 } from './service-status';
@@ -82,4 +83,22 @@ test('asks again soon only while not ready and the tab is visible', () => {
   expect(recheckSoon('ready', 'visible')).toBe(false);
   expect(recheckSoon(undefined, 'visible')).toBe(false);
   expect(recheckSoon('starting', 'hidden')).toBe(false);
+});
+
+// The words of the reload prompt: they name the release now running, so a
+// reader can tell a deploy from a restart.
+
+test('names the release the service now runs', () => {
+  expect(reloadMessage('16.35.0')).toBe(
+    'A new version, 16.35.0, is available.',
+  );
+});
+
+test('falls back to the plain wording when no release is known', () => {
+  expect(reloadMessage(undefined)).toBe('A new version is available.');
+  expect(reloadMessage('')).toBe('A new version is available.');
+});
+
+test('does not name a dev build, which is no release', () => {
+  expect(reloadMessage('dev')).toBe('A new version is available.');
 });
