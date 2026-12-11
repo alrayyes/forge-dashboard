@@ -538,8 +538,6 @@
     filter.query = (event.currentTarget as HTMLInputElement).value;
     save(["query"], true);
   }
-  // Back to the defaults. The button turns itself off once nothing is set, so
-  // focus moves to the first pill of the bar rather than falling to the page.
   // The first pill of a group, where a reset leaves focus (#6126).
   const firstPill = (group: string) => () =>
     document.querySelector<HTMLElement>(
@@ -569,6 +567,8 @@
       ),
     ),
   );
+  // Back to the defaults. The button turns itself off once nothing is set, so
+  // focus moves to the first pill of the bar rather than falling to the page.
   async function clearFilters() {
     filter = { ...DEFAULT_FILTER };
     onlyPolling = false;
@@ -978,8 +978,7 @@
     .mb-failing {
       color: var(--critical);
     }
-    .mb-empty,
-    :global(.mb-no-match) {
+    .mb-empty {
       padding: 28px 16px;
       text-align: center;
       color: var(--ink-2);
@@ -991,6 +990,21 @@
       margin: 0 0 12px;
       /* At 400% text one word is wider than a phone; break it rather than
          let the block scroll sideways (#4638). */
+      overflow-wrap: anywhere;
+    }
+    /* This style block sits in svelte:head, so it is plain CSS: no :global().
+       The no-match message is EmptyResults, whose own .no-results padding loads
+       later at the same weight, so the two classes together win. */
+    .no-results.mb-no-match {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--ink-2);
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+    }
+    .no-results.mb-no-match p {
+      margin: 0;
       overflow-wrap: anywhere;
     }
     /* The CI slot (#1563) sits top right; its look comes from CiPill.svelte. */
