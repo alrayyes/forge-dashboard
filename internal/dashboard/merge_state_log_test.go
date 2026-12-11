@@ -170,3 +170,91 @@ func TestMergeStateLog_Facts_NothingHeld_IsNotFound(t *testing.T) {
 
 	assert.False(t, ok)
 }
+
+func TestMergeStateLog_APullRequestLeavesTheSnapshot_LogsAnExit(t *testing.T) {
+	t.Parallel()
+	h := newMergeLogHarness()
+
+	h.log.Observe([]dashboard.PullRequest{unknownPR(dashboard.MergeRaw{MergeState: "UNKNOWN"})})
+	h.now = h.now.Add(20 * time.Second)
+	h.log.Observe(nil)
+
+	lines := h.lines(t)
+	require.Len(t, lines, 2)
+	assert.Equal(t, "exited", lines[1]["event"])
+}
+
+func TestMergeStateLog_UnknownBecomesChecking_LogsAnExitThenAnEntry(t *testing.T) {
+	t.Parallel()
+	h := newMergeLogHarness()
+	pr := unknownPR(dashboard.MergeRaw{MergeState: "UNKNOWN"})
+
+	h.log.Observe([]dashboard.PullRequest{pr})
+	pr.MergeStatus = dashboard.MergeChecking
+	h.log.Observe([]dashboard.PullRequest{pr})
+
+	lines := h.lines(t)
+	require.Len(t, lines, 3)
+	t.Run("the old state exits", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "exited", lines[1]["event"])
+		assert.Equal(t, "unknown", lines[1]["state"])
+	})
+	t.Run("the new state enters", func(t *testing.T) {
+		t.Parallel()
+		assert.Equal(t, "entered", lines[2]["event"])
+		assert.Equal(t, "checking", lines[2]["state"])
+	})
+}
+
+func TestMergeStateLog_AnOlderSnapshotArrivingLate_IsIgnored(t *testing.T) {
+	t.Parallel()
+	h := newMergeLogHarness()
+	older := h.now
+	newer := h.now.Add(time.Second)
+	waiting := unknownPR(dashboard.MergeRaw{MergeState: "UNKNOWN"})
+	settled := waiting
+	settled.MergeStatus = dashboard.MergeMergeable
+
+	h.log.ObserveAt(newer, []dashboard.PullRequest{settled})
+	h.log.ObserveAt(older, []dashboard.PullRequest{waiting})
+
+	assert.Empty(t, h.lines(t), "a snapshot older than the last one seen would log an enter for a state that already ended")
+}
+
+func TestMergeStateLog_Facts_CountFromTheFirstSightingNotFromTheForge(t *testing.T) {
+	t.Parallel()
+	h := newMergeLogHarness()
+	h.log.Observe([]dashboard.PullRequest{unknownPR(dashboard.MergeRaw{MergeState: "UNKNOWN"})})
+	h.now = h.now.Add(90 * time.Second)
+
+	facts, ok := h.log.Facts(dashboard.ForgeGitHub, "o/r", 7)
+
+	require.True(t, ok)
+	assert.EqualValues(t, 90, facts.HeldForSeconds, "the count starts when this process first saw the state")
+}
+
+func TestMergeStateLog_ASnapshotWithTheSameStamp_IsObserved(t *testing.T) {
+	t.Parallel()
+	h := newMergeLogHarness()
+	at := h.now
+	waiting := unknownPR(dashboard.MergeRaw{MergeState: "UNKNOWN"})
+	settled := waiting
+	settled.MergeStatus = dashboard.MergeMergeable
+
+	h.log.ObserveAt(at, []dashboard.PullRequest{waiting})
+	h.log.ObserveAt(at, []dashboard.PullRequest{settled})
+
+	assert.Len(t, h.lines(t), 2, "stamps can repeat, so an equal one is not late")
+}
+
+func TestMergeStateLog_ASnapshotWithNoStamp_IsNeverSkipped(t *testing.T) {
+	t.Parallel()
+	h := newMergeLogHarness()
+	waiting := unknownPR(dashboard.MergeRaw{MergeState: "UNKNOWN"})
+
+	h.log.ObserveAt(h.now.Add(time.Hour), nil)
+	h.log.ObserveAt(time.Time{}, []dashboard.PullRequest{waiting})
+
+	assert.Len(t, h.lines(t), 1)
+}

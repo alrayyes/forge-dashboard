@@ -1549,7 +1549,7 @@ func (a *Aggregator) publish(ctx context.Context, snap Snapshot) {
 		return
 	}
 
-	a.mergeLog.Observe(snap.PullRequests)
+	a.mergeLog.ObserveAt(snap.GeneratedAt, snap.PullRequests)
 	a.notify(snap)
 	a.saveSnapshot(ctx, snap)
 }
