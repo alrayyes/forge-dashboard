@@ -7,6 +7,15 @@ import { scheduledOnCopy } from '#lib/forge-copy.js';
 import { rowState } from '#lib/row-state.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
 
+// The primary action the row draws its one button for. Rerun failed is the
+// server's primary on a pull request with failing CI, but the row has no
+// Rerun button (the pop-up and the pipeline dialog do), so it counts as no
+// primary here and the row's other controls, such as Cancel rebase, still draw.
+export function rowPrimaryAction(pr: PullRequestItem): string | undefined {
+  const action = primaryAction(pr)?.action;
+  return action === 'rerun_checks' ? undefined : action;
+}
+
 // How old a row is, in the page's own words.
 export function relativeTime(iso: string): string {
   const mins = Filters.minutesAgo(iso);

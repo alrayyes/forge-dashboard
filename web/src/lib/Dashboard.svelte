@@ -254,6 +254,7 @@
     mergePhaseIsBusy,
     mergePhaseIsSettled,
     rebaseBesideMergeWanted,
+    rowPrimaryAction,
     conflictWarnsAlone as rowConflictWarnsAlone,
     updateBranchBesidePrimary as rowUpdateBranchBesidePrimary,
   } from "#lib/features/rows/index.js";
@@ -2597,17 +2598,16 @@
     // The one control a row draws beside its status. A settled row keeps the
     // merged or closed badge. Otherwise it is the server's primary action
     // (the same one the footer lists first), or, with no primary and Merge
-    // locked, the greyed Merge with its reason. A pull request with no
-    // primary and no locked Merge has no action on the row; its other
-    // actions are in the pop-up. The "Behind the base branch" cure is
-    // Update branch in the action column; the note is words only (#6481).
+    // locked, the greyed Merge with its reason. With neither, the row has no
+    // action; the rest are in the pop-up. Rerun failed counts as no primary
+    // (rowPrimaryAction). Update branch is in the action column (#6481).
     function rowActionCell(
       pr: PullRequestItem,
       settledRow: boolean,
       mergeAction: HTMLElement | MergeOffer | null,
     ): HTMLElement | MergeOffer | RenovateOffer | DependabotOffer | null {
       if (settledRow) return mergeAction;
-      const primary = primaryAction(pr)?.action;
+      const primary = rowPrimaryAction(pr);
       const fix = statusFixName(pr);
       switch (primary) {
         case "merge":
