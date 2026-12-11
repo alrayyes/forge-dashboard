@@ -141,6 +141,7 @@ export {
   onePage,
   rebaseBesideMergeWanted,
   relativeTime,
+  rowPrimaryAction,
   SEGMENTED_CI,
   snapshotWaitsOnCi,
   stoppedCiReason,
