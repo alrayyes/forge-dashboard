@@ -56,11 +56,19 @@ type mergeHeld struct {
 // unknown, checking for conflicts, waiting for CI), the facts behind it. It
 // logs on entry, on a change of the raw values, once at two minutes and on
 // exit, never again for the same value. Debug level, constant message.
+//
+// It lives in memory, so after a restart a state is counted from the first
+// snapshot this process sees, not from when the forge began reporting it. The
+// two-minute line is checked as snapshots arrive, so on a quiet board it comes
+// with the next one.
 type MergeStateLog struct {
 	mu     sync.Mutex
 	logger *slog.Logger
 	now    func() time.Time
 	held   map[mergeHeldKey]*mergeHeld
+	// lastAt is the generation time of the newest snapshot observed, so one
+	// that arrives late is skipped instead of undoing what a newer one set.
+	lastAt time.Time
 }
 
 // NewMergeStateLog builds a log writing to logger (the default logger when
@@ -93,8 +101,25 @@ func waitState(pr PullRequest) string {
 
 // Observe compares one snapshot's pull requests with what it last saw.
 func (l *MergeStateLog) Observe(prs []PullRequest) {
+	l.ObserveAt(time.Time{}, prs)
+}
+
+// ObserveAt is Observe for a snapshot generated at at. Two publishes can reach
+// the log out of order, and the older one would log an exit and an entry for a
+// state that did not change, so a snapshot older than the newest seen is
+// skipped. An equal at is observed, since stamps can repeat, and a zero at is
+// never skipped.
+func (l *MergeStateLog) ObserveAt(at time.Time, prs []PullRequest) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
+	if !at.IsZero() {
+		if at.Before(l.lastAt) {
+			return
+		}
+
+		l.lastAt = at
+	}
 
 	now := l.now()
 	seen := make(map[mergeHeldKey]bool, len(prs))

@@ -223,9 +223,12 @@ To find out why a row is stuck, set `LOG_LEVEL=debug`. The server then logs one
 for conflicts or Waiting for CI, again when the forge's raw values change, once
 when the state passes two minutes and when it ends. Each line carries the
 forge, repository, number, head commit, the forge's own mergeability and
-merge-state words, and how long the state has held. The same facts are on
-`GET /api/v1/pull-requests/merge-state` and the `get_pull_request_merge_state`
-MCP tool, so an agent can read them without log access.
+merge-state words, and how long the state has held. The count starts when the
+server first sees the state, so a restart begins it again, and the two-minute
+line comes with the next refresh or webhook update, not on a timer. The same
+facts are on `GET /api/v1/pull-requests/merge-state` and the
+`get_pull_request_merge_state` MCP tool, so an agent can read them without log
+access.
 
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It
