@@ -740,8 +740,8 @@ and the cost are in
   forge on demand and spends budget: one GraphQL query on GitHub, up to 53
   requests plus one per page of reviews on Forgejo. Another is
   `get_pull_request_checks`, which reads a pull request's individual CI
-  checks. It has no HTTP endpoint: the jobs travel on the dashboard stream,
-  and the MCP tool reads them there. It spends budget too: 4 REST
+  checks. It has no HTTP endpoint: the jobs travel on the dashboard stream.
+  It spends budget too: 4 REST
   requests on GitHub (more for failed jobs), 3 plus one per run on Forgejo
   (and one log read per failed job, five at most).
   `get_main_branch_checks` does the same for the jobs of a default branch's

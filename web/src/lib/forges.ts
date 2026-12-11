@@ -105,8 +105,7 @@ export function advisoryFactsOf(forge: string): AdvisoryFacts | undefined {
 }
 
 // The forges a page may offer or accept, in the order the server reports them.
-// The one list the filters, and the saved state read instead
-// of naming forges. Empty until the first read: nothing is known about a forge
+// The one list the filters and the saved state read instead of naming forges. Empty until the first read: nothing is known about a forge
 // before the server says.
 let FORGE_IDS: string[] = [];
 
