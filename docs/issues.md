@@ -255,8 +255,12 @@ labels, so it reads differently from a label chip. The name is cut with an
 ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
 "Milestone" and then the whole name. A click, a tap or Enter on the chip opens a
 dialog for the milestone and does not open the issue. The dialog shows the
-milestone's name, how many of its issues are closed, its due date and when the
-list was read. Its issues are drawn as the same rows as this page, in two
+milestone's name with an Open or Closed pill (once the first read has arrived),
+how many of its issues are closed, its due date and when the list was read. A
+milestone in one repository has an Open on button in the footer, beside Close,
+that opens it on the forge in a new tab. One merged from several repositories
+has no such button: each repository name under the title is a link to its
+milestone instead. Its issues are drawn as the same rows as this page, in two
 groups, Open above Closed, each with its count. A row keeps its pull request
 relations: an open issue shows the pull requests that close, reference or
 mention it, and a closed one says which pull request closed it when the forge
