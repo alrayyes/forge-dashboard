@@ -55,6 +55,13 @@ type MilestoneHeader struct {
 	// DueOn is a calendar date (2006-01-02), nil when there is none.
 	DueOn *string `json:"dueOn"`
 	URL   string  `json:"url"`
+	// Description is the forge's text for the milestone, untrusted, and empty
+	// where there is none or the forge wasn't read.
+	Description string `json:"description,omitempty"`
+	// CreatedAt is nil where the forge wasn't read.
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	// ClosedAt is nil while the milestone is open or the forge wasn't read.
+	ClosedAt *time.Time `json:"closedAt"`
 }
 
 // ClosedBy is the pull request that closed an issue.

@@ -51,6 +51,7 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, owner, name string, num
 		Repo: fullName,
 		Milestone: dashboard.MilestoneHeader{
 			Number: header.Number, Title: header.Title, State: header.State, DueOn: header.DueOn, URL: moreURL,
+			Description: milestone.Description, CreatedAt: &milestone.Created, ClosedAt: milestone.Closed,
 		},
 		Items: make([]dashboard.MilestoneIssue, 0, len(issues)),
 	}
