@@ -39,14 +39,14 @@ describe('checkControl', () => {
   test('a running job whose log is not available links to the forge', () => {
     expect(
       checkControl(
-        { status: 'in_progress', url, jobId: 7, logAvailable: 'no' },
+        { status: 'in_progress', url, jobId: 7, logAvailable: 'unavailable' },
         repo,
       ),
     ).toBe('open-on-forge');
   });
 
   test('a running job whose log is available or unknown opens its output', () => {
-    for (const logAvailable of ['yes', 'unknown', undefined] as const) {
+    for (const logAvailable of ['available', 'unknown', undefined] as const) {
       expect(
         checkControl(
           { status: 'in_progress', url, jobId: 7, logAvailable },
@@ -122,7 +122,7 @@ describe('checkLinkText', () => {
   test('a job going from queued to running changes its words', () => {
     const queued = checkControl({ status: 'queued', url, jobId: 7 }, repo);
     const running = checkControl(
-      { status: 'in_progress', url, jobId: 7, logAvailable: 'no' },
+      { status: 'in_progress', url, jobId: 7, logAvailable: 'unavailable' },
       repo,
     );
     expect(checkLinkText(queued, 'queued', 'GitHub')).toBe('Open on GitHub');
@@ -193,7 +193,7 @@ describe('checkHint', () => {
         waitingFor: 'jobs',
         url,
         jobId: 7,
-        logAvailable: 'no',
+        logAvailable: 'unavailable',
       }),
     ).toBe('Output is available when it finishes.');
   });
@@ -204,13 +204,13 @@ describe('checkHint', () => {
         status: 'in_progress',
         url,
         jobId: 7,
-        logAvailable: 'no',
+        logAvailable: 'unavailable',
       }),
     ).toBe('Output is available when it finishes.');
   });
 
   test('a running job whose log is available or unknown needs no line', () => {
-    for (const logAvailable of ['yes', 'unknown', undefined] as const) {
+    for (const logAvailable of ['available', 'unknown', undefined] as const) {
       expect(
         checkHint({ status: 'in_progress', url, jobId: 7, logAvailable }),
         String(logAvailable),

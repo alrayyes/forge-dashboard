@@ -577,7 +577,7 @@ func TestMCP_GetMainBranchChecks_ReturnsTheChecks(t *testing.T) {
 	require.False(t, result.IsError)
 
 	assert.Equal(t, map[string]any{"checks": []any{
-		map[string]any{"name": "build", "status": "completed", "conclusion": "success", "logAvailable": "no", "url": "https://github.com/alrayyes/tempus-fugit/runs/1"},
+		map[string]any{"name": "build", "status": "completed", "conclusion": "success", "logAvailable": "unavailable", "url": "https://github.com/alrayyes/tempus-fugit/runs/1"},
 	}}, plainStructured(t, result))
 }
 
@@ -686,8 +686,8 @@ func TestMCP_GetPullRequestChecks_ReturnsTheChecks(t *testing.T) {
 	require.False(t, result.IsError)
 
 	assert.Equal(t, map[string]any{"checks": []any{
-		map[string]any{"name": "build", "status": "completed", "conclusion": "success", "logAvailable": "no", "url": "https://github.com/alrayyes/tempus-fugit/runs/1"},
-		map[string]any{"name": "test", "status": "in_progress", "logAvailable": "no", "url": "https://github.com/alrayyes/tempus-fugit/runs/2"},
+		map[string]any{"name": "build", "status": "completed", "conclusion": "success", "logAvailable": "unavailable", "url": "https://github.com/alrayyes/tempus-fugit/runs/1"},
+		map[string]any{"name": "test", "status": "in_progress", "logAvailable": "unavailable", "url": "https://github.com/alrayyes/tempus-fugit/runs/2"},
 	}}, plainStructured(t, result))
 	assert.Equal(t, "tempus-fugit", source.lastName)
 	assert.Equal(t, 42, source.lastNumber)

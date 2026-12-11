@@ -10,11 +10,11 @@ import (
 // components.schemas.CheckLogAvailability.
 type LogAvailability string
 
-// The answers. LogUnknown is "the server can't tell", never "no".
+// The answers. LogUnknown is "the server can't tell", never "unavailable".
 const (
-	LogYes     LogAvailability = "yes"
-	LogNo      LogAvailability = "no"
-	LogUnknown LogAvailability = "unknown"
+	LogIsAvailable   LogAvailability = "available"
+	LogIsUnavailable LogAvailability = "unavailable"
+	LogUnknown       LogAvailability = "unknown"
 )
 
 // LogSource is where a list of checks ran: what WithLog needs to say whether a
@@ -46,7 +46,7 @@ func WithLog(src LogSource, checks []Check) []Check {
 func logAvailability(c Check, caps ForgeCapabilities, known bool) LogAvailability {
 	switch {
 	case c.JobID == 0 || c.NotReported:
-		return LogNo
+		return LogIsUnavailable
 	case !known, c.State == CheckUnknown:
 		return LogUnknown
 	}
@@ -54,14 +54,14 @@ func logAvailability(c Check, caps ForgeCapabilities, known bool) LogAvailabilit
 	switch c.State {
 	case CheckRunning:
 		if caps.ServesRunningLog {
-			return LogYes
+			return LogIsAvailable
 		}
 
-		return LogNo
+		return LogIsUnavailable
 	case CheckSuccess, CheckFailure, CheckCancelled, CheckTimedOut:
-		return LogYes
+		return LogIsAvailable
 	case CheckQueued, CheckSkipped, CheckAwaitingApproval:
-		return LogNo
+		return LogIsUnavailable
 	default:
 		// A state added after this was written: say the server can't tell.
 		return LogUnknown
