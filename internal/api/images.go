@@ -154,13 +154,31 @@ func imageRefusalLevel(err error) slog.Level {
 // hostRefusals tells each host the proxy refused once. The page asks again on
 // every render, so the refusal is worth one Info line and one event per host,
 // not one per request.
-type hostRefusals struct{ seen sync.Map }
+type hostRefusals struct {
+	mu   sync.Mutex
+	seen map[string]struct{}
+}
 
-// first is whether host has not been refused before, and remembers it.
+// maxRefusedHosts bounds the hosts remembered, so a page full of foreign
+// images can't grow the set or flood the event store. Past it, nothing more is
+// recorded until the process restarts.
+const maxRefusedHosts = 256
+
+// first is whether host has not been refused before, and remembers it. Host
+// names compare without regard to case, as DNS does.
 func (h *hostRefusals) first(host string) bool {
-	_, loaded := h.seen.LoadOrStore(host, struct{}{})
+	host = hostname.Fold(strings.TrimSuffix(host, "."))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.seen[host]; ok || len(h.seen) >= maxRefusedHosts {
+		return false
+	}
+	if h.seen == nil {
+		h.seen = map[string]struct{}{}
+	}
+	h.seen[host] = struct{}{}
 
-	return !loaded
+	return true
 }
 
 // noteUnlistedHost records, once per host, that the proxy refused an image

@@ -72,5 +72,54 @@ func TestForgeWrites_TheEventNeverHoldsTheForgesErrorText(t *testing.T) {
 	calls := cancelRunWithEvents(t, errors.New("secret detail from the forge"))
 
 	require.Len(t, calls, 1)
-	assert.NotContains(t, calls[0].Subject+calls[0].Code+calls[0].Attrs["error"], "secret detail")
+	assert.NotContains(t, eventText(calls[0]), "secret detail")
+}
+
+// writeEvent posts to one of the pull-request write endpoints on a source that
+// answers with err, and returns the forge-call events it left.
+func writeEvent(t *testing.T, source dashboard.Source, path string) []serverevent.Event {
+	t.Helper()
+	sink := &eventSink{}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, func(d *api.Deps) { d.ServerEvents = sink })
+	body := `{"forge":"github","fullName":"alrayyes/a","number":5}`
+	resp := doJSON(t, http.MethodPost, srvURL+path, body, cookie)
+	_ = resp.Body.Close()
+
+	return forgeCallEvents(sink)
+}
+
+func TestForgeWrites_AMergeIsRecordedUnderItsOperation(t *testing.T) {
+	t.Parallel()
+
+	calls := writeEvent(t, &fakePullRequestMergerSource{forge: dashboard.ForgeGitHub}, "/api/v1/pull-requests/merge")
+
+	require.Len(t, calls, 1)
+	assert.Equal(t, "merge", calls[0].Subject)
+}
+
+func TestForgeWrites_AFailedMergeIsRecordedAsFailed(t *testing.T) {
+	t.Parallel()
+
+	calls := writeEvent(t, &fakePullRequestMergerSource{forge: dashboard.ForgeGitHub, mergeErr: errors.New("no")}, "/api/v1/pull-requests/merge")
+
+	require.Len(t, calls, 1)
+	assert.Equal(t, "failed", calls[0].Code)
+}
+
+func TestForgeWrites_ACloseIsRecordedUnderItsOperation(t *testing.T) {
+	t.Parallel()
+
+	calls := writeEvent(t, &fakePullRequestCloserSource{forge: dashboard.ForgeGitHub}, "/api/v1/pull-requests/close")
+
+	require.Len(t, calls, 1)
+	assert.Equal(t, "close", calls[0].Subject)
+}
+
+func TestForgeWrites_ABranchUpdateIsRecordedUnderItsOperation(t *testing.T) {
+	t.Parallel()
+
+	calls := writeEvent(t, &fakeBranchUpdaterSource{forge: dashboard.ForgeGitHub}, "/api/v1/pull-requests/update-branch")
+
+	require.Len(t, calls, 1)
+	assert.Equal(t, "update_branch", calls[0].Subject)
 }

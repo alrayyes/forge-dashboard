@@ -24,15 +24,15 @@ const testPublicOrigin = "https://dashboard.example"
 // newTestServerWithForgeSource registers a user, saves credentials for
 // forge (so BuildSources actually returns source), and returns the
 // server URL and session cookie.
-func newTestServerWithForgeSource(t *testing.T, forge dashboard.Forge, source dashboard.Source) (srv string, sessionCookie *http.Cookie) {
+func newTestServerWithForgeSource(t *testing.T, forge dashboard.Forge, source dashboard.Source, mods ...func(*api.Deps)) (srv string, sessionCookie *http.Cookie) {
 	t.Helper()
 
-	return newTestServerWithMerges(t, forge, source, nil)
+	return newTestServerWithMerges(t, forge, source, nil, mods...)
 }
 
 // newTestServerWithMerges is newTestServerWithForgeSource with the merge
 // marker the composition root would share between the Service and the API.
-func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboard.Source, merges *dashboard.MergesInFlight) (srv string, sessionCookie *http.Cookie) {
+func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboard.Source, merges *dashboard.MergesInFlight, mods ...func(*api.Deps)) (srv string, sessionCookie *http.Cookie) {
 	t.Helper()
 	buildSources := func(c settingspkg.Credentials) []dashboard.Source {
 		if forge == dashboard.ForgeGitHub && c.GitHubToken == "" {
@@ -72,7 +72,7 @@ func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboa
 	appCtx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
-	mux := api.NewMux(api.Deps{
+	deps := api.Deps{
 		Version:        testVersion,
 		AuthService:    authService,
 		AuthStore:      authStore,
@@ -82,7 +82,11 @@ func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboa
 		BuildSources:   buildSources,
 		AppContext:     appCtx,
 		PublicOrigin:   testPublicOrigin,
-	})
+	}
+	for _, mod := range mods {
+		mod(&deps)
+	}
+	mux := api.NewMux(deps)
 	testSrv := httptest.NewServer(mux)
 	t.Cleanup(testSrv.Close)
 	testSettingsStores.Store(testSrv.URL, settingsStore)

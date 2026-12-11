@@ -1,8 +1,10 @@
 package api_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
@@ -20,6 +22,18 @@ func forgeCallEvents(sink *eventSink) []serverevent.Event {
 	}
 
 	return calls
+}
+
+// eventText is every string an event holds, so a test can prove none carries a
+// given value.
+func eventText(e serverevent.Event) string {
+	var b strings.Builder
+	b.WriteString(e.Subject + " " + e.Code)
+	for k, v := range e.Attrs {
+		b.WriteString(" " + k + "=" + v)
+	}
+
+	return b.String()
 }
 
 func refuseImage(t *testing.T, raw string) []serverevent.Event {
@@ -50,7 +64,7 @@ func TestImages_ARefusedImageEventHoldsNoPathOrQuery(t *testing.T) {
 	calls := refuseImage(t, "https://cdn.example.org/a/b.png?sig=secret")
 
 	require.Len(t, calls, 1)
-	assert.NotContains(t, calls[0].Subject+calls[0].Code, "secret")
+	assert.NotContains(t, eventText(calls[0]), "secret")
 }
 
 func TestImages_ARefusedImageEventIsCodedRefused(t *testing.T) {
@@ -75,4 +89,34 @@ func TestImages_ARefusedHostIsRecordedOnceHoweverOftenThePageAsks(t *testing.T) 
 	}
 
 	assert.Len(t, forgeCallEvents(sink), 1)
+}
+
+func TestImages_AHostIsTheSameHostInAnyCase(t *testing.T) {
+	t.Parallel()
+	forge := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(forge.Close)
+	sink := &eventSink{}
+	srv, cookie := imagesServer(t, forge, func(d *api.Deps) { d.ServerEvents = sink })
+
+	for _, raw := range []string{"https://cdn.example.org/a.png", "https://CDN.Example.org./a.png"} {
+		resp := getImage(t, srv, cookie, "forgejo", raw)
+		_ = resp.Body.Close()
+	}
+
+	assert.Len(t, forgeCallEvents(sink), 1)
+}
+
+func TestImages_TheRefusedHostsRecordedAreBounded(t *testing.T) {
+	t.Parallel()
+	forge := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(forge.Close)
+	sink := &eventSink{}
+	srv, cookie := imagesServer(t, forge, func(d *api.Deps) { d.ServerEvents = sink })
+
+	for i := range 300 {
+		resp := getImage(t, srv, cookie, "forgejo", fmt.Sprintf("https://h%d.example.org/a.png", i))
+		_ = resp.Body.Close()
+	}
+
+	assert.Len(t, forgeCallEvents(sink), 256)
 }
