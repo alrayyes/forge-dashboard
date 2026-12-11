@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.52.0](https://github.com/alrayyes/forge-dashboard/compare/v16.51.0...v16.52.0) (2026-12-11)
+
+
+### Features
+
+* **web:** put a row's solid button in the right-hand slot, not a full-width slab ([#6948](https://github.com/alrayyes/forge-dashboard/issues/6948)) ([c81ff82](https://github.com/alrayyes/forge-dashboard/commit/c81ff82245303fa77ba86f323801247f78dc0288))
+
 ## [16.51.0](https://github.com/alrayyes/forge-dashboard/compare/v16.50.0...v16.51.0) (2026-12-11)
 
 
