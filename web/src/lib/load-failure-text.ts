@@ -11,6 +11,9 @@ export type LoadFailure = {
   repository?: string;
   branch?: string;
   pullRequest?: number;
+  // More facts, one per line, after the error line. Each goes through the same
+  // scrub as the error.
+  facts?: string[];
   // The release the page runs, when the footer has learned it.
   version?: string;
 };
@@ -21,6 +24,8 @@ export type LoadFailure = {
 const HEX = '[0-9a-f]{1,4}';
 const ADDRESSES = [
   /https?:\/\/[^\s"'<>)\]]+/gi,
+  // An email address, before its domain is taken for a host name.
+  /[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}/gi,
   // IPv6, bracketed with a port, compressed, or written in full.
   /\[[0-9a-f:.]+\](?::\d+)?/gi,
   new RegExp(
@@ -42,7 +47,7 @@ const scrub = (line: string) =>
   );
 
 export function loadFailureText(f: LoadFailure): string {
-  const lines = [scrub(f.error)];
+  const lines = [scrub(f.error), ...(f.facts ?? []).map(scrub)];
   if (f.forge) lines.push(`Forge: ${f.forge}`);
   if (f.repository) lines.push(`Repository: ${f.repository}`);
   if (f.branch) lines.push(`Branch: ${f.branch}`);
