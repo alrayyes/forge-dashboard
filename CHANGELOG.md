@@ -1,5 +1,14 @@
 # Changelog
 
+## [16.59.0](https://github.com/alrayyes/forge-dashboard/compare/v16.58.1...v16.59.0) (2026-12-11)
+
+
+### Features
+
+* **api:** one bot-agnostic rebase action for Dependabot and Renovate pull requests ([#7037](https://github.com/alrayyes/forge-dashboard/issues/7037)) ([593ff71](https://github.com/alrayyes/forge-dashboard/commit/593ff7151652ddbdf57de37a7fa85a3516788059))
+* **rows:** Behind and Conflict as merge-state chips on the row ([#7032](https://github.com/alrayyes/forge-dashboard/issues/7032)) ([2e3a291](https://github.com/alrayyes/forge-dashboard/commit/2e3a291d48d7214bb4ce067b4a05d081eb450879))
+* **web:** underline the milestone chip on hover like the other pills ([#7039](https://github.com/alrayyes/forge-dashboard/issues/7039)) ([b2af222](https://github.com/alrayyes/forge-dashboard/commit/b2af2227952a4f883006e5932f575833fdea1d26))
+
 ## [16.58.1](https://github.com/alrayyes/forge-dashboard/compare/v16.58.0...v16.58.1) (2026-12-11)
 
 
