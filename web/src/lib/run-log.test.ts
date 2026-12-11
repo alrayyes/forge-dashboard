@@ -679,19 +679,28 @@ describe('checkControl on a running job', () => {
   const repo = { forge: 'github', fullName: 'a/b' };
 
   test('a log the server says is not available opens on the forge', () => {
-    expect(checkControl({ ...running, logAvailable: 'no' }, repo)).toBe(
-      'open-on-forge',
-    );
+    expect(
+      checkControl({ ...running, logAvailable: 'unavailable' }, repo),
+    ).toBe('open-on-forge');
   });
 
   test('a log that is available, or unknown, or not stated, opens the output', () => {
-    for (const logAvailable of ['yes', 'unknown', undefined] as const) {
+    for (const logAvailable of ['available', 'unknown', undefined] as const) {
       expect(checkControl({ ...running, logAvailable }, repo)).toBe('output');
     }
   });
 
   test('a token the page does not recognise reads as unknown, never as no', () => {
-    for (const logAvailable of ['false', 'off', '', 'No', 7, null]) {
+    for (const logAvailable of [
+      'false',
+      'off',
+      '',
+      'No',
+      'yes',
+      'no',
+      7,
+      null,
+    ]) {
       expect(
         checkControl({ ...running, logAvailable } as never, repo),
         String(logAvailable),
@@ -706,8 +715,10 @@ describe('checkControl on a running job', () => {
 
 describe('logAvailabilityOf', () => {
   test('passes the two known answers and calls anything else unknown', () => {
-    expect(logAvailabilityOf({ logAvailable: 'yes' })).toBe('yes');
-    expect(logAvailabilityOf({ logAvailable: 'no' })).toBe('no');
+    expect(logAvailabilityOf({ logAvailable: 'available' })).toBe('available');
+    expect(logAvailabilityOf({ logAvailable: 'unavailable' })).toBe(
+      'unavailable',
+    );
     expect(logAvailabilityOf({ logAvailable: 'unknown' })).toBe('unknown');
     expect(logAvailabilityOf({})).toBe('unknown');
     expect(logAvailabilityOf({ logAvailable: 'maybe' as never })).toBe(

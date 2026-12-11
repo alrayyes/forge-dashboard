@@ -262,10 +262,10 @@ export function outputToggleName(
 // unknown, which is never worded as "no log" (#5236, #5762).
 export function logAvailabilityOf(
   check: Pick<Check, 'logAvailable'>,
-): 'yes' | 'no' | 'unknown' {
+): 'available' | 'unavailable' | 'unknown' {
   const token: unknown = check.logAvailable;
-  if (token === 'yes') return 'yes';
-  if (token === 'no') return 'no';
+  if (token === 'available') return 'available';
+  if (token === 'unavailable') return 'unavailable';
 
   return 'unknown';
 }
@@ -276,7 +276,7 @@ function runningWithoutLog(
   state: string,
   check: Pick<Check, 'logAvailable'>,
 ): boolean {
-  return state === 'running' && logAvailabilityOf(check) === 'no';
+  return state === 'running' && logAvailabilityOf(check) === 'unavailable';
 }
 
 export function checkControl(
