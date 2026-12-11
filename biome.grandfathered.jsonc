@@ -54,7 +54,6 @@
 				"web/src/lib/features/rows/pull-list.svelte.ts",
 				"web/src/lib/feedback-ui.ts",
 				"web/src/lib/feedback.ts",
-				"web/src/lib/forges.ts",
 				"web/src/lib/issue-dialog-actions.ts",
 				"web/src/lib/label-filter.ts",
 				"web/src/lib/markdown-html-fuzz.test.ts",
