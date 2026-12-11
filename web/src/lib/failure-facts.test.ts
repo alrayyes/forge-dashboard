@@ -35,6 +35,29 @@ test('the error page adds a request id only when it has one', () => {
   expect(lines('abc-123')).toContain('Request ID: abc-123');
 });
 
+test('a malformed request id is dropped, never copied', () => {
+  for (const bad of ['a b', 'x'.repeat(65), '/a?b=c', 'id\nStatus: 200', '']) {
+    expect(
+      loadFailureText(
+        errorPageFailure({ status: 500, path: '/', time, requestId: bad }),
+      ),
+    ).not.toContain('Request ID');
+    expect(
+      loadFailureText(filterSaveFailure({ status: 500, time, requestId: bad })),
+    ).not.toContain('Request ID');
+  }
+});
+
+test('the filters notice adds the request id last, only when it has one', () => {
+  const text = loadFailureText(
+    filterSaveFailure({ status: 500, time, requestId: 'req-7' }),
+  );
+  expect(text.split('\n').at(-1)).toBe('Request ID: req-7');
+  expect(
+    loadFailureText(filterSaveFailure({ status: 500, time })),
+  ).not.toContain('Request ID');
+});
+
 test('a read that got no answer says network error', () => {
   const text = loadFailureText(
     errorPageFailure({ status: 500, path: '/', time, call: { status: 0 } }),

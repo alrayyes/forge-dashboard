@@ -106,6 +106,33 @@ describe('a refused filter save', () => {
     expect(refused).toBe(1);
   });
 
+  test('hands the page the request id the refusal carried (#6937)', async () => {
+    const seen: (string | undefined)[] = [];
+    setSaveRefusedHandler((_status, requestId) => {
+      seen.push(requestId);
+    });
+    globalThis.fetch = ((_url: string, _init?: RequestInit) =>
+      Promise.resolve(
+        new Response('{}', {
+          status: 500,
+          headers: { 'X-Request-Id': 'req-9' },
+        }),
+      )) as typeof fetch;
+    saveState(blank());
+    await tick();
+    await tick();
+    expect(seen).toEqual(['req-9']);
+    // A value outside the spec's shape never reaches the page.
+    globalThis.fetch = ((_url: string, _init?: RequestInit) =>
+      Promise.resolve(
+        new Response('{}', { status: 500, headers: { 'X-Request-Id': 'a b' } }),
+      )) as typeof fetch;
+    saveState(blank());
+    await tick();
+    await tick();
+    expect(seen).toEqual(['req-9', undefined]);
+  });
+
   test('says nothing when the server accepts it', async () => {
     saveState(blank());
     await tick();

@@ -9,6 +9,7 @@ const {
   retryDashboardRead,
   setDashboardRereader,
   settleDashboardRead,
+  settleFailedRead,
 } = await import('./dashboard-read.svelte');
 
 // Insights and Webhooks need to tell a read that failed from one that has not
@@ -232,5 +233,26 @@ describe('an older answer', () => {
     expect(dashboardRead.data?.generatedAt).toBe('2026-12-10T10:00:20Z');
     settleDashboardRead({ ...done, repos: [{}, {}] });
     expect(dashboardRead.data?.repos).toHaveLength(2);
+  });
+});
+
+describe('settleFailedRead (#6937)', () => {
+  beforeEach(() => resetDashboardRead());
+
+  test('keeps the request id of an error answer for the error page', () => {
+    settleFailedRead(
+      new Response('x', { status: 500, headers: { 'X-Request-Id': 'req-5' } }),
+    );
+    expect(dashboardRead.lastErrorStatus).toBe(500);
+    expect(dashboardRead.lastErrorRequestId).toBe('req-5');
+  });
+
+  test('keeps none when the answer had none or a malformed one', () => {
+    settleFailedRead(new Response('x', { status: 502 }));
+    expect(dashboardRead.lastErrorRequestId).toBeUndefined();
+    settleFailedRead(
+      new Response('x', { status: 502, headers: { 'X-Request-Id': 'a b' } }),
+    );
+    expect(dashboardRead.lastErrorRequestId).toBeUndefined();
   });
 });

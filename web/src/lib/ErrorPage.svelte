@@ -34,6 +34,10 @@
           dashboardRead.lastError !== null
             ? { status: dashboardRead.lastErrorStatus }
             : undefined,
+        requestId:
+          dashboardRead.lastError !== null
+            ? dashboardRead.lastErrorRequestId
+            : undefined,
       }),
   );
 
