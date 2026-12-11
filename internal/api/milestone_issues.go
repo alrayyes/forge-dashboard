@@ -25,10 +25,12 @@ const (
 // milestoneIssuesResponse is components.schemas.MilestoneIssues.
 type milestoneIssuesResponse struct {
 	dashboard.DetailsFreshness
-	Repo         string                       `json:"repo"`
-	Milestone    dashboard.MilestoneHeader    `json:"milestone"`
-	OpenCount    int                          `json:"openCount"`
-	ClosedCount  int                          `json:"closedCount"`
+	Repo      string                    `json:"repo"`
+	Milestone dashboard.MilestoneHeader `json:"milestone"`
+	OpenCount int                       `json:"openCount"`
+	// ClosedCount is nil while Complete is false: the board holds no closed issue.
+	ClosedCount  *int                         `json:"closedCount"`
+	Complete     bool                         `json:"complete"`
 	Items        []milestoneIssueView         `json:"items"`
 	PullRequests map[string]linkedPullRequest `json:"pullRequests"`
 	NextCursor   *string                      `json:"nextCursor"`
@@ -99,6 +101,11 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 			ended.NextCursor, ended.MoreURL = nil, nil
 			ended.ReadAt = time.Now().UTC().Format(time.RFC3339)
 			read, serr = ended, nil
+		}
+		if board, ok := boardAnswer(r, deps, req, serr); ok {
+			writeJSON(w, http.StatusOK, board)
+
+			return
 		}
 		if serr != nil {
 			serr.write(w)
@@ -223,7 +230,8 @@ func joinMilestoneIssues(r *http.Request, deps Deps, state dashboard.MilestoneIs
 		Repo:             read.Repo,
 		Milestone:        read.Milestone,
 		OpenCount:        read.OpenCount,
-		ClosedCount:      read.ClosedCount,
+		ClosedCount:      &read.ClosedCount,
+		Complete:         true,
 		Items:            items,
 		PullRequests:     pulls,
 		NextCursor:       stateCursor(read.NextCursor, state),
