@@ -35,7 +35,7 @@ func TestReadFailureMessage_ANotFoundOnAnInstallationNamesItsAccount(t *testing.
 	msg := readFailureMessage(m, "acme", "b", notFound())
 
 	assert.Contains(t, msg, "GET /repos/acme/b/commits: Not Found")
-	assert.Contains(t, msg, `the "acme" installation may be missing a permission`)
+	assert.Contains(t, msg, "the acme installation may be missing a permission")
 }
 
 func TestReadFailureMessage_OtherFailuresAreLeftAsTheyAre(t *testing.T) {

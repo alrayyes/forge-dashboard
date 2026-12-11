@@ -48,7 +48,7 @@ func readFailureMessage(src dashboard.Source, owner, name string, err error) str
 	}
 
 	if _, account, _ := r.RouteOf(owner, name); account != "" {
-		return fmt.Sprintf("%s (the %q installation may be missing a permission)", err.Error(), account)
+		return fmt.Sprintf("%s (the %s installation may be missing a permission)", err.Error(), account)
 	}
 
 	return err.Error()
