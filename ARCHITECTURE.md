@@ -530,6 +530,20 @@ One Go binary serves all of it. `web/` builds to static files that
   app flow sends, and leaves the sign-in's `save_failed` and `invalid_state` to
   the sign-in. `app_invalid_state` lands on the setup page, not here.
 
+### Server events
+
+`internal/serverevent` keeps a small, bounded log of what the server did, so
+the owner can read what happened around a slow or refused moment. The access
+log middleware records each request as one event: the route pattern (never the
+path or query), the method (anything unusual folds into `OTHER`), status,
+duration and the signed-in account or `anonymous`. No header, address, token or
+body is stored. Successful page and static-file loads and the health probes are
+left out; a failed one is kept.
+
+Events go through a buffer with one writer, so recording never waits on the
+database. When the buffer is full an event is dropped and counted. Rows older
+than seven days, and rows past 100,000, are pruned.
+
 ## Where logic lives
 
 A rule that decides what a pull request may do or which issues count as work

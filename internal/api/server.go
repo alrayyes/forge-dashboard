@@ -157,6 +157,9 @@ type Deps struct {
 	// GitHubAppCreator finishes an App made from GitHub's manifest flow. Nil
 	// leaves the creation routes answering 500.
 	GitHubAppCreator GitHubAppCreator
+	// ServerEvents keeps what the server did: one event per request, by route
+	// pattern. Nil records nothing.
+	ServerEvents EventRecorder
 	// PermissionCheckTimeout is how long the read of a saved app's permissions
 	// may take; zero or negative means the default (5s). Only tests set it.
 	PermissionCheckTimeout time.Duration
@@ -503,7 +506,7 @@ func NewMux(deps Deps) http.Handler {
 		})
 	}
 
-	return contentSecurityPolicyHeader(noIndex(accessLogMiddleware(deps.Service, recoverPanics(static, limitRequestBody(mux)))))
+	return contentSecurityPolicyHeader(noIndex(accessLogMiddleware(deps.Service, deps.ServerEvents, recoverPanics(static, limitRequestBody(routePattern(mux))))))
 }
 
 // contentSecurityPolicy lets the browser load an image from this server and
