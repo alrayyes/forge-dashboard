@@ -1,7 +1,7 @@
 <!--
 @component
 The start of a row's Title cell: the button that opens the row's dialog and up
-to three label chips. The row draws the cell and puts its pills after these,
+to two label chips and a counted "+N" for the rest. The row draws the cell and puts its pills after these,
 and the one-line row and a phone move more nodes in after those, so no
 whitespace sits between elements.
 -->

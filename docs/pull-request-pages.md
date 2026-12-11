@@ -437,6 +437,20 @@ with the closing ones. With nothing mentioned, the pop-up shows no label and no
 empty space. The rows show no mentions. A ticket the pull request references
 with a keyword is a "Refs" pill instead, not a mention.
 
+## Labels on a row
+
+A label is an outlined chip in the app's own text colour, with the forge's colour
+as a small dot before the name and no solid fill, the same in the pull request,
+bot and issue lists, in both pop-ups and in the label filter. A scoped label such
+as `kind/bug` shows its scope (`kind/`) muted and the value in the normal tone;
+its accessible name is the whole label. A row shows two labels. With more, a
+**+N** button follows, named "N more labels", with `aria-expanded`. Press it
+(click, tap, Enter or Space; hovering does nothing) to open a popover with every
+label. Escape or a press outside closes it, and Escape puts focus back on the
+button. Each label, in the row or the popover, is a "Filter by label" button and
+is pressed while it is the active filter. The meta line stays one height whether
+a row has none, two or nine labels.
+
 ## Activity on a row
 
 One narrow cell, about 138px, holds who the row is from and when: the avatar and
