@@ -31,7 +31,6 @@
 				"web/src/lib/attr-chip-contrast.test.ts",
 				"web/src/lib/branch-rerun.ts",
 				"web/src/lib/bulk-run.ts",
-				"web/src/lib/changelog-notes.ts",
 				"web/src/lib/check-feed.ts",
 				"web/src/lib/data/dashboard-feed.ts",
 				"web/src/lib/data/row-holds.ts",
