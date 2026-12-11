@@ -159,6 +159,14 @@ func TestAllowedActions_PrimaryAction(t *testing.T) {
 			p.FailingOnlyForApproval = true
 			p.AwaitingWorkflowApproval = true
 		}), []string{}},
+		{"CI failing and empty: Close", ghPR(func(p *dashboard.PullRequest) { p.Empty = true; p.CI = dashboard.CIFailure }), []string{"close"}},
+		{"CI failing, Forgejo conflict not confirmed: Rerun failed", ghPR(func(p *dashboard.PullRequest) {
+			p.Forge = dashboard.ForgeForgejo
+			p.MergeStatus = dashboard.MergeConflicting
+			p.ConflictConfirmed = new(false)
+			p.CI = dashboard.CIFailure
+		}), []string{"rerun_checks"}},
+		{"Renovate behind with CI failing, blocked: the Renovate rebase, not Rerun failed", botBehindWith("renovate", dashboard.ForgeForgejo, func(p *dashboard.PullRequest) { p.CI = dashboard.CIFailure }), []string{"renovate_rebase"}},
 		{"CI failing and behind: Update branch stays primary", ghPR(func(p *dashboard.PullRequest) {
 			p.Behind = true
 			p.MergeStatus = dashboard.MergeBlocked
