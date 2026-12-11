@@ -1,11 +1,12 @@
 import type { ComponentProps } from 'svelte';
+import { domSafeId, prKey } from '../../data/pull-key.js';
 import type { IssueDialogItem } from '../../data/wire.js';
 import type MilestoneChip from '../../ui/MilestoneChip.svelte';
 
 /** What the dialog asks of the page when the milestone's dialog opens one. */
 export type MilestoneOpens = Pick<
   ComponentProps<typeof MilestoneChip>,
-  'onOpenIssue' | 'onOpenLinked'
+  'onOpenIssue' | 'onOpenLinked' | 'leave'
 >;
 
 /**
@@ -20,7 +21,7 @@ export function popUpMilestone(
   if (!item.milestone) return null;
   return {
     title: item.milestone.title,
-    id: 'dialog-milestone-chip',
+    id: `dialog-milestone-chip-${domSafeId(prKey(item))}`,
     targets: [
       { forge: item.forge, repo: item.repo, number: item.milestone.number },
     ],
