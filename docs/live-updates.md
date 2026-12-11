@@ -743,11 +743,12 @@ that belong to another of the three). All four show the failing, passing and
 running counts. The divider appears only when a running count follows an
 outcome, and not on a phone. A pull request with no checks gets a neutral count
 with a dashed circle, last, worded "without checks"; it is not counted as
-running. One held for workflow approval is in the total only, so those numbers
-needn't add up. All four draw a stop glyph in neutral ink for what was
-cancelled, shown after passing: a pull request whose only non-passing runs were
-cancelled, or a branch whose last run was. Branches adds a neutral count with
-the same dashed circle for the branches with no pipeline, so its numbers do add
+running. One held for workflow approval is a part of its own ("waiting for
+approval"), so the numbers add up to the total. All four draw a stop glyph in
+neutral ink for what was cancelled, shown after passing: a pull request whose
+only non-passing runs were cancelled, or a branch whose last run was. Branches
+adds a neutral count with the same dashed circle for the branches with no
+pipeline, so its numbers do add
 up. A zero is never drawn. The total is left out when it would only repeat the
 pill's single count (2 running of 2 shows "2 running", not the same number
 twice); with two categories, or one that falls short of the total, it stays.
@@ -822,14 +823,18 @@ request's `kind` (`regular`, `dependency`, `release`) plus `issues`. The page
 decides which badge shows which kind: Pull requests, Bots and Releases, in that
 order. Each kind has a `total` and how many
 have CI `running`, `failed`, `passed` and `cancelled`, or `noChecks` when it has
-none; and `issues` has a `total` only. One held for workflow approval counts in
-the total alone, so the numbers need not add up. Bots also carries `behind`: how
-many of its passing pull requests are behind their base branch with something
-left to merge. It is a note on `passed`, not another part of the total. The Bots
-pill draws it after the passing count as a bare up arrow in the warning colour,
-and the link's name says "3 behind the base branch". A draft, hidden, failing
-or empty pull request never counts as behind, and the mocked dashboard in the
-e2e specs takes the same rule from a table the Go tests generate. They count
+none, or `awaitingApproval` when its only failure is workflow runs held for
+approval. Each pull request is in exactly one of those, so they add up to the
+`total`. `issues` has a `total` only. Each kind also carries two facts that are
+not parts of the total: `behindBase`, how many of its pull requests are behind
+their base branch with something left to merge and CI that isn't failing, and
+`inConflict`, how many are in conflict with it at any CI state. Any kind, on
+every page, can hold either. A draft, a hidden pull request and, for
+`behindBase`, an empty one never counts. The server works each out once with a
+rule on the pull request (`navBehind` and `navConflict`), so a live CI update
+moves the count without a copy of the rule, and the mocked dashboard in the
+e2e specs takes the same rules from a table the Go tests generate. The pill
+draws neither as a number yet. They count
 what each page shows when it opens. Pull requests leave out ignored repos,
 drafts and hidden ones (even while Show drafts or Show hidden is on). They
 are always present, zero when nothing is there.

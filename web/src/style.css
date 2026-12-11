@@ -607,12 +607,6 @@ header,
 .nav-passed {
   color: var(--good);
 }
-/* Passing bot pull requests that are behind their base (#4282, #5792): they
-   are passing, so the passing ink. They sit in this chip and not in the check
-   mark's. The bare up arrow tells them apart, not the colour. */
-.nav-behind {
-  color: var(--good);
-}
 /* Cancelled (#3958): nothing broke, so the neutral ink, like the cancelled
    pill on a row. The stop glyph carries it, not the colour. */
 .nav-cancelled {

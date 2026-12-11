@@ -25,20 +25,28 @@ export type CountedPullRequest = Retyped<
     // Failing, and not only because a run waits for approval.
     failingCi?: boolean;
     outOfDate?: boolean;
-    greenBehindBase?: boolean;
+    // Whether the snapshot counted it in its page's behindBase (#4656).
+    navBehind?: boolean;
   }
 >;
 
 type Page = 'pullRequests' | 'releases' | 'bots';
-type State = 'running' | 'failed' | 'passed' | 'cancelled' | 'noChecks' | null;
+type State =
+  | 'running'
+  | 'failed'
+  | 'passed'
+  | 'cancelled'
+  | 'noChecks'
+  | 'awaitingApproval'
+  | null;
 
-// null is in the total only: a run held for approval has not failed.
+// A run held for approval has not failed: it is a part of its own (#4656).
 function stateOf(ci: string, failing: boolean): State {
   switch (ci) {
     case 'pending':
       return 'running';
     case 'failure':
-      return failing ? 'failed' : null;
+      return failing ? 'failed' : 'awaitingApproval';
     case 'success':
       return 'passed';
     case 'cancelled':
@@ -85,13 +93,11 @@ export function applyLiveCi(
     if (from) count[from] = (count[from] ?? 0) - 1;
     if (to) count[to] = (count[to] ?? 0) + 1;
 
-    // Behind sits beside Passed: a bot pull request behind its base is in it
-    // only while it passes.
-    if (page === 'bots') {
-      const was = pr.greenBehindBase === true;
-      const is = to === 'passed' && pr.outOfDate === true;
-      count.behind = (count.behind ?? 0) + Number(is) - Number(was);
-    }
+    // Behind is the rule the server sent as navBehind with CI that isn't
+    // failing (#4656): only a move into or out of failing changes it.
+    const was = pr.navBehind === true;
+    const is = pr.outOfDate === true && to !== 'failed';
+    count.behindBase = (count.behindBase ?? 0) + Number(is) - Number(was);
   }
 
   return Object.keys(moved).length === 0 ? counts : { ...counts, ...moved };

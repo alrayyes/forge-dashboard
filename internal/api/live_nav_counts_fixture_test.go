@@ -38,6 +38,8 @@ type liveFacts struct {
 	FailingCI       bool   `json:"failingCi"`
 	OutOfDate       bool   `json:"outOfDate"`
 	GreenBehindBase bool   `json:"greenBehindBase"`
+	NavBehind       bool   `json:"navBehind"`
+	NavConflict     bool   `json:"navConflict"`
 }
 
 type liveVariant struct {
@@ -124,6 +126,7 @@ func liveVariants(t *testing.T, c liveCase) []liveVariant {
 		view := views[0]
 		view.Kind, view.Hidden = v.kind, v.hidden
 		view.GreenBehindBase = view.countsAsBehind()
+		view.NavBehind, view.NavConflict = view.holdsBehind(), view.holdsConflict()
 
 		raw, err := json.Marshal(view)
 		require.NoError(t, err)
