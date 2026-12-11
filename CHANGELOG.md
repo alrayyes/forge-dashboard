@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.45.0](https://github.com/alrayyes/forge-dashboard/compare/v16.44.0...v16.45.0) (2026-12-11)
+
+
+### Features
+
+* **api:** record each request as a server event, by route pattern ([#6933](https://github.com/alrayyes/forge-dashboard/issues/6933)) ([3501e10](https://github.com/alrayyes/forge-dashboard/commit/3501e1031b591d8895549ee2a38b608d7b1e5c1f))
+
+
+### Bug Fixes
+
+* **dashboard:** skip a late snapshot in the merge-state log and name the shared tool input ([#6938](https://github.com/alrayyes/forge-dashboard/issues/6938)) ([f177fb6](https://github.com/alrayyes/forge-dashboard/commit/f177fb653b8ae5b09c5c6d6a27f2e6f0935a660c))
+
 ## [16.44.0](https://github.com/alrayyes/forge-dashboard/compare/v16.43.2...v16.44.0) (2026-12-11)
 
 
