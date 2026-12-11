@@ -130,3 +130,15 @@ test('the signature changes with a label or a picture only', () => {
   expect(chipsSignature([chip])).toBe(chipsSignature([{ ...chip }]));
   expect(chipsSignature([pictured])).not.toBe(chipsSignature([chip]));
 });
+
+test('each picked milestone is a chip on the Issues page only', () => {
+  const state = { shared: { milestone: 't:v1\nnone' } };
+  const issues = draw(state, { pullsView: false });
+  expect(issues.chips.map((c) => c.label)).toEqual([
+    'Milestone v1',
+    'Milestone No milestone',
+  ]);
+  issues.chips[0].clear();
+  expect(issues.cleared).toEqual([['picks', 'milestone', ['none']]]);
+  expect(draw(state, { pullsView: true }).chips).toEqual([]);
+});
