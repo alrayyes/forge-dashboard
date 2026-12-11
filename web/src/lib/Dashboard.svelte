@@ -1931,6 +1931,15 @@
       onOpenIssue: openListedIssue,
       onOpenLinked: openLinkedPullRequest,
     };
+    // The pop-up's chip swaps the pop-up for the milestone's dialog (#6973).
+    const popUpOpens = {
+      ...milestoneOpens,
+      leave: (then: (back: string) => void) => {
+        const back = chain.origin();
+        afterDetailsClosed = () => then(back);
+        detailsDialog?.close();
+      },
+    };
 
     // A `#12` or `owner/repo#12` in the dialog's text (#3744): the open dialog
     // closes, then the item's opens, with focus going back to what opened the
@@ -2232,7 +2241,7 @@
       const attributes = headerParts.cluster(
         "Labels",
         labelChips(item.labels),
-        popUpMilestone(item, milestoneOpens),
+        popUpMilestone(item, popUpOpens),
       );
       // The pull requests that close, reference or mention it sit in the
       // Related band. Links, so a modified click still opens the page in a new

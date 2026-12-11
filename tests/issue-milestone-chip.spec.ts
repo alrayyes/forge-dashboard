@@ -145,7 +145,7 @@ test.describe('Issue row milestone chip', () => {
     await expect(chip).toBeFocused();
   });
 
-  test("in the milestone dialog an issue's title and a pull request pill open the page's pop-ups and stay on the page", async ({
+  test("in the milestone dialog an issue's title and a pull request pill replace it with the page's pop-up and stay on the page", async ({
     page,
     context,
   }) => {
@@ -153,30 +153,28 @@ test.describe('Issue row milestone chip', () => {
     const chip = row(page, 'Long milestone').locator('.milestone-chip');
     await chip.click();
     const milestone = page.getByRole('dialog', { name: LONG });
-    const title = milestone.getByRole('button', { name: /#2 Export is slow/ });
     const here = page.url();
     let tabs = 0;
     context.on('page', () => tabs++);
 
-    await title.click();
+    await milestone.getByRole('button', { name: /#2 Export is slow/ }).click();
     const issue = page.getByRole('dialog', { name: /^Issue details/ });
     await expect(issue).toBeVisible();
-    await expect(milestone).toBeVisible();
+    await expect(milestone).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
     await page.keyboard.press('Escape');
-    await expect(issue).toBeHidden();
-    await expect(milestone).toBeVisible();
-    await expect(title).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(chip).toBeFocused();
 
-    const pill = milestone.locator('button.linked-pr').first();
-    await pill.click();
+    await chip.click();
+    await milestone.locator('button.linked-pr').first().click();
     await expect(
       page.getByRole('dialog', { name: /^(Pull request|Issue) details/ }),
     ).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(pill).toBeFocused();
-
-    await page.keyboard.press('Escape');
     await expect(milestone).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(chip).toBeFocused();
     expect(page.url()).toBe(here);
     expect(tabs).toBe(0);
@@ -210,7 +208,7 @@ test.describe('Issue row milestone chip', () => {
     }
   }
 
-  test("an issue's pop-up shows its milestone and opens the dialog, and none shows no chip", async ({
+  test("an issue's pop-up shows its milestone, which replaces it, and none shows no chip", async ({
     page,
   }) => {
     await open(page);
@@ -220,21 +218,50 @@ test.describe('Issue row milestone chip', () => {
     await expect(none.locator('.milestone-chip')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
-    await row(page, 'Long milestone').getByRole('button').first().click();
+    const title = row(page, 'Long milestone').getByRole('button').first();
+    await title.click();
     const popUp = page.getByRole('dialog', { name: /^Issue details/ });
     const chip = popUp.locator('.milestone-chip');
     await expect(chip).toHaveAccessibleName(`Milestone: ${LONG}`);
     await chip.click();
     const milestone = page.getByRole('dialog', { name: LONG });
     await expect(milestone).toBeVisible();
+    await expect(popUp).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+
+    // The whole chain ends on one Escape, at what opened the first dialog.
     await page.keyboard.press('Escape');
-    await expect(milestone).toBeHidden();
-    await expect(chip).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(title).toBeFocused();
+  });
+
+  test("a chain from the pop-up through the milestone to an issue ends on one Escape, at the row's title", async ({
+    page,
+  }) => {
+    await open(page);
+    const title = row(page, 'Long milestone').getByRole('button').first();
+    await title.click();
+    await page
+      .getByRole('dialog', { name: /^Issue details/ })
+      .locator('.milestone-chip')
+      .click();
+    await page
+      .getByRole('dialog', { name: LONG })
+      .getByRole('button', { name: /#2 Export is slow/ })
+      .click();
+    await expect(
+      page.getByRole('dialog', { name: /^Issue details/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(title).toBeFocused();
   });
 
   for (const width of [390, 768, 1280]) {
     for (const theme of ['light', 'dark'] as const) {
-      test(`the pop-up's chip is a 24px target without violations or overflow at ${width}px in ${theme} mode`, async ({
+      test(`the pop-up's chip is at least a 24px target without violations or overflow at ${width}px in ${theme} mode`, async ({
         page,
       }) => {
         await page.emulateMedia({ colorScheme: theme });
