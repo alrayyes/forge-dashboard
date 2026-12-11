@@ -17,6 +17,7 @@ import {
   mergeWaitKind,
   rebaseBesideMergeWanted,
   relativeTime,
+  rowPrimaryAction,
   snapshotWaitsOnCi,
   stoppedCiReason,
   unconfirmedConflict,
@@ -358,5 +359,35 @@ describe('the rebase beside Merge', () => {
     expect(
       rebaseBesideMergeWanted(bot(), { mergeBusy: false, settled: true }),
     ).toBe(false);
+  });
+});
+
+describe('the primary action a row draws a button for', () => {
+  const act = (action: string, primary = false) => ({
+    action,
+    ...(primary ? { primary: true } : {}),
+  });
+  const withActions = (actions: unknown[]) => pr({ allowedActions: actions });
+
+  test('Rerun failed is not a row button, so it counts as no primary', () => {
+    const failing = withActions([
+      act('rerun_checks', true),
+      act('cancel_renovate_rebase'),
+    ]);
+    expect(rowPrimaryAction(failing)).toBeUndefined();
+    expect(rowPrimaryAction(withActions([act('rerun_checks', true)]))).toBe(
+      undefined,
+    );
+  });
+
+  test('every other primary is kept', () => {
+    for (const name of ['merge', 'update_branch', 'close', 'renovate_rebase']) {
+      expect(rowPrimaryAction(withActions([act(name, true)]))).toBe(name);
+    }
+  });
+
+  test('no primary stays no primary', () => {
+    expect(rowPrimaryAction(withActions([act('merge')]))).toBeUndefined();
+    expect(rowPrimaryAction(pr({}))).toBeUndefined();
   });
 });
