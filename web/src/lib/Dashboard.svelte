@@ -2383,10 +2383,7 @@
     let issueFields: RowFields = ALL_FIELDS;
 
     // What the pull request list draws for one pull request.
-    function pullPart(
-      pr: PullRequestItem,
-      activeLabel: string,
-    ): PullRow<ClosingIssue> {
+    function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
       // Found already merged or closed: the badge replaces Merge, and
       // nothing else on the row has anything left to do. The row draws the
       // rest of the offers itself.
@@ -2490,7 +2487,6 @@
           logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
             ?.logoUrl,
           triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
-          activeLabel,
           onOpen: (triggerId) => openDetailsDialog(pr, triggerId),
           detailsRef: {
             forge: pr.forge,
@@ -2562,10 +2558,7 @@
     }
 
     // What the issue list draws for one issue.
-    function issuePart(
-      issue: IssueItem,
-      activeLabel: string,
-    ): IssuePart<LinkedPullRequest> {
+    function issuePart(issue: IssueItem): IssuePart<LinkedPullRequest> {
       const key = prKey(issue);
       const row = {
         rowKey: key,
@@ -2574,7 +2567,6 @@
         logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
           ?.logoUrl,
         triggerId: `details-trigger-${domSafeId(key)}`,
-        activeLabel,
         onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
         detailsRef: {
           forge: issue.forge,
@@ -4584,9 +4576,7 @@
 
     // Draws just these rows again, each where it stands.
     function replaceIssueRows(items: IssueItem[]) {
-      issueList?.replace(
-        items.map((item) => issuePart(item, sharedState.shared.label)),
-      );
+      issueList?.replace(items.map((item) => issuePart(item)));
     }
 
     function reconcileIssues(): boolean {
@@ -5784,7 +5774,7 @@
       // The pull request list is a keyed list, told what it holds.
       function drawPulls(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          pullPart(item as PullRequestItem, sharedState.shared.label);
+          pullPart(item as PullRequestItem);
         pullList?.draw(
           parts.map((p) => {
             if (p.kind === "heading") return p;
@@ -5806,7 +5796,7 @@
       // stack.
       function drawIssues(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          issuePart(item as IssueItem, sharedState.shared.label);
+          issuePart(item as IssueItem);
         issueList?.draw(
           parts.map((p) =>
             p.kind === "heading"
