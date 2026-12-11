@@ -184,14 +184,15 @@ address: it goes in the header only.
 - **Claude Code**: run
 
   ```sh
-  claude mcp add --transport http forge-dashboard \
+  claude mcp add -s user --transport http forge-dashboard \
     https://<your-dashboard-host>/api/v1/mcp \
     --header "Authorization: Bearer <token>"
   ```
 
-  Add `--scope user` to use it in every project, not just this one. Check it
-  with `claude mcp list` or `/mcp`. Claude Code saves the entry without
-  testing the token, so a wrong one shows up there, not when you add it.
+  `-s user` (short for `--scope user`) installs it for you in every project.
+  To install it for one project only, drop the flag. Check it with
+  `claude mcp list` or `/mcp`. Claude Code saves the entry without testing
+  the token, so a wrong one shows up there, not when you add it.
   See the [Claude Code MCP docs](https://code.claude.com/docs/en/mcp).
 
 - **Claude on the web and Claude Desktop**: open Customize, then Connectors,
