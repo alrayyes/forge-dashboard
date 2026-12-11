@@ -3,6 +3,7 @@ package serverevent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync/atomic"
 	"time"
@@ -103,5 +104,9 @@ func (b *Buffer) write(e Event) (err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 	defer cancel()
 
-	return b.sink.Record(ctx, e)
+	if err := b.sink.Record(ctx, e); err != nil {
+		return fmt.Errorf("record event: %w", err)
+	}
+
+	return nil
 }
