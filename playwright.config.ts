@@ -95,6 +95,7 @@ const singleUserSpecs = [
   '**/stack-note-width.spec.ts',
   '**/armed-update-branch-one-line.spec.ts',
   '**/update-branch-one-place.spec.ts',
+  '**/one-solid-per-row.spec.ts',
   '**/status-block-height.spec.ts',
   '**/bottom-nav-focus-order.spec.ts',
   '**/bottom-nav-focus-padding.spec.ts',

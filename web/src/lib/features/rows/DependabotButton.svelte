@@ -68,7 +68,10 @@ component, a command to a button, from a single offer, with no menu to open.
 </script>
 
 <script lang="ts">
-  let { offer }: { offer: DependabotOffer } = $props();
+  let {
+    offer,
+    outlined = false,
+  }: { offer: DependabotOffer; outlined?: boolean } = $props();
 
   const reasonId = $props.id();
   const look = $derived(
@@ -76,6 +79,9 @@ component, a command to a button, from a single offer, with no menu to open.
       ? "row-action row-action-secondary row-action-bot"
       : "row-action",
   );
+  // Beside a live Merge the open buttons and the chevron give up their fill
+  // (#6851). A locked one is already grey.
+  const openLook = $derived(outlined ? `${look} row-action-outlined` : look);
   // The command last pressed. Each draw brings new ones.
   let pressed = $state.raw<DependabotCommand | null>(null);
 
@@ -92,7 +98,7 @@ component, a command to a button, from a single offer, with no menu to open.
   <!-- prettier-ignore -->
   {#if c.kind === "open"}<button
       type="button"
-      class={look}
+      class={openLook}
       id={c.id}
       role={item ? "menuitem" : undefined}
       data-bot-action={c.action}
@@ -166,7 +172,7 @@ component, a command to a button, from a single offer, with no menu to open.
     ><span class="split-button-bar"
       >{@render command(offer.main, "main", false)}<button
         type="button"
-        class="row-action split-button-toggle"
+        class={outlined ? "row-action split-button-toggle row-action-outlined" : "row-action split-button-toggle"}
         id={offer.toggleId}
         aria-label="More Dependabot actions"
         aria-haspopup="menu"
