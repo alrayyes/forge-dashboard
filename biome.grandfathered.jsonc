@@ -50,7 +50,6 @@
 				"web/src/lib/features/filters/offers.ts",
 				"web/src/lib/features/filters/persistence.ts",
 				"web/src/lib/features/filters/title-rule.ts",
-				"web/src/lib/features/forge-health/rate-limit-banner.ts",
 				"web/src/lib/features/forge-health/rate-limit-reset.ts",
 				"web/src/lib/features/rows/keep-place.ts",
 				"web/src/lib/features/rows/list-columns.component.ts",
