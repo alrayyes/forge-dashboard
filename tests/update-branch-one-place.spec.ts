@@ -112,6 +112,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test.describe(`Update branch at ${width}px, ${scheme} (#6481)`, () => {
       test.use({ colorScheme: scheme });
 
+      // "One look" means one look apart from the outlined modifier (#6851).
       test('is in the action column, never in the note, one look on every row', async ({
         page,
       }) => {

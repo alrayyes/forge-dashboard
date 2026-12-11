@@ -94,10 +94,14 @@ the base branch is a case where a locked Merge is not the row's button: the row
 draws no Merge of its own. The "Behind the base branch" note is words only.
 Update branch is in the action column, drawn the same way whether the row is
 plain, armed or carries the note, never inside the note. A row has one solid
-accent button, the action that finishes the job: Merge when it is offered, or
-a bot's rebase as its main button. Update branch is solid when it is the row's
-only finishing action, and outlined, in the same size and slot, when one of
-those sits beside it. A greyed button is not solid, and a Retry is.
+accent button, the action that finishes the job: Merge when it is offered,
+otherwise a bot's rebase as the row's main button. A bot's rebase, with
+Dependabot's chevron, is outlined while a live Merge sits beside it, so a
+behind bot pull request that can merge has Merge as its one solid. Update
+branch is solid when it is the row's only finishing action, and outlined when
+one of those sits beside it. An outlined button keeps its size and slot. A
+greyed button is not solid, and a Retry is. The confirm step of Dependabot's
+Recreate is the warning tint, not a solid.
 A bot's rebase sits inside the note on top of it, and the greyed Merge is in
 the pop-up. A behind bot pull request whose Merge is held back by
 something else too (checks running, say) draws its rebase on the row. Every
