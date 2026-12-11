@@ -223,19 +223,19 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('All keeps the teal fill when pressed', async ({ page }) => {
+test('All keeps the accent tint when pressed', async ({ page }) => {
   await open(page);
   await pill(page, 'All').click();
-  const teal = await page.evaluate(() => {
+  const tint = await page.evaluate(() => {
     const probe = document.createElement('i');
-    probe.style.color = 'var(--pill-active)';
+    probe.style.color = 'var(--accent-tint)';
     document.body.append(probe);
     const c = getComputedStyle(probe).color;
     probe.remove();
 
     return c;
   });
-  await expect(pill(page, 'All')).toHaveCSS('background-color', teal);
+  await expect(pill(page, 'All')).toHaveCSS('background-color', tint);
 });
 
 test('the Running glyph spins, and under reduced motion shows a still clock', async ({
