@@ -1,0 +1,272 @@
+package serverevent
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+)
+
+const (
+	// pruneEvery is the longest a store goes between prunes while events arrive.
+	pruneEvery = time.Minute
+	// pruneAfter is how many inserts bring a prune on early.
+	pruneAfter = 300
+)
+
+const schema = `
+	CREATE TABLE IF NOT EXISTS server_events (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		at_ms INTEGER NOT NULL,
+		type TEXT NOT NULL,
+		severity INTEGER NOT NULL,
+		subject TEXT NOT NULL,
+		method TEXT NOT NULL,
+		status INTEGER NOT NULL,
+		duration_ms INTEGER NOT NULL,
+		code TEXT NOT NULL,
+		actor TEXT NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS server_events_at ON server_events (at_ms);
+`
+
+// Store keeps events in SQLite, bounded by its Limits.
+type Store struct {
+	db     *sql.DB
+	limits Limits
+	now    func() time.Time
+
+	mu         sync.Mutex
+	lastPrune  time.Time
+	sincePrune int
+}
+
+// NewStore returns a store over db. now is the clock; nil means time.Now.
+func NewStore(db *sql.DB, limits Limits, now func() time.Time) (*Store, error) {
+	if err := limits.Validate(); err != nil {
+		return nil, err
+	}
+	if now == nil {
+		now = time.Now
+	}
+
+	return &Store{db: db, limits: limits, now: now}, nil
+}
+
+// Init creates the table if it isn't there. Safe to call on every start.
+func (s *Store) Init(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, schema); err != nil {
+		return fmt.Errorf("serverevent: create schema: %w", err)
+	}
+
+	return nil
+}
+
+// Record stores e, then prunes if a minute has passed or enough events have
+// arrived since the last prune. A failed prune is logged, not returned: the
+// event is stored, and the next prune tries again.
+func (s *Store) Record(ctx context.Context, e Event) error {
+	if !e.Type.valid() {
+		return fmt.Errorf("%w: %q", ErrType, clip(string(e.Type)))
+	}
+	if e.At.IsZero() {
+		e.At = s.now()
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO server_events (at_ms, type, severity, subject, method, status, duration_ms, code, actor)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.At.UnixMilli(), string(e.Type), int(e.Severity), clip(e.Subject), clip(e.Method),
+		e.Status, e.DurationMS, clip(e.Code), clip(e.Actor))
+	if err != nil {
+		return fmt.Errorf("serverevent: record: %w", err)
+	}
+
+	if s.pruneDue() {
+		// Detached, so a request cancelled right after its insert doesn't
+		// fail the prune and cost the store a minute.
+		if err := s.Prune(context.WithoutCancel(ctx)); err != nil {
+			slog.Warn("server events: prune failed", "error", err)
+			s.pruneFailed()
+		}
+	}
+
+	return nil
+}
+
+func (s *Store) pruneDue() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.sincePrune++
+	if s.lastPrune.IsZero() || s.now().Sub(s.lastPrune) >= pruneEvery || s.sincePrune >= pruneAfter {
+		s.lastPrune = s.now()
+		s.sincePrune = 0
+
+		return true
+	}
+
+	return false
+}
+
+// pruneFailed makes the next Record try again instead of waiting a minute.
+func (s *Store) pruneFailed() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.lastPrune = time.Time{}
+}
+
+// Prune drops everything past the retention window first, then the oldest rows
+// past the row limit, in one transaction.
+func (s *Store) Prune(ctx context.Context) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("serverevent: prune: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	cutoff := s.now().Add(-s.limits.Retention).UnixMilli()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM server_events WHERE at_ms < ?`, cutoff); err != nil {
+		return fmt.Errorf("serverevent: prune: age: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM server_events WHERE id NOT IN (
+			SELECT id FROM server_events ORDER BY at_ms DESC, id DESC LIMIT ?
+		)`, s.limits.MaxRows); err != nil {
+		return fmt.Errorf("serverevent: prune: count: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("serverevent: prune: commit: %w", err)
+	}
+
+	return nil
+}
+
+// Query narrows a read. The zero value reads the newest window.
+type Query struct {
+	// Since and Until bound the time range; zero means open.
+	Since, Until time.Time
+	// Type keeps one kind of event; empty keeps all.
+	Type Type
+	// MinSeverity keeps events at or above it.
+	MinSeverity Severity
+	// Limit is how many to return, at most the store's MaxRead.
+	Limit int
+}
+
+// Page is what a read returns.
+type Page struct {
+	// Events are in time order, newest last.
+	Events []Event
+	// Cut says the answer is not the whole of what was asked for: more matched
+	// than were returned, or the range reaches back past the oldest kept event.
+	Cut bool
+	// Earliest is the oldest event the store still holds; zero when empty.
+	Earliest time.Time
+}
+
+// Read returns the newest events that match q, within the store's read limit.
+func (s *Store) Read(ctx context.Context, q Query) (Page, error) {
+	limit := s.limits.MaxRead
+	if q.Limit > 0 && q.Limit < limit {
+		limit = q.Limit
+	}
+
+	cutoff := s.now().Add(-s.limits.Retention).UnixMilli()
+	query, args := q.sql(limit, cutoff)
+
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return Page{}, fmt.Errorf("serverevent: read: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	newestFirst, err := scanEvents(rows)
+	if err != nil {
+		return Page{}, err
+	}
+
+	page := Page{}
+	if len(newestFirst) > limit {
+		page.Cut = true
+		newestFirst = newestFirst[:limit]
+	}
+	for _, e := range slices.Backward(newestFirst) {
+		page.Events = append(page.Events, e)
+	}
+
+	earliest, err := s.earliest(ctx, cutoff)
+	if err != nil {
+		return Page{}, err
+	}
+	page.Earliest = earliest
+	// Cut also means "the range starts before the oldest kept event", so a
+	// young store says so too: the reader can't tell pruned from never there.
+	if !q.Since.IsZero() && !earliest.IsZero() && q.Since.Before(earliest) {
+		page.Cut = true
+	}
+
+	return page, nil
+}
+
+// earliest is the oldest event still inside retention, whatever the filters.
+func (s *Store) earliest(ctx context.Context, cutoff int64) (time.Time, error) {
+	var ms sql.NullInt64
+	if err := s.db.QueryRowContext(ctx, `SELECT MIN(at_ms) FROM server_events WHERE at_ms >= ?`, cutoff).Scan(&ms); err != nil {
+		return time.Time{}, fmt.Errorf("serverevent: earliest: %w", err)
+	}
+	if !ms.Valid {
+		return time.Time{}, nil
+	}
+
+	return time.UnixMilli(ms.Int64).UTC(), nil
+}
+
+// sql is the select for q, newest first, asking for one row past limit so the
+// caller can tell whether more matched.
+func (q Query) sql(limit int, cutoff int64) (string, []any) {
+	query := `SELECT at_ms, type, severity, subject, method, status, duration_ms, code, actor
+		FROM server_events WHERE severity >= ? AND at_ms >= ?`
+	args := []any{int(q.MinSeverity), cutoff}
+	if !q.Since.IsZero() {
+		query += " AND at_ms >= ?"
+		args = append(args, q.Since.UnixMilli())
+	}
+	if !q.Until.IsZero() {
+		query += " AND at_ms <= ?"
+		args = append(args, q.Until.UnixMilli())
+	}
+	if q.Type != "" {
+		query += " AND type = ?"
+		args = append(args, string(q.Type))
+	}
+
+	return query + " ORDER BY at_ms DESC, id DESC LIMIT ?", append(args, limit+1)
+}
+
+func scanEvents(rows *sql.Rows) ([]Event, error) {
+	var out []Event
+	for rows.Next() {
+		var (
+			e        Event
+			atMS     int64
+			typ      string
+			severity int
+		)
+		if err := rows.Scan(&atMS, &typ, &severity, &e.Subject, &e.Method, &e.Status, &e.DurationMS, &e.Code, &e.Actor); err != nil {
+			return nil, fmt.Errorf("serverevent: read: %w", err)
+		}
+		e.At, e.Type, e.Severity = time.UnixMilli(atMS).UTC(), Type(typ), Severity(severity)
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("serverevent: read: %w", err)
+	}
+
+	return out, nil
+}
