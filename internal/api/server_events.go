@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
@@ -55,7 +56,7 @@ const unmatchedRoute = "unmatched"
 // the path or query, and never a header, address or body. Routine probes are
 // left out unless they failed, as the access log does.
 func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutcome) {
-	if events == nil || o.level == slog.LevelDebug {
+	if events == nil || o.level == slog.LevelDebug || (o.status < http.StatusBadRequest && isPageRoute(o.pattern)) {
 		return
 	}
 
@@ -78,11 +79,42 @@ func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutc
 		severity, code = serverevent.SeverityWarn, "client_error"
 	}
 
-	err := events.Record(context.WithoutCancel(ctx), serverevent.Event{
-		Type: serverevent.TypeRequest, Severity: severity, Subject: subject, Method: o.method,
+	// The recorder is a buffer that never blocks and never fails, so an
+	// error here has nowhere to go; the buffer logs its own write failures.
+	_ = events.Record(context.WithoutCancel(ctx), serverevent.Event{
+		Type: serverevent.TypeRequest, Severity: severity, Subject: subject, Method: knownMethod(o.method),
 		Status: o.status, DurationMS: o.duration.Milliseconds(), Code: code, Actor: actor,
 	})
-	if err != nil {
-		slog.Warn("server events: could not record a request", "error", err)
+}
+
+// otherMethod stands for any HTTP method the server doesn't know, so a client
+// can't mint a new stored value with each request.
+const otherMethod = "OTHER"
+
+// knownMethod keeps the standard methods and folds the rest into OTHER.
+func knownMethod(m string) string {
+	switch m {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodPatch, http.MethodDelete, http.MethodOptions:
+		return m
+	default:
+		return otherMethod
 	}
+}
+
+// isPageRoute reports whether a pattern serves a page or a static file: a
+// successful one is left out, since a page load fetches many and would push
+// the requests worth reading out of the bound. A failed one is still kept.
+func isPageRoute(pattern string) bool {
+	method, path, ok := strings.Cut(pattern, " ")
+	if !ok || method != http.MethodGet {
+		return false
+	}
+
+	switch path {
+	case "/", "/{$}", "/setup":
+		return true
+	}
+
+	return !strings.HasPrefix(path, "/api/") && strings.Contains(path[strings.LastIndex(path, "/"):], ".")
 }

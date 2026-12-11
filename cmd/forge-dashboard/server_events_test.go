@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
@@ -21,7 +22,9 @@ func TestBuildServerEvents_ReturnsAStoreThatKeepsWhatItIsGiven(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, events.Record(t.Context(), serverevent.Event{Type: serverevent.TypeRequest, Subject: "GET /x", Actor: "anonymous"}))
 
-	var n int
-	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM server_events`).Scan(&n))
-	assert.Equal(t, 1, n)
+	assert.Eventually(t, func() bool {
+		var n int
+
+		return db.QueryRowContext(t.Context(), `SELECT count(*) FROM server_events`).Scan(&n) == nil && n == 1
+	}, 5*time.Second, 10*time.Millisecond)
 }

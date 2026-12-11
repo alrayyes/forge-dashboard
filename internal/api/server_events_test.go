@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"sync"
@@ -86,4 +87,68 @@ func TestServerEvents_RoutineProbesAreNotRecorded(t *testing.T) {
 	}
 
 	assert.Empty(t, sink.events(), "a probe the page polls all day would fill the bound with nothing")
+}
+
+func TestServerEvents_WhatIsRecordedFollowsTheRouteAndTheOutcome(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		method   string
+		path     string
+		wantNone bool
+		want     string
+	}{
+		{name: "an unknown path keeps its method", method: http.MethodGet, path: "/api/v1/nope/abc123", want: http.MethodGet},
+		{name: "an odd method folds into OTHER", method: "BREW", path: "/api/v1/dashboard", want: "OTHER"},
+		{name: "a successful page load is left out", method: http.MethodGet, path: "/login.html", wantNone: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			sink := &eventSink{}
+			srv, _, _, _ := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
+				func(d *api.Deps) { d.ServerEvents = sink })
+
+			req, err := http.NewRequestWithContext(t.Context(), tc.method, srv.URL+tc.path, nil)
+			require.NoError(t, err)
+			res, err := http.DefaultClient.Do(req)
+			require.NoError(t, err)
+			require.NoError(t, res.Body.Close())
+
+			events := sink.events()
+			if tc.wantNone {
+				assert.Empty(t, events)
+
+				return
+			}
+
+			require.Len(t, events, 1)
+			assert.Equal(t, tc.want, events[0].Method)
+			assert.NotContains(t, events[0].Subject, "abc123", "the raw path never goes in")
+		})
+	}
+}
+
+type failingRecorder struct{}
+
+var errRecorderDown = errors.New("recorder down")
+
+func (failingRecorder) Record(context.Context, serverevent.Event) error { return errRecorderDown }
+
+func TestServerEvents_AFailingRecorderDoesNotChangeTheResponse(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _, _ := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
+		func(d *api.Deps) { d.ServerEvents = failingRecorder{} })
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/api/v1/dashboard", nil)
+	require.NoError(t, err)
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+
+	assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
 }
