@@ -159,7 +159,10 @@ test.describe('filter the Issues page by ticket number (2155)', () => {
     page,
   }) => {
     await expect(box(page)).toHaveAccessibleName(/title/i);
-    await expect(box(page)).toHaveAttribute('placeholder', 'Title or #number');
+    await expect(box(page)).toHaveAttribute(
+      'placeholder',
+      'Title, milestone or #number',
+    );
     await box(page).focus();
     await expect(box(page)).toBeFocused();
     await page.keyboard.type('#188');

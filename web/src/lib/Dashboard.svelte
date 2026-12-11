@@ -7532,7 +7532,7 @@
     <!-- Phones (#828): this row stays when the rest of the controls fold
          into the Filters sheet. Everywhere else it just flows. -->
     <div class="filter-bar-top">
-      <TitleSearch />
+      <TitleSearch milestones={view === "issues"} />
     </div>
     <ActiveFilters chips={shownChips} />
     <div class="filter-controls" id="filter-controls">

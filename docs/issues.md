@@ -166,16 +166,24 @@ the first 128 characters of a title. This is a safety margin tested by
 fuzzing, not a proof. The rule applies to the Issues board only; Insights
 charts ignore it.
 
+## Finding an issue by its milestone
+
+The title box also matches the title of an issue's milestone, so typing
+`spring` lists every issue in a milestone called "Spring cleanup", even when
+the issue's own title doesn't hold the word. An issue in no milestone matches on
+its title and number only. The box is labelled **Filter by title or milestone**
+for a screen reader.
+
 ## Finding an issue by its number
 
-The title box (`Title or #number`) also takes a ticket number. `1884` or
-`#1884` lists the issues whose number starts with it, one per repo that has it,
-and `18` lists 18, 180, 1884, and so on. The `#` is optional. The box still
-matches titles too, so `2024` finds an issue with 2024 in its title, and
-`#1884` finds one whose title holds those characters. It is the same box as the
-title search, so it is remembered with the other filters and **Clear filters**
-empties it. The Pull requests and Bots
-pages take a number in their title box the same way.
+The title box (`Title, milestone or #number`) also takes a ticket number.
+`1884` or `#1884` lists the issues whose number starts with it, one per repo
+that has it, and `18` lists 18, 180, 1884, and so on. The `#` is optional. The
+box still matches titles too, so `2024` finds an issue with 2024 in its title,
+and `#1884` finds one whose title holds those characters. It is the same box as
+the title search, so it is remembered with the other filters and **Clear
+filters** empties it. The Pull requests and Bots pages take a number in their
+title box the same way.
 
 ## Who filed it
 
