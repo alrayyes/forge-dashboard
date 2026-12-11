@@ -14,6 +14,7 @@ import {
   unionLabels,
 } from '../../label-filter.js';
 import { requestIdOf } from '../../request-id.js';
+import { milestoneName, milestoneText } from './milestone-pick.js';
 import { AGE_RANGES, FILTER_NAMES, pickGroup, refsKey } from './offers.js';
 import {
   activePill,
@@ -274,7 +275,7 @@ function dropNonStringTitleRule(state: SharedFilterState): void {
 export const MAX_TITLE = 200;
 
 // The filters that hold a list of picks.
-const PICK_KEYS = ['label', 'repo', 'author'];
+const PICK_KEYS = ['label', 'repo', 'author', 'milestone'];
 
 // A saved Label pick over the limits the server holds it to (a cookie from an
 // earlier build, or a hand-edited one) would make every later save a 400 that
@@ -320,6 +321,7 @@ const PICK_WORDS: Record<string, string> = {
   label: 'label',
   repo: 'repo',
   author: 'author',
+  milestone: 'milestone',
 };
 
 // One sentence for what a saved pick lost, e.g. "The Label filter no longer
@@ -329,7 +331,12 @@ export function droppedPicksText(
 ): string {
   return dropped
     .map(({ key, names }) => {
-      const shown = key === 'repo' ? names.map(repoName) : names;
+      const shown =
+        key === 'repo'
+          ? names.map(repoName)
+          : key === 'milestone'
+            ? names.map(milestoneName)
+            : names;
       const word = PICK_WORDS[key] ?? key;
       return `Your ${word} filter held more than fits, so these were dropped: ${shown.join(', ')}.`;
     })
@@ -370,7 +377,7 @@ export function holdStale(
 // and the rest stay picked. True if any were set aside.
 export function reconcilePick(
   state: SharedFilterState,
-  key: 'label' | 'repo' | 'author',
+  key: 'label' | 'repo' | 'author' | 'milestone',
   offered: string[],
   hold: boolean,
 ): boolean {
@@ -419,6 +426,7 @@ export function heldPicks(): HeldPick[] {
       h.key === 'created' || h.key === 'updated' ? AGE_RANGES : [];
     text = choices.find((c) => c.value === h.value)?.label ?? text;
     if (h.key === 'label') text = parsePick(h.value).join(', ');
+    if (h.key === 'milestone') text = milestoneText(h.value);
     return {
       group: h.group,
       key: h.key,

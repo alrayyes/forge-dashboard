@@ -16,7 +16,7 @@ import (
 func TestFilterStatePut_Pick(t *testing.T) {
 	t.Parallel()
 
-	for _, key := range []string{"label", "repo", "author"} {
+	for _, key := range []string{"label", "repo", "author", "milestone"} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			runPickCases(t, key)

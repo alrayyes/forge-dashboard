@@ -1,4 +1,8 @@
 import {
+  MILESTONE_CONFIG,
+  milestoneChoices,
+} from './features/filters/index.js';
+import {
   authorChoices,
   distinctValues,
   type FilterableItem,
@@ -27,12 +31,13 @@ import {
 // each the choices the others leave, setting aside a saved pick the page does
 // not offer, and redrawing a control only when what it shows has changed.
 
-export type PickKey = 'label' | 'repo' | 'author';
+export type PickKey = 'label' | 'repo' | 'author' | 'milestone';
 
 export interface PickHosts {
   label?: HTMLElement | null;
   repo?: HTMLElement | null;
   author?: HTMLElement | null;
+  milestone?: HTMLElement | null;
 }
 
 // The items each control offers from: the pool with every other filter
@@ -96,10 +101,12 @@ export class SharedPicks {
   label: LabelFilterControl | null = null;
   repo: PickFilterControl | null = null;
   author: PickFilterControl | null = null;
+  milestone: PickFilterControl | null = null;
   // What the controls offer now, for the filter chips and summaries.
   repoChoices: PickChoice[] = [];
   authorChoices: PickChoice[] = [];
   labelChoices: PickChoice[] = [];
+  milestoneChoices: PickChoice[] = [];
   private labelColors: ReadonlyMap<string, string> = new Map();
   private drawn: Partial<Record<PickKey, string>> = {};
 
@@ -126,6 +133,12 @@ export class SharedPicks {
       this.author = mountPickFilter(hosts.author, AUTHOR_CONFIG, (next) =>
         onPick('author', next),
       );
+    if (hosts.milestone)
+      this.milestone = mountPickFilter(
+        hosts.milestone,
+        MILESTONE_CONFIG,
+        (next) => onPick('milestone', next),
+      );
     this.hosts = hosts;
     this.drawn = {};
   }
@@ -139,12 +152,20 @@ export class SharedPicks {
     this.label?.destroy();
     this.repo?.destroy();
     this.author?.destroy();
+    this.milestone?.destroy();
   }
 
   // Reconciles the three saved picks with what the page offers and redraws
   // each control whose choices or ticks changed. True if a pick was set aside.
   // `hold` keeps it in the saved copy for a page that does offer it.
-  refresh(state: SharedFilterState, pools: PickPools, hold: boolean): boolean {
+  // The Milestone control is the Issues page's: `milestones` says this page
+  // offers it. Elsewhere it is hidden and its saved pick is left as it is.
+  refresh(
+    state: SharedFilterState,
+    pools: PickPools,
+    hold: boolean,
+    milestones = false,
+  ): boolean {
     const repoOffered = repoChoices(pools('repo'), this.logoFor);
     const staleRepo = reconcilePick(
       state,
@@ -178,7 +199,29 @@ export class SharedPicks {
       chip: { color: this.labelColors.get(labelKey(name)) },
     }));
     this.draw('label', this.labelChoices, state, labelPool.length);
-    return staleRepo || staleAuthor || staleLabel;
+    let staleMilestone = false;
+    if (this.milestone && !milestones) {
+      const host = this.hosts.milestone;
+      setVisible(
+        host,
+        false,
+        host?.contains(document.activeElement) ?? false,
+        this.focusBar,
+      );
+      delete this.drawn.milestone;
+    } else if (this.milestone) {
+      const pool = pools('milestone');
+      const offered = milestoneChoices(pool);
+      staleMilestone = reconcilePick(
+        state,
+        'milestone',
+        offered.map((c) => c.value),
+        hold,
+      );
+      this.milestoneChoices = offered;
+      this.draw('milestone', offered, state, pool.length);
+    }
+    return staleRepo || staleAuthor || staleLabel || staleMilestone;
   }
 
   private draw(

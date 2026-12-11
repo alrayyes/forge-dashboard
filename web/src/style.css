@@ -1964,6 +1964,14 @@ select.col-filter {
   border-radius: inherit;
   object-fit: cover;
 }
+/* A milestone's repository and how much of it is closed, after its name. */
+.pick-detail {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+  text-align: right;
+}
 .pick-group {
   display: block;
 }

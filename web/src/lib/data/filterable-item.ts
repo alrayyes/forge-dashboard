@@ -63,7 +63,14 @@ type IssueFields = {
   housekeeping?: boolean;
   // The milestone the issue is in, or null for none; the chip shows its title
   // and opens the milestone's dialog by its number.
-  milestone?: { number: number; title: string } | null;
+  // The counts and state are what the Milestone filter offers it by.
+  milestone?: {
+    number: number;
+    title: string;
+    state?: 'open' | 'closed';
+    openCount?: number;
+    closedCount?: number;
+  } | null;
   // The pull requests that will close the issue, and those that only
   // reference it.
   linkedPullRequests?: unknown[];

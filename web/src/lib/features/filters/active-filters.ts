@@ -10,6 +10,7 @@ import {
   repoName,
   toggleLabel,
 } from '../../label-filter.js';
+import { milestoneName } from './milestone-pick.js';
 import { pickGroup, refsKey } from './offers.js';
 import {
   effectivePill,
@@ -50,7 +51,10 @@ export function activeFilterChips({
   selectText: (col: string, value: string) => string;
   clear: {
     pill: (group: PillGroup) => void;
-    picks: (key: 'repo' | 'author' | 'label', next: string[]) => void;
+    picks: (
+      key: 'repo' | 'author' | 'label' | 'milestone',
+      next: string[],
+    ) => void;
     select: (col: string) => void;
     segment: (groupClass: string, attr: string) => void;
     drafts: () => void;
@@ -100,6 +104,7 @@ export function activeFilterChips({
       clear: () =>
         clear.picks('label', toggleLabel(parsePick(state.shared.label), name)),
     });
+  if (!pullsView) chips.push(...milestoneChips(state, clear.picks));
   if (shared.created)
     chips.push({
       label: `Created ${selectText('created', shared.created)}`,
@@ -130,4 +135,19 @@ export function activeFilterChips({
 // so a refresh doesn't replace a chip the reader is about to tap.
 export function chipsSignature(chips: FilterChip[]): string {
   return chips.map((c) => `${c.label}|${c.choice?.imageUrl ?? ''}`).join('|');
+}
+
+// One chip for each picked milestone.
+function milestoneChips(
+  state: SharedFilterState,
+  clear: (key: 'milestone', next: string[]) => void,
+): FilterChip[] {
+  return parsePick(state.shared.milestone).map((value) => ({
+    label: `Milestone ${milestoneName(value)}`,
+    clear: () =>
+      clear(
+        'milestone',
+        parsePick(state.shared.milestone).filter((p) => p !== value),
+      ),
+  }));
 }

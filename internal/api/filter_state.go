@@ -19,7 +19,7 @@ import (
 // storing it.
 const maxFilterStateBytes = 16 * 1024
 
-// The Label, Repo and Author filters' picks are saved as lowercase values
+// The Label, Repo, Author and Milestone filters' picks are saved as lowercase values
 // joined by a newline, in a cookie as well as here, so each is held to a size
 // a cookie carries, and to text with no control character that could split one
 // value into two.
@@ -29,10 +29,10 @@ const (
 )
 
 // pickKeys are the shared filters saved as several values joined by a newline:
-// label, repo and author. Each is held to the same limits.
-var pickKeys = []string{"label", "repo", "author"}
+// label, repo, author and milestone. Each is held to the same limits.
+var pickKeys = []string{"label", "repo", "author", "milestone"}
 
-// invalidPick names the first of shared.label, shared.repo and shared.author
+// invalidPick names the first of shared.label, shared.repo, shared.author and shared.milestone
 // in a filter state body that is there and a string but is outside those
 // limits, or returns "" when all are inside them. Everything else about the
 // body stays opaque.

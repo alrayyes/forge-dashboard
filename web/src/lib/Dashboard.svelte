@@ -5571,12 +5571,13 @@
       skipTitleSuggestions = false,
       holdPicks = !sharedControlsRestored,
     ): boolean {
-      // Repo, Author and Label hold several picks: the ones this page does not
-      // offer are set aside, the rest stay picked.
+      // Repo, Author, Label and Milestone (issues only) hold several picks: the
+      // ones this page does not offer are set aside, the rest stay picked.
       const stalePicks = picks.refresh(
         sharedState,
         (key) => sharedPoolExcluding(key),
         holdPicks,
+        !pullsView,
       );
       if (!skipTitleSuggestions) offerTitles();
       // The fixed choices offer only what the results have too (#1427): the
@@ -6232,6 +6233,7 @@
         label: document.getElementById("shared-label-filter"),
         repo: document.getElementById("shared-repo-filter"),
         author: document.getElementById("shared-author-filter"),
+        milestone: document.getElementById("shared-milestone-filter"),
       },
       applyPicks,
     );
@@ -6578,10 +6580,10 @@
       // pull-request ones live in sharedState.pr, the rest in shared.
       const prKeys = ["status", "ci", "merge", "review", "autoMerge", "refs"];
       for (const filter of failing) {
-        if (filter === "label" || filter === "repo" || filter === "author") {
+        if (["label", "repo", "author", "milestone"].includes(filter)) {
           // A pick control is cleared through the pick itself, so its ticks
           // go with it whether or not the page is still reconciling.
-          savePick(sharedState, filter, []);
+          savePick(sharedState, filter as PickKey, []);
           continue;
         }
         const group = prKeys.includes(filter) ? "pr" : "shared";
@@ -7512,18 +7514,12 @@
            button's own text does, so the wrapper and its label are not drawn
            there. The label is hidden from assistive technology because the
            button's own name ("Filter by repo: ...") already says it. -->
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Repository</span>
-        <div id="shared-repo-filter"></div>
-      </div>
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Author</span>
-        <div id="shared-author-filter"></div>
-      </div>
-      <div class="sheet-field">
-        <span class="sheet-field-label" aria-hidden="true">Label</span>
-        <div id="shared-label-filter"></div>
-      </div>
+      {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
+        <div class="sheet-field">
+          <span class="sheet-field-label" aria-hidden="true">{name}</span>
+          <div id="shared-{key}-filter"></div>
+        </div>
+      {/each}
       <DateFilters />
     </div>
     <!-- Last in the bar, so the pills above it appearing or going moves

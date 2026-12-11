@@ -19,6 +19,7 @@ export const FILTER_NAMES: Record<string, string> = {
   created: 'Created',
   updated: 'Updated',
   label: 'Label',
+  milestone: 'Milestone',
   ci: 'CI',
   merge: 'Merge',
   review: 'Review',
