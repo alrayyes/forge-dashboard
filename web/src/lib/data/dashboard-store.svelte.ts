@@ -5,10 +5,15 @@
 
 import { type RepoRef, repoKey } from '../filters';
 import { hasTimestamp } from '../first-refresh';
-import { isUnreachable } from '../forge-starting';
+import { isUnreachable, markFreshRead } from '../forge-starting';
 import type { Schema } from './api.js';
 
-type ForgeFacts = { forge: string; reachable?: boolean; starting?: boolean };
+type ForgeFacts = {
+  forge: string;
+  reachable?: boolean;
+  starting?: boolean;
+  freshestReadAt?: string;
+};
 type PullFacts = { kind?: string };
 
 export type Snapshot<F, P, I> = {
@@ -192,6 +197,7 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
   }
 
   #takeForges(data: {
+    generatedAt: string;
     forges?: F[];
     recentlyStarted?: boolean;
     sharedFailure?: Snapshot<F, P, I>['sharedFailure'];
@@ -204,7 +210,10 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
     const wasStarting = new Set(
       this.forges.filter((f) => f.starting).map((f) => f.forge),
     );
-    this.forges = data.forges || [];
+    // Freshness is read here, once per snapshot, from the snapshot's own time.
+    this.forges = (data.forges || []).map((f) =>
+      markFreshRead(f, data.generatedAt),
+    );
     this.recentlyStarted = data.recentlyStarted === true;
     this.sharedFailure = data.sharedFailure;
     return {

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   chipClass,
   chipLabel,
+  healthFacts,
   healthSentence,
   isOutage,
   isQuietRestart,
@@ -12,6 +13,7 @@ import {
   QUIET_RESTART_MS,
   quietRestart,
   rowsAgeSince,
+  type StartingHealth,
   splitStaleRows,
   staleNote,
 } from './forge-starting';
@@ -288,4 +290,28 @@ test('a rate-limited forge is chipped as rate limited, not unreachable (#6344)',
   const limited = { ...base, errorKind: 'rate_limited' };
   expect(chipLabel('GitHub', limited)).toBe('GitHub rate limited');
   expect(healthSentence('GitHub', limited)).toBe('GitHub rate limited');
+});
+
+// What the live region and the main branches page are given is marked the same
+// way the store marks the banner's (#6823).
+describe('healthFacts', () => {
+  const read = '2026-12-10T22:15:20Z';
+  const forge = {
+    forge: 'github',
+    reachable: false,
+    errorKind: 'unreachable',
+    staleSince: read,
+    freshestReadAt: read,
+  };
+
+  test('marks a read just before the snapshot and words it as a failed refresh', () => {
+    const [f] = healthFacts([forge], '2026-12-10T22:15:30Z');
+    expect((f as StartingHealth).freshRead).toBe(true);
+    expect(healthSentence('GitHub', f)).toBe('GitHub full refresh failed');
+  });
+
+  test('leaves an older read as unreachable', () => {
+    const [f] = healthFacts([forge], '2026-12-10T22:17:00Z');
+    expect(healthSentence('GitHub', f)).toBe('GitHub unreachable');
+  });
 });

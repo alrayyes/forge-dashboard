@@ -19,7 +19,10 @@ export type StartingHealth = Pick<Schema<'ForgeHealth'>, 'reachable'> &
       'starting' | 'cause' | 'staleSince' | 'rowsReadAt' | 'freshestReadAt'
     >
   > &
-  Retyped<'ForgeHealth', { forge: string; errorKind?: string }>;
+  Retyped<'ForgeHealth', { forge: string; errorKind?: string }> & {
+    // The freshest read is under a minute older than the snapshot (#6823).
+    freshRead?: boolean;
+  };
 
 // A forge that says it can't be reached. One that is silent on it is not
 // treated as down: a missing `reachable` counts as reachable, where the old
@@ -85,6 +88,21 @@ export function quietRestart<F extends StartingHealth>(
   });
 }
 
+// The forges as the health bar, the live region and the causes are told them:
+// each marked for a fresh read against the snapshot's own time (#6823), then a
+// quiet restart read as an ordinary forge. One place, so every page words a
+// snapshot the way the banner does.
+export function healthFacts<F extends StartingHealth>(
+  forges: readonly F[] | undefined,
+  generatedAt: string | null | undefined,
+  now = Date.now(),
+): F[] {
+  return quietRestart(
+    (forges ?? []).map((f) => markFreshRead(f, generatedAt)),
+    now,
+  );
+}
+
 // Whether the forge gets a chip under the header (#3681). A reachable forge
 // with current rows and budget left has nothing to act on, so it draws none;
 // the page's own fresh rows and "updated" time already show it answered.
@@ -96,18 +114,45 @@ export function needsChip(h: StartingHealth, rateLimited: boolean): boolean {
   return !!h.staleSince || rateLimited;
 }
 
-// The full refresh failed for no known reason and something of the forge has
-// been read since, so it is not called unreachable (#6364). `staleRepoCount`
-// has no say: the server counts only what it still holds an earlier answer of.
+// A read this young, next to the snapshot that reports it, is current: the
+// forge answered a moment ago, whatever the last full refresh did (#6823).
+export const FRESH_READ_MS = 60_000;
+
+// Marks a forge whose freshest read is under a minute older than the snapshot
+// that reports it. Decided once, when the snapshot arrives, from the snapshot's
+// own time and never from the clock, so the wording of an unchanged snapshot
+// does not flip as the page ticks. A forge that doesn't qualify is returned
+// as it is.
+export function markFreshRead<F extends { freshestReadAt?: string }>(
+  f: F,
+  generatedAt: string | null | undefined,
+): F {
+  if (!f.freshestReadAt || !generatedAt) return f;
+  const age = Date.parse(generatedAt) - Date.parse(f.freshestReadAt);
+  return age >= 0 && age < FRESH_READ_MS ? ({ ...f, freshRead: true } as F) : f;
+}
+
+// The full refresh failed and something of the forge has been read since, so
+// it is not called unreachable (#6364). `staleRepoCount` has no say: the server
+// counts only what it still holds an earlier answer of. `freshRead` is a read
+// under a minute older than its snapshot (#6823): it settles the same for a
+// failure the server kinds as unreachable, since the forge has just answered.
+// A failure with no kind, a bad token or instance URL, and an upstream error
+// keep their own wording.
 export function isRefreshOnly(h: {
   errorKind?: string;
   staleSince?: string;
   freshestReadAt?: string;
+  freshRead?: boolean;
 }): boolean {
+  if (!h.staleSince || !h.freshestReadAt) return false;
+  if (
+    h.freshRead &&
+    (h.errorKind === 'unknown' || h.errorKind === 'unreachable')
+  )
+    return true;
   return (
     h.errorKind === 'unknown' &&
-    !!h.staleSince &&
-    !!h.freshestReadAt &&
     Date.parse(h.freshestReadAt) > Date.parse(h.staleSince)
   );
 }

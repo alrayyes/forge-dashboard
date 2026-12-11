@@ -1,5 +1,7 @@
 /// <reference types="bun" />
+
 import { beforeAll, describe, expect, test } from 'bun:test';
+import { markFreshRead } from '../../forge-starting';
 
 const { healthAnnouncement } = await import('./health-announcement');
 const { registerForgeCapabilities } = await import('../../forges');
@@ -83,4 +85,23 @@ test('a forge refused for its limit says rate limited once (#6344)', () => {
         },
       ]),
     ).toBe('GitHub rate limited');
+});
+
+// The banner says the full refresh failed; so does the spoken line (#6823).
+test('a forge read just before its snapshot says the full refresh failed', () => {
+  const read = '2026-12-10T22:15:20Z';
+  const f = markFreshRead(
+    {
+      forge: 'github',
+      reachable: false,
+      errorKind: 'unreachable',
+      staleSince: read,
+      freshestReadAt: read,
+    },
+    '2026-12-10T22:15:30Z',
+  );
+  expect(healthAnnouncement([f])).toBe('GitHub full refresh failed');
+  expect(healthAnnouncement([{ ...f, freshRead: undefined }])).toBe(
+    'GitHub unreachable',
+  );
 });

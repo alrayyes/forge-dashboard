@@ -362,7 +362,7 @@
   import { clearStaleLocks } from "#lib/stale-locks.js";
   import type { Loose } from "#lib/data/api.js";
 
-  import { isQuietRestart, quietRestart } from "#lib/forge-starting.js";
+  import { healthFacts, isQuietRestart } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { onTimezoneChange } from "#lib/time.svelte.js";
@@ -6702,7 +6702,7 @@
     function renderEarlierData() {
       // The issues page loads pull requests too, and lists none of them.
       if (!document.getElementById("pr-rows")) return;
-      const asked = quietRestart(dashboard.forges);
+      const asked = healthFacts(dashboard.forges, dashboard.generatedAt);
       const kinds = earlierForges(prShown.items, asked);
       const inBanner = bannerForges.map((f) => f.forge);
       const named = noticeForges(
@@ -7151,7 +7151,7 @@
         feed.followReadInterval(data.readIntervalSeconds);
         registerForgeCapabilities(data.forges);
         refreshForgePills();
-        healthForges = quietRestart(data.forges);
+        healthForges = healthFacts(data.forges, data.generatedAt);
       },
       forgesRead(recovered, data) {
         // A forge that answers again gets its controls back, and one polite
