@@ -208,6 +208,7 @@ beforeAll(() => {
   for (const file of [
     'web/package.json',
     '.editorconfig',
+    'biome.grandfathered.jsonc',
     'scripts/biome/import-layers.grit',
   ])
     write(file, read(file));
