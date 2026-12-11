@@ -551,7 +551,7 @@
   // The phone's chips for what is filtered.
   let shownChips = $state.raw<FilterChip[]>([]);
   // The message over a list the filters emptied (#6126).
-  const empty = createEmptyBoard();
+  const empty = createEmptyBoard(() => view === "issues" && withSettings);
   // Drops one of them: the board sets it once it has the saved state to change.
   let clearHeldPick: (pick: HeldPick) => void = () => {};
   // True until the server says this viewer's first refresh has finished
@@ -6590,7 +6590,7 @@
     function renderFilterChrome() {
       renderHeldNote();
       const chips = filterChips();
-      empty.draw(chips, sharedState.shared.title);
+      empty.draw(chips, sharedState, dashboard);
       filterSheet.render({
         filters: chips.length,
         results: visibleResultCount,

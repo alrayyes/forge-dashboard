@@ -589,7 +589,11 @@ all CI states** (or forges, merge states, review states) puts only that group
 back to **All** and moves focus to that group's **All** pill, or to the Filters
 button on a phone, where the pills are in the sheet; **Clear title search**
 empties the box; any other filter's button, such as the one for a repository filter,
-removes that one. The other filters stay. When a refresh empties the list, a
+removes that one. On Issues the page's own rules count too: **Hide Dependency
+Dashboard** is named with **Show dependency dashboards**, and a hidden-title
+pattern with **Clear hidden-title pattern**. A rule your settings apply has no
+control on the page, so its button is **Open Settings**. A rule that hides no
+issue is not named. The other filters stay. When a refresh empties the list, a
 status region says so once and focus does not move. The message goes when a
 row matches again. The
 **Queued** pill shows the pull requests whose `queuedOnly` is true: every

@@ -65,7 +65,7 @@ function pull(number: number, ci: 'success' | 'failure' | 'pending') {
   };
 }
 
-type Mock = { branches: unknown[]; pulls: unknown[] };
+type Mock = { branches: unknown[]; pulls: unknown[]; issues?: unknown[] };
 
 async function serve(page: Page, mock: Mock) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
@@ -74,7 +74,10 @@ async function serve(page: Page, mock: Mock) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        fullDashboard(mock.pulls as Parameters<typeof fullDashboard>[0]),
+        fullDashboard(
+          mock.pulls as Parameters<typeof fullDashboard>[0],
+          (mock.issues ?? []) as Parameters<typeof fullDashboard>[1],
+        ),
       ),
     }),
   );
@@ -265,6 +268,94 @@ for (const width of [1280, 390]) {
       await expect(
         page.getByRole('combobox', { name: 'Filter by title' }),
       ).toHaveValue('');
+    });
+
+    test(`the Issues page's own rules are named and reset (${width}px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await serve(page, {
+        branches: [],
+        pulls: [],
+        issues: [
+          {
+            forge: 'github',
+            repo: 'acme/app',
+            number: 1,
+            url: 'https://example.com/acme/app/issues/1',
+            title: 'Dependency Dashboard',
+            housekeeping: true,
+            createdAt: fresh(),
+            updatedAt: fresh(),
+          },
+          {
+            forge: 'github',
+            repo: 'acme/docs',
+            number: 3,
+            url: 'https://example.com/acme/docs/issues/3',
+            title: 'Dependency Dashboard',
+            housekeeping: true,
+            createdAt: fresh(),
+            updatedAt: fresh(),
+          },
+        ],
+      });
+      await page.goto('/issues.html');
+      await expect(page.locator('#issue-no-results')).toContainText(
+        'No issues match these filters: Hide Dependency Dashboard.',
+      );
+
+      // A title search on top: clearing it alone leaves the rule named.
+      await page
+        .getByRole('combobox', { name: 'Filter by title' })
+        .fill('dependency');
+      await expect(page.locator('#issue-no-results')).toContainText(
+        'Title "dependency", Hide Dependency Dashboard',
+      );
+      await page.getByRole('button', { name: 'Clear title search' }).click();
+      await expect(page.locator('#issue-no-results')).toContainText(
+        'Hide Dependency Dashboard',
+      );
+
+      await page
+        .getByRole('button', { name: 'Show dependency dashboards' })
+        .click();
+      await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
+      await expect(
+        page.locator('#issue-hide-dependency-dashboard'),
+      ).not.toBeChecked();
+    });
+
+    test(`a hidden-title pattern is named and cleared (${width}px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await serve(page, {
+        branches: [],
+        pulls: [],
+        issues: [
+          {
+            forge: 'github',
+            repo: 'acme/app',
+            number: 2,
+            url: 'https://example.com/acme/app/issues/2',
+            title: 'chore: bump',
+            createdAt: fresh(),
+            updatedAt: fresh(),
+          },
+        ],
+      });
+      await page.goto('/issues.html');
+      await page.locator('#issue-hide-title-regex').fill('^chore');
+      await expect(page.locator('#issue-no-results')).toContainText(
+        'Hidden titles ^chore',
+      );
+      await page
+        .getByRole('button', { name: 'Clear hidden-title pattern' })
+        .click();
+      await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
+      await expect(page.locator('#issue-hide-title-regex')).toHaveValue('');
+      await expect(page.locator('#issue-hide-title-regex')).toBeFocused();
     });
   });
 }
