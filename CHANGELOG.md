@@ -1,5 +1,18 @@
 # Changelog
 
+## [16.47.0](https://github.com/alrayyes/forge-dashboard/compare/v16.46.0...v16.47.0) (2026-12-11)
+
+
+### Features
+
+* **web:** copy the failure's facts from the error page and the filters notice ([#6943](https://github.com/alrayyes/forge-dashboard/issues/6943)) ([49bde9e](https://github.com/alrayyes/forge-dashboard/commit/49bde9eaa55870dfdf5c991eb6df55d1713bf60b))
+
+
+### Bug Fixes
+
+* **github:** report an unusable sign-in token as signin_expired, not unknown ([#6941](https://github.com/alrayyes/forge-dashboard/issues/6941)) ([32dcc18](https://github.com/alrayyes/forge-dashboard/commit/32dcc180c999222a249da3fe9dc5850221773582))
+* **web:** announce a milestone's closed issues through one status element ([#6947](https://github.com/alrayyes/forge-dashboard/issues/6947)) ([6e20a65](https://github.com/alrayyes/forge-dashboard/commit/6e20a6571e059c19373d56a4aca621e409b13655)), closes [#6911](https://github.com/alrayyes/forge-dashboard/issues/6911)
+
 ## [16.46.0](https://github.com/alrayyes/forge-dashboard/compare/v16.45.0...v16.46.0) (2026-12-11)
 
 
