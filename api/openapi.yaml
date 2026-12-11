@@ -19,6 +19,17 @@ info:
     answered `413` with an `Error` before it is read; one with no declared
     length is cut off at the cap and answered as an invalid body.
 
+    ## Request ids
+
+    Every answer under `/api`, an error included, carries an `X-Request-Id`
+    header, and the server's request log line for it repeats the id as
+    `request_id`. A caller may send its own `X-Request-Id` of up to 64
+    letters, digits, `-` or `_`, and the server keeps it. Anything else is
+    replaced with a new id, never echoed back. The header is defined once as
+    `components.headers.XRequestId`. It names the dashboard's own
+    request: `requestId` on `ActionError` is the forge's id for the call that
+    failed.
+
     ## Versioning
 
     The API's major version is in the path: every operation below lives
@@ -5925,6 +5936,18 @@ components:
       name: forge_dashboard_session
       description: The session cookie of a signed-in browser. Operations that list only this refuse a personal API token with 403.
 
+  headers:
+    XRequestId:
+      description: |
+        The id of this request. The server's log line for it repeats the id
+        as `request_id`. A caller's own `X-Request-Id` of up to 64 letters,
+        digits, `-` or `_` is kept; anything else is replaced.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: "^[A-Za-z0-9_-]+$"
+
   responses:
     AuthRateLimited:
       description: |
@@ -5938,6 +5961,8 @@ components:
         the one a trusted reverse proxy forwarded in `X-Forwarded-For`; see
         the `TRUSTED_PROXIES` setting in the configuration docs.
       headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
         Retry-After:
           description: Seconds until this address may make another of these requests.
           schema:

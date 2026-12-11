@@ -34,6 +34,11 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 
+		// Set before the handler runs, so every answer carries it: a 5xx, a
+		// rejection by auth and the 500 the recovery layer sends.
+		requestID := requestIDFor(r)
+		w.Header().Set(requestIDHeader, requestID)
+
 		ctx, usernameSlot := auth.WithAccessLogUsername(r.Context())
 		ctx, patternSlot := withRoutePattern(ctx)
 		r = r.WithContext(ctx)
@@ -54,6 +59,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 			"status", rec.status,
 			"duration_ms", duration.Milliseconds(),
 			"remote_addr", r.RemoteAddr,
+			"request_id", requestID,
 		}
 		if *usernameSlot != "" {
 			attrs = append(attrs, "username", *usernameSlot)
