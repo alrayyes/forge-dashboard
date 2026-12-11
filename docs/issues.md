@@ -169,7 +169,7 @@ charts ignore it.
 ## Finding an issue by its milestone
 
 The title box also matches the title of an issue's milestone, so typing
-`spring` lists every issue in a milestone called "Spring cleanup", even when
+`spring` lists every issue in a milestone called "Spring release", even when
 the issue's own title doesn't hold the word. An issue in no milestone matches on
 its title and number only. The box is labelled **Filter by title or milestone**
 for a screen reader.
