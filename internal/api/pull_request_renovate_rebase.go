@@ -19,36 +19,43 @@ func handlePullRequestRenovateRebase(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionRenovateRebase, t.req.Forge, t.req.FullName, t.req.Number, "") {
-			return
-		}
-		src, creds, ok := forgeSource(w, r, deps, t.req.Forge)
-		if !ok {
-			return
-		}
-		labeler, ok := capabilityOf[dashboard.PullRequestLabeler](w, src, t.req.Forge, "doesn't support labeling pull requests")
-		if !ok {
-			return
-		}
 
-		label := creds.RenovateRebaseLabelOrDefault()
-		outcome, err := dashboard.RequestRenovateRebase(r.Context(), src, labeler, t.owner, t.name, t.req.Number, label)
-		if err != nil {
-			slog.Warn("renovate rebase request failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "label", label, "error", err)
-			writeActionRefusal(r.Context(), w, labeler, dashboard.PullRequestActionRenovateRebase, t.owner, t.name, t.req.Number, err)
-
-			return
-		}
-		dashboard.NoteRenovateRebase(deps.Service, dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number, outcome)
-		if outcome == dashboard.RenovateRebaseAlreadyRequested {
-			const message = "A Renovate rebase is already requested on this pull request."
-			writeJSON(w, http.StatusConflict, actionErrorBody{Error: message, Code: string(dashboard.ActionAlreadyRequested), Message: message})
-
-			return
-		}
-
-		w.WriteHeader(http.StatusNoContent)
+		runRenovateRebase(w, r, deps, t)
 	}
+}
+
+// runRenovateRebase asks Renovate to rebase t's pull request, once its target
+// is read.
+func runRenovateRebase(w http.ResponseWriter, r *http.Request, deps Deps, t actionTarget) {
+	if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionRenovateRebase, t.req.Forge, t.req.FullName, t.req.Number, "") {
+		return
+	}
+	src, creds, ok := forgeSource(w, r, deps, t.req.Forge)
+	if !ok {
+		return
+	}
+	labeler, ok := capabilityOf[dashboard.PullRequestLabeler](w, src, t.req.Forge, "doesn't support labeling pull requests")
+	if !ok {
+		return
+	}
+
+	label := creds.RenovateRebaseLabelOrDefault()
+	outcome, err := dashboard.RequestRenovateRebase(r.Context(), src, labeler, t.owner, t.name, t.req.Number, label)
+	if err != nil {
+		slog.Warn("renovate rebase request failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "label", label, "error", err)
+		writeActionRefusal(r.Context(), w, labeler, dashboard.PullRequestActionRenovateRebase, t.owner, t.name, t.req.Number, err)
+
+		return
+	}
+	dashboard.NoteRenovateRebase(deps.Service, dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number, outcome)
+	if outcome == dashboard.RenovateRebaseAlreadyRequested {
+		const message = "A Renovate rebase is already requested on this pull request."
+		writeJSON(w, http.StatusConflict, actionErrorBody{Error: message, Code: string(dashboard.ActionAlreadyRequested), Message: message})
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // handlePullRequestRenovateRebaseCancel withdraws a Renovate rebase asked for
@@ -60,27 +67,34 @@ func handlePullRequestRenovateRebaseCancel(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionCancelRenovateRebase, t.req.Forge, t.req.FullName, t.req.Number, "") {
-			return
-		}
-		src, _, ok := forgeSource(w, r, deps, t.req.Forge)
-		if !ok {
-			return
-		}
-		editor, ok := capabilityOf[dashboard.PullRequestBodyEditor](w, src, t.req.Forge, "doesn't support editing pull request descriptions")
-		if !ok {
-			return
-		}
 
-		if err := dashboard.CancelRenovateRebase(r.Context(), editor, t.owner, t.name, t.req.Number); err != nil {
-			slog.Warn("renovate rebase cancel failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
-			writeActionRefusal(r.Context(), w, src, dashboard.PullRequestActionCancelRenovateRebase, t.owner, t.name, t.req.Number, err)
-
-			return
-		}
-
-		deps.Service.SetRenovateRebaseBox(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number, false)
-
-		w.WriteHeader(http.StatusNoContent)
+		runRenovateRebaseCancel(w, r, deps, t)
 	}
+}
+
+// runRenovateRebaseCancel unticks the rebase box on t's pull request, once its
+// target is read.
+func runRenovateRebaseCancel(w http.ResponseWriter, r *http.Request, deps Deps, t actionTarget) {
+	if refuseIfNotAllowed(r.Context(), w, deps, dashboard.ActionCancelRenovateRebase, t.req.Forge, t.req.FullName, t.req.Number, "") {
+		return
+	}
+	src, _, ok := forgeSource(w, r, deps, t.req.Forge)
+	if !ok {
+		return
+	}
+	editor, ok := capabilityOf[dashboard.PullRequestBodyEditor](w, src, t.req.Forge, "doesn't support editing pull request descriptions")
+	if !ok {
+		return
+	}
+
+	if err := dashboard.CancelRenovateRebase(r.Context(), editor, t.owner, t.name, t.req.Number); err != nil {
+		slog.Warn("renovate rebase cancel failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
+		writeActionRefusal(r.Context(), w, src, dashboard.PullRequestActionCancelRenovateRebase, t.owner, t.name, t.req.Number, err)
+
+		return
+	}
+
+	deps.Service.SetRenovateRebaseBox(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number, false)
+
+	w.WriteHeader(http.StatusNoContent)
 }

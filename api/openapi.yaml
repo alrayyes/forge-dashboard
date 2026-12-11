@@ -3469,6 +3469,180 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
 
+  /api/v1/pull-requests/bot-rebase:
+    post:
+      operationId: postPullRequestBotRebase
+      summary: Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+      description: |
+        One action for every dependency bot. The server reads the pull
+        request's author and picks the bot's own mechanism, so a caller
+        never names the bot: `@dependabot rebase` or `@dependabot recreate`
+        as a comment for a Dependabot pull request on GitHub, and for a
+        Renovate pull request the `rebase-check` checkbox in the body (or
+        the signed-in user's own rebase label when the body has none).
+        `action` is validated server-side and nothing else is ever sent.
+
+        `rebase` works for both bots. `recreate` is Dependabot's own
+        command and Renovate has no equivalent, so it is refused with
+        `unsupported`. Dependabot doesn't run on Forgejo, so every action
+        on a Forgejo Dependabot pull request is `unsupported` too. A
+        refusal made for `unsupported` never reaches the forge.
+
+        When the forge refuses, the server re-reads the pull request and
+        answers an `ActionError` (see Merge): `already_merged` or
+        `already_closed` when the row was stale, otherwise a `code` and a
+        plain-words `message` safe to show a person.
+      tags: [pull-requests]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PullRequestBotRebaseRequest"
+      responses:
+        "204":
+          description: |
+            Asked. The request is recorded as `botRequest` on the pull
+            request in the next snapshot.
+        "400":
+          description: |
+            The request body wasn't valid JSON, `action` wasn't "rebase"
+            or "recreate", `fullName` wasn't "owner/repo", no credentials
+            are saved for that forge, or that forge's client can't do what
+            the bot's mechanism needs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The forge rejected the request as unauthorized, because the saved token's scope doesn't cover it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "404":
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "409":
+          description: |
+            Not done, and nothing was sent to the forge unless the forge
+            itself refused. `code` says why: `unsupported` (the bot has no
+            such action, or doesn't run on that forge), `not_mergeable`
+            (the pull request isn't a dependency bot's, or isn't on the
+            board yet), `already_requested`
+            (a Renovate rebase is already asked for), or
+            `dependabot_unavailable` (the GitHub credential is an App with
+            no personal token saved, which Dependabot ignores).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+
+  /api/v1/pull-requests/bot-rebase/cancel:
+    post:
+      operationId: cancelPullRequestBotRebase
+      summary: Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+      description: |
+        Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+        asked for, where the bot's mechanism can be taken back. Today that
+        is a Renovate pull request whose `rebase-check` box is ticked:
+        the box is unticked and nothing else in the body changes. Renovate
+        looks at the box on its next run, so a rebase it has already
+        started is not stopped. A Dependabot comment can't be unsent, and
+        a request made with the rebase label has no checkbox, so neither
+        has a cancel.
+      tags: [pull-requests]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PullRequestBotCancelRequest"
+      responses:
+        "204":
+          description: Withdrawn.
+        "400":
+          description: The request body wasn't valid JSON, `fullName` wasn't "owner/repo", or no credentials are saved for that forge.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The forge rejected the request as unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "404":
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "409":
+          description: |
+            Nothing was changed. `unsupported` when the pull request's bot
+            has nothing to take back, or `not_mergeable` when no rebase
+            was asked for, the pull request isn't a dependency bot's, or
+            it isn't on the board yet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The server couldn't read or write its own settings, or its database. `error` says which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+
   /api/v1/pull-requests/rerunnable:
     get:
       operationId: getPullRequestRerunnable
@@ -6170,6 +6344,7 @@ components:
             - already_requested
             - dependabot_unavailable
             - rerun_unsupported
+            - unsupported
             - unknown
           description: |
             One of the values above today, and the server may learn more.
@@ -6181,6 +6356,10 @@ components:
             request's real state. `already_merged` and `already_closed`
             mean the dashboard's row was stale: the pull request has
             nothing left to merge.
+
+            `unsupported` belongs to the dependency-bot actions: the bot has
+            no such action (Renovate has no recreate) or doesn't run on that
+            forge (Dependabot on Forgejo). Nothing was sent to the forge.
 
             `not_reopenable` belongs to Reopen: the pull request is still
             closed and the forge won't reopen it, usually because its
@@ -7652,6 +7831,43 @@ components:
           maxLength: 8
           enum: [rebase, recreate]
           description: Which Dependabot comment command to post — "@dependabot rebase" or "@dependabot recreate".
+
+    PullRequestBotRebaseRequest:
+      type: object
+      required: [forge, fullName, number, action]
+      description: Which pull request to act on, and what to ask its dependency bot. The server picks the bot from the pull request's author.
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: '"owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.'
+        number:
+          type: integer
+          maximum: 2147483647
+          description: Matching a PullRequest.number from GET /api/v1/dashboard.
+        action:
+          type: string
+          maxLength: 8
+          enum: [rebase, recreate]
+          description: What to ask the bot for. `recreate` is Dependabot's alone; Renovate answers `unsupported`.
+
+    PullRequestBotCancelRequest:
+      type: object
+      required: [forge, fullName, number]
+      description: Which pull request to take a requested rebase back from.
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: '"owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.'
+        number:
+          type: integer
+          maximum: 2147483647
+          description: Matching a PullRequest.number from GET /api/v1/dashboard.
 
     Forge:
       type: string
