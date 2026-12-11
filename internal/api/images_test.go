@@ -150,6 +150,7 @@ func TestImages_Refusals(t *testing.T) {
 		"another host on forgejo":        {"forgejo", "https://example.org/a.png", http.StatusForbidden},
 		"another host on github":         {"github", "https://example.org/a.png", http.StatusForbidden},
 		"a host that only looks like it": {"github", "https://github.com.evil.example/a.png", http.StatusForbidden},
+		"another amazonaws host":         {"github", "https://github-production-user-asset-other.s3.amazonaws.com/a.png", http.StatusForbidden},
 		"a loopback address on github":   {"github", "https://127.0.0.1/a.png", http.StatusForbidden},
 		"a metadata address on github":   {"github", "https://169.254.169.254/latest", http.StatusForbidden},
 		"an http image on a listed host": {"github", "http://github.com/a.png", http.StatusForbidden},

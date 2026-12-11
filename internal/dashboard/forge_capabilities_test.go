@@ -38,6 +38,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 				"github.com",
 				"user-images.githubusercontent.com",
 				"private-user-images.githubusercontent.com",
+				"github-production-user-asset-6210df.s3.amazonaws.com",
 				"raw.githubusercontent.com",
 				"gist.githubusercontent.com",
 			},
