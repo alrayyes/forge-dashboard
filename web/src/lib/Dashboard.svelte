@@ -437,6 +437,7 @@
     noOutgoing,
     attributesSignature,
     labelsOf,
+    popUpMilestone,
     addressFocus,
     dropFromAddress,
   } from "#lib/features/details/index.js";
@@ -985,16 +986,6 @@
       return chips.filter((chip) => chip !== null);
     }
 
-    // A details header's own part of the attribute tier: the group the dialog
-    // adopts, with its chips.
-    function headerCluster(name: string, chips: AttrChipModel[]): HTMLElement {
-      const cluster = el("div", "attr-cluster");
-      cluster.setAttribute("role", "group");
-      cluster.setAttribute("aria-label", name);
-      headerParts.drawChips(cluster, chips);
-      return cluster;
-    }
-
     // A failing-CI row whose auto-merge stopped draws no Merge button of its
     // own: the Failed pill and the status block say why (#4944).
     function stoppedBlockedReason(pr: PullRequestItem): string | null {
@@ -1132,7 +1123,7 @@
         if (version) chips.push({ name: "mono", label: `v${version}` });
       }
       chips.push(...labelChips(item.labels));
-      const attributes = headerCluster("Attributes", chips);
+      const attributes = headerParts.cluster("Attributes", chips);
       // The tickets it closes, references and mentions sit in the Related
       // band, not here (#4220).
       const related = relatedBandData(
@@ -1952,6 +1943,10 @@
         drawnFallback(POPUP_CANDIDATES),
       );
     }
+    const milestoneOpens = {
+      onOpenIssue: openListedIssue,
+      onOpenLinked: openLinkedPullRequest,
+    };
 
     // A `#12` or `owner/repo#12` in the dialog's text (#3744): the open dialog
     // closes, then the item's opens, with focus going back to what opened the
@@ -2250,7 +2245,11 @@
       item: IssueDialogItem,
       outgoing: OutgoingRows,
     ): Omit<DetailsStatus, "state"> {
-      const attributes = headerCluster("Labels", labelChips(item.labels));
+      const attributes = headerParts.cluster(
+        "Labels",
+        labelChips(item.labels),
+        popUpMilestone(item, milestoneOpens),
+      );
       // The pull requests that close, reference or mention it sit in the
       // Related band. Links, so a modified click still opens the page in a new
       // tab, but a plain click swaps this dialog for the pull request's.
@@ -2594,10 +2593,7 @@
           ),
         ],
         onOpenLinked: openLinkedPullRequest,
-        milestoneOpens: {
-          onOpenIssue: openListedIssue,
-          onOpenLinked: openLinkedPullRequest,
-        },
+        milestoneOpens,
       };
       return { kind: "row", row };
     }

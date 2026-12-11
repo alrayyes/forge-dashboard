@@ -209,4 +209,59 @@ test.describe('Issue row milestone chip', () => {
       });
     }
   }
+
+  test("an issue's pop-up shows its milestone and opens the dialog, and none shows no chip", async ({
+    page,
+  }) => {
+    await open(page);
+    await row(page, 'No milestone').getByRole('button').first().click();
+    const none = page.getByRole('dialog', { name: /^Issue details/ });
+    await expect(none).toBeVisible();
+    await expect(none.locator('.milestone-chip')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await row(page, 'Long milestone').getByRole('button').first().click();
+    const popUp = page.getByRole('dialog', { name: /^Issue details/ });
+    const chip = popUp.locator('.milestone-chip');
+    await expect(chip).toHaveAccessibleName(`Milestone: ${LONG}`);
+    await chip.click();
+    const milestone = page.getByRole('dialog', { name: LONG });
+    await expect(milestone).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(milestone).toBeHidden();
+    await expect(chip).toBeFocused();
+  });
+
+  for (const width of [390, 768, 1280]) {
+    for (const theme of ['light', 'dark'] as const) {
+      test(`the pop-up's chip is a 24px target without violations or overflow at ${width}px in ${theme} mode`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.setViewportSize({ width, height: 900 });
+        await open(page);
+        await row(page, 'Long milestone').getByRole('button').first().click();
+        const popUp = page.getByRole('dialog', { name: /^Issue details/ });
+        const chip = popUp.locator('.milestone-chip');
+        await expect(chip).toBeVisible();
+        if (width === 390) {
+          expect((await chip.boundingBox())?.height).toBeGreaterThanOrEqual(24);
+        }
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+        expect(
+          await popUp.evaluate((el) => el.scrollWidth > el.clientWidth),
+        ).toBe(false);
+        const box = await chip.boundingBox();
+        const dialogBox = await popUp.boundingBox();
+        expect(
+          box &&
+            dialogBox &&
+            box.x + box.width <= dialogBox.x + dialogBox.width,
+        ).toBe(true);
+      });
+    }
+  }
 });
