@@ -253,6 +253,7 @@ pre-push:
               - "*.{md,yml,yaml,svelte}"
               - "**/*.{md,yml,yaml,svelte}"
               - "biome.json"
+              - "biome.grandfathered.jsonc"
               - ".prettierrc.json"
               - ".editorconfig"
               - ".gitignore"

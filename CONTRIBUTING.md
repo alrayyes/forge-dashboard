@@ -101,15 +101,15 @@ CI runs a job only when a file it reads changed. The first job, `changes`,
 maps the pull request's diff to areas with `scripts/changed-areas.sh`, and
 each job runs when its area is set:
 
-| Area       | Changes that set it                                                                                      | Jobs                                                                                                                           |
-| ---------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                   | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod`                                                       |
-| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `lefthook.yml`          | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
-| `image`    | Go, web, or Docker changes                                                                               | `docker`, `e2e`, `screenshots-script`                                                                                          |
-| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                           | `dockerfile`                                                                                                                   |
-| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh` | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
-| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                 | `api`, `api-security`                                                                                                          |
-| `release`  | `.goreleaser.yml`                                                                                        | `goreleaser`                                                                                                                   |
+| Area       | Changes that set it                                                                                                          | Jobs                                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                                       | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod`                                                       |
+| `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `biome.grandfathered.jsonc`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
+| `image`    | Go, web, or Docker changes                                                                                                   | `docker`, `e2e`, `screenshots-script`                                                                                          |
+| `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                               | `dockerfile`                                                                                                                   |
+| `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`                     | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
+| `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                                     | `api`, `api-security`                                                                                                          |
+| `release`  | `.goreleaser.yml`                                                                                                            | `goreleaser`                                                                                                                   |
 
 `screenshots-script` runs the release's own `scripts/capture-screenshots.ts`
 and throws the images away, so a selector gone stale fails the pull request
@@ -149,6 +149,35 @@ Markdown and YAML. Prettier formats `.svelte` files and nothing else, because
 the Svelte support in Biome is still experimental. `bun run format:check` runs both,
 and the pre-commit hook rewrites staged files with whichever tool owns them.
 markdownlint then judges the Markdown the formatter produced.
+
+### Complexity limit
+
+Biome fails `bun run lint:js` (and so the pre-push hook and CI) on a function in
+`web/` whose cognitive complexity is over 15, the same limit `gocognit` holds
+the Go code to in `.golangci.yml`. It is `complexity/noExcessiveCognitiveComplexity`,
+set in `biome.grandfathered.jsonc` and not in `biome.json`, so that the list of
+exemptions below it keeps the last word.
+
+- Biome reads only the `<script>` block of a `.svelte` file. Nesting in the
+  template (`{#if}` inside `{#each}`) is invisible to it, so a template-only
+  component can be as tangled as it likes and the rule won't notice. Review is
+  what covers that, and `bun run lint:dashboard-size` for `Dashboard.svelte`.
+- Files that were over the limit when the rule went on are listed in
+  `biome.grandfathered.jsonc`, one block with the rule turned off for them. The
+  list may only shrink. Fixing a file means splitting its function until Biome
+  stops reporting it, then deleting its line from the list: `bunx biome lint
+  --only=complexity/noExcessiveCognitiveComplexity <file>` shows what is left.
+  Don't add a file, and don't use a `biome-ignore` comment: split the function.
+- `scripts/biome-complexity.test.ts` proves it: a function over the limit is
+  reported in a `.ts` and a `.svelte` file, a file on the list is exempt, and every
+  listed path still exists.
+- `complexity/noExcessiveLinesPerFunction` is off on purpose. Measured over
+  `web/src` with blank lines skipped, outside tests: 72 functions over 50 lines
+  (37 files), 51 over 60, 28 over 80, 20 over 100 and 10 over 150. The long ones
+  are factories (`createX(...)` holding many small inner functions), `onMount`
+  bodies and the one `<script>` scope of `Dashboard.svelte`: long and flat, with
+  no single tangled function. Length counts the closures a function holds, so it
+  flags that style and not the tangle that cognitive complexity finds inside it.
 
 ### Dependency advisories
 

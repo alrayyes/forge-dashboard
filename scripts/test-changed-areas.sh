@@ -55,6 +55,7 @@ check "web image e2e" "tests/dashboard.spec.ts"
 # Go job (#1437).
 check "go web image e2e" "tests/generated/allowed-actions.json"
 check "web image e2e" "biome.json"
+check "web image e2e" "biome.grandfathered.jsonc"
 check "web" "scripts/biome/import-layers.grit"
 check "web image e2e prose" ".semgrep/svelte.yml"
 # A script neither the build nor a browser job runs keeps its own tests, lint

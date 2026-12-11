@@ -1,0 +1,95 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"overrides": [
+		// Cognitive complexity of web code is capped at 15, as gocognit is for Go
+		// (.golangci.yml), and a function over it fails the run (#6828).
+		// The one rule is switched on here and not in biome.json so that it comes
+		// before the grandfather list below, which has to win.
+		{
+			"includes": ["web/**"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveCognitiveComplexity": {
+							"level": "error",
+							"options": {
+								"maxAllowedComplexity": 15
+							}
+						}
+					}
+				}
+			}
+		},
+		// Grandfathered: the files that were over the limit when the rule went on.
+		// The list may only shrink. Fix a file, then delete its line; never add one.
+		// See "Complexity limit" in CONTRIBUTING.md.
+		{
+			"includes": [
+				"web/.storybook/mock-fetch.ts",
+				"web/src/lib/Dashboard.svelte",
+				"web/src/lib/RepositoriesSection.svelte",
+				"web/src/lib/attr-chip-contrast.test.ts",
+				"web/src/lib/bot-rebase-all.ts",
+				"web/src/lib/branch-rerun.ts",
+				"web/src/lib/bulk-run.ts",
+				"web/src/lib/cancel-run.ts",
+				"web/src/lib/changelog-notes.ts",
+				"web/src/lib/check-feed.ts",
+				"web/src/lib/data/dashboard-feed.ts",
+				"web/src/lib/data/row-holds.ts",
+				"web/src/lib/dependabot-action.ts",
+				"web/src/lib/earlier-data.ts",
+				"web/src/lib/features/actions/auto-update.ts",
+				"web/src/lib/features/actions/rerun-cells.ts",
+				"web/src/lib/features/bulk-actions/bulk-actions.ts",
+				"web/src/lib/features/connections/disconnect.test.ts",
+				"web/src/lib/features/connections/disconnect.ts",
+				"web/src/lib/features/connections/github-app.component.ts",
+				"web/src/lib/features/connections/github-app.ts",
+				"web/src/lib/features/filters/filter-sheet.ts",
+				"web/src/lib/features/filters/matching.ts",
+				"web/src/lib/features/filters/offers.ts",
+				"web/src/lib/features/filters/persistence.ts",
+				"web/src/lib/features/filters/title-rule.ts",
+				"web/src/lib/features/forge-health/rate-limit-banner.ts",
+				"web/src/lib/features/forge-health/rate-limit-reset.ts",
+				"web/src/lib/features/forge-health/updating-banner.ts",
+				"web/src/lib/features/rows/keep-place.ts",
+				"web/src/lib/features/rows/list-columns.component.ts",
+				"web/src/lib/features/rows/place-notes.ts",
+				"web/src/lib/features/rows/pull-list.svelte.ts",
+				"web/src/lib/feedback-ui.ts",
+				"web/src/lib/feedback.ts",
+				"web/src/lib/forge-lock.ts",
+				"web/src/lib/forges.ts",
+				"web/src/lib/issue-dialog-actions.ts",
+				"web/src/lib/label-color.ts",
+				"web/src/lib/label-filter.ts",
+				"web/src/lib/markdown-html-fuzz.test.ts",
+				"web/src/lib/markdown.ts",
+				"web/src/lib/nav-counts-live.ts",
+				"web/src/lib/nav-labels.test.ts",
+				"web/src/lib/pipeline-excerpts.ts",
+				"web/src/lib/prefetch.ts",
+				"web/src/lib/pressed-tick-scope.test.ts",
+				"web/src/lib/regex-tokens.ts",
+				"web/src/lib/row-state-block.ts",
+				"web/src/lib/run-log.ts",
+				"web/src/lib/settings-page.component.ts",
+				"web/src/lib/ui/ci-pill-model.ts",
+				"web/src/lib/wait-chip.ts",
+				"web/src/lib/webmcp-parity.test.ts",
+				"web/src/routes/(app)/+page.svelte",
+				"web/src/routes/(app)/settings/+page.svelte",
+				"web/src/routes/setup/+page.svelte"
+			],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveCognitiveComplexity": "off"
+					}
+				}
+			}
+		}
+	]
+}
