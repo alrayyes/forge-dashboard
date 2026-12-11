@@ -34,7 +34,7 @@ export type WaitKind =
   | 'reopen'
   | 'cancel-bot-rebase';
 
-export type WaitPhase = 'working' | 'queued' | 'rebasing';
+type WaitPhase = 'working' | 'queued' | 'rebasing';
 
 // The kinds that leave the row in place when they finish. A merge or a close
 // takes the row off the board, so there is nothing to settle on.
@@ -44,11 +44,11 @@ export function settlesOnRow(kind: WaitKind): boolean {
   );
 }
 
-export type ChipIcon = 'spinner' | 'hourglass' | 'check' | 'retry' | 'alert';
+type ChipIcon = 'spinner' | 'hourglass' | 'check' | 'retry' | 'alert';
 
 // What a chip offers, if anything. The button itself is the caller's: only it
 // knows what the click does.
-export type ChipAction = 'check-again' | 'disarm' | 'cancel' | 'arm';
+type ChipAction = 'check-again' | 'disarm' | 'cancel' | 'arm';
 
 export type Chip = {
   // 'stopped' is no wait: an armed auto-merge that needs a person (#4601).

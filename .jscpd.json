@@ -9,5 +9,6 @@
     "**/api-schema.d.ts"
   ],
   "reporters": ["console"],
-  "gitignore": true
+  "gitignore": true,
+  "threshold": 0.25
 }

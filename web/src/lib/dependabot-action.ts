@@ -14,7 +14,7 @@ export const DEPENDABOT_ACTION_LABELS: Record<DependabotAction, string> = {
 };
 
 // The slice of the page's per-action state this reads.
-export type DependabotActionEntry = {
+type DependabotActionEntry = {
   phase: string;
   reason?: string;
   code?: string;
@@ -40,7 +40,7 @@ export function dependabotActionKey(
 // the wait chip says what the pull request is waiting on. A request made
 // elsewhere or before a reload is covered by the server, which then lists
 // neither command at all.
-export function dependabotCommandPending(
+function dependabotCommandPending(
   prKey: string,
   states: Record<string, DependabotActionEntry>,
 ): boolean {

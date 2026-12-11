@@ -474,7 +474,7 @@ export async function copyPending(
 
 // How a line of output reads: plain text, a warning, an error, or the header
 // of a step. The dialog gives each a cue that isn't colour (WCAG 1.4.1).
-export type LogLineKind = 'plain' | 'warning' | 'error' | 'step';
+type LogLineKind = 'plain' | 'warning' | 'error' | 'step';
 
 export type LogLine = {
   kind: LogLineKind;

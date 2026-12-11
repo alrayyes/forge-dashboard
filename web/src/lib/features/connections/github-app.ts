@@ -6,9 +6,9 @@ type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 const URL_PATH = '/api/v1/connections/github/app';
 
-export type AppSource = 'saved' | 'server' | '';
+type AppSource = 'saved' | 'server' | '';
 
-export type MissingPermission = {
+type MissingPermission = {
   name: string;
   need: 'read' | 'write';
   have: 'none' | 'read';
@@ -328,7 +328,7 @@ export type AppFields = {
   webhook: boolean;
 };
 export type AppField = Exclude<keyof AppFields, 'webhook'>;
-export const APP_FIELDS: readonly AppField[] = [
+const APP_FIELDS: readonly AppField[] = [
   'appId',
   'clientId',
   'clientSecret',
