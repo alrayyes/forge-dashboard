@@ -1262,6 +1262,15 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	seq := a.beginRead("")
 	defer a.openReads.end(seq, "")
 	results := a.fetchSources(a.refreshContext(ctx), seq)
+	if ctx.Err() != nil {
+		// The process (or the caller) ended this read. What the sources made of
+		// a cancelled request says nothing about the forge, and publishing it
+		// would show every forge as unreachable to the stream's last readers
+		// (#6823). The previous board stays as it was.
+		a.markFirstRefreshed()
+
+		return
+	}
 	// It asks the forge, so it stays outside foldMu: a hang holds up no one else.
 	a.checkDependabotAcks(ctx)
 
