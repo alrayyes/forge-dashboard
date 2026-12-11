@@ -270,6 +270,7 @@ const singleUserSpecs = [
   '**/refresh-queue-focus.spec.ts',
   '**/pagination-focus.spec.ts',
   '**/label-chip-pill-overlap.spec.ts',
+  '**/label-chips-row.spec.ts',
   '**/label-chip-one-line.spec.ts',
   '**/no-label-wait-title.spec.ts',
   '**/row-layout-fractional-width.spec.ts',

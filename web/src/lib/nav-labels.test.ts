@@ -289,63 +289,25 @@ describe('pillParts', () => {
     );
   });
 
-  test('draws the pull requests behind their base after the passing ones, and says so in words (#4282)', () => {
-    // 7 passing, 3 of them behind: the check mark shows the other 4 (#5792).
-    const count = { total: 12, failed: 2, passed: 7, behind: 3 };
+  test('behind and conflict are not parts, so they are not drawn as numbers (#4656)', () => {
+    const count = {
+      total: 12,
+      failed: 2,
+      passed: 7,
+      behindBase: 3,
+      inConflict: 1,
+    };
     expect(pillParts(count)).toEqual([
       { kind: 'failed', n: 2, words: 'failing' },
-      { kind: 'passed', n: 4, words: 'passing' },
-      { kind: 'behind', n: 3, words: 'behind the base branch' },
+      { kind: 'passed', n: 7, words: 'passing' },
     ]);
     expect(headerLabel('Bots', count)).toBe(
-      '12 2 4 3, Bots, 12 total, 2 failing, 4 passing, 3 behind the base branch',
-    );
-    expect(tabLabel('Bots', count)).toBe(
-      '12 2 4 3 Bots, 2 failing, 4 passing, 3 behind the base branch',
+      '12 2 7, Bots, 12 total, 2 failing, 7 passing',
     );
   });
 
-  test('each pull request sits in one chip: passed minus behind (#5792)', () => {
-    const kinds = (passed: number, behind: number) =>
-      pillParts({ total: 5, failed: 0, passed, behind }).map((p) => [
-        p.kind,
-        p.n,
-      ]);
-    // Zero behind: the check mark alone.
-    expect(kinds(4, 0)).toEqual([['passed', 4]]);
-    // Some behind: both chips, summing to passed.
-    expect(kinds(4, 1)).toEqual([
-      ['passed', 3],
-      ['behind', 1],
-    ]);
-    // All behind: the up arrow alone, no check mark.
-    expect(kinds(2, 2)).toEqual([['behind', 2]]);
-    // Nothing passing: neither chip.
-    expect(kinds(0, 0)).toEqual([]);
-  });
-
-  test('two green bot pull requests both behind read as one up arrow (#5792)', () => {
-    const count = { total: 2, failed: 0, passed: 2, behind: 2 };
-    expect(showTotal(count)).toBe(false);
-    expect(headerLabel('Bots', count)).toBe(
-      '2, Bots, 2 behind the base branch',
-    );
-    expect(tabLabel('Bots', count)).toBe('2 Bots, 2 behind the base branch');
-  });
-
-  test('says nothing about behind when none are (#4282)', () => {
-    expect(
-      pillParts({ total: 4, failed: 0, passed: 4, behind: 0 }).map(
-        (p) => p.kind,
-      ),
-    ).toEqual(['passed']);
-  });
-
-  test('behind is a category of its own, so the total comes back beside it (#5792)', () => {
-    const count = { total: 4, failed: 0, passed: 4, behind: 2 };
-    expect(showTotal(count)).toBe(true);
-    expect(headerLabel('Bots', count)).toBe(
-      '4 2 2, Bots, 4 total, 2 passing, 2 behind the base branch',
-    );
+  test('a pull request held for approval is a part, so the parts add up (#4656)', () => {
+    const count = { total: 3, failed: 1, passed: 1, awaitingApproval: 1 };
+    expect(pillParts(count).reduce((sum, p) => sum + p.n, 0)).toBe(3);
   });
 });

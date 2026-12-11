@@ -368,7 +368,9 @@ test.describe('the real server serves what the nav reads (#1315)', () => {
       passed: expect.any(Number),
       cancelled: expect.any(Number),
       noChecks: expect.any(Number),
-      behind: expect.any(Number),
+      awaitingApproval: expect.any(Number),
+      behindBase: expect.any(Number),
+      inConflict: expect.any(Number),
     };
     expect(body.countsByKind).toEqual({
       regular: checkedCount,

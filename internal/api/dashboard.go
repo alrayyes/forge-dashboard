@@ -436,10 +436,15 @@ type pullRequestView struct {
 	// OutOfDate is the Out of date badge's and quick filter's answer (#4993):
 	// behind its base with something left to merge, at any CI state.
 	OutOfDate bool `json:"outOfDate"`
-	// GreenBehindBase is the behind chip's answer and the rule behind the Bots
-	// menu pill's Behind number (#4990): a green dependency pull request that is
-	// behind its base with something left to merge, not a draft, not hidden.
+	// GreenBehindBase is the behind chip's answer (#4990): a green dependency
+	// pull request that is behind its base with something left to merge, not a
+	// draft, not hidden.
 	GreenBehindBase bool `json:"greenBehindBase"`
+	// NavBehind and NavConflict say whether this pull request adds to its page's
+	// behindBase and inConflict nav counts (#4656), so a live update moves them
+	// without holding a copy of the rule.
+	NavBehind   bool `json:"navBehind"`
+	NavConflict bool `json:"navConflict"`
 	// ReviewRequestedFromMe is true when this open, non-draft pull request
 	// asks the signed-in user to review it (#695), by the username saved in
 	// Settings for its forge. False when no username is saved.
@@ -882,6 +887,7 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 		}
 		item.OutOfDate = pr.IsOutOfDate()
 		item.GreenBehindBase = item.countsAsBehind()
+		item.NavBehind, item.NavConflict = item.holdsBehind(), item.holdsConflict()
 		if isHidden && !hide.Until.IsZero() {
 			until := hide.Until
 			item.HiddenUntil = &until

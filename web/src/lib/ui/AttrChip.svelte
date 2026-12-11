@@ -10,6 +10,7 @@ after the words, as text for a screen reader.
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { AttrChipModel } from "./attr-chip-model.js";
+  import { labelParts } from "#lib/label-name.js";
   import AttrIcon from "./AttrIcon.svelte";
 
   let {
@@ -25,6 +26,9 @@ after the words, as text for a screen reader.
     /** A glyph of the caller's own, drawn where the icon goes. */
     glyph?: Snippet;
   } = $props();
+
+  // A scoped label shows its scope muted; the text is still the whole name.
+  const parts = $derived(name === "label" ? labelParts(label) : null);
 </script>
 
 <!-- No whitespace between the nodes. -->
@@ -37,7 +41,9 @@ after the words, as text for a screen reader.
 >
   {#if icon}<AttrIcon
       name={icon}
-    />{/if}{@render glyph?.()}{label}{#if note}<span class="pill-note">
+    />{/if}{@render glyph?.()}{#if parts?.scope}<span class="label-scope">
+      {parts.scope}
+    </span>{parts.value}{:else}{label}{/if}{#if note}<span class="pill-note">
       {note}
     </span>{/if}{#if stale}{" "}<span class="sr-only" id={stale.id}>
       {stale.message}

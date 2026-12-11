@@ -152,7 +152,8 @@ issues-page.spec.ts,10.226,8,2,C,,7.7
 issues-steady.spec.ts,7.524,18,7,C,,4.6
 label-chip-one-line.spec.ts,34.519,1,1,A,,0.0
 label-chip-pill-overlap.spec.ts,13.923,2,2,A,,0.0
-label-filter-chips.spec.ts,8.602,10,6,A,web/src/lib/label-filter.test.ts,3.4
+label-chips-row.spec.ts,,6,4,A,,0.0
+label-filter-chips.spec.ts,8.602,10,5,A,web/src/lib/label-filter.test.ts,4.3
 label-in-name.spec.ts,1.717,7,6,A,,0.2
 label-multi-select.spec.ts,26.629,26,5,C,,21.5
 landscape-first-row.spec.ts,16.941,5,4,A,,3.4
@@ -199,7 +200,7 @@ nav-pill-single-count.spec.ts,7.247,4,4,A,,0.0
 nav-pills-live.spec.ts,3.698,4,1,C,,2.8
 nav-pills.spec.ts,9.72,20,7,C,,6.3
 nav-public-pages.spec.ts,2.542,5,3,A,,1.0
-nav-telemetry-pills.spec.ts,6.662,16,7,C,,3.7
+nav-telemetry-pills.spec.ts,6.662,12,5,C,,3.9
 nav.spec.ts,9.136,12,7,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,3.8
 no-label-wait-title.spec.ts,47.846,1,1,A,,0.0
 one-line-wait.spec.ts,12.003,4,2,A,,6.0

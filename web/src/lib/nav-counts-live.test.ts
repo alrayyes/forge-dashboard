@@ -49,7 +49,9 @@ const page = (over: Record<string, number> = {}) => ({
   passed: 0,
   cancelled: 0,
   noChecks: 0,
-  behind: 0,
+  awaitingApproval: 0,
+  behindBase: 0,
+  inConflict: 0,
   ...over,
 });
 
@@ -111,19 +113,21 @@ describe('applyLiveCi', () => {
     expect(after?.pullRequests).toBe(before.pullRequests);
   });
 
-  test('a run only held for approval is in none of the numbers', () => {
+  test('a run only held for approval is a part of its own (#4656)', () => {
     const after = applyLiveCi(
       nav(),
       [pr(1), pr(2)],
       live([1, fold('failure', { awaiting: true })]),
     );
 
-    expect(after?.pullRequests).toEqual(page({ total: 2, passed: 1 }));
+    expect(after?.pullRequests).toEqual(
+      page({ total: 2, passed: 1, awaitingApproval: 1 }),
+    );
   });
 
   test('a real failure beside a held run counts as failed', () => {
     const after = applyLiveCi(
-      nav({ pullRequests: page({ total: 1 }) }),
+      nav({ pullRequests: page({ total: 1, awaitingApproval: 1 }) }),
       [pr(1, { ci: 'failure', failingCi: false })],
       live([1, fold('failure', { awaiting: true, failed: 1 })]),
     );
@@ -133,7 +137,7 @@ describe('applyLiveCi', () => {
 
   test('a cancelled run beside a held one counts as failed', () => {
     const after = applyLiveCi(
-      nav({ pullRequests: page({ total: 1 }) }),
+      nav({ pullRequests: page({ total: 1, awaitingApproval: 1 }) }),
       [pr(1, { ci: 'failure', failingCi: false })],
       live([1, fold('failure', { awaiting: true, cancelled: 1 })]),
     );
@@ -141,45 +145,44 @@ describe('applyLiveCi', () => {
     expect(after?.pullRequests).toEqual(page({ total: 1, failed: 1 }));
   });
 
-  test('behind follows a bot pull request in and out of passing', () => {
-    const behind = pr(1, {
-      kind: 'dependency',
-      outOfDate: true,
-      greenBehindBase: true,
-    });
-    const going = applyLiveCi(
-      nav({ bots: page({ total: 1, passed: 1, behind: 1 }) }),
+  test('behindBase follows a pull request in and out of failing, on any page (#4656)', () => {
+    const behind = pr(1, { outOfDate: true, navBehind: true });
+    const failing = applyLiveCi(
+      nav({ pullRequests: page({ total: 1, passed: 1, behindBase: 1 }) }),
       [behind],
+      live([1, fold('failure', { failed: 1 })]),
+    );
+    expect(failing?.pullRequests).toEqual(page({ total: 1, failed: 1 }));
+
+    const running = applyLiveCi(
+      nav({ pullRequests: page({ total: 1, failed: 1 }) }),
+      [{ ...behind, ci: 'failure', failingCi: true, navBehind: false }],
       live([1, fold('pending')]),
     );
-    expect(going?.bots).toEqual(page({ total: 1, running: 1 }));
-
-    const done = applyLiveCi(
-      nav({ bots: page({ total: 1, running: 1 }) }),
-      [{ ...behind, ci: 'pending', greenBehindBase: false }],
-      live([1, fold('success')]),
+    expect(running?.pullRequests).toEqual(
+      page({ total: 1, running: 1, behindBase: 1 }),
     );
-    expect(done?.bots).toEqual(page({ total: 1, passed: 1, behind: 1 }));
   });
 
-  test('a behind-and-green pull request that starts running leaves one chip (#5792)', () => {
-    const bot = (n: number) =>
-      pr(n, { kind: 'dependency', outOfDate: true, greenBehindBase: true });
+  test('a pull request that is not behind never raises behindBase (#4656)', () => {
     const after = applyLiveCi(
-      nav({ bots: page({ total: 2, passed: 2, behind: 2 }) }),
-      [bot(1), bot(2)],
+      nav(),
+      [pr(1, { outOfDate: false, navBehind: false })],
       live([1, fold('pending')]),
     );
-    const bots = after?.bots;
-    expect(bots).toEqual(page({ total: 2, passed: 1, behind: 1, running: 1 }));
-    // Drawn: the up arrow for the one still behind and green, the running
-    // one, and no check mark for a pull request already counted by the arrow.
-    expect(
-      pillParts(bots as NonNullable<typeof bots>).map((p) => [p.kind, p.n]),
-    ).toEqual([
-      ['behind', 1],
-      ['running', 1],
-    ]);
+    expect(after?.pullRequests.behindBase).toBe(0);
+  });
+
+  test('a held run is not failing, so a behind pull request stays counted (#4656)', () => {
+    const behind = pr(1, { ci: 'failure', failingCi: true, outOfDate: true });
+    const after = applyLiveCi(
+      nav({ pullRequests: page({ total: 1, failed: 1 }) }),
+      [behind],
+      live([1, fold('failure', { awaiting: true })]),
+    );
+    expect(after?.pullRequests).toEqual(
+      page({ total: 1, awaitingApproval: 1, behindBase: 1 }),
+    );
   });
 
   test('a draft, a hidden one and one the snapshot lacks move nothing', () => {
