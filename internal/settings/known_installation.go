@@ -142,12 +142,15 @@ func recordListing(ctx context.Context, q queryer, ids []int64) error {
 	return nil
 }
 
-// deleteInstallation removes id's row and remembers it, so that a later listing
-// doesn't save it again.
+// deleteInstallation removes id's row and remembers it as removed, so that a
+// later listing doesn't save it again. It does so with no row too: an ID only
+// the old settings column held is removed all the same.
 func deleteInstallation(ctx context.Context, q queryer, id int64) error {
+	if id <= 0 {
+		return nil
+	}
 	if _, err := q.ExecContext(ctx, `
-		INSERT INTO github_app_known_installations (installation_id, removed)
-		SELECT installation_id, 1 FROM github_app_installations WHERE installation_id = ?
+		INSERT INTO github_app_known_installations (installation_id, removed) VALUES (?, 1)
 		ON CONFLICT (installation_id) DO UPDATE SET removed = 1`, id); err != nil {
 		return fmt.Errorf("remember installation: %w", err)
 	}
