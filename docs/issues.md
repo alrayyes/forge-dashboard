@@ -272,7 +272,8 @@ An issue in a milestone shows it as a dashed chip with a flag, after its
 labels, so it reads differently from a label chip. The name is cut with an
 ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
 "Milestone" and then the whole name. A click, a tap or Enter on the chip opens a
-dialog for the milestone and does not open the issue. The dialog shows the
+dialog for the milestone and does not open the issue. Like the pull request
+pills, the chip underlines its text on hover. The dialog shows the
 milestone's name with an Open or Closed pill (once the first read has arrived),
 how many of its issues are closed, its due date and when the list was read. A
 milestone in one repository has an Open on button in the footer, beside Close,
