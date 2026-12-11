@@ -651,7 +651,7 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
       });
   });
 
-  test('a stopped auto-merge is not a wait: the phone card keeps its text line and shows no chip (#4601)', async ({
+  test('a refused auto-merge is not a wait: the phone card shows the Stopped chip and its reason, no wait chip (#6482)', async ({
     page,
   }) => {
     await open(
@@ -659,15 +659,15 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
       armed({
         autoMerge: {
           state: 'stopped',
-          code: 'checks_failing',
-          message: 'Auto-merge stopped: a check failed.',
+          code: 'merge_refused',
+          message: 'Auto-merge stopped: the forge refused the merge.',
         },
       }),
     );
-    await expect(chipOf(page)).toBeHidden();
-    await expect(firstRow(page).locator('.auto-merge-status')).toBeVisible();
-    await expect(firstRow(page).locator('.auto-merge-status')).toContainText(
-      'Stopped',
+    await expect(chipOf(page)).toHaveCount(0);
+    await expect(firstRow(page).locator('.merge-pill.stopped')).toBeVisible();
+    await expect(firstRow(page).locator('.merge-where')).toContainText(
+      'Forgejo refused the merge.',
     );
   });
 
@@ -839,12 +839,13 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
     await expect(chipOf(page)).toHaveCount(0);
   });
 
-  test('a stopped GitHub auto-merge keeps its text line on the phone card and shows no chip (#4601)', async ({
+  test('a stopped auto-merge on a failing check draws no Stopped chip: the CI pill says it (#6482)', async ({
     page,
   }) => {
     await open(
       page,
       armed({
+        ci: 'failure',
         autoMerge: {
           state: 'stopped',
           code: 'checks_failing',
@@ -852,11 +853,8 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
         },
       }),
     );
-    await expect(chipOf(page)).toBeHidden();
-    await expect(firstRow(page).locator('.auto-merge-status')).toBeVisible();
-    await expect(firstRow(page).locator('.auto-merge-status')).toContainText(
-      'Stopped',
-    );
+    await expect(chipOf(page)).toHaveCount(0);
+    await expect(firstRow(page).locator('.merge-pill.stopped')).toHaveCount(0);
   });
 
   test('a GitHub pull request that is not armed has no chip', async ({

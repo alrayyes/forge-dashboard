@@ -38,7 +38,7 @@
   "web/src/lib/features/rows/row-cells.component.ts": 12,
   "web/src/lib/features/rows/row-dom.ts": 1,
   "web/src/lib/features/rows/row-values.ts": 2,
-  "web/src/lib/features/rows/status-cell.component.ts": 5,
+  "web/src/lib/features/rows/status-cell.component.ts": 4,
   "web/src/lib/features/rows/StatusCell.svelte": 1,
   "web/src/lib/footer-links.ts": 1,
   "web/src/lib/Footer.svelte": 5,

@@ -1312,45 +1312,6 @@ section.board:has(
         240px minmax(0, 1fr) max(280px, min(27.5rem, calc(100% - 480px)))
         22px;
     }
-    /* #4601: a stopped auto-merge chip (162px) shares the line with the CI
-       pill and the Auto-merge attribute chip (200px together), which the 280px
-       track cannot hold, so it takes the same wider track. */
-    .row:not(.issue-row):has(
-      .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
-    ) {
-      grid-template-columns: 240px minmax(0, 1fr) var(--wide-status) 22px;
-    }
-  }
-}
-
-/* #6480: in a list narrower than the one-line row, a stopped chip beside a
-   flags pill wrapped under the CI pill, so the three sat on two lines. A track
-   of 26rem holds the CI pill with its Auto-merge chip (200px), the flags pill
-   and the chip (89px) on one line, and Cancel wraps under them. The title
-   keeps 200px from 1025px; up to 1024px it spans the repository track too. */
-@media (width > 760px) {
-  @container (max-width: min(calc(700px + 19rem), 1190px)) {
-    .row:not(.issue-row):has(.status-cell > .status-flags):has(
-      .status-cell > .wait-slot > .wait-chip[data-state="stopped"]
-    ) {
-      grid-template-columns: 240px minmax(0, 1fr) 26rem 22px;
-    }
-    .row:not(.issue-row)
-      .status-cell:has(> .status-flags):has(
-        > .wait-slot > .wait-chip[data-state="stopped"]
-      )
-      > .state-group {
-      flex: 0 0 auto;
-    }
-    /* The note comes after the pills and Cancel in the cell, not between the
-       pills and the chip. */
-    .row:not(.issue-row)
-      .status-cell:has(> .status-flags):has(
-        > .wait-slot > .wait-chip[data-state="stopped"]
-      )
-      > .status-area {
-      order: 1;
-    }
   }
 }
 
@@ -1670,30 +1631,6 @@ section.board:has(
       > .row-action-bar {
       grid-row: 1 / span 2;
     }
-    /* #6480: a stopped chip beside a flags pill (comments, a merge state) would
-       lie over it, so it used to take the second line and left the pills on
-       two heights. It takes the flags and action tracks on the first line
-       instead, at the track's end, clear of the flags pill, and Cancel keeps the
-       line under it. The rule does not wait for the measured wrap class, so the
-       chip's place does not change what that measurement finds. It is after the
-       #5064 rules, which it must beat. */
-    .row:not(.issue-row)
-      .status-cell-armed:has(> .status-flags):has(
-        > .wait-slot > .wait-chip[data-state="stopped"]
-      ):has(> .row-action-bar > .row-action) {
-      /* Cancel's target reaches 7px above its line, so the lines sit 4px
-         further apart than the cell's gap, or it would lie under the chip. */
-      row-gap: 8px;
-      > .wait-slot {
-        grid-column: 2 / 4;
-        grid-row: 1;
-        justify-content: flex-end;
-        padding-right: 0;
-      }
-      > .row-action-bar {
-        grid-row: 2;
-      }
-    }
     /* Cancel's 44px target takes the 30px of a Merge button (#4945). */
     .row:not(.issue-row) .row-action-bar > .row-action.row-action-secondary {
       margin-block: -7px;
@@ -1759,13 +1696,6 @@ section.board:has(
       .status-cell:has(> .wait-slot:not(:empty)):not(
         :has(> .wait-slot .wait-chip-detail:not(:empty))
       ):has(> .status-flags)
-      > .state-group {
-      flex: 0 1 auto;
-    }
-    /* #4601: the stopped chip is as wide as its words (162px), so with the CI
-       pill (104px) it fits the 280px track's first line. */
-    .row:not(.issue-row)
-      .status-cell:has(> .wait-slot > .wait-chip[data-state="stopped"])
       > .state-group {
       flex: 0 1 auto;
     }
@@ -2562,12 +2492,6 @@ select.col-filter {
   line-height: 1.4;
   text-align: left;
 }
-/* #5088: the phone card's stopped line already has the words. */
-@media (width <= 760px) {
-  .status-area.status-area-said-on-phone {
-    display: none;
-  }
-}
 
 /* #4600: on a list narrower than the one-line row the block sits in the 280px
    status cell, between the pills and the actions, where it read as a banner
@@ -2585,14 +2509,6 @@ select.col-filter {
   }
 }
 
-/* A stopped auto-merge is a text line on the phone card (StatusCell), which
-   draws neither the wait chip nor its slot (#4601). */
-@media (width <= 760px) {
-  .wait-chip[data-state="stopped"],
-  .wait-slot:has(> .wait-chip[data-state="stopped"]) {
-    display: none;
-  }
-}
 /* Same "above .title::after's stretched-link overlay" reasoning .ci-pill
    already needs — a real button, not a badge, so it gets the same
    cursor/focus-visible treatment too.
@@ -3841,12 +3757,9 @@ footer a.mono:focus-visible {
      button's width, so both wrap under the pills together. The chip needs
      9rem for its words: where the card can't give it that beside Cancel, as
      at 320px with large text, it takes the line and Cancel the next one, the
-     full width (#5171). A stopped auto-merge draws no chip here, so its
-     Cancel keeps its own tier. */
+     full width (#5171). */
   .row:not(.issue-row)
-    .status-cell-armed:has(
-      > .wait-slot > .wait-chip:not([data-state="stopped"], [hidden])
-    ) {
+    .status-cell-armed:has(> .wait-slot > .wait-chip:not([hidden])) {
     > .wait-slot {
       flex: 1 0 min(100%, max(100% - 5.5rem - 6px, 9rem));
     }
@@ -3871,9 +3784,9 @@ footer a.mono:focus-visible {
      box reaches past what is left of the line beside the chip, which keeps
      the chip and the button together under the pills. */
   .row:not(.issue-row)
-    .status-cell-armed:has(
-      > .wait-slot > .wait-chip:not([data-state="stopped"], [hidden])
-    ):has(> .row-action-bar > .row-action-enable) {
+    .status-cell-armed:has(> .wait-slot > .wait-chip:not([hidden])):has(
+      > .row-action-bar > .row-action-enable
+    ) {
     > .state-group {
       flex: 1 0 9rem;
     }

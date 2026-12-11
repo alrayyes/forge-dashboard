@@ -22,6 +22,9 @@ export type MergeFacts = {
   lineSaysChecking?: boolean;
   /** The status block already says "Merge conflict" (#4655). */
   blockSaysConflict?: boolean;
+  /** The auto-merge stopped and needs a person (rowState's chip is Stopped,
+   * #6482). Its reason is drawn as text and named by the switch. */
+  stopped?: { reason: string; id: string };
 };
 
 export type MergeParts = {
@@ -49,6 +52,37 @@ function conflictWhere(files: string[]): string {
 // noise. "blocked" is also silent while ci is "pending" (#418: the forge says
 // blocked until required checks complete) or "failure" (#1561: the failing CI
 // pill says why). A real conflict is true whatever ci says.
+function stoppedParts(stopped: NonNullable<MergeFacts['stopped']>): MergeParts {
+  return {
+    pill: { status: 'stopped', label: 'Stopped', earlier: '' },
+    where: { text: stopped.reason, id: stopped.id },
+  };
+}
+
+// Forgejo's flag stayed false and no refusal named a conflict (#3308). The
+// server leaves it at that, so the pill says so and prints why: the reason
+// is text, never behind a tap or a hover (#4531).
+function unconfirmedParts(
+  status: MergeFacts['status'],
+  conflict: MergeFacts['conflict'],
+): MergeParts | null {
+  if (
+    status !== 'conflicting' ||
+    conflict.confirmed !== false ||
+    !conflict.reason ||
+    !conflict.reasonId
+  )
+    return null;
+  return {
+    pill: {
+      status: 'unconfirmed',
+      label: 'Conflict not confirmed',
+      earlier: '',
+    },
+    where: { text: conflict.reason, id: conflict.reasonId },
+  };
+}
+
 export function mergeParts({
   status,
   ci,
@@ -56,26 +90,15 @@ export function mergeParts({
   earlier,
   lineSaysChecking = false,
   blockSaysConflict = false,
+  stopped,
 }: MergeFacts): MergeParts | null {
+  // One chip at most: a conflict outranks Stopped, which outranks the rest
+  // (#6482). The reason is text beside the chip, never behind a hover.
+  if (stopped && status !== 'conflicting') return stoppedParts(stopped);
   if (status === 'blocked' && !showBlockedChip(status, ci)) return null;
   if (status === 'checking' && lineSaysChecking) return null;
-  // Forgejo's flag stayed false and no refusal named a conflict (#3308). The
-  // server leaves it at that, so the pill says so and prints why: the reason
-  // is text, never behind a tap or a hover (#4531).
-  if (
-    status === 'conflicting' &&
-    conflict.confirmed === false &&
-    conflict.reason &&
-    conflict.reasonId
-  )
-    return {
-      pill: {
-        status: 'unconfirmed',
-        label: 'Conflict not confirmed',
-        earlier: '',
-      },
-      where: { text: conflict.reason, id: conflict.reasonId },
-    };
+  const unconfirmed = unconfirmedParts(status, conflict);
+  if (unconfirmed) return unconfirmed;
   const label = LABELS[status];
   if (!label) return null;
   const text =

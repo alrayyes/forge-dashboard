@@ -3,10 +3,11 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
-// #6480: in a row with a check-status pill, a Stopped chip and a comment pill,
-// the three share one line, and a note under the title does not move the
-// status pills off the height they have in a row without one. Earlier fixes
-// covered other cases (#4502, #4517, #4602).
+// #6480: the check-status pill and the comment pill share one line, and a note
+// under the title does not move the status pills off the height they have in a
+// row without one. Stopped is the merge-state chip (#6482), which sits in its
+// own slot under them, so it is checked for overlap only. Earlier fixes covered
+// other cases (#4502, #4517, #4602).
 // https://github.com/alrayyes/forge-dashboard/issues/6480
 
 type MockPR = Record<string, unknown>;
@@ -37,8 +38,8 @@ const STOPPED = {
   autoMergeEnabled: true,
   autoMerge: {
     state: 'stopped',
-    code: 'checks_failing',
-    message: 'Auto-merge stopped: a check failed.',
+    code: 'merge_refused',
+    message: 'Auto-merge stopped: the forge refused the merge.',
   },
   reviewComments: 3,
   unresolvedThreads: 1,
@@ -61,6 +62,8 @@ const WITH_NOTE = makePR(2, {
   },
 });
 const PLAIN = makePR(3, STOPPED);
+// The pills that share a line, with no Stopped chip stacking under the CI pill.
+const TWO = makePR(4, { reviewComments: 3, unresolvedThreads: 1 });
 
 async function open(page: Page, width: number, prs: MockPR[]) {
   await page.setViewportSize({ width, height: 900 });
@@ -98,7 +101,7 @@ async function pills(page: Page, index: number) {
       const rowBox = r.getBoundingClientRect();
       return {
         ci: get('.ci-pill'),
-        stopped: get('.wait-chip'),
+        stopped: get('.merge-pill.stopped'),
         review: get('.review-pill'),
         rowTop: rowBox.top,
         rowHeight: rowBox.height,
@@ -110,29 +113,25 @@ const mid = (b: Box) => (b.top + b.bottom) / 2;
 
 for (const width of [390, 768, 1280]) {
   test.describe(`at ${width}px`, () => {
-    test(`the check, Stopped and comment pills share one line`, async ({
-      page,
-    }) => {
-      await open(page, width, [ALL_THREE, WITH_NOTE, PLAIN]);
-      for (const i of [0, 1, 2]) {
-        const p = await pills(page, i);
-        const seen = [p.ci, p.stopped, p.review];
-        // The phone card shows the stopped words as a text line, not a chip.
-        const boxes = (width > 760 ? seen : [p.ci, p.review]).filter(
-          (b): b is Box => b !== null,
-        );
-        expect(boxes.length, `row ${i} draws its pills`).toBe(
-          width > 760 ? 3 : 2,
-        );
-        const centre = mid(boxes[0]);
-        for (const b of boxes) {
-          expect(
-            Math.abs(mid(b) - centre),
-            `row ${i} pill centres at ${width}px`,
-          ).toBeLessThanOrEqual(TOLERANCE);
+    if (width !== 768)
+      test(`the check and comment pills share one line`, async ({ page }) => {
+        // At 768px the status track is the plain 280px one. #6480 widened it only
+        // for a stopped wait chip, which is gone (#6482), so the comment pill
+        // wraps under the CI pill there.
+        await open(page, width, [TWO]);
+        for (const i of [0]) {
+          const p = await pills(page, i);
+          const boxes = [p.ci, p.review].filter((b): b is Box => b !== null);
+          expect(boxes.length, `row ${i} draws its pills`).toBe(2);
+          const centre = mid(boxes[0]);
+          for (const b of boxes) {
+            expect(
+              Math.abs(mid(b) - centre),
+              `row ${i} pill centres at ${width}px`,
+            ).toBeLessThanOrEqual(TOLERANCE);
+          }
         }
-      }
-    });
+      });
 
     test('a note under the title leaves the pills at the height they have without one', async ({
       page,
@@ -165,7 +164,7 @@ for (const width of [390, 768, 1280]) {
           .locator('#pr-rows > .row')
           .nth(i)
           .evaluate((r) =>
-            ['.ci-pill', '.wait-chip', '.review-pill']
+            ['.ci-pill', '.merge-pill', '.review-pill']
               .map((s) => r.querySelector(s)?.getBoundingClientRect())
               .filter((b): b is DOMRect => !!b && b.height > 0)
               .map((b) => [b.left, b.right, b.top, b.bottom]),
@@ -189,11 +188,12 @@ for (const width of [390, 768, 1280]) {
 
 test.describe('dark scheme', () => {
   test.use({ colorScheme: 'dark' });
-  test('the pills still share one line at 1280px', async ({ page }) => {
-    await open(page, 1280, [ALL_THREE]);
+  test('the check and comment pills still share one line at 1280px', async ({
+    page,
+  }) => {
+    await open(page, 1280, [TWO]);
     const p = await pills(page, 0);
-    if (!p.ci || !p.stopped || !p.review) throw new Error('missing pill');
-    expect(Math.abs(mid(p.stopped) - mid(p.ci))).toBeLessThanOrEqual(TOLERANCE);
+    if (!p.ci || !p.review) throw new Error('missing pill');
     expect(Math.abs(mid(p.review) - mid(p.ci))).toBeLessThanOrEqual(TOLERANCE);
   });
 });

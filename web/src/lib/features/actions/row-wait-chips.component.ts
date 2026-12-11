@@ -12,7 +12,6 @@ const armed = (state: string, code = '') =>
 function setUp(over: Partial<RowWaitChipsPage> = {}) {
   return createRowWaitChips({
     autoMergeCiWaitIsStale: () => false,
-    stoppedBlockedReason: () => null,
     isSettled: () => false,
     cancelOpen: () => false,
     tipId: () => 'tip-1',
@@ -54,10 +53,10 @@ test('a plain armed wait on a row with no toggle keeps the chip', () => {
   expect(chip?.dataset.source).toBe('auto-merge');
 });
 
-test('a stopped chip names why Merge is blocked', () => {
-  const chips = setUp({ stoppedBlockedReason: () => 'CI is failing' });
-  const chip = chips.autoMergeWaitChip(armed('stopped', 'checks_failed'));
-  expect(chip?.textContent).toContain('CI is failing');
+test('a stopped auto-merge draws no wait chip: it is the merge-state chip', () => {
+  const chips = setUp();
+  expect(chips.autoMergeWaitChip(armed('stopped', 'checks_failed'))).toBeNull();
+  expect(chips.autoMergeWaitChip(armed('stopped', 'refused'))).toBeNull();
 });
 
 const tipOf = (chip: HTMLElement | null) =>

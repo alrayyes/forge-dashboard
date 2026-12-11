@@ -64,19 +64,9 @@ const armed = (code = 'checks_pending', overrides: MockPR = {}) =>
 
 // A plain armed wait draws no chip: the pressed toggle and the CI pill say it
 // (#5886). These specs pin the chip's layout, so they use the armed states
-// that keep one: a merge under way, and a stopped auto-merge.
+// that keep one: a merge under way. A stopped auto-merge is the merge-state chip (#6482).
 const merging = (overrides: MockPR = {}) =>
   armed('', { autoMergeManager: 'forge', ...overrides });
-
-const stopped = (overrides: MockPR = {}) =>
-  armed('', {
-    autoMerge: {
-      state: 'stopped',
-      code: 'checks_failed',
-      message: 'Auto-merge stopped: a check failed.',
-    },
-    ...overrides,
-  });
 
 const queuedItem = () => ({
   id: 'q1',
@@ -204,7 +194,6 @@ test.describe('the other chip states', () => {
 
   const states: [string, () => MockPR, MockPR, string][] = [
     ['merging', () => merging(), {}, 'Merging'],
-    ['stopped', () => stopped(), {}, 'Stopped'],
     [
       'queued',
       () =>

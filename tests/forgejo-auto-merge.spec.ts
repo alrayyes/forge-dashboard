@@ -154,21 +154,26 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
       snapshot(
         armed({
           state: 'stopped',
-          code: 'checks_failing',
-          message: 'A check failed. Fix it and auto-merge carries on.',
+          code: 'merge_refused',
+          message: 'Forgejo refused the merge. Ask for a review.',
         }),
       ),
     );
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    // On a desktop the words are a chip, its sentence the tooltip (#4601).
-    const chip = row.locator('.wait-chip');
-    await expect(chip.locator('.wait-chip-label')).toHaveText('Stopped');
-    await expect(chip.locator('.wait-chip-tip')).toHaveText(
-      'Auto-merge stopped. A check failed. Fix it and auto-merge carries on.',
+    // The merge-state chip beside the CI pill, with its reason as text, and
+    // the switch keeps its label and is described by that text (#6482).
+    await expect(row.locator('.merge-pill.stopped')).toHaveText('Stopped');
+    await expect(row.locator('.merge-where')).toHaveText(
+      'Forgejo refused the merge. Ask for a review.',
     );
-    await expect(row.locator('.auto-merge-status')).toContainText('Stopped');
+    await expect(
+      row.getByRole('switch', { name: 'Auto-merge', exact: true }),
+    ).toHaveAccessibleDescription(
+      'Forgejo refused the merge. Ask for a review.',
+    );
+    await expect(row.locator('.wait-chip')).toHaveCount(0);
   });
 
   test('Cancel auto-merge posts for that pull request and the pill goes', async ({

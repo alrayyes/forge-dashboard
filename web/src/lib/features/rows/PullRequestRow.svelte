@@ -37,7 +37,6 @@
     actions,
     autoMerge,
     mergeAction,
-    blockedReason,
     chips,
     status,
     stack,
@@ -108,7 +107,6 @@
       {actions}
       {autoMerge}
       {mergeAction}
-      {blockedReason}
       {chips}
       {status}
       {closeLock}

@@ -24,7 +24,6 @@ function props(over: Partial<Draw> = {}): Draw {
     actions: false,
     chips: [],
     status: null,
-    blockedReason: null,
     closeLock: null,
     queue: null,
     mergeAction: null,
@@ -106,7 +105,6 @@ test('keeps every part in its place, with the board appending last', () => {
     item: {
       ...item,
       runAwaitingApproval: 'waiting',
-      autoMerge: { state: 'stopped', message: 'the forge gave up.' },
     },
     armed: true,
     actions: true,
@@ -127,7 +125,6 @@ test('keeps every part in its place, with the board appending last', () => {
     'state-group',
     'approve-link',
     'status-flags',
-    'auto-merge-status',
     'status-area',
     'wait-slot',
     'row-action-bar',
@@ -177,47 +174,26 @@ test.each([null, undefined, 'not_waiting', 'unknown', 'yes'] as const)(
   },
 );
 
-test('a stopped auto-merge reads as a line led by the state', () => {
+test('a stopped auto-merge is the merge-state chip, its reason as text', () => {
   const { cell } = draw({
-    item: {
-      ...item,
-      autoMerge: { state: 'stopped', message: 'The forge turned it off.' },
+    merge: {
+      status: 'mergeable',
+      ci: 'success',
+      conflict: {},
+      earlier: '',
+      stopped: { reason: 'The forge turned it off.', id: 'stopped-why' },
     },
   });
-  const line = cell.querySelector('.auto-merge-status') as HTMLElement;
+  const flags = cell.querySelector('.status-flags') as HTMLElement;
 
-  expect(markup(line)).toBe(
-    '<span class="auto-merge-status stopped"><strong>Stopped: </strong>' +
-      'GitHub turned it off.</span>',
+  expect(markup(flags)).toBe(
+    '<div class="status-flags"><span class="merge-state">' +
+      '<span class="merge-pill stopped"><span class="dot"></span>Stopped</span>' +
+      '<span class="merge-where" id="stopped-why">The forge turned it off.</span>' +
+      '</span></div>',
   );
-});
-
-test('says why Merge is blocked beside it, and marks a queued row', () => {
-  const { cell } = draw({
-    item: {
-      ...item,
-      autoMerge: { state: 'stopped', message: 'Turned off.' },
-      queued: { action: 'update_branch' },
-    },
-    blockedReason: 'Checks failed.',
-  });
-  const line = cell.querySelector('.auto-merge-status') as HTMLElement;
-
-  expect(markup(line)).toBe(
-    '<span class="auto-merge-status stopped no-chip">' +
-      '<strong>Stopped: </strong>Turned off.' +
-      '<span class="auto-merge-blocked"> Checks failed.</span></span>',
-  );
-});
-
-test.each([
-  null,
-  undefined,
-  { state: 'waiting', message: 'Waiting for checks.' },
-])('draws no stopped line for auto-merge %o', (autoMerge) => {
-  const { cell } = draw({ item: { ...item, autoMerge } });
-
   expect(cell.querySelector('.auto-merge-status')).toBeNull();
+  expect(cell.querySelector('.wait-slot')?.matches(':empty')).toBe(true);
 });
 
 test('a locked Close is said in words', () => {
