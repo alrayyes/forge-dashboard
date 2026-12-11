@@ -79,7 +79,6 @@ export function pullRow(number: number, over: Over = {}): One {
         onOpen: () => {},
       },
       onOpen: () => opened.push(title),
-      onLabelClick: () => {},
       onOpenLinked: () => {},
       ...props,
     },

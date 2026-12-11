@@ -58,7 +58,6 @@ const issue = (number: number): IssuePart<never> => ({
     },
     pills: [],
     onOpen: () => opened.push(`Row ${number}`),
-    onLabelClick: () => {},
     onOpenLinked: () => {},
   },
 });

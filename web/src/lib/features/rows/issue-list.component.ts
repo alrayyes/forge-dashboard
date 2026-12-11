@@ -82,7 +82,6 @@ function row(it: Issue): IssuePart<LinkedPullRequest> {
       },
       pills: [linkedRow(`k${it.number}`, REPO, it.linked, () => null)],
       onOpen: () => opened.push(it.title),
-      onLabelClick: () => {},
       onOpenLinked: () => {},
     },
   };
@@ -133,7 +132,7 @@ test('a new draw keeps the elements of the rows that stay, and focus', () => {
   const list = cells.issueList<LinkedPullRequest>(el);
   list.draw([row(issue(1)), row(issue(2))]);
   const [one, two] = [rowOf(el, 1), rowOf(el, 2)];
-  const chip = two.querySelectorAll<HTMLElement>('.label-chip')[1];
+  const chip = two.querySelector<HTMLElement>('button.title')!;
   chip.focus();
 
   list.draw([row(issue(3)), row(issue(1)), row(issue(2, { title: 'New' }))]);

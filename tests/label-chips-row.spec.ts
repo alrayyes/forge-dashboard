@@ -154,9 +154,11 @@ for (const p of PAGES) {
         expect(a.ink).toBe(b.ink);
         // The scope is muted, the name is the whole label.
         await expect(chips.nth(0).locator('.label-scope')).toHaveText('kind/');
+        await expect(chips.nth(0)).toBeVisible();
+        expect(await chips.nth(0).evaluate((el) => el.tagName)).toBe('SPAN');
         await expect(
-          page.getByRole('button', { name: 'Filter by label: kind/bug' }),
-        ).toBeVisible();
+          page.getByRole('button', { name: /kind\/bug/ }),
+        ).toHaveCount(0);
       });
 
       test('+N opens every label, Escape closes it and returns focus', async ({
@@ -171,14 +173,11 @@ for (const p of PAGES) {
         await more.click();
         await expect(more).toHaveAttribute('aria-expanded', 'true');
         const pop = page.locator('.label-popover');
-        await expect(pop.getByRole('button')).toHaveCount(9);
+        await expect(pop.locator('.label-chip')).toHaveCount(9);
+        await expect(pop.getByRole('button')).toHaveCount(0);
         const box = await pop.boundingBox();
         expect((box?.x ?? -1) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
         expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
-        for (const chip of await pop.getByRole('button').all()) {
-          const h = (await chip.boundingBox())?.height ?? 0;
-          expect(h).toBeGreaterThanOrEqual(width <= 760 ? 44 : 24);
-        }
         await axe(page);
         // Dark has its own tokens, so the open popover is checked there too.
         await page.emulateMedia({ colorScheme: 'dark' });
@@ -194,29 +193,19 @@ for (const p of PAGES) {
         await expect(pop).toHaveCount(0);
       });
 
-      test('a label in the popover filters, and its chip is pressed', async ({
+      test('a label in the popover is plain text: clicking it changes nothing', async ({
         page,
       }) => {
         await open(page, p, [9, 0], width);
         const row = page.locator(`${p.rows} > .row`).first();
         await row.getByRole('button', { name: '7 more labels' }).click();
-        await page
-          .locator('.label-popover')
-          .getByRole('button', { name: 'Filter by label: label-8' })
-          .click();
-        await expect(page.locator('.label-popover')).toHaveCount(0);
-        await expect(page.locator(`${p.rows} > .row`)).toHaveCount(1);
-        // The active chip wears the pressed style wherever it is drawn.
-        await page
-          .locator(`${p.rows} > .row`)
-          .first()
-          .getByRole('button', { name: '7 more labels' })
-          .click();
-        await expect(
-          page
-            .locator('.label-popover')
-            .getByRole('button', { name: 'Filter by label: label-8' }),
-        ).toHaveAttribute('aria-pressed', 'true');
+        const chip = page.locator('.label-popover .label-chip', {
+          hasText: 'label-8',
+        });
+        await expect(chip).toHaveCSS('cursor', 'auto');
+        await chip.click();
+        await expect(page.locator(`${p.rows} > .row`)).toHaveCount(2);
+        await expect(chip).not.toHaveClass(/active/);
       });
 
       test('no horizontal overflow, and the dot keeps its colour in forced colours', async ({

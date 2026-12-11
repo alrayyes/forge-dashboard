@@ -100,7 +100,6 @@ function draw(
   layout: Layout = wide,
 ) {
   const opened: string[] = [];
-  const picked: string[] = [];
   const linked: [number, string][] = [];
   const pipelines: Element[] = [];
   const comments: string[] = [];
@@ -146,7 +145,6 @@ function draw(
       onOpen: (id) => comments.push(id),
     },
     onOpen: (id) => opened.push(id),
-    onLabelClick: (name) => picked.push(name),
     onOpenLinked: (issue, id) => linked.push([issue.number, id]),
     chips: [{ name: 'draft', label: 'Draft' }],
     status: null,
@@ -166,7 +164,7 @@ function draw(
   );
   const [slots] = handed;
   const { row } = slots;
-  return { row, slots, opened, picked, linked, pipelines, comments };
+  return { row, slots, opened, linked, pipelines, comments };
 }
 
 const shape = (el: Element) => [...el.children].map((c) => c.classList[0]);
@@ -473,16 +471,14 @@ test('placing a row this did not draw does nothing', () => {
   expect(row.childNodes).toHaveLength(0);
 });
 
-test('the title, a chip, a closing pill and the comment pill answer a click', () => {
-  const { row, opened, picked, linked, comments } = draw();
+test('the title, a closing pill and the comment pill answer a click', () => {
+  const { row, opened, linked, comments } = draw();
 
   at(row, 'button.title').click();
-  at(row, '.label-chip').click();
   row.querySelectorAll<HTMLElement>('button.linked-pr')[1]?.click();
   at(row, 'button.review-pill').click();
 
   expect(opened).toEqual(['details-trigger-x']);
-  expect(picked).toEqual(['Bug']);
   expect(linked.map(([number]) => number)).toEqual([21]);
   expect(comments).toEqual(['review-pill-x']);
 });
@@ -584,7 +580,6 @@ test('destroy lets go of both lists', () => {
         },
         pills: [],
         onOpen: () => {},
-        onLabelClick: () => {},
         onOpenLinked: () => {},
       },
     },

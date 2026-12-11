@@ -52,7 +52,8 @@
     await userEvent.click(more);
     await expect(more.getAttribute("aria-expanded")).toBe("true");
     const group = canvas.getByRole("group", { name: "All labels" });
-    await expect(within(group).getAllByRole("button")).toHaveLength(5);
+    await expect(group.querySelectorAll(".label-chip")).toHaveLength(5);
+    await expect(within(group).queryAllByRole("button")).toHaveLength(0);
     await expectClean(canvasElement);
     await userEvent.keyboard("{Escape}");
     await expect(more.getAttribute("aria-expanded")).toBe("false");
@@ -70,7 +71,6 @@
       prefetch={{ enter: fn(), leave: fn() }}
       titleHover={createTitleHover()}
       onOpen={fn()}
-      onLabelClick={fn()}
     />
   </div>
 {/snippet}
