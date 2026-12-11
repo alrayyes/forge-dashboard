@@ -2,13 +2,19 @@
   // Markdown the dialog rendered to safe HTML (#5182): a description, release
   // notes or a comment. The `html` is what renderMarkdown() made of it.
   import { imageFallback } from "#lib/image-fallback.js";
+  import { highlightCode } from "#lib/highlight-dom.js";
   import { patchHtml } from "#lib/patch-html.js";
 
   let { html }: { html: string } = $props();
 </script>
 
 <!-- nosemgrep: svelte-at-html -- patchHtml sets only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens (no attribute but a checked href survives), images only through the server proxy and non-http(s)/mailto links turned to text, never raw forge text -->
-<div class="markdown" use:imageFallback use:patchHtml={html}></div>
+<div
+  class="markdown"
+  use:imageFallback
+  use:patchHtml={html}
+  use:highlightCode
+></div>
 
 <style>
   .markdown :global(a) {
