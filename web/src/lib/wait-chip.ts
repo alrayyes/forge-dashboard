@@ -113,38 +113,41 @@ function stalled(input: WaitInput): Chip {
   };
 }
 
+// A bot's rebase or recreate in flight: requested, then rebasing once it pushed.
+function botWaitChip(input: WaitInput, bot: string): Chip {
+  const base = { state: 'waiting', icon: 'spinner' } as const;
+  const noun = input.kind === 'bot-rebase' ? 'rebase' : 'recreate';
+  if (input.phase === 'rebasing')
+    return {
+      ...base,
+      label: 'Rebasing',
+      detail: bot,
+      tooltip: `${bot} picked this up and pushed it. This clears when CI restarts.`,
+      showAgo: true,
+      countdown: false,
+    };
+  const how = input.trigger === 'label' ? ' The rebase label is set.' : '';
+  return {
+    ...base,
+    label:
+      input.kind === 'bot-rebase' ? 'Rebase requested' : 'Recreate requested',
+    detail: input.acknowledged ? `${bot} got it` : bot,
+    tooltip: input.acknowledged
+      ? `${bot} has seen your ${noun} command and hasn't pushed yet. No need to ask again.`
+      : `${bot} acts on its own schedule, usually within a few minutes.${how} No need to ask again.`,
+    showAgo: true,
+    countdown: false,
+  };
+}
+
 export function waitChip(input: WaitInput): Chip {
   if (input.sinceChangeMs >= STILL_WAITING_MS) return stalled(input);
   const bot = input.bot ?? 'The bot';
   const base = { state: 'waiting', icon: 'spinner' } as const;
   switch (input.kind) {
     case 'bot-rebase':
-    case 'bot-recreate': {
-      const noun = input.kind === 'bot-rebase' ? 'rebase' : 'recreate';
-      if (input.phase === 'rebasing')
-        return {
-          ...base,
-          label: 'Rebasing',
-          detail: bot,
-          tooltip: `${bot} picked this up and pushed it. This clears when CI restarts.`,
-          showAgo: true,
-          countdown: false,
-        };
-      const how = input.trigger === 'label' ? ' The rebase label is set.' : '';
-      return {
-        ...base,
-        label:
-          input.kind === 'bot-rebase'
-            ? 'Rebase requested'
-            : 'Recreate requested',
-        detail: input.acknowledged ? `${bot} got it` : bot,
-        tooltip: input.acknowledged
-          ? `${bot} has seen your ${noun} command and hasn't pushed yet. No need to ask again.`
-          : `${bot} acts on its own schedule, usually within a few minutes.${how} No need to ask again.`,
-        showAgo: true,
-        countdown: false,
-      };
-    }
+    case 'bot-recreate':
+      return botWaitChip(input, bot);
     case 'update-branch':
       return {
         ...base,
