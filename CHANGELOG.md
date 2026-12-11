@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.50.0](https://github.com/alrayyes/forge-dashboard/compare/v16.49.0...v16.50.0) (2026-12-11)
+
+
+### Features
+
+* **web:** put the Main branches filter pills in the Filters sheet on a phone ([#6944](https://github.com/alrayyes/forge-dashboard/issues/6944)) ([15c69ea](https://github.com/alrayyes/forge-dashboard/commit/15c69eab664d20d7392de2b26482a31981c8e6fa))
+
+
+### Bug Fixes
+
+* **web:** keep a label chip's look when its label is the one filtered on ([#6951](https://github.com/alrayyes/forge-dashboard/issues/6951)) ([3aef78d](https://github.com/alrayyes/forge-dashboard/commit/3aef78d04b736a694217ac20e4bf1dd52ee8b31b))
+
 ## [16.49.0](https://github.com/alrayyes/forge-dashboard/compare/v16.48.0...v16.49.0) (2026-12-11)
 
 
