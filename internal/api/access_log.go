@@ -30,11 +30,12 @@ import (
 // open, or reconnects, in a tab nobody is looking at), and neither is the
 // presence report, which says whether anyone is, nor a read
 // the page marks as its own timer (X-Background-Read).
-func accessLogMiddleware(service *dashboard.Service, next http.Handler) http.Handler {
+func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 
 		ctx, usernameSlot := auth.WithAccessLogUsername(r.Context())
+		ctx, patternSlot := withRoutePattern(ctx)
 		r = r.WithContext(ctx)
 
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -58,6 +59,11 @@ func accessLogMiddleware(service *dashboard.Service, next http.Handler) http.Han
 			attrs = append(attrs, "username", *usernameSlot)
 		}
 		slog.Log(r.Context(), level, "http request", attrs...)
+
+		recordRequestEvent(r.Context(), events, requestOutcome{
+			pattern: *patternSlot, method: r.Method, status: rec.status,
+			duration: duration, username: *usernameSlot, level: level,
+		})
 	})
 }
 

@@ -375,6 +375,11 @@ func run() error {
 		return err
 	}
 
+	serverEvents, err := buildServerEvents(ctx, db)
+	if err != nil {
+		return err
+	}
+
 	cleanUpForSingleUser(ctx, db)
 
 	keepGitHubAnswersAcrossRestarts(settingsStore)
@@ -427,6 +432,7 @@ func run() error {
 		AuthLimiter:    authLimiter,
 		TrustedProxies: trustedProxies,
 		SettingsStore:  settingsStore,
+		ServerEvents:   serverEvents,
 		Service:        service,
 		MergesInFlight: merges,
 		Database:       schemaPinger{db: db},
@@ -461,7 +467,10 @@ func run() error {
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
 
-	return listenAndServe(ctx, newServer(addr, deps), &drain)
+	err = listenAndServe(ctx, newServer(addr, deps), &drain)
+	waitForEvents(serverEvents.Done(), eventFlushTimeout)
+
+	return err
 }
 
 // resolveIntervals reads how often to refresh everything and how often to poll
