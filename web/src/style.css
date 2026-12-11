@@ -5231,7 +5231,7 @@ footer a[aria-current="page"] {
 
 /* A chip is small to read, so the hit area is a pseudo-element, not
    padding. Above the stretched title link, like the chip itself. */
-:root body :is(.label-chip, .linked-pr, .linked-pr-more)::after {
+:root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more)::after {
   content: "";
   position: absolute;
   inset: -4px -2px -5px;
@@ -5313,7 +5313,7 @@ footer a[aria-current="page"] {
     min-height: var(--tap);
     min-width: var(--tap);
   }
-  :root body :is(.label-chip, .linked-pr, .linked-pr-more)::after {
+  :root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more)::after {
     /* Up to the title above (the gap between them), the rest below, and
        sideways to the neighbouring chip (see the column gap below). The
        insets are from the chip's padding box, so they include its 1px
@@ -5325,7 +5325,7 @@ footer a[aria-current="page"] {
   :root body .title-cell {
     column-gap: 12px;
   }
-  :root body :is(.label-chip, .linked-pr, .linked-pr-more) {
+  :root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more) {
     min-width: 34px;
   }
   :root
