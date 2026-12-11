@@ -21,6 +21,11 @@ import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { serveChecks } from '../tests/checks-feed-helper';
 import { PIPELINE } from '../tests/ci-pill-name-helper';
+import {
+  closedMilestoneIssue,
+  fullMilestoneIssue,
+  fullMilestoneIssues,
+} from '../tests/milestone-issues-body-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
@@ -68,6 +73,18 @@ const SETUP_SHOTS = [
 function daysAgo(n: number) {
   return new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
 }
+
+// The milestone two of the fixture issues sit in, and the dialog it opens.
+const MILESTONE = {
+  number: 3,
+  title: 'v1.0',
+  state: 'open',
+  dueOn: null,
+  openCount: 2,
+  closedCount: 1,
+  complete: true,
+  url: 'https://github.com/alrayyes/forge-dashboard/milestone/3',
+};
 
 const SNAPSHOT = {
   generatedAt: new Date().toISOString(),
@@ -187,6 +204,7 @@ const SNAPSHOT = {
       url: 'https://github.com/alrayyes/forge-dashboard/issues/145',
       author: 'demo-user',
       labels: [{ name: 'enhancement', color: 'a2eeef' }],
+      milestone: MILESTONE,
       createdAt: daysAgo(3),
       updatedAt: daysAgo(3),
     },
@@ -209,6 +227,7 @@ const SNAPSHOT = {
       url: 'https://github.com/alrayyes/forge-dashboard/issues/131',
       author: 'demo-user',
       labels: [{ name: 'documentation', color: '0075ca' }],
+      milestone: MILESTONE,
       createdAt: daysAgo(10),
       updatedAt: daysAgo(6),
     },
@@ -563,6 +582,25 @@ async function shootPipelineChecks(
   await dialog.waitFor({ state: 'hidden' });
 }
 
+// Opens the milestone dialog from an issue row's milestone chip and shoots
+// it once the list, not the skeleton, is drawn.
+async function shootMilestoneDialog(
+  page: import('@playwright/test').Page,
+  theme: (typeof THEMES)[number],
+) {
+  const row = page.locator('#issue-rows .row', { hasText: '#145' }).first();
+  await row.getByRole('button', { name: /^Milestone: / }).click();
+  const dialog = page.getByRole('dialog', { name: /v1\.0/ });
+  await dialog.waitFor();
+  await dialog.getByText('Support saved filter presets').waitFor();
+  await page.waitForLoadState('networkidle');
+  await page.screenshot({
+    path: path.join(OUT_DIR, `milestone-dialog-${theme}.png`),
+  });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+}
+
 // Opens the details dialog on one fixture pull request (the title button
 // in its row) and shoots it once the content, not the skeleton, is drawn.
 async function shootDialog(
@@ -640,6 +678,52 @@ async function main() {
       body: JSON.stringify(DETAILS[number]),
     });
   });
+  // The milestone dialog reads its issues from the milestone endpoint.
+  await page.route('**/api/v1/milestones/**', (route) => {
+    const closed = route.request().url().includes('state=closed');
+    const repo = 'alrayyes/forge-dashboard';
+    const items = closed
+      ? [
+          closedMilestoneIssue({
+            repo,
+            number: 120,
+            title: 'Show the version in the footer',
+          }),
+        ]
+      : [
+          fullMilestoneIssue({
+            repo,
+            number: 145,
+            title: 'Add a GitLab forge alongside GitHub and Forgejo',
+            labels: [{ name: 'enhancement', color: 'a2eeef' }],
+          }),
+          fullMilestoneIssue({
+            repo,
+            number: 131,
+            title: 'Support saved filter presets, not just cookie persistence',
+            labels: [{ name: 'documentation', color: '0075ca' }],
+          }),
+        ];
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        fullMilestoneIssues({
+          repo,
+          milestone: {
+            number: 3,
+            title: 'v1.0',
+            state: 'open',
+            dueOn: null,
+            url: MILESTONE.url,
+          },
+          openCount: 2,
+          closedCount: 1,
+          items,
+        }),
+      ),
+    });
+  });
   await page.route('https://avatars.example.invalid/*', (route) => {
     const login = path.basename(
       new URL(route.request().url()).pathname,
@@ -685,6 +769,9 @@ async function main() {
         await page.setViewportSize({ width: 360, height: 1150 });
         await shootDialog(page, 142, 'pull-request-sheet', theme, '.markdown');
         await page.setViewportSize({ width: 1280, height: 900 });
+      }
+      if (name === 'issues') {
+        await shootMilestoneDialog(page, theme);
       }
       if (name === 'releases') {
         await shootDialog(page, 143, 'release-dialog', theme, '.markdown');
