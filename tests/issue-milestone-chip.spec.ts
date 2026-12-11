@@ -31,6 +31,7 @@ function issue(number: number, title: string, milestone: string | null) {
       dueOn: null,
       openCount: 1,
       closedCount: 0,
+      complete: true,
       url: 'https://github.com/alrayyes/app/milestone/1',
     },
     createdAt: new Date().toISOString(),
@@ -67,6 +68,7 @@ async function open(page: Page) {
       },
       openCount: 2,
       closedCount: 1,
+      complete: true,
       items: closed
         ? [closedMilestoneIssue({ number: 3, title: 'Login loops' })]
         : [

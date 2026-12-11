@@ -21,6 +21,7 @@ import (
 type fakeMilestoneSource struct {
 	forge      dashboard.Forge
 	prs        []dashboard.PullRequest
+	issues     []dashboard.Issue
 	read       dashboard.MilestoneIssuesRead
 	readErr    error
 	lastOwner  string
@@ -35,7 +36,7 @@ type fakeMilestoneSource struct {
 func (f *fakeMilestoneSource) Forge() dashboard.Forge { return f.forge }
 
 func (f *fakeMilestoneSource) Fetch(_ context.Context) dashboard.Result {
-	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}, PullRequests: f.prs}
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}, PullRequests: f.prs, Issues: f.issues}
 }
 
 func (f *fakeMilestoneSource) GetMilestoneIssues(_ context.Context, owner, name string, number int, state dashboard.MilestoneIssueState, cursor string, limit int) (dashboard.MilestoneIssuesRead, error) {
@@ -393,4 +394,90 @@ func TestMilestoneIssues_AnEmptyFirstPageIsAnAnswer(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
+}
+
+// boardIssue is an open issue the snapshot holds, in milestone 3 unless none.
+func boardIssue(number int, milestone int) dashboard.Issue {
+	issue := dashboard.Issue{
+		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: number, Title: "Issue " + strconv.Itoa(number),
+		URL: "https://github.com/alrayyes/a/issues/" + strconv.Itoa(number), Author: "demo-a",
+		Labels: []dashboard.Label{},
+	}
+	if milestone != 0 {
+		due := "2026-12-31"
+		issue.Milestone = &dashboard.Milestone{
+			Number: milestone, Title: "v1", State: dashboard.MilestoneOpen, DueOn: &due, OpenCount: 3, ClosedCount: 5,
+			URL: "https://github.com/alrayyes/a/milestone/" + strconv.Itoa(milestone),
+		}
+	}
+
+	return issue
+}
+
+func TestMilestoneIssues_NothingKeptAnswersTheOpenIssuesTheBoardHolds(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeMilestoneSource{
+		forge: dashboard.ForgeGitHub, read: sampleMilestoneRead(),
+		issues: []dashboard.Issue{boardIssue(4, 3), boardIssue(9, 3), boardIssue(7, 0), boardIssue(2, 8)},
+	}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{"cached": {"true"}})
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	body := decodeBody(t, resp)
+
+	numbers := []any{}
+	for _, item := range body["items"].([]any) {
+		numbers = append(numbers, item.(map[string]any)["number"])
+	}
+	assert.Equal(t, []any{float64(9), float64(4)}, numbers, "milestone 3's open issues, newest number first")
+	assert.Equal(t, false, body["complete"])
+	assert.Nil(t, body["closedCount"], "the closed count isn't known without the forge")
+	assert.InDelta(t, 3, body["openCount"], 0)
+	assert.Equal(t, "v1", body["milestone"].(map[string]any)["title"])
+	assert.Equal(t, 0, source.reads, "the board answers without asking the forge")
+}
+
+func TestMilestoneIssues_AKeptReadIsComplete(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead(), issues: []dashboard.Issue{boardIssue(4, 3)}}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	live := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{})
+	_ = live.Body.Close()
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{"cached": {"true"}})
+	defer func() { _ = resp.Body.Close() }()
+	body := decodeBody(t, resp)
+
+	assert.Equal(t, true, body["complete"])
+	assert.InDelta(t, 1, body["closedCount"], 0)
+}
+
+func TestMilestoneIssues_NothingKeptStaysA404WhenTheBoardCannotAnswer(t *testing.T) {
+	t.Parallel()
+
+	for name, query := range map[string]url.Values{
+		"closed issues":            {"cached": {"true"}, "state": {"closed"}},
+		"a cursor":                 {"cached": {"true"}, "state": {"open"}, "cursor": {"open:2.2"}},
+		"a milestone not on board": {"cached": {"true"}, "state": {"all"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			issues := []dashboard.Issue{boardIssue(4, 3)}
+			number := "3"
+			if name == "a milestone not on board" {
+				number = "99"
+			}
+			source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead(), issues: issues}
+			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+			resp := getMilestoneIssues(t, srvURL, cookie, "github", number, query)
+			defer func() { _ = resp.Body.Close() }()
+
+			assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+		})
+	}
 }
