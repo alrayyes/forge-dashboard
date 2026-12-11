@@ -493,7 +493,7 @@ A list is read far more often than a panel is opened:
   pages watch (up to seven), once when watched and again each time one changes
 - when you point at or focus a pipeline pill on Main branches, which reads the
   list early
-- when an agent calls a checks tool over MCP or WebMCP, or you rerun a default
+- when an agent calls a checks tool over MCP, or you rerun a default
   branch's checks
 
 The read is also made when the server has no rollup for the commit: before the
