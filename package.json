@@ -14,7 +14,7 @@
     "lint:api": "redocly lint",
     "lint:api:security": "spectral lint api/openapi.yaml",
     "lint:dashboard-size": "bun scripts/check-dashboard-size.ts",
-    "lint:dead": "knip --workspace web --no-exit-code",
+    "lint:dead": "knip --workspace web",
     "lint:dupes": "jscpd",
     "lint:forges": "bun scripts/check-forge-names.ts",
     "lint:js": "biome check",

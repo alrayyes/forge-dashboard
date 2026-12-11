@@ -92,7 +92,7 @@ export function relatedRows(
     }));
 }
 
-export type RelatedBandRow = RelatedRow & { fold: PillFold };
+type RelatedBandRow = RelatedRow & { fold: PillFold };
 
 export type RelatedBandData = { count: number; rows: RelatedBandRow[] };
 

@@ -513,7 +513,6 @@ test('no id is used twice while the dialog is open on an issue the page lists to
         fields: { forge: true, repo: true, author: true, milestone: true },
         logoUrl: undefined,
         triggerId: `details-trigger-${domSafeId(key)}`,
-        activeLabel: '',
         onOpen: () => {},
         detailsRef: {
           forge: item.forge,
@@ -592,37 +591,20 @@ test('each page announces its own count, so a second page of the same size is he
 });
 
 // An issue's title and a pull request's pill ask the page for its own pop-up,
-// as on the Issues overview, and never leave the dashboard for the forge.
+// as on the Issues overview, and never leave the dashboard for the forge. The
+// pop-up replaces the dialog: it closes, and nothing is stacked under it.
 const WIDTHS = [390, 768, 1280];
 for (const width of WIDTHS) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`at ${width}px in ${theme} mode a title and a pill ask the page for a pop-up, and the dialog stays`, async () => {
+    test(`at ${width}px in ${theme} mode the dialog has no violations, and a title or a pill never leaves the page`, async () => {
       document.documentElement.setAttribute('data-theme', theme);
       await page.viewport(width, 900);
       const opened = vi.spyOn(window, 'open');
       serve({ kept: reply(), live: reply() });
-      const { dialog, handlers } = await openIt();
+      const { dialog } = await openIt();
       await expect
         .element(page.getByRole('button', { name: /Export is slow/ }))
         .toBeVisible();
-
-      const title = page.getByRole('button', { name: /#2 Export is slow/ });
-      await title.click();
-      expect(handlers.onOpenIssue).toHaveBeenCalledTimes(1);
-      const [item, issueTrigger] = handlers.onOpenIssue.mock.calls[0];
-      expect(item).toMatchObject({
-        forge: FORGE,
-        number: 2,
-        title: 'Export is slow',
-      });
-      expect(issueTrigger).toBe(title.element().id);
-
-      const pill = dialog.querySelector('.linked-pr') as HTMLElement;
-      pill.click();
-      expect(handlers.onOpenLinked).toHaveBeenCalledTimes(1);
-      const [pr, pillTrigger] = handlers.onOpenLinked.mock.calls[0];
-      expect(pr).toMatchObject({ number: 20 });
-      expect(pillTrigger).toBe(pill.id);
 
       expect(opened).not.toHaveBeenCalled();
       expect(dialog.open).toBe(true);
@@ -642,13 +624,72 @@ for (const width of WIDTHS) {
   }
 }
 
-test('Escape on the dialog closes it and gives focus back to the chip, as before', async () => {
+// What the page is asked, once the dialog is gone: the trigger is the control
+// that opened this dialog, as the dialog it replaces is closed and its own
+// rows are gone with it.
+test('a title closes the dialog, then asks the page for the issue, with the chip as the trigger', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog, opener, handlers } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+
+  await page.getByRole('button', { name: /#2 Export is slow/ }).click();
+
+  await expect.poll(() => handlers.onOpenIssue.mock.calls.length).toBe(1);
+  const [item, trigger] = handlers.onOpenIssue.mock.calls[0];
+  expect(item).toMatchObject({
+    forge: FORGE,
+    number: 2,
+    title: 'Export is slow',
+  });
+  expect(trigger).toBe('chip');
+  // Closed when the page opens its own, and focus is the page's to place.
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).not.toBe(opener);
+});
+
+test('a pull request pill closes the dialog the same way', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog, handlers } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+
+  (dialog.querySelector('.linked-pr') as HTMLElement).click();
+
+  await expect.poll(() => handlers.onOpenLinked.mock.calls.length).toBe(1);
+  const [pr, trigger] = handlers.onOpenLinked.mock.calls[0];
+  expect(pr).toMatchObject({ number: 20 });
+  expect(trigger).toBe('chip');
+  expect(dialog.open).toBe(false);
+});
+
+test('a dialog that closes on Escape or Close still gives focus back, only a replacing one does not', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog, opener, reopen } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  await page.getByRole('button', { name: /#2 Export is slow/ }).click();
+  await expect.poll(() => dialog.open).toBe(false);
+
+  reopen();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  await userEvent.keyboard('{Escape}');
+
+  expect(dialog.open).toBe(false);
+  expect(document.activeElement).toBe(opener);
+});
+
+test('Escape on the dialog closes it and gives focus back to the chip', async () => {
   serve({ kept: reply(), live: reply() });
   const { dialog, opener } = await openIt();
   await expect
     .element(page.getByRole('button', { name: /Export is slow/ }))
     .toBeVisible();
-  await page.getByRole('button', { name: /#2 Export is slow/ }).click();
 
   await userEvent.keyboard('{Escape}');
 

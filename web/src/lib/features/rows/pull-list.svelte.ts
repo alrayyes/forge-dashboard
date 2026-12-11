@@ -18,7 +18,7 @@ import PullList, {
 import { type RowLayout, rowNotes } from './place-notes.js';
 
 /** What the board builds by hand for a pull request row. */
-export interface BuiltNodes {
+interface BuiltNodes {
   /** The waiting chip, for its slot. */
   wait: HTMLElement | null;
   /** The row's controls, in order, for the action bar: those ahead of the

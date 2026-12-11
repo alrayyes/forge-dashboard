@@ -14,7 +14,7 @@ import type { Schema } from './data/api.js';
 // resolves — an accepted tradeoff, not a bug, since there's nothing to
 // read synchronously before that request completes.
 
-export const THEME_COOKIE = 'forge-board-theme';
+const THEME_COOKIE = 'forge-board-theme';
 
 export type ThemePreference = '' | 'light' | 'dark';
 

@@ -24,6 +24,15 @@ describe('the pop-up milestone chip', () => {
     expect(chip?.onOpenIssue).toBe(opens.onOpenIssue);
   });
 
+  test("the id is the issue's own, so two pop-ups never share one", () => {
+    const milestone = { number: 4, title: 'Main branches page' };
+    const id = (over: object) =>
+      popUpMilestone({ ...issue, milestone, ...over }, opens)?.id;
+    expect(id({})).not.toBe(id({ number: 8 }));
+    expect(id({})).not.toBe(id({ repo: 'o/other' }));
+    expect(id({})).toMatch(/^[a-zA-Z0-9_-]+$/);
+  });
+
   test('an issue with no milestone gets no chip', () => {
     expect(popUpMilestone(issue, opens)).toBeNull();
     expect(popUpMilestone({ ...issue, milestone: null }, opens)).toBeNull();
