@@ -437,6 +437,16 @@ for (const width of [390, 768, 1280]) {
       repo('secret', { ignored: true, ignoredPRs: true, ignoredIssues: true }),
     ]);
     expect(rows()).toHaveLength(1);
+    // All first, as in every other group, and Hide stays the pressed default.
+    // Tab order is drawn order, so this is also the keyboard order (#6826).
+    expect(
+      group('Ignored')
+        .elements()[0]
+        .querySelectorAll('button')
+        .values()
+        .map((b) => b.textContent?.trim())
+        .toArray(),
+    ).toEqual(['All', 'Hide', 'Only']);
     await expect
       .element(pill('Ignored', 'Hide'))
       .toHaveAttribute('aria-pressed', 'true');

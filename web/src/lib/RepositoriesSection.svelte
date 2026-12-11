@@ -268,8 +268,8 @@
     );
   });
   const IGNORED_VIEWS: { view: IgnoredView; label: string }[] = [
-    { view: "active", label: "Hide" },
     { view: "all", label: "All" },
+    { view: "active", label: "Hide" },
     { view: "only", label: "Only" },
   ];
   function pickIgnored(view: IgnoredView) {

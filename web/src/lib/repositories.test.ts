@@ -452,17 +452,17 @@ describe('the Ignored, Auto-update and Rebase bots choices', () => {
     expect(offered(rows.slice(2), 'ignored')).toEqual([]);
   });
 
-  test('a mix of ignored and active repos offers Hide, All and Only', () => {
-    expect(offered(rows, 'ignored')).toEqual(['active', 'all', 'only']);
+  test('a mix of ignored and active repos offers All, Hide and Only', () => {
+    expect(offered(rows, 'ignored')).toEqual(['all', 'active', 'only']);
   });
 
   test('every repo ignored still offers a way to see them', () => {
     const list = [repo('github', 'demo/a', { ignored: true })];
-    expect(offered(list, 'ignored')).toEqual(['active', 'all', 'only']);
+    expect(offered(list, 'ignored')).toEqual(['all', 'active', 'only']);
     // Only would list what All already does.
     expect(offered(list, 'ignored', { ignored: 'all' })).toEqual([
-      'active',
       'all',
+      'active',
     ]);
   });
 
@@ -482,8 +482,8 @@ describe('the Ignored, Auto-update and Rebase bots choices', () => {
       'off',
     ]);
     expect(offered(list, 'ignored', { ignored: 'only' })).toEqual([
-      'active',
       'all',
+      'active',
       'only',
     ]);
   });
