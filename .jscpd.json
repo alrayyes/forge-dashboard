@@ -1,0 +1,13 @@
+{
+  "path": ["web/src"],
+  "minTokens": 100,
+  "minLines": 8,
+  "ignore": [
+    "**/*.test.ts",
+    "**/*.component.ts",
+    "**/*.stories.svelte",
+    "**/api-schema.d.ts"
+  ],
+  "reporters": ["console"],
+  "gitignore": true
+}
