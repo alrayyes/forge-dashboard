@@ -53,7 +53,6 @@
 				"web/src/lib/features/filters/title-rule.ts",
 				"web/src/lib/features/forge-health/rate-limit-banner.ts",
 				"web/src/lib/features/forge-health/rate-limit-reset.ts",
-				"web/src/lib/features/forge-health/updating-banner.ts",
 				"web/src/lib/features/rows/keep-place.ts",
 				"web/src/lib/features/rows/list-columns.component.ts",
 				"web/src/lib/features/rows/place-notes.ts",
