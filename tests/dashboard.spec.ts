@@ -2565,7 +2565,7 @@ test.describe('dashboard page', () => {
       );
     });
 
-    test('the label select lists labels actually on screen, and picking one filters and marks the matching chip active', async ({
+    test('the label select lists labels actually on screen, and picking one filters and leaves the matching chip as it was', async ({
       page,
     }) => {
       const options = page.locator(
@@ -2581,7 +2581,9 @@ test.describe('dashboard page', () => {
       const bugChip = page
         .locator('#issue-rows .row', { hasText: 'A bug report' })
         .locator('.label-chip', { hasText: 'kind/bug' });
-      await expect(bugChip).toHaveClass(/active/);
+      // The chip keeps its outlined look: no solid accent fill (#6949).
+      await expect(bugChip).not.toHaveClass(/active/);
+      await expect(bugChip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
       await clearLabels(page);
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);

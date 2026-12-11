@@ -458,7 +458,11 @@ its accessible name is the whole label. A row shows two labels. With more, a
 label. Escape or a press outside closes it, and Escape puts focus back on the
 button. Each label, in the row or the popover, is plain text: clicking it opens
 the row's dialog like the rest of the row and does not change a filter. The
-Labels select filters, and a label picked there shows the active style. The
+Labels select filters, and a label picked there leaves the chips on the rows
+as they were: outlined, with the label's dot. The filter shows in the
+Labels control and, on a phone, in the active-filter summary, the shared
+`.filter-chip` button reading "Label bug", with no label colour. The options in
+the Labels control are `.pick-chip`s, outlined with a dot, ticked or not. The
 meta line stays one height whether a row has none, two or nine labels.
 
 ## Activity on a row
