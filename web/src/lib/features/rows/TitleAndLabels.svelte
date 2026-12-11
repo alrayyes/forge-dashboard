@@ -1,9 +1,9 @@
 <!--
 @component
 The start of a row's Title cell: the button that opens the row's dialog and up
-to two label chips and a counted "+N" for the rest. The row draws the cell and puts its pills after these,
-and the one-line row and a phone move more nodes in after those, so no
-whitespace sits between elements.
+to two label chips and a counted "+N" for the rest. The row draws the cell and
+puts its pills after these, and the one-line row and a phone move more nodes in
+after those, so no whitespace sits between elements.
 -->
 <script lang="ts">
   import type { DetailsRef } from "#lib/details-cache.js";
@@ -276,7 +276,7 @@ whitespace sits between elements.
     font-size: 0.65625rem;
     color: var(--ink-2);
     background: transparent;
-    border: 1px solid var(--border);
+    border: 1px dashed var(--border);
     border-radius: 999px;
     padding: 1px 7px;
     flex: none;
@@ -296,7 +296,8 @@ whitespace sits between elements.
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
-  /* The counted "+N": the same outlined chip, with no dot. */
+  /* The counted "+N": an outlined chip with a dashed edge and no dot, so it
+     reads as "more" and not as a label. */
   :global(.label-more):where(*) {
     position: relative;
     z-index: 1;
@@ -304,7 +305,7 @@ whitespace sits between elements.
     font-size: 0.65625rem;
     color: var(--ink-2);
     background: transparent;
-    border: 1px solid var(--border);
+    border: 1px dashed var(--border);
     border-radius: 999px;
     padding: 1px 7px;
     flex: none;

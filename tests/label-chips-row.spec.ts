@@ -180,6 +180,10 @@ for (const p of PAGES) {
           expect(h).toBeGreaterThanOrEqual(width <= 760 ? 44 : 24);
         }
         await axe(page);
+        // Dark has its own tokens, so the open popover is checked there too.
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await axe(page);
+        await page.emulateMedia({ colorScheme: 'light' });
         await page.keyboard.press('Escape');
         await expect(pop).toHaveCount(0);
         await expect(more).toBeFocused();
@@ -213,6 +217,36 @@ for (const p of PAGES) {
             .locator('.label-popover')
             .getByRole('button', { name: 'Filter by label: label-8' }),
         ).toHaveAttribute('aria-pressed', 'true');
+      });
+
+      test('no horizontal overflow, and the dot keeps its colour in forced colours', async ({
+        page,
+      }) => {
+        await open(page, p, [0, 2, 9], width);
+        await page.emulateMedia({ forcedColors: 'active' });
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+        const dot = page
+          .locator(`${p.rows} > .row`)
+          .nth(1)
+          .locator('.label-chip')
+          .first();
+        const [bg, edge] = await dot.evaluate((el) => [
+          getComputedStyle(el, '::before').backgroundColor,
+          getComputedStyle(el).borderTopColor,
+        ]);
+        // The label's own colour, not Canvas or the text colour.
+        expect(bg).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+        expect(bg).not.toBe(edge);
+        expect(
+          await dot.evaluate(
+            (el) => getComputedStyle(el, '::before').forcedColorAdjust,
+          ),
+        ).toBe('none');
       });
 
       for (const scheme of ['light', 'dark'] as const) {

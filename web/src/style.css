@@ -6276,6 +6276,8 @@ footer a[aria-current="page"] {
   margin-right: 5px;
   border-radius: 50%;
   background: var(--label-dot);
+  /* Forced colours would swap the fill for a system colour and could hide it. */
+  forced-color-adjust: none;
   vertical-align: baseline;
 }
 
