@@ -30,6 +30,8 @@
   import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
+  import { EmptyResults, emptyView } from "#lib/features/filters/index.js";
+  import { branchCauses } from "#lib/main-branches-no-match.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
@@ -538,6 +540,35 @@
   }
   // Back to the defaults. The button turns itself off once nothing is set, so
   // focus moves to the first pill of the bar rather than falling to the page.
+  // The first pill of a group, where a reset leaves focus (#6126).
+  const firstPill = (group: string) => () =>
+    document.querySelector<HTMLElement>(
+      `[aria-labelledby="${group}-label"] .filter-pill`,
+    );
+  const emptyText = $derived(
+    emptyView(
+      "branches",
+      branchCauses(
+        filter,
+        onlyPolling,
+        {
+          status: () => setStatus("all"),
+          forge: () => setForge("all"),
+          advisories: () => setAdvisories("all"),
+          query: () => {
+            filter.query = "";
+            save(["query"], true);
+          },
+          polling: () => (onlyPolling = false),
+        },
+        {
+          status: firstPill("mb-status"),
+          forge: firstPill("mb-forge"),
+          advisories: firstPill("mb-advisories"),
+        },
+      ),
+    ),
+  );
   async function clearFilters() {
     filter = { ...DEFAULT_FILTER };
     onlyPolling = false;
@@ -947,7 +978,8 @@
     .mb-failing {
       color: var(--critical);
     }
-    .mb-empty {
+    .mb-empty,
+    :global(.mb-no-match) {
       padding: 28px 16px;
       text-align: center;
       color: var(--ink-2);
@@ -1248,13 +1280,13 @@
         </div>
       </div>
 
-      {#if visible.length === 0}
-        <div class="mb-empty" data-testid="no-match">
-          <p>
-            Nothing matches these filters. Clear filters to see every branch.
-          </p>
-        </div>
-      {:else}
+      <EmptyResults
+        class="mb-no-match"
+        data-testid="no-match"
+        empty={visible.length === 0}
+        view={emptyText}
+      />
+      {#if visible.length > 0}
         <ul class="mb-list" aria-label="Default branches">
           {#each visible as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
