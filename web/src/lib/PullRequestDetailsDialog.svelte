@@ -1145,87 +1145,89 @@
 
   {#if target}
     <div class="details-body" bind:this={bodyEl}>
-      {#if phase === "loading"}
-        <div class="details-skeleton" role="status">
-          <span class="visually-hidden">Loading details</span>
-          <span class="skeleton-line"></span>
-          <span class="skeleton-line short"></span>
-          <span class="skeleton-line"></span>
-        </div>
-      {:else if phase === "error"}
-        <div class="details-error" role="alert">
-          <p>{errorMessage}</p>
-          {#snippet retryButton()}
-            <button type="button" class="details-retry" onclick={retry}>
-              Try again
-            </button>
-          {/snippet}
-          <LoadFailureActions
-            failure={{
-              error: errorMessage,
-              forge: forgeLabel,
-              repository: target.repo,
-              pullRequest:
-                target.subject === "release" || target.subject === "issue"
-                  ? undefined
-                  : target.number,
-            }}
-            retry={retryButton}
-          />
-        </div>
-      {:else if details}
-        {#if releaseNotes}
-          <DetailsDescription
-            heading="Release notes"
-            emptyNote="No release notes."
-            scope="notes"
-            body={releaseNotes}
-            html={html.notes}
-            collapsed={false}
-            {forgeLabel}
-            bind:shown={shownReaction}
-          />
-        {:else}
-          <DetailsDescription
-            heading="Description"
-            emptyNote="No description."
-            scope="description"
-            body={details.description}
-            html={html.description}
-            collapsed={isBot}
-            {forgeLabel}
-            bind:shown={shownReaction}
-          />
-        {/if}
+      <div class="details-body-fill">
+        {#if phase === "loading"}
+          <div class="details-skeleton" role="status">
+            <span class="visually-hidden">Loading details</span>
+            <span class="skeleton-line"></span>
+            <span class="skeleton-line short"></span>
+            <span class="skeleton-line"></span>
+          </div>
+        {:else if phase === "error"}
+          <div class="details-error" role="alert">
+            <p>{errorMessage}</p>
+            {#snippet retryButton()}
+              <button type="button" class="details-retry" onclick={retry}>
+                Try again
+              </button>
+            {/snippet}
+            <LoadFailureActions
+              failure={{
+                error: errorMessage,
+                forge: forgeLabel,
+                repository: target.repo,
+                pullRequest:
+                  target.subject === "release" || target.subject === "issue"
+                    ? undefined
+                    : target.number,
+              }}
+              retry={retryButton}
+            />
+          </div>
+        {:else if details}
+          {#if releaseNotes}
+            <DetailsDescription
+              heading="Release notes"
+              emptyNote="No release notes."
+              scope="notes"
+              body={releaseNotes}
+              html={html.notes}
+              collapsed={false}
+              {forgeLabel}
+              bind:shown={shownReaction}
+            />
+          {:else}
+            <DetailsDescription
+              heading="Description"
+              emptyNote="No description."
+              scope="description"
+              body={details.description}
+              html={html.description}
+              collapsed={isBot}
+              {forgeLabel}
+              bind:shown={shownReaction}
+            />
+          {/if}
 
-        {#if !releaseTarget}
-          <DetailsComments
-            comments={details.comments}
-            commentCount={details.commentCount}
-            commentsTruncated={details.commentsTruncated}
-            {html}
-            {forgeId}
-            {forgeLabel}
-            url={target.url}
-            {landedId}
-            {lineNote}
-            bind:brokenAvatars
-            bind:shown={shownReaction}
-          />
+          {#if !releaseTarget}
+            <DetailsComments
+              comments={details.comments}
+              commentCount={details.commentCount}
+              commentsTruncated={details.commentsTruncated}
+              {html}
+              {forgeId}
+              {forgeLabel}
+              url={target.url}
+              {landedId}
+              {lineNote}
+              bind:brokenAvatars
+              bind:shown={shownReaction}
+            />
+          {/if}
+          <!-- After the content, so a failed refresh moves nothing the reader sees. -->
+          {#if older}
+            <p class="details-note details-older" role="status">{older}</p>
+          {:else if keptCopy}
+            <p
+              class="details-note details-kept"
+              role="status"
+              data-testid="details-kept"
+            >
+              Showing the copy kept earlier. Reading the latest.
+            </p>
+          {/if}
         {/if}
-        <!-- After the content, so a failed refresh moves nothing the reader sees. -->
-        {#if older}
-          <p class="details-note details-older" role="status">{older}</p>
-        {:else if keptCopy}
-          <p
-            class="details-note details-kept"
-            role="status"
-            data-testid="details-kept"
-          >
-            Showing the copy kept earlier. Reading the latest.
-          </p>
-        {/if}
-      {/if}
+      </div>
     </div>
   {/if}
 
@@ -1258,6 +1260,7 @@
     width: min(720px, calc(100vw - 32px));
     max-width: 100vw;
     max-height: min(90vh, 900px);
+    max-height: min(90dvh, 900px);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -1298,10 +1301,19 @@
     .details-dialog[open] {
       margin: 4vh auto auto;
       max-height: min(92vh, 900px);
+      max-height: min(92dvh, 900px);
     }
   }
+  /* The body takes its content's height and yields when the header and
+     footer leave less, so it scrolls and the dialog never does (#6815). The
+     room that holds the height steady lives one level in: it can overflow
+     the body, which then scrolls, but it never pushes the footer away. */
   .details-body {
+    min-height: 0;
+  }
+  .details-body-fill {
     min-height: min(360px, 40vh);
+    min-height: min(360px, 40dvh);
   }
   .details-body:focus-visible {
     outline-offset: -2px;
@@ -1413,8 +1425,8 @@
     .details-body {
       min-height: 120px;
     }
-    /* Top only: the phone rule below owns the bottom (safe-area inset). */
     .details-footer {
+      /* Top only: the phone rule below owns the bottom (safe-area inset). */
       padding-top: 8px;
     }
   }
@@ -1422,10 +1434,17 @@
   @media (width <= 480px) {
     .details-dialog {
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
+      max-height: 100vh;
       max-height: 100dvh;
       border-radius: 0;
       border: none;
+    }
+    /* The sheet is always as tall as the screen, so nothing can jump: no
+       room to hold, and no overflow while the skeleton shows. */
+    .details-body-fill {
+      min-height: 0;
     }
     /* A sticky footer: the link to the forge, then the actions at the bottom
        where a thumb reaches. */
