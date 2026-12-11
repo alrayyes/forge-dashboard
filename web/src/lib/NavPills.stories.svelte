@@ -196,3 +196,55 @@
     { stacked: true },
   )}
 </Story>
+
+<!-- Behind the base branch and in conflict (#4656): two glyphs with no
+     numbers, the conflict first, so the drawn numbers still add up to the
+     total (6 + 2 = 8). -->
+<Story
+  asChild
+  name="Behind and in conflict"
+  play={async ({ canvasElement }) => {
+    const pill = canvasElement.querySelector(".nav-pills") as HTMLElement;
+    await expect(pill.getAttribute("aria-hidden")).toBe("true");
+    const markers = [...pill.querySelectorAll(".nav-marker")];
+    await expect(markers.map((m) => m.className)).toEqual([
+      "nav-marker nav-marker-conflict",
+      "nav-marker nav-marker-behind",
+    ]);
+    for (const marker of markers) {
+      // A glyph and no number: colour is never alone.
+      await expect(marker.querySelector("svg")).not.toBeNull();
+      await expect(marker.textContent?.trim()).toBe("");
+    }
+  }}
+>
+  {@render inLink({
+    total: 8,
+    failed: 2,
+    passed: 6,
+    behindBase: 1,
+    inConflict: 1,
+  })}
+</Story>
+
+<!-- A page with only one of the two draws only that marker. -->
+<Story
+  asChild
+  name="Behind only"
+  play={async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll(".nav-marker").length).toBe(1);
+    await expect(
+      canvasElement.querySelector(".nav-marker-behind"),
+    ).not.toBeNull();
+  }}
+>
+  {@render inLink({ total: 3, failed: 0, passed: 3, behindBase: 2 })}
+</Story>
+
+<!-- On a phone the markers are cells in the tab's wrapped rows. -->
+<Story asChild name="Stacked with markers">
+  {@render inLink(
+    { total: 8, failed: 2, passed: 6, behindBase: 1, inConflict: 1 },
+    { stacked: true },
+  )}
+</Story>

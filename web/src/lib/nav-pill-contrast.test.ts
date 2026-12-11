@@ -192,6 +192,33 @@ describe('nav pill colours', () => {
   }
 });
 
+// The two markers (#4656) are glyphs with no text, drawn over their own tint,
+// so the bar is 3:1 for non-text (1.4.11), not the 4.5:1 of the counts.
+describe('nav pill marker colours', () => {
+  const pairs = [
+    ['.nav-marker-conflict', '--critical', '--critical-bg'],
+    ['.nav-marker-behind', '--warning', '--warning-bg'],
+  ] as const;
+
+  for (const [selector, ink, tint] of pairs) {
+    test(`${selector} is declared as ${ink} on ${tint}`, () => {
+      const body = block(css, `${selector} {`);
+      expect(declared(body, 'color')).toBe(`var(${ink})`);
+      expect(declared(body, 'background')).toBe(`var(${tint})`);
+    });
+
+    for (const [name, theme] of themes) {
+      test(`${selector} glyph reads at 3:1 on its tint in the ${name} theme`, () => {
+        const r = ratio(
+          resolve(`var(${ink})`, theme),
+          resolve(`var(${tint})`, theme),
+        );
+        expect(r).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+});
+
 describe('pillColours on a synthetic stylesheet', () => {
   const base = `.nav-total { color: var(--ink); }
 .nav-failed { color: var(--critical); }
