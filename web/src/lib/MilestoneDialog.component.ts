@@ -364,6 +364,84 @@ test('several repositories: one call each, one summary, no forge link', async ()
   expect(dialog.querySelector('.ms-footer a')).toBeNull();
 });
 
+test('an open milestone says Open beside the title, a closed one says Closed, and none before the first read', async () => {
+  serve({ live: reply(), kept: undefined }, true);
+  const { dialog } = await openIt();
+  // Nothing is known before the first read: the title alone.
+  expect(dialog.querySelector('.ms-state')).toBeNull();
+  release();
+  await expect
+    .element(page.getByText('Open', { exact: true }).first())
+    .toBeVisible();
+  await vi.waitFor(() =>
+    expect(
+      dialog.querySelector('.ms-heading .ms-state')?.textContent?.trim(),
+    ).toBe('Open'),
+  );
+  expect(dialog.querySelector('.ms-state svg')).not.toBeNull();
+});
+
+test('a closed milestone says Closed', async () => {
+  serve({
+    kept: reply({
+      milestone: {
+        number: 1,
+        title: 'v2.0',
+        state: 'closed',
+        dueOn: null,
+        url: 'https://forge.example/o/api/milestone/1',
+      },
+    }),
+  });
+  const { dialog } = await openIt();
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  expect(dialog.querySelector('.ms-state')?.textContent?.trim()).toBe('Closed');
+});
+
+test('one repository: the footer has Open on the forge beside Close, opening the milestone in a new tab', async () => {
+  serve({ kept: reply() });
+  const { dialog } = await openIt();
+  const link = page.getByRole('link', { name: /^Open on github/ });
+  await expect.element(link).toBeVisible();
+  const el = dialog.querySelector('.ms-footer-actions a') as HTMLAnchorElement;
+  expect(el.getAttribute('href')).toBe(
+    'https://forge.example/o/api/milestone/1',
+  );
+  expect(el.target).toBe('_blank');
+  expect(el.rel).toContain('noopener');
+  expect(el.nextElementSibling?.textContent?.trim()).toBe('Close');
+});
+
+test('several repositories: no footer button, each repository name links to its milestone', async () => {
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const web = url.includes('/o/web/');
+    const answer = reply({
+      repo: web ? 'o/web' : 'o/api',
+      milestone: {
+        number: web ? 2 : 1,
+        title: 'v2.0',
+        state: 'open',
+        dueOn: null,
+        url: `https://forge.example/${web ? 'o/web' : 'o/api'}/milestone`,
+      },
+      items: [],
+    });
+    return json(answer);
+  }) as typeof fetch;
+  const { dialog } = await openIt([api, web]);
+  await expect
+    .element(page.getByRole('link', { name: /o\/web/ }))
+    .toBeVisible();
+  expect(dialog.querySelector('.ms-footer-actions a')).toBeNull();
+  const links = [...dialog.querySelectorAll<HTMLAnchorElement>('.ms-repos a')];
+  expect(links.map((a) => a.getAttribute('href'))).toEqual([
+    'https://forge.example/o/api/milestone',
+    'https://forge.example/o/web/milestone',
+  ]);
+  expect(links.every((a) => a.target === '_blank')).toBe(true);
+});
+
 test('closing gives focus back to the chip that opened it', async () => {
   serve({ kept: reply(), live: reply() });
   const { dialog, opener } = await openIt();
@@ -392,6 +470,45 @@ test('no accessibility violations, with a list, and with an error', async () => 
   ).toEqual([]);
   expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
 });
+
+test.each([
+  ['light', 'open'],
+  ['light', 'closed'],
+  ['dark', 'open'],
+  ['dark', 'closed'],
+])(
+  'the state pill and the forge link are clean and readable, %s, %s',
+  async (scheme, state) => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    try {
+      serve({
+        kept: reply({
+          milestone: {
+            number: 1,
+            title: 'v2.0',
+            state,
+            dueOn: null,
+            url: 'https://forge.example/o/api/milestone/1',
+          },
+        }),
+      });
+      const { dialog } = await openIt();
+      await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+      const axeFor = dialogAxe(() => dialog);
+      expect(
+        await axeFor.clean(dialog, [
+          'wcag2a',
+          'wcag2aa',
+          'wcag21a',
+          'wcag21aa',
+        ]),
+      ).toEqual([]);
+      expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
+    } finally {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  },
+);
 
 test('closed while a page is being read, the next opening can load more', async () => {
   const many = reply({
