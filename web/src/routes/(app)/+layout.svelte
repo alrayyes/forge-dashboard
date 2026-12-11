@@ -50,16 +50,17 @@
   import { goToSignIn, signOut } from "#lib/data/sign-in.js";
   import { ErrorBanner } from "#lib/features/forge-health/index.js";
   import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
+  import { reloadMessage } from "#lib/service-status.js";
   import { session as sessionState } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
 
-  const reloadPrompt = {
-    message: "A new version is available.",
+  const reloadPrompt = $derived({
+    message: reloadMessage(service.state.version),
     actionLabel: "Reload",
     calm: true,
     onretry: () => location.reload(),
-  };
+  });
 
   // SvelteKit's own reactive current-URL, replacing nav.js's
   // `a.pathname === window.location.pathname` DOM query (design.md -

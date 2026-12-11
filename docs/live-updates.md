@@ -326,9 +326,11 @@ words go as soon as the service is up.
 - `stopping` says "Restarting. Back in a moment.", the same words as the
   `restarting` event.
 - The first `version` an open page reads is the release it loaded with. When a
-  later answer names another, a "A new version is available." prompt with a
-  Reload button shows on every page. The page never reloads by itself, so an
-  open dialog or an unsaved Settings change stays as it is.
+  later answer names another, a "A new version, 1.2.3, is available." prompt
+  naming the newest release, with a Reload button, shows on every page. An
+  unknown version or a `dev` build gets "A new version is available." The
+  page never reloads by itself, so an open dialog or an unsaved Settings
+  change stays as it is.
 
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now

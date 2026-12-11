@@ -43,6 +43,14 @@ export function reloadOffered(state: ServiceState): boolean {
   return state.loadedWith !== undefined && state.version !== state.loadedWith;
 }
 
+// The reload prompt's words. They name the release now running when there is
+// one; a dev build or an unknown version is no release, so those keep the plain
+// wording.
+export function reloadMessage(version: string | undefined): string {
+  if (!version || version === 'dev') return 'A new version is available.';
+  return `A new version, ${version}, is available.`;
+}
+
 // Whether to ask again in a moment: the service is on its way up or down and
 // someone is looking. A hidden tab stops asking, and asks once it is shown.
 export function recheckSoon(

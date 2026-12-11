@@ -150,7 +150,9 @@ test.describe('a new version', () => {
     await page.evaluate(() =>
       window.dispatchEvent(new Event('vite:preloadError')),
     );
-    await expect(prompt(page)).toHaveText(/A new version is available\./);
+    await expect(prompt(page)).toHaveText(
+      /A new version, 1\.1\.0, is available\./,
+    );
     await expect(
       prompt(page).getByRole('button', { name: 'Reload' }),
     ).toBeVisible();
@@ -164,6 +166,23 @@ test.describe('a new version', () => {
     ).toBe(1);
   });
 
+  test('names the newest release when a third arrives', async ({ page }) => {
+    const status: Status = { phase: 'ready', version: '1.0.0' };
+    await open(page, status);
+    status.version = '1.1.0';
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('vite:preloadError')),
+    );
+    await expect(prompt(page)).toHaveText(/1\.1\.0/);
+    status.version = '1.2.0';
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('vite:preloadError')),
+    );
+    await expect(prompt(page)).toHaveText(
+      /A new version, 1\.2\.0, is available\./,
+    );
+  });
+
   test('leaves an open dialog open', async ({ page }) => {
     const status: Status = { phase: 'ready', version: '1.0.0' };
     await open(page, status, '/pull-requests.html', [pr]);
@@ -175,7 +194,9 @@ test.describe('a new version', () => {
     await page.evaluate(() =>
       window.dispatchEvent(new Event('vite:preloadError')),
     );
-    await expect(prompt(page)).toHaveText(/A new version is available\./);
+    await expect(prompt(page)).toHaveText(
+      /A new version, 1\.1\.0, is available\./,
+    );
     await expect(dialog).toBeVisible();
   });
 
