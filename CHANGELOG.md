@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.33.3](https://github.com/alrayyes/forge-dashboard/compare/v16.33.2...v16.33.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* a refused update confirms the conflict on a row still checking ([#6848](https://github.com/alrayyes/forge-dashboard/issues/6848)) ([f44723d](https://github.com/alrayyes/forge-dashboard/commit/f44723dff1d98921cf64132dc421273776df6e00))
+* **deps:** bump github.com/klauspost/compress from 1.18.7 to 1.20.2 ([#6843](https://github.com/alrayyes/forge-dashboard/issues/6843)) ([603f271](https://github.com/alrayyes/forge-dashboard/commit/603f271f870ea33f2aaf5b659e39d9938f746e26))
+
 ## [16.33.2](https://github.com/alrayyes/forge-dashboard/compare/v16.33.1...v16.33.2) (2026-12-11)
 
 
