@@ -46,38 +46,75 @@ func TestBuildNavCounts_CancelledOnlyIsItsOwnPart(t *testing.T) {
 	assert.Equal(t, 0, counts.PullRequests.NoChecks)
 }
 
-// A green bot pull request whose base has moved on is counted as behind, beside
-// the passed count and never instead of it (#4282). Only the Bots page counts
-// it: a person's pull request is the author's to bring up to date. A failing
-// one, a draft and an empty one (nothing left to merge) are left out, the same
-// reading the row's Out of date badge uses.
-func TestBuildNavCounts_GreenBotPullRequestsBehindAreCounted(t *testing.T) {
+// A pull request held for workflow approval is a part of its own, so the parts
+// add up to the total on every page (#4656).
+func TestBuildNavCounts_HeldForApprovalIsItsOwnPart(t *testing.T) {
 	t.Parallel()
 
-	bot := func(ci dashboard.CIStatus, behind, empty bool) pullRequestView {
+	var held, failed pullRequestView
+	held.CI, held.AwaitingWorkflowApproval, held.FailingOnlyForApproval = dashboard.CIFailure, true, true
+	failed.CI = dashboard.CIFailure
+
+	counts := buildNavCounts([]pullRequestView{held, failed}).PullRequests
+
+	assert.Equal(t, 1, counts.AwaitingApproval)
+	assert.Equal(t, 1, counts.Failed)
+}
+
+// Every state a pull request can be in is one of the parts, so the parts split
+// the total on every page (#4656).
+func TestBuildNavCounts_PartsAddUpToTotal(t *testing.T) {
+	t.Parallel()
+
+	for _, view := range navCountsFixtureViews() {
+		held := view
+		held.AwaitingWorkflowApproval, held.FailingOnlyForApproval = true, true
+		for _, v := range []pullRequestView{view, held} {
+			for name, c := range map[string]kindCount{
+				"regular": buildNavCounts([]pullRequestView{v}).PullRequests,
+				"release": buildNavCounts([]pullRequestView{v}).Releases,
+				"bots":    buildNavCounts([]pullRequestView{v}).Bots,
+			} {
+				sum := c.Running + c.Failed + c.Passed + c.Cancelled + c.NoChecks + c.AwaitingApproval
+				assert.Equal(t, c.Total, sum, "%s %+v", name, v)
+			}
+		}
+	}
+}
+
+// What each page's nav counts say about a pull request behind its base or in
+// conflict (#4656). Behind is any non-draft, non-empty pull request behind its
+// base whose CI isn't failing, on any page. A conflict is any non-draft pull
+// request in conflict, whatever its CI. Neither is a part of the total.
+func TestBuildNavCounts_BehindAndConflictAreFactsBesideTheParts(t *testing.T) {
+	t.Parallel()
+
+	pr := func(kind dashboard.PullRequestKind, ci dashboard.CIStatus, change func(*pullRequestView)) pullRequestView {
 		var v pullRequestView
-		v.Kind, v.CI, v.Behind, v.Empty = dashboard.KindDependency, ci, behind, empty
+		v.Kind, v.CI, v.Behind = kind, ci, true
+		if change != nil {
+			change(&v)
+		}
 
 		return v
 	}
-	person := bot(dashboard.CISuccess, true, false)
-	person.Kind = dashboard.KindRegular
-	draft := bot(dashboard.CISuccess, true, false)
-	draft.Draft = true
+	conflict := func(v *pullRequestView) { v.MergeStatus = dashboard.MergeConflicting }
 
 	counts := buildNavCounts([]pullRequestView{
-		bot(dashboard.CISuccess, true, false),
-		bot(dashboard.CISuccess, true, false),
-		bot(dashboard.CISuccess, false, false),
-		bot(dashboard.CISuccess, true, true),
-		bot(dashboard.CIFailure, true, false),
-		bot(dashboard.CIPending, true, false),
-		person,
-		draft,
+		pr(dashboard.KindRegular, dashboard.CIPending, nil),
+		pr(dashboard.KindRegular, dashboard.CIFailure, nil),
+		pr(dashboard.KindRelease, dashboard.CISuccess, nil),
+		pr(dashboard.KindRelease, dashboard.CINone, func(v *pullRequestView) { v.Empty = true }),
+		pr(dashboard.KindDependency, dashboard.CISuccess, nil),
+		pr(dashboard.KindDependency, dashboard.CIFailure, conflict),
+		pr(dashboard.KindDependency, dashboard.CIPending, func(v *pullRequestView) { v.Draft = true }),
+		pr(dashboard.KindDependency, dashboard.CIPending, func(v *pullRequestView) { v.Hidden = true; conflict(v) }),
 	})
 
-	assert.Equal(t, 2, counts.Bots.Behind)
-	assert.Equal(t, 4, counts.Bots.Passed, "behind is beside passed, not taken out of it")
-	assert.Equal(t, 0, counts.PullRequests.Behind)
-	assert.Equal(t, 0, counts.Releases.Behind)
+	assert.Equal(t, 1, counts.PullRequests.BehindBase, "running counts, failing doesn't")
+	assert.Equal(t, 0, counts.PullRequests.InConflict)
+	assert.Equal(t, 1, counts.Releases.BehindBase, "an empty one counts nowhere")
+	assert.Equal(t, 1, counts.Bots.BehindBase, "a draft, a hidden one and a failing one count nowhere")
+	assert.Equal(t, 1, counts.Bots.InConflict, "conflict counts whatever its CI, not hidden")
+	assert.Equal(t, 2, counts.Bots.Total, "the markers add nothing to the total")
 }

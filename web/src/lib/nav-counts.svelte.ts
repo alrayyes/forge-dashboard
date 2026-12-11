@@ -37,9 +37,10 @@ export type NavCount = Retyped<'NavIssueCount', { total: number }> &
       passed?: number;
       cancelled?: number;
       noChecks?: number;
-      // The green bot pull requests whose base has moved on (#4282), beside
-      // passed and never inside the other parts. The Bots page only.
-      behind?: number;
+      // Facts beside the parts, not parts of the total (#4656): pull requests
+      // behind their base, and in conflict with it.
+      behindBase?: number;
+      inConflict?: number;
     }
   > & {
     // Branches only, which the page counts itself.

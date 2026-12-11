@@ -119,6 +119,8 @@ function pr(
     createdAt: ago(0),
     updatedAt: ago(200 - number),
     mergeStatus: 'mergeable',
+    navBehind: false,
+    navConflict: false,
   };
 }
 
