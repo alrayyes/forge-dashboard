@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.34.0](https://github.com/alrayyes/forge-dashboard/compare/v16.33.3...v16.34.0) (2026-12-11)
+
+
+### Features
+
+* **web:** colour fenced code blocks by language ([#6847](https://github.com/alrayyes/forge-dashboard/issues/6847)) ([4676722](https://github.com/alrayyes/forge-dashboard/commit/4676722abf141d46b8934ba9193abb0ad5770902))
+
 ## [16.33.3](https://github.com/alrayyes/forge-dashboard/compare/v16.33.2...v16.33.3) (2026-12-11)
 
 
