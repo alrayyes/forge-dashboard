@@ -895,3 +895,45 @@ test('a snapshot with nothing new for the milestone reads nothing', async () => 
   await new Promise((r) => setTimeout(r, 100));
   expect(calls.length).toBe(before);
 });
+
+test('a change that lands while the dialog is still reading is read after it', async () => {
+  const added = fullMilestoneIssue({ number: 9, title: 'Landed mid-read' });
+  issuesLanded([onBoard(1), onBoard(2)]);
+  serve(
+    { kept: reply({ items: [...open], complete: false }), live: reply() },
+    true,
+  );
+  await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+
+  // The live read is still waiting. The snapshot lands, the old answer comes.
+  serve({ live: reply({ items: [...open, added], openCount: 3 }) });
+  issuesLanded([onBoard(1), onBoard(2), onBoard(9)]);
+  release();
+
+  await expect
+    .element(page.getByRole('button', { name: /Landed mid-read/ }))
+    .toBeVisible();
+});
+
+test('a re-read that fails leaves the list as it was', async () => {
+  issuesLanded([onBoard(1), onBoard(2)]);
+  serve({ kept: reply({ items: [...open] }) });
+  await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+
+  serve({ live: 500 });
+  issuesLanded([onBoard(1), onBoard(2), onBoard(9)]);
+  await new Promise((r) => setTimeout(r, 100));
+
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+});

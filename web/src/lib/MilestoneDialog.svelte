@@ -171,6 +171,7 @@
     moreFailed = false;
     loadingMore = false;
     announcement = "";
+    changed = false;
     pager = createMilestonePager(
       (input, init) => fetch(input, init),
       next.targets,
@@ -187,7 +188,7 @@
       phase = "ready";
       // A kept read is the forge's own: it is the whole answer. Only the
       // board's open issues alone are followed by the live read.
-      if (kept.view.complete) return;
+      if (kept.view.complete) return settled();
       refreshing = true;
     }
     const live = await pager.first();
@@ -197,6 +198,7 @@
     if (live.kind === "ready") {
       view = live.view;
       phase = "ready";
+      settled();
       return;
     }
     if (view) {
@@ -212,18 +214,43 @@
   }
 
   // An issue came into the milestone, changed or left it: the list stays on
-  // screen while the live read replaces it.
+  // screen while the live read replaces it. A change that lands while the
+  // dialog is reading is not lost: it is read again when that read ends. The
+  // new read uses a pager of its own, so one that fails leaves the list and
+  // its pages as they were, and it asks for as many issues as are shown.
+  let changed = false;
+  function settled() {
+    if (changed && phase === "ready" && !refreshing && !loadingMore) {
+      changed = false;
+      void reread();
+    }
+  }
+
   async function reread() {
-    if (!pager || phase !== "ready" || refreshing) return;
+    if (!pager || !target) return;
+    if (phase !== "ready" || refreshing || loadingMore) {
+      changed = true;
+      return;
+    }
     const mine = request;
+    const shown = view?.items.length ?? 0;
+    const next = createMilestonePager(
+      (input, init) => fetch(input, init),
+      target.targets,
+      { first: Math.max(PAGE, shown), more: PAGE },
+    );
     refreshing = true;
-    const live = await pager.first();
+    const live = await next.first();
     if (mine !== request) return;
     refreshing = false;
     if (live.kind === "ready") {
+      pager = next;
       view = live.view;
       refreshFailed = false;
+      moreFailed = false;
+      announcement = "";
     } else refreshFailed = true;
+    settled();
   }
 
   async function more() {
@@ -247,6 +274,7 @@
     view = result.view;
     announcement = `${added.length} more loaded, ${result.view.items.length} shown`;
     if (held && !result.view.hasMore) await settleFocus(mine, added);
+    settled();
   }
 
   // The first new row in the order they are drawn (Open, then Closed), else

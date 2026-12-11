@@ -257,6 +257,7 @@ read replaces it. While the dialog is open, a dashboard update that adds,
 changes or removes an issue of that milestone reads it again, so the list
 doesn't go stale. An update with nothing new for the milestone reads nothing.
 When more issues wait, the footer says how many of the total
+are shown and offers Load more and a link to the milestone on the forge. Load
 more stays in the keyboard order while it reads. When the last page arrives,
 focus moves to the first new row. Each page, a screen reader hears how many more
 were loaded and how many are shown. Escape, the close button, the Close button,
