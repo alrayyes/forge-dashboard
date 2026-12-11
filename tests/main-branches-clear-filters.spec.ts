@@ -77,7 +77,31 @@ async function open(
     }),
   );
   await page.goto('/');
-  await expect(page.locator('.mb-bar .filter-pill').first()).toBeVisible();
+  // Attached, not visible: on a phone the pills are behind the Filters button.
+  await expect(page.locator('.mb-bar .filter-pill').first()).toBeAttached();
+}
+
+// On a phone the pills sit behind the Filters button (#6820): pick Failing in
+// the sheet and close it. Wider, the pill is in the bar.
+async function pickFailing(page: Page) {
+  const button = page.getByRole('button', { name: /^Filters/ });
+  if (await button.isVisible()) {
+    const sheet = page.locator('#filter-sheet');
+    await expect(async () => {
+      if (!(await sheet.isVisible())) await button.click();
+      await expect(sheet).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page
+      .getByRole('dialog', { name: 'Filters' })
+      .getByRole('button', { name: /^Failing/ })
+      .click();
+    await page.getByRole('button', { name: /^Show \d+ result/ }).click();
+    return;
+  }
+  await page
+    .locator('.mb-bar')
+    .getByRole('button', { name: /^Failing/ })
+    .click();
 }
 
 const clear = (page: Page) =>
@@ -201,10 +225,7 @@ for (const width of [390, 320]) {
     page,
   }) => {
     await open(page, width);
-    await page
-      .locator('.mb-bar')
-      .getByRole('button', { name: /^Failing/ })
-      .click();
+    await pickFailing(page);
     const fit = await page.evaluate(() => {
       const root = document.documentElement;
       const bar = document.querySelector('.mb-bar') as HTMLElement;
@@ -255,11 +276,7 @@ for (const scheme of ['light', 'dark'] as const) {
     }) => {
       await open(page, width, scheme);
       for (const enabled of [false, true]) {
-        if (enabled)
-          await page
-            .locator('.mb-bar')
-            .getByRole('button', { name: /^Failing/ })
-            .click();
+        if (enabled) await pickFailing(page);
         const { violations } = await new AxeBuilder({ page })
           .include('.mb-bar')
           .analyze();

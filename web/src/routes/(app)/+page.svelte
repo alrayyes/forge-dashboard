@@ -30,7 +30,12 @@
   import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
-  import { EmptyResults, emptyView } from "#lib/features/filters/index.js";
+  import {
+    createFilterSheet,
+    EmptyResults,
+    emptyView,
+    FilterSheet,
+  } from "#lib/features/filters/index.js";
   import { branchCauses } from "#lib/main-branches-no-match.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
@@ -538,10 +543,18 @@
     filter.query = (event.currentTarget as HTMLInputElement).value;
     save(["query"], true);
   }
-  // The first pill of a group, where a reset leaves focus (#6126).
+  // Where a reset leaves focus (#6126): the pill, or on a phone with the sheet
+  // shut, where no pill is drawn, the Filters button (#6820).
+  const drawn = (el: HTMLElement | null) =>
+    el && el.getClientRects().length > 0
+      ? el
+      : document.getElementById("filters-button");
+  // The first pill of a group.
   const firstPill = (group: string) => () =>
-    document.querySelector<HTMLElement>(
-      `[aria-labelledby="${group}-label"] .filter-pill`,
+    drawn(
+      document.querySelector<HTMLElement>(
+        `[aria-labelledby="${group}-label"] .filter-pill`,
+      ),
     );
   const emptyText = $derived(
     emptyView(
@@ -574,8 +587,34 @@
     onlyPolling = false;
     save(["status", "forge", "advisories", "query"]);
     await tick();
-    document.querySelector<HTMLElement>(".mb-bar .filter-pill")?.focus();
+    drawn(
+      document.querySelector<HTMLElement>("#filter-controls .filter-pill"),
+    )?.focus();
   }
+
+  // On a phone the pills live behind the Filters button, in the same sheet the
+  // list pages use (#6820). The sheet is drawn with the bar, so it is wired
+  // when the bar appears and let go when the bar does.
+  let filterSheet = $state<ReturnType<typeof createFilterSheet>>();
+  const wireFilterSheet = () => {
+    const sheet = createFilterSheet();
+    filterSheet = sheet;
+    return () => {
+      sheet.destroy();
+      filterSheet = undefined;
+    };
+  };
+  $effect(() => {
+    // The search box stays in the page, so only the pills count here.
+    const inSheet = [filter.status, filter.forge, filter.advisories].filter(
+      (pick) => pick !== "all",
+    ).length;
+    filterSheet?.render({
+      filters: inSheet,
+      results: visible.length,
+      unfiltered: !isFiltered(filter) && !onlyPolling,
+    });
+  });
 
   function listed(b: MainBranch): string {
     const names = b.failingJobs.slice(0, 2).join(", ");
@@ -1193,62 +1232,75 @@
         onpress={() => (onlyPolling = !onlyPolling)}
       />
 
-      <div class="mb-bar">
-        <StatusPills
-          offered={statusOffered}
-          counts={chips.status}
-          status={filter.status}
-          onselect={setStatus}
-        />
-        <FilterGroup label="Forge" id="mb-forge">
-          <FilterPill
-            pressed={filter.forge === "all"}
-            count={chips.forge.all}
-            onclick={() => setForge("all")}
-          >
-            All
-          </FilterPill>
-          {#each forgeIds().filter((f) => forgeOffered.has(f)) as forge (forge)}
+      <div class="mb-bar" {@attach wireFilterSheet}>
+        <!-- On a phone these move into the Filters sheet while it is open. -->
+        <div class="filter-controls" id="filter-controls">
+          <StatusPills
+            offered={statusOffered}
+            counts={chips.status}
+            status={filter.status}
+            onselect={setStatus}
+          />
+          <FilterGroup label="Forge" id="mb-forge">
             <FilterPill
-              pressed={filter.forge === forge}
-              count={chips.forge[forge]}
-              onclick={() => setForge(forge)}
+              pressed={filter.forge === "all"}
+              count={chips.forge.all}
+              onclick={() => setForge("all")}
             >
-              {forgeLabelOf(forge)}
+              All
             </FilterPill>
-          {/each}
-        </FilterGroup>
-        {#if advisoryOffered.size > 1}
-          <FilterGroup label="Advisories" id="mb-advisories">
-            <FilterPill
-              pressed={filter.advisories === "all"}
-              count={chips.advisories.all}
-              onclick={() => setAdvisories("all")}
-            >
-              Any
-            </FilterPill>
-            {#each [["has", "Has advisories"], ["none", "No advisories"]] as const as [key, label] (key)}
-              {#if advisoryOffered.has(key)}
-                <FilterPill
-                  pressed={filter.advisories === key}
-                  count={chips.advisories[key]}
-                  onclick={() => setAdvisories(key)}
-                >
-                  {label}
-                </FilterPill>
-              {/if}
+            {#each forgeIds().filter( (f) => forgeOffered.has(f) ) as forge (forge)}
+              <FilterPill
+                pressed={filter.forge === forge}
+                count={chips.forge[forge]}
+                onclick={() => setForge(forge)}
+              >
+                {forgeLabelOf(forge)}
+              </FilterPill>
             {/each}
-            {#if chips.advisories.unknown > 0}
-              <span class="mb-left-out" data-testid="advisory-filter-unknown">
-                {chips.advisories.unknown}
-                {chips.advisories.unknown === 1
-                  ? "branch with unknown advisories is"
-                  : "branches with unknown advisories are"} in neither choice
-              </span>
-            {/if}
           </FilterGroup>
-        {/if}
+          {#if advisoryOffered.size > 1}
+            <FilterGroup label="Advisories" id="mb-advisories">
+              <FilterPill
+                pressed={filter.advisories === "all"}
+                count={chips.advisories.all}
+                onclick={() => setAdvisories("all")}
+              >
+                Any
+              </FilterPill>
+              {#each [["has", "Has advisories"], ["none", "No advisories"]] as const as [key, label] (key)}
+                {#if advisoryOffered.has(key)}
+                  <FilterPill
+                    pressed={filter.advisories === key}
+                    count={chips.advisories[key]}
+                    onclick={() => setAdvisories(key)}
+                  >
+                    {label}
+                  </FilterPill>
+                {/if}
+              {/each}
+              {#if chips.advisories.unknown > 0}
+                <span class="mb-left-out" data-testid="advisory-filter-unknown">
+                  {chips.advisories.unknown}
+                  {chips.advisories.unknown === 1
+                    ? "branch with unknown advisories is"
+                    : "branches with unknown advisories are"} in neither choice
+                </span>
+              {/if}
+            </FilterGroup>
+          {/if}
+        </div>
         <div class="mb-controls">
+          <button
+            type="button"
+            class="filters-trigger"
+            id="filters-button"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="filter-sheet"
+          >
+            Filters
+          </button>
           <span class="search-wrap mb-search-wrap">
             <input
               type="search"
@@ -1286,6 +1338,7 @@
           <button
             type="button"
             class="clear-filters"
+            id="clear-filters-button"
             disabled={!isFiltered(filter) && !onlyPolling}
             onclick={clearFilters}
           >
@@ -1293,6 +1346,7 @@
           </button>
         </div>
       </div>
+      <FilterSheet />
 
       <EmptyResults
         class="mb-no-match"

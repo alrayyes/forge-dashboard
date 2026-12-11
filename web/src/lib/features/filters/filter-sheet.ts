@@ -95,9 +95,13 @@ export function createFilterSheet() {
   });
   // Rotating or resizing past the breakpoint with the sheet open puts
   // the controls back in the bar.
-  phoneQuery.addEventListener('change', () => {
+  function onWiden() {
     if (!phoneQuery.matches && filterSheet?.open) filterSheet.close();
-  });
+  }
+  phoneQuery.addEventListener('change', onWiden);
 
-  return { render };
+  // For a page that draws the sheet again: the window's own listener goes.
+  const destroy = () => phoneQuery.removeEventListener('change', onWiden);
+
+  return { render, destroy };
 }

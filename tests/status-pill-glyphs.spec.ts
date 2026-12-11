@@ -91,6 +91,17 @@ async function open(
   await page.setViewportSize({ width, height: 800 });
   await seed(page);
   await page.goto('/');
+  // On a phone the pills sit in the Filters sheet (#6820). Rows first: the
+  // button is drawn with them, and a check made before would find none.
+  await expect(page.getByTestId('main-branch-row').first()).toBeVisible();
+  const button = page.getByRole('button', { name: /^Filters/ });
+  if (await button.isVisible()) {
+    const sheet = page.locator('#filter-sheet');
+    await expect(async () => {
+      if (!(await sheet.isVisible())) await button.click();
+      await expect(sheet).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  }
   await expect(pill(page, 'Failing')).toBeVisible();
 }
 

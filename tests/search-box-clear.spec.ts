@@ -170,6 +170,18 @@ const BOXES = [
     button: (page: Page) => page.getByRole('button', { name: 'Clear search' }),
     text: 'gamma',
     other: async (page: Page) => {
+      // On a phone the pills sit in the Filters sheet (#6820).
+      const filters = page.getByRole('button', { name: /^Filters/ });
+      if (await filters.isVisible()) {
+        const sheet = page.locator('#filter-sheet');
+        await expect(async () => {
+          if (!(await sheet.isVisible())) await filters.click();
+          await expect(sheet).toBeVisible({ timeout: 1000 });
+        }).toPass();
+        await sheet.getByRole('button', { name: /^Forgejo \d+$/ }).click();
+        await page.getByRole('button', { name: /^Show \d+ result/ }).click();
+        return;
+      }
       await page.getByRole('button', { name: /^Forgejo \d+$/ }).click();
     },
     otherKept: async (page: Page) => {

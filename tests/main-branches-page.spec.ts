@@ -1042,6 +1042,8 @@ test.describe('Main branches page (#1224, #1279)', () => {
       })
       .toBeGreaterThanOrEqual(44);
     // A filter pill is drawn 32px high with a 44px hit area (#4279).
+    // On a phone the pills sit in the Filters sheet (#6820).
+    await page.getByRole('button', { name: /^Filters/ }).click();
     const filter = pill(page, /^Failing \d/);
     await expect
       .poll(async () => (await filter.boundingBox())?.height ?? 0)

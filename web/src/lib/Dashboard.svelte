@@ -90,6 +90,7 @@
     createEmptyBoard,
     EmptyResults,
     createFilterSheet,
+    FilterSheet,
     AutoMergeSegment,
     chipsSignature,
     DateFilters,
@@ -7619,38 +7620,7 @@
   <!-- The Filters sheet (#828), phones only: the controls move in here
        while it's open and back when it closes, so every id and handler
        they already have survives. -->
-  <dialog
-    id="filter-sheet"
-    class="filter-sheet"
-    aria-labelledby="filter-sheet-title"
-  >
-    <div class="filter-sheet-head">
-      <h2 id="filter-sheet-title">Filters</h2>
-      <button
-        type="button"
-        class="filter-sheet-close"
-        id="filter-sheet-close"
-        aria-label="Close filters"
-      >
-        &times;
-      </button>
-    </div>
-    <div class="filter-sheet-body" id="filter-sheet-body"></div>
-    <div class="filter-sheet-foot">
-      <button type="button" class="filter-sheet-clear" id="filter-sheet-clear">
-        Clear all
-      </button>
-      <button type="button" class="filter-sheet-show" id="filter-sheet-show">
-        Show results
-      </button>
-      <span
-        class="sr-only"
-        id="filter-sheet-count"
-        role="status"
-        aria-live="polite"
-      ></span>
-    </div>
-  </dialog>
+  <FilterSheet />
 
   <span
     class="sr-only"

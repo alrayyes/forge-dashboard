@@ -68,10 +68,27 @@ async function seed(page: Page) {
   );
 }
 
+// On a phone the pills sit behind the Filters button, in the shared sheet
+// (#6820). Opens it when the button is drawn.
+// The click is repeated until the sheet is open: the button is drawn a moment
+// before the page wires it.
+async function openSheet(page: Page) {
+  // Rows first: the button is drawn with them, and a check made before they
+  // are would find no button and leave the sheet shut.
+  await expect(page.getByTestId('main-branch-row').first()).toBeVisible();
+  const button = page.getByRole('button', { name: /^Filters/ });
+  if (!(await button.isVisible())) return;
+  const sheet = page.locator('#filter-sheet');
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await button.click();
+    await expect(sheet).toBeVisible({ timeout: 1000 });
+  }).toPass();
+}
+
 // Each count's contrast against its pill, with the count's opacity blended in.
 async function countContrasts(page: Page) {
   return page
-    .locator('.mb-bar .filter-pill .filter-pill-count')
+    .locator('#filter-controls .filter-pill .filter-pill-count')
     .evaluateAll((counts) => {
       type Rgb = [number, number, number];
       const parse = (v: string) => {
@@ -123,7 +140,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 800 });
       await seed(page);
       await page.goto('/');
-      await expect(page.locator('.mb-bar .filter-pill').first()).toBeVisible();
+      await openSheet(page);
+      await expect(
+        page.locator('#filter-controls .filter-pill').first(),
+      ).toBeVisible();
 
       await expect
         .poll(async () => {

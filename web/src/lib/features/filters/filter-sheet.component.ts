@@ -121,3 +121,11 @@ test('an unchanged count is not written again', () => {
 
   expect(el('filter-sheet-count').firstChild).toBe(text);
 });
+
+test('destroy lets go of the window listener, so a redrawn bar leaves none behind', () => {
+  const remove = vi.spyOn(phone, 'removeEventListener');
+  const sheetApi = createFilterSheet();
+  sheetApi.destroy();
+
+  expect(remove).toHaveBeenCalledWith('change', expect.any(Function));
+});
