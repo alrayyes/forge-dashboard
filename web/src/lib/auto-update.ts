@@ -17,7 +17,7 @@ export type AutoUpdate = Omit<Schema<'AutoUpdate'>, 'unavailable'> &
 
 export type AutoUpdateControl = {
   checked: boolean;
-  // The checkbox is drawn aria-disabled, still focusable, with the reason as
+  // The switch is drawn aria-disabled, still focusable, with the reason as
   // its visible note.
   disabled: boolean;
   note: string;
@@ -25,7 +25,7 @@ export type AutoUpdateControl = {
   canReset: boolean;
 };
 
-// The checkbox's state, or null where the server sent none (an older server).
+// The switch's state, or null where the server sent none (an older server).
 export function autoUpdateControl(
   state: AutoUpdate | undefined,
 ): AutoUpdateControl | null {
@@ -42,7 +42,9 @@ export function autoUpdateControl(
   return {
     checked: state.enabled,
     disabled: false,
-    note: own ? 'Set for this pull request.' : "From the repo's setting.",
+    note: own
+      ? 'Set for this pull request.'
+      : "Follows the repo's setting. Changing it here applies to this pull request only.",
     canReset: own,
   };
 }

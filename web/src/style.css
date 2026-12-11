@@ -3529,41 +3529,43 @@ select.col-filter {
   margin-inline-start: auto;
 }
 
-/* The dialog's "Update this branch automatically" checkbox. The label is fixed
-   and the checked state is the state; the note under it says where the value
-   comes from, or why the box cannot be changed. An aria-disabled box keeps its
-   focus, so only the cursor and the text colour change. */
+/* The dialog's "Update this branch automatically" switch (#6817), the one the
+   rows draw. The label is fixed and the track and thumb are the state; the note
+   under it says where the value comes from, or why it cannot be changed. An
+   aria-disabled switch keeps its focus, so only the cursor and the text colour
+   change. It is a 44px target, and the note wraps under it. */
 .auto-update-option {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 12px;
 }
-.auto-update-label {
+.auto-update-switch {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font: inherit;
   font-size: 0.8125rem;
   color: var(--ink);
+  text-align: left;
   cursor: pointer;
 }
-.auto-update-box {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent);
+.auto-update-switch .row-action-switch {
+  inline-size: 34px;
+  block-size: 20px;
+  border-radius: 10px;
 }
-.auto-update-box[aria-disabled="true"],
-.auto-update-box[aria-disabled="true"] + .auto-update-text {
+.auto-update-switch .row-action-thumb {
+  inline-size: 12px;
+  block-size: 12px;
+  border-width: 6px;
+}
+.auto-update-switch[aria-disabled="true"] {
   cursor: default;
-}
-/* Drawn greyed, as a locked Merge is, while staying in the keyboard order. */
-.auto-update-box[aria-disabled="true"] {
-  opacity: 0.5;
-  accent-color: var(--ink-3);
-}
-.auto-update-box[aria-disabled="true"] + .auto-update-text {
   color: var(--ink-2);
 }
 .auto-update-note {

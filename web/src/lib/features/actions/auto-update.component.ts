@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { AutoUpdate } from '#lib/auto-update.js';
 import { prKey } from '#lib/data/pull-key.js';
@@ -41,10 +42,17 @@ function server() {
   return { sent, answer: (status: number) => answers.shift()?.(status) };
 }
 
-const boxOf = (option: HTMLElement | null) =>
-  option?.querySelector('input') as HTMLInputElement;
+// The option's switch, with its state read the way a screen reader does.
+const boxOf = (option: HTMLElement | null) => {
+  const button = option?.querySelector('[role="switch"]') as HTMLButtonElement;
+  return Object.assign(button, {
+    get checked() {
+      return button.getAttribute('aria-checked') === 'true';
+    },
+  });
+};
 
-// A checkbox off the document fires no change event.
+// A control off the document gets no click.
 function draw(option: HTMLElement | null) {
   document.body.append(option as HTMLElement);
   return boxOf(option);
@@ -53,6 +61,7 @@ function draw(option: HTMLElement | null) {
 afterEach(() => {
   vi.unstubAllGlobals();
   document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-theme');
 });
 
 test('a settled pull request has no checkbox', () => {
@@ -118,3 +127,155 @@ test('an accepted choice covers an older read, not a later one', async () => {
   expect(update.withChoices([pull()], 6)[0].autoUpdate).toMatchObject(fromRepo);
   expect(update.withChoices([pull()], 5)[0].autoUpdate).toMatchObject(fromRepo);
 });
+
+// Criteria 1 to 3 of #6817: the dialog's control is the shared switch, with the
+// note that says where the value comes from and the reset to the repo.
+test('is the shared switch, not a checkbox, named by its fixed label', () => {
+  const { item, update } = setUp();
+  const option = update.option(item) as HTMLElement;
+  draw(option);
+
+  expect(option.querySelector('input')).toBeNull();
+  const box = boxOf(option);
+  expect(box.getAttribute('role')).toBe('switch');
+  expect(box.querySelector('.row-action-switch')).not.toBeNull();
+  expect(box.textContent).toBe('Update this branch automatically');
+});
+
+test('following the repo, the note says so and that a change is for this pull request only', () => {
+  const { item, update } = setUp();
+  const option = update.option(item) as HTMLElement;
+  draw(option);
+
+  const note = option.querySelector('.auto-update-note') as HTMLElement;
+  expect(note.textContent).toBe(
+    "Follows the repo's setting. Changing it here applies to this pull request only.",
+  );
+  expect(boxOf(option).getAttribute('aria-describedby')).toBe(note.id);
+  expect(option.querySelector('.auto-update-reset')).toBeNull();
+});
+
+test('a choice of its own keeps the reset, which hands it back to the repo', async () => {
+  const forge = server();
+  const { page, item, update } = setUp(
+    pull({ enabled: true, source: 'pullRequest', unavailable: null }),
+  );
+  const option = update.option(item) as HTMLElement;
+  draw(option);
+
+  const reset = option.querySelector('.auto-update-reset') as HTMLElement;
+  expect(reset.textContent).toBe("Use the repo's setting");
+  reset.click();
+  forge.answer(204);
+
+  await vi.waitFor(() => expect(page.redraw).toHaveBeenCalledOnce());
+  expect(forge.sent).toEqual([null]);
+});
+
+test('where it cannot apply it is aria-disabled, still focusable, with the reason linked', () => {
+  const forge = server();
+  const { item, update } = setUp(
+    pull({
+      enabled: false,
+      source: 'repo',
+      unavailable: { code: 'draft', reason: 'A draft is never updated.' },
+    } as never),
+  );
+  const option = update.option(item) as HTMLElement;
+  const box = draw(option);
+
+  box.focus();
+  box.click();
+
+  expect(box.getAttribute('aria-disabled')).toBe('true');
+  expect(box.disabled).toBe(false);
+  expect(document.activeElement).toBe(box);
+  const note = document.getElementById(
+    box.getAttribute('aria-describedby') as string,
+  );
+  expect(note?.textContent).toBe('A draft is never updated.');
+  expect(forge.sent).toEqual([]);
+});
+
+// Criteria 4 and 5, measured on the real stylesheet: no lower layer resolves
+// the cascade, the tokens or the layout. WCAG 1.4.11 asks 3:1 of the control's
+// edge against what is behind it, here the dialog's surface.
+const rgb = (value: string) =>
+  (value.match(/[\d.]+/g) as string[]).slice(0, 3).map(Number);
+const lum = (c: number[]) => {
+  const [r, g, b] = c.map((v) => {
+    const x = v / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: number[], b: number[]) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test.each(['light', 'dark'])(
+  "the off switch's track edge holds 3:1 against the dialog surface, %s",
+  (scheme) => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const { item, update } = setUp();
+    const surface = document.body.appendChild(document.createElement('div'));
+    surface.style.background = 'var(--surface)';
+    const option = update.option(item) as HTMLElement;
+    surface.append(option);
+
+    const track = option.querySelector('.row-action-switch') as HTMLElement;
+    const edge = rgb(getComputedStyle(track).borderTopColor);
+    const behind = rgb(getComputedStyle(surface).backgroundColor);
+    expect(boxOf(option).checked).toBe(false);
+    expect(contrast(edge, behind)).toBeGreaterThanOrEqual(3);
+  },
+);
+
+test.each([358, 720])(
+  'is at least 44px tall and fits a %ipx dialog, axe clean',
+  async (width) => {
+    const { item, update } = setUp();
+    const host = document.body.appendChild(document.createElement('div'));
+    host.style.cssText = `width:${width}px;box-sizing:border-box;padding:10px 18px 0`;
+    const option = update.option(item) as HTMLElement;
+    host.append(option);
+
+    const box = boxOf(option).getBoundingClientRect();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(option.scrollWidth).toBeLessThanOrEqual(option.clientWidth);
+    for (const part of option.children) {
+      expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(
+        host.getBoundingClientRect().right,
+      );
+    }
+    const { violations } = await axe.run(host, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  },
+);
+
+test.each(['light', 'dark'])(
+  'the switch that cannot apply is axe clean, %s',
+  async (scheme) => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const { item, update } = setUp(
+      pull({
+        enabled: false,
+        source: 'repo',
+        unavailable: { code: 'draft', reason: 'A draft is never updated.' },
+      } as never),
+    );
+    const host = document.body.appendChild(document.createElement('div'));
+    host.style.background = 'var(--surface)';
+    host.append(update.option(item) as HTMLElement);
+
+    const { violations } = await axe.run(host, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  },
+);
