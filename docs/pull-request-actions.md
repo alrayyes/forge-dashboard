@@ -21,7 +21,10 @@ send the field yet.
 One entry in `allowedActions` can carry `primary: true`, the action the row and
 the phone card draw as the main button. The server picks it, so no client does.
 Merge is primary when it is offered and not blocked, unless CI is failing. An
-empty pull request has Close. When being behind the base branch is what holds
+empty pull request has Close. Failing checks make Rerun failed primary when
+nothing below applies: it isn't, for a conflict a person has to fix, a draft, a
+stacked pull request or a hold for workflow approval, which a rerun can't
+release. When being behind the base branch is what holds
 Merge back, Update branch is primary, or the Renovate or Dependabot rebase for a
 bot pull request. A behind bot pull request has its rebase as primary whatever
 else holds Merge back (checks running or failing, auto-merge armed), so a stale
@@ -42,8 +45,9 @@ at once and sends the bot no command, so a stale bot branch catches up without
 waiting for the bot. It is never the primary action of a bot pull request, which
 keeps the rebase, and a conflict, a draft or a pull request that isn't behind
 get it exactly as any other pull request does. Update all keeps its meaning for
-bot pull requests. Every other state has no primary action: a blocked, waiting,
-conflicting, draft or stacked pull request leaves its reason to `status`. A
+bot pull requests. Every other state has no primary action: a waiting,
+conflicting, draft or stacked pull request, or one the forge blocks, leaves its
+reason to `status`. A
 blocked action is never primary, and at most one entry is.
 
 A row with auto-merge armed has the `Auto-merge` switch, turned on, in its action
@@ -64,7 +68,7 @@ divider.
 
 The row draws one button: the primary action, or, while Merge is locked, the
 greyed Merge with its reason. A pull request with neither draws none, so a
-draft, one waiting on CI, one with failing CI and one with nothing to act on
+draft, one waiting on CI and one with nothing to act on
 show their status and nothing to click, except a behind bot pull request, which
 shows its rebase (or, once a Renovate rebase is requested, its cancel). A behind
 bot pull request that is ready to merge keeps Merge as its main button and draws
@@ -510,7 +514,7 @@ after the CI and comment pills. On a phone (760px and narrower) the card is the
 title with its labels, chips and note, the author and times, one line of pills
 (the CI pill, then the merge-state and comment pills), a divider, and the action
 across the full width at 44px tall. The Passed and Failed pills keep their word
-beside the counts. A row with no action, such as one with failing checks, ends
+beside the counts. A row with no action, such as a draft, ends
 after the pills. The note is plain text with no hover or press state. A card
 with no waiting chip keeps no room for one, so it ends at the action; a chip
 arriving grows it once, downwards.
