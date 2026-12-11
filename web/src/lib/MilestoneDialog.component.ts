@@ -38,12 +38,21 @@ const json = (body: object, status = 200) =>
 // What the server answers: the cached read (`cached=true`) from `kept`, any
 // other from `live`. A page holds both states; the server answers each
 // `state=` with the items in it, and a number is a status for an empty body.
+// `hold` keeps the live read waiting until it is called, to see what the
+// dialog draws in between.
 type Server = { kept?: Page | number; live?: Page | number };
 const calls: string[] = [];
-function serve(server: Server) {
+let release: () => void = () => {};
+function serve(server: Server, hold = false) {
+  const held = hold
+    ? new Promise<void>((resolve) => {
+        release = resolve;
+      })
+    : null;
   window.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     calls.push(url);
+    if (held && !url.includes('cached=true')) await held;
     const answer = url.includes('cached=true') ? server.kept : server.live;
     if (answer === undefined) return json({}, 404);
     if (typeof answer === 'number') return json({}, answer);
@@ -123,16 +132,31 @@ afterEach(() => {
   document.getElementById('chip')?.remove();
 });
 
-test('the first read is what the server kept, then a live read replaces it', async () => {
+test('a complete cached answer is the whole read: drawn as kept, with no second read', async () => {
   serve({ kept: reply({ readAt: minutesAgo(30) }), live: reply() });
   await openIt();
 
   await expect
     .element(page.getByRole('button', { name: /Search forgets the filter/ }))
     .toBeVisible();
-  await expect.element(page.getByText('Read 4 minutes ago.')).toBeVisible();
+  await expect.element(page.getByText('Read 30 minutes ago.')).toBeVisible();
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  expect(calls).toHaveLength(2); // the open group, then the closed one
+  expect(calls.every((url) => url.includes('cached=true'))).toBe(true);
+  expect(document.querySelector('dialog')?.textContent).not.toContain(
+    'Loading closed issues',
+  );
+});
+
+test('nothing kept: the live read follows and draws', async () => {
+  serve({ live: reply() });
+  await openIt();
+
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
   expect(calls[0]).toContain('cached=true');
-  expect(calls.some((url) => !url.includes('cached=true'))).toBe(true);
+  expect(liveCalls().length).toBeGreaterThan(0);
 });
 
 test('the header says the progress in words, on a meter with a name', async () => {
@@ -319,18 +343,6 @@ test('a stale list says it may be out of date, in words', async () => {
   serve({ kept: stale, live: stale });
   await openIt();
 
-  await expect
-    .element(page.getByText('This list may be out of date.'))
-    .toBeVisible();
-});
-
-test('a live read that fails keeps what was kept and says it may be old', async () => {
-  serve({ kept: reply(), live: 502 });
-  await openIt();
-
-  await expect
-    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
-    .toBeVisible();
   await expect
     .element(page.getByText('This list may be out of date.'))
     .toBeVisible();
@@ -641,4 +653,110 @@ test('Escape on the dialog closes it and gives focus back to the chip, as before
 
   expect(dialog.open).toBe(false);
   expect(document.activeElement).toBe(opener);
+});
+
+// What the server answers a first open with nothing kept: the board's open
+// issues, no closed count (#6893).
+const board = (over: object = {}) =>
+  reply({
+    complete: false,
+    closedCount: null,
+    items: open,
+    ...over,
+  });
+const liveCalls = () => calls.filter((url) => !url.includes('cached=true'));
+
+test('a partial answer draws the open issues at once, with the closed count loading, not 0', async () => {
+  serve({ kept: board(), live: reply() }, true);
+  const { dialog } = await openIt();
+
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+  const closed = dialog.querySelector('#ms-closed-heading') as HTMLElement;
+  expect(closed.textContent).toContain('Closed');
+  expect(closed.textContent).not.toMatch(/\b0\b/);
+  await expect.element(page.getByText('Loading closed issues')).toBeVisible();
+  expect(dialog.querySelector('.ms-progress')).toBeNull();
+  expect(dialog.querySelector('[role="meter"]')).toBeNull();
+  expect(dialog.textContent).not.toMatch(/of \d+ closed/);
+  const axeFor = dialogAxe(() => dialog);
+  expect(
+    await axeFor.clean(dialog, ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']),
+  ).toEqual([]);
+  expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
+  release();
+});
+
+test('after a partial answer the live read replaces the list, the counts and the loading', async () => {
+  serve({ kept: board(), live: reply() }, true);
+  const { dialog } = await openIt();
+  await expect.element(page.getByText('Loading closed issues')).toBeVisible();
+  expect(liveCalls().length).toBeGreaterThan(0);
+
+  release();
+
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: /Login loops/ }))
+    .toBeVisible();
+  expect(dialog.textContent).not.toContain('Loading closed issues');
+  expect(dialog.querySelector('[role="meter"]')).not.toBeNull();
+});
+
+test('a partial answer whose live read fails keeps the open issues and stops saying loading', async () => {
+  serve({ kept: board(), live: 502 });
+  const { dialog } = await openIt();
+
+  await expect
+    .element(page.getByText('This list may be out of date.'))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+  expect(dialog.textContent).not.toContain('Loading closed issues');
+  expect(dialog.querySelector('[role="meter"]')).toBeNull();
+});
+
+test('several repositories, one partial: no progress until every reply is complete', async () => {
+  const webReply = (over: object = {}) =>
+    reply({
+      repo: 'o/web',
+      milestone: { number: 2, title: 'v2.0', state: 'open', dueOn: null },
+      openCount: 1,
+      closedCount: 4,
+      items: [
+        fullMilestoneIssue({ number: 8, title: 'Web only', repo: 'o/web' }),
+      ],
+      pullRequests: {},
+      ...over,
+    });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (!url.includes('cached=true')) await held;
+    const isWeb = url.includes('/o/web/');
+    const cached = url.includes('cached=true');
+    const body: Page = isWeb ? webReply() : cached ? board() : reply();
+    const want = url.includes('state=closed') ? 'closed' : 'open';
+    return json({
+      ...body,
+      items: body.items.filter((i) => i.state === want),
+    });
+  }) as typeof fetch;
+  const { dialog } = await openIt([api, web]);
+
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+  expect(dialog.textContent).not.toMatch(/of \d+ closed/);
+  expect(dialog.querySelector('[role="meter"]')).toBeNull();
+
+  release();
+
+  await expect.element(page.getByText('5 of 8 closed')).toBeVisible();
+  expect(dialog.textContent).not.toContain('Loading closed issues');
 });

@@ -91,6 +91,8 @@ export function createMilestonePager(
       const { i, ask } = asks[n];
       const reply = read.reply;
       (ask.state === 'open' ? open : closed)[i] = reply.nextCursor ?? null;
+      // The board's open issues alone: nothing follows until the live read.
+      if (!reply.complete) open[i] = closed[i] = null;
       latest[i] = reply;
       items = [...items, ...reply.items];
       pullRequests = { ...pullRequests, ...reply.pullRequests };

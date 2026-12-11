@@ -31,7 +31,8 @@
   // own rows. A native modal like the advisories dialog: Escape, the close
   // button and a click on the backdrop close it, and focus goes back to the
   // chip that opened it. The first read is what the server kept, so the list
-  // shows at once, and a live read follows and replaces it.
+  // shows at once. A complete one is final; one built from the board's open
+  // issues alone is replaced by a live read.
   import { onDestroy, tick } from "svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
@@ -97,11 +98,16 @@
 
   const openItems = $derived(view ? groupOf(view.items, "open") : []);
   const closedItems = $derived(view ? groupOf(view.items, "closed") : []);
-  const total = $derived(view ? view.openCount + view.closedCount : 0);
+  // Null until every reply is the forge's read: the closed ones are unknown.
+  const closedKnown = $derived(view?.closedCount != null);
+  const closedCount = $derived(view?.closedCount ?? 0);
+  const total = $derived(view ? view.openCount + closedCount : 0);
   const due = $derived(view ? dueFacts(view.dueOn, view.state) : null);
   const stale = $derived(Boolean(view?.stale) || refreshFailed);
   const meter = $derived(
-    view && total > 0 ? Math.round((view.closedCount / total) * 100) : 0,
+    view && closedKnown && total > 0
+      ? Math.round((closedCount / total) * 100)
+      : 0,
   );
 
   const partsOf = (items: typeof openItems) =>
@@ -170,6 +176,9 @@
     if (kept.kind === "ready") {
       view = kept.view;
       phase = "ready";
+      // A kept read is the forge's own: it is the whole answer. Only the
+      // board's open issues alone are followed by the live read.
+      if (kept.view.complete) return;
       refreshing = true;
     }
     const live = await pager.first();
@@ -288,10 +297,10 @@
           <span>{due.text}</span>
         </p>
       {/if}
-      {#if view && total > 0}
+      {#if view && closedKnown && total > 0}
         <div class="ms-progress">
           <p class="ms-progress-text" id="ms-progress">
-            {view.closedCount} of {total} closed
+            {closedCount} of {total} closed
           </p>
           <div
             class="ms-meter"
@@ -299,8 +308,8 @@
             aria-labelledby="ms-progress"
             aria-valuemin="0"
             aria-valuemax={total}
-            aria-valuenow={view.closedCount}
-            aria-valuetext="{view.closedCount} of {total} closed"
+            aria-valuenow={closedCount}
+            aria-valuetext="{closedCount} of {total} closed"
           >
             <span style:width="{meter}%"></span>
           </div>
@@ -366,12 +375,30 @@
     <section
       class="ms-section"
       aria-labelledby="ms-closed-heading"
-      hidden={phase !== "ready" || closedItems.length === 0}
+      hidden={phase !== "ready" || (closedKnown && closedItems.length === 0)}
     >
       <h3 class="ms-group" id="ms-closed-heading">
-        Closed <span class="group-count">{view?.closedCount ?? 0}</span>
+        Closed
+        {#if closedKnown}
+          <span class="group-count">{closedCount}</span>
+        {:else}
+          <span class="group-count ms-count-pending" aria-hidden="true">
+            &hellip;
+          </span>
+        {/if}
       </h3>
-      <div class="ms-list" {@attach listFor(() => closedItems)}></div>
+      {#if closedKnown}
+        <div class="ms-list" {@attach listFor(() => closedItems)}></div>
+      {:else if refreshing}
+        <div class="ms-closed-pending" aria-busy="true">
+          <p class="ms-loading" role="status">Loading closed issues</p>
+          <ListSkeleton rows={2} />
+        </div>
+      {:else}
+        <p class="ms-loading" role="status">
+          Closed issues could not be loaded.
+        </p>
+      {/if}
     </section>
   </div>
 
@@ -380,7 +407,7 @@
       <p class="ms-footer-text" tabindex="-1" bind:this={footerStatus}>
         {footerText(
           view.items.length,
-          total,
+          closedKnown ? total : view.items.length,
         )}{#if view.hasMore && view.moreUrl}.
           <a href={view.moreUrl} target="_blank" rel="noopener noreferrer">
             More on the forge<span class="sr-only"> (opens in a new tab)</span>
