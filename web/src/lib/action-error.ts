@@ -10,7 +10,7 @@ import type { Unchecked } from './data/api.js';
 import { failureDetails } from './failure-details';
 import type { ActionRef, FeedbackStore } from './feedback';
 
-export { failureDetails, MAX_RAW_TEXT } from './failure-details';
+export { failureDetails } from './failure-details';
 
 import { PERMISSION_REASON } from './rate-limit';
 
@@ -43,7 +43,7 @@ export type ActionCode =
   | 'unsupported'
   | 'unknown';
 
-export type ActionFailure = {
+type ActionFailure = {
   status?: number;
   code: ActionCode;
   message: string;
@@ -106,9 +106,8 @@ const CODES: ReadonlySet<string> = new Set<ActionCode>([
   'unknown',
 ]);
 
-export const NO_REASON = 'The forge refused this action and gave no reason.';
-export const FORGE_UNAVAILABLE =
-  "The forge didn't answer. Try again in a moment.";
+const NO_REASON = 'The forge refused this action and gave no reason.';
+const FORGE_UNAVAILABLE = "The forge didn't answer. Try again in a moment.";
 // What a request that got no answer at all says. The browser's own string
 // ("Failed to fetch") differs by browser and says nothing a person can use.
 export const NETWORK_FAILURE = "Couldn't reach the server.";
@@ -252,7 +251,7 @@ export function interpretActionFailure(
   }
 }
 
-export const SETTLED_LABELS: Record<SettledState, string> = {
+const SETTLED_LABELS: Record<SettledState, string> = {
   merged: 'Merged',
   closed: 'Closed',
 };

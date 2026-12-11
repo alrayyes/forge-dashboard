@@ -5,11 +5,9 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// The "Behind the base branch" warning carries its own fix button where the
-// fix is a bot's rebase: the server names the action on `status.action` and the
-// page draws that button inside the status line, with no second copy in the
-// row. A person's Update branch is in the action column, never in the warning
-// (#6481). The pop-up's footer keeps its own list.
+// A behind row draws the Behind chip, no warning, and the fix as one button in
+// its action column: a person's Update branch, or a bot's rebase that the
+// server names on `status.action`. The pop-up's footer keeps its own list.
 // https://github.com/alrayyes/forge-dashboard/issues/1943
 
 function pr(overrides: Record<string, unknown> = {}) {
@@ -81,24 +79,18 @@ const cases = [
 ];
 
 for (const { name, overrides, button, path } of cases) {
-  test(`a behind pull request from ${name} has ${button} inside its warning, once in the row`, async ({
+  test(`a behind pull request from ${name} has ${button} in its action column, once in the row`, async ({
     page,
   }) => {
     const row = await open(page, pr(overrides), path);
 
-    const status = row.locator('.status-area');
-    await expect(status).toContainText('Behind the base branch');
-    const inWarning = status.getByRole('button', { name: button });
-    if (name === 'a person') {
-      await expect(status.getByRole('button')).toHaveCount(0);
-      await expect(
-        row
-          .locator('.status-cell > .row-action-bar')
-          .getByRole('button', { name: button }),
-      ).toBeVisible();
-    } else {
-      await expect(inWarning).toBeVisible();
-    }
+    await expect(row.locator('.status-area')).toHaveCount(0);
+    await expect(row.locator('.merge-pill.behind')).toHaveText(/^Behind /);
+    await expect(
+      row
+        .locator('.status-cell > .row-action-bar')
+        .getByRole('button', { name: button }),
+    ).toBeVisible();
     await expect(row.getByRole('button', { name: button })).toHaveCount(1);
 
     // The pop-up keeps every action in its footer, so its status block
@@ -128,13 +120,16 @@ test('a behind Dependabot pull request still has Recreate in the dialog', async 
   ).toBeVisible();
 });
 
-test('a behind pull request with a conflict puts no button in its warning', async ({
+test('a behind pull request with a conflict is the Conflict chip alone, with no button', async ({
   page,
 }) => {
   const row = await open(page, pr({ mergeStatus: 'conflicting' }));
-  const status = row.locator('.status-area');
-  await expect(status).toContainText('Merge conflict');
-  await expect(status.getByRole('button')).toHaveCount(0);
+  await expect(row.locator('.merge-pill')).toHaveText('Conflict');
+  await expect(row.locator('.status-area')).toHaveCount(0);
+  await expect(row.locator('.status-flags .sr-only')).toContainText(
+    'Merge conflict',
+  );
+  await expect(row.locator('.merge-pill.behind')).toHaveCount(0);
 });
 
 test('Update branch in the action column acts once and the row shows the Updating branch chip instead', async ({
@@ -170,7 +165,7 @@ test('on a phone the pop-up keeps the fix button as a 44px target in its footer'
   ).toHaveCount(0);
 });
 
-test('a Renovate rebase that is already requested has no button in the warning and keeps only the cancel in the row', async ({
+test('a Renovate rebase that is already requested has no rebase button and keeps only the cancel in the row', async ({
   page,
 }) => {
   const behind = {
@@ -192,9 +187,7 @@ test('a Renovate rebase that is already requested has no button in the warning a
     }),
     '/bots.html',
   );
-  const status = row.locator('.status-area');
-  await expect(status).toContainText('Behind the base branch');
-  await expect(status.getByRole('button')).toHaveCount(0);
+  await expect(row.locator('.status-area')).toHaveCount(0);
   await expect(
     row.getByRole('button', { name: 'Renovate: Rebase' }),
   ).toHaveCount(0);

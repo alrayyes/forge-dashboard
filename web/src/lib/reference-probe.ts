@@ -1,7 +1,7 @@
 import { detailsUrl } from './details-cache.js';
 
 // How long the forge gets to answer before the reader is sent to it instead.
-export const PROBE_TIMEOUT_MS = 8000;
+const PROBE_TIMEOUT_MS = 8000;
 
 // Whether the forge can show an item of a repository the dashboard does not
 // track (#4269). It asks the issues route, which answers a pull request too,

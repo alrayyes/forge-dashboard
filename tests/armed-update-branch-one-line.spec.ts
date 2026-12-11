@@ -114,13 +114,20 @@ for (const width of [1100, 1280, 1503, 1700, 1970]) {
       await expect(toggleOf(armed)).toBeVisible();
       await expect(armed.locator('.wait-chip')).toHaveCount(0);
       await expect(armed).not.toContainText('Auto-merge on');
-      // The button says the row is behind, so no chip repeats it (#6339).
+      // The Behind chip says the row is behind, once: no Out of date chip.
+      await expect(armed.locator('.merge-pill.behind')).toHaveText(
+        'Behind main',
+      );
       await expect(armed).not.toContainText('Out of date');
       // The look of every row action, after the toggle (#6481).
       await expect(updateOf(armed)).not.toHaveClass(/row-action-secondary/);
-      expect((await toggleOf(armed).boundingBox())!.x).toBeLessThan(
-        (await updateOf(armed).boundingBox())!.x,
-      );
+      // Side by side the toggle is first. Where the chip has taken the line
+      // beside it, the button is on the next line instead.
+      const toggleBox = (await toggleOf(armed).boundingBox())!;
+      const updateBox = (await updateOf(armed).boundingBox())!;
+      if (Math.abs(toggleBox.y - updateBox.y) < toggleBox.height / 2)
+        expect(toggleBox.x).toBeLessThan(updateBox.x);
+      else expect(toggleBox.y).toBeLessThan(updateBox.y);
       const m = await armed.evaluate((r) => ({
         row: r.getBoundingClientRect().height,
         title: r.querySelector('.title-cell')!.getBoundingClientRect().width,
@@ -133,10 +140,12 @@ for (const width of [1100, 1280, 1503, 1700, 1970]) {
         type: 'measured',
         description: JSON.stringify({ width, plain, ...m }),
       });
-      // The title keeps its floor (#4795), and the row is within a pixel of a
-      // row with no wait at all.
+      // The title keeps its floor (#4795). The row is within a pixel of a row
+      // with no wait at all where the chip fits beside the CI pill, and one
+      // line of chip taller where the column is too narrow for both.
       expect(m.title).toBeGreaterThanOrEqual(200);
-      expect(Math.abs(m.row - plain)).toBeLessThanOrEqual(1);
+      expect(m.row - plain).toBeLessThanOrEqual(width >= 1280 ? 1 : 40);
+      expect(plain - m.row).toBeLessThanOrEqual(1);
     });
   });
 }
@@ -308,8 +317,10 @@ for (const width of [390, 768, 1280]) {
           expect(
             a.x + a.width <= b.x + 1 ||
               b.x + b.width <= a.x + 1 ||
-              a.y + a.height <= b.y + 1 ||
-              b.y + b.height <= a.y + 1,
+              // The toggle's 44px target may share up to 4px with the button
+              // under it, where the Behind chip holds the toggle's line.
+              a.y + a.height <= b.y + 4 ||
+              b.y + b.height <= a.y + 4,
             name,
           ).toBe(true);
       const results = await new AxeBuilder({ page })

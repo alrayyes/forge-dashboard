@@ -278,3 +278,92 @@ func TestRead_LeavesOutEventsPastRetentionEvenBeforeAPruneRuns(t *testing.T) {
 	assert.Empty(t, page.Events)
 	assert.True(t, page.Earliest.IsZero())
 }
+
+func forgeCall(attrs map[string]string) serverevent.Event {
+	return serverevent.Event{At: t0, Type: serverevent.TypeForgeCall, Subject: "refresh", Attrs: attrs}
+}
+
+func readOne(t *testing.T, s *serverevent.Store) serverevent.Event {
+	t.Helper()
+
+	page, err := s.Read(context.Background(), serverevent.Query{})
+	require.NoError(t, err)
+	require.Len(t, page.Events, 1)
+
+	return page.Events[0]
+}
+
+func TestRecord_KeepsTheNamedAttributesOfAnEvent(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+
+	require.NoError(t, s.Record(context.Background(), forgeCall(map[string]string{"forge": "github", "errorKind": "upstream"})))
+
+	assert.Equal(t, map[string]string{"forge": "github", "errorKind": "upstream"}, readOne(t, s).Attrs)
+}
+
+func TestRecord_ClipsAnAttributeKey(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+	long := strings.Repeat("a", 5000)
+
+	require.NoError(t, s.Record(context.Background(), forgeCall(map[string]string{long: "v"})))
+
+	assert.Equal(t, map[string]string{long[:serverevent.MaxFieldLength]: "v"}, readOne(t, s).Attrs)
+}
+
+func TestRecord_ClipsAnAttributeValue(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+	long := strings.Repeat("a", 5000)
+
+	require.NoError(t, s.Record(context.Background(), forgeCall(map[string]string{"k": long})))
+
+	assert.Equal(t, map[string]string{"k": long[:serverevent.MaxFieldLength]}, readOne(t, s).Attrs)
+}
+
+func TestRecord_KeepsAtMostMaxAttributes(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+	attrs := map[string]string{}
+	for i := range serverevent.MaxAttrs * 2 {
+		attrs[strings.Repeat("k", i+1)] = "v"
+	}
+
+	require.NoError(t, s.Record(context.Background(), forgeCall(attrs)))
+
+	assert.Len(t, readOne(t, s).Attrs, serverevent.MaxAttrs)
+}
+
+func TestRecord_AnEventWithNoAttributesReadsBackWithNone(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+
+	require.NoError(t, s.Record(context.Background(), forgeCall(nil)))
+
+	assert.Empty(t, readOne(t, s).Attrs)
+}
+
+func TestInit_AddsTheAttributesColumnToATableAnEarlierVersionMade(t *testing.T) {
+	t.Parallel()
+	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "events.db")))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec(`CREATE TABLE server_events (
+		id INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL, type TEXT NOT NULL,
+		severity INTEGER NOT NULL, subject TEXT NOT NULL, method TEXT NOT NULL,
+		status INTEGER NOT NULL, duration_ms INTEGER NOT NULL, code TEXT NOT NULL, actor TEXT NOT NULL)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO server_events (at_ms, type, severity, subject, method, status, duration_ms, code, actor)
+		VALUES (?, 'request', 0, 'GET /x', 'GET', 200, 1, '', '')`, t0.UnixMilli())
+	require.NoError(t, err)
+	s, err := serverevent.NewStore(db, defaults(), func() time.Time { return t0 })
+	require.NoError(t, err)
+
+	require.NoError(t, s.Init(context.Background()))
+	require.NoError(t, s.Record(context.Background(), forgeCall(map[string]string{"forge": "github"})))
+
+	page, err := s.Read(context.Background(), serverevent.Query{})
+	require.NoError(t, err)
+	assert.Len(t, page.Events, 2)
+}

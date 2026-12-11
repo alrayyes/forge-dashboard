@@ -8,7 +8,7 @@ import { type TabStorage, tabStorage } from './tab-storage';
 export const KEPT_SNAPSHOT_KEY = 'forge-dashboard.kept-snapshot';
 
 // Bump when the answer's shape changes, so an older tab's copy is not drawn.
-export const KEPT_SNAPSHOT_VERSION = 1;
+const KEPT_SNAPSHOT_VERSION = 1;
 
 export type KeptAnswer = {
   generatedAt: string;

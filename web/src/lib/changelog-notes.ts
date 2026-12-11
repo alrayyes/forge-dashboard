@@ -36,38 +36,49 @@ export function limitEntries(
   max: number,
 ): { text: string; hidden: number } {
   const lines = notes.split('\n');
-  let fence: { char: string; length: number } | null = null;
+  let fence: Fence | null = null;
   let seen = 0;
   let cut = -1;
   let total = 0;
   lines.forEach((line, i) => {
-    // A fence closes the way CommonMark says: on a fence of the same
-    // character, at least as long as the opener, with nothing after it. A
-    // backtick fence can't have a backtick in its info string.
-    const m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const m = FENCE_LINE.exec(line);
     if (fence) {
-      if (
-        m &&
-        m[1][0] === fence.char &&
-        m[1].length >= fence.length &&
-        m[2].trim() === ''
-      ) {
-        fence = null;
-      }
+      if (m && closesFence(m, fence)) fence = null;
       return;
     }
-    if (m && !(m[1][0] === '`' && m[2].includes('`'))) {
+    if (m && opensFence(m)) {
       fence = { char: m[1][0], length: m[1].length };
       return;
     }
-    if (!/^\s*(?:[*+-]|\d+[.)])\s/.test(line)) return;
-    // "* * *" and "- - -" are rules, not entries.
-    if (/^\s*([*-])(?:\s*\1){2,}\s*$/.test(line)) return;
+    if (!isEntryLine(line)) return;
     total++;
     if (++seen === max + 1) cut = i;
   });
   if (cut < 0) return { text: notes, hidden: 0 };
   return { text: lines.slice(0, cut).join('\n'), hidden: total - max };
+}
+
+type Fence = { char: string; length: number };
+
+const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+
+// A fence closes the way CommonMark says: on a fence of the same character,
+// at least as long as the opener, with nothing after it.
+function closesFence(m: RegExpExecArray, fence: Fence): boolean {
+  return (
+    m[1][0] === fence.char && m[1].length >= fence.length && m[2].trim() === ''
+  );
+}
+
+// A backtick fence can't have a backtick in its info string.
+function opensFence(m: RegExpExecArray): boolean {
+  return !(m[1][0] === '`' && m[2].includes('`'));
+}
+
+function isEntryLine(line: string): boolean {
+  if (!/^\s*(?:[*+-]|\d+[.)])\s/.test(line)) return false;
+  // "* * *" and "- - -" are rules, not entries.
+  return !/^\s*([*-])(?:\s*\1){2,}\s*$/.test(line);
 }
 
 // The rendered notes for a card's key. While the full notes of an expanded
@@ -85,7 +96,7 @@ export function moreEntriesLabel(hidden: number): string {
   return `Show ${hidden} more ${hidden === 1 ? 'entry' : 'entries'}`;
 }
 
-export const RETRY_MS = 5000;
+const RETRY_MS = 5000;
 
 // `done` gets the HTML, or null when the render failed.
 export function createNoteRenderer(

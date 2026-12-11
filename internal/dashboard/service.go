@@ -93,6 +93,8 @@ type Service struct {
 	// hidden is nil until SetHiddenPullRequests is called; the refresh then
 	// reads every pull request.
 	hidden HiddenPullRequestLister
+	// failures is nil until SetRefreshFailureRecorder is called.
+	failures RefreshFailureRecorder
 	// facts is what reads said of webhook facts, shared by every Aggregator.
 	facts *comparisonLog
 	// unknownEvents counts the deliveries of events nothing declares.
@@ -173,6 +175,15 @@ func (s *Service) SetHiddenPullRequests(l HiddenPullRequestLister) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hidden = l
+}
+
+// SetRefreshFailureRecorder makes every Aggregator this Service builds from
+// here on hand r each failed full refresh (#6741). Call once, before the first
+// Ensure.
+func (s *Service) SetRefreshFailureRecorder(r RefreshFailureRecorder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failures = r
 }
 
 // SetWebhookSeenStore keeps when each webhook delivery last arrived in store
@@ -405,6 +416,9 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	}
 	if s.hidden != nil {
 		opts = append(opts, WithHiddenPullRequests(s.hidden))
+	}
+	if s.failures != nil {
+		opts = append(opts, WithRefreshFailureRecorder(s.failures))
 	}
 	opts = append(opts, WithMergesInFlight(s.merges))
 	agg := NewAggregator(sources, opts...)

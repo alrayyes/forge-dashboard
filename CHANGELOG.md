@@ -1,5 +1,28 @@
 # Changelog
 
+## [16.58.1](https://github.com/alrayyes/forge-dashboard/compare/v16.58.0...v16.58.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** clear two unused exports that fail the dead-code check ([#7047](https://github.com/alrayyes/forge-dashboard/issues/7047)) ([5273145](https://github.com/alrayyes/forge-dashboard/commit/527314573d7425faade14c02c161bcb79e3e72b0))
+
+## [16.58.0](https://github.com/alrayyes/forge-dashboard/compare/v16.57.0...v16.58.0) (2026-12-11)
+
+
+### Features
+
+* **web:** filter Issues by milestone ([#7041](https://github.com/alrayyes/forge-dashboard/issues/7041)) ([8e86581](https://github.com/alrayyes/forge-dashboard/commit/8e86581e6a9d969bb2747291f6c481b6abbc3936))
+
+## [16.57.0](https://github.com/alrayyes/forge-dashboard/compare/v16.56.0...v16.57.0) (2026-12-11)
+
+
+### Features
+
+* **dashboard:** record a forge-call event for every failed refresh ([#7018](https://github.com/alrayyes/forge-dashboard/issues/7018)) ([54196da](https://github.com/alrayyes/forge-dashboard/commit/54196daeb176f868d6ce5f029ee9a4c6d54e117c))
+* **web:** a dialog opened from another dialog replaces it ([#7031](https://github.com/alrayyes/forge-dashboard/issues/7031)) ([29ce76e](https://github.com/alrayyes/forge-dashboard/commit/29ce76efc99a79956a2be86ff795491ba76fa90a))
+* **web:** show a milestone's state and a link to the forge in its dialog ([#7033](https://github.com/alrayyes/forge-dashboard/issues/7033)) ([e586c3f](https://github.com/alrayyes/forge-dashboard/commit/e586c3f95baaa26e06a6cb8b40241eacdac4ddf2))
+
 ## [16.56.0](https://github.com/alrayyes/forge-dashboard/compare/v16.55.0...v16.56.0) (2026-12-11)
 
 

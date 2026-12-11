@@ -73,7 +73,8 @@
   }
 
   function chartFilters(): Record<string, string> {
-    return { ...sharedState.shared, created: "", updated: "" };
+    // Insights has no Milestone control, so a pick saved on Issues is not applied.
+    return { ...sharedState.shared, created: "", updated: "", milestone: "" };
   }
 
   // The gauge colour follows the budget's health, not forge identity —
