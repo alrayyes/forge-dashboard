@@ -975,6 +975,7 @@ can't fire a tracking pixel when the dialog opens.
 - The allowed hosts are a list, not a pattern. Forgejo: the saved instance's
   host and port, and its token goes there and nowhere else. GitHub: `github.com`,
   `user-images.githubusercontent.com`, `private-user-images.githubusercontent.com`,
+  `github-production-user-asset-6210df.s3.amazonaws.com`,
   `raw.githubusercontent.com`, `gist.githubusercontent.com`,
   `avatars.githubusercontent.com` and `repository-images.githubusercontent.com`,
   each matched by its exact name (a lookalike such as

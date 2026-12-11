@@ -148,13 +148,16 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		BadgeTone:                  BadgeToneSlate,
 		BrandMark:                  new(BrandMarkGitHub),
 		// An image in a pull request, issue or release comes from GitHub's
-		// attachment route and the user-content hosts it redirects to. A public
+		// attachment route and the hosts it redirects to. A public
 		// gist's raw files live on another (#3888). Nothing else is fetched
 		// (#3405).
 		ImageHosts: []string{
 			"github.com",
 			"user-images.githubusercontent.com",
 			"private-user-images.githubusercontent.com",
+			// github.com/user-attachments/assets/<id> redirects here, to a
+			// signed address (#6905).
+			"github-production-user-asset-6210df.s3.amazonaws.com",
 			"raw.githubusercontent.com",
 			"gist.githubusercontent.com",
 		},
