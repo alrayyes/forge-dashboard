@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.48.0](https://github.com/alrayyes/forge-dashboard/compare/v16.47.0...v16.48.0) (2026-12-11)
+
+
+### Features
+
+* **web:** make the disclaimer and privacy pages easier to read ([#6945](https://github.com/alrayyes/forge-dashboard/issues/6945)) ([21fbf08](https://github.com/alrayyes/forge-dashboard/commit/21fbf089787fb829164708d9a3488482dd92ddbe)), closes [#6166](https://github.com/alrayyes/forge-dashboard/issues/6166)
+
 ## [16.47.0](https://github.com/alrayyes/forge-dashboard/compare/v16.46.0...v16.47.0) (2026-12-11)
 
 
