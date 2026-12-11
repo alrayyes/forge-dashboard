@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.46.0](https://github.com/alrayyes/forge-dashboard/compare/v16.45.0...v16.46.0) (2026-12-11)
+
+
+### Features
+
+* **web:** outline Update branch when a live Merge or rebase sits beside it ([#6924](https://github.com/alrayyes/forge-dashboard/issues/6924)) ([893b116](https://github.com/alrayyes/forge-dashboard/commit/893b1168ecc02a422e59604a6ddc7d0bca7a9ac3))
+
+
+### Bug Fixes
+
+* **web:** keep a failing row's Cancel rebase when Rerun failed is primary ([#6934](https://github.com/alrayyes/forge-dashboard/issues/6934)) ([d899e57](https://github.com/alrayyes/forge-dashboard/commit/d899e5733fc5c1d5d7f7871decff4669a1fe41e1))
+
 ## [16.45.0](https://github.com/alrayyes/forge-dashboard/compare/v16.44.0...v16.45.0) (2026-12-11)
 
 
