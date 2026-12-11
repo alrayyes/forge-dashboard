@@ -99,7 +99,35 @@ describe('mergeReplies', () => {
       items: [],
       pullRequests: {},
       moreUrl: null,
+      pages: [],
     });
+  });
+  test('each repository keeps the address of its own milestone', () => {
+    const merged = mergeReplies([
+      reply(),
+      reply({
+        repo: 'alrayyes/web',
+        milestone: {
+          number: 2,
+          title: 'v2',
+          state: 'open',
+          dueOn: null,
+          url: 'https://example.test/web/m/2',
+        },
+      }),
+    ]);
+    expect(merged.pages).toEqual([
+      { repo: 'alrayyes/api', url: 'https://example.test/m/4' },
+      { repo: 'alrayyes/web', url: 'https://example.test/web/m/2' },
+    ]);
+  });
+  test('a repository whose reply has no address is left out of the pages', () => {
+    const merged = mergeReplies([
+      reply({
+        milestone: { number: 4, title: 'v2', state: 'open', dueOn: null },
+      }),
+    ]);
+    expect(merged.pages).toEqual([]);
   });
   test('one repository passes through', () => {
     const merged = mergeReplies([reply()]);
