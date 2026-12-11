@@ -36,7 +36,7 @@ function pathOf(url: string, origin: string): string | null {
 }
 
 /** The address of a known app page, or null. */
-export function appPageHref(url: string, origin: string): string | null {
+function appPageHref(url: string, origin: string): string | null {
   if (!url) return null;
   const path = pathOf(url, origin);
   return PAGES.find((p) => p.route === path)?.href ?? null;

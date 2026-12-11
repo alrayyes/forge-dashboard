@@ -22,7 +22,7 @@ export type PollingReason = {
   link: { text: string; href: string };
 };
 
-export const POLLING_GUIDE =
+const POLLING_GUIDE =
   'https://github.com/alrayyes/forge-dashboard/blob/main/docs/webhooks.md#polling-only';
 
 export const isPollingOnly = (r: PollingRepo): boolean =>

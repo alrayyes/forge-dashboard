@@ -9,7 +9,7 @@
 // page is only text, which cannot be a tag.
 import type { HighlighterCore } from 'shiki/core';
 
-export type Span = { text: string; cls: string | null };
+type Span = { text: string; cls: string | null };
 export type Line = Span[];
 
 // Past this a block stays plain: tokenising is synchronous and a long one

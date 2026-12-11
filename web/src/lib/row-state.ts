@@ -17,7 +17,7 @@ export type MergeChip = 'conflict' | 'stopped' | 'waiting' | 'behind' | 'none';
 
 // What the row waits on that passes by itself: a status the forge hasn't
 // reported, CI running, or the forge checking for conflicts.
-export type RowWait = 'status-unknown' | 'conflict-check' | 'ci';
+type RowWait = 'status-unknown' | 'conflict-check' | 'ci';
 
 export type RowState = {
   // The CI result as the server sent it. Never replaced by Stopped.

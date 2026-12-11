@@ -19,7 +19,7 @@ const HINT = 'Shows items with any of the ticked labels.';
 // The pick is a cookie value and a server field, and grows with each label, so
 // it is held to a size a cookie carries. The server refuses a save over either.
 export const MAX_LABELS = 20;
-export const MAX_CHARS = 1000;
+const MAX_CHARS = 1000;
 // Characters are not what a cookie holds. Browsers keep about 4096 bytes for a
 // whole cookie, name and value (RFC 6265 section 6.1 asks for at least that;
 // Chrome and Firefox stop there), and the saved filters share one cookie. A
@@ -31,7 +31,7 @@ export const MAX_CHARS = 1000;
 export const MAX_ENCODED = 1000;
 
 // The pick as the cookie carries it: quoted in JSON, then percent-encoded.
-export function encodedSize(joined: string): number {
+function encodedSize(joined: string): number {
   return encodeURIComponent(JSON.stringify(joined)).length;
 }
 

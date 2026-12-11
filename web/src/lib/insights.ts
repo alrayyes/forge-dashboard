@@ -39,7 +39,7 @@ export function countByCi(items: FilterableItem[]) {
   return counts;
 }
 
-export const REPO_RANK_CAP = 10;
+const REPO_RANK_CAP = 10;
 
 // Fixed age buckets, oldest-catch-all last so nothing older ever gets
 // dropped instead of counted.

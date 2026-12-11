@@ -22,7 +22,7 @@ export type ImageItem = {
 
 // An absolute http(s) address with no user info. Nothing else is worth a
 // request: the rest is text, never a link.
-export function isWebAddress(raw: string): boolean {
+function isWebAddress(raw: string): boolean {
   try {
     const u = new URL(raw);
     return (

@@ -28,11 +28,11 @@ import {
 } from './wait-chip';
 
 // How long a success toast stays before it dismisses itself.
-export const TOAST_LIFETIME_MS = 6000;
+const TOAST_LIFETIME_MS = 6000;
 
 // How long a row's line for a failure that passes by itself (the network
 // dropped, a forge answered 502) stays before it clears itself (#1206).
-export const TRANSIENT_FAILURE_LIFETIME_MS = 10000;
+const TRANSIENT_FAILURE_LIFETIME_MS = 10000;
 
 // What the page did to make a row reachable (#723). `cleared` names the
 // filters it turned off; `page` is the page it moved to, if it moved.

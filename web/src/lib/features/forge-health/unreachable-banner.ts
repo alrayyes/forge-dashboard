@@ -43,19 +43,19 @@ export type DownForge = {
 
 export type SharedFailure = Schema<'SharedFailure'>;
 
-export type ForgeFailure = Schema<'ForgeFailure'>;
+type ForgeFailure = Schema<'ForgeFailure'>;
 
 // One forge's details, for the person who opens them (#4977): what kind of
 // refresh failed and the facts the server recorded. It says what happened, not
 // why, since the server doesn't know the cause.
-export type FailureDetails = {
+type FailureDetails = {
   forge: string;
   label: string;
   what: string;
   facts: { term: string; value: string }[];
 };
 
-export type ProviderStatus = Schema<'ProviderStatus'>;
+type ProviderStatus = Schema<'ProviderStatus'>;
 
 export type BannerCopy = {
   headline: string;

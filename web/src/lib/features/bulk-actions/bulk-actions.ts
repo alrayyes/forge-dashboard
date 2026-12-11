@@ -46,7 +46,7 @@ import {
 export type BulkKind = 'update' | 'rebase' | 'rerun';
 
 // What a refusal left on a row's action.
-export type RowLock = { phase?: string; reason?: string; code?: string };
+type RowLock = { phase?: string; reason?: string; code?: string };
 
 // A row's answer when the forge refused it as rate limited, apart from other
 // refusals, so the run stops sending on that forge (#6603). The message is the

@@ -1,6 +1,6 @@
 // A bulk run's progress, and the rows asked for since it began, by the run or
 // by hand, so the run asks for none of them again (#5134).
-export type BulkRun = { done: number; total: number; sent: Set<string> };
+type BulkRun = { done: number; total: number; sent: Set<string> };
 
 // The one run an action can have going. Rebase all, Update all and Rerun
 // failed checks each hold one, and the page reads it to label the button.

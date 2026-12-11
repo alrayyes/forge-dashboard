@@ -39,7 +39,7 @@ export type CiPillInput = {
 };
 
 /** One line of the popover: a glyph, the number and the state, in words. */
-export type CiTipRow = {
+type CiTipRow = {
   kind: CheckKind;
   glyph: string;
   n: number;
@@ -47,7 +47,7 @@ export type CiTipRow = {
 };
 
 /** What the popover under a pill says. It only repeats the name's facts. */
-export type CiTip = { summary: string; rows: CiTipRow[] };
+type CiTip = { summary: string; rows: CiTipRow[] };
 
 export type CiPillModel = {
   classes: string;
@@ -74,8 +74,8 @@ export type CiPillModel = {
   tip?: CiTip;
 };
 
-export const COUNTING_NOTE = 'The list of checks is not complete yet.';
-export const RECHECKING_NOTE = 'The checks are being read again.';
+const COUNTING_NOTE = 'The list of checks is not complete yet.';
+const RECHECKING_NOTE = 'The checks are being read again.';
 
 /**
  * The one reader of the server's `rechecking` flag: true is rechecking,

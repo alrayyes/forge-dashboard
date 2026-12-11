@@ -30,7 +30,7 @@ export type CheckKind = Exclude<keyof CheckCounts, 'queued'>;
 
 // The order the pill draws them in and the link's name reads them in: what is
 // done, what is going, what has not started, then what broke.
-export const CHECK_KINDS: readonly CheckKind[] = [
+const CHECK_KINDS: readonly CheckKind[] = [
   'passed',
   'skipped',
   'running',

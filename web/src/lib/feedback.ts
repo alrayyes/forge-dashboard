@@ -24,7 +24,7 @@ export type FailureDetails = {
   at: string;
 };
 
-export type FeedbackPhase =
+type FeedbackPhase =
   | 'working'
   | 'queued'
   // A bot rebase the bot has picked up, until CI shows as restarted (#707).
@@ -143,11 +143,11 @@ export type NoticeInput = {
   announce?: string;
 };
 
-export const MAX_VISIBLE_TOASTS = 3;
+const MAX_VISIBLE_TOASTS = 3;
 // Keeps a long session's action history from growing without bound.
 const MAX_ENTRIES = 40;
 
-export function isFinished(phase: FeedbackPhase): boolean {
+function isFinished(phase: FeedbackPhase): boolean {
   return phase === 'done' || phase === 'failed' || phase === 'expired';
 }
 
@@ -166,7 +166,7 @@ export type FeedbackStore = ReturnType<typeof createFeedbackStore>;
 // sessionStorage offers, so a test can hand in a stand-in.
 export type EntryStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-export const ACTIVITY_STORAGE_KEY = 'forge-dashboard.activity';
+const ACTIVITY_STORAGE_KEY = 'forge-dashboard.activity';
 
 // An entry as stored: what the panel and the row line show. The retry
 // callback can't be stored, so a restored failure has no Retry.

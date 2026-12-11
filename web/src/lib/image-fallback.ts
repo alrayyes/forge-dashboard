@@ -82,7 +82,7 @@ export function imageFallback(node: HTMLElement): { destroy(): void } {
 // visible "View larger" button after the image's link, only when the height
 // cap really shrank it. The visible text leads the accessible name (WCAG
 // 2.5.3); the alt text follows it, hidden, so several buttons tell apart.
-export const EXPAND_CLASS = 'md-expand';
+const EXPAND_CLASS = 'md-expand';
 
 function isCapped(img: HTMLImageElement): boolean {
   // The cap is `min(480px, 70vh)`, which a computed style keeps as a math

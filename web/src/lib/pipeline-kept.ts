@@ -10,7 +10,7 @@ type Fetcher = (
 
 // How long the dialog waits on the kept copy before it reads live. The live
 // read starts only once this call is over, so it must not hang.
-export const KEPT_TIMEOUT_MS = 3000;
+const KEPT_TIMEOUT_MS = 3000;
 
 // The kept list, or undefined where there is none to draw: a 404 (nothing good
 // kept, or a forge that keeps none), any other failure, or a subject that is

@@ -51,7 +51,7 @@ type Feed = {
 
 // What the pipeline dialog takes over from a warm read: the excerpts it has
 // and the one budget of five reads an open may make, as the warm reads left it.
-export type WarmedExcerpts = {
+type WarmedExcerpts = {
   excerpts: Record<string, string>;
   reads: ExcerptReads;
 };

@@ -4,7 +4,7 @@
 // The server owns validation. Joining the tokens' text always gives the exact
 // input, so copying and accessible names are unchanged.
 
-export type RegexTokenKind =
+type RegexTokenKind =
   | 'anchor'
   | 'escape'
   | 'group'

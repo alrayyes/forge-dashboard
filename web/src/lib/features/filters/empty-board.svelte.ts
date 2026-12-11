@@ -23,7 +23,7 @@ const NOUN: Record<string, string> = {
 
 // The group's All pill, where a reset leaves focus. Where the pills are in the
 // closed Filters sheet it is the button that opens it.
-export function allPill(group: PillGroup): HTMLElement | null {
+function allPill(group: PillGroup): HTMLElement | null {
   const pill = document.querySelector<HTMLElement>(
     `[data-group="${group}"] .quick-pill[data-pill="all"]`,
   );
@@ -55,7 +55,7 @@ const fire =
     el.dispatchEvent(new Event(type, { bubbles: true }));
   };
 
-export function issueCauses(r: IssueRules): EmptyCause[] {
+function issueCauses(r: IssueRules): EmptyCause[] {
   const hides = (rule: string) =>
     r.items.some((i) =>
       failingFilters(i, false, r.shared, r.rules).includes(rule),

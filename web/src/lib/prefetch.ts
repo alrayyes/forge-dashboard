@@ -37,7 +37,7 @@ export const PREFETCH_DELAY_MS = 120;
 export const PREFETCH_GRACE_MS = 8_000;
 export const PREFETCH_TTL_MS = 60_000;
 
-export type Warmer = ReturnType<typeof createWarmer>;
+type Warmer = ReturnType<typeof createWarmer>;
 
 export function createWarmer(options: WarmerOptions) {
   const delayMs = options.delayMs ?? PREFETCH_DELAY_MS;

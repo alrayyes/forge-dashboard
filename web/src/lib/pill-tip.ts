@@ -24,7 +24,7 @@ export function pillHoverText(title: string | undefined, line: string) {
 }
 
 /** The attribute the stylesheet reads to show the tip. */
-export const TIP_SHOWN = 'data-tip-shown';
+const TIP_SHOWN = 'data-tip-shown';
 
 // The three things a tip does, for the components that draw one: ItemPill.svelte
 // and the rows' ReviewPill.svelte.

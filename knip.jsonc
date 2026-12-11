@@ -1,0 +1,26 @@
+{
+	"$schema": "https://unpkg.com/knip@6.55.0/schema.json",
+	// Knip can't see a member used as `Filters.sortItems` or `Stacks.stackMembers`
+	// in a .svelte file, so the exports of the namespace modules, and of what
+	// they re-export, are kept.
+	"ignoreIssues": {
+		"web/src/lib/filters.ts": ["exports", "types"],
+		"web/src/lib/data/stable-rows.ts": ["exports", "types"],
+		"web/src/lib/features/filters/index.ts": ["exports", "types"],
+		"web/src/lib/features/filters/matching.ts": ["exports", "types"],
+		"web/src/lib/features/filters/offers.ts": ["exports", "types"],
+		"web/src/lib/stacks.ts": ["exports", "types"]
+	},
+	"workspaces": {
+		"web": {
+			"entry": [
+				"src/routes/**/+*.{ts,svelte}",
+				"src/hooks{,.client,.server}.ts",
+				"src/**/*.{test,component}.ts",
+				"src/**/*.stories.svelte",
+				".storybook/*.ts"
+			],
+			"project": ["src/**/*.{ts,svelte}", ".storybook/**/*.ts"]
+		}
+	}
+}
