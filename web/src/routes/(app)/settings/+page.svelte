@@ -1,6 +1,7 @@
 <script lang="ts">
   import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { PASSKEY_REQUIRED, session } from "#lib/session-state.svelte.js";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import Disclosure from "#lib/Disclosure.svelte";
   import { allowLeaving, decideLeave } from "#lib/settings-leave.js";
@@ -916,6 +917,7 @@
 
   async function submitAddPasskey(e: SubmitEvent) {
     e.preventDefault();
+    if (session.kind === "forge") return;
     const label = passkeyLabel.trim();
     if (!label) return;
     // Same rule as renaming. Counted in characters, so the field has no
@@ -3091,10 +3093,17 @@
               type="submit"
               class="btn btn-primary"
               disabled={passkeyBusy}
+              aria-disabled={session.kind === "forge" ? "true" : undefined}
+              aria-describedby={session.kind === "forge"
+                ? "passkey-add-locked"
+                : undefined}
             >
               {passkeyBusy ? "Waiting for your passkey…" : "Add passkey"}
             </button>
           </form>
+          {#if session.kind === "forge"}
+            <p class="hint" id="passkey-add-locked">{PASSKEY_REQUIRED}</p>
+          {/if}
           {#if passkeyLabelError}
             <p class="status error" id="passkey-label-error" role="alert">
               {passkeyLabelError}

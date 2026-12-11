@@ -91,6 +91,20 @@ export async function disconnect<S extends SavedConnection>(
     // The answer was lost, which says nothing about what the server did.
   }
   if (res?.status === 401) return { kind: 'signed-out' };
+  if (res?.status === 403) {
+    const body = await res
+      .clone()
+      .json()
+      .catch(() => null);
+    if (body?.code === 'passkey_required') {
+      const now = await readSettings<S>(fetcher);
+      return {
+        kind: 'failed',
+        settings: now,
+        message: String(body.error),
+      };
+    }
+  }
 
   const answer = res ? await readAnswer(res) : null;
   const now = await readSettings<S>(fetcher);

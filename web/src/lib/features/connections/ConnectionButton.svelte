@@ -10,6 +10,7 @@
     keepFocus = false,
     name,
     describedby,
+    locked = false,
     element = $bindable(),
     onclick,
   }: {
@@ -24,6 +25,8 @@
     // The accessible name, where the label alone does not say which forge.
     name?: string;
     describedby?: string;
+    // Shown but not doing anything: still focusable, its reason linked.
+    locked?: boolean;
     element?: HTMLButtonElement;
     onclick: () => void;
   } = $props();
@@ -36,13 +39,13 @@
   aria-label={busy ? undefined : name}
   aria-describedby={describedby}
   aria-busy={busy}
-  aria-disabled={busy && keepFocus ? "true" : undefined}
+  aria-disabled={locked || (busy && keepFocus) ? "true" : undefined}
   disabled={disabled || (busy && !keepFocus)}
   onclick={(e) => {
     // WebKit leaves a clicked button unfocused, and a question this asks
     // hands focus back to whatever had it.
     e.currentTarget.focus();
-    if (!busy) onclick();
+    if (!busy && !locked) onclick();
   }}
   onkeydown={(e) => {
     // A held Enter would press this, and then whatever took its place.
