@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.51.0](https://github.com/alrayyes/forge-dashboard/compare/v16.50.0...v16.51.0) (2026-12-11)
+
+
+### Features
+
+* **web:** the pull request pop-up's automatic update is the shared switch ([#6956](https://github.com/alrayyes/forge-dashboard/issues/6956)) ([802c378](https://github.com/alrayyes/forge-dashboard/commit/802c378d58f7667192e7e45d1df424ad7b1ba33e))
+
 ## [16.50.0](https://github.com/alrayyes/forge-dashboard/compare/v16.49.0...v16.50.0) (2026-12-11)
 
 
