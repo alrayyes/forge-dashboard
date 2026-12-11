@@ -158,7 +158,9 @@ optional and aren't listed. An App from the server's variables isn't checked.
 The card also lists each installation of the App with what that installation
 hasn't accepted yet. That can differ from the App as a whole: an organization
 that never accepted a permission change still lacks it while the App's own list
-is complete. Accept the change on that installation's page on GitHub.
+is complete. Accept the change on that installation's page on GitHub. An
+installation that couldn't be checked is listed with no permissions and no
+verdict, and the card says nothing is known about it.
 
 ## Generate the secrets
 

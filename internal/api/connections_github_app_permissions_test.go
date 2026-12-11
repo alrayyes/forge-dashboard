@@ -262,3 +262,23 @@ func TestGitHubApp_NamesWhatEachInstallationHasNotAccepted(t *testing.T) {
 		{Name: "vulnerability_alerts", Required: "read", Granted: "none", Optional: true},
 	}, got.App.Installations[1].MissingPermissions)
 }
+
+func TestGitHubApp_InstallationIsUnknownWhenItCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	// Installation 5 can't be read.
+	verifier := &fakeAppVerifier{
+		identity: api.GitHubAppIdentity{Permissions: map[string]string{}},
+		instErr:  api.ErrGitHubAppUnreachable,
+	}
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppVerifier = verifier })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 5, AccountLogin: "acme", Enabled: true}))
+
+	got, _ := getApp(t, srv.URL, cookie)
+
+	require.NotNil(t, got.App)
+	require.Len(t, got.App.Installations, 1)
+	assert.Nil(t, got.App.Installations[0].MissingPermissions, "unreadable is null, not an empty list")
+}

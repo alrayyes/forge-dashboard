@@ -133,10 +133,7 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 		app.Active = inUse.Source == appSourceSaved && inUse.ID == saved.ID
 		app.MissingPermissions = checkSavedAppPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
 
-		app.Installations, err = checkInstallationPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
-		if err != nil {
-			return GitHubAppStatus{}, err
-		}
+		app.Installations = checkInstallationPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
 
 		if server != nil {
 			app.Fallback = &GitHubAppFallback{Source: appSourceServer, AppID: server.AppID, Name: server.Name}

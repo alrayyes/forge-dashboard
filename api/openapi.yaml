@@ -6839,6 +6839,7 @@ components:
           settingsUrl,
           fallback,
           missingPermissions,
+          installations,
           webhook,
         ]
       properties:
@@ -6884,7 +6885,8 @@ components:
             GitHub holds a permission the app gained later until an owner of
             the installation accepts it, so `missingPermissions` can be empty
             while one organization still lacks a permission. Empty for a
-            server app.
+            server app, and in the answer to a save, which does not read
+            installations.
           items:
             $ref: "#/components/schemas/GitHubAppInstallation"
         webhook:

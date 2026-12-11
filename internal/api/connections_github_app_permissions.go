@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -149,14 +148,21 @@ func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, priva
 // owner of the installation accepts it, so the App-wide list can be complete
 // while one organization still lacks it. Nil MissingPermissions means that
 // installation could not be checked.
-func checkInstallationPermissions(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) ([]GitHubAppInstallation, error) {
+func checkInstallationPermissions(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) []GitHubAppInstallation {
 	stored, err := deps.SettingsStore.Installations(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read installations: %w", err)
+		slog.Warn("github app: could not read the saved installations", "error", err)
+
+		return []GitHubAppInstallation{}
 	}
 
 	out := make([]GitHubAppInstallation, 0, len(stored))
 	reader, canRead := deps.GitHubAppVerifier.(InstallationPermissionReader)
+
+	// One bound for all the reads, so many installations on a slow GitHub
+	// can't hold the page for the bound times their number.
+	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
+	defer cancel()
 
 	for _, in := range stored {
 		row := GitHubAppInstallation{ID: in.ID, AccountLogin: in.AccountLogin}
@@ -168,13 +174,10 @@ func checkInstallationPermissions(ctx context.Context, deps Deps, appID int64, p
 		out = append(out, row)
 	}
 
-	return out, nil
+	return out
 }
 
 func readInstallationPermissions(ctx context.Context, deps Deps, reader InstallationPermissionReader, appID int64, privateKeyPEM string, id int64) []GitHubAppPermission {
-	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
-	defer cancel()
-
 	granted, err := reader.InstallationPermissions(ctx, appID, privateKeyPEM, id)
 	if err != nil {
 		if deps.appPermissionOutage.failed() {
