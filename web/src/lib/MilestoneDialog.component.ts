@@ -499,7 +499,6 @@ test('no id is used twice while the dialog is open on an issue the page lists to
         logoUrl: undefined,
         triggerId: `details-trigger-${domSafeId(key)}`,
         activeLabel: '',
-        onLabelClick: () => {},
         onOpen: () => {},
         detailsRef: {
           forge: item.forge,

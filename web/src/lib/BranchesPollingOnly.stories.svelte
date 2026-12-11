@@ -107,7 +107,7 @@
       };
       await waitFor(() => expect(list()).toHaveLength(2));
       await expect(canvas.queryByTestId("polling-only-notice")).toBeNull();
-      await expect(canvas.queryByTestId("no-match")).toBeNull();
+      await expect(canvas.queryByTestId("no-match")).not.toBeVisible();
     });
     await step("stays off if a polling repo comes back", async () => {
       dashboardRead.data = {

@@ -92,7 +92,6 @@ export function hiddenParts(
           number: pr.number,
         },
         onOpen: (id: string) => act.open(pr, id),
-        onLabelClick: () => {},
         pills: [],
         onOpenLinked: () => {},
         release: false,

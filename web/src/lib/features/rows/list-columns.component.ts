@@ -228,7 +228,6 @@ function pr(number: number, title: string, spec: Spec = {}): One {
         onOpen: () => {},
       },
       onOpen: () => {},
-      onLabelClick: () => {},
       onOpenLinked: () => {},
       ...offers,
     },

@@ -150,12 +150,12 @@ test('pressing it returns every group to its default and keeps focus in the bar'
   expect(home).toEqual({ inBar: true, tag: 'BUTTON', disabled: false });
 });
 
-test('the empty state points at the button instead of drawing a second one', async ({
+test('the empty state names the search and leaves Clear filters to the bar', async ({
   page,
 }) => {
   await open(page);
   await page.getByRole('searchbox').fill('zqxjk');
-  await expect(page.getByTestId('no-match')).toContainText('Clear filters');
+  await expect(page.getByTestId('no-match')).toContainText('Search "zqxjk"');
   await expect(clear(page)).toHaveCount(1);
   await clear(page).click();
   await expect(page.getByTestId('main-branch-row')).toHaveCount(3);

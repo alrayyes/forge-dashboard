@@ -620,7 +620,28 @@ header,
 .nav-unknown {
   color: var(--ink-2);
 }
-.nav-count svg {
+/* The two markers on the pill's end, no numbers (#4656): a red conflict
+   triangle first, then an amber up arrow for behind the base branch. A tint
+   behind each, the solid accent being for a row's primary action only (#6851).
+   Each has its own glyph, so colour is never alone. */
+.nav-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  padding: 0 4px;
+  border-left: 1px solid var(--border-strong);
+}
+.nav-marker-conflict {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+.nav-marker-behind {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.nav-count svg,
+.nav-marker svg {
   flex: none;
 }
 /* A spinner, and under reduced motion a still clock (#1439). */
@@ -701,6 +722,9 @@ header,
     gap: 2px;
     padding: 0 3px;
   }
+  .app-nav .nav-marker {
+    padding: 0 2px;
+  }
 }
 
 /* On a phone the numbers sit above the icon, so the tab keeps its width. The
@@ -738,9 +762,17 @@ header,
   padding: 0 2px;
   gap: 1px;
 }
-.nav-pills.stacked .nav-count svg {
+.nav-pills.stacked .nav-count svg,
+.nav-pills.stacked .nav-marker svg {
   width: 8px;
   height: 8px;
+}
+/* A marker is a cell in the tab's wrapped rows, as wide as its glyph. */
+.nav-pills.stacked .nav-marker {
+  align-self: auto;
+  height: 15px;
+  padding: 0 2px;
+  border-left: 0;
 }
 
 .bottom-nav-label {
@@ -782,6 +814,16 @@ header,
   }
   .bottom-nav-link[aria-current="page"]:focus-visible {
     outline-width: 4px;
+  }
+}
+
+/* Forced colours drops the tints, so the marker keeps its glyph in the system
+   text colour and a hairline between the two, never colour alone (#4656). */
+@media (forced-colors: active) {
+  .nav-marker {
+    background: Canvas;
+    color: CanvasText;
+    border-left-color: CanvasText;
   }
 }
 
@@ -2282,7 +2324,7 @@ select.col-filter {
    cell are styled by their components (lib/features/rows). */
 
 /* The pull requests that will close an issue, after its labels. Links and a
-   count, above .title::after's stretched overlay like .label-chip. The state
+   count, above .title::after's stretched overlay, unlike a label chip, which sits under it. The state
    is a word, and a draft's border is dashed, so neither rests on colour. */
 .linked-prs {
   display: contents;
@@ -5253,8 +5295,8 @@ footer a[aria-current="page"] {
 }
 
 /* A chip is small to read, so the hit area is a pseudo-element, not
-   padding. Above the stretched title link, like the chip itself. */
-:root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more)::after {
+   padding. Above the stretched title link, like the pills. */
+:root body :is(.label-more, .linked-pr, .linked-pr-more)::after {
   content: "";
   position: absolute;
   inset: -4px -2px -5px;
@@ -5336,7 +5378,7 @@ footer a[aria-current="page"] {
     min-height: var(--tap);
     min-width: var(--tap);
   }
-  :root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more)::after {
+  :root body :is(.label-more, .linked-pr, .linked-pr-more)::after {
     /* Up to the title above (the gap between them), the rest below, and
        sideways to the neighbouring chip (see the column gap below). The
        insets are from the chip's padding box, so they include its 1px
@@ -5348,7 +5390,7 @@ footer a[aria-current="page"] {
   :root body .title-cell {
     column-gap: 12px;
   }
-  :root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more) {
+  :root body :is(.label-more, .linked-pr, .linked-pr-more) {
     min-width: 34px;
   }
   :root
