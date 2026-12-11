@@ -554,6 +554,55 @@ describe('a failed full refresh with newer reads is not an outage (#6364)', () =
   });
 });
 
+// The snapshot of the 2026-12-10 report (#6823): a failed full refresh marked
+// both forges unreachable while scoped reads had just landed.
+describe('a forge read a moment ago is not called unreachable (#6823)', () => {
+  const now = Date.parse('2026-12-10T22:15:30Z');
+  const snapshot = (freshestReadAt?: string) =>
+    ['github', 'forgejo'].map((forge) => ({
+      forge,
+      reachable: false,
+      errorKind: 'unreachable',
+      staleSince: '2026-12-10T22:15:10Z',
+      staleRepoCount: 40,
+      freshestReadAt,
+    }));
+  const copy = (freshestReadAt?: string) =>
+    bannerCopy(
+      downForges(snapshot(freshestReadAt), { readOnly: new Set(), now }),
+      fmt,
+    );
+
+  test('says the full refresh failed, never unreachable', () => {
+    const c = copy('2026-12-10T22:15:20Z');
+    expect(c.headline).toBe(
+      'The last full refresh of GitHub and Forgejo failed.',
+    );
+    expect(c.detail).not.toContain('Showing data from');
+    expect(c.detail).toContain('freshest read was T(2026-12-10T22:15:20Z)');
+  });
+
+  test('keeps the unreachable wording when no read succeeded', () => {
+    expect(copy(undefined).headline).toBe(
+      'GitHub and Forgejo are unreachable.',
+    );
+  });
+
+  test('keeps it when the freshest read is a minute old or more', () => {
+    expect(copy('2026-12-10T22:14:30Z').headline).toBe(
+      'GitHub and Forgejo are unreachable.',
+    );
+  });
+
+  test('a wrong token stays a wrong token however fresh the read', () => {
+    const [gh1] = downForges(
+      [{ ...snapshot('2026-12-10T22:15:20Z')[0], errorKind: 'unauthorized' }],
+      { readOnly: new Set(), now },
+    );
+    expect(bannerCopy([gh1], fmt).headline).toBe('GitHub is unreachable.');
+  });
+});
+
 describe('a rate-limited forge is not an outage (#6344)', () => {
   const resetsAt = '2026-01-01T09:05:00Z';
   const limited: DownForge = {

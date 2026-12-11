@@ -96,18 +96,40 @@ export function needsChip(h: StartingHealth, rateLimited: boolean): boolean {
   return !!h.staleSince || rateLimited;
 }
 
-// The full refresh failed for no known reason and something of the forge has
-// been read since, so it is not called unreachable (#6364). `staleRepoCount`
-// has no say: the server counts only what it still holds an earlier answer of.
+// A read this young is current: the forge answered a moment ago, whatever the
+// last full refresh did (#6823).
+export const FRESH_READ_MS = 60_000;
+
+// Whether something of the forge was read in the last minute.
+export function readJustNow(
+  h: { freshestReadAt?: string },
+  now: number,
+): boolean {
+  if (!h.freshestReadAt) return false;
+  const age = now - Date.parse(h.freshestReadAt);
+  return age >= 0 && age < FRESH_READ_MS;
+}
+
+// The full refresh failed and something of the forge has been read since, so
+// it is not called unreachable (#6364). `staleRepoCount` has no say: the server
+// counts only what it still holds an earlier answer of. `freshRead` is a read
+// under a minute old (#6823): it settles the same for a failure the server
+// kinds as unreachable, since the forge has just answered. A bad token or
+// instance URL is still said as such.
 export function isRefreshOnly(h: {
   errorKind?: string;
   staleSince?: string;
   freshestReadAt?: string;
+  freshRead?: boolean;
 }): boolean {
+  if (!h.staleSince || !h.freshestReadAt) return false;
+  if (
+    h.freshRead &&
+    (h.errorKind === 'unknown' || h.errorKind === 'unreachable')
+  )
+    return true;
   return (
     h.errorKind === 'unknown' &&
-    !!h.staleSince &&
-    !!h.freshestReadAt &&
     Date.parse(h.freshestReadAt) > Date.parse(h.staleSince)
   );
 }

@@ -7,6 +7,7 @@ import {
   isOutage,
   isRefreshOnly,
   isStartupGap,
+  readJustNow,
   type StartingHealth,
 } from '../../forge-starting';
 import { forgeIds, forgeLabelOf, statusPageUrlOf } from '../../forges';
@@ -32,6 +33,9 @@ export type DownForge = {
   // of them since (#5644). Each is absent when the server doesn't say.
   staleRepoCount?: number;
   freshestReadAt?: string;
+  // The freshest read is under a minute old, so the forge is not called
+  // unreachable (#6823).
+  freshRead?: boolean;
   // When a rate-limited forge's budget comes back, if that is still ahead, or
   // else when it came back. Neither when no budget explains the refusal.
   limitResetsAt?: string;
@@ -436,6 +440,7 @@ export function downForges(
       failure: f.failure,
       staleRepoCount: f.staleRepoCount,
       freshestReadAt: f.freshestReadAt,
+      freshRead: readJustNow(f, page.now ?? Date.now()) || undefined,
       ...(f.errorKind === 'rate_limited'
         ? limitResetsOf(f, page.now ?? Date.now())
         : {}),
