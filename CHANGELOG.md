@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.56.0](https://github.com/alrayyes/forge-dashboard/compare/v16.55.0...v16.56.0) (2026-12-11)
+
+
+### Features
+
+* **web:** show an issue's milestone in its pop-up ([#7019](https://github.com/alrayyes/forge-dashboard/issues/7019)) ([9c144f4](https://github.com/alrayyes/forge-dashboard/commit/9c144f4d4fd60d8bb8453b6aa22f114a16e630b5))
+
 ## [16.55.0](https://github.com/alrayyes/forge-dashboard/compare/v16.54.1...v16.55.0) (2026-12-11)
 
 
