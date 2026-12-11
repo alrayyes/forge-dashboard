@@ -442,6 +442,21 @@ forges down it counts from the oldest data. A screen reader isn't told again as
 it counts: the banner's live region is rewritten only when the banner itself
 changes (a forge, its error, its stale time or the time zone).
 
+A forge whose failure the server kinds as unknown or unreachable, and whose
+freshest read is under a minute older than the snapshot that reports it, is
+worded as a failed full refresh, not as unreachable. The banner says "The last
+full refresh of GitHub failed" with the time of the last complete read, and adds
+the freshest read only when it is later. The spoken health line and the chip's
+label say "full refresh failed" too (a forge that is down draws no chip, so the
+line is what is heard), and the rows marked Earlier data agree with them. The
+rule is decided once per snapshot from its own time, never from the clock, so an
+unchanged snapshot reads the same however long it stays on screen. The
+snapshot's time can be moved on by another forge's refresh, so a forge that has
+gone dark can still read "full refresh failed" for up to about a minute of
+snapshot time after its last read. A forge nothing was read from keeps the
+unreachable wording, and so do a failure with no kind, a wrong token or instance
+URL, and an upstream error, which says what the forge answered.
+
 At 320px with the text at 400% the banner's sentence and its Status page and
 Retry controls break inside a long word instead of running past the screen, so
 the page doesn't scroll sideways. The rate-limit and read-error banners already

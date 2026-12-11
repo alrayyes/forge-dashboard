@@ -9,7 +9,7 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/pipeline-live.js";
   import type { Check } from "#lib/pipeline-checks.js";
-  import { quietRestart, splitStaleRows } from "#lib/forge-starting.js";
+  import { healthFacts, splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
@@ -419,7 +419,7 @@
     data = next;
     const said = announceCauses(
       causesSeen,
-      quietRestart(next.forges),
+      healthFacts(next.forges, next.generatedAt),
       forgeLabelOf,
     );
     causesSeen = said.seen;
@@ -1082,7 +1082,7 @@
     <h1>Main branches</h1>
     <div class="mb-header-controls">
       <LiveControl
-        forges={quietRestart(data?.forges)}
+        forges={healthFacts(data?.forges, data?.generatedAt)}
         freshness={connection.freshness}
         {paused}
         updatedAt={pending ? null : (data?.generatedAt ?? null)}
