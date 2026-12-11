@@ -235,6 +235,11 @@ for (const p of PAGES) {
           .nth(1)
           .locator('.label-chip')
           .first();
+        // Only the +N chip has the dashed edge; label chips stay solid.
+        await expect(
+          page.locator(`${p.rows} > .row`).nth(2).locator('.label-more'),
+        ).toHaveCSS('border-top-style', 'dashed');
+        await expect(dot).toHaveCSS('border-top-style', 'solid');
         const [bg, edge] = await dot.evaluate((el) => [
           getComputedStyle(el, '::before').backgroundColor,
           getComputedStyle(el).borderTopColor,
