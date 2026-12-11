@@ -172,7 +172,10 @@ test.describe('Merge states on a pull request row', () => {
     await page.goto('/pull-requests.html');
 
     const row = rowOf(page);
-    await expect(row.locator('.merge-pill')).toHaveCount(0);
+    // #7032: the warning is the Conflict chip on the row. Waiting for it also
+    // waits for the first paint; a count of 0 on an unpainted row passed or
+    // failed by timing (#7054).
+    await expect(row.locator('.merge-pill.conflicting')).toHaveText('Conflict');
     await expect(
       row.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
