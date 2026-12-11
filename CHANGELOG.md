@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.42.0](https://github.com/alrayyes/forge-dashboard/compare/v16.41.0...v16.42.0) (2026-12-11)
+
+
+### Features
+
+* list what each App installation hasn't accepted ([#6868](https://github.com/alrayyes/forge-dashboard/issues/6868)) ([07ecd43](https://github.com/alrayyes/forge-dashboard/commit/07ecd43d420c644364a5e83ff16cad27072abd67))
+* **web:** draw the milestone dialog from the board's open issues first ([#6910](https://github.com/alrayyes/forge-dashboard/issues/6910)) ([d56eb75](https://github.com/alrayyes/forge-dashboard/commit/d56eb75a2aae8f712f669dbdb15313f7d0307aa6)), closes [#6898](https://github.com/alrayyes/forge-dashboard/issues/6898)
+
 ## [16.41.0](https://github.com/alrayyes/forge-dashboard/compare/v16.40.0...v16.41.0) (2026-12-11)
 
 
