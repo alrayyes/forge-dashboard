@@ -47,7 +47,7 @@ func handleIssueDetails(deps Deps) http.HandlerFunc {
 			if err != nil {
 				warnReadFailed("issue details fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
 
-				return details, forgeReadError(err)
+				return details, forgeReadErrorFor(src, owner, name, err)
 			}
 
 			return shapeIssueDetails(details, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName), fullName, number), nil

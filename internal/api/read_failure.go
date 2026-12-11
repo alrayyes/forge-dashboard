@@ -1,6 +1,8 @@
 package api
 
 import (
+	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -28,4 +30,26 @@ func readFailureAttrs(src dashboard.Source, owner, name string) []any {
 // warnReadFailed logs a failed on-demand read with the installation it used.
 func warnReadFailed(msg string, src dashboard.Source, owner, name string, attrs ...any) {
 	slog.Warn(msg, append(attrs, readFailureAttrs(src, owner, name)...)...)
+}
+
+// readFailureMessage is what a failed on-demand read tells the person. GitHub
+// answers Not Found, not Forbidden, when an installation's token lacks a
+// permission for a private repo, so with several installations a Not Found
+// names the account whose installation read it.
+func readFailureMessage(src dashboard.Source, owner, name string, err error) string {
+	var clientErr *dashboard.ClientError
+	if !errors.As(err, &clientErr) || clientErr.Kind != dashboard.ForgeErrorNotFound {
+		return err.Error()
+	}
+
+	r, ok := src.(routedSource)
+	if !ok {
+		return err.Error()
+	}
+
+	if _, account, _ := r.RouteOf(owner, name); account != "" {
+		return fmt.Sprintf("%s (the %q installation may be missing a permission)", err.Error(), account)
+	}
+
+	return err.Error()
 }
