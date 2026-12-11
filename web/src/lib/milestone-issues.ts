@@ -113,7 +113,7 @@ export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
     dueOn: first.milestone.dueOn ?? null,
     url: single ? (first.milestone.url ?? null) : null,
     openCount: replies.reduce((n, r) => n + r.openCount, 0),
-    closedCount: replies.reduce((n, r) => n + r.closedCount, 0),
+    closedCount: replies.reduce((n, r) => n + (r.closedCount ?? 0), 0),
     readAt: replies
       .map((r) => r.readAt)
       .reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a)),

@@ -92,6 +92,7 @@ export function fullMilestoneIssues<T extends Over>(reply: T) {
     },
     openCount: 0,
     closedCount: 0,
+    complete: true,
     readAt: minutesAgo(4),
     items: [],
     pullRequests: {},
