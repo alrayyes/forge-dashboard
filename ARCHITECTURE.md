@@ -741,7 +741,7 @@ and the cost are in
   requests plus one per page of reviews on Forgejo. Another is
   `get_pull_request_checks`, which reads a pull request's individual CI
   checks. It has no HTTP endpoint: the jobs travel on the dashboard stream,
-  and the WebMCP tool reads them there. It spends budget too: 4 REST
+  and the MCP tool reads them there. It spends budget too: 4 REST
   requests on GitHub (more for failed jobs), 3 plus one per run on Forgejo
   (and one log read per failed job, five at most).
   `get_main_branch_checks` does the same for the jobs of a default branch's
@@ -842,40 +842,8 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   zero. A key carries no user id, only a label for the account or App
   installation. [Rate limits](docs/rate-limits.md#reading-the-stats) says how
   to read them.
-- **[WebMCP](https://github.com/webmachinelearning/webmcp) tools in the frontend
-  itself: `get_dashboard`, `get_main_branches`, `get_main_branch_checks`,
-  `get_check_log`, `get_repository_advisories`, `get_pull_request_checks`,
-  `get_pull_request_details`, `list_queued_actions`, `get_settings` and
-  `set_pull_request_auto_update`.**
-  Experimental — as of this writing it's an Origin Trial in Chrome 149+/Edge
-  150+ only, with no stable spec yet — so this is a no-op everywhere else rather
-  than a real dependency the page needs. Where it's present, it lets an
-  in-browser AI agent fetch the same data the page itself renders.
-  `get_dashboard` calls the page's own already-authenticated fetch layer
-  (`read()` in `web/src/lib/data/dashboard-feed.ts`) directly, the same request
-  `/api/v1/dashboard` already answers; the others call their endpoint the same way
-  (`list_queued_actions` returns `GET /api/v1/queued-actions` under a
-  `queuedActions` key, as the server's tool of that name does; `get_settings`
-  returns `GET /api/v1/settings/summary`, the same body as the server's tool,
-  with `webhookConfigured` and no webhook token or secret). Like the server's
-  tool, `get_settings` creates nothing: `webhookConfigured` is false until
-  the user has opened Settings. `set_pull_request_auto_update` posts to
-  `POST /api/v1/pull-requests/auto-update` like the server's tool of that name,
-  then reads the board through the page so what the person sees matches. All
-  ride on the browser's own session cookie exactly like the page's own poll
-  does.
-  Nothing new crosses to the browser that the preceding
-  "Credentials never reach the browser" bullet doesn't already allow: the tools
-  never see a token, only the same already-filtered JSON the page always got.
-  The tools live in `web/src/lib/webmcp-tools.ts`, each named for the API
-  operation it covers. A unit test, `web/src/lib/webmcp-parity.test.ts`, lists
-  every `operationId` in `api/openapi.yaml` and fails unless it has a tool, a
-  written exclusion (the same `x-mcp-excluded` reason the server MCP uses, so
-  one list serves both) or a place on the test's list of tools still to come.
-  The same file's `registerWebMCPTools` hands them to the browser, in list
-  order, and does nothing where the browser has no WebMCP; the page calls it
-  once, after the feed starts.
-  `web/src/lib/page-subscriptions.ts` holds the next two: the drafts choice
+- **Modules taken out of `Dashboard.svelte`.**
+  `web/src/lib/page-subscriptions.ts` holds two: the drafts choice
   that arrives late (`syncDraftsPreference`) and the redraw on a time zone
   change (`redrawOnTimezoneChange`). Each takes the page's functions as
   arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that

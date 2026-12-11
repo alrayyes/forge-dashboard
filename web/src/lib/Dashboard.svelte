@@ -371,7 +371,6 @@
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
-  import { registerWebMCPTools } from "#lib/webmcp-tools.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
     type QueuedActionItem,
@@ -7289,28 +7288,6 @@
       dashboard.apply(data, snapshotPage),
     );
     feed.start();
-
-    // ---- WebMCP (webmachinelearning/webmcp) tools, defined in webmcp-tools.ts ----
-    // Experimental browser API -- document.modelContext only exists in
-    // Chrome 149+/Edge 150+ behind an Origin Trial (or the local
-    // about:flags#enable-webmcp-testing flag) as of this writing, so this
-    // is a no-op everywhere else rather than something to feature-detect
-    // around at every call site. Lets an in-browser AI agent call this
-    // page's own already-authenticated fetch layer directly -- the exact
-    // same feed and applySnapshot() the first read and the poll
-    // already use, never a parallel path to the same data, and riding
-    // on the browser's own session cookie exactly like the page's own
-    // poll does, so no token or credential ever passes through this
-    // tool. Calling it also syncs the visible UI (applySnapshot), so an
-    // agent and the person watching the page never see it disagree —
-    // the WebMCP explainer's own "synchronize visual UI state" guidance.
-    registerWebMCPTools(
-      {
-        getDashboard: () => feed.read(),
-        onSessionExpired: goToSignIn,
-      },
-      document.modelContext,
-    );
 
     syncDraftsPreference = pageSubscriptions.syncDraftsPreference({
       syncToggle: syncDraftsToggle,

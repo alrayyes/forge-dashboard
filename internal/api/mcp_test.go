@@ -213,8 +213,7 @@ func TestMCP_GetMainBranches_ListsTheTool(t *testing.T) {
 	assert.Contains(t, found.Description, "does not repeat those jobs as runs")
 }
 
-// checkCountsWording is the key phrase the MCP tool and the WebMCP tool use
-// for a row's checks. web/src/lib/webmcp-tools.test.ts pins the same phrase.
+// checkCountsWording is the key phrase the MCP tool uses for a row's checks.
 const checkCountsWording = "tally the jobs get_main_branch_checks lists"
 
 func TestMCP_GetMainBranches_ReturnsCheckCountsUnchanged(t *testing.T) {
@@ -237,8 +236,8 @@ func TestMCP_GetMainBranches_ReturnsCheckCountsUnchanged(t *testing.T) {
 	}, row["checks"])
 }
 
-// advisoriesWording is the one sentence both the MCP and the WebMCP tool use
-// for the advisories field. web/src/lib/webmcp-tools.test.ts pins the same text.
+// advisoriesWording is the one sentence the MCP tool uses for the advisories
+// field.
 const advisoriesWording = "The advisories key is absent when no source reads the repository's forge. " +
 	"A state of unknown means the source could not say, never zero; a Forgejo repo " +
 	"is unknown unless the operator switched lockfile checking on (reason not_enabled). " +

@@ -50,8 +50,8 @@ type imports are erased. A change to `api/` runs the web checks.
 - The store covers what `initDashboard` loads. Branches, Insights and the
   navigation counts keep their own feeds.
 - `initDashboard` goes by pieces, each a module that has no page in it.
-  WebMCP registration is the first (`registerWebMCPTools`); the late drafts
-  choice and the time zone redraw are next (`page-subscriptions.ts`), then the
+  The late drafts choice and the time zone redraw come first
+  (`page-subscriptions.ts`), then the
   "/" key for the title search (`title-search-shortcut.ts`), then the document
   click and Escape handlers that close the Recreate menu and an armed confirm
   step (`dismiss-handlers.ts`), then the pause on an armed step's countdown
