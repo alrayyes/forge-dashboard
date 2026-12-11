@@ -351,6 +351,7 @@
   "show-drafts-by-page.spec.ts": 8.245,
   "show-drafts.spec.ts": 11.231,
   "show-row-clears-filters.spec.ts": 1.598,
+  "signin-expired-banner.spec.ts": 8.2,
   "stable-rows.spec.ts": 17.647,
   "stack-note-width.spec.ts": 39.003,
   "stacked-auto-merge-lock.spec.ts": 0.534,
@@ -363,8 +364,8 @@
   "status-block-height.spec.ts": 8.719,
   "status-pill-glyphs.spec.ts": 13.599,
   "status-pills-one-line.spec.ts": 6.043,
-  "stopped-auto-merge-chip.spec.ts": 11.898,
   "stopped-blocked-reason.spec.ts": 15.659,
+  "stopped-merge-chip.spec.ts": 11.898,
   "stream-after-first-poll.spec.ts": 4.847,
   "stream-subject-events.spec.ts": 1.082,
   "timezone.spec.ts": 4.728,
@@ -388,6 +389,5 @@
   "wait-chip-desktop.spec.ts": 41.605,
   "wait-chip.spec.ts": 21.298,
   "waiting-for-ci-once.spec.ts": 41.077,
-  "webmcp.spec.ts": 2.255,
   "wide-screen-title.spec.ts": 7.776
 }

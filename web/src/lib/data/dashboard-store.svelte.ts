@@ -7,6 +7,7 @@ import { type RepoRef, repoKey } from '../filters';
 import { hasTimestamp } from '../first-refresh';
 import { isUnreachable, markFreshRead } from '../forge-starting';
 import type { Schema } from './api.js';
+import { issuesLanded } from './issues-landed.js';
 
 type ForgeFacts = {
   forge: string;
@@ -165,6 +166,7 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
     this.pulls = pulls;
     page.pullsStored();
     this.issues = data.issues || [];
+    issuesLanded(this.issues as never);
     this.listKnown = true;
     this.repos = new Map(
       (data.repos || []).map((r) => [repoKey(r.forge, r.fullName), r]),

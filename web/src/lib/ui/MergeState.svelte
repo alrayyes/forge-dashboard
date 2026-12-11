@@ -108,11 +108,14 @@ text for a screen reader. mergeParts() says what to draw.
     display: none;
   }
 
+  /* Stopped (#6482) is a state that needs a person, in the pair Blocked uses. */
+  :global(.merge-pill.stopped),
   :global(.merge-pill.blocked) {
     background: var(--warning-bg);
     color: var(--warning);
   }
 
+  :global(.merge-pill.stopped .dot),
   :global(.merge-pill.blocked .dot) {
     background: var(--warning);
   }

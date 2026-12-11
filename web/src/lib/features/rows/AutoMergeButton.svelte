@@ -17,6 +17,8 @@ and Cancel.
     busy: boolean;
     /** Where the forge holds the merge, what turning it off does to it. */
     title?: string;
+    /** The id of the words that say why it stopped, read with the switch. */
+    describedby?: string;
     /** Why it cannot be used now (a merge is under way). Inert, still focusable. */
     unavailable?: string;
     press(button: HTMLButtonElement): void;
@@ -59,4 +61,5 @@ and Cancel.
   data-focus-slot="cancel-auto-merge"
   data-own-focus-slot=""
   title={tip}
+  aria-describedby={offer.describedby}
 />

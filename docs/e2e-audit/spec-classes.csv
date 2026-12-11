@@ -352,6 +352,7 @@ shared-failure-banner.spec.ts,1.807,2,1,A,,0.9
 show-drafts-by-page.spec.ts,8.245,2,2,A,,0.0
 show-drafts.spec.ts,11.231,8,4,A,,5.6
 show-row-clears-filters.spec.ts,1.598,2,0,C,,1.6
+signin-expired-banner.spec.ts,8.2,2,1,A,,4.1
 stable-rows.spec.ts,17.647,27,16,A,,7.2
 stack-note-width.spec.ts,39.003,14,13,A,,2.8
 stacked-auto-merge-lock.spec.ts,0.534,1,0,C,,0.5
@@ -364,8 +365,8 @@ status-banner-400.spec.ts,10.516,4,4,A,,0.0
 status-block-height.spec.ts,8.719,4,4,A,,0.0
 status-pill-glyphs.spec.ts,13.599,11,8,A,,3.7
 status-pills-one-line.spec.ts,6.043,4,1,C,,4.5
-stopped-auto-merge-chip.spec.ts,11.898,9,7,A,,2.6
 stopped-blocked-reason.spec.ts,15.659,6,3,A,,7.8
+stopped-merge-chip.spec.ts,11.898,4,2,A,,5.9
 stream-after-first-poll.spec.ts,4.847,4,0,C,,4.8
 stream-subject-events.spec.ts,1.082,2,2,A,,0.0
 timezone.spec.ts,4.728,10,0,C,,4.7
@@ -389,5 +390,4 @@ upstream-error-banner.spec.ts,3.235,2,1,A,,1.6
 wait-chip-desktop.spec.ts,41.605,10,7,A,web/src/lib/wait-chip.test.ts,12.5
 wait-chip.spec.ts,21.298,19,6,C,web/src/lib/wait-chip.test.ts,14.6
 waiting-for-ci-once.spec.ts,41.077,15,5,C,,27.4
-webmcp.spec.ts,2.255,7,6,A,web/src/lib/webmcp-parity.test.ts;web/src/lib/webmcp-tools.test.ts,0.3
 wide-screen-title.spec.ts,7.776,6,3,A,,3.9

@@ -5,9 +5,8 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // #4944: a failing-CI row whose auto-merge stopped draws no Merge button, and
-// still says why Merge is blocked without hover: in the stopped text line on a
-// phone card, and in the row's status block from 761px, where the chip is one
-// word (#4971).
+// still says why Merge is blocked without hover, in the row's status block. A
+// failing check is no Stopped chip (#6482): the CI pill says it.
 
 const REASON = 'Blocked, CI is failing';
 
@@ -79,14 +78,10 @@ for (const width of [390, 1280]) {
     );
     await expect(row(page).locator('.row-action-locked')).toHaveCount(0);
     await expect(row(page).locator('.row-action-note')).toHaveCount(0);
-    // Said once, inside the status cell where the stopped state is: printed on
-    // the phone card, and in the chip's tooltip on a wider one (#4971).
-    const cell = row(page).locator('.status-cell');
-    const said = cell
-      .locator(width === 390 ? '.auto-merge-blocked' : '.wait-chip-tip')
-      .filter({ hasText: REASON });
-    await expect(said).toHaveCount(1);
-    if (width === 390) await expect(said).toBeVisible();
+    // A failing check is the CI pill's to say, so there is no Stopped chip and
+    // no wait chip (#6482). The reason is the status block's, said once below.
+    await expect(row(page).locator('.wait-chip')).toHaveCount(0);
+    await expect(row(page).locator('.merge-pill.stopped')).toHaveCount(0);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
@@ -94,13 +89,14 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('at 1280px the stopped chip says "Stopped" and describes why', async ({
+test('a stop on a failing check draws no chip and the switch keeps the server sentence', async ({
   page,
 }) => {
   await open(page, 1280);
-  const chip = row(page).locator('.wait-chip');
-  await expect(chip.locator('.wait-chip-label')).toHaveText('Stopped');
-  await expect(chip).toHaveAccessibleDescription(new RegExp(REASON));
+  await expect(row(page).locator('.wait-chip')).toHaveCount(0);
+  await expect(
+    row(page).getByRole('switch', { name: 'Auto-merge', exact: true }),
+  ).toHaveAccessibleDescription(/Auto-merge stopped: a check failed\./);
 });
 
 // #5088: the server's status block says the same words as the stopped line, so
@@ -164,8 +160,8 @@ for (const width of [390, 761, 860, 1280]) {
   }
 }
 
-// From 761px the chip is one word, so the block is the copy a person reads, at
-// any width and text size and without hover.
+// The block is the copy a person reads, at any width and text size and without
+// hover.
 for (const [width, fontSize] of [
   [761, 16],
   [761, 32],

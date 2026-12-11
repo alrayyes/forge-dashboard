@@ -37,7 +37,6 @@ const status = {
   message: 'Behind the base branch.',
   next: 'Update the branch.',
   fix: true,
-  saidOnPhone: false,
   stacked: false,
   earlier: null,
 };
