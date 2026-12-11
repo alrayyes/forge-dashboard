@@ -544,6 +544,12 @@ Events go through a buffer with one writer, so recording never waits on the
 database. When the buffer is full an event is dropped and counted. Rows older
 than seven days, and rows past 100,000, are pruned.
 
+The same middleware tags each request with a request id, sends it back in the
+`X-Request-Id` header on every answer, errors included, and repeats it as
+`request_id` on the request's log line. A caller's own id is kept only when it
+is short and plain. The page prints it with the facts of a failure, so the
+owner can find that line.
+
 ## Where logic lives
 
 A rule that decides what a pull request may do or which issues count as work
