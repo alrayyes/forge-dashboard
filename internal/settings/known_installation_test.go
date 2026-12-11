@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/settings"
@@ -146,6 +147,42 @@ func TestStore_AddNewlyListedInstallations_KeepsRemovedAnIDOnlyTheOldColumnHeld(
 	require.NoError(t, err)
 	assert.False(t, added)
 	assert.Empty(t, installationIDs(t, store))
+}
+
+// The same removal when nothing was ever listed: only the old column held the
+// ID, so there is no known row to flip.
+func TestStore_AddNewlyListedInstallations_KeepsRemovedAnIDNoListingEverRecorded(t *testing.T) {
+	t.Parallel()
+
+	store, db := newTokenStore(t)
+	require.NoError(t, store.Set(t.Context(), settings.Credentials{}))
+	_, err := db.ExecContext(t.Context(), `UPDATE settings SET github_app_installation_id = 7`)
+	require.NoError(t, err)
+	require.NoError(t, store.RemoveInstallation(t.Context(), 7))
+
+	added, err := store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 7}})
+
+	require.NoError(t, err)
+	assert.False(t, added)
+	assert.Empty(t, installationIDs(t, store))
+}
+
+func TestStore_RemoveInstallation_IgnoresAnIDThatCannotBeOne(t *testing.T) {
+	t.Parallel()
+
+	for _, id := range []int64{0, -1} {
+		t.Run(fmt.Sprint(id), func(t *testing.T) {
+			t.Parallel()
+
+			store, db := newTokenStore(t)
+			require.NoError(t, store.RemoveInstallation(t.Context(), id))
+
+			var n int
+			require.NoError(t, db.QueryRowContext(t.Context(),
+				`SELECT COUNT(*) FROM github_app_known_installations`).Scan(&n))
+			assert.Zero(t, n)
+		})
+	}
 }
 
 func TestStore_AddNewlyListedInstallations_LeavesAHiddenOneHidden(t *testing.T) {

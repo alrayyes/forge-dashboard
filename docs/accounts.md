@@ -263,9 +263,9 @@ always there, even when the page cannot load its details.
   installations couldn't be read or saved, you stay signed in, and **Check
   again** reads them and saves them. After a server restart, sign in again
   instead.
-- **Installations that appear later**: when a read of the page lists one it
-  hasn't listed before, such as one an organization owner just approved, it's
-  saved. An installation you removed here stays removed until you sign in again.
+- **Installations that appear later**: when a read of the page lists one that
+  isn't saved, such as one an organization owner just approved, it's saved. An
+  installation you removed here stays removed until you sign in again.
 - **Why the board is not empty on upgrade**: a board that already reads a
   saved token, a username, or an installation is never sent here.
 
