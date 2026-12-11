@@ -72,7 +72,6 @@ test.describe('an armed pull request that is behind (#3428)', () => {
       `Waiting for update: The branch must be up to date. ${strictMessage}`,
     );
     await expect(row(page)).not.toContainText('Waiting for CI');
-    await expect(row(page).locator('.auto-merge-status')).toHaveCount(0);
     await expect(
       row(page).getByRole('button', { name: 'Update branch', exact: true }),
     ).toBeVisible();
@@ -127,10 +126,14 @@ test.describe('an armed pull request that is behind (#3428)', () => {
       }),
     );
 
-    await expect(row(page).locator('.auto-merge-status')).toContainText(
-      'Stopped: Auto-merge stopped: merge conflict. Resolve it on GitHub and it carries on.',
+    // The conflict is the Conflict chip's to say: no Stopped chip on top
+    // (#6482), and the switch's description keeps the server's words.
+    await expect(row(page).locator('.merge-pill.stopped')).toHaveCount(0);
+    await expect(
+      row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
+    ).toHaveAccessibleDescription(
+      /Auto-merge stopped: merge conflict\. Resolve it on GitHub and it carries on\./,
     );
-    await expect(row(page)).toContainText('Auto-merge');
   });
 
   // One test loops both themes and the phone, tablet and desktop widths: the

@@ -63,8 +63,8 @@ as at 320px, or at large text, the chip takes the whole line and the switch the
 next one. At some sizes in between (390px at 125% text, 430px at 125% to 150%,
 600px at 125% to 200%) the chip stays on the CI pill's line and only the switch
 moves down. The switch is the full width whenever it has a line to itself. A
-stopped auto-merge draws no chip there, and its switch takes the line after the
-divider.
+stopped auto-merge draws no wait chip there, and its switch takes the line after
+the divider.
 
 The row draws one button: the primary action, or, while Merge is locked, the
 greyed Merge with its reason. A pull request with neither draws none, so a
@@ -180,11 +180,12 @@ itself says so
 shows it is on, and what
 the pull request waits for is the switch's tooltip, which is its accessible
 description, and the pop-up. A chip stays for what the switch can't show:
-`Merging` (a merge under way) and `Stopped` (it needs a person). There is no
+`Merging` (a merge under way). A stopped one is the `Stopped` chip in the
+merge-state slot, below. There is no
 locked Merge and no dashed placeholder. Where an armed pull request is behind
 and Update branch or a bot's rebase is listed, the row draws that button,
 outlined, right of the switch, whatever auto-merge waits for, and beside a
-`Merging` or `Stopped` chip too. A blocked one is locked with its reason.
+`Merging` chip or the `Stopped` chip too. A blocked one is locked with its reason.
 Dependabot's is the rebase alone, with no Recreate menu. A confirmed conflict
 (its warning stands alone) and an action already queued are the exceptions. The
 longer explanation of a chip is its tooltip, which opens on hover and on
@@ -269,10 +270,9 @@ The order in the footer is the primary action first, then the others, then Close
 pull request last. The status block under the pop-up's header is the same
 `status` message the row shows, and a locked Merge in the footer is described by
 it. Their ids carry a `dlg-` prefix, so the row and the pop-up never repeat one.
-One more difference: on a phone card, a stopped auto-merge's text line already
-ends with "Blocked, CI is failing", so the card draws no status block, and
-neither does a stopped row with a queued action, whose line beside the queued
-chip says it. The pop-up keeps its own.
+One more difference: a stopped auto-merge has no text line of its own any more
+(it is the `Stopped` chip below), so a phone card draws the status block like a
+wide row does. The pop-up keeps its own.
 
 A pull request stacked on another open one shows a chip with only its place, such
 as `Stack 2 of 3`. The dependency is said once, in the note on the child, which
@@ -965,23 +965,14 @@ A pull request you didn't arm is never merged. Checks that fail, conflicts, a
 draft, a stack parent that hasn't merged yet or no checks at all keep it
 waiting, and it merges once that clears. The switch's tooltip and the pop-up say
 which: `Waiting for CI`, `Waiting for parent`, `Rate limited` and so on. One
-that has stopped (a failed check, a conflict, or a refused merge, including a
-token without merge permission) is the same kind of chip, `Stopped`, with an
-alert icon and no button of its own. From 761px of window width it sits on the
-status pill's line, and a row stopped by failing CI also prints "Blocked, CI is
-failing" in its status block, so the reason is read without hovering. On the
-wide list (1191px of list width or more) the chip follows the armed row's rule
-above, so where it doesn't fit beside the pills it takes a line of its own with
-the switch. On a phone it stays the text line it was, and so does a stopped row
-that has a queued action (an Update branch waiting for a rate-limit reset): that
-row keeps its queued chip, with the sentence as text beside it and the queued
-action's Cancel in the pop-up. The chip is as wide as its one word, so a long
-refusal never widens it: the server's whole sentence is in the pop-up and is the
-chip's tooltip, which opens on hover and on keyboard focus and is the chip's
-accessible description. You can move the pointer onto the tooltip without it
-closing, and Escape closes it until the pointer and focus have left the chip. On
-a list narrower than 1191px, from 861px, the status column widens to make room
-for it, as it does for a chip with a button. When the server merges one it tells
+that has stopped because the forge refused the merge (including a token without
+merge permission), or because the pull request went empty, draws a `Stopped`
+chip in the merge-state slot, beside the CI pill, with the forge's reason as
+text next to it. A failed check is the Failed pill's to say and a conflict is
+the Conflict chip's, so neither is a `Stopped` chip. The Auto-merge switch keeps
+its fixed label and is described by the reason text, so a screen reader reads
+both. The row has no `Stopped:` text line, no stopped wait chip and no boxed
+note. The same words are in the pop-up. When the server merges one it tells
 the page, which shows "Auto-merged owner/repo#N after checks passed" for the
 next few minutes. If Forgejo refuses the merge, the server doesn't ask again
 until the pull request changes (a rate limit or an unreachable forge is retried
@@ -1001,8 +992,7 @@ than the single blocked code, which names only the first reason. A Merge already
 confirming or running stays until it finishes. The reason is said once, in the
 action area. That is the status block, which you read without hovering: "CI is
 failing" on an unarmed row, and the server's "Blocked, CI is failing" on a row
-whose auto-merge stopped. On a phone the stopped row's text line ends with those
-words instead of a block. The chip's tooltip and the pop-up have them too. Other
+whose auto-merge stopped. The pop-up has them too. Other
 rows drop a blocked Merge too (a conflict, a branch that is behind, a waiting
 chip, an armed row), so failing CI is one of several cases, not the only one.
 
@@ -1097,7 +1087,7 @@ hover and on keyboard focus (the chip takes focus), and a button shows only
 where one exists. The states: `Rebase requested` and then `Rebasing` for a
 Dependabot or Renovate `rebase`, `Recreate requested` for a Dependabot recreate,
 `Updating branch`, `Merging` and `Closing` while the forge answers, and
-`Merging` or `Stopped` for an armed auto-merge
+`Merging` for an armed auto-merge
 on either forge, with the `Auto-merge` switch, turned on, in the column Merge sits
 in. An armed wait has no chip of its own. What it waits for
 (`Waiting for CI`, `Waiting for parent`, `Rate limited`, `Waiting for ready`,
@@ -1179,7 +1169,7 @@ measures all of it.
 
 The server's auto-merge sentences never name a forge. Where one would, it says
 "the forge" and the page swaps in the forge's capability label (GitHub,
-Forgejo), in the chip's tooltip and in the stopped line on a phone. The server
+Forgejo), in the Stopped chip's reason text and the switch's description. The server
 sends the facts and the code, the page owns the wording.
 
 An armed pull request that is behind says whether that is what holds it. Where
