@@ -17,9 +17,9 @@
     openerId?: string;
     /**
      * Asks the page that owns the issue and pull request pop-ups to open one,
-     * as its own rows do. The dialog stays open under the pop-up, so Escape
-     * closes the pop-up first and focus goes back to the control in the list.
-     * `triggerId` is that control's id.
+     * as its own rows do. The dialog closes first, so the pop-up replaces it
+     * and Escape or Close ends the chain, with focus going back to the control
+     * that opened this dialog. `triggerId` is that control's id.
      */
     onOpenIssue: (item: MilestoneIssue, triggerId: string) => void;
     onOpenLinked: MilestoneHandlers["openLinked"];
@@ -98,9 +98,24 @@
   });
 
   // A row's title and pills ask the page that opened the dialog.
+  // The pop-up replaces the dialog, so one dialog is open and Escape ends the
+  // chain. The row's own control is gone with the dialog, so focus goes back to
+  // what opened it, which the page is told as the trigger.
+  let afterClose: (() => void) | null = null;
+  function replaceWith(
+    ask: (to: MilestoneDialogTarget, triggerId: string) => void,
+    own: string,
+  ) {
+    const to = target;
+    if (!to) return;
+    afterClose = () => ask(to, to.openerId ?? to.opener?.id ?? own);
+    dialog.close();
+  }
   const handlers: MilestoneHandlers = {
-    openIssue: (item, triggerId) => target?.onOpenIssue(item, triggerId),
-    openLinked: (pr, triggerId) => target?.onOpenLinked(pr, triggerId),
+    openIssue: (item, own) =>
+      replaceWith((to, id) => to.onOpenIssue(item, id), own),
+    openLinked: (pr, own) =>
+      replaceWith((to, id) => to.onOpenLinked(pr, id), own),
   };
 
   const openItems = $derived(view ? groupOf(view.items, "open") : []);
@@ -304,6 +319,10 @@
     target = null;
     view = null;
     pager = null;
+    const next = afterClose;
+    afterClose = null;
+    // Replaced: the page opens its pop-up, which places focus itself.
+    if (next) return next();
     const back = done?.openerId && document.getElementById(done.openerId);
     (back || done?.opener)?.focus();
   }
