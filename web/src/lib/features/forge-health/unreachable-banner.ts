@@ -118,6 +118,8 @@ function causeOf(f: DownForge, fmt: Format): string {
   switch (f.errorKind) {
     case 'unauthorized':
       return 'Check the token in Settings.';
+    case 'signin_expired':
+      return `Your sign-in with ${f.label} has expired or was revoked. Sign in again.`;
     case 'not_found':
       return 'Check the instance URL in Settings.';
     case 'unreachable':

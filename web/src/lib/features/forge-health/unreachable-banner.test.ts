@@ -197,6 +197,15 @@ describe('bannerCopy', () => {
     expect(c.detail).not.toContain('Retrying');
   });
 
+  test('an expired sign-in says to sign in again and is not retried', () => {
+    const c = bannerCopy([{ ...gh, errorKind: 'signin_expired' }], fmt);
+    expect(c.detail).toContain(
+      'Your sign-in with GitHub has expired or was revoked. Sign in again.',
+    );
+    expect(c.detail).not.toContain('Retrying');
+    expect(c.detail).not.toContain('Something went wrong');
+  });
+
   test('a bad instance URL says so, and the retry sentence is not repeated', () => {
     const c = bannerCopy([{ ...fj, errorKind: 'not_found' }, gh], fmt);
     expect(c.detail).toContain('Check the instance URL in Settings.');
