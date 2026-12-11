@@ -38,6 +38,47 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
     });
   }
 
+  // #6166: sizes and the measure are computed values, so only a browser can
+  // prove the cascade lands them; the token values are pinned in
+  // web/src/text-page.test.ts.
+  for (const { path } of PAGES) {
+    test(`${path} reads at 16px, about 68 characters wide, with a Last updated date, axe clean in dark`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(path);
+      await expect(page.locator('.legal-header .updated')).toContainText(
+        /Last updated \d{4}-\d{2}-\d{2}/,
+      );
+      const body = await page.locator('.legal-body').evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const h2 = getComputedStyle(el.querySelector('h2') as Element);
+        return {
+          font: cs.fontSize,
+          line: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize),
+          h2: h2.fontSize,
+          width: el.getBoundingClientRect().width,
+        };
+      });
+      expect(body.font).toBe('16px');
+      expect(body.line).toBeCloseTo(1.6, 2);
+      expect(body.h2).toBe('21px');
+      expect(body.width).toBeLessThanOrEqual(68 * 10 + 60);
+      const dark = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(dark.violations).toEqual([]);
+      for (const width of [390, 768]) {
+        await page.setViewportSize({ width, height: 900 });
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
   // #1109: Svelte trims whitespace around {#if} blocks, which ran the
   // separators into the words before them ("dev build· Disclaimer· Privacy").
   test('the footer separates its items with a space on each side', async ({
