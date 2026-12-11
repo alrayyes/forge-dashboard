@@ -91,14 +91,14 @@ The page header does the same: at 400% text on a 320px screen the title and
 the live control wrap rather than push the page sideways. So do the other
 boards' headers.
 
-On a phone (760px and narrower) the three groups are not in the page. A
-**Filters** button, a 44px target, sits above the search box and opens the same
-Filters sheet the pull request pages use: the groups move into it while it is
-open, a pick applies at once, **Show N results** closes it and focus goes back
-to the button, which reads "Filters (2)" while two groups are set. **Clear
-all** in the sheet does what **Clear filters** does. The search box and the
-Polling only note stay in the page. Wider screens keep the groups inline and
-draw no button.
+On a phone (760px and narrower, or a short window held sideways) the three
+groups are not in the page. A **Filters** button, a 44px target, sits above the
+search box and opens the same Filters sheet the pull request pages use: the
+groups move into it while it is open, a pick applies at once, **Show N results**
+closes it and focus goes back to the button, which reads "Filters (2)" while two
+groups are set. **Clear all** in the sheet does what **Clear filters** does. The
+search box and the Polling only note stay in the page. Wider screens keep the
+groups inline and draw no button.
 
 The filter groups (Status, Forge and Advisories) are drawn with the shared
 filter pill: 32 pixels high, outlined, the accent tint when pressed, a visible

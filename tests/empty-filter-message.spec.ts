@@ -98,7 +98,7 @@ async function serve(page: Page, mock: Mock) {
 
 // Wide, the pill is in the bar; on a phone it is in the Filters sheet.
 async function pickFailing(page: Page, width: number) {
-  if (width >= 760) return quickPill(page, 'Failing').click();
+  if (width > 760) return quickPill(page, 'Failing').click();
   await page.getByRole('button', { name: /^Filters/ }).click();
   await page
     .getByRole('dialog', { name: 'Filters' })
@@ -109,7 +109,7 @@ async function pickFailing(page: Page, width: number) {
 
 // Main branches: the pills are in the bar wide, in the Filters sheet on a phone.
 async function pickBranchFailing(page: Page, width: number) {
-  if (width >= 760)
+  if (width > 760)
     return page
       .locator('.mb-bar')
       .getByRole('button', { name: /^Failing/ })
@@ -126,7 +126,7 @@ async function pickBranchFailing(page: Page, width: number) {
 
 // The pick still stands: pressed in the bar wide, counted on the button on a phone.
 async function expectBranchFailingPicked(page: Page, width: number) {
-  if (width >= 760)
+  if (width > 760)
     return expect(
       page.locator('.mb-bar').getByRole('button', { name: /^Failing/ }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -179,7 +179,7 @@ for (const width of [1280, 390]) {
       // Focus lands on the first pill wide, and on the Filters button on a
       // phone, where no pill is drawn.
       await expect(
-        width >= 760
+        width > 760
           ? page
               .locator('.mb-bar')
               .getByRole('button', { name: /^All/ })

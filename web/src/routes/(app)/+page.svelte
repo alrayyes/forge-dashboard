@@ -1082,10 +1082,6 @@
         flex-direction: column;
         align-items: stretch;
       }
-      /* The pills are in the Filters sheet on a phone (#6820). */
-      .mb-bar > .filter-controls {
-        display: none;
-      }
       .mb-search-wrap {
         flex: none;
         width: 100%;

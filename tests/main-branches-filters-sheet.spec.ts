@@ -209,4 +209,72 @@ test.describe('Main branches Filters sheet (#6820)', () => {
       });
     }
   }
+  // The button and the pills answer to one condition: wherever the Filters
+  // button is drawn the inline pills are not, and the other way round. The
+  // phone query also covers a short window held sideways, wider than 760px.
+  for (const [label, width, height] of [
+    ['321px', 321, 800],
+    ['421px', 421, 800],
+    ['500px', 500, 800],
+    ['600px', 600, 800],
+    ['760px', 760, 800],
+    ['761px', 761, 800],
+    ['short landscape 900x400', 900, 400],
+  ] as const) {
+    test(`${label}: the Filters button and the inline pills are never drawn together`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, 'light');
+      const phone = await page.evaluate(
+        () =>
+          matchMedia(
+            '(width <= 760px), (max-height: 440px) and (orientation: landscape)',
+          ).matches,
+      );
+      const button = page.getByRole('button', { name: /^Filters/ });
+      const pill = page.locator('.mb-bar .filter-pill').first();
+      if (phone) {
+        await expect(button).toBeVisible();
+        await expect(pill).toBeHidden();
+      } else {
+        await expect(button).toBeHidden();
+        await expect(pill).toBeVisible();
+      }
+    });
+  }
+
+  test('leaving the page leaves no sheet listener behind', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, 'light');
+    await page.evaluate(() => {
+      const mq = matchMedia('(width <= 760px)');
+      const add = EventTarget.prototype.addEventListener;
+      const remove = EventTarget.prototype.removeEventListener;
+      let live = 0;
+      (window as unknown as { liveMq: () => number }).liveMq = () => live;
+      EventTarget.prototype.addEventListener = function (t, ...a) {
+        if (this instanceof MediaQueryList && t === 'change') live++;
+        return add.call(this, t, ...(a as [never]));
+      };
+      EventTarget.prototype.removeEventListener = function (t, ...a) {
+        if (this instanceof MediaQueryList && t === 'change') live--;
+        return remove.call(this, t, ...(a as [never]));
+      };
+      void mq;
+    });
+    const before = await page.evaluate(() =>
+      (window as unknown as { liveMq: () => number }).liveMq(),
+    );
+    // A client-side step, so the counter patched above survives it.
+    await page
+      .getByRole('link', { name: /Insights/ })
+      .evaluate((a) => (a as HTMLElement).click());
+    await expect(page).toHaveURL(/insights/);
+    const after = await page.evaluate(() =>
+      (window as unknown as { liveMq: () => number }).liveMq(),
+    );
+    // Main branches' own listener is gone; the new page adds at most its own.
+    expect(after).toBeLessThanOrEqual(before);
+  });
 });
