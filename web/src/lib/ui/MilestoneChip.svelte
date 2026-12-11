@@ -95,6 +95,11 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* In a pop-up's attribute cluster, which is never narrower than its widest
+     chip, a share of the cluster is no cap at all: a fixed one cuts the name. */
+  :global(.attr-cluster > .milestone-chip) {
+    max-width: 200px;
+  }
   @media (max-width: 600px) {
     :global(.milestone-chip):where(*) {
       max-width: min(200px, 100%);

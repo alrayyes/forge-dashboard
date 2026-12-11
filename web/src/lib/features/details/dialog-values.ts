@@ -35,6 +35,7 @@ export function attributesSignature(
   return JSON.stringify([
     outgoing,
     item.labels,
+    item.milestone ?? null,
     item.linkedPullRequests,
     item.referencedByPullRequests,
     item.mentionedByPullRequests,

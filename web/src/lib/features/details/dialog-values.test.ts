@@ -41,6 +41,22 @@ describe('details dialog values', () => {
     ).not.toBe(before);
   });
 
+  test('the signature follows the milestone', () => {
+    const before = attributesSignature(issue, noOutgoing());
+    const milestone = { number: 4, title: 'Main branches page' };
+    const inOne = attributesSignature(
+      { ...issue, milestone } as IssueDialogItem,
+      noOutgoing(),
+    );
+    expect(inOne).not.toBe(before);
+    expect(
+      attributesSignature(
+        { ...issue, milestone: { ...milestone, title: 'Renamed' } },
+        noOutgoing(),
+      ),
+    ).not.toBe(inOne);
+  });
+
   test('labels alone, absent ones read as none', () => {
     expect(labelsOf(issue)).toBe('[{"name":"bug"}]');
     expect(labelsOf({} as IssueDialogItem)).toBe('[]');
