@@ -5,6 +5,7 @@ import {
   type Snapshot,
   type SnapshotPage,
 } from './dashboard-store.svelte';
+import { latestIssues } from './issues-landed';
 
 type Forge = { forge: string; reachable?: boolean; starting?: boolean };
 type Pull = { number: number; kind?: string };
@@ -413,5 +414,11 @@ describe('what the snapshot says about this viewer', () => {
     h.apply();
     expect(h.store.hiddenDrafts).toBe(0);
     expect(h.store.hiddenPullRequests).toBe(0);
+  });
+
+  test('publishes the issues of a snapshot for dialogs drawn outside the page', () => {
+    const h = harness();
+    h.apply({ issues: [{ number: 4 }, { number: 9 }] });
+    expect(latestIssues().map((i) => i.number)).toEqual([4, 9]);
   });
 });
