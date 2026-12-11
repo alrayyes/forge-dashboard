@@ -6336,6 +6336,7 @@ components:
         kind:
           type: string
           enum: [passkey, forge]
+          x-enum-varnames: [SessionUserKindPasskey, SessionUserKindForge]
           description: |
             How the session began. A `forge` session started with a connected
             forge account and can't add a passkey or disconnect a forge. A
