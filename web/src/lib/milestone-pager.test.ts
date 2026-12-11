@@ -1,10 +1,52 @@
 import { describe, expect, test } from 'bun:test';
 import { createMilestonePager } from './milestone-pager.js';
 
+type Partial = Record<string, true>;
 type Page = { items: number[]; next?: string; open?: number; closed?: number };
 
+function replyOf(
+  repo: string,
+  number: number,
+  forge: string,
+  from: {
+    pages: Record<string, Page[]>;
+    state: string;
+    at: number;
+    board: boolean;
+  },
+) {
+  const list = from.pages[`${repo}:${from.state}`] ?? [];
+  const closed = from.pages[`${repo}:closed`]?.[0]?.closed ?? 0;
+  return {
+    repo,
+    milestone: {
+      number,
+      title: 'v2',
+      state: 'open',
+      dueOn: null,
+      url: `https://forge/${forge}`,
+    },
+    openCount: from.pages[`${repo}:open`]?.[0]?.open ?? 0,
+    closedCount: from.board ? null : closed,
+    complete: !from.board,
+    readAt: '2026-12-10T10:00:00Z',
+    items: (list[from.at] ?? { items: [] }).items.map((n) => ({
+      number: n,
+      repo,
+      state: from.state,
+    })),
+    pullRequests: {},
+    nextCursor: !from.board && list[from.at + 1] ? String(from.at + 1) : null,
+    moreUrl: `https://forge/${forge}`,
+  };
+}
+
 // A fake server: pages of issues per repository and state, keyed by cursor.
-function server(pages: Record<string, Page[]>, calls: string[] = []) {
+function server(
+  pages: Record<string, Page[]>,
+  calls: string[] = [],
+  partial: Partial = {},
+) {
   const doFetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://x');
     const [, , , , forge, owner, repo, number] = url.pathname.split('/');
@@ -13,30 +55,17 @@ function server(pages: Record<string, Page[]>, calls: string[] = []) {
     calls.push(
       `${repo}:${state}:${cursor ?? '-'}:${url.searchParams.get('limit') ?? '-'}${url.searchParams.get('cached') ? ':cached' : ''}`,
     );
-    const list = pages[`${owner}/${repo}:${state}`] ?? [];
     const at = cursor ? Number(cursor) : 0;
-    const page = list[at] ?? { items: [] };
-    const body = {
-      repo: `${owner}/${repo}`,
-      milestone: {
-        number: Number(number),
-        title: 'v2',
-        state: 'open',
-        dueOn: null,
-        url: `https://forge/${forge}`,
-      },
-      openCount: pages[`${owner}/${repo}:open`]?.[0]?.open ?? 0,
-      closedCount: pages[`${owner}/${repo}:closed`]?.[0]?.closed ?? 0,
-      readAt: '2026-12-10T10:00:00Z',
-      items: page.items.map((n) => ({
-        number: n,
-        repo: `${owner}/${repo}`,
-        state,
-      })),
-      pullRequests: {},
-      nextCursor: list[at + 1] ? String(at + 1) : null,
-      moreUrl: `https://forge/${forge}`,
-    };
+    // What a cached read with nothing kept answers: the open issues alone.
+    const board =
+      Boolean(partial[`${owner}/${repo}`]) && url.searchParams.has('cached');
+    if (board && state === 'closed') return new Response('{}', { status: 404 });
+    const body = replyOf(`${owner}/${repo}`, Number(number), forge, {
+      pages,
+      state,
+      at,
+      board,
+    });
     return new Response(JSON.stringify(body), { status: 200 });
   }) as typeof fetch;
   return doFetch;
@@ -46,6 +75,43 @@ const api = { forge: 'github', repo: 'o/api', number: 1 };
 const web = { forge: 'github', repo: 'o/web', number: 2 };
 
 describe('createMilestonePager', () => {
+  test('a partial answer stops the read: no closed call, no closed count', async () => {
+    const calls: string[] = [];
+    const pager = createMilestonePager(
+      server({ 'o/api:open': [{ items: [1, 2], open: 2 }] }, calls, {
+        'o/api': true,
+      }),
+      [api],
+      { first: 5, more: 5 },
+    );
+    const result = await pager.first({ cached: true });
+    expect(calls).toEqual(['api:open:-:5:cached']);
+    if (result.kind !== 'ready') throw new Error(result.kind);
+    expect(result.view.complete).toBe(false);
+    expect(result.view.closedCount).toBeNull();
+    expect(result.view.items).toHaveLength(2);
+    expect(result.view.hasMore).toBe(false);
+  });
+  test('a live read after a partial one is complete and replaces it', async () => {
+    const pager = createMilestonePager(
+      server(
+        {
+          'o/api:open': [{ items: [1, 2], open: 2 }],
+          'o/api:closed': [{ items: [9], closed: 1 }],
+        },
+        [],
+        { 'o/api': true },
+      ),
+      [api],
+      { first: 5, more: 5 },
+    );
+    await pager.first({ cached: true });
+    const live = await pager.first();
+    if (live.kind !== 'ready') throw new Error(live.kind);
+    expect(live.view.complete).toBe(true);
+    expect(live.view.closedCount).toBe(1);
+    expect(live.view.items.map((i) => i.number)).toEqual([1, 2, 9]);
+  });
   test('pages the open group, then the closed group', async () => {
     const calls: string[] = [];
     const pager = createMilestonePager(
