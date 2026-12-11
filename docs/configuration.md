@@ -302,11 +302,11 @@ again then.
 A setup read, which both **Check again** and opening Settings or the setup page
 make, also saves an installation that appears on the list later, such as one an
 organization owner approved after you asked. It needs no webhook. The dashboard
-remembers every installation it has listed or you have removed, and only saves
-one it remembers neither way, so one you removed here stays removed until you
-sign in again, add it through the Setup URL or paste its ID. After an upgrade
-from a release that didn't remember them, the first read saves nothing: it only
-takes note of what is listed. Disconnecting GitHub forgets them all.
+saves every installation GitHub lists, except one you removed here: that stays
+removed until you sign in again, add it through the Setup URL or paste its ID.
+An installation an earlier release had already listed stays unsaved after an
+upgrade, since nothing says whether you removed it; sign in again or use the
+Setup URL to add it. Disconnecting GitHub forgets what was removed.
 
 Each installation is one row, so you never paste an ID. Reads use every enabled
 installation, each with its own installation token, and the results are merged

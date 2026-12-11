@@ -202,6 +202,10 @@ func (s *Store) upgrade(ctx context.Context) error {
 		return err
 	}
 
+	if err := s.addKnownInstallationRemoved(ctx); err != nil {
+		return err
+	}
+
 	return s.rememberSavedInstance(ctx)
 }
 
