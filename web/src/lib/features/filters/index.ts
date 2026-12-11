@@ -34,6 +34,7 @@ export {
   emptyView,
   pillCause,
 } from './empty-results.js';
+export { default as FilterSheet } from './FilterSheet.svelte';
 export { createFilterSheet } from './filter-sheet.js';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';

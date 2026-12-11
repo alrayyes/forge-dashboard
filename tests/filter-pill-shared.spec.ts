@@ -71,6 +71,23 @@ async function seed(page: Page) {
   );
 }
 
+// On a phone the pills sit behind the Filters button, in the shared sheet
+// (#6820). Opens it when the button is drawn.
+// The click is repeated until the sheet is open: the button is drawn a moment
+// before the page wires it.
+async function openSheet(page: Page) {
+  // Rows first: the button is drawn with them, and a check made before they
+  // are would find no button and leave the sheet shut.
+  await expect(page.getByTestId('main-branch-row').first()).toBeVisible();
+  const button = page.getByRole('button', { name: /^Filters/ });
+  if (!(await button.isVisible())) return;
+  const sheet = page.locator('#filter-sheet');
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await button.click();
+    await expect(sheet).toBeVisible({ timeout: 1000 });
+  }).toPass();
+}
+
 async function open(
   page: Page,
   width: number,
@@ -80,8 +97,11 @@ async function open(
   await page.setViewportSize({ width, height: 800 });
   await seed(page);
   await page.goto('/');
-  // The bar itself, not any pill: the axe scan below includes `.mb-bar` (#5390).
-  await expect(page.locator('.mb-bar .filter-pill').first()).toBeVisible();
+  await openSheet(page);
+  // The pills, wherever they are drawn: in the bar, or in the phone's sheet.
+  await expect(
+    page.locator('#filter-controls .filter-pill').first(),
+  ).toBeVisible();
 }
 
 for (const width of [1280, 390, 320]) {
@@ -89,7 +109,7 @@ for (const width of [1280, 390, 320]) {
     page,
   }) => {
     await open(page, width);
-    const pills = page.locator('.mb-bar .filter-pill');
+    const pills = page.locator('#filter-controls .filter-pill');
     expect(await pills.count()).toBeGreaterThanOrEqual(6);
     const drawn = await pills.evaluateAll((ps) =>
       ps.map((p) => ({
@@ -122,7 +142,7 @@ for (const width of [390, 320]) {
     page,
   }) => {
     await open(page, width);
-    const pills = page.locator('.mb-bar .filter-pill');
+    const pills = page.locator('#filter-controls .filter-pill');
     const total = await pills.count();
     for (let i = 0; i < total; i++) {
       const pill = pills.nth(i);
@@ -150,7 +170,7 @@ for (const width of [390, 320]) {
       const gap = await pill.evaluate((p) => {
         const r = p.getBoundingClientRect();
         const below = [
-          ...document.querySelectorAll('.mb-bar .filter-pill'),
+          ...document.querySelectorAll('#filter-controls .filter-pill'),
         ].find((q) => q.getBoundingClientRect().top >= r.bottom - 1 && q !== p);
         return below ? below.getBoundingClientRect().top - r.bottom : 99;
       });
@@ -161,7 +181,7 @@ for (const width of [390, 320]) {
 
 test('on a desktop the hit area is the drawn pill', async ({ page }) => {
   await open(page, 1280);
-  const pill = page.locator('.mb-bar .filter-pill').first();
+  const pill = page.locator('#filter-controls .filter-pill').first();
   const hit = await pill.evaluate((p) => {
     const r = p.getBoundingClientRect();
     return document.elementFromPoint(r.left + r.width / 2, r.top - 5) === p;

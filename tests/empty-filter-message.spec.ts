@@ -107,6 +107,34 @@ async function pickFailing(page: Page, width: number) {
   await page.getByRole('button', { name: /^Show \d+ result/ }).click();
 }
 
+// Main branches: the pills are in the bar wide, in the Filters sheet on a phone.
+async function pickBranchFailing(page: Page, width: number) {
+  if (width >= 760)
+    return page
+      .locator('.mb-bar')
+      .getByRole('button', { name: /^Failing/ })
+      .click();
+  const sheet = page.locator('#filter-sheet');
+  const button = page.getByRole('button', { name: /^Filters/ });
+  await expect(async () => {
+    if (!(await sheet.isVisible())) await button.click();
+    await expect(sheet).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await sheet.getByRole('button', { name: /^Failing/ }).click();
+  await page.getByRole('button', { name: /^Show \d+ result/ }).click();
+}
+
+// The pick still stands: pressed in the bar wide, counted on the button on a phone.
+async function expectBranchFailingPicked(page: Page, width: number) {
+  if (width >= 760)
+    return expect(
+      page.locator('.mb-bar').getByRole('button', { name: /^Failing/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('button', { name: /^Filters \(1\)/ }),
+  ).toBeVisible();
+}
+
 const refresh = (page: Page) =>
   page.getByRole('button', { name: 'Refresh now' });
 const status = (page: Page) =>
@@ -124,10 +152,7 @@ for (const width of [1280, 390]) {
       };
       await serve(page, mock);
       await page.goto('/');
-      const failing = page
-        .locator('.mb-bar')
-        .getByRole('button', { name: /^Failing/ });
-      await failing.click();
+      await pickBranchFailing(page, width);
       await expect(page.getByTestId('main-branch-row')).toHaveCount(1);
 
       // The last failing branch is fixed and the page reads again.
@@ -136,7 +161,7 @@ for (const width of [1280, 390]) {
       await refresh(page).click();
 
       await expect(page.getByTestId('main-branch-row')).toHaveCount(0);
-      await expect(failing).toHaveAttribute('aria-pressed', 'true');
+      await expectBranchFailingPicked(page, width);
       await expect(page.getByTestId('no-match')).toContainText(
         'Nothing is failing.',
       );
@@ -151,8 +176,15 @@ for (const width of [1280, 390]) {
       await page.getByRole('button', { name: 'Show all statuses' }).click();
       await expect(page.getByTestId('main-branch-row')).toHaveCount(2);
       await expect(page.getByTestId('no-match')).toBeHidden();
+      // Focus lands on the first pill wide, and on the Filters button on a
+      // phone, where no pill is drawn.
       await expect(
-        page.locator('.mb-bar').getByRole('button', { name: /^All/ }).first(),
+        width >= 760
+          ? page
+              .locator('.mb-bar')
+              .getByRole('button', { name: /^All/ })
+              .first()
+          : page.getByRole('button', { name: /^Filters/ }),
       ).toBeFocused();
     });
 
@@ -166,10 +198,7 @@ for (const width of [1280, 390]) {
       };
       await serve(page, mock);
       await page.goto('/');
-      await page
-        .locator('.mb-bar')
-        .getByRole('button', { name: /^Failing/ })
-        .click();
+      await pickBranchFailing(page, width);
       await page.getByRole('searchbox').fill('acme/b');
       await expect(page.getByTestId('no-match')).toContainText(
         'No branches match these filters: Status Failing, Search "acme/b".',
@@ -192,10 +221,7 @@ for (const width of [1280, 390]) {
       };
       await serve(page, mock);
       await page.goto('/');
-      const failing = page
-        .locator('.mb-bar')
-        .getByRole('button', { name: /^Failing/ });
-      await failing.click();
+      await pickBranchFailing(page, width);
       mock.branches = [branch('acme/a', 'passed'), branch('acme/b', 'passed')];
       await refresh(page).click();
       await expect(page.getByTestId('no-match')).toBeVisible();
@@ -204,7 +230,7 @@ for (const width of [1280, 390]) {
       await refresh(page).click();
       await expect(page.getByTestId('no-match')).toBeHidden();
       await expect(page.getByTestId('main-branch-row')).toHaveCount(1);
-      await expect(failing).toHaveAttribute('aria-pressed', 'true');
+      await expectBranchFailingPicked(page, width);
     });
   });
 
