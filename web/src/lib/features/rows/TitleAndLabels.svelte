@@ -183,7 +183,7 @@ whitespace sits between elements.
     font-family: inherit;
     font-size: 0.65625rem;
     color: var(--ink-2);
-    background: var(--surface-sunken);
+    background: transparent;
     border: 1px solid var(--border);
     border-radius: 999px;
     padding: 1px 7px;

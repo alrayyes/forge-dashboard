@@ -381,7 +381,7 @@ test('draws the open button and the first three label chips at once', () => {
   expect(el.textContent).toBe(`#7 ${pr.title}Bugdocsthird`);
 });
 
-test('a label chip shows its colour, unless it is the one filtering', () => {
+test('a label chip shows its colour as a dot, unless it is the one filtering', () => {
   const el = host();
   drawTitle(el, { activeLabel: 'bug' });
   const [bug, docs, third] = el.querySelectorAll('.label-chip');
@@ -392,9 +392,7 @@ test('a label chip shows its colour, unless it is the one filtering', () => {
   expect(docs?.hasAttribute('style')).toBe(false);
   expect(docs?.getAttribute('aria-pressed')).toBe('false');
   expect(docs?.getAttribute('aria-label')).toBe('Filter by label: docs');
-  expect(third?.getAttribute('style')).toBe(
-    'background-color: rgb(237, 237, 237); border-color: rgb(237, 237, 237); color: rgb(0, 0, 0);',
-  );
+  expect(third?.getAttribute('style')).toBe('--label-dot: #ededed;');
 });
 
 test('the title opens its dialog and a chip filters by its label', () => {

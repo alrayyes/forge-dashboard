@@ -5,8 +5,8 @@ import { forgeHealth } from './forge-health-helper';
 import { labelButton, labelPanel, toggleLabels } from './label-filter-helper';
 import { test } from './server-fixture';
 
-// Each option in the Label filter is drawn as the chip the rows use: the
-// label's colour behind its name, with the ink the rows' contrast rule picks.
+// Each option in the Label filter is drawn as the chip the rows use: outlined,
+// in the app's own ink, with the label's colour as an 8px dot (#5890).
 // The name stays text and the checkbox still carries the ticked state and the
 // accessible name. A name that has different colours in different repos is
 // drawn neutral: the filter never claims a colour that is only some repos'.
@@ -84,20 +84,31 @@ const chip = (page: Page, name: string) =>
     })
     .locator('.pick-name');
 
+// The dot colour a chip carries (--label-dot), its fill and its ink.
 const style = (page: Page, name: string) =>
   chip(page, name).evaluate((el) => {
     const s = getComputedStyle(el);
-    return { bg: s.backgroundColor, ink: s.color };
+    const dot = getComputedStyle(el, '::before');
+    return {
+      dot: el.style.getPropertyValue('--label-dot'),
+      dotFill: dot.backgroundColor,
+      bg: s.backgroundColor,
+    };
   });
 
-// The colours of the label chip on the first row that carries it.
+// The same, for the label chip on the first row that carries it.
 const rowStyle = (page: Page, name: string) =>
   page
     .locator('#pr-rows > .row .label-chip', { hasText: name })
     .first()
     .evaluate((el) => {
       const s = getComputedStyle(el);
-      return { bg: s.backgroundColor, ink: s.color, inline: el.style.cssText };
+      return {
+        dot: el.style.getPropertyValue('--label-dot'),
+        dotFill: getComputedStyle(el, '::before').backgroundColor,
+        bg: s.backgroundColor,
+        inline: el.style.cssText,
+      };
     });
 
 async function axe(page: Page) {
@@ -107,17 +118,21 @@ async function axe(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
-test.describe('Label filter: coloured chips', () => {
-  test('an option wears its label colour with the rows ink', async ({
+test.describe('Label filter: outlined chips with a colour dot', () => {
+  test('an option is outlined with its label colour as a dot', async ({
     page,
   }) => {
     await open(page);
     await expect
       .poll(() => style(page, 'bug'))
-      .toEqual({ bg: 'rgb(215, 58, 74)', ink: 'rgb(0, 0, 0)' });
+      .toEqual({
+        dot: '#d73a4a',
+        dotFill: 'rgb(215, 58, 74)',
+        bg: 'rgba(0, 0, 0, 0)',
+      });
     await expect
-      .poll(() => style(page, 'dark'))
-      .toEqual({ bg: 'rgb(11, 15, 20)', ink: 'rgb(255, 255, 255)' });
+      .poll(async () => (await style(page, 'dark')).dotFill)
+      .toBe('rgb(11, 15, 20)');
   });
 
   test('the option matches the chip on the row', async ({ page }) => {
@@ -127,12 +142,12 @@ test.describe('Label filter: coloured chips', () => {
       .poll(async () => {
         const row = await rowStyle(page, 'bug');
         const option = await style(page, 'bug');
-        return row.bg !== '' && row.bg === option.bg && row.ink === option.ink;
+        return row.dot !== '' && row.dot === option.dot && row.bg === option.bg;
       })
       .toBe(true);
   });
 
-  test('a malformed colour is the same neutral chip in the row and the filter', async ({
+  test('a malformed colour is the same dotless chip in the row and the filter', async ({
     page,
   }) => {
     await open(page);
@@ -142,27 +157,22 @@ test.describe('Label filter: coloured chips', () => {
         const option = await style(page, 'odd');
         return {
           inline: row.inline,
-          same: row.bg === option.bg && row.ink === option.ink,
+          optionDot: option.dot,
+          same: row.bg === option.bg,
         };
       })
-      .toEqual({ inline: '', same: true });
+      .toEqual({ inline: '', optionDot: '', same: true });
     expect(await chip(page, 'odd').evaluate((el) => el.style.cssText)).toBe('');
   });
 
-  test('a name with different colours in different repos is neutral', async ({
+  test('a name with different colours in different repos has no dot', async ({
     page,
   }) => {
     await open(page);
-    // Retries past an unstyled read, which is ''.
-    await expect
-      .poll(async () => (await style(page, 'triage')).bg)
-      .not.toMatch(/^$|^rgb\(251, 202, 4\)$|^rgb\(0, 117, 202\)$/);
-    // The page's own surface, not a label colour.
-    const plain = await chip(page, 'triage').evaluate(
-      (el) => el.style.backgroundColor,
-    );
-    expect(plain).toBe('');
     await expect(chip(page, 'triage')).toHaveClass(/pick-chip/);
+    expect(await chip(page, 'triage').evaluate((el) => el.style.cssText)).toBe(
+      '',
+    );
   });
 
   test('the name stays text and the accessible name is unchanged', async ({
@@ -184,10 +194,7 @@ test.describe('Label filter: coloured chips', () => {
     await expect(
       labelPanel(page).getByRole('checkbox', { name: 'bug' }),
     ).toBeChecked();
-    await expect(chip(page, 'bug')).toHaveCSS(
-      'background-color',
-      'rgb(215, 58, 74)',
-    );
+    expect((await style(page, 'bug')).dot).toBe('#d73a4a');
   });
 
   test('keyboard: a chip option takes focus and ticks with Space', async ({

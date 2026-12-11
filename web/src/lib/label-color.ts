@@ -46,14 +46,14 @@ export function labelChipColor(color: string | undefined): string | undefined {
   return color && HEX.test(color) ? color.toLowerCase() : undefined;
 }
 
-// The inline style of a coloured chip, or undefined for the neutral one. The
-// rows and the dialogs' header chips draw it, so one label wears one colour
-// wherever it is shown.
+// The inline style of a coloured chip, or undefined for the neutral one: the
+// forge's colour as the custom property the chip's 8px dot reads, and nothing
+// else. The chip stays outlined in the app's own ink, so every label has the
+// same contrast whatever colour the forge chose. The rows, the dialogs' header
+// chips and the Label filter draw it, so one label looks the same everywhere.
 export function labelChipStyle(color: string | undefined): string | undefined {
   const hex = labelChipColor(color);
-  return hex
-    ? `background-color: #${hex}; border-color: #${hex}; color: ${labelTextColor(hex)}`
-    : undefined;
+  return hex ? `--label-dot: #${hex}` : undefined;
 }
 
 // The colour each label name wears in the Label filter, by labelKey. A pick is

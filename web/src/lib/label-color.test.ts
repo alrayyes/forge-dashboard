@@ -4,6 +4,7 @@ import {
   contrastRatio,
   labelChipColor,
   labelChipColors,
+  labelChipStyle,
   labelTextColor,
   relativeLuminance,
 } from './label-color';
@@ -144,5 +145,16 @@ describe('labelChipColor', () => {
       const filter = labelChipColors([{ labels: [{ name: 'x', color }] }]);
       expect(labelChipColor(color)).toBe(filter.get('x'));
     }
+  });
+});
+
+describe('labelChipStyle', () => {
+  test('is the dot colour alone, never a fill or an ink', () => {
+    expect(labelChipStyle('D73A4A')).toBe('--label-dot: #d73a4a');
+  });
+
+  test('a missing or malformed colour is no style', () => {
+    expect(labelChipStyle(undefined)).toBeUndefined();
+    expect(labelChipStyle('red')).toBeUndefined();
   });
 });

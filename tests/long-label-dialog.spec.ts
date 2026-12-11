@@ -143,10 +143,11 @@ test.describe('a long label name stays inside the details dialog (#3403)', () =>
   }
 });
 
-// The same label wears the forge's colour in a dialog as on its row, with an
-// ink that clears 4.5:1 (axe checks it). The API always sends a colour, so
-// the neutral chip is covered by attr-chip-model.test.ts. https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
-test.describe('the dialog draws labels in their colour', () => {
+// The same label is the outlined chip with the forge's colour as a dot in a
+// dialog as on its row, in the app's own ink whatever the colour (axe checks
+// it, #5890). The API always sends a colour, so the neutral chip is covered by
+// attr-chip-model.test.ts. https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
+test.describe('the dialog draws labels as outlined chips with a colour dot', () => {
   for (const [name, path, rows, dialogName] of [
     [
       'Pull request',
@@ -158,7 +159,7 @@ test.describe('the dialog draws labels in their colour', () => {
   ] as const) {
     for (const scheme of ['light', 'dark'] as const) {
       for (const width of [390, 768, 1280]) {
-        test(`${name} dialog: coloured chips at ${width}px, ${scheme}`, async ({
+        test(`${name} dialog: outlined chips at ${width}px, ${scheme}`, async ({
           page,
         }) => {
           await page.setViewportSize({ width, height: 800 });
@@ -177,16 +178,20 @@ test.describe('the dialog draws labels in their colour', () => {
           await expect(dialog).toBeVisible();
           const chips = dialog.locator('.attr-chip.label');
           await expect(chips).toHaveCount(2);
-          await expect(chips.nth(0)).toHaveCSS(
-            'background-color',
-            'rgb(215, 58, 74)',
-          );
-          await expect(chips.nth(0)).toHaveCSS('color', 'rgb(0, 0, 0)');
-          await expect(chips.nth(1)).toHaveCSS(
-            'background-color',
-            'rgb(11, 15, 20)',
-          );
-          await expect(chips.nth(1)).toHaveCSS('color', 'rgb(255, 255, 255)');
+          const look = (i: number) =>
+            chips.nth(i).evaluate((el) => ({
+              dot: getComputedStyle(el, '::before').backgroundColor,
+              bg: getComputedStyle(el).backgroundColor,
+              ink: getComputedStyle(el).color,
+            }));
+          const first = await look(0);
+          const second = await look(1);
+          expect(first.dot).toBe('rgb(215, 58, 74)');
+          expect(second.dot).toBe('rgb(11, 15, 20)');
+          // No fill, and the same ink for every colour.
+          expect(first.bg).toBe('rgba(0, 0, 0, 0)');
+          expect(second.bg).toBe('rgba(0, 0, 0, 0)');
+          expect(first.ink).toBe(second.ink);
           const results = await new AxeBuilder({ page })
             .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
             .analyze();
