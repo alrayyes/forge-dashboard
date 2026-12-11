@@ -226,6 +226,36 @@ func TestAppClient_Fetch_AFailedVisibilityReadFailsTheReadRatherThanShowEverythi
 	assert.Empty(t, result.PullRequests)
 }
 
+func TestAppClient_Fetch_AnUnusableSignInTokenIsReportedAsSigninExpiredNotUnknown(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _ := appInstallationTestServer(t)
+	client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
+	require.NoError(t, err)
+	client.SetVisibleRepos(func(context.Context) (map[string]struct{}, error) {
+		return nil, &dashboard.ClientError{Kind: dashboard.ForgeErrorSigninExpired, Err: errors.New("no usable token")}
+	})
+
+	result := client.Fetch(t.Context())
+
+	assert.Equal(t, dashboard.ForgeErrorSigninExpired, result.Health.ErrorKind)
+}
+
+func TestAppClient_Fetch_AnUnusableSignInTokenShowsOnlyTheMappedWording(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _ := appInstallationTestServer(t)
+	client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
+	require.NoError(t, err)
+	client.SetVisibleRepos(func(context.Context) (map[string]struct{}, error) {
+		return nil, &dashboard.ClientError{Kind: dashboard.ForgeErrorSigninExpired, Err: errors.New("no usable token")}
+	})
+
+	result := client.Fetch(t.Context())
+
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorSigninExpired), result.Health.Error)
+}
+
 func TestAppClient_Fetch_MintsAnInstallationToken(t *testing.T) {
 	t.Parallel()
 

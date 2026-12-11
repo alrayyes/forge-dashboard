@@ -33,6 +33,15 @@ const (
 	maxAccountBody = 1 << 20
 )
 
+// signinExpired is the error for a sign-in token that cannot be used or
+// renewed. It stays an ErrAccount and tells a refresh why it failed.
+func signinExpired() error {
+	return &dashboard.ClientError{
+		Kind: dashboard.ForgeErrorSigninExpired,
+		Err:  fmt.Errorf("%w: no usable token", ErrAccount),
+	}
+}
+
 // ErrAccount means the instance granted a token but would not say whose it is.
 var ErrAccount = errors.New("oauth: could not read the account name")
 
