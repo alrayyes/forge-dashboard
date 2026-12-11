@@ -68,6 +68,25 @@ function noBotReason(item: RebaseRow): string {
   return listed?.blocked?.message || NO_REBASE_REASON;
 }
 
+// Why a row behind its base is not asked before the bots are even looked at:
+// a request already made, or a refusal that locked the row's rebase.
+function skipReason<T extends RebaseRow>(
+  item: T,
+  { requested, locked }: PlanOptions<T>,
+): string | undefined {
+  if (requested?.(item)) return REQUESTED_REASON;
+  const lockedReason = locked?.(item);
+  if (lockedReason !== undefined) return lockedReason || NO_REBASE_REASON;
+  return undefined;
+}
+
+// A Dependabot row on a credential that can't send commands is listed
+// blocked; its reason is also said once in the summary.
+function noteBlockedReason(item: RebaseRow, reasons: string[]): void {
+  const unavailable = dependabotBlockedReason(item);
+  if (unavailable && !reasons.includes(unavailable)) reasons.push(unavailable);
+}
+
 export function rebaseAllPlan<T extends RebaseRow>(
   items: readonly T[],
   { requested, locked }: PlanOptions<T> = {},
@@ -81,22 +100,14 @@ export function rebaseAllPlan<T extends RebaseRow>(
     if (isFailing(item)) failing++;
     if (item.outOfDate !== true) continue;
     behind++;
-    if (requested?.(item)) {
-      leftOut.push({ item, reason: REQUESTED_REASON });
-      continue;
-    }
-    const lockedReason = locked?.(item);
-    if (lockedReason !== undefined) {
-      leftOut.push({ item, reason: lockedReason || NO_REBASE_REASON });
+    const skipped = skipReason(item, { requested, locked });
+    if (skipped !== undefined) {
+      leftOut.push({ item, reason: skipped });
       continue;
     }
     const bot = botFor(item);
     if (!bot) {
-      // A Dependabot row on a credential that can't send commands is listed
-      // blocked; its reason is also said once in the summary.
-      const unavailable = dependabotBlockedReason(item);
-      if (unavailable && !blockedReasons.includes(unavailable))
-        blockedReasons.push(unavailable);
+      noteBlockedReason(item, blockedReasons);
       leftOut.push({ item, reason: noBotReason(item) });
       continue;
     }

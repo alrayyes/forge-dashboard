@@ -193,6 +193,9 @@ export interface PickChoice {
   chip?: { color?: string };
   // The forge the image comes from, so the proxy URL names it.
   forge?: string;
+  // A quieter line after the name: where a milestone lives and how much of it
+  // is closed.
+  detail?: string;
 }
 
 export interface PickFilterConfig {
@@ -511,6 +514,12 @@ export function mountPickFilter(
         row.append(name);
       }
       rows.delete(key);
+      const detail = row.querySelector('.pick-detail');
+      if (choice.detail && !detail)
+        row.append(node('span', 'pick-detail', choice.detail));
+      else if (!choice.detail) detail?.remove();
+      else if (detail && detail.textContent !== choice.detail)
+        detail.textContent = choice.detail;
       const text = row.querySelector('.pick-name');
       if (text && text.textContent !== choice.text)
         text.textContent = choice.text;

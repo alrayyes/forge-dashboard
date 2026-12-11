@@ -22,6 +22,7 @@ awaiting-approval.spec.ts,6.115,5,3,A,,2.4
 back-closes-dialog.spec.ts,5.821,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,1.5
 behind-chip.spec.ts,13.41,9,3,C,,8.9
 behind-fix-button.spec.ts,7.278,6,2,C,,4.9
+behind-merge-chip.spec.ts,12.0,5,3,A,,4.8
 board-title-width.spec.ts,10.915,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,14.366,5,2,C,web/src/lib/bot-rebase-all.test.ts,8.6
 bot-rebase-all.spec.ts,24.883,26,15,A,web/src/lib/bot-rebase-all.test.ts,10.5
@@ -148,6 +149,7 @@ issue-milestone-chip.spec.ts,7.187,7,6,A,,1.0
 issue-rows-live.spec.ts,1.598,2,1,A,,0.8
 issue-settings-effect.spec.ts,12.053,16,2,C,web/src/lib/issue-settings.test.ts,10.5
 issues-dialog-close-focus.spec.ts,12.868,11,9,A,,2.3
+issues-milestone-filter.spec.ts,6.0,4,2,A,,3.0
 issues-number-filter.spec.ts,5.004,8,2,C,,3.8
 issues-page.spec.ts,10.889,8,2,C,,8.2
 issues-steady.spec.ts,9.227,18,7,C,,5.6
@@ -362,7 +364,7 @@ stale-data-notice.spec.ts,1.86,4,1,C,,1.4
 startup-banner.spec.ts,0.937,3,0,C,,0.9
 startup-state.spec.ts,2.889,3,2,A,,1.0
 status-banner-400.spec.ts,10.516,4,4,A,,0.0
-status-block-height.spec.ts,8.719,4,4,A,,0.0
+status-block-height.spec.ts,8.719,5,4,A,,1.7
 status-pill-glyphs.spec.ts,13.599,11,8,A,,3.7
 status-pills-one-line.spec.ts,6.043,4,1,C,,4.5
 stopped-blocked-reason.spec.ts,15.659,6,3,A,,7.8
@@ -384,7 +386,7 @@ unreachable-once.spec.ts,30.452,1,1,A,,0.0
 unreachable-stream-fresh.spec.ts,2.1,2,0,C,,2.1
 update-all.spec.ts,17.349,23,8,C,web/src/lib/update-all.test.ts,11.3
 update-branch-on-row.spec.ts,8.486,13,5,C,,5.2
-update-branch-one-place.spec.ts,8.438,2,2,A,,0.0
+update-branch-one-place.spec.ts,8.438,2,1,A,,4.2
 update-branch-request.spec.ts,5.372,10,1,C,,4.8
 upstream-error-banner.spec.ts,3.235,2,1,A,,1.6
 wait-chip-desktop.spec.ts,41.605,10,7,A,web/src/lib/wait-chip.test.ts,12.5

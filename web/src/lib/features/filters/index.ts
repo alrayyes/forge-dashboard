@@ -47,6 +47,7 @@ export {
   optionPool,
   type PoolKey,
 } from './matching.js';
+export { MILESTONE_CONFIG, milestoneChoices } from './milestone-pick.js';
 export {
   AGE_RANGES,
   ageChoices,

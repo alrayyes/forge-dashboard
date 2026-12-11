@@ -106,6 +106,26 @@ function spentLock(
   };
 }
 
+// What the server's own action lock means for one budget.
+function lockedBy(
+  health: ForgeHealthEntry,
+  lock: NonNullable<ForgeHealthEntry['actionLock']>,
+  budget: 'rest' | 'graphql',
+  spent: RateLimitBudget | undefined,
+  now: number,
+): ForgeLock | null {
+  // One action stands for each budget: auto-merge is the one that may
+  // spend GraphQL. The server's list says which of them are locked.
+  const action = budget === 'graphql' ? 'auto_merge' : 'merge';
+  if (lock.scope !== 'all' && !lock.actions.includes(action)) return null;
+  if (lock.code !== 'rate_limited') return unreachableLock(health);
+  const resetsAt = spent?.resetsAt ?? lock.resetsAt ?? '';
+  const lifted = spent
+    ? !isRateLimited(spent, now)
+    : Date.parse(resetsAt) <= now;
+  return lifted ? null : spentLock(health, resetsAt, now);
+}
+
 function lockOf(
   health: ForgeHealthEntry,
   budget: 'rest' | 'graphql',
@@ -117,18 +137,7 @@ function lockOf(
   const spent = budgetNamed(health, budget);
   const read = readSince(health, readRow);
   const lock = read ? undefined : health.actionLock;
-  if (lock) {
-    // One action stands for each budget: auto-merge is the one that may
-    // spend GraphQL. The server's list says which of them are locked.
-    const action = budget === 'graphql' ? 'auto_merge' : 'merge';
-    if (lock.scope !== 'all' && !lock.actions.includes(action)) return null;
-    if (lock.code !== 'rate_limited') return unreachableLock(health);
-    const resetsAt = spent?.resetsAt ?? lock.resetsAt ?? '';
-    const lifted = spent
-      ? !isRateLimited(spent, now)
-      : Date.parse(resetsAt) <= now;
-    return lifted ? null : spentLock(health, resetsAt, now);
-  }
+  if (lock) return lockedBy(health, lock, budget, spent, now);
   if (!read && isUnreachable(health) && !wasRefused(health))
     return unreachableLock(health);
   return isRateLimited(spent, now)

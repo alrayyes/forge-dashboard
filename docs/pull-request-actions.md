@@ -54,8 +54,7 @@ A row with auto-merge armed has the `Auto-merge` switch, turned on, in its actio
 column, whatever the server marks primary. The one other button is the cure on a
 pull request behind its base: `Update branch`, or the Renovate or Dependabot
 rebase for a bot's (below). Merge, Recreate and Close stay in the pop-up's
-footer, and a "Behind the base branch" block keeps its words without its
-button. Where an armed row has a
+footer. Where an armed row has a
 chip, on a phone it and
 the switch share one line under the pills, with no divider, so the chip adds no
 line for the button. Where the card can't give the chip 9rem beside the switch,
@@ -82,22 +81,26 @@ note, like the pills, starts at the left of its slot, and the Close-locked cue
 starts at the CI pill; a narrower list right-aligns them with the button, and a
 phone card left-aligns them. A confirmed conflict (the forge says conflicting
 and, on Forgejo, a refusal named it) draws its warning alone: no locked Merge,
-no locked Update branch and no Out of date chip, since none of them unlocks
+no locked Update branch and no Behind chip, since none of them unlocks
 anything the warning doesn't name. A behind bot pull request whose rebase was
-just requested shows its waiting chip and neither the Out of date chip nor the
-"Behind the base branch" block, since the request already does what they ask
-for. When the request times out ("No reply from Dependabot yet") both come back.
+just requested shows its waiting chip and no Behind chip, since the request
+already does what it asks for. When the request times out ("No reply from
+Dependabot yet") the chip comes back.
 An unconfirmed Forgejo conflict keeps its live Update branch, because updating
 is how it gets confirmed (a refusal that names the conflict confirms it, even on
 a row still checking), and its "Conflict not confirmed" pill stands alone: a bot
-row draws no Out of date chip beside it either. The pop-up's footer still lists
+row draws no Behind chip beside it either. The pop-up's footer still lists
 Merge and Update branch locked, each with its reason, except Merge while CI is
 failing. A conflict row still keeps a Close, the cancel of a pending Renovate
 rebase and a Merge already confirming or running. A pull request that is behind
 the base branch is a case where a locked Merge is not the row's button: the row
-draws no Merge of its own. The "Behind the base branch" note is words only.
-Update branch is in the action column, drawn the same way whether the row is
-plain, armed or carries the note, never inside the note. A row has one solid
+draws no Merge of its own. A behind row says so with one chip beside the CI
+pill, "Behind main" (the base branch's name, or "Behind base" when the server
+sent none), and no boxed note under the title. The chip's longer words, "Bring
+it up to date to unlock Merge", are text a screen reader reads, not a hover. A
+conflict outranks it, and so does the forge not having answered yet; it
+outranks a wait for CI and an armed auto-merge. Update branch is in the action
+column, drawn the same way whether the row is plain or armed. A row has one solid
 accent button, the action that finishes the job: Merge when it is offered,
 otherwise a bot's rebase as the row's main button. A bot's rebase, with
 Dependabot's chevron, is outlined while a live Merge sits beside it, so a
@@ -413,25 +416,21 @@ says it is armed, and a second chip under the title would make the row taller
 than a normal one. The pop-up keeps the chip.
 Attributes are quiet outlined chips with a small icon and no fill or motion,
 in a cluster under the title, with the labels, never inside the CI slot.
-`Out of date` is the one exception: it is drawn for every pull request that is
-behind its base and has something left to merge, on the overview and the Bots
-page alike, except on a
-row that already says it another way: a live Update branch button the row
-draws (a Dependabot or Renovate row keeps the chip beside that button), a
-confirmed conflict's warning, the "Behind the base branch" block, or a
-requested bot rebase or Update branch, including one queued for the rate-limit
-reset (the waiting chip says the fix is under way). A row on a spent rate limit
-draws no Update branch button, so it keeps the chip, armed or not, and a bot row
-keeps it either way. A stacked
-pull request follows the same rules. The pop-up
-drops the chip whenever it draws that block, and beside a confirmed
-conflict, where the pill and the status block already say it. An Update
-branch locked by that conflict is described by the block rather than printing
-its reason again. The Out of date quick filter and the badge read one answer the
-server sends on each pull request, `outOfDate`, so the page holds no copy of the
-rule. The Update all count still reads `behind`. The Out of date pill is drawn
-in the warning colour on a tinted fill with a larger icon and heavier text, so a
-stale pull request stands out. It is readable in both themes
+`Out of date` is the one exception, and only in the details pop-up: a row
+says the same thing with the merge-state chip beside the CI pill ("Behind
+main"), so it draws no `Out of date` chip. The chip is left off while a bot
+rebase or an Update branch is requested or queued for the rate-limit reset (the
+waiting chip says the fix is under way) and beside a confirmed conflict. The
+pop-up's header draws the same "Behind main" chip beside the CI pill, in place of
+the `Out of date` chip and the "Behind the base branch" block. While the chip is
+left off the pop-up keeps the block, and a confirmed conflict outranks both.
+An Update branch locked by that conflict is described by the conflict's words
+rather than printing its reason again. The Out of date quick filter and the
+badge read one answer the server sends on each pull request, `outOfDate`, so the
+page holds no copy of the rule. The Update all count still reads `behind`. The Out
+of date pill is drawn in the warning colour on a tinted fill with a larger icon
+and heavier text, so a stale pull request stands out. It is readable in both
+themes
 (4.5:1 for the words, 3:1 for the outline).
 
 Next to Out of date in the Merge group, the Bots page draws a chip that reads
@@ -448,9 +447,11 @@ pressing one lets go of the other. Pressing the chip again clears it, it turns
 amber while pressed, and it is not drawn when no pull request qualifies.
 
 Blocked stays a merge pill, since it says what the merge needs. A confirmed
-conflict draws no pill on the row or in the pop-up: the "Merge conflict" status
-block says it, and the file names of a refused merge stay as a line of text. A
-row with no status block keeps the Conflicting pill, as the sole statement.
+conflict on a row is the red "Conflict" chip beside the CI pill and no boxed
+note: the server's words ("Merge conflict", and what to do) stay on the page as
+hidden text that a locked button is described by, and the file names of a refused
+merge stay as a line of text. The pop-up still draws its "Merge conflict" status
+block and no chip.
 Forgejo has one `mergeable` flag. It is false for a conflict and also while the
 forge rechecks after a base push, so a Forgejo pull request that is false with a
 moved base says "Checking for conflicts" (`mergeStatus: checking`) for about 90

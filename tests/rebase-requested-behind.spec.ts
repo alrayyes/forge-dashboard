@@ -209,24 +209,20 @@ for (const width of [360, 1280]) {
       await expect(merge).toHaveAccessibleDescription(/Behind the base branch/);
     });
 
-    test('a timed out request brings the message back, with no chip beside it', async ({
+    test('a timed out request brings the Behind chip back', async ({
       page,
     }) => {
       const r = row(page, 'Timed out rebase');
-      // The block says it, so no chip repeats it (#4655).
       await expect(r.locator('.attr-chip.behind')).toHaveCount(0);
-      await expect(r.locator('.status-area')).toContainText(
-        'Behind the base branch',
-      );
+      await expect(r.locator('.status-area')).toHaveCount(0);
+      await expect(r.locator('.merge-pill.behind')).toBeVisible();
     });
 
     test('with no request the row is as it was', async ({ page }) => {
       const r = row(page, 'No rebase asked');
-      // The block says it, so no chip repeats it (#4655).
       await expect(r.locator('.attr-chip.behind')).toHaveCount(0);
-      await expect(r.locator('.status-area')).toContainText(
-        'Behind the base branch',
-      );
+      await expect(r.locator('.status-area')).toHaveCount(0);
+      await expect(r.locator('.merge-pill.behind')).toBeVisible();
     });
   });
 }
