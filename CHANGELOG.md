@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.55.0](https://github.com/alrayyes/forge-dashboard/compare/v16.54.1...v16.55.0) (2026-12-11)
+
+
+### Features
+
+* **web:** cut the phone menu to five tabs with a More sheet ([#6959](https://github.com/alrayyes/forge-dashboard/issues/6959)) ([7284120](https://github.com/alrayyes/forge-dashboard/commit/7284120e3dcb030a348febcf0c177915bcd3be8f))
+* **web:** match milestone titles in the Issues title search ([#7021](https://github.com/alrayyes/forge-dashboard/issues/7021)) ([2c67255](https://github.com/alrayyes/forge-dashboard/commit/2c67255f43d841e0e90830fdbe80f0867d7bf7a3)), closes [#6999](https://github.com/alrayyes/forge-dashboard/issues/6999)
+
 ## [16.54.1](https://github.com/alrayyes/forge-dashboard/compare/v16.54.0...v16.54.1) (2026-12-11)
 
 
