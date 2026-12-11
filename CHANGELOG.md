@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.37.1](https://github.com/alrayyes/forge-dashboard/compare/v16.37.0...v16.37.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **api:** name the session kind constants so the Go SDK compiles ([#6883](https://github.com/alrayyes/forge-dashboard/issues/6883)) ([c91ba2e](https://github.com/alrayyes/forge-dashboard/commit/c91ba2eec385e12d4103c0fe390c312ee1e290c2))
+
 ## [16.37.0](https://github.com/alrayyes/forge-dashboard/compare/v16.36.0...v16.37.0) (2026-12-11)
 
 
