@@ -97,9 +97,9 @@ beside it when the row has one (a confirmed conflict is the status block's
 words alone), then the title, then the attributes as quiet
 outlined chips (auto-merge, draft, bot, out of date, labels, and the version on
 the Releases page). Each comment carries the
-author's avatar (the forge's own HTTPS image, fetched by this server, or an
-initial if it isn't one or can't load), a relative time, and an
-"edited" mark. The avatar and the name are one link to that person's page on
+author's 32px avatar in the same ring (the forge's own HTTPS image, fetched by
+this server, or an initial if it isn't one or can't load), a relative time, and
+an "edited" mark. The avatar and the name are one link to that person's page on
 the forge. A deleted author reads "ghost" and isn't a link. Hovering or
 focusing a reaction lists who gave it, up to ten names and then "and N more";
 Escape hides that list first and a second press closes the pop-up. Reactions
@@ -485,7 +485,9 @@ same host and scheme as the saved instance, or on Gravatar's or Libravatar's
 avatar hosts ([which ones](accounts.md)); an avatar on any other host shows the
 initial instead. When the forge sends none, the URL isn't HTTPS, or the image
 can't load, the row draws the author's initial on a neutral circle in the same
-20px box, so every name starts at the same place. The initial is decorative: a
+24px box, so every name starts at the same place. A picture sits in a 1px ring
+on a light backing, so a dark or transparent bot icon still reads in both
+themes. The initial is decorative: a
 screen reader hears the name once. The narrow layout (not the phone card) drops
 the whole Activity cell, avatar included. Up to 1024px, pull request, Releases
 and Bots rows also put the repository above the title, so the title gets the
