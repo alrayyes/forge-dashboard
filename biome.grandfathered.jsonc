@@ -67,7 +67,6 @@
 				"web/src/lib/prefetch.ts",
 				"web/src/lib/pressed-tick-scope.test.ts",
 				"web/src/lib/regex-tokens.ts",
-				"web/src/lib/row-state-block.ts",
 				"web/src/lib/run-log.ts",
 				"web/src/lib/settings-page.component.ts",
 				"web/src/lib/ui/ci-pill-model.ts",
