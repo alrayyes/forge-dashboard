@@ -643,7 +643,7 @@ One ticket per group, each doing moves with its own mutation proof:
   component changed. `web/src/lib/AdvisoriesDialog-look.component.ts` mounts the
   dialog under the app's styles and holds what they read: every control carries
   the standard border and clears 3:1 (light and dark, 1280 and 390 pixels), the
-  pressed pill's accent fill and its 3-pixel border under forced colours, the
+  pressed pill's accent tint and its 3-pixel border under forced colours, the
   32-pixel severity pills with a count and a 44-pixel hit area on a phone, the
   provider chip's decorative border, a long package name inside its row with the
   ecosystem kept (320 to 1280 pixels), the detail's scroll area at half a small
