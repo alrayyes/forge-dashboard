@@ -138,6 +138,7 @@ const singleUserSpecs = [
   '**/page-switch-kept-rows.spec.ts',
   '**/nav-empty-links.spec.ts',
   '**/nav-pills.spec.ts',
+  '**/nav-pill-markers.spec.ts',
   '**/nav-pill-single-count.spec.ts',
   '**/nav-public-pages.spec.ts',
   '**/client-side-navigation.spec.ts',

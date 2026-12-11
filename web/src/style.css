@@ -620,7 +620,28 @@ header,
 .nav-unknown {
   color: var(--ink-2);
 }
-.nav-count svg {
+/* The two markers on the pill's end, no numbers (#4656): a red conflict
+   triangle first, then an amber up arrow for behind the base branch. A tint
+   behind each, the solid accent being for a row's primary action only (#6851).
+   Each has its own glyph, so colour is never alone. */
+.nav-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  padding: 0 4px;
+  border-left: 1px solid var(--border-strong);
+}
+.nav-marker-conflict {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+.nav-marker-behind {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.nav-count svg,
+.nav-marker svg {
   flex: none;
 }
 /* A spinner, and under reduced motion a still clock (#1439). */
@@ -701,6 +722,9 @@ header,
     gap: 2px;
     padding: 0 3px;
   }
+  .app-nav .nav-marker {
+    padding: 0 2px;
+  }
 }
 
 /* On a phone the numbers sit above the icon, so the tab keeps its width. The
@@ -738,9 +762,17 @@ header,
   padding: 0 2px;
   gap: 1px;
 }
-.nav-pills.stacked .nav-count svg {
+.nav-pills.stacked .nav-count svg,
+.nav-pills.stacked .nav-marker svg {
   width: 8px;
   height: 8px;
+}
+/* A marker is a cell in the tab's wrapped rows, as wide as its glyph. */
+.nav-pills.stacked .nav-marker {
+  align-self: auto;
+  height: 15px;
+  padding: 0 2px;
+  border-left: 0;
 }
 
 .bottom-nav-label {
@@ -782,6 +814,16 @@ header,
   }
   .bottom-nav-link[aria-current="page"]:focus-visible {
     outline-width: 4px;
+  }
+}
+
+/* Forced colours drops the tints, so the marker keeps its glyph in the system
+   text colour and a hairline between the two, never colour alone (#4656). */
+@media (forced-colors: active) {
+  .nav-marker {
+    background: Canvas;
+    color: CanvasText;
+    border-left-color: CanvasText;
   }
 }
 
