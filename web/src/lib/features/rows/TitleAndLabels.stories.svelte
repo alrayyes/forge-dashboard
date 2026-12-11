@@ -66,7 +66,6 @@
     <TitleAndLabels
       item={{ number: 7, title: "Fix the thing", labels: shown }}
       triggerId="story-row"
-      activeLabel=""
       {detailsRef}
       prefetch={{ enter: fn(), leave: fn() }}
       titleHover={createTitleHover()}

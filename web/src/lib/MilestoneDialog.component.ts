@@ -512,7 +512,6 @@ test('no id is used twice while the dialog is open on an issue the page lists to
         fields: { forge: true, repo: true, author: true, milestone: true },
         logoUrl: undefined,
         triggerId: `details-trigger-${domSafeId(key)}`,
-        activeLabel: '',
         onOpen: () => {},
         detailsRef: {
           forge: item.forge,
