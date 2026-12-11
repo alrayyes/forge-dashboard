@@ -28,11 +28,14 @@ fields, never the page's state: the status, the page's path without its query
 (an email-shaped piece of it, which a mistyped address can hold, is replaced
 with `[address]`), the time the page appeared, the failing call's route pattern
 with its status or "network error" (`GET /api/v1/dashboard`, only when that
-read failed), and the release. A request id would go in the list when the
-response carried one; the web can't read one yet, so none is copied today. No
-cookie, token, filter value or address goes in.
+read failed), the release, and `Request ID`, the dashboard's own
+`X-Request-Id` from that failed read's answer. The line is left out when no
+answer came (a network error), when the server sent none, or when the value
+isn't 1 to 64 letters, digits, `-` or `_` as the API spec defines. No cookie,
+token, filter value or address goes in.
 
 The red "Your filters were not saved on the server" notice has the same button.
 Its list is the route (`PUT /api/v1/settings/filter-state`), the status the
-server answered or "network error", the time and the release, and none of the
-filters that were being saved.
+server answered or "network error", the time, the release and the same
+`Request ID` line under the same rules, and none of the filters that were being
+saved.
