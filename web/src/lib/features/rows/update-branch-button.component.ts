@@ -193,3 +193,58 @@ test('goes, and its bar with it, when nothing is offered', () => {
   expect(button()).toBeNull();
   expect(find('.row-action-bar')).toBeNull();
 });
+
+// One solid per row (#6851): Merge, or the bot's rebase, is the row's one
+// solid button when it is live. Update branch is solid only when nothing live
+// and solid sits beside it, and outlined otherwise. The colours themselves are
+// measured in the browser spec `one-solid-per-row`.
+const mergeOpen = { kind: 'open' as const, id: 'merge-arm-1', press: () => {} };
+const mergeRetry = {
+  kind: 'locked' as const,
+  reason: 'Checks are still running.',
+  retry: () => {},
+};
+const mergeGreyed = {
+  kind: 'locked' as const,
+  reason: 'Checks are still running.',
+};
+const bot = {
+  label: 'Rebase',
+  press: () => {},
+  pending: false,
+};
+
+test.each([
+  ['Merge is offered', { mergeAction: mergeOpen }, true],
+  ['Merge is a live Retry', { mergeAction: mergeRetry }, true],
+  [
+    'Merge is the confirm step',
+    { mergeAction: { ...mergeOpen, kind: 'merging' as const } },
+    true,
+  ],
+  ['Merge is greyed', { mergeAction: mergeGreyed }, false],
+  ['a Renovate rebase is the main button', { renovate: bot }, true],
+  [
+    'a Renovate rebase is outlined beside the switch',
+    { renovate: { ...bot, secondary: true } },
+    false,
+  ],
+  ['a locked Renovate rebase', { renovate: { ...bot, lock: 'no' } }, false],
+  ['nothing else is drawn', {}, false],
+])('Update branch is outlined when %s: %s', (_name, over, outlined) => {
+  const { draw, find } = setup();
+
+  draw(row(1, { update: open(), ...over } as never));
+
+  expect(
+    find('.row-action-update').classList.contains('row-action-outlined'),
+  ).toBe(outlined);
+});
+
+test('a greyed Update branch is not marked outlined', () => {
+  const { draw, button } = setup();
+
+  draw(row(1, { update: locked(), mergeAction: mergeOpen }));
+
+  expect(button().classList.contains('row-action-outlined')).toBe(false);
+});

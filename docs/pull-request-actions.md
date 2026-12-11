@@ -93,9 +93,13 @@ rebase and a Merge already confirming or running. A pull request that is behind
 the base branch is a case where a locked Merge is not the row's button: the row
 draws no Merge of its own. The "Behind the base branch" note is words only.
 Update branch is in the action column, drawn the same way whether the row is
-plain, armed or carries the note: a filled row action like Merge, never inside
-the note. A bot's rebase sits inside the note on top of it, and the greyed Merge
-is in the pop-up. A behind bot pull request whose Merge is held back by
+plain, armed or carries the note, never inside the note. A row has one solid
+accent button, the action that finishes the job: Merge when it is offered, or
+a bot's rebase as its main button. Update branch is solid when it is the row's
+only finishing action, and outlined, in the same size and slot, when one of
+those sits beside it. A greyed button is not solid, and a Retry is.
+A bot's rebase sits inside the note on top of it, and the greyed Merge is in
+the pop-up. A behind bot pull request whose Merge is held back by
 something else too (checks running, say) draws its rebase on the row. Every
 other action is in the pop-up's footer, one click away, and there is no "More
 actions" menu.

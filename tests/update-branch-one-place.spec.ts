@@ -132,7 +132,13 @@ for (const scheme of ['light', 'dark'] as const) {
             }),
           ).toHaveCount(1);
           shapes.push({
-            cls: await update.getAttribute('class'),
+            // The same button everywhere, but for the fill: outlined beside a
+            // live Merge, solid alone (#6851, one-solid-per-row.spec.ts).
+            cls:
+              (await update.getAttribute('class'))?.replace(
+                ' row-action-outlined',
+                '',
+              ) ?? null,
             height: (await update.boundingBox())!.height,
           });
         }
