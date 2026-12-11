@@ -107,7 +107,8 @@ func (l *MergeStateLog) Observe(prs []PullRequest) {
 // ObserveAt is Observe for a snapshot generated at at. Two publishes can reach
 // the log out of order, and the older one would log an exit and an entry for a
 // state that did not change, so a snapshot older than the newest seen is
-// skipped. A zero at is never skipped.
+// skipped. An equal at is observed, since stamps can repeat, and a zero at is
+// never skipped.
 func (l *MergeStateLog) ObserveAt(at time.Time, prs []PullRequest) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
