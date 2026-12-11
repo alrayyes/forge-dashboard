@@ -130,9 +130,9 @@ test.describe('filter the Issues page by ticket number (2155)', () => {
   }) => {
     await box(page).fill('#999999');
     await expect(rows(page)).toHaveCount(0);
-    await expect(
-      page.getByText('No issues match these filters.'),
-    ).toBeVisible();
+    await expect(page.locator('#issue-no-results p')).toContainText(
+      'No issues match these filters',
+    );
 
     await page.locator('#clear-filters-button').click();
     await expect(rows(page)).toHaveCount(ISSUES.length);

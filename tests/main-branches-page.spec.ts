@@ -950,7 +950,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(rows(page)).toHaveCount(2);
   });
 
-  test('says nothing matches, and points at Clear filters', async ({
+  test('says what matched nothing, and Clear filters still undoes it', async ({
     page,
   }) => {
     await mock(page, snapshot(MIXED));
@@ -958,7 +958,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await page.getByRole('searchbox', { name: /search/i }).fill('zzz-nothing');
     await expect(rows(page)).toHaveCount(0);
     await expect(page.locator('[data-testid="no-match"]')).toContainText(
-      /nothing matches/i,
+      /no branches match these filters/i,
     );
     await page.getByRole('button', { name: /clear filters/i }).click();
     await expect(rows(page)).toHaveCount(6);

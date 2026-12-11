@@ -30,6 +30,8 @@
   import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
+  import { EmptyResults, emptyView } from "#lib/features/filters/index.js";
+  import { branchCauses } from "#lib/main-branches-no-match.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
@@ -536,6 +538,35 @@
     filter.query = (event.currentTarget as HTMLInputElement).value;
     save(["query"], true);
   }
+  // The first pill of a group, where a reset leaves focus (#6126).
+  const firstPill = (group: string) => () =>
+    document.querySelector<HTMLElement>(
+      `[aria-labelledby="${group}-label"] .filter-pill`,
+    );
+  const emptyText = $derived(
+    emptyView(
+      "branches",
+      branchCauses(
+        filter,
+        onlyPolling,
+        {
+          status: () => setStatus("all"),
+          forge: () => setForge("all"),
+          advisories: () => setAdvisories("all"),
+          query: () => {
+            filter.query = "";
+            save(["query"], true);
+          },
+          polling: () => (onlyPolling = false),
+        },
+        {
+          status: firstPill("mb-status"),
+          forge: firstPill("mb-forge"),
+          advisories: firstPill("mb-advisories"),
+        },
+      ),
+    ),
+  );
   // Back to the defaults. The button turns itself off once nothing is set, so
   // focus moves to the first pill of the bar rather than falling to the page.
   async function clearFilters() {
@@ -961,6 +992,21 @@
          let the block scroll sideways (#4638). */
       overflow-wrap: anywhere;
     }
+    /* This style block sits in svelte:head, so it is plain CSS: no :global().
+       The no-match message is EmptyResults, whose own .no-results padding loads
+       later at the same weight, so the two classes together win. */
+    .no-results.mb-no-match {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--ink-2);
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+    }
+    .no-results.mb-no-match p {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
     /* The CI slot (#1563) sits top right; its look comes from CiPill.svelte. */
     .mb-row .ci-slot {
       grid-column: 2;
@@ -1248,13 +1294,13 @@
         </div>
       </div>
 
-      {#if visible.length === 0}
-        <div class="mb-empty" data-testid="no-match">
-          <p>
-            Nothing matches these filters. Clear filters to see every branch.
-          </p>
-        </div>
-      {:else}
+      <EmptyResults
+        class="mb-no-match"
+        data-testid="no-match"
+        empty={visible.length === 0}
+        view={emptyText}
+      />
+      {#if visible.length > 0}
         <ul class="mb-list" aria-label="Default branches">
           {#each visible as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}

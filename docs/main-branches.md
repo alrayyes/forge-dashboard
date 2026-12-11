@@ -137,8 +137,17 @@ last known status, are marked **stale**, and sit under one banner. The page
 offers no write at all: there is no Re-run, because the only re-run endpoint
 works on a pull request's checks, not on a default-branch run, so the pipeline
 panel here only reads. With every
-default branch passing the page says so, and a filter that matches nothing
-points at **Clear filters**. Both empty states (no repository tracked, no match
+default branch passing the page says so. When the filters leave no branch the
+page says what is set and never changes a pick by itself: a lone status pick
+reads as an answer ("Nothing is failing."), and with several set the message
+names each (`No branches match these filters: Status Failing, Search "build".`),
+with one button for each filter that undoes only that one (**Show all
+statuses**, **Show all forges**, **Show any advisories**, **Clear search**,
+**Show all repos**). The other filters stay. Pressing a pill group's button
+puts focus on that group's first pill, **All** or **Any**. A message written
+into a status region tells a screen reader once when the list empties, and
+focus never moves by itself. The message goes as soon as a branch matches
+again, under the same pick. Both empty states (no repository tracked, no match
 for the filters) wrap their words at any text size, so at 400% text on a phone
 they stay inside the screen and the page doesn't scroll sideways. A repo with no
 pipeline says no run was found.
