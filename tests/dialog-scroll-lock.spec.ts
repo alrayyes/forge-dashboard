@@ -109,11 +109,12 @@ const expected: Record<string, string[]> = {
     'details-dialog',
     'filter-sheet',
     'image-lightbox',
+    'more-sheet',
     'pipeline-dialog',
     'rerun-all-dialog',
     'update-all-dialog',
   ],
-  '/insights.html': ['insights-filter-sheet'],
+  '/insights.html': ['insights-filter-sheet', 'more-sheet'],
 };
 
 for (const path of ['/pull-requests.html', '/insights.html']) {

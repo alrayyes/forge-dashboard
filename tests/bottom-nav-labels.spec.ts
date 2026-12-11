@@ -16,11 +16,9 @@ import { test } from './server-fixture';
 // must sit inside the viewport and inside its own tab, with at least 2px
 // between neighbours.
 
-// 318 to 324 straddle the width where tabs start keeping 44px (BREAKPOINT).
+// Five tabs share the bar, so even 320px leaves each one over 44px.
 const WIDTHS = [320, 321, 322, 323, 324, 340, 360, 375, 390, 412];
-// Seven tabs, PRs and Bots held to 44px and the rest sized by their word, need
-// 319px of bar (measured in the real bar); 322px rounds that up.
-const BREAKPOINT = 322;
+const MIN_TAB = 44;
 
 // The numbers drawn above the icons (#1315) must not widen a tab either.
 const MIXED = {
@@ -57,16 +55,17 @@ test.describe('bottom nav labels (#3288)', () => {
     page,
   }) => {
     // Every tab is drawn only for a known count above zero (#4276), so the
-    // seven-tab bar needs counts, and each tab then draws its pill.
+    // five-tab bar needs counts, and each tab then draws its pill.
     await withCounts(page);
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 700 });
       await page.goto('/insights.html');
-      await expect(page.locator('.bottom-nav-label')).toHaveCount(7);
+      await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
       // Widths are those of the web font, not the fallback it replaces.
       await page.evaluate(() => document.fonts.ready);
-      // Branches, PRs, Releases, Bots and Issues each draw a pill.
-      await expect(page.locator('.bottom-nav .nav-pills')).toHaveCount(5);
+      // Branches, PRs, Bots and Issues each draw a pill; More draws none, and
+      // the Releases pill sits in the closed sheet.
+      await expect(page.locator('.bottom-nav-link .nav-pills')).toHaveCount(4);
 
       // Retries until the bar has settled; a missing or empty label or tab
       // is itself a problem, so an unrendered bar never passes.
@@ -88,10 +87,9 @@ test.describe('bottom nav labels (#3288)', () => {
         );
 
         const problems: string[] = [];
-        if (boxes.length !== 7)
-          problems.push(`${boxes.length} tabs, expected 7`);
-        // Tabs are at least 44px wide where seven fit and 32px below that.
-        const minTab = width >= BREAKPOINT ? 44 : 32;
+        if (boxes.length !== 5)
+          problems.push(`${boxes.length} tabs, expected 5`);
+        const minTab = MIN_TAB;
         for (const b of boxes) {
           if (!b.laidOut) problems.push(`${b.name} is not laid out`);
           if (b.tabRight - b.tabLeft < minTab - 0.01)

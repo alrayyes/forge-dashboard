@@ -155,7 +155,7 @@ test.describe('signed out', () => {
   }
 });
 
-test('signed in at 390px, the disclaimer keeps the tab bar and Sign out', async ({
+test('signed in at 390px, the disclaimer keeps the tab bar and Sign out in More', async ({
   page,
 }) => {
   await mockDashboard(page, [makePR(1, 'regular')], 0);
@@ -163,5 +163,10 @@ test('signed in at 390px, the disclaimer keeps the tab bar and Sign out', async 
   await page.goto('/disclaimer.html');
 
   await expect(page.locator('nav.bottom-nav')).toBeVisible();
-  await expect(page.locator('#logout-button')).toBeVisible();
+  await page.getByRole('button', { name: /^More/ }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'More' }).getByRole('button', {
+      name: 'Sign out',
+    }),
+  ).toBeVisible();
 });

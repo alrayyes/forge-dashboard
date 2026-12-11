@@ -1861,12 +1861,14 @@
     }
     /* On a phone the bar follows the person down the long Connections group,
        held just above the fixed bottom tab bar: its height, the gap over it
-       and the safe-area inset, as style.css clears them for focus (#6206). */
-    @media (max-width: 420px) {
+       and the safe-area inset, as style.css clears them for focus (#6206).
+       The bar shows up to 760px (#6170), and so does this. */
+    @media (width <= 760px) {
       .actions:has(.save-bar) {
         position: sticky;
         bottom: calc(
-          46px + 12px + env(safe-area-inset-bottom, 0px) + var(--text-grow, 0px)
+          var(--bottom-nav-h, 66px) + 12px + env(safe-area-inset-bottom, 0px) +
+            var(--text-grow, 0px)
         );
         z-index: 15;
         padding: 10px 0;

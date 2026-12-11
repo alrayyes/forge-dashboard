@@ -266,8 +266,11 @@ test.describe('Main branches Filters sheet (#6820)', () => {
     const before = await page.evaluate(() =>
       (window as unknown as { liveMq: () => number }).liveMq(),
     );
-    // A client-side step, so the counter patched above survives it.
+    // A client-side step, so the counter patched above survives it. On a
+    // phone Insights lives in the More sheet, so open that first (#6170).
+    await page.getByRole('button', { name: /^More/ }).click();
     await page
+      .getByRole('dialog', { name: 'More' })
       .getByRole('link', { name: /Insights/ })
       .evaluate((a) => (a as HTMLElement).click());
     await expect(page).toHaveURL(/insights/);

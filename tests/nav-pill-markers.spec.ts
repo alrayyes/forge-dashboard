@@ -102,9 +102,14 @@ for (const size of SIZES) {
       page,
     }) => {
       await open(page, size);
-      const nav = size.width > 420 ? '.app-nav' : '.bottom-nav';
+      const nav = size.width > 760 ? '.app-nav' : '.bottom-nav';
+      // On a phone the Releases row sits in the More sheet, which opens first.
+      if (size.width <= 760)
+        await page.getByRole('button', { name: /^More/ }).click();
       for (const [href, kinds] of Object.entries(MARKERS)) {
-        const markers = page.locator(`${nav} a[href="${href}"] .nav-marker`);
+        const where =
+          size.width <= 760 && href === '/releases.html' ? '.more-sheet' : nav;
+        const markers = page.locator(`${where} a[href="${href}"] .nav-marker`);
         await expect(markers).toHaveCount(kinds.length);
         for (const [i, kind] of kinds.entries()) {
           await expect(markers.nth(i)).toHaveClass(
@@ -124,7 +129,7 @@ for (const size of SIZES) {
       page,
     }) => {
       await open(page, size);
-      const nav = size.width > 420 ? '.app-nav' : '.bottom-nav';
+      const nav = size.width > 760 ? '.app-nav' : '.bottom-nav';
       const link = page.locator(`${nav} a[href="/pull-requests.html"]`);
       await expect(link).toHaveAttribute(
         'aria-label',
@@ -134,7 +139,7 @@ for (const size of SIZES) {
         'aria-hidden',
         'true',
       );
-      if (size.width > 420) {
+      if (size.width > 760) {
         await expect(link).toHaveAttribute(
           'title',
           'Pull requests, 8 total, 2 failing, 6 passing, 1 in conflict, 1 behind the base branch',

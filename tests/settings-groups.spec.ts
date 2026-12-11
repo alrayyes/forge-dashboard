@@ -465,26 +465,28 @@ test.describe('settings groups', () => {
 
 // On a phone the Save bar stays in view while a Connections field is edited,
 // above the bottom tab bar rather than behind it (#6206).
-test('the Connections Save bar stays in view above the bottom nav on a phone', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('/settings.html#connections');
-  await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
-  await page.locator('#github-username').fill('typed-not-saved');
-  const bar = page.locator('#connections-save-bar');
-  await expect(bar).toBeVisible();
-  await expect(bar).toBeInViewport({ ratio: 1 });
-  const barBox = await bar.boundingBox();
-  const navBox = await page.locator('.bottom-nav').boundingBox();
-  expect(barBox).not.toBeNull();
-  expect(navBox).not.toBeNull();
-  expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(navBox!.y);
-  // Its buttons are still the way to save or discard.
-  await expect(bar.getByRole('button', { name: 'Save' })).toBeVisible();
-  await bar.getByRole('button', { name: 'Discard' }).click();
-  await expect(bar).toHaveCount(0);
-});
+for (const width of [320, 390, 421, 760]) {
+  test(`the Connections Save bar stays in view above the bottom nav on a phone, ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/settings.html#connections');
+    await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
+    await page.locator('#github-username').fill('typed-not-saved');
+    const bar = page.locator('#connections-save-bar');
+    await expect(bar).toBeVisible();
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    const barBox = await bar.boundingBox();
+    const navBox = await page.locator('.bottom-nav').boundingBox();
+    expect(barBox).not.toBeNull();
+    expect(navBox).not.toBeNull();
+    expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(navBox!.y);
+    // Its buttons are still the way to save or discard.
+    await expect(bar.getByRole('button', { name: 'Save' })).toBeVisible();
+    await bar.getByRole('button', { name: 'Discard' }).click();
+    await expect(bar).toHaveCount(0);
+  });
+}
 
 // Tab scrolls a control in only as far as the page's scroll padding, so with
 // the bar held above the bottom nav the padding has to clear the bar too

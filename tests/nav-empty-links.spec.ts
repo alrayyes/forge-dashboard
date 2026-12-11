@@ -116,8 +116,9 @@ const FALLBACK_POLL_MS = 30_000;
 
 const header = (page: Page, href: string) =>
   page.locator(`header nav a[href="${href}"]`);
+// The phone's tabs, and the rows of the More sheet beside them (#6170).
 const tab = (page: Page, href: string) =>
-  page.locator(`.bottom-nav a[href="${href}"]`);
+  page.locator(`.bottom-nav a[href="${href}"], .more-sheet a[href="${href}"]`);
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const LINKS = ['/issues.html', '/releases.html', '/bots.html'];
 const PULLS = '/pull-requests.html';

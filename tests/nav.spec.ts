@@ -149,7 +149,9 @@ test.describe('persistent top nav', () => {
     expect(hrefs).toEqual(MENU_ORDER.map(pathOf));
   });
 
-  test('the phone tab bar runs in the same order (#1321)', async ({ page }) => {
+  test('the phone tab bar keeps that order, and More holds the rest (#1321, #6170)', async ({
+    page,
+  }) => {
     await serveEveryPage(page);
     await page.setViewportSize(MOBILE_VIEWPORT);
     await page.goto('/settings.html');
@@ -158,15 +160,24 @@ test.describe('persistent top nav', () => {
     ).toBeVisible();
 
     const hrefs = await page
-      .locator('.bottom-nav a')
+      .locator('.bottom-nav-link')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
 
+    // The last stop is the More button, which has no href.
     expect(hrefs).toEqual([
       '/',
       '/pull-requests.html',
-      '/releases.html',
       '/bots.html',
       '/issues.html',
+      null,
+    ]);
+
+    await page.getByRole('button', { name: /^More/ }).click();
+    const sheet = await page
+      .locator('dialog.more-sheet a')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+    expect(sheet).toEqual([
+      '/releases.html',
       '/insights.html',
       '/settings.html',
     ]);
@@ -185,8 +196,9 @@ test.describe('persistent top nav', () => {
     await expect(page.locator('a[aria-label="Webhooks"]')).toHaveCount(0);
 
     await page.setViewportSize(MOBILE_VIEWPORT);
+    await page.getByRole('button', { name: /^More/ }).click();
     await expect(
-      page.locator('.bottom-nav a[href="/settings.html"]'),
+      page.locator('dialog.more-sheet a[href="/settings.html"]'),
     ).toBeVisible();
     await expect(page.locator('a[aria-label="Webhooks"]')).toHaveCount(0);
   });
@@ -236,39 +248,41 @@ test.describe('persistent top nav', () => {
 
 // Coverage for #645: a mobile bottom tab bar as a second nav surface,
 // below the same breakpoint style.css already treats as "mobile" for
-// the header (max-width: 420px) — see openspec/changes/mobile-bottom-nav/
+// the header (max-width: 760px, #6170) — see openspec/changes/mobile-bottom-nav/
 // design.md - Decisions for why 390x844 (an iPhone-class width) exercises
 // it and the default desktop viewport doesn't.
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
 test.describe('mobile bottom tab bar', () => {
+  // Branches, PRs, Bots and Issues are tabs; Releases, Insights and Settings
+  // live in the More sheet, and More is the current tab on their pages.
+  const IN_BAR = ['Branches', 'Pull requests', 'Bots', 'Issues'];
   for (const { path, label, tab } of NAV_PAGES) {
-    test(`on ${path} at mobile width, the bottom tab bar shows every tab and only ${label} is current`, async ({
+    test(`on ${path} at mobile width, the bar shows its tabs and only ${label} is current`, async ({
       page,
     }) => {
       await page.setViewportSize(MOBILE_VIEWPORT);
       await page.goto(path);
 
+      const bar = page.locator('.bottom-nav-link');
+      await expect(bar.filter({ hasText: 'More' })).toBeVisible();
       for (const other of linksOn(label)) {
+        if (!IN_BAR.includes(other.label)) continue;
         await expect(
           page.locator(`.bottom-nav a[aria-label*="${other.tab}"]`),
         ).toBeVisible();
       }
 
-      await expect(
-        page.locator(`.bottom-nav a[aria-label*="${tab}"]`),
-      ).toHaveAttribute('aria-current', 'page');
-      for (const other of linksOn(label)) {
-        if (other.label === label) continue;
-        await expect(
-          page.locator(`.bottom-nav a[aria-label*="${other.tab}"]`),
-        ).not.toHaveAttribute('aria-current', /.*/);
-      }
+      const current = IN_BAR.includes(label)
+        ? page.locator(`.bottom-nav a[aria-label*="${tab}"]`)
+        : page.getByRole('button', { name: /^More/ });
+      await expect(current).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('.bottom-nav-link[aria-current]')).toHaveCount(
+        1,
+      );
 
       // The header's own nav surface is the one this exact scenario
-      // replaces at this width — still present in the DOM (see
-      // design.md's CSS-only, no-{#if}, rationale) but not visible and
-      // not in the tab order.
+      // replaces at this width: still in the DOM, not visible.
       await expect(page.locator('.app-nav')).toBeHidden();
     });
   }
@@ -281,15 +295,21 @@ test.describe('mobile bottom tab bar', () => {
     await expect(page.locator('.app-nav')).toBeVisible();
   });
 
-  test('every bottom tab is keyboard-reachable and Enter activates it', async ({
+  test('More and the sheet rows are keyboard-reachable and Enter activates them', async ({
     page,
   }) => {
     await page.setViewportSize(MOBILE_VIEWPORT);
     await page.goto('/');
 
-    const settingsTab = page.locator('.bottom-nav a[aria-label="Settings"]');
-    await settingsTab.focus();
-    await expect(settingsTab).toBeFocused();
+    const more = page.getByRole('button', { name: /^More/ });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    const settingsRow = page.locator(
+      'dialog.more-sheet a[href="/settings.html"]',
+    );
+    await expect(settingsRow).toBeVisible();
+    await settingsRow.focus();
+    await expect(settingsRow).toBeFocused();
 
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/settings\.html$/);

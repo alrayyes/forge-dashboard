@@ -143,8 +143,9 @@ test.describe('client-side navigation', () => {
       'aria-current',
       'page',
     );
+    // Releases lives in the More sheet, which stays in the page.
     await expect(
-      page.locator('.bottom-nav a[href="/releases.html"]'),
+      page.locator('.more-sheet a[href="/releases.html"]'),
     ).toHaveAttribute('aria-current', 'page');
   });
 
