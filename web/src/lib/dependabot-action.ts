@@ -82,6 +82,32 @@ export type DependabotButtonDecision =
   | { kind: 'locked'; lock: string | LockInfo; printNote: boolean }
   | { kind: 'button'; queued: boolean };
 
+// What an idle action draws before it is a plain button, or null for the
+// button.
+function idleDecision(
+  i: DependabotButtonInput,
+): DependabotButtonDecision | null {
+  const server = i.serverEntry();
+  // A rate limit is the forge-wide lock's to answer: the snapshot's block
+  // outlives the reset, and a spent forge draws no button (#6348).
+  const pending =
+    server?.blocked?.code === 'rate_limited'
+      ? undefined
+      : dependabotServerLock(server);
+  if (pending)
+    return { kind: 'locked', lock: pending, printNote: i.printReason };
+  // A forge that is spent or unreachable is read-only: one banner says so,
+  // and no button is drawn on every row.
+  const proactive = i.proactive();
+  if (!rowClaim({ kind: 'action', lock: proactive }).actionsOpen)
+    return { kind: 'hidden' };
+  if (proactive)
+    return { kind: 'locked', lock: proactive, printNote: i.printReason };
+  if (i.action === 'recreate' && i.confirmingRecreate)
+    return { kind: 'confirm' };
+  return null;
+}
+
 export function dependabotButtonDecision(
   i: DependabotButtonInput,
 ): DependabotButtonDecision {
@@ -106,24 +132,8 @@ export function dependabotButtonDecision(
     return { kind: 'hidden' };
 
   if (entry.phase === 'idle') {
-    const server = i.serverEntry();
-    // A rate limit is the forge-wide lock's to answer: the snapshot's block
-    // outlives the reset, and a spent forge draws no button (#6348).
-    const pending =
-      server?.blocked?.code === 'rate_limited'
-        ? undefined
-        : dependabotServerLock(server);
-    if (pending)
-      return { kind: 'locked', lock: pending, printNote: i.printReason };
-    // A forge that is spent or unreachable is read-only: one banner says so,
-    // and no button is drawn on every row.
-    const proactive = i.proactive();
-    if (!rowClaim({ kind: 'action', lock: proactive }).actionsOpen)
-      return { kind: 'hidden' };
-    if (proactive)
-      return { kind: 'locked', lock: proactive, printNote: i.printReason };
-    if (i.action === 'recreate' && i.confirmingRecreate)
-      return { kind: 'confirm' };
+    const decided = idleDecision(i);
+    if (decided) return decided;
   }
 
   return { kind: 'button', queued: sent };

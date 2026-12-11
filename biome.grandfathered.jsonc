@@ -36,7 +36,6 @@
 				"web/src/lib/changelog-notes.ts",
 				"web/src/lib/data/dashboard-feed.ts",
 				"web/src/lib/data/row-holds.ts",
-				"web/src/lib/dependabot-action.ts",
 				"web/src/lib/earlier-data.ts",
 				"web/src/lib/features/actions/auto-update.ts",
 				"web/src/lib/features/actions/rerun-cells.ts",
