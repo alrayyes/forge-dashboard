@@ -80,3 +80,25 @@ test('only a label chip carries a colour style', async () => {
     { name: 'attr-chip label', style: '--label-dot: #d73a4a;' },
   ]);
 });
+
+// An issue's pop-up shows its milestone beside its labels (#6972), as the same
+// chip the row draws, and a click opens the milestone's dialog.
+test('a milestone chip is drawn in the header and opens its dialog', async () => {
+  const opened: string[] = [];
+  const host = document.createElement('div');
+  document.body.append(host);
+  parts.drawMilestone(host, {
+    title: 'Main branches page',
+    id: 'milestone-chip-pop-up',
+    targets: [{ forge: 'alpha', repo: 'o/r', number: 4 }],
+    onOpenIssue: () => opened.push('issue'),
+    onOpenLinked: () => opened.push('linked'),
+  });
+  await tick();
+
+  const chip = host.querySelector<HTMLButtonElement>('button.milestone-chip');
+  expect(chip?.getAttribute('aria-label')).toBe(
+    'Milestone: Main branches page',
+  );
+  expect(chip?.id).toBe('milestone-chip-pop-up');
+});

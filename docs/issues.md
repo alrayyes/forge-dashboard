@@ -265,6 +265,8 @@ opens that pull request's pop-up here, without leaving the page. The milestone
 dialog stays open under the pop-up. Escape closes the pop-up first and focus
 goes back to the title or pill that opened it, and a second Escape closes the
 milestone dialog.
+An issue's pop-up shows the same chip, among its labels, and opens the same
+dialog, with Escape giving focus back to the chip.
 An issue in no milestone has no chip.
 
 A milestone's open and closed counts are of issues only. Pull requests in the
