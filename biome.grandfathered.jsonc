@@ -62,7 +62,6 @@
 				"web/src/lib/label-filter.ts",
 				"web/src/lib/markdown-html-fuzz.test.ts",
 				"web/src/lib/markdown.ts",
-				"web/src/lib/nav-counts-live.ts",
 				"web/src/lib/nav-labels.test.ts",
 				"web/src/lib/pipeline-excerpts.ts",
 				"web/src/lib/prefetch.ts",
