@@ -250,11 +250,12 @@ Nothing is saved then, not the other patterns, and not the other settings.
 
 ## Milestone
 
-An issue in a milestone shows it as a dashed chip with a flag, after its
-labels, so it reads differently from a label chip. The name is cut with an
-ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
-"Milestone" and then the whole name. A click, a tap or Enter on the chip opens a
-dialog for the milestone and does not open the issue. The dialog shows the
+An issue in a milestone shows it as a dashed chip with a flag, after its labels,
+so it reads differently from a label chip. The name is cut with an ellipsis at
+about 240px, and 200px on a phone. A screen reader hears the word "Milestone"
+and then the whole name. A click, a tap or Enter on the chip opens a dialog for
+the milestone and does not open the issue. Like the pull request pills, the chip
+underlines its text when the pointer rests on it. The dialog shows the
 milestone's name, how many of its issues are closed, its due date and when the
 list was read. Its issues are drawn as the same rows as this page, in two
 groups, Open above Closed, each with its count. A row keeps its pull request
@@ -264,12 +265,12 @@ says. The first page of 30 shows at once from what the server kept, and a live
 read replaces it. While the dialog is open, a dashboard update that adds,
 changes or removes an issue of that milestone reads it again, so the list
 doesn't go stale. An update with nothing new for the milestone reads nothing.
-When more issues wait, the footer says how many of the total
-are shown and offers Load more and a link to the milestone on the forge. Load
-more stays in the keyboard order while it reads. When the last page arrives,
-focus moves to the first new row. Each page, a screen reader hears how many more
-were loaded and how many are shown. Escape, the close button, the Close button,
-and a click outside close the dialog, and focus returns to the chip.
+When more issues wait, the footer says how many of the total are shown and
+offers Load more and a link to the milestone on the forge. Load more stays in
+the keyboard order while it reads. When the last page arrives, focus moves to
+the first new row. Each page, a screen reader hears how many more were loaded
+and how many are shown. Escape, the close button, the Close button, and a click
+outside close the dialog, and focus returns to the chip.
 
 A row's title opens the issue's pop-up, as on this page, and a pull request pill
 opens that pull request's pop-up here, without leaving the page. The milestone
