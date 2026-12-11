@@ -35,6 +35,18 @@ test('is a text box the page finds by id and data-col', () => {
   expect(input?.getAttribute('autocomplete')).toBe('off');
 });
 
+test('on the Issues page it says it searches milestones too', () => {
+  const el = document.body.appendChild(document.createElement('div'));
+  mounted.push(mount(TitleSearch, { target: el, props: { milestones: true } }));
+  flushSync();
+  const input = el.querySelector<HTMLInputElement>('#title-filter');
+
+  expect(input?.placeholder).toBe('Title, milestone or #number');
+  expect(input?.getAttribute('aria-label')).toBe(
+    'Filter by title or milestone',
+  );
+});
+
 test('offers its choices from the shared list, which starts empty', () => {
   const el = draw();
   const input = el.querySelector('#title-filter') as HTMLInputElement;
