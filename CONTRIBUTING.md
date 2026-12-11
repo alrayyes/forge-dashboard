@@ -59,6 +59,10 @@ does `bun install`. The file isn't committed. After editing the contract, run
 `Schema<"Version">` from `#lib/data/api.js`, and don't write a copy of a schema
 by hand.
 
+`svelte-check` fails on warnings as well as errors, because Biome never reads a
+template. Fix an accessibility or compiler warning, or suppress it with a
+`svelte-ignore` comment that says why.
+
 Every one of these is what a hook or CI runs — see `lefthook.yml` and
 `.github/workflows/*.yml` for exactly which.
 
