@@ -74,6 +74,30 @@
   }}
 />
 
+<!-- An expired sign-in is the reader's to fix (#6954): Sign in, and neither
+     Retry nor a status page. -->
+<Story
+  name="Sign-in expired"
+  args={{
+    down: [{ ...github, errorKind: "signin_expired" }],
+    onsignin: fn(),
+  }}
+  play={async ({ canvasElement, args }) => {
+    const banner = within(canvasElement).getAllByRole("status")[0];
+    await expect(words(banner)).toMatch(
+      /^GitHub needs you to sign in again\. .*Your sign-in with GitHub has expired or was revoked\. Sign in again\.$/,
+    );
+    await expect(within(banner).queryByRole("link")).toBeNull();
+    await expect(
+      within(banner).queryByRole("button", { name: "Retry" }),
+    ).toBeNull();
+    await userEvent.click(
+      within(banner).getByRole("button", { name: "Sign in" }),
+    );
+    await expect(args.onsignin).toHaveBeenCalled();
+  }}
+/>
+
 <!-- Forges down together share one sentence. A self-hosted one links no status
      page. -->
 <Story

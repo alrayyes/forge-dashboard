@@ -340,6 +340,7 @@
   "show-drafts-by-page.spec.ts": 10.336,
   "show-drafts.spec.ts": 7.885,
   "show-row-clears-filters.spec.ts": 1.816,
+  "signin-expired-banner.spec.ts": 8.2,
   "stable-rows.spec.ts": 15.906,
   "stack-note-width.spec.ts": 35.211,
   "stacked-auto-merge-lock.spec.ts": 0.652,

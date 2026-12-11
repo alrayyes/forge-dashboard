@@ -351,6 +351,7 @@ shared-failure-banner.spec.ts,1.705,2,1,A,,0.9
 show-drafts-by-page.spec.ts,10.336,2,2,A,,0.0
 show-drafts.spec.ts,7.885,8,4,A,,3.9
 show-row-clears-filters.spec.ts,1.816,2,0,C,,1.8
+signin-expired-banner.spec.ts,8.2,2,1,A,,4.1
 stable-rows.spec.ts,15.906,27,16,A,,6.5
 stack-note-width.spec.ts,35.211,14,13,A,,2.5
 stacked-auto-merge-lock.spec.ts,0.652,1,0,C,,0.7

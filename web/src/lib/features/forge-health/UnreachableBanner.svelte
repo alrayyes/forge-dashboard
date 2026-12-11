@@ -9,6 +9,7 @@
     EARLIER_DATA_REFUSED_BANNER_LINE,
   } from "#lib/earlier-data.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
+  import { goToSignIn } from "#lib/data/sign-in.js";
   import { formatTime } from "#lib/time.svelte.js";
   import {
     bannerCopy,
@@ -24,6 +25,7 @@
     refused = false,
     ago,
     onretry,
+    onsignin = goToSignIn,
   }: {
     // The forges that are down; none draws nothing.
     down: DownForge[];
@@ -38,6 +40,9 @@
     ago: (iso: string) => string;
     // Asks the forges again now.
     onretry: () => void;
+    // Opens the sign-in page, for a forge whose sign-in has expired (#6954).
+    // The page that asked a forge needs no wiring: it is the shared route.
+    onsignin?: () => void;
   } = $props();
 
   const copy = $derived(
@@ -97,6 +102,15 @@
           {copy.statusLink.label}
         </a>
       {/if}
+      {#if copy.signIn}
+        <button
+          type="button"
+          class="unreachable-banner-retry unreachable-banner-signin"
+          onclick={onsignin}
+        >
+          Sign in
+        </button>
+      {/if}
       {#snippet retryButton()}
         <button
           type="button"
@@ -112,7 +126,7 @@
           forge: down.map((d) => d.label).join(", "),
           facts: bannerFactLines(copy, down),
         }}
-        retry={retryButton}
+        retry={copy.retry ? retryButton : undefined}
         copyClass="unreachable-banner-retry"
       />
     </div>
