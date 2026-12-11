@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.58.0](https://github.com/alrayyes/forge-dashboard/compare/v16.57.0...v16.58.0) (2026-12-11)
+
+
+### Features
+
+* **web:** filter Issues by milestone ([#7041](https://github.com/alrayyes/forge-dashboard/issues/7041)) ([8e86581](https://github.com/alrayyes/forge-dashboard/commit/8e86581e6a9d969bb2747291f6c481b6abbc3936))
+
 ## [16.57.0](https://github.com/alrayyes/forge-dashboard/compare/v16.56.0...v16.57.0) (2026-12-11)
 
 
