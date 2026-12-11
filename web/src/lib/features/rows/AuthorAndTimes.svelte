@@ -141,6 +141,11 @@ it sorts by, and the tip gives both exact times. -->
     display: flex;
     align-items: center;
     gap: 6px;
+    /* The 24px picture takes 20px of the row's height, as it did at 20px, so
+       a row with no link on the author is no taller (#5064). The padding keeps
+       the picture inside the box this cell clips to; the margin takes it back. */
+    padding-block: 2px;
+    margin-block: -2px;
   }
   /* The box, and the image drawOverInitial puts in it, which Svelte does not
      mark as this component's. */
@@ -149,6 +154,7 @@ it sorts by, and the tip gives both exact times. -->
     flex: none;
     width: 24px;
     height: 24px;
+    margin-block: -2px;
     border-radius: 50%;
     object-fit: cover;
   }
