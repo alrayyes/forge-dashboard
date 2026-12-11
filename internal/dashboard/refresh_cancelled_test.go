@@ -15,7 +15,7 @@ type cancelledListClient struct{ fakeForgeClient }
 func (c *cancelledListClient) ListRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
 	<-ctx.Done()
 
-	return nil, ctx.Err()
+	return nil, context.Cause(ctx)
 }
 
 func TestAggregator_Refresh_CancelledByShutdown_DoesNotPublishForgeUnreachable(t *testing.T) {
