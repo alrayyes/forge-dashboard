@@ -10,7 +10,6 @@ those, so no whitespace sits between elements.
   import type { DetailsRef } from "#lib/details-cache.js";
   import type { FilterableItem } from "#lib/filters.js";
   import { labelChipStyle } from "#lib/label-color.js";
-  import { parsePick } from "#lib/label-filter.js";
   import { labelParts } from "#lib/label-name.js";
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
@@ -20,7 +19,7 @@ those, so no whitespace sits between elements.
     item: Pick<FilterableItem, "title" | "labels"> & { number: number };
     /** Stable, so a dialog can hand focus back after a redraw. */
     triggerId: string;
-    /** The shared label filter: lowercase, one label or several joined. */
+    /** The shared label filter. A chip no longer shows it (#6949). */
     activeLabel: string;
     detailsRef: DetailsRef;
     prefetch: { enter(ref: DetailsRef): void; leave(): void };
@@ -28,35 +27,22 @@ those, so no whitespace sits between elements.
     onOpen: (triggerId: string) => void;
   }
 
-  let {
-    item,
-    triggerId,
-    activeLabel,
-    detailsRef,
-    prefetch,
-    titleHover,
-    onOpen,
-  }: Props = $props();
+  let { item, triggerId, detailsRef, prefetch, titleHover, onOpen }: Props =
+    $props();
 
   const SHOWN = 2;
-  const picked = $derived(parsePick(activeLabel));
   const allLabels = $derived(item.labels || []);
   // By name, so a chip that stays keeps its button when the row is drawn again.
   const chipKeys = $derived(uniqueKeys(allLabels.map((label) => label.name)));
   const chips = $derived(
-    allLabels.map((label, i) => {
-      const active = picked.includes(label.name.toLowerCase());
-      // The active state has its own accent styling (.label-chip.active): a
-      // dot beside it would fight with it as a signal.
-      const style = active ? undefined : labelChipStyle(label.color);
-      return {
-        key: chipKeys[i],
-        name: label.name,
-        active,
-        style,
-        ...labelParts(label.name),
-      };
-    }),
+    allLabels.map((label, i) => ({
+      key: chipKeys[i],
+      name: label.name,
+      // The same chip whether or not its label is the one filtered on: the
+      // filter says so in the Labels control and the summary (#6949).
+      style: labelChipStyle(label.color),
+      ...labelParts(label.name),
+    })),
   );
   const shown = $derived(chips.slice(0, SHOWN));
   // Nothing is hidden without a count: the rest are one press away.
@@ -160,7 +146,7 @@ those, so no whitespace sits between elements.
     {item.title}
   </span>
 </button>{#snippet chipText(chip: (typeof chips)[number])}<span
-    class={chip.active ? "label-chip active" : "label-chip"}
+    class="label-chip"
     style={chip.style}
   >
     {#if chip.scope}<span class="label-scope">
@@ -320,11 +306,5 @@ those, so no whitespace sits between elements.
   }
   :global(.label-popover:not(:popover-open)):where(*) {
     display: none;
-  }
-
-  :global(.label-chip.active):where(*) {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: var(--accent);
   }
 </style>
