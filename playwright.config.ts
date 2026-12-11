@@ -237,6 +237,7 @@ const singleUserSpecs = [
   '**/actions-dialog-helper.spec.ts',
   '**/row-feedback-persistence.spec.ts',
   '**/allowed-actions.spec.ts',
+  '**/row-rerun-primary.spec.ts',
   '**/awaiting-approval.spec.ts',
   '**/bot-rebase-pickup.spec.ts',
   '**/bots-page.spec.ts',
