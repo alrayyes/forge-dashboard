@@ -55,6 +55,8 @@ async function open(page: Page, path = '/issues.html') {
 
 const button = (page: Page) =>
   page.locator('#shared-milestone-filter-button').first();
+const row = (page: Page, n: number) =>
+  page.getByRole('button', { name: `#${n} Issue ${n}`, exact: true });
 const options = (page: Page) =>
   page.locator('#shared-milestone-filter-panel .label-filter-option').first();
 
@@ -74,10 +76,10 @@ test('one name in two repos is one choice, and ticking it lists both', async ({
   ]);
   await page.getByRole('checkbox', { name: /^v2\.0/ }).check();
   await expect(button(page)).toHaveText('v2.0');
-  await expect(page.getByText('Issue 1', { exact: true })).toBeVisible();
-  await expect(page.getByText('Issue 2', { exact: true })).toBeVisible();
-  await expect(page.getByText('Issue 3', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Issue 4', { exact: true })).toHaveCount(0);
+  await expect(row(page, 1)).toBeVisible();
+  await expect(row(page, 2)).toBeVisible();
+  await expect(row(page, 3)).toHaveCount(0);
+  await expect(row(page, 4)).toHaveCount(0);
 });
 
 test('the pick is saved, and the Pull requests page does not draw the control', async ({
@@ -86,11 +88,11 @@ test('the pick is saved, and the Pull requests page does not draw the control', 
   await open(page);
   await button(page).click();
   await page.getByRole('checkbox', { name: /^No milestone/ }).check();
-  await expect(page.getByText('Issue 4', { exact: true })).toBeVisible();
-  await expect(page.getByText('Issue 1', { exact: true })).toHaveCount(0);
+  await expect(row(page, 4)).toBeVisible();
+  await expect(row(page, 1)).toHaveCount(0);
   await page.reload();
   await expect(button(page)).toHaveText('No milestone');
-  await expect(page.getByText('Issue 1', { exact: true })).toHaveCount(0);
+  await expect(row(page, 1)).toHaveCount(0);
   await page.goto('/pull-requests.html');
   await expect(page.locator('#shared-milestone-filter')).toBeHidden();
 });
