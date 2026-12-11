@@ -35,7 +35,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 		start := time.Now()
 
 		// Set before the handler runs, so every answer carries it: a 5xx, a
-		// rejection by auth and a handler that panics into the recovery layer.
+		// rejection by auth and the 500 the recovery layer sends.
 		requestID := requestIDFor(r)
 		w.Header().Set(requestIDHeader, requestID)
 
