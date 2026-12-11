@@ -26,6 +26,7 @@ export {
 } from './bar-dom.js';
 export { default as DateFilters } from './DateFilters.svelte';
 export { default as EmptyResults } from './EmptyResults.svelte';
+export { createEmptyBoard } from './empty-board.svelte.js';
 export {
   causesFromChips,
   type EmptyCause,

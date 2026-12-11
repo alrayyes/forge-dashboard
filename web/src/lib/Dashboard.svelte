@@ -87,6 +87,8 @@
   import {
     ActiveFilters,
     activeFilterChips,
+    createEmptyBoard,
+    EmptyResults,
     createFilterSheet,
     AutoMergeSegment,
     chipsSignature,
@@ -548,6 +550,8 @@
   let heldList = $state.raw<HeldPick[]>([]);
   // The phone's chips for what is filtered.
   let shownChips = $state.raw<FilterChip[]>([]);
+  // The message over a list the filters emptied (#6126).
+  const empty = createEmptyBoard();
   // Drops one of them: the board sets it once it has the saved state to change.
   let clearHeldPick: (pick: HeldPick) => void = () => {};
   // True until the server says this viewer's first refresh has finished
@@ -5774,7 +5778,7 @@
     function createBoard(
       containerId: string,
       emptyId: string,
-      noResultsId: string,
+      setNoResults: (none: boolean) => void,
       isPR: boolean,
       idPrefix: string,
       extraState: Record<string, string>,
@@ -6000,9 +6004,7 @@
 
         const emptyEl = document.getElementById(emptyId);
         if (emptyEl) emptyEl.hidden = state.items.length !== 0;
-        const noResults = document.getElementById(noResultsId);
-        if (noResults)
-          noResults.hidden = visible.length !== 0 || state.items.length === 0;
+        setNoResults(visible.length === 0 && state.items.length !== 0);
 
         if (isPR === pullsView) {
           visibleResultCount = visible.length;
@@ -6165,7 +6167,7 @@
     const prBoard = createBoard(
       "pr-rows",
       "pr-empty",
-      "pr-no-results",
+      (none) => empty.set("pr", none),
       true,
       "pr",
       sharedState.pr,
@@ -6174,7 +6176,7 @@
     const issueBoard = createBoard(
       "issue-rows",
       "issue-empty",
-      "issue-no-results",
+      (none) => empty.set("issue", none),
       false,
       "issue",
       sharedState.issue,
@@ -6588,6 +6590,7 @@
     function renderFilterChrome() {
       renderHeldNote();
       const chips = filterChips();
+      empty.draw(chips, sharedState.shared.title);
       filterSheet.render({
         filters: chips.length,
         results: visibleResultCount,
@@ -7717,9 +7720,7 @@
                 ? "No bot pull requests are open. Nothing to review."
                 : "No open pull requests."}
           </p>
-          <p class="no-results" id="pr-no-results" hidden>
-            No pull requests match these filters.
-          </p>
+          <EmptyResults {...empty.props("pr", view)} />
           <div class="pagination" id="pr-pagination" hidden>
             <div class="pagination-pages" id="pr-pagination-pages">
               <ListPager {...pagers.pr} />
@@ -7800,9 +7801,7 @@
         <div hidden={loadingFirst}>
           <div id="issue-rows"></div>
           <p class="empty-state" id="issue-empty" hidden>No open issues.</p>
-          <p class="no-results" id="issue-no-results" hidden>
-            No issues match these filters.
-          </p>
+          <EmptyResults {...empty.props("issue", view)} />
           <div class="pagination" id="issue-pagination" hidden>
             <div class="pagination-pages" id="issue-pagination-pages">
               <ListPager {...pagers.issue} />

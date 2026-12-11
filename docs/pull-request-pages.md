@@ -579,7 +579,19 @@ removes one value, and **Clear filters** resets every group. A pill is offered
 only when it would show something and not when it matches every pull request. A
 single pill saved before the groups existed (`pr.quick`) is ignored, and the
 next save leaves it out. The pills are the only CI filter: the board header has
-no separate CI status dropdown, on this page, Releases, and Bots. The
+no separate CI status dropdown, on this page, Releases, and Bots. When the
+filters leave no row, on this page, Releases, Bots and Issues, the list says
+what is set and never changes a pick itself. A pill that is the only filter
+reads as an answer ("Nothing is failing."), and a pick whose last row has left
+stays picked. With more set the message names each (`No pull requests match
+these filters: CI Failing, Title "build".`), and each has its own button: **Show
+all CI states** (or forges, merge states, review states) puts only that group
+back to **All** and moves focus to that group's **All** pill, or to the Filters
+button on a phone, where the pills are in the sheet; **Clear title search**
+empties the box; any other filter's button, such as the one for a repository filter,
+removes that one. The other filters stay. When a refresh empties the list, a
+status region says so once and focus does not move. The message goes when a
+row matches again. The
 **Queued** pill shows the pull requests whose `queuedOnly` is true: every
 unfinished check waits for a runner and none has started. **Running** leaves
 those out, so a pull request with one check running and one queued is under
