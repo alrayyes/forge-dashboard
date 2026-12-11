@@ -34,6 +34,8 @@
   // shows at once. A complete one is final; one built from the board's open
   // issues alone is replaced by a live read.
   import { onDestroy, tick } from "svelte";
+  import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
+  import { createMilestoneFollow } from "#lib/milestone-follow.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
     createRowCells,
@@ -79,6 +81,10 @@
   let request = 0;
   let pager: ReturnType<typeof createMilestonePager> | null = null;
 
+  // The board's snapshots keep an open dialog in step with the milestone.
+  const follow = createMilestoneFollow(() => void reread());
+  let unfollow: (() => void) | null = null;
+
   const titleHover = createTitleHover();
   const cells = createRowCells({
     ago: relativeTime,
@@ -86,6 +92,7 @@
     prefetch: { enter() {}, leave() {} },
   });
   onDestroy(() => {
+    unfollow?.();
     cells.destroy();
     titleHover.destroy();
   });
@@ -150,6 +157,8 @@
     if (dialog.open) return;
     target = next;
     view = null;
+    follow.opened(next.targets, latestIssues());
+    unfollow = onIssuesLanded((issues) => follow.follow(issues));
     void load(next);
     dialog.showModal();
   }
@@ -202,6 +211,21 @@
     phase = "error";
   }
 
+  // An issue came into the milestone, changed or left it: the list stays on
+  // screen while the live read replaces it.
+  async function reread() {
+    if (!pager || phase !== "ready" || refreshing) return;
+    const mine = request;
+    refreshing = true;
+    const live = await pager.first();
+    if (mine !== request) return;
+    refreshing = false;
+    if (live.kind === "ready") {
+      view = live.view;
+      refreshFailed = false;
+    } else refreshFailed = true;
+  }
+
   async function more() {
     if (!pager || loadingMore || refreshing) return;
     const mine = request;
@@ -243,6 +267,8 @@
   }
 
   function closed() {
+    unfollow?.();
+    unfollow = null;
     request++;
     loadingMore = false;
     moreFailed = false;

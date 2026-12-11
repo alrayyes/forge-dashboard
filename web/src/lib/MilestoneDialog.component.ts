@@ -9,6 +9,7 @@ import {
   fullMilestoneIssues,
   minutesAgo,
 } from '../../../tests/milestone-issues-body-helper';
+import { issuesLanded } from './data/issues-landed.js';
 import { domSafeId } from './data/pull-key.js';
 import { dialogAxe } from './dialog-axe';
 import { createRowCells } from './features/rows/index.js';
@@ -850,4 +851,47 @@ test('several repositories, one partial: no progress until every reply is comple
 
   await expect.element(page.getByText('5 of 8 closed')).toBeVisible();
   expect(dialog.textContent).not.toContain('Loading closed issues');
+});
+
+const onBoard = (number: number, at = minutesAgo(90), milestone = 1) => ({
+  forge: FORGE,
+  repo: 'o/api',
+  number,
+  updatedAt: at,
+  milestone: { number: milestone },
+});
+
+test('an issue added to the milestone while the dialog is open appears in it', async () => {
+  const added = fullMilestoneIssue({
+    number: 9,
+    title: 'Fresh from the board',
+  });
+  issuesLanded([onBoard(1), onBoard(2)]);
+  serve({ kept: reply({ items: [...open] }) });
+  await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  const before = calls.length;
+
+  serve({ live: reply({ items: [...open, added], openCount: 3 }) });
+  issuesLanded([onBoard(1), onBoard(2), onBoard(9)]);
+
+  await expect
+    .element(page.getByRole('button', { name: /Fresh from the board/ }))
+    .toBeVisible();
+  expect(calls.length).toBeGreaterThan(before);
+});
+
+test('a snapshot with nothing new for the milestone reads nothing', async () => {
+  issuesLanded([onBoard(1), onBoard(2)]);
+  serve({ kept: reply({ items: [...open] }) });
+  await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  const before = calls.length;
+  issuesLanded([onBoard(1), onBoard(2), onBoard(40, minutesAgo(1), 5)]);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(calls.length).toBe(before);
 });
