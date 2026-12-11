@@ -39,3 +39,27 @@ export function focusFallback(
 export function chainedReturn(current: string | null, own: string): string {
   return current || own;
 }
+
+/**
+ * Where a dialog that replaces another sends focus on close. `swap` is called
+ * with the control clicked in the open dialog and returns the id focus goes
+ * back to; `end` is called when a dialog opens, with its trigger, and ends the
+ * chain unless that trigger is the one `swap` returned; `origin` is what
+ * opened the dialog that is open now, for a control that has no row on the
+ * page. `drawn` says whether an id is on the page.
+ */
+export function createFocusChain(drawn: (id: string) => boolean) {
+  let swapped: string | null = null;
+  let from = '';
+  return {
+    swap(own: string): string {
+      swapped = chainedReturn(swapped, drawn(own) ? own : from);
+      return swapped;
+    },
+    end(triggerId: string) {
+      if (swapped !== triggerId) swapped = null;
+      from = triggerId;
+    },
+    origin: () => chainedReturn(swapped, from),
+  };
+}

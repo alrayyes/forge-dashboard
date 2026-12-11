@@ -71,7 +71,7 @@
   } from "#lib/list-announcer.js";
   import {
     ADDRESS_CANDIDATES,
-    chainedReturn,
+    createFocusChain,
     POPUP_CANDIDATES,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
@@ -1687,29 +1687,13 @@
     // Bumped each time a dialog opens. An answer that was asked for before the
     // reader opened another one is stale and opens nothing (#4328).
     let dialogOpens = 0;
-    // Where focus goes when the last dialog of a chain closes (#4351): the
-    // first swap's trigger, since the pill a later swap was clicked on lives in
-    // a dialog that is gone by then. Null outside a chain.
-    let swappedFocus: string | null = null;
-    // What opened the dialog that is open now. A swap out of it goes back to the
-    // pill it was clicked from only when that pill is on the page; a pill that
-    // sits on the other page's rows is not, so it goes back to this (#4360).
-    let openedFrom = "";
-    function swapFocus(own: string): string {
-      const drawn =
-        (document.getElementById(own)?.getClientRects().length ?? 0) > 0;
-      swappedFocus = chainedReturn(swappedFocus, drawn ? own : openedFrom);
-      return swappedFocus;
-    }
-    // A dialog that opens with any other trigger than the chain's is not a
-    // swap (a row, the address, a reference to something else), so the chain
-    // is over, whichever way the earlier one ended: a close, a lookup that
-    // found nothing, or one that answered after the reader moved on. This is
-    // the only place the chain is cleared, so no early return can leak it.
-    function endChainUnlessSwap(triggerId: string) {
-      if (swappedFocus !== triggerId) swappedFocus = null;
-      openedFrom = triggerId;
-    }
+    // Where focus goes when the last dialog of a chain closes (#4351, #4360).
+    // A dialog opened with any trigger but the chain's ends the chain, whatever
+    // way the earlier one ended; `end` is the only place it is cleared.
+    const chain = createFocusChain(
+      (id) => (document.getElementById(id)?.getClientRects().length ?? 0) > 0,
+    );
+    const { swap: swapFocus, end: endChainUnlessSwap } = chain;
     let issueDialog: {
       forge: string;
       repo: string;
