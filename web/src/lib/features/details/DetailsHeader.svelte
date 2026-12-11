@@ -125,8 +125,8 @@
               class="filer-avatar"
               {src}
               alt=""
-              width="20"
-              height="20"
+              width="24"
+              height="24"
               loading="lazy"
               referrerpolicy="no-referrer"
               onerror={() => {
@@ -268,9 +268,12 @@
   }
   .filer-avatar {
     flex: none;
-    width: 20px;
-    height: 20px;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--control-border);
     border-radius: 50%;
+    background: var(--avatar-backing);
     object-fit: cover;
   }
   .details-close {

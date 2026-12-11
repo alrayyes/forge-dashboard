@@ -133,7 +133,7 @@ test.describe('Pull request row author avatar (#1913)', () => {
         const box = await placeholder.boundingBox();
         return [box?.width, box?.height];
       })
-      .toEqual([20, 20]);
+      .toEqual([24, 24]);
     await expect
       .poll(() =>
         placeholder.evaluate((el) => getComputedStyle(el, '::before').content),
@@ -323,7 +323,7 @@ test.describe('Author avatar that cannot load (#5124)', () => {
       )
       .toBe('rgba(0, 0, 0, 0)');
     const box = await initial(page).boundingBox();
-    expect([box?.width, box?.height]).toEqual([20, 20]);
+    expect([box?.width, box?.height]).toEqual([24, 24]);
     expect(await img.boundingBox()).toEqual(box);
   });
 });

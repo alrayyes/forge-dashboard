@@ -248,8 +248,8 @@ for (const theme of ['light', 'dark'] as const) {
       await openRows(page);
       const picture = row(page, 'alice').locator('img.author-avatar');
       const placeholder = row(page, 'carol').locator('.avatar-placeholder');
-      await expect.poll(() => size(picture)).toEqual([20, 20]);
-      await expect.poll(() => size(placeholder)).toEqual([20, 20]);
+      await expect.poll(() => size(picture)).toEqual([24, 24]);
+      await expect.poll(() => size(placeholder)).toEqual([24, 24]);
       await expectVisibleEdge(placeholder);
       await row(page, 'carol').hover();
       await expectVisibleEdge(placeholder);

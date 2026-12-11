@@ -7,6 +7,9 @@
   --border: #d9e0e8;
   --border-strong: #c3ccd6;
   --control-border: #7c8a9b;
+  /* A light fill behind every picture of a person or a bot, in both themes,
+     so dark or transparent artwork reads on a dark row (#6856). */
+  --avatar-backing: #eef1f5;
   --ink: #101826;
   --ink-2: #48566a;
   --ink-3: #4f5d6e;
@@ -109,6 +112,7 @@
     --border: #232c37;
     --border-strong: #2e3947;
     --control-border: #5f6d82;
+    --avatar-backing: #eef1f5;
     --ink: #e7ebf1;
     --ink-2: #aab5c4;
     --ink-3: #7c8aa0;
@@ -160,6 +164,7 @@
   --border: #232c37;
   --border-strong: #2e3947;
   --control-border: #5f6d82;
+  --avatar-backing: #eef1f5;
   --ink: #e7ebf1;
   --ink-2: #aab5c4;
   --ink-3: #7c8aa0;
@@ -2443,7 +2448,7 @@ select.col-filter {
 }
 
 /* No image to show (none, refused, or failed to load): the initial on a
-   neutral circle in the same 20px box, so names keep their x (#3868). The
+   neutral circle in the same 24px box, so names keep their x (#3868). The
    letter is generated content, so it is neither selectable nor part of the
    cell's text. --ink on --surface-sunken, as the filter chips. The edge takes
    --control-border (3:1): with --border the circle all but vanished and read
@@ -2460,7 +2465,7 @@ select.col-filter {
 }
 .avatar-placeholder {
   font-size: 0.6875rem;
-  line-height: 18px;
+  line-height: 22px;
 }
 .logo-placeholder {
   font-size: 0.625rem;
@@ -2474,7 +2479,9 @@ select.col-filter {
    too, so a slow, missing or redrawn image is never an empty box (#5124).
    Once it has loaded, the initial, fill and edge go, so none of them shows
    through a transparent picture. The letter turns transparent rather than
-   going, which keeps the box's baseline. The doubled class outranks the
+   going, which keeps the box's baseline. The picture then brings its own ring
+   and light backing (below), so the box's edge and fill stay out of it and a
+   transparent or dark picture still reads (#6856). The doubled class outranks the
    margin a logo beside running text takes. */
 .avatar-placeholder,
 .logo-placeholder {
@@ -2486,6 +2493,17 @@ select.col-filter {
   top: -1px;
   left: -1px;
   margin: 0;
+}
+.avatar-placeholder > img {
+  box-sizing: border-box;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--avatar-backing);
+}
+@media (forced-colors: active) {
+  .avatar-placeholder > img {
+    border-color: CanvasText;
+  }
 }
 .avatar-placeholder.has-picture,
 .logo-placeholder.has-picture {

@@ -227,7 +227,9 @@
     position: absolute;
     top: -1px;
     left: -1px;
-    background: transparent;
+    box-sizing: border-box;
+    border: 1px solid var(--control-border);
+    background: var(--avatar-backing);
   }
   span.avatar.has-picture {
     border-color: transparent;
