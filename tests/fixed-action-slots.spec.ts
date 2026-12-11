@@ -155,6 +155,71 @@ for (const width of [1280, 390] as const) {
   });
 }
 
+// The order is what the CSS right-aligns, so pin it by name: a row that
+// offers Merge with Update branch beside it ends on Merge, not on the other
+// button, in the markup and on screen.
+for (const width of [1280, 390] as const) {
+  test(`Merge is the last control beside Update branch at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/pull-requests.html', ROWS.map(served));
+    // Row 3 is mergeable and behind: Merge with Update branch beside it.
+    const bar = page
+      .locator('#pr-rows > .row')
+      .nth(2)
+      .locator('.row-action-bar');
+    const names = await bar
+      .locator('button, [role="switch"]')
+      .evaluateAll((els) =>
+        els.map(
+          (e) => (e.textContent ?? '').trim() || e.getAttribute('aria-label'),
+        ),
+      );
+    expect(names.at(-1)).toMatch(/^Merge$/);
+    expect(names.some((n) => /^Update branch$/.test(n ?? ''))).toBe(true);
+    const merge = await bar
+      .getByRole('button', { name: 'Merge', exact: true })
+      .boundingBox();
+    const update = await bar
+      .getByRole('button', { name: 'Update branch', exact: true })
+      .boundingBox();
+    expect(merge && update && update.x + update.width <= merge.x + 1).toBe(
+      true,
+    );
+  });
+}
+
+// The bot's rebase is built apart from the bar and inserted into it, so its
+// place is its own thing to pin: it lands before Merge, never after it.
+for (const width of [1280, 390] as const) {
+  test(`a bot's rebase sits before Merge at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/bots.html', [
+      served(
+        pr(9, {
+          title: 'Bump a dependency',
+          author: 'dependabot[bot]',
+          behind: true,
+        }),
+      ),
+    ]);
+    const bar = page
+      .locator('#pr-rows > .row')
+      .first()
+      .locator('.row-action-bar');
+    const names = await bar
+      .locator('button, [role="switch"]')
+      .evaluateAll((els) =>
+        els.map(
+          (e) => (e.textContent ?? '').trim() || e.getAttribute('aria-label'),
+        ),
+      );
+    expect(names.at(-1)).toBe('Merge');
+    expect(names.some((n) => /Rebase/.test(n ?? ''))).toBe(true);
+  });
+}
+
 for (const scheme of SCHEMES) {
   test(`axe is clean with fixed slots, ${scheme} at 390px and 1280px`, async ({
     page,

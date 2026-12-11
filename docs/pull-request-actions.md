@@ -112,7 +112,9 @@ the markup and so in Tab order, and on a list wide enough for the one-line row
 it has the same width and x on every row. What sits beside it is on its left.
 On a phone the main button is as wide as its label, not the full line, and ends
 at the card's right edge; the switch or the outlined button beside it shares
-its line.
+its line. A greyed Merge that shows its reason on the row takes the right-hand
+slot too: the button and its note share one left edge, and the pair ends at the
+bar's right edge.
 A bot's rebase sits inside the note on top of it, and the greyed Merge is in
 the pop-up. A behind bot pull request whose Merge is held back by
 something else too (checks running, say) draws its rebase on the row. Every
