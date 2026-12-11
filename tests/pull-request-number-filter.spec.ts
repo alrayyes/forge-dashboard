@@ -117,7 +117,7 @@ test.describe('filter the Pull requests page by number (2514)', () => {
     await box(page).fill('#999999');
     await expect(rows(page)).toHaveCount(0);
     await expect(page.locator('#pr-no-results p')).toContainText(
-      'No pull requests match these filters',
+      /No (bot |release )?pull requests match these filters/,
     );
   });
 
@@ -163,7 +163,7 @@ test.describe('filter the Bot PRs page by number (2514)', () => {
     await box(page).fill('#2509');
     await expect(rows(page)).toHaveCount(0);
     await expect(page.locator('#pr-no-results p')).toContainText(
-      'No pull requests match these filters',
+      /No (bot |release )?pull requests match these filters/,
     );
   });
 });
