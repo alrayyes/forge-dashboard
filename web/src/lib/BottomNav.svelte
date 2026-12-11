@@ -60,10 +60,34 @@
     sheet?.showModal();
     open = true;
   }
+  // A row followed with a plain click leaves for another page, which takes the
+  // focus itself; returning it to More would pull it back to the bar. Escape,
+  // Close, the scrim and a modified click (a new tab) keep the page, so focus
+  // goes back to More there.
+  let following = false;
   function onclose() {
     open = false;
-    trigger?.focus();
+    if (following) following = false;
+    else trigger?.focus();
   }
+  function follow(e: MouseEvent) {
+    following = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
+    sheet?.close();
+  }
+  // A phone sheet has no place on a wider screen: close it if the window grows
+  // past the phone layout (a rotation, a resize).
+  $effect(() => {
+    const wide = window.matchMedia("(width > 760px)");
+    const shut = () => {
+      if (wide.matches && sheet?.open) sheet.close();
+    };
+    wide.addEventListener("change", shut);
+    return () => wide.removeEventListener("change", shut);
+  });
+  // The row being opened is not on the bar, so More shows the busy state.
+  const sheetOpening = $derived(
+    isOpening("/releases") || isOpening("/insights") || isOpening("/settings"),
+  );
   // The scrim is the dialog itself: a tap that lands on it, not on a row.
   function scrim(e: MouseEvent) {
     if (e.target === sheet) sheet?.close();
@@ -190,6 +214,7 @@
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-current={inSheet ? "page" : undefined}
+      aria-busy={sheetOpening || undefined}
       onclick={openSheet}
     >
       {#if releasesFailing > 0}
@@ -257,7 +282,8 @@
           href="/releases.html"
           aria-label={tabLabel("Releases", releases)}
           aria-current={isCurrent("/releases") ? "page" : undefined}
-          onclick={() => sheet?.close()}
+          aria-busy={isOpening("/releases") || undefined}
+          onclick={follow}
         >
           <NavPills {pending} count={releases} />
           <svg
@@ -284,7 +310,8 @@
         class="more-row"
         href="/insights.html"
         aria-current={isCurrent("/insights") ? "page" : undefined}
-        onclick={() => sheet?.close()}
+        aria-busy={isOpening("/insights") || undefined}
+        onclick={follow}
       >
         <svg
           width="18"
@@ -307,7 +334,8 @@
         class="more-row"
         href="/settings.html"
         aria-current={isCurrent("/settings") ? "page" : undefined}
-        onclick={() => sheet?.close()}
+        aria-busy={isOpening("/settings") || undefined}
+        onclick={follow}
       >
         <svg
           width="18"

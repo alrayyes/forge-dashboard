@@ -101,6 +101,12 @@ test('More shows a red dot only when something inside fails', () => {
   expect(more().getAttribute('aria-label')).toBe('More, 2 failing in Releases');
 });
 
+test('a Releases failure with the row hidden lights nothing', () => {
+  show({ showReleases: false, releases: count({ total: 3, failed: 2 }) });
+  expect(bar().querySelector('.more-dot')).toBeNull();
+  expect(more().getAttribute('aria-label')).toBe('More');
+});
+
 test('a failure on a tab in the bar never lights the More dot', () => {
   show({ pulls: count({ failed: 3 }), branches: count({ failed: 1 }) });
   expect(bar().querySelector('.more-dot')).toBeNull();
@@ -161,6 +167,42 @@ test('following a row closes the sheet', async () => {
   link.addEventListener('click', (e) => e.preventDefault());
   link.click();
   await vi.waitFor(() => expect(sheet().open).toBe(false));
+});
+
+test('following a row leaves focus to the page, Escape returns it to More', async () => {
+  show();
+  more().click();
+  const link = sheet().querySelector('a[href="/insights.html"]') as HTMLElement;
+  link.addEventListener('click', (e) => e.preventDefault());
+  link.focus();
+  link.click();
+  await vi.waitFor(() => expect(sheet().open).toBe(false));
+  expect(document.activeElement).not.toBe(more());
+});
+
+test('a row being opened shows busy on the row and on More', () => {
+  show({ isOpening: (r: string) => r === '/settings' });
+  expect(more().getAttribute('aria-busy')).toBe('true');
+  expect(
+    sheet()
+      .querySelector('a[href="/settings.html"]')
+      ?.getAttribute('aria-busy'),
+  ).toBe('true');
+  expect(
+    sheet()
+      .querySelector('a[href="/insights.html"]')
+      ?.getAttribute('aria-busy'),
+  ).toBeNull();
+});
+
+test('the sheet closes when the window grows past the phone layout', async () => {
+  await page.viewport(390, 800);
+  show();
+  more().click();
+  expect(sheet().open).toBe(true);
+  await page.viewport(900, 800);
+  await vi.waitFor(() => expect(sheet().open).toBe(false));
+  await page.viewport(390, 800);
 });
 
 test('Sign out is a button that signs out', () => {
