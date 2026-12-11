@@ -124,7 +124,13 @@ describe('mergeReplies', () => {
   test('a repository whose reply has no address is left out of the pages', () => {
     const merged = mergeReplies([
       reply({
-        milestone: { number: 4, title: 'v2', state: 'open', dueOn: null },
+        milestone: {
+          number: 4,
+          title: 'v2',
+          state: 'open',
+          dueOn: null,
+          url: '',
+        },
       }),
     ]);
     expect(merged.pages).toEqual([]);

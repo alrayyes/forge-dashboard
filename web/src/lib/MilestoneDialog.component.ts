@@ -401,7 +401,7 @@ test('a closed milestone says Closed', async () => {
 test('one repository: the footer has Open on the forge beside Close, opening the milestone in a new tab', async () => {
   serve({ kept: reply() });
   const { dialog } = await openIt();
-  const link = page.getByRole('link', { name: /^Open on github/ });
+  const link = page.getByRole('link', { name: /^Open on / });
   await expect.element(link).toBeVisible();
   const el = dialog.querySelector('.ms-footer-actions a') as HTMLAnchorElement;
   expect(el.getAttribute('href')).toBe(

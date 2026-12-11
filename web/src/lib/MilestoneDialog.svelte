@@ -365,7 +365,7 @@
       {/if}
       {#if repoPages.length > 0}
         <ul class="ms-repos">
-          {#each repoPages as repoPage}
+          {#each repoPages as repoPage, i (i)}
             <li>
               <a href={repoPage.url} target="_blank" rel="noopener noreferrer">
                 {repoPage.repo}<span class="sr-only">
