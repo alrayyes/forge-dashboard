@@ -62,6 +62,15 @@ func clientErrorStatus(err error) int {
 	}
 }
 
+// forgeReadErrorFor is forgeReadError for a read made through src, so a Not
+// Found names the installation that read it.
+func forgeReadErrorFor(src dashboard.Source, owner, name string, err error) *statusError {
+	e := forgeReadError(err)
+	e.message = readFailureMessage(src, owner, name, err)
+
+	return e
+}
+
 // forgeReadError is the refusal for a read the forge failed.
 func forgeReadError(err error) *statusError {
 	return &statusError{status: clientErrorStatus(err), message: err.Error(), resetsAt: rateLimitReset(err)}

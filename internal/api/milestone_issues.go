@@ -119,7 +119,7 @@ func readMilestonePage(ctx context.Context, src dashboard.Source, reader dashboa
 		}
 		warnReadFailed("milestone issues fetch failed", src, req.owner, req.name, "forge", req.forge, "repo", req.fullName, "number", req.number, "error", err)
 
-		return read, forgeReadError(err)
+		return read, forgeReadErrorFor(src, req.owner, req.name, err)
 	}
 	if req.cursor != "" && len(read.Items) == 0 {
 		return read, errPastTheLast

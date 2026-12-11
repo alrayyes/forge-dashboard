@@ -33,7 +33,7 @@ func resolveMainBranchChecksFor(ctx context.Context, deps Deps, forge, fullName 
 	if err != nil {
 		warnReadFailed("default branch checks fetch failed", src, owner, name, "forge", forge, "repo", fullName, "error", err)
 
-		return nil, &statusError{status: clientErrorStatus(err), message: err.Error()}
+		return nil, &statusError{status: clientErrorStatus(err), message: readFailureMessage(src, owner, name, err)}
 	}
 	if checks == nil {
 		checks = []dashboard.Check{}
