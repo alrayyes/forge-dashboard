@@ -80,7 +80,7 @@ the band under the row.
   /* :global(...):where(*), as in AuthorAndTimes.svelte. The
      .stack-info block and the band under a row are styled in /style.css. */
   :global(.stack-chip):where(*) {
-    /* Above .title::after's stretched-link overlay, like .label-chip. */
+    /* Above .title::after's stretched-link overlay. */
     position: relative;
     z-index: 1;
     display: inline-flex;

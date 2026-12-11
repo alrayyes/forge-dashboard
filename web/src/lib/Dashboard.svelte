@@ -132,7 +132,6 @@
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { offerAction } from "#lib/shown-list.js";
-  import { parsePick, toggleLabel } from "#lib/label-filter.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
@@ -2369,7 +2368,6 @@
     // What the pull request list draws for one pull request.
     function pullPart(
       pr: PullRequestItem,
-      onLabelClick: (name: string) => void,
       activeLabel: string,
     ): PullRow<ClosingIssue> {
       // Found already merged or closed: the badge replaces Merge, and
@@ -2481,7 +2479,6 @@
             ?.logoUrl,
           triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
           activeLabel,
-          onLabelClick,
           onOpen: (triggerId) => openDetailsDialog(pr, triggerId),
           detailsRef: {
             forge: pr.forge,
@@ -2556,7 +2553,6 @@
     // What the issue list draws for one issue.
     function issuePart(
       issue: IssueItem,
-      onLabelClick: (name: string) => void,
       activeLabel: string,
     ): IssuePart<LinkedPullRequest> {
       const key = prKey(issue);
@@ -2568,7 +2564,6 @@
           ?.logoUrl,
         triggerId: `details-trigger-${domSafeId(key)}`,
         activeLabel,
-        onLabelClick,
         onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
         detailsRef: {
           forge: issue.forge,
@@ -4590,9 +4585,7 @@
     // Draws just these rows again, each where it stands.
     function replaceIssueRows(items: IssueItem[]) {
       issueList?.replace(
-        items.map((item) =>
-          issuePart(item, handleLabelClick, sharedState.shared.label),
-        ),
+        items.map((item) => issuePart(item, sharedState.shared.label)),
       );
     }
 
@@ -5761,15 +5754,6 @@
       );
     }
 
-    // A label chip on a row ticks the label, or unticks it when it is
-    // already picked.
-    function handleLabelClick(label: string) {
-      applyPicks(
-        "label",
-        toggleLabel(parsePick(sharedState.shared.label), label),
-      );
-    }
-
     // ---- board state + render ----
     function createBoard(
       containerId: string,
@@ -5800,11 +5784,7 @@
       // The pull request list is a keyed list, told what it holds.
       function drawPulls(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          pullPart(
-            item as PullRequestItem,
-            handleLabelClick,
-            sharedState.shared.label,
-          );
+          pullPart(item as PullRequestItem, sharedState.shared.label);
         pullList?.draw(
           parts.map((p) => {
             if (p.kind === "heading") return p;
@@ -5826,11 +5806,7 @@
       // stack.
       function drawIssues(parts: Part[]) {
         const part = (item: PullRequestItem | IssueItem) =>
-          issuePart(
-            item as IssueItem,
-            handleLabelClick,
-            sharedState.shared.label,
-          );
+          issuePart(item as IssueItem, sharedState.shared.label);
         issueList?.draw(
           parts.map((p) =>
             p.kind === "heading"
