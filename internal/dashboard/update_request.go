@@ -141,8 +141,9 @@ func (a *Aggregator) updateRequestOf(pr PullRequest) *UpdateRequest {
 // forge/repo#number and named the conflict. That is the forge saying so, so a
 // row that was only waiting on it shows the conflict as confirmed, and so does
 // one still checking, which the refusal settles as conflicting. A pull request
-// not on the board, or one the board shows as anything else, is ignored. The next fetch reads the same verdict from the forge client, which
-// keeps the refusal for as long as the branches stay where they were.
+// not on the board, or one the board shows as anything else, is ignored. The
+// next fetch reads the same verdict from the forge client, which keeps the
+// refusal for as long as the branches stay where they were.
 func (a *Aggregator) RecordConflictConfirmed(forge Forge, repo string, number int) {
 	a.amendPullRequest(forge, repo, number, func(pr *PullRequest, _ string) {
 		if pr.MergeStatus != MergeConflicting && pr.MergeStatus != MergeChecking {
