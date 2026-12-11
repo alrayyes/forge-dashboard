@@ -24,6 +24,13 @@ describe('dashboardRead.lastError', () => {
     expect(dashboardRead.lastError).toBeNull();
   });
 
+  test('the status behind the error is kept, 0 for no answer (#6937)', () => {
+    settleDashboardRead(null, 502, 'The backend answered with an error (502).');
+    expect(dashboardRead.lastErrorStatus).toBe(502);
+    settleDashboardRead(null, 0, 'Could not reach the backend: offline');
+    expect(dashboardRead.lastErrorStatus).toBe(0);
+  });
+
   test('a 5xx records the error and settles nothing', () => {
     settleDashboardRead(null, 500, 'The backend answered with an error (500).');
     expect(dashboardRead.lastError).toBe(

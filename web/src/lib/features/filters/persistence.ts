@@ -503,17 +503,27 @@ const REFUSED_NOTICE_ID = 'filter-save-refused';
 const REFUSED_TEXT =
   "Your filters were not saved on the server, so another device won't see them.";
 
-function showRefusedNotice(): void {
+// `status` is what the server answered, or null when nothing came back. It
+// goes only into the Copy beside the notice (#6937).
+function showRefusedNotice(status: number | null): void {
   if (typeof document?.getElementById !== 'function') return;
   if (document.getElementById(REFUSED_NOTICE_ID)) return;
-  const note = document.createElement('p');
+  // A div, not a p: the Copy is a block of its own inside it.
+  const note = document.createElement('div');
   note.id = REFUSED_NOTICE_ID;
   note.className = 'error-banner';
   note.setAttribute('role', 'alert');
-  note.textContent = REFUSED_TEXT;
+  const text = document.createElement('span');
+  text.className = 'error-banner-text';
+  text.textContent = REFUSED_TEXT;
+  note.append(text);
   const bar = document.querySelector('.filter-bar');
   if (bar?.parentElement) bar.parentElement.insertBefore(note, bar);
   else document.body?.prepend(note);
+  // Loaded when needed: it brings the component, which the unit tests can't.
+  void import('./save-refused-copy.js')
+    .then((m) => m.addCopy(note, status))
+    .catch(() => {});
 }
 
 function clearRefusedNotice(): void {
@@ -521,11 +531,16 @@ function clearRefusedNotice(): void {
   document.getElementById(REFUSED_NOTICE_ID)?.remove();
 }
 
-let refusedHandler: () => void = showRefusedNotice;
+let refusedHandler: (status: number | null) => void = showRefusedNotice;
+
+// Shown by tests that drive the real notice.
+export { showRefusedNotice };
 
 // For tests: what happens when the server refuses a save. Null puts the
 // notice back.
-export function setSaveRefusedHandler(handler: (() => void) | null): void {
+export function setSaveRefusedHandler(
+  handler: ((status: number | null) => void) | null,
+): void {
   refusedHandler = handler ?? showRefusedNotice;
 }
 
@@ -563,7 +578,7 @@ function sendFilterState(state: SharedFilterState, again = false): void {
       // get the same answer); the reader is told instead of left to find the
       // filter gone on another device.
       if (!res.ok) {
-        refusedHandler();
+        refusedHandler(res.status);
         return;
       }
       clearRefusedNotice();

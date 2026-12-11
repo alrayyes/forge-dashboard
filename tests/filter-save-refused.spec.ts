@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -8,6 +9,10 @@ import { test } from './server-fixture';
 // now says the filter was not saved, once, and does not send it again by
 // itself. The saved state is on the server, so this spec registers its own.
 // https://github.com/alrayyes/forge-dashboard/issues/2100
+//
+// The notice also has a Copy button (#6937). What it copies is asserted in
+// save-refused-notice.component.ts; the axe check below stays here because it
+// needs the real page's styles and layout at three widths in both themes.
 
 const ISSUES = [
   {
@@ -75,4 +80,40 @@ test('a refused filter save is reported on the page', async ({ page }) => {
   await pickOnly(page, 'author', 'github:ryan');
   await expect(page.locator('#filter-save-refused')).toBeVisible();
   await expect(page.locator('#filter-save-refused')).toContainText('not saved');
+});
+
+test('the notice and its Copy have no axe-core violations at 390, 768 and 1280 in both themes', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
+  await page.route('**/api/v1/settings/filter-state', (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    return route.fulfill({ status: 500, body: '{}' });
+  });
+  await pickOnly(page, 'author', 'github:ryan');
+  const notice = page.locator('#filter-save-refused');
+  await expect(
+    notice.getByRole('button', { name: 'Copy error details' }),
+  ).toBeVisible();
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const width of [390, 768, 1280]) {
+      await test.step(`${scheme} at ${width}`, async () => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height: 900 });
+        // The notice only: the filter chips beside it have a mismatch of their
+        // own, which this change doesn't touch.
+        const results = await new AxeBuilder({ page })
+          .include('#filter-save-refused')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth,
+        );
+        expect(overflow).toBe(false);
+      });
+    }
+  }
 });

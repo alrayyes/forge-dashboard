@@ -1,5 +1,10 @@
 <script lang="ts">
+  import { page } from "$app/state";
+  import { onMount } from "svelte";
+  import { dashboardRead } from "#lib/dashboard-read.svelte.js";
+  import { errorPageFailure } from "#lib/failure-facts.js";
   import Footer from "#lib/Footer.svelte";
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
 
   // The dashboard's own error page (#1175, rules/error-pages.md): what
   // happened in plain words, one sentence that doesn't blame the visitor, a
@@ -10,6 +15,27 @@
   // the router meets, and prerendered at /404 and /500 so the Go server has
   // finished pages to serve with the real status.
   let { status }: { status: number } = $props();
+
+  // Copy needs script, which the prerendered pages don't run, so it only
+  // appears once the page is live. The time is when it appeared (#6937).
+  let shownAt = $state<Date>();
+  onMount(() => {
+    shownAt = new Date();
+  });
+  // The facts are named one by one, never the page's whole state: its path
+  // without the query, and the failed read only if one failed.
+  const failure = $derived(
+    shownAt &&
+      errorPageFailure({
+        status,
+        path: page.url.pathname,
+        time: shownAt,
+        call:
+          dashboardRead.lastError !== null
+            ? { status: dashboardRead.lastErrorStatus }
+            : undefined,
+      }),
+  );
 
   const notFound = $derived(status === 404);
   const headline = $derived(
@@ -167,6 +193,9 @@
              these pages don't run (see the routes' +page.ts). An empty href
              is flagged as invalid. -->
         <a class="error-secondary" href="?">Try again</a>
+      {/if}
+      {#if failure}
+        <LoadFailureActions {failure} copyClass="error-secondary" />
       {/if}
     </div>
     <nav class="error-links" aria-label="Where to go next">
