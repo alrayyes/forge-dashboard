@@ -81,4 +81,29 @@ describe('the row state block for Copy', () => {
       rowStateBlock({ forge: 'forgejo', repo: 'a/b', number: 1 }, undefined),
     ).toEqual({ forge: 'forgejo', repo: 'a/b', number: 1 });
   });
+
+  test('auto-merge keeps each field it has and none it lacks', () => {
+    const base = { forge: 'github', repo: 'a/b' };
+    expect(
+      rowStateBlock({ ...base, autoMergeEnabled: false }, undefined),
+    ).toEqual({ ...base, autoMerge: { enabled: false } });
+    expect(
+      rowStateBlock({ ...base, autoMerge: { state: 'stopped' } }, undefined),
+    ).toEqual({ ...base, autoMerge: { state: 'stopped' } });
+    expect(
+      rowStateBlock({ ...base, autoMerge: { code: 'behind' } }, undefined),
+    ).toEqual({ ...base, autoMerge: { code: 'behind' } });
+    expect(
+      rowStateBlock(
+        { ...base, autoMergeEnabled: null, autoMerge: {} },
+        undefined,
+      ),
+    ).toEqual({ ...base, autoMerge: {} });
+    expect(
+      rowStateBlock(
+        { ...base, autoMergeEnabled: null, autoMerge: null },
+        undefined,
+      ),
+    ).toEqual(base);
+  });
 });

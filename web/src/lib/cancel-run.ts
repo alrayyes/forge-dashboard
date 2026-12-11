@@ -37,6 +37,16 @@ export type CancelTarget = Pick<CancelRunBody, 'forge' | 'fullName' | 'number'>;
 // job with no run id (external CI, a legacy status, a finished job) belongs to
 // nothing that can be cancelled.
 export function activeRuns(checks: Check[]): ActiveRun[] {
+  const all = collectRuns(checks);
+  for (const run of all) {
+    run.bare = all.length === 1 && !run.runName;
+    run.label = labelFor(run, all);
+  }
+  disambiguateLabels(all);
+  return all;
+}
+
+function collectRuns(checks: Check[]): ActiveRun[] {
   const runs = new Map<number, ActiveRun>();
   for (const check of checks) {
     if (!check.runId) continue;
@@ -59,19 +69,17 @@ export function activeRuns(checks: Check[]): ActiveRun[] {
     }
     runs.set(check.runId, run);
   }
-  const all = [...runs.values()];
-  for (const run of all) {
-    run.bare = all.length === 1 && !run.runName;
-    run.label = labelFor(run, all);
-  }
-  // A workflow named like another run's numbered label, or two runs the forge
-  // numbered alike, would still read the same: the run id is the last resort.
+  return [...runs.values()];
+}
+
+// A workflow named like another run's numbered label, or two runs the forge
+// numbered alike, would still read the same: the run id is the last resort.
+function disambiguateLabels(all: ActiveRun[]): void {
   const taken = all.map((r) => r.label);
   for (const run of all) {
     if (taken.filter((l) => l === run.label).length > 1)
       run.label = `${run.label} (id ${run.runId})`;
   }
-  return all;
 }
 
 function labelFor(run: ActiveRun, all: ActiveRun[]): string {
