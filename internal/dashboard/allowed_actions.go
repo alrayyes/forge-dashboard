@@ -269,8 +269,10 @@ func approvalReason() Blocked {
 //     auto-merge armed): the bot's rebase, since a stale branch is worth
 //     fixing while it waits. Runs held for workflow approval are the
 //     exception, as a rebase can't release them;
-//   - anything else (checks running or failing, conflict, draft, stacked,
-//     blocked by the forge): none, since the status area gives the reason.
+//   - failing checks, with no conflict a person has to fix, no draft and
+//     nothing stacked: Rerun checks;
+//   - anything else (checks running, conflict, draft, stacked, blocked by the
+//     forge): none, since the status area gives the reason.
 func markPrimary(pr PullRequest, actions []ActionAvailability, renovateAuthors []string) {
 	for _, name := range primaryCandidates(pr, actions, renovateAuthors) {
 		for i := range actions {
@@ -306,11 +308,24 @@ func primaryCandidates(pr PullRequest, actions []ActionAvailability, renovateAut
 		// Merge is blocked for another reason, or open only because the failing
 		// checks aren't required: the rule is the same.
 		case botRebaseWorthOffering(pr):
-			return botRebases()
+			return append(botRebases(), rerunWorthOffering(pr)...)
 		}
 	}
 
-	return nil
+	return rerunWorthOffering(pr)
+}
+
+// rerunWorthOffering: failing checks are what the row is about once nothing
+// above it applies, so their rerun is the main button. A conflict a person has
+// to fix, a draft and a stacked pull request keep their reason in the status
+// area, and so does a hold for workflow approval, which a rerun can't release.
+// Checks that only wait for approval have no failure to rerun (IsFailingCI).
+func rerunWorthOffering(pr PullRequest) []ActionName {
+	if !IsFailingCI(pr) || conflictKnown(pr) || pr.Draft || pr.StackedOn != nil || heldForApproval(pr) {
+		return nil
+	}
+
+	return []ActionName{ActionRerunChecks}
 }
 
 // conflictKnown is a conflict a person has to fix by hand. A Forgejo row that
