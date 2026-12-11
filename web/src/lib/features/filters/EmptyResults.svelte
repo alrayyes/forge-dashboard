@@ -61,6 +61,10 @@
   /* A touch target, as the Filters button is. */
   .no-results-resets :global(.clear-filters) {
     min-height: 44px;
+    /* The shared button is flex: none, which at 400% text keeps a long label
+       wider than a phone; let it shrink and wrap instead. */
+    flex: 0 1 auto;
+    max-width: 100%;
     overflow-wrap: anywhere;
   }
 </style>
