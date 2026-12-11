@@ -144,6 +144,7 @@
   "issue-dialog.spec.ts": 8.896,
   "issue-hide-title-regex.spec.ts": 11.923,
   "issue-milestone-chip.spec.ts": 7.187,
+  "issues-milestone-filter.spec.ts": 6.0,
   "issue-rows-live.spec.ts": 1.598,
   "issue-settings-effect.spec.ts": 12.053,
   "issues-dialog-close-focus.spec.ts": 12.868,

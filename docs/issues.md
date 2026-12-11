@@ -174,6 +174,23 @@ the issue's own title doesn't hold the word. An issue in no milestone matches on
 its title and number only. The box is labelled **Filter by title or milestone**
 for a screen reader.
 
+## Filtering by milestone
+
+The **All milestones** filter sits beside **All labels**, and in the Filters
+sheet on a phone. Tick one or several milestones to list the issues in any of
+them. **No milestone**, first in the list, is the issues in none, with how many
+there are. Each open milestone follows with its repository, or "N repos" when
+the same name exists in several, and how many of its issues are closed out of
+all of them, such as "acme/app, 3/8 closed". One name in several repositories
+is one choice and lists them all. Closed milestones are not offered.
+
+The choices are the milestones of the issues the other filters leave, so
+a choice never lists nothing. The pick is saved with the other filters, within
+the same cookie size limits, and applies to the Issues page only: the Pull
+requests, Bots and Insights pages ignore it and keep it for when you come back.
+Each ticked milestone is a chip in the active filters, and **Clear filters**
+removes it.
+
 ## Finding an issue by its number
 
 The title box (`Title, milestone or #number`) also takes a ticket number.

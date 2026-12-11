@@ -148,6 +148,7 @@ issue-milestone-chip.spec.ts,7.187,6,5,A,,1.2
 issue-rows-live.spec.ts,1.598,2,1,A,,0.8
 issue-settings-effect.spec.ts,12.053,16,2,C,web/src/lib/issue-settings.test.ts,10.5
 issues-dialog-close-focus.spec.ts,12.868,11,9,A,,2.3
+issues-milestone-filter.spec.ts,6.0,4,2,A,,3.0
 issues-number-filter.spec.ts,5.004,8,2,C,,3.8
 issues-page.spec.ts,10.889,8,2,C,,8.2
 issues-steady.spec.ts,9.227,18,7,C,,5.6
