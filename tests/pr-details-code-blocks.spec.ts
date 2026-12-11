@@ -23,7 +23,7 @@ const reactions = {
   thumbsDown: { count: 0, logins: [] },
 };
 
-const GO = 'package main\n\nfunc main() {\n\tprintln("a < b && c")\n}';
+const GO = `package main\n\nfunc main() {\n\tprintln("a < b && c ${'and a long tail that scrolls inside its block '.repeat(4)}")\n}`;
 const DESCRIPTION = [
   'Before and after:',
   '',
@@ -166,53 +166,57 @@ const SIZES = [
   { width: 390, height: 844 },
 ];
 
-for (const scheme of ['light', 'dark'] as const) {
+const MODES = [
+  { name: 'light', media: { colorScheme: 'light' as const } },
+  { name: 'dark', media: { colorScheme: 'dark' as const } },
+  { name: 'forced colours', media: { forcedColors: 'active' as const } },
+];
+
+for (const mode of MODES) {
   for (const size of SIZES) {
-    test(`a go block is coloured and axe is clean (${scheme}, ${size.width}px)`, async ({
+    test(`go and diff blocks are coloured, contained and axe is clean (${mode.name}, ${size.width}px)`, async ({
       page,
     }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      await page.emulateMedia(mode.media);
       await page.setViewportSize(size);
       const dialog = await openDialog(page);
 
       const code = dialog.locator('pre > code.language-go');
       const keyword = code.locator('.tok-keyword').first();
       await expect(keyword).toBeVisible();
-      // The colour is the palette's, so it is not the block's plain colour.
+      // The palette's colour differs from the block's plain colour, except in
+      // forced colours, where the block is plain.
       const [kept, plain] = await Promise.all([
         keyword.evaluate((el) => getComputedStyle(el).color),
         code.evaluate((el) => getComputedStyle(el).color),
       ]);
-      expect(kept).not.toBe(plain);
+      if (mode.name === 'forced colours') expect(kept).toBe(plain);
+      else expect(kept).not.toBe(plain);
       await expect(code).toHaveText(`${GO}\n`);
+
+      const diff = dialog.locator('pre > code.language-diff');
+      await expect(diff.locator('[class^="tok-"]').first()).toBeVisible();
+      await expect(diff).toHaveText('-old\n+new\n');
 
       // The plain block stays plain.
       await expect(
         dialog.locator('pre > code:not([class])').locator('span'),
       ).toHaveCount(0);
 
+      // A long line scrolls inside its block; the pop-up and the page don't.
+      await expect
+        .poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBe(0);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
     });
   }
 }
-
-test('forced colours leaves the block plain and axe is clean', async ({
-  page,
-}) => {
-  await page.emulateMedia({ forcedColors: 'active' });
-  await page.setViewportSize(SIZES[1]);
-  const dialog = await openDialog(page);
-
-  const code = dialog.locator('pre > code.language-go');
-  const keyword = code.locator('.tok-keyword').first();
-  await expect(keyword).toBeVisible();
-  const [kept, plain] = await Promise.all([
-    keyword.evaluate((el) => getComputedStyle(el).color),
-    code.evaluate((el) => getComputedStyle(el).color),
-  ]);
-  expect(kept).toBe(plain);
-
-  const results = await new AxeBuilder({ page }).analyze();
-  expect(results.violations).toEqual([]);
-});
