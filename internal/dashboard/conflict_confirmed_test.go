@@ -32,6 +32,21 @@ func TestAggregator_RecordConflictConfirmed(t *testing.T) {
 		assert.True(t, *prs[0].ConflictConfirmed)
 	})
 
+	t.Run("a refused update on a row still checking makes it a confirmed conflict", func(t *testing.T) {
+		t.Parallel()
+		checking := botPR("a", true, dashboard.CIFailure)
+		checking.MergeStatus = dashboard.MergeChecking
+		agg, _ := botAggregator(t, newBotSource(checking))
+
+		agg.RecordConflictConfirmed(dashboard.ForgeGitHub, "o/r", 7)
+
+		prs := agg.Get().PullRequests
+		require.Len(t, prs, 1)
+		assert.Equal(t, dashboard.MergeConflicting, prs[0].MergeStatus)
+		require.NotNil(t, prs[0].ConflictConfirmed)
+		assert.True(t, *prs[0].ConflictConfirmed)
+	})
+
 	t.Run("a pull request the snapshot does not hold is ignored", func(t *testing.T) {
 		t.Parallel()
 		agg, _ := botAggregator(t, newBotSource(unconfirmedConflictPR()))

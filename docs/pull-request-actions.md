@@ -84,11 +84,13 @@ just requested shows its waiting chip and neither the Out of date chip nor the
 "Behind the base branch" block, since the request already does what they ask
 for. When the request times out ("No reply from Dependabot yet") both come back.
 An unconfirmed Forgejo conflict keeps its live Update branch, because updating
-is how it gets confirmed, and its "Conflict not confirmed" pill stands alone: a
-bot row draws no Out of date chip beside it either. The pop-up's footer still
-lists Merge and Update branch locked, each with its reason, except Merge while
-CI is failing. A conflict row still keeps a Close, the cancel of a pending
-Renovate rebase and a Merge already confirming or running. A
+is how it gets confirmed (a refusal that names the conflict confirms it,
+even on a row still checking), and its "Conflict not confirmed" pill stands
+alone: a bot row draws no Out of date chip beside it either. The pop-up's
+footer still lists Merge and Update branch locked, each with its reason,
+except Merge while CI is failing. A conflict row still keeps a Close, the
+cancel of a pending Renovate rebase and a Merge already confirming or
+running. A
 pull request that is behind the base branch is a case where a locked Merge
 is not the row's button: the row draws no Merge of its own. The "Behind the base
 branch" note is words only. Update branch is in the action column, drawn the
