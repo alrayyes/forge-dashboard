@@ -78,4 +78,17 @@ describe('loadFailureText', () => {
       'github: GET /repos/o/r/commits: Not Found at 12:04:16 (status 404)';
     expect(loadFailureText({ error })).toBe(error);
   });
+
+  test('scrubs an email and every extra fact line, and puts the facts after the error', () => {
+    expect(
+      loadFailureText({
+        error: 'x',
+        forge: 'GitHub',
+        facts: [
+          'Mail ops@example.com about https://git.example.com/a',
+          'Plain',
+        ],
+      }),
+    ).toBe('x\nMail [address] about [address]\nPlain\nForge: GitHub');
+  });
 });

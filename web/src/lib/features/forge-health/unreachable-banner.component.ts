@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { setTimezoneSetting } from '../../time.svelte.js';
 import UnreachableBanner from './UnreachableBanner.svelte';
 import type { DownForge, SharedFailure } from './unreachable-banner.js';
@@ -80,6 +80,7 @@ function watch(node: Node) {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
   setTimezoneSetting('');
@@ -329,4 +330,54 @@ test('two unreachable hosts of one kind are both drawn, with their details', () 
       n.textContent?.includes('older data'),
     ).length,
   ).toBe(2);
+});
+
+// Why a browser: only the mounted banner proves the failure's facts reach the
+// Copy button's props and the clipboard call. The builder's unit test can't see
+// that the banner passes them on, nor that the scrub runs on the way (#6912).
+test('Copy error details puts the failure facts on the clipboard, scrubbed', async () => {
+  const written: string[] = [];
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    clipboard: {
+      writeText: async (text: string) => {
+        written.push(text);
+      },
+    },
+  });
+  const { el } = draw([
+    {
+      forge: 'example',
+      label: 'Example',
+      errorKind: 'unreachable',
+      staleSince: '2026-01-01T06:28:00Z',
+      failure: {
+        path: 'error',
+        at: '2026-01-01T09:00:00Z',
+        consecutive: 3,
+        lastReadAt: '2026-01-01T06:28:00Z',
+        request: 'listing',
+        fault: 'dns',
+      },
+      staleRepoCount: 2,
+      freshestReadAt: '2026-01-01T07:30:00Z',
+    },
+  ]);
+  const button = el.querySelector('.load-failure-copy') as HTMLButtonElement;
+
+  expect(button.textContent?.trim()).toBe('Copy error details');
+  button.click();
+  await vi.waitFor(() => expect(written).toHaveLength(1));
+
+  const lines = written[0].split('\n');
+  expect(lines).toContain('Example error kind: unreachable');
+  expect(lines).toContain('Example: What: The last refresh failed.');
+  expect(lines).toContain('Example: How it failed: The name did not resolve');
+  expect(
+    lines.some((l) => l.startsWith('Example: In a row: 3 refreshes')),
+  ).toBe(true);
+  expect(lines.some((l) => l.includes('2 repositories show older data'))).toBe(
+    true,
+  );
+  expect(lines).toContain('Forge: Example');
 });

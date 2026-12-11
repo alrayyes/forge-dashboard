@@ -12,6 +12,7 @@
   import { formatTime } from "#lib/time.svelte.js";
   import {
     bannerCopy,
+    bannerFactLines,
     type DownForge,
     type SharedFailure,
   } from "./unreachable-banner.js";
@@ -109,6 +110,7 @@
         failure={{
           error: `${copy.headline} ${copy.detail}`,
           forge: down.map((d) => d.label).join(", "),
+          facts: bannerFactLines(copy, down),
         }}
         retry={retryButton}
         copyClass="unreachable-banner-retry"
