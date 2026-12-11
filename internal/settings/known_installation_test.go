@@ -1,7 +1,7 @@
 package settings_test
 
 import (
-	"fmt"
+	"strconv"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/settings"
@@ -171,7 +171,7 @@ func TestStore_RemoveInstallation_IgnoresAnIDThatCannotBeOne(t *testing.T) {
 	t.Parallel()
 
 	for _, id := range []int64{0, -1} {
-		t.Run(fmt.Sprint(id), func(t *testing.T) {
+		t.Run(strconv.FormatInt(id, 10), func(t *testing.T) {
 			t.Parallel()
 
 			store, db := newTokenStore(t)
