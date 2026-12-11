@@ -8398,8 +8398,8 @@ components:
               type: [string, "null"]
               format: date-time
               description: |
-                When the forge closed the milestone, null while it is open or
-                where the dashboard has not read it from the forge.
+                When the forge closed the milestone. Absent while it is open
+                or where the dashboard has not read it from the forge.
         openCount:
           type: integer
           minimum: 0

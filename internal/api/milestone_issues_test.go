@@ -516,5 +516,39 @@ func TestMilestoneIssues_TheHeaderAnswersTheDescriptionAndDates(t *testing.T) {
 	_, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones/github/alrayyes/a/3/issues", cookie)
 
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
-	assert.Contains(t, string(got.body), `"description":"The first release.","createdAt":"2026-09-01T08:00:00Z","closedAt":null`)
+	assert.Contains(t, string(got.body), `"description":"The first release."`)
+}
+
+func TestMilestoneIssues_TheHeaderAnswersTheCreatedDate(t *testing.T) {
+	t.Parallel()
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones/github/alrayyes/a/3/issues", cookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	assert.Contains(t, string(got.body), `"createdAt":"2026-09-01T08:00:00Z"`)
+}
+
+func TestMilestoneIssues_AnOpenMilestoneLeavesTheClosedDateOut(t *testing.T) {
+	t.Parallel()
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones/github/alrayyes/a/3/issues", cookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	assert.NotContains(t, string(got.body), `"closedAt":null,"openCount"`)
+}
+
+func TestMilestoneIssues_TheBoardAnswerLeavesTheForgeFactsOut(t *testing.T) {
+	t.Parallel()
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead(), issues: []dashboard.Issue{boardIssue(4, 3)}}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{"cached": {"true"}})
+	defer func() { _ = resp.Body.Close() }()
+	header := decodeBody(t, resp)["milestone"].(map[string]any)
+
+	assert.NotContains(t, header, "description")
 }

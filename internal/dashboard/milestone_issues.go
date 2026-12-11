@@ -61,7 +61,7 @@ type MilestoneHeader struct {
 	// CreatedAt is nil where the forge wasn't read.
 	CreatedAt *time.Time `json:"createdAt,omitempty"`
 	// ClosedAt is nil while the milestone is open or the forge wasn't read.
-	ClosedAt *time.Time `json:"closedAt"`
+	ClosedAt *time.Time `json:"closedAt,omitempty"`
 }
 
 // ClosedBy is the pull request that closed an issue.
