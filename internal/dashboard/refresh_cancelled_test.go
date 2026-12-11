@@ -2,6 +2,7 @@ package dashboard_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -15,7 +16,7 @@ type cancelledListClient struct{ fakeForgeClient }
 func (c *cancelledListClient) ListRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
 	<-ctx.Done()
 
-	return nil, context.Cause(ctx)
+	return nil, fmt.Errorf("list repos: %w", ctx.Err())
 }
 
 func TestAggregator_Refresh_CancelledByShutdown_DoesNotPublishForgeUnreachable(t *testing.T) {
