@@ -1,5 +1,14 @@
 # Changelog
 
+## [16.35.0](https://github.com/alrayyes/forge-dashboard/compare/v16.34.0...v16.35.0) (2026-12-11)
+
+
+### Features
+
+* **api:** name the installation when an on-demand read answers Not Found ([#6857](https://github.com/alrayyes/forge-dashboard/issues/6857)) ([f2e5ab3](https://github.com/alrayyes/forge-dashboard/commit/f2e5ab3c06717bcb5b7096ef835773cdbdd2897f))
+* **api:** nav counts split the total and carry behind and conflict facts ([#6845](https://github.com/alrayyes/forge-dashboard/issues/6845)) ([cb207cb](https://github.com/alrayyes/forge-dashboard/commit/cb207cb504aa3cbc80bd9f18cc7dd55b6561d657))
+* **web:** draw every label as an outlined chip with a colour dot and a counted +N ([#6850](https://github.com/alrayyes/forge-dashboard/issues/6850)) ([e9b3ef9](https://github.com/alrayyes/forge-dashboard/commit/e9b3ef910b849eada40e0f135df95f2bc04f6617))
+
 ## [16.34.0](https://github.com/alrayyes/forge-dashboard/compare/v16.33.3...v16.34.0) (2026-12-11)
 
 
