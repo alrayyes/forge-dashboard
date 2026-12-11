@@ -2736,17 +2736,25 @@ test.describe('dashboard page', () => {
       const darkChip = page.locator('#issue-rows .label-chip', {
         hasText: 'kind/bug',
       });
-      await expect(darkChip).toHaveCSS('background-color', 'rgb(83, 25, 231)');
-      await expect(darkChip).toHaveCSS('color', 'rgb(255, 255, 255)');
+      await expect(darkChip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      expect(
+        await darkChip.evaluate(
+          (el) => getComputedStyle(el, '::before').backgroundColor,
+        ),
+      ).toBe('rgb(83, 25, 231)');
 
       const lightChip = page.locator('#issue-rows .label-chip', {
         hasText: 'kind/docs',
       });
-      await expect(lightChip).toHaveCSS(
-        'background-color',
-        'rgb(254, 242, 192)',
+      expect(
+        await lightChip.evaluate(
+          (el) => getComputedStyle(el, '::before').backgroundColor,
+        ),
+      ).toBe('rgb(254, 242, 192)');
+      // The same ink whatever the forge's colour.
+      expect(await lightChip.evaluate((el) => getComputedStyle(el).color)).toBe(
+        await darkChip.evaluate((el) => getComputedStyle(el).color),
       );
-      await expect(lightChip).toHaveCSS('color', 'rgb(0, 0, 0)');
     });
   });
 

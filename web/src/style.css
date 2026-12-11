@@ -5254,7 +5254,7 @@ footer a[aria-current="page"] {
 
 /* A chip is small to read, so the hit area is a pseudo-element, not
    padding. Above the stretched title link, like the chip itself. */
-:root body :is(.label-chip, .linked-pr, .linked-pr-more)::after {
+:root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more)::after {
   content: "";
   position: absolute;
   inset: -4px -2px -5px;
@@ -5336,7 +5336,7 @@ footer a[aria-current="page"] {
     min-height: var(--tap);
     min-width: var(--tap);
   }
-  :root body :is(.label-chip, .linked-pr, .linked-pr-more)::after {
+  :root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more)::after {
     /* Up to the title above (the gap between them), the rest below, and
        sideways to the neighbouring chip (see the column gap below). The
        insets are from the chip's padding box, so they include its 1px
@@ -5348,7 +5348,7 @@ footer a[aria-current="page"] {
   :root body .title-cell {
     column-gap: 12px;
   }
-  :root body :is(.label-chip, .linked-pr, .linked-pr-more) {
+  :root body :is(.label-chip, .label-more, .linked-pr, .linked-pr-more) {
     min-width: 34px;
   }
   :root
@@ -6272,20 +6272,41 @@ footer a[aria-current="page"] {
   }
 }
 
-/* A label in the Label filter, drawn as the chip a row shows: the colour
-   itself is set inline from the label (and the ink from the rows' contrast
-   rule); a name with several colours, or none, gets this neutral chip. The
+/* A label in the Label filter, drawn as the chip a row shows: outlined, in the
+   app's own ink, with the label's colour as a dot (set inline as --label-dot).
+   A name with several colours, or none, gets the chip without a dot. The
    checkbox beside it still carries the ticked state, so colour says nothing
    the name and the box do not. */
 .pick-chip {
   box-sizing: border-box;
   min-width: 0;
   color: var(--ink-2);
-  background: var(--surface-sunken);
+  background: transparent;
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 1px 7px;
   line-height: 1.3;
+}
+
+/* The 8px dot of a label chip, wherever it is drawn: a row, a details dialog,
+   the Label filter. Decorative (generated content), the name is the text. */
+:is(.label-chip, .attr-chip.label, .pick-chip)[style*="--label-dot"]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--label-dot);
+  /* Forced colours would swap the fill for a system colour and could hide it. */
+  forced-color-adjust: none;
+  vertical-align: baseline;
+}
+
+/* The scope of a scoped label ("kind/" of "kind/bug"), muted. */
+.label-scope {
+  color: var(--ink-3);
 }
 
 /* ---- per-repo icon controls (Settings, Repositories) ----
