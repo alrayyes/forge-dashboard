@@ -1,0 +1,358 @@
+<script lang="ts">
+  import type { NavCount } from "#lib/nav-counts.svelte.js";
+  import { tabLabel } from "#lib/nav-labels.js";
+  import NavPills from "#lib/NavPills.svelte";
+
+  // The phone's bottom bar (#6170): Branches, PRs, Bots, Issues and More. Bots
+  // is there only when it has content, as the header's link is. More opens a
+  // modal sheet with Releases (also only with content), Insights, Settings and
+  // Sign out last. Help joins the sheet with its page (#6852).
+  let {
+    branches,
+    pulls,
+    issues,
+    releases,
+    bots,
+    pending,
+    showPulls,
+    showIssues,
+    showReleases,
+    showBots,
+    isCurrent,
+    isOpening,
+    onsignout,
+  }: {
+    branches: NavCount | null;
+    pulls: NavCount | null;
+    issues: NavCount | null;
+    releases: NavCount | null;
+    bots: NavCount | null;
+    pending: boolean;
+    showPulls: boolean;
+    showIssues: boolean;
+    showReleases: boolean;
+    showBots: boolean;
+    isCurrent: (route: string) => boolean;
+    isOpening: (route: string) => boolean;
+    onsignout: () => void;
+  } = $props();
+
+  let sheet = $state<HTMLDialogElement>();
+  let trigger = $state<HTMLButtonElement>();
+  let open = $state(false);
+
+  // The pages the sheet holds: More is the tab for them.
+  const inSheet = $derived(
+    isCurrent("/releases") || isCurrent("/insights") || isCurrent("/settings"),
+  );
+  // Only a failure inside the sheet lights the dot. The tabs on the bar carry
+  // their own counts.
+  const releasesFailing = $derived(
+    showReleases && releases ? releases.failed : 0,
+  );
+  const moreLabel = $derived(
+    releasesFailing > 0
+      ? `More, ${releasesFailing} failing in Releases`
+      : "More",
+  );
+
+  function openSheet() {
+    sheet?.showModal();
+    open = true;
+  }
+  function onclose() {
+    open = false;
+    trigger?.focus();
+  }
+  // The scrim is the dialog itself: a tap that lands on it, not on a row.
+  function scrim(e: MouseEvent) {
+    if (e.target === sheet) sheet?.close();
+  }
+</script>
+
+<nav class="bottom-nav" aria-label="Mobile navigation">
+  <div class="bottom-nav-row">
+    <a
+      class="bottom-nav-link"
+      href="/"
+      aria-label={tabLabel("Branches", branches)}
+      aria-current={isCurrent("/") ? "page" : undefined}
+      aria-busy={isOpening("/") || undefined}
+    >
+      <NavPills {pending} count={branches} stacked />
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect width="8" height="8" x="3" y="3" rx="2" /><rect
+          width="8"
+          height="8"
+          x="13"
+          y="13"
+          rx="2"
+        /><path d="M7 11v4a2 2 0 0 0 2 2h4" />
+      </svg>
+      <span class="bottom-nav-label">Branches</span>
+    </a>
+    {#if showPulls}
+      <a
+        class="bottom-nav-link"
+        href="/pull-requests.html"
+        aria-label={tabLabel("PRs", pulls)}
+        aria-current={isCurrent("/pull-requests") ? "page" : undefined}
+        aria-busy={isOpening("/pull-requests") || undefined}
+      >
+        <NavPills {pending} count={pulls} stacked />
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path
+            d="M13 6h3a2 2 0 0 1 2 2v7"
+          /><line x1="6" x2="6" y1="9" y2="21" />
+        </svg>
+        <span class="bottom-nav-label">PRs</span>
+      </a>
+    {/if}
+    {#if showBots}
+      <a
+        class="bottom-nav-link"
+        href="/bots.html"
+        aria-label={tabLabel("Bots", bots)}
+        aria-current={isCurrent("/bots") ? "page" : undefined}
+        aria-busy={isOpening("/bots") || undefined}
+      >
+        <NavPills {pending} count={bots} stacked />
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 8V4H8" /><rect
+            width="16"
+            height="12"
+            x="4"
+            y="8"
+            rx="2"
+          /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path
+            d="M9 13v2"
+          />
+        </svg>
+        <span class="bottom-nav-label">Bots</span>
+      </a>
+    {/if}
+    {#if showIssues}
+      <a
+        class="bottom-nav-link"
+        href="/issues.html"
+        aria-label={tabLabel("Issues", issues)}
+        aria-current={isCurrent("/issues") ? "page" : undefined}
+        aria-busy={isOpening("/issues") || undefined}
+      >
+        <NavPills {pending} count={issues} stacked />
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="1" />
+        </svg>
+        <span class="bottom-nav-label">Issues</span>
+      </a>
+    {/if}
+    <button
+      bind:this={trigger}
+      class="bottom-nav-link"
+      type="button"
+      aria-label={moreLabel}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-current={inSheet ? "page" : undefined}
+      onclick={openSheet}
+    >
+      {#if releasesFailing > 0}
+        <span class="more-dot" aria-hidden="true"></span>
+      {/if}
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle
+          cx="5"
+          cy="12"
+          r="1"
+        />
+      </svg>
+      <span class="bottom-nav-label">More</span>
+    </button>
+  </div>
+</nav>
+
+<!-- The More sheet: a modal dialog, so the browser traps focus, closes it on
+  Escape and returns focus to More. Back closes it too (backClosesDialogs). -->
+<dialog
+  bind:this={sheet}
+  class="more-sheet"
+  aria-labelledby="more-sheet-title"
+  {onclose}
+  onclick={scrim}
+>
+  <div class="more-handle" aria-hidden="true"></div>
+  <div class="more-head">
+    <h2 id="more-sheet-title">More</h2>
+    <button
+      class="more-close"
+      type="button"
+      aria-label="Close"
+      onclick={() => sheet?.close()}
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    </button>
+  </div>
+  <ul class="more-list">
+    {#if showReleases}
+      <li>
+        <a
+          class="more-row"
+          href="/releases.html"
+          aria-label={tabLabel("Releases", releases)}
+          aria-current={isCurrent("/releases") ? "page" : undefined}
+          onclick={() => sheet?.close()}
+        >
+          <NavPills {pending} count={releases} />
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
+            /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+          </svg>
+          <span class="more-word">Releases</span>
+        </a>
+      </li>
+    {/if}
+    <li>
+      <a
+        class="more-row"
+        href="/insights.html"
+        aria-current={isCurrent("/insights") ? "page" : undefined}
+        onclick={() => sheet?.close()}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 3v18h18" /><path d="M18.7 8 13 13.7l-3-3L4 16.7" />
+        </svg>
+        <span class="more-word">Insights</span>
+      </a>
+    </li>
+    <li>
+      <a
+        class="more-row"
+        href="/settings.html"
+        aria-current={isCurrent("/settings") ? "page" : undefined}
+        onclick={() => sheet?.close()}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="3" /><path
+            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+          />
+        </svg>
+        <span class="more-word">Settings</span>
+      </a>
+    </li>
+    <li>
+      <button
+        class="more-row more-signout"
+        type="button"
+        onclick={() => {
+          sheet?.close();
+          onsignout();
+        }}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path
+            d="M16 17l5-5-5-5"
+          /><path d="M21 12H9" />
+        </svg>
+        <span class="more-word">Sign out</span>
+      </button>
+    </li>
+  </ul>
+</dialog>
