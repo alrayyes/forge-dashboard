@@ -26,6 +26,7 @@ function reply(
     },
     openCount: 3,
     closedCount: 2,
+    complete: true,
     readAt: '2026-12-10T10:00:00Z',
     items: ids.map((n) => ({ number: n, repo: 'alrayyes/api' })),
     pullRequests: {},
@@ -92,6 +93,7 @@ describe('mergeReplies', () => {
       url: null,
       openCount: 0,
       closedCount: 0,
+      complete: true,
       readAt: '',
       stale: false,
       items: [],
@@ -121,6 +123,20 @@ describe('mergeReplies', () => {
     expect(merged.closedCount).toBe(3);
     expect(merged.repos).toEqual(['alrayyes/api', 'alrayyes/web']);
     expect(Object.keys(merged.pullRequests)).toEqual(['github:alrayyes/web#9']);
+  });
+  test('one reply without a closed count leaves the whole without one', () => {
+    const merged = mergeReplies([
+      reply({ complete: false, closedCount: null }),
+      reply({ repo: 'alrayyes/web', closedCount: 4 }),
+    ]);
+    expect(merged.complete).toBe(false);
+    expect(merged.closedCount).toBeNull();
+    expect(merged.openCount).toBe(6);
+  });
+  test('every reply complete gives a closed count and a complete whole', () => {
+    const merged = mergeReplies([reply(), reply({ repo: 'alrayyes/web' })]);
+    expect(merged.complete).toBe(true);
+    expect(merged.closedCount).toBe(4);
   });
   test('the oldest read stands for the whole, and any stale one marks it', () => {
     const merged = mergeReplies([
