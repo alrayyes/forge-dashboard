@@ -82,7 +82,6 @@ export function hiddenParts(
         fields,
         logoUrl: undefined,
         triggerId,
-        activeLabel: '',
         // Read only when the pointer rests on a title; the list gives the
         // row a prefetch that does nothing.
         detailsRef: {

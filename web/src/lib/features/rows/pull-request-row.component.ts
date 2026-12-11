@@ -108,7 +108,6 @@ function draw(
     item,
     logoUrl: undefined,
     triggerId: 'details-trigger-x',
-    activeLabel: '',
     detailsRef: {
       forge: item.forge,
       repo: item.repo,
@@ -564,7 +563,6 @@ test('destroy lets go of both lists', () => {
         item,
         logoUrl: undefined,
         triggerId: 'details-trigger-y',
-        activeLabel: '',
         detailsRef: {
           forge: item.forge,
           repo: item.repo,

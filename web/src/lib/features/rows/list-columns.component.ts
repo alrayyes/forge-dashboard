@@ -192,7 +192,6 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       item,
       logoUrl: undefined,
       triggerId: `details-trigger-${number}`,
-      activeLabel: '',
       detailsRef: { forge, repo, subject: 'pull-request', number },
       pills: [],
       release: spec.release ?? false,

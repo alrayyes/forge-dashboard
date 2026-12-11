@@ -66,7 +66,6 @@ function draw(over: Partial<Props> = {}) {
     item,
     logoUrl: undefined,
     triggerId: 'details-trigger-x',
-    activeLabel: '',
     detailsRef: {
       forge: item.forge,
       repo: item.repo,

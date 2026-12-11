@@ -105,7 +105,6 @@ export function milestonePart(
     logoUrl: undefined,
     // Not the page row's ids: the same issue may be listed behind the dialog.
     triggerId: `milestone-trigger-${domSafeId(key)}`,
-    activeLabel: '',
     onOpen: (triggerId: string) => handlers.openIssue(item, triggerId),
     detailsRef: {
       forge: item.forge,

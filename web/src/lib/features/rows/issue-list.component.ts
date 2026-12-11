@@ -73,7 +73,6 @@ function row(it: Issue): IssuePart<LinkedPullRequest> {
       item,
       logoUrl: undefined,
       triggerId: `details-trigger-${it.number}`,
-      activeLabel: '',
       detailsRef: {
         forge: 'github',
         repo: REPO,

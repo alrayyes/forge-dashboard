@@ -49,7 +49,6 @@ const issue = (number: number): IssuePart<never> => ({
     item: item(number, 'demo-user'),
     logoUrl: undefined,
     triggerId: `details-trigger-${number}`,
-    activeLabel: '',
     detailsRef: {
       forge: 'alpha',
       repo: 'demo-owner/demo-repo',
