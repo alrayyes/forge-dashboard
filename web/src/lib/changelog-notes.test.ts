@@ -287,6 +287,14 @@ describe('limitEntries, fence kinds', () => {
     });
   });
 
+  test('a fence line with text after it does not close the fence', () => {
+    const notes = '```\n* in\n``` x\n* in\n```\n* a\n* b';
+    expect(limitEntries(notes, 1)).toEqual({
+      text: '```\n* in\n``` x\n* in\n```\n* a',
+      hidden: 1,
+    });
+  });
+
   test('a closing fence may be longer than the opener', () => {
     const notes = '```\n* in\n`````\n* a\n* b';
     expect(limitEntries(notes, 1)).toEqual({
