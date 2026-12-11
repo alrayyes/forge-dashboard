@@ -119,7 +119,7 @@ func recoverPanics(fsys fs.FS, next http.Handler) http.Handler {
 			if err, ok := rec.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 				panic(rec)
 			}
-			slog.Error("handler panicked", "method", r.Method, "path", r.URL.Path, "panic", rec, "stack", string(debug.Stack()))
+			slog.Error("handler panicked", "method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader), "panic", rec, "stack", string(debug.Stack()))
 			if !tracked.started {
 				writeServerError(w, r, page)
 			}
