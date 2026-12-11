@@ -457,6 +457,15 @@ snapshot time after its last read. A forge nothing was read from keeps the
 unreachable wording, and so do a failure with no kind, a wrong token or instance
 URL, and an upstream error, which says what the forge answered.
 
+A forge whose failure the server kinds as `signin_expired` (the linked
+account's token no longer works) is not down, so the banner heads it "GitHub
+needs you to sign in again." and says the sign-in expired or was revoked. It
+offers a button labelled "Sign in", which opens the sign-in page and brings you
+back to the page you were on. It draws no Retry and no status link for that
+forge, since reading again fails the same way. Beside a forge that is truly
+down, Retry and that forge's status link stay. The copied error details carry
+the line `GitHub error kind: signin_expired`.
+
 At 320px with the text at 400% the banner's sentence and its Status page and
 Retry controls break inside a long word instead of running past the screen, so
 the page doesn't scroll sideways. The rate-limit and read-error banners already

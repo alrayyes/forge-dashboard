@@ -1,9 +1,13 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
+import { goToSignIn } from '../../data/sign-in.js';
 import { setTimezoneSetting } from '../../time.svelte.js';
 import UnreachableBanner from './UnreachableBanner.svelte';
 import type { DownForge, SharedFailure } from './unreachable-banner.js';
+
+// Going to the sign-in page would leave the test's page.
+vi.mock('../../data/sign-in.js', () => ({ goToSignIn: vi.fn() }));
 
 // The banner that says a forge is unreachable, as the page redraws it: it hands
 // over a new list every second. The states a reader sees are stories.
@@ -18,7 +22,11 @@ const github: DownForge = {
   staleSince: '2026-01-01T06:28:00Z',
 };
 
-function draw(first: DownForge[], shared?: SharedFailure) {
+function draw(
+  first: DownForge[],
+  shared?: SharedFailure,
+  onsignin?: () => void,
+) {
   const held = new SvelteMap<string, unknown>([
     ['down', first],
     ['earlier', false],
@@ -38,6 +46,7 @@ function draw(first: DownForge[], shared?: SharedFailure) {
           return held.get('earlier') as boolean;
         },
         ago: () => age,
+        ...(onsignin ? { onsignin } : {}),
         onretry: () => {
           retries++;
         },
@@ -414,4 +423,67 @@ test('a restarting forge with a fresh read copies the headline it shows', async 
   await vi.waitFor(() => expect(written).toHaveLength(1));
   expect(written[0]).toContain("Example's last full refresh failed.");
   expect(written[0]).not.toContain('starting up');
+});
+
+// Why a mounted banner: only it shows the Sign in button for the one cause and
+// wires it to the page's sign-in route. The wording and which cause offers it
+// are pinned in the unit tests (#6954).
+const expired: DownForge = {
+  forge: 'example',
+  label: 'Example',
+  errorKind: 'signin_expired',
+  staleSince: '2026-01-01T06:28:00Z',
+};
+const buttons = (el: HTMLElement) =>
+  [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
+
+test('an expired sign-in has a Sign in button, 44px, and no Retry or status link', () => {
+  let signins = 0;
+  const { el } = draw([expired], undefined, () => {
+    signins++;
+  });
+
+  expect(buttons(el)).toEqual(['Sign in', 'Copy error details']);
+  expect(el.querySelector('a')).toBeNull();
+  const signin = el.querySelector('.unreachable-banner-signin') as HTMLElement;
+  expect(signin.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  signin.focus();
+  expect(document.activeElement).toBe(signin);
+  signin.click();
+  expect(signins).toBe(1);
+});
+
+test('Sign in goes to the sign-in page when the page passes nothing', async () => {
+  const { el } = draw([expired]);
+
+  (el.querySelector('.unreachable-banner-signin') as HTMLElement).click();
+
+  expect(goToSignIn).toHaveBeenCalledTimes(1);
+});
+
+test('any other cause has no Sign in button, and keeps Retry', () => {
+  const { el } = draw([{ ...expired, errorKind: 'unreachable' }]);
+
+  expect(buttons(el)).toEqual(['Retry', 'Copy error details']);
+});
+
+test('an expired sign-in copies its cause code and the headline it shows', async () => {
+  const written: string[] = [];
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    clipboard: {
+      writeText: async (text: string) => {
+        written.push(text);
+      },
+    },
+  });
+  const { el } = draw([expired]);
+
+  (el.querySelector('.load-failure-copy') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(written).toHaveLength(1));
+
+  expect(written[0].split('\n')).toContain(
+    'Example error kind: signin_expired',
+  );
+  expect(written[0]).toContain('Example needs you to sign in again.');
 });
