@@ -8,7 +8,7 @@ import type { LoadFailure } from './load-failure-text';
 
 // The one read the error page can name. Its route pattern, never the address
 // it was reached at.
-export const DASHBOARD_READ_ROUTE = 'GET /api/v1/dashboard';
+const DASHBOARD_READ_ROUTE = 'GET /api/v1/dashboard';
 
 // What a read answered, in words: the status, or that no answer came.
 const answered = (status: number) =>
@@ -52,7 +52,7 @@ export type FilterSaveFacts = {
   time: Date;
 };
 
-export const FILTER_SAVE_ROUTE = 'PUT /api/v1/settings/filter-state';
+const FILTER_SAVE_ROUTE = 'PUT /api/v1/settings/filter-state';
 
 export function filterSaveFailure(
   f: FilterSaveFacts,

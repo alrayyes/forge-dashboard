@@ -128,10 +128,7 @@ export function isRateLimited(
 }
 
 // "in 12 min", rounded up so it never reads "in 0 min" before the reset.
-export function minutesUntil(
-  resetsAt: string,
-  now: number = Date.now(),
-): number {
+function minutesUntil(resetsAt: string, now: number = Date.now()): number {
   return Math.max(1, Math.ceil((Date.parse(resetsAt) - now) / 60000));
 }
 
