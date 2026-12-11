@@ -1574,15 +1574,6 @@
       tokenStatusKind = "error";
     });
 
-    // How this session began decides whether passkeys and forge connections
-    // can change here.
-    fetch("/api/v1/auth/session", { headers: { Accept: "application/json" } })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((got: Schema<"SessionUser"> | null) => {
-        if (got) session.kind = got.kind;
-      })
-      .catch(() => {});
-
     loadPasskeys().catch((err) => {
       passkeyStatus = err.message || "Could not load passkeys.";
       passkeyStatusKind = "error";

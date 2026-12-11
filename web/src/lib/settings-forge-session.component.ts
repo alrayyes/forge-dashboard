@@ -8,10 +8,12 @@ import {
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
 import type { components } from './data/api-schema.js';
+import { session as sessionState } from './session-state.svelte.js';
 import FIXTURE from './settings-page.fixture.json';
 
 // A session opened through a forge may not add a passkey or disconnect a
-// forge (#6800). The page shows those controls locked, with the reason.
+// forge (#6800). The page shows those controls locked, with the reason. The
+// app layout reads the session once and writes its kind; the test does the same.
 
 type Session = components['schemas']['SessionUser'];
 const realFetch = window.fetch;
@@ -31,9 +33,8 @@ async function open(
   saved = false,
   hash = '#integrations',
 ) {
-  const session: Session = { username: 'somebody', displayName: 'S', kind };
   const answers = new Map<string, unknown>(Object.entries(FIXTURE.answers));
-  answers.set('/api/v1/auth/session', session);
+  sessionState.kind = kind;
   if (saved)
     answers.set('/api/v1/settings', {
       ...FIXTURE.answers['/api/v1/settings'],
@@ -68,6 +69,7 @@ async function open(
 }
 
 afterEach(() => {
+  sessionState.kind = null;
   window.fetch = realFetch;
   resetDashboardRead();
   history.replaceState(history.state, '', window.location.pathname);
