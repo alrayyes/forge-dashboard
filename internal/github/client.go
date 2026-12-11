@@ -3307,6 +3307,8 @@ func (c *Client) unreachableResult(err error) dashboard.Result {
 		health.RateLimitGraphQL = apiErr.rateLimit
 		health.ErrorKind = apiErr.kind
 		upstreamHealth(&health, apiErr)
+	} else if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok && clientErr.Kind == dashboard.ForgeErrorSigninExpired {
+		health.ErrorKind = clientErr.Kind
 	}
 	mapHealthError(&health)
 	// The kind and status say what failed without the reply's text (#4977).

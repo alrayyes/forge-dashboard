@@ -37,7 +37,7 @@ func (g *GitHub) UserInstallations(ctx context.Context) ([]UserInstallation, err
 
 	token, err := bearer()
 	if err != nil {
-		return nil, fmt.Errorf("%w: no usable token", ErrAccount)
+		return nil, signinExpired()
 	}
 
 	var out []UserInstallation
@@ -116,7 +116,7 @@ func (g *GitHub) Account(ctx context.Context) (string, error) {
 
 	token, err := bearer()
 	if err != nil {
-		return "", fmt.Errorf("%w: no usable token", ErrAccount)
+		return "", signinExpired()
 	}
 
 	who, err := g.readAccount(ctx, token)
