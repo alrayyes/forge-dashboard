@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -57,31 +58,6 @@ func NewAppVerifier(baseURL string) *AppVerifier {
 // GitHub that changes anything, and the key never leaves this process: only a
 // short-lived signed token does.
 func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM string) (AppIdentity, error) {
-	transport, err := ghinstallation.NewAppsTransport(http.DefaultTransport, appID, []byte(privateKeyPEM))
-	if err != nil {
-		return AppIdentity{}, ErrAppKeyInvalid
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.baseURL+"/app", nil)
-	if err != nil {
-		return AppIdentity{}, fmt.Errorf("%w: %w", ErrAppUnreachable, err)
-	}
-
-	req.Header.Set("Accept", "application/vnd.github+json")
-
-	resp, err := (&http.Client{Timeout: v.client.Timeout, Transport: forgereply.DrainingTransport(transport)}).Do(req)
-	if err != nil {
-		return AppIdentity{}, fmt.Errorf("%w: %w", ErrAppUnreachable, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	switch {
-	case resp.StatusCode == http.StatusUnauthorized:
-		return AppIdentity{}, ErrAppKeyRejected
-	case resp.StatusCode != http.StatusOK:
-		return AppIdentity{}, fmt.Errorf("%w: status %d", ErrAppUnreachable, resp.StatusCode)
-	}
-
 	var body struct {
 		ID       int64  `json:"id"`
 		ClientID string `json:"client_id"`
@@ -93,12 +69,62 @@ func (v *AppVerifier) Verify(ctx context.Context, appID int64, privateKeyPEM str
 		Permissions map[string]string `json:"permissions"`
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		_ = resp.Body.Close() // reads the rest, so the length is the whole of it
-		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodGet, "/app", resp, err)
-
-		return AppIdentity{}, fmt.Errorf("%w: %w", ErrAppUnreachable, err)
+	if err := v.get(ctx, appID, privateKeyPEM, "/app", &body); err != nil {
+		return AppIdentity{}, err
 	}
 
 	return AppIdentity{ID: body.ID, ClientID: body.ClientID, Slug: body.Slug, Name: body.Name, Owner: body.Owner.Login, Permissions: body.Permissions}, nil
+}
+
+// InstallationPermissions reads what one installation of the App has
+// accepted (GET /app/installations/{id}). It can be less than the App was
+// granted: GitHub holds a permission the App gained later until an owner of
+// the installation accepts it. Like Verify, it only reads.
+func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (map[string]string, error) {
+	var body struct {
+		Permissions map[string]string `json:"permissions"`
+	}
+
+	if err := v.get(ctx, appID, privateKeyPEM, "/app/installations/"+strconv.FormatInt(installationID, 10), &body); err != nil {
+		return nil, err
+	}
+
+	return body.Permissions, nil
+}
+
+// get signs as the App, asks GitHub for path and decodes the answer into out.
+func (v *AppVerifier) get(ctx context.Context, appID int64, privateKeyPEM, path string, out any) error {
+	transport, err := ghinstallation.NewAppsTransport(http.DefaultTransport, appID, []byte(privateKeyPEM))
+	if err != nil {
+		return ErrAppKeyInvalid
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.baseURL+path, nil)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrAppUnreachable, err)
+	}
+
+	req.Header.Set("Accept", "application/vnd.github+json")
+
+	resp, err := (&http.Client{Timeout: v.client.Timeout, Transport: forgereply.DrainingTransport(transport)}).Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrAppUnreachable, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized:
+		return ErrAppKeyRejected
+	case resp.StatusCode != http.StatusOK:
+		return fmt.Errorf("%w: status %d", ErrAppUnreachable, resp.StatusCode)
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		_ = resp.Body.Close() // reads the rest, so the length is the whole of it
+		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodGet, path, resp, err)
+
+		return fmt.Errorf("%w: %w", ErrAppUnreachable, err)
+	}
+
+	return nil
 }

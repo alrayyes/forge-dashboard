@@ -269,10 +269,12 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 
 		"internal/github/hook_check_persist.go:restoreHookChecks:Do": true, // sync.Once, sends nothing
 
-		// The app's own identity, signed with its key, when an app is saved by
-		// hand. It needs the app transport, not the installation one, and a
-		// save is a user action, so it is never cached.
-		"internal/github/app_identity.go:Verify:Do": true,
+		// The app's own identity, and what one installation has accepted, signed
+		// with the app's key. They need the app transport, not the installation
+		// one. The first is read when an app is saved by hand and on the
+		// Connections card, the second only on that card: a user action, so
+		// never cached.
+		"internal/github/app_identity.go:get:Do": true,
 
 		// Creating an app from a manifest: the code exchange (POST, no
 		// credentials) and the webhook address (PATCH, signed as the app). Both

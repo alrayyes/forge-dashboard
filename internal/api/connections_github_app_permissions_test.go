@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -225,4 +226,59 @@ func TestGitHubApp_WhenTheWarningWindowElapses_AStillFailingReadWarnsAgain(t *te
 	assert.Equal(t, 0, warnings(1059), "inside the minute it stays quiet")
 	assert.Equal(t, 1, warnings(1060), "once the minute is up it warns again")
 	assert.Equal(t, 0, warnings(1119), "and the window restarts from that warning")
+}
+
+func TestGitHubApp_NamesWhatEachInstallationHasNotAccepted(t *testing.T) {
+	t.Parallel()
+
+	all := map[string]string{
+		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
+		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read",
+		"administration": "read", "vulnerability_alerts": "read", "metadata": "read",
+	}
+	held := map[string]string{
+		"contents": "write", "issues": "write", "pull_requests": "write",
+		"repository_hooks": "write", "actions": "write", "workflows": "write", "checks": "read",
+		"statuses": "read", "metadata": "read",
+	} // the org has not accepted administration or alerts
+	verifier := &fakeAppVerifier{
+		identity: api.GitHubAppIdentity{Permissions: all},
+		accepted: map[int64]map[string]string{1: all, 2: held},
+	}
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppVerifier = verifier })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 1, AccountLogin: "me", Enabled: true}))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 2, AccountLogin: "acme", Enabled: true}))
+
+	got, _ := getApp(t, srv.URL, cookie)
+
+	require.NotNil(t, got.App)
+	require.Len(t, got.App.Installations, 2)
+	assert.Empty(t, got.App.Installations[0].MissingPermissions)
+	assert.Equal(t, "acme", got.App.Installations[1].AccountLogin)
+	assert.Equal(t, []api.GitHubAppPermission{
+		{Name: "administration", Required: "read", Granted: "none", Optional: false},
+		{Name: "vulnerability_alerts", Required: "read", Granted: "none", Optional: true},
+	}, got.App.Installations[1].MissingPermissions)
+}
+
+func TestGitHubApp_InstallationIsUnknownWhenItCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	// Installation 5 can't be read.
+	verifier := &fakeAppVerifier{
+		identity: api.GitHubAppIdentity{Permissions: map[string]string{}},
+		instErr:  api.ErrGitHubAppUnreachable,
+	}
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppVerifier = verifier })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 5, AccountLogin: "acme", Enabled: true}))
+
+	got, _ := getApp(t, srv.URL, cookie)
+
+	require.NotNil(t, got.App)
+	require.Len(t, got.App.Installations, 1)
+	assert.Nil(t, got.App.Installations[0].MissingPermissions, "unreadable is null, not an empty list")
 }

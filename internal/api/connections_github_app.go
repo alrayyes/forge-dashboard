@@ -48,7 +48,18 @@ type GitHubApp struct {
 	Fallback *GitHubAppFallback `json:"fallback"`
 	// MissingPermissions is null until permissions are checked.
 	MissingPermissions []GitHubAppPermission `json:"missingPermissions"`
-	Webhook            string                `json:"webhook"`
+	// Installations is each saved installation with what it has not accepted.
+	// It is empty for a server app, which has none saved.
+	Installations []GitHubAppInstallation `json:"installations"`
+	Webhook       string                  `json:"webhook"`
+}
+
+// GitHubAppInstallation matches components.schemas.GitHubAppInstallation.
+type GitHubAppInstallation struct {
+	ID           int64  `json:"id"`
+	AccountLogin string `json:"accountLogin"`
+	// MissingPermissions is null until the installation's permissions are read.
+	MissingPermissions []GitHubAppPermission `json:"missingPermissions"`
 }
 
 // GitHubAppFallback matches components.schemas.GitHubAppFallback.
@@ -111,7 +122,7 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 		server = &GitHubApp{
 			Source: appSourceServer, Active: inUse.Source == appSourceServer,
 			AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug,
-			SettingsURL: githubAppPage(s.Slug), Webhook: appWebhookUnmanaged,
+			SettingsURL: githubAppPage(s.Slug), Webhook: appWebhookUnmanaged, Installations: []GitHubAppInstallation{},
 			Name: deps.appNames.nameOf(r.Context(), deps, s.ID, s.PrivateKeyPEM),
 		}
 	}
@@ -121,6 +132,9 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 		app := savedApp(saved)
 		app.Active = inUse.Source == appSourceSaved && inUse.ID == saved.ID
 		app.MissingPermissions = checkSavedAppPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
+
+		app.Installations = checkInstallationPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
+
 		if server != nil {
 			app.Fallback = &GitHubAppFallback{Source: appSourceServer, AppID: server.AppID, Name: server.Name}
 		}
@@ -136,7 +150,7 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 func savedApp(s settings.GitHubApp) GitHubApp {
 	return GitHubApp{
 		Source: appSourceSaved, AppID: s.ID, ClientID: s.ClientID, Slug: s.Slug, Name: s.Name, Owner: s.Owner,
-		SettingsURL: githubAppPage(s.Slug), Webhook: savedWebhook(s),
+		SettingsURL: githubAppPage(s.Slug), Webhook: savedWebhook(s), Installations: []GitHubAppInstallation{},
 	}
 }
 
