@@ -21,7 +21,7 @@ describe('autoUpdateControl', () => {
     expect(autoUpdateControl(state({ enabled: true }))).toEqual({
       checked: true,
       disabled: false,
-      note: "From the repo's setting.",
+      note: "Follows the repo's setting. Changing it here applies to this pull request only.",
       canReset: false,
     });
     expect(autoUpdateControl(state({ enabled: false }))?.checked).toBe(false);

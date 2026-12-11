@@ -6,7 +6,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // A pull request's own choice about the dashboard updating its branch for it:
-// the checkbox in the details dialog, the reason when it can't apply, and the
+// the switch in the details dialog, the reason when it can't apply, and the
 // row's marker. The server decides and stores the state (the Go tests prove
 // the rules); this proves the page shows what it is given and sends the
 // change.
@@ -123,19 +123,19 @@ const row = (page: Page) => page.locator('#pr-rows .row').first();
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test.describe('A pull request can have its own automatic branch update', () => {
-  test('the checkbox shows the effective value and where it comes from', async ({
+  test('the switch shows the effective value and where it comes from', async ({
     page,
   }) => {
     await serve(page, { pr: makePR(FOLLOWS_REPO_ON), posts: [] });
     await page.goto('/pull-requests.html');
 
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
     await expect(box).toBeChecked();
-    await expect(dialog.getByText("From the repo's setting.")).toBeVisible();
+    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
     await expect(
       dialog.getByRole('button', { name: "Use the repo's setting" }),
     ).toHaveCount(0);
@@ -156,7 +156,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await serve(page, state);
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
@@ -179,7 +179,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
       .click();
 
     await expect(box).toBeChecked();
-    await expect(dialog.getByText("From the repo's setting.")).toBeVisible();
+    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
     expect(state.posts[1]).toMatchObject({ enabled: null });
   });
 
@@ -222,7 +222,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await serve(page, state);
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
@@ -249,7 +249,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     });
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
@@ -288,7 +288,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await serve(page, state);
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
@@ -331,7 +331,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await serve(page, state);
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
@@ -383,7 +383,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await serve(page, state);
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
@@ -439,7 +439,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
       .getByRole('button', { name: "Use the repo's setting" })
       .click();
 
-    await expect(dialog.getByText("From the repo's setting.")).toBeVisible();
+    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
     await expect(dialog.getByText('Saving…')).toHaveCount(0);
     release();
   });
@@ -463,7 +463,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await serve(page, state);
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
@@ -491,7 +491,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     });
     await page.goto('/pull-requests.html');
     const dialog = await openActionsDialog(row(page));
-    const box = dialog.getByRole('checkbox', {
+    const box = dialog.getByRole('switch', {
       name: 'Update this branch automatically',
     });
 
@@ -550,7 +550,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
             await page.goto('/pull-requests.html');
             const dialog = await openActionsDialog(row(page));
             await expect(
-              dialog.getByRole('checkbox', {
+              dialog.getByRole('switch', {
                 name: 'Update this branch automatically',
               }),
             ).toBeVisible();

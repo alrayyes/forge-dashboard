@@ -1,10 +1,12 @@
-// A pull request's automatic branch update (#5182): the dialog's checkbox, the
+// A pull request's automatic branch update (#5182): the dialog's switch, the
 // write behind it, and the accepted choice drawn over reads that predate it.
 // The page passes its lists and what redraws them.
+import { mount } from 'svelte';
 import { autoUpdateControl } from '#lib/auto-update.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { buttonEl, el } from '#lib/ui/dom.js';
+import Switch from '#lib/ui/Switch.svelte';
 import { imposeChoice, postAutoUpdate } from './requests.js';
 
 export function createAutoUpdate(page: {
@@ -28,7 +30,7 @@ export function createAutoUpdate(page: {
   // yet, one per pull request. `latest` is what the last click asked for
   // (null: hand it back to the repo). A click while a write is in flight only
   // moves `latest`, and the loop below sends it once the first one lands, so
-  // the last click wins and the server never ends on a stale answer. The box
+  // the last click wins and the server never ends on a stale answer. The switch
   // shows `latest` until the board has been read again, so neither a poll nor
   // a slow answer puts the old value back under the user's hand.
   const autoUpdateWrites: Record<string, { latest: boolean | null }> = {};
@@ -67,7 +69,7 @@ export function createAutoUpdate(page: {
     });
   }
 
-  // Draws the accepted choice on the rows already on the board, so the box
+  // Draws the accepted choice on the rows already on the board, so the switch
   // and the row marker follow the write without waiting for a read.
   function rememberAutoUpdateChoice(
     item: PullRequestItem,
@@ -86,7 +88,7 @@ export function createAutoUpdate(page: {
     page.lists().forEach(patch);
   }
 
-  // Sends the checkbox's change, or null to hand the pull request back to its
+  // Sends the switch's change, or null to hand the pull request back to its
   // repo's setting. A local write on the server: nothing goes to the forge.
   async function doSetAutoUpdate(
     item: PullRequestItem,
@@ -96,6 +98,8 @@ export function createAutoUpdate(page: {
     const write = autoUpdateWrites[key];
     if (write) {
       write.latest = enabled;
+      // The switch has no state of its own: draw it where the press put it.
+      page.drawDialog();
       return;
     }
     delete page.failures[key];
@@ -112,7 +116,7 @@ export function createAutoUpdate(page: {
     } while (ok && mine.latest !== sent);
     // Whatever the server accepted last is what it holds, even when a later
     // post in the loop was refused. The dialog settles now; the read that
-    // follows can be slow under load and must not hold the box.
+    // follows can be slow under load and must not hold the switch.
     if (saved) {
       rememberAutoUpdateChoice(item, saved.value);
       void page.refresh();
@@ -125,16 +129,16 @@ export function createAutoUpdate(page: {
       page.announce(page.failures[key]);
     }
     delete autoUpdateWrites[key];
-    // The chrome's signature is built from markup, which does not carry a
-    // box's checked state: force the redraw so a refused change always puts
-    // the box back to what the server has.
+    // The chrome's signature is built from markup, which does not carry the
+    // switch's state: force the redraw so a refused change always puts it
+    // back to what the server has.
     page.redraw();
   }
 
-  // The dialog's checkbox for "Update this branch automatically". The label
-  // never changes; the checked state is the state. Where it cannot apply it
-  // is aria-disabled, not disabled, so it stays in the keyboard order and
-  // its reason is read with it.
+  // The dialog's switch for "Update this branch automatically", the same one
+  // the rows draw (#6817). The label never changes; the checked state is the
+  // state. Where it cannot apply it is aria-disabled, not disabled, so it
+  // stays in the keyboard order and its reason is read with it.
   function autoUpdateOption(item: PullRequestItem): HTMLElement | null {
     if (page.isSettled(item)) return null;
     const control = autoUpdateControl(item.autoUpdate);
@@ -147,25 +151,24 @@ export function createAutoUpdate(page: {
     // Carried in the markup, which the footer's redraw check compares.
     wrap.dataset.checked = String(checked);
     if (saving) wrap.setAttribute('aria-busy', 'true');
-    const label = el('label', 'auto-update-label');
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.id = id;
-    box.className = 'auto-update-box';
-    box.checked = checked;
-    box.setAttribute('aria-describedby', `${id}-note`);
-    if (control.disabled) box.setAttribute('aria-disabled', 'true');
-    box.addEventListener('click', (event) => {
-      if (control.disabled) event.preventDefault();
+    // Pressed while a write is out, it still counts: the last press wins, and
+    // two presses before a redraw are two flips.
+    let now = checked;
+    mount(Switch, {
+      target: wrap,
+      props: {
+        label: 'Update this branch automatically',
+        checked,
+        unavailable: control.disabled,
+        onpress: () => {
+          now = !now;
+          void doSetAutoUpdate(item, now);
+        },
+        id,
+        class: 'auto-update-switch',
+        'aria-describedby': `${id}-note`,
+      },
     });
-    box.addEventListener('change', () => {
-      void doSetAutoUpdate(item, box.checked);
-    });
-    label.appendChild(box);
-    label.appendChild(
-      el('span', 'auto-update-text', 'Update this branch automatically'),
-    );
-    wrap.appendChild(label);
     const note = el('p', 'auto-update-note', saving ? 'Saving…' : control.note);
     note.setAttribute('role', 'status');
     note.id = `${id}-note`;
