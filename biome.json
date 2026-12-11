@@ -33,7 +33,9 @@
         "noInvalidGridAreas": "off"
       },
       "suspicious": {
-        "useBaseline": "warn"
+        "useBaseline": "warn",
+        "noSkippedTests": "error",
+        "noExportsInTest": "error"
       }
     },
     "domains": {

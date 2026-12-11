@@ -393,27 +393,30 @@ for (const width of [1280, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 });
     });
 
-    test('no waiting or armed row is taller than a normal row', async ({
-      page,
-    }) => {
-      test.skip(width < 1024, 'the phone card stacks the chip by design');
-      await open(page, [
-        offered(1, 'Pending'),
-        armedWait(2, 'Armed'),
-        ready(3, 'Ready'),
-      ]);
-      const normal = await heightOf(page, 'Ready');
-      expect(await heightOf(page, 'Pending')).toBeLessThanOrEqual(normal + 1);
-      // The armed row says it once, in the wait chip: no attribute chip
-      // under the title. Its CI pill carries two counts, so the chip and
-      // Cancel take a second line from 1280px (#4971, #5006).
-      expect(await heightOf(page, 'Armed')).toBeLessThanOrEqual(
-        normal + (width >= 1280 ? 36 : 1),
-      );
-      await expect(
-        row(page, 'Armed').locator('.attr-chip.auto-merge'),
-      ).toHaveCount(0);
-    });
+    // The phone card stacks the chip by design, so only wide rows apply.
+
+    if (width >= 1024) {
+      test('no waiting or armed row is taller than a normal row', async ({
+        page,
+      }) => {
+        await open(page, [
+          offered(1, 'Pending'),
+          armedWait(2, 'Armed'),
+          ready(3, 'Ready'),
+        ]);
+        const normal = await heightOf(page, 'Ready');
+        expect(await heightOf(page, 'Pending')).toBeLessThanOrEqual(normal + 1);
+        // The armed row says it once, in the wait chip: no attribute chip
+        // under the title. Its CI pill carries two counts, so the chip and
+        // Cancel take a second line from 1280px (#4971, #5006).
+        expect(await heightOf(page, 'Armed')).toBeLessThanOrEqual(
+          normal + (width >= 1280 ? 36 : 1),
+        );
+        await expect(
+          row(page, 'Armed').locator('.attr-chip.auto-merge'),
+        ).toHaveCount(0);
+      });
+    }
 
     test('Update branch stays a button on a row that waits on CI, with no chip', async ({
       page,
@@ -444,52 +447,55 @@ for (const width of [1280, 1024, 390]) {
         ).toBeGreaterThanOrEqual(200);
     });
 
-    test('a row with a comment pill and Update branch is no taller than the same row with Merge', async ({
-      page,
-    }) => {
-      test.skip(width < 1024, 'the phone card stacks the chip by design');
-      const comments = { reviewComments: 3, unresolvedThreads: 1 };
-      await open(page, [
-        {
-          ...offered(1, 'Commented', [{ action: 'update_branch' }]),
-          behind: true,
-          ...comments,
-        },
-        {
-          ...ready(2, 'Normal'),
-          behind: true,
-          ...comments,
-          allowedActions: [
-            { action: 'merge', primary: true },
-            { action: 'update_branch' },
-            { action: 'close' },
-          ],
-        },
-      ]);
-      const r = row(page, 'Commented');
-      await expect(r.locator('.review-pill')).toBeVisible();
-      await expect(r.locator('.wait-chip')).toHaveCount(0);
-      await expect(
-        r.getByRole('button', { name: /^Update branch/ }),
-      ).toBeVisible();
-      // From 1280px the chip, the pill and the button on one line left the
-      // title 70px, so the chip takes a line of its own there (#4795): one
-      // 36px line taller than the Merge row, and the title keeps 200px.
-      const merge = await heightOf(page, 'Normal');
-      if (width >= 1280) {
-        expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
-          merge + 37,
-        );
-        const title = await r
-          .locator('.title-cell')
-          .evaluate((e) => e.getBoundingClientRect().width);
-        expect(title).toBeGreaterThanOrEqual(200);
-      } else {
-        expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
-          merge + 1,
-        );
-      }
-    });
+    // The phone card stacks the chip by design, so only wide rows apply.
+
+    if (width >= 1024) {
+      test('a row with a comment pill and Update branch is no taller than the same row with Merge', async ({
+        page,
+      }) => {
+        const comments = { reviewComments: 3, unresolvedThreads: 1 };
+        await open(page, [
+          {
+            ...offered(1, 'Commented', [{ action: 'update_branch' }]),
+            behind: true,
+            ...comments,
+          },
+          {
+            ...ready(2, 'Normal'),
+            behind: true,
+            ...comments,
+            allowedActions: [
+              { action: 'merge', primary: true },
+              { action: 'update_branch' },
+              { action: 'close' },
+            ],
+          },
+        ]);
+        const r = row(page, 'Commented');
+        await expect(r.locator('.review-pill')).toBeVisible();
+        await expect(r.locator('.wait-chip')).toHaveCount(0);
+        await expect(
+          r.getByRole('button', { name: /^Update branch/ }),
+        ).toBeVisible();
+        // From 1280px the chip, the pill and the button on one line left the
+        // title 70px, so the chip takes a line of its own there (#4795): one
+        // 36px line taller than the Merge row, and the title keeps 200px.
+        const merge = await heightOf(page, 'Normal');
+        if (width >= 1280) {
+          expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
+            merge + 37,
+          );
+          const title = await r
+            .locator('.title-cell')
+            .evaluate((e) => e.getBoundingClientRect().width);
+          expect(title).toBeGreaterThanOrEqual(200);
+        } else {
+          expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
+            merge + 1,
+          );
+        }
+      });
+    }
   });
 }
 
