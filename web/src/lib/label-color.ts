@@ -32,16 +32,24 @@ export function labelChipColors(
 ): Map<string, string> {
   const seen = new Map<string, string | null>();
   for (const item of items) {
-    for (const { name, color } of item.labels ?? []) {
-      const hex = labelChipColor(color);
-      if (!hex) continue;
-      const key = labelKey(name);
-      const known = seen.get(key);
-      if (known === undefined) seen.set(key, hex);
-      else if (known !== hex) seen.set(key, null);
-    }
+    for (const { name, color } of item.labels ?? []) vote(seen, name, color);
   }
   const colors = new Map<string, string>();
   for (const [key, hex] of seen) if (hex) colors.set(key, hex);
   return colors;
+}
+
+// One copy's vote: its colour stands unless a different one was already seen,
+// which turns the name neutral (null).
+function vote(
+  seen: Map<string, string | null>,
+  name: string,
+  color: string | undefined,
+): void {
+  const hex = labelChipColor(color);
+  if (!hex) return;
+  const key = labelKey(name);
+  const known = seen.get(key);
+  if (known === undefined) seen.set(key, hex);
+  else if (known !== hex) seen.set(key, null);
 }

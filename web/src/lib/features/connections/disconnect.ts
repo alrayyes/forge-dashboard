@@ -203,19 +203,35 @@ export function savedFields(
 ): ConnectionFields {
   const changed = (key: keyof SavedConnection) =>
     removed || before?.[key] !== after[key];
+  return forge === 'github'
+    ? githubFields(removed, changed, after)
+    : forgejoFields(removed, changed, after);
+}
+
+function githubFields(
+  removed: boolean,
+  changed: (key: keyof SavedConnection) => boolean,
+  after: SavedConnection,
+): ConnectionFields {
   const out: ConnectionFields = {};
-  if (forge === 'github') {
-    if (removed) out.githubToken = '';
-    if (changed('githubUsername')) out.githubUsername = after.githubUsername;
-    if (changed('githubAppInstallationId'))
-      out.githubAppInstallationId = after.githubAppInstallationId
-        ? String(after.githubAppInstallationId)
-        : '';
-  } else {
-    if (removed) out.forgejoToken = '';
-    if (changed('forgejoUsername')) out.forgejoUsername = after.forgejoUsername;
-    if (changed('forgejoUrl')) out.forgejoUrl = after.forgejoUrl;
-  }
+  if (removed) out.githubToken = '';
+  if (changed('githubUsername')) out.githubUsername = after.githubUsername;
+  if (changed('githubAppInstallationId'))
+    out.githubAppInstallationId = after.githubAppInstallationId
+      ? String(after.githubAppInstallationId)
+      : '';
+  return out;
+}
+
+function forgejoFields(
+  removed: boolean,
+  changed: (key: keyof SavedConnection) => boolean,
+  after: SavedConnection,
+): ConnectionFields {
+  const out: ConnectionFields = {};
+  if (removed) out.forgejoToken = '';
+  if (changed('forgejoUsername')) out.forgejoUsername = after.forgejoUsername;
+  if (changed('forgejoUrl')) out.forgejoUrl = after.forgejoUrl;
   return out;
 }
 

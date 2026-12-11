@@ -65,6 +65,24 @@ function pageOf(kind: string | undefined): Page {
   return 'pullRequests';
 }
 
+// Moves one pull request from the number its snapshot state counted it in to
+// the one its row shows.
+function move(
+  count: NavCount,
+  pr: CountedPullRequest,
+  from: State,
+  to: State,
+): void {
+  if (from) count[from] = (count[from] ?? 0) - 1;
+  if (to) count[to] = (count[to] ?? 0) + 1;
+
+  // Behind is the rule the server sent as navBehind with CI that isn't
+  // failing (#4656): only a move into or out of failing changes it.
+  const was = pr.navBehind === true;
+  const is = pr.outOfDate === true && to !== 'failed';
+  count.behindBase = (count.behindBase ?? 0) + Number(is) - Number(was);
+}
+
 export function applyLiveCi(
   counts: NavCounts | null,
   pullRequests: readonly CountedPullRequest[],
@@ -90,14 +108,7 @@ export function applyLiveCi(
     const page = pageOf(pr.kind);
     const count = moved[page] ?? { ...counts[page] };
     moved[page] = count;
-    if (from) count[from] = (count[from] ?? 0) - 1;
-    if (to) count[to] = (count[to] ?? 0) + 1;
-
-    // Behind is the rule the server sent as navBehind with CI that isn't
-    // failing (#4656): only a move into or out of failing changes it.
-    const was = pr.navBehind === true;
-    const is = pr.outOfDate === true && to !== 'failed';
-    count.behindBase = (count.behindBase ?? 0) + Number(is) - Number(was);
+    move(count, pr, from, to);
   }
 
   return Object.keys(moved).length === 0 ? counts : { ...counts, ...moved };
