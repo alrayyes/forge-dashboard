@@ -38,6 +38,88 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
     });
   }
 
+  // #6166: sizes and the measure are computed values, so only a browser can
+  // prove the cascade lands them; the token values and that the shell uses
+  // them are pinned in web/src/text-page.test.ts.
+  const SCALE = [
+    { width: 1280, h1: '28px', h2: '21px' },
+    { width: 768, h1: '28px', h2: '21px' },
+    { width: 390, h1: '24px', h2: '19px' },
+  ];
+  for (const { path } of PAGES) {
+    for (const { width, h1, h2 } of SCALE) {
+      for (const scheme of ['light', 'dark'] as const) {
+        test(`${path} reads at 16px, left-aligned, headings ${h1}/${h2}, with a Last updated date, axe clean at ${width}px, ${scheme}`, async ({
+          page,
+        }) => {
+          await page.emulateMedia({ colorScheme: scheme });
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(path);
+          await expect(page.locator('.legal-header .updated')).toContainText(
+            /Last updated \d{4}-\d{2}-\d{2}/,
+          );
+          const m = await page.locator('.legal-body').evaluate((el) => {
+            const cs = getComputedStyle(el);
+            const size = (q: string) =>
+              getComputedStyle(
+                (el.closest('.legal-wrap') as Element).querySelector(
+                  q,
+                ) as Element,
+              ).fontSize;
+            // The cap, measured: a probe 68ch wide in the card's own font.
+            const probe = document.createElement('div');
+            probe.style.width = '68ch';
+            el.appendChild(probe);
+            const measure = probe.getBoundingClientRect().width;
+            probe.remove();
+            const pad =
+              parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+            return {
+              font: cs.fontSize,
+              line: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize),
+              align: cs.textAlign,
+              h1: size('h1'),
+              h2: size('h2'),
+              text: el.getBoundingClientRect().width - pad,
+              measure,
+            };
+          });
+          expect(m.font).toBe('16px');
+          expect(m.line).toBeCloseTo(1.6, 2);
+          expect(m.align).toBe('left');
+          expect(m.h1).toBe(h1);
+          expect(m.h2).toBe(h2);
+          // Wide screens hit the cap exactly; a phone is narrower than it.
+          if (width >= 768) expect(m.text).toBeCloseTo(m.measure, 0);
+          else expect(m.text).toBeLessThanOrEqual(m.measure);
+          const axe = await new AxeBuilder({ page })
+            .withTags(AXE_TAGS)
+            .analyze();
+          expect(axe.violations).toEqual([]);
+        });
+      }
+    }
+
+    // Raising the root font size (#3398) must not push a page sideways. A
+    // long link or code word used to overflow once the body grew to 16px. The
+    // h1 sits outside the card, so at 400% it needs the wrap too (#6957).
+    for (const zoom of [200, 300, 400]) {
+      test(`${path} has no sideways scroll at 320px with ${zoom}% text`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.goto(path);
+        await page.addStyleTag({ content: `html{font-size:${zoom}%}` });
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+      });
+    }
+  }
+
   // #1109: Svelte trims whitespace around {#if} blocks, which ran the
   // separators into the words before them ("dev build· Disclaimer· Privacy").
   test('the footer separates its items with a space on each side', async ({

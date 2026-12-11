@@ -1,5 +1,52 @@
 # Changelog
 
+## [16.52.1](https://github.com/alrayyes/forge-dashboard/compare/v16.52.0...v16.52.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** wrap the legal page heading inside a 320px screen at 400% text ([#6968](https://github.com/alrayyes/forge-dashboard/issues/6968)) ([2d15074](https://github.com/alrayyes/forge-dashboard/commit/2d1507497954c64ca3c7e9966afc476a9d24c0f7)), closes [#6957](https://github.com/alrayyes/forge-dashboard/issues/6957)
+
+## [16.52.0](https://github.com/alrayyes/forge-dashboard/compare/v16.51.0...v16.52.0) (2026-12-11)
+
+
+### Features
+
+* **web:** put a row's solid button in the right-hand slot, not a full-width slab ([#6948](https://github.com/alrayyes/forge-dashboard/issues/6948)) ([c81ff82](https://github.com/alrayyes/forge-dashboard/commit/c81ff82245303fa77ba86f323801247f78dc0288))
+
+## [16.51.0](https://github.com/alrayyes/forge-dashboard/compare/v16.50.0...v16.51.0) (2026-12-11)
+
+
+### Features
+
+* **web:** the pull request pop-up's automatic update is the shared switch ([#6956](https://github.com/alrayyes/forge-dashboard/issues/6956)) ([802c378](https://github.com/alrayyes/forge-dashboard/commit/802c378d58f7667192e7e45d1df424ad7b1ba33e))
+
+## [16.50.0](https://github.com/alrayyes/forge-dashboard/compare/v16.49.0...v16.50.0) (2026-12-11)
+
+
+### Features
+
+* **web:** put the Main branches filter pills in the Filters sheet on a phone ([#6944](https://github.com/alrayyes/forge-dashboard/issues/6944)) ([15c69ea](https://github.com/alrayyes/forge-dashboard/commit/15c69eab664d20d7392de2b26482a31981c8e6fa))
+
+
+### Bug Fixes
+
+* **web:** keep a label chip's look when its label is the one filtered on ([#6951](https://github.com/alrayyes/forge-dashboard/issues/6951)) ([3aef78d](https://github.com/alrayyes/forge-dashboard/commit/3aef78d04b736a694217ac20e4bf1dd52ee8b31b))
+
+## [16.49.0](https://github.com/alrayyes/forge-dashboard/compare/v16.48.0...v16.49.0) (2026-12-11)
+
+
+### Features
+
+* **web:** say to sign in again when the forge sign-in has expired ([#6953](https://github.com/alrayyes/forge-dashboard/issues/6953)) ([bfc6b68](https://github.com/alrayyes/forge-dashboard/commit/bfc6b68d4c2cf2f39f9b54754080afb63f5f6db9))
+
+## [16.48.0](https://github.com/alrayyes/forge-dashboard/compare/v16.47.0...v16.48.0) (2026-12-11)
+
+
+### Features
+
+* **web:** make the disclaimer and privacy pages easier to read ([#6945](https://github.com/alrayyes/forge-dashboard/issues/6945)) ([21fbf08](https://github.com/alrayyes/forge-dashboard/commit/21fbf089787fb829164708d9a3488482dd92ddbe)), closes [#6166](https://github.com/alrayyes/forge-dashboard/issues/6166)
+
 ## [16.47.0](https://github.com/alrayyes/forge-dashboard/compare/v16.46.0...v16.47.0) (2026-12-11)
 
 

@@ -308,7 +308,9 @@ test.describe('at 1280px', () => {
           );
           return {
             group: lines || flags ? 'shared' : 'action only',
-            left: Math.round(e.getBoundingClientRect().left),
+            // The primary stands in the right-hand slot (#5886), so the column's
+            // shared edge is the right one.
+            left: Math.round(e.getBoundingClientRect().right),
           };
         }),
       );
@@ -527,7 +529,7 @@ test.describe('at 390px', () => {
     await open(page, 390);
   });
 
-  test('the pills share one line, the action is one full-width 44px button under a divider', async ({
+  test('the pills share one line, the action is one 44px button in the right-hand slot under a divider', async ({
     page,
   }) => {
     const info = await page.locator('#pr-rows > .row').evaluateAll((rows) =>
@@ -561,7 +563,7 @@ test.describe('at 390px', () => {
         ).toBeLessThanOrEqual(TOLERANCE);
       if (i.actionTop !== null) {
         expect(i.actionHeight, i.title).toBeGreaterThanOrEqual(44);
-        expect(i.actionWidth, i.title).toBeGreaterThan(i.rowWidth - 60);
+        expect(i.actionWidth, i.title).toBeLessThan(i.rowWidth - 60);
         expect(i.barBorder, i.title).toBe('1px');
         expect(i.actionTop, i.title).toBeGreaterThan(i.ciBottom);
         expect(i.actions, `${i.title}: one action`).toBe(1);

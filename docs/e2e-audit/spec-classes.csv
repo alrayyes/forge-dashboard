@@ -66,7 +66,7 @@ copy-failure.spec.ts,18.874,18,5,C,CopyDetails.stories.svelte (proven),13.6
 copy-while-toast-open.spec.ts,25.0,7,4,A,,10.7
 csp-img-src.spec.ts,1.417,3,1,C,,0.9
 dashboard-error-banner.spec.ts,1.052,3,1,C,,0.7
-dashboard.spec.ts,67.896,98,15,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,57.5
+dashboard.spec.ts,67.896,98,16,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,56.8
 dependabot-ack.spec.ts,4.199,6,1,C,,3.5
 dependabot-recreate-menu.spec.ts,9.315,11,5,C,,5.1
 dependabot-stale-actions-layout.spec.ts,5.193,1,1,A,,0.0
@@ -109,6 +109,7 @@ filter-stale-forge-pick.spec.ts,2.458,6,0,C,,2.5
 first-login-setup.spec.ts,35.564,32,10,C,,24.5
 first-refresh-first-paint.spec.ts,11.678,15,2,C,web/src/lib/first-refresh.test.ts,10.1
 first-refresh-loading.spec.ts,22.574,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),11.3
+fixed-action-slots.spec.ts,,4,4,A,,0.0
 focus-ring-consistent.spec.ts,3.376,1,1,A,,0.0
 focusout-closers.spec.ts,2.927,4,4,A,,0.0
 fonts.spec.ts,0.132,1,1,A,,0.0
@@ -157,7 +158,7 @@ label-filter-chips.spec.ts,8.602,10,5,A,web/src/lib/label-filter.test.ts,4.3
 label-in-name.spec.ts,1.717,7,6,A,,0.2
 label-multi-select.spec.ts,26.629,26,5,C,,21.5
 landscape-first-row.spec.ts,16.941,5,4,A,,3.4
-legal.spec.ts,4.758,11,4,C,web/src/lib/legal-back.test.ts,3.0
+legal.spec.ts,4.758,13,6,C,web/src/lib/legal-back.test.ts,2.6
 linked-pill-progress.spec.ts,6,7,5,A,web/src/lib/linked-pill-model.test.ts,1.7
 linked-pull-request-pipeline.spec.ts,9.773,10,2,C,,7.8
 linked-pull-requests.spec.ts,7.175,14,5,C,web/src/lib/linked-pull-requests.test.ts,4.6
@@ -179,6 +180,7 @@ main-branches-advisory-filter.spec.ts,4.545,7,1,C,,3.9
 main-branches-choices.spec.ts,3.851,8,2,C,,2.9
 main-branches-clear-filters.spec.ts,12.805,9,6,A,,4.3
 main-branches-empty-400.spec.ts,14.583,3,3,A,,0.0
+main-branches-filters-sheet.spec.ts,,4,4,A,,0.0
 main-branches-header-400.spec.ts,11.07,3,3,A,,0.0
 main-branches-live-pill-gap.spec.ts,11.144,1,1,A,,0.0
 main-branches-page.spec.ts,39.892,42,20,C,,20.9

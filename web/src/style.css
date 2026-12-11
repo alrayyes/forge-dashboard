@@ -820,7 +820,7 @@ header,
   }
   /* The thumb's side already says on, and the track takes a system-colour
      ring so the switch is marked by more than the thumb (#6851). */
-  .row-action-toggle[aria-checked="true"] .row-action-switch {
+  [role="switch"][aria-checked="true"] .row-action-switch {
     outline: 2px solid Highlight;
     outline-offset: 1px;
   }
@@ -1482,9 +1482,30 @@ section.board:has(
       display: flex;
       flex-direction: row;
       flex-wrap: wrap;
-      justify-content: flex-start;
+      justify-content: flex-end;
       align-items: center;
       gap: 4px;
+    }
+    /* #5886: two slots. The primary is the bar's last control and takes the
+       right-hand slot, a fixed width, so it has the same x on every row; what
+       sits beside it is on its left. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action:last-child {
+      min-width: 93px;
+      justify-content: center;
+    }
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > :is(
+        .row-action-group,
+        .row-action-locked:not(.row-action-locked-visible)
+      ):last-child
+      > .row-action {
+      min-width: 93px;
+      justify-content: center;
     }
     .row:not(.issue-row)
       .status-cell
@@ -3223,18 +3244,18 @@ select.col-filter {
   border: 4px solid var(--ink-2);
   border-radius: 50%;
 }
-.row-action-toggle[aria-checked="true"] .row-action-switch {
+[role="switch"][aria-checked="true"] .row-action-switch {
   justify-content: flex-end;
   background: var(--accent-tint);
   border-color: var(--accent);
 }
-.row-action-toggle[aria-checked="true"] .row-action-thumb {
+[role="switch"][aria-checked="true"] .row-action-thumb {
   border-color: var(--accent-text);
 }
 /* While a request is out the thumb is a turning ring and the cursor says
    progress. It is not dimmed, which would take the text under the 4.5:1
    contrast, and aria-disabled keeps it in the tab order. */
-.row-action-toggle[aria-disabled="true"] {
+[role="switch"][aria-disabled="true"] {
   cursor: progress;
 }
 .row-action-spinner {
@@ -3247,13 +3268,13 @@ select.col-filter {
   border-radius: 50%;
   animation: row-action-spin 0.8s linear infinite;
 }
-.row-action-toggle[aria-checked="true"] .row-action-spinner {
+[role="switch"][aria-checked="true"] .row-action-spinner {
   border-color: var(--accent-text);
   border-inline-end-color: transparent;
 }
 /* Unavailable while the merge runs: dimmed and not-allowed, apart from the
    pending look. Still focusable. */
-.row-action-toggle[data-unavailable="true"] {
+[role="switch"][data-unavailable="true"] {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -3519,41 +3540,43 @@ select.col-filter {
   margin-inline-start: auto;
 }
 
-/* The dialog's "Update this branch automatically" checkbox. The label is fixed
-   and the checked state is the state; the note under it says where the value
-   comes from, or why the box cannot be changed. An aria-disabled box keeps its
-   focus, so only the cursor and the text colour change. */
+/* The dialog's "Update this branch automatically" switch (#6817), the one the
+   rows draw. The label is fixed and the track and thumb are the state; the note
+   under it says where the value comes from, or why it cannot be changed. An
+   aria-disabled switch keeps its focus, so only the cursor and the text colour
+   change. It is a 44px target, and the note wraps under it. */
 .auto-update-option {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 12px;
 }
-.auto-update-label {
+.auto-update-switch {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font: inherit;
   font-size: 0.8125rem;
   color: var(--ink);
+  text-align: left;
   cursor: pointer;
 }
-.auto-update-box {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent);
+.auto-update-switch .row-action-switch {
+  inline-size: 34px;
+  block-size: 20px;
+  border-radius: 10px;
 }
-.auto-update-box[aria-disabled="true"],
-.auto-update-box[aria-disabled="true"] + .auto-update-text {
+.auto-update-switch .row-action-thumb {
+  inline-size: 12px;
+  block-size: 12px;
+  border-width: 6px;
+}
+.auto-update-switch[aria-disabled="true"] {
   cursor: default;
-}
-/* Drawn greyed, as a locked Merge is, while staying in the keyboard order. */
-.auto-update-box[aria-disabled="true"] {
-  opacity: 0.5;
-  accent-color: var(--ink-3);
-}
-.auto-update-box[aria-disabled="true"] + .auto-update-text {
   color: var(--ink-2);
 }
 .auto-update-note {
@@ -3915,22 +3938,12 @@ footer a.mono:focus-visible {
     min-width: 120px;
     padding-inline: 20px;
   }
-  /* A lone action fills the line (#4502). */
-  .row-action-bar > :only-child,
-  .row-action-bar
-    > .row-action-locked:only-child:not(.row-action-locked-visible),
-  .row-action-bar > .row-action-group:only-child:not(.confirm-group) {
-    flex: 1 1 100%;
-  }
-  .row-action-bar > :only-child .row-action,
-  .row-action-bar
-    > .row-action-group:only-child:not(.confirm-group)
-    > .row-action,
-  .row-action-bar
-    > .row-action-locked:only-child:not(.row-action-locked-visible)
-    > .row-action,
-  .row-action-bar > .row-action:only-child {
-    flex: 1 1 auto;
+  /* #5886: two slots. The primary is the bar's last control and ends at the
+     card's right edge on every row, content width and not a slab (it was a
+     full-width one, #4502); a secondary beside it is on its left, on the same
+     line. */
+  .row-action-bar > :last-child:not(.row-action-locked-visible, .merge-wait) {
+    margin-inline-start: auto;
   }
   /* At 320px the bar is 246px and two 120px minimums plus the gap need more,
      so the pair gives up a little width before it would wrap (#4099). */
@@ -4991,7 +5004,8 @@ button.pipeline-check-link:disabled {
   .filter-bar > .segment {
     display: none;
   }
-  .filter-bar .filter-controls {
+  .filter-bar .filter-controls,
+  .mb-bar > .filter-controls {
     display: none;
   }
 

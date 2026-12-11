@@ -379,13 +379,14 @@ test('draws the open button, two label chips and a counted +N at once', () => {
   expect(el.textContent).toBe(`#7 ${pr.title}Bugdocs+2`);
 });
 
-test('a label chip shows its colour as a dot, unless it is the one filtering', () => {
+test('a label chip shows its colour as a dot, filtered or not', () => {
   const el = host();
   drawTitle(el, { activeLabel: 'bug' });
   const [bug, docs] = el.querySelectorAll('.label-chip');
 
-  expect(bug?.classList.contains('active')).toBe(true);
-  expect(bug?.hasAttribute('style')).toBe(false);
+  // Neither the chip nor the label it names carries a "picked" state.
+  expect(bug?.classList.contains('active')).toBe(false);
+  expect(bug?.getAttribute('style')).toBe('--label-dot: #d73a4a;');
   expect(docs?.hasAttribute('style')).toBe(false);
   // A label in the popover wears its dot as a row's chip does.
   more(el)?.click();
@@ -393,6 +394,27 @@ test('a label chip shows its colour as a dot, unless it is the one filtering', (
   expect(
     popover(el)?.querySelectorAll('.label-chip')[2]?.getAttribute('style'),
   ).toBe('--label-dot: #ededed;');
+});
+
+test('a chip for the label being filtered looks as it does without the filter (#6949)', () => {
+  const looks = (activeLabel: string) => {
+    const el = host();
+    drawTitle(el, { activeLabel });
+    const chip = el.querySelector('.label-chip') as HTMLElement;
+    const css = getComputedStyle(chip);
+    const dot = getComputedStyle(chip, '::before');
+    return [
+      css.backgroundColor,
+      css.color,
+      css.borderTopColor,
+      dot.backgroundColor,
+    ];
+  };
+
+  const plain = looks('');
+  expect(looks('bug')).toEqual(plain);
+  // Not the solid accent fill the chip had when it matched (#6851).
+  expect(plain[0]).toBe('rgba(0, 0, 0, 0)');
 });
 
 function more(el: HTMLElement) {

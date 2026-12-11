@@ -292,7 +292,7 @@ for (const width of [360, 390]) {
   });
 }
 
-test('a lone Merge on a phone fills the line of the card (#4502)', async ({
+test('a lone Merge on a phone is as wide as its label, not the card (#5886)', async ({
   page,
 }) => {
   const row = await open(page, 390, pr({ behind: false }));
@@ -301,5 +301,5 @@ test('a lone Merge on a phone fills the line of the card (#4502)', async ({
     .boundingBox())!;
   const card = (await row.boundingBox())!;
   expect(merge.height).toBeGreaterThanOrEqual(44);
-  expect(merge.width).toBeGreaterThan(card.width * 0.8);
+  expect(merge.width).toBeLessThan(card.width * 0.6);
 });
