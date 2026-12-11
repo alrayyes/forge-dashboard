@@ -10,8 +10,8 @@
   "scripts": {
     "build": "bun run changelog && vite build",
     "changelog": "bun ../scripts/changelog-json.ts",
-    "check": "bun run types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "bun run types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "check": "bun run types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "check:watch": "bun run types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --watch",
     "dev": "bun run changelog && vite dev",
     "prepare": "(svelte-kit sync && bun run types) || echo ''",
     "preview": "vite preview",

@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.33.2](https://github.com/alrayyes/forge-dashboard/compare/v16.33.1...v16.33.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** keep the pull request pop-up's footer on screen on a phone ([#6819](https://github.com/alrayyes/forge-dashboard/issues/6819)) ([4428d7d](https://github.com/alrayyes/forge-dashboard/commit/4428d7d947e67d35c624b076f70df5ed28499c52))
+
+## [16.33.1](https://github.com/alrayyes/forge-dashboard/compare/v16.33.0...v16.33.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* do not publish a cancelled refresh as every forge unreachable ([#6835](https://github.com/alrayyes/forge-dashboard/issues/6835)) ([4244a11](https://github.com/alrayyes/forge-dashboard/commit/4244a115cf643bb901277c8751bfa14fafef1f41))
+
 ## [16.33.0](https://github.com/alrayyes/forge-dashboard/compare/v16.32.0...v16.33.0) (2026-12-11)
 
 

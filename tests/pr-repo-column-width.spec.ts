@@ -242,28 +242,27 @@ const VIEWS = [
 
 for (const [view, options, narrow] of VIEWS) {
   for (const width of [1920, 2560]) {
-    test(`${view}: a 34 character repository name shows whole at ${width}px`, async ({
-      page,
-    }) => {
-      test.skip(
-        'groupBy' in options,
-        'a grouped list leaves the name to the heading',
-      );
-      await open(page, width, options);
-      await expect
-        .poll(async () =>
-          (await measure(page))
-            .filter((r) => r.name.length === 34)
-            .map((r) => ({ cut: r.cut, hover: r.hover })),
-        )
-        .toEqual([
-          { cut: false, hover: null },
-          { cut: false, hover: null },
-        ]);
-      const rows = await measure(page);
-      expect(oneWidth(rows)).toBe(1);
-      expect(rows[0].overflow).toBeLessThanOrEqual(0);
-    });
+    // A grouped list leaves the name to the heading.
+    if (!('groupBy' in options)) {
+      test(`${view}: a 34 character repository name shows whole at ${width}px`, async ({
+        page,
+      }) => {
+        await open(page, width, options);
+        await expect
+          .poll(async () =>
+            (await measure(page))
+              .filter((r) => r.name.length === 34)
+              .map((r) => ({ cut: r.cut, hover: r.hover })),
+          )
+          .toEqual([
+            { cut: false, hover: null },
+            { cut: false, hover: null },
+          ]);
+        const rows = await measure(page);
+        expect(oneWidth(rows)).toBe(1);
+        expect(rows[0].overflow).toBeLessThanOrEqual(0);
+      });
+    }
   }
 
   test(`${view}: at 1280px the repo column stays ${narrow}px`, async ({
@@ -279,29 +278,28 @@ for (const [view, options, narrow] of VIEWS) {
 // column, so the column has to be that much wider for the name to fit.
 for (const [view, options] of VIEWS.slice(0, 4)) {
   for (const width of [1920, 2560]) {
-    test(`${view}: stacked rows show a 34 character name whole at ${width}px`, async ({
-      page,
-    }) => {
-      test.skip(
-        'groupBy' in options,
-        'a grouped list leaves the name to the heading',
-      );
-      await open(page, width, { ...options, stacked: true });
-      await expect(page.locator('#pr-rows .stack-member > .row')).toHaveCount(
-        4,
-      );
-      await expect
-        .poll(async () => (await measure(page)).map((r) => r.cut))
-        .toEqual(Array(5).fill(false));
-      const lefts = await page
-        .locator('#pr-rows .row .title-cell')
-        .evaluateAll((cells) =>
-          cells.map((c) => Math.round(c.getBoundingClientRect().left)),
+    // A grouped list leaves the name to the heading.
+    if (!('groupBy' in options)) {
+      test(`${view}: stacked rows show a 34 character name whole at ${width}px`, async ({
+        page,
+      }) => {
+        await open(page, width, { ...options, stacked: true });
+        await expect(page.locator('#pr-rows .stack-member > .row')).toHaveCount(
+          4,
         );
-      expect(new Set(lefts).size).toBe(1);
-      for (const r of await measure(page))
-        expect(r.title).toBeGreaterThanOrEqual(439.5);
-    });
+        await expect
+          .poll(async () => (await measure(page)).map((r) => r.cut))
+          .toEqual(Array(5).fill(false));
+        const lefts = await page
+          .locator('#pr-rows .row .title-cell')
+          .evaluateAll((cells) =>
+            cells.map((c) => Math.round(c.getBoundingClientRect().left)),
+          );
+        expect(new Set(lefts).size).toBe(1);
+        for (const r of await measure(page))
+          expect(r.title).toBeGreaterThanOrEqual(439.5);
+      });
+    }
   }
 }
 

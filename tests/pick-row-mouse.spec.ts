@@ -106,7 +106,13 @@ for (const size of sizes) {
           hasTouch: size.name !== 'desktop',
           isMobile: size.name !== 'desktop',
         });
-        const spots = ['name', 'image', 'space-right', 'row-left-edge'];
+        // Label rows carry no picture, so there is no image to click.
+        const spots = [
+          'name',
+          ...(kind.which === 'label' ? [] : ['image']),
+          'space-right',
+          'row-left-edge',
+        ];
         for (const spot of spots) {
           test(`a real click on the ${spot} ticks it`, async ({ page }) => {
             const host = await open(page, kind.which, path);
@@ -115,8 +121,6 @@ for (const size of sizes) {
                 hasText: kind.first,
               })
               .first();
-            if (spot === 'image' && !(await row.locator('.pick-image').count()))
-              test.skip();
             const r = await rect(row);
             const n = await rect(row.locator('.pick-name'));
             let x = r.x + 2;

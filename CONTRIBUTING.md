@@ -59,6 +59,10 @@ does `bun install`. The file isn't committed. After editing the contract, run
 `Schema<"Version">` from `#lib/data/api.js`, and don't write a copy of a schema
 by hand.
 
+`svelte-check` fails on warnings as well as errors, because Biome never reads a
+template. Fix an accessibility or compiler warning, or suppress it with a
+`svelte-ignore` comment that says why.
+
 Every one of these is what a hook or CI runs — see `lefthook.yml` and
 `.github/workflows/*.yml` for exactly which.
 
@@ -178,6 +182,14 @@ exemptions below it keeps the last word.
   bodies and the one `<script>` scope of `Dashboard.svelte`: long and flat, with
   no single tangled function. Length counts the closures a function holds, so it
   flags that style and not the tangle that cognitive complexity finds inside it.
+
+### Skipped tests and exports in tests
+
+`suspicious/noSkippedTests` and `suspicious/noExportsInTest` are errors in
+`biome.json`, so `test.skip(...)`, `.fixme` and an export from a test file fail
+`bun run lint:js`. A conditional skip is flagged too: declare the test only
+where it applies, inside a condition.
+`scripts/biome-test-rules.test.ts` proves both rules are on.
 
 ### Dependency advisories
 
