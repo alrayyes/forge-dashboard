@@ -22,22 +22,46 @@ func installationIDs(t *testing.T, store *settings.Store) []int64 {
 	return out
 }
 
-func TestStore_AddNewlyListedInstallations_AddsOnlyWhatNoEarlierListingHad(t *testing.T) {
+func TestStore_AddNewlyListedInstallations_SavesEveryListedOneNotRemovedHere(t *testing.T) {
 	t.Parallel()
 
 	store, _ := newTokenStore(t)
 
+	added, err := store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 100}, {ID: 200}})
+	require.NoError(t, err)
+	assert.True(t, added, "the first listing saves what it lists, or an account connected before sign-in stays unsaved")
+	assert.Equal(t, []int64{100, 200}, installationIDs(t, store))
+
+	added, err = store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 100}, {ID: 200}})
+	require.NoError(t, err)
+	assert.False(t, added)
+}
+
+func TestStore_AddNewlyListedInstallations_KeepsOneRemovedHereRemoved(t *testing.T) {
+	t.Parallel()
+
+	store, _ := newTokenStore(t)
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 100}))
+	require.NoError(t, store.RemoveInstallation(t.Context(), 100))
+
 	added, err := store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 100}})
+
 	require.NoError(t, err)
-	assert.False(t, added, "the first listing")
+	assert.False(t, added)
 	assert.Empty(t, installationIDs(t, store))
+}
 
-	added, err = store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 100}, {ID: 200}})
+// A database an earlier release left holds IDs as known with nothing to say
+// whether they were removed. They stay unsaved, as before.
+func TestStore_AddNewlyListedInstallations_KeepsAKnownIDOfAnEarlierReleaseUnsaved(t *testing.T) {
+	t.Parallel()
+
+	store, db := newTokenStore(t)
+	_, err := db.ExecContext(t.Context(), `INSERT INTO github_app_known_installations (installation_id) VALUES (100)`)
 	require.NoError(t, err)
-	assert.True(t, added)
-	assert.Equal(t, []int64{200}, installationIDs(t, store))
 
-	added, err = store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 100}, {ID: 200}})
+	added, err := store.AddNewlyListedInstallations(t.Context(), []settings.Installation{{ID: 100}})
+
 	require.NoError(t, err)
 	assert.False(t, added)
 }

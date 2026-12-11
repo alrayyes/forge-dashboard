@@ -4,17 +4,20 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 )
 
 // knownInstallationsSchema is what tells a newly approved installation from one
 // removed here (#4585). github_app_known_installations holds every ID GitHub has
-// listed for the linked account or that was removed here, saved or not.
-// github_app_listing holds a row once a listing has been recorded: before that
-// an unsaved ID could be either, as in a database an earlier release left.
+// listed for the linked account or that was removed here, and removed says
+// which. A row an earlier release made has no say, so it defaults to removed and
+// stays unsaved; only a listing now records one as listed. github_app_listing
+// holds a row once a listing has been recorded.
 const knownInstallationsSchema = `
 	CREATE TABLE IF NOT EXISTS github_app_known_installations (
-		installation_id INTEGER PRIMARY KEY
+		installation_id INTEGER PRIMARY KEY,
+		removed BOOLEAN NOT NULL DEFAULT 1
 	);
 	CREATE TABLE IF NOT EXISTS github_app_listing (
 		id INTEGER PRIMARY KEY CHECK (id = 1)
@@ -30,27 +33,19 @@ func (s *Store) RecordListedInstallations(ctx context.Context, ids []int64) erro
 }
 
 // AddNewlyListedInstallations saves, after the ones there are, each listed
-// installation that is neither saved nor known, and remembers them all. The
-// first listing ever recorded saves none. It is one transaction, so a removal
-// lands either before it, and is known, or after it. It says whether it added
-// any.
+// installation that is not saved and was not removed here, and remembers them
+// all as listed. It is one transaction, so a removal lands either before it, and
+// is kept, or after it. It says whether it added any.
 func (s *Store) AddNewlyListedInstallations(ctx context.Context, listed []Installation) (bool, error) {
 	added := false
 	err := s.inWriteTx(ctx, "add newly listed installations", func(tx *sql.Tx) error {
-		var recorded bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM github_app_listing)`).Scan(&recorded); err != nil {
-			return fmt.Errorf("read the listing: %w", err)
-		}
-
 		ids := make([]int64, 0, len(listed))
 		for _, in := range listed {
 			ids = append(ids, in.ID)
 		}
-		if recorded {
-			var err error
-			if added, err = addUnknownInstallations(ctx, tx, listed); err != nil {
-				return err
-			}
+		var err error
+		if added, err = addUnsavedInstallations(ctx, tx, listed); err != nil {
+			return err
 		}
 
 		return recordListing(ctx, tx, ids)
@@ -62,16 +57,16 @@ func (s *Store) AddNewlyListedInstallations(ctx context.Context, listed []Instal
 	return added, nil
 }
 
-// addUnknownInstallations saves each listed installation that is neither saved
-// nor known, and says whether there was one.
-func addUnknownInstallations(ctx context.Context, q queryer, listed []Installation) (bool, error) {
+// addUnsavedInstallations saves each listed installation that is not saved and
+// was not removed here, and says whether there was one.
+func addUnsavedInstallations(ctx context.Context, q queryer, listed []Installation) (bool, error) {
 	added := false
 	for _, in := range listed {
-		unknown, err := isUnknownInstallation(ctx, q, in.ID)
+		missing, err := isUnsavedInstallation(ctx, q, in.ID)
 		if err != nil {
 			return false, err
 		}
-		if !unknown {
+		if !missing {
 			continue
 		}
 		if err := addInstallation(ctx, q, in); err != nil {
@@ -106,10 +101,10 @@ func (s *Store) inWriteTx(ctx context.Context, what string, do func(*sql.Tx) err
 	return nil
 }
 
-func isUnknownInstallation(ctx context.Context, q queryer, id int64) (bool, error) {
+func isUnsavedInstallation(ctx context.Context, q queryer, id int64) (bool, error) {
 	var unknown bool
 	err := q.QueryRowContext(ctx, `
-		SELECT NOT EXISTS (SELECT 1 FROM github_app_known_installations WHERE installation_id = ?1)
+		SELECT NOT EXISTS (SELECT 1 FROM github_app_known_installations WHERE installation_id = ?1 AND removed)
 			AND NOT EXISTS (SELECT 1 FROM github_app_installations WHERE installation_id = ?1)
 			AND NOT EXISTS (SELECT 1 FROM settings WHERE github_app_installation_id = ?1)`, id).Scan(&unknown)
 	if err != nil {
@@ -136,7 +131,7 @@ func addInstallation(ctx context.Context, q queryer, in Installation) error {
 func recordListing(ctx context.Context, q queryer, ids []int64) error {
 	for _, id := range ids {
 		if _, err := q.ExecContext(ctx,
-			`INSERT OR IGNORE INTO github_app_known_installations (installation_id) VALUES (?)`, id); err != nil {
+			`INSERT OR IGNORE INTO github_app_known_installations (installation_id, removed) VALUES (?, 0)`, id); err != nil {
 			return fmt.Errorf("remember installation: %w", err)
 		}
 	}
@@ -151,12 +146,25 @@ func recordListing(ctx context.Context, q queryer, ids []int64) error {
 // doesn't save it again.
 func deleteInstallation(ctx context.Context, q queryer, id int64) error {
 	if _, err := q.ExecContext(ctx, `
-		INSERT OR IGNORE INTO github_app_known_installations (installation_id)
-		SELECT installation_id FROM github_app_installations WHERE installation_id = ?`, id); err != nil {
+		INSERT INTO github_app_known_installations (installation_id, removed)
+		SELECT installation_id, 1 FROM github_app_installations WHERE installation_id = ?
+		ON CONFLICT (installation_id) DO UPDATE SET removed = 1`, id); err != nil {
 		return fmt.Errorf("remember installation: %w", err)
 	}
 	if _, err := q.ExecContext(ctx, `DELETE FROM github_app_installations WHERE installation_id = ?`, id); err != nil {
 		return fmt.Errorf("delete installation: %w", err)
+	}
+
+	return nil
+}
+
+// addKnownInstallationRemoved gives a table an earlier release made the column,
+// with every row removed, since nothing says which of them were.
+func (s *Store) addKnownInstallationRemoved(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx,
+		`ALTER TABLE github_app_known_installations ADD COLUMN removed BOOLEAN NOT NULL DEFAULT 1`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column name") {
+		return fmt.Errorf("settings: add the known installation removed flag: %w", err)
 	}
 
 	return nil

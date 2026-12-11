@@ -170,7 +170,7 @@ func TestSetupGet_AfterGitHubAuthorizes_ListsTheAccountsInstallations(t *testing
 		assert.Len(t, gh["installations"], 2)
 	})
 
-	t.Run("only the stored one is saved", func(t *testing.T) {
+	t.Run("every one listed is saved", func(t *testing.T) {
 		t.Parallel()
 
 		var savedIDs []float64
@@ -180,7 +180,7 @@ func TestSetupGet_AfterGitHubAuthorizes_ListsTheAccountsInstallations(t *testing
 				savedIDs = append(savedIDs, in["id"].(float64))
 			}
 		}
-		assert.Equal(t, []float64{200}, savedIDs)
+		assert.Equal(t, []float64{100, 200}, savedIDs)
 	})
 }
 

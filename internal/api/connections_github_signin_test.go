@@ -342,9 +342,9 @@ func TestSetup_AnInstallationRemovedBeforeAnyReadListedIt_StaysRemoved(t *testin
 	}
 }
 
-// A database from a release that recorded no listing can't say whether an
-// unsaved installation is new or was removed, so the first read saves none.
-func TestSetup_TheFirstListingOfAnUpgradedDatabase_SavesNothing(t *testing.T) {
+// A database from a release that recorded no listing holds known IDs with
+// nothing to say whether they were removed, so those stay unsaved.
+func TestSetup_AKnownInstallationOfAnEarlierRelease_StaysUnsaved(t *testing.T) {
 	t.Parallel()
 
 	c := newGHConnFixture(t, true)
@@ -353,6 +353,7 @@ func TestSetup_TheFirstListingOfAnUpgradedDatabase_SavesNothing(t *testing.T) {
 		`DELETE FROM github_app_installations WHERE installation_id = 100`,
 		`DELETE FROM github_app_known_installations`,
 		`DELETE FROM github_app_listing`,
+		`INSERT INTO github_app_known_installations (installation_id) VALUES (100)`,
 	} {
 		_, err := c.db.ExecContext(t.Context(), statement)
 		require.NoError(t, err)
