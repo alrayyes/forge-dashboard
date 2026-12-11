@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.33.0](https://github.com/alrayyes/forge-dashboard/compare/v16.32.0...v16.33.0) (2026-12-11)
+
+
+### Features
+
+* **web:** lock passkey add and forge disconnect in a forge session ([#6827](https://github.com/alrayyes/forge-dashboard/issues/6827)) ([e039b42](https://github.com/alrayyes/forge-dashboard/commit/e039b42b16a4ed36e7449782293f85c904f059f4))
+
 ## [16.32.0](https://github.com/alrayyes/forge-dashboard/compare/v16.31.0...v16.32.0) (2026-12-10)
 
 
