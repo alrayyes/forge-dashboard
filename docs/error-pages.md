@@ -16,3 +16,20 @@ whose address it was sent at. Inside the app, `+error.svelte` renders the same
 page for an error the router meets, and `handleError` keeps the message generic.
 `src/error.html` is the static fallback for an error the app can't render
 itself.
+
+## Copy error details
+
+Once the app is running, the error page has a **Copy error details** button
+beside the links (the prerendered files run no script, so they don't). It puts
+a short list on the clipboard and says **Copied** for a moment. The list is a
+fixed set of fields, never the page's state: the status, the page's path
+without its query, the time the page appeared, the failing call's route
+pattern with its status or "network error" (`GET /api/v1/dashboard`, only when
+that read failed), and the release. A request id would go in the list when the
+response carried one; the web can't read one yet, so none is copied today. No
+cookie, token, filter value or address goes in.
+
+The red "Your filters were not saved on the server" notice has the same button.
+Its list is the route (`PUT /api/v1/settings/filter-state`), the status the
+server answered or "network error", the time and the release, and none of the
+filters that were being saved.

@@ -23,8 +23,9 @@
   }: {
     failure: Omit<LoadFailure, "version">;
     // The panel's own Retry button, so it keeps its look, its wording and its
-    // behaviour; this piece only puts Copy beside it.
-    retry: Snippet;
+    // behaviour; this piece only puts Copy beside it. A failure with nothing
+    // to retry, like the error page, passes none.
+    retry?: Snippet;
     copyClass?: string;
   } = $props();
 
@@ -75,12 +76,14 @@
 </script>
 
 <div class="load-failure-actions" bind:this={root}>
-  <span
-    class="load-failure-retry"
-    onclickcapture={() => (retryPressedAt = Date.now())}
-  >
-    {@render retry()}
-  </span>
+  {#if retry}
+    <span
+      class="load-failure-retry"
+      onclickcapture={() => (retryPressedAt = Date.now())}
+    >
+      {@render retry()}
+    </span>
+  {/if}
   <button
     type="button"
     class="{copyClass} load-failure-copy"
