@@ -87,6 +87,8 @@ export type Merged = {
   pullRequests: MilestoneIssuesReply['pullRequests'];
   /** The forge page of the milestone; one repository only. */
   moreUrl: string | null;
+  /** The forge page of the milestone in each repository that gave one. */
+  pages: { repo: string; url: string }[];
 };
 
 /** Several repositories' replies as one: rows kept, counts summed. */
@@ -108,6 +110,7 @@ export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
       items: [],
       pullRequests: {},
       moreUrl: null,
+      pages: [],
     };
   const single = replies.length === 1;
   return {
@@ -128,6 +131,9 @@ export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
     items: replies.flatMap((r) => r.items),
     pullRequests: Object.assign({}, ...replies.map((r) => r.pullRequests)),
     moreUrl: single ? (first.moreUrl ?? null) : null,
+    pages: replies.flatMap((r) =>
+      r.milestone.url ? [{ repo: r.repo, url: r.milestone.url }] : [],
+    ),
   };
 }
 
