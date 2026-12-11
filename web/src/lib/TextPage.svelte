@@ -38,6 +38,8 @@
     --text-body: 1rem;
     --text-leading: 1.6;
     --text-measure: 68ch;
+    --text-meta: 0.875rem;
+    --text-heading-leading: 1.3;
     --text-h1: 1.75rem;
     --text-h2: 1.3125rem;
     --text-h3: 1.09375rem;
@@ -67,10 +69,13 @@
   .updated {
     margin: 4px 0 0;
     color: var(--ink-2);
-    font-size: 0.875rem;
+    font-size: var(--text-meta);
   }
   .legal-body {
-    max-width: var(--text-measure);
+    /* The cap is on the text column: the card adds its side padding (22px a
+       side) to the 68ch, so a line holds about 68 characters. */
+    max-width: calc(var(--text-measure) + 44px);
+    overflow-wrap: anywhere;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -85,13 +90,13 @@
     font-size: var(--text-h2);
     color: var(--ink);
     margin: 24px 0 8px;
-    line-height: 1.3;
+    line-height: var(--text-heading-leading);
   }
   .legal-body :global(h3) {
     font-size: var(--text-h3);
     color: var(--ink);
     margin: 18px 0 6px;
-    line-height: 1.3;
+    line-height: var(--text-heading-leading);
   }
   .legal-body :global(h2:first-child) {
     margin-top: 0;
