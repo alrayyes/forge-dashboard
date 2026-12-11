@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.41.0](https://github.com/alrayyes/forge-dashboard/compare/v16.40.0...v16.41.0) (2026-12-11)
+
+
+### Features
+
+* **web:** draw avatar pictures in a 1px ring on a light backing, 24px on rows ([#6897](https://github.com/alrayyes/forge-dashboard/issues/6897)) ([3641a43](https://github.com/alrayyes/forge-dashboard/commit/3641a43500a8958473b3db57d96b6350f07a2160))
+
+
+### Bug Fixes
+
+* **web:** keep the Repositories card from stretching after a toggle ([#6906](https://github.com/alrayyes/forge-dashboard/issues/6906)) ([f8a10db](https://github.com/alrayyes/forge-dashboard/commit/f8a10db22c67dc0c7b3e3a00d1d4dcb835999479)), closes [#6901](https://github.com/alrayyes/forge-dashboard/issues/6901)
+
 ## [16.40.0](https://github.com/alrayyes/forge-dashboard/compare/v16.39.0...v16.40.0) (2026-12-11)
 
 
