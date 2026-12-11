@@ -335,7 +335,7 @@ settings-leave.spec.ts,,2,0,C,web/src/lib/settings-leave.test.ts,0.0
 settings-mcp-help.spec.ts,7.682,3,2,A,,2.6
 settings-repositories-clear-filters.spec.ts,7.973,4,4,A,,0.0
 settings-repositories-failing.spec.ts,6.632,4,1,C,,5.0
-settings-repositories-ignore.spec.ts,35.379,5,2,C,,21.2
+settings-repositories-ignore.spec.ts,35.379,6,3,A,,17.7
 settings-repositories-offered-filters.spec.ts,3.24,3,2,A,web/src/lib/RepositoriesSection.component.ts (proven),1.1
 settings-repositories-one-line.spec.ts,18.943,11,8,A,,5.2
 settings-repositories-rebase-bots.spec.ts,6.265,7,0,C,,6.3

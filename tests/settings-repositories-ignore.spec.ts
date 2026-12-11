@@ -245,3 +245,56 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+// Saying what a toggle did adds a line above the rows. The page holds the
+// control under the finger by adding blank room, and when the page is too short
+// to scroll that room must not stretch the card down the screen (#6901).
+for (const width of [390, 768, 1280]) {
+  test(`${width}px: the card keeps its height after an Ignore toggle`, async ({
+    page,
+  }) => {
+    const rows = [
+      repo('a', { ignored: true, ignoredPRs: true }),
+      repo('b'),
+      repo('c'),
+      repo('d'),
+      repo('e'),
+      ...Array.from({ length: 70 }, (_, i) =>
+        repo(`z${i}`, { fullName: `other/z${i}` }),
+      ),
+    ];
+    await open(page, width, 'light', rows);
+    // A window taller than the page, so nothing can scroll.
+    await page.setViewportSize({ width, height: 2000 });
+    await page.route('**/api/v1/repos/{ignore,unignore}', (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await page
+      .getByRole('group', { name: 'Ignored' })
+      .getByRole('button', { name: 'All' })
+      .click();
+    await page.locator('#repositories-search').fill('owner/');
+    await expect(page.locator('#repositories-count')).toContainText(
+      'Showing 5 of',
+    );
+    const card = page.locator('#repositories .card');
+    const status = page.locator('#repositories-status');
+    // What is under the last row: the card's own padding and nothing more.
+    const under = () =>
+      page.evaluate(() => {
+        const box = (sel: string) =>
+          document.querySelector(sel)!.getBoundingClientRect();
+        return (
+          box('#repositories .card').bottom - box('#repositories-rows').bottom
+        );
+      });
+    const before = await under();
+
+    await page
+      .getByRole('combobox', { name: 'Ignore owner/b' })
+      .selectOption('both');
+    await expect(status).toContainText('is now ignored');
+    expect(Math.abs((await under()) - before)).toBeLessThanOrEqual(1);
+    await expect(card).toBeVisible();
+  });
+}
