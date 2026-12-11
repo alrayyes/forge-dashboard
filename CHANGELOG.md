@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.53.0](https://github.com/alrayyes/forge-dashboard/compare/v16.52.1...v16.53.0) (2026-12-11)
+
+
+### Features
+
+* **web:** copy the dashboard's request id in failure facts ([#6998](https://github.com/alrayyes/forge-dashboard/issues/6998)) ([5bc8cb2](https://github.com/alrayyes/forge-dashboard/commit/5bc8cb2a39a0e87c33e8dbd27a65079a7af8004b))
+
 ## [16.52.1](https://github.com/alrayyes/forge-dashboard/compare/v16.52.0...v16.52.1) (2026-12-11)
 
 
