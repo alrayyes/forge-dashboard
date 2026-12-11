@@ -83,8 +83,6 @@ export function earlierDataNotice(
   age?: { since: string; text: string };
   after: string;
 } {
-  const named = (list: readonly { label: string }[]) =>
-    list.map((f) => f.label).join(' and ');
   const starting = forges.filter((f) => f.starting);
   const asked = forges.filter((f) => !f.starting && !f.refused);
   const refused = forges.filter((f) => !f.starting && f.refused);
@@ -97,50 +95,81 @@ export function earlierDataNotice(
     .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   const age = since ? { since, text: ago(since) } : undefined;
   const one = forges.length === 1;
-  const rows = `${one ? 'its' : 'their'} rows are from `;
-  if (refused.length > 0) {
-    // Their actions are open, so nothing here says that none can run.
-    const says = [
-      asked.length > 0 ? missed : '',
-      `${refused.map((f) => `${f.label}'s`).join(' and ')} rate limit refused the last read`,
-      starting.length > 0 ? started : '',
-    ]
-      .filter(Boolean)
-      .join(', and ');
-    const marked = `, so rows marked ${EARLIER_DATA_LABEL} may be an earlier answer${since ? ' from ' : ''}`;
-    const beside = since ? `, and ${rows}` : '';
-    return {
-      before: `${says}${besideBanner ? beside : marked}`,
-      age,
-      after: '.',
-    };
-  }
-  if (besideBanner) {
-    // A starting forge was not asked, so it is never said to be failing.
-    const says =
-      asked.length === 0
-        ? `${started} too`
-        : starting.length === 0
-          ? `${missed} either`
-          : `${missed} either, and ${started}`;
-    return {
-      before: `${says}${since ? `, and ${rows}` : ''}`,
-      age,
-      after: '.',
-    };
-  }
-  const rowsAre = `rows marked ${EARLIER_DATA_LABEL} may be an earlier answer${since ? ' from ' : ''}`;
-  if (asked.length === 0) {
+  const c: NoticeFacts = {
+    starting,
+    asked,
+    refused,
+    missed,
+    started,
+    since,
+    one,
+    rows: `${one ? 'its' : 'their'} rows are from `,
+  };
+  const { before, after } =
+    refused.length > 0
+      ? refusedNotice(c, besideBanner)
+      : besideBanner
+        ? besideNotice(c)
+        : ownNotice(c);
+  return { before, age, after };
+}
+
+type Named = readonly { label: string }[];
+
+const named = (list: Named) => list.map((f) => f.label).join(' and ');
+
+// What the notice is cut from: the forges by state, the stock phrases, and the
+// age of the oldest rows (`since`, undefined when none is known).
+type NoticeFacts = {
+  starting: Named;
+  asked: Named;
+  refused: Named;
+  missed: string;
+  started: string;
+  since: string | undefined;
+  one: boolean;
+  rows: string;
+};
+
+// A forge was refused for its rate limit: its actions are open, so nothing
+// here says that none can run.
+function refusedNotice(c: NoticeFacts, besideBanner: boolean) {
+  const says = [
+    c.asked.length > 0 ? c.missed : '',
+    `${c.refused.map((f) => `${f.label}'s`).join(' and ')} rate limit refused the last read`,
+    c.starting.length > 0 ? c.started : '',
+  ]
+    .filter(Boolean)
+    .join(', and ');
+  const marked = `, so rows marked ${EARLIER_DATA_LABEL} may be an earlier answer${c.since ? ' from ' : ''}`;
+  const beside = c.since ? `, and ${c.rows}` : '';
+  return { before: `${says}${besideBanner ? beside : marked}`, after: '.' };
+}
+
+// Beside a banner that already says it: only the other forge is named. A
+// starting forge was not asked, so it is never said to be failing.
+function besideNotice(c: NoticeFacts) {
+  const says =
+    c.asked.length === 0
+      ? `${c.started} too`
+      : c.starting.length === 0
+        ? `${c.missed} either`
+        : `${c.missed} either, and ${c.started}`;
+  return { before: `${says}${c.since ? `, and ${c.rows}` : ''}`, after: '.' };
+}
+
+// The notice with no banner: the whole sentence.
+function ownNotice(c: NoticeFacts) {
+  const rowsAre = `rows marked ${EARLIER_DATA_LABEL} may be an earlier answer${c.since ? ' from ' : ''}`;
+  if (c.asked.length === 0) {
     // The page is the subject, so the forges are not read as at fault.
     return {
-      before: `${PRODUCT_NAME} is starting up, so rows marked ${EARLIER_DATA_LABEL} are saved${since ? ' from ' : ''}`,
-      age,
-      after: ` until ${named(starting)} ${one ? 'answers' : 'answer'}, and no action can run on them until then.`,
+      before: `${PRODUCT_NAME} is starting up, so rows marked ${EARLIER_DATA_LABEL} are saved${c.since ? ' from ' : ''}`,
+      after: ` until ${named(c.starting)} ${c.one ? 'answers' : 'answer'}, and no action can run on them until then.`,
     };
   }
   return {
-    before: `${starting.length === 0 ? missed : `${missed}, and ${started}`}, so ${rowsAre}`,
-    age,
-    after: `, and no action can run on them until ${one ? 'it does' : 'they do'}.`,
+    before: `${c.starting.length === 0 ? c.missed : `${c.missed}, and ${c.started}`}, so ${rowsAre}`,
+    after: `, and no action can run on them until ${c.one ? 'it does' : 'they do'}.`,
   };
 }
