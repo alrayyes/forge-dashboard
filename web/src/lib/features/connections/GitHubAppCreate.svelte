@@ -102,7 +102,7 @@
     confirm there.
   </p>
 
-  <fieldset onkeydown={onenter}>
+  <fieldset>
     <legend>Who should own the app?</legend>
     <label class="choice">
       <input
@@ -110,6 +110,7 @@
         name="github-app-owner"
         value="account"
         bind:group={kind}
+        onkeydown={onenter}
       />
       My account
     </label>
@@ -119,6 +120,7 @@
         name="github-app-owner"
         value="organization"
         bind:group={kind}
+        onkeydown={onenter}
       />
       An organization
     </label>
