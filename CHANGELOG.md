@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.43.1](https://github.com/alrayyes/forge-dashboard/compare/v16.43.0...v16.43.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **api:** load the images GitHub's user-attachments links redirect to ([#6914](https://github.com/alrayyes/forge-dashboard/issues/6914)) ([3961af6](https://github.com/alrayyes/forge-dashboard/commit/3961af6610a26716c33d0a4ee0e8d4770cddecd2))
+* **settings:** save every installation GitHub lists unless it was removed here ([#6903](https://github.com/alrayyes/forge-dashboard/issues/6903)) ([0b6543e](https://github.com/alrayyes/forge-dashboard/commit/0b6543e45a7ffeefab6da05d746326a9c1d72f87)), closes [#5315](https://github.com/alrayyes/forge-dashboard/issues/5315)
+
 ## [16.43.0](https://github.com/alrayyes/forge-dashboard/compare/v16.42.0...v16.43.0) (2026-12-11)
 
 
