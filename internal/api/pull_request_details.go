@@ -37,7 +37,7 @@ func resolvePullRequestDetailsFor(ctx context.Context, deps Deps, forge, fullNam
 		if err != nil {
 			warnReadFailed("pull request details fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
 
-			return details, forgeReadError(err)
+			return details, forgeReadErrorFor(src, owner, name, err)
 		}
 		details.ReleaseNotes = releaseNotesOf(deps, dashboard.Forge(forge), fullName, number, details.Description)
 		linkCommenters(details.Comments, dashboard.Forge(forge), boardWebBase(deps, dashboard.Forge(forge), fullName))
