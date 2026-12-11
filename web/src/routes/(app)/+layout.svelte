@@ -32,7 +32,7 @@
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import type { CountedPullRequest } from "#lib/nav-counts-live.js";
   import type { MainBranches } from "#lib/main-branches.js";
-  import { headerLabel, tabLabel } from "#lib/nav-labels.js";
+  import { headerLabel, headerTitle, tabLabel } from "#lib/nav-labels.js";
   import { adviseReadIntervalMs } from "#lib/read-interval.js";
   import {
     BACKGROUND_READ_HEADER,
@@ -50,16 +50,17 @@
   import { goToSignIn, signOut } from "#lib/data/sign-in.js";
   import { ErrorBanner } from "#lib/features/forge-health/index.js";
   import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
+  import { reloadMessage } from "#lib/service-status.js";
   import { session as sessionState } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
 
-  const reloadPrompt = {
-    message: "A new version is available.",
+  const reloadPrompt = $derived({
+    message: reloadMessage(service.state.version),
     actionLabel: "Reload",
     calm: true,
     onretry: () => location.reload(),
-  };
+  });
 
   // SvelteKit's own reactive current-URL, replacing nav.js's
   // `a.pathname === window.location.pathname` DOM query (design.md -
@@ -143,6 +144,12 @@
   const releasesTabLabel = $derived(tabLabel("Releases", releases));
   const botsLabel = $derived(headerLabel("Bots", bots));
   const botsTabLabel = $derived(tabLabel("Bots", bots));
+  // The tooltip says the same counts in words, markers included (#4656).
+  const branchesTitle = $derived(headerTitle("Branches", branches));
+  const pullsTitle = $derived(headerTitle("Pull requests", pulls));
+  const issuesTitle = $derived(headerTitle("Issues", issues));
+  const releasesTitle = $derived(headerTitle("Releases", releases));
+  const botsTitle = $derived(headerTitle("Bots", bots));
 
   // A page with nothing to show leaves the navigation (#1228), and a page whose
   // count isn't known yet (null) isn't drawn either (#4276): an item appears
@@ -511,7 +518,7 @@
             class="theme-toggle"
             href="/"
             aria-label={branchesLabel}
-            title="Branches"
+            title={branchesTitle}
             aria-current={isCurrentRoute("/") ? "page" : undefined}
             style="text-decoration:none;"
           >
@@ -536,7 +543,7 @@
               class="theme-toggle"
               href="/pull-requests.html"
               aria-label={pullsLabel}
-              title="Pull requests"
+              title={pullsTitle}
               aria-current={isCurrentRoute("/pull-requests")
                 ? "page"
                 : undefined}
@@ -570,7 +577,7 @@
               class="theme-toggle"
               href="/releases.html"
               aria-label={releasesLabel}
-              title="Releases"
+              title={releasesTitle}
               aria-current={isCurrentRoute("/releases") ? "page" : undefined}
               style="text-decoration:none;"
             >
@@ -595,7 +602,7 @@
               class="theme-toggle"
               href="/bots.html"
               aria-label={botsLabel}
-              title="Bots"
+              title={botsTitle}
               aria-current={isCurrentRoute("/bots") ? "page" : undefined}
               style="text-decoration:none;"
             >
@@ -626,7 +633,7 @@
               class="theme-toggle"
               href="/issues.html"
               aria-label={issuesLabel}
-              title="Issues"
+              title={issuesTitle}
               aria-current={isCurrentRoute("/issues") ? "page" : undefined}
               style="text-decoration:none;"
             >

@@ -459,6 +459,13 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
     await page.goto('/pull-requests.html');
     await title(page).click();
     await expect(items(page)).toHaveCount(11);
+    // The kept copy draws the thread before the live read answers, and only
+    // the live read's answer is remembered for the next open. Closing earlier
+    // leaves that read to be answered with the 12 comments below, and the
+    // reopen then shows nothing until the gate is released. The note the live
+    // render removes says the live read has landed. No lower layer sees this:
+    // it is the order two real fetches and a dialog's render finish in.
+    await expect(dialog(page).getByTestId('details-kept')).toHaveCount(0);
     await page.keyboard.press('Escape');
     count = 12;
     gate = new Promise<void>((resolve) => {

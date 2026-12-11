@@ -1,5 +1,22 @@
 # Changelog
 
+## [16.37.0](https://github.com/alrayyes/forge-dashboard/compare/v16.36.0...v16.37.0) (2026-12-11)
+
+
+### Features
+
+* **web:** install the Claude Code MCP example at user scope ([#6864](https://github.com/alrayyes/forge-dashboard/issues/6864)) ([3cb63f6](https://github.com/alrayyes/forge-dashboard/commit/3cb63f6871f79766d29b5f9435c205734e6cedb8))
+* **web:** make a label chip plain text ([#6876](https://github.com/alrayyes/forge-dashboard/issues/6876)) ([cda47cd](https://github.com/alrayyes/forge-dashboard/commit/cda47cdcc7b27aec4b64868e578f7cd80126d8e1)), closes [#6872](https://github.com/alrayyes/forge-dashboard/issues/6872)
+* **web:** mark behind and conflicting pull requests on every menu pill ([#6867](https://github.com/alrayyes/forge-dashboard/issues/6867)) ([49ff473](https://github.com/alrayyes/forge-dashboard/commit/49ff473d28a6f259fd4263fc57c70637c41beac2))
+
+## [16.36.0](https://github.com/alrayyes/forge-dashboard/compare/v16.35.0...v16.36.0) (2026-12-11)
+
+
+### Features
+
+* **web:** name the new release in the reload banner ([#6873](https://github.com/alrayyes/forge-dashboard/issues/6873)) ([379cd18](https://github.com/alrayyes/forge-dashboard/commit/379cd184e32852377b431c307b809d49fa8848e6)), closes [#6871](https://github.com/alrayyes/forge-dashboard/issues/6871)
+* **web:** say which filter emptied the list and offer to show everything ([#6854](https://github.com/alrayyes/forge-dashboard/issues/6854)) ([6c6e470](https://github.com/alrayyes/forge-dashboard/commit/6c6e470f06060fa5886b930f3d2dd5742aa8c823)), closes [#6126](https://github.com/alrayyes/forge-dashboard/issues/6126)
+
 ## [16.35.0](https://github.com/alrayyes/forge-dashboard/compare/v16.34.0...v16.35.0) (2026-12-11)
 
 

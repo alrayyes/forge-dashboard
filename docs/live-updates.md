@@ -326,9 +326,11 @@ words go as soon as the service is up.
 - `stopping` says "Restarting. Back in a moment.", the same words as the
   `restarting` event.
 - The first `version` an open page reads is the release it loaded with. When a
-  later answer names another, a "A new version is available." prompt with a
-  Reload button shows on every page. The page never reloads by itself, so an
-  open dialog or an unsaved Settings change stays as it is.
+  later answer names another, a "A new version, 1.2.3, is available." prompt
+  naming the newest release, with a Reload button, shows on every page. An
+  unknown version or a `dev` build gets "A new version is available." The
+  page never reloads by itself, so an open dialog or an unsaved Settings
+  change stays as it is.
 
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now
@@ -752,20 +754,28 @@ pipeline, so its numbers do add
 up. A zero is never drawn. The total is left out when it would only repeat the
 pill's single count (2 running of 2 shows "2 running", not the same number
 twice); with two categories, or one that falls short of the total, it stays.
-The link's name says
+Behind and in conflict are not parts, so they are not numbers. Each is a glyph
+at the end of the pill, on a tint, on every page that has a pill: a red
+triangle when the page holds a pull request in conflict, then an amber up arrow
+when it holds one behind its base branch. Conflict comes first, since it needs
+fixing by hand and a behind one needs only Update branch. Under forced colours
+the tints go and the glyphs keep the system text colour. The link's name says
 the same in words, in the same order, after the numbers as drawn: "15 2 10 3,
 Pull requests, 15 total, 2 failing, 10 passing, 3 running", and "8 2 3 1 1 1,
 Branches, 8 total, 2 failing, 3 passing, 1 cancelled, 1 running, 1 without a
 pipeline". On a phone the total sits on its own line before the counts, and with
 three-digit numbers each count takes a line, so the busy tabs grow to about
-110px. Issues counts open issues, without Renovate's Dependency Dashboard or
-what your settings hide, and has no failed count. The server works the numbers
-out from the same lists the pages show (`countsByKind` on `/api/v1/dashboard`),
-so a page agrees with its icon, and a hidden pull request is in neither. The
-dashboard pages set them from each snapshot. The other signed-in pages
-(Branches, Insights, Settings and the rest) load them and ask again every 30
-seconds while the tab is visible, so a refresh or a webhook changes them without
-a reload.
+110px. The markers are said after the parts, with their counts: "8 2 6, Bots,
+8 total, 2 failing, 6 passing, 1 in conflict, 1 behind the base branch". The
+header icon's tooltip says the same without the leading numbers. The pill
+itself stays aria-hidden. Issues counts open issues, without Renovate's
+Dependency Dashboard or what your settings hide, and has no failed count. The
+server works the numbers out from the same lists the pages show
+(`countsByKind` on `/api/v1/dashboard`), so a page agrees with its icon, and a
+hidden pull request is in neither. The dashboard pages set them from each
+snapshot. The other signed-in pages (Branches, Insights, Settings and the rest)
+load them and ask again every 30 seconds while the tab is visible, so a refresh
+or a webhook changes them without a reload.
 
 A zero is never drawn: a page with nothing in it has no total, and nothing
 failing means no red pill. A page with nothing to show leaves the navigation:
@@ -834,7 +844,8 @@ every page, can hold either. A draft, a hidden pull request and, for
 rule on the pull request (`navBehind` and `navConflict`), so a live CI update
 moves the count without a copy of the rule, and the mocked dashboard in the
 e2e specs takes the same rules from a table the Go tests generate. The pill
-draws neither as a number yet. They count
+draws each as a marker with no number, and the link's name and tooltip say the
+count. They count
 what each page shows when it opens. Pull requests leave out ignored repos,
 drafts and hidden ones (even while Show drafts or Show hidden is on). They
 are always present, zero when nothing is there.
