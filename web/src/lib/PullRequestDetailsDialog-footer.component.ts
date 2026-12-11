@@ -212,7 +212,9 @@ test('the dialog is as tall loading as loaded for a short description', async ()
   expect(dialogEl().getBoundingClientRect().height).toBe(loading);
 });
 
-test('on a phone held sideways the dialog scrolls to a fully visible footer', async () => {
+// A guard for #3271, not for #6815: on a short screen (height <= 500px) the
+// footer stays reachable by scrolling the dialog. It passes without the fix.
+test('a short landscape screen can scroll the dialog to a fully visible footer', async () => {
   await openWith(800, 360);
   const dialog = dialogEl();
   dialog.scrollTop = dialog.scrollHeight;
@@ -254,6 +256,9 @@ test('a release pop-up, with no chrome, keeps its link on screen', async () => {
     'none',
   );
   await expect.element(page.getByRole('dialog')).toBeVisible();
+  await expect
+    .poll(() => document.querySelector('.details-skeleton'))
+    .toBeNull();
   const link = dialogEl().querySelector('.details-open-link') as HTMLElement;
   const box = link.getBoundingClientRect();
   expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
