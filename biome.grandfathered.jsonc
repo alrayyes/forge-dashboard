@@ -62,7 +62,6 @@
 				"web/src/lib/forge-lock.ts",
 				"web/src/lib/forges.ts",
 				"web/src/lib/issue-dialog-actions.ts",
-				"web/src/lib/label-color.ts",
 				"web/src/lib/label-filter.ts",
 				"web/src/lib/markdown-html-fuzz.test.ts",
 				"web/src/lib/markdown.ts",
