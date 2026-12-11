@@ -192,6 +192,33 @@ function detailsOf(f: DownForge, fmt: Format): FailureDetails | undefined {
   };
 }
 
+// What Copy adds to the banner's sentence (#6912): the same facts the page
+// shows as Details and as the lines under the sentence, one per line, each
+// under its forge's label. The wording comes from `copy`, so the two can't
+// drift. The caller scrubs it (`loadFailureText`).
+export function bannerFactLines(copy: BannerCopy, down: DownForge[]): string[] {
+  const rank = (f: DownForge) => {
+    const i = forgeIds().indexOf(f.forge);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const kinds = [...down]
+    .sort((a, b) => rank(a) - rank(b))
+    .filter((f) => f.errorKind)
+    .map((f) => `${f.label} error kind: ${f.errorKind}`);
+  const details = (copy.details ?? []).flatMap((d) => [
+    `${d.label}: What: ${d.what}`,
+    ...d.facts.map((x) => `${d.label}: ${x.term}: ${x.value}`),
+  ]);
+  const shared = copy.shared
+    ? [
+        copy.shared.length > 0
+          ? `Shared by every forge: ${copy.shared.join('; ')}`
+          : 'Shared by every forge: No single sign was recorded.',
+      ]
+    : [];
+  return [...kinds, ...details, ...(copy.older ?? []), ...shared];
+}
+
 function joinLabels(labels: string[]): string {
   return labels.length <= 2
     ? labels.join(' and ')

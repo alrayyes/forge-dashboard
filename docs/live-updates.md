@@ -549,6 +549,10 @@ clears `failure` and the `consecutive` count. The unreachable banner shows them
 under **Details** for each down forge, in plain words: what kind of refresh it
 was, what it asked, how it failed when that is known, when it was recorded, how
 many in a row and when rows were last read. It says what happened, never why.
+**Copy error details** on the banner puts the same facts on the clipboard,
+one line each under the forge's name, with the error kind, the older-data
+lines and the shared signals. All of it passes through the same scrub as the
+sentence, so no address, host name, token or email is copied.
 
 While `staleSince` is set the health also says how much of the forge is old.
 `staleSince` is the oldest data on show, so on its own it dates all of it.

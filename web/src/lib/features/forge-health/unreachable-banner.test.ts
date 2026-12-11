@@ -5,7 +5,13 @@ import {
   resetForgeCapabilities,
 } from '../../forges';
 import { teachShippedForges } from '../../forges-fixture';
-import { bannerCopy, type DownForge, downForges } from './unreachable-banner';
+import { loadFailureText } from '../../load-failure-text';
+import {
+  bannerCopy,
+  bannerFactLines,
+  type DownForge,
+  downForges,
+} from './unreachable-banner';
 
 beforeEach(teachShippedForges);
 
@@ -648,5 +654,89 @@ describe('a rate-limited forge is not an outage (#6344)', () => {
     expect(resets([budget('graphql', 100, resetsAt)]).limitResetAt).toBe(
       undefined,
     );
+  });
+});
+
+// What Copy adds to the banner's sentence, for a bug report (#6912): the facts
+// the Details disclosure and the sentence's side lines hold.
+describe('bannerFactLines', () => {
+  const failure = {
+    path: 'error' as const,
+    at: '2026-01-01T09:00:00Z',
+    consecutive: 3,
+    lastReadAt: '2026-01-01T06:28:00Z',
+    request: 'querying' as const,
+    fault: 'dns' as const,
+  };
+  const lines = (
+    down: DownForge[],
+    shared?: Parameters<typeof bannerCopy>[2],
+  ) => bannerFactLines(bannerCopy(down, fmt, shared), down);
+
+  test('has one line per fact the disclosure shows, under the forge', () => {
+    expect(lines([{ ...gh, failure }])).toEqual([
+      'GitHub error kind: unreachable',
+      'GitHub: What: The last refresh failed.',
+      'GitHub: Asked: The repositories themselves',
+      'GitHub: How it failed: The name did not resolve',
+      'GitHub: Recorded: T(2026-01-01T09:00:00Z)',
+      'GitHub: In a row: 3 refreshes',
+      'GitHub: Rows last read: T(2026-01-01T06:28:00Z)',
+    ]);
+  });
+
+  test('keeps several forges apart, and adds the shared signals line', () => {
+    const out = lines(
+      [
+        { ...fj, failure: { ...failure, fault: undefined } },
+        { ...gh, failure },
+      ],
+      { looksLocal: true, signals: ['dns', 'timeout'] } as never,
+    );
+    expect(out.filter((l) => l.startsWith('GitHub: What'))).toHaveLength(1);
+    expect(out.filter((l) => l.startsWith('Forgejo: What'))).toHaveLength(1);
+    expect(out.indexOf('GitHub: What: The last refresh failed.')).toBeLessThan(
+      out.indexOf('Forgejo: What: The last refresh failed.'),
+    );
+    expect(out.at(-1)).toBe(
+      'Shared by every forge: The name did not resolve; No answer in time',
+    );
+  });
+
+  test('says when the shared signals are none', () => {
+    expect(lines([gh], { looksLocal: true, signals: [] } as never).at(-1)).toBe(
+      'Shared by every forge: No single sign was recorded.',
+    );
+  });
+
+  test('a forge with no failure gets its error kind and the older-data facts only', () => {
+    expect(
+      lines([
+        {
+          ...gh,
+          staleRepoCount: 2,
+          freshestReadAt: '2026-01-01T07:30:00Z',
+        },
+      ]),
+    ).toEqual([
+      'GitHub error kind: unreachable',
+      'GitHub: 2 repositories show older data. The freshest read was T(2026-01-01T07:30:00Z).',
+    ]);
+  });
+
+  test('leaves out a kind the server did not send', () => {
+    expect(lines([{ ...gh, errorKind: undefined }])).toEqual([]);
+  });
+
+  test('passes through the scrub with no address, host name or email left', () => {
+    const label =
+      'https://git.example.com/x ops@example.com db.internal.lan:3000';
+    const text = loadFailureText({
+      error: 'x',
+      facts: lines([{ ...gh, label, failure }]),
+    });
+    expect(text).toContain('[address]');
+    expect(text).not.toMatch(/example\.com|internal\.lan|@|https?:/);
+    expect(text).toContain('Rows last read: T(2026-01-01T06:28:00Z)');
   });
 });
