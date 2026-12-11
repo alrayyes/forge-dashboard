@@ -314,12 +314,14 @@
     hideButtons,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
+  import { rowState } from "#lib/row-state.js";
   import {
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
     armedDetails,
     armedRowChip,
+    autoMergeWording,
     joinNames,
     requestedAnnouncement,
     type WaitKind,
@@ -838,9 +840,22 @@
         earlier: stateClaim(item).earlier,
         lineSaysChecking: checkingLineShown(item),
         blockSaysConflict: conflictBlockShown(item, onRow),
+        stopped: onRow ? stoppedFacts(item) : undefined,
       };
     }
 
+    // A refused merge or an empty pull request: the chip beside the CI pill
+    // and its reason as text (#6482). One place decides (rowState), so a
+    // failing check or a conflict is never repeated as Stopped.
+    function stoppedFacts(item: PullRequestItem): MergeFacts["stopped"] {
+      if (rowState(item).chip !== "stopped" || !item.autoMerge)
+        return undefined;
+      const id = `${idScope}stopped-reason-${domSafeId(prKey(item))}`;
+      return {
+        reason: autoMergeWording(item.autoMerge.message, item.forge),
+        id,
+      };
+    }
     // The id of the printed words that say why a conflict locks a button: the
     // unconfirmed pill's reason, or the status block's. Undefined when the
     // locked button has to print its own.
@@ -981,9 +996,8 @@
       return cluster;
     }
 
-    // A failing-CI row whose auto-merge stopped says why Merge is blocked next
-    // to the stopped state, in the chip's detail line or the phone's text line,
-    // and draws no Merge button of its own (#4944).
+    // A failing-CI row whose auto-merge stopped draws no Merge button of its
+    // own: the Failed pill and the status block say why (#4944).
     function stoppedBlockedReason(pr: PullRequestItem): string | null {
       return idScope === "" ? stoppedCiReason(pr) : null;
     }
@@ -1010,7 +1024,6 @@
 
     const rowWaitChips = createRowWaitChips({
       autoMergeCiWaitIsStale,
-      stoppedBlockedReason,
       isSettled,
       cancelOpen: (pr) => cancelOpen(pr),
       tipId: waitChipTipId,
@@ -2398,14 +2411,8 @@
       // A queued action (Update branch at the rate-limit reset) keeps its
       // chip and its Cancel over the unarmed wait: it is the one thing the
       // person asked for and can undo.
-      // A stopped auto-merge yields to it: its sentence stays as the text
-      // line (#4601), so the Cancel is never hidden behind the stopped chip.
-      const stoppedYields =
-        pr.autoMerge?.state === "stopped" && !!queuedCancel.live(pr.queued);
-      const armedWait = stoppedYields ? null : autoMergeWaitChip(pr);
-      const heldWait = stoppedYields
-        ? queuedWaitChip(pr)
-        : (armedWait ?? queuedWaitChip(pr));
+      const armedWait = autoMergeWaitChip(pr);
+      const heldWait = armedWait ?? queuedWaitChip(pr);
       const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
       const rowWait = heldWait ?? unarmedWait;
       // The row draws one control: the action the server marked primary,
@@ -2426,9 +2433,10 @@
       const rowCancel = armed
         ? rowCancelOffer(
             pr,
-            !armedWait && !stoppedYields && armedChip
+            !armedWait && armedChip && !stoppedFacts(pr)
               ? armedRowChip(armedChip).tooltip
               : undefined,
+            stoppedFacts(pr)?.id,
           )
         : null;
       // An unarmed wait says its status in the chip, or in the CI pill, and
@@ -2505,7 +2513,6 @@
           // pill's line, so the row is no taller than a chipless one (#5064).
           armed: armed || rowEnable !== null,
           autoMerge: ifMerging(rowCancel ?? rowEnable, mergeState[prKey(pr)]),
-          blockedReason: stoppedBlockedReason(pr),
           chips,
           status,
           stack: stackLines(pr),
@@ -3192,11 +3199,6 @@
       // The row's marker and the notice above the list say it (#5127).
       if (withFix && isSaidAbove(status)) return null;
       if (ciWaitIsStale(item)) return null;
-      // On a phone card a stopped auto-merge's text line already says it
-      // (#5088). From 761px that line is only drawn beside a queued action
-      // (#4601); otherwise the chip is one word, so the block says it (#4971).
-      const saidByStopped = stoppedBlockedReason(item) !== null;
-      if (saidByStopped && queuedCancel.live(item.queued)) return null;
       // Merge's slot says it in one line (#4528).
       if (
         (status.code === "checks_pending" ||
@@ -3237,9 +3239,6 @@
           !!status.action &&
           status.action !== "update_branch" &&
           !findAction(item, "cancel_auto_merge"),
-        // On a phone card a stopped auto-merge's text line already says it
-        // (#5088).
-        saidOnPhone: stoppedBlockedReason(item) !== null,
         // A stacked pull request's reason is a sentence, and the row gives it
         // the width of the row (#4775).
         stacked: status.code === "stacked",
@@ -3254,9 +3253,8 @@
     function dialogStatusArea(item: PullRequestItem): HTMLElement | null {
       const model = statusModel(item, false);
       if (!model) return null;
-      const { saidOnPhone, stacked, earlier, ...block } = model;
+      const { stacked, earlier, ...block } = model;
       const area = el("div", "status-area");
-      if (saidOnPhone) area.classList.add("status-area-said-on-phone");
       if (stacked) area.classList.add("status-area-stacked");
       headerParts.drawStatusBlock(area, block);
       return earlier === null ? area : claimed(area, item);
@@ -3348,8 +3346,8 @@
       )
         return null;
       if (merge.blocked) {
-        // Failing CI with auto-merge stopped: the status block or the
-        // stopped line carries the reason, so no button and no note (#4944).
+        // Failing CI with auto-merge stopped: the status block carries the
+        // reason, so no button and no note (#4944).
         if (stoppedBlockedReason(item)) return null;
         // The CI pill or the waiting chip says it, once (#4663, #5886).
         if (rowWaitOf(item)) return null;
@@ -3537,6 +3535,7 @@
     function rowCancelOffer(
       item: PullRequestItem,
       words?: string,
+      describedby?: string,
     ): AutoMergeOffer | null {
       if (!cancelOpen(item)) return null;
       const busy = cancelAutoMergeState[prKey(item)]?.phase === "requesting";
@@ -3544,6 +3543,7 @@
         on: !busy,
         busy,
         title: armedToggleTitle(item, words),
+        describedby,
         press: () => doCancelAutoMerge(item),
       };
     }

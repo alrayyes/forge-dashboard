@@ -41,11 +41,10 @@ const CASES = [
     'stopped',
     {
       ...ARMED,
-      ci: 'failure',
       autoMerge: {
         state: 'stopped',
-        code: 'checks_failed',
-        message: 'Auto-merge stopped: a check failed.',
+        code: 'merge_refused',
+        message: 'Auto-merge stopped: the forge refused the merge.',
       },
     },
   ],
@@ -83,7 +82,7 @@ async function open(page: Page, pr: object, percent: number, width = 320) {
 }
 
 // What sticks out of the card, and what an ellipsis or a narrow box cuts off.
-// The waiting words are the chip's label and detail, or a stopped row's line.
+// The waiting words are the chip's label and detail, or a stopped row's chip and reason.
 function measure(row: Element) {
   const card = row.getBoundingClientRect();
   const outside = (el: Element) => {
@@ -93,7 +92,7 @@ function measure(row: Element) {
   const cancel = row.querySelector<HTMLElement>('.row-action-secondary');
   const words = Array.from(
     row.querySelectorAll<HTMLElement>(
-      '.wait-chip-label, .wait-chip-detail:not(:empty), .auto-merge-status',
+      '.wait-chip-label, .wait-chip-detail:not(:empty), .merge-pill.stopped, .merge-where',
     ),
   ).filter((el) => el.checkVisibility({ visibilityProperty: true }));
   return {

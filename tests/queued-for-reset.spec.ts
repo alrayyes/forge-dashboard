@@ -468,8 +468,8 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
         autoMergeEnabled: true,
         autoMerge: {
           state: 'stopped',
-          code: 'checks_failing',
-          message: 'Auto-merge stopped: a check failed.',
+          code: 'merge_refused',
+          message: 'Auto-merge stopped: the forge refused the merge.',
         },
         allowedActions: [
           { action: 'merge' },
@@ -508,8 +508,10 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
       dialog.getByRole('button', { name: /queued update for/ }),
     ).toHaveCount(0);
     await expect(dialog).toBeVisible();
-    // The stopped chip is no longer shadowed by the queued one (saidByStopped).
-    await expect(row(page).locator('.wait-chip-label')).toHaveText('Stopped');
+    // The Stopped chip never shared the wait slot with the queued one (#6482).
+    await expect(row(page).locator('.merge-pill.stopped')).toHaveText(
+      'Stopped',
+    );
     // Where focus lands once its button is gone: inside the dialog.
     await expect
       .poll(() =>

@@ -170,6 +170,16 @@ test('carries the tip where the forge holds the merge', () => {
   expect(button().title).toBe('Cancels it');
 });
 
+test('a stopped switch is described by the reason, its label unchanged', () => {
+  const { draw, button } = setup();
+
+  draw(row(1, { autoMerge: toggle({ on: true, describedby: 'stopped-why' }) }));
+
+  expect(button().getAttribute('aria-describedby')).toBe('stopped-why');
+  expect(button().getAttribute('role')).toBe('switch');
+  expect(button().textContent).toBe('Auto-merge');
+});
+
 test('makes the action bar by itself', () => {
   const { draw, find, button } = setup();
 

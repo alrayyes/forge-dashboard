@@ -364,8 +364,8 @@ status-banner-400.spec.ts,12.009,4,4,A,,0.0
 status-block-height.spec.ts,5.772,4,4,A,,0.0
 status-pill-glyphs.spec.ts,14.457,11,8,A,,3.9
 status-pills-one-line.spec.ts,4.093,4,1,C,,3.1
-stopped-auto-merge-chip.spec.ts,9.904,9,7,A,,2.2
 stopped-blocked-reason.spec.ts,15.028,6,3,A,,7.5
+stopped-merge-chip.spec.ts,9.904,4,2,A,,5.0
 stream-after-first-poll.spec.ts,4.087,4,0,C,,4.1
 stream-subject-events.spec.ts,0.639,2,2,A,,0.0
 timezone.spec.ts,6.189,10,0,C,,6.2

@@ -14065,7 +14065,7 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
-  "tests/stopped-auto-merge-chip.spec.ts": [
+  "tests/stopped-blocked-reason.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
     "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
@@ -14113,7 +14113,7 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
-  "tests/stopped-blocked-reason.spec.ts": [
+  "tests/stopped-merge-chip.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
     "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
@@ -14129,7 +14129,8 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/awaitingWorkflowApproval required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
-    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/skipped required",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/checks/unknown required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/closesIssues required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/conversationComments required",
