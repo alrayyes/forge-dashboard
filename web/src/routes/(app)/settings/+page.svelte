@@ -13,6 +13,7 @@
     settingsDescription,
   } from "#lib/forge-copy.js";
   import { forgesManagedBy } from "#lib/forges.js";
+  import DisplaySection from "#lib/DisplaySection.svelte";
   import SettingsNav from "#lib/SettingsNav.svelte";
   import RepositoriesSection from "#lib/RepositoriesSection.svelte";
   import {
@@ -59,23 +60,11 @@
     skippedAvatarLead,
   } from "#lib/avatar-skipped.js";
   import {
-    applyTheme,
-    clearThemeSavePending,
     getThemeCookie,
     isThemeSavePending,
-    markThemeSavePending,
-    setThemeCookie,
     type ThemePreference,
   } from "#lib/theme.js";
-  import {
-    browserZone,
-    formatDate,
-    formatDateTime,
-    loadTimezone,
-    setTimezoneSetting,
-    timezone,
-    zoneNames,
-  } from "#lib/time.svelte.js";
+  import { formatDate, loadTimezone } from "#lib/time.svelte.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   type SettingsResponse = Schema<"SettingsResponse">;
@@ -630,120 +619,10 @@
     saveLabel();
   }
 
-  // ---- theme (#352) ----
-  // Seeded from the cookie, not "", so a reload right after picking one
-  // (#548) shows the right control checked immediately rather than
-  // "System" until the /api/v1/settings load below (maybe) corrects it.
+  // The Display section's own control; it is seeded from the cookie, not "",
+  // so a reload right after picking one shows the right control checked
+  // immediately. The settings load below corrects it.
   let theme = $state<ThemePreference>(getThemeCookie());
-  let themeStatus = $state("");
-  let themeStatusKind = $state<"" | "error" | "ok">("");
-
-  // Applies immediately (live preview, no header toggle anywhere to see
-  // it take effect otherwise) and saves instantly through its own
-  // dedicated endpoint — "set once and forget" (the ticket's own
-  // research), not something that waits on the big form's Save button.
-  function selectTheme(next: ThemePreference) {
-    const previous = theme;
-    theme = next;
-    applyTheme(next);
-    setThemeCookie(next);
-    markThemeSavePending();
-    themeStatus = "";
-    themeStatusKind = "";
-
-    fetch("/api/v1/settings/theme", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      // #548: keepalive so a reload right after picking doesn't stop
-      // the browser from actually sending this — without it, a
-      // navigation started before the request goes out can drop it
-      // outright rather than just delaying the response.
-      keepalive: true,
-      body: JSON.stringify({ theme: next } satisfies Schema<"ThemeRequest">),
-    }).then(
-      (res) => {
-        if (res.status === 401) {
-          goToSignIn();
-          return;
-        }
-        clearThemeSavePending();
-        if (res.ok) {
-          themeStatus = "Saved.";
-          themeStatusKind = "ok";
-        } else {
-          // A real, observed rejection from the server — roll back for
-          // real; the control shouldn't keep showing a choice that
-          // didn't stick.
-          theme = previous;
-          applyTheme(previous);
-          setThemeCookie(previous);
-          themeStatus = "Could not save theme.";
-          themeStatusKind = "error";
-        }
-      },
-      () => {
-        // #548: fetch() itself rejecting here is ambiguous — offline,
-        // or (just as likely) this very tab navigating away before the
-        // request settled, which a reload issued right after picking a
-        // theme does every time. Either way we don't know whether the
-        // save actually landed, so don't guess by rolling back: leave
-        // the pending flag set too, so the next page's own
-        // reconciliation (syncThemeFromServer) treats the cookie as
-        // still-unconfirmed instead of blindly trusting a GET that may
-        // be racing this exact request.
-      },
-    );
-  }
-
-  // ---- time zone (#996) ----
-  // "" is the browser's own zone. The shared formatter (#lib/time) reads the
-  // saved value, so setting it here redraws every time on the page at once.
-  const detectedZone = browserZone();
-  let timezoneStatus = $state("");
-  let timezoneStatusKind = $state<"" | "error" | "ok">("");
-  const zones = $derived(zoneNames(timezone.setting));
-  // The zone being previewed is the one picked, "now" is refreshed so the
-  // preview reads as a clock, not a snapshot of when the page loaded.
-  let previewNow = $state(new Date().toISOString());
-
-  function selectTimezone(next: string) {
-    const previous = timezone.setting;
-    setTimezoneSetting(next);
-    timezoneStatus = "";
-    timezoneStatusKind = "";
-
-    fetch("/api/v1/settings/timezone", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({
-        timezone: next,
-      } satisfies Schema<"TimezoneRequest">),
-    }).then(
-      (res) => {
-        if (res.status === 401) {
-          goToSignIn();
-          return;
-        }
-        if (!res.ok) {
-          // A refusal (an unknown name is a 400): the control shouldn't keep
-          // showing a choice that didn't stick.
-          setTimezoneSetting(previous);
-          timezoneStatus = "Could not save time zone.";
-          timezoneStatusKind = "error";
-          return;
-        }
-        timezoneStatus = "Saved.";
-        timezoneStatusKind = "ok";
-      },
-      () => {
-        setTimezoneSetting(previous);
-        timezoneStatus = "Could not save time zone.";
-        timezoneStatusKind = "error";
-      },
-    );
-  }
 
   // Mirrors settings.js's updateForgejoTokenLink — no window access, so
   // safe as a plain $derived that also runs during adapter-static's
@@ -1498,9 +1377,6 @@
     }
     loadSetupFacts();
     loadTimezone();
-    const clock = setInterval(() => {
-      previewNow = new Date().toISOString();
-    }, 15000);
 
     fetch("/api/v1/settings", { headers: { Accept: "application/json" } })
       .then((res) => {
@@ -1580,7 +1456,6 @@
     });
 
     return () => {
-      clearInterval(clock);
       window.removeEventListener("hashchange", openFromHash);
     };
   });
@@ -1651,44 +1526,6 @@
     }
     .card .hint a {
       color: var(--accent);
-    }
-    /* A segmented control: real radio inputs hidden behind the pill, so
-       keyboard use and screen readers come from the browser. */
-    .theme-segmented {
-      display: inline-flex;
-      border: 1px solid var(--border-strong);
-      border-radius: 999px;
-      padding: 2px;
-      margin: 0 0 8px;
-      gap: 2px;
-    }
-    .theme-segmented label {
-      position: relative;
-      display: inline-flex;
-    }
-    .theme-segmented input {
-      position: absolute;
-      inset: 0;
-      margin: 0;
-      min-width: 0;
-      opacity: 0;
-    }
-    .theme-segmented span {
-      display: inline-flex;
-      align-items: center;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      color: var(--ink-2);
-      cursor: pointer;
-    }
-    .theme-segmented input:checked + span {
-      background: var(--accent);
-      color: var(--accent-ink);
-    }
-    .theme-segmented input:focus-visible + span {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
     }
     .field {
       margin-bottom: 14px;
@@ -2000,8 +1837,7 @@
        input's flex:1 group above, or it'd grow to match their width on
        a wide viewport for no reason; a fixed intrinsic width instead,
        same as any other <select> elsewhere in this file. */
-    #token-form select,
-    #timezone-select {
+    #token-form select {
       font-family: inherit;
       font-size: 0.84375rem;
       padding: 9px 11px;
@@ -2009,43 +1845,6 @@
       border: 1px solid var(--control-border);
       background: var(--surface-sunken);
       color: var(--ink);
-    }
-    .timezone-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px 12px;
-      margin-top: 16px;
-    }
-    .timezone-row label {
-      font-size: 0.84375rem;
-      color: var(--ink-2);
-    }
-    #timezone-select {
-      max-width: 100%;
-    }
-    /* On a phone the label sits above a select as wide as the card. At 320px
-       the card's inside is 234px and "Browser default (Europe/Amsterdam)" is
-       236px at 13.5px, so this card alone trims its side padding to 14px and
-       the select takes 12px type; web/src/lib/settings-page.component.ts pins
-       that the text fits (#3366). */
-    @media (width <= 760px) {
-      .card:has(#timezone-select) {
-        padding-inline: 14px;
-      }
-      .timezone-row label {
-        flex-basis: 100%;
-      }
-      #timezone-select {
-        width: 100%;
-        font-size: 0.75rem;
-        padding: 9px 3px 9px 6px;
-      }
-    }
-    .timezone-preview {
-      font-size: 0.8125rem;
-      color: var(--ink-3);
-      overflow-wrap: anywhere;
     }
     .check-row {
       display: flex;
@@ -2303,81 +2102,7 @@
     <SettingsNav current={group} unsaved={unsavedIds} />
     <div class="settings-panels">
       <div class="group" id="display" hidden={group !== "display"}>
-        <div class="card">
-          <h2>Appearance</h2>
-          <fieldset class="theme-segmented">
-            <legend class="sr-only">Theme</legend>
-            <label>
-              <input
-                type="radio"
-                name="theme"
-                value=""
-                checked={theme === ""}
-                onchange={() => selectTheme("")}
-              />
-              <span>System</span>
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="theme"
-                value="light"
-                checked={theme === "light"}
-                onchange={() => selectTheme("light")}
-              />
-              <span>Light</span>
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="theme"
-                value="dark"
-                checked={theme === "dark"}
-                onchange={() => selectTheme("dark")}
-              />
-              <span>Dark</span>
-            </label>
-          </fieldset>
-          <p
-            class={`status${themeStatusKind ? ` ${themeStatusKind}` : ""}`}
-            id="theme-status"
-            role="status"
-            aria-live="polite"
-          >
-            {themeStatus}
-          </p>
-          <div class="timezone-row">
-            <label for="timezone-select">Time zone</label>
-            <select
-              id="timezone-select"
-              value={timezone.setting}
-              onchange={(e) => selectTimezone(e.currentTarget.value)}
-              aria-describedby="timezone-preview timezone-status"
-            >
-              <option value="">Browser default ({detectedZone})</option>
-              {#each zones as zone (zone)}
-                <option value={zone}>{zone}</option>
-              {/each}
-            </select>
-            <span class="timezone-preview" id="timezone-preview">
-              Now:
-              <time datetime={previewNow}>
-                {formatDateTime(previewNow, timezone.setting || detectedZone)}
-              </time>
-              <span class="timezone-name">
-                ({timezone.setting || detectedZone})
-              </span>
-            </span>
-          </div>
-          <p
-            class={`status${timezoneStatusKind ? ` ${timezoneStatusKind}` : ""}`}
-            id="timezone-status"
-            role="status"
-            aria-live="polite"
-          >
-            {timezoneStatus}
-          </p>
-        </div>
+        <DisplaySection bind:theme />
       </div>
 
       <form id="settings-form" onsubmit={handleSave}>
