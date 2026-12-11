@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.58.1](https://github.com/alrayyes/forge-dashboard/compare/v16.58.0...v16.58.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** clear two unused exports that fail the dead-code check ([#7047](https://github.com/alrayyes/forge-dashboard/issues/7047)) ([5273145](https://github.com/alrayyes/forge-dashboard/commit/527314573d7425faade14c02c161bcb79e3e72b0))
+
 ## [16.58.0](https://github.com/alrayyes/forge-dashboard/compare/v16.57.0...v16.58.0) (2026-12-11)
 
 
