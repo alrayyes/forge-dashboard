@@ -9,19 +9,17 @@ const call = (page: Page) =>
   );
 
 test.describe('mock check', () => {
-  test('a mock that breaks the spec fails the test', async ({ page }) => {
-    // Recording turns the check off, so the failure this expects can't happen.
-    test.skip(
-      !!process.env.MOCK_SPEC_RECORD,
-      'the check is off while recording',
-    );
-    test.fail();
-    await page.goto('about:blank');
-    await page.route('**/api/version', (route) =>
-      route.fulfill({ json: { version: 123 } }),
-    );
-    expect(await call(page)).toBe(200);
-  });
+  if (!process.env.MOCK_SPEC_RECORD) {
+    test('a mock that breaks the spec fails the test', async ({ page }) => {
+      // Recording turns the check off, so the failure this expects can't happen.
+      test.fail();
+      await page.goto('about:blank');
+      await page.route('**/api/version', (route) =>
+        route.fulfill({ json: { version: 123 } }),
+      );
+      expect(await call(page)).toBe(200);
+    });
+  }
 
   test('a mock that matches the spec passes', async ({ page }) => {
     await page.goto('about:blank');

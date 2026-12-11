@@ -194,19 +194,22 @@ for (const width of [1280, 390]) {
         .toEqual([]);
     });
 
-    test('a chip beside pills adds one line at most', async ({ page }) => {
-      test.skip(width < 600, 'a phone card has its own tiers');
-      await expect
-        .poll(async () => {
-          const m = await measure(page);
-          const h = (t: string) => m.find((x) => x.title.endsWith(t))!.height;
-          return [
-            h('Waiting chip') - h('Merge'),
-            h('Labels under the title') - h('Labels with Merge'),
-          ].every((d) => d <= 36);
-        })
-        .toBe(true);
-    });
+    // A phone card has its own tiers.
+
+    if (width >= 600) {
+      test('a chip beside pills adds one line at most', async ({ page }) => {
+        await expect
+          .poll(async () => {
+            const m = await measure(page);
+            const h = (t: string) => m.find((x) => x.title.endsWith(t))!.height;
+            return [
+              h('Waiting chip') - h('Merge'),
+              h('Labels under the title') - h('Labels with Merge'),
+            ].every((d) => d <= 36);
+          })
+          .toBe(true);
+      });
+    }
 
     test('the rows have no axe violations', async ({ page }) => {
       const results = await new AxeBuilder({ page })
