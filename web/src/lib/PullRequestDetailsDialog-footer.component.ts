@@ -212,9 +212,10 @@ test('the dialog is as tall loading as loaded for a short description', async ()
   expect(dialogEl().getBoundingClientRect().height).toBe(loading);
 });
 
-test('on a phone held sideways the footer sticks in view while the dialog scrolls', async () => {
+test('on a phone held sideways the dialog scrolls to a fully visible footer', async () => {
   await openWith(800, 360);
   const dialog = dialogEl();
+  dialog.scrollTop = dialog.scrollHeight;
   const footer = dialog.querySelector('.details-footer') as HTMLElement;
   const box = footer.getBoundingClientRect();
   expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);

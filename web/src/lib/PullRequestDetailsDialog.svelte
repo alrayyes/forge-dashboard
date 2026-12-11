@@ -1420,16 +1420,12 @@
   /* A short screen (a phone held sideways, 400% zoom): the header and footer
      are flex: none and would squeeze the body to a strip. The body keeps a
      readable height and the dialog, which scrolls, takes the rest, so the
-     footer actions stay reachable by scrolling (#3271), and stuck in view. */
+     footer actions stay reachable by scrolling (#3271). */
   @media (max-height: 500px) {
     .details-body {
       min-height: 120px;
     }
-    /* The dialog scrolls here, so the footer sticks to its bottom edge and
-       stays on screen whatever the header leaves (#6815). */
     .details-footer {
-      position: sticky;
-      bottom: 0;
       /* Top only: the phone rule below owns the bottom (safe-area inset). */
       padding-top: 8px;
     }
@@ -1444,6 +1440,11 @@
       max-height: 100dvh;
       border-radius: 0;
       border: none;
+    }
+    /* The sheet is always as tall as the screen, so nothing can jump: no
+       room to hold, and no overflow while the skeleton shows. */
+    .details-body-fill {
+      min-height: 0;
     }
     /* A sticky footer: the link to the forge, then the actions at the bottom
        where a thumb reaches. */
