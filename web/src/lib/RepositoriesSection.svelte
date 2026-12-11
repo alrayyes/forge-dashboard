@@ -117,14 +117,25 @@
     const { scrollTo, above, below } = planHold(
       control.getBoundingClientRect().top - target,
       {
-        ...room,
+        // The room below is out of the flow, so it is not part of the height.
+        above: room.above,
+        below: 0,
         scrollY: window.scrollY,
         viewport: root.clientHeight,
         // Not scrollHeight, which is never less than the window.
         height: root.getBoundingClientRect().height,
       },
     );
-    room = { above, below };
+    // The room hangs under the section, so it overlaps what is already below
+    // it, the footer included. It has to reach from the section's end to where
+    // the page must now end.
+    const section = document.getElementById("repositories-section");
+    const tail = section
+      ? root.getBoundingClientRect().height -
+        (section.getBoundingClientRect().bottom -
+          root.getBoundingClientRect().top)
+      : 0;
+    room = { above, below: below > 0 ? below + tail : 0 };
     await tick();
     window.scrollTo({ top: scrollTo, behavior: "instant" });
     const off = control.getBoundingClientRect().top - target;
@@ -1254,7 +1265,11 @@
     {/if}
 
     {#if room.below > 0}
-      <div data-testid="held-room" style:height={`${room.below}px`}></div>
+      <div
+        class="held-below"
+        data-testid="held-room"
+        style:height={`${room.below}px`}
+      ></div>
     {/if}
   {/if}
 </div>
@@ -1269,6 +1284,17 @@
     font-size: 0.78125rem;
     color: var(--ink-2);
     margin: 0;
+  }
+  #repositories-section {
+    position: relative;
+  }
+  /* The room below only makes the page long enough to scroll. Out of the flow,
+     it can't stretch the card around the rows (#6901). */
+  .held-below {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    pointer-events: none;
   }
   .status {
     font-size: 0.78125rem;
