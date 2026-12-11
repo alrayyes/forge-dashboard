@@ -97,33 +97,39 @@ func handlePullRequestDependabotAction(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if refuseIfNotAllowed(r.Context(), w, deps, dependabotActions[t.action], t.req.Forge, t.req.FullName, t.req.Number, "") {
-			return
-		}
 
-		src, _, ok := forgeSource(w, r, deps, t.req.Forge)
-		if !ok {
-			return
-		}
-		if reason := dashboard.DependabotCommandsBlockedReason(src); reason != "" {
-			writeJSON(w, http.StatusConflict, actionErrorBody{Error: reason, Code: string(dashboard.ActionDependabotUnavailable), Message: reason})
-
-			return
-		}
-		commenter, ok := capabilityOf[dashboard.PullRequestCommenter](w, src, t.req.Forge, "doesn't support commenting on pull requests")
-		if !ok {
-			return
-		}
-
-		if err := commenter.CommentPullRequest(r.Context(), t.owner, t.name, t.req.Number, t.comment); err != nil {
-			slog.Warn("dependabot pull request action failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "action", t.action, "error", err)
-			writeActionRefusal(r.Context(), w, commenter, dashboard.PullRequestActionDependabot, t.owner, t.name, t.req.Number, err)
-
-			return
-		}
-
-		deps.Service.RecordBotRequest(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number, dashboard.BotDependabot, dashboard.BotAction(t.action))
-
-		w.WriteHeader(http.StatusNoContent)
+		runDependabotAction(w, r, deps, t)
 	}
+}
+
+// runDependabotAction sends the command t names, once its target is read.
+func runDependabotAction(w http.ResponseWriter, r *http.Request, deps Deps, t dependabotTarget) {
+	if refuseIfNotAllowed(r.Context(), w, deps, dependabotActions[t.action], t.req.Forge, t.req.FullName, t.req.Number, "") {
+		return
+	}
+
+	src, _, ok := forgeSource(w, r, deps, t.req.Forge)
+	if !ok {
+		return
+	}
+	if reason := dashboard.DependabotCommandsBlockedReason(src); reason != "" {
+		writeJSON(w, http.StatusConflict, actionErrorBody{Error: reason, Code: string(dashboard.ActionDependabotUnavailable), Message: reason})
+
+		return
+	}
+	commenter, ok := capabilityOf[dashboard.PullRequestCommenter](w, src, t.req.Forge, "doesn't support commenting on pull requests")
+	if !ok {
+		return
+	}
+
+	if err := commenter.CommentPullRequest(r.Context(), t.owner, t.name, t.req.Number, t.comment); err != nil {
+		slog.Warn("dependabot pull request action failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "action", t.action, "error", err)
+		writeActionRefusal(r.Context(), w, commenter, dashboard.PullRequestActionDependabot, t.owner, t.name, t.req.Number, err)
+
+		return
+	}
+
+	deps.Service.RecordBotRequest(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number, dashboard.BotDependabot, dashboard.BotAction(t.action))
+
+	w.WriteHeader(http.StatusNoContent)
 }
