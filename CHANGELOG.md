@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.54.1](https://github.com/alrayyes/forge-dashboard/compare/v16.54.0...v16.54.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** an open milestone dialog reads again when its issues change ([#7008](https://github.com/alrayyes/forge-dashboard/issues/7008)) ([2d67f20](https://github.com/alrayyes/forge-dashboard/commit/2d67f20e1b783bc4fee2c33f82bdde8bbf397725))
+
 ## [16.54.0](https://github.com/alrayyes/forge-dashboard/compare/v16.53.0...v16.54.0) (2026-12-11)
 
 
