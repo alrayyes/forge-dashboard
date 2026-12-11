@@ -97,9 +97,10 @@ test.describe('a behind release-please pull request (#1104)', () => {
     await expect(update).toBeEnabled();
     await expect(update).not.toHaveAttribute('aria-disabled', 'true');
 
-    // The row says why, and the cure sits inside that warning; the row draws
-    // no second button for the locked Merge.
-    await expect(row).toContainText('Behind the base branch');
+    // The row says why with its Behind chip, and the server's next step is
+    // the chip's text; the row draws no second button for the locked Merge.
+    await expect(row.locator('.merge-pill.behind')).toHaveText('Behind base');
+    await expect(row.locator('.status-area')).toHaveCount(0);
     await expect(row).toContainText(NEXT);
     await expect(
       row.getByRole('button', { name: 'Merge', exact: true }),

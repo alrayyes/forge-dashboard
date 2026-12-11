@@ -37,3 +37,30 @@ describe('mergeParts with a stopped auto-merge (#6482)', () => {
     expect(mergeParts(facts())).toBeNull();
   });
 });
+
+describe('mergeParts with a behind chip (#4578)', () => {
+  const behind = {
+    label: 'Behind main',
+    text: 'Behind main. Bring it up to date to unlock Merge.',
+    id: 'status-area-1',
+  };
+
+  test('draws the chip with its explanation as hidden text', () => {
+    expect(mergeParts(facts({ behind }))).toEqual({
+      pill: { status: 'behind', label: 'Behind main', earlier: '' },
+      hidden: { text: behind.text, id: behind.id },
+    });
+  });
+
+  test('Stopped outranks it', () => {
+    expect(mergeParts(facts({ behind, stopped }))?.pill?.status).toBe(
+      'stopped',
+    );
+  });
+
+  test('a conflict outranks it', () => {
+    expect(
+      mergeParts(facts({ behind, status: 'conflicting' }))?.pill?.status,
+    ).toBe('conflicting');
+  });
+});

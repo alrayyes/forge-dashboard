@@ -72,7 +72,7 @@ const rowFor = (page: Page, title: string) =>
 // gutters. 1000px is the audit's measurement.
 for (const width of [800, 1000]) {
   test.describe(`status block height at ${width}px (#4600)`, () => {
-    for (const title of ['Behind', 'Draft', 'Conflicting']) {
+    for (const title of ['Draft', 'Conflicting']) {
       test(`${title}: the block is its text, its fix button and 4px above and below, no more`, async ({
         page,
       }) => {
@@ -99,16 +99,13 @@ for (const width of [800, 1000]) {
       });
     }
 
-    test('Update branch keeps its 30px target in the action column, the block its icon and words', async ({
+    test('Update branch keeps its 30px target in the action column, and a behind row has the chip, no block', async ({
       page,
     }) => {
       await open(page, width);
       const row = rowFor(page, 'Behind');
-      const area = row.locator('.status-area');
-      await expect(area.locator('svg')).toHaveCount(1);
-      await expect(area).toContainText('Behind the base branch');
-      // The note is words only (#6481).
-      await expect(area.getByRole('button')).toHaveCount(0);
+      await expect(row.locator('.status-area')).toHaveCount(0);
+      await expect(row.locator('.merge-pill.behind')).toBeVisible();
       const btn = await row
         .locator('.row-action-bar')
         .getByRole('button', { name: 'Update branch' })
@@ -120,7 +117,7 @@ for (const width of [800, 1000]) {
 
 test('the phone card keeps its block padding (#4600)', async ({ page }) => {
   await open(page, 390);
-  const pad = await rowFor(page, 'Behind')
+  const pad = await rowFor(page, 'Draft')
     .locator('.status-area')
     .evaluate((el) => getComputedStyle(el).paddingTop);
   expect(pad).toBe('6px');

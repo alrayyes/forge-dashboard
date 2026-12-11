@@ -1,125 +1,74 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import type { PullRequestItem } from '#lib/data/wire.js';
 import {
+  behindChipFacts,
   dropsBehindMerge,
   fixRequested,
+  showsBehindChip,
   showsBehindPill,
   showsBehindStatus,
 } from './behind-signals';
 
 const behindRow = {
   outOfDate: true,
-  onRow: true,
   conflictShown: false,
-  settled: false,
-  rowDrawsUpdateBranch: false,
-  botRow: false,
-  rebaseRequested: false,
-  queued: false,
   blockSaysBehind: false,
 };
 
-describe('showsBehindPill', () => {
-  test('the Behind the base branch block drops the pill, on a row and in the pop-up (#4655)', () => {
+describe('showsBehindPill (the pop-up)', () => {
+  test('the Behind the base branch block drops the pill (#4655)', () => {
     expect(showsBehindPill({ ...behindRow, blockSaysBehind: true })).toBe(
       false,
     );
-    expect(
-      showsBehindPill({ ...behindRow, onRow: false, blockSaysBehind: true }),
-    ).toBe(false);
   });
 
-  test('a behind row with nothing else saying it draws the pill', () => {
+  test('a behind pull request with nothing else saying it draws the pill', () => {
     expect(showsBehindPill(behindRow)).toBe(true);
   });
 
-  test('a requested rebase on the row drops the pill', () => {
-    expect(showsBehindPill({ ...behindRow, rebaseRequested: true })).toBe(
-      false,
-    );
+  test('a confirmed conflict drops the pill (#4531)', () => {
+    expect(showsBehindPill({ ...behindRow, conflictShown: true })).toBe(false);
   });
 
-  test('the pop-up keeps the pill while a rebase is requested', () => {
-    expect(
-      showsBehindPill({ ...behindRow, onRow: false, rebaseRequested: true }),
-    ).toBe(true);
-  });
-
-  test('the pop-up drops the pill beside a confirmed conflict (#4531)', () => {
-    expect(
-      showsBehindPill({ ...behindRow, onRow: false, conflictShown: true }),
-    ).toBe(false);
-  });
-
-  test('a rebase that timed out brings the pill back', () => {
-    expect(showsBehindPill({ ...behindRow, rebaseRequested: false })).toBe(
-      true,
-    );
-  });
-
-  test('a row the server does not call out of date never draws it', () => {
+  test('a pull request the server does not call out of date never draws it', () => {
     expect(showsBehindPill({ ...behindRow, outOfDate: false })).toBe(false);
   });
+});
 
-  test('a fix queued for the reset drops it from the row', () => {
-    const queued = { ...behindRow, queued: true };
-    expect(showsBehindPill(queued)).toBe(false);
-    expect(showsBehindPill({ ...queued, onRow: false })).toBe(true);
+describe('showsBehindChip (the row, #4578)', () => {
+  const row = { settled: false, rebaseRequested: false, queued: false };
+
+  test('a behind row draws the chip', () => {
+    expect(showsBehindChip(row)).toBe(true);
   });
 
-  test('a merged or closed row drops it, its pop-up does not', () => {
-    expect(showsBehindPill({ ...behindRow, settled: true })).toBe(false);
-    expect(showsBehindPill({ ...behindRow, settled: true, onRow: false })).toBe(
-      true,
-    );
+  test('a requested rebase drops it, and a timed-out one brings it back', () => {
+    expect(showsBehindChip({ ...row, rebaseRequested: true })).toBe(false);
+    expect(showsBehindChip({ ...row, rebaseRequested: false })).toBe(true);
   });
 
-  test('a confirmed conflict or an Update branch on the row still drops it', () => {
-    expect(showsBehindPill({ ...behindRow, conflictShown: true })).toBe(false);
-    expect(showsBehindPill({ ...behindRow, rowDrawsUpdateBranch: true })).toBe(
-      false,
-    );
+  test('a fix queued for the reset drops it', () => {
+    expect(showsBehindChip({ ...row, queued: true })).toBe(false);
   });
 
-  test('a bot row keeps the pill beside its Update branch button (#5430)', () => {
-    expect(
-      showsBehindPill({
-        ...behindRow,
-        botRow: true,
-        rowDrawsUpdateBranch: true,
-      }),
-    ).toBe(true);
-  });
-
-  test('a bot row still drops it for a conflict or a requested rebase', () => {
-    const bot = { ...behindRow, botRow: true, rowDrawsUpdateBranch: true };
-    expect(showsBehindPill({ ...bot, conflictShown: true })).toBe(false);
-    expect(showsBehindPill({ ...bot, rebaseRequested: true })).toBe(false);
-  });
-
-  test('a bot row still drops it when queued and when settled', () => {
-    const bot = { ...behindRow, botRow: true, rowDrawsUpdateBranch: true };
-    expect(showsBehindPill({ ...bot, queued: true })).toBe(false);
-    expect(showsBehindPill({ ...bot, settled: true })).toBe(false);
+  test('a merged or closed row drops it', () => {
+    expect(showsBehindChip({ ...row, settled: true })).toBe(false);
   });
 });
 
 describe('showsBehindStatus', () => {
-  test('a requested rebase on the row drops the behind message', () => {
-    expect(showsBehindStatus('behind', true, true)).toBe(false);
+  test('a row draws no behind block, requested or not', () => {
+    expect(showsBehindStatus('behind', true)).toBe(false);
   });
 
-  test('without a request the message stays', () => {
-    expect(showsBehindStatus('behind', false, true)).toBe(true);
+  test('the pop-up keeps the block', () => {
+    expect(showsBehindStatus('behind', false)).toBe(true);
   });
 
-  test('the pop-up keeps the message', () => {
-    expect(showsBehindStatus('behind', true, false)).toBe(true);
-  });
-
-  test('other statuses are never hidden by a request', () => {
-    expect(showsBehindStatus('ci_pending', true, true)).toBe(true);
-    expect(showsBehindStatus(undefined, true, true)).toBe(true);
+  test('other statuses are never hidden', () => {
+    expect(showsBehindStatus('ci_pending', true)).toBe(true);
+    expect(showsBehindStatus(undefined, true)).toBe(true);
   });
 });
 
@@ -150,5 +99,54 @@ describe('dropsBehindMerge (#4532)', () => {
   test('a conflict or draft keeps its locked Merge whatever was asked', () => {
     expect(dropsBehindMerge('conflict', true, true)).toBe(false);
     expect(dropsBehindMerge('draft', true, true)).toBe(false);
+  });
+});
+
+describe('behindChipFacts', () => {
+  const item = (over: Record<string, unknown> = {}) =>
+    ({
+      forge: 'github',
+      repo: 'o/r',
+      number: 1,
+      ci: 'success',
+      mergeStatus: 'mergeable',
+      behind: true,
+      baseBranch: 'main',
+      ...over,
+    }) as unknown as PullRequestItem;
+  const loud = { settled: false, rebaseRequested: false, queued: false };
+
+  test('names the base and says the general next step', () => {
+    expect(behindChipFacts(item(), loud, 'why')).toEqual({
+      label: 'Behind main',
+      text: 'Behind main. Bring it up to date to unlock Merge.',
+      id: 'why',
+    });
+  });
+
+  test("takes the server's next step when it has one", () => {
+    const next = 'Use Update branch. Auto-update skips this one.';
+    expect(
+      behindChipFacts(
+        item({ status: { code: 'behind', message: 'x', next } }),
+        loud,
+        'why',
+      )?.text,
+    ).toBe(`Behind main. ${next}`);
+  });
+
+  test.each([{ settled: true }, { rebaseRequested: true }, { queued: true }])(
+    'is left out when the row already says it %o',
+    (quiet) => {
+      expect(
+        behindChipFacts(item(), { ...loud, ...quiet }, 'why'),
+      ).toBeUndefined();
+    },
+  );
+
+  test('is left out when the row is not behind', () => {
+    expect(
+      behindChipFacts(item({ behind: false }), loud, 'why'),
+    ).toBeUndefined();
   });
 });

@@ -48,6 +48,7 @@
   import {
     dropsBehindMerge,
     fixRequested as anyFixRequested,
+    behindChipFacts,
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
@@ -841,8 +842,21 @@
         lineSaysChecking: checkingLineShown(item),
         blockSaysConflict: conflictBlockShown(item, onRow),
         stopped: onRow ? stoppedFacts(item) : undefined,
+        behind: onRow ? behindFacts(item) : undefined,
       };
     }
+
+    // The "Behind <base>" chip. Its words keep the old note's id (#4578).
+    const behindFacts = (item: PullRequestItem): MergeFacts["behind"] =>
+      behindChipFacts(
+        item,
+        {
+          settled: isSettled(item),
+          rebaseRequested: fixRequested(item),
+          queued: !!queuedCancel.live(item.queued),
+        },
+        statusAreaId(item),
+      );
 
     // A refused merge or an empty pull request: the chip beside the CI pill
     // and its reason as text (#6482). One place decides (rowState), so a
@@ -892,24 +906,17 @@
       return `${idScope}conflict-reason-${domSafeId(prKey(item))}`;
     }
 
-    // The Out of date chip. showsBehindPill says when it is left out.
+    // The pop-up's Out of date chip; a row has its Behind chip instead.
     function behindPill(
       item: PullRequestItem,
       onRow = false,
     ): AttrChipModel | null {
+      if (onRow) return null;
       return showsBehindPill({
         outOfDate: !!item.outOfDate,
-        onRow,
         conflictShown: item.mergeStatus === "conflicting",
-        settled: isSettled(item),
-        // Listed isn't drawn: not on a spent rate limit.
-        rowDrawsUpdateBranch:
-          liveUpdateBranch(item) && rowUpdateBranchOffer(item) !== null,
-        botRow: item.kind === "dependency",
-        rebaseRequested: fixRequested(item),
-        queued: !!queuedCancel.live(item.queued),
         blockSaysBehind:
-          item.status?.code === "behind" && statusShown(item, onRow) !== null,
+          item.status?.code === "behind" && statusShown(item, false) !== null,
       })
         ? behindChip(item)
         : null;
@@ -3208,9 +3215,8 @@
         return null;
       if (withFix && snapshotWaitsOnCi(item) && armedSaysCiWait(item))
         return null;
-      // The requested rebase is the fix the message asks for (#4022).
-      if (!showsBehindStatus(status.code, fixRequested(item), withFix))
-        return null;
+      // A row says behind with its chip, not a block (#4578).
+      if (!showsBehindStatus(status.code, withFix)) return null;
       // The pill already says it, and holds the reason (#3965).
       if (unconfirmedConflict(item) && status.code === "conflict") return null;
       return status;
@@ -3269,10 +3275,8 @@
       if (!action || isSettled(item)) return null;
       // Update branch is the action column's, never the block's (#6481).
       if (action === "update_branch") return null;
-      // The block is left out while the rebase is requested, so the row
-      // draws the button itself (#4022).
-      if (!showsBehindStatus(item.status?.code, fixRequested(item), true))
-        return null;
+      // A row draws no behind block, so it draws the button itself (#4578).
+      if (!showsBehindStatus(item.status?.code, true)) return null;
       // The row draws the Dependabot control from an offer, so there is no
       // button to look for.
       const drawn =
@@ -3394,11 +3398,7 @@
           idScope === "" && snapshotWaitsOnCi(item) && armedSaysCiWait(item)
             ? waitChipTipId(item)
             : !item.status ||
-                !showsBehindStatus(
-                  item.status.code,
-                  fixRequested(item),
-                  idScope === "",
-                )
+                !showsBehindStatus(item.status.code, idScope === "")
               ? undefined
               : unconfirmedConflict(item) && item.status.code === "conflict"
                 ? conflictReasonId(item)

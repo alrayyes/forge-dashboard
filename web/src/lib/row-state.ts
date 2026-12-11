@@ -7,8 +7,9 @@
 // Stopped, Waiting for the forge, Behind; a ready row has no chip (none).
 // Stopped is a refused merge or an empty pull request only: failing checks (`checks_failing`) are the CI
 // pill's to say, and `ci` is passed through untouched so the pill stays Failed.
-// The row does not draw this chip yet; the page's pills still follow the older
-// helpers, which read the same facts through this function where they agree.
+// The row draws Stopped and Behind from it. Conflict and Waiting for the forge
+// still follow the page's older helpers, which read the same facts through
+// this function where they agree.
 
 import { findAction } from './allowed-actions.js';
 import type { PullRequestItem } from './data/wire.js';
@@ -26,6 +27,9 @@ export type RowState = {
   // forge's flag never confirmed (#3308).
   conflict: 'confirmed' | 'unconfirmed' | null;
   chip: MergeChip;
+  // The chip's words: "Behind main", or "Behind base" when the base branch is
+  // unknown, never "Behind " with a blank (#6482). Null when there is no chip.
+  chipLabel: string | null;
   wait: RowWait | null;
 };
 
@@ -38,6 +42,8 @@ type Facts = Pick<
   | 'autoMerge'
   | 'status'
   | 'allowedActions'
+  | 'empty'
+  | 'baseBranch'
 >;
 
 // A stopped auto-merge that is not a refusal: a failing check is the CI pill's
@@ -57,10 +63,13 @@ export function rowState(
     !NOT_STOPPED_CODES.has(pr.autoMerge.code ?? '');
   const waiting = wait !== null || pr.autoMerge?.state === 'waiting';
 
+  const chip = chipOf(pr, { conflict, stopped, waiting, wait });
+
   return {
     ci: pr.ci,
     conflict,
-    chip: chipOf(pr, { conflict, stopped, waiting }),
+    chip,
+    chipLabel: labelOf(chip, pr.baseBranch),
     wait,
   };
 }
@@ -80,12 +89,36 @@ function waitOf(pr: Facts, ciDone: boolean): RowWait | null {
   return pr.mergeStatus === 'checking' ? 'conflict-check' : 'ci';
 }
 
+const LABELS: Record<Exclude<MergeChip, 'behind' | 'none'>, string> = {
+  conflict: 'Conflict',
+  stopped: 'Stopped',
+  waiting: 'Waiting for the forge',
+};
+
+function labelOf(chip: MergeChip, base: string | undefined): string | null {
+  if (chip === 'none') return null;
+  if (chip === 'behind') return `Behind ${base?.trim() || 'base'}`;
+  return LABELS[chip];
+}
+
+// Behind outranks a wait that passes by itself (CI running, an armed
+// auto-merge): auto-merge cannot land while the branch is behind (#4578). A
+// wait on the forge's own answer outranks it, since "behind" may not be true
+// yet.
 function chipOf(
   pr: Facts,
-  on: { conflict: unknown; stopped: boolean; waiting: boolean },
+  on: {
+    conflict: unknown;
+    stopped: boolean;
+    waiting: boolean;
+    wait: RowWait | null;
+  },
 ): MergeChip {
   if (on.conflict) return 'conflict';
   if (on.stopped) return 'stopped';
-  if (on.waiting || pr.mergeStatus === 'checking') return 'waiting';
-  return pr.behind ? 'behind' : 'none';
+  if (on.wait === 'status-unknown' || on.wait === 'conflict-check')
+    return 'waiting';
+  if (pr.mergeStatus === 'checking') return 'waiting';
+  if (pr.behind && !pr.empty) return 'behind';
+  return on.waiting ? 'waiting' : 'none';
 }

@@ -22,6 +22,7 @@ awaiting-approval.spec.ts,6.115,5,3,A,,2.4
 back-closes-dialog.spec.ts,5.821,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,1.5
 behind-chip.spec.ts,13.41,9,3,C,,8.9
 behind-fix-button.spec.ts,7.278,6,2,C,,4.9
+behind-merge-chip.spec.ts,12.0,5,3,A,,4.8
 board-title-width.spec.ts,10.915,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,14.366,5,2,C,web/src/lib/bot-rebase-all.test.ts,8.6
 bot-rebase-all.spec.ts,24.883,26,15,A,web/src/lib/bot-rebase-all.test.ts,10.5
