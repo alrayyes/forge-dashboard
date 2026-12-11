@@ -76,7 +76,7 @@ between it and its neighbours: it would become text there.
     $effect(() => {
       const src = avatarSrc(item.forge, item.authorAvatarUrl);
       if (src && !box.querySelector("img"))
-        drawOverInitial(box, src, "author-avatar", 20);
+        drawOverInitial(box, src, "author-avatar", 24);
     });
     return () => {
       box.querySelector("img")?.remove();
@@ -85,7 +85,7 @@ between it and its neighbours: it would become text there.
   }
 </script>
 
-<!-- Decorative: the name beside it already says who. The box is 20px whether it
+<!-- Decorative: the name beside it already says who. The box is 24px whether it
 holds the image or the initial, so every name starts at the same x (#3868). The
 name is always its own span: the ellipsis and the hover text need an element
 that overflows, which the inline-flex link around bare text is not. -->
@@ -147,8 +147,8 @@ it sorts by, and the tip gives both exact times. -->
   :global(.author-avatar):where(*),
   :where(span) > :global(.author-avatar) {
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     object-fit: cover;
   }

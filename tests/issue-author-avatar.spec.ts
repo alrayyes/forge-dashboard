@@ -139,7 +139,7 @@ test.describe('Issue row author avatar (#2000)', () => {
         const box = await placeholder.boundingBox();
         return [box?.width, box?.height];
       })
-      .toEqual([20, 20]);
+      .toEqual([24, 24]);
     await expect
       .poll(() =>
         placeholder.evaluate((el) => getComputedStyle(el, '::before').content),
