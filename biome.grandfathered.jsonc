@@ -43,7 +43,6 @@
 				"web/src/lib/features/actions/rerun-cells.ts",
 				"web/src/lib/features/bulk-actions/bulk-actions.ts",
 				"web/src/lib/features/connections/disconnect.test.ts",
-				"web/src/lib/features/connections/disconnect.ts",
 				"web/src/lib/features/connections/github-app.component.ts",
 				"web/src/lib/features/connections/github-app.ts",
 				"web/src/lib/features/filters/filter-sheet.ts",
