@@ -176,6 +176,7 @@ const singleUserSpecs = [
   '**/rebase-requested-behind.spec.ts',
   '**/issue-author-avatar.spec.ts',
   '**/issue-milestone-chip.spec.ts',
+  '**/issues-milestone-filter.spec.ts',
   '**/pr-author-avatar.spec.ts',
   '**/repo-logo.spec.ts',
   '**/repo-author-multi-select.spec.ts',

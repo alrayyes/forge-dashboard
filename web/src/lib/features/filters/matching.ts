@@ -8,6 +8,7 @@ import {
   matchesRefs,
 } from '../../data/row-matching.js';
 import { carriesAny, labelKey, parsePick } from '../../label-filter.js';
+import { carriesMilestone } from './milestone-pick.js';
 import { effectiveForge } from './pill-groups.js';
 import { titleRuleHides } from './title-rule.js';
 
@@ -72,6 +73,9 @@ export function failingFilters(
     failing.push('updated');
   // Any of the picked labels (shared.label holds one or several).
   if (!carriesAny(item.labels, shared.label)) failing.push('label');
+  // Only issues are in a milestone here; a pull request is never held back by it.
+  if (!isPR && !carriesMilestone(item.milestone, shared.milestone))
+    failing.push('milestone');
   for (const group of ['ci', 'merge', 'review'] as const)
     if (isPR && !matchesQuickFilter(item, extra?.[group])) failing.push(group);
   if (isPR && !matchesAutoMerge(item, extra?.autoMerge))
@@ -101,6 +105,7 @@ export type PoolKey =
   | 'repo'
   | 'author'
   | 'label'
+  | 'milestone'
   | 'forge'
   | 'created'
   | 'updated';

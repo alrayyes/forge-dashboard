@@ -99,3 +99,56 @@ describe('savePick', () => {
     expect(s.shared.label).toBe('bug');
   });
 });
+
+describe('SharedPicks.refresh with the Milestone control', () => {
+  const inV1: FilterableItem = {
+    ...item('acme/api', 'ann'),
+    milestone: {
+      number: 1,
+      title: 'v1',
+      state: 'open',
+      openCount: 1,
+      closedCount: 0,
+    },
+  };
+  const pool = [inV1, item('acme/api', 'bob')];
+  const make = () => {
+    const picks = new SharedPicks(() => undefined);
+    const milestone = fake();
+    Object.assign(picks, {
+      repo: fake(),
+      author: fake(),
+      label: fake(),
+      milestone,
+    });
+    return { picks, milestone };
+  };
+
+  test('offers No milestone and each milestone on the Issues page', () => {
+    const { picks, milestone } = make();
+    picks.refresh(state(), () => pool, false, true);
+    const offered = milestone.calls[0][0] as { value: string }[];
+    expect(offered.map((c) => c.value)).toEqual(['none', 't:v1']);
+  });
+
+  test('leaves a saved pick alone where milestones are not offered', () => {
+    const { picks, milestone } = make();
+    const s = state({ milestone: 't:v1' });
+    expect(picks.refresh(s, () => pool, false)).toBe(false);
+    expect(s.shared.milestone).toBe('t:v1');
+    expect(milestone.calls).toEqual([]);
+  });
+
+  test('sets aside a pick no issue on screen carries', () => {
+    const { picks } = make();
+    const s = state({ milestone: 't:v1\nt:gone' });
+    expect(picks.refresh(s, () => pool, false, true)).toBe(true);
+    expect(s.shared.milestone).toBe('t:v1');
+  });
+
+  test('savePick saves a milestone like the other picks', () => {
+    const s = state();
+    savePick(s, 'milestone', ['t:v1', 'none']);
+    expect(s.shared.milestone).toBe('t:v1\nnone');
+  });
+});
