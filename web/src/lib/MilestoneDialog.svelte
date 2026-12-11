@@ -387,17 +387,18 @@
           </span>
         {/if}
       </h3>
+      <!-- One status for loading, failed and arrived: its text changes, so the
+           change is announced once. It is never inside the busy region. -->
+      <p class="ms-loading" role="status">
+        {#if closedKnown}{:else if refreshing}Loading closed issues{:else}Closed
+          issues could not be loaded.{/if}
+      </p>
       {#if closedKnown}
         <div class="ms-list" {@attach listFor(() => closedItems)}></div>
       {:else if refreshing}
-        <div class="ms-closed-pending" aria-busy="true">
-          <p class="ms-loading" role="status">Loading closed issues</p>
+        <div class="ms-closed-pending" aria-hidden="true">
           <ListSkeleton rows={2} />
         </div>
-      {:else}
-        <p class="ms-loading" role="status">
-          Closed issues could not be loaded.
-        </p>
       {/if}
     </section>
   </div>
@@ -622,6 +623,9 @@
     padding: 28px 18px;
     color: var(--ink-2);
     font-size: 0.84375rem;
+  }
+  .ms-loading:empty {
+    display: none;
   }
   .ms-loading {
     margin: 0;
