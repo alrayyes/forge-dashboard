@@ -375,6 +375,11 @@ func run() error {
 		return err
 	}
 
+	serverEvents, err := buildServerEvents(ctx, db)
+	if err != nil {
+		return err
+	}
+
 	cleanUpForSingleUser(ctx, db)
 
 	keepGitHubAnswersAcrossRestarts(settingsStore)
@@ -427,6 +432,7 @@ func run() error {
 		AuthLimiter:    authLimiter,
 		TrustedProxies: trustedProxies,
 		SettingsStore:  settingsStore,
+		ServerEvents:   serverEvents,
 		Service:        service,
 		MergesInFlight: merges,
 		Database:       schemaPinger{db: db},
