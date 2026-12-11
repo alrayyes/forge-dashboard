@@ -14,7 +14,7 @@ import { labelKey } from '../../label-name.js';
 // `t:` and its title, so a milestone titled "none" cannot be mistaken for it.
 export const NO_MILESTONE = 'none';
 
-export function milestoneValue(title: string): string {
+function milestoneValue(title: string): string {
   return `t:${labelKey(title)}`;
 }
 
