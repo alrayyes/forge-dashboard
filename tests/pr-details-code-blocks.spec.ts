@@ -67,6 +67,8 @@ const PULLS = [
     kind: 'regular',
     authorAvatarUrl: '',
     behind: false,
+    navBehind: false,
+    navConflict: false,
     editedByOthers: false,
     headSha: 'abc1234',
     baseBranch: 'main',
