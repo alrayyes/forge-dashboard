@@ -18,8 +18,8 @@
     settleDashboardRead,
   } from "#lib/dashboard-read.svelte.js";
   import {
-    BackendStatusError,
     dashboardReadFailureMessage,
+    failedRead,
   } from "#lib/dashboard-read-error.js";
   import {
     endNavCountsSession,
@@ -312,15 +312,15 @@
       })
         .then((res) => {
           if (res.status === 401) endNavCountsSession();
-          if (!res.ok)
+          if (!res.ok) {
+            const failed = failedRead(res);
             settleDashboardRead(
               null,
-              res.status,
-              dashboardReadFailureMessage(
-                new BackendStatusError(res.status),
-                false,
-              ),
+              failed.status,
+              failed.message,
+              failed.requestId,
             );
+          }
           return res.ok ? res.json() : null;
         })
         .then(

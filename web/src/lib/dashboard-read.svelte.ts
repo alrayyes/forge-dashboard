@@ -61,6 +61,8 @@ export const dashboardRead = $state<{
   // The status behind `lastError`, 0 for a read that got no answer. Kept for
   // the error page's Copy (#6937); it settles nothing either.
   lastErrorStatus: number;
+  // The dashboard's X-Request-Id on that answer, when it had one (#6937).
+  lastErrorRequestId: string | undefined;
 }>({
   state: 'pending',
   data: null,
@@ -68,6 +70,7 @@ export const dashboardRead = $state<{
   latched: false,
   lastError: null,
   lastErrorStatus: 0,
+  lastErrorRequestId: undefined,
 });
 
 // The layout owns the read; it registers how to run it again so a page's Retry
@@ -94,6 +97,7 @@ export function resetDashboardRead() {
   dashboardRead.latched = false;
   dashboardRead.lastError = null;
   dashboardRead.lastErrorStatus = 0;
+  dashboardRead.lastErrorRequestId = undefined;
 }
 
 // A move to another page. What the last answer said is what the next page draws
@@ -123,6 +127,7 @@ export function settleDashboardRead(
   data: DashboardReadData | null,
   status = 0,
   error: string | null = null,
+  requestId?: string,
 ) {
   // A latched failure waits for a retry; a latched answer keeps following.
   if (dashboardRead.latched && (!data || dashboardRead.state === 'failed'))
@@ -140,6 +145,7 @@ export function settleDashboardRead(
   if (status !== 401) {
     dashboardRead.lastError = error;
     dashboardRead.lastErrorStatus = status;
+    dashboardRead.lastErrorRequestId = requestId;
   }
   if (status < 400 || status >= 500) return;
   dashboardRead.data = null;
