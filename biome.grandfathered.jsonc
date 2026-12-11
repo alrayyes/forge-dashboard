@@ -29,7 +29,6 @@
 				"web/src/lib/Dashboard.svelte",
 				"web/src/lib/RepositoriesSection.svelte",
 				"web/src/lib/attr-chip-contrast.test.ts",
-				"web/src/lib/bot-rebase-all.ts",
 				"web/src/lib/branch-rerun.ts",
 				"web/src/lib/bulk-run.ts",
 				"web/src/lib/cancel-run.ts",
