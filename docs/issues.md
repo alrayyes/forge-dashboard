@@ -272,12 +272,17 @@ were loaded and how many are shown. Escape, the close button, the Close button,
 and a click outside close the dialog, and focus returns to the chip.
 
 A row's title opens the issue's pop-up, as on this page, and a pull request pill
-opens that pull request's pop-up here, without leaving the page. The milestone
-dialog stays open under the pop-up. Escape closes the pop-up first and focus
-goes back to the title or pill that opened it, and a second Escape closes the
-milestone dialog.
-An issue's pop-up shows the same chip, among its labels, and opens the same
-dialog, with Escape giving focus back to the chip.
+opens that pull request's pop-up here, without leaving the page. The pop-up
+replaces the milestone dialog: it closes, so one dialog is open and nothing is
+stacked under the pop-up. A screen reader hears the pop-up announced as a new
+dialog, with focus starting inside it. Escape or the close button ends the
+whole chain, not a step back to the milestone dialog, and focus goes back to the
+control on the page that opened the first dialog, the row's chip.
+An issue's pop-up shows the same chip, among its labels. Its click replaces the
+pop-up with the milestone dialog the same way, and a title or pill there
+replaces that dialog in turn. Closing the last one puts focus back on the row's
+title or the chip that opened the first dialog, and never on something that is
+gone. A pull request in an issue's pop-up replaces the pop-up too.
 An issue in no milestone has no chip.
 
 A milestone's open and closed counts are of issues only. Pull requests in the
