@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -42,6 +43,7 @@ func milestoneIssueNode(number int, state string, closedBy any) map[string]any {
 func sampleMilestoneNode(nodes []map[string]any, hasNext bool) map[string]any {
 	return map[string]any{
 		"number": 3, "title": "v1", "state": "OPEN", "dueOn": "2026-12-31T00:00:00Z",
+		"description": "The first release.", "createdAt": "2026-09-01T08:00:00Z", "closedAt": nil,
 		"url":    "https://github.com/alrayyes/a/milestone/3",
 		"open":   map[string]any{"totalCount": 4},
 		"closed": map[string]any{"totalCount": 7},
@@ -194,4 +196,48 @@ func TestGetMilestoneIssues_ACursorGitHubDoesNotRecogniseIsInvalid(t *testing.T)
 	_, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "Zm9yZ2Vk", 30)
 
 	require.ErrorIs(t, err, dashboard.ErrInvalidCursor)
+}
+
+func TestGetMilestoneIssues_TheHeaderCarriesTheMilestonesDescription(t *testing.T) {
+	t.Parallel()
+	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{}, false), nil)
+
+	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	assert.Equal(t, "The first release.", got.Milestone.Description)
+}
+
+func TestGetMilestoneIssues_TheHeaderCarriesWhenTheMilestoneWasCreated(t *testing.T) {
+	t.Parallel()
+	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{}, false), nil)
+
+	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	require.NotNil(t, got.Milestone.CreatedAt)
+	assert.Equal(t, time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC), got.Milestone.CreatedAt.UTC())
+}
+
+func TestGetMilestoneIssues_TheHeaderCarriesWhenTheMilestoneWasClosed(t *testing.T) {
+	t.Parallel()
+	node := sampleMilestoneNode([]map[string]any{}, false)
+	node["state"], node["closedAt"] = "CLOSED", "2026-11-30T12:00:00Z"
+	srv := milestoneIssuesServer(t, node, nil)
+
+	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	require.NotNil(t, got.Milestone.ClosedAt)
+	assert.Equal(t, time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC), got.Milestone.ClosedAt.UTC())
+}
+
+func TestGetMilestoneIssues_AnOpenMilestoneHasNoClosedAt(t *testing.T) {
+	t.Parallel()
+	srv := milestoneIssuesServer(t, sampleMilestoneNode([]map[string]any{}, false), nil)
+
+	got, err := github.NewClient("test-token", "", srv.URL).GetMilestoneIssues(t.Context(), "alrayyes", "a", 3, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	assert.Nil(t, got.Milestone.ClosedAt)
 }

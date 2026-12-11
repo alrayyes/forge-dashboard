@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
@@ -35,7 +36,7 @@ func (f *milestoneIssuesForge) server(t *testing.T) *httptest.Server {
 			return
 		}
 		// Forgejo's own counts include pull requests: 5 and 9 here.
-		writeJSON(t, w, map[string]any{"id": 42, "title": f.milestoneTitle(), "state": "open", "due_on": "2026-12-31T00:00:00Z", "open_issues": 5, "closed_issues": 9})
+		writeJSON(t, w, map[string]any{"id": 42, "title": f.milestoneTitle(), "state": "open", "due_on": "2026-12-31T00:00:00Z", "open_issues": 5, "closed_issues": 9, "description": "The first release.", "created_at": "2026-09-01T08:00:00Z", "closed_at": "2026-11-30T12:00:00Z"})
 	})
 	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -204,4 +205,36 @@ func TestGetMilestoneIssues_AllStatesIsOneCountReadNotTwo(t *testing.T) {
 	assert.Len(t, f.queries, 2, "the page, and the open count; closed is the page's total less open")
 	assert.Equal(t, 4, got.OpenCount)
 	assert.Equal(t, 7, got.ClosedCount)
+}
+
+func TestGetMilestoneIssues_TheHeaderCarriesTheMilestonesDescription(t *testing.T) {
+	t.Parallel()
+	srv := (&milestoneIssuesForge{}).server(t)
+
+	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	assert.Equal(t, "The first release.", got.Milestone.Description)
+}
+
+func TestGetMilestoneIssues_TheHeaderCarriesWhenTheMilestoneWasCreated(t *testing.T) {
+	t.Parallel()
+	srv := (&milestoneIssuesForge{}).server(t)
+
+	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	require.NotNil(t, got.Milestone.CreatedAt)
+	assert.Equal(t, time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC), got.Milestone.CreatedAt.UTC())
+}
+
+func TestGetMilestoneIssues_TheHeaderCarriesWhenTheMilestoneWasClosed(t *testing.T) {
+	t.Parallel()
+	srv := (&milestoneIssuesForge{}).server(t)
+
+	got, err := forgejo.NewClient(srv.URL, "test-token", "").GetMilestoneIssues(t.Context(), "alrayyes", "a", 42, dashboard.MilestoneIssuesAll, "", 30)
+
+	require.NoError(t, err)
+	require.NotNil(t, got.Milestone.ClosedAt)
+	assert.Equal(t, time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC), got.Milestone.ClosedAt.UTC())
 }
