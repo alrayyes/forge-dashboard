@@ -29,6 +29,11 @@ const browser = () => ({
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    // Found on first use, Vite would optimise these mid-run and reload the
+    // test page (#6841).
+    optimizeDeps: {
+      include: ['shiki/core', 'shiki/engine/javascript', 'shiki/langs'],
+    },
     test: {
       // One file at a time: a busy machine starved parallel iframes of CPU
       // until they missed Vitest's 60 s ready timeout.

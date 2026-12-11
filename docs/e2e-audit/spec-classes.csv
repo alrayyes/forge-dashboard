@@ -237,6 +237,7 @@ popup-focus-fallback-sites.spec.ts,3.135,7,0,C,,3.1
 pr-author-avatar.spec.ts,7.206,13,7,A,,3.3
 pr-auto-update.spec.ts,12.292,12,4,C,,8.2
 pr-details-cache.spec.ts,34.842,13,12,A,,2.7
+pr-details-code-blocks.spec.ts,,1,1,A,,0.0
 pr-details-dependabot-description.spec.ts,5.4,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,14.149,5,5,A,,0.0
 pr-details-dialog.spec.ts,32.099,41,25,A,,12.5
