@@ -378,5 +378,17 @@
   "waiting-for-ci-once.spec.ts": 31.009,
   "webmcp.spec.ts": 3.718,
   "wide-screen-title.spec.ts": 5.458,
-  "issue-milestone-chip.spec.ts": 5.0
+  "issue-milestone-chip.spec.ts": 5.0,
+  "auto-merge-switch-steady.spec.ts": 6.717,
+  "empty-filter-message.spec.ts": 7.361,
+  "fixed-action-slots.spec.ts": 12.9,
+  "label-chips-row.spec.ts": 24.349,
+  "login-forge-signin.spec.ts": 1.066,
+  "main-branches-filters-sheet.spec.ts": 7.843,
+  "nav-pill-markers.spec.ts": 9.553,
+  "one-solid-per-row.spec.ts": 18.692,
+  "pr-details-code-blocks.spec.ts": 5.099,
+  "row-rerun-primary.spec.ts": 0.756,
+  "settings-leave.spec.ts": 0.925,
+  "unreachable-fresh-read.spec.ts": 0.373
 }

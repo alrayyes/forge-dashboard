@@ -16,7 +16,7 @@ auto-merge-busy-retry.spec.ts,6,1,1,A,,0.0
 auto-merge-filter.spec.ts,9.815,9,4,C,,5.5
 auto-merge-focus.spec.ts,7.39,5,3,A,,3.0
 auto-merge-inert-while-merging.spec.ts,10,3,1,C,,6.7
-auto-merge-switch-steady.spec.ts,,3,3,A,,0.0
+auto-merge-switch-steady.spec.ts,6.717,3,3,A,,0.0
 avatar-placeholder-edge.spec.ts,16.255,7,2,C,web/src/lib/avatar.test.ts,11.6
 awaiting-approval.spec.ts,3.923,5,3,A,,1.6
 back-closes-dialog.spec.ts,4.484,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,1.1
@@ -75,7 +75,7 @@ dialog-chain-close-focus.spec.ts,29.753,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,15.56,4,1,C,,11.7
 dialog-scroll-lock.spec.ts,3.0,3,3,A,,0.0
 earlier-data-once.spec.ts,14.451,9,5,A,web/src/lib/earlier-data.test.ts,6.4
-empty-filter-message.spec.ts,,7,7,A,,0.0
+empty-filter-message.spec.ts,7.361,7,7,A,,0.0
 error-pages.spec.ts,4.701,4,2,A,ErrorPage.stories.svelte (proven),2.4
 failed-pills-clear-comment.spec.ts,5.912,4,2,A,,3.0
 failure-line-stays.spec.ts,6.377,9,3,C,,4.3
@@ -109,7 +109,7 @@ filter-stale-forge-pick.spec.ts,2.458,6,0,C,,2.5
 first-login-setup.spec.ts,35.564,32,10,C,,24.5
 first-refresh-first-paint.spec.ts,11.678,15,2,C,web/src/lib/first-refresh.test.ts,10.1
 first-refresh-loading.spec.ts,22.574,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),11.3
-fixed-action-slots.spec.ts,,4,4,A,,0.0
+fixed-action-slots.spec.ts,12.9,4,4,A,,0.0
 focus-ring-consistent.spec.ts,3.376,1,1,A,,0.0
 focusout-closers.spec.ts,2.927,4,4,A,,0.0
 fonts.spec.ts,0.132,1,1,A,,0.0
@@ -153,7 +153,7 @@ issues-page.spec.ts,10.226,8,2,C,,7.7
 issues-steady.spec.ts,7.524,18,7,C,,4.6
 label-chip-one-line.spec.ts,34.519,1,1,A,,0.0
 label-chip-pill-overlap.spec.ts,13.923,2,2,A,,0.0
-label-chips-row.spec.ts,,6,5,A,,0.0
+label-chips-row.spec.ts,24.349,6,5,A,,4.1
 label-filter-chips.spec.ts,8.602,10,5,A,web/src/lib/label-filter.test.ts,4.3
 label-in-name.spec.ts,1.717,7,6,A,,0.2
 label-multi-select.spec.ts,26.629,26,5,C,,21.5
@@ -167,7 +167,7 @@ list-date-columns-root-font-size.spec.ts,15.237,6,4,A,,5.1
 live-control.spec.ts,15.884,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),10.6
 load-failure-copy.spec.ts,8.0,5,5,A,,0.0
 locked-note-align.spec.ts,21.625,6,5,A,,3.6
-login-forge-signin.spec.ts,,1,1,A,,0.0
+login-forge-signin.spec.ts,1.066,1,1,A,,0.0
 long-label-card.spec.ts,5.493,1,1,A,,0.0
 long-label-dialog.spec.ts,12.378,2,2,A,,0.0
 main-branch-advisories-dialog.spec.ts,10.96,9,6,A,,3.7
@@ -180,7 +180,7 @@ main-branches-advisory-filter.spec.ts,4.545,7,1,C,,3.9
 main-branches-choices.spec.ts,3.851,8,2,C,,2.9
 main-branches-clear-filters.spec.ts,12.805,9,6,A,,4.3
 main-branches-empty-400.spec.ts,14.583,3,3,A,,0.0
-main-branches-filters-sheet.spec.ts,,4,4,A,,0.0
+main-branches-filters-sheet.spec.ts,7.843,4,4,A,,0.0
 main-branches-header-400.spec.ts,11.07,3,3,A,,0.0
 main-branches-live-pill-gap.spec.ts,11.144,1,1,A,,0.0
 main-branches-page.spec.ts,39.892,42,20,C,,20.9
@@ -198,7 +198,7 @@ nav-branches-pills.spec.ts,0.981,3,2,A,NavPills.stories.svelte (proven),0.3
 nav-count-reads.spec.ts,3.167,5,2,C,,1.9
 nav-counts-first-paint.spec.ts,6.5,7,2,C,,4.6
 nav-empty-links.spec.ts,10.694,15,4,C,web/src/lib/nav-link-shown.test.ts (proven),7.8
-nav-pill-markers.spec.ts,,5,3,A,,0.0
+nav-pill-markers.spec.ts,9.553,5,3,A,,3.8
 nav-pill-single-count.spec.ts,7.247,4,4,A,,0.0
 nav-pills-live.spec.ts,3.698,4,1,C,,2.8
 nav-pills.spec.ts,9.72,20,7,C,,6.3
@@ -207,7 +207,7 @@ nav-telemetry-pills.spec.ts,6.662,12,5,C,,3.9
 nav.spec.ts,9.136,12,7,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,3.8
 no-label-wait-title.spec.ts,47.846,1,1,A,,0.0
 one-line-wait.spec.ts,12.003,4,2,A,,6.0
-one-solid-per-row.spec.ts,,1,1,A,,0.0
+one-solid-per-row.spec.ts,18.692,1,1,A,,0.0
 out-of-date-chip-fit.spec.ts,5.382,1,1,A,,0.0
 out-of-date-filter.spec.ts,14.172,10,3,C,,9.9
 overview-ci-filter-glyphs.spec.ts,19.667,18,9,A,,9.8
@@ -242,7 +242,7 @@ popup-focus-fallback-sites.spec.ts,3.135,7,0,C,,3.1
 pr-author-avatar.spec.ts,7.206,13,7,A,,3.3
 pr-auto-update.spec.ts,12.292,12,4,C,,8.2
 pr-details-cache.spec.ts,34.842,13,12,A,,2.7
-pr-details-code-blocks.spec.ts,,1,1,A,,0.0
+pr-details-code-blocks.spec.ts,5.099,1,1,A,,0.0
 pr-details-dependabot-description.spec.ts,5.4,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,14.149,5,5,A,,0.0
 pr-details-dialog.spec.ts,32.099,41,25,A,,12.5
@@ -317,7 +317,7 @@ row-failure-lines.spec.ts,6.46,8,1,C,,5.7
 row-feedback-persistence.spec.ts,1.383,2,0,C,,1.4
 row-layout-fractional-width.spec.ts,2.529,3,2,A,,0.8
 row-opens-dialog.spec.ts,10.379,14,9,A,,3.7
-row-rerun-primary.spec.ts,,4,0,C,,0.0
+row-rerun-primary.spec.ts,0.756,4,0,C,,0.8
 row-status-grammar.spec.ts,6.669,10,8,A,,1.3
 search-box-clear.spec.ts,16.305,6,5,A,,2.7
 search-single-row.spec.ts,14.233,8,4,A,,7.1
@@ -335,7 +335,7 @@ settings-hint-size.spec.ts,2.832,1,1,A,,0.0
 settings-ignore-counts.spec.ts,5.336,8,2,C,,4.0
 settings-ignore-issues.spec.ts,15.289,19,5,C,,11.3
 settings-installation-previous.spec.ts,3.108,4,0,C,,3.1
-settings-leave.spec.ts,,2,0,C,web/src/lib/settings-leave.test.ts,0.0
+settings-leave.spec.ts,0.925,2,0,C,web/src/lib/settings-leave.test.ts,0.9
 settings-mcp-help.spec.ts,7.682,3,2,A,,2.6
 settings-repositories-clear-filters.spec.ts,7.973,4,4,A,,0.0
 settings-repositories-failing.spec.ts,6.632,4,1,C,,5.0
@@ -377,7 +377,7 @@ unknown-check-pill.spec.ts,6.969,5,2,C,,4.2
 unreachable-age-tick.spec.ts,2.825,2,1,A,,1.4
 unreachable-banner-height.spec.ts,6.344,1,1,A,web/src/lib/features/forge-health/unreachable-banner.test.ts,0.0
 unreachable-forge.spec.ts,13.514,16,5,C,,9.3
-unreachable-fresh-read.spec.ts,,2,0,C,,0.0
+unreachable-fresh-read.spec.ts,0.373,2,0,C,,0.4
 unreachable-incident.spec.ts,8.387,5,2,C,,5.0
 unreachable-once.spec.ts,16.274,1,1,A,,0.0
 unreachable-stream-fresh.spec.ts,1.647,2,0,C,,1.6
