@@ -67,7 +67,12 @@ describe('highlight', () => {
   });
 
   test('a block past the size cap stays plain', async () => {
-    expect(await highlight('a'.repeat(200_001), 'js')).toBeNull();
+    expect(await highlight('a'.repeat(50_001), 'js')).toBeNull();
+  });
+
+  test('a block at the size cap is still coloured', async () => {
+    const lines = await highlight(`${'a'.repeat(49_999)}\n`, 'js');
+    expect(lines).not.toBeNull();
   });
 
   test('empty and blank source does not throw', async () => {

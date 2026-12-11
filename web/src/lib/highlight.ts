@@ -13,8 +13,8 @@ export type Span = { text: string; cls: string | null };
 export type Line = Span[];
 
 // Past this a block stays plain: tokenising is synchronous and a long one
-// would hold the page.
-const MAX_CHARS = 200_000;
+// would hold the page (about a second at 200,000 characters).
+const MAX_CHARS = 50_000;
 const MAX_LINE_CHARS = 2_000;
 
 const PREFIX = '--tok-';
@@ -66,9 +66,10 @@ function loadLanguage(e: Engine, name: string): Promise<boolean> {
     pending = e.languages[name]()
       .then((mod) => e.core.loadLanguage(mod.default as never))
       .then(() => true)
-      .catch(() => {
+      .catch((err) => {
+        // Not cached, so a later block can fetch the grammar again.
         loading.delete(name);
-        return false;
+        throw err;
       });
     loading.set(name, pending);
   }
@@ -87,7 +88,8 @@ function classOf(colour: string | undefined): string | null {
 }
 
 // The lines of `code` as coloured pieces, or null when the block should stay
-// plain: an unknown language, a block too big, or a grammar that failed.
+// plain: an unknown language, a block too big, or text the grammar can't read.
+// It rejects when the library or the grammar can't be fetched.
 export async function highlight(
   code: string,
   language: string,
@@ -96,7 +98,7 @@ export async function highlight(
   const name = language.toLowerCase();
   const e = await load();
   if (!known(e, name)) return null;
-  if (!(await loadLanguage(e, name))) return null;
+  await loadLanguage(e, name);
   try {
     const { tokens } = e.core.codeToTokens(code, {
       lang: name,

@@ -59,8 +59,8 @@ export function highlightCode(node: HTMLElement) {
       const language = languageOf(code);
       if (!language) continue;
       colour(code, language).catch(() => {
-        // A grammar that could not load (offline): plain, and tried again the
-        // next time the container changes.
+        // The library or the grammar could not be fetched (offline): plain,
+        // and tried again the next time the container changes.
         seen.delete(code);
       });
     }

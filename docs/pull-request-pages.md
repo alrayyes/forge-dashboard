@@ -125,7 +125,7 @@ is coloured by that language, in the pull request, release and issue pop-ups,
 the Advisories dialog and the changelog page. It draws plain first and takes its
 colours in place when the grammar has loaded, so the text and the box don't
 move. A block with no language or an unknown one stays plain, as does any block
-over 200,000 characters. Colours are never the only carrier: forced colours
+over 50,000 characters. Colours are never the only carrier: forced colours
 shows plain text. The grammars ([Shiki](https://shiki.style/)) load one at a
 time, only when a block needs one.
 
