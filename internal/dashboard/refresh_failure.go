@@ -8,8 +8,8 @@ import (
 )
 
 // RefreshFailure is the facts of one failed full refresh, for whoever keeps a
-// record of them. Error is scrubbed of every address, host name and e-mail
-// address, and nothing in it is a secret.
+// record of them. Error is scrubbed of every address, host name, e-mail address
+// and token-shaped string the dashboard knows to look for.
 type RefreshFailure struct {
 	At             time.Time
 	Forge          Forge
@@ -80,6 +80,10 @@ func failedRefresh(sr sourceResult) bool {
 // the order they are replaced: a longer form goes before the part inside it.
 // The web's loadFailureText takes out the same.
 var addressPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\b(?:bearer|basic|token)\s+[A-Za-z0-9._~+/=-]{6,}`),
+	regexp.MustCompile(`\b(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{6,}`),
+	regexp.MustCompile(`(?i)\b(?:access_token|refresh_token|client_secret|password|secret|token)=[^\s&"']+`),
+	regexp.MustCompile(`\b[A-Za-z0-9+/_-]{32,}={0,2}`),
 	regexp.MustCompile(`(?i)https?://[^\s"'<>)\]]+`),
 	regexp.MustCompile(`(?i)[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}`),
 	regexp.MustCompile(`(?i)\[[0-9a-f:.]+\](?::\d+)?`),
@@ -93,7 +97,7 @@ var addressPatterns = []*regexp.Regexp{
 var lookupPattern = regexp.MustCompile(`(?i)\b(lookup )\S+`)
 
 // scrubAddresses is text with every address, host name and e-mail address
-// replaced by "[address]".
+// replaced by "[address]". Token-shaped strings go the same way.
 func scrubAddresses(text string) string {
 	for _, re := range addressPatterns {
 		text = re.ReplaceAllString(text, "[address]")

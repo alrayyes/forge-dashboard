@@ -302,17 +302,24 @@ func TestRecord_KeepsTheNamedAttributesOfAnEvent(t *testing.T) {
 	assert.Equal(t, map[string]string{"forge": "github", "errorKind": "upstream"}, readOne(t, s).Attrs)
 }
 
-func TestRecord_ClipsEveryAttributeKeyAndValue(t *testing.T) {
+func TestRecord_ClipsAnAttributeKey(t *testing.T) {
 	t.Parallel()
 	s := newStore(t, defaults(), func() time.Time { return t0 })
 	long := strings.Repeat("a", 5000)
 
-	require.NoError(t, s.Record(context.Background(), forgeCall(map[string]string{long: long})))
+	require.NoError(t, s.Record(context.Background(), forgeCall(map[string]string{long: "v"})))
 
-	for k, v := range readOne(t, s).Attrs {
-		assert.LessOrEqual(t, len(k), serverevent.MaxFieldLength)
-		assert.LessOrEqual(t, len(v), serverevent.MaxFieldLength)
-	}
+	assert.Equal(t, map[string]string{long[:serverevent.MaxFieldLength]: "v"}, readOne(t, s).Attrs)
+}
+
+func TestRecord_ClipsAnAttributeValue(t *testing.T) {
+	t.Parallel()
+	s := newStore(t, defaults(), func() time.Time { return t0 })
+	long := strings.Repeat("a", 5000)
+
+	require.NoError(t, s.Record(context.Background(), forgeCall(map[string]string{"k": long})))
+
+	assert.Equal(t, map[string]string{"k": long[:serverevent.MaxFieldLength]}, readOne(t, s).Attrs)
 }
 
 func TestRecord_KeepsAtMostMaxAttributes(t *testing.T) {

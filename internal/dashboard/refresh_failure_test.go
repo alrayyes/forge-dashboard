@@ -72,6 +72,15 @@ func TestRefresh_TheErrorTextHasNoAddressInIt(t *testing.T) {
 	assert.NotRegexp(t, `example\.com|10\.0\.0`, failures[0].Error)
 }
 
+func TestRefresh_TheErrorTextHasNoTokenInIt(t *testing.T) {
+	t.Parallel()
+
+	failures := failedRefresh(t, dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Error: `401 Authorization: Bearer abc123SECRET, token ghp_AbCdEf0123456789xyz, access_token=s3cr3tvalue`})
+
+	require.Len(t, failures, 1)
+	assert.NotRegexp(t, `abc123SECRET|ghp_|s3cr3tvalue`, failures[0].Error)
+}
+
 func TestRefresh_AFailedAppInstallationGetsItsOwnEvent(t *testing.T) {
 	t.Parallel()
 
