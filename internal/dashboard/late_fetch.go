@@ -195,6 +195,7 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	a.annotateUnderLock(next.snap.PullRequests, f.seq, eff.covers, read)
 	a.board = next
 	a.recordComparisons(eff.compared)
+	a.recordFailedRefresh(ctx, sr, forge, next.snap)
 
 	return previous, next.snap, true
 }

@@ -3,6 +3,7 @@ package serverevent
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -28,7 +29,8 @@ const schema = `
 		status INTEGER NOT NULL,
 		duration_ms INTEGER NOT NULL,
 		code TEXT NOT NULL,
-		actor TEXT NOT NULL
+		actor TEXT NOT NULL,
+		attrs TEXT NOT NULL DEFAULT ''
 	);
 	CREATE INDEX IF NOT EXISTS server_events_at ON server_events (at_ms);
 `
@@ -62,6 +64,24 @@ func (s *Store) Init(ctx context.Context) error {
 		return fmt.Errorf("serverevent: create schema: %w", err)
 	}
 
+	return s.addAttrsColumn(ctx)
+}
+
+// addAttrsColumn upgrades a table an earlier version created, which has no
+// attrs column. The default keeps its rows readable.
+func (s *Store) addAttrsColumn(ctx context.Context) error {
+	var n int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('server_events') WHERE name = 'attrs'`).Scan(&n); err != nil {
+		return fmt.Errorf("serverevent: check schema: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	if _, err := s.db.ExecContext(ctx, `ALTER TABLE server_events ADD COLUMN attrs TEXT NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("serverevent: add attrs column: %w", err)
+	}
+
 	return nil
 }
 
@@ -75,11 +95,15 @@ func (s *Store) Record(ctx context.Context, e Event) error {
 	if e.At.IsZero() {
 		e.At = s.now()
 	}
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO server_events (at_ms, type, severity, subject, method, status, duration_ms, code, actor)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	attrs, err := encodeAttrs(e.Attrs)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `
+		INSERT INTO server_events (at_ms, type, severity, subject, method, status, duration_ms, code, actor, attrs)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		e.At.UnixMilli(), string(e.Type), int(e.Severity), clip(e.Subject), clip(e.Method),
-		e.Status, e.DurationMS, clip(e.Code), clip(e.Actor))
+		e.Status, e.DurationMS, clip(e.Code), clip(e.Actor), attrs)
 	if err != nil {
 		return fmt.Errorf("serverevent: record: %w", err)
 	}
@@ -230,7 +254,7 @@ func (s *Store) earliest(ctx context.Context, cutoff int64) (time.Time, error) {
 // sql is the select for q, newest first, asking for one row past limit so the
 // caller can tell whether more matched.
 func (q Query) sql(limit int, cutoff int64) (string, []any) {
-	query := `SELECT at_ms, type, severity, subject, method, status, duration_ms, code, actor
+	query := `SELECT at_ms, type, severity, subject, method, status, duration_ms, code, actor, attrs
 		FROM server_events WHERE severity >= ? AND at_ms >= ?`
 	args := []any{int(q.MinSeverity), cutoff}
 	if !q.Since.IsZero() {
@@ -257,10 +281,12 @@ func scanEvents(rows *sql.Rows) ([]Event, error) {
 			atMS     int64
 			typ      string
 			severity int
+			attrs    string
 		)
-		if err := rows.Scan(&atMS, &typ, &severity, &e.Subject, &e.Method, &e.Status, &e.DurationMS, &e.Code, &e.Actor); err != nil {
+		if err := rows.Scan(&atMS, &typ, &severity, &e.Subject, &e.Method, &e.Status, &e.DurationMS, &e.Code, &e.Actor, &attrs); err != nil {
 			return nil, fmt.Errorf("serverevent: read: %w", err)
 		}
+		e.Attrs = decodeAttrs(attrs)
 		e.At, e.Type, e.Severity = time.UnixMilli(atMS).UTC(), Type(typ), Severity(severity)
 		out = append(out, e)
 	}
@@ -269,4 +295,33 @@ func scanEvents(rows *sql.Rows) ([]Event, error) {
 	}
 
 	return out, nil
+}
+
+// encodeAttrs is the stored form of an event's attributes: empty for none, else
+// JSON of the clipped map.
+func encodeAttrs(attrs map[string]string) (string, error) {
+	clipped := clipAttrs(attrs)
+	if clipped == nil {
+		return "", nil
+	}
+	b, err := json.Marshal(clipped)
+	if err != nil {
+		return "", fmt.Errorf("serverevent: encode attributes: %w", err)
+	}
+
+	return string(b), nil
+}
+
+// decodeAttrs reads what encodeAttrs wrote. A value it can't read is no
+// attributes, since the rest of the event is still true.
+func decodeAttrs(stored string) map[string]string {
+	if stored == "" {
+		return nil
+	}
+	var attrs map[string]string
+	if err := json.Unmarshal([]byte(stored), &attrs); err != nil {
+		return nil
+	}
+
+	return attrs
 }

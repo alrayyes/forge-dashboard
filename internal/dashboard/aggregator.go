@@ -206,6 +206,8 @@ type Aggregator struct {
 	hidden HiddenPullRequestLister
 	// merges marks the pull requests the background merges are working on. Nil marks nothing.
 	merges *MergesInFlight
+	// failures takes each failed full refresh. Nil records nothing.
+	failures RefreshFailureRecorder
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
@@ -1308,6 +1310,9 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.markFirstRefreshed()
 
 	logRateLimitTransitions(previous.Forges, next.snap.Forges)
+	for i, sr := range results {
+		a.recordFailedRefresh(ctx, sr, a.sources[i].Forge(), next.snap)
+	}
 
 	a.publish(ctx, next.snap)
 	a.runWrites(ctx, next.snap)
@@ -1353,7 +1358,7 @@ func (a *Aggregator) noteHealth(ctx context.Context, before board, reads []forge
 // still Starting has not failed yet: its fetch is out, and the deadline line
 // already says so.
 func logFailedRefresh(sr sourceResult, forge Forge) {
-	if sr.asked && !sr.Health.Reachable && !sr.Health.Starting {
+	if failedRefresh(sr) {
 		slog.Warn("full refresh failed", "forge", forge, "cause", sr.Health.ErrorKind, "error", sr.Health.Error)
 	}
 }

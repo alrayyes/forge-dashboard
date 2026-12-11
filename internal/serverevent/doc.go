@@ -3,8 +3,10 @@
 // agent working for them) can read what happened at that time instead of
 // guessing.
 //
-// Everything stored has a fixed field, chosen by the code that records it.
-// There is no free-text message, so there is nothing to redact: a bearer
-// token, a webhook secret, an email address or a query string can only get in
-// through a field, and each field names what it holds.
+// Everything stored has a field, chosen by the code that records it. There is
+// no free-text message. A kind of event that needs more than the fixed fields
+// names its extra facts in Attrs: a small, bounded set of keys the recorder
+// picks. A value is a word, a number, or text the recorder scrubbed of every
+// address first. A bearer token, a webhook secret or a query string can only
+// get in through a field the recorder filled on purpose.
 package serverevent
