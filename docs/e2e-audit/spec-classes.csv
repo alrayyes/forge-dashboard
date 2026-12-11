@@ -124,7 +124,7 @@ forge-health-live-region.spec.ts,7.794,8,0,C,,7.8
 forge-odd-ids.spec.ts,2.283,6,0,C,,2.3
 forgejo-auto-merge.spec.ts,10.322,16,5,C,,7.1
 github-token-saved-hint.spec.ts,7.26,6,2,C,,4.8
-header-widths.spec.ts,3.781,6,1,C,,3.2
+header-widths.spec.ts,3.781,7,1,C,,3.2
 hidden-attribute-phone.spec.ts,3.333,1,1,A,,0.0
 hidden-list-rows.spec.ts,14.833,5,3,A,,5.9
 hide-pull-request.spec.ts,12.009,23,7,C,,8.4
