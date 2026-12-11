@@ -4863,7 +4863,8 @@ button.pipeline-check-link:disabled {
   .filter-bar > .segment {
     display: none;
   }
-  .filter-bar .filter-controls {
+  .filter-bar .filter-controls,
+  .mb-bar > .filter-controls {
     display: none;
   }
 
