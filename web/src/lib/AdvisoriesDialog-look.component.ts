@@ -247,20 +247,23 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-test('the pressed pill takes the shared accent fill in light', async () => {
+test('the pressed pill takes the shared accent tint in light', async () => {
   await open(BODIES.severities, 'light', { width: 1280 });
   const pill = byTestId('advisory-filter-critical');
   await userEvent.click(pill);
   await expect.element(pill).toHaveAttribute('aria-pressed', 'true');
-  const accent = getComputedStyle(pill);
-  const probe = document.createElement('span');
-  probe.style.color = 'var(--pill-active)';
-  pill.appendChild(probe);
-  const want = getComputedStyle(probe).color;
-  probe.remove();
+  const drawn = getComputedStyle(pill);
+  const colour = (token: string) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${token})`;
+    pill.appendChild(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  };
   expect(pill.classList.contains('filter-pill')).toBe(true);
-  expect(accent.backgroundColor).toBe(want);
-  expect(accent.borderTopColor).toBe(want);
+  expect(drawn.backgroundColor).toBe(colour('--accent-tint'));
+  expect(drawn.borderTopColor).toBe(colour('--accent'));
 });
 
 // The severity filter is the shared FilterPill in a labelled FilterGroup: 32px

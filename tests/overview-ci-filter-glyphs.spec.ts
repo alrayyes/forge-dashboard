@@ -252,7 +252,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-test("All keeps the shared pill's accent fill and its tickless look when pressed", async ({
+test("All keeps the shared pill's accent tint and its tickless look when pressed", async ({
   page,
 }) => {
   await open(page);
@@ -265,16 +265,16 @@ test("All keeps the shared pill's accent fill and its tickless look when pressed
     .locator('.filter-bar .quick-pills[data-group="ci"]')
     .getByRole('button', { name: /^All( \d+)?$/ });
   await expect(all).toHaveAttribute('aria-pressed', 'true');
-  const accent = await page.evaluate(() => {
+  const tint = await page.evaluate(() => {
     const probe = document.createElement('i');
-    probe.style.color = 'var(--pill-active)';
+    probe.style.color = 'var(--accent-tint)';
     document.body.append(probe);
     const c = getComputedStyle(probe).color;
     probe.remove();
 
     return c;
   });
-  await expect(all).toHaveCSS('background-color', accent);
+  await expect(all).toHaveCSS('background-color', tint);
 });
 
 test('the Running glyph spins, and under reduced motion shows a still clock', async ({

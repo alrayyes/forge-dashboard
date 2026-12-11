@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 // One filter pill, one stylesheet rule per concern (#4279). Forced colours
-// drops the accent fill, so the pressed pill needs its own mark; it is written
+// drops the accent tint, so the pressed pill needs its own mark; it is written
 // once, for the component, and no page restates it.
 
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');

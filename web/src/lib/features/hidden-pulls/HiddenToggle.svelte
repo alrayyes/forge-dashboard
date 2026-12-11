@@ -41,9 +41,9 @@
   }
 
   :global(.hidden-prs-toggle[aria-pressed="true"]):where(*) {
-    background: var(--pill-active);
-    border: 1px solid var(--pill-active);
-    color: var(--accent-ink);
+    background: var(--accent-tint);
+    border: 1px solid var(--accent);
+    color: var(--accent-text);
   }
 
   :global(.hidden-prs-toggle[aria-pressed="true"]::before):where(*) {

@@ -75,6 +75,12 @@ async function countContrasts(page: Page) {
     .evaluateAll((counts) => {
       type Rgb = [number, number, number];
       const parse = (v: string) => {
+        // color-mix() computes to color(srgb 0.87 0.93 0.93), channels 0 to 1.
+        const srgb = v.match(/^color\(srgb ([^)]+)\)/);
+        if (srgb) {
+          const [r, g, b, a = 1] = srgb[1].split(/[ /]+/).map(Number);
+          return { rgb: [r * 255, g * 255, b * 255] as Rgb, a };
+        }
         const m = v.match(/rgba?\(([^)]+)\)/);
         if (!m) throw new Error(`not a colour: ${v}`);
         const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).map(Number);

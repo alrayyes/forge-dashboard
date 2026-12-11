@@ -92,7 +92,7 @@ the live control wrap rather than push the page sideways. So do the other
 boards' headers.
 
 The filter groups (Status, Forge and Advisories) are drawn with the shared
-filter pill: 32 pixels high, outlined, the accent fill when pressed, a visible
+filter pill: 32 pixels high, outlined, the accent tint when pressed, a visible
 group label and a count in every pill. On a phone the drawn pill stays 32 pixels
 and the 12 pixels around it count toward the tap, 44 in all. In forced-colours
 mode a pressed pill gets a thick border. The status pills (All, Failing,
