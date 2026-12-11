@@ -113,6 +113,7 @@ const singleUserSpecs = [
   '**/settings-repositories-clear-filters.spec.ts',
   '**/auto-merge-filter.spec.ts',
   '**/conflicts-filter.spec.ts',
+  '**/empty-filter-message.spec.ts',
   '**/filter-choices-pills.spec.ts',
   '**/filter-pick-panel-focus.spec.ts',
   '**/pick-row-click.spec.ts',

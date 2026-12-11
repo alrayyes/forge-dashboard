@@ -116,9 +116,9 @@ test.describe('filter the Pull requests page by number (2514)', () => {
   }) => {
     await box(page).fill('#999999');
     await expect(rows(page)).toHaveCount(0);
-    await expect(
-      page.getByText('No pull requests match these filters.'),
-    ).toBeVisible();
+    await expect(page.locator('#pr-no-results p')).toContainText(
+      /No (bot |release )?pull requests match these filters/,
+    );
   });
 
   test('the box says it takes numbers, and has no axe violations', async ({
@@ -162,8 +162,8 @@ test.describe('filter the Bot PRs page by number (2514)', () => {
   }) => {
     await box(page).fill('#2509');
     await expect(rows(page)).toHaveCount(0);
-    await expect(
-      page.getByText('No pull requests match these filters.'),
-    ).toBeVisible();
+    await expect(page.locator('#pr-no-results p')).toContainText(
+      /No (bot |release )?pull requests match these filters/,
+    );
   });
 });

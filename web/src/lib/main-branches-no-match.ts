@@ -1,0 +1,87 @@
+// What the Branches page says when its filters leave no branch, and what each
+// filter that is set offers to undo (#6126).
+
+import type { EmptyCause } from './features/filters/index.js';
+import { forgeLabelOf } from './forges.js';
+import type { MainBranchFilter, StatusPill } from './main-branches.js';
+
+const STATUS: Record<
+  Exclude<StatusPill, 'all'>,
+  { label: string; nothing: string }
+> = {
+  failed: { label: 'Failing', nothing: 'Nothing is failing' },
+  passed: { label: 'Passing', nothing: 'Nothing is passing' },
+  running: { label: 'Running', nothing: 'Nothing is running' },
+  queued: { label: 'Queued', nothing: 'Nothing is queued' },
+  cancelled: { label: 'Cancelled', nothing: 'Nothing is cancelled' },
+  awaiting_approval: {
+    label: 'Waiting for approval',
+    nothing: 'Nothing is waiting for approval',
+  },
+  unknown: { label: 'Unknown', nothing: 'Nothing is unknown' },
+  none: { label: 'No pipeline', nothing: 'Nothing is without a pipeline' },
+};
+
+export type BranchClears = {
+  status: () => void;
+  forge: () => void;
+  advisories: () => void;
+  query: () => void;
+  polling: () => void;
+};
+
+// Every filter that is set, in the bar's order. `focus` names the control a
+// reset leaves focus on, the group's All pill, when the page has one.
+export function branchCauses(
+  filter: MainBranchFilter,
+  onlyPolling: boolean,
+  clear: BranchClears,
+  focus: Partial<
+    Record<'status' | 'forge' | 'advisories', () => HTMLElement | null>
+  > = {},
+): EmptyCause[] {
+  const causes: EmptyCause[] = [];
+  if (filter.status !== 'all') {
+    const s = STATUS[filter.status];
+    causes.push({
+      label: `Status ${s.label}`,
+      nothing: s.nothing,
+      reset: 'Show all statuses',
+      clear: clear.status,
+      focus: focus.status,
+    });
+  }
+  if (filter.forge !== 'all') {
+    const name = forgeLabelOf(filter.forge);
+    causes.push({
+      label: `Forge ${name}`,
+      nothing: `Nothing is on ${name}`,
+      reset: 'Show all forges',
+      clear: clear.forge,
+      focus: focus.forge,
+    });
+  }
+  if (filter.advisories !== 'all') {
+    const has = filter.advisories === 'has';
+    causes.push({
+      label: has ? 'Has advisories' : 'No advisories',
+      nothing: has ? 'Nothing has advisories' : 'Nothing is without advisories',
+      reset: 'Show any advisories',
+      clear: clear.advisories,
+      focus: focus.advisories,
+    });
+  }
+  if (filter.query !== '')
+    causes.push({
+      label: `Search "${filter.query}"`,
+      reset: 'Clear search',
+      clear: clear.query,
+    });
+  if (onlyPolling)
+    causes.push({
+      label: 'Only repos on a schedule',
+      reset: 'Show all repos',
+      clear: clear.polling,
+    });
+  return causes;
+}

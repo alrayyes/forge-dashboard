@@ -5,8 +5,8 @@ import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
-// The Branches empty states ("No repositories are tracked yet." and "Nothing
-// matches these filters.") stay inside the viewport at 400% text, so the page
+// The Branches empty states ("No repositories are tracked yet." and "No branches
+// match these filters.") stay inside the viewport at 400% text, so the page
 // never scrolls sideways when there is nothing to list (#4638, found fixing
 // #4631). Only the empty block is measured: the page header's width at this
 // size is #4631's matter.

@@ -24,6 +24,10 @@ export type FilterChip = {
   label: string;
   // A repo or author chip also shows the logo or avatar.
   choice?: PickChoice;
+  // A pill group's pick, so what an emptied list says can name it (#6126).
+  pill?: { group: PillGroup; pick: string };
+  // False for a chip that shows more rows, not fewer.
+  narrows?: boolean;
   clear: () => void;
 };
 
@@ -60,6 +64,7 @@ export function activeFilterChips({
     if (pick === 'all') continue;
     chips.push({
       label: `${PILL_GROUP_LABELS[group]} ${pillLabel(pick)}`,
+      pill: { group, pick },
       clear: () => clear.pill(group),
     });
   }
@@ -117,7 +122,7 @@ export function activeFilterChips({
       clear: () => clear.segment('refs-group', 'ref'),
     });
   if (pullsView && drafts)
-    chips.push({ label: 'Drafts shown', clear: clear.drafts });
+    chips.push({ label: 'Drafts shown', narrows: false, clear: clear.drafts });
   return chips;
 }
 
