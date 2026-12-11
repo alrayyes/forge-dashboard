@@ -61,7 +61,7 @@ func savePendingInstallations(ctx context.Context, deps Deps, epoch uint64, list
 	}
 }
 
-// saveNewInstallations saves what GitHub lists for the first time, as it does
+// saveNewInstallations saves what GitHub lists and isn't saved, as it does
 // once an organization owner approves a requested install: no redirect says so,
 // and the App's webhook is usually off. One removed here stays removed. A
 // failure is left to the next read.
