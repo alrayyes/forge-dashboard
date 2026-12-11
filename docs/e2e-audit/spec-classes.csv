@@ -195,6 +195,7 @@ nav-branches-pills.spec.ts,0.981,3,2,A,NavPills.stories.svelte (proven),0.3
 nav-count-reads.spec.ts,3.167,5,2,C,,1.9
 nav-counts-first-paint.spec.ts,6.5,7,2,C,,4.6
 nav-empty-links.spec.ts,10.694,15,4,C,web/src/lib/nav-link-shown.test.ts (proven),7.8
+nav-pill-markers.spec.ts,,5,3,A,,0.0
 nav-pill-single-count.spec.ts,7.247,4,4,A,,0.0
 nav-pills-live.spec.ts,3.698,4,1,C,,2.8
 nav-pills.spec.ts,9.72,20,7,C,,6.3
