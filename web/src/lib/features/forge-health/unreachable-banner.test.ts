@@ -1,6 +1,10 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { markFreshRead } from '../../forge-starting';
+import {
+  healthFacts,
+  healthSentence,
+  markFreshRead,
+} from '../../forge-starting';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
@@ -670,9 +674,9 @@ describe('a forge read a moment ago is not called unreachable (#6823)', () => {
     expect(c.headline).toBe('GitHub answered 502.');
   });
 
-  // Today a fresh read wins over the start-up and the local-fault wording:
-  // the forge has answered, so there is nothing to start up or blame. The
-  // ticket asks for nothing else.
+  // A fresh read wins over the start-up and the local-fault wording: the forge
+  // did answer, so there is nothing to start up or blame (#6925). The live
+  // region reads the same forge through healthFacts and says the same.
   test('right after a restart, a fresh read still says the full refresh failed', () => {
     const c = bannerCopy(
       downForges(
@@ -688,6 +692,45 @@ describe('a forge read a moment ago is not called unreachable (#6823)', () => {
     expect(c.headline).toBe(
       'The last full refresh of GitHub and Forgejo failed.',
     );
+  });
+
+  describe('a forge restarting with a fresh read (#6925)', () => {
+    const restarting = { recentlyStarted: true };
+
+    test('headline and spoken line both say the full refresh failed', () => {
+      const entry = forgeEntry('github');
+      const c = copyOf([entry], restarting);
+      const [spoken] = healthFacts([entry], generatedAt);
+      expect(c.headline).toBe("GitHub's last full refresh failed.");
+      expect(c.headline).not.toContain('starting up');
+      expect(healthSentence('GitHub', spoken)).toBe(
+        'GitHub full refresh failed',
+      );
+    });
+
+    test('beside a forge still starting up, each keeps its own wording', () => {
+      const c = copyOf(
+        [
+          forgeEntry('github'),
+          forgeEntry('forgejo', {
+            staleSince: '2026-12-10T22:00:00Z',
+            freshestReadAt: undefined,
+          }),
+        ],
+        restarting,
+      );
+      expect(c.headline).toBe(
+        "Forgejo is starting up. GitHub's last full refresh failed.",
+      );
+    });
+
+    test('once the read is a minute old the forge is starting up again', () => {
+      const c = copyOf([forgeEntry('github')], {
+        ...restarting,
+        at: new Date(Date.parse(read) + 60_000).toISOString(),
+      });
+      expect(c.headline).toBe('GitHub is starting up.');
+    });
   });
 });
 

@@ -381,3 +381,37 @@ test('Copy error details puts the failure facts on the clipboard, scrubbed', asy
   );
   expect(lines).toContain('Forge: Example');
 });
+
+// Why a mounted banner: only it joins the headline to the facts on the
+// clipboard. A forge restarting with a fresh read copies the same headline it
+// shows (#6925); the wording itself is pinned in the unit tests.
+test('a restarting forge with a fresh read copies the headline it shows', async () => {
+  const written: string[] = [];
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    clipboard: {
+      writeText: async (text: string) => {
+        written.push(text);
+      },
+    },
+  });
+  const { el } = draw([
+    {
+      forge: 'example',
+      label: 'Example',
+      errorKind: 'unreachable',
+      staleSince: '2026-01-01T09:00:00Z',
+      freshestReadAt: '2026-01-01T09:00:00Z',
+      freshRead: true,
+      startupGap: true,
+    },
+  ]);
+
+  expect(el.querySelector('strong')?.textContent).toBe(
+    "Example's last full refresh failed.",
+  );
+  (el.querySelector('.load-failure-copy') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(written).toHaveLength(1));
+  expect(written[0]).toContain("Example's last full refresh failed.");
+  expect(written[0]).not.toContain('starting up');
+});

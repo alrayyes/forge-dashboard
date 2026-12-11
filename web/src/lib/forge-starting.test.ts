@@ -314,4 +314,39 @@ describe('healthFacts', () => {
     const [f] = healthFacts([forge], '2026-12-10T22:17:00Z');
     expect(healthSentence('GitHub', f)).toBe('GitHub unreachable');
   });
+  // The quiet half of the contract (#6925): a restart whose saved rows are
+  // young reads as an ordinary forge, whatever else marks it.
+  describe('a quiet restart', () => {
+    const now = Date.parse('2026-12-10T22:15:30Z');
+    const quiet = {
+      forge: 'github',
+      reachable: false,
+      starting: true,
+      cause: 'starting' as const,
+      staleSince: '2026-12-10T22:14:30Z',
+    };
+
+    test('is read as an ordinary reachable forge', () => {
+      const [f] = healthFacts([quiet], '2026-12-10T22:15:30Z', now);
+      expect<unknown>(f).toEqual({ forge: 'github', reachable: true });
+      expect(healthSentence('GitHub', f)).toBe('GitHub reachable');
+    });
+
+    test('stays quiet when a fresh read marks it too', () => {
+      const [f] = healthFacts(
+        [{ ...quiet, freshestReadAt: '2026-12-10T22:15:20Z' }],
+        '2026-12-10T22:15:30Z',
+        now,
+      );
+      expect(f.reachable).toBe(true);
+      expect(f.starting).toBeUndefined();
+      expect(healthSentence('GitHub', f)).toBe('GitHub reachable');
+    });
+
+    test('rows past the threshold still say starting up', () => {
+      const old = { ...quiet, staleSince: '2026-12-10T22:00:00Z' };
+      const [f] = healthFacts([old], '2026-12-10T22:15:30Z', now);
+      expect(healthSentence('GitHub', f)).toBe('GitHub starting up');
+    });
+  });
 });

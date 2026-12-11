@@ -509,6 +509,11 @@ with its error shown and its controls off, until a read succeeds. Queued
 actions are held meanwhile, for up to an hour after they first came due. None of
 this counts against the forge, however often you press Refresh.
 
+A forge that has just answered wins over the restart wording. If the server
+restarted a moment ago and a forge failed its full refresh but was read within
+the last minute, the banner and the spoken line both say its last full refresh
+failed, not that it is starting up, since the forge did answer.
+
 Rows kept while a forge is slow never decide a queued action. While its forge is
 slow the action stays queued and is tried again, for up to an hour after it
 first came due. The buttons on those rows still work for you: you can see how
