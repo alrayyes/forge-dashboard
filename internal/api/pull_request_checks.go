@@ -51,7 +51,7 @@ func readPullRequestChecks(ctx context.Context, deps Deps, forge, fullName strin
 	if err != nil {
 		warnReadFailed("pull request checks fetch failed", src, owner, name, "forge", forge, "repo", fullName, "number", number, "error", err)
 
-		return nil, time.Time{}, &statusError{status: clientErrorStatus(err), message: err.Error()}
+		return nil, time.Time{}, &statusError{status: clientErrorStatus(err), message: readFailureMessage(src, owner, name, err)}
 	}
 
 	read := dashboard.WithFacts(checks)
