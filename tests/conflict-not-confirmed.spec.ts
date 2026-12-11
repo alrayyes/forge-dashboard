@@ -71,13 +71,19 @@ for (const theme of ['light', 'dark'] as const) {
         await open(page);
       });
 
-      test('a refused conflict says Conflicting and names where', async ({
+      test('a refused conflict says Conflict and names where', async ({
         page,
       }) => {
         const r = row(page, 'Refused naming files');
-        // The status block says the conflict, so no pill repeats it.
-        await expect(r.locator('.merge-pill')).toHaveCount(0);
-        await expect(r.locator('.status-area')).toContainText('Merge conflict');
+        // The chip says the conflict; no boxed note repeats it, and its words
+        // are on the page as hidden text.
+        await expect(r.locator('.merge-pill.conflicting')).toHaveText(
+          'Conflict',
+        );
+        await expect(r.locator('.status-area')).toHaveCount(0);
+        await expect(r.locator('.status-flags .sr-only')).toContainText(
+          'Merge conflict',
+        );
         await expect(r.locator('.merge-where')).toHaveText(
           'In a.txt, docs/b.md',
         );
@@ -102,8 +108,13 @@ for (const theme of ['light', 'dark'] as const) {
 
       test('a GitHub conflict is unchanged', async ({ page }) => {
         const r = row(page, 'GitHub conflict');
-        await expect(r.locator('.merge-pill')).toHaveCount(0);
-        await expect(r.locator('.status-area')).toContainText('Merge conflict');
+        await expect(r.locator('.merge-pill.conflicting')).toHaveText(
+          'Conflict',
+        );
+        await expect(r.locator('.status-area')).toHaveCount(0);
+        await expect(r.locator('.status-flags .sr-only')).toContainText(
+          'Merge conflict',
+        );
         await expect(r.locator('.merge-where')).toHaveCount(0);
       });
     });

@@ -178,10 +178,10 @@ test('a wide pill moves no row out of line with the others', async ({
       created: r.querySelector('.activity')?.getBoundingClientRect().left ?? 0,
     })),
   );
-  // The conflicting row has nothing for the comment column, so it gives that
-  // room away (#5126) and is held to the title's 200px alone.
+  // The conflicting row's Conflict chip is in the flags column now, so every
+  // row is in line.
   const filled = rows.filter((r) => r.filled);
-  expect(filled).toHaveLength(3);
+  expect(filled).toHaveLength(4);
   expect(new Set(filled.map((r) => r.created)).size).toBe(1);
   expect(new Set(filled.map((r) => r.title)).size).toBe(1);
   for (const r of rows) expect(r.title).toBeGreaterThanOrEqual(200);
