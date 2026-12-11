@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { markFreshRead } from '../../forge-starting';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
@@ -555,51 +556,138 @@ describe('a failed full refresh with newer reads is not an outage (#6364)', () =
 });
 
 // The snapshot of the 2026-12-10 report (#6823): a failed full refresh marked
-// both forges unreachable while scoped reads had just landed.
+// both forges unreachable while the freshest read was just now. Freshness is
+// decided once, from the snapshot's own time, never from the clock.
 describe('a forge read a moment ago is not called unreachable (#6823)', () => {
-  const now = Date.parse('2026-12-10T22:15:30Z');
-  const snapshot = (freshestReadAt?: string) =>
-    ['github', 'forgejo'].map((forge) => ({
-      forge,
-      reachable: false,
-      errorKind: 'unreachable',
-      staleSince: '2026-12-10T22:15:10Z',
-      staleRepoCount: 40,
-      freshestReadAt,
-    }));
-  const copy = (freshestReadAt?: string) =>
+  const generatedAt = '2026-12-10T22:15:30Z';
+  const read = '2026-12-10T22:15:20Z';
+  type Entry = {
+    forge: string;
+    reachable: boolean;
+    errorKind?: string;
+    staleSince?: string;
+    freshestReadAt?: string;
+    staleRepoCount?: number;
+    upstreamStatus?: number;
+    error?: string;
+  };
+  const forgeEntry = (forge: string, more: Partial<Entry> = {}): Entry => ({
+    forge,
+    reachable: false,
+    errorKind: 'unreachable',
+    staleSince: read,
+    freshestReadAt: read,
+    staleRepoCount: 40,
+    ...more,
+  });
+  const copyOf = (
+    entries: Entry[],
+    page: { at?: string; now?: number; recentlyStarted?: boolean } = {},
+  ) =>
     bannerCopy(
-      downForges(snapshot(freshestReadAt), { readOnly: new Set(), now }),
+      downForges(
+        entries.map((e) => markFreshRead(e, page.at ?? generatedAt)),
+        {
+          readOnly: new Set(),
+          now: page.now,
+          recentlyStarted: page.recentlyStarted,
+        },
+      ),
       fmt,
     );
+  const both = (more: Partial<Entry> = {}) =>
+    ['github', 'forgejo'].map((f) => forgeEntry(f, more));
 
-  test('says the full refresh failed, never unreachable', () => {
-    const c = copy('2026-12-10T22:15:20Z');
+  test('says the full refresh failed, with the time once, never unreachable', () => {
+    const c = copyOf(both());
     expect(c.headline).toBe(
       'The last full refresh of GitHub and Forgejo failed.',
     );
     expect(c.detail).not.toContain('Showing data from');
-    expect(c.detail).toContain('freshest read was T(2026-12-10T22:15:20Z)');
+    expect(c.detail).not.toContain('freshest read');
+    expect(c.detail.split(`T(${read})`)).toHaveLength(3);
+  });
+
+  test('a lone forge says its time once too', () => {
+    const c = copyOf([forgeEntry('github')]);
+    expect(c.headline).toBe("GitHub's last full refresh failed.");
+    expect(c.detail).toBe(
+      `The last complete read was at T(${read}), A(${read}). Retrying automatically.`,
+    );
+  });
+
+  test('gives both times when a scoped read landed after the complete one', () => {
+    const newer = '2026-12-10T22:15:25Z';
+    const c = copyOf([
+      forgeEntry('github', {
+        staleSince: '2026-12-10T22:10:00Z',
+        freshestReadAt: newer,
+      }),
+    ]);
+    expect(c.headline).toBe("GitHub's last full refresh failed.");
+    expect(c.detail).toContain(`The freshest read was T(${newer}).`);
+  });
+
+  test('the same snapshot says the same thing whatever the clock reads', () => {
+    const at = (now: number) => copyOf(both(), { now });
+    const soon = Date.parse(generatedAt);
+    expect(at(soon + 10 * 60_000)).toEqual(at(soon));
   });
 
   test('keeps the unreachable wording when no read succeeded', () => {
-    expect(copy(undefined).headline).toBe(
-      'GitHub and Forgejo are unreachable.',
-    );
+    const c = copyOf(both({ freshestReadAt: undefined }));
+    expect(c.headline).toBe('GitHub and Forgejo are unreachable.');
+    expect(c.detail).toStartWith('Showing data from ');
   });
 
-  test('keeps it when the freshest read is a minute old or more', () => {
-    expect(copy('2026-12-10T22:14:30Z').headline).toBe(
-      'GitHub and Forgejo are unreachable.',
+  test('fresh up to a minute, then not (59.999s against 60s)', () => {
+    const at = (ms: number) =>
+      copyOf(both(), { at: new Date(Date.parse(read) + ms).toISOString() })
+        .headline;
+    expect(at(59_999)).toBe(
+      'The last full refresh of GitHub and Forgejo failed.',
     );
+    expect(at(60_000)).toBe('GitHub and Forgejo are unreachable.');
   });
 
-  test('a wrong token stays a wrong token however fresh the read', () => {
-    const [gh1] = downForges(
-      [{ ...snapshot('2026-12-10T22:15:20Z')[0], errorKind: 'unauthorized' }],
-      { readOnly: new Set(), now },
+  test.each([
+    ['a wrong token', { errorKind: 'unauthorized' }],
+    ['a wrong instance URL', { errorKind: 'not_found' }],
+    ['no kind at all', { errorKind: undefined }],
+  ])('%s keeps its own wording however fresh the read', (_, change) => {
+    const c = copyOf([forgeEntry('github', change)]);
+    expect(c.headline).toBe('GitHub is unreachable.');
+  });
+
+  test('an upstream error keeps saying what the forge answered', () => {
+    const c = copyOf([
+      forgeEntry('github', {
+        errorKind: 'upstream_error',
+        upstreamStatus: 502,
+        error: 'GitHub answered 502',
+      }),
+    ]);
+    expect(c.headline).toBe('GitHub answered 502.');
+  });
+
+  // Today a fresh read wins over the start-up and the local-fault wording:
+  // the forge has answered, so there is nothing to start up or blame. The
+  // ticket asks for nothing else.
+  test('right after a restart, a fresh read still says the full refresh failed', () => {
+    const c = bannerCopy(
+      downForges(
+        both().map((e) => markFreshRead(e, generatedAt)),
+        {
+          readOnly: new Set(),
+          recentlyStarted: true,
+        },
+      ),
+      fmt,
+      { looksLocal: true, signals: ['dns'] },
     );
-    expect(bannerCopy([gh1], fmt).headline).toBe('GitHub is unreachable.');
+    expect(c.headline).toBe(
+      'The last full refresh of GitHub and Forgejo failed.',
+    );
   });
 });
 

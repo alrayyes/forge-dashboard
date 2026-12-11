@@ -243,6 +243,24 @@ describe('the time of what is on screen', () => {
   });
 });
 
+describe('a read just before the snapshot (#6823)', () => {
+  const entry = (freshestReadAt: string) => ({
+    forge: 'a',
+    reachable: false,
+    freshestReadAt,
+  });
+  const marked = (freshestReadAt: string) => {
+    const h = harness();
+    h.apply({ generatedAt: T2, forges: [entry(freshestReadAt)] as Forge[] });
+    return (h.store.forges[0] as { freshRead?: boolean }).freshRead;
+  };
+
+  test('marks the forge once, from the snapshot time', () => {
+    expect(marked('2026-01-02T10:00:30Z')).toBe(true);
+    expect(marked('2026-01-02T10:00:00Z')).toBeUndefined();
+  });
+});
+
 describe('forges', () => {
   const up = (forge: string) => ({ forge, reachable: true });
   const down = (forge: string) => ({ forge, reachable: false });

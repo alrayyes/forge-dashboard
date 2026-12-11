@@ -7,7 +7,6 @@ import {
   isOutage,
   isRefreshOnly,
   isStartupGap,
-  readJustNow,
   type StartingHealth,
 } from '../../forge-starting';
 import { forgeIds, forgeLabelOf, statusPageUrlOf } from '../../forges';
@@ -33,8 +32,8 @@ export type DownForge = {
   // of them since (#5644). Each is absent when the server doesn't say.
   staleRepoCount?: number;
   freshestReadAt?: string;
-  // The freshest read is under a minute old, so the forge is not called
-  // unreachable (#6823).
+  // The freshest read is under a minute older than the snapshot, so the forge
+  // is not called unreachable (#6823). Set when the snapshot arrives.
   freshRead?: boolean;
   // When a rate-limited forge's budget comes back, if that is still ahead, or
   // else when it came back. Neither when no budget explains the refusal.
@@ -302,6 +301,10 @@ function oldestOf(down: DownForge[]): string | undefined {
     .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0];
 }
 
+// Nothing newer than the last complete read was read.
+const sameRead = (f: DownForge) =>
+  Date.parse(f.freshestReadAt as string) === Date.parse(f.staleSince as string);
+
 // The sentences that date what is on screen, cut around the one relative age
 // the page ticks, and what follows it.
 function datesOf(
@@ -315,13 +318,16 @@ function datesOf(
     return {
       since: f.staleSince,
       before: `The last complete read was at ${fmt.time(f.staleSince as string)}, `,
-      after: `. The freshest read was ${fmt.time(f.freshestReadAt as string)}.`,
+      after: sameRead(f)
+        ? '.'
+        : `. The freshest read was ${fmt.time(f.freshestReadAt as string)}.`,
     };
   }
   const since = oldestOf(down.filter((f) => !isRefreshOnly(f)));
-  const named = partial.map(
-    (f) =>
-      `${f.label}'s last complete read was at ${fmt.time(f.staleSince as string)}, and its freshest read was ${fmt.time(f.freshestReadAt as string)}.`,
+  const named = partial.map((f) =>
+    sameRead(f)
+      ? `${f.label}'s last complete read was at ${fmt.time(f.staleSince as string)}.`
+      : `${f.label}'s last complete read was at ${fmt.time(f.staleSince as string)}, and its freshest read was ${fmt.time(f.freshestReadAt as string)}.`,
   );
   return {
     since,
@@ -440,7 +446,7 @@ export function downForges(
       failure: f.failure,
       staleRepoCount: f.staleRepoCount,
       freshestReadAt: f.freshestReadAt,
-      freshRead: readJustNow(f, page.now ?? Date.now()) || undefined,
+      freshRead: f.freshRead,
       ...(f.errorKind === 'rate_limited'
         ? limitResetsOf(f, page.now ?? Date.now())
         : {}),
