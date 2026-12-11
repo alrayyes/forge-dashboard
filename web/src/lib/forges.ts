@@ -175,6 +175,28 @@ export function statusPageUrlOf(forge: string): string {
   return ownOf(STATUS_PAGES, forge) ?? '';
 }
 
+// Files one forge's capabilities in each registry that has a slot for them.
+function learnCapabilities(forge: string, c: Partial<ForgeCapabilities>) {
+  if (c.label) setOwn(FORGE_LABELS, forge, c.label);
+  if (typeof c.badgeTone === 'string') setOwn(BADGE_TONES, forge, c.badgeTone);
+  if (typeof c.statusPageUrl === 'string')
+    setOwn(STATUS_PAGES, forge, c.statusPageUrl);
+  if ('autoMergeManager' in c)
+    setOwn(
+      AUTO_MERGE_MANAGERS,
+      forge,
+      parseAutoMergeManager(c.autoMergeManager),
+    );
+  if (c.brandMark !== undefined) setOwn(BRAND_MARKS, forge, c.brandMark);
+  if (c.advisorySource) {
+    setOwn(ADVISORY_FACTS, forge, {
+      source: c.advisorySource,
+      label: c.advisorySourceLabel ?? '',
+      unknownNeedsReason: c.advisoryUnknownNeedsReason ?? false,
+    });
+  }
+}
+
 // Learns the labels from the forge entries of a dashboard or Main branches
 // answer. Every read calls it, so a forge added server-side shows its name
 // without a change here.
@@ -185,29 +207,7 @@ export function registerForgeCapabilities(
 ) {
   for (const f of forges ?? []) {
     if (f.forge && !FORGE_IDS.includes(f.forge)) FORGE_IDS.push(f.forge);
-    const label = f.capabilities?.label;
-    if (label) setOwn(FORGE_LABELS, f.forge, label);
-    const tone = f.capabilities?.badgeTone;
-    if (typeof tone === 'string') setOwn(BADGE_TONES, f.forge, tone);
-    const statusPage = f.capabilities?.statusPageUrl;
-    if (typeof statusPage === 'string')
-      setOwn(STATUS_PAGES, f.forge, statusPage);
-    if (f.capabilities && 'autoMergeManager' in f.capabilities)
-      setOwn(
-        AUTO_MERGE_MANAGERS,
-        f.forge,
-        parseAutoMergeManager(f.capabilities.autoMergeManager),
-      );
-    const mark = f.capabilities?.brandMark;
-    if (mark !== undefined) setOwn(BRAND_MARKS, f.forge, mark);
-    const source = f.capabilities?.advisorySource;
-    if (source) {
-      setOwn(ADVISORY_FACTS, f.forge, {
-        source,
-        label: f.capabilities?.advisorySourceLabel ?? '',
-        unknownNeedsReason: f.capabilities?.advisoryUnknownNeedsReason ?? false,
-      });
-    }
+    if (f.capabilities) learnCapabilities(f.forge, f.capabilities);
   }
 }
 

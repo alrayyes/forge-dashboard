@@ -15,6 +15,10 @@ const branches = readFileSync(
   'utf8',
 );
 
+const display = readFileSync(
+  new URL('./DisplaySection.svelte', import.meta.url),
+  'utf8',
+);
 const settings = readFileSync(
   new URL('../routes/(app)/settings/+page.svelte', import.meta.url),
   'utf8',
@@ -108,6 +112,10 @@ describe('--control-border', () => {
     });
   }
 
+  test('#timezone-select on the Settings page draws its border from the token', () => {
+    expect(usesToken(display, '#timezone-select')).toBe(true);
+  });
+
   test('.mb-search on the Branches page draws its border from the token', () => {
     expect(usesToken(branches, '.mb-search')).toBe(true);
   });
@@ -117,7 +125,6 @@ describe('--control-border', () => {
     '.entry-form input',
     '.rename-row input',
     '#token-form select',
-    '#timezone-select',
   ]) {
     test(`${selector} on the Settings page draws its border from the token`, () => {
       expect(usesToken(settings, selector)).toBe(true);

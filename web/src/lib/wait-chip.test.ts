@@ -75,6 +75,25 @@ describe('waitChip wording', () => {
     expect(chip.detail).toBe('Dependabot got it');
   });
 
+  test('a recreate says recreate in its label and its tooltip', () => {
+    const waiting = waitChip(input({ kind: 'bot-recreate' }));
+    expect(waiting.label).toBe('Recreate requested');
+    const seen = waitChip(input({ kind: 'bot-recreate', acknowledged: true }));
+    expect(seen.tooltip).toContain('your recreate command');
+    expect(waitChip(input({ acknowledged: true })).tooltip).toContain(
+      'your rebase command',
+    );
+  });
+
+  test('a rebase asked by label says so in its tooltip', () => {
+    expect(waitChip(input({ trigger: 'label' })).tooltip).toContain(
+      'The rebase label is set.',
+    );
+    expect(waitChip(input({ trigger: 'comment' })).tooltip).not.toContain(
+      'The rebase label is set.',
+    );
+  });
+
   test('a picked-up rebase reads Rebasing', () => {
     const chip = waitChip(input({ phase: 'rebasing', bot: 'Renovate' }));
     expect(chip.label).toBe('Rebasing');

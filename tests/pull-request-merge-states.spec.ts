@@ -64,6 +64,17 @@ function mockDashboard(page: Page, pr: MockPR) {
   );
 }
 
+// For a test whose first assertions are all absences: those pass at once, so
+// the test could end before the dashboard response is fulfilled and its mock
+// checked against the spec (#7053). Registered before goto, so it can't miss.
+async function gotoAndAwaitDashboard(page: Page, url: string) {
+  const dashboard = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === '/api/v1/dashboard',
+  );
+  await page.goto(url);
+  await dashboard;
+}
+
 const rowOf = (page: Page) => page.locator('#pr-rows .row').first();
 
 test.describe('Merge states on a pull request row', () => {
@@ -81,9 +92,17 @@ test.describe('Merge states on a pull request row', () => {
   }) => {
     await mockDashboard(
       page,
-      makePR({ ci: 'pending', autoMergeEnabled: true, autoMerge: 'waiting' }),
+      makePR({
+        ci: 'pending',
+        autoMergeEnabled: true,
+        autoMerge: {
+          state: 'waiting',
+          code: 'checks_pending',
+          message: 'Waiting for checks.',
+        },
+      }),
     );
-    await page.goto('/pull-requests.html');
+    await gotoAndAwaitDashboard(page, '/pull-requests.html');
 
     const row = rowOf(page);
     await expect(row.locator('.wait-chip')).toHaveCount(0);
@@ -172,7 +191,10 @@ test.describe('Merge states on a pull request row', () => {
     await page.goto('/pull-requests.html');
 
     const row = rowOf(page);
-    await expect(row.locator('.merge-pill')).toHaveCount(0);
+    // #7032: the warning is the Conflict chip on the row. Waiting for it also
+    // waits for the first paint; a count of 0 on an unpainted row passed or
+    // failed by timing (#7054).
+    await expect(row.locator('.merge-pill.conflicting')).toHaveText('Conflict');
     await expect(
       row.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
@@ -225,7 +247,7 @@ test.describe('Merge states on a pull request row', () => {
       }),
     );
     // Bot pull requests are on the Bots page, not the main list (#1192).
-    await page.goto('/bots.html');
+    await gotoAndAwaitDashboard(page, '/bots.html');
 
     const row = rowOf(page);
     // Only waiting on CI, so the pill says it: no chip and no locked Merge

@@ -73,20 +73,26 @@ export function createWarmer(options: WarmerOptions) {
     for (const [key, entry] of done) if (key !== keep) letGo(entry);
   }
 
+  // Whether the read already done for `key` still answers: held, or fresh. A
+  // stale one is dropped, and a pending release is called off either way.
+  function serves(key: string): boolean {
+    const known = done.get(key);
+    if (!known) return false;
+    if (known.releaseTimer !== undefined) {
+      clear(known.releaseTimer);
+      known.releaseTimer = undefined;
+    }
+    if (known.release) return true;
+    if (!known.held && now() - known.at < ttlMs) return true;
+    done.delete(key);
+    return false;
+  }
+
   return {
     enter(key: string) {
       if (destroyed || !enabled()) return;
       if (options.exclusive) releaseExcept(key);
-      const known = done.get(key);
-      if (known) {
-        if (known.releaseTimer !== undefined) {
-          clear(known.releaseTimer);
-          known.releaseTimer = undefined;
-        }
-        if (known.release) return;
-        if (!known.held && now() - known.at < ttlMs) return;
-        done.delete(key);
-      }
+      if (serves(key)) return;
       if (pending.has(key)) return;
       pending.set(
         key,
