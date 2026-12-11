@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #6954: a forge whose sign-in expired gets a Sign in button on the banner. The
@@ -19,19 +20,40 @@ const expired = () =>
   });
 
 async function serve(page: import('@playwright/test').Page) {
+  const generatedAt = new Date().toISOString();
+  const forges = [expired()];
+  const counts = navCountsFor([], 0);
+  const branches = { generatedAt, forges, branches: [] };
   await page.route('**/api/v1/dashboard*', (route: Route) => {
     if (route.request().url().includes('/stream')) return route.abort();
     return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [expired()],
-          pullRequests: [],
-          issues: [],
-        }),
-      ),
+      json: dashboardBody({
+        generatedAt,
+        readIntervalSeconds: 600,
+        forges,
+        navCounts: counts,
+        countsByKind: {
+          regular: counts.pullRequests,
+          dependency: counts.pullRequests,
+          release: counts.pullRequests,
+          issues: counts.issues,
+        },
+        mainBranches: branches,
+        mainBranchPage: branches,
+        hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
+        hiddenDraftsByKind: { regular: 0, dependency: 0, release: 0 },
+        autoMerged: [],
+        queuedActions: [],
+        recentlyStarted: false,
+        hideDependencyDashboard: false,
+        ignoredTitlesSet: false,
+        pullRequests: [],
+        issues: [],
+        openIssueCount: 0,
+        repos: [],
+        hiddenDrafts: 0,
+        firstRefreshDone: true,
+      }),
     });
   });
 }
