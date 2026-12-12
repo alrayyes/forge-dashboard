@@ -196,7 +196,7 @@ func joinMilestoneIssues(r *http.Request, deps Deps, state dashboard.MilestoneIs
 	warmUpAggregator(ctx, deps)
 	deps.Service.WaitFirstRefresh(ctx, deps.firstLoadWait())
 	snap := deps.Service.Get()
-	board := loadBoardSettings(ctx, deps.SettingsStore)
+	board := loadBoardSettings(ctx, deps)
 
 	visible := make([]dashboard.PullRequest, 0, len(snap.PullRequests))
 	for _, pr := range snap.PullRequests {
