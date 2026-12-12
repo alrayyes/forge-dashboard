@@ -3761,9 +3761,11 @@ footer a.mono:focus-visible {
     flex: 1 1 0;
     flex-flow: row wrap;
     justify-content: flex-start;
-    align-self: flex-start;
   }
-  .row:not(.issue-row) .status-cell > .state-group {
+  /* An Approve link is taller than the CI pill and shares its line, so those
+     cards keep the line's parts centred on each other. */
+  .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .state-group,
+  .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .status-flags {
     align-self: flex-start;
   }
   /* An armed card's chip and its Cancel share a line, so the card is no

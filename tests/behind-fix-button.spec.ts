@@ -47,7 +47,7 @@ async function open(
         dashboardBody({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
-          pullRequests: [pullRequest].flat(),
+          pullRequests: [pullRequest],
           issues: [],
           repos: [],
           hiddenDrafts: 0,
@@ -253,6 +253,7 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         message: 'The forge refused.',
       },
     },
+    { checks: counts(7), ...commented, runAwaitingApproval: 'waiting' },
   ];
   await page.setViewportSize({ width: 390, height: 4000 });
   await page.route('**/api/v1/dashboard', (route: Route) =>
@@ -304,11 +305,14 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         };
       }),
     );
-    console.log(width, JSON.stringify(layout));
     const plain = layout.find((r) => r.number === '1')!.chip!;
     for (const row of layout) {
       expect.soft(row.chip, `chip ${row.number} at ${width}`).toBeTruthy();
-      if (!row.chip) continue;
+      // The Approve link sits before the chip; that card is checked below.
+      if (!row.chip || row.number === String(cards.length)) continue;
+      // At 390px a Behind card's chip always fits beside the CI pill.
+      if (width === 390 && ['1', '2', '3', '4'].includes(row.number!))
+        expect.soft(row.chip.x, `chip ${row.number} at 390`).not.toBe(0);
       // A chip too wide for the line starts the next one; else it sits
       // exactly where a plain card's does.
       if (row.chip.x !== 0)
@@ -335,6 +339,16 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         document.documentElement.clientWidth,
     );
     expect(overflow).toBe(0);
+    const middles = await rows.last().evaluate((row) =>
+      ['.ci-slot', '.approve-link', '.status-flags'].map((selector) => {
+        const b = row.querySelector(selector)!.getBoundingClientRect();
+        return b.y + b.height / 2;
+      }),
+    );
+    const [ci, approve, flags] = middles;
+    // At 320px the link and the chip take their own line under the CI pill.
+    expect(Math.abs(flags! - approve!)).toBeLessThanOrEqual(1);
+    if (width === 390) expect(Math.abs(approve! - ci!)).toBeLessThanOrEqual(1);
   }
 
   for (const theme of ['light', 'dark'] as const) {
