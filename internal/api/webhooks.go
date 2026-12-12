@@ -104,7 +104,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		token := r.PathValue("webhookToken")
 		delivery, event := deliveryOf(r.Header)
 
-		record := recordedDelivery(w, r, events, forge, delivery, event)
+		w, record := recordedDelivery(w, r, events, forge, delivery, event)
 
 		secret, refused := webhookSecret(w, r, store, forge, token, event, delivery)
 		if refused != "" {
@@ -133,7 +133,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		d := read(r.Header, body)
 		service.CountUnknownEvent(forge, d.Unknown)
 		if installations.wants(d) {
-			record(installations.respond(appCtx, w, forge, d), d.FullName)
+			record(installations.respond(appCtx, w, forge, d), "")
 
 			return
 		}
@@ -149,7 +149,8 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 			}
 		}
 
-		record(acknowledgeDelivery(appCtx, w, service, warmUp, forge, d), d.FullName)
+		code := acknowledgeDelivery(appCtx, w, service, warmUp, forge, d)
+		record(code, installations.nameable(r.Context(), d))
 	}
 }
 

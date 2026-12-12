@@ -46,6 +46,23 @@ func (h *installationHandler) wants(d dashboard.Delivery) bool {
 	return h != nil && d.Installation != nil
 }
 
+// nameable is the repository name d's event may carry: none when d comes from an
+// installation the account doesn't have, which a public App lets anyone make, or
+// when that can't be told. A repository's own webhook names no installation.
+func (h *installationHandler) nameable(ctx context.Context, d dashboard.Delivery) string {
+	if d.InstallationID == 0 {
+		return d.FullName
+	}
+	if h == nil {
+		return ""
+	}
+	if known, err := h.knows(ctx, d.InstallationID); err != nil || !known {
+		return ""
+	}
+
+	return d.FullName
+}
+
 // respond applies a verified delivery and writes the answer: 204, or 500 when a
 // redelivery could fix the failure. It returns the delivery's code.
 func (h *installationHandler) respond(ctx context.Context, w http.ResponseWriter, forge dashboard.Forge, d dashboard.Delivery) string {

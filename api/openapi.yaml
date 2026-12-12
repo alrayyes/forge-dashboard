@@ -6066,8 +6066,12 @@ paths:
         `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
         `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
         names the forge, the event, the delivery id, the repository of a kept
-        delivery and the request id. It holds no payload, secret or signature.
-        An answered delivery has no `request` event of its own.
+        delivery and the request id. The repository is left out when the delivery
+        is for a GitHub App installation the account doesn't have. It holds no
+        payload, secret or signature. `method` and `status` say how the delivery
+        was answered, refused or not: it has no `request` event of its own. A
+        delivery that failed before it was recorded has a `request` event
+        instead.
 
         A successful read of this route is not itself recorded.
       tags: [dashboard]
@@ -6369,7 +6373,8 @@ components:
           type: string
           description: >-
             What the event was about: a route pattern, for a forge call one of
-            ForgeCallSubject, or for an MCP call the tool's name.
+            ForgeCallSubject, for an MCP call the tool's name, or `delivery` for
+            a webhook delivery.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }

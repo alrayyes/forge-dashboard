@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"cmp"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -18,10 +19,10 @@ import (
 // deliveryServer serves an account that has a webhook token and secret and a
 // running dashboard. breakSettings stops the dashboard and leaves settings that
 // no longer read, so no delivery can start it again.
-func deliveryServer(t *testing.T, sink *eventSink) (srvURL, token, secret string, breakSettings func()) {
+func deliveryServer(t *testing.T, sink *eventSink) (srvURL, token, secret string, breakSettings func(), store *settingspkg.Store) {
 	t.Helper()
 
-	srv, service, _, _, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source {
+	srv, service, _, store, db, _ := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source {
 		return []dashboard.Source{&staticHasWebhookSource{}}
 	}, false, 0, func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
@@ -33,7 +34,7 @@ func deliveryServer(t *testing.T, sink *eventSink) (srvURL, token, secret string
 		service.Stop()
 		_, err := db.ExecContext(t.Context(), `UPDATE settings SET github_token = 'not-a-ciphertext'`)
 		require.NoError(t, err)
-	}
+	}, store
 }
 
 const deliveryID = "72d3162e-cc78-11e3-81ab-4c9367dc0958"
@@ -83,7 +84,7 @@ func TestServerEvents_AWebhookDeliveryIsRecordedWithoutItsPayloadOrSecrets(t *te
 	t.Parallel()
 
 	sink := &eventSink{}
-	srvURL, token, secret, _ := deliveryServer(t, sink)
+	srvURL, token, secret, _, _ := deliveryServer(t, sink)
 
 	require.Equal(t, http.StatusNoContent, deliver(t, srvURL, token, secret, pushBody, nil))
 
@@ -107,6 +108,18 @@ func TestServerEvents_AWebhookDeliveryIsRecordedWithoutItsPayloadOrSecrets(t *te
 	}
 }
 
+// deliveryRows is every row the deliveries made: their own events, and any
+// request event of a webhook route.
+func deliveryRows(sink *eventSink) (rows []serverevent.Event) {
+	for _, e := range sink.events() {
+		if e.Type == serverevent.TypeWebhook || strings.Contains(e.Subject, "/api/webhooks/") {
+			rows = append(rows, e)
+		}
+	}
+
+	return rows
+}
+
 // refusal is a delivery the server doesn't act on. Its empty fields mean the
 // account's own token and secret, and an ordinary push.
 type refusal struct {
@@ -115,19 +128,20 @@ type refusal struct {
 	body          string
 }
 
-// send makes the delivery r describes and returns what answered and what was
-// recorded.
+// send makes the delivery r describes and returns what answered and every row
+// it made.
 func (r refusal) send(t *testing.T) (status int, got []serverevent.Event) {
 	t.Helper()
 
 	sink := &eventSink{}
-	srvURL, token, secret, breakSettings := deliveryServer(t, sink)
+	srvURL, token, secret, breakSettings, _ := deliveryServer(t, sink)
 	if r.broken {
 		breakSettings()
 	}
 	status = deliver(t, srvURL, cmp.Or(r.token, token), cmp.Or(r.secret, secret), cmp.Or(r.body, pushBody), nil)
+	deliveryEvents(t, sink)
 
-	return status, deliveryEvents(t, sink)
+	return status, deliveryRows(sink)
 }
 
 func TestServerEvents_ARefusedOrIgnoredDeliverySaysWhy(t *testing.T) {
@@ -163,7 +177,10 @@ func TestServerEvents_ARefusedOrIgnoredDeliverySaysWhy(t *testing.T) {
 
 			require.Equal(t, tc.status, status)
 			require.Len(t, got, 1)
+			assert.Equal(t, serverevent.TypeWebhook, got[0].Type)
 			assert.Equal(t, tc.code, got[0].Code)
+			assert.Equal(t, tc.status, got[0].Status)
+			assert.Equal(t, http.MethodPost, got[0].Method)
 			assert.Equal(t, tc.severity, got[0].Severity)
 			assert.Equal(t, "github", got[0].Attrs["forge"])
 			if status != http.StatusNoContent {
@@ -179,7 +196,7 @@ func TestServerEvents_AnOddDeliveryHeaderIsNotStored(t *testing.T) {
 	t.Parallel()
 
 	sink := &eventSink{}
-	srvURL, token, _, _ := deliveryServer(t, sink)
+	srvURL, token, _, _, _ := deliveryServer(t, sink)
 
 	deliver(t, srvURL, token, "not-the-secret", pushBody, map[string]string{
 		"X-GitHub-Event": "someone@example.com", "X-GitHub-Delivery": "Bearer header-secret",
@@ -190,11 +207,41 @@ func TestServerEvents_AnOddDeliveryHeaderIsNotStored(t *testing.T) {
 	assert.NotContains(t, got[0].Attrs, "delivery")
 }
 
+// A GitHub App can be public, so a signed delivery can come from an
+// installation the account doesn't have. Its repository isn't named.
+func TestServerEvents_ARepositoryIsNamedOnlyForAnInstallationTheAccountHas(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		installation int64
+		named        bool
+	}{
+		"one the account has": {installation: 42, named: true},
+		"somebody else's":     {installation: 77},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			sink := &eventSink{}
+			srvURL, token, secret, _, store := deliveryServer(t, sink)
+			require.NoError(t, store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 42, AccountLogin: "alrayyes"}))
+			body := fmt.Sprintf(`{"installation":{"id":%d},`, tc.installation) + strings.TrimPrefix(pushBody, "{")
+
+			require.Equal(t, http.StatusNoContent, deliver(t, srvURL, token, secret, body, nil))
+
+			got := deliveryEvents(t, sink)
+			assert.Equal(t, "accepted", got[0].Code)
+			_, named := got[0].Attrs["repo"]
+			assert.Equal(t, tc.named, named)
+		})
+	}
+}
+
 func TestServerEvents_AnInstallationDeliveryIsRecorded(t *testing.T) {
 	t.Parallel()
 
 	sink := &eventSink{}
-	srvURL, token, secret, _ := deliveryServer(t, sink)
+	srvURL, token, secret, _, _ := deliveryServer(t, sink)
 
 	require.Equal(t, http.StatusNoContent, deliver(t, srvURL, token, secret,
 		`{"action":"deleted","installation":{"id":42}}`, map[string]string{"X-GitHub-Event": "installation"}))
