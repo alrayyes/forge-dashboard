@@ -337,10 +337,8 @@
     UNCONFIRMED_CONFLICT_WHY,
   } from "#lib/row-claim.js";
   import {
-    EARLIER_DATA_LABEL,
     earlierForges,
     isEarlierData,
-    isEarlierRow,
     isSaidAbove,
   } from "#lib/earlier-data.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
@@ -368,7 +366,7 @@
   import { clearStaleLocks } from "#lib/stale-locks.js";
   import type { Loose } from "#lib/data/api.js";
 
-  import { healthFacts, isQuietRestart } from "#lib/forge-starting.js";
+  import { healthFacts } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { onTimezoneChange } from "#lib/time.svelte.js";
@@ -715,7 +713,7 @@
       fixRequested: (item) => fixRequested(item),
       queuedLive: (queued) => queuedCancel.live(queued),
       checkingLineShown: (item) => checkingLineShown(item),
-      earlierDataMarker: (item) => earlierDataMarker(item),
+      forges: () => dashboard.forges,
       ciWaitIsStale: (item) => ciWaitIsStale(item),
       armedSaysCiWait: (item) => armedSaysCiWait(item),
       mergeWaitOf: (item) => mergeWaitOf(item),
@@ -793,28 +791,6 @@
       return unconfirmedConflict(item)
         ? conflictReasonId(item)
         : statusAreaId(item);
-    }
-
-    // A row's marker for earlier data (#5127): two words on the row, the
-    // server's sentence for a screen reader. The notice above the list says
-    // it to everyone else. No icon: an empty one would leave a gap.
-    function earlierDataMarker(item: PullRequestItem): AttrChipModel | null {
-      if (!isEarlierRow(item, dashboard.forges)) return null;
-      // Saved rows moments old need no marker (#5995).
-      const hosts = dashboard.forges.filter((f) => f.forge === item.forge);
-      if (hosts.length > 0 && hosts.every((f) => isQuietRestart(f, Date.now())))
-        return null;
-      return {
-        name: "earlier-data",
-        label: EARLIER_DATA_LABEL,
-        stale: {
-          forge: item.forge,
-          message: isEarlierData(item.status)
-            ? (item.status?.message ?? "")
-            : stateClaim(item).earlier,
-          id: earlierWhyId(item),
-        },
-      };
     }
 
     function conflictWarnsAlone(item: PullRequestItem): boolean {
