@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -141,7 +140,7 @@ func resolveJobLogKept(ctx context.Context, deps Deps, forge, fullName string, j
 	}
 	log, err := reader.JobLog(ctx, owner, name, jobID)
 	if err != nil {
-		slog.Warn("job log fetch failed", "forge", forge, "repo", fullName, "job", jobID, "error", redactURLs(err))
+		warnReadFailed("job log fetch failed", src, owner, name, "forge", forge, "repo", fullName, "job", jobID, "error", redactURLs(err))
 
 		return dashboard.JobLog{}, jobLogFailure(err)
 	}
@@ -198,7 +197,7 @@ func resolveJobExcerptFor(ctx context.Context, deps Deps, forge, fullName string
 
 	text, err := reader.JobExcerpt(ctx, owner, name, jobID)
 	if err != nil {
-		slog.Warn("job log excerpt fetch failed", "forge", forge, "repo", fullName, "job", jobID, "error", redactURLs(err))
+		warnReadFailed("job log excerpt fetch failed", src, owner, name, "forge", forge, "repo", fullName, "job", jobID, "error", redactURLs(err))
 
 		return dashboard.JobLog{}, jobLogFailure(err)
 	}
