@@ -1,5 +1,7 @@
 # Storybook stories and the Stitch audit
 
+The pictures these notes name are no longer kept in the repository.
+
 Generated from `bun run storybook:screenshots` (93 stories). Each story is
 either audited by a numbered Stitch request (answers recorded below as they
 arrive) or renders nothing in that state, so there is nothing to look at.

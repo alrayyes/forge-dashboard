@@ -17,8 +17,8 @@ func (a actingInstallation) PullRequestBase(context.Context, string, string, int
 	return "base-of-" + a.id, nil
 }
 
-func (a actingInstallation) RetargetPullRequest(context.Context, string, string, int, string) error {
-	return assertedError(a.id + ":retarget")
+func (a actingInstallation) RetargetPullRequest(context.Context, string, string, int, string) (bool, error) {
+	return true, assertedError(a.id + ":retarget")
 }
 
 func (a actingInstallation) ReadStackMember(context.Context, string, string, int) (dashboard.StackMemberState, error) {
@@ -32,7 +32,8 @@ func (a actingInstallation) ReadStackMemberChecks(context.Context, string, strin
 func TestMulti_ARetargetGoesToTheInstallationThatOwnsTheRepo(t *testing.T) {
 	m := twoActing(t)
 
-	require.EqualError(t, m.RetargetPullRequest(t.Context(), "acme", "b", 1, "main"), "two:retarget")
+	_, err := m.RetargetPullRequest(t.Context(), "acme", "b", 1, "main")
+	require.EqualError(t, err, "two:retarget")
 }
 
 func TestMulti_AStackMemberIsReadByTheInstallationThatOwnsTheRepo(t *testing.T) {
