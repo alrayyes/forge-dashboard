@@ -329,20 +329,6 @@ test('a push of only design images runs no job', () => {
   }
 });
 
-test('no job runs for a tracked image under docs/design', () => {
-  const files = tracked.filter(
-    (f) =>
-      f.startsWith('docs/design/') &&
-      /\.(png|jpe?g|webp|gif)$/.test(f) &&
-      existsSync(path.join(root, f)),
-  );
-  expect(files.length).toBeGreaterThan(0);
-  for (const f of files) {
-    const ran = jobs.filter((j) => matches(j.name ?? '', f)).map((j) => j.name);
-    expect({ f, ran }).toEqual({ f, ran: [] });
-  }
-});
-
 test('a Markdown push runs the Markdown jobs', () => {
   for (const f of ['README.md', 'docs/running.md', 'docs/adr/0001-x.md'])
     for (const name of [
