@@ -82,7 +82,9 @@ func (a *Aggregator) cancelAutoMerge(ctx context.Context, pr PullRequest, key st
 		if disabler == nil {
 			return
 		}
-		if err := disabler.DisableAutoMerge(ctx, owner, name, pr.Number); err != nil {
+		err := disabler.DisableAutoMerge(ctx, owner, name, pr.Number)
+		a.recordWrite(ctx, AutomationWrite{By: AutomationAutoMerge, Operation: string(PullRequestActionCancelAutoMerge), Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Err: err})
+		if err != nil {
 			cfg.cancelFailed(pr)
 			slog.Warn("auto-merge: could not cancel on an empty pull request", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 

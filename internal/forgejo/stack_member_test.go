@@ -112,7 +112,8 @@ func TestForgejoReadStackMemberChecks_ReadsTheStatuses(t *testing.T) {
 func TestForgejoReadStackMemberChecks_IsPendingRightAfterARetarget(t *testing.T) {
 	t.Parallel()
 	c := stackServer(t, forgejoPR(), nil)
-	require.NoError(t, c.RetargetPullRequest(t.Context(), "o", "r", 5, "main"))
+	_, retargetErr := c.RetargetPullRequest(t.Context(), "o", "r", 5, "main")
+	require.NoError(t, retargetErr)
 
 	ci, err := c.ReadStackMemberChecks(t.Context(), "o", "r", 5, dashboard.StackMemberState{Base: "main", HeadSHA: "h1"})
 
@@ -127,7 +128,8 @@ func TestForgejoReadStackMemberChecks_IsPendingRightAfterTheForgeRetargetedItsel
 	pr := forgejoPR()
 	pr["base"] = map[string]any{"ref": "main"}
 	c := stackServer(t, pr, nil)
-	require.NoError(t, c.RetargetPullRequest(t.Context(), "o", "r", 5, "main"))
+	_, retargetErr := c.RetargetPullRequest(t.Context(), "o", "r", 5, "main")
+	require.NoError(t, retargetErr)
 
 	ci, err := c.ReadStackMemberChecks(t.Context(), "o", "r", 5, dashboard.StackMemberState{Base: "main", HeadSHA: "h1"})
 

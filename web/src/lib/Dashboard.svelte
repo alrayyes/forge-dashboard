@@ -50,6 +50,7 @@
     fixRequested as anyFixRequested,
     showsBehindPill,
     showsBehindStatus,
+    updateRequestedIn,
   } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { armedRowActions } from "#lib/armed-row-actions.js";
@@ -710,6 +711,7 @@
       proactiveActionLockReason: (item) => proactiveActionLockReason(item),
       isSettled: (item) => isSettled(item),
       rowUpdateBranchOffer: (item) => rowUpdateBranchOffer(item),
+      updateRequested: (item) => updateRequested(item),
       fixRequested: (item) => fixRequested(item),
       queuedLive: (queued) => queuedCancel.live(queued),
       checkingLineShown: (item) => checkingLineShown(item),
@@ -3530,6 +3532,7 @@
     // legitimately show on the same row at the same time and need
     // independent lock/in-flight state rather than sharing one.
     const updateBranchState: Record<string, ActionState> = {};
+    const updateRequested = updateRequestedIn(updateBranchState);
 
     // No confirm step, unlike doMerge — bringing a branch up to date is
     // routine and reversible in a way completing the pull request isn't.
@@ -4487,10 +4490,6 @@
     // row, the chip is the one sign (#4022, #4532).
     function fixRequested(item: PullRequestItem): boolean {
       return anyFixRequested(rebaseRequested(item), updateRequested(item));
-    }
-
-    function updateRequested(item: PullRequestItem): boolean {
-      return updateBranchState[prKey(item)]?.phase === "queued";
     }
 
     function rebaseRequested(item: PullRequestItem): boolean {
