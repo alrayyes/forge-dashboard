@@ -1413,6 +1413,13 @@ the budget, so the queued writes start late and from a snapshot that could
 already be stale. The next refresh still publishes, since it doesn't wait for
 the slot.
 
+Auto-merge turns the update on by itself where it is the only way forward: the
+pull request is behind, its base branch requires an up-to-date branch, and
+auto-merge is on for it, whether the forge or the dashboard holds it. Neither
+switch needs to be on. A draft, a release-please pull request and a conflicting
+one are left alone, and switching auto-update off for the pull request wins. A
+bot pull request still gets its own rebase.
+
 A repo can also rebase only its bot pull requests. Switch on rebase bots for
 it in Settings, Repositories, beside Auto-update, and the background pass
 sends a behind Dependabot or Renovate pull request its own rebase, the same
@@ -1431,9 +1438,10 @@ requests wait too.
 Each pull request can also have its own say, whatever its repo does. Every
 pull request in `GET /api/v1/dashboard` carries its own state under
 `autoUpdate`: whether the pass updates it (`enabled`), where that comes from
-(`source` is `repo` for the repo's setting and `pullRequest` for a choice made
-on this one), and, for a draft, the reason under `unavailable`, because the pass
-never touches one however it is switched. A release-please pull request ignores
+(`source` is `repo` for the repo's setting, `pullRequest` for a choice made on
+this one and `autoMerge` when only a waiting auto-merge turned it on), and, for
+a draft, the reason under `unavailable`, because the pass never touches one
+however it is switched. A release-please pull request ignores
 its repo's setting: `enabled` is true only for a choice made on it, and the
 choice is kept while the repo is on.
 `POST /api/v1/pull-requests/auto-update` with `enabled` true or false sets it,
@@ -1444,7 +1452,9 @@ from the repo's setting: choosing what the repo already says, or sending
 `enabled` as `null`, hands the pull request back to the repo, so a later
 change to the repo's setting reaches it. That includes the repo being
 switched to match a choice made earlier: the pull request follows the repo
-from then on. The choice is forgotten as soon as the pull request is merged
+from then on. The one exception is that an off choice is kept while auto-merge
+is on, even though it matches the repo, so auto-merge can't switch updates back
+on. The choice is forgotten as soon as the pull request is merged
 or closed, so one that reopens follows its repo again. It is also forgotten
 once the pull request is no longer open or its repo is no longer tracked, and
 a pull request the dashboard doesn't hold is refused. Update branch comes

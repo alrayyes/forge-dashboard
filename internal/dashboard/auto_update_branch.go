@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -178,8 +179,12 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 
 		return
 	}
-	a.forgetStaleAutoUpdateChoices(ctx, snap, enabled, overrides, botRebaseKeys(snap, rebaseBots, renovateAuthors), releaseKeys(snap))
-	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 {
+	prs, armedKnown := a.withAutoMergeIntents(ctx, snap.PullRequests)
+	snap.PullRequests = prs
+	// Without the armed list a choice auto-merge is keeping would look stale,
+	// so none is dropped.
+	a.forgetStaleAutoUpdateChoices(ctx, snap, enabled, onlyIf(armedKnown, overrides), botRebaseKeys(snap, rebaseBots, renovateAuthors), releaseKeys(snap))
+	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 && !slices.ContainsFunc(prs, autoMergeNeedsUpdate) {
 		return
 	}
 
@@ -208,6 +213,40 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 
 		a.updateBehindPR(ctx, pr, renovateLabel, renovateAuthors)
 	}
+}
+
+// withAutoMergeIntents is prs with auto-merge marked on for the ones the
+// dashboard merges itself, which the forge's own data doesn't say. prs is not
+// written to. False means the armed list could not be read.
+func (a *Aggregator) withAutoMergeIntents(ctx context.Context, prs []PullRequest) ([]PullRequest, bool) {
+	if a.autoMerge == nil {
+		return prs, true
+	}
+	armed, err := a.autoMerge.store.AutoMergeIntents(ctx)
+	if err != nil {
+		slog.Warn("auto-update-branch: could not load armed pull requests", "error", err)
+
+		return prs, false
+	}
+
+	out := slices.Clone(prs)
+	for i, pr := range out {
+		if _, ok := armed[autoUpdateKey(pr.Forge, pr.Repo, pr.Number)]; ok && AppMergesArmed(pr.Forge) {
+			on := true
+			out[i].AutoMergeEnabled = &on
+		}
+	}
+
+	return out, true
+}
+
+// onlyIf is choices when ok, else none.
+func onlyIf(ok bool, choices map[string]bool) map[string]bool {
+	if !ok {
+		return nil
+	}
+
+	return choices
 }
 
 // rebaseBotRepos loads the repos set to rebase bot pull requests: none when

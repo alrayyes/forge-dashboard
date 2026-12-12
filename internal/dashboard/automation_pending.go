@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 )
 
@@ -61,7 +62,8 @@ func (a *Aggregator) updatePending(ctx context.Context) bool {
 		overrides = nil
 	}
 	rebaseBots := a.rebaseBotRepos(ctx)
-	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 {
+	prs, _ := a.withAutoMergeIntents(ctx, a.Get().PullRequests)
+	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 && !slices.ContainsFunc(prs, autoMergeNeedsUpdate) {
 		return false
 	}
 	renovateAuthors, err := cfg.lister.RenovateAuthors(ctx)
@@ -71,7 +73,7 @@ func (a *Aggregator) updatePending(ctx context.Context) bool {
 		return false
 	}
 
-	for _, pr := range a.Get().PullRequests {
+	for _, pr := range prs {
 		if !pr.Behind || pr.Draft || !autoUpdateWantedWithBots(pr, enabled, rebaseBots, overrides, renovateAuthors) {
 			continue
 		}
