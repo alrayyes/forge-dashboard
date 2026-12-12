@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/apistats"
@@ -93,6 +94,9 @@ type GenericSource struct {
 	// refs is each repo the last full poll listed, by full name, so a scoped
 	// default-branch read (#1316) needs no ListRepos call to learn the
 	// repo's default branch and URL.
+	// awaitNext makes the next Fetch wait for the advisory reads a click asked.
+	awaitNext atomic.Bool
+
 	refsMu sync.Mutex
 	refs   map[string]RepoRef
 
@@ -146,6 +150,9 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 	defer cut()
 	defer s.after(s.readBudget, cut)()
 
+	// Taken before any read, so only the fetch that follows a click waits.
+	afterClick := s.awaitNext.Swap(false)
+
 	repos, err := s.listRepos(readCtx)
 	if err != nil {
 		return s.unreachable(err).FailedBy(FailedRequestListing, err)
@@ -182,7 +189,7 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 			result.Health.RateLimitREST = &limit
 		}
 	}
-	s.awaitAdvisories(readCtx, repos, results)
+	s.awaitAdvisories(readCtx, repos, results, afterClick)
 	for i, r := range results {
 		result.PullRequests = append(result.PullRequests, r.prs...)
 		result.Issues = append(result.Issues, r.issues...)
@@ -215,10 +222,11 @@ type advisoryAwaiter interface {
 const advisoryWait = 20 * time.Second
 
 // awaitAdvisories puts the newest advisory answer on each default branch row.
-// It comes after every row is read, so the wait costs no repo its read.
-func (s *GenericSource) awaitAdvisories(ctx context.Context, repos []RepoRef, results []repoResult) {
+// It comes after every row is read, so the wait costs no repo its read. Only
+// the fetch after a click waits.
+func (s *GenericSource) awaitAdvisories(ctx context.Context, repos []RepoRef, results []repoResult, afterClick bool) {
 	awaiter, ok := s.client.(advisoryAwaiter)
-	if !ok {
+	if !ok || !afterClick {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, advisoryWait)
@@ -237,6 +245,7 @@ func (s *GenericSource) awaitAdvisories(ctx context.Context, repos []RepoRef, re
 // names the repos of the last listing, because a client's cache may be shared
 // with other accounts.
 func (s *GenericSource) ExpireCached() {
+	s.awaitNext.Store(true)
 	expirer, ok := s.client.(interface{ ExpireCached(repos []string) })
 	if !ok {
 		return

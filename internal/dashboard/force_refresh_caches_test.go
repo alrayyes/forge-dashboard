@@ -76,6 +76,7 @@ type cachingForgeClient struct {
 	fakeForgeClient
 	expired []string
 	settled *dashboard.Advisories
+	awaits  atomic.Int32
 }
 
 func (c *cachingForgeClient) ReadMainBranch(_ context.Context, _ dashboard.RepoRef) (dashboard.MainBranch, error) {
@@ -85,6 +86,8 @@ func (c *cachingForgeClient) ReadMainBranch(_ context.Context, _ dashboard.RepoR
 func (c *cachingForgeClient) ExpireCached(repos []string) { c.expired = repos }
 
 func (c *cachingForgeClient) AwaitAdvisories(_ context.Context, _ string) (*dashboard.Advisories, bool) {
+	c.awaits.Add(1)
+
 	return c.settled, c.settled != nil
 }
 
@@ -108,7 +111,10 @@ func TestGenericSource_Fetch_CarriesTheAdvisoriesReadWhileItRan(t *testing.T) {
 	client := cachingClient()
 	client.settled = &dashboard.Advisories{State: dashboard.AdvisoriesKnown, Count: 1}
 
-	result := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 1).Fetch(t.Context())
+	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 1)
+	source.ExpireCached()
+
+	result := source.Fetch(t.Context())
 
 	require.Len(t, result.MainBranches, 1)
 	assert.Equal(t, 1, result.MainBranches[0].Advisories.Count)
@@ -121,4 +127,17 @@ func TestGenericSource_Fetch_WithNothingToWaitFor_KeepsTheRowsAdvisories(t *test
 
 	require.Len(t, result.MainBranches, 1)
 	assert.Equal(t, 3, result.MainBranches[0].Advisories.Count)
+}
+
+func TestGenericSource_Fetch_WaitsOnlyOnTheFetchThatFollowsAClick(t *testing.T) {
+	t.Parallel()
+	client := cachingClient()
+	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 1)
+
+	source.Fetch(t.Context())
+	source.ExpireCached()
+	source.Fetch(t.Context())
+	source.Fetch(t.Context())
+
+	assert.Equal(t, int32(1), client.awaits.Load(), "a scheduled pass never waits")
 }
