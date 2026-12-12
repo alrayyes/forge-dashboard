@@ -972,6 +972,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   row's auto-merge switch. The page passes the action states, the lock and what
   redraws it. The offers' types are in `web/src/lib/offers.ts`, because
   `features/actions` builds them and `features/rows` draws them.
+  `web/src/lib/features/actions/update-branch.ts` is a pull request's Update
+  branch (`createUpdateBranch`): what the row and the dialog offer, the request
+  a press sends and what follows its answer. The page passes the state map, the
+  lock, the refusal line and what redraws and re-reads the board.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
