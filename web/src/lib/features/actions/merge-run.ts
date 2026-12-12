@@ -46,9 +46,11 @@ export function createMergeRun(page: {
   refreshUrl: () => string;
   applySnapshot: (data: DashboardSnapshot, fresh: boolean) => void;
 }) {
-  function merged(key: string, fkey: string) {
+  // `draw` puts the board that shows it in place before it is said.
+  function merged(key: string, fkey: string, draw?: () => void) {
     delete page.states[key];
     page.closeDialogOf(key);
+    draw?.();
     page.feedback.update(fkey, {
       phase: 'done',
       message: 'Merged.',
@@ -94,8 +96,7 @@ export function createMergeRun(page: {
           // Gone from the board — the merge almost certainly went through
           // despite the network error, so this reports as the same success
           // the happy path does rather than a false failure.
-          merged(key, fkey);
-          page.applySnapshot(data, true);
+          merged(key, fkey, () => page.applySnapshot(data, true));
           return;
         }
         page.states[key] = { phase: 'idle' };
