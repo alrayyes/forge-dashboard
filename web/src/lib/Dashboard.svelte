@@ -219,6 +219,7 @@
     type CloseOffer,
     createFooterButtons,
     createRowChips,
+    createRowParts,
     createDialogHeader,
     type DependabotCommand,
     type DependabotOffer,
@@ -431,6 +432,7 @@
     waiting,
   } from "#lib/features/actions/index.js";
   import {
+    createIssueHeader,
     CLOSED_STATUS,
     reopenButtonId,
     type ReadOnlyPull,
@@ -847,17 +849,6 @@
         return null;
       if (ciWaitIsStale(pr)) return "refresh";
       return mergeWaitOf(pr);
-    }
-
-    // ---- stacked pull requests (#861) ----
-    function stackLines(item: PullRequestItem) {
-      const { stack } = item;
-      if (!stack) return null;
-      return {
-        item: { ...item, stack },
-        listId: `stack-members-${domSafeId(prKey(item))}`,
-        members: Stacks.stackMembers(item, dashboard.pulls),
-      };
     }
 
     const dialogFollow = createDialogFollow<PullRequestItem>({
@@ -1707,6 +1698,16 @@
         detailsDialog?.close();
       },
     };
+    const { issueStateElement, issueStatus } = createIssueHeader({
+      headerParts,
+      linkedCi: (...args) => linkedCi(...args),
+      popUpOpens,
+      trackedRepo: (forge, repo) => trackedRepo(forge, repo),
+      followReference: (linked, triggerId) =>
+        followReference(linked, triggerId),
+      followLinkedFromDialog: (item, linked) =>
+        followLinkedFromDialog(item, linked),
+    });
 
     // A `#12` or `owner/repo#12` in the dialog's text (#3744): the open dialog
     // closes, then the item's opens, with focus going back to what opened the
@@ -1903,18 +1904,6 @@
       note.hidden = false;
     }
 
-    // The issue header: open when a listed issue's dialog opens (the board
-    // lists open issues only), until the dialog's own details say otherwise,
-    // empty for an unlisted one until they answer, and its
-    // labels as the pull request header shows them.
-    function issueStateElement(closed: boolean): HTMLElement {
-      const state = el("div", "details-state");
-      state.setAttribute("role", "group");
-      state.setAttribute("aria-label", "Status");
-      headerParts.drawChips(state, [{ label: closed ? "Closed" : "Open" }]);
-      return state;
-    }
-
     issueStateShown = (closed) => {
       if (issueActions.forgeState(closed))
         detailsDialog?.setHeaderState(issueStateElement(closed));
@@ -2001,83 +1990,6 @@
       });
     };
 
-    function issueStatus(
-      item: IssueDialogItem,
-      outgoing: OutgoingRows,
-    ): Omit<DetailsStatus, "state"> {
-      const attributes = headerParts.cluster(
-        "Labels",
-        labelChips(item.labels),
-        popUpMilestone(item, popUpOpens),
-      );
-      // The pull requests that close, reference or mention it sit in the
-      // Related band. Links, so a modified click still opens the page in a new
-      // tab, but a plain click swaps this dialog for the pull request's.
-      const pills = (
-        key: string,
-        list: LinkedPullRequest[] | undefined,
-        relation: "closes" | "refs" | "mentions",
-        side: "issue" | "issue-outgoing" = "issue",
-      ) =>
-        linkedFold(
-          `${prKey(item)}${key}`,
-          item.repo,
-          withBoardState(list),
-          linkedCi,
-          (linked) =>
-            linked.kind === "issue"
-              ? followReference(
-                  { ...linked, url: linked.url ?? "" },
-                  linkedPillId(prKey(item), linked),
-                )
-              : followLinkedFromDialog(item, linked),
-          relation,
-          side,
-          (forge, repo) => !trackedRepo(forge, repo),
-        );
-      const related = relatedBandData(
-        "issue",
-        {
-          closes: item.linkedPullRequests,
-          refs: item.referencedByPullRequests,
-          mentions: item.mentionedByPullRequests,
-        },
-        {
-          closes: pills(":dialog", item.linkedPullRequests, "closes"),
-          refs: pills(":dialog:refs", item.referencedByPullRequests, "refs"),
-          mentions: pills(
-            ":dialog:mentions",
-            item.mentionedByPullRequests,
-            "mentions",
-          ),
-        },
-        {
-          lists: outgoing,
-          folds: {
-            closes: pills(
-              ":dialog:out",
-              outgoing.closes,
-              "closes",
-              "issue-outgoing",
-            ),
-            refs: pills(
-              ":dialog:out:refs",
-              outgoing.refs,
-              "refs",
-              "issue-outgoing",
-            ),
-            mentions: pills(
-              ":dialog:out:mentions",
-              outgoing.mentions,
-              "mentions",
-              "issue-outgoing",
-            ),
-          },
-        },
-      );
-      return { attributes, related };
-    }
-
     // An armed confirm in the footer ends on the first Escape, and goes
     // with the dialog when it closes.
     escapeDetails = () => confirmArm.disarm("escape") || issueActions.escape();
@@ -2131,224 +2043,11 @@
     // New rows take the placement the last resize measured; the observer below
     // measures once the list is laid out, before the next paint.
     let oneLineKnown = false;
-    function placeAllNotes() {
-      const layout = { oneLine: oneLineKnown, phone: onPhone() };
-      for (const row of document.querySelectorAll<HTMLElement>("#pr-rows .row"))
-        rowCells.placeNotes(row, layout);
-    }
 
     // Which fields each list leaves off its rows, set by the board's render
     // from the rows it draws and the filters (#5857).
     let pullFields: RowFields = ALL_FIELDS;
     let issueFields: RowFields = ALL_FIELDS;
-
-    // What the pull request list draws for one pull request.
-    function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
-      // Found already merged or closed: the badge replaces Merge, and
-      // nothing else on the row has anything left to do. The row draws the
-      // rest of the offers itself.
-      const settledRow = isSettled(pr);
-      const mergeAction = settledRow ? mergeActionCell(pr) : mergeOffer(pr);
-      const chips = attributeChips(pr, view !== "bots", true);
-      // What it is waiting on, in its own place above the actions (#1375).
-      const status = settledRow ? null : statusModel(pr, true);
-      // The row draws its own Renovate control; the others are built here.
-      const renovateFixes =
-        !!status?.fix && pr.status?.action === "renovate_rebase";
-      const dependabotFixes =
-        !!status?.fix && pr.status?.action === "dependabot_rebase";
-      const fix =
-        status?.fix && !renovateFixes && !dependabotFixes
-          ? statusFixCell(pr)
-          : null;
-      // An armed wait draws no chip, a wait the pill has seen end included:
-      // the toggle and the pop-up say why (#4663, #5886).
-      // A queued action (Update branch at the rate-limit reset) keeps its
-      // chip and its Cancel over the unarmed wait: it is the one thing the
-      // person asked for and can undo.
-      const armedWait = autoMergeWaitChip(pr);
-      const heldWait = armedWait ?? queuedWaitChip(pr);
-      const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
-      const rowWait = heldWait ?? unarmedWait;
-      // The row draws one control: the action the server marked primary,
-      // or, while Merge is locked, the greyed Merge with its reason. Every
-      // other action is in the details pop-up's footer, built by the same
-      // functions (#943). With auto-merge armed that one control is Cancel
-      // auto-merge, whatever the primary action is (#4971).
-      const armed = !settledRow && !!findAction(pr, "cancel_auto_merge");
-      const rowAction =
-        armed || (!settledRow && conflictWarnsAlone(pr))
-          ? null
-          : rowActionCell(pr, settledRow, mergeAction);
-      const rebase =
-        rowAction && rowAction === mergeAction ? rebaseBesideMerge(pr) : null;
-      // While the cancel runs the switch is busy and keeps its focus (#6508).
-      // An armed wait with no chip of its own says its words on the toggle.
-      const armedChip = armedChipOf(pr);
-      const rowCancel = armed
-        ? rowCancelOffer(
-            pr,
-            !armedWait && armedChip && !stoppedFacts(pr)
-              ? armedRowChip(armedChip).tooltip
-              : undefined,
-            stoppedFacts(pr)?.id,
-          )
-        : null;
-      // An unarmed wait says its status in the chip, or in the CI pill, and
-      // keeps the action out of it: Enable auto-merge sits in the action
-      // column (#5064).
-      const rowEnable =
-        !heldWait && !armed && rowWaitOf(pr) ? rowEnableOffer(pr) : null;
-      const closeLock = settledRow
-        ? null
-        : rowCloseLock(pr, closeState[prKey(pr)]);
-      // The bar's controls in order. The row draws a Renovate one among
-      // them and Update branch after them itself, so what is built here goes
-      // in ahead of the Renovate one or after it.
-      const merge =
-        rowAction !== null &&
-        rowAction === mergeAction &&
-        !(mergeAction instanceof HTMLElement)
-          ? mergeAction
-          : null;
-      const controls = [merge ? null : rowAction, rebase];
-      const cure = armed
-        ? armedRowActions(pr, conflictShown(pr) || mergeBusy(pr), {
-            update: () => rowUpdateBranchOffer(pr),
-            renovate: () => rowRenovateRebase(pr),
-            dependabot: () => dependabotCommand(pr, "rebase"),
-          })
-        : null;
-      const renovateAt = controls.findIndex(
-        (control) => control !== null && !(control instanceof HTMLElement),
-      );
-      const ownAt = renovateAt < 0 ? controls.length : renovateAt;
-      const close =
-        settledRow || armed || conflictWarnsAlone(pr)
-          ? null
-          : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt));
-      const update = settledRow
-        ? null
-        : cure
-          ? cure.update
-          : unlessRetrySaid(
-              rowUpdateBranch(pr),
-              [fix, ...controls].filter(isBuilt),
-              [merge, close],
-            );
-      // An armed row never queues from the row (#4971): that is in the pop-up.
-      const queue = armed ? null : queueOffer(pr);
-
-      return {
-        row: {
-          rowKey: prKey(pr),
-          item: pr,
-          fields: pullFields,
-          logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))
-            ?.logoUrl,
-          triggerId: `details-trigger-${domSafeId(prKey(pr))}`,
-          onOpen: (triggerId) => openDetailsDialog(pr, triggerId),
-          detailsRef: {
-            forge: pr.forge,
-            repo: pr.repo,
-            subject: "pull-request",
-            number: pr.number,
-          },
-          pills: [
-            closingRow(prKey(pr), pr.repo, pr.closesIssues),
-            closingRow(`${prKey(pr)}:refs`, pr.repo, pr.refsIssues),
-          ],
-          onOpenLinked: (issue: ClosingIssue, triggerId) =>
-            openClosingIssue(pr, issue, triggerId),
-          release: view === "releases",
-          // The style sheet lays an armed cell out by this and not by the
-          // Cancel button, which stays, busy, while the request runs. An unarmed wait with Enable auto-merge is laid out
-          // the same way: a chip and one secondary button share the CI
-          // pill's line, so the row is no taller than a chipless one (#5064).
-          armed: armed || rowEnable !== null,
-          autoMerge: ifMerging(rowCancel ?? rowEnable, mergeState[prKey(pr)]),
-          chips,
-          status,
-          stack: stackLines(pr),
-          closeLock,
-          queue,
-          mergeAction: merge,
-          close,
-          renovate:
-            cure?.renovate ??
-            (isRenovate(controls[ownAt]) ? controls[ownAt] : null),
-          renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
-          dependabot:
-            cure?.dependabot ??
-            (isDependabot(controls[ownAt]) ? controls[ownAt] : null),
-          dependabotFix: dependabotFixes ? dependabotOffer(pr) : null,
-          update,
-          // The CI slot (state and outcome, fixed size) sits beside the
-          // attribute cluster (#1563).
-          ci: ciPillProps(pr),
-          merge: mergeFacts(pr, true),
-          // The comment pill opens the dialog at the comments, the newest one
-          // it lists (#3744, #5002).
-          review: {
-            item: pr,
-            triggerId: `review-pill-${domSafeId(prKey(pr))}`,
-            onOpen: (triggerId) => openDetailsDialog(pr, triggerId, "", true),
-          },
-        },
-        built: {
-          wait: rowWait,
-          // Merge leads the bar, so what is built goes after it.
-          leading: merge ? [] : controls.slice(0, ownAt).filter(isBuilt),
-          actions: merge
-            ? controls.filter(isBuilt)
-            : controls.slice(ownAt + 1).filter(isBuilt),
-          fix,
-        },
-        drawn: ({ row, titleCell, statusCell }) => {
-          // The row's main keyboard target says why a marked row is earlier
-          // data.
-          const title = titleCell.querySelector("button.title");
-          if (isEarlierData(pr.status))
-            title?.setAttribute("aria-describedby", earlierWhyId(pr));
-          else title?.removeAttribute("aria-describedby");
-          dedupeRetryButtons(statusCell);
-          feedbackUI.decorateRow(row, prKey(pr));
-        },
-      };
-    }
-
-    // What the issue list draws for one issue.
-    function issuePart(issue: IssueItem): IssuePart<LinkedPullRequest> {
-      const key = prKey(issue);
-      const row = {
-        rowKey: key,
-        item: issue,
-        fields: issueFields,
-        logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
-          ?.logoUrl,
-        triggerId: `details-trigger-${domSafeId(key)}`,
-        onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
-        detailsRef: {
-          forge: issue.forge,
-          repo: issue.repo,
-          subject: "issue" as const,
-          number: issue.number,
-        },
-        pills: [
-          linkedRow(key, issue.repo, issue.linkedPullRequests, linkedCi),
-          linkedRow(
-            `${key}:refs`,
-            issue.repo,
-            issue.referencedByPullRequests,
-            linkedCi,
-            "refs",
-          ),
-        ],
-        onOpenLinked: openLinkedPullRequest,
-        milestoneOpens,
-      };
-      return { kind: "row", row };
-    }
 
     // The one control a row draws beside its status. A settled row keeps the
     // merged or closed badge. Otherwise it is the server's primary action
@@ -4752,6 +4451,51 @@
           redrawRowFolds();
         }
       },
+    });
+    // ---- what the lists draw for one item, in features/rows ----
+    const { pullPart, issuePart, placeAllNotes } = createRowParts({
+      view: () => view,
+      pullFields: () => pullFields,
+      issueFields: () => issueFields,
+      oneLine: () => oneLineKnown,
+      linkedCi,
+      isSettled,
+      mergeActionCell,
+      mergeOffer,
+      statusFixCell,
+      armedChipOf,
+      autoMergeWaitChip,
+      queuedWaitChip,
+      unarmedWaitChip,
+      conflictWarnsAlone,
+      rowActionCell,
+      rebaseBesideMerge,
+      rowCancelOffer,
+      rowEnableOffer,
+      rowWaitOf,
+      rowRenovateRebase,
+      dependabotCommand,
+      dependabotOffer,
+      mergeBusy,
+      rowUpdateBranch,
+      rowUpdateBranchOffer,
+      rowCloseOffer,
+      queueOffer,
+      openDetailsDialog,
+      openClosingIssue,
+      openIssueDialog,
+      openLinkedPullRequest,
+      attributeChips,
+      ciPillProps,
+      mergeFacts,
+      statusModel,
+      stoppedFacts,
+      dashboard,
+      mergeState,
+      closeState,
+      rowCells,
+      feedbackUI,
+      milestoneOpens,
     });
     // The menu pills count what the rows read, in ciModel's order of
     // preference. They follow at once, also while a held board waits to redraw,
