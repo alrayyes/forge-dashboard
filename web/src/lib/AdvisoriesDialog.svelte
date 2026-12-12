@@ -66,12 +66,23 @@
   // The server holds no list for this row, so the first read is a real wait.
   let cold = $state(true);
   let filter = $state<SeverityFilter>("all");
-  let selected = $state<number | null>(null);
-  let html = $state<Record<number, string>>({});
+  let selected = $state<string | null>(null);
+  let html = $state<Record<string, string>>({});
   // The list's scroll position, put back when the way back from a detail lands.
   let scrolled = 0;
   // Only the newest request may draw.
   let request = 0;
+  // Which opening this is: a description rendered for one is not for the next.
+  let opening = 0;
+  // A refresh from the forge is out.
+  let liveOut = false;
+  // The row moved while a read was out that must not be dropped.
+  let moved = false;
+
+  // What stays the same across reads: the advisory's own id where the server
+  // sends one (its number may then be only a place in the list), else the
+  // alert's number.
+  const keyOf = (i: AdvisoryItem) => i.id ?? String(i.number);
 
   const items = $derived(list?.advisories ?? []);
   const counts = $derived(severityCounts(items));
@@ -79,7 +90,7 @@
   const current = $derived(
     selected === null
       ? null
-      : (items.find((i) => i.number === selected) ?? null),
+      : (items.find((i) => keyOf(i) === selected) ?? null),
   );
   const summary = $derived(summaryOf(target?.advisories, list));
   // The alerts page: the list's own once it is here, the row's before that, so
@@ -104,10 +115,12 @@
     target = next;
     filter = "all";
     selected = null;
+    opening++;
     html = {};
     list = null;
     older = "";
     refreshing = false;
+    liveOut = false;
     cold = !next.advisories?.listReadAt;
     void load(next, true);
     dialog.showModal();
@@ -117,6 +130,7 @@
   // again asks afresh.
   async function load(row: AdvisoriesTarget, useWarm = false) {
     const mine = ++request;
+    moved = false;
     phase = "loading";
     const result = await ((useWarm ? row.warm : undefined) ??
       readAdvisoryList(row.forge, row.fullName));
@@ -133,34 +147,76 @@
     list = result.list;
     older = listNote(result.list);
     phase = "ready";
+    void catchUp();
   }
 
-  // Read the list live behind the one on show. The list is swapped only when
-  // its content changed, and then the row being read keeps its place.
-  async function refresh() {
+  // `note` is what a failed refresh said, which the read after it keeps.
+  async function catchUp(note = "") {
+    if (!moved) return;
+    moved = false;
+    await reread(false);
+    if (note) older = note;
+  }
+
+  // The board moved on. Its row says when the server's list did, so a changed
+  // row is read again, from what the server keeps: the forge isn't asked (#6992).
+  export function follow(
+    rows: {
+      forge: string;
+      fullName: string;
+      advisories?: Advisories;
+    }[],
+  ) {
+    const open = target;
+    if (!open) return;
+    const now = rows.find(
+      (r) => r.forge === open.forge && r.fullName === open.fullName,
+    )?.advisories;
+    if (!now || stampOf(now) === stampOf(open.advisories)) return;
+    target = { ...open, advisories: now, warm: undefined };
+    // Replacing the first load or a refresh would throw away what the user
+    // asked for: read again once it has landed.
+    if (phase === "loading" || liveOut) moved = true;
+    else if (phase === "ready") void reread(false);
+  }
+
+  const stampOf = (a: Advisories | undefined) =>
+    [a?.state, a?.count, a?.highest, a?.listReadAt, a?.partial].join("|");
+
+  function refresh() {
+    if (!refreshing && phase === "ready") void reread(true);
+  }
+
+  // Read the list behind the one on show, from the forge when `live`. The list
+  // is swapped only when its content changed, and then the row being read keeps
+  // its place.
+  async function reread(live: boolean) {
     const row = target;
-    if (!row || refreshing || phase !== "ready") return;
+    if (!row) return;
     const mine = ++request;
     refreshing = true;
+    liveOut = live;
+    if (live) moved = false;
     const result = await readAdvisoryList(
       row.forge,
       row.fullName,
       (url) => fetch(url),
-      { refresh: true },
+      { refresh: live },
     );
     if (mine !== request) return;
     refreshing = false;
+    liveOut = false;
     if (result.kind === "signed-out") {
       goToSignIn();
       return;
     }
     if (result.kind === "error") {
       older = olderNote(list?.readAt);
-      return;
+    } else {
+      older = listNote(result.list);
+      if (!list || !sameContent(list, result.list)) await swap(result.list);
     }
-    older = listNote(result.list);
-    if (list && sameContent(list, result.list)) return;
-    await swap(result.list);
+    await catchUp(result.kind === "error" ? older : "");
   }
 
   // Put a changed list on screen, then scroll so the first row that was in
@@ -169,12 +225,12 @@
     const rows = [...(body?.querySelectorAll<HTMLElement>(".adv-row") ?? [])];
     const edge = body?.getBoundingClientRect().top ?? 0;
     const anchor = rows.find((r) => r.getBoundingClientRect().bottom > edge);
-    const number = anchor?.dataset.number;
+    const key = anchor?.dataset.key;
     const offset = anchor ? anchor.getBoundingClientRect().top - edge : 0;
     list = next;
     await tick();
-    if (!body || number === undefined) return;
-    const same = body.querySelector<HTMLElement>(`[data-number="${number}"]`);
+    if (!body || key === undefined) return;
+    const same = body.querySelector<HTMLElement>(`[data-key="${key}"]`);
     if (same)
       body.scrollTop += same.getBoundingClientRect().top - edge - offset;
   }
@@ -193,30 +249,30 @@
 
   async function show(item: AdvisoryItem) {
     scrolled = body?.scrollTop ?? 0;
-    selected = item.number;
+    selected = keyOf(item);
     await tick();
     if (body) body.scrollTop = 0;
     // The Back button is first in the tab order; the keyboard starts there.
     dialog.querySelector<HTMLElement>(".adv-back")?.focus();
-    if (item.description && html[item.number] === undefined) {
-      const number = item.number;
-      const mine = request;
+    const key = keyOf(item);
+    if (item.description && html[key] === undefined) {
+      const mine = opening;
       const text = await renderMarkdown(item.description, {
         underHeading: true,
       }).catch(() => "");
       // The dialog may have closed, or opened on another repo, meanwhile.
-      if (mine !== request) return;
-      html[number] = text;
+      if (mine !== opening) return;
+      html[key] = text;
     }
   }
 
   async function back() {
-    const number = selected;
+    const key = selected;
     selected = null;
     await tick();
     if (body) body.scrollTop = scrolled;
     dialog
-      .querySelector<HTMLElement>(`[data-number="${number}"]`)
+      .querySelector<HTMLElement>(`[data-key="${key}"]`)
       ?.focus({ preventScroll: true });
   }
 
@@ -377,13 +433,14 @@
         </p>
       {/if}
       <ul class="adv-list">
-        {#each shown as item (item.number)}
+        {#each shown as item (keyOf(item))}
           <li>
             <button
               type="button"
               class="adv-row"
               data-testid="advisory-row"
               data-number={item.number}
+              data-key={keyOf(item)}
               onclick={() => show(item)}
             >
               {@render sev(item.severity)}
@@ -562,10 +619,10 @@
   </dl>
   {#if item.description}
     <h3 class="adv-h3">Description</h3>
-    {#if html[item.number]}
+    {#if html[keyOf(item)]}
       <div class="markdown adv-description" use:highlightCode>
         <!-- nosemgrep: svelte-at-html -- html holds only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text, never raw forge text -->
-        {@html html[item.number]}
+        {@html html[keyOf(item)]}
       </div>
     {:else}
       <p class="adv-status">Loading the description&hellip;</p>

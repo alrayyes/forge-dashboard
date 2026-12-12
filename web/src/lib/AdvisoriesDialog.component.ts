@@ -347,3 +347,135 @@ for (const viewport of VIEWPORTS) {
       .toBe('3 advisories, critical');
   });
 }
+
+// #6992: the row on the board is what says the list moved on.
+const moved = (count: number) => [
+  {
+    forge: 'alpha',
+    fullName: REPO,
+    advisories: { ...target(true).advisories!, count },
+  },
+];
+
+test('an open advisories dialog reads the kept list again when its row changes', async () => {
+  let items = ITEMS;
+  const asked: string[] = [];
+  window.fetch = (async (input: RequestInfo | URL) => {
+    asked.push(String(input));
+    return answer(list({ advisories: items }));
+  }) as typeof fetch;
+  await page.viewport(1280, 800);
+  const screen = await render(AdvisoriesDialog);
+  const row = target(true);
+  screen.component.open(row);
+  await manyRows(12);
+  const reads = asked.length;
+
+  // The same row again says nothing.
+  screen.component.follow([
+    { forge: 'alpha', fullName: REPO, advisories: row.advisories },
+  ]);
+  expect(asked.length).toBe(reads);
+
+  items = ITEMS.slice(1);
+  screen.component.follow(moved(11));
+  await manyRows(11);
+  expect(asked.slice(reads)).toHaveLength(1);
+  expect(asked.at(-1)).not.toContain('refresh=true');
+});
+
+test('a row that changes during a refresh does not drop the refresh', async () => {
+  const live = hold();
+  // The server keeps what the refresh read, once it has read it.
+  let kept = ITEMS;
+  serve(
+    () => answer(list({ advisories: kept })),
+    async () => {
+      await live.gate;
+      kept = ITEMS.slice(2);
+      return answer(list({ advisories: kept }));
+    },
+  );
+  await page.viewport(1280, 800);
+  const screen = await render(AdvisoriesDialog);
+  screen.component.open(target(true));
+  await manyRows(12);
+  await userEvent.click(byId('advisories-refresh'));
+  screen.component.follow(moved(10));
+  live.release();
+  await manyRows(10);
+});
+
+// Where the number is only a place in the list, the id is what stays.
+test('an open advisory stays open when the list around it is renumbered', async () => {
+  const placed = (ids: number[]) =>
+    ids.map((id, i) => ({
+      ...advisory(id, 'low'),
+      id: `OSV-${id}`,
+      number: i + 1,
+    }));
+  let items = placed([1, 2, 3]);
+  let reads = 0;
+  window.fetch = (async () => {
+    reads++;
+    return answer(list({ advisories: items }));
+  }) as unknown as typeof fetch;
+  await page.viewport(1280, 800);
+  const screen = await render(AdvisoriesDialog);
+  screen.component.open(target(true));
+  await manyRows(3);
+  await userEvent.click(rows().nth(1));
+  await expect
+    .poll(() => textOf('advisories-dialog'))
+    .toContain('Flaw number 2 ');
+
+  items = placed([2, 3]);
+  screen.component.follow(moved(2));
+  await expect.poll(() => reads).toBe(2);
+  await userEvent.click(byId('advisory-back'));
+  await manyRows(2);
+  expect(rows().nth(0).element().textContent).toContain('Flaw number 2');
+});
+
+test('a row that changes during the first load is read again after it', async () => {
+  const first = hold();
+  let reads = 0;
+  window.fetch = (async () => {
+    const mine = ++reads;
+    if (mine === 1) await first.gate;
+    return answer(list({ advisories: ITEMS.slice(mine === 1 ? 0 : 2) }));
+  }) as unknown as typeof fetch;
+  await page.viewport(1280, 800);
+  const screen = await render(AdvisoriesDialog);
+  screen.component.open(target(true));
+  screen.component.follow(moved(10));
+  expect(reads).toBe(1);
+  first.release();
+  await manyRows(10);
+});
+
+test('the older-list note outlives the read that follows a failed refresh', async () => {
+  const live = hold();
+  let kept = 0;
+  serve(
+    () => {
+      kept++;
+      return answer(list());
+    },
+    async () => {
+      await live.gate;
+      return new Response('{}', { status: 502 });
+    },
+  );
+  await page.viewport(1280, 800);
+  const screen = await render(AdvisoriesDialog);
+  screen.component.open(target(true));
+  await manyRows(12);
+  await userEvent.click(byId('advisories-refresh'));
+  screen.component.follow(moved(10));
+  live.release();
+  await expect.poll(() => kept).toBe(2);
+  await expect
+    .poll(() => textOf('advisories-dialog'))
+    .toContain("Couldn't refresh");
+});

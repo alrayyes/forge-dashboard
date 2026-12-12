@@ -172,7 +172,7 @@ locked-note-align.spec.ts,18.408,6,5,A,,3.1
 login-forge-signin.spec.ts,1.577,1,1,A,,0.0
 long-label-card.spec.ts,7.896,1,1,A,,0.0
 long-label-dialog.spec.ts,23.867,2,2,A,,0.0
-main-branch-advisories-dialog.spec.ts,10.349,9,6,A,,3.4
+main-branch-advisories-dialog.spec.ts,10.349,10,6,A,,4.1
 main-branch-advisories-forgejo-dialog.spec.ts,9.164,6,3,A,,4.6
 main-branch-advisories.spec.ts,10.895,13,3,C,AdvisoriesNotice.stories.svelte (proven),8.4
 main-branch-pill-layout.spec.ts,7.267,12,10,A,web/src/lib/main-branch-pill.test.ts,1.2
