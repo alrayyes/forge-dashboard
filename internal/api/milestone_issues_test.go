@@ -72,10 +72,11 @@ func sampleMilestoneRead() dashboard.MilestoneIssuesRead {
 	closed.ClosedAt = &closedAt
 	closed.ClosedBy = &dashboard.ClosedBy{Repo: "alrayyes/a", Number: 9, URL: "https://github.com/alrayyes/a/pull/9"}
 	due := "2026-12-31"
+	created := time.Date(2026, 9, 1, 8, 0, 0, 0, time.UTC)
 
 	return dashboard.MilestoneIssuesRead{
 		Repo:        "alrayyes/a",
-		Milestone:   dashboard.MilestoneHeader{Number: 3, Title: "v1", State: "open", DueOn: &due, URL: "https://github.com/alrayyes/a/milestone/3"},
+		Milestone:   dashboard.MilestoneHeader{Number: 3, Title: "v1", State: "open", DueOn: &due, URL: "https://github.com/alrayyes/a/milestone/3", Description: "The first release.", CreatedAt: &created},
 		OpenCount:   1,
 		ClosedCount: 1,
 		Items:       []dashboard.MilestoneIssue{milestoneIssue(1, dashboard.IssueStateOpen), closed},
@@ -505,4 +506,49 @@ func TestMilestoneIssues_TheBoardAnswerHandsOutNoCursorWhenLimitCutsIt(t *testin
 	}
 	assert.Equal(t, []any{float64(9), float64(6)}, numbers, "the requested repository's issues only, cut to limit")
 	assert.Nil(t, body["nextCursor"], "a partial answer can't be paged: the live read pages")
+}
+
+func TestMilestoneIssues_TheHeaderAnswersTheDescriptionAndDates(t *testing.T) {
+	t.Parallel()
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones/github/alrayyes/a/3/issues", cookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	assert.Contains(t, string(got.body), `"description":"The first release."`)
+}
+
+func TestMilestoneIssues_TheHeaderAnswersTheCreatedDate(t *testing.T) {
+	t.Parallel()
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones/github/alrayyes/a/3/issues", cookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	assert.Contains(t, string(got.body), `"createdAt":"2026-09-01T08:00:00Z"`)
+}
+
+func TestMilestoneIssues_AnOpenMilestoneLeavesTheClosedDateOut(t *testing.T) {
+	t.Parallel()
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones/github/alrayyes/a/3/issues", cookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	assert.NotContains(t, string(got.body), `"closedAt":null,"openCount"`)
+}
+
+func TestMilestoneIssues_TheBoardAnswerLeavesTheForgeFactsOut(t *testing.T) {
+	t.Parallel()
+	source := &fakeMilestoneSource{forge: dashboard.ForgeGitHub, read: sampleMilestoneRead(), issues: []dashboard.Issue{boardIssue(4, 3)}}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	resp := getMilestoneIssues(t, srvURL, cookie, "github", "3", url.Values{"cached": {"true"}})
+	defer func() { _ = resp.Body.Close() }()
+	header := decodeBody(t, resp)["milestone"].(map[string]any)
+
+	assert.NotContains(t, header, "description")
 }

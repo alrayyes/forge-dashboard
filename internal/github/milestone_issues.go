@@ -25,6 +25,9 @@ query($owner: String!, $name: String!, $number: Int!, $first: Int!, $after: Stri
       state
       dueOn
       url
+      description
+      createdAt
+      closedAt
       open: issues(states: OPEN, first: 1) { totalCount }
       closed: issues(states: CLOSED, first: 1) { totalCount }
       issues(first: $first, after: $after, states: $states, orderBy: {field: CREATED_AT, direction: DESC}) {
@@ -108,6 +111,7 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, owner, name string, num
 		Repo: fullName,
 		Milestone: dashboard.MilestoneHeader{
 			Number: header.Number, Title: header.Title, State: header.State, DueOn: header.DueOn, URL: header.URL,
+			Description: m.Description, CreatedAt: m.CreatedAt, ClosedAt: m.ClosedAt,
 		},
 		OpenCount:   header.OpenCount,
 		ClosedCount: header.ClosedCount,

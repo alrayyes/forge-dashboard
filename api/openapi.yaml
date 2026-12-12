@@ -8596,6 +8596,25 @@ components:
               type: string
               format: uri
               description: The milestone's page on its forge.
+            description:
+              type: string
+              description: |
+                The milestone's description as its forge holds it, empty or
+                absent when it has none, and absent on the answer to a `cached`
+                read that nothing was kept for. Untrusted text: a client shows
+                it as plain text, never as markup.
+            createdAt:
+              type: string
+              format: date-time
+              description: |
+                When the forge created the milestone. Absent where the
+                dashboard has not read it from the forge.
+            closedAt:
+              type: [string, "null"]
+              format: date-time
+              description: |
+                When the forge closed the milestone. Absent while it is open
+                or where the dashboard has not read it from the forge.
         openCount:
           type: integer
           minimum: 0
