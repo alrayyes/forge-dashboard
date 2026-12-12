@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  dateFacts,
   dueFacts,
   type MilestoneIssuesReply,
   mergeReplies,
@@ -101,6 +102,10 @@ describe('mergeReplies', () => {
       pullRequests: {},
       moreUrl: null,
       pages: [],
+      description: '',
+      otherDescriptions: 0,
+      createdAt: null,
+      closedAt: null,
     });
   });
   test('each repository keeps the address of its own milestone', () => {
@@ -196,6 +201,79 @@ describe('mergeReplies', () => {
     expect(
       mergeReplies([reply(), reply({ repo: 'alrayyes/web' })]).moreUrl,
     ).toBeNull();
+  });
+});
+
+describe('mergeReplies, the description and dates', () => {
+  const about = (over: object, repo = 'alrayyes/api') =>
+    reply({
+      repo,
+      milestone: { ...reply().milestone, ...over },
+    } as Partial<MilestoneIssuesReply>);
+
+  test('carries the description and dates of the one reply', () => {
+    const merged = mergeReplies([
+      about({
+        description: ' Ship it.\n',
+        createdAt: '2026-12-02T12:00:00Z',
+        closedAt: '2026-12-09T12:00:00Z',
+      }),
+    ]);
+    expect(merged.description).toBe('Ship it.');
+    expect(merged.otherDescriptions).toBe(0);
+    expect(merged.createdAt).toBe('2026-12-02T12:00:00Z');
+    expect(merged.closedAt).toBe('2026-12-09T12:00:00Z');
+  });
+
+  test('a server that sends none of them gives none', () => {
+    const merged = mergeReplies([reply()]);
+    expect(merged.description).toBe('');
+    expect(merged.createdAt).toBeNull();
+    expect(merged.closedAt).toBeNull();
+  });
+
+  test('shows the first description and counts the different ones', () => {
+    const merged = mergeReplies([
+      about({ description: '' }),
+      about({ description: 'API work' }, 'alrayyes/web'),
+      about({ description: 'API work' }, 'alrayyes/cli'),
+      about({ description: 'Web work' }, 'alrayyes/docs'),
+      about({ description: 'Docs work' }, 'alrayyes/infra'),
+    ]);
+    expect(merged.description).toBe('API work');
+    expect(merged.otherDescriptions).toBe(2);
+  });
+});
+
+describe('dateFacts', () => {
+  const now = Date.parse('2026-12-12T12:00:00Z');
+  const created = '2026-12-02T12:00:00Z';
+  const closed = '2026-12-09T12:00:00Z';
+
+  test('says when an open milestone was created', () => {
+    expect(dateFacts(created, null, 'open', now)).toEqual(['Created 2 Dec']);
+  });
+
+  test('adds when a closed one was closed', () => {
+    expect(dateFacts(created, closed, 'closed', now)).toEqual([
+      'Created 2 Dec',
+      'Closed 9 Dec',
+    ]);
+  });
+
+  test('a reopened milestone says nothing of its old close', () => {
+    expect(dateFacts(created, closed, 'open', now)).toEqual(['Created 2 Dec']);
+  });
+
+  test('gives the year when it is not this one', () => {
+    expect(dateFacts('2025-03-05T12:00:00Z', null, 'open', now)).toEqual([
+      'Created 5 Mar 2025',
+    ]);
+  });
+
+  test('says nothing without the facts, or with a date it cannot read', () => {
+    expect(dateFacts(null, null, 'closed', now)).toEqual([]);
+    expect(dateFacts('soon', null, 'open', now)).toEqual([]);
   });
 });
 

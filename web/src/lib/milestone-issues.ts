@@ -91,6 +91,12 @@ export type Merged = {
   moreUrl: string | null;
   /** The forge page of the milestone in each repository that gave one. */
   pages: { repo: string; url: string }[];
+  /** The first description a repository gave, untrusted text; else empty. */
+  description: string;
+  /** How many more, different descriptions the other repositories have. */
+  otherDescriptions: number;
+  createdAt: string | null;
+  closedAt: string | null;
 };
 
 /** Several repositories' replies as one: rows kept, counts summed. */
@@ -114,8 +120,15 @@ export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
       pullRequests: {},
       moreUrl: null,
       pages: [],
+      description: '',
+      otherDescriptions: 0,
+      createdAt: null,
+      closedAt: null,
     };
   const single = replies.length === 1;
+  const descriptions = [
+    ...new Set(replies.flatMap((r) => r.milestone.description?.trim() || [])),
+  ];
   return {
     repos: replies.map((r) => r.repo),
     title: first.milestone.title,
@@ -138,6 +151,10 @@ export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
     pages: replies.flatMap((r) =>
       r.milestone.url ? [{ repo: r.repo, url: r.milestone.url }] : [],
     ),
+    description: descriptions[0] ?? '',
+    otherDescriptions: Math.max(0, descriptions.length - 1),
+    createdAt: first.milestone.createdAt ?? null,
+    closedAt: first.milestone.closedAt ?? null,
   };
 }
 
@@ -163,6 +180,35 @@ export function dueFacts(
     timeZone: 'UTC',
   });
   return { text: `Due ${when}`, overdue: false };
+}
+
+/**
+ * "Created 2 Dec", and "Closed 9 Dec" for a closed milestone, in the reader's
+ * time zone. A date from another year says which.
+ */
+export function dateFacts(
+  createdAt: string | null,
+  closedAt: string | null,
+  state: string,
+  now: number = Date.now(),
+): string[] {
+  const facts: string[] = [];
+  const add = (word: string, iso: string | null) => {
+    const at = new Date(iso ?? Number.NaN);
+    if (Number.isNaN(at.getTime())) return;
+    const day = at.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year:
+        at.getFullYear() === new Date(now).getFullYear()
+          ? undefined
+          : 'numeric',
+    });
+    facts.push(`${word} ${day}`);
+  };
+  add('Created', createdAt);
+  if (state === 'closed') add('Closed', closedAt);
+  return facts;
 }
 
 /** "Read 4 minutes ago." The dialog says "may be out of date" beside it. */

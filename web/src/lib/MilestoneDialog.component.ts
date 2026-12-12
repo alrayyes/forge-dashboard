@@ -465,6 +465,105 @@ test('several repositories: no footer button, each repository name links to its 
   expect(links.every((a) => a.target === '_blank')).toBe(true);
 });
 
+const thisYear = new Date().getFullYear();
+const about = (over: object, rest: object = {}) =>
+  reply({
+    ...rest,
+    milestone: {
+      number: 1,
+      title: 'v2.0',
+      state: 'closed',
+      dueOn: null,
+      url: 'https://forge.example/o/api/milestone/1',
+      createdAt: `${thisYear}-12-02T12:00:00Z`,
+      closedAt: `${thisYear}-12-09T12:00:00Z`,
+      ...over,
+    },
+  });
+const LONG = 'Everything the next release needs before it ships. '.repeat(20);
+const description = (dialog: Element) =>
+  dialog.querySelector<HTMLElement>('.ms-about-text');
+
+test('a long description is cut to three lines, and Show more opens it', async () => {
+  serve({ kept: about({ description: LONG }) });
+  const { dialog } = await openIt();
+
+  const more = page.getByRole('button', { name: 'Show more' });
+  await expect.element(more).toHaveAttribute('aria-expanded', 'false');
+  const text = description(dialog) as HTMLElement;
+  const lineHeight = Number.parseFloat(getComputedStyle(text).lineHeight);
+  expect(text.clientHeight).toBeLessThanOrEqual(Math.ceil(lineHeight * 3));
+
+  await more.click();
+  const less = page.getByRole('button', { name: 'Show less' });
+  await expect.element(less).toHaveAttribute('aria-expanded', 'true');
+  expect(text.clientHeight).toBeGreaterThan(Math.ceil(lineHeight * 3));
+
+  await less.click();
+  await expect.element(more).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('a description that fits has no Show more', async () => {
+  serve({ kept: about({ description: 'Ship it.' }) });
+  await openIt();
+
+  await expect.element(page.getByText('Ship it.')).toBeVisible();
+  expect(document.querySelector('.ms-about button')).toBeNull();
+});
+
+test('Markdown and HTML in a description are shown as text', async () => {
+  const raw = '**bold** <img src=x onerror=alert(1)> [a](https://x.example)';
+  serve({ kept: about({ description: raw }) });
+  const { dialog } = await openIt();
+
+  await expect
+    .element(page.getByText('**bold**', { exact: false }))
+    .toBeVisible();
+  expect(description(dialog)?.textContent).toBe(raw);
+  expect(description(dialog)?.children).toHaveLength(0);
+});
+
+test('different descriptions across repositories: the first, then how many more', async () => {
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const web = String(input).includes('/o/web/');
+    return json(
+      about(
+        { description: web ? 'Web work' : 'API work' },
+        { repo: web ? 'o/web' : 'o/api', items: [] },
+      ),
+    );
+  }) as typeof fetch;
+  await openIt([api, web]);
+
+  await expect.element(page.getByText('API work')).toBeVisible();
+  await expect.element(page.getByText('and 1 more, different')).toBeVisible();
+});
+
+test('when it was created and closed shows on one line, on a phone too', async () => {
+  await page.viewport(390, 900);
+  serve({ kept: about({}) });
+  const { dialog } = await openIt();
+
+  await expect.element(page.getByText('Created 2 Dec')).toBeVisible();
+  await expect.element(page.getByText('Closed 9 Dec')).toBeVisible();
+  const parts = [...dialog.querySelectorAll('.ms-dates > *')];
+  const middles = parts.map((el) => {
+    const box = el.getBoundingClientRect();
+    return Math.round((box.top + box.bottom) / 2);
+  });
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
+  await page.viewport(1280, 900);
+});
+
+test('without the description and dates, neither line is drawn', async () => {
+  serve({ kept: reply() });
+  const { dialog } = await openIt();
+
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  expect(dialog.querySelector('.ms-about')).toBeNull();
+  expect(dialog.querySelector('.ms-dates')).toBeNull();
+});
+
 test('closing gives focus back to the chip that opened it', async () => {
   serve({ kept: reply(), live: reply() });
   const { dialog, opener } = await openIt();
@@ -740,11 +839,17 @@ for (const width of WIDTHS) {
       document.documentElement.setAttribute('data-theme', theme);
       await page.viewport(width, 900);
       const opened = vi.spyOn(window, 'open');
-      serve({ kept: reply(), live: reply() });
+      const full = about({ description: LONG, state: 'open' });
+      serve({ kept: full, live: full });
       const { dialog } = await openIt();
       await expect
         .element(page.getByRole('button', { name: /Export is slow/ }))
         .toBeVisible();
+      await page.getByRole('button', { name: 'Show more' }).click();
+      // The expanded text scrolls in its own box: the footer stays on screen.
+      expect(
+        dialog.querySelector('.ms-footer')?.getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(dialog.getBoundingClientRect().bottom);
 
       expect(opened).not.toHaveBeenCalled();
       expect(dialog.open).toBe(true);
