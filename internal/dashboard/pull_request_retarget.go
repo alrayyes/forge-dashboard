@@ -11,6 +11,7 @@ type PullRequestRetargeter interface {
 	// PullRequestBase is the branch owner/name#number targets right now.
 	PullRequestBase(ctx context.Context, owner, name string, number int) (string, error)
 	// RetargetPullRequest points owner/name#number at base. A pull request
-	// that already targets base is left alone and is not an error.
-	RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error
+	// that already targets base is left alone and is not an error. sent says
+	// whether a write went to the forge, whatever came of it.
+	RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) (sent bool, err error)
 }

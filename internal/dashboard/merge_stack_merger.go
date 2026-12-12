@@ -124,7 +124,7 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 		return m.refuseArmed(ctx, job, n)
 	case job.Step > 0 && st.Base != job.Base:
 		// The forge didn't retarget it, or not yet. Asking again is free.
-		if err := m.Forge.RetargetPullRequest(ctx, owner, name, n, job.Base); err != nil {
+		if _, err := m.Forge.RetargetPullRequest(ctx, owner, name, n, job.Base); err != nil {
 			return m.backOff(ctx, job, n, err, retargeting)
 		}
 
@@ -219,7 +219,7 @@ func (m StackMerger) merged(ctx context.Context, job MergeStackJob) (MergeStackJ
 func (m StackMerger) retarget(ctx context.Context, job MergeStackJob) (MergeStackJob, error) {
 	owner, name, _ := strings.Cut(job.Repo, "/")
 	child := job.Members[job.Step+1]
-	if err := m.Forge.RetargetPullRequest(ctx, owner, name, child, job.Base); err != nil {
+	if _, err := m.Forge.RetargetPullRequest(ctx, owner, name, child, job.Base); err != nil {
 		return m.backOff(ctx, job, child, err, retargeting)
 	}
 	job.Step++

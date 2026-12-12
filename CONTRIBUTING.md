@@ -109,15 +109,11 @@ each job runs when its area is set:
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                                       | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod`                                                       |
 | `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `biome.grandfathered.jsonc`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
-| `image`    | Go, web, or Docker changes                                                                                                   | `docker`, `e2e`, `screenshots-script`                                                                                          |
+| `image`    | Go, web, or Docker changes                                                                                                   | `docker`, `e2e`                                                                                                                |
 | `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                               | `dockerfile`                                                                                                                   |
 | `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`                     | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
 | `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                                     | `api`, `api-security`                                                                                                          |
 | `release`  | `.goreleaser.yml`                                                                                                            | `goreleaser`                                                                                                                   |
-
-`screenshots-script` runs the release's own `scripts/capture-screenshots.ts`
-and throws the images away, so a selector gone stale fails the pull request
-rather than the release.
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
@@ -293,47 +289,40 @@ running. Extra arguments go to Playwright
 (`./tests/run-local.sh tests/auth.spec.ts --workers=2`).
 
 CI runs the browser jobs (the e2e shards, Lighthouse on pushes to `main` and on
-a weekly schedule,
-the Storybook scan, the Storybook screenshots, the component tests,
-`screenshots-script`, and the release screenshots) in our own image,
-`ghcr.io/alrayyes/ci-playwright:<version>`, built from Playwright's official
-image with bun added. It already holds the browsers, bun, node, git, `gh`, and
-ImageMagick, so no job downloads a browser, installs bun, or runs apt. The tag
-is the `@playwright/test` version, and the bun inside is the one
-`packageManager` names.
-`scripts/test-playwright-image.sh` fails the `changes` job when an image's
-version differs from `package.json` or `bun.lock`, when two jobs use
-different images, or when a job loses its container options (`--ipc=host` and
-`--init`, which Playwright's Docker guide recommends) or its bun check
-(`scripts/check-image-bun.sh`), so a Playwright bump changes `package.json`,
-`bun.lock` and the image lines in `ci.yml`, `release.yml` and `lighthouse.yml`
-together. The
-check must be a plain step with no `if` or `continue-on-error: true`, placed
-before any step that mentions bun or Playwright (including `setup-bun`). The
-e2e and Lighthouse jobs must not set `continue-on-error` on the job either,
-since that would hide a failed check; only the release screenshots job does,
-on purpose. The guard reads `image:` and `options:` only from the job's own
-`container:` block. It doesn't check that a digest belongs to its tag; that
-takes a registry call.
+a weekly schedule, the Storybook scan, the Storybook screenshots, and the
+component tests) in our own image, `ghcr.io/alrayyes/ci-playwright:<version>`,
+built from Playwright's official image with bun added. It already holds the
+browsers, bun, node, git, `gh`, and ImageMagick, so no job downloads a browser,
+installs bun, or runs apt. The tag is the `@playwright/test` version, and the
+bun inside is the one `packageManager` names. `scripts/test-playwright-image.sh`
+fails the `changes` job when an image's version differs from `package.json` or
+`bun.lock`, when two jobs use different images, or when a job loses its
+container options (`--ipc=host` and `--init`, which Playwright's Docker guide
+recommends) or its bun check (`scripts/check-image-bun.sh`), so a Playwright
+bump changes `package.json`, `bun.lock` and the image lines in `ci.yml` and
+`lighthouse.yml` together. The check must be a plain step with no `if` or
+`continue-on-error: true`, placed before any step that mentions bun or
+Playwright (including `setup-bun`). The e2e and Lighthouse jobs must not set
+`continue-on-error` on the job either, since that would hide a failed check. The
+guard reads `image:` and `options:` only from the job's own `container:` block.
+It doesn't check that a digest belongs to its tag; that takes a registry call.
 
 On a Dependabot pull request that moves `@playwright/test`, the
 `pin-playwright-image` workflow updates the image pin for you. It reads the
 version from `package.json`, looks up the digest of `ci-playwright:<version>`
-and rewrites the image lines in `ci.yml`, `release.yml` and `lighthouse.yml`.
-Then it checks it changed only those three files and the expected six, one and
-one lines. It pushes one
+and rewrites the image lines in `ci.yml` and `lighthouse.yml`. Then it checks it
+changed only those two files and the expected five and one lines. It pushes one
 commit as `github-actions[bot]` with the `RELEASE_TOKEN` secret so the new head
 gets CI, and comments on the pull request. `RELEASE_TOKEN` only needs to be a
 Dependabot secret (`gh secret set RELEASE_TOKEN --app dependabot`), and it needs
 Contents and Workflows read and write, since the push changes files under
 `.github/workflows/`. Until the secret exists, only a pull request that changes
-`@playwright/test` fails, with that command in the message. The workflow
-runs no script from the pull request, but anyone who can edit the workflow file
-on a Dependabot branch can still reach the token, which is the write access they
-already have. Once that commit is on the branch, Dependabot
-stops rebasing it, so a pull request that falls behind main needs a comment
-reading `@dependabot recreate`. The new branch gets the pin again. Two things
-stay manual:
+`@playwright/test` fails, with that command in the message. The workflow runs no
+script from the pull request, but anyone who can edit the workflow file on a
+Dependabot branch can still reach the token, which is the write access they
+already have. Once that commit is on the branch, Dependabot stops rebasing it,
+so a pull request that falls behind main needs a comment reading `@dependabot
+recreate`. The new branch gets the pin again. Two things stay manual:
 
 - If the image repo hasn't built that Playwright version yet, the job fails
   and says so. Re-run it once the tag exists.

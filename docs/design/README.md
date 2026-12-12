@@ -1,5 +1,7 @@
 # Design reference
 
+The pictures these notes name are no longer kept in the repository.
+
 These screens come from the Stitch project "Forge Dashboard UI Audit"
 (id `564147752128938905`). They live here because Stitch image links
 are signed and expire.
