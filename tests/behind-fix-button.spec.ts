@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { factsOf } from './check-facts';
+import { serveChecks } from './checks-feed-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -194,4 +196,166 @@ test('a Renovate rebase that is already requested has no rebase button and keeps
   await expect(
     row.getByRole('button', { name: 'Cancel Renovate rebase' }),
   ).toBeVisible();
+});
+
+// On a phone the chip sits beside the CI pill whatever else the card has, so it
+// starts at the same place on every card (#7108). The other pills follow it or
+// take a line under it, and the card's wait chip sits under them all.
+test('on a phone the merge-state chip starts at the same place on every card', async ({
+  page,
+}) => {
+  await serveChecks(page, () =>
+    [0, 1].map((i) => ({
+      name: `job-${i}`,
+      ...factsOf('success'),
+      jobId: 100 + i,
+      url: '',
+    })),
+  );
+  const counts = (passed: number, running = 0) => ({
+    passed,
+    running,
+    waiting: 0,
+    failed: 0,
+    skipped: 0,
+    unknown: 0,
+  });
+  const pending = { code: 'checks_pending', message: 'Checks pending' };
+  const waiting = {
+    ci: 'pending',
+    checks: counts(1, 1),
+    status: pending,
+    allowedActions: [
+      { action: 'auto_merge' },
+      { action: 'merge', blocked: pending },
+    ],
+  };
+  const commented = { reviewComments: 4, unresolvedThreads: 1 };
+  const done = { checks: counts(7), behind: false };
+  const conflict = {
+    ...done,
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+    conflictFiles: ['a.txt'],
+  };
+  const cards = [
+    { checks: counts(7) },
+    { checks: counts(7), ...commented },
+    waiting,
+    { ...waiting, ...commented },
+    { ...conflict, ...commented },
+    {
+      ...done,
+      ...commented,
+      autoMerge: {
+        state: 'stopped',
+        code: 'merge_failed',
+        message: 'The forge refused.',
+      },
+    },
+    { checks: counts(7), ...commented, runAwaitingApproval: 'waiting' },
+  ];
+  await page.setViewportSize({ width: 390, height: 4000 });
+  await page.route('**/api/v1/dashboard', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: cards.map((over, i) => pr({ number: i + 1, ...over })),
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
+    }),
+  );
+  await page.goto('/pull-requests.html');
+  const rows = page.locator('#pr-rows > .row');
+  await expect(rows).toHaveCount(cards.length);
+  await expect(rows.locator('.wait-chip:visible')).toHaveCount(2);
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 4000 });
+    const layout = await rows.evaluateAll((all) =>
+      all.map((row) => {
+        const box = (selector: string) => {
+          const el = row.querySelector<HTMLElement>(selector);
+          return el?.offsetParent ? el.getBoundingClientRect() : null;
+        };
+        const ci = box('.ci-slot')!;
+        const at = (selector: string) => {
+          const b = box(selector);
+          return (
+            b && {
+              x: Math.round(b.x - ci.x),
+              y: Math.round(b.y - ci.y),
+              right: Math.round(b.right - ci.x),
+              bottom: Math.round(b.bottom - ci.y),
+            }
+          );
+        };
+        return {
+          number: row.getAttribute('data-pr-key')?.split('#').at(-1),
+          chip: at('.merge-pill'),
+          comment: at('.review-pill'),
+          wait: at('.wait-chip'),
+        };
+      }),
+    );
+    const plain = layout.find((r) => r.number === '1')!.chip!;
+    for (const row of layout) {
+      expect.soft(row.chip, `chip ${row.number} at ${width}`).toBeTruthy();
+      // The Approve link sits before the chip; that card is checked below.
+      if (!row.chip || row.number === String(cards.length)) continue;
+      // At 390px a Behind card's chip always fits beside the CI pill.
+      if (width === 390 && ['1', '2', '3', '4'].includes(row.number!))
+        expect.soft(row.chip.x, `chip ${row.number} at 390`).not.toBe(0);
+      // A chip too wide for the line starts the next one; else it sits
+      // exactly where a plain card's does.
+      if (row.chip.x !== 0)
+        expect
+          .soft([row.chip.x, row.chip.y], `chip ${row.number} at ${width}`)
+          .toEqual([plain.x, plain.y]);
+      else expect.soft(row.chip.y, `chip ${row.number}`).toBeGreaterThan(0);
+      for (const pill of [row.chip, row.comment])
+        if (pill && row.wait)
+          expect
+            .soft(row.wait.y, `wait chip ${row.number} at ${width}`)
+            .toBeGreaterThanOrEqual(pill.bottom);
+      if (row.comment)
+        expect
+          .soft(
+            row.comment.x >= row.chip.right || row.comment.y >= row.chip.bottom,
+            `comment ${row.number} at ${width}`,
+          )
+          .toBe(true);
+    }
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    const middles = await rows.last().evaluate((row) =>
+      ['.ci-slot', '.approve-link', '.status-flags'].map((selector) => {
+        const b = row.querySelector(selector)!.getBoundingClientRect();
+        return b.y + b.height / 2;
+      }),
+    );
+    const [ci, approve, flags] = middles;
+    // At 320px the link and the chip take their own line under the CI pill.
+    expect(Math.abs(flags! - approve!)).toBeLessThanOrEqual(1);
+    if (width === 390) expect(Math.abs(approve! - ci!)).toBeLessThanOrEqual(1);
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  }
 });
