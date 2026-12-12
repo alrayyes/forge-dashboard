@@ -2,11 +2,13 @@ package api_test
 
 import (
 	"net/http"
+	"net/netip"
 	"net/url"
 	"testing"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
+	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/ratelimit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -81,4 +83,32 @@ func TestAuthOAuthCallback_AConnection_IsNotCountedAgainstTheSignInLimit(t *test
 	resp := loginFlow{c: c, state: state}.returnFromGitHub(t, "code=good-code&state="+url.QueryEscape(state), c.cookie)
 
 	assert.NotContains(t, resp.Header.Get("Location"), "rate_limited")
+}
+
+func TestAuthOAuthBegin_OneAddressFillingUpSignIns_LeavesOthersAlone(t *testing.T) {
+	t.Parallel()
+	// No limiter: only the bound on waiting attempts is under test.
+	c := behindProxy(t)
+
+	for range oauth.MaxPendingLogins {
+		require.Equal(t, http.StatusOK, postFrom(t, c.srv, "/api/v1/auth/oauth/github/begin", "198.51.100.1").status)
+	}
+
+	resp := postFrom(t, c.srv, "/api/v1/auth/oauth/github/begin", "203.0.113.7")
+
+	assert.Equal(t, http.StatusOK, resp.status)
+}
+
+// behindProxy is an opted-in GitHub sign-in that takes each request's address
+// from X-Forwarded-For, with no rate limiter.
+func behindProxy(t *testing.T) *ghConnFixture {
+	t.Helper()
+
+	c := newGHConnFixture(t, true, func(d *api.Deps) {
+		d.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+	})
+	linkForge(t, c.store, "github", 42)
+	optIn(t, c.store, "github")
+
+	return c
 }

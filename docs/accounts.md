@@ -104,10 +104,15 @@ one allowance of 10 requests at once, then one more every 6 seconds. Past it
 the server answers `429` with a `Retry-After` header in seconds, and the login
 page says to wait that long. The callback is a page load, so it redirects to
 the login page with `error=rate_limited` instead, and that attempt is over.
-Signing in takes two requests, so the owner never reaches it. Over five minutes
-one address can make at most 60 requests, fewer than the 100 pending ceremonies
-the server holds, so a scanner can't push the owner's sign-in out. Connecting a
-forge from a signed-in browser isn't counted.
+Signing in takes two requests, so an owner with an address of their own doesn't
+reach it. Connecting a forge from a signed-in browser isn't counted.
+
+One address can't use up the server's room for unfinished sign-ins. A passkey
+ceremony lasts five minutes, in which one address makes at most 60 requests,
+fewer than the 100 the server holds. A forge sign-in attempt lasts ten, so one
+address also holds at most 20 of the 100 attempts a forge has; its next one
+replaces its own oldest, never anyone else's. Several addresses together can
+still fill either.
 
 The limit is on the address, not the account: sign-in names no user, and a
 limit per account would let a stranger lock the owner out. The address is the
@@ -124,7 +129,9 @@ Those requests then share one bucket, twice the size of a single address's
 (20 at once, then one every 6 seconds), and are refused with `429` and
 `Retry-After` like any other. Over five minutes that is at most 70 requests,
 fewer than the 100 pending ceremonies, so this bucket alone can't fill the
-store. It can be used up, though, and then the owner gets `429` for a while.
+passkey store. Its visitors also share one address's 20 forge sign-in attempts,
+so a newer one can replace the owner's. The bucket can be used up, and then the
+owner gets `429` for a while.
 One address that does forward adds up to 60 more in the same five minutes, so
 the shared bucket and such addresses together can exceed 100, as two addresses
 always could. The server logs a warning once, naming the peer.
@@ -578,16 +585,16 @@ that are on, through `GET /api/v1/auth/methods`.
 Turning the last forge sign-in off while no passkey is registered answers 409,
 since nothing else would let you in. Register a passkey first.
 
-`POST /api/v1/auth/oauth/{forge}/begin` starts a sign-in and returns the
-forge's consent page. It sets a ten-minute `__Host-fd_login` cookie, and only
-the browser holding it can finish that attempt. A forge that isn't on offer
-answers 404 `not_available`, and at most 100 sign-ins wait at once. The
-forge sends the browser back to the same callback a connection uses, and the
-state says which it is. A sign-in needs no session. It checks the cookie, reads
-whose account signed in, and saves nothing. When that is the account you linked
-and allowed, a session starts and the browser goes on to the page it asked for.
-Otherwise it lands on the login page with the reason in the URL, and no
-session starts.
+`POST /api/v1/auth/oauth/{forge}/begin` starts a sign-in and returns the forge's
+consent page. It sets a ten-minute `__Host-fd_login` cookie, and only the
+browser holding it can finish that attempt. A forge that isn't on offer answers
+404 `not_available`, and at most 100 sign-ins wait at once, 20 of them from one
+address. The forge sends the browser back to the same callback a connection
+uses, and the state says which it is. A sign-in needs no session. It checks the
+cookie, reads whose account signed in, and saves nothing. When that is the
+account you linked and allowed, a session starts and the browser goes on to the
+page it asked for. Otherwise it lands on the login page with the reason in the
+URL, and no session starts.
 
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each

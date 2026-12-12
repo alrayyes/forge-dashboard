@@ -314,7 +314,8 @@ paths:
         `not_available`: not opted in, not linked, no client on this server, or
         no account holds a passkey yet. The same list is on
         `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-        the answer is 429 `rate_limited` with `Retry-After`.
+        the answer is 429 `rate_limited` with `Retry-After`. One client address
+        holds at most 20 of them: its next one replaces its own oldest.
       tags: [auth]
       parameters:
         - name: forge
@@ -6206,11 +6207,13 @@ components:
         `/api/v1/auth/login/finish`), the forge sign-in's begin
         (`/api/v1/auth/oauth/{forge}/begin`) and its callback share one
         allowance per client address: a burst of 10 requests, then one more
-        every 6 seconds. A person signing in uses two requests, so they never
-        reach it. Wait `Retry-After`
-        seconds and try again. The client address is the connection's own, or
-        the one a trusted reverse proxy forwarded in `X-Forwarded-For`; see
-        the `TRUSTED_PROXIES` setting in the configuration docs.
+        every 6 seconds. A person signing in uses two requests, so one with an
+        address of their own doesn't reach it. Visitors a trusted proxy gives
+        no address share one larger bucket, which others can use up. Wait
+        `Retry-After` seconds and try again. The client address is the
+        connection's own, or the one a trusted reverse proxy forwarded in
+        `X-Forwarded-For`; see the `TRUSTED_PROXIES` setting in the
+        configuration docs.
       headers:
         X-Request-Id:
           $ref: "#/components/headers/XRequestId"

@@ -246,29 +246,17 @@ func TestAuthOAuthBegin_NextOnThisSite_IsAccepted(t *testing.T) {
 
 func TestAuthOAuthBegin_PastThePendingCap_IsTooManyRequestsWithRetryAfter(t *testing.T) {
 	t.Parallel()
-	c := optedInGitHub(t)
-
-	for range oauth.MaxPendingLogins {
-		first, _ := postLoginBegin(t, c.srv.URL, "github", `{}`)
-		require.Equal(t, http.StatusOK, first.StatusCode)
+	c := behindProxy(t)
+	for i := range oauth.MaxPendingLogins {
+		addr := "198.51.100." + strconv.Itoa(i/oauth.MaxPendingLoginsPerClient)
+		require.Equal(t, http.StatusOK, postFrom(t, c.srv, "/api/v1/auth/oauth/github/begin", addr).status)
 	}
 
-	resp, body := postLoginBegin(t, c.srv.URL, "github", `{}`)
+	resp := postFrom(t, c.srv, "/api/v1/auth/oauth/github/begin", "203.0.113.7")
 
-	assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
-	assert.Equal(t, "rate_limited", body["error"])
-}
-
-func TestAuthOAuthBegin_PastThePendingCap_SaysHowLongToWait(t *testing.T) {
-	t.Parallel()
-	c := optedInGitHub(t)
-	for range oauth.MaxPendingLogins {
-		postLoginBegin(t, c.srv.URL, "github", `{}`)
-	}
-
-	resp, _ := postLoginBegin(t, c.srv.URL, "github", `{}`)
-
-	seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+	assert.Equal(t, http.StatusTooManyRequests, resp.status)
+	assert.Contains(t, string(resp.body), `"rate_limited"`)
+	seconds, err := strconv.Atoi(resp.retryAfter)
 	require.NoError(t, err)
 	assert.Positive(t, seconds)
 }
