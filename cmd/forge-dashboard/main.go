@@ -356,6 +356,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	eventLimits, err := resolveServerEventLimits(os.Getenv("SERVER_EVENTS_RETENTION"), os.Getenv("SERVER_EVENTS_MAX_ROWS"))
+	if err != nil {
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -375,7 +379,7 @@ func run() error {
 		return err
 	}
 
-	serverEvents, serverEventLog, err := buildServerEvents(ctx, db)
+	serverEvents, serverEventLog, err := buildServerEvents(ctx, db, eventLimits)
 	if err != nil {
 		return err
 	}
