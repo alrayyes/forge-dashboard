@@ -527,3 +527,10 @@ type IssueReopener interface {
 type IssueCommenter interface {
 	CommentIssue(ctx context.Context, owner, name string, number int, body string) error
 }
+
+// CacheExpirer is a Source that can be told to ask the forge again for what it
+// still holds as current: advisories and branch rules. Only a person's refresh
+// does so.
+type CacheExpirer interface {
+	ExpireCached()
+}

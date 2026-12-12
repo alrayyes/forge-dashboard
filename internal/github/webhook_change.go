@@ -545,6 +545,25 @@ func (m *Multi) Forget(f dashboard.Fact) {
 	}
 }
 
+// ExpireCached implements dashboard.CacheExpirer: the next fetch reads this
+// credential's advisories again, and every branch's rules.
+func (c *Client) ExpireCached() {
+	mine := func(key string) bool { return strings.HasPrefix(key, c.statsCredential+" ") }
+	c.advisories.cache.ExpireWhere(mine)
+	c.advisories.lists.ExpireWhere(mine)
+	c.requiredChecks.forgetRules("")
+	c.upToDate.Forget("")
+}
+
+// ExpireCached implements dashboard.CacheExpirer for every installation.
+func (m *Multi) ExpireCached() {
+	for _, member := range m.members {
+		if expirer, ok := member.Source.(dashboard.CacheExpirer); ok {
+			expirer.ExpireCached()
+		}
+	}
+}
+
 // forgetRules drops the required contexts of every branch whose key starts with
 // prefix, and which commits had all of theirs: a new rule may ask for more.
 func (r *requiredChecks) forgetRules(prefix string) {

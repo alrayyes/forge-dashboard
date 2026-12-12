@@ -117,6 +117,19 @@ func (c *Cache[E]) ExpireKey(key string) {
 	}
 }
 
+// ExpireWhere is ExpireKey for every key match accepts.
+func (c *Cache[E]) ExpireWhere(match func(key string) bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	past := c.Clock().Add(-time.Second)
+	for k, s := range c.entries {
+		if match(k) {
+			s.expires = past
+			c.entries[k] = s
+		}
+	}
+}
+
 // Remaining is how long the entry has left to be fresh, zero or negative when
 // it is spent or missing.
 func (c *Cache[E]) Remaining(key string) time.Duration {
