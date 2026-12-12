@@ -32,6 +32,7 @@ func handlePullRequestUpdateBranch(deps Deps) http.HandlerFunc {
 		}
 
 		accepted, err := updater.UpdateBranch(r.Context(), t.owner, t.name, t.req.Number)
+		recordForgeWrite(r.Context(), deps, forgeWrite{operation: "update_branch", forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
 		if err != nil {
 			slog.Warn("pull request branch update failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 			writeActionRefusal(r.Context(), w, updater, dashboard.PullRequestActionUpdateBranch, t.owner, t.name, t.req.Number, err)

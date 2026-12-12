@@ -87,7 +87,9 @@ func handleCancelRun(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if err := canceler.CancelRun(r.Context(), t.owner, t.name, req.RunID); err != nil {
+		err := canceler.CancelRun(r.Context(), t.owner, t.name, req.RunID)
+		recordForgeWrite(r.Context(), deps, forgeWrite{operation: "cancel_run", forge: req.Forge, repo: req.FullName, run: req.RunID, err: err})
+		if err != nil {
 			slog.Warn("run cancel failed", "forge", req.Forge, "repo", req.FullName, "run", req.RunID, "error", err)
 			writeActionRefusal(r.Context(), w, nil, dashboard.PullRequestActionCancelRun, t.owner, t.name, 0, err)
 

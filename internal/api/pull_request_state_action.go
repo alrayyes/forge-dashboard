@@ -35,7 +35,9 @@ func handleStateAction[C any](deps Deps, a stateAction[C]) http.HandlerFunc {
 			return
 		}
 
-		if err := a.call(r.Context(), capability, t.owner, t.name, t.req.Number); err != nil {
+		err := a.call(r.Context(), capability, t.owner, t.name, t.req.Number)
+		recordForgeWrite(r.Context(), deps, forgeWrite{operation: string(a.action), forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
+		if err != nil {
 			slog.Warn(a.logMessage, "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 			writeActionRefusal(r.Context(), w, capability, a.action, t.owner, t.name, t.req.Number, err)
 
