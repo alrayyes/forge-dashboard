@@ -38,6 +38,20 @@ linters:
           - err113
           - funlen
   settings:
+    wrapcheck:
+      # NotSent only marks an error that was wrapped, or is deliberately the
+      # forge's own text, where it was made. These are the defaults plus it.
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Unwrap(
+        - errors.Join(
+        - .Wrap(
+        - .Wrapf(
+        - .WithMessage(
+        - .WithMessagef(
+        - .WithStack(
+        - dashboard.NotSent(
     # The core takes what the forges say as plain data, so it may not import an
     # adapter or an HTTP package itself. Only what is listed is allowed, which
     # covers adapters and clients not written yet. apistats is the one named

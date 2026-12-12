@@ -20,6 +20,8 @@ type fakeBodyEditorSource struct {
 	writeCalls int
 	written    string
 	labelCalls int
+	readErr    error
+	writeErr   error
 }
 
 func newBodyEditorSource(forge dashboard.Forge, body string) *fakeBodyEditorSource {
@@ -36,14 +38,14 @@ func (f *fakeBodyEditorSource) AddLabel(ctx context.Context, owner, name string,
 }
 
 func (f *fakeBodyEditorSource) PullRequestBody(_ context.Context, _, _ string, _ int) (string, error) {
-	return f.body, nil
+	return f.body, f.readErr
 }
 
 func (f *fakeBodyEditorSource) SetPullRequestBody(_ context.Context, _, _ string, _ int, body string) error {
 	f.writeCalls++
 	f.written = body
 
-	return nil
+	return f.writeErr
 }
 
 const (

@@ -102,9 +102,9 @@ func WithAutomationWriteRecorder(r AutomationWriteRecorder) AggregatorOption {
 
 // recordWrite hands w to the recorder, if there is one. A call cut off, by the
 // server stopping or the pass running out of time, is left out: its outcome is
-// unknown.
+// unknown. So is one that failed before anything was sent to the forge.
 func (a *Aggregator) recordWrite(ctx context.Context, w AutomationWrite) {
-	if a.automationWrites == nil || (w.Err != nil && ctx.Err() != nil) {
+	if a.automationWrites == nil || (w.Err != nil && (ctx.Err() != nil || !Sent(w.Err))) {
 		return
 	}
 	w.At = a.now()

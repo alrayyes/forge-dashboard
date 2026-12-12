@@ -122,7 +122,9 @@ func runDependabotAction(w http.ResponseWriter, r *http.Request, deps Deps, t de
 		return
 	}
 
-	if err := commenter.CommentPullRequest(r.Context(), t.owner, t.name, t.req.Number, t.comment); err != nil {
+	err := commenter.CommentPullRequest(r.Context(), t.owner, t.name, t.req.Number, t.comment)
+	recordForgeWrite(r.Context(), deps, forgeWrite{operation: string(dashboard.PullRequestActionDependabot), forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, command: t.action, err: err})
+	if err != nil {
 		slog.Warn("dependabot pull request action failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "action", t.action, "error", err)
 		writeActionRefusal(r.Context(), w, commenter, dashboard.PullRequestActionDependabot, t.owner, t.name, t.req.Number, err)
 
