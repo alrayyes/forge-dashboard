@@ -296,7 +296,19 @@ for (const [width, scheme] of [
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
-    const notSet = { ...saved, webhook: 'not_set', missingPermissions };
+    const notSet = {
+      ...saved,
+      webhook: 'not_set',
+      missingPermissions,
+      installations: [
+        {
+          id: 1,
+          accountLogin: 'an-organization-with-a-very-long-demo-name',
+          missingPermissions,
+        },
+        { id: 2, accountLogin: 'globex-demo', missingPermissions: null },
+      ],
+    };
     const put: string[] = [];
     await page.route(
       (url) => url.pathname === '/api/v1/connections/github/app',
@@ -318,10 +330,15 @@ for (const [width, scheme] of [
 
     const section = page.locator('.github-app');
     await expect(
-      section.getByText('Pull requests: needs write access, has read access'),
+      section
+        .getByText('Pull requests: needs write access, has read access')
+        .first(),
     ).toBeVisible();
     await expect(
-      section.getByText('Checks: needs read access, has no access'),
+      section.getByText('Checks: needs read access, has no access').first(),
+    ).toBeVisible();
+    await expect(
+      section.getByText(/globex-demo: its permissions couldn't be checked/),
     ).toBeVisible();
     // Optional permissions are not warned about.
     await expect(section.getByText(/Workflows/)).toHaveCount(0);
