@@ -208,6 +208,8 @@ type Aggregator struct {
 	merges *MergesInFlight
 	// failures takes each failed full refresh. Nil records nothing.
 	failures RefreshFailureRecorder
+	// automationWrites is nil without WithAutomationWriteRecorder.
+	automationWrites AutomationWriteRecorder
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
