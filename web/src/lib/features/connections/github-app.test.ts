@@ -467,6 +467,72 @@ describe('missing permissions', () => {
   });
 });
 
+describe('installations', () => {
+  const perm = {
+    name: 'contents',
+    required: 'read',
+    granted: 'none',
+    optional: false,
+  };
+  const installations = (list: unknown) =>
+    viewOf(status({ app: { ...savedApp, installations: list } })).app
+      ?.installations;
+
+  test('keeps each one that lacks something, under its account', () => {
+    expect(
+      installations([
+        { id: 1, accountLogin: 'octo-demo', missingPermissions: [] },
+        { id: 2, accountLogin: 'acme-demo', missingPermissions: [perm] },
+      ]),
+    ).toEqual([
+      {
+        id: 2,
+        name: 'acme-demo',
+        missing: [{ name: 'contents', need: 'read', have: 'none' }],
+      },
+    ]);
+  });
+
+  test('one that could not be checked is kept with no verdict', () => {
+    expect(
+      installations([
+        { id: 3, accountLogin: 'acme-demo', missingPermissions: null },
+      ]),
+    ).toEqual([{ id: 3, name: 'acme-demo', missing: null }]);
+  });
+
+  test('an account never recorded is named by the installation ID', () => {
+    expect(
+      installations([
+        { id: 4, accountLogin: '', missingPermissions: [perm] },
+      ])?.[0]?.name,
+    ).toBe('Installation 4');
+  });
+
+  test('optional permissions alone are nothing to say', () => {
+    expect(
+      installations([
+        {
+          id: 5,
+          accountLogin: 'acme-demo',
+          missingPermissions: [{ ...perm, optional: true }],
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  test('a list or entry this page cannot read is left out', () => {
+    expect(installations(undefined)).toEqual([]);
+    expect(
+      installations([
+        'x',
+        { accountLogin: 'acme-demo', missingPermissions: [perm] },
+        { id: 6, accountLogin: 'acme-demo', missingPermissions: 'all' },
+      ]),
+    ).toEqual([]);
+  });
+});
+
 describe('appBody', () => {
   test('sends webhook only when the box is ticked', () => {
     expect(appBody(fields)).not.toHaveProperty('webhook');
