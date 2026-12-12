@@ -880,7 +880,9 @@ and the page grades them against its own clock.
 While a forge is rate limited, you can queue Update branch, `Dependabot: Rebase`
 or `Renovate: Rebase` to run when its budget comes back, instead of returning to
 click again. `POST /api/v1/queued-actions` stores the choice on the server,
-so it survives a page reload and a server restart. The pull request
+so it survives a page reload and a server restart. A client that doesn't
+want to know which bot opened a pull request queues `bot_rebase`, and the
+item carries that bot's own rebase. The pull request
 carries the waiting item as `queued`, for a row to show a waiting chip,
 `Queued · 14:32` with `Resets in 8m` and `Cancel` (the "Queue update" button
 comes back once you cancel). With auto-merge armed the row offers neither: the
@@ -1219,19 +1221,21 @@ reads "Queued…" and ignores clicks (`aria-disabled`) while the request waits. 
 the countdown runs out before the refresh lands, it reads "Refreshing…" instead.
 An unrelated refresh doesn't clear it. Update branch clears once a refresh shows
 the branch caught up. If the request fails, the button comes back and the row
-and an error toast say why.
+and an error toast say why. While it waits, the CI pill reads Running with no
+count and no fill, since the old result belongs to the commit being replaced.
 
-The server keeps the request: a branch update the forge accepted shows up on the
-pull request as `updateRequest`, with a phase (`queued` or `expired`), when it
-was asked and `expiresAt`. It clears on the first snapshot from a fetch that
-started after the request and shows the pull request no longer behind, or when
-the pull request is gone, and goes `expired` after five minutes still behind.
-Like `botRequest` it is in memory per account, so a server restart forgets it.
-The page only draws it: the click shows the `Updating branch` chip at once, and
-after that each snapshot decides. A snapshot without the record finishes the row
-with a `Settled` chip ("Branch updated"), the `expired` phase ends it with a
-timed-out line, an error toast and Retry, and a record the page never clicked (a
-reload mid-wait) starts the row with the chip.
+The server keeps the request: a branch update the forge accepted shows up on
+the pull request as `updateRequest`, with a phase (`queued` or `expired`), when
+it was asked and `expiresAt`. It clears on the first snapshot from a fetch that
+started after the request and shows the pull request no longer behind or with a
+new head commit, or when the pull request is gone, and goes `expired` after
+five minutes still behind. Like `botRequest` it is in memory per account, so a
+server restart forgets it. The page only draws it: the click shows the
+`Updating branch` chip at once, and after that each snapshot decides. A
+snapshot without the record finishes the row with a `Settled` chip ("Branch
+updated"), the `expired` phase ends it with a timed-out line, an error toast
+and Retry, and a record the page never clicked (a reload mid-wait) starts the
+row with the chip.
 
 Dependabot refuses to rebase a branch that holds a commit it didn't write, such
 as a bot refreshing a lock file on it, and answers "can't rebase it". The server

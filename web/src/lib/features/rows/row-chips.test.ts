@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { rowClaim } from '#lib/row-claim.js';
+import { updateRequestedIn } from '../../behind-signals.js';
 import { createRowChips, type RowChipsPage } from './row-chips.js';
 
 const pr = (over: Record<string, unknown> = {}) =>
@@ -26,6 +27,7 @@ function chips(over: Partial<RowChipsPage> = {}) {
     isSettled: () => false,
     rowUpdateBranchOffer: () => null,
     fixRequested: () => false,
+    updateRequested: () => false,
     queuedLive: () => null,
     checkingLineShown: () => false,
     earlierDataMarker: () => null,
@@ -56,6 +58,44 @@ describe('the CI pill', () => {
     });
     expect(c.ciModel(pr()).status).toBe('failure');
     expect(c.ciModel(pr({ number: 8 })).status).toBe('success');
+  });
+});
+
+describe('the CI pill during a branch update', () => {
+  const counts = { passed: 2, running: 0, waiting: 0, failed: 1 };
+
+  test('drops the old result, fill and count', () => {
+    const fold = { ci: 'failure', awaiting: false, counts } as never;
+    const c = chips({
+      updateRequested: () => true,
+      pipelineLive: () => ({ key: prKey(pr()), fold }),
+    });
+    const { status, model } = c.ciModel(
+      pr({ ci: 'failure', checks: counts, runAwaitingApproval: 'waiting' }),
+    );
+
+    expect(status).toBe('pending');
+    expect(model.word).toBe('Running');
+    expect(model.fill).toBeUndefined();
+    expect(model.count).toBe('');
+  });
+
+  test('leaves a pull request with no pipeline alone', () => {
+    const c = chips({ updateRequested: () => true });
+
+    expect(c.ciModel(pr({ ci: 'none' })).status).toBe('none');
+  });
+});
+
+describe('a refused or expired branch update', () => {
+  test('leaves the pill alone: only a queued one counts', () => {
+    const item = pr();
+    for (const phase of ['failed', 'expired', 'idle']) {
+      expect(updateRequestedIn({ [prKey(item)]: { phase } })(item)).toBe(false);
+    }
+    expect(
+      updateRequestedIn({ [prKey(item)]: { phase: 'queued' } })(item),
+    ).toBe(true);
   });
 });
 

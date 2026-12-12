@@ -43,6 +43,9 @@ type updateEntry struct {
 	// seq is the newest fetch that had started when the request was made.
 	// Only a later fetch can show what the request did (#691).
 	seq uint64
+	// head is the head commit when the request was made. A new one means the
+	// update landed, though the base may have moved again since.
+	head string
 }
 
 // RecordUpdateRequest notes that the forge accepted an Update branch for
@@ -67,7 +70,8 @@ func (a *Aggregator) RecordUpdateRequest(forge Forge, repo string, number int) {
 	a.botMu.Lock()
 	a.updateRequests[key] = &updateEntry{
 		Phase: UpdateQueued, RequestedAt: now, ExpiresAt: now.Add(updateQueuedWait),
-		seq: a.fetchSeq.Load(),
+		seq:  a.fetchSeq.Load(),
+		head: a.snap.PullRequests[idx].HeadSHA,
 	}
 	a.botMu.Unlock()
 
@@ -112,7 +116,7 @@ func (e *updateEntry) advance(pr PullRequest, seq uint64, now time.Time) bool {
 	switch e.Phase {
 	case UpdateQueued:
 		switch {
-		case seq > e.seq && !pr.Behind:
+		case seq > e.seq && (!pr.Behind || e.head != "" && pr.HeadSHA != "" && pr.HeadSHA != e.head):
 			return false
 		case !now.Before(e.ExpiresAt):
 			e.Phase = UpdateExpired

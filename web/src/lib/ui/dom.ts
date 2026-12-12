@@ -56,6 +56,26 @@ export function drawnFallback(candidates: readonly string[]) {
   });
 }
 
+// Where a closing dialog sends focus: the first of `preferred` that is drawn,
+// since a hidden control can't take focus. The title box hides over one row
+// (#3823), so a filter bar control stands in, and with the whole bar hidden
+// too (#4464) the first drawn row title is the last stop before the page.
+export function focusFirstDrawn(preferred: (Element | null | undefined)[]) {
+  const drawn = (el: Element | null | undefined): el is HTMLElement =>
+    el instanceof HTMLElement && el.getClientRects().length > 0;
+  [
+    ...preferred,
+    ...document.querySelectorAll(
+      '.filter-bar :is(button, select, input):not(:disabled)',
+    ),
+    ...document.querySelectorAll(
+      ':is(#pr-rows, #issue-rows) .row button.title',
+    ),
+  ]
+    .find(drawn)
+    ?.focus();
+}
+
 export function onPhone(): boolean {
   return window.matchMedia('(width <= 760px)').matches;
 }
