@@ -20,7 +20,7 @@ const IMAGE =
 // a silent skip.
 const MENTION = /^\s*image:.*ci-playwright:/gm;
 // The guard fails below this many jobs on the image: the e2e shards,
-// Lighthouse and the release screenshots.
+// and Lighthouse.
 const GUARD_MINIMUM = 3;
 
 /** The exact @playwright/test version package.json pins, if it pins one. */
