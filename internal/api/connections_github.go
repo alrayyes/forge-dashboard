@@ -237,6 +237,7 @@ func handleGitHubInstalled(deps Deps) http.HandlerFunc {
 		// An owner who may not install the App asks the organisation's owners
 		// to. GitHub still sends the browser back, with no installation yet.
 		if r.URL.Query().Get("installation_id") == "" && r.URL.Query().Get("setup_action") == "request" {
+			setAuthOutcome(r.Context(), authRequested)
 			http.Redirect(w, r, setupPath+"?install=requested", http.StatusSeeOther)
 
 			return

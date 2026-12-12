@@ -53,7 +53,8 @@ func loginClient(deps Deps, forge string) loginAttempt {
 // yet, so it counts against the sign-in rate limit. Anything else is a
 // connection, and is connect's to answer, unchanged and uncounted.
 func loginOrConnect(deps Deps, forge string, connect http.Handler) http.Handler {
-	login := limitAttempts(deps, handleAuthOAuthCallback(deps, forge), refuseLoginCallback(deps, forge))
+	login := deps.authStep(stepForgeSignIn, fixedProvider(forge), recordSuccess,
+		limitAttempts(deps, handleAuthOAuthCallback(deps, forge), refuseLoginCallback(deps, forge)))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if client := loginClient(deps, forge); client != nil && client.IsLogin(r.URL.Query().Get("state")) {
@@ -135,6 +136,7 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 			return
 		}
 
+		setAuthActorOwner(r.Context(), deps.AuthStore)
 		auth.SetSessionCookie(w, token, auth.IsHTTPS(r))
 		clearLoginCookie(w)
 		warmUpAggregator(r.Context(), deps)
@@ -207,6 +209,7 @@ func loginErrorFor(forge string, err error) string {
 }
 
 func redirectLoginError(w http.ResponseWriter, r *http.Request, forge, code string) {
+	setAuthOutcome(r.Context(), code)
 	clearLoginCookie(w)
 	http.Redirect(w, r, loginPage+"?"+url.Values{"error": {code}, "forge": {forge}}.Encode(), http.StatusSeeOther)
 }

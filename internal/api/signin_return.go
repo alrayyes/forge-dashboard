@@ -51,6 +51,7 @@ func redirectSignInError(w http.ResponseWriter, r *http.Request, to oauth.Return
 		return
 	}
 
+	setAuthOutcome(r.Context(), code)
 	query := url.Values{"error": {code}, "forge": {forge}}.Encode()
 	http.Redirect(w, r, settingsPath+"?"+query+"#"+settingsSection, http.StatusSeeOther)
 }
