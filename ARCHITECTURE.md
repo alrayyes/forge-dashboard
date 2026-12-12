@@ -565,6 +565,14 @@ back a page at a time, the newest page first. A page's cursor holds time and row
 id, so events sharing a millisecond are neither missed nor repeated. A
 successful read over HTTP records no request event of its own.
 
+A live dashboard stream is two events: `opened`, then why it ended
+(`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was
+open. Both carry the signed-in account and the stream's request id, and nothing
+of what was sent. The request's own event still follows when the stream ends.
+
+The buffer outlives the shutdown signal and writes what is left once the server
+has stopped, so what open streams and last requests record is kept.
+
 A write the server makes to a pull request with nobody clicking is an event
 too: auto-merge, auto-update, a queued action and a merge-stack job. It names
 the operation, the repository, the pull request and what did it, and says `done`
