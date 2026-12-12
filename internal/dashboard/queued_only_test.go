@@ -20,9 +20,15 @@ func TestIsQueuedOnly(t *testing.T) {
 		{"all queued, none running", dashboard.PullRequest{
 			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Waiting: 3, Queued: 3},
 		}, true},
-		{"finished checks beside queued ones", dashboard.PullRequest{
+		{"part way through, the rest queued", dashboard.PullRequest{
 			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Passed: 2, Waiting: 1, Queued: 1},
+		}, false},
+		{"only skipped checks finished", dashboard.PullRequest{
+			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Passed: 2, Skipped: 2, Waiting: 1, Queued: 1},
 		}, true},
+		{"one failed, the rest queued, still pending", dashboard.PullRequest{
+			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Failed: 1, Waiting: 1, Queued: 1},
+		}, false},
 		{"one running, one queued", dashboard.PullRequest{
 			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Running: 1, Waiting: 1, Queued: 1},
 		}, false},
