@@ -587,6 +587,22 @@ describe('watch', () => {
     expect(got).toEqual([]);
   });
 
+  test('a subject nobody follows any more is never in doubt', async () => {
+    const { feed, source } = harness(204, 30);
+    source.open();
+    const refreshed = feed.refresh(pr);
+    source.emit('run', listOf(pr));
+    expect(await refreshed).toBe(true);
+    source.readyState = 0;
+    source.emit('error');
+    source.open();
+    await later(20);
+    const got: CheckFeedMessage[] = [];
+    feed.watch(pr, (m) => got.push(m));
+    await later(20);
+    expect(got).toEqual([]);
+  });
+
   test('says a refused watch is down only when no list follows', async () => {
     const { feed, source } = harness(404, 20);
     source.open();

@@ -134,6 +134,8 @@ export function createCheckFeed({
   // only if no list follows in time (#7123).
   function doubt() {
     for (const key of new Set([...listeners.keys(), ...waiters.keys()])) {
+      // A refresh leaves its emptied set behind, and nobody is waiting on it.
+      if (!listeners.has(key) && !waiters.get(key)?.size) continue;
       if (overdue.has(key)) continue;
       overdue.set(
         key,
