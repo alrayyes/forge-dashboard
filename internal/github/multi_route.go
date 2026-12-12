@@ -29,7 +29,7 @@ func routeWrite[T any](m *Multi, owner, name string) (T, error) {
 	if _, known := m.lookup(owner, name); !known || len(m.members) == 0 {
 		var zero T
 
-		return zero, fmt.Errorf("%w: %s/%s", ErrUnknownRepository, owner, name)
+		return zero, dashboard.NotSent(fmt.Errorf("%w: %s/%s", ErrUnknownRepository, owner, name))
 	}
 
 	return routeTo[T](m, owner, name)

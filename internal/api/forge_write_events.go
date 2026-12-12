@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 )
 
@@ -28,7 +29,8 @@ type forgeWrite struct {
 // Warn when it did not. A missing recorder loses the event, as it does
 // anywhere else.
 func recordForgeWrite(ctx context.Context, deps Deps, w forgeWrite) {
-	if deps.ServerEvents == nil {
+	// Nothing written is nothing to report.
+	if deps.ServerEvents == nil || !dashboard.Sent(w.err) {
 		return
 	}
 	attrs := map[string]string{"forge": w.forge, "repo": w.repo, "initiator": "user"}

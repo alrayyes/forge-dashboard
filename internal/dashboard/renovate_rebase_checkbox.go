@@ -79,7 +79,7 @@ func UntickRebaseCheckbox(body string) (string, RebaseCheckbox) {
 func CancelRenovateRebase(ctx context.Context, editor PullRequestBodyEditor, owner, name string, number int) (cleared bool, err error) {
 	body, err := editor.PullRequestBody(ctx, owner, name, number)
 	if err != nil {
-		return false, err //nolint:wrapcheck // see the doc comment
+		return false, NotSent(err)
 	}
 	unticked, state := UntickRebaseCheckbox(body)
 	if state != RebaseCheckboxTicked {
@@ -137,7 +137,7 @@ func RequestRenovateRebase(ctx context.Context, src any, labeler PullRequestLabe
 	if editor, ok := src.(PullRequestBodyEditor); ok {
 		body, err := editor.PullRequestBody(ctx, owner, name, number)
 		if err != nil {
-			return RenovateRebaseTicked, err //nolint:wrapcheck // see the doc comment
+			return RenovateRebaseTicked, NotSent(err)
 		}
 		ticked, state := TickRebaseCheckbox(body)
 		switch state {
