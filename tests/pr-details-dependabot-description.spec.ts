@@ -160,7 +160,11 @@ test('a hostile description runs nothing and stays inside the dialog', async ({
   expect(
     await page.evaluate(() => (window as { __pwned?: number }).__pwned),
   ).toBeUndefined();
-  expect(requests.filter((u) => u.includes('evil.example'))).toEqual([]);
+  // Its address is only ever a query to the image proxy, which decides
+  // whether to fetch it (#3405).
+  expect(
+    requests.filter((u) => new URL(u).hostname === 'evil.example'),
+  ).toEqual([]);
   await expect(md.locator('script, iframe, svg, form, style')).toHaveCount(0);
   await expect(md.locator('[onclick], [style]')).toHaveCount(0);
   await expect(md.locator('a[href^="javascript:"]')).toHaveCount(0);
