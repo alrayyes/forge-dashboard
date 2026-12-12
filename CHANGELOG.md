@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.63.0](https://github.com/alrayyes/forge-dashboard/compare/v16.62.0...v16.63.0) (2026-12-12)
+
+
+### Features
+
+* offer bot rebase and cancel as MCP tools ([#7093](https://github.com/alrayyes/forge-dashboard/issues/7093)) ([843cc25](https://github.com/alrayyes/forge-dashboard/commit/843cc2519244049516bb7739faeb531e2dbf9de6))
+
 ## [16.62.0](https://github.com/alrayyes/forge-dashboard/compare/v16.61.0...v16.62.0) (2026-12-12)
 
 
