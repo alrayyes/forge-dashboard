@@ -599,9 +599,9 @@ Signing in and setting up are events too (`auth`): the step, its outcome, the
 provider, the account or `anonymous` and the request id. No code, state, token,
 credential id, address or text a caller typed is kept. Anyone can make a sign-in
 fail, so everything but a success is recorded once every five minutes for each
-step, provider and outcome, and the next event counts what was left out. An
-anonymous request with an `auth` event gets no `request` event, for the same
-reason.
+step, provider and outcome, and the next event counts what was left out. For
+the same reason, an anonymous request that left one of these events gets no
+`request` event.
 
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as
