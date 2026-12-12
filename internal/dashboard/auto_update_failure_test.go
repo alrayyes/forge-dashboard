@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -100,4 +101,18 @@ func TestAggregator_Refresh_AMovedBaseKeepsTheWaitForOtherFailures(t *testing.T)
 	agg.Refresh(t.Context())
 
 	assert.Len(t, src.updated, 1)
+}
+
+func permissionRefusal() error {
+	return &dashboard.ClientError{Kind: dashboard.ForgeErrorUnauthorized, Err: errors.New("resource not accessible by integration")}
+}
+
+// A permission the connection lacks won't appear between two refreshes.
+func TestAggregator_Refresh_APermissionRefusalWaitsAsLongAsAConflict(t *testing.T) {
+	t.Parallel()
+
+	_, pr := refreshedOnce(t, refusing(permissionRefusal()))
+
+	require.NotNil(t, pr.AutoUpdateFailure)
+	assert.Equal(t, time.Hour, pr.AutoUpdateFailure.RetryAt.Sub(pr.AutoUpdateFailure.FailedAt))
 }

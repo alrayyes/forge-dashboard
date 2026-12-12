@@ -128,8 +128,8 @@ type AutoUpdateFailure struct {
 
 const (
 	// refusedUpdateWait is how long a refusal the forge gave for good reason
-	// (a conflict, nothing new on the base) stands without the pull request
-	// changing.
+	// (a conflict, nothing new on the base, a missing permission) stands
+	// without the pull request changing.
 	refusedUpdateWait = time.Hour
 	// transientUpdateWait covers an update still in flight and any other
 	// failure: a timeout or a rate limit may clear soon, so try again, but
@@ -383,7 +383,8 @@ func (a *Aggregator) beginUpdate(pr PullRequest) bool {
 
 // failedUpdate keeps why the update failed, and stretches the wait for a
 // refusal the forge gave for good reason: retrying a conflict can't help until
-// the pull request or its base changes.
+// the pull request or its base changes, and a missing permission doesn't
+// appear between two refreshes.
 func (a *Aggregator) failedUpdate(pr PullRequest, err error) {
 	kind := ForgeErrorUnknown
 	if clientErr, ok := errors.AsType[*ClientError](err); ok {
@@ -397,7 +398,7 @@ func (a *Aggregator) failedUpdate(pr PullRequest, err error) {
 	if !ok {
 		return
 	}
-	if kind == ForgeErrorConflict {
+	if kind == ForgeErrorConflict || kind == ForgeErrorUnauthorized {
 		attempt.wait = refusedUpdateWait
 	}
 	now := time.Now()
