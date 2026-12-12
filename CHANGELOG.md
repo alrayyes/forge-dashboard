@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.61.0](https://github.com/alrayyes/forge-dashboard/compare/v16.60.0...v16.61.0) (2026-12-12)
+
+
+### Features
+
+* **api:** server events for refused images and the forge writes a user asked for ([#7040](https://github.com/alrayyes/forge-dashboard/issues/7040)) ([1ea70fe](https://github.com/alrayyes/forge-dashboard/commit/1ea70fef9f22d728a9fbfc48c1f913eab57cd764))
+
 ## [16.60.0](https://github.com/alrayyes/forge-dashboard/compare/v16.59.0...v16.60.0) (2026-12-11)
 
 
