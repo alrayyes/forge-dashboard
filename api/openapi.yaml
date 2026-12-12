@@ -8761,10 +8761,11 @@ components:
           description: |
             Set only on a `cached=true` answer, when the server can vouch that
             nothing has changed since the read: the repository's webhook was
-            working when the read began and is still, and no delivery about its
-            issues, pull requests or milestones arrived since the read began. It
-            has no age limit. A client may then skip the live read. Absent means
-            read live. Always absent on Forgejo and after a restart.
+            working when the read began and has been since, and no delivery
+            about its issues, pull requests or milestones arrived since the read
+            began. It has no age limit. A client may then skip the live read.
+            Absent means read live. Always absent on Forgejo and after a
+            restart.
         complete:
           type: boolean
           description: |
@@ -9050,8 +9051,10 @@ components:
             read is under a minute old (a reaction sends no event) and the
             repository's webhook sends those events: the last refresh found it,
             switched on and subscribed to them, when the read began and since. A
-            client may then skip the live read. Absent means read live. Always
-            absent on Forgejo and after a restart.
+            hook since seen broken, or created or repaired by the dashboard,
+            withdraws earlier reads. A client may then skip the live read.
+            Absent means read live. Always absent on Forgejo and after a
+            restart.
         description:
           $ref: "#/components/schemas/DetailsBody"
         comments:
@@ -9154,8 +9157,10 @@ components:
             read is under a minute old (a reaction sends no event) and the
             repository's webhook sends those events: the last refresh found it,
             switched on and subscribed to them, when the read began and since. A
-            client may then skip the live read. Absent means read live. Always
-            absent on Forgejo and after a restart.
+            hook since seen broken, or created or repaired by the dashboard,
+            withdraws earlier reads. A client may then skip the live read.
+            Absent means read live. Always absent on Forgejo and after a
+            restart.
         kind:
           type: string
           enum: [issue, pullRequest]

@@ -116,14 +116,26 @@ func (a *Aggregator) webhooksWork(forge Forge, repo string) bool {
 	}
 	events, confirmed := reporter.WebhookEvents(repo)
 
-	if !confirmed {
+	return confirmed && DeliversDetails(events)
+}
+
+// DeliversDetails says a hook sending events reports every change that puts a
+// kept read out of date.
+func DeliversDetails(events []string) bool {
+	return slices.Contains(events, "*") ||
+		!slices.ContainsFunc(detailsEventNames, func(e string) bool { return !slices.Contains(events, e) })
+}
+
+// gapSince says the repo's webhook was seen not to work, or was written, at or
+// after began, so changes since may never have been delivered.
+func (a *Aggregator) gapSince(forge Forge, repo string, began time.Time) bool {
+	reporter, ok := a.webhookEventsFor(forge).(WebhookGapReporter)
+	if !ok {
 		return false
 	}
-	if slices.Contains(events, "*") {
-		return true
-	}
+	at := reporter.WebhookGap(repo)
 
-	return !slices.ContainsFunc(detailsEventNames, func(e string) bool { return !slices.Contains(events, e) })
+	return !at.IsZero() && !at.Before(began)
 }
 
 // ReadStart is when a read began, and whether the repo's webhooks worked then.
@@ -181,7 +193,7 @@ func (a *Aggregator) MilestoneIssuesCurrent(forge Forge, repo, page string, read
 	defer s.mu.Unlock()
 
 	kept, ok := vouched(s.lists, keptListKey{forge, repo, page}, readAt, works)
-	if !ok {
+	if !ok || a.gapSince(forge, repo, kept.began) {
 		return false
 	}
 	at, moved := s.moved[detailsRepoKey{forge, repo}]
@@ -222,7 +234,7 @@ func (a *Aggregator) DetailsCurrent(forge Forge, repo string, number int, readAt
 		return false
 	}
 	began := kept.began
-	if a.now().Sub(began) >= keptDetailsWindow {
+	if a.now().Sub(began) >= keptDetailsWindow || a.gapSince(forge, repo, began) {
 		return false
 	}
 	if at, seen := s.touched[row]; seen && !at.Before(began) {

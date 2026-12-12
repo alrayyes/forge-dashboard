@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -87,6 +88,7 @@ func (a actingInstallation) FetchRepo(_ context.Context, _, _, full string) ([]d
 }
 
 func (a actingInstallation) WebhookEvents(string) ([]string, bool)   { return []string{a.id}, true }
+func (a actingInstallation) WebhookGap(string) time.Time             { return time.Unix(int64(len(a.id)), 0) }
 func (a actingInstallation) CredentialLabel() string                 { return "app:" + a.id }
 func (a actingInstallation) DependabotCommandsBlockedReason() string { return a.blocked }
 
@@ -140,6 +142,7 @@ func TestMulti_ReadsGoToTheInstallationThatOwnsTheRepo(t *testing.T) {
 	events, ok := m.WebhookEvents("acme/b")
 	assert.True(t, ok)
 	assert.Equal(t, []string{"two"}, events)
+	assert.Equal(t, time.Unix(3, 0), m.WebhookGap("acme/b"))
 }
 
 func TestMulti_AnInstallationWithoutTheCapabilityRefuses(t *testing.T) {

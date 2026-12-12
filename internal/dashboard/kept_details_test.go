@@ -20,6 +20,7 @@ var detailsRead = time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 type vouchingSource struct {
 	hasWebhook bool
 	events     []string
+	gap        time.Time
 }
 
 func newVouchingSource() *vouchingSource {
@@ -36,6 +37,8 @@ func (h *vouchingSource) Fetch(context.Context) dashboard.Result {
 }
 
 func (h *vouchingSource) WebhookEvents(string) ([]string, bool) { return h.events, h.hasWebhook }
+
+func (h *vouchingSource) WebhookGap(string) time.Time { return h.gap }
 
 // vouchingAggregator has fetched once from src and keeps one read of pull request
 // 7 that began at the start of the clock.

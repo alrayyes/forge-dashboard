@@ -508,6 +508,13 @@ type WebhookEventsReporter interface {
 	WebhookEvents(fullName string) (events []string, confirmed bool)
 }
 
+// WebhookGapReporter is implemented by a Source that notes when the app's own
+// hook on a repo was last seen not to work, or was written: what happened on
+// the repo before then may not have been delivered. Zero means never.
+type WebhookGapReporter interface {
+	WebhookGap(fullName string) time.Time
+}
+
 // IssueCloser is implemented by a ForgeClient (or, for github.Client, a Source
 // directly) that can close one of its own issues, checked by type assertion
 // like PullRequestCloser. Closing one that is already closed is not an error
