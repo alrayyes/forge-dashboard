@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.70.1](https://github.com/alrayyes/forge-dashboard/compare/v16.70.0...v16.70.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **dashboard:** keep a late refresh from hiding a reopened row ([#7166](https://github.com/alrayyes/forge-dashboard/issues/7166)) ([8f0f871](https://github.com/alrayyes/forge-dashboard/commit/8f0f871435fb508264cb87b276458f8617617e3f))
+
 ## [16.70.0](https://github.com/alrayyes/forge-dashboard/compare/v16.69.0...v16.70.0) (2026-12-12)
 
 
