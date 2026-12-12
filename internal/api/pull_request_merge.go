@@ -76,7 +76,9 @@ func handlePullRequestMerge(deps Deps) http.HandlerFunc {
 		}
 		defer release()
 
-		if err := merger.MergePullRequest(r.Context(), t.owner, t.name, t.req.Number, req.ExpectedHeadSHA); err != nil {
+		err := merger.MergePullRequest(r.Context(), t.owner, t.name, t.req.Number, req.ExpectedHeadSHA)
+		recordForgeWrite(r.Context(), deps, forgeWrite{operation: "merge", forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
+		if err != nil {
 			slog.Warn("pull request merge failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 			writeActionRefusal(r.Context(), w, merger, dashboard.PullRequestActionMerge, t.owner, t.name, t.req.Number, err)
 

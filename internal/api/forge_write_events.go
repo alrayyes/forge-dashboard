@@ -1,0 +1,47 @@
+package api
+
+import (
+	"context"
+	"strconv"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/serverevent"
+)
+
+// forgeWrite is one write the user asked the forge to make, for the server
+// events (#6741): the facts of it, never the forge's own error text, which can
+// name an address or a token.
+type forgeWrite struct {
+	operation string
+	forge     string
+	repo      string
+	// number is the pull request, zero for a write that is about none.
+	number int
+	// run is the run a cancel is about, zero otherwise.
+	run int64
+	err error
+}
+
+// recordForgeWrite keeps w as a forge-call event: Info when the forge did it,
+// Warn when it did not. A missing recorder loses the event, as it does
+// anywhere else.
+func recordForgeWrite(ctx context.Context, deps Deps, w forgeWrite) {
+	if deps.ServerEvents == nil {
+		return
+	}
+	attrs := map[string]string{"forge": w.forge, "repo": w.repo, "initiator": "user"}
+	if w.number > 0 {
+		attrs["number"] = strconv.Itoa(w.number)
+	}
+	if w.run > 0 {
+		attrs["run"] = strconv.FormatInt(w.run, 10)
+	}
+	e := serverevent.Event{
+		At: time.Now(), Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityInfo,
+		Subject: w.operation, Code: "done", Attrs: attrs,
+	}
+	if w.err != nil {
+		e.Severity, e.Code = serverevent.SeverityWarn, "failed"
+	}
+	_ = deps.ServerEvents.Record(ctx, e)
+}

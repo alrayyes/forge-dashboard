@@ -206,7 +206,9 @@ func serveGuardedAction[T any](w http.ResponseWriter, r *http.Request, deps Deps
 		return
 	}
 
-	if err := a.call(r.Context(), capability, t.owner, t.name, t.req.Number); err != nil {
+	err := a.call(r.Context(), capability, t.owner, t.name, t.req.Number)
+	recordForgeWrite(r.Context(), deps, forgeWrite{operation: string(a.refusal), forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
+	if err != nil {
 		slog.Warn(a.failure, "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 		writeActionRefusal(r.Context(), w, capability, a.refusal, t.owner, t.name, t.req.Number, err)
 
