@@ -21,6 +21,7 @@ const (
 	loginErrNoAccount    = "no_account"
 	loginErrExchange     = "exchange_failed"
 	loginErrUnreadable   = "account_unreadable"
+	loginErrUnreachable  = "forge_unreachable"
 	loginErrInternal     = "internal"
 	loginErrRateLimited  = "rate_limited"
 
@@ -185,6 +186,11 @@ func loginErrorFor(forge string, err error) string {
 	switch {
 	case errors.Is(err, oauth.ErrInvalidState):
 		return loginErrInvalidState
+	// Before the two below, which it is wrapped beside.
+	case errors.Is(err, oauth.ErrUnreachable):
+		slog.Warn(forge + " sign-in: the forge didn't answer")
+
+		return loginErrUnreachable
 	case errors.Is(err, oauth.ErrExchange):
 		slog.Warn(forge + " sign-in: code exchange refused")
 

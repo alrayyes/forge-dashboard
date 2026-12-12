@@ -42,6 +42,11 @@ type fakeGitHubHost struct {
 	exchanges int         // codes exchanged, so each sign-in gets its own pair
 	down      atomic.Bool // set by hangUp
 
+	// When set, the token endpoint or GET /user answers that status, or drops
+	// the request unanswered for -1.
+	tokenStatus atomic.Int32
+	userStatus  atomic.Int32
+
 	// Set by a test to hold a request half way through.
 	holdExchange      atomic.Pointer[hold]
 	holdInstallations atomic.Pointer[hold]
@@ -83,6 +88,21 @@ func writeRaw(w http.ResponseWriter, answer string) {
 	_ = buf.Flush()
 }
 
+// failing serves next, unless a status is set: then it answers that, or drops
+// the request unanswered for -1.
+func failing(status *atomic.Int32, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch code := status.Load(); code {
+		case 0:
+			next(w, r)
+		case -1:
+			panic(http.ErrAbortHandler)
+		default:
+			w.WriteHeader(int(code))
+		}
+	}
+}
+
 // grant answers DELETE /applications/{client_id}/grant.
 func (f *fakeGitHubHost) grant(w http.ResponseWriter, r *http.Request) {
 	// Read first, so closing a raw answer doesn't reset the connection.
@@ -109,7 +129,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 
 	f := &fakeGitHubHost{}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/login/oauth/access_token", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/login/oauth/access_token", failing(&f.tokenStatus, func(w http.ResponseWriter, r *http.Request) {
 		f.holdExchange.Load().wait()
 		_ = r.ParseForm()
 		f.mu.Lock()
@@ -134,16 +154,16 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 			"access_token": pairToken(ghAccessTok, f.exchanges), "refresh_token": pairToken(ghRefreshTok, f.exchanges), "token_type": "bearer",
 			"expires_in": 28800, "refresh_token_expires_in": 15811200,
 		})
-	})
+	}))
 	mux.HandleFunc("/applications/gh-id/grant", f.grant)
-	mux.HandleFunc("/user", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/user", failing(&f.userStatus, func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+strings.TrimSuffix(ghAccessTok, "1")) {
 			http.Error(w, "no", http.StatusUnauthorized)
 
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"login": "octocat", "id": 1001})
-	})
+	}))
 	mux.HandleFunc("/user/installations", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+strings.TrimSuffix(ghAccessTok, "1")) {
 			http.Error(w, "no", http.StatusUnauthorized)

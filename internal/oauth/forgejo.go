@@ -416,10 +416,14 @@ func readAccount(ctx context.Context, instance, accessToken string) (Account, er
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return Account{}, fmt.Errorf("%w: request failed", ErrAccount)
+		return Account{}, fmt.Errorf("%w: %w: request failed", ErrAccount, ErrUnreachable)
 	}
 
 	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode >= http.StatusInternalServerError {
+		return Account{}, fmt.Errorf("%w: %w: status %d", ErrAccount, ErrUnreachable, resp.StatusCode)
+	}
 
 	if resp.StatusCode != http.StatusOK {
 		return Account{}, fmt.Errorf("%w: status %d", ErrAccount, resp.StatusCode)
