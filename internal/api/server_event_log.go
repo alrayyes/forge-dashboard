@@ -219,8 +219,9 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_server_events",
 		Description: "List what this server did: requests it answered, calls it made to a " +
-			"forge and MCP tools agents called, oldest first, newest page first. Live streams " +
-			"show as requests; the stream type matches nothing yet. An mcp_call names the tool " +
+			"forge, MCP tools agents called and live dashboard streams, oldest first, newest " +
+			"page first. A stream event says opened, then why it ended: client_gone, " +
+			"restarting, write_failed or closed. An mcp_call names the tool " +
 			"and says done, failed or refused, never an argument or a result. " +
 			"Filter by type, subject, minSeverity, since and until; page " +
 			"back with before=nextBefore. cut says the answer is not all that was asked for. " +
