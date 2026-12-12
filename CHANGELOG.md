@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.69.0](https://github.com/alrayyes/forge-dashboard/compare/v16.68.0...v16.69.0) (2026-12-12)
+
+
+### Features
+
+* **web:** switch forge sign-in on and off in Settings ([#7154](https://github.com/alrayyes/forge-dashboard/issues/7154)) ([ecd2bb5](https://github.com/alrayyes/forge-dashboard/commit/ecd2bb5fd76a242b1b7fbf51848e5107d6a8ece3))
+
 ## [16.68.0](https://github.com/alrayyes/forge-dashboard/compare/v16.67.0...v16.68.0) (2026-12-12)
 
 
