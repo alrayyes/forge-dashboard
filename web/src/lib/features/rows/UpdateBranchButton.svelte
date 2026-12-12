@@ -7,21 +7,9 @@ the words the row already prints, and as a Retry where trying again can help.
 The button stays focusable throughout. The details dialog's footer still builds
 its own.
 -->
-<script lang="ts" module>
-  export type UpdateBranchOffer =
-    | { kind: "open"; press(button: HTMLButtonElement): void }
-    | {
-        kind: "locked";
-        /** Why it can't be asked for. */
-        reason: string;
-        /** Where trying again can help. */
-        retry?: () => void;
-      }
-    /** Locked, for a reason the row already says. */
-    | { kind: "described"; describedBy: string };
-</script>
-
 <script lang="ts">
+  import type { UpdateBranchOffer } from "#lib/offers.js";
+
   let {
     offer,
     outlined = false,

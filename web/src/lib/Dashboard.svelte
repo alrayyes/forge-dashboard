@@ -187,7 +187,6 @@
     findAction,
     primaryAction,
   } from "#lib/allowed-actions.js";
-  import { readAmbiguousOutcome } from "#lib/ambiguous-outcome.js";
 
   import {
     ALL_FIELDS,
@@ -283,7 +282,6 @@
     type WaitKind,
   } from "#lib/wait-chip.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
-  import type { LockInfo } from "#lib/lock-info.js";
   import { type RowClaim, rowClaim } from "#lib/row-claim.js";
   import { earlierForges, isEarlierData } from "#lib/earlier-data.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
@@ -353,6 +351,7 @@
     createAutoMergeOffers,
     createCloseOffer,
     createCloseRun,
+    createUpdateBranch,
     createMergeOffer,
     createMergeRun,
     createQueueOffers,
@@ -366,7 +365,6 @@
     actionRef,
     detailsContext,
     lockOf,
-    retryFor,
     readOnlyBecauseRateLimited,
     botLineInfo,
     queuedBotLabel,
@@ -2456,217 +2454,29 @@
     const updateBranchState = locks.lockableMap();
     const updateRequested = updateRequestedIn(updateBranchState);
 
-    // No confirm step, unlike doMerge — bringing a branch up to date is
-    // routine and reversible in a way completing the pull request isn't.
-    // Resolves true once the server took the request, false when it did not.
-    // A caller that sends several (Update all) passes `refresh: false` and
-    // refreshes the board once itself, so a slow forge holds up no later row.
-    function doUpdateBranch(
-      item: PullRequestItem,
-      button: HTMLButtonElement,
-      { refresh = true }: { refresh?: boolean } = {},
-    ): Promise<boolean> {
-      const key = prKey(item);
-      bulkActions.markSent("update", key);
-      updateBranchState[key] = {
-        phase: "queued",
-        queued: queuedRequestInfo(item),
-      };
-      updateBulkButtons();
-      const fkey = `update-branch:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Update branch",
-        kind: "update-branch",
-        phase: "queued",
-        inline: "Branch update requested",
-        message: "Branch update requested.",
-        retry: () => doUpdateBranch(item, buttonEl("row-action")),
-      });
-
-      let requested = false;
-      return fetch("/api/v1/pull-requests/update-branch", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          // 202: the forge scheduled the update as a background job
-          // rather than finishing it inline (GitHub) — not a failure,
-          // same as 204.
-          if (res.status === 204 || res.status === 202) return null;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => {
-          requested = true;
-          // The server has the request now and puts it on the pull request
-          // until a later fetch shows the branch caught up (#982). The row
-          // stays "queued" until a snapshot says otherwise
-          // (syncServerRequests), so it doesn't flicker back to a plain
-          // re-clickable button while GitHub's background job runs.
-          confirmRequest(updateBranchState, key);
-          feedback.update(fkey, {
-            toast: true,
-            announce: requestedAnnouncement("update-branch"),
-          });
-          // The snapshot that follows carries the server's record of the
-          // request, and the row drops the button and the behind message for
-          // its chip (#4532). Focus moves to the chip, so a keyboard user
-          // keeps their place.
-          const hadFocus = document.activeElement === button;
-          keepFocusAcross(renderPRBoard);
-          if (hadFocus) focusWaitChip(key);
-          // The forge already took the action. A refresh that fails is not a
-          // failed action: the next poll brings the board up to date.
-          if (refresh) return feed.refreshQuietly(undefined, false);
-        })
-        .catch(async (err: ActionRequestError) => {
-          // No status: the browser never saw an answer, and the update may
-          // have run. Read the pull request again before reporting failure.
-          if (err.status === undefined) {
-            const outcome = await readAmbiguousOutcome(
-              refreshSnapshot,
-              (data) =>
-                !(data.pullRequests || []).some(
-                  (p: PullRequestItem) => prKey(p) === key && p.behind,
-                ),
-            );
-            if (outcome.ran && outcome.data) {
-              requested = true;
-              confirmRequest(updateBranchState, key);
-              feedback.update(fkey, {
-                toast: true,
-                announce: requestedAnnouncement("update-branch"),
-              });
-              applySnapshot(outcome.data);
-              return;
-            }
-          }
-          renderActionRefusal(item, err, fkey, "update the branch", (next) => {
-            updateBranchState[key] = next;
-          });
-        })
-        .then(() => requested);
-    }
-
-    // The row draws no Update branch: its forge is read-only (budget spent,
-    // unreachable, starting) and no click has locked the button with a reason
-    // of its own. The row and Update all both ask this, so a count never
-    // promises a button the board lacks (#3971).
-    function updateBranchHidden(item: PullRequestItem): boolean {
-      return (
-        (updateBranchState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item))
-      );
-    }
-
-    // Offered only when the server lists it (#805): behind with something to
-    // merge, and not a Dependabot or Renovate pull request, which have their
-    // own rebase. A conflicting one is listed blocked, so it shows locked with
-    // the reason rather than clickable; derived from each snapshot, so the
-    // real button comes back by itself (#701). "requested" while one is on its
-    // way.
-    function updateBranchOffer(
-      item: PullRequestItem,
-    ): UpdateBranchOffer | "requested" | null {
-      const updateBranch = findAction(item, "update_branch");
-      if (!updateBranch) return null;
-      if (updateBranchHidden(item)) return null;
-      if (updateBranch.blocked) {
-        // A conflict's words are printed once, by the block or the pill that
-        // already says them; this button is described by them (#4531).
-        const describedBy = conflictReasonOf(item);
-        return describedBy
-          ? { kind: "described", describedBy }
-          : { kind: "locked", reason: updateBranch.blocked.message };
-      }
-
-      const entry = updateBranchState[prKey(item)] || { phase: "idle" };
-      if (entry.phase === "queued") return "requested";
-      if (entry.phase === "locked") return lockedUpdate(item, lockOf(entry));
-
-      if (entry.phase === "idle") {
-        const proactiveReason = locks.proactiveActionLockReason(item);
-        if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason) return lockedUpdate(item, proactiveReason);
-      }
-
-      return {
-        kind: "open",
-        press: (button) => void doUpdateBranch(item, button),
-      };
-    }
-
-    function lockedUpdate(
-      item: PullRequestItem,
-      lock: LockInfo,
-    ): UpdateBranchOffer {
-      return {
-        kind: "locked",
-        reason: lock.reason,
-        retry: retryFor(lock.code, () => locks.retryLockedAction()),
-      };
-    }
-
-    // A request that is on its way is the row's Updating branch chip. No
-    // greyed "Queued…" beside it (#4532). The pop-up keeps its button.
-    function rowUpdateBranchOffer(
-      item: PullRequestItem,
-    ): UpdateBranchOffer | null {
-      const offer = updateBranchOffer(item);
-      return offer === "requested" ? null : offer;
-    }
-
-    // The pop-up's button; a row draws its own from the same offer.
-    function updateBranchActionCell(item: PullRequestItem): HTMLElement | null {
-      const offer = updateBranchOffer(item);
-      if (!offer) return null;
-      if (offer !== "requested") {
-        if (offer.kind === "described")
-          return locks.lockedActionButton(
-            "Update branch",
-            "",
-            undefined,
-            undefined,
-            offer.describedBy,
-          );
-        if (offer.kind === "locked")
-          return locks.lockedActionButton(
-            "Update branch",
-            offer.reason,
-            offer.retry,
-          );
-      }
-
-      const queued = offer === "requested";
-      const button = buttonEl(
-        "row-action row-action-update",
-        queued ? "Queued…" : "Update branch",
-      );
-      button.type = "button";
-      markPending(button, queued);
-      button.addEventListener("click", () => {
-        if (offer === "requested" || isPending(button)) return;
-        markPending(button, true);
-        button.textContent = "Queued…";
-        offer.press(button);
-      });
-      return button;
-    }
+    const {
+      send: doUpdateBranch,
+      hidden: updateBranchHidden,
+      rowOffer: rowUpdateBranchOffer,
+      cell: updateBranchActionCell,
+    } = createUpdateBranch({
+      states: updateBranchState,
+      feedback,
+      markSent: (key) => bulkActions.markSent("update", key),
+      queuedInfo: queuedRequestInfo,
+      confirm: (key) => confirmRequest(updateBranchState, key),
+      redrawButtons: updateBulkButtons,
+      redraw: () => keepFocusAcross(renderPRBoard),
+      focusWaitChip,
+      refresh: () => feed.refreshQuietly(undefined, false),
+      refreshSnapshot,
+      applySnapshot,
+      refusal: renderActionRefusal,
+      proactiveLock: (item) => locks.proactiveActionLockReason(item),
+      retryLockedAction: () => locks.retryLockedAction(),
+      lockedButton: (...args) => locks.lockedActionButton(...args),
+      conflictReason: conflictReasonOf,
+    });
 
     // ---- Dependabot rebase/recreate actions ----
     // Keyed by `${prKey}:${action}`, not just prKey — Rebase and
