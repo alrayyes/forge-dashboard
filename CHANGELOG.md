@@ -1,5 +1,14 @@
 # Changelog
 
+## [16.64.0](https://github.com/alrayyes/forge-dashboard/compare/v16.63.3...v16.64.0) (2026-12-12)
+
+
+### Features
+
+* **api:** let the owner read the server events ([#7087](https://github.com/alrayyes/forge-dashboard/issues/7087)) ([cf2c55c](https://github.com/alrayyes/forge-dashboard/commit/cf2c55cd73d7afbfe218e8376f3d50a3f1a33f62))
+* server events for the bot commands, box cancel and branch rerun ([#7083](https://github.com/alrayyes/forge-dashboard/issues/7083)) ([ff9b9af](https://github.com/alrayyes/forge-dashboard/commit/ff9b9af6064ad2910fcfb9ee23eb2211e5b2a749))
+* **web:** name the loaded and the new release in the reload banner ([#7113](https://github.com/alrayyes/forge-dashboard/issues/7113)) ([dfda8a6](https://github.com/alrayyes/forge-dashboard/commit/dfda8a6162bd11ddacd3dfe5aeaa6ed3d8809f5b))
+
 ## [16.63.3](https://github.com/alrayyes/forge-dashboard/compare/v16.63.2...v16.63.3) (2026-12-12)
 
 
