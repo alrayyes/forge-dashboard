@@ -1,0 +1,459 @@
+import { findAction } from '#lib/allowed-actions.js';
+import { armedRowActions } from '#lib/armed-row-actions.js';
+import { ifMerging } from '#lib/auto-merge-adapter.js';
+import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
+import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
+import { domSafeId, prKey } from '#lib/data/pull-key.js';
+import type {
+  ActionState,
+  Forge,
+  IssueDialogItem,
+  IssueItem,
+  PullRequestItem,
+} from '#lib/data/wire.js';
+import { isEarlierData } from '#lib/earlier-data.js';
+import * as Filters from '#lib/filters.js';
+import {
+  type LinkedPullRequest,
+  linkedRow,
+} from '#lib/linked-pull-requests.js';
+import { rowCloseLock } from '#lib/row-close-lock.js';
+import * as Stacks from '#lib/stacks.js';
+import { onPhone } from '#lib/ui/dom.js';
+import { armedRowChip, type Chip, type MergeWait } from '#lib/wait-chip.js';
+import type { AutoMergeOffer } from './AutoMergeButton.svelte';
+import type { CloseOffer } from './CloseButton.svelte';
+import type {
+  DependabotCommand,
+  DependabotOffer,
+} from './DependabotButton.svelte';
+import type { createRowCells } from './index.js';
+import type { IssuePart } from './issue-list.svelte.js';
+import type { MergeOffer } from './MergeButton.svelte';
+import type { PullRow } from './pull-list.svelte.js';
+import type { QueueOffer } from './QueueButton.svelte';
+import type { RenovateOffer } from './RenovateButton.svelte';
+import type { createRowChips } from './row-chips.js';
+import {
+  dedupeRetryButtons,
+  isBuilt,
+  isDependabot,
+  isRenovate,
+  unlessRetrySaid,
+} from './row-dom.js';
+import type { RowFields } from './row-fields.js';
+import { conflictShown, earlierWhyId } from './row-values.js';
+import type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
+
+type Chips = ReturnType<typeof createRowChips>;
+type Item = PullRequestItem;
+
+export type RowPartsPage = Pick<
+  Chips,
+  | 'attributeChips'
+  | 'ciPillProps'
+  | 'mergeFacts'
+  | 'statusModel'
+  | 'stoppedFacts'
+> & {
+  view: () => string;
+  pullFields: () => RowFields;
+  issueFields: () => RowFields;
+  // Whether the last resize measured the rows' notes as one line.
+  oneLine: () => boolean;
+  dashboard: DashboardStore<Forge, PullRequestItem, IssueItem>;
+  mergeState: Record<string, ActionState>;
+  closeState: Record<string, ActionState>;
+  rowCells: ReturnType<typeof createRowCells>;
+  feedbackUI: { decorateRow: (row: HTMLElement, key: string) => void };
+  linkedCi: Parameters<typeof linkedRow>[3];
+  milestoneOpens: {
+    onOpenIssue: (item: IssueDialogItem, triggerId: string) => void;
+    onOpenLinked: (linked: LinkedPullRequest, triggerId: string) => void;
+  };
+  isSettled: (pr: Item) => boolean;
+  mergeActionCell: (pr: Item) => HTMLElement | null;
+  mergeOffer: (pr: Item) => MergeOffer | null;
+  statusFixCell: (pr: Item) => HTMLElement | null;
+  armedChipOf: (pr: Item) => Chip | null;
+  autoMergeWaitChip: (pr: Item) => HTMLElement | null;
+  queuedWaitChip: (pr: Item) => HTMLElement | null;
+  unarmedWaitChip: (pr: Item) => HTMLElement | null;
+  conflictWarnsAlone: (pr: Item) => boolean;
+  rowActionCell: (
+    pr: Item,
+    settledRow: boolean,
+    mergeAction: HTMLElement | MergeOffer | null,
+  ) => HTMLElement | MergeOffer | RenovateOffer | DependabotOffer | null;
+  rebaseBesideMerge: (
+    pr: Item,
+  ) => HTMLElement | RenovateOffer | DependabotOffer | null;
+  rowCancelOffer: (
+    pr: Item,
+    words?: string,
+    describedby?: string,
+  ) => AutoMergeOffer | null;
+  rowEnableOffer: (pr: Item) => AutoMergeOffer | null;
+  rowWaitOf: (pr: Item) => MergeWait | null;
+  rowRenovateRebase: (pr: Item) => RenovateOffer | null;
+  dependabotCommand: (
+    pr: Item,
+    action: 'rebase',
+  ) => DependabotCommand | 'confirm' | 'requested' | null;
+  dependabotOffer: (pr: Item) => DependabotOffer | null;
+  mergeBusy: (pr: Item) => boolean;
+  rowUpdateBranch: (pr: Item) => UpdateBranchOffer | null;
+  rowUpdateBranchOffer: (pr: Item) => UpdateBranchOffer | null;
+  rowCloseOffer: (pr: Item) => CloseOffer | null;
+  queueOffer: (pr: Item) => QueueOffer | null;
+  openDetailsDialog: (
+    pr: Item,
+    triggerId: string,
+    fallbackFocusId?: string,
+    atNewestComment?: boolean,
+  ) => void;
+  openClosingIssue: (pr: Item, issue: ClosingIssue, triggerId: string) => void;
+  openIssueDialog: (issue: IssueItem, triggerId: string) => void;
+  openLinkedPullRequest: (linked: LinkedPullRequest, triggerId: string) => void;
+};
+
+// What the pull request and issue lists draw for one item: the row's facts and
+// the controls built for it (#6975). The page owns the state and the actions,
+// and hands them in.
+export function createRowParts(page: RowPartsPage) {
+  const {
+    armedChipOf,
+    attributeChips,
+    autoMergeWaitChip,
+    ciPillProps,
+    closeState,
+    conflictWarnsAlone,
+    dashboard,
+    dependabotCommand,
+    dependabotOffer,
+    feedbackUI,
+    isSettled,
+    linkedCi,
+    mergeActionCell,
+    mergeBusy,
+    mergeFacts,
+    mergeOffer,
+    milestoneOpens,
+    openClosingIssue,
+    openDetailsDialog,
+    openIssueDialog,
+    openLinkedPullRequest,
+    queueOffer,
+    queuedWaitChip,
+    rebaseBesideMerge,
+    rowActionCell,
+    rowCancelOffer,
+    rowCells,
+    rowCloseOffer,
+    rowEnableOffer,
+    rowRenovateRebase,
+    rowUpdateBranch,
+    rowUpdateBranchOffer,
+    rowWaitOf,
+    statusFixCell,
+    statusModel,
+    stoppedFacts,
+    unarmedWaitChip,
+  } = page;
+  // ---- stacked pull requests (#861) ----
+  function stackLines(item: PullRequestItem) {
+    const { stack } = item;
+    if (!stack) return null;
+    return {
+      item: { ...item, stack },
+      listId: `stack-members-${domSafeId(prKey(item))}`,
+      members: Stacks.stackMembers(item, dashboard.pulls),
+    };
+  }
+
+  // What it is waiting on, in its own place above the actions (#1375). The
+  // row draws its own Renovate control; the other fixes are built here.
+  function statusOf(pr: PullRequestItem, settledRow: boolean) {
+    const status = settledRow ? null : statusModel(pr, true);
+    const renovateFixes = fixes(status, pr, 'renovate_rebase');
+    const dependabotFixes = fixes(status, pr, 'dependabot_rebase');
+    const fix =
+      status?.fix && !renovateFixes && !dependabotFixes
+        ? statusFixCell(pr)
+        : null;
+    return { status, fix, renovateFixes, dependabotFixes };
+  }
+
+  function fixes(
+    status: ReturnType<RowPartsPage['statusModel']> | null,
+    pr: PullRequestItem,
+    action: 'renovate_rebase' | 'dependabot_rebase',
+  ) {
+    return !!status?.fix && pr.status?.action === action;
+  }
+
+  // An armed wait draws no chip, a wait the pill has seen end included: the
+  // toggle and the pop-up say why (#4663, #5886). A queued action (Update
+  // branch at the rate-limit reset) keeps its chip and its Cancel over the
+  // unarmed wait: it is the one thing the person asked for and can undo.
+  function waitsOf(pr: PullRequestItem) {
+    const armedWait = autoMergeWaitChip(pr);
+    const heldWait = armedWait ?? queuedWaitChip(pr);
+    const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
+    return { armedWait, heldWait, rowWait: heldWait ?? unarmedWait };
+  }
+
+  // The row draws one control: the action the server marked primary, or,
+  // while Merge is locked, the greyed Merge with its reason. Every other
+  // action is in the details pop-up's footer, built by the same functions
+  // (#943). With auto-merge armed that one control is Cancel auto-merge,
+  // whatever the primary action is (#4971).
+  function controlsOf(pr: PullRequestItem, settledRow: boolean) {
+    const mergeAction = settledRow ? mergeActionCell(pr) : mergeOffer(pr);
+    const armed = !settledRow && !!findAction(pr, 'cancel_auto_merge');
+    const rowAction =
+      armed || (!settledRow && conflictWarnsAlone(pr))
+        ? null
+        : rowActionCell(pr, settledRow, mergeAction);
+    const isMergeAction = !!rowAction && rowAction === mergeAction;
+    const rebase = isMergeAction ? rebaseBesideMerge(pr) : null;
+    const merge =
+      isMergeAction && !(mergeAction instanceof HTMLElement)
+        ? mergeAction
+        : null;
+    // The bar's controls in order. The row draws a Renovate one among them
+    // and Update branch after them itself, so what is built here goes in
+    // ahead of the Renovate one or after it.
+    const controls = [merge ? null : rowAction, rebase];
+    return { armed, merge, controls };
+  }
+
+  // While the cancel runs the switch is busy and keeps its focus (#6508). An
+  // armed wait with no chip of its own says its words on the toggle.
+  function cancelOf(
+    pr: PullRequestItem,
+    armed: boolean,
+    armedWait: HTMLElement | null,
+  ) {
+    if (!armed) return null;
+    const chip = armedChipOf(pr);
+    const stopped = stoppedFacts(pr);
+    return rowCancelOffer(
+      pr,
+      !armedWait && chip && !stopped ? armedRowChip(chip).tooltip : undefined,
+      stopped?.id,
+    );
+  }
+
+  // An unarmed wait says its status in the chip, or in the CI pill, and keeps
+  // the action out of it: Enable auto-merge sits in the action column (#5064).
+  function enableOf(
+    pr: PullRequestItem,
+    armed: boolean,
+    heldWait: HTMLElement | null,
+  ) {
+    return !heldWait && !armed && rowWaitOf(pr) ? rowEnableOffer(pr) : null;
+  }
+
+  function cureOf(pr: PullRequestItem, armed: boolean) {
+    if (!armed) return null;
+    return armedRowActions(pr, conflictShown(pr) || mergeBusy(pr), {
+      update: () => rowUpdateBranchOffer(pr),
+      renovate: () => rowRenovateRebase(pr),
+      dependabot: () => dependabotCommand(pr, 'rebase'),
+    });
+  }
+
+  // Close and Update branch, which the row draws after the others.
+  function lastOffers(
+    pr: PullRequestItem,
+    settledRow: boolean,
+    { armed, merge, controls }: ReturnType<typeof controlsOf>,
+    fix: HTMLElement | null,
+    cure: ReturnType<typeof cureOf>,
+  ) {
+    if (settledRow) return { close: null, update: null };
+    const close =
+      armed || conflictWarnsAlone(pr)
+        ? null
+        : unlessRetrySaid(rowCloseOffer(pr), [fix].filter(isBuilt));
+    const update = cure
+      ? cure.update
+      : unlessRetrySaid(
+          rowUpdateBranch(pr),
+          [fix, ...controls].filter(isBuilt),
+          [merge, close],
+        );
+    return { close, update };
+  }
+
+  // Where each control goes: the row's Renovate or Dependabot one, and what
+  // was built here on either side of it.
+  function barOf(
+    { merge, controls }: ReturnType<typeof controlsOf>,
+    cure: ReturnType<typeof cureOf>,
+  ) {
+    const renovateAt = controls.findIndex(
+      (control) => control !== null && !(control instanceof HTMLElement),
+    );
+    const ownAt = renovateAt < 0 ? controls.length : renovateAt;
+    const own = controls[ownAt];
+    return {
+      renovate: cure?.renovate ?? (isRenovate(own) ? own : null),
+      dependabot: cure?.dependabot ?? (isDependabot(own) ? own : null),
+      // Merge leads the bar, so what is built goes after it.
+      leading: merge ? [] : controls.slice(0, ownAt).filter(isBuilt),
+      actions: merge
+        ? controls.filter(isBuilt)
+        : controls.slice(ownAt + 1).filter(isBuilt),
+    };
+  }
+
+  // The row's main keyboard target says why a marked row is earlier data.
+  function drawnOf(
+    pr: PullRequestItem,
+  ): NonNullable<PullRow<ClosingIssue>['drawn']> {
+    return ({ row, titleCell, statusCell }) => {
+      const title = titleCell.querySelector('button.title');
+      if (isEarlierData(pr.status))
+        title?.setAttribute('aria-describedby', earlierWhyId(pr));
+      else title?.removeAttribute('aria-describedby');
+      dedupeRetryButtons(statusCell);
+      feedbackUI.decorateRow(row, prKey(pr));
+    };
+  }
+
+  function detailsOf(pr: PullRequestItem) {
+    const key = prKey(pr);
+    return {
+      rowKey: key,
+      item: pr,
+      fields: page.pullFields(),
+      logoUrl: dashboard.repos.get(Filters.repoKey(pr.forge, pr.repo))?.logoUrl,
+      triggerId: `details-trigger-${domSafeId(key)}`,
+      onOpen: (triggerId: string) => openDetailsDialog(pr, triggerId),
+      detailsRef: {
+        forge: pr.forge,
+        repo: pr.repo,
+        subject: 'pull-request' as const,
+        number: pr.number,
+      },
+      pills: [
+        closingRow(key, pr.repo, pr.closesIssues),
+        closingRow(`${key}:refs`, pr.repo, pr.refsIssues),
+      ],
+      onOpenLinked: (issue: ClosingIssue, triggerId: string) =>
+        openClosingIssue(pr, issue, triggerId),
+      // The comment pill opens the dialog at the comments, the newest one it
+      // lists (#3744, #5002).
+      review: {
+        item: pr,
+        triggerId: `review-pill-${domSafeId(key)}`,
+        onOpen: (triggerId: string) =>
+          openDetailsDialog(pr, triggerId, '', true),
+      },
+    };
+  }
+
+  // What the pull request list draws for one pull request.
+  function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
+    // Found already merged or closed: the badge replaces Merge, and nothing
+    // else on the row has anything left to do. The row draws the rest of the
+    // offers itself.
+    const settledRow = isSettled(pr);
+    const found = controlsOf(pr, settledRow);
+    const { armed, merge } = found;
+    const chips = attributeChips(pr, page.view() !== 'bots', true);
+    const { status, fix, renovateFixes, dependabotFixes } = statusOf(
+      pr,
+      settledRow,
+    );
+    const { armedWait, heldWait, rowWait } = waitsOf(pr);
+    const rowCancel = cancelOf(pr, armed, armedWait);
+    const rowEnable = enableOf(pr, armed, heldWait);
+    const closeLock = settledRow
+      ? null
+      : rowCloseLock(pr, closeState[prKey(pr)]);
+    const cure = cureOf(pr, armed);
+    const { close, update } = lastOffers(pr, settledRow, found, fix, cure);
+    const { renovate, dependabot, leading, actions } = barOf(found, cure);
+    // An armed row never queues from the row (#4971): that is in the pop-up.
+    const queue = armed ? null : queueOffer(pr);
+
+    return {
+      row: {
+        ...detailsOf(pr),
+        release: page.view() === 'releases',
+        // The style sheet lays an armed cell out by this and not by the
+        // Cancel button, which stays, busy, while the request runs. An
+        // unarmed wait with Enable auto-merge is laid out the same way: a
+        // chip and one secondary button share the CI pill's line, so the row
+        // is no taller than a chipless one (#5064).
+        armed: armed || rowEnable !== null,
+        autoMerge: ifMerging(
+          rowCancel ?? rowEnable,
+          page.mergeState[prKey(pr)],
+        ),
+        chips,
+        status,
+        stack: stackLines(pr),
+        closeLock,
+        queue,
+        mergeAction: merge,
+        close,
+        renovate,
+        renovateFix: renovateFixes ? rowRenovateRebase(pr) : null,
+        dependabot,
+        dependabotFix: dependabotFixes ? dependabotOffer(pr) : null,
+        update,
+        // The CI slot (state and outcome, fixed size) sits beside the
+        // attribute cluster (#1563).
+        ci: ciPillProps(pr),
+        merge: mergeFacts(pr, true),
+      },
+      built: { wait: rowWait, leading, actions, fix },
+      drawn: drawnOf(pr),
+    };
+  }
+
+  // What the issue list draws for one issue.
+  function issuePart(issue: IssueItem): IssuePart<LinkedPullRequest> {
+    const key = prKey(issue);
+    const row = {
+      rowKey: key,
+      item: issue,
+      fields: page.issueFields(),
+      logoUrl: dashboard.repos.get(Filters.repoKey(issue.forge, issue.repo))
+        ?.logoUrl,
+      triggerId: `details-trigger-${domSafeId(key)}`,
+      onOpen: (triggerId: string) => openIssueDialog(issue, triggerId),
+      detailsRef: {
+        forge: issue.forge,
+        repo: issue.repo,
+        subject: 'issue' as const,
+        number: issue.number,
+      },
+      pills: [
+        linkedRow(key, issue.repo, issue.linkedPullRequests, linkedCi),
+        linkedRow(
+          `${key}:refs`,
+          issue.repo,
+          issue.referencedByPullRequests,
+          linkedCi,
+          'refs',
+        ),
+      ],
+      onOpenLinked: openLinkedPullRequest,
+      milestoneOpens,
+    };
+    return { kind: 'row', row };
+  }
+
+  function placeAllNotes() {
+    const layout = { oneLine: page.oneLine(), phone: onPhone() };
+    for (const row of document.querySelectorAll<HTMLElement>('#pr-rows .row'))
+      rowCells.placeNotes(row, layout);
+  }
+
+  return { pullPart, issuePart, placeAllNotes };
+}
