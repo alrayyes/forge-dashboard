@@ -13,6 +13,11 @@ import (
 
 var errCouldNotLoadQueuedActions = errors.New("could not load queued actions")
 
+// queuedBotRebase asks for whichever rebase the pull request's bot takes. It
+// is turned into that action before anything is stored, so the queue, the
+// runner and a client listing it only ever see the bot's own action.
+const queuedBotRebase dashboard.ActionName = "bot_rebase"
+
 // queuedActionRequest matches components.schemas.QueuedActionRequest.
 type queuedActionRequest struct {
 	Action   dashboard.ActionName `json:"action"`
@@ -77,6 +82,14 @@ func handleQueuedActionsCreate(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		if req.Action == queuedBotRebase {
+			action, ok := botRebaseAction(w, r, deps, req)
+			if !ok {
+				return
+			}
+			req.Action = action
+		}
+
 		pr, runAt, ok := queueableTarget(r, w, deps, req)
 		if !ok {
 			return
@@ -104,6 +117,32 @@ func handleQueuedActionsCreate(deps Deps) http.HandlerFunc {
 	}
 }
 
+// botRebaseAction is the rebase the bot that opened the pull request takes. It
+// refuses as the bot-rebase endpoint does, and answers itself when it does.
+func botRebaseAction(w http.ResponseWriter, r *http.Request, deps Deps, req queuedActionRequest) (dashboard.ActionName, bool) {
+	if _, found := deps.Service.FindPullRequest(dashboard.Forge(req.Forge), req.FullName, req.Number); !found {
+		writeNotOnBoard(w)
+
+		return "", false
+	}
+	bot, ok := botOfTarget(w, r, deps, actionTarget{
+		req: pullRequestActionRequest{Forge: req.Forge, FullName: req.FullName, Number: req.Number},
+	})
+	if !ok {
+		return "", false
+	}
+	if !dashboard.BotSupports(bot, dashboard.Forge(req.Forge), dashboard.BotRebase) {
+		writeUnsupported(w, bot, dashboard.BotRebase)
+
+		return "", false
+	}
+	if bot == dashboard.BotDependabot {
+		return dashboard.ActionDependabotRebase, true
+	}
+
+	return dashboard.ActionRenovateRebase, true
+}
+
 // queueableTarget finds the pull request on the board and checks it can
 // wait for the reset: its forge really is limited, it is behind, and it offers
 // the action. It answers 404 or 409 itself when not, and gives back when the
@@ -111,7 +150,7 @@ func handleQueuedActionsCreate(deps Deps) http.HandlerFunc {
 func queueableTarget(r *http.Request, w http.ResponseWriter, deps Deps, req queuedActionRequest) (dashboard.PullRequest, time.Time, bool) {
 	pr, found := deps.Service.FindPullRequest(dashboard.Forge(req.Forge), req.FullName, req.Number)
 	if !found {
-		writeJSON(w, http.StatusNotFound, errorBody("that pull request isn't on your board"))
+		writeNotOnBoard(w)
 
 		return dashboard.PullRequest{}, time.Time{}, false
 	}
@@ -129,12 +168,17 @@ func queueableTarget(r *http.Request, w http.ResponseWriter, deps Deps, req queu
 	return dashboard.PullRequest{}, time.Time{}, false
 }
 
+// writeNotOnBoard answers 404 for a pull request the board doesn't hold.
+func writeNotOnBoard(w http.ResponseWriter) {
+	writeJSON(w, http.StatusNotFound, errorBody("that pull request isn't on your board"))
+}
+
 // validQueuedActionRequest answers 400 itself for a request that can never be
 // queued, whatever the board says. The action check comes first so Merge and
 // Close are refused as such, not as a bad repo name.
 func validQueuedActionRequest(w http.ResponseWriter, req queuedActionRequest) bool {
-	if !dashboard.QueueableAction(req.Action) {
-		writeJSON(w, http.StatusBadRequest, errorBody("action must be update_branch, dependabot_rebase or renovate_rebase; merge and close can't be queued"))
+	if req.Action != queuedBotRebase && !dashboard.QueueableAction(req.Action) {
+		writeJSON(w, http.StatusBadRequest, errorBody("action must be update_branch, bot_rebase, dependabot_rebase or renovate_rebase; merge and close can't be queued"))
 
 		return false
 	}
