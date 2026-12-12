@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -32,7 +31,7 @@ func resolveAdvisoryListFor(ctx context.Context, deps Deps, forge, fullName stri
 
 	list, err := lister.ListAdvisories(ctx, owner, name)
 	if err != nil {
-		slog.Warn("advisory list fetch failed", "forge", forge, "repo", fullName, "error", err)
+		warnReadFailed("advisory list fetch failed", src, owner, name, "forge", forge, "repo", fullName, "error", err)
 
 		return dashboard.AdvisoryList{}, &statusError{status: clientErrorStatus(err), message: err.Error()}
 	}

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"log/slog"
 	"net/http"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -44,7 +43,7 @@ func handleReleaseDetails(deps Deps) http.HandlerFunc {
 		details, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), releaseFreshness, func() (dashboard.ReleaseDetails, *statusError) {
 			details, err := detailer.GetReleaseDetails(r.Context(), owner, name, tag)
 			if err != nil {
-				slog.Warn("release details fetch failed", "forge", forge, "repo", fullName, "tag", tag, "error", err)
+				warnReadFailed("release details fetch failed", src, owner, name, "forge", forge, "repo", fullName, "tag", tag, "error", err)
 
 				return details, forgeReadErrorFor(r.Context(), deps, src, owner, name, err)
 			}
