@@ -50,8 +50,9 @@ The pages:
   behind a confirm step, from its CI pill.
 - **Issues**. Open issues across both forges. Close one from its dialog,
   commenting if you like.
-- **Milestone details**. A milestone's issues, open and closed, with its
-  progress, opened from an issue's milestone chip.
+- **Milestone details**. A milestone's progress and issues: those with an open
+  pull request first, then the other open ones, then the closed. Opened from an
+  issue's milestone chip.
 - **Releases**. Release pull requests waiting to ship.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
