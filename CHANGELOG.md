@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.74.0](https://github.com/alrayyes/forge-dashboard/compare/v16.73.0...v16.74.0) (2026-12-12)
+
+
+### Features
+
+* **server-events:** record automation decisions and skips ([#7185](https://github.com/alrayyes/forge-dashboard/issues/7185)) ([d37405d](https://github.com/alrayyes/forge-dashboard/commit/d37405d7cd6a016d48c1bfee3d6332925af5fadf))
+
+
+### Bug Fixes
+
+* **web:** style Copy error details like the unreachable banner's buttons ([#7190](https://github.com/alrayyes/forge-dashboard/issues/7190)) ([aef5a58](https://github.com/alrayyes/forge-dashboard/commit/aef5a58f9e29fa6b496ff123331f49d04e8de077)), closes [#7183](https://github.com/alrayyes/forge-dashboard/issues/7183)
+
 ## [16.73.0](https://github.com/alrayyes/forge-dashboard/compare/v16.72.0...v16.73.0) (2026-12-12)
 
 
