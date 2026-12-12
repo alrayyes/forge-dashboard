@@ -192,7 +192,7 @@ export function createActionLocks({
     );
   }
 
-  // "GitHub API rate limit reached. Actions resume at 14:32 (in 12
+  // "<forge> API rate limit reached. Actions resume at 14:32 (in 12
   // min)." Built fresh from the latest snapshot, so a 429 from a click
   // reads the same as a budget the snapshot already showed spent (#732).
   function rateLimitedReason(
