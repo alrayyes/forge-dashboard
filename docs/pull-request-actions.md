@@ -880,7 +880,9 @@ and the page grades them against its own clock.
 While a forge is rate limited, you can queue Update branch, `Dependabot: Rebase`
 or `Renovate: Rebase` to run when its budget comes back, instead of returning to
 click again. `POST /api/v1/queued-actions` stores the choice on the server,
-so it survives a page reload and a server restart. The pull request
+so it survives a page reload and a server restart. A client that doesn't
+want to know which bot opened a pull request queues `bot_rebase`, and the
+item carries that bot's own rebase. The pull request
 carries the waiting item as `queued`, for a row to show a waiting chip,
 `Queued · 14:32` with `Resets in 8m` and `Cancel` (the "Queue update" button
 comes back once you cancel). With auto-merge armed the row offers neither: the
