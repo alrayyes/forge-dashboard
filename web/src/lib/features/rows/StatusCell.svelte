@@ -28,9 +28,8 @@ values.
   import MergeButton from "./MergeButton.svelte";
   import type { AutoMergeOffer, CloseOffer, MergeOffer } from "#lib/offers.js";
   import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
-  import DependabotButton, {
-    type DependabotOffer,
-  } from "./DependabotButton.svelte";
+  import DependabotButton from "./DependabotButton.svelte";
+  import type { DependabotOffer } from "#lib/offers.js";
   import RenovateButton, { type RenovateOffer } from "./RenovateButton.svelte";
   import UpdateBranchButton from "./UpdateBranchButton.svelte";
   import type { UpdateBranchOffer } from "#lib/offers.js";

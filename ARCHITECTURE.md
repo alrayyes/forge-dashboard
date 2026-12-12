@@ -979,6 +979,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   branch (`createUpdateBranch`): what the row and the dialog offer, the request
   a press sends and what follows its answer. The page passes the state map, the
   lock, the refusal line and what redraws and re-reads the board.
+  `web/src/lib/features/actions/dependabot.ts` is a pull request's Dependabot
+  commands (`createDependabot`): what the row and the dialog draw of `Rebase` and
+  Recreate, the request a press sends, and the menu of the row. The page registers
+  the menu's dismiss handlers.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
