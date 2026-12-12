@@ -265,11 +265,9 @@ export type AutoMergeInput = {
   manager?: 'dashboard' | 'forge';
   // Whether the dashboard updates the branch itself, and why its last try
   // failed. Read only where the merge waits on a behind branch (#7082).
-  autoUpdate?: {
-    enabled: boolean;
-    failure?: object;
-    unavailable?: { reason: string } | null;
-  };
+  autoUpdate?: { enabled: boolean; failure?: object };
+  // A dependency bot's pull request, which the bot updates when asked.
+  bot?: boolean;
   // What the row already knows about why the forge won't merge a green pull
   // request yet. Read only where the server's code names nothing (#4434).
   holds?: {
@@ -323,7 +321,7 @@ export function autoMergeChip(input: AutoMergeInput): Chip | null {
     case 'stacked':
       return words('Waiting for parent', 'Merges after its parent');
     case 'behind':
-      return behindWords(input.autoUpdate, words);
+      return behindWords(input.autoUpdate, input.bot, words);
     case 'rate_limited':
       return words('Rate limited', 'Retries after the reset');
     case '':
@@ -356,6 +354,7 @@ export function autoMergeChip(input: AutoMergeInput): Chip | null {
 // under the dialog's auto-update switch.
 function behindWords(
   update: AutoMergeInput['autoUpdate'],
+  bot: boolean | undefined,
   words: (label: string, detail: string) => Chip,
 ): Chip {
   const label = 'Waiting for update';
@@ -367,21 +366,23 @@ function behindWords(
   if (!update.enabled)
     return says(
       'Update the branch to merge',
-      [
-        'Auto-merge is stuck until the branch is updated.',
-        update.unavailable?.reason,
-      ]
-        .filter(Boolean)
-        .join(' '),
+      'Auto-merge is stuck until then.',
     );
   if (update.failure)
     return says(
       'The last branch update failed',
-      'Auto-merge is waiting. The last branch update failed.',
+      'Auto-merge is still waiting for one.',
+    );
+  // A bot's branch is updated by asking the bot, which may refuse, so no
+  // update is promised.
+  if (bot)
+    return says(
+      'The dashboard asks for a branch update',
+      'Auto-merge is waiting for it.',
     );
   return says(
-    'The dashboard updates the branch',
-    'Auto-merge is waiting. The dashboard will update the branch.',
+    'The dashboard will update the branch',
+    'Auto-merge is waiting for that.',
   );
 }
 

@@ -51,7 +51,9 @@ const HERE = 'Changing it here applies to this pull request only.';
 
 // Why the switch stands where it does, or what stopped the last update.
 function noteOf(state: AutoUpdate): string {
-  if (state.failure) return `The last update failed: ${state.failure.reason}`;
+  // A switch just turned off keeps the last failure until the next snapshot.
+  if (state.failure && state.enabled)
+    return `The last update failed: ${state.failure.reason}`;
   if (state.source === 'pullRequest') return 'Set for this pull request.';
   if (state.source === 'autoMerge')
     return `On because auto-merge is set. ${HERE}`;

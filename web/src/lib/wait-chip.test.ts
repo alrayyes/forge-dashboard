@@ -834,37 +834,35 @@ describe('auto-merge waiting on a behind branch, and who updates it (#7082)', ()
   test('says the dashboard will update it', () => {
     const chip = behind({ enabled: true });
     expect(chip?.label).toBe('Waiting for update');
-    expect(chip?.detail).toBe('The dashboard updates the branch');
-    expect(chip?.tooltip).toBe(
-      'Auto-merge is waiting. The dashboard will update the branch.',
-    );
+    expect(chip?.detail).toBe('The dashboard will update the branch');
+    expect(chip?.tooltip).toBe('Auto-merge is waiting for that.');
   });
 
   test('says a failed update failed', () => {
     const chip = behind({ enabled: true, failure: { code: 'unknown' } });
     expect(chip?.detail).toBe('The last branch update failed');
-    expect(chip?.tooltip).toBe(
-      'Auto-merge is waiting. The last branch update failed.',
-    );
+    expect(chip?.tooltip).toBe('Auto-merge is still waiting for one.');
   });
 
   test('says it is stuck when nothing will update the branch', () => {
     const chip = behind({ enabled: false });
     expect(chip?.label).toBe('Waiting for update');
     expect(chip?.detail).toBe('Update the branch to merge');
-    expect(chip?.tooltip).toBe(
-      'Auto-merge is stuck until the branch is updated.',
-    );
+    expect(chip?.tooltip).toBe('Auto-merge is stuck until then.');
   });
 
-  test('gives the reason where the dashboard cannot update it', () => {
-    const chip = behind({
-      enabled: false,
-      unavailable: { reason: 'Drafts are not updated.' },
+  test('promises nothing where a bot is asked to update it', () => {
+    const chip = autoMergeChip({
+      state: 'waiting',
+      code: 'behind',
+      message: '',
+      draft: false,
+      forge: 'github',
+      autoUpdate: { enabled: true },
+      bot: true,
     });
-    expect(chip?.tooltip).toBe(
-      'Auto-merge is stuck until the branch is updated. Drafts are not updated.',
-    );
+    expect(chip?.detail).toBe('The dashboard asks for a branch update');
+    expect(chip?.tooltip).toBe('Auto-merge is waiting for it.');
   });
 
   test('keeps the server’s sentence where it sends no auto-update state', () => {
