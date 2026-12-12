@@ -1,5 +1,7 @@
 # Stack group sketches
 
+The pictures these notes name are no longer kept in the repository.
+
 Sketches for how stacked pull requests show on the Pull requests and Bots
 lists. Both are handwritten HTML renders, not Stitch screens.
 
