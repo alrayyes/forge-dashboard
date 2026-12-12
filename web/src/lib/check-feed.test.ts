@@ -545,12 +545,38 @@ describe('watch', () => {
     expect(posts.at(-1)?.subjects).toEqual([branch]);
   });
 
-  test('tells the listeners when the stream errors', () => {
-    const { feed, source } = harness();
+  const DOWN = { error: 'the live connection is down' };
+  const later = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+  const listOf = (subject: Subject) => ({
+    ...subject,
+    checks: [],
+    final: true,
+  });
+
+  test('says the connection is down only when it stays down', async () => {
+    const { feed, source } = harness(204, 20);
+    source.open();
     const got: CheckFeedMessage[] = [];
     feed.watch(pr, (m) => got.push(m));
+    source.readyState = 0;
     source.emit('error');
-    expect(got).toEqual([{ error: 'the live connection is down' }]);
+    expect(got).toEqual([]);
+    await later(40);
+    expect(got).toEqual([DOWN]);
+  });
+
+  test('a stream that reopens with the list never reports an error', async () => {
+    const { feed, source } = harness(204, 20);
+    source.open();
+    const got: CheckFeedMessage[] = [];
+    feed.watch(pr, (m) => got.push(m));
+    source.readyState = 0;
+    source.emit('error');
+    source.open();
+    source.emit('run', listOf(pr));
+    await later(40);
+    expect(got).toEqual([{ checks: [] }]);
   });
 
   test('waits for a stream that is still connecting', async () => {
@@ -561,13 +587,26 @@ describe('watch', () => {
     expect(got).toEqual([]);
   });
 
-  test('tells the listener when the watch is refused', async () => {
-    const { feed, source } = harness(404);
+  test('says a refused watch is down only when no list follows', async () => {
+    const { feed, source } = harness(404, 20);
     source.open();
     const got: CheckFeedMessage[] = [];
     feed.watch(pr, (m) => got.push(m));
-    await flush();
-    expect(got).toEqual([{ error: 'the live connection is down' }]);
+    await later(5);
+    expect(got).toEqual([]);
+    await later(40);
+    expect(got).toEqual([DOWN]);
+  });
+
+  test('a list that follows a refused watch is all the listener hears', async () => {
+    const { feed, source } = harness(404, 20);
+    source.open();
+    const got: CheckFeedMessage[] = [];
+    feed.watch(pr, (m) => got.push(m));
+    await later(5);
+    source.emit('run', listOf(pr));
+    await later(40);
+    expect(got).toEqual([{ checks: [] }]);
   });
 
   test('sends a signed-out page to the login', async () => {
