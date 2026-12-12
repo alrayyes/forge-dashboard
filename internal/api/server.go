@@ -92,6 +92,8 @@ type Deps struct {
 
 	// skipped is set by NewMux, shared by the image and settings handlers.
 	skipped *skippedAvatars
+	// degraded records the parts a dashboard answer went without.
+	degraded *degradedEvents
 	// jobLogs keeps the logs of finished jobs, set by NewMux.
 	jobLogs *jobLogCache
 	// manifests holds the App creations waiting for GitHub's redirect, set by NewMux.
@@ -323,6 +325,7 @@ func NewMux(deps Deps) http.Handler {
 		skippedNow = time.Now
 	}
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
+	deps.degraded = newDegradedEvents(deps.ServerEvents, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
 	deps.installationsPending = &atomic.Bool{}
 	if deps.MergesInFlight == nil {
