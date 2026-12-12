@@ -153,6 +153,75 @@ func TestQueuedActions_BotRebases_AreQueueable(t *testing.T) {
 	}
 }
 
+func TestQueuedActions_BotRebase_QueuesTheBotsOwnRebase(t *testing.T) {
+	t.Parallel()
+	srv, _, cookie := queueBoard(t, true, time.Now().Add(time.Hour))
+
+	for number, want := range map[int]string{6: "dependabot_rebase", 7: "renovate_rebase"} {
+		resp := doJSON(t, http.MethodPost, srv.URL+"/api/v1/queued-actions", queueBody("bot_rebase", number), cookie)
+		var out map[string]any
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+		_ = resp.Body.Close()
+
+		require.Equal(t, http.StatusCreated, resp.StatusCode, want)
+		assert.Equal(t, want, out["action"])
+	}
+}
+
+func TestQueuedActions_BotRebaseOnAPersonsPullRequest_Answers409(t *testing.T) {
+	t.Parallel()
+	srv, _, cookie := queueBoard(t, true, time.Now().Add(time.Hour))
+
+	resp := doJSON(t, http.MethodPost, srv.URL+"/api/v1/queued-actions", queueBody("bot_rebase", 5), cookie)
+	defer func() { _ = resp.Body.Close() }()
+	var out map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+
+	assert.Equal(t, http.StatusConflict, resp.StatusCode)
+	assert.Equal(t, "not_mergeable", out["code"])
+	assert.Empty(t, listQueued(t, srv, cookie), "nothing was stored")
+}
+
+func TestQueuedActions_BotRebaseOnAPullRequestNotOnTheBoard_Answers404(t *testing.T) {
+	t.Parallel()
+	srv, _, cookie := queueBoard(t, true, time.Now().Add(time.Hour))
+
+	resp := doJSON(t, http.MethodPost, srv.URL+"/api/v1/queued-actions", queueBody("bot_rebase", 99), cookie)
+	_ = resp.Body.Close()
+
+	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+}
+
+func TestQueuedActions_BotRebaseOfADependabotPullRequestOnForgejo_Answers409Unsupported(t *testing.T) {
+	t.Parallel()
+	source := &fakeConfiguredSource{
+		health: dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true, RepoCount: 1},
+		prs: []dashboard.PullRequest{{
+			Forge: dashboard.ForgeForgejo, Repo: "alrayyes/a", Number: 6, Author: "dependabot[bot]", Behind: true,
+			Labels: []dashboard.Label{}, RequestedReviewerLogins: []string{},
+		}},
+	}
+	url, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
+	saved := doJSON(t, http.MethodPut, url+"/api/v1/settings", `{"forgejoUrl":"https://forge.example","forgejoToken":"t"}`, cookie)
+	_ = saved.Body.Close()
+	require.Equal(t, http.StatusOK, saved.StatusCode)
+	require.Eventually(t, func() bool {
+		prs, _ := fetchDashboard(t, url, cookie)["pullRequests"].([]any)
+
+		return len(prs) == 1
+	}, pollBudget, 10*time.Millisecond)
+
+	resp := doJSON(t, http.MethodPost, url+"/api/v1/queued-actions",
+		`{"action":"bot_rebase","forge":"forgejo","fullName":"alrayyes/a","number":6}`, cookie)
+	defer func() { _ = resp.Body.Close() }()
+	var out map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+
+	assert.Equal(t, http.StatusConflict, resp.StatusCode)
+	assert.Equal(t, "unsupported", out["code"])
+	assert.Empty(t, listQueued(t, &httptest.Server{URL: url}, cookie), "nothing was stored")
+}
+
 func TestQueuedActions_MergeAndCloseAndTheRest_AreRefusedWith400(t *testing.T) {
 	t.Parallel()
 	srv, _, cookie := queueBoard(t, true, time.Now().Add(time.Hour))
