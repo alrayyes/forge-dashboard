@@ -2,8 +2,15 @@ package dashboard
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"time"
 )
+
+// automationRepeatWindow is how long the same write with the same outcome is
+// left out after it was recorded. A call that keeps failing is tried on every
+// refresh, several times a minute.
+const automationRepeatWindow = time.Hour
 
 // Automation is what made the server write to a forge on its own.
 type Automation string
@@ -26,8 +33,45 @@ type AutomationWrite struct {
 	Forge     Forge
 	Repo      string
 	Number    int
-	Err       error
+	// Command is which of a bot's commands was sent, empty otherwise.
+	Command string
+	Err     error
 }
+
+// repeatGuard remembers what was recorded lately.
+type repeatGuard struct {
+	mu   sync.Mutex
+	seen map[AutomationWrite]time.Time
+}
+
+// repeats says whether w, or one like it, was recorded within the window, and
+// notes w otherwise.
+func (g *repeatGuard) repeats(w AutomationWrite) bool {
+	key, at := w, w.At
+	// Failures differ by their text only, which is never recorded.
+	key.At, key.Err = time.Time{}, nil
+	if w.Err != nil {
+		key.Err = errWriteFailed
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for k, seen := range g.seen {
+		if at.Sub(seen) >= automationRepeatWindow {
+			delete(g.seen, k)
+		}
+	}
+	if _, ok := g.seen[key]; ok {
+		return true
+	}
+	if g.seen == nil {
+		g.seen = map[AutomationWrite]time.Time{}
+	}
+	g.seen[key] = at
+
+	return false
+}
+
+var errWriteFailed = errors.New("dashboard: write failed")
 
 // AutomationWriteRecorder is where the aggregator hands each write it made on
 // its own. It must not block.
@@ -49,6 +93,9 @@ func (a *Aggregator) recordWrite(ctx context.Context, w AutomationWrite) {
 		return
 	}
 	w.At = a.now()
+	if a.automationRepeats.repeats(w) {
+		return
+	}
 	a.automationWrites.RecordAutomationWrite(ctx, w)
 }
 
@@ -66,11 +113,14 @@ func (f recordedStackForge) MergePullRequest(ctx context.Context, owner, name st
 	return err //nolint:wrapcheck // the job classifies the forge's own error as is
 }
 
-func (f recordedStackForge) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error {
-	err := f.StackMergeForge.RetargetPullRequest(ctx, owner, name, number, base)
-	f.record(ctx, "retarget", owner+"/"+name, number, err)
+func (f recordedStackForge) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) (bool, error) {
+	sent, err := f.StackMergeForge.RetargetPullRequest(ctx, owner, name, number, base)
+	// The forge often moves the child itself, and then nothing is written.
+	if sent {
+		f.record(ctx, "retarget", owner+"/"+name, number, err)
+	}
 
-	return err //nolint:wrapcheck // as above
+	return sent, err //nolint:wrapcheck // as above
 }
 
 func (f recordedStackForge) record(ctx context.Context, operation, repo string, number int, err error) {

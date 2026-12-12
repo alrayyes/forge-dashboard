@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -139,6 +140,13 @@ func TestAutomationWrites_BotCommands(t *testing.T) {
 		return automatic(dashboard.AutomationAutoUpdateBranch, operation, dashboard.ForgeGitHub, "alrayyes/a", 1)
 	}
 
+	command := func(command string) dashboard.AutomationWrite {
+		w := write("dependabot")
+		w.Command = command
+
+		return w
+	}
+
 	t.Run("a Dependabot rebase and the recreate after it are recorded", func(t *testing.T) {
 		t.Parallel()
 		log := &writeLog{}
@@ -151,7 +159,7 @@ func TestAutomationWrites_BotCommands(t *testing.T) {
 		src.result = behind("dependabot", dashboard.CIFailure)
 		agg.Refresh(t.Context())
 
-		assert.Equal(t, []dashboard.AutomationWrite{write("dependabot"), write("dependabot")}, log.facts())
+		assert.Equal(t, []dashboard.AutomationWrite{command("rebase"), command("recreate")}, log.facts())
 	})
 
 	t.Run("a Renovate rebase label is recorded", func(t *testing.T) {
@@ -195,4 +203,101 @@ func (s *cutOffSource) MergePullRequest(ctx context.Context, _, _ string, _ int,
 	s.stop()
 
 	return fmt.Errorf("merge: %w", ctx.Err())
+}
+
+func TestAutomationWrites_AChildTheForgeAlreadyMovedIsNotARetarget(t *testing.T) {
+	t.Parallel()
+	log := &writeLog{}
+	store := openQueueStore(t, filepath.Join(t.TempDir(), "app.db"))
+	stack := threeStack()
+	// The forge moves the child itself when the parent merges.
+	stack.afterMerge = func(n int) {
+		if child, ok := stack.members[n+1]; ok {
+			child.Base = "main"
+		}
+	}
+	src := &stackSource{forge: stack}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock((&fakeClock{t: queueT0}).now), dashboard.WithAutomationWriteRecorder(log))
+	agg.EnableMergeStacks(store)
+	agg.Refresh(t.Context())
+	(&stackRig{src: src, agg: agg, store: store}).create(t)
+
+	agg.ProcessMergeStacks(t.Context())
+
+	assert.Len(t, log.facts(), 3, "three merges and no retarget")
+}
+
+func TestAutomationWrites_CancellingAutoMergeOnAnEmptyPullRequest(t *testing.T) {
+	t.Parallel()
+
+	for name, forgeErr := range map[string]error{"done": nil, "refused": errors.New("refused")} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			log := &writeLog{}
+			src := &fakeGitHubSource{err: forgeErr}
+			src.result = dashboard.Result{
+				Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+				PullRequests: []dashboard.PullRequest{armedGitHubPR(func(p *dashboard.PullRequest) { p.Empty = true })},
+			}
+			agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithAutomationWriteRecorder(log))
+			agg.EnableAutoMerge(armedStore())
+
+			agg.Refresh(t.Context())
+
+			want := automatic(dashboard.AutomationAutoMerge, "cancel_auto_merge", dashboard.ForgeGitHub, "alrayyes/a", 1)
+			want.Err = forgeErr
+			assert.Equal(t, []dashboard.AutomationWrite{want}, log.facts())
+		})
+	}
+}
+
+// A call that keeps failing is tried on every refresh, which can be several
+// times a minute, and must not fill the log with itself.
+func TestAutomationWrites_ARepeatOfTheSameOutcomeIsRecordedOnceAnHour(t *testing.T) {
+	t.Parallel()
+	log := &writeLog{}
+	clock := &fakeClock{t: queueT0}
+	src := &fakeLabelerAndUpdaterSource{}
+	src.result = dashboard.Result{
+		Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		PullRequests: []dashboard.PullRequest{{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: true, Author: "renovate"}},
+	}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock(clock.now), dashboard.WithAutomationWriteRecorder(log))
+	agg.EnableAutoUpdateBranch(&fakeAutoUpdateBranchLister{enabled: map[string]struct{}{"github/alrayyes/a": {}}, authors: []string{"renovate"}})
+
+	agg.Refresh(t.Context())
+	agg.Refresh(t.Context())
+	require.Len(t, log.facts(), 1)
+
+	clock.t = clock.t.Add(time.Hour)
+	agg.Refresh(t.Context())
+
+	assert.Len(t, log.facts(), 2)
+}
+
+// askedSource is a Renovate pull request whose rebase box is already ticked.
+type askedSource struct{ fakeLabelerAndUpdaterSource }
+
+func (s *askedSource) PullRequestBody(context.Context, string, string, int) (string, error) {
+	return "- [x] <!-- rebase-check -->If you want to rebase/retry this PR, check this box", nil
+}
+
+func (s *askedSource) SetPullRequestBody(context.Context, string, string, int, string) error {
+	return nil
+}
+
+func TestAutomationWrites_ARebaseAlreadyAskedForIsNotAWrite(t *testing.T) {
+	t.Parallel()
+	log := &writeLog{}
+	src := &askedSource{}
+	src.result = dashboard.Result{
+		Health:       dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		PullRequests: []dashboard.PullRequest{{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: true, Author: "renovate"}},
+	}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithAutomationWriteRecorder(log))
+	agg.EnableAutoUpdateBranch(&fakeAutoUpdateBranchLister{enabled: map[string]struct{}{"github/alrayyes/a": {}}, authors: []string{"renovate"}})
+
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, log.facts())
 }

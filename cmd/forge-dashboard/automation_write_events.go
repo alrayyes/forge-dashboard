@@ -25,6 +25,9 @@ func (r automationWriteEvents) RecordAutomationWrite(ctx context.Context, w dash
 			"forge": string(w.Forge), "repo": w.Repo, "number": strconv.Itoa(w.Number), "initiator": string(w.By),
 		},
 	}
+	if w.Command != "" {
+		e.Attrs["command"] = w.Command
+	}
 	if w.Err != nil {
 		e.Severity, e.Code = serverevent.SeverityWarn, "failed"
 	}

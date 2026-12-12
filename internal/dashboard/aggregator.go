@@ -209,7 +209,8 @@ type Aggregator struct {
 	// failures takes each failed full refresh. Nil records nothing.
 	failures RefreshFailureRecorder
 	// automationWrites is nil without WithAutomationWriteRecorder.
-	automationWrites AutomationWriteRecorder
+	automationWrites  AutomationWriteRecorder
+	automationRepeats repeatGuard
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,

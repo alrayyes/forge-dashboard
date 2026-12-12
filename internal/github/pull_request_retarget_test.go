@@ -58,7 +58,9 @@ func TestRetargetPullRequest_LeavesAPullRequestGitHubAlreadyRetargeted(t *testin
 	t.Parallel()
 	s := &retargetServer{base: "main"}
 
-	require.NoError(t, s.start(t).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main"))
+	sent, retargetErr := s.start(t).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+	require.NoError(t, retargetErr)
+	assert.False(t, sent, "nothing was written")
 
 	assert.Empty(t, s.patchesSeen())
 }
@@ -78,7 +80,8 @@ func TestRetargetPullRequest_PointsAStillStackedPullRequestAtTheBase(t *testing.
 	s := &retargetServer{base: "feat/parent"}
 	c := s.start(t)
 
-	require.NoError(t, c.RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main"))
+	_, retargetErr := c.RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+	require.NoError(t, retargetErr)
 
 	patches := s.patchesSeen()
 	require.Len(t, patches, 1)
@@ -100,7 +103,7 @@ func TestRetargetPullRequest_AGitHubRefusalIsAClientError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := github.NewClient("test-token", "", srv.URL).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+	_, err := github.NewClient("test-token", "", srv.URL).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)

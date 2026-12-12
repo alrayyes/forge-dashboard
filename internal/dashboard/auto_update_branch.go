@@ -381,7 +381,7 @@ func (a *Aggregator) rebaseDependabotPR(ctx context.Context, pr PullRequest) {
 		return
 	}
 	err := commenter.CommentPullRequest(ctx, owner, name, pr.Number, DependabotRebaseComment)
-	a.recordBotCommand(ctx, pr, err)
+	a.recordBotCommand(ctx, pr, "rebase", err)
 	if err != nil {
 		slog.Warn("auto-update-branch: dependabot rebase failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 
@@ -504,15 +504,15 @@ func (a *Aggregator) recreateDependabotPR(ctx context.Context, pr PullRequest) {
 		return
 	}
 	err := commenter.CommentPullRequest(ctx, owner, name, pr.Number, DependabotRecreateComment)
-	a.recordBotCommand(ctx, pr, err)
+	a.recordBotCommand(ctx, pr, "recreate", err)
 	if err != nil {
 		slog.Warn("auto-update-branch: dependabot recreate failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 	}
 }
 
 // recordBotCommand records a Dependabot command sent by the auto-update pass.
-func (a *Aggregator) recordBotCommand(ctx context.Context, pr PullRequest, err error) {
-	a.recordWrite(ctx, AutomationWrite{By: AutomationAutoUpdateBranch, Operation: string(PullRequestActionDependabot), Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Err: err})
+func (a *Aggregator) recordBotCommand(ctx context.Context, pr PullRequest, command string, err error) {
+	a.recordWrite(ctx, AutomationWrite{By: AutomationAutoUpdateBranch, Operation: string(PullRequestActionDependabot), Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Command: command, Err: err})
 }
 
 // labelRenovatePR adds label to pr — Renovate's own rebase/retry trigger,
