@@ -436,3 +436,46 @@ test('an open advisory stays open when the list around it is renumbered', async 
   await manyRows(2);
   expect(rows().nth(0).element().textContent).toContain('Flaw number 2');
 });
+
+test('a row that changes during the first load is read again after it', async () => {
+  const first = hold();
+  let reads = 0;
+  window.fetch = (async () => {
+    const mine = ++reads;
+    if (mine === 1) await first.gate;
+    return answer(list({ advisories: ITEMS.slice(mine === 1 ? 0 : 2) }));
+  }) as unknown as typeof fetch;
+  await page.viewport(1280, 800);
+  const screen = await render(AdvisoriesDialog);
+  screen.component.open(target(true));
+  screen.component.follow(moved(10));
+  expect(reads).toBe(1);
+  first.release();
+  await manyRows(10);
+});
+
+test('the older-list note outlives the read that follows a failed refresh', async () => {
+  const live = hold();
+  let kept = 0;
+  serve(
+    () => {
+      kept++;
+      return answer(list());
+    },
+    async () => {
+      await live.gate;
+      return new Response('{}', { status: 502 });
+    },
+  );
+  await page.viewport(1280, 800);
+  const screen = await render(AdvisoriesDialog);
+  screen.component.open(target(true));
+  await manyRows(12);
+  await userEvent.click(byId('advisories-refresh'));
+  screen.component.follow(moved(10));
+  live.release();
+  await expect.poll(() => kept).toBe(2);
+  await expect
+    .poll(() => textOf('advisories-dialog'))
+    .toContain("Couldn't refresh");
+});

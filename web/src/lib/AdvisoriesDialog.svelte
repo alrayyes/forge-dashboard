@@ -72,6 +72,8 @@
   let scrolled = 0;
   // Only the newest request may draw.
   let request = 0;
+  // Which opening this is: a description rendered for one is not for the next.
+  let opening = 0;
   // A refresh from the forge is out.
   let liveOut = false;
   // The row moved while a read was out that must not be dropped.
@@ -113,6 +115,7 @@
     target = next;
     filter = "all";
     selected = null;
+    opening++;
     html = {};
     list = null;
     older = "";
@@ -144,13 +147,15 @@
     list = result.list;
     older = listNote(result.list);
     phase = "ready";
-    catchUp();
+    void catchUp();
   }
 
-  function catchUp() {
+  // `note` is what a failed refresh said, which the read after it keeps.
+  async function catchUp(note = "") {
     if (!moved) return;
     moved = false;
-    void reread(false);
+    await reread(false);
+    if (note) older = note;
   }
 
   // The board moved on. Its row says when the server's list did, so a changed
@@ -211,7 +216,7 @@
       older = listNote(result.list);
       if (!list || !sameContent(list, result.list)) await swap(result.list);
     }
-    catchUp();
+    await catchUp(result.kind === "error" ? older : "");
   }
 
   // Put a changed list on screen, then scroll so the first row that was in
@@ -251,12 +256,12 @@
     dialog.querySelector<HTMLElement>(".adv-back")?.focus();
     const key = keyOf(item);
     if (item.description && html[key] === undefined) {
-      const mine = request;
+      const mine = opening;
       const text = await renderMarkdown(item.description, {
         underHeading: true,
       }).catch(() => "");
       // The dialog may have closed, or opened on another repo, meanwhile.
-      if (mine !== request) return;
+      if (mine !== opening) return;
       html[key] = text;
     }
   }
