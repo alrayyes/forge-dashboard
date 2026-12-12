@@ -49,6 +49,9 @@ type AutoUpdate struct {
 	// switched, so a client shows the reason instead of a switch that does
 	// nothing.
 	Unavailable *AutoUpdateUnavailable `json:"unavailable"`
+	// Failure is why the last update didn't go through, while one is still
+	// going to be tried.
+	Failure *AutoUpdateFailure `json:"failure,omitempty"`
 }
 
 // PullRequestAutoUpdate works out pr's automatic-update state: its own choice
@@ -82,6 +85,9 @@ func PullRequestAutoUpdate(pr PullRequest, repoEnabled bool, own *bool) AutoUpda
 	if pr.Draft {
 		state.Enabled = false
 		state.Unavailable = &AutoUpdateUnavailable{Code: AutoUpdateDraft, Reason: "A draft pull request is never updated automatically: its branch is still being worked on."}
+	}
+	if state.Enabled {
+		state.Failure = pr.AutoUpdateFailure
 	}
 
 	return state

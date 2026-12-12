@@ -450,6 +450,10 @@ type PullRequest struct {
 	// request forked from. A push to that branch is compared with it. Empty
 	// when the forge didn't say. Server-side only.
 	BaseSHA string `json:"-"`
+	// AutoUpdateFailure is why the last automatic update of this branch
+	// didn't go through, nil when none failed. Server-side only: the API
+	// serves it under autoUpdate.
+	AutoUpdateFailure *AutoUpdateFailure `json:"-"`
 	// LatestStatusID is the highest id among the head commit's statuses when the
 	// row was read, so a newer one shows a finished check was rerun. Set by
 	// Forgejo only (SettledCheckProber), 0 elsewhere. Server-side only.
