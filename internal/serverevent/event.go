@@ -22,6 +22,8 @@ const (
 	TypeForgeCall Type = "forge_call"
 	// TypeMCPCall is one call an agent made to the MCP server.
 	TypeMCPCall Type = "mcp_call"
+	// TypeWebhook is one webhook delivery and what became of it.
+	TypeWebhook Type = "webhook"
 )
 
 // Severity ranks an event so a read can ask for "warn or worse".
@@ -106,7 +108,7 @@ var ErrType = errors.New("serverevent: unknown event type")
 
 func (t Type) valid() bool {
 	switch t {
-	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall:
+	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook:
 		return true
 	}
 
