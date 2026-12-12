@@ -48,6 +48,15 @@ function isRelease(version: string | undefined): version is string {
   return !!version && version !== 'dev';
 }
 
+// The two releases to compare, when both are known.
+export function releasedRange(
+  version: string | undefined,
+  loadedWith: string | undefined,
+): { from: string; to: string } | undefined {
+  if (!isRelease(version) || !isRelease(loadedWith)) return undefined;
+  return { from: loadedWith, to: version };
+}
+
 // The reload prompt's words. They name the release the page loaded with and the
 // one now running, or as much of that as is known.
 export function reloadMessage(
