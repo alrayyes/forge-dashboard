@@ -1,3 +1,5 @@
+export { createActionLocks } from './action-locks.js';
+export { createActionRefusal } from './action-refusal.js';
 export { createAutoMergeCells } from './auto-merge-cells.js';
 export { createAutoMergeChoice } from './auto-merge-choice.js';
 export { createAutoMergeRequests } from './auto-merge-requests.js';
