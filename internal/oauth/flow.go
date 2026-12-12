@@ -27,6 +27,11 @@ var ErrExchange = errors.New("oauth: code exchange failed")
 // one needs no session, so without a cap anyone could grow the map.
 const MaxPendingLogins = 100
 
+// MaxPendingLoginsPerClient bounds how many of those one client address holds,
+// so it can't take every place and leave none for the owner. Past it a client's
+// new attempt replaces its own oldest one, never anyone else's.
+const MaxPendingLoginsPerClient = 20
+
 // ErrTooManyPending is what BeginLogin answers while MaxPendingLogins attempts
 // are waiting. The handler turns it into a 429.
 var ErrTooManyPending = errors.New("oauth: too many sign-in attempts pending")
@@ -42,6 +47,8 @@ type attempt struct {
 	// connects an account. Each kind completes only through its own method, so
 	// a connect callback can never be fed a login state or the other way round.
 	login bool
+	// client is the address key a login was begun from.
+	client string
 	// next is the page a finished login sends the browser to, already checked
 	// by the handler that took it.
 	next string
@@ -165,20 +172,21 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 // account. It returns the forge URL and a secret for the browser to hold in a
 // cookie: only that browser can finish the attempt, which stops a login being
 // planted in someone else's session. The attempt keeps a hash of the secret.
-// next is where a finished login sends the browser.
-func (f *Flow) BeginLogin(endpoint oauth2.Endpoint, instance, next string) (string, string, error) {
-	return f.beginLogin(instance, next, func(c *oauth2.Config) { c.Endpoint = endpoint })
+// client is the address key of the caller, which MaxPendingLoginsPerClient
+// counts by. next is where a finished login sends the browser.
+func (f *Flow) BeginLogin(endpoint oauth2.Endpoint, instance, client, next string) (string, string, error) {
+	return f.beginLogin(instance, client, next, func(c *oauth2.Config) { c.Endpoint = endpoint })
 }
 
 // BeginLoginAs is BeginLogin for a public client the owner named: no secret,
 // and the given scopes. The client is the one the account was linked with.
-func (f *Flow) BeginLoginAs(endpoint oauth2.Endpoint, instance, clientID string, scopes []string, next string) (string, string, error) {
-	return f.beginLogin(instance, next, func(c *oauth2.Config) {
+func (f *Flow) BeginLoginAs(endpoint oauth2.Endpoint, instance, clientID string, scopes []string, client, next string) (string, string, error) {
+	return f.beginLogin(instance, client, next, func(c *oauth2.Config) {
 		c.Endpoint, c.ClientID, c.ClientSecret, c.Scopes = endpoint, clientID, "", scopes
 	})
 }
 
-func (f *Flow) beginLogin(instance, next string, adjust func(*oauth2.Config)) (string, string, error) {
+func (f *Flow) beginLogin(instance, client, next string, adjust func(*oauth2.Config)) (string, string, error) {
 	state := rand.Text()
 	browser := rand.Text()
 	verifier := oauth2.GenerateVerifier()
@@ -188,14 +196,7 @@ func (f *Flow) beginLogin(instance, next string, adjust func(*oauth2.Config)) (s
 
 	f.dropExpired()
 
-	logins := 0
-	for _, a := range f.pending {
-		if a.login {
-			logins++
-		}
-	}
-
-	if logins >= MaxPendingLogins {
+	if f.makeRoomForLogin(client) >= MaxPendingLogins {
 		return "", "", ErrTooManyPending
 	}
 
@@ -204,10 +205,42 @@ func (f *Flow) beginLogin(instance, next string, adjust func(*oauth2.Config)) (s
 
 	f.pending[state] = attempt{
 		cfg: cfg, instance: instance, verifier: verifier, expires: f.now().Add(f.ttl),
-		login: true, next: next, browser: sha256.Sum256([]byte(browser)),
+		login: true, client: client, next: next, browser: sha256.Sum256([]byte(browser)),
 	}
 
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)), browser, nil
+}
+
+// makeRoomForLogin drops client's oldest login when it holds as many as it may,
+// and returns how many logins are then waiting. Callers hold f.mu.
+func (f *Flow) makeRoomForLogin(client string) int {
+	logins, held := 0, 0
+	oldest := ""
+
+	for state, a := range f.pending {
+		if !a.login {
+			continue
+		}
+
+		logins++
+
+		if a.client != client {
+			continue
+		}
+
+		held++
+
+		if oldest == "" || a.expires.Before(f.pending[oldest].expires) {
+			oldest = state
+		}
+	}
+
+	if held >= MaxPendingLoginsPerClient {
+		delete(f.pending, oldest)
+		logins--
+	}
+
+	return logins
 }
 
 // LoginResult is what a finished login attempt carries back: the instance it

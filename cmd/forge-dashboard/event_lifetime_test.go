@@ -23,7 +23,7 @@ func TestEventsLifetime_KeepsWhatIsRecordedAfterTheShutdownSignal(t *testing.T) 
 
 	signalled, signal := context.WithCancel(t.Context())
 	eventsCtx, flush := eventsLifetime(signalled)
-	events, _, err := buildServerEvents(eventsCtx, db)
+	events, _, err := buildServerEvents(eventsCtx, db, serverevent.DefaultLimits())
 	require.NoError(t, err)
 
 	signal()

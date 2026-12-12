@@ -51,6 +51,13 @@ test('arming says what is waiting for a second click', () => {
   );
 });
 
+test('arming a merge keeps the head the page showed', () => {
+  const { page, step } = setUp();
+  step.armConfirm('merge', { ...item, headSha: 'abc123' });
+
+  expect(page.states.merge[key]?.headSha).toBe('abc123');
+});
+
 test('a merge left alone is cancelled, said and drawn', () => {
   const { page, step } = setUp();
   step.armConfirm('merge', item);
