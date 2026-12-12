@@ -330,7 +330,7 @@ test('a branch update drops the old CI result from the pill at once (#7063)', as
 
   await expect(
     row.getByRole('button', {
-      name: /^Running\. The list of checks is not complete yet/,
+      name: /^Running The list of checks is not complete yet/,
     }),
   ).toBeVisible();
   await expect(row.getByRole('button', { name: /^Fail/ })).toHaveCount(0);
