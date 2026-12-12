@@ -22,6 +22,7 @@ const (
 	loginErrExchange     = "exchange_failed"
 	loginErrUnreadable   = "account_unreadable"
 	loginErrInternal     = "internal"
+	loginErrRateLimited  = "rate_limited"
 
 	loginPage = "/login.html"
 )
@@ -48,9 +49,10 @@ func loginClient(deps Deps, forge string) loginAttempt {
 
 // loginOrConnect routes a forge's callback. A state that began a sign-in to the
 // dashboard is finished here, before any session check: the browser has none
-// yet. Anything else is a connection, and is connect's to answer, unchanged.
+// yet, so it counts against the sign-in rate limit. Anything else is a
+// connection, and is connect's to answer, unchanged and uncounted.
 func loginOrConnect(deps Deps, forge string, connect http.Handler) http.Handler {
-	login := handleAuthOAuthCallback(deps, forge)
+	login := limitAttempts(deps, handleAuthOAuthCallback(deps, forge), refuseLoginCallback(deps, forge))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if client := loginClient(deps, forge); client != nil && client.IsLogin(r.URL.Query().Get("state")) {
@@ -63,15 +65,31 @@ func loginOrConnect(deps Deps, forge string, connect http.Handler) http.Handler 
 	})
 }
 
+// refuseLoginCallback answers a sign-in's callback that is over the rate limit.
+// The browser is in a tab, so it goes to the login page, not to a JSON 429. The
+// attempt is dropped: the redirect leaves no code or state to retry with.
+func refuseLoginCallback(deps Deps, forge string) func(http.ResponseWriter, *http.Request, int) {
+	return func(w http.ResponseWriter, r *http.Request, _ int) {
+		loginCallbackHeaders(w)
+		loginClient(deps, forge).Abandon(r.URL.Query().Get("state"))
+		redirectLoginError(w, r, forge, loginErrRateLimited)
+	}
+}
+
+// loginCallbackHeaders: the query holds a one-time code, and the answer may
+// hold a session, so nothing keeps either, and the next page isn't told where
+// the browser came from.
+func loginCallbackHeaders(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+}
+
 // handleAuthOAuthCallback finishes a sign-in to the dashboard. Whatever goes
 // wrong, the browser is sent to the login page with a fixed code: the forge's
 // own error, the code and the state are never echoed or logged.
 func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// The query holds a one-time code, and the answer a session: nothing
-		// keeps either, and the next page isn't told where the browser came from.
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		loginCallbackHeaders(w)
 
 		client := loginClient(deps, forge)
 		q := r.URL.Query()
