@@ -70,3 +70,15 @@ export type CloseOffer =
        * Empty prints the reason alone; none puts it in a tip. */
       note?: string;
     };
+
+export type UpdateBranchOffer =
+  | { kind: 'open'; press(button: HTMLButtonElement): void }
+  | {
+      kind: 'locked';
+      /** Why it can't be asked for. */
+      reason: string;
+      /** Where trying again can help. */
+      retry?: () => void;
+    }
+  /** Locked, for a reason the row already says. */
+  | { kind: 'described'; describedBy: string };

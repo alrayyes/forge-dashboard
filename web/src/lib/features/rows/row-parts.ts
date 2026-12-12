@@ -17,7 +17,12 @@ import {
   type LinkedPullRequest,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
-import type { AutoMergeOffer, CloseOffer, MergeOffer } from '#lib/offers.js';
+import type {
+  AutoMergeOffer,
+  CloseOffer,
+  MergeOffer,
+  UpdateBranchOffer,
+} from '#lib/offers.js';
 import { rowCloseLock } from '#lib/row-close-lock.js';
 import * as Stacks from '#lib/stacks.js';
 import { onPhone } from '#lib/ui/dom.js';
@@ -41,7 +46,6 @@ import {
 } from './row-dom.js';
 import type { RowFields } from './row-fields.js';
 import { conflictShown, earlierWhyId } from './row-values.js';
-import type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
 type Chips = ReturnType<typeof createRowChips>;
 type Item = PullRequestItem;

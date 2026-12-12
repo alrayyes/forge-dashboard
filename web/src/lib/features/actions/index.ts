@@ -25,8 +25,8 @@ export {
   lockOf,
   queuedBotLabel,
   readOnlyBecauseRateLimited,
-  retryFor,
   type SyncedRequest,
   waiting,
 } from './row-state.js';
 export { createRowWaitChips } from './row-wait-chips.js';
+export { createUpdateBranch } from './update-branch.js';

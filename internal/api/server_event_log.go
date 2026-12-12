@@ -228,7 +228,8 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"back with before=nextBefore. cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
 			"A webhook event is one delivery and what became of it, never its payload, " +
-			"or, with subject hook, a webhook the server couldn't create or update. " +
+			"or, with subject hook, a webhook the server couldn't check, create or update, " +
+			"or storage it couldn't use while maintaining hooks. " +
 			"A system event is the server starting or stopping, with its version. A degraded " +
 			"event is a part a dashboard answer went without, never the error's text.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input serverEventFilter) (*mcp.CallToolResult, serverEventPage, error) {
