@@ -49,14 +49,8 @@ type FactForgetter interface {
 // fetching. Anything it can't rule out counts as moved.
 func (a *Aggregator) Delivered(c RepoChange) bool {
 	a.recordDetailsDelivery(c)
-	for _, src := range a.sources {
-		forgetter, ok := src.(FactForgetter)
-		if !ok || src.Forge() != c.Forge {
-			continue
-		}
-		for _, f := range c.Facts {
-			forgetter.Forget(f)
-		}
+	for _, f := range c.Facts {
+		a.forget(f)
 	}
 	for _, f := range c.Facts {
 		a.reportDelivered(f)
@@ -73,6 +67,15 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	listed := slices.ContainsFunc(a.snap.Repos, func(r Repo) bool { return r.Forge == c.Forge && r.FullName == c.Repo })
 
 	return !listed || slices.ContainsFunc(c.Facts, func(f Fact) bool { return a.moves(f, c) })
+}
+
+// forget has the sources of f's forge drop what f makes stale.
+func (a *Aggregator) forget(f Fact) {
+	for _, src := range a.sources {
+		if forgetter, ok := src.(FactForgetter); ok && src.Forge() == f.Forge {
+			forgetter.Forget(f)
+		}
+	}
 }
 
 // reportDelivered gives the board the fact f of a delivery, the way its kind is

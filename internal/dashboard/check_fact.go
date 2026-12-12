@@ -451,9 +451,22 @@ func (l *checkLedger) disagreements(at time.Time) []CheckDisagreement {
 }
 
 // RecordCheckFacts keeps what check deliveries said, to compare with later reads.
+// A check that hasn't finished says its commit's runs are going, so the sources
+// forget what they remember about the commit, such as a run held for approval
+// (#7099): the fetch the delivery causes asks again.
 func (a *Aggregator) RecordCheckFacts(facts []CheckFact) {
+	var unfinished []Fact
 	for _, f := range facts {
 		a.checkFacts.record(f, a.now())
+		going := Fact{Kind: FactCheck, Forge: f.Forge, Repo: f.Repo, Commit: f.Commit}
+		if f.Status != CheckStatusCompleted && !slices.ContainsFunc(unfinished, func(o Fact) bool {
+			return o.Forge == going.Forge && o.Repo == going.Repo && o.Commit == going.Commit
+		}) {
+			unfinished = append(unfinished, going)
+		}
+	}
+	for _, f := range unfinished {
+		a.forget(f)
 	}
 }
 
