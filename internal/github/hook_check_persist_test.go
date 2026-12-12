@@ -96,6 +96,18 @@ func TestWebhookEvents_AfterARestart_AreKnownBeforeTheFirstCheck(t *testing.T) {
 	assert.Equal(t, []string{"pull_request", "check_run"}, events)
 }
 
+func TestWebhookEvents_AfterARestart_ASwitchedOffHookStillDeliversNone(t *testing.T) {
+	t.Parallel()
+	store := &memHookChecks{}
+	srv := hookEventsServerWith(t, []string{"pull_request", "issues"}, false)
+	newCheckingClient(srv.URL, store, "token:ab12").Fetch(t.Context())
+
+	restarted := newCheckingClient("http://127.0.0.1:1", store, "token:ab12")
+	events, _ := restarted.WebhookEvents("alrayyes/a")
+
+	assert.Empty(t, events)
+}
+
 func TestWebhookEvents_AnotherCredential_DoesNotSeeTheSavedChecks(t *testing.T) {
 	t.Parallel()
 	store := &memHookChecks{}

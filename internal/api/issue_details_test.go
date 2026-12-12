@@ -20,6 +20,7 @@ import (
 type fakeIssueDetailerSource struct {
 	forge      dashboard.Forge
 	issues     []dashboard.Issue
+	repos      []dashboard.Repo
 	details    dashboard.IssueDetails
 	detailsErr error
 	lastOwner  string
@@ -30,7 +31,7 @@ type fakeIssueDetailerSource struct {
 func (f *fakeIssueDetailerSource) Forge() dashboard.Forge { return f.forge }
 
 func (f *fakeIssueDetailerSource) Fetch(_ context.Context) dashboard.Result {
-	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}, Issues: f.issues}
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}, Repos: f.repos, Issues: f.issues}
 }
 
 func (f *fakeIssueDetailerSource) GetIssueDetails(_ context.Context, owner, name string, number int) (dashboard.IssueDetails, error) {

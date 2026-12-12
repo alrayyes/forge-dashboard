@@ -98,6 +98,8 @@ const reply = (over: object = {}) =>
       }),
     },
     moreUrl: 'https://forge.example/o/api/milestone/1',
+    // Nothing has been delivered since, unless a test says otherwise.
+    current: true,
     ...over,
   });
 
@@ -135,7 +137,26 @@ afterEach(() => {
   }
 });
 
-test('a complete cached answer is the whole read: drawn as kept, with no second read', async () => {
+test('a kept read the server cannot vouch for is drawn, then replaced by the live one', async () => {
+  const added = fullMilestoneIssue({ number: 4, title: 'Added since' });
+  serve(
+    {
+      kept: reply({ current: false }),
+      live: reply({ openCount: 3, items: [...open, added, ...done] }),
+    },
+    true,
+  );
+  await openIt();
+
+  await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  release();
+  await expect
+    .element(page.getByRole('button', { name: /Added since/ }))
+    .toBeVisible();
+  await expect.element(page.getByText('1 of 4 closed')).toBeVisible();
+});
+
+test('a current cached answer is the whole read: drawn as kept, with no second read', async () => {
   serve({ kept: reply({ readAt: minutesAgo(30) }), live: reply() });
   await openIt();
 

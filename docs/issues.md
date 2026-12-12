@@ -284,9 +284,12 @@ groups, Open above Closed, each with its count. A row keeps its pull request
 relations: an open issue shows the pull requests that close, reference or
 mention it, and a closed one says which pull request closed it when the forge
 says. The first page of 30 shows at once from what the server kept, and a live
-read replaces it. While the dialog is open, a dashboard update that adds,
-changes or removes an issue of that milestone reads it again, so the list
-doesn't go stale. An update with nothing new for the milestone reads nothing.
+read replaces it. The live read is skipped only when the server can vouch that
+nothing has changed since the kept one: the repository's webhook works and no
+delivery about its issues, pull requests or milestones has arrived. While the
+dialog is open, a dashboard update that adds, changes or removes an issue of
+that milestone reads it again, so the list doesn't go stale. An update with
+nothing new for the milestone reads nothing.
 When more issues wait, the footer says how many of the total
 are shown and offers Load more and a link to the milestone on the forge. Load
 more stays in the keyboard order while it reads. When the last page arrives,

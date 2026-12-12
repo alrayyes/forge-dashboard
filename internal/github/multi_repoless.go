@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -60,6 +61,16 @@ func (m *Multi) WebhookEvents(fullName string) ([]string, bool) {
 	}
 
 	return nil, false
+}
+
+// WebhookGap implements dashboard.WebhookGapReporter for owner/name.
+func (m *Multi) WebhookGap(fullName string) time.Time {
+	owner, name, _ := strings.Cut(fullName, "/")
+	if r, ok := m.Owner(owner, name).Source.(dashboard.WebhookGapReporter); ok {
+		return r.WebhookGap(fullName)
+	}
+
+	return time.Time{}
 }
 
 // RefreshPending implements dashboard.PendingCheckRefresher. Each member is

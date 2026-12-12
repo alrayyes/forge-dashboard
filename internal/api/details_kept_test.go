@@ -22,17 +22,29 @@ type keptDetailsFixture struct {
 	t      *testing.T
 }
 
+// hookedKeptRepo is the fixtures' repository with a working webhook, which a
+// kept read needs to be called current.
+func hookedKeptRepo() []dashboard.Repo {
+	return []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: keptDetailsRepo, HasWebhook: true}}
+}
+
+// waitForRepos waits for the first fetch, which is what says a repo has a hook.
+func waitForRepos(t *testing.T, svc *dashboard.Service) {
+	t.Helper()
+	require.Eventually(t, func() bool { return svc.Running() && len(svc.Get().Repos) > 0 }, 2*time.Second, 5*time.Millisecond)
+}
+
 // newKeptDetailsFixture serves a GitHub source that reads pull request details.
 func newKeptDetailsFixture(t *testing.T) *keptDetailsFixture {
 	t.Helper()
 	f := &keptDetailsFixture{
-		source: &fakeDetailerSource{forge: dashboard.ForgeGitHub, details: sampleDetails()},
+		source: &fakeDetailerSource{forge: dashboard.ForgeGitHub, details: sampleDetails(), repos: hookedKeptRepo()},
 		t:      t,
 	}
 	f.url, f.cookie, f.svc = newTestServerWithService(t, f.source, func(_ time.Duration, fn func()) func() bool {
 		return time.AfterFunc(time.Millisecond, fn).Stop
 	})
-	require.Eventually(t, f.svc.Running, 2*time.Second, 5*time.Millisecond)
+	waitForRepos(t, f.svc)
 
 	return f
 }
@@ -111,7 +123,9 @@ func TestPullRequestDetails_ALiveReadIsNeverMarkedCurrent(t *testing.T) {
 	assert.NotContains(t, body, "current")
 }
 
-func TestPullRequestDetails_CachedAfterADeliveryAndAFreshReadIsCurrentAgain(t *testing.T) {
+// The forge can lag behind its own delivery, so a read begun straight after one
+// isn't vouched for.
+func TestPullRequestDetails_CachedAfterADeliveryAndAnImmediateReadIsNotCurrent(t *testing.T) {
 	t.Parallel()
 	f := newKeptDetailsFixture(t)
 	f.get(prDetailsPath, false)
@@ -120,5 +134,5 @@ func TestPullRequestDetails_CachedAfterADeliveryAndAFreshReadIsCurrentAgain(t *t
 
 	_, body := f.get(prDetailsPath, true)
 
-	assert.Equal(t, true, body["current"])
+	assert.NotContains(t, body, "current")
 }

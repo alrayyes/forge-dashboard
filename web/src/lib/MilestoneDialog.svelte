@@ -31,8 +31,9 @@
   // own rows. A native modal like the advisories dialog: Escape, the close
   // button and a click on the backdrop close it, and focus goes back to the
   // chip that opened it. The first read is what the server kept, so the list
-  // shows at once. A complete one is final; one built from the board's open
-  // issues alone is replaced by a live read.
+  // shows at once. A complete one the server calls current is final; any other,
+  // such as one built from the board's open issues alone, is replaced by a live
+  // read.
   import { onDestroy, tick } from "svelte";
   import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
@@ -204,9 +205,9 @@
     if (kept.kind === "ready") {
       view = kept.view;
       phase = "ready";
-      // A kept read is the forge's own: it is the whole answer. Only the
-      // board's open issues alone are followed by the live read.
-      if (kept.view.complete) return settled();
+      // A kept read is the whole answer only while the server vouches for it.
+      // Otherwise, or with the board's open issues alone, the live read follows.
+      if (kept.view.complete && kept.view.current) return settled();
       refreshing = true;
     }
     const live = await pager.first();
