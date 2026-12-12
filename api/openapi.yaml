@@ -6061,6 +6061,14 @@ paths:
         limited time and number, so `cut` is true when the answer is not all
         of what was asked for, and `earliest` is the oldest event still kept.
 
+        A `webhook` event is one delivery a forge sent, with `delivery` as its
+        `subject` and as its `code` what became of it: `accepted`,
+        `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
+        `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
+        names the forge, the event, the delivery id, the repository of a kept
+        delivery and the request id. It holds no payload, secret or signature.
+        An answered delivery has no `request` event of its own.
+
         A successful read of this route is not itself recorded.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
@@ -6068,7 +6076,10 @@ paths:
         - name: type
           in: query
           schema:
-            { type: string, enum: [request, stream, forge_call, mcp_call] }
+            {
+              type: string,
+              enum: [request, stream, forge_call, mcp_call, webhook],
+            }
         - name: subject
           in: query
           description: Repeatable. An event about any of them matches.
@@ -6348,7 +6359,11 @@ components:
             format: date-time,
             description: "UTC, to the millisecond.",
           }
-        type: { type: string, enum: [request, stream, forge_call, mcp_call] }
+        type:
+          {
+            type: string,
+            enum: [request, stream, forge_call, mcp_call, webhook],
+          }
         severity: { type: string, enum: [info, warn, error] }
         subject:
           type: string

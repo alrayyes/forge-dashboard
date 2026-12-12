@@ -448,8 +448,8 @@ func NewMux(deps Deps) http.Handler {
 	// is the webhook token saved in the settings, and the request's own HMAC signature is what
 	// proves it actually came from their forge. See internal/api/webhooks.go.
 	warmUp := func(ctx context.Context) { warmUpAggregator(ctx, deps) }
-	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps)))
-	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp))
+	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps), deps.ServerEvents))
+	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, deps.ServerEvents))
 
 	static, err := fs.Sub(staticFiles, "static")
 	if err != nil {

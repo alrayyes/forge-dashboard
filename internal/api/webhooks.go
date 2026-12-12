@@ -26,17 +26,17 @@ const maxWebhookBodyBytes = 5 << 20 // 5 MiB
 // handleGitHubWebhook verifies a GitHub repository webhook delivery
 // against its signature header and triggers an immediate refresh when
 // webhookToken matches. The headers are read by the github adapter.
-func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), installations *installationHandler) http.HandlerFunc {
+func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), installations *installationHandler, events EventRecorder) http.HandlerFunc {
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeGitHub,
-		github.WebhookSignature, github.WebhookDelivery, github.ReadDelivery, installations)
+		github.WebhookSignature, github.WebhookDelivery, github.ReadDelivery, installations, events)
 }
 
 // handleForgejoWebhook verifies a Forgejo repository webhook delivery and
 // triggers an immediate refresh when webhookToken matches. The headers,
 // including the legacy Gitea-named ones, are read by the forgejo adapter.
-func handleForgejoWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context)) http.HandlerFunc {
+func handleForgejoWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), events EventRecorder) http.HandlerFunc {
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeForgejo,
-		forgejo.WebhookSignature, forgejo.WebhookDelivery, forgejo.ReadDelivery, nil)
+		forgejo.WebhookSignature, forgejo.WebhookDelivery, forgejo.ReadDelivery, nil, events)
 }
 
 // deliveryReader is a forge adapter's account of a verified delivery. The
@@ -99,13 +99,17 @@ func settleFromDelivery(service *dashboard.Service, d dashboard.Delivery) {
 // forge fetch along with it. The delivery is acknowledged as soon as it's
 // verified; the refresh it triggers survives the delivery ending either
 // way.
-func handleWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, signatureOf func(http.Header) string, deliveryOf func(http.Header) (id, event string), read deliveryReader, installations *installationHandler) http.HandlerFunc {
+func handleWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, signatureOf func(http.Header) string, deliveryOf func(http.Header) (id, event string), read deliveryReader, installations *installationHandler, events EventRecorder) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := r.PathValue("webhookToken")
 		delivery, event := deliveryOf(r.Header)
 
-		secret, ok := webhookSecret(w, r, store, forge, token, event, delivery)
-		if !ok {
+		record := recordedDelivery(w, r, events, forge, delivery, event)
+
+		secret, refused := webhookSecret(w, r, store, forge, token, event, delivery)
+		if refused != "" {
+			record(refused, "")
+
 			return
 		}
 
@@ -113,6 +117,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		if err != nil {
 			slog.Warn("webhook body unreadable", "forge", forge, "event", event, "delivery", delivery, "error", err)
 			writeJSON(w, http.StatusBadRequest, errorBody("could not read request body"))
+			record(deliveryUnreadable, "")
 
 			return
 		}
@@ -120,6 +125,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		if !validSignature(body, secret, signatureOf(r.Header)) {
 			slog.Warn("webhook signature invalid", "forge", forge, "event", event, "delivery", delivery)
 			writeJSON(w, http.StatusUnauthorized, errorBody("invalid webhook signature"))
+			record(deliveryRefusedSignature, "")
 
 			return
 		}
@@ -127,11 +133,13 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		d := read(r.Header, body)
 		service.CountUnknownEvent(forge, d.Unknown)
 		if installations.wants(d) {
-			installations.respond(appCtx, w, forge, d)
+			record(installations.respond(appCtx, w, forge, d), d.FullName)
 
 			return
 		}
 		if ignoreOtherInstance(r.Context(), w, store, service, forge, d) {
+			record(deliveryOtherInstance, "")
+
 			return
 		}
 
@@ -141,28 +149,28 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 			}
 		}
 
-		acknowledgeDelivery(appCtx, w, service, warmUp, forge, d)
+		record(acknowledgeDelivery(appCtx, w, service, warmUp, forge, d), d.FullName)
 	}
 }
 
-// webhookSecret looks up the secret of the path token, answering the request
-// itself when there is none to use.
-func webhookSecret(w http.ResponseWriter, r *http.Request, store *settings.Store, forge dashboard.Forge, token, event, delivery string) (string, bool) {
+// webhookSecret looks up the secret of the path token. When there is none to
+// use it answers the request itself and returns the delivery's code for why.
+func webhookSecret(w http.ResponseWriter, r *http.Request, store *settings.Store, forge dashboard.Forge, token, event, delivery string) (secret, refused string) {
 	secret, err := store.WebhookSecretFor(r.Context(), token)
 	if errors.Is(err, settings.ErrNotFound) {
 		slog.Warn("webhook token unknown", "forge", forge, "event", event, "delivery", delivery)
 		writeJSON(w, http.StatusNotFound, errorBody("unknown webhook token"))
 
-		return "", false
+		return "", deliveryUnknownToken
 	}
 	if err != nil {
 		slog.Warn("webhook token lookup failed", "forge", forge, "event", event, "delivery", delivery, "error", err)
 		writeJSON(w, http.StatusInternalServerError, errorBody("could not look up webhook token"))
 
-		return "", false
+		return "", deliveryLookupFailed
 	}
 
-	return secret, true
+	return secret, ""
 }
 
 // ignoreOtherInstance answers a delivery from another instance than the saved
@@ -213,14 +221,15 @@ func fromAnotherInstance(ctx context.Context, store *settings.Store, service *da
 // after a restart, before any page load or login), it first builds one from the
 // saved settings, as a page load does, because the forge won't redeliver a 204.
 // With no settings saved nothing starts and the delivery is still acknowledged.
-func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, d dashboard.Delivery) {
+// It returns the delivery's code.
+func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, d dashboard.Delivery) string {
 	slog.Info("webhook accepted", "forge", forge, "event", d.Event, "delivery", d.ID)
 	warmUp(appCtx)
 	if !service.Running() {
 		slog.Warn("webhook delivery acknowledged but ignored: no dashboard could be started", "forge", forge, "delivery", d.ID)
 		w.WriteHeader(http.StatusNoContent)
 
-		return
+		return deliveryNoDashboard
 	}
 	if d.FullName != "" {
 		recordDelivery(service, forge, d)
@@ -244,15 +253,17 @@ func acknowledgeDelivery(appCtx context.Context, w http.ResponseWriter, service 
 		if change.Relisted && service.RefreshDebounced(appCtx) {
 			slog.Info("webhook refresh dispatched", "forge", forge, "delivery", d.ID, "repo", change.Repo, "scoped", false)
 
-			return
+			return deliveryAccepted
 		}
 		if !change.Relisted && !service.Delivered(*change) {
 			slog.Info("webhook moves nothing shown, no refresh", "forge", forge, "delivery", d.ID, "repo", change.Repo)
 
-			return
+			return deliveryAccepted
 		}
 	}
 	go triggerRefresh(appCtx, service, forge, d)
+
+	return deliveryAccepted
 }
 
 // triggerRefresh scopes a webhook-triggered refresh to just the repo the

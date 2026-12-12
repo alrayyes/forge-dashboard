@@ -55,9 +55,11 @@ const unmatchedRoute = "unmatched"
 // recordRequestEvent stores one request. It keeps the route pattern, never
 // the path or query, and never a header, address or body. Routine probes are
 // left out unless they failed, as the access log does, and so is a read of
-// the events themselves, which would otherwise record itself into them.
+// the events themselves, which would otherwise record itself into them. A
+// webhook delivery that was answered is left to its own event, which says more.
 func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutcome) {
-	quiet := isPageRoute(o.pattern) || o.pattern == serverEventsPattern
+	quiet := isPageRoute(o.pattern) || o.pattern == serverEventsPattern ||
+		strings.HasPrefix(o.pattern, webhookRoutePrefix)
 	if events == nil || o.level == slog.LevelDebug || (o.status < http.StatusBadRequest && quiet) {
 		return
 	}
@@ -88,6 +90,9 @@ func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutc
 		Status: o.status, DurationMS: o.duration.Milliseconds(), Code: code, Actor: actor,
 	})
 }
+
+// webhookRoutePrefix starts the pattern of both webhook routes.
+const webhookRoutePrefix = "POST /api/webhooks/"
 
 // otherMethod stands for any HTTP method the server doesn't know, so a client
 // can't mint a new stored value with each request.
