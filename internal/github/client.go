@@ -2348,6 +2348,9 @@ type graphqlMilestone struct {
 	State            string        `json:"state"`
 	DueOn            *time.Time    `json:"dueOn"`
 	URL              string        `json:"url"`
+	Description      string        `json:"description"`
+	CreatedAt        *time.Time    `json:"createdAt"`
+	ClosedAt         *time.Time    `json:"closedAt"`
 	OpenIssueCount   int           `json:"openIssueCount"`
 	ClosedIssueCount int           `json:"closedIssueCount"`
 	OpenIssues       *graphqlTotal `json:"openIssues"`
