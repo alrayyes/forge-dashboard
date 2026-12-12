@@ -84,6 +84,22 @@ func TestAuthEvents_ARegistrationOnAClosedServerIsRecordedAsRefused(t *testing.T
 	assert.Equal(t, "anonymous", e.Actor)
 }
 
+func TestAuthEvents_AServerFailureIsAnError(t *testing.T) {
+	t.Parallel()
+	sink := &eventSink{}
+	srv, _, _, _, db, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
+		d.ServerEvents = sink
+	})
+	require.NoError(t, db.Close())
+
+	require.Equal(t, http.StatusInternalServerError,
+		authStatus(t, http.MethodPost, srv.URL+"/api/v1/auth/register/begin", "", nil))
+
+	e := waitAuth(t, sink, "register", 1)[0]
+	assert.Equal(t, "error", e.Code)
+	assert.Equal(t, serverevent.SeverityError, e.Severity)
+}
+
 func TestAuthEvents_AFloodOfFailedSignInsIsOneEventAWindow(t *testing.T) {
 	t.Parallel()
 	srv, sink, clock, _ := authEventServer(t)
@@ -98,6 +114,7 @@ func TestAuthEvents_AFloodOfFailedSignInsIsOneEventAWindow(t *testing.T) {
 
 	first := waitAuth(t, sink, "sign_in", 1)[0]
 	assert.Equal(t, "refused", first.Code)
+	assert.Equal(t, serverevent.SeverityWarn, first.Severity)
 	assert.Equal(t, "anonymous", first.Actor)
 	for _, e := range sink.events() {
 		assert.NotEqual(t, "POST /api/v1/auth/login/finish", e.Subject, "the auth event stands for the request")

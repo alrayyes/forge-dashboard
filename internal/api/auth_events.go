@@ -175,10 +175,7 @@ func (deps Deps) authStep(step string, provider func(*http.Request) string, quie
 			return
 		}
 
-		severity := serverevent.SeverityWarn
-		if code == authDone {
-			severity = serverevent.SeverityInfo
-		}
+		severity := severityOfOutcome(code, answer.status)
 
 		actor := outcome.actor
 		if actor == "" {
@@ -196,6 +193,19 @@ func (deps Deps) authStep(step string, provider func(*http.Request) string, quie
 			Status: answer.status, DurationMS: time.Since(start).Milliseconds(), Code: code, Actor: actor, Attrs: attrs,
 		})
 	})
+}
+
+// severityOfOutcome ranks a step's event. A server failure is an error, so a
+// read of errors alone still finds it.
+func severityOfOutcome(code string, status int) serverevent.Severity {
+	switch {
+	case status >= http.StatusInternalServerError:
+		return serverevent.SeverityError
+	case code == authDone:
+		return serverevent.SeverityInfo
+	default:
+		return serverevent.SeverityWarn
+	}
 }
 
 func outcomeOfStatus(status int, quiet bool) string {
