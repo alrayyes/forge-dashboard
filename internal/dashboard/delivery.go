@@ -143,6 +143,9 @@ type Delivery struct {
 	// UnnamedItems says the repo's issues or pull requests may have changed
 	// though Change names none of them, so no kept read of them is current.
 	UnnamedItems bool
+	// InstallationID is the app installation the body says it was sent for, or
+	// 0 when it names none, as a repository's own webhook doesn't.
+	InstallationID int64
 	// Installation is set for a delivery about an app installation, which is
 	// not about a repository.
 	Installation *InstallationEvent

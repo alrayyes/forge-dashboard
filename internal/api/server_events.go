@@ -46,6 +46,25 @@ type requestOutcome struct {
 	duration time.Duration
 	username string
 	level    slog.Level
+	// ownEvent says the handler recorded the request as an event of its own.
+	ownEvent bool
+}
+
+type ownEventKey struct{}
+
+// withOwnEventSlot returns a context carrying a slot a handler sets with
+// markOwnEvent, read back the way the route pattern is.
+func withOwnEventSlot(ctx context.Context) (context.Context, *bool) {
+	slot := new(bool)
+
+	return context.WithValue(ctx, ownEventKey{}, slot), slot
+}
+
+// markOwnEvent says the request has its own event, so it needs no request one.
+func markOwnEvent(ctx context.Context) {
+	if slot, ok := ctx.Value(ownEventKey{}).(*bool); ok {
+		*slot = true
+	}
 }
 
 // unmatchedRoute is the subject of a request no route answered, such as a
@@ -55,10 +74,13 @@ const unmatchedRoute = "unmatched"
 // recordRequestEvent stores one request. It keeps the route pattern, never
 // the path or query, and never a header, address or body. Routine probes are
 // left out unless they failed, as the access log does, and so is a read of
-// the events themselves, which would otherwise record itself into them.
+// the events themselves, which would otherwise record itself into them. A
+// request its handler recorded as an event of its own, as a webhook delivery
+// is, gets none here, whatever answered it: one that never got that far, such
+// as after a panic, still does.
 func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutcome) {
 	quiet := isPageRoute(o.pattern) || o.pattern == serverEventsPattern
-	if events == nil || o.level == slog.LevelDebug || (o.status < http.StatusBadRequest && quiet) {
+	if events == nil || o.ownEvent || o.level == slog.LevelDebug || (o.status < http.StatusBadRequest && quiet) {
 		return
 	}
 

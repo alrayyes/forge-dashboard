@@ -41,6 +41,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 
 		ctx, usernameSlot := auth.WithAccessLogUsername(r.Context())
 		ctx, patternSlot := withRoutePattern(ctx)
+		ctx, ownEventSlot := withOwnEventSlot(ctx)
 		r = r.WithContext(ctx)
 
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
@@ -68,7 +69,7 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 
 		recordRequestEvent(r.Context(), events, requestOutcome{
 			pattern: *patternSlot, method: r.Method, status: rec.status,
-			duration: duration, username: *usernameSlot, level: level,
+			duration: duration, username: *usernameSlot, level: level, ownEvent: *ownEventSlot,
 		})
 	})
 }

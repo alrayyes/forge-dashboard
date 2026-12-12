@@ -582,6 +582,16 @@ though the forge may have done it. A failure repeated on every refresh, and the
 Renovate label added again while a pull request stays behind, are recorded once
 an hour; a success in between lets the next failure through.
 
+Each webhook delivery is an event too, so a stale board can be traced to what
+the forge sent: accepted, ignored or refused, and why. It keeps the method and
+status, the forge, the event name, the delivery id, the request id and, for a
+delivery that is kept, the repository's name. A public App lets anyone install
+it, so the name is left out for an installation the account doesn't have. The
+event and id headers aren't signed, so a value of an unexpected shape is
+dropped. The handler marks the request once it records the delivery, and the
+middleware then adds no `request` event: one row per delivery, refused ones
+included, so a flood of them doesn't push out the log twice as fast.
+
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as
 `request_id` on the request's log line. A caller's own id is kept only when it

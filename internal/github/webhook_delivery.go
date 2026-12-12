@@ -15,6 +15,7 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	if event == "installation" || event == "installation_repositories" {
 		d.Installation = readInstallation(event, body)
 	}
+	d.InstallationID = readInstallationID(body)
 	d.Owner, d.Name, d.FullName = readRepository(body)
 	d.PullRequest = readPullRequest(body)
 	if d.PullRequest != 0 {
@@ -38,6 +39,20 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	d.UnnamedItems = d.Change == nil && dashboard.ReachesItems(handling.Reaches)
 
 	return d
+}
+
+// readInstallationID is the installation an App's delivery was sent for.
+func readInstallationID(body []byte) int64 {
+	var p struct {
+		Installation struct {
+			ID int64 `json:"id"`
+		} `json:"installation"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil {
+		return 0
+	}
+
+	return p.Installation.ID
 }
 
 // readInstallation is what an App installation delivery says. The zero value is
