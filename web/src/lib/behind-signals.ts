@@ -1,3 +1,4 @@
+import { prKey } from './data/pull-key.js';
 import type { PullRequestItem } from './data/wire.js';
 import { rowState } from './row-state.js';
 
@@ -86,6 +87,13 @@ export function fixRequested(
   updateRequested: boolean,
 ): boolean {
   return rebaseRequested || updateRequested;
+}
+
+// Whether a row's Update branch has been asked for and not yet been seen.
+export function updateRequestedIn(
+  state: Record<string, { phase: string }>,
+): (item: PullRequestItem) => boolean {
+  return (item) => state[prKey(item)]?.phase === 'queued';
 }
 
 // The locked Merge a behind row draws. Once Update branch is queued the wait
