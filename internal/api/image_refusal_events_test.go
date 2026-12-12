@@ -74,6 +74,7 @@ func TestImages_ARefusedImageEventIsCodedRefused(t *testing.T) {
 
 	require.Len(t, calls, 1)
 	assert.Equal(t, "refused", calls[0].Code)
+	assert.Equal(t, serverevent.SeverityWarn, calls[0].Severity, "a refusal shows under warnings and errors")
 }
 
 func TestImages_ARefusedHostIsRecordedOnceHoweverOftenThePageAsks(t *testing.T) {
