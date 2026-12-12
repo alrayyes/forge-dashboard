@@ -1,7 +1,7 @@
 import type { LockInfo } from '#lib/lock-info.js';
+import type { MergeOffer } from '#lib/offers.js';
 import type { CloseOffer } from './CloseButton.svelte';
 import type { DependabotOffer } from './DependabotButton.svelte';
-import type { MergeOffer } from './MergeButton.svelte';
 import type { RenovateOffer } from './RenovateButton.svelte';
 import { retrySaidBefore } from './retry-said.js';
 import type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
