@@ -109,8 +109,21 @@ type autoUpdateBranchConfig struct {
 // stops being behind.
 type updateAttempt struct {
 	updatedAt time.Time
+	baseSHA   string
 	at        time.Time
 	wait      time.Duration
+	failure   *AutoUpdateFailure
+}
+
+// AutoUpdateFailure is an automatic update the forge refused or that failed.
+// It matches components.schemas.AutoUpdateFailure.
+type AutoUpdateFailure struct {
+	Code     ForgeErrorKind `json:"code"`
+	Reason   string         `json:"reason"`
+	FailedAt time.Time      `json:"failedAt"`
+	// RetryAt is the earliest the pass tries again, sooner if the pull
+	// request or its base branch moves.
+	RetryAt time.Time `json:"retryAt"`
 }
 
 const (
@@ -314,52 +327,102 @@ func (a *Aggregator) updateBehindPR(ctx context.Context, pr PullRequest, renovat
 	a.recordWrite(ctx, AutomationWrite{By: AutomationAutoUpdateBranch, Operation: string(PullRequestActionUpdateBranch), Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Err: err})
 	if err != nil {
 		a.failedUpdate(pr, err)
+		a.republishUpdateFailure(pr)
 		slog.Warn("auto-update-branch failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 
 		return
 	}
-	a.clearUpdate(pr)
+	if a.clearUpdate(pr) {
+		a.republishUpdateFailure(pr)
+	}
+}
+
+// republishUpdateFailure tells subscribers that pr's failure changed: the pass
+// runs after the snapshot it works from has already gone out.
+func (a *Aggregator) republishUpdateFailure(pr PullRequest) {
+	a.amendPullRequest(pr.Forge, pr.Repo, pr.Number, func(*PullRequest, string) {})
+}
+
+// updateFailureOf is why the last automatic update of pr failed, or nil.
+func (a *Aggregator) updateFailureOf(pr PullRequest) *AutoUpdateFailure {
+	if a.autoUpdate == nil || !pr.Behind {
+		return nil
+	}
+	a.autoUpdate.updateMu.Lock()
+	defer a.autoUpdate.updateMu.Unlock()
+
+	return a.autoUpdate.updateAttempts[dependabotPRKey(pr)].failure
 }
 
 // beginUpdate reports whether pr may be sent an UpdateBranch now, and
 // records the attempt before the call so a concurrent run of this hook sees
-// it. False while an earlier attempt stands: same pull request, wait not up.
+// it. False while an earlier attempt stands: same pull request, same base,
+// wait not up.
 func (a *Aggregator) beginUpdate(pr PullRequest) bool {
 	key := dependabotPRKey(pr)
 
 	a.autoUpdate.updateMu.Lock()
 	defer a.autoUpdate.updateMu.Unlock()
 
-	if prev, ok := a.autoUpdate.updateAttempts[key]; ok && prev.updatedAt.Equal(pr.UpdatedAt) && time.Since(prev.at) < prev.wait {
+	prev, ok := a.autoUpdate.updateAttempts[key]
+	if ok && prev.updatedAt.Equal(pr.UpdatedAt) && prev.baseSHA == pr.BaseSHA && time.Since(prev.at) < prev.wait {
 		return false
 	}
-	a.autoUpdate.updateAttempts[key] = updateAttempt{updatedAt: pr.UpdatedAt, at: time.Now(), wait: transientUpdateWait}
+	// The last failure still holds until this call says otherwise.
+	a.autoUpdate.updateAttempts[key] = updateAttempt{updatedAt: pr.UpdatedAt, baseSHA: pr.BaseSHA, at: time.Now(), wait: transientUpdateWait, failure: prev.failure}
 
 	return true
 }
 
-// failedUpdate stretches the wait for a refusal the forge gave for good
-// reason: retrying a conflict can't help until the pull request changes.
+// failedUpdate keeps why the update failed, and stretches the wait for a
+// refusal the forge gave for good reason: retrying a conflict can't help until
+// the pull request or its base changes.
 func (a *Aggregator) failedUpdate(pr PullRequest, err error) {
-	if clientErr, ok := errors.AsType[*ClientError](err); !ok || clientErr.Kind != ForgeErrorConflict {
-		return
+	kind := ForgeErrorUnknown
+	if clientErr, ok := errors.AsType[*ClientError](err); ok {
+		kind = clientErr.Kind
 	}
 
 	key := dependabotPRKey(pr)
 	a.autoUpdate.updateMu.Lock()
 	defer a.autoUpdate.updateMu.Unlock()
-	if attempt, ok := a.autoUpdate.updateAttempts[key]; ok {
+	attempt, ok := a.autoUpdate.updateAttempts[key]
+	if !ok {
+		return
+	}
+	if kind == ForgeErrorConflict {
 		attempt.wait = refusedUpdateWait
-		a.autoUpdate.updateAttempts[key] = attempt
+	}
+	now := time.Now()
+	attempt.failure = &AutoUpdateFailure{Code: kind, Reason: updateFailureReason(kind), FailedAt: now, RetryAt: now.Add(attempt.wait)}
+	a.autoUpdate.updateAttempts[key] = attempt
+}
+
+// updateFailureReason words a failure for the person waiting on the branch.
+// The forge's own message stays in the log: it can name internals.
+func updateFailureReason(kind ForgeErrorKind) string {
+	switch kind { //nolint:exhaustive // every other kind is the same "didn't work" to the reader
+	case ForgeErrorConflict:
+		return "The forge refused to update the branch, usually because it conflicts with its base."
+	case ForgeErrorUnauthorized, ForgeErrorSigninExpired:
+		return "The connection to the forge isn't allowed to update this branch."
+	case ForgeErrorRateLimited:
+		return "The forge's rate limit stopped the update."
+	default:
+		return "The update didn't go through."
 	}
 }
 
 // clearUpdate forgets a successful attempt, so the pull request is treated
-// as new the next time it falls behind.
-func (a *Aggregator) clearUpdate(pr PullRequest) {
+// as new the next time it falls behind. True when it had a failure to drop.
+func (a *Aggregator) clearUpdate(pr PullRequest) bool {
+	key := dependabotPRKey(pr)
 	a.autoUpdate.updateMu.Lock()
 	defer a.autoUpdate.updateMu.Unlock()
-	delete(a.autoUpdate.updateAttempts, dependabotPRKey(pr))
+	failed := a.autoUpdate.updateAttempts[key].failure != nil
+	delete(a.autoUpdate.updateAttempts, key)
+
+	return failed
 }
 
 // pruneUpdateAttempts drops the record of every pull request that is no
