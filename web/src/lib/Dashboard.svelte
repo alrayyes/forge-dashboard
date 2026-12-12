@@ -220,6 +220,10 @@
     createFooterButtons,
     createRowChips,
     createRowParts,
+    createBoardDraw,
+    createBoardFactory,
+    createRevealRow,
+    type Drawn,
     createDialogHeader,
     type DependabotCommand,
     type DependabotOffer,
@@ -5149,387 +5153,87 @@
       );
     }
 
-    // ---- board state + render ----
-    function createBoard(
-      containerId: string,
-      emptyId: string,
-      setNoResults: (none: boolean) => void,
-      isPR: boolean,
-      idPrefix: string,
-      extraState: Record<string, string>,
-      onUserChange?: () => void,
-    ): Board {
-      const section = document
-        .getElementById(containerId)
-        ?.closest("section.board");
-      const state: {
-        items: (PullRequestItem | IssueItem)[];
-        page: number;
-        pageSize: number;
-        sizeChosen: boolean;
-      } = { items: [], page: 1, pageSize: 25, sizeChosen: false };
-
-      type Part =
-        | ListEntry<PullRequestItem | IssueItem>
-        | {
-            kind: "heading";
-            heading: Extract<IssuePart<never>, { kind: "heading" }>["heading"];
-          };
-
-      // The pull request list is a keyed list, told what it holds.
-      function drawPulls(parts: Part[]) {
-        const part = (item: PullRequestItem | IssueItem) =>
-          pullPart(item as PullRequestItem);
-        pullList?.draw(
-          parts.map((p) => {
-            if (p.kind === "heading") return p;
-            if (p.kind === "single") return { kind: "row", ...part(p.item) };
-            return {
-              kind: "stack",
-              members: p.members.map(({ item, depth, matched }) => ({
-                ...part(item),
-                depth,
-                matched,
-              })),
-            };
-          }),
-          { oneLine: oneLineKnown, phone: onPhone() },
-        );
-      }
-
-      // The issue list is a keyed list, told what it holds. Issues don't
-      // stack.
-      function drawIssues(parts: Part[]) {
-        const part = (item: PullRequestItem | IssueItem) =>
-          issuePart(item as IssueItem);
-        issueList?.draw(
-          parts.map((p) =>
-            p.kind === "heading"
-              ? p
-              : part(p.kind === "single" ? p.item : p.members[0].item),
-          ),
-        );
-      }
-
-      // Under a real heading, not a styled div, so a group is announced as
-      // structure. Off by default: a chosen mode, not a change to how the
-      // flat list reads.
-      function groupedParts(
-        items: (PullRequestItem | IssueItem)[],
-        groupBy: "repo" | "forge",
-      ): Part[] {
-        return listGroups(items, state.items, groupBy, isPR).flatMap(
-          (group): Part[] => [
-            {
-              kind: "heading",
-              heading: {
-                group,
-                by: groupBy,
-                info: dashboard.repos.get(
-                  Filters.repoKey(group.forge, group.repo),
-                ),
-                pulls: isPR,
-                fields: isPR ? pullFields : issueFields,
-              },
-            },
-            ...group.entries,
-          ],
-        );
-      }
-
-      // Pages hold whole stacks (#861).
-      function pagesFor(items: (PullRequestItem | IssueItem)[]) {
-        return Stacks.pagesOf(
-          listEntries(items, state.items, isPR),
-          state.pageSize,
-        );
-      }
-
-      // Set by a person's page move so the next render speaks the new page
-      // (#3450). A filter or size change re-renders without speaking.
-      let announcePage = false;
-
-      function setPage(page: number) {
-        onUserChange?.();
-        state.page = page;
-        announcePage = true;
-        render();
-      }
-
-      function renderPagination(totalPages: number) {
-        const wrap = document.getElementById(`${idPrefix}-pagination`);
-        if (!wrap) return;
-
-        const needed = totalPages > 1;
-        // Once the person has picked a size, the select stays so they can
-        // pick another; before that a single page needs no pager (#3400).
-        wrap.hidden = !needed && !state.sizeChosen;
-        const pages = document.getElementById(`${idPrefix}-pagination-pages`);
-        if (!pages) return;
-        pages.hidden = !needed;
-        pagers[idPrefix] = {
-          page: state.page,
-          pages: totalPages,
-          onpage: setPage,
-        };
-        if (needed && announcePage) {
-          announcePage = false;
-          const live = document.getElementById(`${idPrefix}-pagination-live`);
-          if (live) live.textContent = `Page ${state.page} of ${totalPages}`;
-        }
-      }
-
-      // What the board filters by: the saved rules, less what Settings
-      // replaces (#1630). Pull requests have no such rules.
-      function ruleState(): Record<string, string> {
-        return isPR ? extraState : withSettings(extraState);
-      }
-
-      // The saved grouping, while it would make more than one group over
-      // these rows. Otherwise the list is flat and the saved choice waits
-      // (#4680).
-      function groupByFor(
-        rows: {
-          forge: string;
-          repo: string;
-        }[],
-      ): "repo" | "forge" | "" {
-        const saved = sharedState.shared.groupBy;
-        const choices = Filters.groupChoices(rows);
-        if (saved === "repo" && choices.repo) return "repo";
-        if (saved === "forge" && choices.forge) return "forge";
-        return "";
-      }
-
-      // A saved Repository sort over rows from one repo is not on offer, so
-      // the list falls back to the server's order, the one the select shows.
-      // The saved choice waits for more repos (#4680).
-      function orderFor<
-        T extends { forge: string; repo: string; number: number },
-      >(rows: T[]): T[] {
-        if (sharedState.view.sort !== "repo") return rows;
-        if (Filters.groupChoices(rows).repo) return rows;
-        const served = new Map(
-          (isPR ? prRows.raw : issueRows.raw).map((item, i) => [
-            Filters.itemKey(item),
-            i,
-          ]),
-        );
-        const at = (item: T) => served.get(Filters.itemKey(item)) ?? 0;
-        return [...rows].sort((x, y) => at(x) - at(y));
-      }
-
-      function render() {
-        const container = document.getElementById(containerId);
-        if (!container) return;
-        const visible = orderFor(
-          state.items.filter((item) =>
-            Filters.matchesFilters(item, isPR, sharedState.shared, ruleState()),
-          ),
-        );
-
-        const unlockWatch = isPR ? unlock.before(container) : null;
-        const draw = (parts: Part[]) =>
-          isPR ? drawPulls(parts) : drawIssues(parts);
-
-        const groupBy = groupByFor(visible);
-        const fields = rowFields(visible, sharedState.shared, groupBy, view);
-        if (isPR) pullFields = fields;
-        else issueFields = fields;
-
-        if (groupBy) {
-          // Grouping and pagination stay mutually exclusive —
-          // paginating grouped clusters coherently is a bigger problem
-          // than either feature's own acceptance criteria asked for, so
-          // grouped mode just renders the whole filtered set and the
-          // pager hides.
-          draw(groupedParts(visible, groupBy));
-          const groupedPagination = document.getElementById(
-            `${idPrefix}-pagination`,
-          );
-          if (groupedPagination) groupedPagination.hidden = true;
-        } else {
-          const pages = pagesFor(visible);
-          const totalPages = Math.max(1, pages.length);
-          if (state.page > totalPages) state.page = totalPages;
-          draw(pages[state.page - 1] ?? []);
-          renderPagination(totalPages);
-        }
-
-        // Before anything reads the new rows' places: keepFocusAcross puts
-        // the reader back as soon as this returns, and a wrap found a frame
-        // later would move the rows under them (#4971).
-        if (isPR) {
-          fitArmedChips(container);
-        }
-
-        if (isPR) {
-          unlock.after(container, unlockWatch);
-          unlock.drawn(container);
-        }
-        if (isPR) renderEarlierData();
-
-        const emptyEl = document.getElementById(emptyId);
-        if (emptyEl) emptyEl.hidden = state.items.length !== 0;
-        setNoResults(visible.length === 0 && state.items.length !== 0);
-
-        if (isPR === pullsView) {
-          visibleResultCount = visible.length;
-          visibleRows = visible;
-          bulkActions.setRows(visible as PullRequestItem[]);
-          hiddenPulls.refilter();
-          rowFoldsDirty = false;
-          if (isPR && view === "pulls")
-            watchVisiblePullRequests(
-              container,
-              state.items as PullRequestItem[],
-            );
-          else if (!isPR && view === "issues")
-            watchVisibleIssueLinks(container, state.items as IssueItem[]);
-          else rowWatcher.stop();
-          updateBulkButtons();
-        }
-        const count = document.getElementById(`${idPrefix}-count`);
-        // Only the issues board still has a header count; the pull request
-        // boards leave it to the result bar below (#4788).
-        if (count) renderShownCount(count, visible.length, state.items.length);
-        if (isPR === pullsView)
-          renderResultBar(visible.length, state.items.length);
-        // Every state change this app makes ends in a render() on one
-        // or both boards (directly, or via renderBoth()) —
-        // updateClearFiltersButton is declared later in this same
-        // closure but hoists, so this stays the one place the button's
-        // disabled state can go stale.
-        renderTitleRuleNotes();
-        updateClearFiltersButton();
-        // The open details dialog follows its pull request's row.
-        if (isPR) refreshDialogChrome();
-      }
-
-      const pageSizeSelect = document.getElementById(
-        `${idPrefix}-page-size`,
-      ) as HTMLSelectElement | null;
-      pageSizeSelect?.addEventListener("change", () => {
-        onUserChange?.();
-        state.pageSize = Number(pageSizeSelect.value) || 25;
-        state.sizeChosen = true;
-        state.page = 1;
-        render();
-      });
-
-      // Not a generic .col-filter: it's a checkbox (driven by .checked,
-      // not .value) and its default is "on" rather than "no filter
-      // applied" — both break the generic wiring the shared bar's own
-      // controls share. Only the issues board's markup has this element
-      // at all.
-      const hideDependencyDashboardCheckbox = document.getElementById(
-        `${idPrefix}-hide-dependency-dashboard`,
-      ) as HTMLInputElement | null;
-      if (hideDependencyDashboardCheckbox) {
-        hideDependencyDashboardCheckbox.checked =
-          extraState.hideDependencyDashboard === "1";
-        hideDependencyDashboardCheckbox.addEventListener("change", () => {
-          setHideDependencyDashboard(
-            sharedState,
-            hideDependencyDashboardCheckbox.checked,
-          );
-          state.page = 1;
-          Filters.saveState(sharedState);
-          // What it hides or shows changes which repos, authors and labels
-          // are worth choosing (#1427).
-          updateSharedFilterOptions();
-          render();
-        });
-      }
-
-      // The pattern box feeds the same matchesFilters/optionPool path the
-      // checkbox above does, so the list, count, pages and the other filters'
-      // choices follow with no second implementation (#1593).
-      const titleRegexInput = document.getElementById(
-        `${idPrefix}-hide-title-regex`,
-      ) as HTMLInputElement | null;
-      if (titleRegexInput) {
-        titleRegexInput.value = extraState.hideTitleRegex ?? "";
-        titleRegexInput.addEventListener("input", () => {
-          onUserChange?.();
-          setHideTitleRegex(sharedState, titleRegexInput.value);
-          state.page = 1;
-          Filters.saveState(sharedState, "hideTitleRegex");
-          updateSharedFilterOptions();
-          render();
-        });
-      }
-
-      // What the rule does right now: the error when the pattern can't be
-      // used, else how many issues it hides on top of the other filters.
-      function renderTitleRuleNotes() {
-        const field = document.getElementById(`${idPrefix}-hide-title-regex`);
-        const errorEl = document.getElementById(
-          `${idPrefix}-hide-title-regex-error`,
-        );
-        const noteEl = document.getElementById(`${idPrefix}-hide-title-note`);
-        if (isPR || !field || !errorEl || !noteEl) return;
-        const status = Filters.compileTitleRule(
-          ruleState().hideTitleRegex,
-        ).status;
-        const invalid = status === "invalid" || status === "complex";
-        errorEl.hidden = !invalid;
-        errorEl.textContent =
-          status === "complex"
-            ? "That pattern is too complex to check safely. Try a simpler one."
-            : status === "invalid"
-              ? "That pattern isn't valid."
-              : "";
-        if (invalid) {
-          field.setAttribute("aria-invalid", "true");
-          field.setAttribute("aria-describedby", errorEl.id);
-        } else {
-          field.removeAttribute("aria-invalid");
-          field.removeAttribute("aria-describedby");
-        }
-        const hidden = state.items.filter(
-          (item) =>
-            Filters.failingFilters(
-              item,
-              isPR,
-              sharedState.shared,
-              ruleState(),
-            ).join() === "hideTitleRegex",
-        ).length;
-        noteEl.hidden = hidden === 0;
-        noteEl.textContent =
-          hidden === 0 ? "" : `${hidden} hidden by this pattern`;
-      }
-
-      return {
-        setItems: (items, keepPage) => {
-          state.items = items;
-          if (!keepPage) state.page = 1;
-          render();
-        },
-        replaceItems: (items) => {
-          state.items = items;
-        },
-        render,
-        resetPage: () => {
-          onUserChange?.();
-          state.page = 1;
-        },
-        find: (key) => state.items.find((item) => prKey(item) === key),
-        showPageOf: (key) => {
-          // Grouped mode has no pages: every filtered row is on screen.
-          const visible = state.items.filter((item) =>
-            Filters.matchesFilters(item, isPR, sharedState.shared, ruleState()),
-          );
-          if (groupByFor(visible)) return null;
-          const page = pageHolding(pagesFor(visible), key);
-          if (page === 0 || page === state.page) return null;
-          state.page = page;
-          render();
-          return page;
-        },
+    // ---- the boards, in features/board ----
+    // Around one draw of the pull request list: a locked row's unlock is
+    // watched from before it, and the chips are fitted before anything reads
+    // the new rows' places: keepFocusAcross puts the reader back as soon as
+    // this returns, and a wrap found a frame later would move the rows under
+    // them (#4971).
+    function aroundDraw(isPR: boolean, container: HTMLElement) {
+      if (!isPR) return () => {};
+      const watch = unlock.before(container);
+      return () => {
+        fitArmedChips(container);
+        unlock.after(container, watch);
+        unlock.drawn(container);
+        renderEarlierData();
       };
     }
+
+    // What the page shows about a list once it is drawn.
+    function boardShown(
+      { isPR, idPrefix, container, items, visible }: Drawn,
+      setNoResults: (none: boolean) => void,
+      emptyId: string,
+    ) {
+      const emptyEl = document.getElementById(emptyId);
+      if (emptyEl) emptyEl.hidden = items.length !== 0;
+      setNoResults(visible.length === 0 && items.length !== 0);
+
+      if (isPR === pullsView) {
+        visibleResultCount = visible.length;
+        visibleRows = visible;
+        bulkActions.setRows(visible as PullRequestItem[]);
+        hiddenPulls.refilter();
+        rowFoldsDirty = false;
+        if (isPR && view === "pulls")
+          watchVisiblePullRequests(container, items as PullRequestItem[]);
+        else if (!isPR && view === "issues")
+          watchVisibleIssueLinks(container, items as IssueItem[]);
+        else rowWatcher.stop();
+        updateBulkButtons();
+      }
+      const count = document.getElementById(`${idPrefix}-count`);
+      // Only the issues board still has a header count; the pull request
+      // boards leave it to the result bar below (#4788).
+      if (count) renderShownCount(count, visible.length, items.length);
+      if (isPR === pullsView) renderResultBar(visible.length, items.length);
+    }
+
+    const createBoard = createBoardFactory({
+      ...createBoardDraw({
+        pullList,
+        issueList,
+        pullPart,
+        issuePart,
+        placeAllNotes,
+        layout: () => ({ oneLine: oneLineKnown, phone: onPhone() }),
+      }),
+      sharedState,
+      dashboard,
+      view: () => view,
+      served: (isPR) => (isPR ? prRows.raw : issueRows.raw),
+      withSettings,
+      setFields: (isPR, fields) => {
+        if (isPR) pullFields = fields;
+        else issueFields = fields;
+      },
+      fields: (isPR) => (isPR ? pullFields : issueFields),
+      pager: (idPrefix, pager) => {
+        pagers[idPrefix] = pager;
+      },
+      aroundDraw,
+      shown: boardShown,
+      // Every state change this app makes ends in a render() on one or both
+      // boards, so this stays the one place the Clear filters button's
+      // disabled state can go stale. The open details dialog follows its pull
+      // request's row.
+      drawn: (isPR) => {
+        updateClearFiltersButton();
+        if (isPR) refreshDialogChrome();
+      },
+      choicesChanged: () => updateSharedFilterOptions(),
+    });
 
     const prBoard = createBoard(
       "pr-rows",
@@ -5974,60 +5678,24 @@
       drawNow();
     }
 
-    // Show row (#723): make the row reachable. A row hidden by filters has
-    // exactly those filters cleared, and a row on another page gets that
-    // page. Says what it did so the feedback line can announce it.
-    function revealRow(key: string): RevealOutcome {
-      if (view !== "pulls") return { kind: "unavailable" };
-      const item = prBoard.find(key);
-      if (!item) return { kind: "gone" };
-      const failing = Filters.failingFilters(
-        item,
-        true,
-        sharedState.shared,
-        sharedState.pr,
-      );
-      // Each filter is cleared in the group the page keeps it in: the
-      // pull-request ones live in sharedState.pr, the rest in shared.
-      const prKeys = ["status", "ci", "merge", "review", "autoMerge", "refs"];
-      for (const filter of failing) {
-        if (["label", "repo", "author", "milestone"].includes(filter)) {
-          // A pick control is cleared through the pick itself, so its ticks
-          // go with it whether or not the page is still reconciling.
-          savePick(sharedState, filter as PickKey, []);
-          continue;
-        }
-        const group = prKeys.includes(filter) ? "pr" : "shared";
-        clearFilterFor(sharedState, group, filter);
-      }
-      if (failing.length > 0) {
+    const revealRow = createRevealRow({
+      sharedState,
+      view: () => view,
+      board: () => prBoard,
+      controls: `${FILTER_CONTROLS}`,
+      syncPills: () => {
         syncQuickPills();
         syncAutoMerge();
         syncRefs();
-        document
-          .querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-            `${FILTER_CONTROLS}`,
-          )
-          .forEach((c) => {
-            if (
-              failing.includes(c.dataset.col ?? "") &&
-              !(c instanceof HTMLInputElement && c.type === "radio")
-            )
-              c.value = "";
-          });
+      },
+      redraw: () => {
         updateSharedFilterOptions();
         prBoard.resetPage();
         issueBoard.resetPage();
         Filters.saveState(sharedState);
         renderBoth();
-      }
-      const page = prBoard.showPageOf(key);
-      return {
-        kind: "ready",
-        cleared: failing.map((f) => Filters.FILTER_NAMES[f] ?? f),
-        page,
-      };
-    }
+      },
+    });
 
     const clearFiltersButton = document.getElementById("clear-filters-button");
     clearFiltersButton?.addEventListener("click", () => {
