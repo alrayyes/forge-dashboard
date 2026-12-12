@@ -4,6 +4,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { installFakeStream, setStreamDown } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { branchFields, mainBranchPageOf } from './nav-counts-helper';
+import { refreshedBody } from './refreshed-body-helper';
 import { test } from './server-fixture';
 
 // One live control (status, updated time, Pause, refresh) leads the right-hand
@@ -25,7 +26,7 @@ async function mockDashboard(page: Page, generatedAt = ago(12)) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
-  await page.route('**/api/v1/dashboard*', (route: Route) =>
+  const answer = (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -42,6 +43,14 @@ async function mockDashboard(page: Page, generatedAt = ago(12)) {
           firstRefreshDone: true,
         }),
       ),
+    });
+  await page.route('**/api/v1/dashboard*', answer);
+  // Main branches' Refresh asks for this first (#7125).
+  await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(refreshedBody()),
     }),
   );
 }

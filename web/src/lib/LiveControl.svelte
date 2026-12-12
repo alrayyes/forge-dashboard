@@ -19,6 +19,7 @@
     onpause,
     onrefresh,
     refreshing = false,
+    locked = false,
     forges = [],
     freshness = FRESH,
     kept = false,
@@ -30,6 +31,8 @@
     // True while a refresh the user asked for runs. aria-disabled, not
     // disabled, so the button keeps keyboard focus; a press is ignored.
     refreshing?: boolean;
+    // True while a press would do nothing, as inside a refresh cooldown.
+    locked?: boolean;
     // The forges' health: a cause on any of them means the rows aren't live.
     forges?: CausedForges;
     // When the page last heard from the server, and since when the stream has
@@ -116,10 +119,10 @@
     class:is-refreshing={refreshing}
     id="force-refresh-button"
     aria-label="Refresh now"
-    aria-disabled={refreshing ? "true" : undefined}
+    aria-disabled={refreshing || locked ? "true" : undefined}
     title="Refresh now"
     onclick={() => {
-      if (!refreshing) onrefresh?.();
+      if (!refreshing && !locked) onrefresh?.();
     }}
   >
     <svg

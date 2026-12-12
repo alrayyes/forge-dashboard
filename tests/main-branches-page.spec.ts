@@ -8,6 +8,13 @@ import { closeStream } from './fake-stream-helper';
 import { createFirstRefreshGate, twoFrames } from './first-refresh-gate-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
+import {
+  branchFields,
+  countFields,
+  draftFields,
+  mainBranchPageOf,
+  navCountsFor,
+} from './nav-counts-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
 
@@ -1434,4 +1441,71 @@ test.describe('Main branches page (#1224, #1279)', () => {
       });
     }
   });
+});
+
+// Refresh asks the server to read the forge, not just to hand over what it
+// already holds (#7125).
+test('Refresh reads the forge, then the list, and locks through the cooldown', async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  const noDrafts = { pullRequests: 0, releases: 0, bots: 0, issues: 0 };
+  let status = 200;
+  await mock(page, () => {
+    calls.push('list');
+    return snapshot([row('acme/billing', 'passed')]);
+  });
+  await page.route('**/api/v1/dashboard/refresh', (route: Route) => {
+    calls.push('refresh');
+    return route.fulfill({
+      status,
+      headers: status === 200 ? { 'Retry-After': '30' } : {},
+      contentType: 'application/json',
+      body: JSON.stringify(
+        status === 200
+          ? dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [],
+              issues: [],
+              repos: [],
+              hiddenDrafts: 0,
+              firstRefreshDone: true,
+              readIntervalSeconds: 60,
+              autoMerged: [],
+              queuedActions: [],
+              recentlyStarted: false,
+              hideDependencyDashboard: true,
+              ignoredTitlesSet: false,
+              ...countFields(navCountsFor([], 0)),
+              ...draftFields(noDrafts),
+              ...branchFields(mainBranchPageOf([])),
+            })
+          : { error: 'boom' },
+      ),
+    });
+  });
+  await page.goto('/main-branches.html');
+  const button = page.getByRole('button', { name: 'Refresh now' });
+  await expect.poll(() => calls).toEqual(['list']);
+
+  status = 500;
+  await button.click();
+  await expect(page.getByTestId('refresh-error')).toHaveText(
+    'Could not refresh: backend answered 500',
+  );
+  await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('main-branch-row')).toHaveCount(1);
+  expect(calls).toEqual(['list', 'refresh']);
+
+  status = 200;
+  await button.click();
+  await expect.poll(() => calls.slice(-2)).toEqual(['refresh', 'list']);
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('refresh-error')).toBeHidden();
+  // A press inside the cooldown asks nothing.
+  const asked = calls.length;
+  await button.click({ force: true });
+  await page.waitForTimeout(200);
+  expect(calls).toHaveLength(asked);
 });
