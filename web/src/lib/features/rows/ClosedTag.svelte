@@ -38,16 +38,16 @@ row's title. No whitespace around it: the row's cells expect none.
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  :global(.row.is-closed .title-text):where(*),
-  :global(.row.is-closed .author):where(*),
-  :global(.row.is-closed .repo-name):where(*) {
+  :global(.row.is-closed .title-text),
+  :global(.row.is-closed .author),
+  :global(.row.is-closed .repo-name) {
     color: var(--ink-3);
   }
-  :global(.row.is-closed .title-text):where(*) {
+  :global(.row.is-closed .title-text) {
     text-decoration: line-through;
     text-decoration-color: var(--ink-3);
   }
-  :global(.row.is-closed .title-text .num):where(*) {
+  :global(.row.is-closed .title-text .num) {
     text-decoration: none;
     display: inline-block;
   }
