@@ -1,5 +1,18 @@
 # Changelog
 
+## [16.68.0](https://github.com/alrayyes/forge-dashboard/compare/v16.67.0...v16.68.0) (2026-12-12)
+
+
+### Features
+
+* **api:** record live dashboard streams as server events ([#7150](https://github.com/alrayyes/forge-dashboard/issues/7150)) ([d535e18](https://github.com/alrayyes/forge-dashboard/commit/d535e181a0ee1f94a4da9ebcf76fb7c55b29d89a))
+* **web:** name what each GitHub App installation lacks in Settings ([#7149](https://github.com/alrayyes/forge-dashboard/issues/7149)) ([c3d9656](https://github.com/alrayyes/forge-dashboard/commit/c3d9656814263d3fba7a7db4a1128b7964edd43c))
+
+
+### Bug Fixes
+
+* **api:** name the installation in failed on-demand read warnings ([#7153](https://github.com/alrayyes/forge-dashboard/issues/7153)) ([6c3cc6a](https://github.com/alrayyes/forge-dashboard/commit/6c3cc6a025cd48327319798148935d163cbc432b)), closes [#7151](https://github.com/alrayyes/forge-dashboard/issues/7151)
+
 ## [16.67.0](https://github.com/alrayyes/forge-dashboard/compare/v16.66.0...v16.67.0) (2026-12-12)
 
 
