@@ -77,8 +77,9 @@ func (s *Source) Token() (*oauth2.Token, error) {
 }
 
 // refreshRejected reports whether the forge answered that this refresh token
-// is dead: the error code invalid_grant or bad_refresh_token (GitHub sends the
-// latter with status 200), or a bare 400 or 401 that names no code. Any other
+// is dead: the error code invalid_grant, bad_refresh_token (GitHub sends it
+// with status 200) or unauthorized_client (Forgejo's answer for a token it has
+// retired or can't parse), or a bare 400 or 401 that names no code. Any other
 // code is left alone on purpose: invalid_client, for one, means the
 // dashboard's own client id or secret is wrong, which signing in again does not
 // fix. A server error, a rate limit or no answer at all says nothing about the
@@ -90,7 +91,7 @@ func refreshRejected(err error) bool {
 	}
 
 	switch re.ErrorCode {
-	case "invalid_grant", "bad_refresh_token":
+	case "invalid_grant", "bad_refresh_token", "unauthorized_client":
 		return true
 	case "":
 		return re.Response != nil && (re.Response.StatusCode == http.StatusBadRequest || re.Response.StatusCode == http.StatusUnauthorized)

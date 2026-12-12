@@ -32,6 +32,27 @@ func TestForgejo_Bearer_ARefreshTheForgeRejectsMarksTheLinkAsNeedingANewSignIn(t
 	assert.True(t, store.needsSignIn())
 }
 
+// Forgejo answers unauthorized_client, not invalid_grant, for a refresh token
+// it has retired; a wrong client secret is invalid_client (#7159).
+func TestForgejo_Bearer_ARefreshTokenForgejoHasRetiredMarksTheLink(t *testing.T) {
+	t.Parallel()
+
+	forge := newFakeForgejo(t)
+	forge.refuse = func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"unauthorized_client","error_description":"token was already used"}`))
+	}
+	store := staleForgejoLink(t, forge)
+	bearer, ok := newForgejoConn(t, store).Bearer(t.Context(), forge.server.URL)
+	require.True(t, ok)
+
+	_, err := bearer()
+
+	require.Error(t, err)
+	assert.True(t, store.needsSignIn())
+}
+
 func TestForgejo_Bearer_AForgeThatIsOnlyUnreachableOrBusyDoesNotMarkTheLink(t *testing.T) {
 	t.Parallel()
 
