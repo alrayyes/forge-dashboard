@@ -16,6 +16,11 @@ const (
 	AutoMergeStopped AutoMergeState = "stopped"
 )
 
+// ActionForgeHasNotMerged says the forge holds the merge, checks passed and it has
+// not run it in time. Only AutoMergeStatus carries it, never a refusal, so it
+// stays out of action_refusal.go's list, which is ActionError.code's.
+const ActionForgeHasNotMerged ActionCode = "forge_has_not_merged"
+
 // AutoMergeStatus says in words where an armed pull request stands. Matches
 // components.schemas.AutoMergeStatus.
 type AutoMergeStatus struct {
@@ -51,6 +56,9 @@ type AutoMergeReport struct {
 	// pull request went empty, keyed like Failures, for the last few minutes
 	// (#1375). The row says why the auto-merge is gone.
 	Cancelled map[string]AutoMergeCancelled
+	// Overdue holds the pull requests whose forge holds the merge and has not
+	// run it in time, keyed like Failures.
+	Overdue map[string]bool
 }
 
 // AutoMergeCancelled is an armed auto-merge this app cancelled, and why.
@@ -107,6 +115,22 @@ func AutoMergeStatusOf(pr PullRequest, failure *AutoMergeFailure) AutoMergeStatu
 	return status(AutoMergeWaiting, "", "Checks passed.")
 }
 
+// AutoMergeOverdueStatusOf explains a merge the forge holds and has not run
+// though nothing is left to wait for. The reason is what blocks Merge, when
+// something does.
+func AutoMergeOverdueStatusOf(pr PullRequest) AutoMergeStatus {
+	reason := "the forge hasn't merged it"
+	if blocked := mergeAvailability(pr).Blocked; blocked != nil {
+		reason = lowerFirst(blocked.Message)
+	}
+
+	return AutoMergeStatus{
+		State:   AutoMergeStopped,
+		Code:    ActionForgeHasNotMerged,
+		Message: "Auto-merge hasn't happened: checks passed, but " + reason + ".",
+	}
+}
+
 // heldForBranchUpdate is true when the base branch needs a pull request to be
 // current and this one is behind. An unknown rule is not a yes.
 func heldForBranchUpdate(pr PullRequest) bool {
@@ -141,7 +165,7 @@ func lowerFirst(s string) string {
 func (a *Aggregator) AutoMergeReport() AutoMergeReport {
 	cfg := a.autoMerge
 	if cfg == nil {
-		return AutoMergeReport{}
+		return AutoMergeReport{Overdue: a.scheduled.overdue()}
 	}
 
 	cfg.mu.Lock()
@@ -150,6 +174,7 @@ func (a *Aggregator) AutoMergeReport() AutoMergeReport {
 	report := AutoMergeReport{
 		Failures:  make(map[string]AutoMergeFailure, len(cfg.failures)),
 		Cancelled: make(map[string]AutoMergeCancelled, len(cfg.cancelled)),
+		Overdue:   a.scheduled.overdue(),
 	}
 	maps.Copy(report.Failures, cfg.failures)
 	for key, c := range cfg.cancelled {

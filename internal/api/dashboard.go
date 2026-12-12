@@ -530,6 +530,10 @@ func (b boardSettings) autoMergeStatus(pr dashboard.PullRequest) *dashboard.Auto
 		failure = &f
 	}
 	status := dashboard.AutoMergeStatusOf(pr, failure)
+	if pr.AutoMergeHeldBy == dashboard.AutoMergeHeldByForge &&
+		b.autoMergeReport.Overdue[settings.AutoMergeKey(string(pr.Forge), pr.Repo, pr.Number)] {
+		status = dashboard.AutoMergeOverdueStatusOf(pr)
+	}
 
 	return &status
 }
