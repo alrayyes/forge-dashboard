@@ -6396,7 +6396,8 @@ components:
         type:
           {
             type: string,
-            enum: [request, stream, forge_call, mcp_call, webhook],
+            enum:
+              [request, stream, forge_call, mcp_call, webhook, scheduled_merge],
           }
         severity: { type: string, enum: [info, warn, error] }
         subject:
@@ -6405,7 +6406,12 @@ components:
             What the event was about: a route pattern, for a forge call one of
             ForgeCallSubject, for an MCP call the tool's name, `stream` for a
             live stream, `delivery` for a webhook delivery, or `hook` for a
-            webhook the server couldn't check or maintain.
+            webhook the server couldn't check or maintain. A `scheduled_merge`
+            event is about `scheduled_merge`: its `code` is `scheduled`,
+            `pushed`, `cancelled`, `merged`, `left` (no longer open) or
+            `not_merged`, a `warn` recorded once per head when checks passed and
+            the forge still hasn't merged after a few minutes. `attrs` name the
+            forge, repo, number, head, mergeStatus and ci.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }

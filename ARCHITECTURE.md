@@ -585,6 +585,15 @@ though the forge may have done it. A failure repeated on every refresh, and the
 Renovate label added again while a pull request stays behind, are recorded once
 an hour; a success in between lets the next failure through.
 
+A merge a forge holds is followed from one published board to the next, with no
+call to the forge. A `scheduled_merge` event records that it was seen
+scheduled, pushed to, cancelled or merged, or that the pull request left the
+board without saying which. When checks have passed and the forge still hasn't
+merged five minutes later, one `warn` event records the head, the merge status
+and the check state, and the row's auto-merge status says so. Nothing is
+repeated while nothing changes. The waits are held in memory, so a restart
+starts them again.
+
 Each webhook delivery is an event too, so a stale board can be traced to what
 the forge sent: accepted, ignored or refused, and why. It keeps the method and
 status, the forge, the event name, the delivery id, the request id and, for a

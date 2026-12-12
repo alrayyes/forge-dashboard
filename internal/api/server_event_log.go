@@ -77,7 +77,7 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 	q := serverevent.Query{Type: serverevent.Type(f.Type), Subjects: f.Subject}
 
 	switch q.Type {
-	case "", serverevent.TypeRequest, serverevent.TypeStream, serverevent.TypeForgeCall, serverevent.TypeMCPCall, serverevent.TypeWebhook:
+	case "", serverevent.TypeRequest, serverevent.TypeStream, serverevent.TypeForgeCall, serverevent.TypeMCPCall, serverevent.TypeWebhook, serverevent.TypeScheduledMerge:
 	default:
 		return q, errEventType
 	}
@@ -228,7 +228,10 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
 			"A webhook event is one delivery and what became of it, never its payload, " +
 			"or, with subject hook, a webhook the server couldn't check, create or update, " +
-			"or storage it couldn't use while maintaining hooks.",
+			"or storage it couldn't use while maintaining hooks. " +
+			"A scheduled_merge event is a change to a merge a forge holds: code " +
+			"scheduled, pushed, cancelled, merged, left (no longer open) or " +
+			"not_merged, a warn for checks passed and no merge after a few minutes.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input serverEventFilter) (*mcp.CallToolResult, serverEventPage, error) {
 		q, err := input.query()
 		if err != nil {
