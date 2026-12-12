@@ -21,6 +21,12 @@ export const rowKeyOf = (
 export const groupOf = (items: MilestoneIssue[], state: MilestoneState) =>
   items.filter((item) => item.state === state);
 
+/** Being worked on: open, with an open pull request that closes or references
+ * it. A pull request that only mentions it doesn't count. */
+export const inProgress = (item: Pick<MilestoneIssue, 'state' | 'linked'>) =>
+  item.state === 'open' &&
+  (item.linked ?? []).some((link) => link.relation !== 'mentions');
+
 export type LinkedByRelation = {
   closes: LinkedPullRequest[];
   refs: LinkedPullRequest[];
