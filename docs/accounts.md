@@ -611,6 +611,9 @@ focus: `access_denied`, `invalid_state`, `not_linked`, `not_available`,
 `needs_reconnect`, `no_account`, `exchange_failed`, `account_unreadable`,
 `forge_unreachable`, `rate_limited` or `internal`. The `not_linked` sentence is
 the same for every mismatch and never names the account that tried.
+`needs_reconnect` means the account is the linked one, but the forge has
+rejected the stored link: connect it again in Settings. `forge_unreachable`
+means the forge didn't answer, or answered with a server error.
 
 A session started this way is a forge session, and it can't change how you sign
 in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)

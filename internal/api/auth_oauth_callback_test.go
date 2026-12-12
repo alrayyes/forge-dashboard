@@ -240,6 +240,68 @@ func TestAuthOAuthCallback_CodeRefused_IsExchangeFailed(t *testing.T) {
 	assert.Equal(t, "/login.html?error=exchange_failed&forge=github", resp.Header.Get("Location"))
 }
 
+func TestAuthOAuthCallback_ForgeNotAnswering_IsForgeUnreachable(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]func(*fakeGitHubHost){
+		"code exchange dropped": func(gh *fakeGitHubHost) { gh.tokenStatus.Store(-1) },
+		"code exchange 502":     func(gh *fakeGitHubHost) { gh.tokenStatus.Store(http.StatusBadGateway) },
+		"account read dropped":  func(gh *fakeGitHubHost) { gh.userStatus.Store(-1) },
+		"account read 503":      func(gh *fakeGitHubHost) { gh.userStatus.Store(http.StatusServiceUnavailable) },
+	}
+
+	for name, breakForge := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := signInReady(t)
+			f := beginGitHubLogin(t, c, `{}`)
+			breakForge(c.gh)
+
+			resp := f.finish(t)
+
+			assert.Equal(t, "/login.html?error=forge_unreachable&forge=github", resp.Header.Get("Location"))
+			assert.Nil(t, cookieNamed(resp, "forge_dashboard_session"))
+		})
+	}
+}
+
+func TestAuthOAuthCallback_AccountReadRefused_IsAccountUnreadable(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	f := beginGitHubLogin(t, c, `{}`)
+	c.gh.userStatus.Store(http.StatusForbidden)
+
+	resp := f.finish(t)
+
+	assert.Equal(t, "/login.html?error=account_unreadable&forge=github", resp.Header.Get("Location"))
+}
+
+func TestAuthOAuthCallback_LinkTheForgeRejected_NeedsReconnect(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	require.NoError(t, c.store.MarkOAuthNeedsSignIn(t.Context(), "github"))
+	f := beginGitHubLogin(t, c, `{}`)
+
+	resp := f.finish(t)
+
+	assert.Equal(t, "/login.html?error=needs_reconnect&forge=github", resp.Header.Get("Location"))
+	assert.Nil(t, cookieNamed(resp, "forge_dashboard_session"))
+}
+
+// Only the linked account is told the link is broken.
+func TestAuthOAuthCallback_AnotherAccountOnARejectedLink_IsNotLinked(t *testing.T) {
+	t.Parallel()
+	c := signInReady(t)
+	linkForge(t, c.store, "github", 7)
+	optIn(t, c.store, "github")
+	require.NoError(t, c.store.MarkOAuthNeedsSignIn(t.Context(), "github"))
+	f := beginGitHubLogin(t, c, `{}`)
+
+	resp := f.finish(t)
+
+	assert.Equal(t, "/login.html?error=not_linked&forge=github", resp.Header.Get("Location"))
+}
+
 func TestAuthOAuthCallback_AnotherAccountOnTheForge_IsNotLinked(t *testing.T) {
 	t.Parallel()
 	c := signInReady(t)

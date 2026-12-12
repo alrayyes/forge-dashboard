@@ -1090,8 +1090,12 @@ paths:
         and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
-        `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+        `not_linked`, `not_available`, `needs_reconnect`, `no_account`,
+        `exchange_failed`, `account_unreadable`, `forge_unreachable`,
+        `rate_limited` or `internal`. `needs_reconnect` means the account is
+        the linked one, but the forge has rejected the stored link, which has
+        to be connected again. `forge_unreachable` means the forge didn't
+        answer, or answered with a server error. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -1314,8 +1318,12 @@ paths:
         and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
-        `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+        `not_linked`, `not_available`, `needs_reconnect`, `no_account`,
+        `exchange_failed`, `account_unreadable`, `forge_unreachable`,
+        `rate_limited` or `internal`. `needs_reconnect` means the account is
+        the linked one, but the forge has rejected the stored link, which has
+        to be connected again. `forge_unreachable` means the forge didn't
+        answer, or answered with a server error. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.

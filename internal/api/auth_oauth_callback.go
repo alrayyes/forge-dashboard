@@ -21,6 +21,8 @@ const (
 	loginErrNoAccount    = "no_account"
 	loginErrExchange     = "exchange_failed"
 	loginErrUnreadable   = "account_unreadable"
+	loginErrReconnect    = "needs_reconnect"
+	loginErrUnreachable  = "forge_unreachable"
 	loginErrInternal     = "internal"
 	loginErrRateLimited  = "rate_limited"
 
@@ -177,6 +179,18 @@ func checkLoginAccount(ctx context.Context, deps Deps, forge string, who oauth.L
 		return loginErrNotLinked
 	}
 
+	// Asked last, so only the linked account learns the link is broken.
+	rejected, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, forge)
+	if err != nil {
+		slog.Warn("forge sign-in: reading a forge link's state failed", "forge", forge, "err", err)
+
+		return loginErrInternal
+	}
+
+	if rejected {
+		return loginErrReconnect
+	}
+
 	return ""
 }
 
@@ -185,6 +199,11 @@ func loginErrorFor(forge string, err error) string {
 	switch {
 	case errors.Is(err, oauth.ErrInvalidState):
 		return loginErrInvalidState
+	// Before the two below, which it is wrapped beside.
+	case errors.Is(err, oauth.ErrUnreachable):
+		slog.Warn(forge + " sign-in: the forge didn't answer")
+
+		return loginErrUnreachable
 	case errors.Is(err, oauth.ErrExchange):
 		slog.Warn(forge + " sign-in: code exchange refused")
 
