@@ -21,7 +21,6 @@ const (
 	loginErrNoAccount    = "no_account"
 	loginErrExchange     = "exchange_failed"
 	loginErrUnreadable   = "account_unreadable"
-	loginErrReconnect    = "needs_reconnect"
 	loginErrUnreachable  = "forge_unreachable"
 	loginErrInternal     = "internal"
 	loginErrRateLimited  = "rate_limited"
@@ -177,18 +176,6 @@ func checkLoginAccount(ctx context.Context, deps Deps, forge string, who oauth.L
 	// one on the instance it was linked on.
 	if forge == forgejoForge && strings.TrimSuffix(instance, "/") != strings.TrimSuffix(who.Instance, "/") {
 		return loginErrNotLinked
-	}
-
-	// Asked last, so only the linked account learns the link is broken.
-	rejected, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, forge)
-	if err != nil {
-		slog.Warn("forge sign-in: reading a forge link's state failed", "forge", forge, "err", err)
-
-		return loginErrInternal
-	}
-
-	if rejected {
-		return loginErrReconnect
 	}
 
 	return ""

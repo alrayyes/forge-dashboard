@@ -608,12 +608,11 @@ and to use a passkey.
 When a sign-in fails on the forge's side, the page opens with `?error=<code>`
 and `forge=<forge>`, and shows one sentence for the code in an alert that takes
 focus: `access_denied`, `invalid_state`, `not_linked`, `not_available`,
-`needs_reconnect`, `no_account`, `exchange_failed`, `account_unreadable`,
-`forge_unreachable`, `rate_limited` or `internal`. The `not_linked` sentence is
-the same for every mismatch and never names the account that tried.
-`needs_reconnect` means the account is the linked one, but the forge has
-rejected the stored link: connect it again in Settings. `forge_unreachable`
-means the forge didn't answer, or answered with a server error.
+`no_account`, `exchange_failed`, `account_unreadable`, `forge_unreachable`,
+`rate_limited` or `internal`. The `not_linked` sentence is the same for every
+mismatch and never names the account that tried. `forge_unreachable` means the
+forge didn't answer, or answered with a server error. The page also has a
+sentence for `needs_reconnect`, which the server doesn't send.
 
 A session started this way is a forge session, and it can't change how you sign
 in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)

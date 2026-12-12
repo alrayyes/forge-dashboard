@@ -276,7 +276,9 @@ func TestAuthOAuthCallback_AccountReadRefused_IsAccountUnreadable(t *testing.T) 
 	assert.Equal(t, "/login.html?error=account_unreadable&forge=github", resp.Header.Get("Location"))
 }
 
-func TestAuthOAuthCallback_LinkTheForgeRejected_NeedsReconnect(t *testing.T) {
+// The visitor just authorised as the linked account, so a stored link the forge
+// has rejected is no reason to turn them away.
+func TestAuthOAuthCallback_LinkTheForgeRejected_StillStartsASession(t *testing.T) {
 	t.Parallel()
 	c := signInReady(t)
 	require.NoError(t, c.store.MarkOAuthNeedsSignIn(t.Context(), "github"))
@@ -284,22 +286,8 @@ func TestAuthOAuthCallback_LinkTheForgeRejected_NeedsReconnect(t *testing.T) {
 
 	resp := f.finish(t)
 
-	assert.Equal(t, "/login.html?error=needs_reconnect&forge=github", resp.Header.Get("Location"))
-	assert.Nil(t, cookieNamed(resp, "forge_dashboard_session"))
-}
-
-// Only the linked account is told the link is broken.
-func TestAuthOAuthCallback_AnotherAccountOnARejectedLink_IsNotLinked(t *testing.T) {
-	t.Parallel()
-	c := signInReady(t)
-	linkForge(t, c.store, "github", 7)
-	optIn(t, c.store, "github")
-	require.NoError(t, c.store.MarkOAuthNeedsSignIn(t.Context(), "github"))
-	f := beginGitHubLogin(t, c, `{}`)
-
-	resp := f.finish(t)
-
-	assert.Equal(t, "/login.html?error=not_linked&forge=github", resp.Header.Get("Location"))
+	assert.Equal(t, "/", resp.Header.Get("Location"))
+	assert.NotNil(t, cookieNamed(resp, "forge_dashboard_session"))
 }
 
 func TestAuthOAuthCallback_AnotherAccountOnTheForge_IsNotLinked(t *testing.T) {
