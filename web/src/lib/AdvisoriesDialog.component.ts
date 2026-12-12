@@ -347,3 +347,39 @@ for (const viewport of VIEWPORTS) {
       .toBe('3 advisories, critical');
   });
 }
+
+// #6992: the row on the board is what says the list moved on.
+const moved = (count: number) => [
+  {
+    forge: 'alpha',
+    fullName: REPO,
+    advisories: { ...target(true).advisories!, count },
+  },
+];
+
+test('an open advisories dialog reads the kept list again when its row changes', async () => {
+  let items = ITEMS;
+  const asked: string[] = [];
+  window.fetch = (async (input: RequestInfo | URL) => {
+    asked.push(String(input));
+    return answer(list({ advisories: items }));
+  }) as typeof fetch;
+  await page.viewport(1280, 800);
+  const screen = await render(AdvisoriesDialog);
+  const row = target(true);
+  screen.component.open(row);
+  await manyRows(12);
+  const reads = asked.length;
+
+  // The same row again says nothing.
+  screen.component.follow([
+    { forge: 'alpha', fullName: REPO, advisories: row.advisories },
+  ]);
+  expect(asked.length).toBe(reads);
+
+  items = ITEMS.slice(1);
+  screen.component.follow(moved(11));
+  await manyRows(11);
+  expect(asked.slice(reads)).toHaveLength(1);
+  expect(asked.at(-1)).not.toContain('refresh=true');
+});

@@ -488,6 +488,11 @@ One Go binary serves all of it. `web/` builds to static files that
   through the feature's `index.ts`. The row's wait chip is still built by the
   page: it reads the id prefix of the dialog, the actions in flight, and the live
   CI jobs.
+- **Which dialogs follow the live board.** The details, pipeline, milestone and
+  advisories dialogs do: each takes the page's newest data and reads again only
+  when the part it shows has moved, so an unchanged snapshot costs no forge call.
+  The bulk confirmations (update all, rebase all, rerun all) are fixed on
+  purpose: the user confirms exactly what they saw.
 - **Auth and settings** (`internal/auth`, `internal/settings`) keep the one
   user, its passkeys, and its encrypted credentials in SQLite. A credential
   never reaches the browser. The GitHub App in effect is the one saved in the

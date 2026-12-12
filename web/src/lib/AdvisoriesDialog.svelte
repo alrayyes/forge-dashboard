@@ -135,18 +135,46 @@
     phase = "ready";
   }
 
-  // Read the list live behind the one on show. The list is swapped only when
-  // its content changed, and then the row being read keeps its place.
-  async function refresh() {
+  // The board moved on. Its row says when the server's list did, so a changed
+  // row is read again, from what the server keeps: the forge isn't asked (#6992).
+  export function follow(
+    rows: {
+      forge: string;
+      fullName: string;
+      advisories?: Advisories;
+    }[],
+  ) {
+    const open = target;
+    if (!open) return;
+    const now = rows.find(
+      (r) => r.forge === open.forge && r.fullName === open.fullName,
+    )?.advisories;
+    if (!now || stampOf(now) === stampOf(open.advisories)) return;
+    target = { ...open, advisories: now, warm: undefined };
+    if (phase === "loading") void load(target);
+    else if (phase === "ready") void reread(false);
+  }
+
+  const stampOf = (a: Advisories | undefined) =>
+    [a?.state, a?.count, a?.highest, a?.listReadAt, a?.partial].join("|");
+
+  function refresh() {
+    if (!refreshing && phase === "ready") void reread(true);
+  }
+
+  // Read the list behind the one on show, from the forge when `live`. The list
+  // is swapped only when its content changed, and then the row being read keeps
+  // its place.
+  async function reread(live: boolean) {
     const row = target;
-    if (!row || refreshing || phase !== "ready") return;
+    if (!row) return;
     const mine = ++request;
     refreshing = true;
     const result = await readAdvisoryList(
       row.forge,
       row.fullName,
       (url) => fetch(url),
-      { refresh: true },
+      { refresh: live },
     );
     if (mine !== request) return;
     refreshing = false;

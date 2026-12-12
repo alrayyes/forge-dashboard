@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { installFakeStream, pushStream } from './fake-stream-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
+import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
 
@@ -85,7 +87,7 @@ const LIST = {
 };
 
 async function open(page: Page, answer: (route: Route) => Promise<void>) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  await installFakeStream(page);
   await page.route('**/api/v1/main-branches/advisories*', answer);
   await page.route('**/api/v1/main-branches', (route) =>
     route.fulfill({
@@ -379,4 +381,32 @@ test.describe('Branches page advisories dialog', () => {
       await page.getByTestId('advisory-back').click();
     }
   });
+});
+
+// The dialog follows the board: a row that says its advisories moved makes it
+// read the kept list again (#6992).
+test('an open advisories dialog follows a changed row on the stream', async ({
+  page,
+}) => {
+  let left = LIST.advisories;
+  const asked: string[] = [];
+  await open(page, async (route) => {
+    asked.push(route.request().url());
+    await json({ ...LIST, advisories: left })(route);
+  });
+  const rows = page.getByTestId('advisory-row');
+  await expect(rows).toHaveCount(4);
+
+  left = LIST.advisories.slice(1);
+  const row = branch();
+  row.advisories = { ...row.advisories, count: 3, highest: 'high' };
+  await pushStream(page, {
+    ...branchFields({
+      generatedAt: new Date(Date.now() + 1000).toISOString(),
+      branches: [row],
+    }),
+  });
+
+  await expect(rows).toHaveCount(3);
+  expect(asked.at(-1)).not.toContain('refresh=true');
 });
