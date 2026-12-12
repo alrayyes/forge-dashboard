@@ -7,6 +7,8 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -22,6 +24,10 @@ var ErrInvalidState = errors.New("oauth: unknown, used or expired state")
 // verifier didn't match the challenge, or the token endpoint couldn't be
 // reached. Nothing was stored.
 var ErrExchange = errors.New("oauth: code exchange failed")
+
+// ErrUnreachable is wrapped beside ErrExchange or ErrAccount when the forge
+// didn't answer at all, or answered with a server error: trying again may work.
+var ErrUnreachable = errors.New("oauth: the forge didn't answer")
 
 // MaxPendingLogins caps the sign-in attempts held in memory at once. Beginning
 // one needs no session, so without a cap anyone could grow the map.
@@ -267,10 +273,27 @@ func (f *Flow) CompleteLogin(ctx context.Context, state, browser, code string) (
 
 	token, err := a.cfg.Exchange(withClient(ctx), code, oauth2.VerifierOption(a.verifier))
 	if err != nil {
-		return nil, LoginResult{}, fmt.Errorf("%w: %s", ErrExchange, redact(err))
+		return nil, LoginResult{}, exchangeFailure(err)
 	}
 
 	return token, LoginResult{Instance: a.instance, Next: a.next}, nil
+}
+
+// exchangeFailure is ErrExchange, wrapping ErrUnreachable too when the code
+// never got an answer: a transport error or a server error, as opposed to the
+// forge refusing it.
+func exchangeFailure(err error) error {
+	var (
+		transport *url.Error
+		refused   *oauth2.RetrieveError
+	)
+
+	if errors.As(err, &transport) ||
+		(errors.As(err, &refused) && refused.Response != nil && refused.Response.StatusCode >= http.StatusInternalServerError) {
+		return fmt.Errorf("%w: %w: %s", ErrExchange, ErrUnreachable, redact(err))
+	}
+
+	return fmt.Errorf("%w: %s", ErrExchange, redact(err))
 }
 
 // Reconfigure changes the client and drops every pending attempt in one step:
