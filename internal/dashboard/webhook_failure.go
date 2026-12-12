@@ -8,14 +8,25 @@ import (
 	"time"
 )
 
-// HookOperation is what the hook pass was doing when it failed.
+// HookOperation is what the server was doing with a hook, or for the hook
+// pass, when it failed.
 type HookOperation string
 
-// The things the pass does to a repository's hook.
+// The things done to a repository's hook.
 const (
 	HookCreate        HookOperation = "create"
 	HookUpgrade       HookOperation = "upgrade"
 	HookRewriteSecret HookOperation = "rewrite_secret"
+	// HookVerify is a refresh asking whether the repository has the hook.
+	HookVerify HookOperation = "check"
+)
+
+// What the hook pass does with the server's own storage. A failure of one
+// names no forge and no repository.
+const (
+	HookLoadCredentials  HookOperation = "load_credentials"
+	HookReadSecretRecord HookOperation = "read_secret_record"
+	HookSaveSecretRecord HookOperation = "save_secret_record"
 )
 
 // HookOutcome is what a failure of the hook pass came to.
@@ -32,8 +43,8 @@ const (
 	HookFailed HookOutcome = "failed"
 )
 
-// HookFailure is one repository's hook the server couldn't create or bring up
-// to date. It holds nothing of the error's text, which can name an address or
+// HookFailure is one repository's hook the server couldn't check, create or
+// bring up to date, or storage the hook pass couldn't use. It holds nothing of the error's text, which can name an address or
 // a token.
 type HookFailure struct {
 	At        time.Time
@@ -46,15 +57,14 @@ type HookFailure struct {
 	UpstreamStatus int
 }
 
-// HookFailureRecorder is where the hook pass hands each failure. It must not
-// block.
+// HookFailureRecorder is where each hook failure is handed. It must not block.
 type HookFailureRecorder interface {
 	RecordHookFailure(ctx context.Context, f HookFailure)
 }
 
 // WithHookFailureRecorder makes the aggregator hand r every webhook it
-// couldn't create or bring up to date (#6741). Without it, nothing is
-// recorded.
+// couldn't check, create or bring up to date, and every storage failure of the
+// hook pass (#6741). Without it, nothing is recorded.
 func WithHookFailureRecorder(r HookFailureRecorder) AggregatorOption {
 	return func(a *Aggregator) { a.hookFailures = r }
 }
@@ -65,28 +75,79 @@ func forgeUnavailable(err *ClientError) bool {
 	return err.Kind == ForgeErrorRateLimited || err.Kind == ForgeErrorUnreachable || err.Kind == ForgeErrorUpstream
 }
 
-// recordFailure hands job's failure to the recorder, if there is one. A call
-// cut off by the server stopping is left out: its outcome is unknown.
+// recordFailure hands job's failure to the recorder, if there is one.
 func (cfg *webhookUpgradeConfig) recordFailure(ctx context.Context, forge Forge, job repoJob, err error) {
-	if cfg.failures == nil || errors.Is(err, context.Canceled) || ctx.Err() != nil {
+	recordHookFailure(ctx, cfg.failures, cfg.state, HookFailure{Forge: forge, Repo: job.fullName, Operation: job.operation}, err)
+}
+
+// noteStorage records how one use of the server's storage by the pass went.
+func (cfg *webhookUpgradeConfig) noteStorage(operation HookOperation, err error) {
+	if err == nil {
+		cfg.state.forgetFailures(operation, "", "")
+
 		return
 	}
-	f := HookFailure{Forge: forge, Repo: job.fullName, Operation: job.operation, Outcome: HookFailed}
+	recordHookFailure(cfg.ctx, cfg.failures, cfg.state, HookFailure{Operation: operation}, err)
+}
+
+// recordHookFailure hands f, with what err says about it, to r if there is one
+// and state says it is news. A call cut off by the server stopping is left out:
+// its outcome is unknown.
+func recordHookFailure(ctx context.Context, r HookFailureRecorder, state *WebhookUpgrades, f HookFailure, err error) {
+	if r == nil || errors.Is(err, context.Canceled) || ctx.Err() != nil {
+		return
+	}
+	f.Outcome = HookFailed
 	if clientErr, ok := errors.AsType[*ClientError](err); ok {
 		f.Outcome, f.ErrorKind, f.UpstreamStatus = HookRefused, clientErr.Kind, clientErr.UpstreamStatus
 		if forgeUnavailable(clientErr) {
 			f.Outcome = HookUnavailable
 		}
 	}
-	at, fresh := cfg.state.noteFailure(f)
+	at, fresh := state.noteFailure(f)
 	if !fresh {
 		return
 	}
 	f.At = at
-	cfg.failures.RecordHookFailure(ctx, f)
+	r.RecordHookFailure(ctx, f)
 }
 
-// failureKey names one way a repository's hook job fails. The repository goes
+type hookCheckReportKey struct{}
+
+type hookCheckReport func(ctx context.Context, forge Forge, repo string, err error)
+
+// ReportHookCheck is for a Source to say how asking whether forge's repo has
+// the hook went during a refresh; a nil err is a success. It does nothing on a
+// context no Aggregator is recording on.
+func ReportHookCheck(ctx context.Context, forge Forge, repo string, err error) {
+	if report, ok := ctx.Value(hookCheckReportKey{}).(hookCheckReport); ok {
+		report(ctx, forge, repo, err)
+	}
+}
+
+// reportingHookChecks makes ReportHookCheck on the returned context reach the
+// recorder, if there is one. Repeats are remembered with the hook pass's, so
+// they outlive this Aggregator, or on the Aggregator's own without a pass.
+func (a *Aggregator) reportingHookChecks(ctx context.Context) context.Context {
+	if a.hookFailures == nil {
+		return ctx
+	}
+	state := a.hookCheckRepeats
+	if cfg := a.webhookUpgrade; cfg != nil {
+		state = cfg.state
+	}
+
+	return context.WithValue(ctx, hookCheckReportKey{}, hookCheckReport(func(ctx context.Context, forge Forge, repo string, err error) {
+		if err == nil {
+			state.forgetFailures(HookVerify, forge, repo)
+
+			return
+		}
+		recordHookFailure(ctx, a.hookFailures, state, HookFailure{Forge: forge, Repo: repo, Operation: HookVerify}, err)
+	}))
+}
+
+// failureKey names one way a hook operation fails. The repository goes
 // last, as keyIsOf expects.
 func failureKey(f HookFailure) string {
 	return strings.Join([]string{string(f.Operation), string(f.Outcome), string(f.ErrorKind), string(f.Forge), f.Repo}, "|")
@@ -107,11 +168,12 @@ func (w *WebhookUpgrades) noteFailure(f HookFailure) (time.Time, bool) {
 	return now, true
 }
 
-// forgetFailures makes every failure of job news again, after a success.
-func (w *WebhookUpgrades) forgetFailures(forge Forge, job repoJob) {
+// forgetFailures makes every failure of operation on repo news again, after a
+// success.
+func (w *WebhookUpgrades) forgetFailures(operation HookOperation, forge Forge, repo string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	prefix, suffix := string(job.operation)+"|", "|"+string(forge)+"|"+job.fullName
+	prefix, suffix := string(operation)+"|", "|"+string(forge)+"|"+repo
 	maps.DeleteFunc(w.reported, func(key string, _ time.Time) bool {
 		return strings.HasPrefix(key, prefix) && strings.HasSuffix(key, suffix)
 	})

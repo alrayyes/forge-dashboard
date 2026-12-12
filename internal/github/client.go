@@ -3987,6 +3987,7 @@ func (c *Client) probeOwnHook(ctx context.Context, owner, name string) hookProbe
 	fullName := owner + "/" + name
 	readAt := time.Now()
 	hook, err := c.findOwnHook(ctx, owner, name, c.webhookPath)
+	dashboard.ReportHookCheck(ctx, dashboard.ForgeGitHub, fullName, asClientError(err))
 	if err != nil {
 		c.logHooksFailure(fullName, err)
 
