@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.63.1](https://github.com/alrayyes/forge-dashboard/compare/v16.63.0...v16.63.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **api:** mark review requests from the linked GitHub login ([#7091](https://github.com/alrayyes/forge-dashboard/issues/7091)) ([0b40841](https://github.com/alrayyes/forge-dashboard/commit/0b408412258d2f9277f27944636b04270169cf7d))
+
 ## [16.63.0](https://github.com/alrayyes/forge-dashboard/compare/v16.62.0...v16.63.0) (2026-12-12)
 
 
