@@ -24,6 +24,8 @@ const (
 	TypeMCPCall Type = "mcp_call"
 	// TypeWebhook is one webhook delivery and what became of it.
 	TypeWebhook Type = "webhook"
+	// TypeAuth is a step of signing in or of setting the server up.
+	TypeAuth Type = "auth"
 )
 
 // Severity ranks an event so a read can ask for "warn or worse".
@@ -108,7 +110,7 @@ var ErrType = errors.New("serverevent: unknown event type")
 
 func (t Type) valid() bool {
 	switch t {
-	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook:
+	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook, TypeAuth:
 		return true
 	}
 
