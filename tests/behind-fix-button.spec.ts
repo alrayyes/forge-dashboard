@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import { factsOf } from './check-facts';
+import { serveChecks } from './checks-feed-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -197,58 +199,136 @@ test('a Renovate rebase that is already requested has no rebase button and keeps
 });
 
 // On a phone the chip sits beside the CI pill whatever else the card has, so it
-// starts at the same place on every card (#7108).
+// starts at the same place on every card (#7108). The other pills follow it or
+// take a line under it, and the card's wait chip sits under them all.
 test('on a phone the merge-state chip starts at the same place on every card', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 2000 });
-  const passed = {
-    passed: 7,
-    running: 0,
+  await serveChecks(page, () =>
+    [0, 1].map((i) => ({
+      name: `job-${i}`,
+      ...factsOf('success'),
+      jobId: 100 + i,
+      url: '',
+    })),
+  );
+  const counts = (passed: number, running = 0) => ({
+    passed,
+    running,
     waiting: 0,
     failed: 0,
     skipped: 0,
     unknown: 0,
+  });
+  const pending = { code: 'checks_pending', message: 'Checks pending' };
+  const waiting = {
+    ci: 'pending',
+    checks: counts(1, 1),
+    status: pending,
+    allowedActions: [
+      { action: 'auto_merge' },
+      { action: 'merge', blocked: pending },
+    ],
   };
-  const card = (number: number, over: Record<string, unknown>) =>
-    pr({ number, checks: passed, ...over });
-  await open(page, [
-    card(1, {}),
-    card(2, { reviewComments: 4, unresolvedThreads: 1 }),
-    card(3, {
-      autoMergeEnabled: true,
+  const commented = { reviewComments: 4, unresolvedThreads: 1 };
+  const done = { checks: counts(7), behind: false };
+  const conflict = {
+    ...done,
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+    conflictFiles: ['a.txt'],
+  };
+  const cards = [
+    { checks: counts(7) },
+    { checks: counts(7), ...commented },
+    waiting,
+    { ...waiting, ...commented },
+    { ...conflict, ...commented },
+    {
+      ...done,
+      ...commented,
+      autoMerge: {
+        state: 'stopped',
+        code: 'merge_failed',
+        message: 'The forge refused.',
+      },
+    },
+  ];
+  await page.setViewportSize({ width: 390, height: 4000 });
+  await page.route('**/api/v1/dashboard', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: cards.map((over, i) => pr({ number: i + 1, ...over })),
+          issues: [],
+          repos: [],
+          hiddenDrafts: 0,
+        }),
+      ),
     }),
-  ]);
+  );
+  await page.goto('/pull-requests.html');
   const rows = page.locator('#pr-rows > .row');
-  await expect(rows).toHaveCount(3);
-  await expect(rows.locator('.merge-pill')).toHaveCount(3);
-
-  const offset = async (index: number) => {
-    const row = rows.nth(index);
-    const ci = await row.locator('.ci-slot').boundingBox();
-    const chip = await row.locator('.merge-pill').boundingBox();
-    return {
-      x: Math.round(chip!.x - ci!.x),
-      y: Math.round(chip!.y - ci!.y),
-    };
-  };
-  const plain = await offset(0);
-  expect(await offset(1)).toEqual(plain);
-  expect(await offset(2)).toEqual(plain);
+  await expect(rows).toHaveCount(cards.length);
+  await expect(rows.locator('.wait-chip:visible')).toHaveCount(2);
 
   for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 2000 });
-    const commented = rows.filter({ has: page.locator('.review-pill') });
-    const ci = await commented.locator('.ci-slot').boundingBox();
-    const chip = await commented.locator('.merge-pill').boundingBox();
-    const comment = await commented.locator('.review-pill').boundingBox();
-    // The comment pill follows the chip, on its line or under it, and neither
-    // starts above the CI pill.
-    expect(chip!.y).toBeGreaterThanOrEqual(ci!.y);
-    expect(
-      comment!.x >= chip!.x + chip!.width ||
-        comment!.y >= chip!.y + chip!.height,
-    ).toBe(true);
+    await page.setViewportSize({ width, height: 4000 });
+    const layout = await rows.evaluateAll((all) =>
+      all.map((row) => {
+        const box = (selector: string) => {
+          const el = row.querySelector<HTMLElement>(selector);
+          return el?.offsetParent ? el.getBoundingClientRect() : null;
+        };
+        const ci = box('.ci-slot')!;
+        const at = (selector: string) => {
+          const b = box(selector);
+          return (
+            b && {
+              x: Math.round(b.x - ci.x),
+              y: Math.round(b.y - ci.y),
+              right: Math.round(b.right - ci.x),
+              bottom: Math.round(b.bottom - ci.y),
+            }
+          );
+        };
+        return {
+          number: row.getAttribute('data-pr-key')?.split('#').at(-1),
+          chip: at('.merge-pill'),
+          comment: at('.review-pill'),
+          wait: at('.wait-chip'),
+        };
+      }),
+    );
+    console.log(width, JSON.stringify(layout));
+    const plain = layout.find((r) => r.number === '1')!.chip!;
+    for (const row of layout) {
+      expect.soft(row.chip, `chip ${row.number} at ${width}`).toBeTruthy();
+      if (!row.chip) continue;
+      // A chip too wide for the line starts the next one; else it sits
+      // exactly where a plain card's does.
+      if (row.chip.x !== 0)
+        expect
+          .soft([row.chip.x, row.chip.y], `chip ${row.number} at ${width}`)
+          .toEqual([plain.x, plain.y]);
+      else expect.soft(row.chip.y, `chip ${row.number}`).toBeGreaterThan(0);
+      for (const pill of [row.chip, row.comment])
+        if (pill && row.wait)
+          expect
+            .soft(row.wait.y, `wait chip ${row.number} at ${width}`)
+            .toBeGreaterThanOrEqual(pill.bottom);
+      if (row.comment)
+        expect
+          .soft(
+            row.comment.x >= row.chip.right || row.comment.y >= row.chip.bottom,
+            `comment ${row.number} at ${width}`,
+          )
+          .toBe(true);
+    }
     const overflow = await page.evaluate(
       () =>
         document.documentElement.scrollWidth -

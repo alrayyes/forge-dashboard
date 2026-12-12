@@ -3753,12 +3753,18 @@ footer a.mono:focus-visible {
     gap: 10px;
     flex-wrap: wrap;
   }
-  /* The merge-state chip sits beside the CI pill on every card, and the comment
-     pill after it. Stacked in one box, the chip started higher on the cards
-     that had both (#7108). A pill too wide for what is left takes the next
-     line alone. */
-  .row:not(.issue-row) .status-cell > .status-flags:has(> .merge-pill) {
-    display: contents;
+  /* The merge-state chip sits beside the CI pill on every card. The pills'
+     box takes what the line has left and wraps the comment pill inside it, so
+     the chip starts in one place and whatever follows the box stays under it
+     (#7108). A chip too wide for what is left starts the next line. */
+  .row:not(.issue-row) .status-cell > .status-flags {
+    flex: 1 1 0;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    align-self: flex-start;
+  }
+  .row:not(.issue-row) .status-cell > .state-group {
+    align-self: flex-start;
   }
   /* An armed card's chip and its Cancel share a line, so the card is no
      taller than one with Merge (#4971). The slot's basis leaves just the
@@ -3804,6 +3810,11 @@ footer a.mono:focus-visible {
     > .row-action-bar {
       flex-basis: min(100%, 8.5rem);
     }
+  }
+  /* Beside other pills, their box fills the line instead: a CI box that grew
+     would push the merge-state chip along (#7108). */
+  .row:not(.issue-row) .status-cell-armed:has(> .status-flags) > .state-group {
+    flex: 0 0 auto !important;
   }
   /* One line of pills: the CI pill, then the merge-state and comment pills
      (#4502). The attribute chips are in the title cell, under the labels. */
