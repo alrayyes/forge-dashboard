@@ -691,7 +691,7 @@ jobs:
   # `needs:` only resolves within one workflow file, which is why this is a job
   # here rather than a separate workflow.
   pages:
-    needs: [api, test, e2e, lighthouse]
+    needs: [api, test, race, e2e, lighthouse]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
