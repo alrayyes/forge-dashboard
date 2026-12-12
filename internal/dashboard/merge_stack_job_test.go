@@ -65,14 +65,17 @@ func (f *stackForge) PullRequestBase(_ context.Context, _, _ string, number int)
 	return f.members[number].Base, nil
 }
 
-func (f *stackForge) RetargetPullRequest(_ context.Context, _, _ string, number int, base string) error {
+func (f *stackForge) RetargetPullRequest(_ context.Context, _, _ string, number int, base string) (bool, error) {
 	f.calls = append(f.calls, fmt.Sprintf("retarget #%d->%s", number, base))
 	if f.retargetErr != nil {
-		return f.retargetErr
+		return true, f.retargetErr
+	}
+	if f.members[number].Base == base {
+		return false, nil
 	}
 	f.members[number].Base = base
 
-	return nil
+	return true, nil
 }
 
 func green(base string) *dashboard.StackMemberState {

@@ -239,7 +239,7 @@ func (a *Aggregator) advanceMergeStack(ctx context.Context, job MergeStackJob) {
 	}
 	merger := StackMerger{
 		Store:  a.stacks.store,
-		Forge:  NewStackForge(job.Forge, client, a.stackFacts),
+		Forge:  recordedStackForge{StackMergeForge: NewStackForge(job.Forge, client, a.stackFacts), agg: a, kind: job.Forge},
 		Now:    a.now,
 		Merges: a.merges,
 	}
