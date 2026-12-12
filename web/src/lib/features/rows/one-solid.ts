@@ -7,8 +7,7 @@
 // The Dependabot confirm step is drawn as the warning tint, so a row mid-confirm
 // has no accent solid. That is deliberate: arming Recreate doesn't flip a fill.
 
-import type { MergeOffer } from '#lib/offers.js';
-import type { DependabotOffer } from './DependabotButton.svelte';
+import type { DependabotOffer, MergeOffer } from '#lib/offers.js';
 import type { RenovateOffer } from './RenovateButton.svelte';
 
 export function mergeIsSolid(offer: MergeOffer | null): boolean {

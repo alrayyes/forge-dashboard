@@ -68,9 +68,9 @@ copy-while-toast-open.spec.ts,21.967,7,4,A,,9.4
 csp-img-src.spec.ts,1.362,3,1,C,,0.9
 dashboard-error-banner.spec.ts,1.139,3,1,C,,0.8
 dashboard.spec.ts,51.682,98,16,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,43.2
-dependabot-ack.spec.ts,4.302,6,1,C,,3.6
-dependabot-recreate-menu.spec.ts,8.449,11,5,C,,4.6
-dependabot-stale-actions-layout.spec.ts,5.485,1,1,A,,0.0
+dependabot-ack.spec.ts,4.302,6,1,C,web/src/lib/features/actions/dependabot.test.ts,3.6
+dependabot-recreate-menu.spec.ts,8.449,11,5,C,web/src/lib/features/actions/dependabot.test.ts,4.6
+dependabot-stale-actions-layout.spec.ts,5.485,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
 details-kept-current.spec.ts,10.629,2,2,A,,0.0
 dialog-chain-close-focus.spec.ts,32.259,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,14.876,4,1,C,,11.2

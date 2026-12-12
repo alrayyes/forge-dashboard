@@ -82,3 +82,59 @@ export type UpdateBranchOffer =
     }
   /** Locked, for a reason the row already says. */
   | { kind: 'described'; describedBy: string };
+
+export type DependabotCommand =
+  | {
+      kind: 'open';
+      action: 'rebase' | 'recreate';
+      /** The id the board finds the button by to give it focus. */
+      id: string;
+      label: string;
+      /** What it says from the press until the next draw. */
+      pressedLabel?: string;
+      press(button: HTMLButtonElement): void;
+    }
+  | {
+      kind: 'locked';
+      label: string;
+      /** Why it can't be asked for. */
+      reason: string;
+      /** The id of the button, where the board looks for it. */
+      id?: string;
+      /** Print the reason beside the button, where a bubble would be clipped. */
+      printed?: boolean;
+      /** The element that already says why: the button prints nothing. */
+      describedBy?: string;
+    };
+
+export type DependabotOffer =
+  | {
+      /** One command on its own, as the details dialog's footer lists them. */
+      kind: 'single';
+      main: DependabotCommand;
+      /** Outlined, in the secondary slot beside the toggle (#6380). */
+      secondary?: boolean;
+    }
+  | {
+      kind: 'split';
+      main: DependabotCommand;
+      /** Recreate, in the menu; none leaves the main button alone. */
+      recreate: DependabotCommand | null;
+      toggleId: string;
+      menuId: string;
+      open: boolean;
+      toggle(): void;
+    }
+  | {
+      kind: 'confirm';
+      /** The confirm button's id, where the board moves the focus. */
+      id: string;
+      noteId: string;
+      armKey: string;
+      groupLabel: string;
+      /** How long the countdown runs, and how much of it has. */
+      durationMs: number;
+      elapsedMs: number;
+      confirm(event: MouseEvent, button: HTMLButtonElement): void;
+      cancel(event: MouseEvent): void;
+    };
