@@ -38,6 +38,7 @@ interface MockPR {
   createdAt: string;
   updatedAt: string;
   mergeStatus: string;
+  headSha?: string;
 }
 
 const REPO = 'alrayyes/forge-dashboard';
@@ -317,5 +318,73 @@ test.describe('a refused merge explains itself from the server code', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(results.violations).toEqual([]);
+  });
+});
+
+test.describe('a merge is pinned to the head the page showed', () => {
+  const SHOWN = 'a'.repeat(40);
+  const PUSHED = 'b'.repeat(40);
+  const moved = {
+    error: 'x',
+    code: 'head_moved',
+    message:
+      'The branch changed since you looked at it, so nothing was merged.',
+  };
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  });
+
+  /** Refuses every merge as moved, and keeps what each one sent. */
+  async function refuseAsMoved(page: Page) {
+    const sent: (string | undefined)[] = [];
+    await page.route('**/api/v1/pull-requests/merge', (route) => {
+      sent.push(route.request().postDataJSON().expectedHeadSha);
+      return route.fulfill({ status: 409, json: moved });
+    });
+    return sent;
+  }
+
+  for (const width of [390, 768, 1280]) {
+    test(`a moved head is said, read again, and the next merge sends the new one, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockBoard(page, [{ ...makePR(), headSha: SHOWN }]);
+      await mockRefresh(page, [
+        { ...makePR(), title: 'Pushed to', headSha: PUSHED },
+      ]);
+      const sent = await refuseAsMoved(page);
+      await page.goto('/pull-requests.html');
+
+      const row = await confirmMerge(page);
+
+      await expect(row.locator('.row-feedback')).toContainText(
+        'The branch changed',
+      );
+      await expect(row).toContainText('Pushed to');
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations).toEqual([]);
+
+      await row.getByRole('button', { name: 'Retry' }).click();
+      await row.getByRole('button', { name: 'Confirm merge?' }).click();
+      await expect.poll(() => sent).toEqual([SHOWN, PUSHED]);
+    });
+  }
+
+  test('the dialog sends the head too', async ({ page }) => {
+    await mockBoard(page, [{ ...makePR(), headSha: SHOWN }]);
+    await mockRefresh(page, [{ ...makePR(), headSha: SHOWN }]);
+    const sent = await refuseAsMoved(page);
+    await page.goto('/pull-requests.html');
+
+    const dialog = await openActionsDialog(
+      page.locator('#pr-rows .row').first(),
+    );
+    const footer = actionsFooter(dialog);
+    await footer.getByRole('button', { name: 'Merge' }).click();
+    await footer.getByRole('button', { name: 'Confirm merge?' }).click();
+
+    await expect.poll(() => sent).toEqual([SHOWN]);
   });
 });

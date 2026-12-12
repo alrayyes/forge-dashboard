@@ -2714,6 +2714,7 @@
       confirmButton: HTMLButtonElement | null,
     ): void {
       const key = prKey(item);
+      const shownHead = mergeState[key]?.headSha;
       mergeState[key] = { phase: "merging" };
       if (confirmButton) {
         markPending(confirmButton, true);
@@ -2732,7 +2733,7 @@
         // A merge is never re-sent without the confirm step.
         retry: () => {
           feedback.drop(fkey);
-          armConfirm("merge", item);
+          armConfirm("merge", (prBoard.find(key) as PullRequestItem) ?? item);
           renderPRBoard();
           document
             .getElementById(`${activeScope()}merge-confirm-${domSafeId(key)}`)
@@ -2742,7 +2743,7 @@
       // The row's auto-merge switch goes inert for the merge (#6509).
       renderPRBoard();
 
-      void postMerge(item)
+      void postMerge(item, shownHead)
         .then(() => {
           delete mergeState[key];
           closeDialogOf(key);
@@ -2827,6 +2828,8 @@
           renderActionRefusal(item, err, fkey, "merge", (next) => {
             mergeState[key] = next;
           });
+          // The row still shows the old head: read it again.
+          if (err.code === "head_moved") void refreshDashboardNow();
         });
     }
 

@@ -181,6 +181,8 @@ type ActionPhase =
 export type ActionState = {
   phase: ActionPhase;
   reason?: string;
+  // Only on a confirm step: the head the row showed when it was armed.
+  headSha?: string;
   // The code of the refusal that locked it (#806): what decides whether
   // Retry is offered, not the words in the reason.
   code?: string;
