@@ -446,9 +446,9 @@ type pullRequestView struct {
 	NavBehind   bool `json:"navBehind"`
 	NavConflict bool `json:"navConflict"`
 	// ReviewRequestedFromMe is true when this open, non-draft pull request
-	// asks the signed-in user to review it (#695), by the
-	// connected GitHub login or else the username saved in
-	// Settings for its forge. False when neither is known.
+	// asks the signed-in user to review it (#695), by the connected GitHub
+	// login or else the username saved in Settings for its forge. False when
+	// neither is known.
 	ReviewRequestedFromMe bool `json:"reviewRequestedFromMe"`
 	// AutoMerge says why an armed pull request is waiting or stopped. Absent
 	// when auto-merge isn't armed on it.
@@ -1379,10 +1379,20 @@ func ownLogins(ctx context.Context, deps Deps) (map[dashboard.Forge]string, []st
 	return logins, renovateAuthors
 }
 
-// linkedGitHubLogin is the linked account's login, or "" with no account linked
-// or no answer from GitHub.
+// linkedGitHubLogin is the linked account's login when it is already known, or
+// "" with no account linked, a link that needs signing in again, or no answer
+// from GitHub yet. It never waits for GitHub: every board read passes here.
 func linkedGitHubLogin(ctx context.Context, deps Deps) string {
-	_, _, err := deps.SettingsStore.LinkedAccount(ctx, string(dashboard.ForgeGitHub))
+	store, forge := deps.SettingsStore, string(dashboard.ForgeGitHub)
 
-	return githubLogin(ctx, deps, deps.GitHubOAuth != nil && err == nil)
+	linked, err := store.HasOAuthToken(ctx, forge)
+	if err != nil || !linked {
+		return ""
+	}
+
+	if stale, err := store.OAuthNeedsSignIn(ctx, forge); err != nil || stale {
+		return ""
+	}
+
+	return deps.GitHubOAuth.KnownLogin()
 }
