@@ -352,6 +352,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 	a.firstRead = make([]atomic.Bool, len(a.sources))
 	a.flights = make([]atomic.Pointer[flight], len(a.sources))
 	a.debounce = newDebouncer(a.debounceOwner, a.now, a.after, webhookQuiet, webhookMaxHold, a.webhookMinInterval)
+	a.debounce.enter = a.work.enter
 	if a.snapCache != nil {
 		a.restoreSnapshot(context.Background())
 	}
@@ -540,6 +541,12 @@ func (a *Aggregator) Get() Snapshot {
 // unreachable ForgeHealth entry instead, so one broken forge never drops
 // the other's data.
 func (a *Aggregator) Refresh(ctx context.Context) {
+	end, ok := a.work.enter()
+	if !ok {
+		return
+	}
+	defer end()
+
 	if !background(ctx) {
 		// Counted before it queues, so a run already in flight that this call
 		// ends up waiting on still treats it as the person's refresh. The queued
@@ -606,6 +613,12 @@ func (a *Aggregator) RefreshRepo(ctx context.Context, forge Forge, owner, name, 
 	if refresher == nil {
 		return false
 	}
+	end, ok := a.work.enter()
+	if !ok {
+		return true
+	}
+	defer end()
+
 	if _, held := a.scopedHold(ctx, forge, owner, name); held {
 		// What is left is for the person clicking. Reporting the refresh as
 		// run keeps the caller from falling back to a full one, which costs
@@ -838,6 +851,7 @@ func (a *Aggregator) startWrites(ctx context.Context, snap Snapshot) (done, expi
 	wctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	d := make(chan struct{})
 	e := make(chan struct{})
+	release := a.work.cancelOnStop(cancel)
 	stop := a.writeAfter(a.writeBudget, func() {
 		cancel()
 		close(e)
@@ -847,6 +861,7 @@ func (a *Aggregator) startWrites(ctx context.Context, snap Snapshot) (done, expi
 		a.runAutoUpdateBranch(wctx, snap)
 		a.runAutoMerge(wctx, snap)
 		stop()
+		release()
 		cancel()
 		a.finishWrites()
 		close(d)
@@ -1028,6 +1043,7 @@ func (a *Aggregator) beginPass(ctx context.Context) (*fetchPass, time.Duration, 
 // goroutine. An answer to a read the pass left behind is applied here, on ctx,
 // the pass's own context; one to a read given up on is dropped.
 func (a *Aggregator) fetchOne(ctx, fetchCtx context.Context, f *flight, src Source, answers chan<- sourceAnswer) {
+	defer a.work.cancelOnStop(f.cancel)()
 	var res Result
 	func() {
 		defer a.fetching[f.i].Store(false)

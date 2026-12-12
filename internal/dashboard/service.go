@@ -362,6 +362,8 @@ func (s *Service) swapLocked(ctx context.Context, n uint64, sources []Source) {
 	if s.current != nil {
 		s.latchFirstRefreshLocked()
 		s.current.agg.retire()
+		// Closed, so nothing starts on it after it may be forgotten.
+		s.current.agg.work.close()
 		s.current.cancel()
 		s.drainLocked(s.current.agg)
 	}
@@ -992,10 +994,17 @@ func (s *Service) stop() []*Aggregator {
 	if s.current != nil {
 		// Retired, so a write pass queued behind the running one is dropped.
 		s.current.agg.retire()
+		s.current.agg.work.close()
 		s.current.cancel()
 		s.drainLocked(s.current.agg)
 	}
 	s.current = nil
+
+	for _, agg := range s.draining {
+		// Cancels the writes and fetches that would outlive a replacement, so
+		// a shutdown does not sit out their budgets.
+		agg.work.stop()
+	}
 
 	return slices.Clone(s.draining)
 }
