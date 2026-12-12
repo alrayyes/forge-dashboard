@@ -91,12 +91,12 @@ type GenericSource struct {
 	client         ForgeClient
 	maxConcurrency int
 
-	// refs is each repo the last full poll listed, by full name, so a scoped
-	// default-branch read (#1316) needs no ListRepos call to learn the
-	// repo's default branch and URL.
 	// awaitNext makes the next Fetch wait for the advisory reads a click asked.
 	awaitNext atomic.Bool
 
+	// refs is each repo the last full poll listed, by full name, so a scoped
+	// default-branch read (#1316) needs no ListRepos call to learn the
+	// repo's default branch and URL.
 	refsMu sync.Mutex
 	refs   map[string]RepoRef
 
