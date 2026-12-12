@@ -375,7 +375,8 @@ func run() error {
 		return err
 	}
 
-	serverEvents, serverEventLog, err := buildServerEvents(ctx, db)
+	eventsCtx, flushEvents := eventsLifetime(ctx)
+	serverEvents, serverEventLog, err := buildServerEvents(eventsCtx, db)
 	if err != nil {
 		return err
 	}
@@ -471,7 +472,7 @@ func run() error {
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
 
 	err = listenAndServe(ctx, newServer(addr, deps), &drain)
-	waitForEvents(serverEvents.Done(), eventFlushTimeout)
+	flushEvents(serverEvents.Done())
 
 	return err
 }

@@ -563,6 +563,9 @@ back a page at a time, the newest page first. A page's cursor holds time and row
 id, so events sharing a millisecond are neither missed nor repeated. A
 successful read over HTTP records no request event of its own.
 
+The buffer outlives the shutdown signal and writes what is left once the server
+has stopped, so what open streams and last requests record is kept.
+
 A write the server makes to a pull request with nobody clicking is an event
 too: auto-merge, auto-update, a queued action and a merge-stack job. It names
 the operation, the repository, the pull request and what did it, and says `done`
