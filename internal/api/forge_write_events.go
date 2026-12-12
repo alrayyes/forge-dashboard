@@ -19,7 +19,9 @@ type forgeWrite struct {
 	number int
 	// run is the run a cancel is about, zero otherwise.
 	run int64
-	err error
+	// command is which of a bot's commands was sent, empty otherwise.
+	command string
+	err     error
 }
 
 // recordForgeWrite keeps w as a forge-call event: Info when the forge did it,
@@ -35,6 +37,9 @@ func recordForgeWrite(ctx context.Context, deps Deps, w forgeWrite) {
 	}
 	if w.run > 0 {
 		attrs["run"] = strconv.FormatInt(w.run, 10)
+	}
+	if w.command != "" {
+		attrs["command"] = w.command
 	}
 	e := serverevent.Event{
 		At: time.Now(), Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityInfo,

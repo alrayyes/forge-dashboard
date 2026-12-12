@@ -88,7 +88,9 @@ func handleMainBranchRerunChecks(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if err := rerunner.RerunFailedDefaultBranchChecks(r.Context(), owner, name, row.Branch); err != nil {
+		err := rerunner.RerunFailedDefaultBranchChecks(r.Context(), owner, name, row.Branch)
+		recordForgeWrite(r.Context(), deps, forgeWrite{operation: string(dashboard.PullRequestActionRerunBranchChecks), forge: req.Forge, repo: req.FullName, err: err})
+		if err != nil {
 			slog.Warn("default branch checks rerun failed", "forge", req.Forge, "repo", req.FullName, "error", err)
 			writeActionRefusal(r.Context(), w, nil, dashboard.PullRequestActionRerunBranchChecks, owner, name, 0, err)
 

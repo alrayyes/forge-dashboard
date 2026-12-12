@@ -74,18 +74,22 @@ func UntickRebaseCheckbox(body string) (string, RebaseCheckbox) {
 // CancelRenovateRebase withdraws a rebase asked for through Renovate's
 // rebase-check box by clearing it, so Renovate no longer acts on it. A box that
 // is already clear or missing is left alone: the request is gone either way.
-// Forge errors come back unwrapped, as for RequestRenovateRebase.
-func CancelRenovateRebase(ctx context.Context, editor PullRequestBodyEditor, owner, name string, number int) error {
+// cleared says whether the description was written. Forge errors come back
+// unwrapped, as for RequestRenovateRebase.
+func CancelRenovateRebase(ctx context.Context, editor PullRequestBodyEditor, owner, name string, number int) (cleared bool, err error) {
 	body, err := editor.PullRequestBody(ctx, owner, name, number)
 	if err != nil {
-		return err //nolint:wrapcheck // see the doc comment
+		return false, err //nolint:wrapcheck // see the doc comment
 	}
-	cleared, state := UntickRebaseCheckbox(body)
+	unticked, state := UntickRebaseCheckbox(body)
 	if state != RebaseCheckboxTicked {
-		return nil
+		return false, nil
+	}
+	if err := editor.SetPullRequestBody(ctx, owner, name, number, unticked); err != nil {
+		return false, err //nolint:wrapcheck // see the doc comment
 	}
 
-	return editor.SetPullRequestBody(ctx, owner, name, number, cleared) //nolint:wrapcheck // see the doc comment
+	return true, nil
 }
 
 // RenovateRebaseOutcome is how a Renovate rebase request was made.
