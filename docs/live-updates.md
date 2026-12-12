@@ -422,12 +422,13 @@ unseen.
 
 A milestone's kept list works the same way, one repository and page at a time.
 Marking it `current` needs the working webhook above, and no delivery about any
-of the repository's issues, pull requests or milestones since the read began.
-It has no 60-second limit: the dialog shows no reactions. Otherwise it draws
-the kept list and follows it with the live read. Renaming, recolouring or
-deleting a label sends none of those deliveries (the dashboard doesn't
-subscribe to label events, which would mean rewriting every hook for a change
-in looks only), so the kept list shows the old label until the next live read.
+of the repository's issues, pull requests or milestones since the read began or
+in the 5 seconds before it. It has no 60-second limit: the dialog shows no
+reactions. Otherwise it draws the kept list and follows it with the live read.
+Renaming, recolouring or deleting a label sends none of those deliveries (the
+dashboard doesn't subscribe to label events, which would mean rewriting every
+hook for a change in looks only), so the kept list shows the old label until
+the next live read.
 
 ## When nobody is looking
 

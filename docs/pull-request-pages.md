@@ -202,11 +202,13 @@ stays with the out-of-date note.
 
 A kept pull request or issue read carries `current: true` when the server can
 vouch that nothing it shows has changed. That holds when no comment, review,
-label, edit, close or reopen delivery named the item since the read began, no
-event nothing declares arrived for its repository since, and the read is under a
-minute old (a reaction sends no event, so the minute bounds it). The
-repository's webhook must also have been working since the read: switched on and
-sending those events. The page may then skip the live read. It is never set on
+label, edit, close or reopen delivery named the item since the read began or in
+the 5 seconds before it, no event nothing declares arrived for its repository in
+that time, and the read is under a minute old (a reaction sends no event, so the
+minute bounds it). The repository's webhook must also have been working when the
+read began and since: switched on and sending those events. A hook seen broken,
+or one the dashboard had to create or repair, withdraws every earlier read of
+its repository. The page may then skip the live read. It is never set on
 Forgejo, which doesn't send those events as webhooks, nor after a restart, nor
 on a release. The server holds at most 64 such reads, in memory.
 
