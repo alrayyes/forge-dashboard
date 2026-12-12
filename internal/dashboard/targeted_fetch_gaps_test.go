@@ -64,22 +64,6 @@ func TestTargetedFetch_ACheckForACommitNoRowHoldsFetchesNothing(t *testing.T) {
 	assert.Zero(t, f.src.repoFetchCallCount(tfRepo), "the repository is not fetched")
 }
 
-func TestTargetedFetch_AMergeTakesThePullRequestOffBeforeTheFetchRuns(t *testing.T) {
-	t.Parallel()
-	f := newTargetFixture(t)
-
-	ok := f.agg.RefreshTargetedDebounced(t.Context(), dashboard.RepoChange{
-		Forge: dashboard.ForgeGitHub, Repo: tfRepo, DefaultBranch: "main",
-		Facts: []dashboard.Fact{{Kind: dashboard.FactPullRequestMerged, Forge: dashboard.ForgeGitHub, Repo: tfRepo, Number: 1}},
-	}, "o", "a")
-
-	require.True(t, ok)
-	assert.Zero(t, f.src.batchCount(), "the fetch is still waiting for the burst to end")
-	for _, pr := range f.agg.Get().PullRequests {
-		assert.NotEqual(t, 1, pr.Number, "the merged pull request is already off the board")
-	}
-}
-
 func TestTargetedFetch_WhatItCannotTrustIsRefusedWithoutArmingAnything(t *testing.T) {
 	t.Parallel()
 	review := dashboard.Fact{Kind: dashboard.FactReview, Forge: dashboard.ForgeGitHub, Repo: tfRepo, Number: 1}
@@ -395,4 +379,53 @@ func TestTargetedFetch_ABranchReadThatBeganBeforeAFullReadListedTheRowIsDropped(
 	f.clock.Wait()
 
 	assert.Equal(t, before, f.src.commit(f.agg.Get()), "the full read's row stays")
+}
+
+// A delivery is applied to the board as it arrives and its refresh is started
+// on another goroutine, which can run after a later delivery has been applied.
+// Naming what the earlier one needs fetched must not apply its state again, or
+// a late close undoes the reopen that followed it (#7164).
+func TestTargetedFetch_ALateRefreshOfACloseLeavesAReopenInPlace(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct {
+		closed, reopened dashboard.FactKind
+		number           int
+	}{
+		"a closed pull request": {dashboard.FactPullRequestClosed, dashboard.FactPullRequestReopened, 1},
+		"a merged pull request": {dashboard.FactPullRequestMerged, dashboard.FactPullRequestReopened, 1},
+		"a closed issue":        {dashboard.FactIssueClosed, dashboard.FactIssueReopened, 7},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newTargetFixture(t)
+			closed, reopened := tf(c.closed), tf(c.reopened)
+			closed.Number, reopened.Number = c.number, c.number
+
+			f.agg.Report(closed)
+			f.agg.Report(reopened)
+			// The reopen's goroutine runs first, the close's after it.
+			f.refreshAsAWebhookDoes(t, reopened)
+			f.refreshAsAWebhookDoes(t, closed)
+			f.clock.Advance(time.Minute)
+
+			var pulls []int
+			for _, pr := range f.agg.Get().PullRequests {
+				pulls = append(pulls, pr.Number)
+			}
+			assert.ElementsMatch(t, []int{1, 2, 3, 4}, pulls)
+			assert.ElementsMatch(t, []int{7, 8}, boardIssueNumbers(f.agg.Get()))
+		})
+	}
+}
+
+// refreshAsAWebhookDoes starts the refresh of one delivery the way the handler
+// does: by its rows, else the whole repository.
+func (f *targetFixture) refreshAsAWebhookDoes(t *testing.T, fact dashboard.Fact) {
+	t.Helper()
+
+	change := dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: tfRepo, DefaultBranch: "main", Facts: []dashboard.Fact{fact}}
+	if !f.agg.RefreshTargetedDebounced(t.Context(), change, "o", "a") {
+		require.True(t, f.agg.RefreshRepoDebounced(t.Context(), dashboard.ForgeGitHub, "o", "a", tfRepo))
+	}
 }

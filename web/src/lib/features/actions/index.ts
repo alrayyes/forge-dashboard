@@ -15,7 +15,6 @@ export {
   actionRef,
   botLineInfo,
   botRequestOf,
-  type ConfirmKind,
   detailsContext,
   lockOf,
   queuedBotLabel,
