@@ -56,12 +56,14 @@
   let { children } = $props();
 
   let changesShown = $state(false);
-  const releaseRange = $derived(
-    releasedRange(service.state.version, service.state.loadedWith),
-  );
+  // Each poll makes a new state. Taking the two releases out as strings keeps
+  // the banner and the list from being drawn again while they are the same.
+  const version = $derived(service.state.version);
+  const loadedWith = $derived(service.state.loadedWith);
+  const releaseRange = $derived(releasedRange(version, loadedWith));
 
   const reloadPrompt = $derived({
-    message: reloadMessage(service.state.version, service.state.loadedWith),
+    message: reloadMessage(version, loadedWith),
     actionLabel: "Reload",
     calm: true,
     onretry: () => location.reload(),

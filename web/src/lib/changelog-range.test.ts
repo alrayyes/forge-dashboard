@@ -30,6 +30,17 @@ describe('changesBetween', () => {
     );
   });
 
+  test('puts breaking changes first, as the changelog does', () => {
+    const list = [
+      release('3.0.0', '### ⚠ BREAKING CHANGES\n\n* gone'),
+      release('2.1.0', '### Features\n\n* new'),
+      release('2.0.0', ''),
+    ];
+    expect(changesBetween(list, '2.0.0', '3.0.0')).toBe(
+      '### ⚠ BREAKING CHANGES\n\n* gone\n\n### Features\n\n* new',
+    );
+  });
+
   test('stops at the release the server runs', () => {
     expect(changesBetween(releases, '1.2.0', '1.2.1')).toBe(
       '### Bug Fixes\n\n* fix two',

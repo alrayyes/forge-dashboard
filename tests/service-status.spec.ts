@@ -193,6 +193,10 @@ test.describe('a new version', () => {
       url: '',
       notes,
     });
+    let reads = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/changelog.json')) reads++;
+    });
     await page.route('**/changelog.json', (route) =>
       route.fulfill({
         json: {
@@ -222,6 +226,18 @@ test.describe('a new version', () => {
     );
     const results = await new AxeBuilder({ page }).withTags(tags).analyze();
     expect(results.violations).toEqual([]);
+
+    // Another answer naming the same releases changes nothing.
+    const toggle = prompt(page).getByRole('button', { name: 'What changed' });
+    await toggle.focus();
+    const answered = page.waitForResponse(/\/api\/v1\/status$/);
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('vite:preloadError')),
+    );
+    await answered;
+    await page.waitForTimeout(500);
+    await expect(toggle).toBeFocused();
+    expect(reads).toBe(1);
   });
 
   test('leaves an open dialog open', async ({ page }) => {

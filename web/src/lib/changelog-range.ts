@@ -5,7 +5,7 @@
 type Release = { version: string; notes: string };
 
 // The order release-please writes them in; other headings follow as met.
-const FIRST = ['Features', 'Bug Fixes'];
+const FIRST = ['⚠ BREAKING CHANGES', 'Features', 'Bug Fixes'];
 
 // Adds each line of a release's notes under the heading it is written under.
 function collect(notes: string, sections: Map<string, string[]>): void {
