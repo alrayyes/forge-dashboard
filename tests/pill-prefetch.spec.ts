@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { type CheckRow, serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
+import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
@@ -85,6 +86,7 @@ async function load(
       body: JSON.stringify(
         mainBranchesBody({
           generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
           counts: {
             failed: 0,
             passed: 1,
@@ -226,6 +228,7 @@ test.describe('pipeline pill prefetch (#4192)', () => {
         body: JSON.stringify(
           mainBranchesBody({
             generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
             counts: {
               failed: ROWS,
               passed: 0,
@@ -285,6 +288,7 @@ test.describe('pipeline pill prefetch (#4192)', () => {
         body: JSON.stringify(
           mainBranchesBody({
             generatedAt: new Date().toISOString(),
+            forges: [forgeHealth('github')],
             counts: {
               failed: ROWS,
               passed: 0,

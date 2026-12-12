@@ -23,10 +23,11 @@ const EXEMPT = [
   /\.(test|spec)\.[cm]?[jt]s$/,
   /\.stories\.(svelte|[jt]s)$/,
   /\.d\.ts$/,
-  /-fixture\.ts$/,
   // Reads this project's own release links, which live on GitHub: there is no
   // API answer to take the forge from on the public changelog page.
   /^web\/src\/lib\/changelog-references\.ts$/,
+  // Test data, named one by one so a shipped file can't slip through.
+  /^web\/src\/lib\/(forge-labels|features\/rows\/pull-row)-fixture\.ts$/,
 ];
 
 const SOURCE = /\.(ts|js|svelte)$/;

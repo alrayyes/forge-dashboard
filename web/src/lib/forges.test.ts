@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { teachForgeFacts } from './forge-labels-fixture';
 import {
   type AutoMergeManager,
   advisoryFactsOf,
@@ -18,6 +17,7 @@ import {
   resetForgeCapabilities,
   statusPageUrlOf,
 } from './forges';
+import { teachShippedForges } from './forges-fixture';
 
 beforeEach(resetForgeCapabilities);
 afterEach(resetForgeCapabilities);
@@ -152,7 +152,7 @@ describe('statusPageUrlOf', () => {
   });
 
   test('reset forgets the pages', () => {
-    teachForgeFacts();
+    teachShippedForges();
     resetForgeCapabilities();
 
     expect(statusPageUrlOf('github')).toBe('');

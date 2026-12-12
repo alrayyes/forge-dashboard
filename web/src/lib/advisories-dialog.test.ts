@@ -17,10 +17,10 @@ import {
   summaryOf,
   unreadableText,
 } from './advisories-dialog';
-import { teachForgeFacts } from './forge-labels-fixture';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
 
-beforeEach(teachForgeFacts);
+beforeEach(teachShippedForges);
 
 afterEach(resetForgeCapabilities);
 

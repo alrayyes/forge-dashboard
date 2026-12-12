@@ -224,8 +224,8 @@ const UNREADABLE_BY_SOURCE: Record<
     otherwise:
       'The dashboard found no lock file it reads on the default branch, so nothing was checked.',
     reasons: {
-      not_enabled: (_source, forge) =>
-        `Advisories are switched off for ${forge} repositories. Set OSV_ADVISORIES=on to check lock files against OSV; the package names and versions in them are sent to api.osv.dev.`,
+      not_enabled: (source, forge) =>
+        `Advisories are switched off for ${forge} repositories. Set OSV_ADVISORIES=on to check lock files against ${sourceNameOr(source)}; the package names and versions in them are sent to api.osv.dev.`,
       failed: (s) =>
         `${sourceNameOr(s)} could not be reached, the forge did not answer, or a lock file could not be read or is over 8 megabytes. Try again in a moment.`,
       too_many: () =>
