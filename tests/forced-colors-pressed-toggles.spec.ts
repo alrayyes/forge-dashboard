@@ -131,6 +131,7 @@ async function openAdvisories(page: Page, width: number) {
       body: JSON.stringify(
         mainBranchesBody({
           generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
           counts: {
             failed: 0,
             passed: 1,

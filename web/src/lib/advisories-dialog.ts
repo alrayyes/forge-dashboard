@@ -163,7 +163,10 @@ export async function readAdvisoryList(
 // for. Keyed by the advisory source, never by the forge's name. The source's own
 // name is the one the server sent, so it is passed in, not written here.
 type SourceWords = ReturnType<typeof neutralWords>;
-const WORDS_BY_SOURCE: Record<string, (sourceLabel: string) => SourceWords> = {
+const WORDS_BY_SOURCE: Record<
+  string,
+  (sourceLabel: string, forgeLabel: string) => SourceWords
+> = {
   osv: (sourceLabel) => ({
     linkName: sourceLabel || 'the advisory',
     foundIn: 'Found in',
@@ -174,8 +177,8 @@ const WORDS_BY_SOURCE: Record<string, (sourceLabel: string) => SourceWords> = {
     patchedLabel: 'Fixed in',
     empty: `No known advisories. ${sourceNameOr(sourceLabel)} lists none for the packages in this repository’s lock files.`,
   }),
-  dependabot: (sourceLabel) => ({
-    linkName: 'GitHub',
+  dependabot: (sourceLabel, forgeLabel) => ({
+    linkName: forgeLabel,
     foundIn: 'Detected in',
     fileLabel: 'Detected in',
     dateWord: 'Opened',
@@ -200,7 +203,9 @@ function neutralWords() {
 export function forgeWords(forge: string) {
   const source = advisoryFactsOf(forge)?.source ?? '';
   const words = ownOf(WORDS_BY_SOURCE, source);
-  return words ? words(advisorySourceLabelOf(forge)) : neutralWords();
+  return words
+    ? words(advisorySourceLabelOf(forge), forgeLabelOf(forge))
+    : neutralWords();
 }
 
 // Why a list could not be read, in the words of the source it came from. A
@@ -208,7 +213,10 @@ export function forgeWords(forge: string) {
 const UNREADABLE_BY_SOURCE: Record<
   string,
   {
-    reasons: Record<string, (sourceLabel: string) => string>;
+    reasons: Record<
+      string,
+      (sourceLabel: string, forgeLabel: string) => string
+    >;
     otherwise: string;
   }
 > = {
@@ -216,8 +224,8 @@ const UNREADABLE_BY_SOURCE: Record<
     otherwise:
       'The dashboard found no lock file it reads on the default branch, so nothing was checked.',
     reasons: {
-      not_enabled: () =>
-        'Advisories are switched off for Forgejo repositories. Set OSV_ADVISORIES=on to check lock files against OSV; the package names and versions in them are sent to api.osv.dev.',
+      not_enabled: (source, forge) =>
+        `Advisories are switched off for ${forge} repositories. Set OSV_ADVISORIES=on to check lock files against ${sourceNameOr(source)}; the package names and versions in them are sent to api.osv.dev.`,
       failed: (s) =>
         `${sourceNameOr(s)} could not be reached, the forge did not answer, or a lock file could not be read or is over 8 megabytes. Try again in a moment.`,
       too_many: () =>
@@ -235,7 +243,7 @@ export function unreadableText(
   const own = source ? ownOf(UNREADABLE_BY_SOURCE, source) : undefined;
   if (own) {
     const text = reason ? ownOf(own.reasons, reason) : undefined;
-    return text ? text(sourceLabel) : own.otherwise;
+    return text ? text(sourceLabel, forgeLabelOf(forge)) : own.otherwise;
   }
   const words = advisoryWordsFor(forge);
   const known = words.reasons as Record<string, AdvisoryWords>;
