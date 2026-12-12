@@ -2,14 +2,13 @@ package dashboard
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"time"
 )
 
-// automationRepeatWindow is how long the same write with the same outcome is
-// left out after it was recorded. A call that keeps failing is tried on every
-// refresh, several times a minute.
+// automationRepeatWindow is how long a repeat of a write is left out, where
+// repeats are noise: a failure tried again on every refresh, and the Renovate
+// label added again while the pull request stays behind.
 const automationRepeatWindow = time.Hour
 
 // Automation is what made the server write to a forge on its own.
@@ -38,40 +37,53 @@ type AutomationWrite struct {
 	Err     error
 }
 
-// repeatGuard remembers what was recorded lately.
+// repeatGuard remembers the noisy writes recorded lately.
 type repeatGuard struct {
 	mu   sync.Mutex
-	seen map[AutomationWrite]time.Time
+	seen map[repeatKey]time.Time
 }
 
-// repeats says whether w, or one like it, was recorded within the window, and
-// notes w otherwise.
+type repeatKey struct {
+	by        Automation
+	operation string
+	forge     Forge
+	repo      string
+	number    int
+	command   string
+	failed    bool
+}
+
+// repeats says whether w is noise already recorded within the window, and
+// notes it otherwise. Every other write counts: a branch can be updated twice
+// in an hour, and both are news.
 func (g *repeatGuard) repeats(w AutomationWrite) bool {
-	key, at := w, w.At
-	// Failures differ by their text only, which is never recorded.
-	key.At, key.Err = time.Time{}, nil
-	if w.Err != nil {
-		key.Err = errWriteFailed
-	}
+	key := repeatKey{by: w.By, operation: w.Operation, forge: w.Forge, repo: w.Repo, number: w.Number, command: w.Command, failed: w.Err != nil}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for k, seen := range g.seen {
-		if at.Sub(seen) >= automationRepeatWindow {
+		if w.At.Sub(seen) >= automationRepeatWindow {
 			delete(g.seen, k)
+		}
+	}
+	if !key.failed {
+		// A success ends the run of failures, so the next one is news.
+		failed := key
+		failed.failed = true
+		delete(g.seen, failed)
+		if w.Operation != string(PullRequestActionRenovateRebase) {
+			return false
 		}
 	}
 	if _, ok := g.seen[key]; ok {
 		return true
 	}
 	if g.seen == nil {
-		g.seen = map[AutomationWrite]time.Time{}
+		g.seen = map[repeatKey]time.Time{}
 	}
-	g.seen[key] = at
+	g.seen[key] = w.At
 
 	return false
 }
-
-var errWriteFailed = errors.New("dashboard: write failed")
 
 // AutomationWriteRecorder is where the aggregator hands each write it made on
 // its own. It must not block.

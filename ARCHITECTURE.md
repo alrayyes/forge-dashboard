@@ -549,8 +549,9 @@ too: auto-merge, auto-update, a queued action and a merge-stack job. It names
 the operation, the repository, the pull request and what did it, and says `done`
 or `failed`. The forge's own error text is left out. A call cut off by the
 server stopping is not recorded; one that times out is recorded as `failed`,
-though the forge may have done it. The same outcome of the same write is
-recorded once an hour, so a retry on every refresh doesn't fill the log.
+though the forge may have done it. A failure repeated on every refresh, and the
+Renovate label added again while a pull request stays behind, are recorded once
+an hour; a success in between lets the next failure through.
 
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as
