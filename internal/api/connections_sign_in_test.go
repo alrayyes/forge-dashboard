@@ -152,3 +152,26 @@ func TestConnectionSignIn_TurningOnWithNoPasskey_IsAllowed(t *testing.T) {
 
 	assert.Equal(t, http.StatusNoContent, putSignIn(t, c.srv.URL, "forgejo", `{"enabled":true}`, session))
 }
+
+func TestConnectionSignIn_SettingsReportTheOptInPerForge(t *testing.T) {
+	t.Parallel()
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0)
+	session, _, _ := registerViaRealCeremony(t, srv)
+	linkForge(t, store, "github", 42)
+	linkForge(t, store, "forgejo", 7)
+
+	before := getSettings(t, srv.URL, session)
+	assert.False(t, before.GitHubSignInEnabled, "off for a new link")
+	assert.False(t, before.ForgejoSignInEnabled, "off for a new link")
+
+	require.Equal(t, http.StatusNoContent, putSignIn(t, srv.URL, "github", `{"enabled":true}`, session))
+
+	after := getSettings(t, srv.URL, session)
+	assert.True(t, after.GitHubSignInEnabled)
+	assert.False(t, after.ForgejoSignInEnabled)
+
+	status, _, summary := getSettingsSummary(t, srv.URL, session)
+	require.Equal(t, http.StatusOK, status)
+	assert.Equal(t, true, summary["githubSignInEnabled"])
+	assert.NotContains(t, summary, "forgejoSignInEnabled")
+}

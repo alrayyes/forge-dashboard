@@ -6842,6 +6842,16 @@ components:
           type: boolean
           description: |
             `forgejoOAuthNeedsSignIn` for the linked GitHub account.
+        forgejoSignInEnabled:
+          type: boolean
+          description: |
+            True when the owner allowed the linked Forgejo account to sign in to
+            the dashboard (`PUT /api/v1/connections/{forge}/sign-in`). Absent
+            otherwise: off is the default for every new link.
+        githubSignInEnabled:
+          type: boolean
+          description: |
+            `forgejoSignInEnabled` for the linked GitHub account.
         githubLogin:
           type: string
           description: |
@@ -7013,6 +7023,10 @@ components:
         forgejoOAuthNeedsSignIn:
           type: boolean
         githubOAuthNeedsSignIn:
+          type: boolean
+        forgejoSignInEnabled:
+          type: boolean
+        githubSignInEnabled:
           type: boolean
         githubLogin:
           type: string

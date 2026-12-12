@@ -47,6 +47,10 @@ type SettingsResponse struct {
 	GitHubOAuthConnected  bool `json:"githubOAuthConnected"`
 	// GitHubOAuthNeedsSignIn is ForgejoOAuthNeedsSignIn for GitHub.
 	GitHubOAuthNeedsSignIn bool `json:"githubOAuthNeedsSignIn,omitempty"`
+	// ForgejoSignInEnabled and GitHubSignInEnabled (#6648) say the owner allowed
+	// that forge's linked account to sign in to the dashboard. Absent when off.
+	ForgejoSignInEnabled bool `json:"forgejoSignInEnabled,omitempty"`
+	GitHubSignInEnabled  bool `json:"githubSignInEnabled,omitempty"`
 	// GitHubLogin is the linked account's login, "" when none is linked or
 	// GitHub can't be asked. Never a token.
 	GitHubLogin string `json:"githubLogin"`
@@ -797,6 +801,8 @@ type SettingsSummary struct {
 	GitHubOAuthConnected      bool     `json:"githubOAuthConnected"`
 	ForgejoOAuthNeedsSignIn   bool     `json:"forgejoOAuthNeedsSignIn,omitempty"`
 	GitHubOAuthNeedsSignIn    bool     `json:"githubOAuthNeedsSignIn,omitempty"`
+	ForgejoSignInEnabled      bool     `json:"forgejoSignInEnabled,omitempty"`
+	GitHubSignInEnabled       bool     `json:"githubSignInEnabled,omitempty"`
 	GitHubLogin               string   `json:"githubLogin"`
 	WebhookConfigured         bool     `json:"webhookConfigured"`
 	RenovateRebaseLabel       string   `json:"renovateRebaseLabel"`
@@ -844,6 +850,11 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		return SettingsSummary{}, errCouldNotLoadSettings
 	}
 
+	forgejoSignIn, githubSignIn, err := signInOptIns(ctx, deps)
+	if err != nil {
+		return SettingsSummary{}, errCouldNotLoadSettings
+	}
+
 	return SettingsSummary{
 		GitHubUsername:            full.GitHubUsername,
 		GitHubTokenSet:            full.GitHubTokenSet,
@@ -858,6 +869,8 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		GitHubOAuthConnected:      githubConnected,
 		ForgejoOAuthNeedsSignIn:   forgejoNeedsSignIn,
 		GitHubOAuthNeedsSignIn:    githubNeedsSignIn,
+		ForgejoSignInEnabled:      forgejoSignIn,
+		GitHubSignInEnabled:       githubSignIn,
 		GitHubLogin:               githubLogin(ctx, deps, githubConnected),
 		WebhookConfigured:         creds.WebhookToken != "" && creds.WebhookSecret != "",
 		RenovateRebaseLabel:       full.RenovateRebaseLabel,
