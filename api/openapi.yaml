@@ -6091,6 +6091,18 @@ paths:
         left out. The same failure, with the same `code` and `errorKind`, is
         recorded once an hour at most.
 
+        An `automation` event is something the server decided on its own that is
+        no write to a forge (those are `forge_call` events). Its `subject` is
+        `auto_merge`, `queued_action` or `merge_stack` and its `code` what was
+        decided: `armed` or `cleared` (the auto-merge this app holds),
+        `skipped`, `postponed`, `waiting`, `failed` or `refused`, or what the
+        server couldn't save or do: `not_armed`, `not_cleared`, `not_queued`,
+        `not_rescheduled`, `not_recorded`, `not_advanced` or `not_ended`.
+        `attrs` names the forge, the repository, the pull request, a fixed
+        `reason` word and, where there is one, the queued `action` or the
+        merge-stack `job`. No error text is kept. A repeated wait or failure is
+        recorded once an hour at most.
+
         A successful read of this route is not itself recorded.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
@@ -6100,7 +6112,8 @@ paths:
           schema:
             {
               type: string,
-              enum: [request, stream, forge_call, mcp_call, webhook],
+              enum:
+                [request, stream, forge_call, mcp_call, webhook, automation],
             }
         - name: subject
           in: query
@@ -6384,7 +6397,7 @@ components:
         type:
           {
             type: string,
-            enum: [request, stream, forge_call, mcp_call, webhook],
+            enum: [request, stream, forge_call, mcp_call, webhook, automation],
           }
         severity: { type: string, enum: [info, warn, error] }
         subject:

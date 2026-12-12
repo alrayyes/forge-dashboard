@@ -226,7 +226,7 @@ type queuedRun struct {
 func (a *Aggregator) runQueued(ctx context.Context, run queuedRun, q QueuedAction) {
 	now := a.now()
 	if until, limited := RateLimitedUntil(run.snap, q.Forge, now); limited {
-		a.rescheduleQueued(ctx, q, until)
+		a.rescheduleQueued(ctx, q, until, postponedRateLimited)
 
 		return
 	}
@@ -240,11 +240,11 @@ func (a *Aggregator) runQueued(ctx context.Context, run queuedRun, q QueuedActio
 	// earlier one. Its actions stay open to a person; this runs with nobody
 	// looking, and a skip is final.
 	if ClaimOf(ClaimState, health, true).State != ClaimConfirmed || health.Cause == ForgeCauseSlow || health.rowsHeld {
-		reason := queuedForgeUnanswered
+		gaveUp, why := queuedForgeUnanswered, "unanswered"
 		if health.heldBy == ForgeErrorUpstream || health.ErrorKind == ForgeErrorUpstream {
-			reason = queuedForgeFailed
+			gaveUp, why = queuedForgeFailed, "forge_error"
 		}
-		a.retryQueued(ctx, q, reason)
+		a.retryQueued(ctx, q, gaveUp, why)
 
 		return
 	}
@@ -255,7 +255,7 @@ func (a *Aggregator) runQueued(ctx context.Context, run queuedRun, q QueuedActio
 	}
 
 	if repoUnread(run.snap, health, q) {
-		a.retryQueued(ctx, q, queuedRepoUnread)
+		a.retryQueued(ctx, q, queuedRepoUnread, "repo_unread")
 
 		return
 	}
@@ -390,11 +390,17 @@ func (a *Aggregator) refusedQueued(ctx context.Context, q QueuedAction, action P
 		if refusal.ResetsAt != nil && refusal.ResetsAt.After(a.now()) {
 			next = *refusal.ResetsAt
 		}
-		a.rescheduleQueued(ctx, q, next)
+		a.rescheduleQueued(ctx, q, next, postponedRateLimited)
 
 		return
 	}
 	slog.Warn("queued action failed", "action", q.Action, "forge", q.Forge, "repo", q.Repo, "number", q.Number, "code", refusal.Code, "error", err)
+	// A write that reached the forge is already recorded as one.
+	if Sent(err) {
+		a.saveQueued(ctx, q, QueuedFailed, refusal.Code, refusal.Message)
+
+		return
+	}
 	a.finishQueued(ctx, q, QueuedFailed, refusal.Code, refusal.Message)
 }
 
@@ -413,36 +419,68 @@ func repoUnread(snap Snapshot, health ForgeHealth, q QueuedAction) bool {
 
 // retryQueued waits a few minutes for a read that didn't come at the reset, and
 // gives up an hour after the action first came due, saying gaveUp.
-func (a *Aggregator) retryQueued(ctx context.Context, q QueuedAction, gaveUp string) {
+func (a *Aggregator) retryQueued(ctx context.Context, q QueuedAction, gaveUp, why string) {
 	now := a.now()
 	if now.Sub(q.FirstDueAt) >= queuedUnreachableGiveUp {
 		a.finishQueued(ctx, q, QueuedFailed, ActionUnknown, gaveUp)
 
 		return
 	}
-	a.rescheduleQueued(ctx, q, now.Add(queuedUnreachableRetry))
+	a.rescheduleQueued(ctx, q, now.Add(queuedUnreachableRetry), why)
 }
 
-// rescheduleQueued keeps q waiting for a later time.
-func (a *Aggregator) rescheduleQueued(ctx context.Context, q QueuedAction, runAt time.Time) {
+// postponedRateLimited is why an action waits for the forge's next reset.
+const postponedRateLimited = "rate_limited"
+
+// rescheduleQueued keeps q waiting for a later time, why being a fixed word.
+func (a *Aggregator) rescheduleQueued(ctx context.Context, q QueuedAction, runAt time.Time, why string) {
 	q.RunAt = runAt.UTC()
-	if _, err := a.queued.store.UpdateQueuedAction(ctx, q); err != nil {
+	found, err := a.queued.store.UpdateQueuedAction(ctx, q)
+	switch {
+	case err != nil:
 		slog.Warn("queued actions: could not reschedule", "id", q.ID, "error", err)
+		a.recordQueuedDecision(ctx, q, DecisionNotRescheduled, why)
+	case found:
+		a.recordQueuedDecision(ctx, q, DecisionPostponed, why)
 	}
 }
 
-// finishQueued records the final outcome. An action cancelled meanwhile is not
-// in the store any more, and stays gone.
+func (a *Aggregator) recordQueuedDecision(ctx context.Context, q QueuedAction, outcome DecisionOutcome, reason string) {
+	a.recordDecision(ctx, AutomationDecision{
+		By: AutomationQueuedAction, Outcome: outcome, Forge: q.Forge, Repo: q.Repo, Number: q.Number,
+		Action: q.Action, Reason: reason,
+	})
+}
+
+// finishQueued saves the final outcome of an action, and records a skip or a
+// failure that no write to the forge stands for.
 func (a *Aggregator) finishQueued(ctx context.Context, q QueuedAction, status QueuedStatus, code ActionCode, message string) {
+	if !a.saveQueued(ctx, q, status, code, message) {
+		return
+	}
+	switch status { //nolint:exhaustive // the other outcomes are writes
+	case QueuedSkipped:
+		a.recordQueuedDecision(ctx, q, DecisionSkipped, string(code))
+	case QueuedFailed:
+		a.recordQueuedDecision(ctx, q, DecisionFailed, string(code))
+	}
+}
+
+// saveQueued saves the final outcome, and says whether it did. An action
+// cancelled meanwhile is not in the store any more, and stays gone.
+func (a *Aggregator) saveQueued(ctx context.Context, q QueuedAction, status QueuedStatus, code ActionCode, message string) bool {
 	at := a.now().UTC()
 	q.Status, q.FinishedAt, q.Code, q.Message = status, &at, code, message
 	found, err := a.queued.store.UpdateQueuedAction(ctx, q)
 	if err != nil {
 		slog.Warn("queued actions: could not record the outcome", "id", q.ID, "error", err)
+		a.recordQueuedDecision(ctx, q, DecisionNotRecorded, string(code))
 
-		return
+		return false
 	}
 	slog.Info("queued action finished", "found", found, "status", status, "action", q.Action, "forge", q.Forge, "repo", q.Repo, "number", q.Number, "code", code)
+
+	return found
 }
 
 // sourceFor is the Source driving forge, or nil.

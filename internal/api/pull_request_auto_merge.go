@@ -150,7 +150,9 @@ func armAppHeldAutoMerge(w http.ResponseWriter, r *http.Request, deps Deps, t ac
 		return
 	}
 
-	if err := deps.SettingsStore.ArmAutoMerge(r.Context(), forge, t.req.FullName, t.req.Number); err != nil {
+	err = deps.SettingsStore.ArmAutoMerge(r.Context(), forge, t.req.FullName, t.req.Number)
+	recordRequestedIntent(r.Context(), deps, t, dashboard.DecisionArmed, dashboard.DecisionNotArmed, err)
+	if err != nil {
 		slog.Warn("could not store auto-merge intent", "forge", forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 		writeJSON(w, http.StatusInternalServerError, errorBody("could not turn on auto-merge"))
 
@@ -208,6 +210,7 @@ func (appHeldAutoMerge) cancel(w http.ResponseWriter, r *http.Request, deps Deps
 	}
 
 	err := deps.SettingsStore.CancelAutoMerge(r.Context(), t.req.Forge, t.req.FullName, t.req.Number)
+	recordRequestedIntent(r.Context(), deps, t, dashboard.DecisionCleared, dashboard.DecisionNotCleared, err)
 	// After the intent is gone, so subscribers never read it as still on. The
 	// forge's schedule is cancelled even when removing the intent failed.
 	if can {

@@ -217,6 +217,8 @@ type Aggregator struct {
 	failures RefreshFailureRecorder
 	// hookFailures is nil without WithHookFailureRecorder.
 	hookFailures HookFailureRecorder
+	// automationDecisions keeps a repeated decision from being recorded twice.
+	automationDecisions decisionGuard
 	// automationWrites is nil without WithAutomationWriteRecorder.
 	automationWrites  AutomationWriteRecorder
 	automationRepeats repeatGuard
