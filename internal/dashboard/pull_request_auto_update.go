@@ -108,7 +108,7 @@ func autoMergeOn(pr PullRequest) bool {
 // repo setting is effectively on for them, so a choice of false differs from it
 // and is kept. releases names the open release pull requests, for which it is
 // effectively off, so a choice of true is kept. A choice of false is also kept
-// while auto-merge is on, which would otherwise turn updates back on.
+// while auto-merge is or may be on, which would otherwise turn updates back on.
 func staleAutoUpdateChoices(snap Snapshot, enabledRepos map[string]struct{}, overrides map[string]bool, botRebased, releases map[string]struct{}) []string {
 	open, armed := openAndArmedKeys(snap.PullRequests)
 	reachable := make(map[Forge]bool, len(snap.Forges))
@@ -152,15 +152,22 @@ func staleAutoUpdateChoices(snap Snapshot, enabledRepos map[string]struct{}, ove
 	return stale
 }
 
+// AutoMergeMayBeOn is true when pr's auto-merge is on, or isn't known on a
+// forge where that happens: a Forgejo merge scheduled on the forge shows only
+// once the pull request's timeline has been read.
+func AutoMergeMayBeOn(pr PullRequest) bool {
+	return autoMergeOn(pr) || pr.AutoMergeEnabled == nil && AppMergesArmed(pr.Forge)
+}
+
 // openAndArmedKeys names the open pull requests in prs, and the ones among them
-// with auto-merge on.
+// whose auto-merge is or may be on.
 func openAndArmedKeys(prs []PullRequest) (open, armed map[string]struct{}) {
 	open = make(map[string]struct{}, len(prs))
 	armed = make(map[string]struct{})
 	for _, pr := range prs {
 		key := autoUpdateKey(pr.Forge, pr.Repo, pr.Number)
 		open[key] = struct{}{}
-		if autoMergeOn(pr) {
+		if AutoMergeMayBeOn(pr) {
 			armed[key] = struct{}{}
 		}
 	}

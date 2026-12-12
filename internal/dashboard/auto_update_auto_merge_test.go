@@ -57,3 +57,18 @@ func TestAggregator_Refresh_KeepsAnOffChoiceWhileAutoMergeIsOn(t *testing.T) {
 
 	assert.Empty(t, lister.forgotten)
 }
+
+// A Forgejo pull request whose timeline hasn't been read may have a merge
+// scheduled on the forge, so the off choice can't be called stale yet.
+func TestAggregator_Refresh_KeepsAnOffChoiceWhileAutoMergeIsUnknown(t *testing.T) {
+	t.Parallel()
+	pr := behindUnderAutoMerge()
+	pr.Forge, pr.AutoMergeEnabled = dashboard.ForgeForgejo, nil
+	lister := &fakeAutoUpdateBranchLister{overrides: map[string]bool{"forgejo/alrayyes/a#1": false}}
+
+	agg := dashboard.NewAggregator([]dashboard.Source{sourceWithPR(pr)})
+	agg.EnableAutoUpdateBranch(lister)
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, lister.forgotten)
+}

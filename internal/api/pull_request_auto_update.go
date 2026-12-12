@@ -73,7 +73,7 @@ func setPullRequestAutoUpdateFor(ctx context.Context, deps Deps, req pullRequest
 	intents, err := deps.SettingsStore.AutoMergeIntents(ctx)
 	if err == nil {
 		pr = withAutoMergeIntent(pr, intents)
-		armed := pr.AutoMergeEnabled != nil && *pr.AutoMergeEnabled
+		armed := dashboard.AutoMergeMayBeOn(pr)
 		err = saveAutoUpdateChoice(ctx, deps.SettingsStore, req, dashboard.KindOf(pr, nil) == dashboard.KindRelease, armed)
 	}
 	if err != nil {
@@ -89,7 +89,8 @@ func setPullRequestAutoUpdateFor(ctx context.Context, deps Deps, req pullRequest
 
 // saveAutoUpdateChoice keeps req's choice only while it differs from the repo's
 // setting (always off for a release pull request), and drops any earlier one otherwise.
-// An off choice is kept while auto-merge is on, which could turn updates back on.
+// An off choice is kept while auto-merge is or may be on, which could turn
+// updates back on.
 func saveAutoUpdateChoice(ctx context.Context, store *settings.Store, req pullRequestAutoUpdateRequest, release, armed bool) error {
 	if req.Enabled == nil {
 		return wrapAutoUpdate(store.ClearPullRequestAutoUpdate(ctx, req.Forge, req.FullName, req.Number))
