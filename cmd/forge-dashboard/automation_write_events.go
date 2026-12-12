@@ -4,9 +4,14 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 )
+
+// The adapter takes the decisions too: the dashboard looks for this at run time,
+// so a mismatch would otherwise lose them quietly.
+var _ dashboard.AutomationDecisionRecorder = automationWriteEvents{}
 
 // automationWriteEvents keeps each write the server made to a forge on its own
 // as a forge-call server event (#6741), shaped like the ones a user's writes
@@ -32,4 +37,9 @@ func (r automationWriteEvents) RecordAutomationWrite(ctx context.Context, w dash
 		e.Severity, e.Code = serverevent.SeverityWarn, "failed"
 	}
 	_ = r.sink.Record(ctx, e)
+}
+
+// RecordAutomationDecision records d.
+func (r automationWriteEvents) RecordAutomationDecision(ctx context.Context, d dashboard.AutomationDecision) {
+	_ = r.sink.Record(ctx, api.AutomationDecisionEvent(d))
 }

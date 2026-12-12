@@ -20,6 +20,8 @@ import {
 import type {
   AutoMergeOffer,
   CloseOffer,
+  DependabotCommand,
+  DependabotOffer,
   MergeOffer,
   UpdateBranchOffer,
 } from '#lib/offers.js';
@@ -27,10 +29,6 @@ import { rowCloseLock } from '#lib/row-close-lock.js';
 import * as Stacks from '#lib/stacks.js';
 import { onPhone } from '#lib/ui/dom.js';
 import { armedRowChip, type Chip, type MergeWait } from '#lib/wait-chip.js';
-import type {
-  DependabotCommand,
-  DependabotOffer,
-} from './DependabotButton.svelte';
 import type { createRowCells } from './index.js';
 import type { IssuePart } from './issue-list.svelte.js';
 import type { PullRow } from './pull-list.svelte.js';
