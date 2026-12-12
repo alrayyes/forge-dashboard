@@ -5,12 +5,13 @@
 //     markdown-it parses (`html: true`, narrowed by rules further down) and
 //     which are rebuilt as tokens (#4241). A Dependabot description is HTML
 //     inside Markdown. Only `details`, `summary`, `p`, `br`, `ul`, `ol`,
-//     `li`, `blockquote`, `code`, `pre`, `em`, `strong`, `a` (its `href`) and
-//     `h1`-`h6` count, and every attribute but that `href` is dropped. The
-//     author's markup is never echoed: a tag that doesn't match one strict
-//     pattern is text, an unclosed tag is closed with its container and a
-//     stray closer is dropped. `a` goes through the link rules below, and an
-//     `<img>` is not a tag at all, so images stay on the proxy;
+//     `li`, `blockquote`, `code`, `pre`, `em`, `strong`, `a` (its `href`),
+//     `img` (its `src` and `alt`) and `h1`-`h6` count, and every other
+//     attribute is dropped. The author's markup is never echoed: a tag that
+//     doesn't match one strict pattern is text, an unclosed tag is closed
+//     with its container and a stray closer is dropped. `a` goes through the
+//     link rules below and `img` through the image rule, so it loads from the
+//     proxy or not at all. A `src` that is no web address is dropped;
 //   - its default link validator refuses javascript:, vbscript: and data:
 //     links, which stay as plain text;
 //   - an image loads only when the caller's `imageSource` maps its address to
@@ -428,7 +429,7 @@ const BLOCK_TAGS = new Set([
   'h5',
   'h6',
 ]);
-const INLINE_TAGS = new Set(['a', 'br', 'code', 'em', 'strong']);
+const INLINE_TAGS = new Set(['a', 'br', 'code', 'em', 'img', 'strong']);
 // Only these may stay open across a blank line, because Markdown sits inside
 // them (a Dependabot `<details>` holds paragraphs and lists). Any other tag
 // ends with its own HTML block, so it can't wrap what follows. All of them
@@ -449,7 +450,13 @@ const ATTRIBUTE =
 const BLOCK_START =
   /^<\/?(?:details|summary|p|ul|ol|li|blockquote|pre|h[1-6])(?=[\s/>]|$)/i;
 
-type RawTag = { closing: boolean; name: string; href: string | null };
+type RawTag = {
+  closing: boolean;
+  name: string;
+  href: string | null;
+  src: string;
+  alt: string;
+};
 type Tok = InstanceType<StateCore['Token']>;
 
 function parseTag(source: string, names: Set<string>): RawTag | null {
@@ -460,14 +467,45 @@ function parseTag(source: string, names: Set<string>): RawTag | null {
   if (!names.has(name)) return null;
   const closing = m[1] === '/';
   if (closing && (m[3] !== '' || m[4] !== '')) return null;
-  let href: string | null = null;
-  if (name === 'a' && !closing) {
-    for (const attr of m[3].matchAll(ATTRIBUTE)) {
-      if (attr[1].toLowerCase() !== 'href') continue;
-      href ??= attr[2] ?? attr[3] ?? attr[4] ?? '';
-    }
+  const attrs = closing ? new Map<string, string>() : attributes(m[3]);
+  return {
+    closing,
+    name,
+    href: name === 'a' ? (attrs.get('href') ?? null) : null,
+    src: attrs.get('src') ?? '',
+    alt: attrs.get('alt') ?? '',
+  };
+}
+
+// Attribute names lowercased; the first of a repeated one wins, as in HTML.
+function attributes(source: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const attr of source.matchAll(ATTRIBUTE)) {
+    const name = attr[1].toLowerCase();
+    if (!out.has(name)) out.set(name, attr[2] ?? attr[3] ?? attr[4] ?? '');
   }
-  return { closing, name, href };
+  return out;
+}
+
+// A raw `<img>` becomes the same token as `![alt](src)`, so the one image rule
+// decides what loads. Nothing but the alt text and a web address is kept.
+function rawImage(
+  Token: StateCore['Token'],
+  tag: RawTag,
+  decode: (s: string) => string,
+): Tok {
+  const token = new Token('image', 'img', 0);
+  // A lone surrogate would make `encodeURIComponent` throw.
+  const src = decode(tag.src).replace(/\p{Surrogate}/gu, '\uFFFD');
+  token.markup = 'raw';
+  token.content = decode(tag.alt);
+  // Inside a Markdown image's alt, markdown-it reads this token's text from
+  // its children, and throws without any.
+  const alt = new Token('text', '', 0);
+  alt.content = token.content;
+  token.children = [alt];
+  token.attrs = [['src', /^https?:/i.test(src) ? src : '']];
+  return token;
 }
 
 // The token for a tag. `markup` marks it as raw so the balancing pass knows
@@ -478,6 +516,7 @@ function rawToken(
   source: string,
   decode: (s: string) => string,
 ): Tok {
+  if (tag.name === 'img' && !tag.closing) return rawImage(Token, tag, decode);
   const link = tag.name === 'a';
   let type = tag.closing ? 'raw_close' : 'raw_open';
   if (link) type = tag.closing ? 'link_close' : 'link_open';

@@ -22,10 +22,10 @@ func (c *stackClient2) PullRequestBase(context.Context, string, string, int) (st
 	return "feat-1", nil
 }
 
-func (c *stackClient2) RetargetPullRequest(_ context.Context, _, _ string, _ int, base string) error {
+func (c *stackClient2) RetargetPullRequest(_ context.Context, _, _ string, _ int, base string) (bool, error) {
 	c.retargeted = base
 
-	return nil
+	return true, nil
 }
 
 func (c *stackClient2) ReadStackMember(context.Context, string, string, int) (dashboard.StackMemberState, error) {
@@ -49,7 +49,8 @@ func TestGenericSource_RetargetsThroughTheClient(t *testing.T) {
 	client := &stackClient2{}
 	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 4)
 
-	require.NoError(t, source.RetargetPullRequest(t.Context(), "o", "r", 5, "main"))
+	_, retargetErr := source.RetargetPullRequest(t.Context(), "o", "r", 5, "main")
+	require.NoError(t, retargetErr)
 	assert.Equal(t, "main", client.retargeted)
 }
 
@@ -89,7 +90,7 @@ func TestGenericSource_AClientThatCannotRetargetSaysSo(t *testing.T) {
 	t.Parallel()
 	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, &fakeForgeClient{}, 4)
 
-	err := source.RetargetPullRequest(t.Context(), "o", "r", 5, "main")
+	_, err := source.RetargetPullRequest(t.Context(), "o", "r", 5, "main")
 
 	assert.Error(t, err)
 }

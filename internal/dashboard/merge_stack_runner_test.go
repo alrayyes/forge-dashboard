@@ -73,7 +73,7 @@ func (s *stackSource) PullRequestBase(ctx context.Context, o, n string, number i
 	return s.forge.PullRequestBase(ctx, o, n, number)
 }
 
-func (s *stackSource) RetargetPullRequest(ctx context.Context, o, n string, number int, base string) error {
+func (s *stackSource) RetargetPullRequest(ctx context.Context, o, n string, number int, base string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
