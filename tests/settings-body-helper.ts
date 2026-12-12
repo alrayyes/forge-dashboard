@@ -17,6 +17,8 @@ export const settingsBody = <T extends object>(over: T) => ({
   githubLogin: '',
   renovateRebaseLabel: '',
   renovateAuthors: [] as string[],
+  botRebaseLabel: '',
+  botAuthors: [] as string[],
   ignoredTitleCounts: [] as number[],
   forgejoSkippedAvatarHosts: [] as string[],
   theme: '',

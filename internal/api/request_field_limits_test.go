@@ -104,6 +104,7 @@ func TestRequestFields_AStringOverItsBoundIsRefusedWithAFieldError(t *testing.T)
 		"forgejo token":    {http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"https://f.example","forgejoToken":"` + over("SettingsRequest", "forgejoToken") + `"}`, "forgejoToken", true},
 		"forgejo username": {http.MethodPut, "/api/v1/settings", `{"forgejoUrl":"https://f.example","forgejoUsername":"` + over("SettingsRequest", "forgejoUsername") + `"}`, "forgejoUsername", true},
 		"rebase label":     {http.MethodPut, "/api/v1/settings", `{"renovateRebaseLabel":"` + over("SettingsRequest", "renovateRebaseLabel") + `"}`, "renovateRebaseLabel", true},
+		"bot rebase label": {http.MethodPut, "/api/v1/settings", `{"botRebaseLabel":"` + over("SettingsRequest", "botRebaseLabel") + `"}`, "botRebaseLabel", true},
 		"timezone":         {http.MethodPut, "/api/v1/settings/timezone", `{"timezone":"` + over("TimezoneRequest", "timezone") + `"}`, "timezone", true},
 		"api token label":  {http.MethodPost, "/api/v1/tokens", `{"label":"` + over("APITokenCreateRequest", "label") + `","expiresAt":"2999-01-01T00:00:00Z"}`, "label", true},
 		"ignore repo":      {http.MethodPost, "/api/v1/repos/ignore", `{"forge":"github","fullName":"` + repo() + `/x","prs":true,"issues":false}`, "fullName", true},

@@ -6708,6 +6708,8 @@ components:
           githubLogin,
           renovateRebaseLabel,
           renovateAuthors,
+          botRebaseLabel,
+          botAuthors,
           ignoredTitleCounts,
           forgejoSkippedAvatarHosts,
           theme,
@@ -6798,7 +6800,8 @@ components:
             a repo (Renovate's own `rebaseLabel` config option — genuinely
             per-repo configurable, so this is a user-set override rather
             than a hardcoded constant). Empty means Renovate's own
-            documented default, `rebase`.
+            documented default, `rebase`. The same value as botRebaseLabel,
+            which new clients use.
         renovateAuthors:
           type: array
           items:
@@ -6812,6 +6815,21 @@ components:
             Renovate's own rebase, with Update branch listed beside it, and is a
             `dependency`.
             Matched case-insensitively. Empty means only the GitHub slugs.
+            The same list as botAuthors, which new clients use.
+        botRebaseLabel:
+          type: string
+          description: |
+            The label a repository's bot listens for to rebase or retry one of
+            its pull requests. Today that bot is Renovate (its `rebaseLabel`
+            option); empty means its default, `rebase`.
+        botAuthors:
+          type: array
+          items:
+            type: string
+          description: |
+            The logins that are a dependency bot on the user's forges beyond
+            the ones recognised without being listed. A pull request by one of
+            these gets the bot's own rebase. Matched case-insensitively.
         forgejoSkippedAvatarHosts:
           type: array
           items:
@@ -6905,6 +6923,8 @@ components:
           webhookConfigured,
           renovateRebaseLabel,
           renovateAuthors,
+          botRebaseLabel,
+          botAuthors,
           hideDependencyDashboard,
           ignoredTitles,
           ignoredTitleCounts,
@@ -6952,6 +6972,12 @@ components:
         renovateRebaseLabel:
           type: string
         renovateAuthors:
+          type: array
+          items:
+            type: string
+        botRebaseLabel:
+          type: string
+        botAuthors:
           type: array
           items:
             type: string
@@ -7068,6 +7094,29 @@ components:
             Replaces the saved list; an empty one clears it, and omitting the
             property keeps it. Entries are trimmed; blanks and repeats
             (ignoring case) are dropped.
+        botRebaseLabel:
+          type: [string, "null"]
+          maxLength: 100
+          description: |
+            SettingsResponse.botRebaseLabel. It saves the same value as
+            renovateRebaseLabel, so a client can send back the whole object it
+            read with either one changed: of two different values, the one that
+            differs from what is saved wins. A 400 naming `botRebaseLabel`,
+            with nothing saved, only when both differ from what is saved and
+            from each other.
+        botAuthors:
+          type: [array, "null"]
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 64
+            pattern: "^[^,]*$"
+          description: |
+            SettingsResponse.botAuthors. It replaces the same list as
+            renovateAuthors, with the same trimming. Of two different lists,
+            compared once trimmed, the one that differs from what is saved
+            wins. A 400 naming `botAuthors`, with nothing saved, only when both
+            differ from what is saved and from each other.
         hideDependencyDashboard:
           type: [boolean, "null"]
           description: |

@@ -1334,9 +1334,13 @@ when its author is GitHub's Renovate App (`renovate`, `renovate[bot]`), is an
 account named `renovatebot`, or when its head branch starts with `renovate/`,
 Renovate's default prefix, whoever the author is. A Forgejo or GitLab instance
 can name its Renovate account anything, so if neither default catches it, save
-its login as `renovateAuthors` with `PUT /api/v1/settings`. The Settings page
+its login as `botAuthors` with `PUT /api/v1/settings`. The Settings page
 has no field for it, and saving that page keeps the list. The request changes
-only what it sends, so the list can go on its own. Until you save it, that
+only what it sends, so the list can go on its own. `renovateAuthors` and
+`renovateRebaseLabel` are the older names of `botAuthors` and `botRebaseLabel`.
+You can send back the whole object you read with either name changed: the value
+that differs from the saved one wins, and the save is refused only if both
+differ from it and from each other. Until you save the list, that
 account's pull requests look like a person's. A release-please pull request
 does get one, because release-please has no `rebase` command. It only
 regenerates its pull request when the release notes change. A release pull
