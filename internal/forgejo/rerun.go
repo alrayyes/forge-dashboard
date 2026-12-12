@@ -360,7 +360,12 @@ func (c *Client) rerunFailedJobs(ctx context.Context, owner, name string, runs [
 func (c *Client) rerunFailedJobsOfRun(ctx context.Context, owner, name string, run failedRun, progress *rerunProgress, laterRuns int) error {
 	jobs, err := c.listWholeRunJobs(ctx, owner, name, run.id)
 	if err != nil {
-		return withPartial(err, progress.partial(nil, laterRuns+1, "", false))
+		err = withPartial(err, progress.partial(nil, laterRuns+1, "", false))
+		if len(progress.restarted) == 0 {
+			return dashboard.NotSent(err)
+		}
+
+		return err
 	}
 	failed := run.toRerun(jobs)
 	for i, jobID := range failed {

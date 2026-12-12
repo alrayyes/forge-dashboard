@@ -97,3 +97,44 @@ func TestUserWrites_ADefaultBranchRerunIsRecordedWithNoNumber(t *testing.T) {
 	assert.Equal(t, "rerun_branch_checks", calls[0].Subject)
 	assert.Equal(t, map[string]string{"forge": "github", "repo": "alrayyes/a", "initiator": "user"}, calls[0].Attrs)
 }
+
+func TestUserWrites_ARenovateRebaseThatNeverReachedTheForgeRecordsNothing(t *testing.T) {
+	t.Parallel()
+
+	for name, path := range map[string]string{
+		"rebase": "/api/v1/pull-requests/renovate-rebase",
+		"cancel": "/api/v1/pull-requests/renovate-rebase/cancel",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			source := newBodyEditorSource(dashboard.ForgeGitHub, tickedBody)
+			source.readErr = errors.New("the body could not be read")
+
+			assert.Empty(t, userWrite(t, source, path, writeTarget))
+		})
+	}
+}
+
+func TestUserWrites_ARenovateRebaseTheForgeRefusedIsRecordedAsFailed(t *testing.T) {
+	t.Parallel()
+
+	source := newBodyEditorSource(dashboard.ForgeGitHub, untickedBody)
+	source.writeErr = errors.New("no")
+
+	calls := userWrite(t, source, "/api/v1/pull-requests/renovate-rebase", writeTarget)
+
+	require.Len(t, calls, 1)
+	assert.Equal(t, "failed", calls[0].Code)
+}
+
+func TestUserWrites_ARerunWithNothingToSendRecordsNothing(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeBranchRerunSource{
+		forge: dashboard.ForgeGitHub, tracked: []string{"alrayyes/a"},
+		err: dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errors.New("nothing to rerun")}),
+	}
+
+	assert.Empty(t, userWrite(t, source, "/api/v1/main-branches/rerun-checks", `{"forge":"github","fullName":"alrayyes/a"}`))
+}
