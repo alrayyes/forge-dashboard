@@ -47,4 +47,10 @@ func TestHookFailureEvents(t *testing.T) {
 		assert.NotContains(t, e.Attrs, "errorKind")
 		assert.NotContains(t, e.Attrs, "repo")
 	})
+	t.Run("a storage failure names no forge", func(t *testing.T) {
+		t.Parallel()
+		e := recordedHookFailure(t, dashboard.HookFailure{Operation: dashboard.HookLoadCredentials, Outcome: dashboard.HookFailed})
+
+		assert.Equal(t, map[string]string{"operation": "load_credentials"}, e.Attrs)
+	})
 }

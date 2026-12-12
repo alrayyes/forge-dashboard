@@ -434,6 +434,7 @@ func (s *GenericSource) fetchRepo(ctx context.Context, repo RepoRef) repoResult 
 	var hasWebhook, webhookUnread bool
 	if checker, ok := s.client.(WebhookChecker); ok {
 		hasWebhook, err = checker.HasWebhook(apistats.WithKind(ctx, apistats.KindHookMaintenance), repo.Owner, repo.Name)
+		ReportHookCheck(ctx, s.forge, repo.FullName, err)
 		if err != nil {
 			slog.Warn("webhook check failed", "forge", s.forge, "repo", repo.FullName, "error", err)
 		}
