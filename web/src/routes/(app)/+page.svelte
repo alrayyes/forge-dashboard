@@ -135,6 +135,11 @@
   let filter = $state<MainBranchFilter>({ ...DEFAULT_FILTER });
   let pipeline = $state<PipelineDialog>();
   let advisories = $state<AdvisoriesDialog>();
+  // An open advisories dialog follows the rows on the board (#6992).
+  $effect(() => {
+    const rows = data?.branches ?? [];
+    untrack(() => advisories?.follow(rows));
+  });
   // The branch whose dialog is open, to follow its row from each refresh.
   let openRow: MainBranch | null = null;
   const rerun = createBranchRerun();
