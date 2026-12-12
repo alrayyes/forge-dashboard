@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -339,25 +340,29 @@ func TestProcessMergeStacks_AJobOnAForgeThatCannotServeItFailsWithAReason(t *tes
 // and the runner starts the next at once and says so.
 func TestRunMergeStacks_ALongStackFinishesAcrossPasses(t *testing.T) {
 	t.Parallel()
-	members, forge := make([]int, 0, 100), &stackForge{members: map[int]*dashboard.StackMemberState{}}
-	for n := 1; n <= 100; n++ {
-		members = append(members, n)
-		base := "main"
-		if n > 1 {
-			base = "feat-" + strconv.Itoa(n-1)
+	// Time is fake in the bubble and only moves once every goroutine is blocked,
+	// so the wait below cannot run out while the runner still has work to do.
+	synctest.Test(t, func(t *testing.T) {
+		members, forge := make([]int, 0, 100), &stackForge{members: map[int]*dashboard.StackMemberState{}}
+		for n := 1; n <= 100; n++ {
+			members = append(members, n)
+			base := "main"
+			if n > 1 {
+				base = "feat-" + strconv.Itoa(n-1)
+			}
+			forge.members[n] = green(base)
 		}
-		forge.members[n] = green(base)
-	}
-	rig := newStackRig(t, forge)
-	job, err := dashboard.NewMergeStackJob(dashboard.ForgeGitHub, "o/r", "main", members, queueT0)
-	require.NoError(t, err)
-	job, err = rig.store.CreateMergeStackJob(t.Context(), job)
-	require.NoError(t, err)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	go rig.agg.RunMergeStacks(ctx)
+		rig := newStackRig(t, forge)
+		job, err := dashboard.NewMergeStackJob(dashboard.ForgeGitHub, "o/r", "main", members, queueT0)
+		require.NoError(t, err)
+		job, err = rig.store.CreateMergeStackJob(t.Context(), job)
+		require.NoError(t, err)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go rig.agg.RunMergeStacks(ctx)
 
-	rig.agg.MergeStacksChanged()
+		rig.agg.MergeStacksChanged()
 
-	rig.eventually(t, job.ID, func(j dashboard.MergeStackJob) bool { return j.Status == dashboard.MergeStackDone }, 10*time.Second)
+		rig.eventually(t, job.ID, func(j dashboard.MergeStackJob) bool { return j.Status == dashboard.MergeStackDone }, 10*time.Second)
+	})
 }
