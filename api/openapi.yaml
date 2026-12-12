@@ -6095,6 +6095,18 @@ paths:
         same failure, with the same `code` and `errorKind`, is recorded once an
         hour at most.
 
+        A `forge_call` event with `token_refresh` as its `subject` is a failure
+        to renew the access token of a linked forge account, at `warn`. Its
+        `code` is what a refresh of the board reports for it (`signin_expired`,
+        `unreachable`, `rate_limited`, `unauthorized` or `unknown`). `attrs`
+        names the `forge` and the `step`: `refresh` (asking the forge for a new
+        token) or `save` (storing the one it gave). When known it also holds
+        `oauthError`, the forge's OAuth error code, `fault` for a request that
+        got no response, and `signInDead` (`true`) when the refresh token was
+        refused and the link now needs a new sign-in. `status` is the token
+        endpoint's. No token, secret or reply text is kept. The same failure is
+        recorded once every five minutes at most.
+
         A successful read of this route is not itself recorded.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
@@ -6373,6 +6385,7 @@ components:
         - retarget
         - image
         - refresh
+        - token_refresh
     ServerEvent:
       type: object
       description: One thing the server did. A field with nothing to say is left out.
