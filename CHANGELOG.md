@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.71.0](https://github.com/alrayyes/forge-dashboard/compare/v16.70.1...v16.71.0) (2026-12-12)
+
+
+### Features
+
+* **api:** record webhook hook failures as server events ([#7168](https://github.com/alrayyes/forge-dashboard/issues/7168)) ([81c8c03](https://github.com/alrayyes/forge-dashboard/commit/81c8c032dc04719eddf60b8c5708f84968acbfeb))
+
 ## [16.70.1](https://github.com/alrayyes/forge-dashboard/compare/v16.70.0...v16.70.1) (2026-12-12)
 
 
