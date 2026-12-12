@@ -252,3 +252,17 @@ test('a list can name the attribute the row is found by', () => {
   );
   expect(row.hasAttribute('data-issue-key')).toBe(false);
 });
+
+test('a closed row strikes and dims its title, not the number (#7176)', () => {
+  const { row } = draw({ closed: true, pills: [] } as Partial<Props>);
+  const open = draw().row;
+  const styleOf = (at: Element, selector: string) =>
+    getComputedStyle(at.querySelector(selector) as Element);
+  const title = styleOf(row, '.title-text');
+  expect(title.textDecorationLine).toBe('line-through');
+  expect(title.color).not.toBe(styleOf(open, '.title-text').color);
+  expect(styleOf(row, '.title-text .num').display).toBe('inline-block');
+  expect(styleOf(row, '.author').color).toBe(title.color);
+  expect(styleOf(row, '.repo-name').color).toBe(title.color);
+  expect(styleOf(open, '.title-text').textDecorationLine).toBe('none');
+});
