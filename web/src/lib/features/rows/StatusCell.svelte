@@ -32,9 +32,8 @@ values.
     type DependabotOffer,
   } from "./DependabotButton.svelte";
   import RenovateButton, { type RenovateOffer } from "./RenovateButton.svelte";
-  import UpdateBranchButton, {
-    type UpdateBranchOffer,
-  } from "./UpdateBranchButton.svelte";
+  import UpdateBranchButton from "./UpdateBranchButton.svelte";
+  import type { UpdateBranchOffer } from "#lib/offers.js";
   import { parseRunAwaitingApproval } from "#lib/pr-fold.js";
   import { commentCount } from "./review-pill-tip.js";
 
