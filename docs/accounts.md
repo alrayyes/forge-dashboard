@@ -235,8 +235,6 @@ your board". It has one block per forge and one is enough. Continue opens once
 a forge has repositories to show, or is still counting them, and Sign out is
 always there, even when the page cannot load its details.
 
-![First-login setup, waiting on the GitHub install](screenshots/setup-install-app-light.png)
-
 - **GitHub**: authorize with GitHub, install the App on your account or an
   organization you belong to, then see the repositories it can reach. If an
   organization owner has to approve the installation, GitHub sends you back
