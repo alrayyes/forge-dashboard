@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.63.2](https://github.com/alrayyes/forge-dashboard/compare/v16.63.1...v16.63.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **api:** record a refused image host as a warning ([#7086](https://github.com/alrayyes/forge-dashboard/issues/7086)) ([4fe6393](https://github.com/alrayyes/forge-dashboard/commit/4fe6393932600ea32a4c100a6f67212be3d3a4d9)), closes [#7070](https://github.com/alrayyes/forge-dashboard/issues/7070)
+
 ## [16.63.1](https://github.com/alrayyes/forge-dashboard/compare/v16.63.0...v16.63.1) (2026-12-12)
 
 
