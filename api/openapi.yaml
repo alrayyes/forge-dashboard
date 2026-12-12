@@ -6098,12 +6098,15 @@ paths:
         `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
         is `done`, `refused`, `rate_limited`, `error`, `requested`,
         `list_failed`, `client_failed` or the code a failed sign-in or setup
-        sends the browser. `attrs` names the provider and the request id. It
-        holds no code, state, token, credential id, address or anything a caller
-        typed. Anything but `done` is recorded once every five minutes for each
-        step, provider and code, and the next one says how many it left out in
-        `attrs.suppressed`. An anonymous request with an `auth` event has no
-        `request` event of its own.
+        sends the browser. `attrs` names the provider and, where the step
+        answered a request, its `request_id`, which can be the caller's own
+        `X-Request-Id`. `actor` is the account or `anonymous`, and absent when
+        no one took the step. It holds no code, state, token, credential id or
+        address. A server failure has `severity` `error`, any other failure
+        `warn`. Anything but `done` is recorded once every five minutes for
+        each step, provider and code, and the next one says how many it left
+        out in `attrs.suppressed`. An anonymous request with an `auth` event
+        has no `request` event of its own.
 
         A successful read of this route is not itself recorded.
       tags: [dashboard]
@@ -6406,8 +6409,9 @@ components:
           description: >-
             What the event was about: a route pattern, for a forge call one of
             ForgeCallSubject, for an MCP call the tool's name, `stream` for a
-            live stream, `delivery` for a webhook delivery, or `hook` for a
-            webhook the server couldn't create or update.
+            live stream, `delivery` for a webhook delivery, `hook` for a
+            webhook the server couldn't create or update, or for an `auth`
+            event the step of signing in or setup, such as `sign_in`.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }

@@ -603,13 +603,14 @@ the same outcome and kind of error, is recorded once an hour, however often
 the forge is asked, and a success in between lets the next one through. A call
 cut off by the server stopping is not recorded.
 
-Signing in and setting up are events too (`auth`): the step, its outcome, the
-provider, the account or `anonymous` and the request id. No code, state, token,
-credential id, address or text a caller typed is kept. Anyone can make a sign-in
-fail, so everything but a success is recorded once every five minutes for each
-step, provider and outcome, and the next event counts what was left out. For
-the same reason, an anonymous request that left one of these events gets no
-`request` event.
+Signing in and setting up are events too (`auth`): the step, its outcome and the
+provider, with the account (or `anonymous`) and the request id where the step
+has them. Server failures are recorded as `error`, other failures as `warn`. No
+code, state, token, credential id or address is kept. The request id can be the
+caller's own `X-Request-Id`, kept as for any request. Everything but a success
+is recorded once every five minutes for each step, provider and outcome, and the
+next event counts what was left out. An anonymous request that left one of these
+events gets no `request` event.
 
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as
