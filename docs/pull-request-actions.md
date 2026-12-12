@@ -1584,8 +1584,8 @@ A tap anywhere on a pill that has checks opens the pipeline panel.
 
 A skipped check is never said to have passed or run. Four skipped among 44 read
 "40 checks passed, 4 skipped" on a pass and "4 of 40 checks failed, 4 skipped"
-on a finished failure. While a run goes, "12 of 44 checks done" counts them: a
-skipped check is done.
+on a finished failure. While a run goes, "12 of 40 checks done" leaves them out
+of both numbers: a skipped check never runs.
 
 Where branch protection also holds the merge, the row's status line says
 "Blocked, the only run was cancelled" beside the Cancelled pill, because the
