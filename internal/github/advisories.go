@@ -224,6 +224,13 @@ func throttled(err error) bool {
 	return ok
 }
 
+// definitive reports a failed read that asking again won't change: there is no
+// such rule, or the credential is refused. A rate limit, a timeout or a 5xx is
+// not.
+func definitive(err error) bool {
+	return errors.Is(err, ghsdk.ErrBranchNotProtected) || (!throttled(err) && refused(err))
+}
+
 // refused reports GitHub's definitive 403 or 404: the thing is off, or the
 // credential has no access. Rate limits are checked before this.
 func refused(err error) bool {

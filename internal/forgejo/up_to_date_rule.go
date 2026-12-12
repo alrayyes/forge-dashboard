@@ -39,6 +39,11 @@ func (c *Client) requiresUpToDate(ctx context.Context, owner, name, base string)
 	opt.PageSize = pageLimit
 	rules, resp, err := c.sdk.ListBranchProtections(owner, name, opt)
 	var required *bool
+	if err != nil || ctx.Err() != nil {
+		if kept, ok := c.upToDate.Keep(key); ok {
+			return kept
+		}
+	}
 	if err != nil {
 		warnUnreadable(ctx, protPath, resp, err)
 		slog.Debug("forgejo branch protections unreadable, up-to-date rule stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)

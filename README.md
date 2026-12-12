@@ -121,8 +121,8 @@ its space with a placeholder while it loads.
   `security_events` scope), and so does a GitHub App with the same permission.
   Alerts must also be switched on for the repo. Without access the page shows
   advisories as unknown, not zero; a rate limit or a GitHub error does the same.
-  Answers are cached for fifteen minutes, so a fix can take that long to show,
-  and longer for a GitHub App. See
+  Answers are cached for fifteen minutes, so a fix can take that long to show
+  unless you click Refresh now. A GitHub App can take longer. See
   [When advisories can't be read](docs/main-branches.md#when-advisories-cant-be-read).
   Forgejo has no alerts of its own. Its advisories come from the repo's lock
   files, matched against [OSV](https://osv.dev), and only if you switch that on:

@@ -1,6 +1,7 @@
 package advisorycache_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -114,4 +115,21 @@ func TestCache_NeverGrowsPastItsLimit(t *testing.T) {
 	assert.LessOrEqual(t, c.Len(), 3)
 	_, _, ok := c.Get("e")
 	assert.True(t, ok, "the newest entry is kept")
+}
+
+func TestCache_ExpireWhere_AgesOnlyTheMatchingEntries(t *testing.T) {
+	t.Parallel()
+	var c advisorycache.Cache[int]
+	c.Put("mine a", 1, time.Hour)
+	c.Put("theirs a", 2, time.Hour)
+
+	c.ExpireWhere(func(key string) bool { return strings.HasPrefix(key, "mine ") })
+
+	mine, fresh, ok := c.Get("mine a")
+	assert.True(t, ok, "kept to fall back on")
+	assert.False(t, fresh)
+	assert.Equal(t, 1, mine)
+	theirs, fresh, _ := c.Get("theirs a")
+	assert.True(t, fresh)
+	assert.Equal(t, 2, theirs)
 }

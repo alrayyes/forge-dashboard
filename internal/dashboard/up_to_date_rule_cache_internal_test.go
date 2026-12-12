@@ -51,3 +51,18 @@ func TestUpToDateRuleCache_StoreDropsEntriesThatHaveExpired(t *testing.T) {
 	cache.Store("o/r@newer", nil)
 	assert.Len(t, cache.answers, 1)
 }
+
+func TestUpToDateRuleCache_KeepDoesNotExtendAnExpiredAnswersLife(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 12, 10, 0, 0, 0, time.UTC)
+	cache := &UpToDateRuleCache{now: func() time.Time { return now }}
+	cache.Store("o/r@main", new(true))
+	cache.Expire("")
+	_, fresh := cache.Cached("o/r@main")
+	assert.False(t, fresh, "an expired answer is read again")
+
+	now = now.Add(5*time.Minute + time.Second)
+	_, kept := cache.Keep("o/r@main")
+
+	assert.False(t, kept)
+}

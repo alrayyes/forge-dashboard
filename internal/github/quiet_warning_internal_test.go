@@ -51,17 +51,25 @@ func quietReads(t *testing.T) map[string]struct {
 		},
 		"required status checks": {
 			read: func(ctx context.Context, url string) any {
-				return client(url).protectionContexts(ctx, "o", "r", "main", map[string]bool{})
+				known, _ := client(url).protectionContexts(ctx, "o", "r", "main", map[string]bool{})
+
+				return known
 			},
 			path: "/repos/o/r/branches/main/protection/required_status_checks",
 		},
 		"up-to-date rule": {
-			read: func(ctx context.Context, url string) any { return client(url).classicUpToDate(ctx, "o", "r", "main") },
+			read: func(ctx context.Context, url string) any {
+				strict, _ := client(url).classicUpToDate(ctx, "o", "r", "main")
+
+				return strict
+			},
 			path: "/repos/o/r/branches/main/protection/required_status_checks",
 		},
 		"rulesets": {
 			read: func(ctx context.Context, url string) any {
-				return client(url).rulesetContexts(ctx, "o", "r", "main", map[string]bool{})
+				known, _ := client(url).rulesetContexts(ctx, "o", "r", "main", map[string]bool{})
+
+				return known
 			},
 			path: "/repos/o/r/rules/branches/main",
 		},

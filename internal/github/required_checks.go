@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -30,11 +31,12 @@ const partialContextsTTL = time.Minute
 // has learned (#1311), so a refresh doesn't repeat the same lookups.
 type requiredChecks struct {
 	mu sync.Mutex
-	// complete holds head commits whose required contexts have all reported.
+	// complete holds head commits whose required contexts have all reported,
+	// each with the branch whose contexts judged it.
 	// A commit's checks mostly move forward, so the answer is kept. A rerun on
 	// the same commit adds a queued run it doesn't see; GitHub's own rollup goes
 	// PENDING for that, so this is best effort for the window where it lags.
-	complete map[string]struct{}
+	complete map[string]string
 	// contexts is each "owner/name@base" branch's required contexts.
 	contexts map[string]requiredContexts
 	// rulesEpoch counts the rule deliveries that dropped the contexts. A read
@@ -113,6 +115,8 @@ type requiredContexts struct {
 	// set is reused only briefly, and never decides a commit is complete.
 	answered bool
 	fetched  time.Time
+	// stale marks a set to be read again, held only in case that read fails.
+	stale bool
 }
 
 // missingRequiredCheck is one pull request GitHub blocks while its rollup says
@@ -206,7 +210,7 @@ const (
 // standing, like the other secondary calls.
 func (c *Client) settleUnreportedRequiredChecks(ctx context.Context, prs []dashboard.PullRequest, candidates []missingRequiredCheck) {
 	for _, cand := range candidates {
-		if c.requiredChecks.isComplete(cand.headOid) {
+		if c.stillComplete(ctx, cand) {
 			continue
 		}
 		// Noted before the contexts are read, so a rule delivery at any point
@@ -221,11 +225,28 @@ func (c *Client) settleUnreportedRequiredChecks(ctx context.Context, prs []dashb
 				c.settleUnreported(ctx, prs, cand, nil)
 			}
 		case verdictComplete:
-			c.requiredChecks.markComplete(cand.headOid, epoch)
+			c.requiredChecks.markComplete(cand.headOid, cand.branchKey(), epoch)
 		case verdictKeepRollup:
 		}
 	}
 }
+
+// stillComplete reports a commit already known to have every required check.
+// After a click the branch's contexts are read first, and storing a new one
+// drops the mark, so unchanged rules cost no lookup of the commit.
+func (c *Client) stillComplete(ctx context.Context, cand missingRequiredCheck) bool {
+	if !c.requiredChecks.isComplete(cand.headOid) {
+		return false
+	}
+	if !c.requiredChecks.contextsStale(cand.branchKey()) {
+		return true
+	}
+	c.requiredContextNames(ctx, cand)
+
+	return c.requiredChecks.isComplete(cand.headOid)
+}
+
+func (m missingRequiredCheck) branchKey() string { return m.owner + "/" + m.name + "@" + m.base }
 
 // settleUnreported reads a required check that hasn't reported as pending,
 // unless workflow runs held for approval are why: those finished as
@@ -319,8 +340,9 @@ func (c *Client) getBranch(ctx context.Context, owner, name, branch string) (*gh
 
 // branchSummaryContexts adds the classic protection's required contexts as the
 // branch itself lists them, which needs only read access to the repo, and
-// reports whether it answered. The protection endpoint needs admin.
-func (c *Client) branchSummaryContexts(ctx context.Context, owner, name, base string, required map[string]bool) bool {
+// reports whether it answered, or failed in a way that may pass. The protection
+// endpoint needs admin.
+func (c *Client) branchSummaryContexts(ctx context.Context, owner, name, base string, required map[string]bool) (known, failed bool) {
 	path := fmt.Sprintf("/repos/%s/%s/branches/%s", owner, name, base)
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	branch, resp, err := c.getBranch(ctx, owner, name, base)
@@ -328,12 +350,12 @@ func (c *Client) branchSummaryContexts(ctx context.Context, owner, name, base st
 		slog.Debug("github branch unreadable, required stays unknown", "repo", owner+"/"+name, "branch", base,
 			"error", c.restError(ctx, http.MethodGet, path, resp, err))
 
-		return false
+		return false, !definitive(err)
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	protection := branch.GetProtection()
 	if protection == nil {
-		return false
+		return false, false
 	}
 	// With the rule off, GitHub lists no context here.
 	if checks := protection.RequiredStatusChecks; checks != nil && checks.Contexts != nil {
@@ -342,7 +364,7 @@ func (c *Client) branchSummaryContexts(ctx context.Context, owner, name, base st
 		}
 	}
 
-	return true
+	return true, false
 }
 
 // reportedContexts is every context the head commit has reported a result for:
@@ -459,9 +481,14 @@ func (c *Client) requiredContextSet(ctx context.Context, owner, name, base strin
 	}
 	epoch := c.requiredChecks.epoch()
 	names = map[string]bool{}
-	protKnown := c.protectionContexts(ctx, owner, name, base, names)
-	rulesKnown := c.rulesetContexts(ctx, owner, name, base, names)
+	protKnown, protFailed := c.protectionContexts(ctx, owner, name, base, names)
+	rulesKnown, rulesFailed := c.rulesetContexts(ctx, owner, name, base, names)
 	answered = protKnown && rulesKnown
+	if protFailed || rulesFailed {
+		if kept, keptAnswered, ok := c.requiredChecks.keepContexts(key); ok {
+			return kept, keptAnswered
+		}
+	}
 	// The store says whether this answer is the first unreadable one since the
 	// branch was last read in full, so the warning is decided under the same
 	// lock as the store: once until it can be read again (#1387). Without the
@@ -487,32 +514,69 @@ func (r *requiredChecks) isComplete(sha string) bool {
 
 // markComplete remembers a commit's required contexts all reported, unless a
 // rule delivery arrived since epoch was noted: a new rule may ask for more.
-func (r *requiredChecks) markComplete(sha string, epoch uint64) {
+func (r *requiredChecks) markComplete(sha, key string, epoch uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if epoch != r.rulesEpoch {
 		return
 	}
 	if r.complete == nil {
-		r.complete = map[string]struct{}{}
+		r.complete = map[string]string{}
 	}
-	r.complete[sha] = struct{}{}
+	r.complete[sha] = key
 }
 
 func (r *requiredChecks) cachedContexts(key string) (names map[string]bool, answered, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	entry, found := r.contexts[key]
-	if !found {
+	if !found || entry.stale || entry.expired() {
 		return nil, false, false
 	}
+
+	return entry.names, entry.answered, true
+}
+
+func (e requiredContexts) expired() bool {
 	ttl := requiredContextsTTL
-	if !entry.answered {
+	if !e.answered {
 		ttl = partialContextsTTL
 	}
-	if time.Since(entry.fetched) > ttl {
+
+	return time.Since(e.fetched) > ttl
+}
+
+// expireRules makes every branch's contexts be read again, keeping them for a
+// read that fails. It starts a new epoch, so a read already running isn't
+// stored as the answer to the click.
+func (r *requiredChecks) expireRules() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rulesEpoch++
+	for key, entry := range r.contexts {
+		entry.stale = true
+		r.contexts[key] = entry
+	}
+}
+
+func (r *requiredChecks) contextsStale(key string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.contexts[key].stale
+}
+
+// keepContexts is for a read that failed: the set still held for key goes back
+// in use, without a longer life.
+func (r *requiredChecks) keepContexts(key string) (names map[string]bool, answered, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry, found := r.contexts[key]
+	if !found || entry.expired() {
 		return nil, false, false
 	}
+	entry.stale = false
+	r.contexts[key] = entry
 
 	return entry.names, entry.answered, true
 }
@@ -540,6 +604,15 @@ func (r *requiredChecks) storeContexts(key string, names map[string]bool, answer
 	}
 	previous, had := r.contexts[key]
 	r.contexts[key] = requiredContexts{names: names, answered: answered, fetched: time.Now()}
+	// A context the branch didn't name before may be one its complete commits
+	// never reported.
+	for name := range names {
+		if had && !previous.names[name] {
+			maps.DeleteFunc(r.complete, func(_, branch string) bool { return branch == key })
+
+			break
+		}
+	}
 
 	return !answered && (!had || previous.answered)
 }

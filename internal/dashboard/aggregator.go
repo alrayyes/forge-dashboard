@@ -24,6 +24,10 @@ type Aggregator struct {
 	mergeLog *MergeStateLog
 	sources  []Source
 
+	// expireNext is set by RefreshAfresh and taken by the next full pass, which
+	// expires what the sources remember before it reads.
+	expireNext atomic.Bool
+
 	// retired is set once the Service has replaced this Aggregator. What a
 	// refresh still running reads then was read with the old sources' credentials
 	// (an earlier GitHub App), so it is neither saved, published nor acted on.
@@ -564,6 +568,21 @@ func (a *Aggregator) Refresh(ctx context.Context) {
 		}
 	}
 	a.refresh.do(func() { a.refreshOnce(apistats.WithKind(ctx, apistats.KindFull)) })
+}
+
+// RefreshAfresh is Refresh for a person's click: advisories and branch rules
+// still within their lifetime are read again.
+func (a *Aggregator) RefreshAfresh(ctx context.Context) {
+	a.expireNext.Store(true)
+	a.Refresh(ctx)
+}
+
+func (a *Aggregator) expireCached() {
+	for _, src := range a.sources {
+		if expirer, ok := src.(CacheExpirer); ok {
+			expirer.ExpireCached()
+		}
+	}
 }
 
 // unattendedKey marks a refresh a user action needs but nobody is watching, so
@@ -1285,6 +1304,11 @@ func exhaustedHealth(snap Snapshot, forge Forge, now time.Time) (ForgeHealth, bo
 }
 
 func (a *Aggregator) refreshOnce(ctx context.Context) {
+	// Taken here, not by the caller: a click queued behind a running pass is
+	// answered by the pass that follows it.
+	if a.expireNext.Swap(false) {
+		a.expireCached()
+	}
 	defer a.noteBoardRead()
 	seq := a.beginRead("")
 	defer a.openReads.end(seq, "")

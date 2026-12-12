@@ -238,6 +238,27 @@ they are. On GitHub, it also asks less:
 
 On every forge, "Refresh now" runs at most once every five seconds.
 
+A click of the button also reads again what a scheduled refresh would take from
+memory: each repo's advisories and, where a row needs them, a branch's
+up-to-date rule and required checks. On top of the refresh, that costs:
+
+- **GitHub:** one Dependabot alerts listing per repo. Per branch with a rule to
+  check, up to two reads for the up-to-date rule (branch protection and the
+  branch's rules) and up to three for required checks (branch protection, the
+  branch itself when protection is refused, and the rules). Long lists take a
+  call per page. A commit already known to have all its required checks is only
+  looked up again if the branch now requires a new one. An unchanged answer is
+  often a `304`, which spends no budget.
+- **Forgejo:** per repo, the file tree, the lock files, and the OSV queries. Per
+  branch, the repo's branch protection list once for the up-to-date rule and
+  once for required checks. The refresh waits up to 20 seconds for the advisory
+  reads, and what takes longer shows on a later refresh.
+
+If reading a rule again fails, for example on a timeout or a rate limit, the
+last answer stays until it would have expired anyway. The read the page makes
+after a merge or another action keeps the cached answers, and so does every
+scheduled refresh.
+
 ## A reserve for your own actions
 
 On GitHub the dashboard keeps part of each budget for you. Background work
@@ -744,17 +765,17 @@ Each row is one forge, credential, kind and repo, with four counts:
 
 The kind says why the request was made:
 
-| Kind               | Cause                                                                                                                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `full`             | A refresh of the whole account.                                                                                                                                                                                                                              |
-| `scoped_webhook`   | A refresh of one repo after a webhook delivery.                                                                                                                                                                                                              |
-| `ci_poll`          | A poll of pull requests with a check still running, or a look for a rerun of a failed one.                                                                                                                                                                   |
-| `auto_merge_poll`  | A poll of pull requests with an armed auto-merge, none of them waiting on a check.                                                                                                                                                                           |
-| `details`          | A pull request, issue, or check list you opened. A repeat open of a pull request or issue reads nothing when the kept read is `current` and the page skips the live read (GitHub only: [details](pull-request-pages.md#when-the-forge-cant-be-read)).        |
-| `hook_maintenance` | Checking, adding, or upgrading webhooks.                                                                                                                                                                                                                     |
-| `advisories`       | Reading a repo's open Dependabot alerts, or on Forgejo its file tree and lock files, at most every 15 minutes per repo. A failed read, or a first refusal, is tried again after 5. The same read keeps the list, so the dialog opens free until it ages out. |
-| `user_action`      | A button you pressed, a queued action, or auto-merge and auto-update acting for you.                                                                                                                                                                         |
-| `unknown`          | A request nobody tagged. That is a bug in the dashboard; please report it.                                                                                                                                                                                   |
+| Kind               | Cause                                                                                                                                                                                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `full`             | A refresh of the whole account.                                                                                                                                                                                                                                                        |
+| `scoped_webhook`   | A refresh of one repo after a webhook delivery.                                                                                                                                                                                                                                        |
+| `ci_poll`          | A poll of pull requests with a check still running, or a look for a rerun of a failed one.                                                                                                                                                                                             |
+| `auto_merge_poll`  | A poll of pull requests with an armed auto-merge, none of them waiting on a check.                                                                                                                                                                                                     |
+| `details`          | A pull request, issue, or check list you opened. A repeat open of a pull request or issue reads nothing when the kept read is `current` and the page skips the live read (GitHub only: [details](pull-request-pages.md#when-the-forge-cant-be-read)).                                  |
+| `hook_maintenance` | Checking, adding, or upgrading webhooks.                                                                                                                                                                                                                                               |
+| `advisories`       | Reading a repo's open Dependabot alerts, or on Forgejo its file tree and lock files, at most every 15 minutes per repo, and again on Refresh now. A failed read, or a first refusal, is tried again after 5. The same read keeps the list, so the dialog opens free until it ages out. |
+| `user_action`      | A button you pressed, a queued action, or auto-merge and auto-update acting for you.                                                                                                                                                                                                   |
+| `unknown`          | A request nobody tagged. That is a bug in the dashboard; please report it.                                                                                                                                                                                                             |
 
 A few things to know when you read the numbers:
 
