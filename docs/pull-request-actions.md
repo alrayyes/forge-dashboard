@@ -1434,6 +1434,12 @@ push to the pull request retries it at once, and so does a push to its base
 branch after a conflict. The failure is gone once an update goes through, and
 isn't served for a pull request that nothing is going to update.
 
+An app needs GitHub's optional `Workflows` permission to update a branch that
+changes workflow files. The pass reads the pull request again after a
+permission refusal, and where that's the cause, `reason` says so in the same
+words as the Update branch button. Granting the permission doesn't retry at
+once: press Update branch, or wait for `retryAt`.
+
 A repo can also rebase only its bot pull requests. Switch on rebase bots for
 it in Settings, Repositories, beside Auto-update, and the background pass
 sends a behind Dependabot or Renovate pull request its own rebase, the same

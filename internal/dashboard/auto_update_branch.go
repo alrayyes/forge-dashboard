@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -326,7 +327,7 @@ func (a *Aggregator) updateBehindPR(ctx context.Context, pr PullRequest, renovat
 	_, err := updater.UpdateBranch(ctx, owner, name, pr.Number)
 	a.recordWrite(ctx, AutomationWrite{By: AutomationAutoUpdateBranch, Operation: string(PullRequestActionUpdateBranch), Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Err: err})
 	if err != nil {
-		a.failedUpdate(pr, err)
+		a.failedUpdate(pr, err, workflowRefusalReason(ctx, updater, owner, name, pr.Number, err))
 		a.republishUpdateFailure(pr)
 		slog.Warn("auto-update-branch failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 
@@ -335,6 +336,27 @@ func (a *Aggregator) updateBehindPR(ctx context.Context, pr PullRequest, renovat
 	if a.clearUpdate(pr) {
 		a.republishUpdateFailure(pr)
 	}
+}
+
+// workflowRefusalReason is the Update branch button's own sentence for a
+// refusal that comes from the missing Workflows permission, or "" for any
+// other failure. The pull request is read again only after a permission
+// refusal, the one case that needs it.
+func workflowRefusalReason(ctx context.Context, updater BranchUpdater, owner, name string, number int, updateErr error) string {
+	if clientErr, ok := errors.AsType[*ClientError](updateErr); !ok || clientErr.Kind != ForgeErrorUnauthorized {
+		return ""
+	}
+	reader, ok := updater.(PullRequestStateReader)
+	if !ok {
+		return ""
+	}
+	state, err := reader.ReadPullRequestState(ctx, owner, name, number)
+	if err != nil {
+		return ""
+	}
+	refusal, _ := refusalFromWorkflowChange(PullRequestActionUpdateBranch, updateErr, &state)
+
+	return refusal.Message
 }
 
 // republishUpdateFailure tells subscribers that pr's failure changed: the pass
@@ -384,8 +406,8 @@ func (a *Aggregator) beginUpdate(pr PullRequest) bool {
 // failedUpdate keeps why the update failed, and stretches the wait for a
 // refusal the forge gave for good reason: retrying a conflict can't help until
 // the pull request or its base changes, and a missing permission doesn't
-// appear between two refreshes.
-func (a *Aggregator) failedUpdate(pr PullRequest, err error) {
+// appear between two refreshes. reason, when set, replaces the general words.
+func (a *Aggregator) failedUpdate(pr PullRequest, err error, reason string) {
 	kind := ForgeErrorUnknown
 	if clientErr, ok := errors.AsType[*ClientError](err); ok {
 		kind = clientErr.Kind
@@ -402,7 +424,7 @@ func (a *Aggregator) failedUpdate(pr PullRequest, err error) {
 		attempt.wait = refusedUpdateWait
 	}
 	now := time.Now()
-	attempt.failure = &AutoUpdateFailure{Code: kind, Reason: updateFailureReason(kind), FailedAt: now, RetryAt: now.Add(attempt.wait)}
+	attempt.failure = &AutoUpdateFailure{Code: kind, Reason: cmp.Or(reason, updateFailureReason(kind)), FailedAt: now, RetryAt: now.Add(attempt.wait)}
 	a.autoUpdate.updateAttempts[key] = attempt
 }
 
