@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"database/sql"
+	"encoding/base64"
 	"log/slog"
 	"path/filepath"
 	"testing"
@@ -13,9 +14,11 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 )
 
 type resetFixture struct {
@@ -77,6 +80,33 @@ func TestResetPasskeys_WithYes_BacksUpClearsAndKeepsTheOwnersRow(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, f.owner.ID, owner.ID)
 	assert.Contains(t, out.String(), "Registration is open")
+}
+
+// The forge link is another way to the same owner, so the operator's reset
+// leaves it, and the sign-in opt-in, as they were.
+func TestResetPasskeys_WithYesAndTokens_KeepsTheForgeLink(t *testing.T) {
+	f := newResetFixture(t, true)
+	cipher, err := settings.NewCipher(base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	require.NoError(t, err)
+	links := settings.NewStore(f.db, cipher)
+	require.NoError(t, links.Init(t.Context()))
+	token := &oauth2.Token{AccessToken: "access", RefreshToken: "refresh"}
+	require.NoError(t, links.SaveOAuthAccount(t.Context(), "github", "https://github.example", 1001, token))
+	require.NoError(t, links.SetSignIn(t.Context(), "github", true))
+
+	err = resetPasskeys(t.Context(), f.db, f.path, resetOptions{Yes: true, Tokens: true}, &bytes.Buffer{}, slog.Default())
+
+	require.NoError(t, err)
+	instance, id, err := links.LinkedAccount(t.Context(), "github")
+	require.NoError(t, err)
+	assert.Equal(t, "https://github.example", instance)
+	assert.Equal(t, int64(1001), id)
+	_, kept, err := links.OAuthToken(t.Context(), "github")
+	require.NoError(t, err)
+	assert.Equal(t, "refresh", kept.RefreshToken)
+	on, err := links.SignInEnabled(t.Context(), "github")
+	require.NoError(t, err)
+	assert.True(t, on)
 }
 
 func TestResetPasskeys_NoPasskeyToClear_SaysSoAndSucceedsWithoutYes(t *testing.T) {
