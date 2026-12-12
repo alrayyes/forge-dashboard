@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.72.0](https://github.com/alrayyes/forge-dashboard/compare/v16.71.0...v16.72.0) (2026-12-12)
+
+
+### Features
+
+* **api:** record webhook check and storage failures as server events ([#7175](https://github.com/alrayyes/forge-dashboard/issues/7175)) ([d7e5c8b](https://github.com/alrayyes/forge-dashboard/commit/d7e5c8b787fdcd54daed5d0edc6bdcfd62959595))
+
+
+### Bug Fixes
+
+* **web:** strike and dim a closed issue's title in the milestone dialog ([#7177](https://github.com/alrayyes/forge-dashboard/issues/7177)) ([cc63597](https://github.com/alrayyes/forge-dashboard/commit/cc635975e8df400c6c87bf47f2bb4ed6c3f35e94)), closes [#7176](https://github.com/alrayyes/forge-dashboard/issues/7176)
+
 ## [16.71.0](https://github.com/alrayyes/forge-dashboard/compare/v16.70.1...v16.71.0) (2026-12-12)
 
 
