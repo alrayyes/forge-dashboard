@@ -64,6 +64,7 @@
         Could not list what changed. <a href="/changelog.html">Changelog</a>
       </p>
     {:else}
+      <!-- nosemgrep: svelte-at-html -- renderMarkdown() output only, as on the changelog page: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text -->
       {@html read.html}
     {/if}
   </div>
