@@ -406,7 +406,7 @@ test('a row that changes during a refresh does not drop the refresh', async () =
   await manyRows(10);
 });
 
-// Forgejo numbers an advisory by its place in the list; its id is what stays.
+// Where the number is only a place in the list, the id is what stays.
 test('an open advisory stays open when the list around it is renumbered', async () => {
   const placed = (ids: number[]) =>
     ids.map((id, i) => ({

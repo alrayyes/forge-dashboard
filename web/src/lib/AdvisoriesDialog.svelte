@@ -77,8 +77,9 @@
   // The row moved while a read was out that must not be dropped.
   let moved = false;
 
-  // Forgejo numbers an advisory by its place in the list, so its id is what
-  // stays. GitHub sends none, and its alert numbers are stable.
+  // What stays the same across reads: the advisory's own id where the server
+  // sends one (its number may then be only a place in the list), else the
+  // alert's number.
   const keyOf = (i: AdvisoryItem) => i.id ?? String(i.number);
 
   const items = $derived(list?.advisories ?? []);
