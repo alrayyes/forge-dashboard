@@ -5,8 +5,10 @@
 // and `drawListControls`, which shows or hides them, the quick filter pills
 // with their groups, labels and setPill, the SharedFilterState type, what a set
 // of filters lets through, the choices the bar offers, and what the filters
-// remember: the cookie, the saved copy, the held picks and the touched keys
-// (#5182).
+// remember: the cookie, the saved copy, the held picks and the touched keys.
+// The bar itself, its toggles and what is drawn around the lists for the
+// filters that are on come from `createFilterBar`, `createToggles` and
+// `createFilterChrome` (#5182).
 
 export { default as ActiveFilters } from './ActiveFilters.svelte';
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';
@@ -36,6 +38,8 @@ export {
   pillCause,
 } from './empty-results.js';
 export { default as FilterSheet } from './FilterSheet.svelte';
+export { createFilterBar } from './filter-bar.js';
+export { createFilterChrome } from './filter-chrome.js';
 export { createFilterSheet } from './filter-sheet.js';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
@@ -140,3 +144,4 @@ export {
   type TitleRule,
   titleRuleHides,
 } from './title-rule.js';
+export { createToggles } from './toggles.js';
