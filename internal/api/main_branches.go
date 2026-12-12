@@ -91,7 +91,7 @@ func followedSnapshot(ctx context.Context, deps Deps) (dashboard.Snapshot, []das
 // It reads the board settings, so a caller that may not need the rows calls
 // it late.
 func followedRows(ctx context.Context, deps Deps, snap dashboard.Snapshot) []dashboard.MainBranch {
-	return loadBoardSettings(ctx, deps.SettingsStore).mainBranchRows(snap.MainBranches)
+	return loadBoardSettings(ctx, deps).mainBranchRows(snap.MainBranches)
 }
 
 // handleMainBranches serves resolveMainBranchesFor over HTTP.

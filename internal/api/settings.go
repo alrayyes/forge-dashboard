@@ -591,7 +591,7 @@ func ignoredTitleCounts(ctx context.Context, deps Deps, patterns []string, snap 
 		return make([]*int, len(patterns))
 	}
 
-	board := loadBoardSettings(ctx, deps.SettingsStore)
+	board := loadBoardSettings(ctx, deps)
 
 	return titleCounts(patterns, snap.Issues, func(issue dashboard.Issue) bool {
 		return board.ignored[settings.WebhookDeliveryKey(string(issue.Forge), issue.Repo)].Issues

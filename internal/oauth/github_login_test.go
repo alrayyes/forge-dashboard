@@ -309,3 +309,24 @@ func TestGitHub_Login_AnOldLinksFailureDoesNotReplaceANewerOne(t *testing.T) {
 	assert.Empty(t, conn.Login(t.Context()), "the new link's failure still stands")
 	assert.EqualValues(t, 2, a.calls.Load())
 }
+
+func TestKnownLogin_NeverWaitsForGitHub(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	var asked atomic.Int32
+	conn := linkedConn(t, newFakeGitHub(t))
+	conn.SetAccount(func(context.Context) (string, error) {
+		asked.Add(1)
+		<-release
+
+		return "octocat", nil
+	})
+
+	assert.Empty(t, conn.KnownLogin(), "no answer yet")
+	assert.Empty(t, conn.KnownLogin(), "still no answer")
+	close(release)
+
+	require.Eventually(t, func() bool { return conn.KnownLogin() == "octocat" }, time.Second, time.Millisecond)
+	assert.Equal(t, int32(1), asked.Load())
+}

@@ -446,8 +446,9 @@ type pullRequestView struct {
 	NavBehind   bool `json:"navBehind"`
 	NavConflict bool `json:"navConflict"`
 	// ReviewRequestedFromMe is true when this open, non-draft pull request
-	// asks the signed-in user to review it (#695), by the username saved in
-	// Settings for its forge. False when no username is saved.
+	// asks the signed-in user to review it (#695), by the connected GitHub
+	// login or else the username saved in Settings for its forge. False when
+	// neither is known.
 	ReviewRequestedFromMe bool `json:"reviewRequestedFromMe"`
 	// AutoMerge says why an armed pull request is waiting or stopped. Absent
 	// when auto-merge isn't armed on it.
@@ -565,7 +566,7 @@ type boardView struct {
 // and counted in HiddenPullRequests. Hides come before drafts, so a hidden
 // draft is only in the hidden count.
 func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snapshot, view boardView) dashboardResponse {
-	board := loadBoardSettings(ctx, deps.SettingsStore)
+	board := loadBoardSettings(ctx, deps)
 	board.autoMergeReport = deps.Service.AutoMergeReport()
 	board.refreshInterval = deps.Service.RefreshInterval()
 	board.now = time.Now()
@@ -674,7 +675,8 @@ type boardSettings struct {
 // loadBoardSettings reads boardSettings. Each store failure degrades that one
 // piece, to no delivery signal, nothing ignored, auto-update off or no login,
 // and never fails the response.
-func loadBoardSettings(ctx context.Context, store *settings.Store) boardSettings {
+func loadBoardSettings(ctx context.Context, deps Deps) boardSettings {
+	store := deps.SettingsStore
 	deliveries, err := store.WebhookDeliveries(ctx)
 	if err != nil {
 		slog.Warn("could not load webhook deliveries for dashboard response", "error", err)
@@ -720,15 +722,7 @@ func loadBoardSettings(ctx context.Context, store *settings.Store) boardSettings
 		hidden = nil
 	}
 
-	// The signed-in user's own login on each forge, from Settings. A store
-	// failure degrades to "no login", so nothing is marked as requested.
-	logins := map[dashboard.Forge]string{}
-	var renovateAuthors []string
-	if creds, err := store.Get(ctx); err == nil {
-		renovateAuthors = creds.RenovateAuthors
-		logins[dashboard.ForgeGitHub] = creds.GitHubUsername
-		logins[dashboard.ForgeForgejo] = creds.ForgejoUsername
-	}
+	logins, renovateAuthors := ownLogins(ctx, deps)
 
 	return boardSettings{deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors}
 }
@@ -1365,4 +1359,40 @@ func writeEvent(w http.ResponseWriter, flusher http.Flusher, prefix string, data
 	flusher.Flush()
 
 	return true
+}
+
+// ownLogins is the signed-in user's own login on each forge (the linked GitHub
+// account's, else the username from Settings) and the Renovate authors. A store
+// failure degrades to "no login", so nothing is marked as requested.
+func ownLogins(ctx context.Context, deps Deps) (map[dashboard.Forge]string, []string) {
+	logins := map[dashboard.Forge]string{}
+	var renovateAuthors []string
+	if creds, err := deps.SettingsStore.Get(ctx); err == nil {
+		renovateAuthors = creds.RenovateAuthors
+		logins[dashboard.ForgeGitHub] = creds.GitHubUsername
+		logins[dashboard.ForgeForgejo] = creds.ForgejoUsername
+	}
+	if login := linkedGitHubLogin(ctx, deps); login != "" {
+		logins[dashboard.ForgeGitHub] = login
+	}
+
+	return logins, renovateAuthors
+}
+
+// linkedGitHubLogin is the linked account's login when it is already known, or
+// "" with no account linked, a link that needs signing in again, or no answer
+// from GitHub yet. It never waits for GitHub: every board read passes here.
+func linkedGitHubLogin(ctx context.Context, deps Deps) string {
+	store, forge := deps.SettingsStore, string(dashboard.ForgeGitHub)
+
+	linked, err := store.HasOAuthToken(ctx, forge)
+	if err != nil || !linked {
+		return ""
+	}
+
+	if stale, err := store.OAuthNeedsSignIn(ctx, forge); err != nil || stale {
+		return ""
+	}
+
+	return deps.GitHubOAuth.KnownLogin()
 }
