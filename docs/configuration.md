@@ -228,8 +228,9 @@ instance refuses a refresh token and reports it as `forgejoOAuthNeedsSignIn`
 (see [Accounts](accounts.md)); a refresh that fails because the instance is
 down or busy doesn't count, and neither does a refusal of the dashboard's own
 client id or secret (`invalid_client`), which signing in again doesn't fix.
-Each failed renewal is logged with a redacted reason and kept as a
-`token_refresh` server event, on GitHub and Forgejo alike.
+A failed renewal is logged with a redacted reason and kept as a
+`token_refresh` server event, on GitHub and Forgejo alike. A repeat of the same
+failure within five minutes is left out of both.
 
 **Signing in again** replaces the link without disconnecting first: start the
 same flow while an account is linked. The old link stays saved until the new

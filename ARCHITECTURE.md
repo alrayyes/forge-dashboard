@@ -589,9 +589,10 @@ A token of a linked account that can't be renewed is a `forge_call` event with
 `token_refresh` as its subject, and a line in the server log with a redacted
 reason. It names the forge, the step (asking for a new pair or storing it), the
 status and OAuth error code, and whether the link was marked as needing a
-sign-in. Only that last case tells the board to ask for one; a forge that can't
-be reached is reported as that. The same failure is kept once every five
-minutes, since every request that wants the token tries again.
+sign-in. The board asks for a sign-in when the forge refused the refresh token
+(even if marking the link then failed) or when none is stored; a forge that
+can't be reached is reported as that. The same failure is logged and kept once
+every five minutes, since every request that wants the token tries again.
 
 Each webhook delivery is an event too, so a stale board can be traced to what
 the forge sent: accepted, ignored or refused, and why. It keeps the method and
