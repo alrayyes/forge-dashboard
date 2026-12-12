@@ -1,5 +1,31 @@
 # Changelog
 
+## [16.67.0](https://github.com/alrayyes/forge-dashboard/compare/v16.66.0...v16.67.0) (2026-12-12)
+
+
+### Features
+
+* **api:** name the permission a GitHub App installation lacks ([#7132](https://github.com/alrayyes/forge-dashboard/issues/7132)) ([429a7ab](https://github.com/alrayyes/forge-dashboard/commit/429a7ab08958dc5eabf675c85c2569f600ab3c56))
+* **api:** read and save the bot settings under bot-neutral names ([#7129](https://github.com/alrayyes/forge-dashboard/issues/7129)) ([102142a](https://github.com/alrayyes/forge-dashboard/commit/102142ab0c082a17736a719c792552c2f82f87aa))
+* **api:** record each MCP tool call as a server event ([#7131](https://github.com/alrayyes/forge-dashboard/issues/7131)) ([6674ea0](https://github.com/alrayyes/forge-dashboard/commit/6674ea0cf6e477adb1bf42aa94f27393d3c9e738))
+* settings for how long and how many server events are kept ([#7143](https://github.com/alrayyes/forge-dashboard/issues/7143)) ([20b537c](https://github.com/alrayyes/forge-dashboard/commit/20b537c30ac713cf43ef574263ec0fd3db64e8c2))
+* **web:** say who updates a behind branch held by auto-merge ([#7141](https://github.com/alrayyes/forge-dashboard/issues/7141)) ([a8d19a7](https://github.com/alrayyes/forge-dashboard/commit/a8d19a7903a66e228c3e1a64ace268ed6ee74f74))
+* **web:** send the head the page showed when merging ([#7142](https://github.com/alrayyes/forge-dashboard/issues/7142)) ([f084c26](https://github.com/alrayyes/forge-dashboard/commit/f084c26bc5ef127176109ca6360583160c96cfd1)), closes [#6267](https://github.com/alrayyes/forge-dashboard/issues/6267)
+* **web:** show a milestone's description and dates in its dialog ([#7147](https://github.com/alrayyes/forge-dashboard/issues/7147)) ([3004546](https://github.com/alrayyes/forge-dashboard/commit/30045464320458cb1e40adda9db67badaa2f9487))
+* **web:** word the login page for what it does ([#7145](https://github.com/alrayyes/forge-dashboard/issues/7145)) ([14daf02](https://github.com/alrayyes/forge-dashboard/commit/14daf023db236cc5fdba2896aac664352d9ef8e5))
+
+
+### Bug Fixes
+
+* **auth:** rate limit the forge sign-in callback ([#7138](https://github.com/alrayyes/forge-dashboard/issues/7138)) ([d88db9a](https://github.com/alrayyes/forge-dashboard/commit/d88db9a07d6f8ddf8ffc0c54b9fbe990b20cd5f2))
+* follow a kept milestone read with a live one unless nothing changed ([#7133](https://github.com/alrayyes/forge-dashboard/issues/7133)) ([1b911fd](https://github.com/alrayyes/forge-dashboard/commit/1b911fda33bf3dacfb7abdbb9bf37320f3be2b09))
+* forget a commit's held runs when its checks are going ([#7107](https://github.com/alrayyes/forge-dashboard/issues/7107)) ([4a8978a](https://github.com/alrayyes/forge-dashboard/commit/4a8978a820452223f9f5d64caf54d8ec83226237))
+* read advisories and branch rules again on Refresh now ([#7136](https://github.com/alrayyes/forge-dashboard/issues/7136)) ([2029492](https://github.com/alrayyes/forge-dashboard/commit/202949278a46584120f1968316899bac52fb0231))
+* **web:** keep the merge-state chip in one place on phone cards ([#7118](https://github.com/alrayyes/forge-dashboard/issues/7118)) ([00d24bb](https://github.com/alrayyes/forge-dashboard/commit/00d24bb7c928406270ac7a995e83ab39d14d20a7)), closes [#7108](https://github.com/alrayyes/forge-dashboard/issues/7108)
+* **web:** make an open advisories dialog follow the board ([#7135](https://github.com/alrayyes/forge-dashboard/issues/7135)) ([f9ae77b](https://github.com/alrayyes/forge-dashboard/commit/f9ae77b8471f358160dfc903b8b214dab52f0f83)), closes [#6992](https://github.com/alrayyes/forge-dashboard/issues/6992)
+* **web:** Refresh on the Branches page reads from the forge ([#7130](https://github.com/alrayyes/forge-dashboard/issues/7130)) ([084ab3f](https://github.com/alrayyes/forge-dashboard/commit/084ab3fa3861fb3b0cd370666173e91a84d0547c)), closes [#7125](https://github.com/alrayyes/forge-dashboard/issues/7125)
+* **web:** the checks dialog waits before saying the list cannot be had ([#7128](https://github.com/alrayyes/forge-dashboard/issues/7128)) ([ef9dc36](https://github.com/alrayyes/forge-dashboard/commit/ef9dc3626df47bedeb7e48010c93585c049f1793)), closes [#7123](https://github.com/alrayyes/forge-dashboard/issues/7123)
+
 ## [16.66.0](https://github.com/alrayyes/forge-dashboard/compare/v16.65.0...v16.66.0) (2026-12-12)
 
 
