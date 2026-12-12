@@ -548,7 +548,9 @@ left out; a failed one is kept.
 
 Events go through a buffer with one writer, so recording never waits on the
 database. When the buffer is full an event is dropped and counted. Rows older
-than seven days, and rows past 100,000, are pruned.
+than seven days, and rows past 100,000, are pruned. `SERVER_EVENTS_RETENTION`
+and `SERVER_EVENTS_MAX_ROWS` change those two, up to 30 days and a million rows;
+a value outside that stops the start.
 
 Each MCP tool call is an event as well, so the owner can see what agents read:
 the tool's name, who called it, how long it took and whether it was `done`,
