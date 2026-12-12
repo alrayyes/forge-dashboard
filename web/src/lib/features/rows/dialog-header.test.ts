@@ -1,0 +1,121 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import type { PullRequestItem } from '#lib/data/wire.js';
+import { createDialogHeader, type DialogHeaderPage } from './dialog-header.js';
+
+// No DOM in a unit test: just enough of an element to read back what was built.
+class Element {
+  className = '';
+  textContent = '';
+  children: Element[] = [];
+  attributes: Record<string, string> = {};
+  classList = { add: (name: string) => (this.className += ` ${name}`) };
+  constructor(readonly tag: string) {}
+  setAttribute(name: string, value: string) {
+    this.attributes[name] = value;
+  }
+  appendChild(child: Element) {
+    this.children.push(child);
+    return child;
+  }
+  append(...children: Element[]) {
+    this.children.push(...children);
+  }
+}
+
+const real = globalThis.document;
+beforeAll(() => {
+  globalThis.document = {
+    createElement: (tag: string) => new Element(tag),
+  } as never;
+});
+afterAll(() => {
+  globalThis.document = real;
+});
+
+const pr = (over: Record<string, unknown> = {}) =>
+  ({
+    forge: 'github',
+    repo: 'demo-owner/demo-repo',
+    number: 7,
+    title: 'Demo',
+    labels: [],
+    ...over,
+  }) as unknown as PullRequestItem;
+
+function header(over: Partial<DialogHeaderPage<string>> = {}) {
+  const drawn: { chips: string[]; scoped: boolean[] } = {
+    chips: [],
+    scoped: [],
+  };
+  let inScope = false;
+  const page: DialogHeaderPage<string> = {
+    parts: {
+      drawCi: () => {},
+      drawMerge: () => {},
+      drawStatusBlock: () => null,
+      cluster: (_name, chips) => {
+        drawn.chips = chips.map((chip) => chip.name ?? chip.label);
+        return new Element('div') as never;
+      },
+    },
+    ciPillProps: () => ({}) as never,
+    mergeFacts: () => {
+      drawn.scoped.push(inScope);
+      return {} as never;
+    },
+    attributeChips: () => [],
+    claimedChip: (name, label) => ({ name, label }),
+    statusModel: () => null,
+    inDialogScope: (build) => {
+      inScope = true;
+      try {
+        return build();
+      } finally {
+        inScope = false;
+      }
+    },
+    isSettled: () => false,
+    claimed: (pill) => pill,
+    armedChipOf: () => null,
+    related: (item) => `related-${item.number}`,
+    ...over,
+  };
+  return { drawn, ...createDialogHeader(page) };
+}
+
+describe('the dialog header', () => {
+  test('is a Status group, the attributes and the related band', () => {
+    const h = header();
+    const got = h.detailsStatus(pr());
+    expect((got.state as never as Element).attributes).toEqual({
+      role: 'group',
+      'aria-label': 'Status',
+    });
+    expect(got.related).toBe('related-7');
+    expect(h.drawn.scoped).toEqual([true]);
+  });
+
+  test('says a pull request is out of date and its release version', () => {
+    const h = header();
+    h.detailsStatus(
+      pr({ behind: true, kind: 'release', title: 'chore: release 1.2.3' }),
+    );
+    expect(h.drawn.chips).toEqual(['behind', 'mono']);
+  });
+
+  test('has no status block for a settled pull request', () => {
+    const h = header({
+      isSettled: () => true,
+      statusModel: () => ({ stacked: false, earlier: null }) as never,
+    });
+    expect(h.dialogStatus(pr())).toBeNull();
+  });
+
+  test('draws the status block, stacked when the model says so', () => {
+    const h = header({
+      statusModel: () => ({ stacked: true, earlier: null }) as never,
+    });
+    const area = h.dialogStatus(pr()) as never as Element;
+    expect(area.className).toBe('status-area status-area-stacked');
+  });
+});

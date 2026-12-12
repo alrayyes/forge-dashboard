@@ -30,7 +30,7 @@ function chips(over: Partial<RowChipsPage> = {}) {
     updateRequested: () => false,
     queuedLive: () => null,
     checkingLineShown: () => false,
-    earlierDataMarker: () => null,
+    forges: () => [],
     ciWaitIsStale: () => false,
     armedSaysCiWait: () => false,
     mergeWaitOf: () => null,
@@ -144,5 +144,34 @@ describe('the status block', () => {
   test('a stale CI wait hides it', () => {
     const c = chips({ ciWaitIsStale: () => true });
     expect(c.statusShown(behind, false)).toBeNull();
+  });
+});
+
+describe('the earlier-data marker', () => {
+  const stale = pr({
+    status: { code: 'forge_unreachable', message: 'Old data.' },
+  });
+  const marker = (c: ReturnType<typeof chips>, item = stale) =>
+    c
+      .attributeChips(item, true, true)
+      .find((chip) => chip.name === 'earlier-data');
+
+  test('says what the server said, on the row only', () => {
+    const c = chips();
+    expect(marker(c)).toMatchObject({
+      label: 'Earlier data',
+      stale: {
+        forge: 'github',
+        message: 'Old data.',
+        id: 'earlier-why-github-demo-owner-demo-repo-7',
+      },
+    });
+    expect(c.attributeChips(stale).map((chip) => chip.name)).not.toContain(
+      'earlier-data',
+    );
+  });
+
+  test('is left out of a row with current data', () => {
+    expect(marker(chips(), pr())).toBeUndefined();
   });
 });
