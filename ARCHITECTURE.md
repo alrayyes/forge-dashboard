@@ -965,6 +965,13 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   lines, toasts and Activity panel drawn from it, and `failAction`, the Failed
   line an action ends on. The page passes its live region, countdown text, row
   reveal and the two re-reads.
+  `web/src/lib/features/actions/merge-run.ts` sends a Merge and follows it
+  (`createMergeRun`), and `close-run.ts` does the same for Close
+  (`createCloseRun`). `merge-offer.ts` and `close-offer.ts` say what each button
+  is on a row and in the dialog, and `auto-merge-offers.ts` does that for a
+  row's auto-merge switch. The page passes the action states, the lock and what
+  redraws it. The offers' types are in `web/src/lib/offers.ts`, because
+  `features/actions` builds them and `features/rows` draws them.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
