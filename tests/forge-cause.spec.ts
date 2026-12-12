@@ -3,6 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchPageOf } from './nav-counts-helper';
+import { refreshedBody } from './refreshed-body-helper';
 import { test } from './server-fixture';
 
 // Rows held from an earlier read are not "Live": the server says why with
@@ -34,7 +35,7 @@ async function serve(page: Page, state: { forge: Health }) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
-  await page.route('**/api/v1/dashboard*', (route: Route) =>
+  const answer = (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -51,6 +52,14 @@ async function serve(page: Page, state: { forge: Health }) {
           firstRefreshDone: true,
         }),
       ),
+    });
+  await page.route('**/api/v1/dashboard*', answer);
+  // Main branches' Refresh asks for this first (#7125).
+  await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(refreshedBody()),
     }),
   );
 }
