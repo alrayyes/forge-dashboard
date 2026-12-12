@@ -219,6 +219,7 @@
     type CloseOffer,
     createFooterButtons,
     createRowChips,
+    createDialogHeader,
     type DependabotCommand,
     type DependabotOffer,
     type MergeOffer,
@@ -264,7 +265,6 @@
   import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { type ConflictFacts, type MergeFacts } from "#lib/ui/merge-state.js";
-  import { releaseVersion } from "#lib/ui/release-version.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
   import type { FilterableItem, HeldPick } from "#lib/filters.js";
@@ -321,7 +321,6 @@
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
-    armedDetails,
     armedRowChip,
     autoMergeWording,
     joinNames,
@@ -833,34 +832,6 @@
     });
     const { armedChipOf, autoMergeWaitChip, unarmedWaitChip } = rowWaitChips;
 
-    // The armed state's whole wording, in the details dialog (#4971). The Merge
-    // block's reason is left out when the status under it already says it.
-    function autoMergeDetails(
-      item: PullRequestItem,
-      status: HTMLElement | null,
-    ): HTMLElement | null {
-      const chip = armedChipOf(item);
-      if (!chip) return null;
-      const reason = stoppedCiReason(item);
-      if (reason && !status?.textContent?.includes(reason))
-        chip.detail = reason;
-      const [title, ...rest] = armedDetails(chip);
-      const block = el("div", "details-auto-merge");
-      block.appendChild(el("strong", "", title));
-      for (const words of rest) block.appendChild(el("span", "", words));
-      return block;
-    }
-
-    function dialogStatus(item: PullRequestItem): HTMLElement | null {
-      if (isSettled(item)) return null;
-      const status = dialogStatusArea(item);
-      const armed = autoMergeDetails(item, status);
-      if (!armed || !status) return armed ?? status;
-      const both = el("div");
-      both.append(armed, status);
-      return both;
-    }
-
     // What an unarmed row waits on. The CI pill says a wait on CI, the others
     // get a chip. null in the dialog and on an armed wait (#4663, #5886).
     function rowWaitOf(pr: PullRequestItem): MergeWait | null {
@@ -895,48 +866,10 @@
     // What the details header draws with components.
     const headerParts = createHeaderParts();
 
-    // The details header (#1563) follows the row's three tiers, built by the
-    // row's own builders so the two cannot drift: the CI slot and the merge
-    // state first, the attributes (the row's cluster, then labels and the
-    // release version) below the title. Fields the row has, nothing else.
-    function detailsStatus(
-      item: PullRequestItem,
-    ): Required<Pick<DetailsStatus, "state">> & DetailsStatus {
-      const state = el("div", "details-state");
-      state.setAttribute("role", "group");
-      state.setAttribute("aria-label", "Status");
-      const slot = el("div", "ci-slot");
-      headerParts.drawCi(slot, ciPillProps(item, false));
-      state.appendChild(slot);
-      // Built in the dialog's scope, so the ids are the ones the footer's
-      // buttons are described by (#4531).
-      idScope = DIALOG_ID_SCOPE;
-      let merge: MergeFacts;
-      try {
-        merge = mergeFacts(item, false);
-      } finally {
-        idScope = "";
-      }
-      headerParts.drawMerge(state, merge);
-      const chips = attributeChips(item);
-      // The dialog keeps saying a pull request is out of date even when it
-      // is empty, which the row's badge leaves out. A confirmed conflict says
-      // it already, here as on the row (#4531).
-      if (
-        item.behind &&
-        !conflictShown(item) &&
-        !chips.some((chip) => chip.name === "behind")
-      )
-        chips.push(claimedChip("behind", "Out of date", item));
-      if (item.kind === "release") {
-        const version = releaseVersion(item.title);
-        if (version) chips.push({ name: "mono", label: `v${version}` });
-      }
-      chips.push(...labelChips(item.labels));
-      const attributes = headerParts.cluster("Attributes", chips);
+    function relatedBand(item: PullRequestItem) {
       // The tickets it closes, references and mentions sit in the Related
       // band, not here (#4220).
-      const related = relatedBandData(
+      return relatedBandData(
         "pull-request",
         {
           closes: item.closesIssues,
@@ -988,8 +921,31 @@
           ),
         },
       );
-      return { state, attributes, related };
     }
+
+    const dialogHeader = createDialogHeader({
+      parts: headerParts,
+      ciPillProps,
+      mergeFacts,
+      attributeChips,
+      claimedChip,
+      statusModel,
+      // Built in the dialog's scope, so the ids are the ones the footer's
+      // buttons are described by (#4531).
+      inDialogScope: <T,>(build: () => T): T => {
+        idScope = DIALOG_ID_SCOPE;
+        try {
+          return build();
+        } finally {
+          idScope = "";
+        }
+      },
+      isSettled: (item) => isSettled(item),
+      claimed: (pill, item) => claimed(pill, item),
+      armedChipOf: (item) => armedChipOf(item),
+      related: relatedBand,
+    });
+    const { detailsStatus, dialogStatus } = dialogHeader;
 
     // ---- the details dialog's footer (#943) ----
     // Every action the row offers, drawn by the row's own builders so there
@@ -2979,18 +2935,6 @@
         (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
         readOnlyBecauseRateLimited(proactiveActionLockReason(item))
       );
-    }
-
-    // The dialog's block, a node its footer adopts. Its footer already lists
-    // every action, so it has no button.
-    function dialogStatusArea(item: PullRequestItem): HTMLElement | null {
-      const model = statusModel(item, false);
-      if (!model) return null;
-      const { stacked, earlier, ...block } = model;
-      const area = el("div", "status-area");
-      if (stacked) area.classList.add("status-area-stacked");
-      headerParts.drawStatusBlock(area, block);
-      return earlier === null ? area : claimed(area, item);
     }
 
     // The action the server says clears this pull request's status, or null.
