@@ -359,7 +359,7 @@ func addSettingsTool(server *mcp.Server, deps Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_settings",
 		Description: "Fetch the signed-in user's own forge configuration: usernames, the Forgejo " +
-			"URL, whether a GitHub or Forgejo token is set (never the token), the Renovate " +
+			"URL, whether a GitHub or Forgejo token is set (never the token), the dependency bot " +
 			"and issue-hiding settings, theme and timezone, and webhookConfigured. " +
 			"Read-only: it writes nothing, and never creates webhook credentials. The " +
 			"webhook token and secret are never returned.",
