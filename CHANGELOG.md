@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.65.0](https://github.com/alrayyes/forge-dashboard/compare/v16.64.0...v16.65.0) (2026-12-12)
+
+
+### Features
+
+* **api:** update a behind branch when auto-merge is waiting on it ([#7116](https://github.com/alrayyes/forge-dashboard/issues/7116)) ([e7b3458](https://github.com/alrayyes/forge-dashboard/commit/e7b3458a09ab592853d9ef3738c14416583a03c4))
+* **web:** list what changed from the reload banner ([#7115](https://github.com/alrayyes/forge-dashboard/issues/7115)) ([1e4b7b4](https://github.com/alrayyes/forge-dashboard/commit/1e4b7b43b9c60336e40a4abe6302429ac800e087))
+
 ## [16.64.0](https://github.com/alrayyes/forge-dashboard/compare/v16.63.3...v16.64.0) (2026-12-12)
 
 
