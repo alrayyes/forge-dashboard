@@ -3522,6 +3522,16 @@ func (c *Client) WebhookEvents(fullName string) ([]string, bool) {
 	return slices.Clone(events), ok
 }
 
+// delivered returns the events the hook sends. A switched-off hook sends none,
+// whatever it subscribes to.
+func (p hookProbe) delivered() []string {
+	if !p.active {
+		return nil
+	}
+
+	return p.events
+}
+
 // noteOwnHook remembers what a successful hooks listing found for fullName. It
 // reports whether it did: a read older than what is remembered is ignored.
 func (c *Client) noteOwnHook(fullName string, hook *hookProbe, readAt time.Time) bool {
@@ -3545,7 +3555,7 @@ func (c *Client) noteOwnHook(fullName string, hook *hookProbe, readAt time.Time)
 	if c.ownHookEvents == nil {
 		c.ownHookEvents = make(map[string][]string)
 	}
-	c.ownHookEvents[fullName] = hook.events
+	c.ownHookEvents[fullName] = hook.delivered()
 
 	return true
 }

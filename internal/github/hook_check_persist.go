@@ -104,7 +104,7 @@ func (c *Client) saveHookCheck(fullName string, probe hookProbe) {
 	check := dashboard.HookCheck{
 		Repo:      fullName,
 		Has:       probe.has,
-		Events:    slices.Clone(probe.events),
+		Events:    slices.Clone(probe.delivered()),
 		Refused:   probe.refused,
 		CheckedAt: time.Now().UTC(),
 	}
