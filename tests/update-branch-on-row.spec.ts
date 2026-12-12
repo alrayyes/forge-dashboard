@@ -315,7 +315,14 @@ test('a branch update drops the old CI result from the pill at once (#7063)', as
     1280,
     pr({
       ci: 'failure',
-      checks: { passed: 2, running: 0, waiting: 0, failed: 1 },
+      checks: {
+        passed: 2,
+        running: 0,
+        waiting: 0,
+        failed: 1,
+        skipped: 0,
+        unknown: 0,
+      },
     }),
   );
   await expect(row.getByRole('button', { name: /^Failed/ })).toBeVisible();
