@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.63.3](https://github.com/alrayyes/forge-dashboard/compare/v16.63.2...v16.63.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* keep a part-finished pipeline on Running between jobs ([#7066](https://github.com/alrayyes/forge-dashboard/issues/7066)) ([32c711b](https://github.com/alrayyes/forge-dashboard/commit/32c711b357d739b65ee817bc161f681c30589bd8))
+* leave skipped checks out of the CI pill's count and bar ([#7068](https://github.com/alrayyes/forge-dashboard/issues/7068)) ([491242b](https://github.com/alrayyes/forge-dashboard/commit/491242b0414eaa457de85c9cee9855cad034a1ba))
+
 ## [16.63.2](https://github.com/alrayyes/forge-dashboard/compare/v16.63.1...v16.63.2) (2026-12-12)
 
 
