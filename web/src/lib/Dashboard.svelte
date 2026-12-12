@@ -112,6 +112,9 @@
     createSharedOptions,
     reportDroppedPicks,
     restoreSharedControls,
+    createFilterBar,
+    createFilterChrome,
+    createToggles,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -4875,8 +4878,8 @@
             holdPicks,
             !pullsView,
           ),
-        syncPills: () => syncQuickPills(),
-        syncBar: () => syncFilterBar(),
+        syncPills: () => toggles.syncQuickPills(),
+        syncBar: () => bar.syncFilterBar(),
         resetBoards: () => {
           prBoard.resetPage();
           issueBoard.resetPage();
@@ -4889,8 +4892,33 @@
         },
       });
 
+    // ---- the pills, segments and bars, in features/filters ----
+    const toggles = createToggles({
+      pillPicks,
+      setPill: (group, value) => setQuickPill(sharedState, group, value),
+      resetBoards: () => {
+        prBoard.resetPage();
+        issueBoard.resetPage();
+      },
+      updateOptions: () => updateSharedFilterOptions(),
+      save: () => Filters.saveState(sharedState),
+      render: () => renderBoth(),
+    });
+    const bar = createFilterBar({
+      sharedState,
+      pulls: () => pullsView,
+      settings: () => dashboard,
+      listKnown: () => dashboard.listKnown,
+      rowsOnScreen: () => itemsOnScreen().length,
+      titlePool: sharedPoolExcluding,
+      visibleCount: () => visibleResultCount,
+      visibleRows: () => visibleRows,
+      subject: () => loadingSubject,
+      draftsButton: showDraftsButton,
+    });
+
     function syncSharedControlsToState() {
-      syncQuickPills();
+      toggles.syncQuickPills();
       syncAutoMerge();
       syncRefs();
       restoreSharedControls(sharedState);
@@ -4945,7 +4973,7 @@
       // Only the issues board still has a header count; the pull request
       // boards leave it to the result bar below (#4788).
       if (count) renderShownCount(count, visible.length, items.length);
-      if (isPR === pullsView) renderResultBar(visible.length, items.length);
+      if (isPR === pullsView) bar.renderResultBar(visible.length, items.length);
     }
 
     const createBoard = createBoardFactory({
@@ -4977,7 +5005,7 @@
       // disabled state can go stale. The open details dialog follows its pull
       // request's row.
       drawn: (isPR) => {
-        updateClearFiltersButton();
+        chrome.updateClearFiltersButton();
         if (isPR) refreshDialogChrome();
       },
       choicesChanged: () => updateSharedFilterOptions(),
@@ -5105,45 +5133,12 @@
     // Four groups (Forge, CI, Merge, Review) of toggle buttons with
     // aria-pressed: one active per group, combined with AND. The pill logic
     // itself lives in #lib/filters (setPill/activePill).
-    // Read each time: a forge a read adds draws a pill after mount (#3978).
-    function syncQuickPills() {
-      // The issues page has no pull-request-only pills, and they don't
-      // filter issues, so they are not what's in effect there (#827).
-      const picks = pillPicks();
-      for (const b of document.querySelectorAll<HTMLButtonElement>(
-        ".quick-pill",
-      ))
-        b.setAttribute(
-          "aria-pressed",
-          String(
-            b.dataset.pill ===
-              picks[
-                b.closest<HTMLElement>("[data-group]")?.dataset
-                  .group as Filters.PillGroup
-              ],
-          ),
-        );
-    }
-    pillClick = (b) => {
-      const group = b.closest<HTMLElement>("[data-group]")?.dataset
-        .group as Filters.PillGroup;
-      // The behind chip is a switch: pressing it again clears it (#4624).
-      const off =
-        b.dataset.pill === "behind-base" &&
-        b.getAttribute("aria-pressed") === "true";
-      setQuickPill(sharedState, group, off ? "all" : (b.dataset.pill ?? "all"));
-      prBoard.resetPage();
-      issueBoard.resetPage();
-      updateSharedFilterOptions();
-      Filters.saveState(sharedState);
-      syncQuickPills();
-      renderBoth();
-    };
+    pillClick = toggles.pressPill;
     pillsDrawn = () => {
       updateSharedFilterOptions();
-      syncQuickPills();
+      toggles.syncQuickPills();
     };
-    syncQuickPills();
+    toggles.syncQuickPills();
 
     function pickGroup() {
       return Filters.pickGroup(sharedState, pullsView);
@@ -5153,41 +5148,9 @@
     }
 
     // ---- segmented filters: auto-merge (#1455) and refs ----
-    // Any plus the choices. The pick is saved with the page's other filters;
-    // `get` and `set` say where it lives, `after` what else changes with it.
-    function wireSegment(
-      groupClass: string,
-      attr: string,
-      get: () => string | undefined,
-      set: (value: string) => void,
-      after: () => void,
-    ): () => void {
-      const buttons = Array.from(
-        document.querySelectorAll<HTMLButtonElement>(
-          `.${groupClass} [data-${attr}]`,
-        ),
-      );
-      function sync() {
-        const picked = get() || "any";
-        for (const b of buttons)
-          b.setAttribute("aria-pressed", String(b.dataset[attr] === picked));
-      }
-      for (const b of buttons) {
-        b.addEventListener("click", () => {
-          set(b.dataset[attr] ?? "any");
-          after();
-          updateSharedFilterOptions();
-          Filters.saveState(sharedState);
-          sync();
-          renderBoth();
-        });
-      }
-      sync();
-      return sync;
-    }
     // On and Off filter on what the forge says; the choice is the pull request
     // board's own (sharedState.pr), so it combines with a quick pill.
-    const syncAutoMerge = wireSegment(
+    const syncAutoMerge = toggles.wireSegment(
       "am-group",
       "am",
       () => sharedState.pr.autoMerge,
@@ -5198,7 +5161,7 @@
     );
     // Pull requests: references (or closes) an issue or not. Issues: has a
     // referencing (or closing) pull request or not.
-    const syncRefs = wireSegment(
+    const syncRefs = toggles.wireSegment(
       "refs-group",
       "ref",
       () => pickGroup()[refsKey()],
@@ -5254,177 +5217,29 @@
       renderBoth();
     });
 
-    // The bar and its sort controls show only for a list of two or more rows
-    // before filters (#3670).
-    function syncFilterBar() {
-      // Until a snapshot has said how many rows there are, the bar is not drawn
-      // (#4276): it comes in once the list is known to have two or more.
-      if (!dashboard.listKnown) return;
-      syncSearch();
-      syncListControls();
-      Filters.offerFilterBar(
-        document.querySelector<HTMLElement>(".filter-bar"),
-        itemsOnScreen().length,
-        // A pick, or Show drafts while it has something to reveal, keeps the
-        // bar over one row: the bar is where they are undone.
-        filtersAreDefault() && showDraftsButton?.hidden !== false,
-      );
-    }
-
-    // The sort and grouping selects, and the Created and Updated filters, are
-    // drawn only while they have something to offer over the rows in view
-    // (#4680). A set date filter stays so it can be undone, and a chosen sort
-    // or grouping is kept for when the select is back. Focus a control held
-    // moves to one still drawn.
-    function syncListControls() {
-      drawListControls(document, {
-        rows: visibleResultCount,
-        visibleRows,
-        saved: {
-          sort: sharedState.view.sort || "",
-          group: sharedState.shared.groupBy || "",
-        },
-        focusFilterBar,
-      });
-    }
-
-    // The title search hides over one row left by the other filters, unless it
-    // holds text (#3823). Focus it held moves to the first control still drawn.
-    function syncSearch() {
-      const input = document.getElementById(
-        "title-filter",
-      ) as HTMLInputElement | null;
-      const wrap = input?.closest<HTMLElement>(".search-wrap");
-      if (!input || !wrap) return;
-      const offered = Filters.searchOffered(
-        sharedPoolExcluding("title").length,
-        input.value,
-      );
-      const hadFocus = document.activeElement === input;
-      wrap.hidden = !offered;
-      if (hadFocus && !offered) {
-        focusFilterBar();
-      }
-    }
-
-    // The result bar's count line and Filtered tag (#4288). The polite region
-    // is written only when the sentence changes, and not for the first one, so
-    // loading the page says nothing.
-    function renderResultBar(shown: number, total: number) {
-      const count = document.getElementById("result-count");
-      const tag = document.getElementById("result-tag");
-      const live = document.getElementById("result-live");
-      if (!count) return;
-      const filtered = !filtersAreDefault();
-      const { number, rest } = resultBarText(
-        shown,
-        total,
-        loadingSubject,
-        filtered,
-      );
-      const strong = document.createElement("strong");
-      strong.textContent = number;
-      count.replaceChildren(strong, rest);
-      if (tag) tag.hidden = !filtered;
-      const sentence = resultBarSentence(
-        shown,
-        total,
-        loadingSubject,
-        filtered,
-      );
-      if (live) {
-        const last = live.dataset.sentence;
-        if (last !== undefined && last !== sentence)
-          live.textContent = sentence;
-        live.dataset.sentence = sentence;
-      }
-    }
-
-    // #354: Clear filters is disabled once nothing this page offers is picked.
-    function filtersAreDefault(): boolean {
-      return Filters.filtersAreDefault(sharedState, {
-        pullsView,
-        settingsHideDependencyDashboard:
-          dashboard.settingsHideDependencyDashboard,
-        settingsIgnoreTitles: dashboard.settingsIgnoreTitles,
-      });
-    }
-
-    // Called from each board's own render() (itself called on every
-    // state change, shared or board-local) rather than threaded through
-    // every individual change handler separately — one place this can
-    // go stale.
-    function updateClearFiltersButton() {
-      const button = document.getElementById(
-        "clear-filters-button",
-      ) as HTMLButtonElement | null;
-      if (button) {
-        // Drawn only while a filter is on (#4288).
-        button.disabled = filtersAreDefault();
-        button.hidden = button.disabled;
-      }
-      syncFilterBar();
-      renderFilterChrome();
-    }
-
-    // ---- active-filter chips, and the phone's Filters sheet (#828) ----
-    const filterSheet = createFilterSheet();
-
-    function filterChips(): FilterChip[] {
-      return activeFilterChips({
-        state: sharedState,
-        pullsView,
-        drafts: draftsOn(),
-        repoChoices: picks.repoChoices,
-        authorChoices: picks.authorChoices,
-        selectText,
-        clear: {
-          // Through the group's All, so the control's own handler applies it.
-          pill: (group) =>
-            document
-              .querySelector<HTMLButtonElement>(
-                `[data-group="${group}"] .quick-pill[data-pill="all"]`,
-              )
-              ?.click(),
-          picks: applyPicks,
-          select: clearSelect,
-          segment: clearSegment,
-          drafts: () => showDraftsButton?.click(),
-        },
-      });
-    }
-
-    let renderedChips = "";
-
-    // A saved pick this page does not offer is kept for the page that does;
-    // say so, with a way to drop it (#1620).
-    function renderHeldNote() {
-      heldList = Filters.heldPicks();
-      drawNow();
-    }
-    clearHeldPick = (pick) => {
-      heldList = releaseHeldPick(sharedState, pick);
-      updateClearFiltersButton();
-    };
-
-    function renderFilterChrome() {
-      renderHeldNote();
-      const chips = filterChips();
-      empty.draw(chips, sharedState, dashboard);
-      filterSheet.render({
-        filters: chips.length,
-        results: visibleResultCount,
-        unfiltered: filtersAreDefault(),
-      });
-
-      // Only redrawn when what's shown would change, so a chip the reader
-      // is about to tap isn't replaced under their finger by a refresh.
-      const signature = chipsSignature(chips);
-      if (signature === renderedChips) return;
-      renderedChips = signature;
-      shownChips = chips;
-      drawNow();
-    }
+    // ---- what is drawn for the filters that are on, in features/filters ----
+    const chrome = createFilterChrome({
+      sharedState,
+      pulls: () => pullsView,
+      drafts: () => draftsOn(),
+      picks,
+      applyPicks,
+      draftsButton: showDraftsButton,
+      visibleCount: () => visibleResultCount,
+      filtersAreDefault: bar.filtersAreDefault,
+      syncBar: bar.syncFilterBar,
+      drawEmpty: (chips) => empty.draw(chips, sharedState, dashboard),
+      releaseHeld: (pick) => releaseHeldPick(sharedState, pick),
+      setHeld: (held) => {
+        heldList = held;
+        drawNow();
+      },
+      setChips: (chips) => {
+        shownChips = chips;
+        drawNow();
+      },
+    });
+    clearHeldPick = chrome.clearHeldPick;
 
     const revealRow = createRevealRow({
       sharedState,
@@ -5432,7 +5247,7 @@
       board: () => prBoard,
       controls: `${FILTER_CONTROLS}`,
       syncPills: () => {
-        syncQuickPills();
+        toggles.syncQuickPills();
         syncAutoMerge();
         syncRefs();
       },
@@ -5456,7 +5271,7 @@
         hideDependencyDashboard: dashboard.settingsHideDependencyDashboard,
         ignoreTitles: dashboard.settingsIgnoreTitles,
       });
-      syncQuickPills();
+      toggles.syncQuickPills();
       syncAutoMerge();
       syncRefs();
 
