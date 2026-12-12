@@ -52,3 +52,21 @@ export type AutoMergeOffer = {
   unavailable?: string;
   press(button: HTMLButtonElement): void;
 };
+
+export type CloseOffer =
+  | {
+      kind: 'open';
+      /** The id the confirm step's focus handoff and the tests find it by. */
+      id: string;
+      press(button: HTMLButtonElement): void;
+    }
+  | {
+      kind: 'locked';
+      /** Why it can't be asked for. */
+      reason: string;
+      /** Where trying again can help. */
+      retry?: () => void;
+      /** What happens next: printed, with the reason, beside the button.
+       * Empty prints the reason alone; none puts it in a tip. */
+      note?: string;
+    };
