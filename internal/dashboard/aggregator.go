@@ -17,6 +17,9 @@ import (
 // was last successfully assembled, even if a refresh is running right now
 // or every source just failed.
 type Aggregator struct {
+	// work counts the goroutines this Aggregator runs, for Service.Stop.
+	work work
+
 	// mergeLog explains the pull requests on a wait chip (#6806).
 	mergeLog *MergeStateLog
 	sources  []Source
@@ -840,14 +843,14 @@ func (a *Aggregator) startWrites(ctx context.Context, snap Snapshot) (done, expi
 		close(e)
 	})
 
-	go func() {
+	a.work.run(func() {
 		a.runAutoUpdateBranch(wctx, snap)
 		a.runAutoMerge(wctx, snap)
 		stop()
 		cancel()
 		a.finishWrites()
 		close(d)
-	}()
+	})
 
 	return d, e, cancel
 }
@@ -986,7 +989,7 @@ func (a *Aggregator) fetchSources(ctx context.Context, seq uint64) []sourceResul
 		pending[i] = f
 		a.flights[i].Store(f)
 		a.fetchStarted[i].Store(a.now().UnixNano())
-		go a.fetchOne(ctx, fetchCtx, f, src, answers)
+		a.work.run(func() { a.fetchOne(ctx, fetchCtx, f, src, answers) })
 	}
 	a.collectAnswers(ctx, results, pending, answers, pass, deadline, earlier)
 	a.notePass(ctx, fetched)

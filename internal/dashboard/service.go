@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,6 +13,9 @@ import (
 // the things that must outlive a replacement (the first-refresh marks, the
 // force-refresh cooldown, the webhook upgrade record) live here.
 type Service struct {
+	// draining is the cancelled Aggregators that may still be working.
+	draining []*Aggregator
+
 	mu sync.Mutex
 	// ticket numbers every Ensure and EnsureFrom call as it begins, outside
 	// mu. applied is the highest number whose sources are running, under mu.
@@ -359,6 +363,7 @@ func (s *Service) swapLocked(ctx context.Context, n uint64, sources []Source) {
 		s.latchFirstRefreshLocked()
 		s.current.agg.retire()
 		s.current.cancel()
+		s.drainLocked(s.current.agg)
 	}
 
 	s.startLocked(ctx, sources)
@@ -435,17 +440,17 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.firstStarted.IsZero() {
 		s.firstStarted = s.now()
 	}
-	go agg.Run(runCtx, s.refreshInterval)
+	agg.work.run(func() { agg.Run(runCtx, s.refreshInterval) })
 	if s.ciPollInterval > 0 {
-		go agg.RunCIPoll(runCtx, s.ciPollInterval)
+		agg.work.run(func() { agg.RunCIPoll(runCtx, s.ciPollInterval) })
 	}
 	if s.queuedActionStore != nil {
 		agg.EnableQueuedActions(scopeQueuedActions(s.queuedActionStore, sources))
-		go agg.RunQueuedActions(runCtx)
+		agg.work.run(func() { agg.RunQueuedActions(runCtx) })
 	}
 	if s.mergeStackStore != nil {
 		agg.EnableMergeStacks(scopeMergeStacks(s.mergeStackStore, sources))
-		go agg.RunMergeStacks(runCtx)
+		agg.work.run(func() { agg.RunMergeStacks(runCtx) })
 	}
 }
 
@@ -965,11 +970,18 @@ func (s *Service) Subscribe() (<-chan Snapshot, func(), bool) {
 	return ch, unsubscribe, true
 }
 
-// Stop cancels the running refresh loop and nothing else. The first-refresh
-// marks and the force-refresh cooldown stay, so a pause or shutdown can't hand
-// out a free refresh. That includes bootStarted, which stays set until Reset.
-// Reset puts those back to a fresh process.
+// Stop cancels the running Aggregator and returns once everything it and the
+// ones it replaced had started has ended, so the store they write to can be
+// closed.
 func (s *Service) Stop() {
+	for _, agg := range s.stop() {
+		agg.work.wait()
+	}
+}
+
+// stop cancels the running Aggregator and hands back every one that may still
+// be working. The wait is the caller's, without the lock.
+func (s *Service) stop() []*Aggregator {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -978,9 +990,20 @@ func (s *Service) Stop() {
 	s.applied = s.ticket.Add(1)
 
 	if s.current != nil {
+		// Retired, so a write pass queued behind the running one is dropped.
+		s.current.agg.retire()
 		s.current.cancel()
+		s.drainLocked(s.current.agg)
 	}
 	s.current = nil
+
+	return slices.Clone(s.draining)
+}
+
+// drainLocked keeps a cancelled Aggregator until its goroutines have ended,
+// and forgets the ones that already have. The caller holds s.mu.
+func (s *Service) drainLocked(agg *Aggregator) {
+	s.draining = slices.DeleteFunc(append(s.draining, agg), func(a *Aggregator) bool { return a.work.busy() == nil })
 }
 
 // Reset returns the Service to how a fresh process starts: no first-refresh
