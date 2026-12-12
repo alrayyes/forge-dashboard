@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -126,7 +128,7 @@ func TestMCPCallEvents_ARefusedToolCallIsRecorded(t *testing.T) {
 		"a token nobody issued": {"Bearer bearer-secret", call("get_settings"), "get_settings"},
 		"a tool nobody serves":  {"", call("webhook-secret"), "unknown"},
 		"inside a batch":        {"", "[" + call("get_version") + "]", "get_version"},
-		"a very large body":     {"", call("get_version") + strings.Repeat(" ", 512*1024), "get_version"},
+		"past the read bound":   {"", call("get_version") + strings.Repeat(" ", 512*1024), "unknown"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -157,4 +159,61 @@ func TestMCPCallEvents_ARefusedRequestThatCallsNoToolIsNotOne(t *testing.T) {
 	}
 
 	assert.Empty(t, sink.mcpCalls())
+}
+
+// servedToolNames lists every tool the server registers.
+func servedToolNames(t *testing.T, session *mcp.ClientSession) []string {
+	t.Helper()
+
+	listed, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	require.NotEmpty(t, listed.Tools)
+
+	var names []string
+	for _, tool := range listed.Tools {
+		names = append(names, tool.Name)
+	}
+
+	return names
+}
+
+func TestMCPCallEvents_EveryRegisteredToolIsStoredByItsName(t *testing.T) {
+	t.Parallel()
+
+	srv, sink := newMCPEventServer(t)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	session := connectMCP(t, srv.URL, createAPIToken(t, srv.URL, cookie))
+	names := servedToolNames(t, session)
+
+	for _, name := range names {
+		// No arguments, so many calls fail; the name is what is under test.
+		_, _ = session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: map[string]any{}})
+	}
+
+	var subjects []string
+	for _, e := range sink.mcpCalls() {
+		subjects = append(subjects, e.Subject)
+	}
+	assert.Equal(t, names, subjects)
+}
+
+func TestMCPCallEvents_ASlowAnonymousBodyIsNotWaitedFor(t *testing.T) {
+	t.Parallel()
+
+	srv, sink := newMCPEventServer(t)
+	conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+	require.NoError(t, conn.SetDeadline(time.Now().Add(10*time.Second)))
+
+	_, err = io.WriteString(conn, "POST /api/v1/mcp HTTP/1.1\r\nHost: example.test\r\n"+
+		"Content-Type: application/json\r\nContent-Length: 1000\r\n\r\n{")
+	require.NoError(t, err)
+
+	status := make([]byte, len("HTTP/1.1 401"))
+	_, err = io.ReadFull(conn, status)
+	require.NoError(t, err, "the refusal must not wait for the rest of the body")
+	assert.Equal(t, "HTTP/1.1 401", string(status))
+	require.Eventually(t, func() bool { return len(sink.mcpCalls()) == 1 }, 5*time.Second, 10*time.Millisecond)
+	assert.Equal(t, "unknown", sink.mcpCalls()[0].Subject)
 }

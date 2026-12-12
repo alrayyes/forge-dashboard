@@ -549,6 +549,8 @@ the tool's name, who called it, how long it took and whether it was `done`,
 `failed` or `refused`. A name the server doesn't serve is stored as `unknown`,
 and no argument or result is kept. A refused call never reaches the MCP server,
 so the handler in front of authentication reads the tool's name from the body.
+It reads only for a refused request, at most 64 KiB and for two seconds; a body
+past either bound is stored as a refused call of an `unknown` tool.
 
 `GET /api/v1/server-events`, and the `get_server_events` MCP tool, read them
 back a page at a time, the newest page first. A page's cursor holds time and row

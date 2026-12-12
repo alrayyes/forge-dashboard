@@ -366,8 +366,7 @@ func NewMux(deps Deps) http.Handler {
 	// instance, since a bare, method-less "/api/v1/mcp" pattern conflicts
 	// with the "GET /" catch-all registered below (ServeMux requires an
 	// unambiguous method/path precedence between any two patterns).
-	mcpHandler := recordRefusedToolCalls(deps.ServerEvents,
-		auth.RequireAuth(deps.AuthStore)(newMCPHandler(deps)))
+	mcpHandler := recordRefusedToolCalls(deps.ServerEvents, auth.RequireAuth(deps.AuthStore), newMCPHandler(deps))
 	mux.Handle("GET /api/v1/mcp", mcpHandler)
 	mux.Handle("POST /api/v1/mcp", mcpHandler)
 	mux.Handle("DELETE /api/v1/mcp", mcpHandler)

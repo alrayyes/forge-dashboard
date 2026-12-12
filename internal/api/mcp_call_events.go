@@ -1,11 +1,11 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
@@ -27,10 +27,17 @@ const (
 	mcpCallRefused = "refused"
 )
 
+// servedTool reports whether the MCP server registers a tool by this name.
+func servedTool(name string) bool {
+	_, covers := mcpToolOperations[name]
+
+	return covers || slices.Contains(mcpStreamTools, name)
+}
+
 // recordMCPCall stores one tool call: which tool, how it ended and who made
 // it. Arguments and results are never kept.
 func recordMCPCall(ctx context.Context, events EventRecorder, tool, code string, started time.Time) {
-	if _, served := mcpToolOperations[tool]; !served {
+	if !servedTool(tool) {
 		tool = unknownTool
 	}
 
@@ -79,36 +86,65 @@ func recordToolCalls(events EventRecorder) mcp.Middleware {
 	}
 }
 
+// What an unauthenticated caller can make the server do to name the tool it
+// asked for: hold this much of its body, and wait this long for it.
+const (
+	refusedBodyLimit = 64 << 10
+	refusedBodyWait  = 2 * time.Second
+)
+
 // recordRefusedToolCalls records a tool call that authentication turned away,
-// which never reaches the MCP server and its middleware. protected is the
-// authenticated handler, and it answers exactly as it would without this.
-func recordRefusedToolCalls(events EventRecorder, protected http.Handler) http.Handler {
+// which never reaches the MCP server and its middleware. The body is read only
+// once the request is refused, so an authenticated one is left untouched, and
+// the answer is what it would be without this.
+func recordRefusedToolCalls(events EventRecorder, authenticate func(http.Handler) http.Handler, next http.Handler) http.Handler {
 	if events == nil {
-		return protected
+		return authenticate(next)
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
-		// Read before the answer goes out, since a server may stop reading a
-		// body once it has replied. limitRequestBody bounds it, and what was
-		// read is put back for the handler, along with any read error.
-		original := r.Body
-		body, _ := io.ReadAll(original)
-		r.Body = struct {
-			io.Reader
-			io.Closer
-		}{io.MultiReader(bytes.NewReader(body), original), original}
-
-		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		protected.ServeHTTP(rec, r)
-
-		if rec.status != http.StatusUnauthorized {
-			return
-		}
-		if tool, ok := toolCalled(body); ok {
-			recordMCPCall(r.Context(), events, tool, mcpCallRefused, started)
-		}
+		refusal := &refusalWriter{ResponseWriter: w, beforeRefusal: func() {
+			if tool, ok := refusedTool(w, r.Body); ok {
+				recordMCPCall(r.Context(), events, tool, mcpCallRefused, started)
+			}
+		}}
+		// The handler behind authentication writes to w itself, so only the
+		// refusal passes through refusalWriter.
+		authenticate(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r)
+		})).ServeHTTP(refusal, r)
 	})
+}
+
+// refusalWriter runs beforeRefusal ahead of a 401, since a server may stop
+// reading a body once it has replied.
+type refusalWriter struct {
+	http.ResponseWriter
+	beforeRefusal func()
+}
+
+func (w *refusalWriter) WriteHeader(status int) {
+	if status == http.StatusUnauthorized {
+		w.beforeRefusal()
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+// refusedTool reads which tool a refused body asked to run. A body too long or
+// too slow to read may be a call of any tool, so it counts as an unknown one
+// rather than as none.
+func refusedTool(w http.ResponseWriter, body io.Reader) (string, bool) {
+	// A writer with no deadline to set leaves the read to the server's own
+	// bounds, so the error changes nothing.
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(refusedBodyWait))
+
+	read, err := io.ReadAll(io.LimitReader(body, refusedBodyLimit+1))
+	if err != nil || len(read) > refusedBodyLimit {
+		return unknownTool, true
+	}
+
+	return toolCalled(read)
 }
 
 // toolCalled reads which tool a JSON-RPC body asks to run: a single message,

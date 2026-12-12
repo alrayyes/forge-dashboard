@@ -124,6 +124,9 @@ func (s *statusRecorder) Flush() {
 	}
 }
 
+// Unwrap lets http.ResponseController reach the server's own writer.
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 // backgroundReadHeader marks a read the page makes on its own timer, which a
 // hidden or unattended tab keeps making.
 const backgroundReadHeader = "X-Background-Read"
