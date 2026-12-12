@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -64,9 +65,9 @@ func clientErrorStatus(err error) int {
 
 // forgeReadErrorFor is forgeReadError for a read made through src, so a Not
 // Found names the installation that read it.
-func forgeReadErrorFor(src dashboard.Source, owner, name string, err error) *statusError {
+func forgeReadErrorFor(ctx context.Context, deps Deps, src dashboard.Source, owner, name string, err error) *statusError {
 	e := forgeReadError(err)
-	e.message = readFailureMessage(src, owner, name, err)
+	e.message, e.code = explainReadFailure(ctx, deps, src, owner, name, err)
 
 	return e
 }

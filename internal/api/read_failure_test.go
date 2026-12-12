@@ -29,22 +29,30 @@ func notFound() error {
 	return &dashboard.ClientError{Kind: dashboard.ForgeErrorNotFound, Err: errors.New("GET /repos/acme/b/commits: Not Found")}
 }
 
-func TestReadFailureMessage_ANotFoundOnAnInstallationNamesItsAccount(t *testing.T) {
-	m := github.NewMulti([]github.Member{{ID: 7, Account: "acme", Source: quietSource{}}})
-
-	msg := readFailureMessage(m, "acme", "b", notFound())
-
-	assert.Contains(t, msg, "GET /repos/acme/b/commits: Not Found")
-	assert.Contains(t, msg, "the acme installation may be missing a permission")
-}
-
-func TestReadFailureMessage_OtherFailuresAreLeftAsTheyAre(t *testing.T) {
+func TestExplainReadFailure_LeavesOtherFailuresAsTheyAre(t *testing.T) {
 	m := github.NewMulti([]github.Member{{ID: 7, Account: "acme", Source: quietSource{}}})
 	err := &dashboard.ClientError{Kind: dashboard.ForgeErrorRateLimited, Err: errors.New("slow down")}
 
-	assert.Equal(t, err.Error(), readFailureMessage(m, "acme", "b", err))
+	msg, code := explainReadFailure(t.Context(), Deps{}, m, "acme", "b", err)
+
+	assert.Equal(t, err.Error(), msg)
+	assert.Empty(t, code)
 }
 
-func TestReadFailureMessage_ASingleSourceHasNoInstallationToName(t *testing.T) {
-	assert.Equal(t, notFound().Error(), readFailureMessage(quietSource{}, "acme", "b", notFound()))
+// Not Found before any fetch reported the repo says nothing about an
+// installation: none is known to list it.
+func TestExplainReadFailure_AnUnlearnedRouteAddsNothing(t *testing.T) {
+	m := github.NewMulti([]github.Member{{ID: 7, Account: "acme", Source: quietSource{}}})
+
+	msg, code := explainReadFailure(t.Context(), Deps{}, m, "acme", "b", notFound())
+
+	assert.Equal(t, notFound().Error(), msg)
+	assert.Empty(t, code)
+}
+
+func TestExplainReadFailure_ASingleSourceHasNoInstallationToName(t *testing.T) {
+	msg, code := explainReadFailure(t.Context(), Deps{}, quietSource{}, "acme", "b", notFound())
+
+	assert.Equal(t, notFound().Error(), msg)
+	assert.Empty(t, code)
 }
