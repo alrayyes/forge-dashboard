@@ -339,7 +339,7 @@ func addPullRequestWriteTools(server *mcp.Server, deps Deps) {
 			"whatever you choose (autoUpdate.unavailable in get_dashboard says so). " +
 			"This writes only this app's own setting: it never writes to either forge, " +
 			"sends nothing to one and costs no forge budget. Read the effective value " +
-			"and its source (repo or pullRequest) from autoUpdate on the pull request " +
+			"and its source (repo, pullRequest or autoMerge) from autoUpdate on the pull request " +
 			"in get_dashboard. Take forge, fullName and number from get_dashboard; a " +
 			"pull request the dashboard doesn't hold is an error. The app forgets the " +
 			"choice once the pull request is no longer open or its repo is untracked.",

@@ -70,7 +70,13 @@ func setPullRequestAutoUpdateFor(ctx context.Context, deps Deps, req pullRequest
 		return "", &statusError{status: http.StatusNotFound, message: "pull request not found"}
 	}
 
-	if err := saveAutoUpdateChoice(ctx, deps.SettingsStore, req, dashboard.KindOf(pr, nil) == dashboard.KindRelease); err != nil {
+	intents, err := deps.SettingsStore.AutoMergeIntents(ctx)
+	if err == nil {
+		pr = withAutoMergeIntent(pr, intents)
+		armed := pr.AutoMergeEnabled != nil && *pr.AutoMergeEnabled
+		err = saveAutoUpdateChoice(ctx, deps.SettingsStore, req, dashboard.KindOf(pr, nil) == dashboard.KindRelease, armed)
+	}
+	if err != nil {
 		slog.Warn("could not save pull request auto-update choice", "error", err)
 
 		return "", &statusError{status: http.StatusInternalServerError, message: "could not save"}
@@ -83,7 +89,8 @@ func setPullRequestAutoUpdateFor(ctx context.Context, deps Deps, req pullRequest
 
 // saveAutoUpdateChoice keeps req's choice only while it differs from the repo's
 // setting (always off for a release pull request), and drops any earlier one otherwise.
-func saveAutoUpdateChoice(ctx context.Context, store *settings.Store, req pullRequestAutoUpdateRequest, release bool) error {
+// An off choice is kept while auto-merge is on, which could turn updates back on.
+func saveAutoUpdateChoice(ctx context.Context, store *settings.Store, req pullRequestAutoUpdateRequest, release, armed bool) error {
 	if req.Enabled == nil {
 		return wrapAutoUpdate(store.ClearPullRequestAutoUpdate(ctx, req.Forge, req.FullName, req.Number))
 	}
@@ -94,7 +101,7 @@ func saveAutoUpdateChoice(ctx context.Context, store *settings.Store, req pullRe
 	_, repoEnabled := repos[settings.WebhookDeliveryKey(req.Forge, req.FullName)]
 	// A release pull request ignores the repo's setting (#5433).
 	repoEnabled = repoEnabled && !release
-	if *req.Enabled == repoEnabled {
+	if *req.Enabled == repoEnabled && (*req.Enabled || !armed) {
 		return wrapAutoUpdate(store.ClearPullRequestAutoUpdate(ctx, req.Forge, req.FullName, req.Number))
 	}
 
