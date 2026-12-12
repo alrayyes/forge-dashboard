@@ -27,13 +27,13 @@
 </script>
 
 <script lang="ts">
-  // One milestone's issues, Open above Closed, drawn as the Issues overview's
-  // own rows. A native modal like the advisories dialog: Escape, the close
-  // button and a click on the backdrop close it, and focus goes back to the
-  // chip that opened it. The first read is what the server kept, so the list
-  // shows at once. A complete one the server calls current is final; any other,
-  // such as one built from the board's open issues alone, is replaced by a live
-  // read.
+  // One milestone's issues, In progress above Open above Closed, drawn as the
+  // Issues overview's own rows. A native modal like the advisories dialog:
+  // Escape, the close button and a click on the backdrop close it, and focus
+  // goes back to the chip that opened it. The first read is what the server
+  // kept, so the list shows at once. A complete one the server calls current is
+  // final; any other, such as one built from the board's open issues alone, is
+  // replaced by a live read.
   import { onDestroy, tick } from "svelte";
   import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
@@ -60,6 +60,7 @@
   } from "#lib/milestone-pager.js";
   import {
     groupOf,
+    inProgress,
     MILESTONE_KEY_ATTR,
     milestonePart,
     rowKeyOf,
@@ -124,7 +125,11 @@
       replaceWith((to, id) => to.onOpenLinked(pr, id), own),
   };
 
-  const openItems = $derived(view ? groupOf(view.items, "open") : []);
+  const allOpen = $derived(view ? groupOf(view.items, "open") : []);
+  const progressItems = $derived(allOpen.filter(inProgress));
+  const openItems = $derived(allOpen.filter((item) => !inProgress(item)));
+  // What Open counts, loaded or not.
+  const openLeft = $derived((view?.openCount ?? 0) - progressItems.length);
   const closedItems = $derived(view ? groupOf(view.items, "closed") : []);
   // Null until every reply is the forge's read: the closed ones are unknown.
   const closedKnown = $derived(view?.closedCount != null);
@@ -298,13 +303,16 @@
     settled();
   }
 
-  // The first new row in the order they are drawn (Open, then Closed), else
-  // the footer status.
+  // The first new row in the order they are drawn (In progress, Open, then
+  // Closed), else the footer status.
   async function settleFocus(mine: number, added: typeof openItems) {
     await tick();
     await new Promise((resolve) => setTimeout(resolve));
     if (mine !== request) return;
-    const first = added.find((i) => i.state === "open") ?? added[0];
+    const first =
+      added.find(inProgress) ??
+      added.find((i) => i.state === "open") ??
+      added[0];
     const row = first
       ? dialog.querySelector<HTMLElement>(
           `[${MILESTONE_KEY_ATTR}="${CSS.escape(rowKeyOf(first))}"]`,
@@ -504,11 +512,23 @@
     {/if}
     <section
       class="ms-section"
+      aria-labelledby="ms-progress-heading"
+      hidden={phase !== "ready" || progressItems.length === 0}
+    >
+      <h3 class="ms-group" id="ms-progress-heading">
+        In progress <span class="group-count">
+          {progressItems.length}{view?.openHasMore ? "+" : ""}
+        </span>
+      </h3>
+      <div class="ms-list" {@attach listFor(() => progressItems)}></div>
+    </section>
+    <section
+      class="ms-section"
       aria-labelledby="ms-open-heading"
-      hidden={phase !== "ready" || openItems.length === 0}
+      hidden={phase !== "ready" || openLeft <= 0}
     >
       <h3 class="ms-group" id="ms-open-heading">
-        Open <span class="group-count">{view?.openCount ?? 0}</span>
+        Open <span class="group-count">{openLeft}</span>
       </h3>
       <div class="ms-list" {@attach listFor(() => openItems)}></div>
     </section>
