@@ -5,11 +5,12 @@
 // holds on to what a mount drew until it is unmounted.
 
 import { mount, unmount } from 'svelte';
-import CloseButton, { type CloseOffer } from './CloseButton.svelte';
+import type { CloseOffer, MergeOffer } from '#lib/offers.js';
+import CloseButton from './CloseButton.svelte';
 import DependabotButton, {
   type DependabotOffer,
 } from './DependabotButton.svelte';
-import MergeButton, { type MergeOffer } from './MergeButton.svelte';
+import MergeButton from './MergeButton.svelte';
 import QueueButton, { type QueueOffer } from './QueueButton.svelte';
 
 type Part = { drawn: ReturnType<typeof mount> };

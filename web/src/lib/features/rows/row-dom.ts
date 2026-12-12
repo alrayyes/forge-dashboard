@@ -1,10 +1,8 @@
 import type { LockInfo } from '#lib/lock-info.js';
-import type { CloseOffer } from './CloseButton.svelte';
+import type { CloseOffer, MergeOffer, UpdateBranchOffer } from '#lib/offers.js';
 import type { DependabotOffer } from './DependabotButton.svelte';
-import type { MergeOffer } from './MergeButton.svelte';
 import type { RenovateOffer } from './RenovateButton.svelte';
 import { retrySaidBefore } from './retry-said.js';
-import type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
 // Whether the list is wide enough for the one-line row (#4502). The width
 // is the one the stylesheet's container query measures, root font size

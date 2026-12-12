@@ -7,27 +7,8 @@ says why, and is a Retry where trying again can help. The button stays
 focusable throughout. The confirm step is still built by the board. The details
 dialog's footer draws the button too, in a node of its own, from the same offer.
 -->
-<script lang="ts" module>
-  export type CloseOffer =
-    | {
-        kind: "open";
-        /** The id the confirm step's focus handoff and the tests find it by. */
-        id: string;
-        press(button: HTMLButtonElement): void;
-      }
-    | {
-        kind: "locked";
-        /** Why it can't be asked for. */
-        reason: string;
-        /** Where trying again can help. */
-        retry?: () => void;
-        /** What happens next: printed, with the reason, beside the button.
-         * Empty prints the reason alone; none puts it in a tip. */
-        note?: string;
-      };
-</script>
-
 <script lang="ts">
+  import type { CloseOffer } from "#lib/offers.js";
   let { offer }: { offer: CloseOffer } = $props();
 
   const reasonId = $props.id();

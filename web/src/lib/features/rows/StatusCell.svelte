@@ -23,19 +23,17 @@ values.
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { mergeIsSolid, solidBeside } from "./one-solid.js";
   import ReviewPill from "./ReviewPill.svelte";
-  import AutoMergeButton, {
-    type AutoMergeOffer,
-  } from "./AutoMergeButton.svelte";
-  import CloseButton, { type CloseOffer } from "./CloseButton.svelte";
-  import MergeButton, { type MergeOffer } from "./MergeButton.svelte";
+  import AutoMergeButton from "./AutoMergeButton.svelte";
+  import CloseButton from "./CloseButton.svelte";
+  import MergeButton from "./MergeButton.svelte";
+  import type { AutoMergeOffer, CloseOffer, MergeOffer } from "#lib/offers.js";
   import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
   import DependabotButton, {
     type DependabotOffer,
   } from "./DependabotButton.svelte";
   import RenovateButton, { type RenovateOffer } from "./RenovateButton.svelte";
-  import UpdateBranchButton, {
-    type UpdateBranchOffer,
-  } from "./UpdateBranchButton.svelte";
+  import UpdateBranchButton from "./UpdateBranchButton.svelte";
+  import type { UpdateBranchOffer } from "#lib/offers.js";
   import { parseRunAwaitingApproval } from "#lib/pr-fold.js";
   import { commentCount } from "./review-pill-tip.js";
 

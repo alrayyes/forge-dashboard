@@ -9,23 +9,8 @@ until the row is drawn again, and its knob is already where it is going. It stay
 the shared `Switch`. The details dialog's footer still builds its own Enable
 and Cancel.
 -->
-<script lang="ts" module>
-  export type AutoMergeOffer = {
-    /** What the switch shows: while the request is out, where it is going. */
-    on: boolean;
-    /** The request is out. */
-    busy: boolean;
-    /** Where the forge holds the merge, what turning it off does to it. */
-    title?: string;
-    /** The id of the words that say why it stopped, read with the switch. */
-    describedby?: string;
-    /** Why it cannot be used now (a merge is under way). Inert, still focusable. */
-    unavailable?: string;
-    press(button: HTMLButtonElement): void;
-  };
-</script>
-
 <script lang="ts">
+  import type { AutoMergeOffer } from "#lib/offers.js";
   import Switch from "#lib/ui/Switch.svelte";
 
   let { offer }: { offer: AutoMergeOffer } = $props();

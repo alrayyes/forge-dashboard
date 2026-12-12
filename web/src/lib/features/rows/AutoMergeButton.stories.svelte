@@ -3,9 +3,8 @@
   import axe from "axe-core";
   import { expect, fn } from "storybook/test";
   import { type AutoMergeInput, autoMergeChip } from "#lib/wait-chip.js";
-  import AutoMergeButton, {
-    type AutoMergeOffer,
-  } from "./AutoMergeButton.svelte";
+  import AutoMergeButton from "./AutoMergeButton.svelte";
+  import type { AutoMergeOffer } from "#lib/offers.js";
 
   // The row's auto-merge switch (#6458): one name, checked or not. Off, on, off
   // while the enable request is out, and on while the cancel request is out.

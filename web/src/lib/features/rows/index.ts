@@ -14,12 +14,16 @@ import type { RowLayout } from './place-notes.js';
 import { createPullRows } from './pull-list.svelte.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
-export type { AutoMergeOffer } from './AutoMergeButton.svelte';
+export type {
+  AutoMergeOffer,
+  CloseOffer,
+  MergeOffer,
+  UpdateBranchOffer,
+} from '#lib/offers.js';
 export {
   type Dated,
   datedBy,
 } from './activity.js';
-export type { CloseOffer } from './CloseButton.svelte';
 export type {
   DependabotCommand,
   DependabotOffer,
@@ -28,15 +32,12 @@ export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
 export { default as ListPager } from './ListPager.svelte';
-
-export type { MergeOffer } from './MergeButton.svelte';
 export type {
   DrawnRow,
   PullPart,
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
 export type { RenovateOffer } from './RenovateButton.svelte';
-
 export { whenWritten } from './review-pill-tip.js';
 export { createRowChips } from './row-chips.js';
 export {
@@ -45,7 +46,6 @@ export {
   rowFields,
 } from './row-fields.js';
 export { createRowParts } from './row-parts.js';
-export type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;

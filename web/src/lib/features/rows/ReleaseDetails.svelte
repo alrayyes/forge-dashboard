@@ -6,7 +6,7 @@ note is only there while its row draws a button that can be pressed.
 -->
 <script lang="ts">
   import { releaseVersion } from "#lib/ui/release-version.js";
-  import type { UpdateBranchOffer } from "./UpdateBranchButton.svelte";
+  import type { UpdateBranchOffer } from "#lib/offers.js";
 
   interface Props {
     item: { title: string; behind?: boolean };

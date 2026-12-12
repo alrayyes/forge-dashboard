@@ -7,15 +7,19 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 )
 
-// hookFailureEvents keeps each webhook the server couldn't create or bring up
-// to date as a webhook server event (#6741).
+// hookFailureEvents keeps each webhook the server couldn't check, create or
+// bring up to date, and each storage failure of the hook pass, as a webhook
+// server event (#6741).
 type hookFailureEvents struct {
 	sink serverevent.Sink
 }
 
 // RecordHookFailure records f. A sink that refuses it loses the event.
 func (r hookFailureEvents) RecordHookFailure(ctx context.Context, f dashboard.HookFailure) {
-	attrs := map[string]string{"forge": string(f.Forge), "operation": string(f.Operation)}
+	attrs := map[string]string{"operation": string(f.Operation)}
+	if f.Forge != "" {
+		attrs["forge"] = string(f.Forge)
+	}
 	if f.Repo != "" {
 		attrs["repo"] = f.Repo
 	}
