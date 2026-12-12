@@ -55,6 +55,7 @@
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
+  import { goToSignIn } from "#lib/data/sign-in.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
@@ -476,6 +477,32 @@
     }
   }
 
+  // True while the server's refresh cooldown runs, as on the dashboard.
+  let cooling = $state(false);
+  let coolingTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Refresh asks the server to read the forge first: the list alone is the
+  // snapshot it already holds (#7125).
+  async function forceRefresh() {
+    refreshing = true;
+    refreshError = null;
+    try {
+      const res = await fetch("/api/v1/dashboard/refresh", { method: "POST" });
+      if (res.status === 401) return goToSignIn();
+      if (!res.ok) throw new BackendStatusError(res.status);
+      const wait = Number.parseInt(res.headers.get("Retry-After") ?? "", 10);
+      if (wait >= 1) {
+        cooling = true;
+        clearTimeout(coolingTimer);
+        coolingTimer = setTimeout(() => (cooling = false), wait * 1000);
+      }
+      await load(false, true);
+    } catch (err) {
+      refreshError = `Could not refresh: ${err instanceof Error ? err.message : String(err)}`;
+      refreshing = false;
+    }
+  }
+
   function togglePause() {
     paused = !paused;
     if (paused) {
@@ -497,6 +524,7 @@
   // free text, so it takes the debounced path the other pages' title boxes use.
   let page = -1;
   onDestroy(() => {
+    clearTimeout(coolingTimer);
     checkWarmer.destroy();
     advisoryWarmer.destroy();
     rowWatcher.stop();
@@ -1126,8 +1154,9 @@
         {paused}
         updatedAt={pending ? null : (data?.generatedAt ?? null)}
         onpause={togglePause}
-        onrefresh={() => load(false, true)}
+        onrefresh={forceRefresh}
         {refreshing}
+        locked={cooling}
       />
     </div>
   </div>
