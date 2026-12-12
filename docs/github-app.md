@@ -153,7 +153,8 @@ card in **Settings, Connections** lists each permission from this table that the
 App has less of than the board needs, with what it needs and what it has, for
 example "Pull requests: needs write access, has read access". Nothing is
 listed when the App has what it needs. Workflows and Dependabot alerts are
-optional and aren't listed. An App from the server's variables isn't checked.
+optional and aren't listed. An App from the server's variables is checked too,
+but a change to what it was granted can take up to an hour to show.
 
 The card also lists each installation of the App with what that installation
 hasn't accepted yet. That can differ from the App as a whole: an organization
