@@ -10971,7 +10971,7 @@ components:
           format: date-time
           description: |
             The earliest the update is tried again, sooner if the pull request
-            or its base branch moves.
+            moves, or its base branch does after a conflict.
 
     AutoUpdateUnavailable:
       type: object

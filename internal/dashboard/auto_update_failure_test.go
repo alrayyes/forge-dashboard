@@ -88,3 +88,16 @@ func TestAggregator_Refresh_DropsTheFailureOnceAnUpdateGoesThrough(t *testing.T)
 
 	assert.Nil(t, agg.Get().PullRequests[0].AutoUpdateFailure)
 }
+
+// A rate limit or a refused credential isn't about the base, so a push to it
+// mustn't cut the wait short.
+func TestAggregator_Refresh_AMovedBaseKeepsTheWaitForOtherFailures(t *testing.T) {
+	t.Parallel()
+	src := refusing(&dashboard.ClientError{Kind: dashboard.ForgeErrorRateLimited})
+	agg, _ := refreshedOnce(t, src)
+
+	src.result.PullRequests[0].BaseSHA = "moved"
+	agg.Refresh(t.Context())
+
+	assert.Len(t, src.updated, 1)
+}

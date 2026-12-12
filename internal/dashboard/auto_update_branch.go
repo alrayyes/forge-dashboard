@@ -340,6 +340,10 @@ func (a *Aggregator) updateBehindPR(ctx context.Context, pr PullRequest, renovat
 // republishUpdateFailure tells subscribers that pr's failure changed: the pass
 // runs after the snapshot it works from has already gone out.
 func (a *Aggregator) republishUpdateFailure(pr PullRequest) {
+	// A replaced aggregator's cancelled calls have nothing to tell anyone.
+	if a.retired.Load() {
+		return
+	}
 	a.amendPullRequest(pr.Forge, pr.Repo, pr.Number, func(*PullRequest, string) {})
 }
 
@@ -365,7 +369,10 @@ func (a *Aggregator) beginUpdate(pr PullRequest) bool {
 	defer a.autoUpdate.updateMu.Unlock()
 
 	prev, ok := a.autoUpdate.updateAttempts[key]
-	if ok && prev.updatedAt.Equal(pr.UpdatedAt) && prev.baseSHA == pr.BaseSHA && time.Since(prev.at) < prev.wait {
+	// A base that moved can only lift a conflict, not a rate limit or a refused
+	// credential.
+	moved := prev.failure != nil && prev.failure.Code == ForgeErrorConflict && prev.baseSHA != pr.BaseSHA
+	if ok && prev.updatedAt.Equal(pr.UpdatedAt) && !moved && time.Since(prev.at) < prev.wait {
 		return false
 	}
 	// The last failure still holds until this call says otherwise.
