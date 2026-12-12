@@ -109,15 +109,11 @@ each job runs when its area is set:
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                                       | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod`                                                       |
 | `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `biome.grandfathered.jsonc`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
-| `image`    | Go, web, or Docker changes                                                                                                   | `docker`, `e2e`, `screenshots-script`                                                                                          |
+| `image`    | Go, web, or Docker changes                                                                                                   | `docker`, `e2e`                                                                                                                |
 | `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                               | `dockerfile`                                                                                                                   |
 | `prose`    | Markdown, `.yml`, `.svelte`, `styles/`, `scripts/lint-*.sh`, `scripts/vale.sh`, `scripts/hook-docker.sh`                     | `prose`, `prose-tiers` (style and mechanics)                                                                                   |
 | `api`      | `api/`, `redocly.yaml`, `.spectral.yaml`, `package.json`                                                                     | `api`, `api-security`                                                                                                          |
 | `release`  | `.goreleaser.yml`                                                                                                            | `goreleaser`                                                                                                                   |
-
-`screenshots-script` runs the release's own `scripts/capture-screenshots.ts`
-and throws the images away, so a selector gone stale fails the pull request
-rather than the release.
 
 A path the script doesn't know runs everything, and so does every push to
 `main` and any change to `ci.yml`. Skipped jobs report as skipped, which
