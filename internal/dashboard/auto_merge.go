@@ -111,6 +111,7 @@ func (a *Aggregator) runAutoMerge(ctx context.Context, snap Snapshot) {
 		return
 	}
 	cfg.prune(armed)
+	a.forgetDisarmed(armed)
 	if len(armed) == 0 {
 		return
 	}
@@ -191,9 +192,11 @@ func (a *Aggregator) autoMergeNow(ctx context.Context, pr PullRequest) {
 	}
 
 	slog.Info("auto-merge: merged", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number)
-	if err := a.autoMerge.store.CancelAutoMerge(ctx, string(pr.Forge), pr.Repo, pr.Number); err != nil {
+	err = a.autoMerge.store.CancelAutoMerge(ctx, string(pr.Forge), pr.Repo, pr.Number)
+	if err != nil {
 		slog.Warn("auto-merge: could not clear the intent", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 	}
+	a.recordIntentCleared(ctx, pr.Forge, pr.Repo, pr.Number, "merged", err)
 	a.autoMerge.recordMerged(AutoMerged{Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, At: a.now()}, a.now())
 	a.MarkMerged(pr.Forge, pr.Repo, pr.Number)
 }
@@ -225,9 +228,25 @@ func (a *Aggregator) dropIfFinished(ctx context.Context, snap Snapshot, key stri
 		return
 	}
 	slog.Info("auto-merge: pull request finished elsewhere, intent removed", "forge", forge, "repo", repo, "number", number)
-	if err := a.autoMerge.store.CancelAutoMerge(ctx, string(forge), repo, number); err != nil {
+	err = a.autoMerge.store.CancelAutoMerge(ctx, string(forge), repo, number)
+	if err != nil {
 		slog.Warn("auto-merge: could not clear the intent", "forge", forge, "repo", repo, "number", number, "error", err)
 	}
+	a.recordIntentCleared(ctx, forge, repo, number, "finished_elsewhere", err)
+}
+
+// recordIntentCleared records that an armed pull request's intent was dropped
+// and why, or, with err, that it couldn't be.
+func (a *Aggregator) recordIntentCleared(ctx context.Context, forge Forge, repo string, number int, reason string, err error) {
+	d := AutomationDecision{By: AutomationAutoMerge, Outcome: DecisionCleared, Forge: forge, Repo: repo, Number: number, Reason: reason}
+	if err != nil {
+		d.Outcome = DecisionNotCleared
+	} else {
+		a.automationDecisions.forget(func(seen AutomationDecision) bool {
+			return seen.By == AutomationAutoMerge && seen.Forge == forge && seen.Repo == repo && seen.Number == number
+		})
+	}
+	a.recordDecision(ctx, d)
 }
 
 func forgeReachable(snap Snapshot, forge Forge) bool {

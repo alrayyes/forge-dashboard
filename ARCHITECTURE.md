@@ -595,6 +595,15 @@ and linked-user GitHub reads still report it as unreachable. A forge that can't
 be reached is reported as unreachable. The same failure is logged and kept once
 every five minutes, since every request that wants the token tries again.
 
+What is decided about automation without writing to a forge is recorded as
+`automation`, whether the server decided it or a request to arm, cancel or queue
+did, so "why didn't it merge?" has an answer: the app-held auto-merge being
+armed or cleared and why, a queued action skipped, postponed or given up, and a
+merge stack that stopped or waits out its forge. A change the server couldn't
+save is one as well. It holds fixed words only. A wait or a failure that the
+refresh or a retry would repeat is recorded once an hour, and at once when it
+comes back after clearing up.
+
 Each webhook delivery is an event too, so a stale board can be traced to what
 the forge sent: accepted, ignored or refused, and why. It keeps the method and
 status, the forge, the event name, the delivery id, the request id and, for a
@@ -989,6 +998,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   branch (`createUpdateBranch`): what the row and the dialog offer, the request
   a press sends and what follows its answer. The page passes the state map, the
   lock, the refusal line and what redraws and re-reads the board.
+  `web/src/lib/features/actions/dependabot.ts` is a pull request's Dependabot
+  commands (`createDependabot`): what the row and the dialog draw of `Rebase` and
+  Recreate, the request a press sends, and the menu of the row. The page registers
+  the menu's dismiss handlers.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

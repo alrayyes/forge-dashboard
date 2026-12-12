@@ -9,6 +9,7 @@ export { createAutoUpdate } from './auto-update.js';
 export { createCloseOffer } from './close-offer.js';
 export { createCloseRun } from './close-run.js';
 export { createConfirmStep } from './confirm-step.js';
+export { createDependabot } from './dependabot.js';
 export { createActionFeedback } from './feedback.js';
 export { createMergeOffer } from './merge-offer.js';
 export { createMergeRun } from './merge-run.js';
