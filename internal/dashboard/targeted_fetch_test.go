@@ -93,10 +93,20 @@ func newTargetFixture(t *testing.T) *targetFixture {
 	return &targetFixture{clock: clock, src: src, agg: agg}
 }
 
+// deliver names what facts need fetched and takes what they close off the board.
+// The handler reports those before it names, which leaves a merge nothing to
+// reach and has the whole repository fetched; naming first keeps these tests
+// about what each fact reaches.
 func (f *targetFixture) deliver(t *testing.T, facts ...dashboard.Fact) bool {
 	t.Helper()
 
 	ok := f.agg.RefreshTargetedDebounced(t.Context(), dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: tfRepo, DefaultBranch: "main", Facts: facts}, "o", "a")
+	for _, fact := range facts {
+		switch fact.Kind {
+		case dashboard.FactPullRequestMerged, dashboard.FactPullRequestClosed, dashboard.FactIssueClosed:
+			f.agg.Report(fact)
+		}
+	}
 	f.clock.Advance(time.Minute)
 
 	return ok

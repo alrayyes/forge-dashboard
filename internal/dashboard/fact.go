@@ -289,15 +289,10 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 		eff.wrote = b.noteVisibility(c, at)
 	case FactPullRequestMerged, FactPullRequestClosed:
 		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, merged: f.Kind == FactPullRequestMerged, seq: c.seq}, at)
-		// It is gone, so there is nothing of it left to fetch.
-		reached = slices.DeleteFunc(reached, func(i Item) bool {
-			return i == Item{ItemPullRequest, f.Repo, f.Number}
-		})
+		reached = withoutGone(f, reached)
 	case FactIssueClosed:
 		eff = b.applyRemoval(removal{forge: f.Forge, repo: f.Repo, number: f.Number, issue: true, seq: c.seq}, at)
-		reached = slices.DeleteFunc(reached, func(i Item) bool {
-			return i == Item{ItemIssueRow, f.Repo, f.Number}
-		})
+		reached = withoutGone(f, reached)
 	case FactPullRequestReopened, FactIssueReopened:
 		delete(b.settled, settledKey(f.Forge, f.Repo, f.Number))
 	}
@@ -317,6 +312,32 @@ func (b *board) applyFact(c factArrived, at time.Time) effects {
 	eff.fetch = reached
 
 	return eff
+}
+
+// withoutGone drops from reached the row f says has left the board: there is
+// nothing of it left to fetch.
+func withoutGone(f Fact, reached []Item) []Item {
+	var gone Item
+	switch f.Kind {
+	case FactPullRequestMerged, FactPullRequestClosed:
+		gone = Item{ItemPullRequest, f.Repo, f.Number}
+	case FactIssueClosed:
+		gone = Item{ItemIssueRow, f.Repo, f.Number}
+	default:
+		return reached
+	}
+
+	return slices.DeleteFunc(reached, func(i Item) bool { return i == gone })
+}
+
+// toFetch is what Report would name for f, with nothing applied.
+func (b *board) toFetch(f Fact) []Item {
+	reached := b.reach(f)
+	if len(reached) == 0 {
+		return []Item{named(f)}
+	}
+
+	return withoutGone(f, reached)
 }
 
 // named is what f itself names, for when no stored row matches it.
