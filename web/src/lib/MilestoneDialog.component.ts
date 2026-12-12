@@ -105,7 +105,7 @@ const reply = (over: object = {}) =>
 // pop-up; the stand-ins record what they were asked.
 const asked = () => ({ onOpenIssue: vi.fn(), onOpenLinked: vi.fn() });
 
-const openIt = async (targets = [api], handlers = asked()) => {
+const openIt = async (targets = [api], handlers = asked(), chained = false) => {
   const screen = await render(MilestoneDialog);
   const dialog = document.querySelector('dialog') as HTMLDialogElement;
   const opener = document.createElement('button');
@@ -114,7 +114,7 @@ const openIt = async (targets = [api], handlers = asked()) => {
   const target = {
     title: 'v2.0',
     targets,
-    opener,
+    opener: chained ? null : opener,
     openerId: 'chip',
     ...handlers,
   };
@@ -130,7 +130,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   window.fetch = realFetch;
-  document.getElementById('chip')?.remove();
+  for (const id of ['chip', 'title-filter', 'filters-button', 'bar']) {
+    document.getElementById(id)?.remove();
+  }
 });
 
 test('a complete cached answer is the whole read: drawn as kept, with no second read', async () => {
@@ -812,6 +814,93 @@ test('Escape on the dialog closes it and gives focus back to the chip', async ()
 
   expect(dialog.open).toBe(false);
   expect(document.activeElement).toBe(opener);
+});
+
+// The chain started from a row a filter has since hidden (#7036): the dialog
+// falls back where the pop-up does.
+for (const [way, leave] of [
+  ['Escape', () => userEvent.keyboard('{Escape}')],
+  ['Close', () => page.getByRole('button', { name: 'Close' }).first().click()],
+] as const) {
+  test(`${way} with the opener off the page puts focus on the title filter`, async () => {
+    serve({ kept: reply(), live: reply() });
+    const filter = document.createElement('input');
+    filter.id = 'title-filter';
+    document.body.appendChild(filter);
+    const { dialog, opener } = await openIt();
+    await expect
+      .element(page.getByRole('button', { name: /Export is slow/ }))
+      .toBeVisible();
+    opener.hidden = true;
+
+    await leave();
+
+    await expect.poll(() => dialog.open).toBe(false);
+    expect(document.activeElement).toBe(filter);
+  });
+}
+
+test('an opener removed from the page puts focus on the title filter', async () => {
+  serve({ kept: reply(), live: reply() });
+  const filter = document.createElement('input');
+  filter.id = 'title-filter';
+  document.body.appendChild(filter);
+  const { dialog, opener } = await openIt();
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  opener.remove();
+
+  await userEvent.keyboard('{Escape}');
+
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(document.activeElement).toBe(filter);
+});
+
+// Opens the dialog, hides or removes what opened it, and closes on Escape.
+async function escapeAfterLosing(
+  controls: string,
+  lose: (chip: HTMLElement) => void,
+  chained = false,
+) {
+  serve({ kept: reply(), live: reply() });
+  document.body.insertAdjacentHTML('beforeend', controls);
+  const { dialog, opener } = await openIt([api], asked(), chained);
+  await expect
+    .element(page.getByRole('button', { name: /Export is slow/ }))
+    .toBeVisible();
+  lose(opener);
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(() => dialog.open).toBe(false);
+}
+
+test('a chain with no element to return to, its row gone, still keeps focus', async () => {
+  await escapeAfterLosing(
+    '<input id="title-filter">',
+    (chip) => chip.remove(),
+    true,
+  );
+  expect(document.activeElement?.id).toBe('title-filter');
+});
+
+test('a phone falls back to the Filters button ahead of the title filter', async () => {
+  await escapeAfterLosing(
+    '<input id="title-filter"><button id="filters-button">Filters</button>',
+    (chip) => {
+      chip.hidden = true;
+    },
+  );
+  expect(document.activeElement?.id).toBe('filters-button');
+});
+
+test('with the title filter hidden too, another control in the filter bar takes focus', async () => {
+  await escapeAfterLosing(
+    '<div id="bar" class="filter-bar"><input id="title-filter" hidden><select id="group"><option>All</option></select></div>',
+    (chip) => {
+      chip.hidden = true;
+    },
+  );
+  expect(document.activeElement?.id).toBe('group');
 });
 
 // What the server answers a first open with nothing kept: the board's open

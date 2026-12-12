@@ -37,6 +37,8 @@
   import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
+  import { POPUP_CANDIDATES } from "#lib/address-focus.js";
+  import { drawnFallback, focusFirstDrawn } from "#lib/ui/dom.js";
   import {
     createRowCells,
     relativeTime,
@@ -325,7 +327,10 @@
     // Replaced: the page opens its pop-up, which places focus itself.
     if (next) return next();
     const back = done?.openerId && document.getElementById(done.openerId);
-    (back || done?.opener)?.focus();
+    focusFirstDrawn([
+      back || done?.opener,
+      document.getElementById(drawnFallback(POPUP_CANDIDATES)),
+    ]);
   }
 
   function outside(event: MouseEvent) {
