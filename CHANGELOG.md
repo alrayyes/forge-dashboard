@@ -1,5 +1,42 @@
 # Changelog
 
+## [16.63.2](https://github.com/alrayyes/forge-dashboard/compare/v16.63.1...v16.63.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **api:** record a refused image host as a warning ([#7086](https://github.com/alrayyes/forge-dashboard/issues/7086)) ([4fe6393](https://github.com/alrayyes/forge-dashboard/commit/4fe6393932600ea32a4c100a6f67212be3d3a4d9)), closes [#7070](https://github.com/alrayyes/forge-dashboard/issues/7070)
+
+## [16.63.1](https://github.com/alrayyes/forge-dashboard/compare/v16.63.0...v16.63.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **api:** mark review requests from the linked GitHub login ([#7091](https://github.com/alrayyes/forge-dashboard/issues/7091)) ([0b40841](https://github.com/alrayyes/forge-dashboard/commit/0b408412258d2f9277f27944636b04270169cf7d))
+
+## [16.63.0](https://github.com/alrayyes/forge-dashboard/compare/v16.62.0...v16.63.0) (2026-12-12)
+
+
+### Features
+
+* offer bot rebase and cancel as MCP tools ([#7093](https://github.com/alrayyes/forge-dashboard/issues/7093)) ([843cc25](https://github.com/alrayyes/forge-dashboard/commit/843cc2519244049516bb7739faeb531e2dbf9de6))
+
+## [16.62.0](https://github.com/alrayyes/forge-dashboard/compare/v16.61.0...v16.62.0) (2026-12-12)
+
+
+### Features
+
+* **api:** queue a bot rebase without naming the bot ([#7097](https://github.com/alrayyes/forge-dashboard/issues/7097)) ([0583c5e](https://github.com/alrayyes/forge-dashboard/commit/0583c5e9505d01a10dc96aaf662e344d76103140))
+* server events for the forge writes the server makes on its own ([#7075](https://github.com/alrayyes/forge-dashboard/issues/7075)) ([76735d2](https://github.com/alrayyes/forge-dashboard/commit/76735d275f14dffbab8213b5b1a8660ec3285c15))
+
+
+### Bug Fixes
+
+* **dashboard:** wait for background work when the service stops ([#7100](https://github.com/alrayyes/forge-dashboard/issues/7100)) ([676301a](https://github.com/alrayyes/forge-dashboard/commit/676301a2adf1a4039baed077a710b7727e0464b1)), closes [#7096](https://github.com/alrayyes/forge-dashboard/issues/7096)
+* reset the CI pill as soon as a branch update is under way ([#7067](https://github.com/alrayyes/forge-dashboard/issues/7067)) ([4936656](https://github.com/alrayyes/forge-dashboard/commit/4936656e6c27ec6f93f6a3af681bfbb19dfb7ac9)), closes [#7063](https://github.com/alrayyes/forge-dashboard/issues/7063)
+* **web:** draw a raw img tag instead of printing its source ([#7094](https://github.com/alrayyes/forge-dashboard/issues/7094)) ([5234f6a](https://github.com/alrayyes/forge-dashboard/commit/5234f6acf955cd8216664aa2d00868a5aa94d233)), closes [#7080](https://github.com/alrayyes/forge-dashboard/issues/7080)
+* **web:** keep focus when the milestone dialog's opener is hidden ([#7095](https://github.com/alrayyes/forge-dashboard/issues/7095)) ([590bb56](https://github.com/alrayyes/forge-dashboard/commit/590bb56de7ce33deb67741b79913bceaa4a22f30)), closes [#7036](https://github.com/alrayyes/forge-dashboard/issues/7036)
+
 ## [16.61.0](https://github.com/alrayyes/forge-dashboard/compare/v16.60.0...v16.61.0) (2026-12-12)
 
 

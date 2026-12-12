@@ -166,7 +166,9 @@ func (a *Aggregator) autoMergeNow(ctx context.Context, pr PullRequest) {
 	}
 
 	slog.Info("auto-merge: merging", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number)
-	if err := merger.MergePullRequest(ctx, owner, name, pr.Number, pr.HeadSHA); err != nil {
+	err := merger.MergePullRequest(ctx, owner, name, pr.Number, pr.HeadSHA)
+	a.recordWrite(ctx, AutomationWrite{By: AutomationAutoMerge, Operation: "merge", Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Err: err})
+	if err != nil {
 		if ctx.Err() != nil {
 			// Cut off, not refused: the outcome is unknown, so no failure is shown.
 			a.autoMerge.interrupted(pr)

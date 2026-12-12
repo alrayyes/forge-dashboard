@@ -549,6 +549,15 @@ back a page at a time, the newest page first. A page's cursor holds time and row
 id, so events sharing a millisecond are neither missed nor repeated. A
 successful read over HTTP records no request event of its own.
 
+A write the server makes to a pull request with nobody clicking is an event
+too: auto-merge, auto-update, a queued action and a merge-stack job. It names
+the operation, the repository, the pull request and what did it, and says `done`
+or `failed`. The forge's own error text is left out. A call cut off by the
+server stopping is not recorded; one that times out is recorded as `failed`,
+though the forge may have done it. A failure repeated on every refresh, and the
+Renovate label added again while a pull request stays behind, are recorded once
+an hour; a success in between lets the next failure through.
+
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as
 `request_id` on the request's log line. A caller's own id is kept only when it
@@ -728,8 +737,8 @@ and the cost are in
   browser's network tab and watch it call only this app's own routes
   (`/api/v1/...` and the static `/changelog.json`), never a forge — and that
   `/api/v1/settings` never echoes a forge token back, only whether one is set.
-- **An MCP endpoint for agents, `/api/v1/mcp`, read-only except for one
-  setting (the web app itself can act on pull requests).**
+- **An MCP endpoint for agents, `/api/v1/mcp`, mostly reads (the web app
+  itself can do far more to pull requests).**
   Authenticated the same way any other `/api/v1/*` route already
   is — a personal API token (Settings → API tokens),
   `Authorization: Bearer <token>` — not a separate credential system. Its
@@ -780,14 +789,16 @@ and the cost are in
   `ignoredTitleCounts` too, null per entry until the first refresh ends.
   Over HTTP the same body is `GET /api/v1/settings/summary`, which also
   creates and returns no webhook credentials.
-  `set_pull_request_auto_update` is the one tool that writes: it mirrors
+  Three tools write. `set_pull_request_auto_update` mirrors
   `POST /api/v1/pull-requests/auto-update` and turns the automatic branch update
   on or off for one pull request, or hands it back to its repo with `enabled`
   null or omitted. It changes only this app's own setting, sends nothing to a
-  forge and costs no forge budget. It is the same function as the handler, so
-  the validation and the errors are the same, and a token that can call the
-  route can call the tool.
-  Each calls the same function as its handler rather than adding a second,
+  forge and costs no forge budget. `request_pull_request_bot_rebase` and
+  `cancel_pull_request_bot_rebase` mirror
+  `POST /api/v1/pull-requests/bot-rebase` and its `/cancel`: they write to the
+  forge, by running the endpoint's own handler, so the guards and refusal codes
+  can't drift. A token that can call a route can call its tool.
+  Each tool shares its code with its handler rather than adding a second,
   parallel path to the same data. Built on the official
   [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), over the
   Streamable HTTP transport.

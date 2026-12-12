@@ -67,6 +67,18 @@ func TestAggregator_RecordUpdateRequest(t *testing.T) {
 		assert.Equal(t, dashboard.UpdateQueued, updateRequestOf(t, agg).Phase)
 	})
 
+	t.Run("is cleared once the head moves, even if the base has moved again", func(t *testing.T) {
+		t.Parallel()
+		src := newBotSource(botPR("a", true, dashboard.CIFailure))
+		agg, _ := botAggregator(t, src)
+		requestUpdate(agg)
+		src.set(botPR("b", true, dashboard.CIFailure))
+
+		agg.Refresh(t.Context())
+
+		assert.Nil(t, updateRequestOf(t, agg))
+	})
+
 	t.Run("is cleared once a later fetch shows it no longer behind", func(t *testing.T) {
 		t.Parallel()
 		src := newBotSource(botPR("a", true, dashboard.CIFailure))

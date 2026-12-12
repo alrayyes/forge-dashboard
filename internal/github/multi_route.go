@@ -459,10 +459,10 @@ func (m *Multi) PullRequestBase(ctx context.Context, owner, name string, number 
 }
 
 // RetargetPullRequest implements dashboard.PullRequestRetargeter.
-func (m *Multi) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error {
+func (m *Multi) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) (bool, error) {
 	t, err := routeWrite[dashboard.PullRequestRetargeter](m, owner, name)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	return t.RetargetPullRequest(ctx, owner, name, number, base)

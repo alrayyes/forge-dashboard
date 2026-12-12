@@ -197,7 +197,9 @@ func (a *Aggregator) startWebhookUpgrade(snap Snapshot) {
 	if cfg == nil || !cfg.running.CompareAndSwap(false, true) {
 		return
 	}
+	end := a.work.begin()
 	cfg.wg.Go(func() {
+		defer end()
 		defer cfg.running.Store(false)
 		a.runWebhookUpgrade(cfg, snap)
 	})

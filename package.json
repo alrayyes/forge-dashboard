@@ -7,7 +7,6 @@
   ],
   "scripts": {
     "build:web": "bun run --filter web build && ./scripts/sync-web-build.sh",
-    "capture-screenshots": "tsx scripts/capture-screenshots.ts",
     "check:tests": "tsc -p tsconfig.json",
     "check:web": "bun run --filter web check",
     "format:check": "biome format . && prettier --check \"**/*.svelte\"",

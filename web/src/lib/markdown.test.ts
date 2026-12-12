@@ -858,6 +858,99 @@ describe('images', () => {
   });
 });
 
+// A raw `<img>` in a comment (#7080), as GitHub's own bots write them, goes
+// the same way as a Markdown image.
+describe('raw img tags', () => {
+  const imageSource = (src: string) =>
+    src.startsWith('https://git.example/')
+      ? `/api/v1/images?forge=forgejo&url=${encodeURIComponent(src)}`
+      : null;
+  const render = (text: string) => renderMarkdown(text, { imageSource });
+
+  test('an accepted address is drawn from the proxy, not the original', async () => {
+    for (const src of [
+      '<img src="https://git.example/a.png" alt="shot">',
+      "<img alt='shot' src='https://git.example/a.png' />",
+      '<p align="center"><img src="https://git.example/a.png" alt="shot"></p>',
+    ]) {
+      const html = await render(src);
+      expect(html).toContain('<img src="/api/v1/images?');
+      expect(html).toContain('alt="shot"');
+      expect(html).not.toContain('src="https://git.example');
+    }
+  });
+
+  test('a refused address shows the alt text as a link', async () => {
+    const html = await render(
+      '<img src="https://example.org/t.gif" alt="chart">',
+    );
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('&lt;img');
+    expect(html).toContain('href="https://example.org/t.gif"');
+    expect(html).toContain('>chart</a>');
+  });
+
+  test('a refused image in a link is its alt text, with one link', async () => {
+    const html = await render(
+      'By <a href="https://workers.dev"><img alt="Cloudflare Workers" src="https://workers.cloudflare.com/logo.svg" width="16"></a>',
+    );
+    expect(html.match(/<a /g)?.length).toBe(1);
+    expect(html).toContain('href="https://workers.dev"');
+    expect(html).toContain('>Cloudflare Workers');
+    expect(html).not.toContain('img');
+  });
+
+  test('an accepted image in a link gets no link of its own', async () => {
+    const html = await render(
+      '<a href="https://workers.dev"><img alt="logo" src="https://git.example/a.png"></a>',
+    );
+    expect(html.match(/<a /g)?.length).toBe(1);
+    expect(html).toContain('<img');
+    expect(html).not.toContain('data-original');
+  });
+
+  test('handlers, styles and unsafe sources never reach the output', async () => {
+    for (const src of [
+      '<img src="https://git.example/a.png" onerror="alert(1)" style="x:y" onload=alert(2)>',
+      '<img src="javascript:alert(1)">',
+      '<img src="data:image/png;base64,AAAA">',
+      '<img src="&#106;avascript:alert(1)">',
+      '<details>\n<img src=x onerror=alert(1)>\n</details>',
+    ]) {
+      const html = await render(src);
+      expect(html).not.toMatch(
+        /onerror|onload|style=|javascript:|data:image|alert/,
+      );
+    }
+  });
+
+  test('a tag in the alt text of a Markdown image draws the outer image', async () => {
+    const html = await render(
+      '![a <img src="x" alt="small"> logo](https://git.example/a.png)',
+    );
+    expect(html).toContain('alt="a small logo"');
+    expect(await render('![<img>](https://git.example/a.png)')).toContain(
+      '<img',
+    );
+  });
+
+  test('a lone surrogate in the address does not fail the render', async () => {
+    const html = await render('<img src="https://git.example/\ud800" alt="x">');
+    expect(html).toContain('<img src="/api/v1/images?');
+  });
+
+  test('a tag in code is shown as typed', async () => {
+    for (const src of [
+      '`<img src="https://git.example/a.png">`',
+      '```\n<img src="https://git.example/a.png">\n```',
+    ]) {
+      const html = await render(src);
+      expect(html).toContain('&lt;img src=');
+      expect(html).not.toContain('<img');
+    }
+  });
+});
+
 // #6149: where a plain click always opens the dialog, the link's name says
 // nothing about the forge.
 describe('references that open a dialog', () => {

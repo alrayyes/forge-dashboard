@@ -56,6 +56,10 @@ func realAfterFunc(d time.Duration, f func()) func() bool {
 // It starts no goroutine of its own: the timer's callback is the only code
 // that runs, and a cancelled context removes its entry and stops its timer.
 type debouncer struct {
+	// enter counts a call while it runs, and refuses it once the Aggregator is
+	// stopped. It may be nil.
+	enter func() (end func(), ok bool)
+
 	now     func() time.Time
 	after   AfterFunc
 	quiet   time.Duration
@@ -229,8 +233,16 @@ func (d *debouncer) fire(key string, gen uint64) {
 	e.release()
 	fn := e.fn
 	d.noteFired(key)
+	enter := d.enter
 	d.mu.Unlock()
 
+	if enter != nil {
+		end, ok := enter()
+		if !ok {
+			return
+		}
+		defer end()
+	}
 	fn()
 }
 

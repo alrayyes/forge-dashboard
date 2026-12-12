@@ -259,6 +259,32 @@ test.describe('Issue row milestone chip', () => {
     await expect(title).toBeFocused();
   });
 
+  // Three dialogs, each replacing the last: only the whole app wires the first
+  // opener through all of them (#7036).
+  test("a chain from the pop-up through the milestone to a pull request ends on Close, at the row's title", async ({
+    page,
+  }) => {
+    await open(page);
+    const title = row(page, 'Long milestone').getByRole('button').first();
+    await title.click();
+    await page
+      .getByRole('dialog', { name: /^Issue details/ })
+      .locator('.milestone-chip')
+      .click();
+    const milestone = page.getByRole('dialog', { name: LONG });
+    await milestone.locator('button.linked-pr').first().click();
+    await expect(milestone).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Close' })
+      .first()
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(title).toBeFocused();
+  });
+
   for (const width of [390, 768, 1280]) {
     for (const theme of ['light', 'dark'] as const) {
       test(`the pop-up's chip is at least a 24px target without violations or overflow at ${width}px in ${theme} mode`, async ({

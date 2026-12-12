@@ -90,6 +90,7 @@
   import { forgeLabelOf } from "#lib/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { imageSourceFor } from "#lib/image-source.js";
+  import { focusFirstDrawn } from "#lib/ui/dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
     type ClickedReference,
@@ -1006,24 +1007,10 @@
     returnFocusFallbackId = "";
     landing = null;
     onClosed?.();
-    const drawn = (el: Element | null): el is HTMLElement =>
-      el instanceof HTMLElement && el.getClientRects().length > 0;
-    // The title box hides over one row (#3823), and a hidden control can't
-    // take focus, so the first drawn control in the filter bar stands in. With
-    // one row and no filter the whole bar is hidden too (#4464), so the first
-    // drawn row title is the last stop before the page itself.
-    const back =
-      [
-        id ? document.getElementById(id) : null,
-        fallbackId ? document.getElementById(fallbackId) : null,
-        ...document.querySelectorAll(
-          ".filter-bar :is(button, select, input):not(:disabled)",
-        ),
-        ...document.querySelectorAll(
-          ":is(#pr-rows, #issue-rows) .row button.title",
-        ),
-      ].find(drawn) ?? null;
-    back?.focus();
+    focusFirstDrawn([
+      id ? document.getElementById(id) : null,
+      fallbackId ? document.getElementById(fallbackId) : null,
+    ]);
   }
 
   // A click that lands on the <dialog> itself, not on something inside it,
