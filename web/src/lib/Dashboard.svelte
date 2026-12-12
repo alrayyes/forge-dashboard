@@ -239,14 +239,12 @@
   import { createTitleHover } from "#lib/title-hover.js";
   import type { HeldPick } from "#lib/filters.js";
   import {
-    type ActionCode,
     type ActionRequestError,
     interpretActionFailure,
     failureDetails,
     NETWORK_FAILURE,
     readActionFailure,
     settledBadge,
-    showSettled,
   } from "#lib/action-error.js";
   import { CONFIRM_TIMEOUT_MS } from "#lib/confirm-arm.js";
   import type { FailureDetails } from "#lib/feedback.js";
@@ -292,7 +290,7 @@
     requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
-  import { type RateLimit, rateLimitReasonText } from "#lib/rate-limit.js";
+  import { rateLimitReasonText } from "#lib/rate-limit.js";
   import type { LockInfo } from "#lib/lock-info.js";
   import { type RowClaim, rowClaim } from "#lib/row-claim.js";
   import { earlierForges, isEarlierData } from "#lib/earlier-data.js";
@@ -311,13 +309,10 @@
     carriedOverLock,
     dependabotBlockedReason,
     rerunBlockedLock,
-    forgeLockReason,
     isReadRow,
     restBudgetOf,
-    spentLimit,
   } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
-  import { clearStaleLocks } from "#lib/stale-locks.js";
   import type { Loose } from "#lib/data/api.js";
 
   import { healthFacts } from "#lib/forge-starting.js";
@@ -366,6 +361,8 @@
     createQueueOffers,
     createRerunCells,
     createActionFeedback,
+    createActionLocks,
+    createActionRefusal,
     createAutoUpdate,
     createAutoMergedAnnouncer,
     queuedCancels,
@@ -617,6 +614,18 @@
         });
       },
     });
+    const locks = createActionLocks({
+      idScope: () => idScope,
+      updatingLock: () => (updating.on ? UPDATING_LOCK : null),
+      forges: () => dashboard.forges,
+      failureShown: (actionKey) =>
+        feedback
+          .entries()
+          .some((e) => e.actionKey === actionKey && e.phase === "failed"),
+      refresh: () => refreshDashboardNow(),
+      showError: (message) => showError(message),
+    });
+
     // ---- formatting ----
     // ---- row rendering ----
     const titleHover = createTitleHover();
@@ -658,7 +667,8 @@
       idScope: () => idScope,
       stateClaim: (item) => stateClaim(item),
       openPipelineDialog: (item) => openPipelineDialog(item),
-      proactiveActionLockReason: (item) => proactiveActionLockReason(item),
+      proactiveActionLockReason: (item) =>
+        locks.proactiveActionLockReason(item),
       isSettled: (item) => isSettled(item),
       rowUpdateBranchOffer: (item) => rowUpdateBranchOffer(item),
       updateRequested: (item) => updateRequested(item),
@@ -794,7 +804,7 @@
       if (!merge?.blocked) return null;
       if (
         (mergeState[prKey(pr)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(proactiveActionLockReason(pr))
+        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(pr))
       )
         return null;
       if (ciWaitIsStale(pr)) return "refresh";
@@ -914,9 +924,9 @@
         state: rerunState,
         holdMs: RERUN_HOLD_MS,
         live: (item) => livePullRequest(item),
-        proactiveLock: (item) => proactiveActionLockReason(item),
+        proactiveLock: (item) => locks.proactiveActionLockReason(item),
         blockedLock: (item) => rerunBlockedLock(item),
-        lockedButton: (label, lock) => lockedActionButton(label, lock),
+        lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
         send: (item, fromRow) => void sendRerun(item, fromRow),
       });
 
@@ -1216,7 +1226,7 @@
           const outcome = interpretActionFailure(err, (resetsAt) =>
             resetsAt
               ? rateLimitReasonText(forgeLabelOf(item.forge), resetsAt)
-              : rateLimitedReason(item.forge),
+              : locks.rateLimitedReason(item.forge),
           );
           const details = failureDetails(
             err,
@@ -1511,11 +1521,11 @@
         refreshDashboardNow().catch(() => {});
       },
       announce: (text) => feedback.announce(text),
-      forgeLock: (forge) => proactiveActionLockReason({ forge }),
+      forgeLock: (forge) => locks.proactiveActionLockReason({ forge }),
       rateLimitReason: (forge, resetsAt) =>
         resetsAt
           ? rateLimitReasonText(forgeLabelOf(forge), resetsAt)
-          : rateLimitedReason(forge),
+          : locks.rateLimitedReason(forge),
       forgeLabel: (forge) => forgeLabelOf(forge),
     });
 
@@ -2083,7 +2093,7 @@
     // permission/rate-limit/conflict failure has to live outside the DOM
     // node itself, or the next poll would silently hand back a
     // re-clickable button and undo the whole point of locking it.
-    const mergeState: Record<string, ActionState> = {};
+    const mergeState = locks.lockableMap();
 
     let idScope = "";
 
@@ -2094,263 +2104,27 @@
       return dialogKey !== null ? DIALOG_ID_SCOPE : "";
     }
 
-    let actionLockReasonCounter = 0;
-
-    // An aria-disabled button with a visible, wired-up reason, not a
-    // native disabled attribute or a title-only tooltip — native disabled would drop it from the tab
-    // order and hide the reason from keyboard and screen-reader users.
-    //
-    // onRetry, when given, makes this a real clickable "Retry" instead
-    // of a dead end. Left undefined for the actions that don't pass it
-    // (Dependabot/Renovate), which keep today's plain disabled-button
-    // behavior.
-    function lockedActionButton(
-      label: string,
-      lock: string | LockInfo,
-      requestedRetry: (() => void) | undefined = undefined,
-      visibleNote: string | undefined = undefined,
-      // The element that already says why, on the row (#1375): the button is
-      // described by it, and prints no note or tooltip of its own.
-      describedBy: string | undefined = undefined,
-    ): HTMLElement {
-      const reasonText = typeof lock === "string" ? lock : lock.reason;
-      const code = typeof lock === "string" ? undefined : lock.code;
-      // In the dialog's footer the reason is printed, not left to a hover
-      // bubble the footer's edge would clip.
-      if (idScope !== "" && visibleNote === undefined && !describedBy)
-        visibleNote = "";
-      const onRetry = retryFor(code, requestedRetry);
-      const wrap = el("span", "row-action-locked");
-      const button = buttonEl("row-action", onRetry ? "Retry" : label);
-      button.type = "button";
-      const reasonId =
-        describedBy ?? `action-locked-reason-${actionLockReasonCounter++}`;
-      button.setAttribute("aria-describedby", reasonId);
-      if (onRetry) {
-        button.addEventListener("click", onRetry);
-      } else {
-        button.setAttribute("aria-disabled", "true");
-      }
-      wrap.appendChild(button);
-      if (describedBy) return wrap;
-      if (visibleNote !== undefined) {
-        // The reason is the point of this button (Merge waiting on CI,
-        // #705), so it's printed beside it instead of floating as a
-        // hover/focus bubble. Still the aria-describedby target, so the
-        // accessible description is unchanged. A second line, when given,
-        // says what happens next.
-        wrap.classList.add("row-action-locked-visible");
-        const note = el("span", "row-action-note");
-        note.id = reasonId;
-        note.appendChild(el("span", "row-action-note-reason", reasonText));
-        if (visibleNote)
-          note.appendChild(el("span", "row-action-note-next", visibleNote));
-        wrap.appendChild(note);
-        return wrap;
-      }
-      // Purely decorative -- the real explanation is already reachable via
-      // aria-describedby regardless of whether this renders, so it never
-      // gets its own accessible name (aria-hidden) or duplicates the
-      // reason for a screen reader. Its only job is signaling to a
-      // sighted mouse/keyboard user that hovering or focusing this button
-      // reveals more: nothing about a plain greyed-out button otherwise
-      // suggests that, and the reason bubble itself stays invisible until
-      // that happens (row-action-reason's own opacity:0 default).
-      const hint = el("span", "row-action-locked-hint", "i");
-      hint.setAttribute("aria-hidden", "true");
-      wrap.appendChild(hint);
-      const reason = el("span", "row-action-reason", reasonText);
-      reason.id = reasonId;
-      reason.setAttribute("role", "tooltip");
-      wrap.appendChild(reason);
-      return wrap;
-    }
-
-    // Clears every "locked for good" entry in a merge/update-branch
-    // state map — called on every fresh snapshot (applySnapshot), so a
-    // lock only ever reflects the most recent data instead of latching
-    // until a full page reload. Leaves in-flight phases
-    // ('confirming', 'merging', 'queued') alone; those track a request
-    // actually in progress, not a stale conclusion from a previous one.
-    function clearStaleLocksOnSnapshot() {
-      clearStaleLocks(lockableStateMaps(), holdsPermissionLock);
-    }
-
-    // Every action state map that can end up "locked". The snapshot clear, the
-    // permission-lock release and the rate-limit reset all walk this one list,
-    // so a new map joins it here and nowhere else (stale-locks.test.ts checks
-    // it against the declarations). cancelAutoMergeState and recreateState
-    // only hold in-flight phases, so they are not in it.
-    function lockableStateMaps(): Record<string, ActionState>[] {
-      return [
-        mergeState,
-        closeState,
-        updateBranchState,
-        autoMergeState,
-        dependabotActionState,
-        renovateRebaseState,
-        cancelRenovateRebaseState,
-      ];
-    }
-
-    // A permission refusal doesn't come from the snapshot, so a snapshot
-    // can't re-derive it. It stands while the failure line that explains it
-    // does, and Dismiss (or acting on the row again) frees the action (#918).
-    function holdsPermissionLock(entry: ActionState): boolean {
-      return (
-        entry.phase === "locked" &&
-        entry.code === "permission" &&
-        feedback
-          .entries()
-          .some((e) => e.actionKey === entry.fkey && e.phase === "failed")
-      );
-    }
-
-    // Dismissing the line frees its action at once, without waiting for the
-    // next snapshot to redraw the row. (Subscribed below.)
-    function releaseDismissedPermissionLocks(): boolean {
-      let released = false;
-      for (const stateMap of lockableStateMaps()) {
-        for (const key of Object.keys(stateMap)) {
-          const entry = stateMap[key];
-          if (
-            entry.phase === "locked" &&
-            entry.code === "permission" &&
-            !holdsPermissionLock(entry)
-          ) {
-            delete stateMap[key];
-            released = true;
-          }
-        }
-      }
-      return released;
-    }
-
     feedback.subscribe(() => {
-      if (releaseDismissedPermissionLocks()) renderPRBoard();
+      if (locks.releaseDismissedPermissionLocks()) renderPRBoard();
       else refreshDialogChrome();
     });
-
-    // The "Retry" click every locked merge/update-branch button now has
-    // — re-fetches the dashboard for real (not from a cache) so the
-    // lock re-derives from current data immediately instead of waiting
-    // out the rest of the poll interval.
-    function retryLockedAction(item: PullRequestItem) {
-      refreshDashboardNow().catch((err: Error) => {
-        showError(`Could not refresh: ${err.message}`);
-      });
-    }
-
-    // Known-doomed before ever calling the API: a
-    // forge that's currently unreachable or already out of rate-limit
-    // budget will fail the exact same way after a real, wasted request
-    // as it would before one.
-    function proactiveActionLockReason(
-      row: RowFacts,
-      budget: "rest" | "graphql" = "rest",
-    ): LockInfo | null {
-      // REST's budget decides most writes (#361); arming and disarming
-      // auto-merge ask for GraphQL's (#6348). An unreachable forge (#1199) or
-      // an updating dashboard (#5739) draws no controls (#360, #755).
-      if (updating.on) return UPDATING_LOCK;
-      return forgeLockReason(dashboard.forges, row.forge, {
-        budget,
-        readRow: isReadRow(row),
-      });
-    }
-
-    // "GitHub API rate limit reached. Actions resume at 14:32 (in 12
-    // min)." Built fresh from the latest snapshot, so a 429 from a click
-    // reads the same as a budget the snapshot already showed spent (#732).
-    function rateLimitedReason(
-      forgeName: string,
-      known?: RateLimit,
-      budget: "rest" | "graphql" = "rest",
-    ): string {
-      // Every entry of the kind, but only the budget the action spends.
-      const limit =
-        known ?? spentLimit(dashboard.forges, forgeName, { budget });
-      return rateLimitReasonText(forgeLabelOf(forgeName), limit?.resetsAt);
-    }
 
     function isSettled(item: PullRequestItem): boolean {
       return mergePhaseIsSettled(mergeState[prKey(item)]?.phase);
     }
 
-    // Renders the server's answer to a refused action (#751): the same for
-    // Merge, Close, Update branch, auto-merge and the bot rebases. The
-    // server re-read the pull request and said why (its code); this only
-    // shows it. A pull request found merged or closed settles the whole
-    // row, whichever button was clicked. setState stores the action's own
-    // locked or idle state; retryable names codes that pass by themselves.
-    function renderActionRefusal(
-      item: PullRequestItem,
-      err: ActionRequestError,
-      fkey: string,
-      what: string,
-      setState: (next: ActionState) => void,
-      {
-        retryable,
-        actionName,
-        // The budget the action spends, for a refusal that names no reset time.
-        budget = "rest",
-      }: {
-        retryable?: ReadonlySet<ActionCode>;
-        actionName?: string;
-        budget?: "rest" | "graphql";
-      } = {},
-    ) {
-      // The raw answer for Copy, made once for whichever line this ends in.
-      const details = failureDetails(
-        err,
-        detailsContext(item, fkey, actionName),
-      );
-      const outcome = interpretActionFailure(
-        err,
-        (resetsAt) =>
-          resetsAt
-            ? rateLimitReasonText(forgeLabelOf(item.forge), resetsAt)
-            : rateLimitedReason(item.forge, undefined, budget),
-        retryable,
-      );
-      if (outcome.kind === "settled") {
-        setState({ phase: "idle" });
-        mergeState[prKey(item)] = { phase: outcome.state };
-        if (outcome.state === "merged") closeDialogOf(prKey(item));
-        showSettled(feedback, fkey, actionRef(item), outcome);
-        // Same immediate refresh the success path makes, so the row
-        // drops off the open list as soon as the forge shows it.
-        refreshDashboardNow().catch(() => keepFocusAcross(renderPRBoard));
-        keepFocusAcross(renderPRBoard);
-        return;
-      }
-      if (outcome.kind === "locked") {
-        // A refusal is about this action on this pull request, not every
-        // action on the forge: a fine-grained token can lack one permission
-        // (Workflows, say) and have the rest (#918). A permission lock is
-        // kept, with the line that explains it, until that line is
-        // dismissed; see clearStaleLocks.
-        setState({
-          phase: "locked",
-          reason: outcome.reason,
-          code: outcome.code,
-          fkey,
-        });
-        failAction(fkey, what, outcome.reason, false, false, details);
-      } else {
-        setState({ phase: "idle" });
-        failAction(
-          fkey,
-          what,
-          outcome.reason,
-          true,
-          outcome.transient,
-          details,
-        );
-      }
-      // The pressed button comes back; focus goes with it (#3279).
-      keepFocusAcross(renderPRBoard);
-    }
+    const renderActionRefusal = createActionRefusal({
+      feedback,
+      failAction,
+      rateLimitedReason: (forge, known, budget) =>
+        locks.rateLimitedReason(forge, known, budget),
+      settle: (key, next) => {
+        mergeState[key] = next;
+      },
+      closeDialogOf,
+      refresh: () => refreshDashboardNow(),
+      redraw: () => keepFocusAcross(renderPRBoard),
+    });
 
     // Actually calls the merge endpoint, once the confirm click lands —
     // mergeActionCell's own click handler only ever flips into
@@ -2561,7 +2335,7 @@
       if (isSettled(item)) return false;
       return !(
         (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(proactiveActionLockReason(item))
+        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item))
       );
     }
 
@@ -2636,7 +2410,7 @@
       // the banner says why, so a greyed Merge adds nothing.
       if (
         (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(proactiveActionLockReason(item))
+        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item))
       )
         return null;
       // Failing CI, armed or not, whatever else holds it back: no Merge on
@@ -2719,7 +2493,7 @@
         return {
           kind: "locked",
           reason: lockOf(entry).reason,
-          retry: retryFor(entry.code, () => retryLockedAction(item)),
+          retry: retryFor(entry.code, () => locks.retryLockedAction()),
         };
 
       // Only checked from idle — once a confirm/merge is already in
@@ -2727,14 +2501,14 @@
       // than yanking the button out from under a click that's already
       // landed.
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item);
+        const proactiveReason = locks.proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason)
           return {
             kind: "locked",
             reason: proactiveReason.reason,
             retry: retryFor(proactiveReason.code, () =>
-              retryLockedAction(item),
+              locks.retryLockedAction(),
             ),
           };
       }
@@ -2777,7 +2551,7 @@
     // commits to merging right now rather than arming a standing intent
     // the way this action means "enable auto-merge" — different enough
     // framing that it's left for a follow-up rather than folded in here.
-    const autoMergeState: Record<string, ActionState> = {};
+    const autoMergeState = locks.lockableMap();
 
     const cancelAutoMergeState: Record<string, ActionState> = {};
 
@@ -2802,7 +2576,10 @@
       if (!findAction(item, "auto_merge")) return null;
       const entry = autoMergeState[prKey(item)] || { phase: "idle" };
       if (entry.phase === "locked") return null;
-      if (entry.phase === "idle" && proactiveActionLockReason(item, "graphql"))
+      if (
+        entry.phase === "idle" &&
+        locks.proactiveActionLockReason(item, "graphql")
+      )
         return null;
       const busy = entry.phase === "enabling";
       return {
@@ -2816,14 +2593,17 @@
     // ---- cancel an armed auto-merge ----
     const cancelOpen = (item: PullRequestItem) =>
       !!findAction(item, "cancel_auto_merge") &&
-      !readOnlyBecauseRateLimited(proactiveActionLockReason(item, "graphql"));
+      !readOnlyBecauseRateLimited(
+        locks.proactiveActionLockReason(item, "graphql"),
+      );
 
     const { enableCell: autoMergeActionCell, cancelCell: cancelAutoMergeCell } =
       createAutoMergeCells({
         enabling: autoMergeState,
         cancelling: cancelAutoMergeState,
-        proactiveLock: (item) => proactiveActionLockReason(item, "graphql"),
-        lockedButton: (label, lock) => lockedActionButton(label, lock),
+        proactiveLock: (item) =>
+          locks.proactiveActionLockReason(item, "graphql"),
+        lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
         cancelOpen: (item) => cancelOpen(item),
         enable: (item, button) => doEnableAutoMerge(item, button),
         cancel: (item) => doCancelAutoMerge(item),
@@ -2852,7 +2632,7 @@
     // that landed another way, confirmed live), Close is the action that
     // applies, not Merge. Own state map beside mergeState, the same shape
     // updateBranchState uses for its own independent action.
-    const closeState: Record<string, ActionState> = {};
+    const closeState = locks.lockableMap();
 
     // ---- the armed confirm step (#764), in features/actions ----
     const recreateState: Record<string, ActionState> = {};
@@ -3004,7 +2784,7 @@
       if (entry.phase === "locked") return lockedClose(item, lockOf(entry));
 
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item);
+        const proactiveReason = locks.proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason) return lockedClose(item, proactiveReason);
       }
@@ -3027,7 +2807,7 @@
       return {
         kind: "locked",
         reason: lock.reason,
-        retry: retryFor(lock.code, () => retryLockedAction(item)),
+        retry: retryFor(lock.code, () => locks.retryLockedAction()),
       };
     }
 
@@ -3079,7 +2859,7 @@
     // can be mergeable and behind at once, so both actions can
     // legitimately show on the same row at the same time and need
     // independent lock/in-flight state rather than sharing one.
-    const updateBranchState: Record<string, ActionState> = {};
+    const updateBranchState = locks.lockableMap();
     const updateRequested = updateRequestedIn(updateBranchState);
 
     // No confirm step, unlike doMerge — bringing a branch up to date is
@@ -3196,7 +2976,7 @@
     function updateBranchHidden(item: PullRequestItem): boolean {
       return (
         (updateBranchState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(proactiveActionLockReason(item))
+        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item))
       );
     }
 
@@ -3226,7 +3006,7 @@
       if (entry.phase === "locked") return lockedUpdate(item, lockOf(entry));
 
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item);
+        const proactiveReason = locks.proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason) return lockedUpdate(item, proactiveReason);
       }
@@ -3244,7 +3024,7 @@
       return {
         kind: "locked",
         reason: lock.reason,
-        retry: retryFor(lock.code, () => retryLockedAction(item)),
+        retry: retryFor(lock.code, () => locks.retryLockedAction()),
       };
     }
 
@@ -3263,7 +3043,7 @@
       if (!offer) return null;
       if (offer !== "requested") {
         if (offer.kind === "described")
-          return lockedActionButton(
+          return locks.lockedActionButton(
             "Update branch",
             "",
             undefined,
@@ -3271,7 +3051,11 @@
             offer.describedBy,
           );
         if (offer.kind === "locked")
-          return lockedActionButton("Update branch", offer.reason, offer.retry);
+          return locks.lockedActionButton(
+            "Update branch",
+            offer.reason,
+            offer.retry,
+          );
       }
 
       const queued = offer === "requested";
@@ -3295,7 +3079,7 @@
     // Recreate are independent actions on the same PR, each with its
     // own in-flight/locked state, so one locking can't hide the other
     // still being clickable.
-    const dependabotActionState: Record<string, ActionState> = {};
+    const dependabotActionState = locks.lockableMap();
 
     // Rebase has no confirm step — same reasoning as doUpdateBranch: it only
     // asks Dependabot to redo its own routine, reversible work, not a merge.
@@ -3451,7 +3235,7 @@
             item,
             action === "rebase" ? "dependabot_rebase" : "dependabot_recreate",
           ),
-        proactive: () => proactiveActionLockReason(item),
+        proactive: () => locks.proactiveActionLockReason(item),
         confirmingRecreate: recreateState[prKey(item)]?.phase === "confirming",
         printReason,
       });
@@ -3650,7 +3434,7 @@
     // label to add from the signed-in user's own saved setting, so the
     // request here carries no action field the way the Dependabot one
     // does.
-    const renovateRebaseState: Record<string, ActionState> = {};
+    const renovateRebaseState = locks.lockableMap();
 
     // #212: a row armed for a second click (Merge's own "Confirm merge?"
     // step, or an update-branch/Dependabot/Renovate request already in
@@ -3854,7 +3638,7 @@
     // banner says why), and hiding is no exception: the row stays as the
     // read-only list it is until the forge answers.
     function hideActionCells(item: PullRequestItem): HTMLElement[] {
-      if (readOnlyBecauseRateLimited(proactiveActionLockReason(item)))
+      if (readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)))
         return [];
       return hideButtons((days) => void doHidePullRequest(item, days));
     }
@@ -4086,7 +3870,7 @@
       },
       rerun: {
         lockReason: (forge, item) =>
-          proactiveActionLockReason(item ?? { forge })?.reason,
+          locks.proactiveActionLockReason(item ?? { forge })?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
           rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
@@ -4114,7 +3898,7 @@
       if (listed.blocked) return { label, lock: listed.blocked.message };
 
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item);
+        const proactiveReason = locks.proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
@@ -4137,7 +3921,8 @@
 
     // The pop-up's button for either offer.
     function renovateCell(offer: RenovateOffer): HTMLElement {
-      if ("lock" in offer) return lockedActionButton(offer.label, offer.lock);
+      if ("lock" in offer)
+        return locks.lockedActionButton(offer.label, offer.lock);
       const button = buttonEl("row-action", offer.label);
       button.type = "button";
       // aria-disabled keeps the button focusable, so a keyboard user holds
@@ -4165,7 +3950,7 @@
     // by clearing the box. The server lists this action instead of the request
     // while the box is ticked, so a requested rebase never draws a second
     // request button, only this.
-    const cancelRenovateRebaseState: Record<string, ActionState> = {};
+    const cancelRenovateRebaseState = locks.lockableMap();
 
     function doCancelRenovateRebase(item: PullRequestItem) {
       const key = prKey(item);
@@ -4272,7 +4057,7 @@
       // Clearing the box is a write to the forge, so a spent REST budget makes
       // the row read-only here as it does for the request.
       if (entry.phase === "idle") {
-        const proactiveReason = proactiveActionLockReason(item);
+        const proactiveReason = locks.proactiveActionLockReason(item);
         if (readOnlyBecauseRateLimited(proactiveReason)) return null;
         if (proactiveReason) return lockedRenovate(label, proactiveReason);
       }
@@ -4296,7 +4081,7 @@
     const queuedCancel = queuedCancels(redrawAccepted);
     const queueOffers = createQueueOffers({
       cancels: queuedCancel,
-      lock: (item) => proactiveActionLockReason(item),
+      lock: (item) => locks.proactiveActionLockReason(item),
       actionsOpen: (item) => stateClaim(item).actionsOpen,
       queueable: queueableAction,
       verbs: QUEUE_VERBS,
@@ -4562,7 +4347,7 @@
     function pipelineRerunLockKey(item: PullRequestItem): string {
       return JSON.stringify([
         dialogActionsKey(item),
-        proactiveActionLockReason(item)?.reason ?? "",
+        locks.proactiveActionLockReason(item)?.reason ?? "",
         rerunBlockedLock(item)?.reason ?? "",
       ]);
     }
@@ -4578,10 +4363,10 @@
       if (!findAction(item, "rerun_checks")) return null;
       // The same locks as the row's cell: a spent budget or an unreachable
       // forge draws no button, one banner says why.
-      const proactive = proactiveActionLockReason(item);
+      const proactive = locks.proactiveActionLockReason(item);
       if (readOnlyBecauseRateLimited(proactive)) return null;
       if (proactive)
-        return lockedActionButton(
+        return locks.lockedActionButton(
           "Rerun failed checks",
           proactive,
           undefined,
@@ -5314,7 +5099,7 @@
     // ---- automatic re-enable at the reset time (#732) ----
     const rateLimitReset = createRateLimitReset({
       forges: () => dashboard.forges,
-      lockStates: () => lockableStateMaps(),
+      lockStates: () => locks.stateMaps(),
       redraw: (alerts) => {
         rateLimitAlerts = alerts;
         renderRateLimitBanner();
@@ -5369,7 +5154,7 @@
     // stop. The pop-up's footer lists it locked, with the reason printed.
     function requestedActionCell(rebase: boolean): HTMLElement | null {
       if (idScope === "") return null;
-      return lockedActionButton(
+      return locks.lockedActionButton(
         queuedBotLabel(rebase),
         "The bot has your request. No need to ask again.",
       );
@@ -5744,7 +5529,7 @@
         // dashboard.forges fresh every time from the
         // values the store just took — while one that's resolved simply
         // doesn't.
-        clearStaleLocksOnSnapshot();
+        locks.clearStaleLocksOnSnapshot();
         announceAutoMerged(data.autoMerged ?? []);
         // The nav counts both kinds of pull request from the full list.
         setNavCounts(
