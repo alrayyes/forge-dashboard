@@ -14,12 +14,11 @@ import type { RowLayout } from './place-notes.js';
 import { createPullRows } from './pull-list.svelte.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
-export type { AutoMergeOffer, MergeOffer } from '#lib/offers.js';
+export type { AutoMergeOffer, CloseOffer, MergeOffer } from '#lib/offers.js';
 export {
   type Dated,
   datedBy,
 } from './activity.js';
-export type { CloseOffer } from './CloseButton.svelte';
 export type {
   DependabotCommand,
   DependabotOffer,
