@@ -121,7 +121,8 @@ func (a *Aggregator) leave(ctx context.Context, f *flight, started time.Time) {
 // expire gives up on a read still silent at the scheduled deadline. It counts
 // as a missed pass.
 func (a *Aggregator) expire(ctx context.Context, f *flight) {
-	// Refused once stopped, and then stopping has already cancelled the fetch.
+	// Refused once the Aggregator is replaced or stopped. Its run ending, or
+	// the stop, cancels the fetch.
 	end, ok := a.work.enter()
 	if !ok {
 		return

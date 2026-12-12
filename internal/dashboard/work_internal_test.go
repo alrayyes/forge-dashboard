@@ -110,3 +110,37 @@ func TestWork_StopCancelsWhatIsBoundToItAndClosingAloneDoesNot(t *testing.T) {
 		t.Fatal("stop did not cancel the bound work")
 	}
 }
+
+type silentRefresher struct {
+	emptySource
+	entered chan struct{}
+}
+
+func (s silentRefresher) FetchRepo(ctx context.Context, _, _, _ string) ([]PullRequest, []Issue, error) {
+	s.entered <- struct{}{}
+	<-ctx.Done()
+
+	return nil, nil, ctx.Err()
+}
+
+// A reread after a write runs on a context no request cancels, and a shutdown
+// must not sit out its timeout.
+func TestAggregator_StoppingCancelsARepoRefreshInFlight(t *testing.T) {
+	t.Parallel()
+	src := silentRefresher{entered: make(chan struct{}, 1)}
+	a := NewAggregator([]Source{src})
+	done := make(chan struct{})
+	go func() {
+		a.RefreshRepo(context.Background(), ForgeForgejo, "o", "a", "o/a")
+		close(done)
+	}()
+	<-src.entered
+
+	a.work.stop()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the refresh outlived the stop")
+	}
+}

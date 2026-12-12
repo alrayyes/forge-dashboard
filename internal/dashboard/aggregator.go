@@ -625,6 +625,9 @@ func (a *Aggregator) RefreshRepo(ctx context.Context, forge Forge, owner, name, 
 		// more; the next full refresh picks the change up.
 		return true
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer a.work.cancelOnStop(cancel)()
 	a.fetchRepo(ctx, refresher, forge, owner, name, fullName, nil, attrs...)
 
 	return true
