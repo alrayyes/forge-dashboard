@@ -56,7 +56,7 @@ func TestDebouncer_ACallThatCameDueIsCountedWhileItRuns(t *testing.T) {
 	t.Parallel()
 	var w work
 	var due func()
-	d := newDebouncer(nil, time.Now, func(_ time.Duration, f func()) func() bool {
+	d := newDebouncer(context.Background(), time.Now, func(_ time.Duration, f func()) func() bool {
 		due = f
 
 		return func() bool { return true }
@@ -78,7 +78,7 @@ func TestDebouncer_NothingRunsOnceTheWorkIsStopped(t *testing.T) {
 	t.Parallel()
 	var w work
 	var due func()
-	d := newDebouncer(nil, time.Now, func(_ time.Duration, f func()) func() bool {
+	d := newDebouncer(context.Background(), time.Now, func(_ time.Duration, f func()) func() bool {
 		due = f
 
 		return func() bool { return true }
@@ -99,7 +99,7 @@ func TestWork_StopCancelsWhatIsBoundToItAndClosingAloneDoesNot(t *testing.T) {
 	defer release()
 
 	w.close()
-	assert.NoError(t, ctx.Err())
+	require.NoError(t, ctx.Err())
 	_, ok := w.enter()
 	assert.False(t, ok)
 
