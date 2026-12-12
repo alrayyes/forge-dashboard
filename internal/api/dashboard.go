@@ -1305,44 +1305,54 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 		flusher.Flush()
 
-		streamSnapshots(r.Context(), deps.Drain.streamsStopped(), w, flusher, initial, ch, func(snap dashboard.Snapshot) dashboardResponse {
+		ended := recordStreamOpened(w, r, deps.ServerEvents)
+		ended(streamSnapshots(r.Context(), deps.Drain.streamsStopped(), w, flusher, initial, ch, func(snap dashboard.Snapshot) dashboardResponse {
 			return buildDashboardResponse(r.Context(), deps, snap, view)
-		}, checkEvents, onSnapshot)
+		}, checkEvents, onSnapshot))
 	}
 }
 
 // streamSnapshots writes one server-sent event for each snapshot that arrives
 // on ch, until the client goes away, stopped closes (the server is shutting
-// down), ch closes, or a write fails.
+// down), ch closes, or a write fails. It returns which of those it was, as the
+// stream event's code.
 //
 // The whole snapshot goes first, so a client that connects or reconnects starts
 // from the full board. After each snapshot come the per-subject events that
 // differ from what this connection was last sent (see subjectFeed).
-func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.ResponseWriter, flusher http.Flusher, initial dashboard.Snapshot, ch <-chan dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, checkEvents <-chan []byte, onSnapshot func(dashboard.Snapshot)) {
+func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.ResponseWriter, flusher http.Flusher, initial dashboard.Snapshot, ch <-chan dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, checkEvents <-chan []byte, onSnapshot func(dashboard.Snapshot)) string {
 	var feed subjectFeed
+	// A write to a client that has just left fails too, so ask which it was.
+	failed := func() string {
+		if ctx.Err() != nil {
+			return streamClientGone
+		}
+
+		return streamWriteFailed
+	}
 	if !writeSnapshot(w, flusher, initial, render, onSnapshot, &feed) {
-		return
+		return failed()
 	}
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return streamClientGone
 		case <-stopped:
 			// Say so before the connection closes, so the page shows
 			// "restarting" instead of a lost connection.
 			writeEvent(w, flusher, "event: restarting\n", []byte(`{"restarting":true}`))
 
-			return
+			return streamRestarting
 		case data := <-checkEvents:
 			if !writeEvent(w, flusher, "event: run\n", data) {
-				return
+				return failed()
 			}
 		case snap, open := <-ch:
 			if !open {
-				return
+				return streamClosed
 			}
 			if !writeSnapshot(w, flusher, snap, render, onSnapshot, &feed) {
-				return
+				return failed()
 			}
 		}
 	}
