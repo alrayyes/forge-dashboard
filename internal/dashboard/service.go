@@ -1065,11 +1065,21 @@ func (s *Service) KeptChecks(forge Forge, repo string, number int, basis CheckBa
 	return KeptChecks{}, false
 }
 
+// StartRead delegates to the Aggregator, see Aggregator.StartRead. If none is
+// running the read can't be vouched for.
+func (s *Service) StartRead(forge Forge, repo string, began time.Time) ReadStart {
+	if agg := s.aggregator(); agg != nil {
+		return agg.StartRead(forge, repo, began)
+	}
+
+	return ReadStart{Began: began}
+}
+
 // KeepDetails delegates to the Aggregator, see Aggregator.KeepDetails. A no-op
 // if none is running.
-func (s *Service) KeepDetails(forge Forge, repo string, number int, began, readAt time.Time) {
+func (s *Service) KeepDetails(forge Forge, repo string, number int, start ReadStart, readAt time.Time) {
 	if agg := s.aggregator(); agg != nil {
-		agg.KeepDetails(forge, repo, number, began, readAt)
+		agg.KeepDetails(forge, repo, number, start, readAt)
 	}
 }
 
@@ -1085,9 +1095,9 @@ func (s *Service) DetailsCurrent(forge Forge, repo string, number int, readAt ti
 
 // KeepMilestoneIssues delegates to the Aggregator, see
 // Aggregator.KeepMilestoneIssues. A no-op if none is running.
-func (s *Service) KeepMilestoneIssues(forge Forge, repo, page string, began, readAt time.Time) {
+func (s *Service) KeepMilestoneIssues(forge Forge, repo, page string, start ReadStart, readAt time.Time) {
 	if agg := s.aggregator(); agg != nil {
-		agg.KeepMilestoneIssues(forge, repo, page, began, readAt)
+		agg.KeepMilestoneIssues(forge, repo, page, start, readAt)
 	}
 }
 

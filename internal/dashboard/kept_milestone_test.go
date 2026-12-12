@@ -17,7 +17,7 @@ func milestoneFixture(t *testing.T) (*dashboard.Aggregator, *time.Time) {
 	t.Helper()
 
 	agg, now := vouchingAggregator(t, newVouchingSource())
-	agg.KeepMilestoneIssues(dashboard.ForgeGitHub, detailsRepo, milestonePage, *now, detailsRead)
+	agg.KeepMilestoneIssues(dashboard.ForgeGitHub, detailsRepo, milestonePage, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, *now), detailsRead)
 
 	return agg, now
 }
@@ -81,7 +81,7 @@ func TestMilestoneIssuesCurrent_NotWithoutAWorkingWebhook(t *testing.T) {
 	t.Parallel()
 
 	agg, now := vouchingAggregator(t, &vouchingSource{})
-	agg.KeepMilestoneIssues(dashboard.ForgeGitHub, detailsRepo, milestonePage, *now, detailsRead)
+	agg.KeepMilestoneIssues(dashboard.ForgeGitHub, detailsRepo, milestonePage, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, *now), detailsRead)
 
 	assert.False(t, milestoneCurrent(agg))
 }
@@ -100,7 +100,7 @@ func TestMilestoneIssuesCurrent_NotOnForgejo(t *testing.T) {
 	t.Parallel()
 
 	agg, now := vouchingAggregator(t, newVouchingSource())
-	agg.KeepMilestoneIssues(dashboard.ForgeForgejo, detailsRepo, milestonePage, *now, detailsRead)
+	agg.KeepMilestoneIssues(dashboard.ForgeForgejo, detailsRepo, milestonePage, agg.StartRead(dashboard.ForgeForgejo, detailsRepo, *now), detailsRead)
 
 	assert.False(t, agg.MilestoneIssuesCurrent(dashboard.ForgeForgejo, detailsRepo, milestonePage, detailsRead))
 }

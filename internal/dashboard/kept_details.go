@@ -115,6 +115,7 @@ func (a *Aggregator) webhooksWork(forge Forge, repo string) bool {
 		return true
 	}
 	events, confirmed := reporter.WebhookEvents(repo)
+
 	if !confirmed {
 		return false
 	}
@@ -125,11 +126,22 @@ func (a *Aggregator) webhooksWork(forge Forge, repo string) bool {
 	return !slices.ContainsFunc(detailsEventNames, func(e string) bool { return !slices.Contains(events, e) })
 }
 
+// ReadStart is when a read began, and whether the repo's webhooks worked then.
+type ReadStart struct {
+	Began  time.Time
+	Hooked bool
+}
+
+// StartRead samples the repo's webhooks before a read that began at began.
+func (a *Aggregator) StartRead(forge Forge, repo string, began time.Time) ReadStart {
+	return ReadStart{Began: began, Hooked: a.webhooksWork(forge, repo)}
+}
+
 // KeepDetails notes that a read of the pull request's or issue's details, which
-// began at began, was saved at readAt. A read saved earlier than the one already
+// began at start, was saved at readAt. A read saved earlier than the one already
 // noted is ignored, so concurrent saves leave the later one.
-func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, began, readAt time.Time) {
-	hooked := a.webhooksWork(forge, repo)
+func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, start ReadStart, readAt time.Time) {
+	hooked := start.Hooked && a.webhooksWork(forge, repo)
 	s := &a.keptDetails
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -137,13 +149,13 @@ func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, began, re
 	if s.began == nil {
 		s.began = map[detailsRow]keptRead{}
 	}
-	keepRead(s.began, detailsRow{forge, repo, number}, keptRead{began: began, readAt: readAt, hooked: hooked})
+	keepRead(s.began, detailsRow{forge, repo, number}, keptRead{began: start.Began, readAt: readAt, hooked: hooked})
 }
 
 // KeepMilestoneIssues notes that a read of one page of a milestone's issues,
 // which began at began, was saved at readAt.
-func (a *Aggregator) KeepMilestoneIssues(forge Forge, repo, page string, began, readAt time.Time) {
-	hooked := a.webhooksWork(forge, repo)
+func (a *Aggregator) KeepMilestoneIssues(forge Forge, repo, page string, start ReadStart, readAt time.Time) {
+	hooked := start.Hooked && a.webhooksWork(forge, repo)
 	s := &a.keptDetails
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -151,7 +163,7 @@ func (a *Aggregator) KeepMilestoneIssues(forge Forge, repo, page string, began, 
 	if s.lists == nil {
 		s.lists = map[keptListKey]keptRead{}
 	}
-	keepRead(s.lists, keptListKey{forge, repo, page}, keptRead{began: began, readAt: readAt, hooked: hooked})
+	keepRead(s.lists, keptListKey{forge, repo, page}, keptRead{began: start.Began, readAt: readAt, hooked: hooked})
 }
 
 // MilestoneIssuesCurrent says the saved read of one page of a milestone's

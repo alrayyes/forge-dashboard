@@ -46,7 +46,7 @@ func vouchingAggregator(t *testing.T, src *vouchingSource) (*dashboard.Aggregato
 	agg := dashboard.NewAggregator([]dashboard.Source{src},
 		dashboard.WithClock(func() time.Time { return now }))
 	agg.Refresh(t.Context())
-	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, now, detailsRead)
+	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, now), detailsRead)
 
 	return agg, &now
 }
@@ -154,7 +154,7 @@ func TestDetailsCurrent_NotOnForgejo(t *testing.T) {
 	now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	agg := dashboard.NewAggregator([]dashboard.Source{newFakeRepoRefresherSource()},
 		dashboard.WithClock(func() time.Time { return now }))
-	agg.KeepDetails(dashboard.ForgeForgejo, detailsRepo, 7, now, detailsRead)
+	agg.KeepDetails(dashboard.ForgeForgejo, detailsRepo, 7, agg.StartRead(dashboard.ForgeForgejo, detailsRepo, now), detailsRead)
 
 	assert.False(t, agg.DetailsCurrent(dashboard.ForgeForgejo, detailsRepo, 7, detailsRead))
 }
@@ -265,7 +265,7 @@ func TestDetailsCurrent_AgainAfterAFreshReadFollowingADelivery(t *testing.T) {
 	*now = now.Add(5 * time.Second)
 	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactComment, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 7}}})
 	*now = now.Add(5 * time.Second)
-	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, *now, *now)
+	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, *now), *now)
 
 	assert.True(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7, *now))
 }
@@ -280,7 +280,7 @@ func TestDetailsCurrent_NotForABodyAnotherReadReplacedAfterItWasLoaded(t *testin
 	*now = now.Add(5 * time.Second)
 	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactComment, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 7}}})
 	*now = now.Add(5 * time.Second)
-	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, *now, *now)
+	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, *now), *now)
 
 	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7, detailsRead))
 }
@@ -290,7 +290,7 @@ func TestKeepDetails_HoldsAtMostSixtyFour(t *testing.T) {
 
 	agg, _ := detailsFixture(t)
 	for n := 100; n < 200; n++ {
-		agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, n, time.Date(2026, 12, 9, 9, 0, 1, 0, time.UTC).Add(time.Duration(n)*time.Millisecond), detailsRead)
+		agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, n, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, time.Date(2026, 12, 9, 9, 0, 1, 0, time.UTC).Add(time.Duration(n)*time.Millisecond)), detailsRead)
 	}
 
 	assert.False(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7, detailsRead))

@@ -405,17 +405,17 @@ The server saves the last read of each pull request's and issue's details
 began. The `cached=true` answer carries `current: true` when no delivery that
 changes what the dialog shows (a comment, review, label, title, edit, close or
 reopen) named the item since the read began, none arrived for the repository
-that no item could be tied to, and the read is no more than 60 seconds old.
-The repository's webhook also has to work: the last refresh found it switched
-on and subscribed to the issue, pull request, comment, review and milestone
-events, both when the read was saved and since.
-Then the page draws the kept answer and skips the live read: it asks nothing
-more of the forge. Without `current`, or with it false, the page draws the kept
-copy and reads live behind it, as before. A webhook fact for the item still
-updates an open dialog. The page waits only a moment for the kept answer before
-it reads live, so a slow one never holds the dialog back. Forgejo never sets it.
-A reaction has no webhook, so nothing reports one; only the 60-second limit
-bounds how long a new reaction can go unseen.
+that no item could be tied to, and the read is no more than 60 seconds old. The
+repository's webhook also has to work: the last refresh found it switched on
+and subscribed to the issue, pull request, comment, review and milestone
+events, when the read began and since. Then the page draws the kept answer and
+skips the live read: it asks nothing more of the forge. Without `current`, or
+with it false, the page draws the kept copy and reads live behind it, as
+before. A webhook fact for the item still updates an open dialog. The page
+waits only a moment for the kept answer before it reads live, so a slow one
+never holds the dialog back. Forgejo never sets it. A reaction has no webhook,
+so nothing reports one; only the 60-second limit bounds how long a new reaction
+can go unseen.
 
 A milestone's kept list works the same way, one repository and page at a time.
 Marking it `current` needs the working webhook above, and no delivery about any

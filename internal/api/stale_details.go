@@ -36,7 +36,7 @@ func readDetails[T any](
 		return kept, nil
 	}
 
-	began := time.Now()
+	start := deps.Service.StartRead(dashboard.Forge(ref.Forge), ref.Repo, time.Now())
 	details, serr := fetch()
 	if serr != nil {
 		if serr.status == http.StatusTooManyRequests || serr.status == http.StatusBadGateway {
@@ -52,7 +52,7 @@ func readDetails[T any](
 
 	now := time.Now().UTC()
 	freshness(&details).ReadAt = now.Format(time.RFC3339)
-	saveDetails(ctx, deps, ref, details, now, began)
+	saveDetails(ctx, deps, ref, details, now, start)
 
 	return details, nil
 }
@@ -60,7 +60,7 @@ func readDetails[T any](
 // saveDetails keeps a good read under ref and notes when it began, with the time
 // it was saved: a later answer from the kept body names that time to find the
 // start, so no lock is held across the save.
-func saveDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef, details T, now, began time.Time) {
+func saveDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef, details T, now time.Time, start dashboard.ReadStart) {
 	body, err := json.Marshal(details)
 	if err != nil {
 		return
@@ -71,9 +71,9 @@ func saveDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef,
 		return
 	}
 	if ref.Kind == milestoneIssuesKind {
-		deps.Service.KeepMilestoneIssues(dashboard.Forge(ref.Forge), ref.Repo, ref.ID, began, now)
+		deps.Service.KeepMilestoneIssues(dashboard.Forge(ref.Forge), ref.Repo, ref.ID, start, now)
 	} else if n, ok := detailsRow(ref); ok {
-		deps.Service.KeepDetails(dashboard.Forge(ref.Forge), ref.Repo, n, began, now)
+		deps.Service.KeepDetails(dashboard.Forge(ref.Forge), ref.Repo, n, start, now)
 	}
 }
 
