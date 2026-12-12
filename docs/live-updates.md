@@ -326,9 +326,10 @@ words go as soon as the service is up.
 - `stopping` says "Restarting. Back in a moment.", the same words as the
   `restarting` event.
 - The first `version` an open page reads is the release it loaded with. When a
-  later answer names another, a "A new version, 1.2.3, is available." prompt
-  naming the newest release, with a Reload button, shows on every page. An
-  unknown version or a `dev` build gets "A new version is available." The
+  later answer names another, a "A new version is available: 1.2.2 becomes
+  1.2.3." prompt naming the loaded and the newest release, with a Reload
+  button, shows on every page. An unknown version or a `dev` build is not
+  named: the prompt says only what it knows. The
   page never reloads by itself, so an open dialog or an unsaved Settings
   change stays as it is.
 

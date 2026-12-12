@@ -102,3 +102,18 @@ test('falls back to the plain wording when no release is known', () => {
 test('does not name a dev build, which is no release', () => {
   expect(reloadMessage('dev')).toBe('A new version is available.');
 });
+
+test('names both releases when the loaded one is known', () => {
+  expect(reloadMessage('16.63.3', '16.62.0')).toBe(
+    'A new version is available: 16.62.0 becomes 16.63.3.',
+  );
+});
+
+test('names only the new release when the loaded one is no release', () => {
+  expect(reloadMessage('16.63.3', 'dev')).toBe(
+    'A new version, 16.63.3, is available.',
+  );
+  expect(reloadMessage('16.63.3', '')).toBe(
+    'A new version, 16.63.3, is available.',
+  );
+});

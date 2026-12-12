@@ -55,7 +55,7 @@
   let { children } = $props();
 
   const reloadPrompt = $derived({
-    message: reloadMessage(service.state.version),
+    message: reloadMessage(service.state.version, service.state.loadedWith),
     actionLabel: "Reload",
     calm: true,
     onretry: () => location.reload(),
