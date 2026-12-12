@@ -237,6 +237,11 @@ refresh token as soon as it issues a new one. So if a sign-in fails after you
 approved it on the consent page, the old link may work only until its access
 token expires. Sign in again.
 
+Signing in to the dashboard with Forgejo exchanges a code too, so on a default
+Forgejo it retires the link's refresh token in the same way. Once the
+access token expires, the link reports `forgejoOAuthNeedsSignIn`. Connect the
+account again from [Settings, Connections](accounts.md#connecting-from-settings).
+
 While an account is linked, saving settings can't change the Forgejo instance
 URL: the token belongs to that instance and is never sent anywhere else. To
 move to another instance, disconnect on
