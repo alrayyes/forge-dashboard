@@ -1,0 +1,108 @@
+import { describe, expect, test } from 'bun:test';
+import { prKey } from '#lib/data/pull-key.js';
+import type { PullRequestItem } from '#lib/data/wire.js';
+import { rowClaim } from '#lib/row-claim.js';
+import { createRowChips, type RowChipsPage } from './row-chips.js';
+
+const pr = (over: Record<string, unknown> = {}) =>
+  ({
+    forge: 'github',
+    repo: 'demo-owner/demo-repo',
+    number: 7,
+    title: 'Demo',
+    ci: 'success',
+    labels: [],
+    ...over,
+  }) as unknown as PullRequestItem;
+
+function chips(over: Partial<RowChipsPage> = {}) {
+  const page: RowChipsPage = {
+    pipelineLive: () => null,
+    rowFolds: () => new Map(),
+    idScope: () => '',
+    stateClaim: () => rowClaim({ kind: 'state', lock: null }),
+    openPipelineDialog: () => {},
+    proactiveActionLockReason: () => null,
+    isSettled: () => false,
+    rowUpdateBranchOffer: () => null,
+    fixRequested: () => false,
+    queuedLive: () => null,
+    checkingLineShown: () => false,
+    earlierDataMarker: () => null,
+    ciWaitIsStale: () => false,
+    armedSaysCiWait: () => false,
+    mergeWaitOf: () => null,
+    statusAreaId: (item) => `status-${item.number}`,
+    ...over,
+  };
+  return createRowChips(page);
+}
+
+describe('the CI pill', () => {
+  test('is a plain badge when there is no pipeline, a button otherwise', () => {
+    const c = chips();
+    expect(c.ciPillProps(pr({ ci: 'none' })).onopen).toBeUndefined();
+    expect(c.ciPillProps(pr()).onopen).toBeFunction();
+    expect(c.ciPillProps(pr(), false).onopen).toBeUndefined();
+    expect(c.ciPillProps(pr()).id).toBe(
+      'pipeline-trigger-github-demo-owner-demo-repo-7',
+    );
+  });
+
+  test('reads the open dialog list over the snapshot', () => {
+    const fold = { ci: 'failure', awaiting: false } as never;
+    const c = chips({
+      pipelineLive: () => ({ key: prKey(pr()), fold }),
+    });
+    expect(c.ciModel(pr()).status).toBe('failure');
+    expect(c.ciModel(pr({ number: 8 })).status).toBe('success');
+  });
+});
+
+describe('the attribute chips', () => {
+  test('lists draft and bot in order, and leaves the bot out on request', () => {
+    const c = chips();
+    const item = pr({ draft: true, kind: 'dependency' });
+    expect(c.attributeChips(item).map((x) => x.name)).toEqual(['draft', 'bot']);
+    expect(c.attributeChips(item, false).map((x) => x.name)).toEqual(['draft']);
+  });
+
+  test('says auto-merge only when it is strictly enabled', () => {
+    const c = chips();
+    expect(c.autoMergePill(pr({ autoMergeEnabled: null }))).toBeNull();
+    expect(c.autoMergePill(pr({ autoMergeEnabled: true }))?.label).toBe(
+      'Auto-merge on',
+    );
+  });
+
+  test('an armed row leaves the auto-merge chip to its toggle', () => {
+    const c = chips();
+    const item = pr({
+      autoMergeEnabled: true,
+      autoMerge: { state: 'waiting' },
+    });
+    expect(c.attributeChips(item, true, true).map((x) => x.name)).toEqual([]);
+    expect(c.attributeChips(item).map((x) => x.name)).toEqual(['auto-merge']);
+  });
+});
+
+describe('the status block', () => {
+  const behind = pr({
+    status: { code: 'behind', message: 'Behind', next: 'x' },
+  });
+
+  test('has a model with the server words and the status id', () => {
+    const model = chips().statusModel(behind, false);
+    expect(model?.id).toBe('status-7');
+    expect(model?.message).toBe('Behind');
+  });
+
+  test('says nothing without a status', () => {
+    expect(chips().statusModel(pr(), false)).toBeNull();
+  });
+
+  test('a stale CI wait hides it', () => {
+    const c = chips({ ciWaitIsStale: () => true });
+    expect(c.statusShown(behind, false)).toBeNull();
+  });
+});

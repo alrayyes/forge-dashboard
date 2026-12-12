@@ -48,7 +48,6 @@
   import {
     dropsBehindMerge,
     fixRequested as anyFixRequested,
-    behindChipFacts,
     showsBehindPill,
     showsBehindStatus,
   } from "#lib/behind-signals.js";
@@ -218,6 +217,7 @@
     type AutoMergeOffer,
     type CloseOffer,
     createFooterButtons,
+    createRowChips,
     type DependabotCommand,
     type DependabotOffer,
     type MergeOffer,
@@ -234,7 +234,6 @@
     CI_SLOT_GLYPHS,
     unconfirmedConflict,
     earlierWhyId,
-    conflictChipText,
     conflictShown,
     liveUpdateBranch,
     holderNote,
@@ -688,48 +687,39 @@
       ? rowCells.issueList<LinkedPullRequest>(issueContainer)
       : undefined;
 
-    // The details header draws the same pill as a plain badge: it was a
-    // snapshot at open, so it opens nothing (interactive = false).
-    // The word and the counts a pipeline says, shared by the pull request row
-    // and the pill on an issue row, so the two never word it differently. A
-    // pipeline that ran says how far it got (#2004, #2074), running, passed or
-    // failed alike; the model draws nothing without the server's counts, which
-    // leaves the plain pill.
-    function ciModel(item: PullRequestItem) {
-      // The open dialog's jobs, folded, stand in for the snapshot's pill: the
-      // row reads what the dialog lists. Null leaves the server's pill.
-      // A row the page watches reads its own jobs the same way; the open
-      // dialog's list wins for its row.
-      const live =
-        (pipelineLive?.key === prKey(item) ? pipelineLive.fold : null) ??
-        rowFolds.get(prKey(item)) ??
-        null;
-      const status = live ? live.ci : item.ci;
-      const awaiting = live
-        ? live.awaiting
-        : parseRunAwaitingApproval(item.runAwaitingApproval) === "waiting";
-      const model = ciPillModel({
-        cls: status,
-        glyph: awaiting ? "awaiting_approval" : (CI_SLOT_GLYPHS[status] ?? ""),
-        word: awaiting
-          ? "Waiting for workflow approval"
-          : CI_LABELS[status] || status,
-        awaiting,
-        // The dialog's own list is read in full, so only the snapshot's pill
-        // can be counting.
-        incomplete: !live && item.checksIncomplete === true,
-        // Kept on the dialog's own list too: that row is still being re-read.
-        rechecking: isRechecking(item),
-        counts:
-          SEGMENTED_CI.has(status) ||
-          status === "cancelled" ||
-          status === "unknown"
-            ? (live?.counts ?? item.checks)
-            : undefined,
-        reportsQueued: live?.reportsQueued,
-      });
-      return { status, awaiting, model };
-    }
+    const {
+      ciModel,
+      ciPillProps,
+      conflictReasonId,
+      conflictFacts,
+      mergeFacts,
+      stoppedFacts,
+      behindPill,
+      claimedChip,
+      conflictBlockShown,
+      autoMergePill,
+      attributeChips,
+      statusShown,
+      statusModel,
+    } = createRowChips({
+      pipelineLive: () => pipelineLive,
+      rowFolds: () => rowFolds,
+      idScope: () => idScope,
+      stateClaim: (item) => stateClaim(item),
+      openPipelineDialog: (item) => openPipelineDialog(item),
+      proactiveActionLockReason: (item) => proactiveActionLockReason(item),
+      isSettled: (item) => isSettled(item),
+      rowUpdateBranchOffer: (item) => rowUpdateBranchOffer(item),
+      fixRequested: (item) => fixRequested(item),
+      queuedLive: (queued) => queuedCancel.live(queued),
+      checkingLineShown: (item) => checkingLineShown(item),
+      earlierDataMarker: (item) => earlierDataMarker(item),
+      ciWaitIsStale: (item) => ciWaitIsStale(item),
+      armedSaysCiWait: (item) => armedSaysCiWait(item),
+      mergeWaitOf: (item) => mergeWaitOf(item),
+      statusAreaId: (item) => statusAreaId(item),
+    });
+
     // What a row may claim about the facts its forge reported (behind, checks,
     // merge state, auto-merge): the one rule a row's actions ask, given the
     // forge's health, never its name (#3994).
@@ -765,25 +755,6 @@
       return pill;
     }
 
-    // status is a real button — TitleAndLabels.svelte says why the row
-    // isn't an <a> around everything. It opens the pipeline panel
-    // (#1139); filtering by CI state is the quick pills' job.
-    //
-    // What a pull request's CI pill is drawn from, on a row and in the dialog's
-    // header. No CI, no pipeline to open: a plain badge (#1139). The button has
-    // a stable id: openPipelineDialog's "close" handler refocuses it by this
-    // id once a later render has drawn the row again.
-    function ciPillProps(item: PullRequestItem, interactive = true) {
-      const { status, model } = ciModel(item);
-      const open = status !== "none" && interactive;
-      return {
-        model,
-        earlier: stateClaim(item).earlier,
-        id: `pipeline-trigger-${domSafeId(prKey(item))}`,
-        onopen: open ? () => openPipelineDialog(item) : undefined,
-      };
-    }
-
     // The pipeline on the pill of the pull request that will close an issue:
     // the pull request row's own badge, so the word, glyphs and counts are the
     // same. Nothing for a pull request with no checks, which keeps the plain
@@ -812,67 +783,6 @@
       };
     }
 
-    function conflictFacts(item: PullRequestItem): ConflictFacts {
-      const facts: ConflictFacts = {
-        confirmed: item.conflictConfirmed,
-        files: item.conflictFiles,
-      };
-      if (unconfirmedConflict(item)) {
-        facts.reasonId = conflictReasonId(item);
-        facts.reason =
-          idScope === "" && isEarlierData(item.status)
-            ? UNCONFIRMED_CONFLICT_WHY
-            : rowClaim({
-                kind: "conflict",
-                lock: proactiveActionLockReason(item),
-                answered: false,
-                updateOffered: liveUpdateBranch(item),
-              }).reason;
-      }
-      return facts;
-    }
-
-    // What the merge state is drawn from, on a row and in the dialog's header.
-    // The claim is read here, once, so a drawn pill never follows the board.
-    function mergeFacts(item: PullRequestItem, onRow: boolean): MergeFacts {
-      return {
-        status: item.mergeStatus,
-        ci: item.ci,
-        conflict: conflictFacts(item),
-        earlier: stateClaim(item).earlier,
-        lineSaysChecking: checkingLineShown(item),
-        blockSaysConflict: conflictBlockShown(item, onRow),
-        stopped: onRow ? stoppedFacts(item) : undefined,
-        behind: behindFacts(item),
-        conflictText: onRow
-          ? conflictChipText(item, statusAreaId(item))
-          : undefined,
-      };
-    }
-
-    // The "Behind <base>" chip. Its words keep the old note's id (#4578).
-    const behindFacts = (item: PullRequestItem): MergeFacts["behind"] =>
-      behindChipFacts(
-        item,
-        {
-          settled: isSettled(item),
-          rebaseRequested: fixRequested(item),
-          queued: !!queuedCancel.live(item.queued),
-        },
-        statusAreaId(item),
-      );
-
-    // A refused merge or an empty pull request: the chip and its reason as
-    // text (#6482). rowState decides, so a conflict is never Stopped too.
-    function stoppedFacts(item: PullRequestItem): MergeFacts["stopped"] {
-      if (rowState(item).chip !== "stopped" || !item.autoMerge)
-        return undefined;
-      const id = `${idScope}stopped-reason-${domSafeId(prKey(item))}`;
-      return {
-        reason: autoMergeWording(item.autoMerge.message, item.forge),
-        id,
-      };
-    }
     // The id of the printed words that say why a conflict locks a button: the
     // unconfirmed pill's reason, or the status block's. Undefined when the
     // locked button has to print its own.
@@ -905,91 +815,8 @@
       };
     }
 
-    function conflictReasonId(item: PullRequestItem): string {
-      return `${idScope}conflict-reason-${domSafeId(prKey(item))}`;
-    }
-
-    // The pop-up's Out of date chip; a row has its Behind chip instead.
-    function behindPill(
-      item: PullRequestItem,
-      onRow = false,
-    ): AttrChipModel | null {
-      if (onRow) return null;
-      return showsBehindPill({
-        outOfDate: !!item.outOfDate,
-        conflictShown: item.mergeStatus === "conflicting",
-        chipSaysBehind: !!behindFacts(item),
-        blockSaysBehind:
-          item.status?.code === "behind" && statusShown(item, false) !== null,
-      })
-        ? claimedChip("behind", "Out of date", item)
-        : null;
-    }
-
-    // An attribute chip with the earlier-answer words claimed() puts on pills.
-    function claimedChip(
-      name: "auto-merge" | "behind",
-      label: string,
-      item: { forge: string },
-    ): AttrChipModel {
-      return { name, icon: name, label, earlier: stateClaim(item).earlier };
-    }
-
-    // The status block draws the conflict, so no pill repeats it (#4655).
-    function conflictBlockShown(item: PullRequestItem, withFix: boolean) {
-      return (
-        conflictShown(item) &&
-        item.status?.code === "conflict" &&
-        !isSettled(item) &&
-        statusShown(item, withFix) !== null
-      );
-    }
-
     function conflictWarnsAlone(item: PullRequestItem): boolean {
       return rowConflictWarnsAlone(item, mergeBusy(item));
-    }
-
-    // Silent unless auto-merge is genuinely enabled — autoMergeEnabled
-    // is `null` for a forge that can't report this at all (Forgejo,
-    // today), which must never render as "not enabled": strict ===
-    // true, not a truthy check.
-    function autoMergePill(pr: PullRequestItem): AttrChipModel | null {
-      if (pr.autoMergeEnabled !== true) return null;
-      // On Forgejo this app does the merging, not the forge, and the chip
-      // says so in words (it has no GitHub-style setting to point at).
-      if (pr.autoMergeManager === "dashboard")
-        return {
-          ...claimedChip("auto-merge", "Auto-merge on", pr),
-          note: holderNote(pr),
-        };
-      return claimedChip("auto-merge", "Auto-merge on", pr);
-    }
-
-    // The attribute tier (#1563): something set on the pull request that holds
-    // until someone changes it. The chips of a row's cluster, in one order:
-    // auto-merge, draft, bot, out of date, auto-update. Draft and bot come
-    // from the fields the row already has (a bot's pull request is the
-    // server's `kind: dependency`). The Bots page is a bots-only overview, so
-    // its rows leave the bot chip out: it would say the same on every row. The
-    // dialog keeps it.
-    function attributeChips(
-      pr: PullRequestItem,
-      showBot = true,
-      onRow = false,
-    ): AttrChipModel[] {
-      // An armed row's pressed toggle says it, so the row has no Auto-merge
-      // chip (#4686, #5886). The dialog has no toggle and keeps it.
-      const chips: (AttrChipModel | null)[] = [
-        onRow ? earlierDataMarker(pr) : null,
-        onRow && pr.autoMerge ? null : autoMergePill(pr),
-        pr.draft ? { name: "draft", icon: "draft", label: "Draft" } : null,
-        showBot && pr.kind === "dependency"
-          ? { name: "bot", icon: "bot", label: "Bot" }
-          : null,
-        behindPill(pr, onRow),
-        autoUpdateChip(pr),
-      ];
-      return chips.filter((chip) => chip !== null);
     }
 
     // A failing-CI row whose auto-merge stopped draws no Merge button of its
@@ -3174,64 +3001,6 @@
         (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
         readOnlyBecauseRateLimited(proactiveActionLockReason(item))
       );
-    }
-
-    // The pop-up passes withFix false: its footer already lists every action,
-    // and it keeps the behind message while a rebase is requested.
-    function statusShown(item: PullRequestItem, withFix: boolean) {
-      const status = item.status;
-      if (!status) return null;
-      // The row's marker and the notice above the list say it (#5127).
-      if (withFix && isSaidAbove(status)) return null;
-      if (ciWaitIsStale(item)) return null;
-      // Merge's slot says it in one line (#4528).
-      if (
-        (status.code === "checks_pending" ||
-          status.code === "status_unknown") &&
-        mergeWaitOf(item)
-      )
-        return null;
-      if (withFix && snapshotWaitsOnCi(item) && armedSaysCiWait(item))
-        return null;
-      // The chip says behind, and a row's chip says conflict (#4578, #4655).
-      if (!showsBehindStatus(status.code, withFix || !!behindFacts(item)))
-        return null;
-      if (withFix && conflictChipText(item, "")) return null;
-      // The pill already says it, and holds the reason (#3965).
-      if (unconfirmedConflict(item) && status.code === "conflict") return null;
-      return status;
-    }
-
-    // What the status block is drawn from, on a row and in the dialog; null
-    // when there is nothing to say.
-    function statusModel(item: PullRequestItem, withFix: boolean) {
-      const status = statusShown(item, withFix);
-      if (!status) return null;
-      const claim = status.code === "conflict" ? stateClaim(item) : null;
-      return {
-        // Merge is described by the words alone, never by the button beside
-        // them.
-        id: statusAreaId(item),
-        message: status.message,
-        next: status.next,
-        // The action that clears the warning sits under its words (#1943).
-        // The server names it; the row leaves its own copy out. The slot
-        // keeps the button's height while the server names an action, so the
-        // block keeps its size when the button goes (queued, hidden). An
-        // armed row's one button is Cancel auto-merge, so its warning is
-        // words only (#4971).
-        fix:
-          withFix &&
-          !!status.action &&
-          status.action !== "update_branch" &&
-          !findAction(item, "cancel_auto_merge"),
-        // A stacked pull request's reason is a sentence, and the row gives it
-        // the width of the row (#4775).
-        stacked: status.code === "stacked",
-        // The block took the Conflicting pill's place, so it carries the same
-        // earlier-answer claim while the forge can't be asked (#3994, #4655).
-        earlier: claim?.state === "carried_over" ? claim.earlier : null,
-      };
     }
 
     // The dialog's block, a node its footer adopts. Its footer already lists
