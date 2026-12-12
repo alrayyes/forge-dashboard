@@ -292,7 +292,9 @@ are shown and offers Load more and a link to the milestone on the forge. Load
 more stays in the keyboard order while it reads. When the last page arrives,
 focus moves to the first new row. Each page, a screen reader hears how many more
 were loaded and how many are shown. Escape, the close button, the Close button,
-and a click outside close the dialog, and focus returns to the chip.
+and a click outside close the dialog, and focus returns to the chip. If a filter
+has hidden the chip's row since, focus goes to the title filter, or to the
+Filters button on a phone.
 
 A row's title opens the issue's pop-up, as on this page, and a pull request pill
 opens that pull request's pop-up here, without leaving the page. The pop-up
