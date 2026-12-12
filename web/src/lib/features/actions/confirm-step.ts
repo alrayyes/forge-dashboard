@@ -45,7 +45,8 @@ export function createConfirmStep(page: {
 
   function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
     const key = prKey(item);
-    states[kind][key] = { phase: 'confirming' };
+    // The head as drawn at this press; a later push must not slip in.
+    states[kind][key] = { phase: 'confirming', headSha: item.headSha };
     confirmArm.arm(`${kind}:${key}`);
     page.announce(
       `Confirm ${kind} of #${item.number}? Press Confirm or Cancel.`,

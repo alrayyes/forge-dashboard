@@ -15,8 +15,11 @@ request's `headSha` as `expectedHeadSha` to `POST /api/v1/pull-requests/merge`.
 If someone pushed since, nothing is merged and the answer is 409 with the code
 `head_moved`. Without the field, whatever is at the head gets merged. The
 dashboard's own auto-merge for Forgejo always pins the commit whose checks it
-read, and tries again later if a push beats it. The page's Merge button doesn't
-send the field yet.
+read, and tries again later if a push beats it.
+
+The page's Merge button sends the head the row showed when you pressed it. If the
+branch has moved since, the failure line says so, nothing is merged and the page
+refreshes the board, so you can look and merge again.
 
 One entry in `allowedActions` can carry `primary: true`, the action the row and
 the phone card draw as the main button. The server picks it, so no client does.
