@@ -1,5 +1,19 @@
 # Changelog
 
+## [16.70.0](https://github.com/alrayyes/forge-dashboard/compare/v16.69.0...v16.70.0) (2026-12-12)
+
+
+### Features
+
+* **api:** record webhook deliveries as server events ([#7157](https://github.com/alrayyes/forge-dashboard/issues/7157)) ([e7ea104](https://github.com/alrayyes/forge-dashboard/commit/e7ea10442012bf7c2976c268e7ba95cf66768027))
+
+
+### Bug Fixes
+
+* **api:** flag a Forgejo link whose refresh token was retired ([#7161](https://github.com/alrayyes/forge-dashboard/issues/7161)) ([b5b3cd6](https://github.com/alrayyes/forge-dashboard/commit/b5b3cd6a0e45f4f84ab5a08525cafbd2134bb1b9))
+* **api:** say why a permission refusal keeps a branch behind ([#7162](https://github.com/alrayyes/forge-dashboard/issues/7162)) ([f457e11](https://github.com/alrayyes/forge-dashboard/commit/f457e11bae5b155bf5b92a231d308150fcecbf82)), closes [#7081](https://github.com/alrayyes/forge-dashboard/issues/7081)
+* **api:** send forge_unreachable from forge sign-in ([#7156](https://github.com/alrayyes/forge-dashboard/issues/7156)) ([0ac8bcc](https://github.com/alrayyes/forge-dashboard/commit/0ac8bccc3e8b3b104bcac71c794d0ba44fe48445))
+
 ## [16.69.0](https://github.com/alrayyes/forge-dashboard/compare/v16.68.0...v16.69.0) (2026-12-12)
 
 
