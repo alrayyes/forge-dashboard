@@ -487,3 +487,23 @@ test('an expired sign-in copies its cause code and the headline it shows', async
   );
   expect(written[0]).toContain('Example needs you to sign in again.');
 });
+
+// Copy is drawn by a child component, which this banner's scoped rules miss.
+test('Copy error details looks like the other buttons of the banner', () => {
+  const page = draw([expired]);
+  const look = (selector: string) => {
+    const button = page.el.querySelector(selector);
+    if (!button) throw new Error(`no ${selector}`);
+    const style = getComputedStyle(button);
+    return {
+      height: style.minHeight,
+      radius: style.borderTopLeftRadius,
+      padding: style.paddingLeft,
+      size: style.fontSize,
+      weight: style.fontWeight,
+    };
+  };
+  expect(look('.load-failure-copy')).toEqual(
+    look('.unreachable-banner-signin'),
+  );
+});

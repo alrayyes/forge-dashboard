@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 	"github.com/stretchr/testify/assert"
@@ -53,4 +54,17 @@ func TestAutomationWriteEvents(t *testing.T) {
 		assert.Equal(t, serverevent.SeverityWarn, e.Severity)
 		assert.NotContains(t, e.Attrs, "error")
 	})
+}
+
+func TestAutomationWriteEvents_ADecisionIsRecordedToo(t *testing.T) {
+	t.Parallel()
+	sink := &captured{}
+	d := dashboard.AutomationDecision{
+		By: dashboard.AutomationQueuedAction, Outcome: dashboard.DecisionSkipped, Reason: "not_open",
+		Forge: dashboard.ForgeGitHub, Repo: "o/r", Number: 5, Action: dashboard.ActionUpdateBranch,
+	}
+
+	automationWriteEvents{sink}.RecordAutomationDecision(t.Context(), d)
+
+	assert.Equal(t, []serverevent.Event{api.AutomationDecisionEvent(d)}, sink.events)
 }

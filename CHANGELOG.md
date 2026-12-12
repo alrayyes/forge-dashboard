@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.73.0](https://github.com/alrayyes/forge-dashboard/compare/v16.72.0...v16.73.0) (2026-12-12)
+
+
+### Features
+
+* **web:** show a milestone's issues with an open pull request in an In progress section ([#7180](https://github.com/alrayyes/forge-dashboard/issues/7180)) ([c3c9f7a](https://github.com/alrayyes/forge-dashboard/commit/c3c9f7a8599daf3d92cbee64ebef45fceb36a3b7)), closes [#7178](https://github.com/alrayyes/forge-dashboard/issues/7178)
+
 ## [16.72.0](https://github.com/alrayyes/forge-dashboard/compare/v16.71.0...v16.72.0) (2026-12-12)
 
 

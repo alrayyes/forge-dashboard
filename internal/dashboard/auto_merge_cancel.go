@@ -91,7 +91,9 @@ func (a *Aggregator) cancelAutoMerge(ctx context.Context, pr PullRequest, key st
 			return
 		}
 	default:
-		if err := cfg.store.CancelAutoMerge(ctx, string(pr.Forge), pr.Repo, pr.Number); err != nil {
+		err := cfg.store.CancelAutoMerge(ctx, string(pr.Forge), pr.Repo, pr.Number)
+		a.recordIntentCleared(ctx, pr.Forge, pr.Repo, pr.Number, "empty", err)
+		if err != nil {
 			cfg.cancelFailed(pr)
 			slog.Warn("auto-merge: could not drop the intent on an empty pull request", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 
