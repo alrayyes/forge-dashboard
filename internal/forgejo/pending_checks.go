@@ -28,13 +28,15 @@ type requiredGlobsCache struct {
 type requiredGlobsAnswer struct {
 	globs   []string
 	fetched time.Time
+	// stale marks an answer to be read again, held only in case that read fails.
+	stale bool
 }
 
 func (r *requiredGlobsCache) cached(key string) ([]string, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	a, ok := r.answers[key]
-	if !ok || time.Since(a.fetched) > requiredGlobsTTL {
+	if !ok || a.stale || time.Since(a.fetched) > requiredGlobsTTL {
 		return nil, false
 	}
 
@@ -50,10 +52,29 @@ func (r *requiredGlobsCache) store(key string, globs []string) {
 	r.answers[key] = requiredGlobsAnswer{globs: globs, fetched: time.Now()}
 }
 
-func (r *requiredGlobsCache) clear() {
+// expire makes every answer be read again.
+func (r *requiredGlobsCache) expire() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	clear(r.answers)
+	for key, a := range r.answers {
+		a.stale = true
+		r.answers[key] = a
+	}
+}
+
+// keep is for a read that failed: the answer still held for key goes back in
+// use, without a longer life.
+func (r *requiredGlobsCache) keep(key string) ([]string, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.answers[key]
+	if !ok || time.Since(a.fetched) > requiredGlobsTTL {
+		return nil, false
+	}
+	a.stale = false
+	r.answers[key] = a
+
+	return a.globs, true
 }
 
 // requiredContexts is the status-check patterns base's rule requires. It is
@@ -74,6 +95,11 @@ func (c *Client) requiredContexts(ctx context.Context, owner, name, base string)
 	opt.PageSize = pageLimit
 	rules, resp, err := c.sdk.ListBranchProtections(owner, name, opt)
 	var globs []string
+	if err != nil || ctx.Err() != nil {
+		if kept, ok := c.required.keep(key); ok {
+			return kept
+		}
+	}
 	if err != nil {
 		warnUnreadable(ctx, protPath, resp, err)
 		slog.Debug("forgejo branch protections unreadable, no required check is missed", "repo", owner+"/"+name, "branch", base, "error", err)

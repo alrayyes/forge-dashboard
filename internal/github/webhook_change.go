@@ -551,8 +551,8 @@ func (c *Client) ExpireCached() {
 	mine := func(key string) bool { return strings.HasPrefix(key, c.statsCredential+" ") }
 	c.advisories.cache.ExpireWhere(mine)
 	c.advisories.lists.ExpireWhere(mine)
-	c.requiredChecks.forgetRules("")
-	c.upToDate.Forget("")
+	c.requiredChecks.expireRules()
+	c.upToDate.Expire("")
 }
 
 // ExpireCached implements dashboard.CacheExpirer for every installation.

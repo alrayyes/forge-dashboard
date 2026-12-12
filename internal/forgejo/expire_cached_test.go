@@ -136,6 +136,47 @@ func TestExpireCached_TheNextReadAsksForTheRequiredChecksAgain(t *testing.T) {
 	assert.Equal(t, int32(2), reads.Load())
 }
 
+// dropWhen makes a request fail without an answer while fail is set, as a
+// timeout does.
+func dropWhen(fail *atomic.Bool) func(*http.Request) {
+	return func(*http.Request) {
+		if fail.Load() {
+			panic(http.ErrAbortHandler)
+		}
+	}
+}
+
+func TestExpireCached_AFailedRereadKeepsTheUpToDateRule(t *testing.T) {
+	t.Parallel()
+	var reads atomic.Int32
+	var fail atomic.Bool
+	rules := []map[string]any{{"rule_name": "main", "block_on_outdated_branch": true}}
+	client := upToDateForgeWith(t, true, http.StatusOK, rules, &reads, dropWhen(&fail))
+	listOnly(t, client)
+	fail.Store(true)
+
+	client.ExpireCached(nil)
+	got := listOnly(t, client)
+
+	require.NotNil(t, got.BaseRequiresUpToDate)
+	assert.True(t, *got.BaseRequiresUpToDate)
+}
+
+func TestExpireCached_AFailedRereadKeepsTheRequiredChecks(t *testing.T) {
+	t.Parallel()
+	var reads atomic.Int32
+	var fail atomic.Bool
+	rules := []map[string]any{{"rule_name": "main", "enable_status_check": true, "status_check_contexts": []string{"ci"}}}
+	client := upToDateForgeWith(t, true, http.StatusOK, rules, &reads, dropWhen(&fail))
+	require.Equal(t, []string{"ci"}, forgejo.RequiredContexts(t.Context(), client, "alrayyes", "a", "main"))
+	fail.Store(true)
+
+	client.ExpireCached(nil)
+	got := forgejo.RequiredContexts(t.Context(), client, "alrayyes", "a", "main")
+
+	assert.Equal(t, []string{"ci"}, got)
+}
+
 var _ interface {
 	ExpireCached(repos []string)
 	AwaitAdvisories(ctx context.Context, repo string) (*dashboard.Advisories, bool)

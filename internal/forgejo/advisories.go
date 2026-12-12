@@ -266,8 +266,8 @@ func (c *Client) ExpireCached(repos []string) {
 		keys = append(keys, c.instanceURL+" "+repo)
 	}
 	c.advisories.ask(keys)
-	c.upToDate.Forget("")
-	c.required.clear()
+	c.upToDate.Expire("")
+	c.required.expire()
 }
 
 // AwaitAdvisories waits, as long as ctx lasts, for a read ExpireCached asked

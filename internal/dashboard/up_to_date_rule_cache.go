@@ -40,6 +40,8 @@ type upToDateAnswer struct {
 	// required is nil when the rule couldn't be read.
 	required *bool
 	fetched  time.Time
+	// stale marks an answer to be read again, held only in case that read fails.
+	stale bool
 }
 
 // Cached returns the remembered answer for key and whether there is a fresh
@@ -48,7 +50,7 @@ func (c *UpToDateRuleCache) Cached(key string) (*bool, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a, found := c.answers[key]
-	if !found || a.expired(c.clock()) {
+	if !found || a.stale || a.expired(c.clock()) {
 		return nil, false
 	}
 
@@ -86,4 +88,33 @@ func (c *UpToDateRuleCache) Forget(prefix string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	maps.DeleteFunc(c.answers, func(key string, _ upToDateAnswer) bool { return strings.HasPrefix(key, prefix) })
+}
+
+// Expire makes every answer whose key starts with prefix be read again, and
+// holds it for Keep in case that read fails.
+func (c *UpToDateRuleCache) Expire(prefix string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for key, a := range c.answers {
+		if strings.HasPrefix(key, prefix) {
+			a.stale = true
+			c.answers[key] = a
+		}
+	}
+}
+
+// Keep is for a read that failed: it returns the answer the cache still holds
+// for key and puts it back in use. It doesn't extend the answer's life, and
+// there is none once that has run out.
+func (c *UpToDateRuleCache) Keep(key string) (*bool, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a, found := c.answers[key]
+	if !found || a.expired(c.clock()) {
+		return nil, false
+	}
+	a.stale = false
+	c.answers[key] = a
+
+	return a.required, true
 }
