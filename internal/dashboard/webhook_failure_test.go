@@ -159,7 +159,7 @@ func (c *secretCreds) EnsureWebhookCredentials(context.Context) (string, string,
 
 func rewriteRecording(t *testing.T) (*secretCreds, *rewriteSource, *dashboard.Aggregator, *hookFailures) {
 	t.Helper()
-	creds := &secretCreds{ledgerCreds: ledgerCreds{synced: "old"}, secret: "first"}
+	creds := &secretCreds{synced: "old", secret: "first"}
 	src := newRewriteSource("me/a")
 	got := &hookFailures{}
 	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithHookFailureRecorder(got))
