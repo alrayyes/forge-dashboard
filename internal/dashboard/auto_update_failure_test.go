@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
@@ -100,4 +101,60 @@ func TestAggregator_Refresh_AMovedBaseKeepsTheWaitForOtherFailures(t *testing.T)
 	agg.Refresh(t.Context())
 
 	assert.Len(t, src.updated, 1)
+}
+
+// workflowSource refuses the update and, asked about the pull request, says
+// whether it changes workflow files.
+type workflowSource struct {
+	*refusingSource
+
+	changesWorkflows bool
+	reads            int
+}
+
+func (w *workflowSource) ReadPullRequestState(context.Context, string, string, int) (dashboard.PullRequestState, error) {
+	w.reads++
+
+	return dashboard.PullRequestState{Behind: true, ChangesWorkflows: w.changesWorkflows}, nil
+}
+
+func permissionRefusal() error {
+	return &dashboard.ClientError{Kind: dashboard.ForgeErrorUnauthorized, Err: errors.New("resource not accessible by integration")}
+}
+
+func TestAggregator_Refresh_NamesTheWorkflowsPermissionARefusalNeeds(t *testing.T) {
+	t.Parallel()
+
+	_, pr := refreshedOnce(t, &workflowSource{refusingSource: refusing(permissionRefusal()), changesWorkflows: true})
+
+	require.NotNil(t, pr.AutoUpdateFailure)
+	assert.Contains(t, pr.AutoUpdateFailure.Reason, "Workflows permission")
+}
+
+func TestAggregator_Refresh_APermissionRefusalElsewhereDoesNotBlameWorkflows(t *testing.T) {
+	t.Parallel()
+
+	_, pr := refreshedOnce(t, &workflowSource{refusingSource: refusing(permissionRefusal())})
+
+	require.NotNil(t, pr.AutoUpdateFailure)
+	assert.NotContains(t, pr.AutoUpdateFailure.Reason, "Workflows")
+}
+
+func TestAggregator_Refresh_ReadsNothingExtraForOtherFailures(t *testing.T) {
+	t.Parallel()
+	src := &workflowSource{refusingSource: refusing(conflictRefusal()), changesWorkflows: true}
+
+	refreshedOnce(t, src)
+
+	assert.Zero(t, src.reads)
+}
+
+// A permission the connection lacks won't appear between two refreshes.
+func TestAggregator_Refresh_APermissionRefusalWaitsAsLongAsAConflict(t *testing.T) {
+	t.Parallel()
+
+	_, pr := refreshedOnce(t, refusing(permissionRefusal()))
+
+	require.NotNil(t, pr.AutoUpdateFailure)
+	assert.Equal(t, time.Hour, pr.AutoUpdateFailure.RetryAt.Sub(pr.AutoUpdateFailure.FailedAt))
 }

@@ -1398,10 +1398,10 @@ writes to a release branch unless someone switched that pull request on. Until
 then the manual Update branch button is the way to catch one up. Switched on,
 it follows the same rules as any pull request: a draft is never updated. The
 pass doesn't check for a conflict or a run held for approval first, so it asks
-the forge, and a generic update the forge refuses, such as for a merge
-conflict, isn't tried again until the pull request changes or an hour passes,
-and any other failure waits five minutes, so a stuck pull request costs one
-request, not one per refresh.
+the forge, and a generic update the forge refuses, for a merge conflict or a
+missing permission, isn't tried again until the pull request changes or an
+hour passes, and any other failure waits five minutes, so a stuck pull request
+costs one request, not one per refresh.
 
 The pass has a budget of its own. A refresh waits 30 seconds for the update and
 auto-merge calls that follow it, then moves on and cancels the call still in
@@ -1429,10 +1429,16 @@ bot pull request still gets its own rebase.
 
 When an automatic update is refused or fails, the pull request says so under
 `autoUpdate.failure`: a `code`, a `reason` to show, `failedAt` and `retryAt`. A
-refusal, usually a conflict, waits an hour and anything else five minutes. A
+conflict or a missing permission waits an hour and anything else five minutes. A
 push to the pull request retries it at once, and so does a push to its base
-branch after a refusal. The failure is gone once an update goes through, and
+branch after a conflict. The failure is gone once an update goes through, and
 isn't served for a pull request that nothing is going to update.
+
+An app needs GitHub's optional `Workflows` permission to update a branch that
+changes workflow files. The pass reads the pull request again after a
+permission refusal, and where that's the cause, `reason` says so in the same
+words as the Update branch button. Granting the permission doesn't retry at
+once: press Update branch, or wait for `retryAt`.
 
 A repo can also rebase only its bot pull requests. Switch on rebase bots for
 it in Settings, Repositories, beside Auto-update, and the background pass
