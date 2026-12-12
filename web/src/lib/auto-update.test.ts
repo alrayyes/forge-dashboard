@@ -81,3 +81,32 @@ describe('autoUpdateBadge', () => {
     expect(autoUpdateBadge(undefined)).toBeNull();
   });
 });
+
+test('auto-merge turning it on is named as the reason (#7082)', () => {
+  const control = autoUpdateControl(
+    state({ enabled: true, source: 'autoMerge' }),
+  );
+  expect(control?.checked).toBe(true);
+  expect(control?.canReset).toBe(false);
+  expect(control?.note).toBe(
+    'On because auto-merge is set. Changing it here applies to this pull request only.',
+  );
+});
+
+test('a failed update gives its reason under the switch (#7082)', () => {
+  const control = autoUpdateControl(
+    state({
+      enabled: true,
+      source: 'autoMerge',
+      failure: {
+        code: 'conflict',
+        reason: 'The base branch conflicts with this one.',
+        failedAt: '2026-12-12T10:00:00Z',
+        retryAt: '2026-12-12T11:00:00Z',
+      },
+    }),
+  );
+  expect(control?.note).toBe(
+    'The last update failed: The base branch conflicts with this one.',
+  );
+});

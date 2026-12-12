@@ -5,7 +5,7 @@ address-open-focus.spec.ts,1.82,3,3,A,,0.0
 advisories-dialog-cached-list.spec.ts,5.395,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),5.4
 allowed-actions.spec.ts,6.605,15,0,C,web/src/lib/allowed-actions.test.ts,6.6
 ambiguous-action-outcome.spec.ts,9.294,7,4,A,,4.0
-armed-behind-status.spec.ts,24.138,9,3,C,,16.1
+armed-behind-status.spec.ts,24.138,10,3,C,,16.9
 armed-row-large-text.spec.ts,4.666,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,32.455,13,10,A,,7.5
 armed-wait-reason.spec.ts,6.869,4,1,C,,5.2
