@@ -200,7 +200,7 @@ test.describe('Branches page advisories pill', () => {
       fj('acme/nolock', { state: 'unknown', count: 0 }),
     ]);
 
-    const notice = page.getByTestId('forgejo-advisories-notice');
+    const notice = page.getByTestId('osv-advisories-notice');
     await expect(notice).toHaveCount(1);
     await expect(notice).toContainText('OSV could not be reached');
     await expect(page.getByTestId('advisories-notice')).toHaveCount(0);
@@ -232,7 +232,7 @@ test.describe('Branches page advisories pill', () => {
       fj('acme/off', { state: 'unknown', count: 0, reason: 'not_enabled' }),
     ]);
 
-    await expect(page.getByTestId('forgejo-advisories-notice')).toHaveCount(0);
+    await expect(page.getByTestId('osv-advisories-notice')).toHaveCount(0);
     await expect(page.getByTestId('main-branch-advisories-cue')).toHaveCount(1);
     await expect(
       page
@@ -279,14 +279,14 @@ test.describe('Branches page advisories pill', () => {
     ]);
 
     await expect(page.getByTestId('advisories-notice')).toHaveCount(1);
-    await expect(page.getByTestId('forgejo-advisories-notice')).toHaveCount(1);
+    await expect(page.getByTestId('osv-advisories-notice')).toHaveCount(1);
     await expect(page.getByTestId('main-branch-advisories-cue')).toHaveCount(0);
 
     await open(page, [
       row('acme/gh', { state: 'unknown', count: 0, reason: 'failed' }),
       row('acme/ok', { state: 'known', count: 0 }),
     ]);
-    await expect(page.getByTestId('forgejo-advisories-notice')).toHaveCount(0);
+    await expect(page.getByTestId('osv-advisories-notice')).toHaveCount(0);
     await expect(page.getByTestId('advisories-notice')).toHaveCount(0);
     await expect(page.getByTestId('main-branch-advisories-cue')).toHaveCount(1);
   });

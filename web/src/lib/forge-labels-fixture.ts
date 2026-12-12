@@ -12,3 +12,29 @@ export function teachForgeLabels() {
 }
 
 teachForgeLabels();
+
+// The same with what each forge says about its advisories and status page.
+export function teachForgeFacts() {
+  registerForgeCapabilities([
+    {
+      forge: 'github',
+      capabilities: {
+        label: 'GitHub',
+        advisorySource: 'dependabot',
+        advisorySourceLabel: 'Dependabot',
+        advisoryUnknownNeedsReason: false,
+        statusPageUrl: 'https://www.githubstatus.com/',
+      },
+    },
+    {
+      forge: 'forgejo',
+      capabilities: {
+        label: 'Forgejo',
+        advisorySource: 'osv',
+        advisorySourceLabel: 'OSV',
+        advisoryUnknownNeedsReason: true,
+        statusPageUrl: '',
+      },
+    },
+  ]);
+}

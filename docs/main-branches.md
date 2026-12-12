@@ -231,14 +231,14 @@ permission is missing, alerts are switched off, a rate limit or an error) says
 so in the dialog with the same causes as
 [When advisories can't be read](#when-advisories-cant-be-read), and a failed
 request offers **Try again**. The pill on a Forgejo row opens the same dialog,
-described under [Forgejo advisories](#forgejo-advisories).
+described under [OSV advisories](#osv-advisories).
 `GET /api/v1/main-branches/advisories?forge=github&fullName=owner/repo` (or
 `forge=forgejo`) answers the list for the dialog. An MCP client reads the same
 list with the `get_repository_advisories` tool. An alerts list that cannot be
 read comes back as unknown with the reason, never as an empty list, so an
 assistant does not report a clean repo.
 
-## Forgejo advisories
+## OSV advisories
 
 Forgejo has no alerts of its own, so the advisories on a Forgejo row come from
 the repo's lock files. The dashboard lists the file tree of the default branch,

@@ -1,5 +1,6 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { teachForgeFacts } from './forge-labels-fixture';
 import {
   advisoryFactsOf,
   registerForgeCapabilities,
@@ -26,6 +27,8 @@ import {
   NEUTRAL_ADVISORY_WORDS,
   offeredAdvisories,
 } from './main-branches';
+
+beforeEach(teachForgeFacts);
 
 afterEach(resetForgeCapabilities);
 

@@ -31,6 +31,8 @@ test('exempts connection settings, setup, prose pages and tests', () => {
   expect(isExempt('web/src/lib/forges.test.ts')).toBe(true);
   expect(isExempt('web/src/lib/Foo.stories.svelte')).toBe(true);
   expect(isExempt('web/src/lib/data/api-schema.d.ts')).toBe(true);
+  expect(isExempt('web/src/lib/forge-labels-fixture.ts')).toBe(true);
+  expect(isExempt('web/src/lib/changelog-references.ts')).toBe(true);
   expect(isExempt('web/src/lib/wait-chip.ts')).toBe(false);
 });
 
