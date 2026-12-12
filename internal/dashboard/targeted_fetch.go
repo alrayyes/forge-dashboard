@@ -83,9 +83,10 @@ func (q *targetQueue) take(key string) repoTargets {
 
 // RefreshTargetedDebounced is RefreshRepoDebounced for a delivery whose facts
 // say which rows moved: it fetches those rows instead of the repository. The
-// rows are those the facts reach (Report), fetched when the burst of
-// deliveries for the repository is over, and in one request for the pull
-// requests when the source can ask about many at once.
+// caller has already reported the facts that state a pull request or an issue
+// open or not (Report). The rows are those the facts reach, fetched when the
+// burst of deliveries for the repository is over, and in one request for the
+// pull requests when the source can ask about many at once.
 //
 // It reports false, arming nothing, whenever the targets can't be named, and
 // the caller then falls back to RefreshRepoDebounced: facts missing or not
@@ -119,10 +120,25 @@ func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange,
 	return a.debounce.Submit(ctx, key, a.dueRepo(ctx, c.Forge, owner, name, c.Repo, attrs))
 }
 
-// targetsOf is what fact f needs fetched, reported to the board. It is false
-// when something it reaches can't be fetched alone.
+// rowsMoved is the rows f reaches, reporting f to the board on the way. A fact
+// that states a pull request or an issue open or not is only read: whoever took
+// the delivery reported it as it arrived, and this runs later, on a goroutine
+// that a newer delivery can overtake, so reporting it again would let a late
+// close hide what has since reopened (#7164).
+func (a *Aggregator) rowsMoved(f Fact) []Item {
+	if !f.statesSubject() {
+		return a.Report(f)
+	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	return a.toFetch(f)
+}
+
+// targetsOf is what fact f needs fetched. It is false when something it reaches
+// can't be fetched alone.
 func (a *Aggregator) targetsOf(f Fact) ([]Item, bool) {
-	items := a.Report(f)
+	items := a.rowsMoved(f)
 	derived := f.Kind != FactIssueChanged && f.Kind != FactIssueReopened && f.Kind != FactComment
 	held := a.Get()
 	out := items[:0:0]
