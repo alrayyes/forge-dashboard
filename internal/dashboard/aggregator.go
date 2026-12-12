@@ -219,6 +219,8 @@ type Aggregator struct {
 	hookFailures HookFailureRecorder
 	// automationDecisions keeps a repeated decision from being recorded twice.
 	automationDecisions decisionGuard
+	// hookCheckRepeats is for an Aggregator with no webhook pass to share.
+	hookCheckRepeats *WebhookUpgrades
 	// automationWrites is nil without WithAutomationWriteRecorder.
 	automationWrites  AutomationWriteRecorder
 	automationRepeats repeatGuard
@@ -346,6 +348,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		firstRefreshedCh:   make(chan struct{}),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
+		hookCheckRepeats:   NewWebhookUpgrades(0),
 	}
 	for _, opt := range opts {
 		opt(a)
@@ -1076,7 +1079,7 @@ func (a *Aggregator) fetchOne(ctx, fetchCtx context.Context, f *flight, src Sour
 	var res Result
 	func() {
 		defer a.fetching[f.i].Store(false)
-		res = src.Fetch(fetchCtx)
+		res = src.Fetch(a.reportingHookChecks(fetchCtx))
 	}()
 	a.logFetchOutcome(!f.in(flightWaited) || fetchCtx.Err() != nil, f, src.Forge(), res)
 	if f.deliver(answers, res) == flightLeft {

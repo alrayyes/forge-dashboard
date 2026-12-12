@@ -227,9 +227,10 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"back with before=nextBefore. cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
 			"A webhook event is one delivery and what became of it, never its payload, " +
-			"or, with subject hook, a webhook the server couldn't create or update. " +
-			"An automation event is what auto-merge, a queued action or a merge stack " +
-			"decided not to do, or armed, cleared or couldn't save.",
+			"or, with subject hook, a webhook the server couldn't check, create or update, " +
+			"or storage it couldn't use while maintaining hooks. " +
+			"An automation event is what was decided about auto-merge, a queued action " +
+			"or a merge stack: armed, cleared, not done, stopped or not saved.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input serverEventFilter) (*mcp.CallToolResult, serverEventPage, error) {
 		q, err := input.query()
 		if err != nil {

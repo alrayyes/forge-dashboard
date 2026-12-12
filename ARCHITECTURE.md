@@ -602,13 +602,16 @@ dropped. The handler marks the request once it records the delivery, and the
 middleware then adds no `request` event: one row per delivery, refused ones
 included, so a flood of them doesn't push out the log twice as fast.
 
-A webhook the server can't create, bring up to date or give a new secret is a
-`webhook` event as well, with `hook` as its subject. It names the forge, the
-repository, the operation and the kind of error, and says `unavailable`,
-`refused` or `failed`. The error's text is left out. The same failure, with
-the same outcome and kind of error, is recorded once an hour, however often
-the forge is asked, and a success in between lets the next one through. A call
-cut off by the server stopping is not recorded.
+A webhook the server can't check during a refresh, create, bring up to date or
+give a new secret is a `webhook` event as well, with `hook` as its subject. It
+names the forge, the repository, the operation and the kind of error, and says
+`unavailable`, `refused` or `failed`. So is storage the pass that maintains the
+hooks can't use: loading the webhook credentials, or reading or saving the
+record of which secret the hooks carry. That one names no forge and no
+repository. The error's text is left out. The same failure, with the same
+outcome and kind of error, is recorded once an hour, however often it is tried,
+and a success in between lets the next one through. A call cut off by the
+server stopping, or by the deadline of a refresh, is not recorded.
 
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as

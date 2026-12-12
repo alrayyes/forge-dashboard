@@ -238,7 +238,9 @@ func (a *Aggregator) runWebhookUpgrade(cfg *webhookUpgradeConfig, snap Snapshot)
 		}
 		if token == "" {
 			var err error
-			if token, secret, err = cfg.creds.EnsureWebhookCredentials(cfg.ctx); err != nil {
+			token, secret, err = cfg.creds.EnsureWebhookCredentials(cfg.ctx)
+			cfg.noteStorage(HookLoadCredentials, err)
+			if err != nil {
 				slog.Warn("webhook upgrade: could not load webhook credentials", "error", err)
 
 				return
@@ -287,6 +289,7 @@ func rotation(cfg *webhookUpgradeConfig, secret string) (WebhookSecretLedger, st
 	}
 	fp := secretFingerprint(secret)
 	synced, err := ledger.WebhookSecretSynced(cfg.ctx)
+	cfg.noteStorage(HookReadSecretRecord, err)
 	if err != nil {
 		slog.Warn("webhook upgrade: could not read the recorded webhook secret", "error", err)
 
@@ -296,9 +299,7 @@ func rotation(cfg *webhookUpgradeConfig, secret string) (WebhookSecretLedger, st
 	case fp:
 		return nil, ""
 	case "":
-		if err := ledger.MarkWebhookSecretSynced(cfg.ctx, fp); err != nil {
-			slog.Warn("webhook upgrade: could not record the webhook secret", "error", err)
-		}
+		markSecretSynced(cfg, ledger, fp)
 
 		return nil, ""
 	}
@@ -321,7 +322,13 @@ func (a *Aggregator) recordRotation(cfg *webhookUpgradeConfig, snap Snapshot, le
 			}
 		}
 	}
-	if err := ledger.MarkWebhookSecretSynced(cfg.ctx, fp); err != nil {
+	markSecretSynced(cfg, ledger, fp)
+}
+
+func markSecretSynced(cfg *webhookUpgradeConfig, ledger WebhookSecretLedger, fp string) {
+	err := ledger.MarkWebhookSecretSynced(cfg.ctx, fp)
+	cfg.noteStorage(HookSaveSecretRecord, err)
+	if err != nil {
 		slog.Warn("webhook upgrade: could not record the webhook secret", "error", err)
 	}
 }
@@ -532,7 +539,7 @@ func runJob(cfg *webhookUpgradeConfig, forge Forge, job repoJob, targetURL, secr
 			return false
 		}
 	} else {
-		state.forgetFailures(forge, job)
+		state.forgetFailures(job.operation, forge, job.fullName)
 		if job.create {
 			state.record(forge, job.fullName, job.key, nil)
 		}
