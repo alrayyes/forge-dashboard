@@ -1,0 +1,30 @@
+// Merge as a request.
+import { readActionFailure } from '#lib/action-error.js';
+import type { Loose } from '#lib/data/api.js';
+import { goToSignIn } from '#lib/data/sign-in.js';
+import type { PullRequestItem } from '#lib/data/wire.js';
+
+/** Resolves once merged; anything else rejects with what the server said. */
+export async function postMerge(item: PullRequestItem): Promise<void> {
+  const res = await fetch('/api/v1/pull-requests/merge', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      forge: item.forge,
+      fullName: item.repo,
+      number: item.number,
+      // deleteBranch is left to the server's default.
+    } satisfies Omit<
+      Loose<'PullRequestMergeRequest', { forge: string }>,
+      'deleteBranch'
+    >),
+  });
+  if (res.status === 401) {
+    goToSignIn();
+    throw new Error('session expired');
+  }
+  if (res.status !== 204) throw await readActionFailure(res);
+}

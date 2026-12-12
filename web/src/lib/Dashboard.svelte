@@ -427,6 +427,7 @@
     type SyncedRequest,
     botRequestOf,
     retryRefresh,
+    postMerge,
     waiting,
   } from "#lib/features/actions/index.js";
   import {
@@ -2741,32 +2742,7 @@
       // The row's auto-merge switch goes inert for the merge (#6509).
       renderPRBoard();
 
-      void fetch("/api/v1/pull-requests/merge", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-          // deleteBranch is left to the server's default.
-        } satisfies Omit<
-          Loose<"PullRequestMergeRequest", { forge: string }>,
-          "deleteBranch"
-        >),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 204) return;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
+      void postMerge(item)
         .then(() => {
           delete mergeState[key];
           closeDialogOf(key);
