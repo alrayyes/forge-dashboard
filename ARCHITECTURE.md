@@ -595,10 +595,10 @@ included, so a flood of them doesn't push out the log twice as fast.
 A webhook the server can't create, bring up to date or give a new secret is a
 `webhook` event as well, with `hook` as its subject. It names the forge, the
 repository, the operation and the kind of error, and says `unavailable`,
-`refused` or `failed`. The error's text is left out. The same failure is
-recorded once an hour, however often the forge is asked, and a success in
-between lets the next one through. A call cut off by the server stopping is not
-recorded.
+`refused` or `failed`. The error's text is left out. The same failure, with
+the same outcome and kind of error, is recorded once an hour, however often
+the forge is asked, and a success in between lets the next one through. A call
+cut off by the server stopping is not recorded.
 
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as

@@ -6088,7 +6088,8 @@ paths:
         forge, the repository, the `operation` (`create`, `upgrade` or
         `rewrite_secret`) and, when the forge gave one, the `errorKind`.
         `status` is set when the forge itself failed. The error's own text is
-        left out. The same failure is recorded once an hour at most.
+        left out. The same failure, with the same `code` and `errorKind`, is
+        recorded once an hour at most.
 
         A successful read of this route is not itself recorded.
       tags: [dashboard]

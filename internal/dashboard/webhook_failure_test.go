@@ -145,3 +145,68 @@ func TestService_SetHookFailureRecorder_ReachesTheAggregatorsItBuilds(t *testing
 
 	assert.Eventually(t, func() bool { return len(got.recorded(t)) == 1 }, 5*time.Second, 10*time.Millisecond)
 }
+
+// secretCreds is ledgerCreds whose webhook secret can be changed.
+type secretCreds struct {
+	ledgerCreds
+
+	secret string
+}
+
+func (c *secretCreds) EnsureWebhookCredentials(context.Context) (string, string, error) {
+	return "tok", c.secret, nil
+}
+
+func rewriteRecording(t *testing.T) (*secretCreds, *rewriteSource, *dashboard.Aggregator, *hookFailures) {
+	t.Helper()
+	creds := &secretCreds{ledgerCreds: ledgerCreds{synced: "old"}, secret: "first"}
+	src := newRewriteSource("me/a")
+	got := &hookFailures{}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithHookFailureRecorder(got))
+	agg.EnableWebhookUpgrade(t.Context(), creds, "https://dash.example", dashboard.NewWebhookUpgrades(0))
+
+	return creds, src, agg, got
+}
+
+func rewriteAnswers(kind dashboard.ForgeErrorKind) map[string]error {
+	return map[string]error{"me/a": &dashboard.ClientError{Kind: kind, Err: errors.New("no")}}
+}
+
+func outcomes(failures []dashboard.HookFailure) []dashboard.HookOutcome {
+	out := make([]dashboard.HookOutcome, 0, len(failures))
+	for _, f := range failures {
+		out = append(out, f.Outcome)
+	}
+
+	return out
+}
+
+func TestHookFailures_ARefusalAfterAnUnavailableForgeIsRecordedToo(t *testing.T) {
+	t.Parallel()
+
+	_, src, agg, got := rewriteRecording(t)
+
+	src.setRewriteResults(rewriteAnswers(dashboard.ForgeErrorUpstream))
+	refreshAndWait(t, agg)
+	src.setRewriteResults(rewriteAnswers(dashboard.ForgeErrorUnauthorized))
+	refreshAndWait(t, agg)
+
+	assert.Equal(t, []dashboard.HookOutcome{dashboard.HookUnavailable, dashboard.HookRefused}, outcomes(got.recorded(t)))
+}
+
+func TestHookFailures_ASuccessMakesTheNextFailureNewsAgain(t *testing.T) {
+	t.Parallel()
+
+	creds, src, agg, got := rewriteRecording(t)
+
+	src.setRewriteResults(rewriteAnswers(dashboard.ForgeErrorUpstream))
+	refreshAndWait(t, agg)
+	src.setRewriteResults(nil)
+	refreshAndWait(t, agg)
+	// A new secret is a new rewrite of the same hook, well within the hour.
+	creds.secret = "second"
+	src.setRewriteResults(rewriteAnswers(dashboard.ForgeErrorUpstream))
+	refreshAndWait(t, agg)
+
+	assert.Equal(t, []dashboard.HookOutcome{dashboard.HookUnavailable, dashboard.HookUnavailable}, outcomes(got.recorded(t)))
+}

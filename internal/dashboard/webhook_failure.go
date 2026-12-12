@@ -3,6 +3,8 @@ package dashboard
 import (
 	"context"
 	"errors"
+	"maps"
+	"strings"
 	"time"
 )
 
@@ -69,33 +71,34 @@ func (cfg *webhookUpgradeConfig) recordFailure(ctx context.Context, forge Forge,
 	if cfg.failures == nil || errors.Is(err, context.Canceled) || ctx.Err() != nil {
 		return
 	}
-	at, fresh := cfg.state.noteFailure(forge, job)
-	if !fresh {
-		return
-	}
-	f := HookFailure{At: at, Forge: forge, Repo: job.fullName, Operation: job.operation, Outcome: HookFailed}
+	f := HookFailure{Forge: forge, Repo: job.fullName, Operation: job.operation, Outcome: HookFailed}
 	if clientErr, ok := errors.AsType[*ClientError](err); ok {
 		f.Outcome, f.ErrorKind, f.UpstreamStatus = HookRefused, clientErr.Kind, clientErr.UpstreamStatus
 		if forgeUnavailable(clientErr) {
 			f.Outcome = HookUnavailable
 		}
 	}
+	at, fresh := cfg.state.noteFailure(f)
+	if !fresh {
+		return
+	}
+	f.At = at
 	cfg.failures.RecordHookFailure(ctx, f)
 }
 
-// failureKey names a job's failures. The repository goes last, as keyIsOf
-// expects.
-func failureKey(forge Forge, job repoJob) string {
-	return string(job.operation) + "|" + string(forge) + "|" + job.fullName
+// failureKey names one way a repository's hook job fails. The repository goes
+// last, as keyIsOf expects.
+func failureKey(f HookFailure) string {
+	return strings.Join([]string{string(f.Operation), string(f.Outcome), string(f.ErrorKind), string(f.Forge), f.Repo}, "|")
 }
 
-// noteFailure says whether job's failure is news: none was recorded within the
-// retry wait. An unavailable forge is asked again on every refresh, and one
+// noteFailure says whether f is news: the same failure wasn't recorded within
+// the retry wait. An unavailable forge is asked again on every refresh, and one
 // event in that time says as much as all of them.
-func (w *WebhookUpgrades) noteFailure(forge Forge, job repoJob) (time.Time, bool) {
+func (w *WebhookUpgrades) noteFailure(f HookFailure) (time.Time, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	now, key := w.now(), failureKey(forge, job)
+	now, key := w.now(), failureKey(f)
 	if last, ok := w.reported[key]; ok && now.Sub(last) < w.retryAfter {
 		return now, false
 	}
@@ -104,9 +107,12 @@ func (w *WebhookUpgrades) noteFailure(forge Forge, job repoJob) (time.Time, bool
 	return now, true
 }
 
-// forgetFailures makes job's next failure news again, after a success.
+// forgetFailures makes every failure of job news again, after a success.
 func (w *WebhookUpgrades) forgetFailures(forge Forge, job repoJob) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	delete(w.reported, failureKey(forge, job))
+	prefix, suffix := string(job.operation)+"|", "|"+string(forge)+"|"+job.fullName
+	maps.DeleteFunc(w.reported, func(key string, _ time.Time) bool {
+		return strings.HasPrefix(key, prefix) && strings.HasSuffix(key, suffix)
+	})
 }
