@@ -99,6 +99,8 @@ type Service struct {
 	hidden HiddenPullRequestLister
 	// failures is nil until SetRefreshFailureRecorder is called.
 	failures RefreshFailureRecorder
+	// hookFailures is nil until SetHookFailureRecorder is called.
+	hookFailures HookFailureRecorder
 	// automationWrites is nil until SetAutomationWriteRecorder is called.
 	automationWrites AutomationWriteRecorder
 	// facts is what reads said of webhook facts, shared by every Aggregator.
@@ -190,6 +192,15 @@ func (s *Service) SetRefreshFailureRecorder(r RefreshFailureRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.failures = r
+}
+
+// SetHookFailureRecorder makes every Aggregator this Service builds from here
+// on hand r each webhook it couldn't create or bring up to date (#6741). Call
+// once, before the first Ensure.
+func (s *Service) SetHookFailureRecorder(r HookFailureRecorder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hookFailures = r
 }
 
 // SetAutomationWriteRecorder makes every Aggregator this Service builds from
@@ -437,6 +448,9 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	}
 	if s.failures != nil {
 		opts = append(opts, WithRefreshFailureRecorder(s.failures))
+	}
+	if s.hookFailures != nil {
+		opts = append(opts, WithHookFailureRecorder(s.hookFailures))
 	}
 	if s.automationWrites != nil {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))

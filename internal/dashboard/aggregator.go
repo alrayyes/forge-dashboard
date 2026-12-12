@@ -215,6 +215,8 @@ type Aggregator struct {
 	merges *MergesInFlight
 	// failures takes each failed full refresh. Nil records nothing.
 	failures RefreshFailureRecorder
+	// hookFailures is nil without WithHookFailureRecorder.
+	hookFailures HookFailureRecorder
 	// automationWrites is nil without WithAutomationWriteRecorder.
 	automationWrites  AutomationWriteRecorder
 	automationRepeats repeatGuard

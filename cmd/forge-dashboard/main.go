@@ -416,6 +416,7 @@ func run() error {
 	merges := &dashboard.MergesInFlight{}
 	service.SetMergesInFlight(merges)
 	service.SetRefreshFailureRecorder(refreshFailureEvents{serverEvents})
+	service.SetHookFailureRecorder(hookFailureEvents{serverEvents})
 	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
 	defer service.Stop()
 
