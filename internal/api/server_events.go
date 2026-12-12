@@ -54,9 +54,11 @@ const unmatchedRoute = "unmatched"
 
 // recordRequestEvent stores one request. It keeps the route pattern, never
 // the path or query, and never a header, address or body. Routine probes are
-// left out unless they failed, as the access log does.
+// left out unless they failed, as the access log does, and so is a read of
+// the events themselves, which would otherwise record itself into them.
 func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutcome) {
-	if events == nil || o.level == slog.LevelDebug || (o.status < http.StatusBadRequest && isPageRoute(o.pattern)) {
+	quiet := isPageRoute(o.pattern) || o.pattern == serverEventsPattern
+	if events == nil || o.level == slog.LevelDebug || (o.status < http.StatusBadRequest && quiet) {
 		return
 	}
 
