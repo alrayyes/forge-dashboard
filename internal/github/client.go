@@ -5891,8 +5891,9 @@ func (c *Client) markRequired(ctx context.Context, owner, name, base string, che
 }
 
 // protectionContexts adds the classic branch protection rule's required
-// contexts to required, and reports whether the lookup gave a real answer.
-func (c *Client) protectionContexts(ctx context.Context, owner, name, base string, required map[string]bool) bool {
+// contexts to required, and reports whether the lookup gave a real answer and
+// whether it failed in a way that may pass.
+func (c *Client) protectionContexts(ctx context.Context, owner, name, base string, required map[string]bool) (known, failed bool) {
 	path := fmt.Sprintf("/repos/%s/%s/branches/%s/protection/required_status_checks", owner, name, base)
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	prot, resp, err := c.restClient.Repositories.GetRequiredStatusChecks(ctx, owner, name, base)
@@ -5910,12 +5911,12 @@ func (c *Client) protectionContexts(ctx context.Context, owner, name, base strin
 			}
 		}
 
-		return true
+		return true, false
 	// GitHub answers a 404 "Branch not protected" for a branch with no
 	// classic rule; go-github maps it to ErrBranchNotProtected. An
 	// insufficient token gets a plain 403/404 instead.
 	case errors.Is(err, ghsdk.ErrBranchNotProtected):
-		return true
+		return true, false
 	// A credential without admin rights is refused here, but may read the
 	// branch, which names the same contexts (#5108).
 	case !throttled(err) && refused(err):
@@ -5924,18 +5925,19 @@ func (c *Client) protectionContexts(ctx context.Context, owner, name, base strin
 		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("github branch protection unreadable, required stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
 
-		return false
+		return false, true
 	}
 }
 
 // rulesetContexts adds the active rulesets' required_status_checks to
-// required, and reports whether the lookup gave a real answer.
-func (c *Client) rulesetContexts(ctx context.Context, owner, name, base string, required map[string]bool) bool {
+// required, and reports whether the lookup gave a real answer and whether it
+// failed in a way that may pass.
+func (c *Client) rulesetContexts(ctx context.Context, owner, name, base string, required map[string]bool) (known, failed bool) {
 	rules, err := c.branchRules(ctx, owner, name, base)
 	if err != nil {
 		slog.Debug("github rulesets unreadable, required stays unknown", "repo", owner+"/"+name, "branch", base, "error", err)
 
-		return false
+		return false, !definitive(err)
 	}
 	for _, rule := range rules.RequiredStatusChecks {
 		for _, rc := range rule.Parameters.RequiredStatusChecks {
@@ -5943,7 +5945,7 @@ func (c *Client) rulesetContexts(ctx context.Context, owner, name, base string, 
 		}
 	}
 
-	return true
+	return true, false
 }
 
 // checkStateFromRun maps one check run's status/conclusion pair to a

@@ -39,17 +39,17 @@ live at `docs/api/index.html` (Scalar, zero-build), published
 to <https://alrayyes.github.io/forge-dashboard/docs/api/> on every push to
 `main` that passes CI.
 
-The dashboard response carries `readIntervalSeconds`, the server's advice on
-how often to re-read it. `POST /api/v1/dashboard/refresh` fetches from the
-forges right now, but at most once every five seconds. A call inside that
-window skips the fetch and answers 200 with the current snapshot and a
-`Retry-After` header, so a follow-up refresh after an action never fails. So
-does a call while the first refresh since start-up is still running, which
-would otherwise wait for all of it. The
-page follows both: it polls at `readIntervalSeconds`, and "Refresh now" locks
-for `Retry-After` seconds. The re-read after an action waits `Retry-After`
-seconds and asks once more rather than drawing that old snapshot. Neither
-number lives in the front end.
+The dashboard response carries `readIntervalSeconds`, the server's advice on how
+often to re-read it. `POST /api/v1/dashboard/refresh` fetches from the forges
+right now, but at most once every five seconds. A call inside that window skips
+the fetch and answers 200 with the current snapshot and a `Retry-After` header,
+so a follow-up refresh after an action never fails. So does a call while the
+first refresh since start-up is still running, which would otherwise wait for
+all of it. Send `{"reread": true}` to read cached advisories and branch rules
+again, as "Refresh now" does. The page follows both: it polls at
+`readIntervalSeconds`, and "Refresh now" locks for `Retry-After` seconds. The
+re-read after an action waits `Retry-After` seconds and asks once more rather
+than drawing that old snapshot. Neither number lives in the front end.
 
 A repo in the dashboard response that has no webhook can carry `webhookReason`
 (one of `no_permission`, `forge_unavailable` or `forge_refused`; more may

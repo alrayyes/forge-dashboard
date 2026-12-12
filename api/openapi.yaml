@@ -5290,6 +5290,11 @@ paths:
         briefly unreachable, instead of waiting for the next scheduled
         background refresh.
 
+        A call that fetches and sends `reread: true`, as "Refresh now" does,
+        also reads advisories and branch rules again instead of using the
+        cached answers. On Forgejo it waits up to 20 seconds for the advisory
+        reads; later answers show on the next refresh.
+
         The server holds a five-second cooldown, so this can't
         be used to hammer a forge's API budget. A call inside that
         window does not fetch: it answers 200 with the current snapshot
@@ -5307,8 +5312,28 @@ paths:
       parameters:
         - $ref: "#/components/parameters/QueryIncludeDrafts"
         - $ref: "#/components/parameters/QueryIncludeHidden"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reread:
+                  type: boolean
+                  default: false
+                  description: |
+                    Read cached advisories and branch rules from the forge
+                    again. It costs extra calls, so send it only for a person's
+                    own request.
       security: [{ bearerAuth: [] }]
       responses:
+        "400":
+          description: The body is not valid JSON.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "200":
           description: |
             The freshly refreshed snapshot, or, when `Retry-After` is

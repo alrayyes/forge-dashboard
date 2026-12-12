@@ -196,10 +196,16 @@ export function createDashboardFeed<S>(
 
   // A real re-fetch from the forges, unlike the GET the poll reads, which only
   // returns the server's cached snapshot.
-  function postRefresh(): Promise<Response> {
+  // `reread` is the Refresh button's: the server then reads advisories and
+  // branch rules again. A read after an action leaves them cached.
+  function postRefresh(reread = false): Promise<Response> {
     return env.fetch(page.withDrafts(REFRESH), {
       method: 'POST',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(reread ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(reread ? { body: JSON.stringify({ reread }) } : {}),
     });
   }
 
@@ -242,7 +248,7 @@ export function createDashboardFeed<S>(
   // when the server did fetch.
   function refreshNow(around: Around = plain): Promise<number | undefined> {
     const seq = ++requestSeq;
-    return postRefresh().then((res) => {
+    return postRefresh(true).then((res) => {
       if (res.status === 401) {
         page.sessionExpired();
         throw new Error('session expired');

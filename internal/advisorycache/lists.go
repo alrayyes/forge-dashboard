@@ -90,3 +90,6 @@ func (l *Lists) Serve(ctx context.Context, key string, read func(context.Context
 		return l.Put(key, list, Retry), nil
 	}
 }
+
+// ExpireWhere is ExpireKey for every key match accepts.
+func (l *Lists) ExpireWhere(match func(key string) bool) { l.clock().ExpireWhere(match) }

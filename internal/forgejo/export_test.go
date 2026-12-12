@@ -115,3 +115,8 @@ func SetJobTimeBudget(c *Client, d time.Duration) { c.jobTimeBudget = d }
 
 // SetJobTimeClock replaces the clock a failed job time read is forgotten by.
 func SetJobTimeClock(c *Client, now func() time.Time) { c.jobTimes.now = now }
+
+// RequiredContexts reads a branch's required checks through the cache.
+func RequiredContexts(ctx context.Context, c *Client, owner, name, base string) []string {
+	return c.requiredContexts(ctx, owner, name, base)
+}

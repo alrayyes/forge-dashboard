@@ -245,6 +245,10 @@ describe('the forced reads', () => {
     });
     expect(h.calls[0].url).toBe('/api/v1/dashboard/refresh');
     expect(h.calls[0].init.method).toBe('POST');
+    expect(h.calls[0].init.body).toBe('{"reread":true}');
+    expect(new Headers(h.calls[0].init.headers).get('Content-Type')).toBe(
+      'application/json',
+    );
     await h.answer({ n: 2 }, { headers: { 'Retry-After': '9' } });
     expect(await done).toBe(9);
     expect(wrapped).toBe(1);
@@ -259,6 +263,14 @@ describe('the forced reads', () => {
     const refused = h.feed.refreshNow().catch((e: Error) => e.message);
     await h.answer({}, { status: 503 });
     expect(await refused).toBe('backend answered 503');
+  });
+
+  test('refreshQuietly leaves the cached answers alone', async () => {
+    const h = harness();
+    const done = h.feed.refreshQuietly();
+    expect(h.calls[0].init.body).toBeUndefined();
+    await h.answer();
+    await done;
   });
 
   test('refreshQuietly applies an answer and swallows a failure', async () => {

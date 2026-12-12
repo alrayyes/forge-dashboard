@@ -672,6 +672,18 @@ func (s *Service) SetForceRefreshCooldown(d time.Duration) {
 // Webhooks keep calling RefreshNow: a forge event isn't a user's click, and
 // throttling it would leave the board stale.
 func (s *Service) ForceRefresh(ctx context.Context) (retryAfter time.Duration, ok bool) {
+	return s.forceRefresh(ctx, (*Aggregator).Refresh)
+}
+
+// ForceReread is ForceRefresh for a click on "refresh now" itself: it also
+// reads again the advisories and branch rules still held as current. The page's
+// read after an action doesn't, so an action costs no more calls. Both share one
+// cooldown.
+func (s *Service) ForceReread(ctx context.Context) (retryAfter time.Duration, ok bool) {
+	return s.forceRefresh(ctx, (*Aggregator).RefreshAfresh)
+}
+
+func (s *Service) forceRefresh(ctx context.Context, refresh func(*Aggregator, context.Context)) (retryAfter time.Duration, ok bool) {
 	s.mu.Lock()
 	if s.current == nil {
 		s.mu.Unlock()
@@ -698,7 +710,7 @@ func (s *Service) ForceRefresh(ctx context.Context) (retryAfter time.Duration, o
 	s.lastForced = time.Now()
 	s.mu.Unlock()
 
-	agg.Refresh(ctx)
+	refresh(agg, ctx)
 
 	return 0, true
 }

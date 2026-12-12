@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"net/http"
@@ -1196,7 +1197,17 @@ func warmUpAggregator(ctx context.Context, deps Deps) {
 // another tab's own force-refresh click, is depending on.
 func handleDashboardRefresh(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		retryAfter, running := deps.Service.ForceRefresh(deps.AppContext)
+		reread, err := wantsReread(w, r)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, errorBody("the request body is not valid JSON"))
+
+			return
+		}
+		refresh := deps.Service.ForceRefresh
+		if reread {
+			refresh = deps.Service.ForceReread
+		}
+		retryAfter, running := refresh(deps.AppContext)
 		if !running {
 			// No Aggregator running yet (Settings has never been saved) —
 			// the same condition and message handleDashboardStream uses.
@@ -1212,6 +1223,23 @@ func handleDashboardRefresh(deps Deps) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, buildDashboardResponse(r.Context(), deps, deps.Service.Get(), viewOf(r)))
 	}
+}
+
+// wantsReread is whether the optional body asks for cached advisories and
+// branch rules to be read again.
+func wantsReread(w http.ResponseWriter, r *http.Request) (bool, error) {
+	var body struct {
+		Reread bool `json:"reread"`
+	}
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)).Decode(&body)
+	if errors.Is(err, io.EOF) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("decode the refresh body: %w", err)
+	}
+
+	return body.Reread, nil
 }
 
 // handleDashboardStream pushes the signed-in user's own dashboard
