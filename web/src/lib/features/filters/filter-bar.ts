@@ -32,7 +32,10 @@ export function createFilterBar(page: FilterBarPage) {
   function filtersAreDefault(): boolean {
     return stateIsDefault(sharedState, {
       pullsView: page.pulls(),
-      ...page.settings(),
+      // Read by name: a spread skips the snapshot's reactive fields.
+      settingsHideDependencyDashboard:
+        page.settings().settingsHideDependencyDashboard,
+      settingsIgnoreTitles: page.settings().settingsIgnoreTitles,
     });
   }
 
