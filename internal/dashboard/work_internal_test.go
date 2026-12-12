@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -120,7 +121,7 @@ func (s silentRefresher) FetchRepo(ctx context.Context, _, _, _ string) ([]PullR
 	s.entered <- struct{}{}
 	<-ctx.Done()
 
-	return nil, nil, ctx.Err()
+	return nil, nil, fmt.Errorf("fetch: %w", ctx.Err())
 }
 
 // A reread after a write runs on a context no request cancels, and a shutdown
