@@ -1005,6 +1005,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/renovate.ts` asks Renovate to rebase, and cancels
   that (`createRenovate`): what the row and the dialog offer, and what a press
   sends.
+  `web/src/lib/features/actions/server-requests.ts` follows those requests and
+  Update branch against each snapshot (`createServerRequests`), and
+  `queued-announcer.ts` says once how a queued action ended.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
