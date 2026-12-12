@@ -192,6 +192,9 @@ type Client struct {
 	// installationID is the installation an App Client reads through, zero for
 	// any other.
 	installationID int64
+	// routes remembers the repos the installation listed. It is its own until
+	// SetRouteMemory shares one, and nil for any other Client.
+	routes *RouteMemory
 
 	// userAuth is true for a Client built by NewBearerClient: a linked user's
 	// token goes on every request by its transport, and discovery is the
@@ -419,6 +422,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 		restClient:       restClient,
 		appAuthenticated: true,
 		installationID:   installationID,
+		routes:           NewRouteMemory(),
 		recorder:         rec,
 		renderedBodies:   NewRenderedBodyCache(),
 		advisories:       NewAdvisoryCache(),
@@ -429,9 +433,39 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 
 // RouteOf says which installation reads owner/name: its own, the only one it
 // has. It is what a Multi answers for several, and zero for a Client that is
-// not an installation's. The account is not known here.
-func (c *Client) RouteOf(_, _ string) (int64, string, bool) {
-	return c.installationID, "", c.installationID != 0
+// not an installation's. learned is true only once the installation has listed
+// the repo. The account is not known here.
+func (c *Client) RouteOf(owner, name string) (id int64, account string, learned bool) {
+	if c.installationID == 0 {
+		return 0, "", false
+	}
+	if c.routes != nil {
+		listedBy, ok := c.routes.installation(strings.ToLower(owner + "/" + name))
+		learned = ok && listedBy == c.installationID
+	}
+
+	return c.installationID, "", learned
+}
+
+// SetRouteMemory shares what this installation lists with the Clients built
+// beside it: one built for a single request has never fetched. Call it only on
+// a Client that is the whole forge; a Multi writes the memory for its members.
+func (c *Client) SetRouteMemory(memory *RouteMemory) {
+	if memory != nil && c.installationID != 0 {
+		c.routes = memory
+	}
+}
+
+// rememberListed records the repos the installation listed.
+func (c *Client) rememberListed(repos []*ghsdk.Repository) {
+	if c.routes == nil {
+		return
+	}
+	listed := make(map[string]int64, len(repos))
+	for _, r := range repos {
+		listed[strings.ToLower(r.GetFullName())] = c.installationID
+	}
+	c.routes.replace(listed)
 }
 
 // SetStats counts every request this client makes in counters, under
@@ -2891,6 +2925,9 @@ func (c *Client) SetVisibleRepos(fn func(context.Context) (map[string]struct{}, 
 // those the linked user can't read.
 func (c *Client) listAppRepos(ctx context.Context) ([]*ghsdk.Repository, error) {
 	candidates, err := c.listInstallationRepos(ctx)
+	if err == nil {
+		c.rememberListed(candidates)
+	}
 	if err != nil || c.visibleRepos == nil {
 		return candidates, err
 	}

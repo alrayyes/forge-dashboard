@@ -134,25 +134,23 @@ func grantedToInstallation(ctx context.Context, deps Deps, id int64) (map[string
 		return nil, false
 	}
 
-	if granted, ok := deps.installationGrants.get(appID, id); ok {
-		return granted, true
-	}
+	return deps.installationGrants.read(appID, id, func() (map[string]string, bool) {
+		// Bounded on its own clock: a client that disconnects must not record
+		// a failure the next reader is then told about.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), permissionCheckBound(deps.PermissionCheckTimeout))
+		defer cancel()
 
-	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
-	defer cancel()
+		granted, err := reader.InstallationPermissions(ctx, appID, key, id)
+		if err != nil {
+			if deps.appPermissionOutage.failed() {
+				slog.Warn("github app: could not read an installation's permissions", "installation", id, "error", err)
+			}
 
-	granted, err := reader.InstallationPermissions(ctx, appID, key, id)
-	if err != nil {
-		if deps.appPermissionOutage.failed() {
-			slog.Warn("github app: could not read an installation's permissions", "installation", id, "error", err)
+			return nil, false
 		}
 
-		return nil, false
-	}
-
-	deps.installationGrants.put(appID, id, granted)
-
-	return granted, true
+		return granted, true
+	})
 }
 
 // appKeyInUse is the ID and private key of the App the board reads with.
@@ -170,8 +168,9 @@ func appKeyInUse(ctx context.Context, deps Deps) (int64, string, bool) {
 	return saved.ID, saved.PrivateKeyPEM, true
 }
 
-// installationGrantWindow is how long an installation's permissions are reused,
-// so a row that keeps failing does not ask GitHub each time.
+// installationGrantWindow is how long what GitHub answered about an
+// installation, a failure included, is reused, so a row that keeps failing does
+// not ask each time.
 const installationGrantWindow = time.Minute
 
 // installationGrants keeps what installations accepted. A nil one, as in Deps
@@ -179,13 +178,17 @@ const installationGrantWindow = time.Minute
 type installationGrants struct {
 	now     func() time.Time
 	mu      sync.Mutex
-	entries map[installationGrantKey]installationGrant
+	entries map[installationGrantKey]*installationGrant
 }
 
 type installationGrantKey struct{ app, installation int64 }
 
+// installationGrant is one installation's answer. Its mutex is held while
+// GitHub is asked, so concurrent reads of a cold or expired entry share a call.
 type installationGrant struct {
+	mu      sync.Mutex
 	granted map[string]string
+	known   bool
 	until   time.Time
 }
 
@@ -194,32 +197,37 @@ func newInstallationGrants(now func() time.Time) *installationGrants {
 		now = time.Now
 	}
 
-	return &installationGrants{now: now, entries: map[installationGrantKey]installationGrant{}}
+	return &installationGrants{now: now, entries: map[installationGrantKey]*installationGrant{}}
 }
 
-func (g *installationGrants) get(app, installation int64) (map[string]string, bool) {
-	if g == nil {
-		return nil, false
-	}
-
+func (g *installationGrants) entry(key installationGrantKey) *installationGrant {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	e, ok := g.entries[installationGrantKey{app, installation}]
-	if !ok || !g.now().Before(e.until) {
-		return nil, false
+	e, ok := g.entries[key]
+	if !ok {
+		e = &installationGrant{}
+		g.entries[key] = e
 	}
 
-	return e.granted, true
+	return e
 }
 
-func (g *installationGrants) put(app, installation int64, granted map[string]string) {
+// read is the kept answer, or else what ask says.
+func (g *installationGrants) read(app, installation int64, ask func() (map[string]string, bool)) (map[string]string, bool) {
 	if g == nil {
-		return
+		return ask()
 	}
 
-	g.mu.Lock()
-	defer g.mu.Unlock()
+	e := g.entry(installationGrantKey{app, installation})
 
-	g.entries[installationGrantKey{app, installation}] = installationGrant{granted: granted, until: g.now().Add(installationGrantWindow)}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if !g.now().Before(e.until) {
+		e.granted, e.known = ask()
+		e.until = g.now().Add(installationGrantWindow)
+	}
+
+	return e.granted, e.known
 }

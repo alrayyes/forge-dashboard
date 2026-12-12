@@ -330,6 +330,35 @@ func TestBuildGitHubSource_OneInstallation_IsAPlainClient(t *testing.T) {
 	assert.True(t, isClient)
 }
 
+// The source a request builds has never fetched, and still knows what the
+// polling one's installation listed.
+func TestBuildGitHubSource_OneInstallation_SharesWhatItListed(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/app/installations/42/access_tokens", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"token":"token-42","expires_at":"2099-01-01T00:00:00Z"}`))
+	})
+	mux.HandleFunc("/installation/repositories", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"total_count":1,"repositories":[{"name":"b","full_name":"acme/b","owner":{"login":"acme"}}]}`))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	shared := githubShared{routes: github.NewRouteMemory()}
+	build := func() dashboard.Source {
+		return buildGitHubSource(settings.Credentials{GitHubAppInstallationIDs: []int64{42}}, 1, testGitHubAppPrivateKeyPEM, srv.URL, nil, nil, shared)
+	}
+
+	build().Fetch(t.Context())
+
+	client, ok := build().(*github.Client)
+	require.True(t, ok)
+	_, _, learned := client.RouteOf("acme", "b")
+	assert.True(t, learned)
+}
+
 func TestBuildGitHubSource_EveryInstallationFailingToBuild_FallsBackToTheToken(t *testing.T) {
 	t.Parallel()
 

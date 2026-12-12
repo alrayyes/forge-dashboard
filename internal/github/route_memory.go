@@ -3,7 +3,8 @@ package github
 import "sync"
 
 // RouteMemory remembers which installation reported each repo, across the
-// Multi values built from the same installations. The API builds its sources
+// Multi values, or the single installation's Clients, built from the same
+// installations. The API builds its sources
 // again for each on-demand read; a Multi that has not fetched yet knows no
 // routes, so without this it would send every repo to the first installation.
 // The zero value is not usable: take one from NewRouteMemory.
