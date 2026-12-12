@@ -23,6 +23,9 @@ var mcpToolOperations = map[string]string{
 	"get_settings":                 "getSettingsSummary",
 
 	"set_pull_request_auto_update": "setPullRequestAutoUpdate",
+
+	"request_pull_request_bot_rebase": "postPullRequestBotRebase",
+	"cancel_pull_request_bot_rebase":  "cancelPullRequestBotRebase",
 }
 
 // mcpStreamTools are the tools that read a job list. The list rides the
@@ -69,8 +72,6 @@ var mcpPending = []string{
 	"postPullRequestDependabotAction",
 	"postPullRequestRenovateRebase",
 	"cancelPullRequestRenovateRebase",
-	"postPullRequestBotRebase",
-	"cancelPullRequestBotRebase",
 	"queueAction",
 	"cancelQueuedAction",
 	"refreshDashboard",
