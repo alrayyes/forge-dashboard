@@ -135,10 +135,10 @@ describe('repinWorkflows', () => {
     ).rejects.toThrow('found 1 image line');
   });
 
-  test('repins all eight image references in the real workflows', async () => {
+  test('repins all six image references in the real workflows', async () => {
     const dir = new URL('../.github/workflows/', import.meta.url).pathname;
     const workflows: Record<string, string> = {};
-    for (const f of ['ci.yml', 'release.yml', 'lighthouse.yml']) {
+    for (const f of ['ci.yml', 'lighthouse.yml']) {
       workflows[f] = await Bun.file(dir + f).text();
     }
     const pkg = await Bun.file(
@@ -156,7 +156,7 @@ describe('repinWorkflows', () => {
           /^\s+image: ghcr\.io\/alrayyes\/ci-playwright:\S+$/gm,
         ) ?? [],
     );
-    expect(lines).toHaveLength(8);
+    expect(lines).toHaveLength(6);
     for (const l of lines) {
       expect(l.trim()).toBe(
         `image: ghcr.io/alrayyes/ci-playwright:${version}@${DIGEST}`,

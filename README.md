@@ -36,7 +36,7 @@ with hardening flags, building from source and the health check are in
 any other deployment, set them to your real domain and its `https://` origin;
 see [Configuration](docs/configuration.md).
 
-The pages and dialogs:
+The pages:
 
 - **Branches**. The CI status of every default branch, latest commit first.
 - **Pull requests**. Open pull requests across both forges, with CI status,
