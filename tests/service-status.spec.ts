@@ -151,7 +151,7 @@ test.describe('a new version', () => {
       window.dispatchEvent(new Event('vite:preloadError')),
     );
     await expect(prompt(page)).toHaveText(
-      /A new version, 1\.1\.0, is available\./,
+      /A new version is available: 1\.0\.0 becomes 1\.1\.0\./,
     );
     await expect(
       prompt(page).getByRole('button', { name: 'Reload' }),
@@ -179,7 +179,7 @@ test.describe('a new version', () => {
       window.dispatchEvent(new Event('vite:preloadError')),
     );
     await expect(prompt(page)).toHaveText(
-      /A new version, 1\.2\.0, is available\./,
+      /A new version is available: 1\.0\.0 becomes 1\.2\.0\./,
     );
   });
 
@@ -195,7 +195,7 @@ test.describe('a new version', () => {
       window.dispatchEvent(new Event('vite:preloadError')),
     );
     await expect(prompt(page)).toHaveText(
-      /A new version, 1\.1\.0, is available\./,
+      /A new version is available: 1\.0\.0 becomes 1\.1\.0\./,
     );
     await expect(dialog).toBeVisible();
   });
