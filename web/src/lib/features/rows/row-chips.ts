@@ -11,7 +11,14 @@ import {
 } from '#lib/behind-signals.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { isEarlierData, isSaidAbove } from '#lib/earlier-data.js';
+import {
+  EARLIER_DATA_LABEL,
+  isEarlierData,
+  isEarlierRow,
+  isSaidAbove,
+} from '#lib/earlier-data.js';
+import type { ForgeHealthEntry } from '#lib/forge-lock.js';
+import { isQuietRestart, type StartingHealth } from '#lib/forge-starting.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import {
   type PullRequestFold,
@@ -33,6 +40,7 @@ import {
   CI_SLOT_GLYPHS,
   conflictChipText,
   conflictShown,
+  earlierWhyId,
   holderNote,
   liveUpdateBranch,
   SEGMENTED_CI,
@@ -58,7 +66,8 @@ export type RowChipsPage = {
   updateRequested: (item: PullRequestItem) => boolean;
   queuedLive: (queued: PullRequestItem['queued']) => unknown;
   checkingLineShown: (item: PullRequestItem) => boolean;
-  earlierDataMarker: (item: PullRequestItem) => AttrChipModel | null;
+  // Each forge's health, for the earlier-data marker.
+  forges: () => readonly (ForgeHealthEntry & StartingHealth)[];
   ciWaitIsStale: (item: PullRequestItem) => boolean;
   armedSaysCiWait: (item: PullRequestItem) => boolean;
   mergeWaitOf: (item: PullRequestItem) => MergeWait | null;
@@ -272,6 +281,29 @@ export function createRowChips(page: RowChipsPage) {
     return claimedChip('auto-merge', 'Auto-merge on', pr);
   }
 
+  // A row's marker for earlier data (#5127): two words on the row, the
+  // server's sentence for a screen reader. The notice above the list says
+  // it to everyone else. No icon: an empty one would leave a gap.
+  function earlierDataMarker(item: PullRequestItem): AttrChipModel | null {
+    const forges = page.forges();
+    if (!isEarlierRow(item, forges)) return null;
+    // Saved rows moments old need no marker (#5995).
+    const hosts = forges.filter((f) => f.forge === item.forge);
+    if (hosts.length > 0 && hosts.every((f) => isQuietRestart(f, Date.now())))
+      return null;
+    return {
+      name: 'earlier-data',
+      label: EARLIER_DATA_LABEL,
+      stale: {
+        forge: item.forge,
+        message: isEarlierData(item.status)
+          ? (item.status?.message ?? '')
+          : page.stateClaim(item).earlier,
+        id: earlierWhyId(item),
+      },
+    };
+  }
+
   // The attribute tier (#1563): something set on the pull request that holds
   // until someone changes it. The chips of a row's cluster, in one order:
   // auto-merge, draft, bot, out of date, auto-update. Draft and bot come
@@ -287,7 +319,7 @@ export function createRowChips(page: RowChipsPage) {
     // An armed row's pressed toggle says it, so the row has no Auto-merge
     // chip (#4686, #5886). The dialog has no toggle and keeps it.
     const chips: (AttrChipModel | null)[] = [
-      onRow ? page.earlierDataMarker(pr) : null,
+      onRow ? earlierDataMarker(pr) : null,
       onRow && pr.autoMerge ? null : autoMergePill(pr),
       pr.draft ? { name: 'draft', icon: 'draft', label: 'Draft' } : null,
       showBot && pr.kind === 'dependency'
