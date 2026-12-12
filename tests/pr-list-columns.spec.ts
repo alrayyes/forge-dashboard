@@ -655,7 +655,7 @@ test('a long CI pill on a row with both columns leaves the other rows alone', as
   await push(page, [pr(54, 'Full', { ...filled, ...LONG_PILL }), BARE]);
   await expect(
     page.locator('#pr-rows .row', { hasText: 'Full' }).locator('.ci-pill'),
-  ).toContainText('151/180');
+  ).toContainText('142/171');
   // A frame for the refit.
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => done(null))),

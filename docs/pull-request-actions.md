@@ -343,7 +343,8 @@ Failed number in the menu pill follow one answer from the server, `failingCi`,
 which leaves these pull requests out when held runs are the only failure:
 nothing failed, someone has to approve.
 
-A pull request whose checks all wait for a runner, with none running, carries
+A pull request whose checks all wait for a runner, with none running and none
+run yet (skipped ones aside), carries
 `queuedOnly: true` beside `ci`, which still says `pending`. A default branch
 carries the same fact beside its `status`, which still says `running`. It is
 false when any check runs, when a run is held for approval, and when the forge
@@ -1587,8 +1588,8 @@ A tap anywhere on a pill that has checks opens the pipeline panel.
 
 A skipped check is never said to have passed or run. Four skipped among 44 read
 "40 checks passed, 4 skipped" on a pass and "4 of 40 checks failed, 4 skipped"
-on a finished failure. While a run goes, "12 of 44 checks done" counts them: a
-skipped check is done.
+on a finished failure. While a run goes, "12 of 40 checks done" leaves them out
+of both numbers: a skipped check never runs.
 
 Where branch protection also holds the merge, the row's status line says
 "Blocked, the only run was cancelled" beside the Cancelled pill, because the
