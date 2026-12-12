@@ -43,7 +43,6 @@
   import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
-    type DetailsStatus,
   } from "#lib/PullRequestDetailsDialog.svelte";
   import {
     dropsBehindMerge,
@@ -237,7 +236,6 @@
     updateBranchBesidePrimary as rowUpdateBranchBesidePrimary,
   } from "#lib/features/rows/index.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
-  import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
   import type { HeldPick } from "#lib/filters.js";
   import {

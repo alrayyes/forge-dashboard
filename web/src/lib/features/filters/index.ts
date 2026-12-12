@@ -5,8 +5,10 @@
 // and `drawListControls`, which shows or hides them, the quick filter pills
 // with their groups, labels and setPill, the SharedFilterState type, what a set
 // of filters lets through, the choices the bar offers, and what the filters
-// remember: the cookie, the saved copy, the held picks and the touched keys
-// (#5182).
+// remember: the cookie, the saved copy, the held picks and the touched keys.
+// The bar itself, its toggles and what is drawn around the lists for the
+// filters that are on come from `createFilterBar`, `createToggles` and
+// `createFilterChrome` (#5182).
 
 export { default as ActiveFilters } from './ActiveFilters.svelte';
 export { default as AutoMergeSegment } from './AutoMergeSegment.svelte';
