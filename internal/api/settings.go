@@ -57,6 +57,10 @@ type SettingsResponse struct {
 	// RenovateAuthors — see settings.Credentials' own doc comment. Always a
 	// list on the wire, never null.
 	RenovateAuthors []string `json:"renovateAuthors"`
+	// BotRebaseLabel and BotAuthors are the two above under names that don't
+	// say which bot. Both pairs are sent while clients move over.
+	BotRebaseLabel string   `json:"botRebaseLabel"`
+	BotAuthors     []string `json:"botAuthors"`
 	// HideDependencyDashboard and IgnoredTitles (#1630) — see
 	// settings.Credentials' own doc comments. IgnoredTitles is always a list
 	// on the wire, never null.
@@ -92,6 +96,8 @@ func settingsResponseOf(c settings.Credentials, githubAppConfigured bool, titleC
 		ForgejoTokenSet:           c.ForgejoToken != "",
 		RenovateRebaseLabel:       c.RenovateRebaseLabel,
 		RenovateAuthors:           append([]string{}, c.RenovateAuthors...),
+		BotRebaseLabel:            c.RenovateRebaseLabel,
+		BotAuthors:                append([]string{}, c.RenovateAuthors...),
 		HideDependencyDashboard:   c.HideDependencyDashboard,
 		IgnoredTitles:             append([]string{}, c.IgnoredTitles...),
 		IgnoredTitleCounts:        titleCounts,
@@ -222,6 +228,8 @@ type settingsPutRequest struct {
 	ForgejoUsername                 *string  `json:"forgejoUsername"`
 	RenovateRebaseLabel             *string  `json:"renovateRebaseLabel"`
 	RenovateAuthors                 []string `json:"renovateAuthors"`
+	BotRebaseLabel                  *string  `json:"botRebaseLabel"`
+	BotAuthors                      []string `json:"botAuthors"`
 	HideDependencyDashboard         *bool    `json:"hideDependencyDashboard"`
 	IgnoredTitles                   []string `json:"ignoredTitles"`
 }
@@ -289,9 +297,10 @@ func cleanTitlePatterns(w http.ResponseWriter, patterns []string) ([]string, boo
 // case sensitive), and answers whether the list is acceptable. A login holds
 // no comma, which is what the store joins on. A nil list stays nil and any
 // other comes back non-nil: mergeSettings tells omitted from empty by that.
-func cleanLogins(w http.ResponseWriter, logins []string) ([]string, bool) {
+// field is the name the list was sent under.
+func cleanLogins(w http.ResponseWriter, field string, logins []string) ([]string, bool) {
 	if len(logins) > maxRenovateAuthors {
-		writeJSON(w, http.StatusBadRequest, fieldErrorBody("renovateAuthors", "renovateAuthors lists too many logins"))
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, field+" lists too many logins"))
 
 		return nil, false
 	}
@@ -308,7 +317,7 @@ func cleanLogins(w http.ResponseWriter, logins []string) ([]string, bool) {
 			continue
 		}
 		if strings.Contains(l, ",") || utf8.RuneCountInString(l) > maxUsernameLen {
-			writeJSON(w, http.StatusBadRequest, fieldErrorBody("renovateAuthors", "renovateAuthors holds one login per entry"))
+			writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, field+" holds one login per entry"))
 
 			return nil, false
 		}
@@ -393,14 +402,18 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 		bound{"forgejoUrl", valueOr(req.ForgejoURL, ""), maxForgeURLLen},
 		bound{"forgejoToken", req.ForgejoToken, maxForgeTokenLen},
 		bound{"forgejoUsername", valueOr(req.ForgejoUsername, ""), maxUsernameLen},
-		bound{"renovateRebaseLabel", valueOr(req.RenovateRebaseLabel, ""), maxLabelLen}) {
+		bound{"renovateRebaseLabel", valueOr(req.RenovateRebaseLabel, ""), maxLabelLen},
+		bound{"botRebaseLabel", valueOr(req.BotRebaseLabel, ""), maxLabelLen}) {
 		return settingsPutRequest{}, false
 	}
 	if !validForgejoURL(w, valueOr(req.ForgejoURL, "")) {
 		return settingsPutRequest{}, false
 	}
 	var ok bool
-	if req.RenovateAuthors, ok = cleanLogins(w, req.RenovateAuthors); !ok {
+	if req.RenovateAuthors, ok = cleanLogins(w, "renovateAuthors", req.RenovateAuthors); !ok {
+		return settingsPutRequest{}, false
+	}
+	if req.BotAuthors, ok = cleanLogins(w, "botAuthors", req.BotAuthors); !ok {
 		return settingsPutRequest{}, false
 	}
 
@@ -409,6 +422,36 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 	}
 
 	return req, true
+}
+
+// foldBotNames answers req with what was sent under the bot-neutral names
+// moved onto the older ones, which is what the rest of the save reads. A client
+// may send back the whole object it read with one of the two names edited, so of
+// two values that differ, the one that differs from saved is the edit. When both
+// do there is no telling which was meant. The lists are compared as cleaned.
+func (req settingsPutRequest) foldBotNames(saved settings.Credentials) (settingsPutRequest, error) {
+	refuse := func(field, other string) (settingsPutRequest, error) {
+		return settingsPutRequest{}, &settingsRejection{field: field, message: field + " and " + other + " are one setting and were sent with different new values"}
+	}
+
+	if req.BotRebaseLabel != nil {
+		switch {
+		case req.RenovateRebaseLabel == nil || *req.RenovateRebaseLabel == saved.RenovateRebaseLabel:
+			req.RenovateRebaseLabel = req.BotRebaseLabel
+		case *req.BotRebaseLabel != saved.RenovateRebaseLabel && *req.BotRebaseLabel != *req.RenovateRebaseLabel:
+			return refuse("botRebaseLabel", "renovateRebaseLabel")
+		}
+	}
+	if req.BotAuthors != nil {
+		switch {
+		case req.RenovateAuthors == nil || slices.Equal(req.RenovateAuthors, saved.RenovateAuthors):
+			req.RenovateAuthors = req.BotAuthors
+		case !slices.Equal(req.BotAuthors, saved.RenovateAuthors) && !slices.Equal(req.BotAuthors, req.RenovateAuthors):
+			return refuse("botAuthors", "renovateAuthors")
+		}
+	}
+
+	return req, nil
 }
 
 // mergeSettings is what a save writes: the fields the request sends over the
@@ -482,7 +525,11 @@ func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (saved
 	var before settings.Credentials
 	saved, err = deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, settings.InstallationChange, error) {
 		before = existing
-		merged := mergeSettings(req, existing)
+		folded, err := req.foldBotNames(existing)
+		if err != nil {
+			return settings.Credentials{}, settings.InstallationChange{}, err
+		}
+		merged := mergeSettings(folded, existing)
 		if err := keepsLinkedInstance(existing, merged, forgejoLinked); err != nil {
 			return settings.Credentials{}, settings.InstallationChange{}, err
 		}
@@ -754,6 +801,8 @@ type SettingsSummary struct {
 	WebhookConfigured         bool     `json:"webhookConfigured"`
 	RenovateRebaseLabel       string   `json:"renovateRebaseLabel"`
 	RenovateAuthors           []string `json:"renovateAuthors"`
+	BotRebaseLabel            string   `json:"botRebaseLabel"`
+	BotAuthors                []string `json:"botAuthors"`
 	HideDependencyDashboard   bool     `json:"hideDependencyDashboard"`
 	IgnoredTitles             []string `json:"ignoredTitles"`
 	IgnoredTitleCounts        []*int   `json:"ignoredTitleCounts"`
@@ -813,6 +862,8 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		WebhookConfigured:         creds.WebhookToken != "" && creds.WebhookSecret != "",
 		RenovateRebaseLabel:       full.RenovateRebaseLabel,
 		RenovateAuthors:           full.RenovateAuthors,
+		BotRebaseLabel:            full.BotRebaseLabel,
+		BotAuthors:                full.BotAuthors,
 		HideDependencyDashboard:   full.HideDependencyDashboard,
 		IgnoredTitles:             full.IgnoredTitles,
 		IgnoredTitleCounts:        full.IgnoredTitleCounts,

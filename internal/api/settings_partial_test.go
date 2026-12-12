@@ -55,7 +55,7 @@ func TestSettingsPut_AnEmptyValueClearsOnlyThatField(t *testing.T) {
 	}{
 		"github username":   {`{"githubUsername":""}`, func(s *api.SettingsResponse) { s.GitHubUsername = "" }},
 		"forgejo username":  {`{"forgejoUsername":""}`, func(s *api.SettingsResponse) { s.ForgejoUsername = "" }},
-		"rebase label":      {`{"renovateRebaseLabel":""}`, func(s *api.SettingsResponse) { s.RenovateRebaseLabel = "" }},
+		"rebase label":      {`{"renovateRebaseLabel":""}`, func(s *api.SettingsResponse) { s.RenovateRebaseLabel, s.BotRebaseLabel = "", "" }},
 		"hide dashboard":    {`{"hideDependencyDashboard":false}`, func(s *api.SettingsResponse) { s.HideDependencyDashboard = false }},
 		"ignored titles":    {`{"ignoredTitles":[]}`, noTitles},
 		"only blank titles": {`{"ignoredTitles":["  "]}`, noTitles},

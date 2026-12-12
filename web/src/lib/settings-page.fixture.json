@@ -16,6 +16,8 @@
       "githubLogin": "",
       "renovateRebaseLabel": "",
       "renovateAuthors": [],
+      "botRebaseLabel": "",
+      "botAuthors": [],
       "ignoredTitleCounts": [],
       "forgejoSkippedAvatarHosts": [],
       "theme": "",
