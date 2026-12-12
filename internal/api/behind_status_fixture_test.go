@@ -19,7 +19,9 @@ const behindStatusFixturePath = "../../tests/generated/behind-status.json"
 
 // behindStatusPullRequests builds the armed, behind pull request the server
 // sends where the base branch requires up-to-date branches, and the same one
-// where it does not, through the same view the dashboard endpoint serves.
+// where it does not, through the same view the dashboard endpoint serves. Its
+// auto-update is switched off, so updating it is the user's to do: left on,
+// auto-merge would have the dashboard do it (#7081).
 func behindStatusPullRequests(t *testing.T) map[string]json.RawMessage {
 	t.Helper()
 
@@ -43,7 +45,8 @@ func behindStatusPullRequests(t *testing.T) map[string]json.RawMessage {
 
 	out := map[string]json.RawMessage{}
 	for name, requires := range map[string]bool{"strict": true, "notStrict": false} {
-		views, _, _ := boardSettings{now: at}.pullRequestViews([]dashboard.PullRequest{build(requires)}, boardView{})
+		board := boardSettings{now: at, autoUpdateChoices: map[string]bool{"github/alrayyes/forge-dashboard#3417": false}}
+		views, _, _ := board.pullRequestViews([]dashboard.PullRequest{build(requires)}, boardView{})
 		require.Len(t, views, 1)
 		raw, err := json.Marshal(views[0])
 		require.NoError(t, err)

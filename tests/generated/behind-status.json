@@ -167,7 +167,7 @@
       },
       "autoUpdate": {
         "enabled": false,
-        "source": "repo",
+        "source": "pullRequest",
         "unavailable": null
       },
       "queued": null
