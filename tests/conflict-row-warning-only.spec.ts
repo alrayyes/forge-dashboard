@@ -294,7 +294,9 @@ test.describe('a Merge in progress when a conflict appears', () => {
 
       stream.push();
 
-      await expect(r.locator('.merge-pill')).toHaveCount(0);
+      // The chip first: an absence check passes on a row that has not painted.
+      await expect(r.locator('.merge-pill.conflicting')).toHaveText('Conflict');
+      await expect(r.locator('.merge-pill.behind')).toHaveCount(0);
       await expect(lockedMerge(r)).toHaveAttribute('aria-disabled', 'true');
       expect((await axe(page)).violations).toEqual([]);
     });
@@ -325,7 +327,9 @@ test.describe('a Merge in progress when a conflict appears', () => {
 
       stream.push();
 
-      await expect(r.locator('.merge-pill')).toHaveCount(0);
+      // The chip first: an absence check passes on a row that has not painted.
+      await expect(r.locator('.merge-pill.conflicting')).toHaveText('Conflict');
+      await expect(r.locator('.merge-pill.behind')).toHaveCount(0);
       await expect(r.locator('.wait-chip-label')).toHaveText('Merging');
       await expect(lockedMerge(r)).toHaveAttribute('aria-disabled', 'true');
       expect((await axe(page)).violations).toEqual([]);
