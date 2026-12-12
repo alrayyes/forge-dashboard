@@ -3753,6 +3753,13 @@ footer a.mono:focus-visible {
     gap: 10px;
     flex-wrap: wrap;
   }
+  /* The merge-state chip sits beside the CI pill on every card, and the comment
+     pill after it. Stacked in one box, the chip started higher on the cards
+     that had both (#7108). A pill too wide for what is left takes the next
+     line alone. */
+  .row:not(.issue-row) .status-cell > .status-flags:has(> .merge-pill) {
+    display: contents;
+  }
   /* An armed card's chip and its Cancel share a line, so the card is no
      taller than one with Merge (#4971). The slot's basis leaves just the
      button's width, so both wrap under the pills together. The chip needs

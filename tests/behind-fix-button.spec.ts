@@ -45,7 +45,7 @@ async function open(
         dashboardBody({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
-          pullRequests: [pullRequest],
+          pullRequests: [pullRequest].flat(),
           issues: [],
           repos: [],
           hiddenDrafts: 0,
@@ -194,4 +194,74 @@ test('a Renovate rebase that is already requested has no rebase button and keeps
   await expect(
     row.getByRole('button', { name: 'Cancel Renovate rebase' }),
   ).toBeVisible();
+});
+
+// On a phone the chip sits beside the CI pill whatever else the card has, so it
+// starts at the same place on every card (#7108).
+test('on a phone the merge-state chip starts at the same place on every card', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 2000 });
+  const passed = {
+    passed: 7,
+    running: 0,
+    waiting: 0,
+    failed: 0,
+    skipped: 0,
+    unknown: 0,
+  };
+  const card = (number: number, over: Record<string, unknown>) =>
+    pr({ number, checks: passed, ...over });
+  await open(page, [
+    card(1, {}),
+    card(2, { reviewComments: 4, unresolvedThreads: 1 }),
+    card(3, {
+      autoMergeEnabled: true,
+    }),
+  ]);
+  const rows = page.locator('#pr-rows > .row');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.locator('.merge-pill')).toHaveCount(3);
+
+  const offset = async (index: number) => {
+    const row = rows.nth(index);
+    const ci = await row.locator('.ci-slot').boundingBox();
+    const chip = await row.locator('.merge-pill').boundingBox();
+    return {
+      x: Math.round(chip!.x - ci!.x),
+      y: Math.round(chip!.y - ci!.y),
+    };
+  };
+  const plain = await offset(0);
+  expect(await offset(1)).toEqual(plain);
+  expect(await offset(2)).toEqual(plain);
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 2000 });
+    const commented = rows.filter({ has: page.locator('.review-pill') });
+    const ci = await commented.locator('.ci-slot').boundingBox();
+    const chip = await commented.locator('.merge-pill').boundingBox();
+    const comment = await commented.locator('.review-pill').boundingBox();
+    // The comment pill follows the chip, on its line or under it, and neither
+    // starts above the CI pill.
+    expect(chip!.y).toBeGreaterThanOrEqual(ci!.y);
+    expect(
+      comment!.x >= chip!.x + chip!.width ||
+        comment!.y >= chip!.y + chip!.height,
+    ).toBe(true);
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  }
 });
