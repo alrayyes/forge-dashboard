@@ -199,7 +199,10 @@ test('Open and Closed are headed with their counts, and rows are the overview ro
   const { dialog } = await openIt();
 
   await expect
-    .element(page.getByRole('heading', { name: 'Open 2' }))
+    .element(page.getByRole('heading', { name: 'In progress 1' }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('heading', { name: 'Open 1' }))
     .toBeVisible();
   await expect
     .element(page.getByRole('heading', { name: 'Closed 1' }))
@@ -231,6 +234,56 @@ test('an open row keeps its pipeline pill, a closed one says Closed in words wit
   expect(closedRow.querySelector('.ci-pill')).toBeNull();
   expect(closedRow.textContent).toContain('Closed by');
   expect(closedRow.textContent).toContain('closed 3d ago');
+});
+
+test('issues with a pull request are in a first section, and none draws no section', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('heading', { name: 'In progress 1' }))
+    .toBeVisible();
+  const headings = [...dialog.querySelectorAll('section:not([hidden]) h3')];
+  expect(headings.map((h) => h.id)).toEqual([
+    'ms-progress-heading',
+    'ms-open-heading',
+    'ms-closed-heading',
+  ]);
+  const under = (id: string) =>
+    [
+      ...(dialog
+        .querySelector(`#${id}`)
+        ?.parentElement?.querySelectorAll('[data-milestone-issue-key]') ?? []),
+    ].map((row) => row.getAttribute('data-milestone-issue-key')?.slice(-2));
+  expect(under('ms-progress-heading')).toEqual(['#2']);
+  expect(under('ms-open-heading')).toEqual(['#1']);
+});
+
+test('with no issue in progress there is no section for it', async () => {
+  const none = reply({ items: [open[0], ...done], openCount: 1 });
+  serve({ kept: none, live: none });
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('heading', { name: 'Open 1' }))
+    .toBeVisible();
+  expect(
+    dialog.querySelector('#ms-progress-heading')?.closest('section')?.hidden,
+  ).toBe(true);
+});
+
+test('while more open issues wait, the section count says at least', async () => {
+  // A full first page, so the next one is left for Load more.
+  const many = Array.from({ length: 30 }, (_, i) =>
+    i === 1 ? open[1] : fullMilestoneIssue({ number: 100 + i }),
+  );
+  const cut = reply({ items: many, openCount: 40, nextCursor: 'next' });
+  serve({ kept: cut, live: cut });
+  await openIt();
+  await expect
+    .element(page.getByRole('heading', { name: 'In progress 1+' }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('heading', { name: 'Open 39' }))
+    .toBeVisible();
 });
 
 test('while loading it says so, and the list is busy', async () => {

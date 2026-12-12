@@ -8,6 +8,7 @@ import type {
 import {
   closedByPill,
   groupOf,
+  inProgress,
   linkedFor,
   milestonePart,
   rowKeyOf,
@@ -162,4 +163,17 @@ describe('milestonePart', () => {
     );
     expect(part.row.closedBy).toBeUndefined();
   });
+});
+
+test('an open issue with a closing or referencing pull request is in progress', () => {
+  const of = (state: 'open' | 'closed', ...relations: string[]) =>
+    inProgress({
+      state,
+      linked: relations.map((relation) => ({ key: 'k', relation })),
+    } as never);
+  expect(of('open', 'closes')).toBe(true);
+  expect(of('open', 'mentions', 'references')).toBe(true);
+  expect(of('open', 'mentions')).toBe(false);
+  expect(of('open')).toBe(false);
+  expect(of('closed', 'closes')).toBe(false);
 });
