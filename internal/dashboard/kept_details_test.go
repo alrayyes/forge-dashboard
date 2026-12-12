@@ -267,7 +267,7 @@ func TestDetailsCurrent_AgainAfterAFreshReadFollowingADelivery(t *testing.T) {
 	agg, now := detailsFixture(t)
 	*now = now.Add(5 * time.Second)
 	deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactComment, Forge: dashboard.ForgeGitHub, Repo: detailsRepo, Number: 7}}})
-	*now = now.Add(5 * time.Second)
+	*now = now.Add(10 * time.Second)
 	agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, agg.StartRead(dashboard.ForgeGitHub, detailsRepo, *now), *now)
 
 	assert.True(t, agg.DetailsCurrent(dashboard.ForgeGitHub, detailsRepo, 7, *now))

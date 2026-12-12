@@ -123,7 +123,9 @@ func TestPullRequestDetails_ALiveReadIsNeverMarkedCurrent(t *testing.T) {
 	assert.NotContains(t, body, "current")
 }
 
-func TestPullRequestDetails_CachedAfterADeliveryAndAFreshReadIsCurrentAgain(t *testing.T) {
+// The forge can lag behind its own delivery, so a read begun straight after one
+// isn't vouched for.
+func TestPullRequestDetails_CachedAfterADeliveryAndAnImmediateReadIsNotCurrent(t *testing.T) {
 	t.Parallel()
 	f := newKeptDetailsFixture(t)
 	f.get(prDetailsPath, false)
@@ -132,5 +134,5 @@ func TestPullRequestDetails_CachedAfterADeliveryAndAFreshReadIsCurrentAgain(t *t
 
 	_, body := f.get(prDetailsPath, true)
 
-	assert.Equal(t, true, body["current"])
+	assert.NotContains(t, body, "current")
 }

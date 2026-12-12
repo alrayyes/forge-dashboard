@@ -64,3 +64,33 @@ func TestKeptReads_NotCurrentWhenTheHookWasBrokenAsTheReadStarted(t *testing.T) 
 	assert.False(t, pullCurrent(agg, detailsRead))
 	assert.False(t, milestoneCurrent(agg))
 }
+
+// The forge can answer a read begun just after a delivery with what it held
+// before it, so such a read isn't vouched for.
+func TestKeptReads_NotCurrentWhenBegunRightAfterADelivery(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		after   time.Duration
+		current bool
+	}{
+		"a second later":    {after: time.Second},
+		"ten seconds later": {after: 10 * time.Second, current: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			agg, now := vouchingAggregator(t, newVouchingSource())
+			deliver(agg, dashboard.RepoChange{Facts: []dashboard.Fact{{Kind: dashboard.FactIssueChanged, Number: 7}}})
+			*now = now.Add(tc.after)
+			readAt := detailsRead.Add(tc.after)
+			start := agg.StartRead(dashboard.ForgeGitHub, detailsRepo, *now)
+			agg.KeepDetails(dashboard.ForgeGitHub, detailsRepo, 7, start, readAt)
+			agg.KeepMilestoneIssues(dashboard.ForgeGitHub, detailsRepo, milestonePage, start, readAt)
+
+			assert.Equal(t, tc.current, pullCurrent(agg, readAt))
+			assert.Equal(t, tc.current,
+				agg.MilestoneIssuesCurrent(dashboard.ForgeGitHub, detailsRepo, milestonePage, readAt))
+		})
+	}
+}

@@ -15,6 +15,10 @@ const keptDetailsWindow = time.Minute
 // grow with every row a person opens. The oldest read goes first.
 const maxKeptDetails = 64
 
+// detailsReadLag is how long after a delivery a forge may still answer with
+// what it held before it. A read begun sooner isn't vouched for.
+const detailsReadLag = 5 * time.Second
+
 // detailsEventNames are the events that say a kept read is out of date. A hook
 // lacking one of them leaves changes unheard.
 var detailsEventNames = []string{
@@ -198,7 +202,7 @@ func (a *Aggregator) MilestoneIssuesCurrent(forge Forge, repo, page string, read
 	}
 	at, moved := s.moved[detailsRepoKey{forge, repo}]
 
-	return !moved || at.Before(kept.began)
+	return !moved || at.Before(kept.began.Add(-detailsReadLag))
 }
 
 // markMoved notes that the repo's issues or pull requests changed, or may have.
@@ -237,10 +241,11 @@ func (a *Aggregator) DetailsCurrent(forge Forge, repo string, number int, readAt
 	if a.now().Sub(began) >= keptDetailsWindow || a.gapSince(forge, repo, began) {
 		return false
 	}
-	if at, seen := s.touched[row]; seen && !at.Before(began) {
+	settled := began.Add(-detailsReadLag)
+	if at, seen := s.touched[row]; seen && !at.Before(settled) {
 		return false
 	}
-	if at, seen := s.doubted[detailsRepoKey{forge, repo}]; seen && !at.Before(began) {
+	if at, seen := s.doubted[detailsRepoKey{forge, repo}]; seen && !at.Before(settled) {
 		return false
 	}
 
@@ -301,16 +306,16 @@ func (a *Aggregator) recordDetailsDelivery(c RepoChange) {
 }
 
 // prune drops the marks too old to matter: a read within the window began less
-// than a window ago, so a mark older than that is never at or after it. The
+// than a window ago, so a mark older than that and the lag counts against none. The
 // caller holds s.mu.
 func (s *keptDetailsStore) prune(now time.Time) {
 	for k, at := range s.touched {
-		if now.Sub(at) >= keptDetailsWindow {
+		if now.Sub(at) >= keptDetailsWindow+detailsReadLag {
 			delete(s.touched, k)
 		}
 	}
 	for k, at := range s.doubted {
-		if now.Sub(at) >= keptDetailsWindow {
+		if now.Sub(at) >= keptDetailsWindow+detailsReadLag {
 			delete(s.doubted, k)
 		}
 	}
