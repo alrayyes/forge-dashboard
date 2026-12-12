@@ -7099,8 +7099,11 @@ components:
           maxLength: 100
           description: |
             SettingsResponse.botRebaseLabel. It saves the same value as
-            renovateRebaseLabel; sending both with different values is a 400
-            naming `botRebaseLabel`, and nothing is saved.
+            renovateRebaseLabel, so a client can send back the whole object it
+            read with either one changed: of two different values, the one that
+            differs from what is saved wins. A 400 naming `botRebaseLabel`,
+            with nothing saved, only when both differ from what is saved and
+            from each other.
         botAuthors:
           type: [array, "null"]
           maxItems: 20
@@ -7110,8 +7113,10 @@ components:
             pattern: "^[^,]*$"
           description: |
             SettingsResponse.botAuthors. It replaces the same list as
-            renovateAuthors, with the same trimming; sending both with
-            different lists is a 400 naming `botAuthors`, and nothing is saved.
+            renovateAuthors, with the same trimming. Of two different lists,
+            compared once trimmed, the one that differs from what is saved
+            wins. A 400 naming `botAuthors`, with nothing saved, only when both
+            differ from what is saved and from each other.
         hideDependencyDashboard:
           type: [boolean, "null"]
           description: |

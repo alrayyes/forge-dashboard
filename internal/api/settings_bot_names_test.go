@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -88,7 +89,72 @@ func TestSettingsPut_RefusesBadBotNeutralValuesAndSavesNothing(t *testing.T) {
 			assert.Equal(t, http.StatusBadRequest, status)
 			assert.Equal(t, tc.field, body["field"])
 			assert.Contains(t, body["error"], tc.field)
-			assert.Empty(t, getSettings(t, srv.URL, cookie).RenovateRebaseLabel)
+			saved := getSettings(t, srv.URL, cookie)
+			assert.Empty(t, saved.RenovateRebaseLabel)
+			assert.Empty(t, saved.RenovateAuthors)
+		})
+	}
+}
+
+// A client that reads the settings, changes one name and sends the whole object
+// back sends the other name with the value it had.
+func TestSettingsPut_TheWholeObjectWithOneNameEditedSavesThatEdit(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		field, other string
+		edit, want   any
+	}{
+		"new label":       {"botRebaseLabel", "renovateRebaseLabel", "again", "again"},
+		"old label":       {"renovateRebaseLabel", "botRebaseLabel", "again", "again"},
+		"new label clear": {"botRebaseLabel", "renovateRebaseLabel", "", ""},
+		"old label clear": {"renovateRebaseLabel", "botRebaseLabel", "", ""},
+		"new authors":     {"botAuthors", "renovateAuthors", []any{" other "}, []any{"other"}},
+		"old authors":     {"renovateAuthors", "botAuthors", []any{" other "}, []any{"other"}},
+		"new cleared":     {"botAuthors", "renovateAuthors", []any{}, []any{}},
+		"old cleared":     {"renovateAuthors", "botAuthors", []any{}, []any{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := newTestServer(t)
+			cookie, _, _ := registerViaRealCeremony(t, srv)
+			status, object := putSettings(t, srv.URL, `{"botRebaseLabel":"redo","botAuthors":["renovator"]}`, cookie)
+			require.Equal(t, http.StatusOK, status)
+			object[tc.field] = tc.edit
+			sent, err := json.Marshal(object)
+			require.NoError(t, err)
+
+			status, body := putSettings(t, srv.URL, string(sent), cookie)
+
+			require.Equal(t, http.StatusOK, status, body)
+			assert.Equal(t, tc.want, body[tc.field])
+			assert.Equal(t, tc.want, body[tc.other])
+		})
+	}
+}
+
+func TestSettingsPut_RefusesTwoNewValuesThatDifferAndKeepsTheSavedOnes(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct{ body, field string }{
+		"label":   {`{"botRebaseLabel":"a","renovateRebaseLabel":"b","githubUsername":"changed"}`, "botRebaseLabel"},
+		"authors": {`{"botAuthors":["a"],"renovateAuthors":["b"],"githubUsername":"changed"}`, "botAuthors"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			srv := newTestServer(t)
+			cookie, _, _ := registerViaRealCeremony(t, srv)
+			status, _ := putSettings(t, srv.URL, `{"botRebaseLabel":"redo","botAuthors":["renovator"]}`, cookie)
+			require.Equal(t, http.StatusOK, status)
+			before := getSettings(t, srv.URL, cookie)
+
+			status, body := putSettings(t, srv.URL, tc.body, cookie)
+
+			assert.Equal(t, http.StatusBadRequest, status)
+			assert.Equal(t, tc.field, body["field"])
+			assert.Equal(t, before, getSettings(t, srv.URL, cookie))
 		})
 	}
 }

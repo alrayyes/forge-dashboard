@@ -416,9 +416,6 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 	if req.BotAuthors, ok = cleanLogins(w, "botAuthors", req.BotAuthors); !ok {
 		return settingsPutRequest{}, false
 	}
-	if !foldBotNames(w, &req) {
-		return settingsPutRequest{}, false
-	}
 
 	if req.IgnoredTitles, ok = cleanTitlePatterns(w, req.IgnoredTitles); !ok {
 		return settingsPutRequest{}, false
@@ -427,31 +424,34 @@ func decodeSettingsPut(w http.ResponseWriter, r *http.Request) (settingsPutReque
 	return req, true
 }
 
-// foldBotNames moves what was sent under the bot-neutral names onto the older
-// ones, which is what the rest of the save reads. Two names for one setting
-// that disagree are refused: picking either would drop the other unsaid. The
-// lists are compared as cleaned.
-func foldBotNames(w http.ResponseWriter, req *settingsPutRequest) bool {
-	refuse := func(field, other string) bool {
-		writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, field+" and "+other+" are one setting and were sent with different values"))
-
-		return false
+// foldBotNames answers req with what was sent under the bot-neutral names
+// moved onto the older ones, which is what the rest of the save reads. A client
+// may send back the whole object it read with one of the two names edited, so of
+// two values that differ, the one that differs from saved is the edit. When both
+// do there is no telling which was meant. The lists are compared as cleaned.
+func (req settingsPutRequest) foldBotNames(saved settings.Credentials) (settingsPutRequest, error) {
+	refuse := func(field, other string) (settingsPutRequest, error) {
+		return settingsPutRequest{}, &settingsRejection{field: field, message: field + " and " + other + " are one setting and were sent with different new values"}
 	}
 
 	if req.BotRebaseLabel != nil {
-		if req.RenovateRebaseLabel != nil && *req.RenovateRebaseLabel != *req.BotRebaseLabel {
+		switch {
+		case req.RenovateRebaseLabel == nil || *req.RenovateRebaseLabel == saved.RenovateRebaseLabel:
+			req.RenovateRebaseLabel = req.BotRebaseLabel
+		case *req.BotRebaseLabel != saved.RenovateRebaseLabel && *req.BotRebaseLabel != *req.RenovateRebaseLabel:
 			return refuse("botRebaseLabel", "renovateRebaseLabel")
 		}
-		req.RenovateRebaseLabel = req.BotRebaseLabel
 	}
 	if req.BotAuthors != nil {
-		if req.RenovateAuthors != nil && !slices.Equal(req.RenovateAuthors, req.BotAuthors) {
+		switch {
+		case req.RenovateAuthors == nil || slices.Equal(req.RenovateAuthors, saved.RenovateAuthors):
+			req.RenovateAuthors = req.BotAuthors
+		case !slices.Equal(req.BotAuthors, saved.RenovateAuthors) && !slices.Equal(req.BotAuthors, req.RenovateAuthors):
 			return refuse("botAuthors", "renovateAuthors")
 		}
-		req.RenovateAuthors = req.BotAuthors
 	}
 
-	return true
+	return req, nil
 }
 
 // mergeSettings is what a save writes: the fields the request sends over the
@@ -525,7 +525,11 @@ func saveSettings(ctx context.Context, deps Deps, req settingsPutRequest) (saved
 	var before settings.Credentials
 	saved, err = deps.SettingsStore.Update(ctx, func(existing settings.Credentials, forgejoLinked bool) (settings.Credentials, settings.InstallationChange, error) {
 		before = existing
-		merged := mergeSettings(req, existing)
+		folded, err := req.foldBotNames(existing)
+		if err != nil {
+			return settings.Credentials{}, settings.InstallationChange{}, err
+		}
+		merged := mergeSettings(folded, existing)
 		if err := keepsLinkedInstance(existing, merged, forgejoLinked); err != nil {
 			return settings.Credentials{}, settings.InstallationChange{}, err
 		}
