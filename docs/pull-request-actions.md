@@ -1414,7 +1414,7 @@ already be stale. The next refresh still publishes, since it doesn't wait for
 the slot.
 
 Auto-merge turns the update on by itself where it is the only way forward: the
-pull request is behind, its base branch requires it to be up to date, and
+pull request is behind, its base branch requires an up-to-date branch, and
 auto-merge is on for it, whether the forge or the dashboard holds it. Neither
 switch needs to be on. A draft, a release-please pull request and a conflicting
 one are left alone, and switching auto-update off for the pull request wins. A
