@@ -508,7 +508,8 @@ test.describe('pull request rows follow their jobs', () => {
 // the row's pill is told, and follows the next list without a reload.
 test.describe('a row with only queued jobs left', () => {
   const QUEUED = [
-    PASSED[0],
+    // Skipped ran nothing, so the row still counts as queued.
+    { ...PASSED[0], status: 'skipped' },
     { name: 'test', status: 'queued', url: 'https://example.com/r/2' },
   ];
 
@@ -530,7 +531,7 @@ test.describe('a row with only queued jobs left', () => {
       expect(results.violations).toEqual([]);
 
       await pushChecks(page, subjectOf(1), [
-        PASSED[0],
+        QUEUED[0],
         { ...QUEUED[1], status: 'in_progress' },
       ]);
       await expect(pill).toHaveAccessibleName(/^Running\b/);
