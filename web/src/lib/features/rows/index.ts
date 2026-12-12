@@ -17,6 +17,7 @@ import type TitleAndLabels from './TitleAndLabels.svelte';
 export type {
   AutoMergeOffer,
   CloseOffer,
+  DependabotOffer,
   MergeOffer,
   UpdateBranchOffer,
 } from '#lib/offers.js';
@@ -24,10 +25,6 @@ export {
   type Dated,
   datedBy,
 } from './activity.js';
-export type {
-  DependabotCommand,
-  DependabotOffer,
-} from './DependabotButton.svelte';
 export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
