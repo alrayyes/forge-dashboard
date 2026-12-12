@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
+	"github.com/alrayyes/forge-dashboard/internal/ratelimit"
 )
 
 // loginCookieName holds the secret of the browser that began a forge sign-in.
@@ -90,17 +91,21 @@ func offeredToVisitor(r *http.Request, deps Deps, forge string) (string, bool) {
 }
 
 func beginLogin(r *http.Request, deps Deps, forge, instance, next string) (string, string, error) {
+	// The same key the rate limit counts by. Visitors a trusted proxy names no
+	// client for share the proxy's.
+	client, _ := ratelimit.ClientAddr(r, deps.TrustedProxies)
+
 	switch forge {
 	case "github":
 		if deps.GitHubOAuth == nil {
 			return "", "", oauth.ErrNotConfigured
 		}
 
-		u, browser, err := deps.GitHubOAuth.BeginLogin(next)
+		u, browser, err := deps.GitHubOAuth.BeginLogin(client, next)
 
 		return u, browser, wrapLogin(err)
 	case "forgejo":
-		u, browser, err := deps.ForgejoOAuth.BeginLogin(r.Context(), instance, next)
+		u, browser, err := deps.ForgejoOAuth.BeginLogin(r.Context(), instance, client, next)
 
 		return u, browser, wrapLogin(err)
 	default:
