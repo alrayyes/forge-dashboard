@@ -577,6 +577,13 @@ allow it. The setting is per forge and off for every new link:
 signed-in browser session. A personal API token is refused with 403, since the
 setting widens who can get in.
 
+Settings, Connections has the same switch as a checkbox on each connected
+forge's card, "Allow signing in to the dashboard with this GitHub (or Forgejo)
+account". It saves
+as soon as it is pressed, apart from the Save button. `GET /api/v1/settings`
+and `GET /api/v1/settings/summary` report it as `githubSignInEnabled` and
+`forgejoSignInEnabled`, both absent while off.
+
 Turning it on needs the account id recorded when the forge was linked. A link
 from before that was recorded answers 409; connect the forge again. Linking the
 forge again switches the setting back off. The login page lists only the forges

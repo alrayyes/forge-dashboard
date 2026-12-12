@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -55,6 +56,21 @@ func handleConnectionSignIn(deps Deps) http.HandlerFunc {
 			w.WriteHeader(http.StatusNoContent)
 		}
 	}
+}
+
+// signInOptIns reads the owner's opt-in for both forges, for the Settings reads.
+func signInOptIns(ctx context.Context, deps Deps) (forgejo, github bool, err error) {
+	forgejo, err = deps.SettingsStore.SignInEnabled(ctx, forgejoForge)
+	if err != nil {
+		return false, false, fmt.Errorf("reading the Forgejo sign-in opt-in: %w", err)
+	}
+
+	github, err = deps.SettingsStore.SignInEnabled(ctx, githubForge)
+	if err != nil {
+		return false, false, fmt.Errorf("reading the GitHub sign-in opt-in: %w", err)
+	}
+
+	return forgejo, github, nil
 }
 
 // lastWayIn says whether turning forge's sign-in off would leave no way to log
