@@ -56,15 +56,27 @@ func (s *Store) ArmAutoMerge(ctx context.Context, forge, repoFullName string, nu
 // CancelAutoMerge reverses ArmAutoMerge. Idempotent: cancelling a pull
 // request that was never armed is a no-op, not an error.
 func (s *Store) CancelAutoMerge(ctx context.Context, forge, repoFullName string, number int) error {
-	_, err := s.db.ExecContext(ctx, `
+	_, err := s.RemoveAutoMergeIntent(ctx, forge, repoFullName, number)
+
+	return err
+}
+
+// RemoveAutoMergeIntent is CancelAutoMerge that also says whether there was
+// an intent to remove.
+func (s *Store) RemoveAutoMergeIntent(ctx context.Context, forge, repoFullName string, number int) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `
 		DELETE FROM auto_merge_intents WHERE forge = ? AND repo_full_name = ? AND number = ?`,
 		forge, repoFullName, number,
 	)
 	if err != nil {
-		return fmt.Errorf("settings: cancel auto-merge: %w", err)
+		return false, fmt.Errorf("settings: cancel auto-merge: %w", err)
+	}
+	removed, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("settings: cancel auto-merge: %w", err)
 	}
 
-	return nil
+	return removed > 0, nil
 }
 
 // AutoMergeIntents returns, keyed by AutoMergeKey, every pull request the user

@@ -24,6 +24,10 @@ const (
 	TypeMCPCall Type = "mcp_call"
 	// TypeWebhook is one webhook delivery and what became of it.
 	TypeWebhook Type = "webhook"
+	// TypeAutomation is what was decided about an automation, short of a write
+	// to a forge: by the server, or on a user's request to arm, cancel or
+	// queue.
+	TypeAutomation Type = "automation"
 )
 
 // Severity ranks an event so a read can ask for "warn or worse".
@@ -108,7 +112,7 @@ var ErrType = errors.New("serverevent: unknown event type")
 
 func (t Type) valid() bool {
 	switch t {
-	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook:
+	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook, TypeAutomation:
 		return true
 	}
 
