@@ -31,14 +31,12 @@ func readDetails[T any](
 		if !ok {
 			return zero, &statusError{status: http.StatusNotFound, message: "nothing was read for this before"}
 		}
-		if n, vouched := detailsRow(ref); vouched {
-			freshness(&kept).Current = deps.Service.DetailsCurrent(dashboard.Forge(ref.Forge), ref.Repo, n, readAt)
-		}
+		freshness(&kept).Current = vouchedFor(deps.Service, ref, readAt)
 
 		return kept, nil
 	}
 
-	began := time.Now()
+	start := deps.Service.StartRead(dashboard.Forge(ref.Forge), ref.Repo, time.Now())
 	details, serr := fetch()
 	if serr != nil {
 		if serr.status == http.StatusTooManyRequests || serr.status == http.StatusBadGateway {
@@ -54,7 +52,7 @@ func readDetails[T any](
 
 	now := time.Now().UTC()
 	freshness(&details).ReadAt = now.Format(time.RFC3339)
-	saveDetails(ctx, deps, ref, details, now, began)
+	saveDetails(ctx, deps, ref, details, now, start)
 
 	return details, nil
 }
@@ -62,7 +60,7 @@ func readDetails[T any](
 // saveDetails keeps a good read under ref and notes when it began, with the time
 // it was saved: a later answer from the kept body names that time to find the
 // start, so no lock is held across the save.
-func saveDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef, details T, now, began time.Time) {
+func saveDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef, details T, now time.Time, start dashboard.ReadStart) {
 	body, err := json.Marshal(details)
 	if err != nil {
 		return
@@ -72,13 +70,26 @@ func saveDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef,
 
 		return
 	}
-	if n, vouched := detailsRow(ref); vouched {
-		deps.Service.KeepDetails(dashboard.Forge(ref.Forge), ref.Repo, n, began, now)
+	if ref.Kind == milestoneIssuesKind {
+		deps.Service.KeepMilestoneIssues(dashboard.Forge(ref.Forge), ref.Repo, ref.ID, start, now)
+	} else if n, ok := detailsRow(ref); ok {
+		deps.Service.KeepDetails(dashboard.Forge(ref.Forge), ref.Repo, n, start, now)
 	}
 }
 
-// detailsRow is the pull request or issue number of ref, and whether the read is
-// one the server can vouch for: a release isn't, since no delivery names it.
+// vouchedFor says the read kept under ref, saved at readAt, can be shown as
+// current.
+func vouchedFor(service *dashboard.Service, ref settings.DetailsRef, readAt time.Time) bool {
+	if ref.Kind == milestoneIssuesKind {
+		return service.MilestoneIssuesCurrent(dashboard.Forge(ref.Forge), ref.Repo, ref.ID, readAt)
+	}
+	n, ok := detailsRow(ref)
+
+	return ok && service.DetailsCurrent(dashboard.Forge(ref.Forge), ref.Repo, n, readAt)
+}
+
+// detailsRow is the number of the pull request or issue ref reads, and whether
+// it reads one: a release isn't vouched for, since no delivery names it.
 func detailsRow(ref settings.DetailsRef) (int, bool) {
 	if ref.Kind != "pull-request" && ref.Kind != "issue" {
 		return 0, false

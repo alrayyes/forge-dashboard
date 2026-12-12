@@ -22,6 +22,7 @@ type fakeMilestoneSource struct {
 	forge      dashboard.Forge
 	prs        []dashboard.PullRequest
 	issues     []dashboard.Issue
+	repos      []dashboard.Repo
 	read       dashboard.MilestoneIssuesRead
 	readErr    error
 	lastOwner  string
@@ -36,7 +37,7 @@ type fakeMilestoneSource struct {
 func (f *fakeMilestoneSource) Forge() dashboard.Forge { return f.forge }
 
 func (f *fakeMilestoneSource) Fetch(_ context.Context) dashboard.Result {
-	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}, PullRequests: f.prs, Issues: f.issues}
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}, Repos: f.repos, PullRequests: f.prs, Issues: f.issues}
 }
 
 func (f *fakeMilestoneSource) GetMilestoneIssues(_ context.Context, owner, name string, number int, state dashboard.MilestoneIssueState, cursor string, limit int) (dashboard.MilestoneIssuesRead, error) {

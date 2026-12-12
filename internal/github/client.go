@@ -133,6 +133,9 @@ type Client struct {
 	// last check found one on, keyed by full name. A repo with no entry has
 	// no confirmed hook. Guarded by hooksMu.
 	ownHookEvents map[string][]string
+	// hookGaps is when each repo's hook was last seen not to report its
+	// changes, or was written. See WebhookGap.
+	hookGaps map[string]time.Time
 	// ownHookSeen is what the last probe read of that hook, enough for the
 	// hourly repair to act without listing the hooks again (#4687). Memory
 	// only: after a restart the first repair lists once. Guarded by hooksMu.
@@ -759,6 +762,7 @@ func (c *Client) EnsureWebhook(ctx context.Context, owner, name, targetURL, secr
 		return c.appAware(asClientError(c.restError(ctx, http.MethodPost, path, resp, err)))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPost, path, resp)
+	c.hookWritten(owner + "/" + name)
 
 	return nil
 }
@@ -801,6 +805,7 @@ func (c *Client) editHook(ctx context.Context, owner, name string, id int64, hoo
 		return nil, c.appAware(asClientError(c.restError(ctx, http.MethodPatch, path, resp, err)))
 	}
 	c.recordRESTSuccess(ctx, http.MethodPatch, path, resp)
+	c.hookWritten(owner + "/" + name)
 
 	return edited, nil
 }
@@ -864,6 +869,14 @@ func (c *Client) patchOwnHook(ctx context.Context, owner, name string, seen seen
 	c.saveHookCheck(fullName, probe)
 
 	return nil
+}
+
+// hookWritten notes a gap: a hook the app had to write may not have delivered
+// until now.
+func (c *Client) hookWritten(fullName string) {
+	c.hooksMu.Lock()
+	defer c.hooksMu.Unlock()
+	c.noteHookGap(fullName)
 }
 
 // isNotFound reports whether err is a forge's "no such thing" answer.
@@ -3522,6 +3535,33 @@ func (c *Client) WebhookEvents(fullName string) ([]string, bool) {
 	return slices.Clone(events), ok
 }
 
+// WebhookGap implements dashboard.WebhookGapReporter.
+func (c *Client) WebhookGap(fullName string) time.Time {
+	c.hooksMu.Lock()
+	defer c.hooksMu.Unlock()
+
+	return c.hookGaps[fullName]
+}
+
+// noteHookGap records that fullName's changes may not have been delivered up to
+// now. The caller holds c.hooksMu.
+func (c *Client) noteHookGap(fullName string) {
+	if c.hookGaps == nil {
+		c.hookGaps = make(map[string]time.Time)
+	}
+	c.hookGaps[fullName] = time.Now()
+}
+
+// delivered returns the events the hook sends. A switched-off hook sends none,
+// whatever it subscribes to.
+func (p hookProbe) delivered() []string {
+	if !p.active {
+		return nil
+	}
+
+	return p.events
+}
+
 // noteOwnHook remembers what a successful hooks listing found for fullName. It
 // reports whether it did: a read older than what is remembered is ignored.
 func (c *Client) noteOwnHook(fullName string, hook *hookProbe, readAt time.Time) bool {
@@ -3532,6 +3572,9 @@ func (c *Client) noteOwnHook(fullName string, hook *hookProbe, readAt time.Time)
 		return false
 	}
 
+	if hook == nil || !hook.has || !dashboard.DeliversDetails(hook.delivered()) {
+		c.noteHookGap(fullName)
+	}
 	if hook == nil || !hook.has {
 		delete(c.ownHookEvents, fullName)
 		delete(c.ownHookSeen, fullName)
@@ -3545,7 +3588,7 @@ func (c *Client) noteOwnHook(fullName string, hook *hookProbe, readAt time.Time)
 	if c.ownHookEvents == nil {
 		c.ownHookEvents = make(map[string][]string)
 	}
-	c.ownHookEvents[fullName] = hook.events
+	c.ownHookEvents[fullName] = hook.delivered()
 
 	return true
 }

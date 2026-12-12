@@ -1048,6 +1048,9 @@ fails on its own side is left for a minute. The job doesn't loop on a limit.
 
 Opening a milestone's issue list reads one page for each repository, saved in
 the details store, so a dialog that is open again reads the saved page first.
+It then reads the forge again, unless the repository's webhook works and has
+delivered nothing about its issues, pull requests or milestones since. That
+second case costs no request. Forgejo has no such case, so it always reads.
 
 - **GitHub** sends one GraphQL request for the milestone, its issue-only
   counts and the page of issues. It costs one point or so, and a page of 50

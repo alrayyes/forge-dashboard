@@ -94,6 +94,7 @@ describe('mergeReplies', () => {
       openCount: 0,
       closedCount: 0,
       complete: true,
+      current: true,
       readAt: '',
       stale: false,
       items: [],
@@ -166,6 +167,13 @@ describe('mergeReplies', () => {
     expect(merged.complete).toBe(false);
     expect(merged.closedCount).toBeNull();
     expect(merged.openCount).toBe(6);
+  });
+  test('the whole is current only while every reply is', () => {
+    const current = reply({ current: true });
+    const other = reply({ repo: 'alrayyes/web' });
+
+    expect(mergeReplies([current, current]).current).toBe(true);
+    expect(mergeReplies([current, other]).current).toBe(false);
   });
   test('every reply complete gives a closed count and a complete whole', () => {
     const merged = mergeReplies([reply(), reply({ repo: 'alrayyes/web' })]);

@@ -14,6 +14,13 @@ import (
 func hookEventsServer(t *testing.T, events []string) *httptest.Server {
 	t.Helper()
 
+	return hookEventsServerWith(t, events, true)
+}
+
+// hookEventsServerWith is hookEventsServer with the own hook switched on or off.
+func hookEventsServerWith(t *testing.T, events []string, active bool) *httptest.Server {
+	t.Helper()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/graphql", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{
@@ -29,8 +36,8 @@ func hookEventsServer(t *testing.T, events []string) *httptest.Server {
 	})
 	mux.HandleFunc("/repos/alrayyes/a/hooks", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, []map[string]any{
-			{"id": 1, "events": []string{"push"}, "config": map[string]any{"url": "https://elsewhere.example/hook"}},
-			{"id": 2, "events": events, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}},
+			{"id": 1, "active": true, "events": []string{"push"}, "config": map[string]any{"url": "https://elsewhere.example/hook"}},
+			{"id": 2, "active": active, "events": events, "config": map[string]any{"url": "https://dashboard.example/api/webhooks/github/tok123"}},
 		})
 	})
 	srv := httptest.NewServer(mux)
@@ -51,6 +58,19 @@ func TestFetch_WebhookCheck_RemembersTheOwnHooksEvents(t *testing.T) {
 
 	assert.True(t, confirmed)
 	assert.Equal(t, []string{"pull_request", "check_run"}, events)
+}
+
+func TestFetch_WebhookCheck_ASwitchedOffHookDeliversNoEvents(t *testing.T) {
+	t.Parallel()
+
+	srv := hookEventsServerWith(t, []string{"pull_request", "issues"}, false)
+	client := github.NewClient("test-token", "", srv.URL)
+	client.SetWebhookPath("/api/webhooks/github/tok123")
+	client.Fetch(t.Context())
+
+	events, _ := client.WebhookEvents("alrayyes/a")
+
+	assert.Empty(t, events)
 }
 
 func TestWebhookEvents_BeforeAnyCheck_IsNotConfirmed(t *testing.T) {

@@ -6,17 +6,16 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestIssueDetails_CachedAfterALiveReadIsCurrent(t *testing.T) {
 	t.Parallel()
-	source := &fakeIssueDetailerSource{forge: dashboard.ForgeGitHub, details: sampleIssueDetails()}
+	source := &fakeIssueDetailerSource{forge: dashboard.ForgeGitHub, details: sampleIssueDetails(), repos: hookedKeptRepo()}
 	f := &keptDetailsFixture{t: t, issues: source}
 	f.url, f.cookie, f.svc = newTestServerWithService(t, source, func(_ time.Duration, fn func()) func() bool {
 		return time.AfterFunc(time.Millisecond, fn).Stop
 	})
-	require.Eventually(t, f.svc.Running, 2*time.Second, 5*time.Millisecond)
+	waitForRepos(t, f.svc)
 	f.get("/api/v1/issues/details", false)
 
 	_, body := f.get("/api/v1/issues/details", true)
@@ -26,12 +25,12 @@ func TestIssueDetails_CachedAfterALiveReadIsCurrent(t *testing.T) {
 
 func TestIssueDetails_CachedAfterALabelDeliveryIsNotCurrent(t *testing.T) {
 	t.Parallel()
-	source := &fakeIssueDetailerSource{forge: dashboard.ForgeGitHub, details: sampleIssueDetails()}
+	source := &fakeIssueDetailerSource{forge: dashboard.ForgeGitHub, details: sampleIssueDetails(), repos: hookedKeptRepo()}
 	f := &keptDetailsFixture{t: t, issues: source}
 	f.url, f.cookie, f.svc = newTestServerWithService(t, source, func(_ time.Duration, fn func()) func() bool {
 		return time.AfterFunc(time.Millisecond, fn).Stop
 	})
-	require.Eventually(t, f.svc.Running, 2*time.Second, 5*time.Millisecond)
+	waitForRepos(t, f.svc)
 	f.get("/api/v1/issues/details", false)
 	f.svc.Delivered(dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: keptDetailsRepo, Facts: []dashboard.Fact{
 		{Kind: dashboard.FactIssueLabels, Forge: dashboard.ForgeGitHub, Repo: keptDetailsRepo, Number: 7},
