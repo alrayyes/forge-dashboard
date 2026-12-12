@@ -146,7 +146,8 @@ type Delivery struct {
 	// Unknown is set for an event or action the adapter declares nothing about.
 	Unknown *UnknownEvent
 	// CheckFacts is what a check delivery says about its check, for comparing
-	// with later reads. It decides nothing a refresh does and shows nowhere.
+	// with later reads. It shows nowhere. An unfinished one also has the sources
+	// forget what they remember about its commit (RecordCheckFacts).
 	CheckFacts []CheckFact
 	// RunStart is what a delivery about a run says started it, for the run's
 	// check facts. Nil when it doesn't say.
