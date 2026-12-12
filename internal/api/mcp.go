@@ -81,6 +81,9 @@ func newMCPHandler(deps Deps) http.Handler {
 // the parity test checks against what the server really serves.
 func newMCPServer(deps Deps) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "forge-dashboard", Version: deps.Version}, nil)
+	if deps.ServerEvents != nil {
+		server.AddReceivingMiddleware(recordToolCalls(deps.ServerEvents))
+	}
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_dashboard",
 		Description: "Fetch the aggregated open pull requests, issues, and CI/forge " +

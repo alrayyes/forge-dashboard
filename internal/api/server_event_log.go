@@ -218,9 +218,11 @@ func handleServerEvents(deps Deps) http.HandlerFunc {
 func addServerEventsTool(server *mcp.Server, deps Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_server_events",
-		Description: "List what this server did: requests it answered and calls it made to a " +
-			"forge, oldest first, newest page first. Live streams and MCP calls show as " +
-			"requests; the stream and mcp_call types match nothing yet. Filter by type, subject, minSeverity, since and until; page " +
+		Description: "List what this server did: requests it answered, calls it made to a " +
+			"forge and MCP tools agents called, oldest first, newest page first. Live streams " +
+			"show as requests; the stream type matches nothing yet. An mcp_call names the tool " +
+			"and says done, failed or refused, never an argument or a result. " +
+			"Filter by type, subject, minSeverity, since and until; page " +
 			"back with before=nextBefore. cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input serverEventFilter) (*mcp.CallToolResult, serverEventPage, error) {
