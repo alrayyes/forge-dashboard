@@ -44,7 +44,8 @@ type WebhookUpgrades struct {
 	instances  map[Forge]string // forge -> the instance the keys below were made on
 	next       map[string]time.Time
 	outcomes   map[string]WebhookOutcome
-	rewritten  map[string]string // repo key -> fingerprint of the secret it was rewritten with
+	rewritten  map[string]string    // repo key -> fingerprint of the secret it was rewritten with
+	reported   map[string]time.Time // failure key -> when it was last recorded
 	jitter     time.Duration
 	retryAfter time.Duration
 	now        func() time.Time
@@ -62,6 +63,7 @@ func NewWebhookUpgrades(jitter time.Duration) *WebhookUpgrades {
 		next:       make(map[string]time.Time),
 		outcomes:   make(map[string]WebhookOutcome),
 		rewritten:  make(map[string]string),
+		reported:   make(map[string]time.Time),
 		logged:     make(map[Forge]string),
 		instances:  make(map[Forge]string),
 		jitter:     jitter,
@@ -108,6 +110,7 @@ func (w *WebhookUpgrades) scopeTo(forge Forge, instance string) {
 	maps.DeleteFunc(w.next, func(key string, _ time.Time) bool { return ofForge(key) })
 	maps.DeleteFunc(w.outcomes, func(key string, _ WebhookOutcome) bool { return ofForge(key) })
 	maps.DeleteFunc(w.rewritten, func(key string, _ string) bool { return ofForge(key) })
+	maps.DeleteFunc(w.reported, func(key string, _ time.Time) bool { return ofForge(key) })
 	delete(w.logged, forge)
 }
 
@@ -171,7 +174,9 @@ type webhookUpgradeConfig struct {
 	origin  string
 	state   *WebhookUpgrades
 	running atomic.Bool
-	wg      sync.WaitGroup
+	// failures is nil without WithHookFailureRecorder.
+	failures HookFailureRecorder
+	wg       sync.WaitGroup
 }
 
 // EnableWebhookUpgrade turns on the post-refresh webhook pass for this user: it
@@ -179,7 +184,7 @@ type webhookUpgradeConfig struct {
 // refresh, so a refresh a request started doesn't cancel the pass when it
 // returns.
 func (a *Aggregator) EnableWebhookUpgrade(ctx context.Context, creds WebhookCredentialSource, origin string, state *WebhookUpgrades) {
-	a.webhookUpgrade = &webhookUpgradeConfig{ctx: ctx, creds: creds, origin: strings.TrimRight(origin, "/"), state: state}
+	a.webhookUpgrade = &webhookUpgradeConfig{ctx: ctx, creds: creds, origin: strings.TrimRight(origin, "/"), state: state, failures: a.hookFailures}
 }
 
 // WaitWebhookUpgrade blocks until an upgrade pass in flight has finished.
@@ -348,7 +353,7 @@ func forgeJobs(src Source, snap Snapshot, originProblem string, state *WebhookUp
 // the hook's secret, and settle the repo once the forge has given an answer.
 func rewriteJob(rewriter WebhookSecretRewriter, state *WebhookUpgrades, forge Forge, fullName, fp string) repoJob {
 	return repoJob{
-		key: "rewrite|" + fp + "|" + hookRepoKey(forge, fullName), fullName: fullName,
+		key: "rewrite|" + fp + "|" + hookRepoKey(forge, fullName), fullName: fullName, operation: HookRewriteSecret,
 		settled: func() { state.settleRewrite(hookRepoKey(forge, fullName), fp) },
 		run: func(ctx context.Context, owner, name, targetURL, secret string) error {
 			rewritten, err := rewriter.RewriteWebhookSecret(ctx, owner, name, targetURL, secret)
@@ -382,7 +387,7 @@ func upgradeJobs(src Source, snap Snapshot, state *WebhookUpgrades, rewriteFP st
 			continue
 		}
 		jobs = append(jobs, repoJob{
-			key: string(forge) + "|" + fullName, fullName: fullName,
+			key: string(forge) + "|" + fullName, fullName: fullName, operation: HookUpgrade,
 			run: func(ctx context.Context, owner, name, targetURL, secret string) error {
 				updated, err := upgrader.UpgradeWebhook(ctx, owner, name, targetURL, secret)
 				if err != nil {
@@ -409,7 +414,7 @@ func createJobs(src Source, snap Snapshot) []repoJob {
 	var jobs []repoJob
 	for _, fullName := range unhookedRepos(snap, forge) {
 		jobs = append(jobs, repoJob{
-			key: "create|" + string(forge) + "|" + fullName, fullName: fullName, create: true,
+			key: "create|" + string(forge) + "|" + fullName, fullName: fullName, create: true, operation: HookCreate,
 			run: func(ctx context.Context, owner, name, targetURL, secret string) error {
 				if err := manager.EnsureWebhook(ctx, owner, name, targetURL, secret); err != nil {
 					return fmt.Errorf("ensure hook: %w", err)
@@ -466,6 +471,8 @@ type repoJob struct {
 	fullName string
 	// create marks a job that makes a missing hook, whose outcome is kept.
 	create bool
+	// operation is what the job does to the hook, as a failure names it.
+	operation HookOperation
 	// settled, when set, is called once the forge has given an answer about
 	// the repo, success or a refusal, but not when it couldn't be asked.
 	settled func()
@@ -508,22 +515,27 @@ func claimAndRun(cfg *webhookUpgradeConfig, forge Forge, job repoJob, targetURL,
 		return true
 	}
 
-	return runJob(cfg.ctx, cfg.state, forge, job, targetURL, secret)
+	return runJob(cfg, forge, job, targetURL, secret)
 }
 
 // runJob reports false when the forge could not be asked right now.
-func runJob(ctx context.Context, state *WebhookUpgrades, forge Forge, job repoJob, targetURL, secret string) bool {
-	ctx = apistats.WithKind(ctx, apistats.KindHookMaintenance)
+func runJob(cfg *webhookUpgradeConfig, forge Forge, job repoJob, targetURL, secret string) bool {
+	state := cfg.state
+	ctx := apistats.WithKind(cfg.ctx, apistats.KindHookMaintenance)
 	owner, name, ok := strings.Cut(job.fullName, "/")
 	if !ok {
 		return true
 	}
 	if err := job.run(ctx, owner, name, targetURL, secret); err != nil {
+		cfg.recordFailure(ctx, forge, job, err)
 		if !jobFailed(state, forge, job, err) {
 			return false
 		}
-	} else if job.create {
-		state.record(forge, job.fullName, job.key, nil)
+	} else {
+		state.forgetFailures(forge, job)
+		if job.create {
+			state.record(forge, job.fullName, job.key, nil)
+		}
 	}
 	if job.settled != nil {
 		job.settled()
@@ -540,8 +552,7 @@ func jobFailed(state *WebhookUpgrades, forge Forge, job repoJob, err error) bool
 		return false
 	}
 	clientErr, isClient := errors.AsType[*ClientError](err)
-	if isClient && (clientErr.Kind == ForgeErrorRateLimited || clientErr.Kind == ForgeErrorUnreachable ||
-		clientErr.Kind == ForgeErrorUpstream) {
+	if isClient && forgeUnavailable(clientErr) {
 		slog.Info("webhook maintenance: forge not available, trying later", "forge", forge, "repo", job.fullName, "kind", clientErr.Kind)
 		if job.create {
 			state.record(forge, job.fullName, job.key, &WebhookOutcome{Reason: WebhookUnavailable})
