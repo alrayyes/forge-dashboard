@@ -169,7 +169,7 @@ list-date-columns-root-font-size.spec.ts,17.916,6,4,A,,6.0
 live-control.spec.ts,29.94,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),20.0
 load-failure-copy.spec.ts,11.87,5,5,A,,0.0
 locked-note-align.spec.ts,18.408,6,5,A,,3.1
-login-forge-signin.spec.ts,1.577,1,1,A,,0.0
+login-forge-signin.spec.ts,1.577,2,2,A,,0.0
 long-label-card.spec.ts,7.896,1,1,A,,0.0
 long-label-dialog.spec.ts,23.867,2,2,A,,0.0
 main-branch-advisories-dialog.spec.ts,10.349,9,6,A,,3.4
