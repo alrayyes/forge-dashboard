@@ -22,7 +22,7 @@ type decisionLog struct {
 func (l *decisionLog) RecordAutomationDecision(_ context.Context, d dashboard.AutomationDecision) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	d.At = time.Time{}
+	d.At, d.Item = time.Time{}, ""
 	l.decisions = append(l.decisions, d)
 }
 
@@ -97,6 +97,114 @@ func TestAutomationDecisions_AutoMerge(t *testing.T) {
 		agg.Refresh(t.Context())
 
 		assert.Equal(t, []dashboard.AutomationDecision{autoMergeDecision(dashboard.DecisionNotCleared, "finished_elsewhere")}, log.taken())
+	})
+}
+
+// flakyAutoMergeStore fails to drop an intent while stuck.
+type flakyAutoMergeStore struct {
+	*fakeAutoMergeStore
+
+	stuck bool
+}
+
+func (s *flakyAutoMergeStore) CancelAutoMerge(ctx context.Context, forge, repo string, number int) error {
+	if s.stuck {
+		return errors.New("database is locked")
+	}
+
+	return s.fakeAutoMergeStore.CancelAutoMerge(ctx, forge, repo, number)
+}
+
+func TestAutomationDecisions_Repeats(t *testing.T) {
+	t.Parallel()
+
+	notCleared := autoMergeDecision(dashboard.DecisionNotCleared, "finished_elsewhere")
+	cleared := autoMergeDecision(dashboard.DecisionCleared, "finished_elsewhere")
+
+	t.Run("an intent armed again fails as news", func(t *testing.T) {
+		t.Parallel()
+		store := &flakyAutoMergeStore{fakeAutoMergeStore: armedStore(armedKey), stuck: true}
+		agg, log := decidingAutoMerge(t, store, &fakeAutoMergeSource{state: dashboard.PullRequestState{Closed: true}})
+
+		agg.Refresh(t.Context())
+		store.stuck = false
+		agg.Refresh(t.Context())
+		store.armed[armedKey] = struct{}{}
+		store.stuck = true
+		agg.Refresh(t.Context())
+
+		assert.Equal(t, []dashboard.AutomationDecision{notCleared, cleared, notCleared}, log.taken())
+	})
+
+	t.Run("a failure still going after an hour is recorded again", func(t *testing.T) {
+		t.Parallel()
+		clock := &fakeClock{t: queueT0}
+		log := &decisionLog{}
+		src := &fakeAutoMergeSource{state: dashboard.PullRequestState{Closed: true}}
+		src.result = dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true}}
+		agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock(clock.now), dashboard.WithAutomationWriteRecorder(log))
+		agg.EnableAutoMerge(stuckAutoMergeStore{armedStore(armedKey)})
+
+		agg.Refresh(t.Context())
+		clock.advance(59 * time.Minute)
+		agg.Refresh(t.Context())
+		clock.advance(time.Minute)
+		agg.Refresh(t.Context())
+
+		assert.Equal(t, []dashboard.AutomationDecision{notCleared, notCleared}, log.taken())
+	})
+
+	t.Run("a new queued action is postponed as news", func(t *testing.T) {
+		t.Parallel()
+		rig := newQueueRig(t, behindPR(5, "alice"))
+		rig.enqueue(t, dashboard.ActionUpdateBranch, 5)
+		log := rig.deciding(t)
+		rig.resetPasses()
+		rig.src.setHealth(dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: false})
+
+		rig.agg.ProcessQueuedActions(t.Context())
+		_, err := rig.store.CancelQueuedAction(t.Context(), rig.only(t).ID)
+		require.NoError(t, err)
+		rig.enqueue(t, dashboard.ActionUpdateBranch, 5)
+		rig.clock.advance(time.Minute)
+		rig.agg.ProcessQueuedActions(t.Context())
+
+		postponed := queuedDecision(dashboard.DecisionPostponed, "unanswered")
+		assert.Equal(t, []dashboard.AutomationDecision{postponed, postponed}, log.taken())
+	})
+
+	t.Run("a stack that waits again after getting on is news", func(t *testing.T) {
+		t.Parallel()
+		forge := threeStack()
+		// Checks still running hold the job once the forge answers again.
+		forge.members[1].CI = dashboard.CIPending
+		unreachable := &dashboard.ClientError{Kind: dashboard.ForgeErrorUnreachable, Err: errors.New("no route")}
+		forge.readErr = unreachable
+		clock := &fakeClock{t: queueT0}
+		log := &decisionLog{}
+		store := openQueueStore(t, filepath.Join(t.TempDir(), "app.db"))
+		agg := dashboard.NewAggregator([]dashboard.Source{&stackSource{forge: forge}},
+			dashboard.WithClock(clock.now), dashboard.WithAutomationWriteRecorder(log))
+		agg.EnableMergeStacks(store)
+		agg.Refresh(t.Context())
+		rig := &stackRig{agg: agg, store: store}
+		rig.create(t)
+
+		agg.ProcessMergeStacks(t.Context())
+		forge.readErr = nil
+		clock.advance(2 * time.Minute)
+		agg.ProcessMergeStacks(t.Context())
+		forge.readErr = unreachable
+		clock.advance(2 * time.Minute)
+		agg.ProcessMergeStacks(t.Context())
+
+		waits := 0
+		for _, d := range log.taken() {
+			if d.Outcome == dashboard.DecisionWaiting {
+				waits++
+			}
+		}
+		assert.Equal(t, 2, waits)
 	})
 }
 

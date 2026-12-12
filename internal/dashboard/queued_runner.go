@@ -441,6 +441,7 @@ func (a *Aggregator) rescheduleQueued(ctx context.Context, q QueuedAction, runAt
 		slog.Warn("queued actions: could not reschedule", "id", q.ID, "error", err)
 		a.recordQueuedDecision(ctx, q, DecisionNotRescheduled, why)
 	case found:
+		a.forgetQueued(q.ID, DecisionNotRescheduled)
 		a.recordQueuedDecision(ctx, q, DecisionPostponed, why)
 	}
 }
@@ -448,7 +449,7 @@ func (a *Aggregator) rescheduleQueued(ctx context.Context, q QueuedAction, runAt
 func (a *Aggregator) recordQueuedDecision(ctx context.Context, q QueuedAction, outcome DecisionOutcome, reason string) {
 	a.recordDecision(ctx, AutomationDecision{
 		By: AutomationQueuedAction, Outcome: outcome, Forge: q.Forge, Repo: q.Repo, Number: q.Number,
-		Action: q.Action, Reason: reason,
+		Action: q.Action, Reason: reason, Item: q.ID,
 	})
 }
 
@@ -478,6 +479,7 @@ func (a *Aggregator) saveQueued(ctx context.Context, q QueuedAction, status Queu
 
 		return false
 	}
+	a.forgetQueued(q.ID)
 	slog.Info("queued action finished", "found", found, "status", status, "action", q.Action, "forge", q.Forge, "repo", q.Repo, "number", q.Number, "code", code)
 
 	return found

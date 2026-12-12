@@ -253,7 +253,14 @@ func (a *Aggregator) advanceMergeStack(ctx context.Context, job MergeStackJob) {
 
 			return
 		}
+		a.forgetStack(job.ID, DecisionNotAdvanced, DecisionNotEnded)
 		if next.Equal(job) {
+			// Unchanged after the wait was over: the forge answered, and the
+			// job is held by something else now.
+			if job.RetryAt != nil && !job.RetryAt.After(a.now()) {
+				a.forgetStack(job.ID, DecisionWaiting)
+			}
+
 			return
 		}
 		a.noteMergeStack(ctx, next)
@@ -287,6 +294,8 @@ func (a *Aggregator) noteMergeStack(ctx context.Context, job MergeStackJob) {
 		a.recordStackDecision(ctx, job, DecisionRefused, job.Code)
 	case job.RetryAt != nil:
 		a.recordStackDecision(ctx, job, DecisionWaiting, job.Code)
+	default:
+		a.forgetStack(job.ID)
 	}
 }
 

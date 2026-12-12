@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 )
@@ -44,6 +45,9 @@ type AutomationDecision struct {
 	Reason string
 	// Job is the merge-stack job, empty otherwise.
 	Job string
+	// Item is the queued action's ID, so a new one is not taken for a repeat
+	// of the last. It is no part of what is recorded.
+	Item string
 }
 
 // AutomationDecisionRecorder is an AutomationWriteRecorder that also takes the
@@ -90,6 +94,46 @@ func (g *decisionGuard) repeats(d AutomationDecision) bool {
 	g.seen[d] = at
 
 	return false
+}
+
+// forget drops the remembered decisions that match, so the next one is news.
+func (g *decisionGuard) forget(match func(AutomationDecision) bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for k := range g.seen {
+		if match(k) {
+			delete(g.seen, k)
+		}
+	}
+}
+
+// forgetQueued forgets the given outcomes of one queued action, all of them
+// when none is given.
+func (a *Aggregator) forgetQueued(id string, outcomes ...DecisionOutcome) {
+	a.automationDecisions.forget(func(d AutomationDecision) bool {
+		return d.By == AutomationQueuedAction && d.Item == id && (len(outcomes) == 0 || slices.Contains(outcomes, d.Outcome))
+	})
+}
+
+// forgetDisarmed forgets what was said about auto-merge on pull requests that
+// are not in armed: arming one again starts over.
+func (a *Aggregator) forgetDisarmed(armed map[string]struct{}) {
+	a.automationDecisions.forget(func(d AutomationDecision) bool {
+		if d.By != AutomationAutoMerge {
+			return false
+		}
+		_, ok := armed[dependabotPRKey(PullRequest{Forge: d.Forge, Repo: d.Repo, Number: d.Number})]
+
+		return !ok
+	})
+}
+
+// forgetStack forgets the given outcomes of one merge-stack job, all of them
+// when none is given.
+func (a *Aggregator) forgetStack(job string, outcomes ...DecisionOutcome) {
+	a.automationDecisions.forget(func(d AutomationDecision) bool {
+		return d.By == AutomationMergeStack && d.Job == job && (len(outcomes) == 0 || slices.Contains(outcomes, d.Outcome))
+	})
 }
 
 // recordDecision hands d to the recorder, if it takes decisions. One made

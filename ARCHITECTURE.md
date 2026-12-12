@@ -585,12 +585,14 @@ though the forge may have done it. A failure repeated on every refresh, and the
 Renovate label added again while a pull request stays behind, are recorded once
 an hour; a success in between lets the next failure through.
 
-What the server decides without writing to a forge is recorded as `automation`,
-so "why didn't it merge?" has an answer: the app-held auto-merge being armed or
-cleared and why, a queued action skipped, postponed or given up, and a merge
-stack that stopped or waits out its forge. A change the server couldn't save is
-one as well. It holds fixed words only. A wait or a failure that the refresh or
-a retry would repeat is recorded once an hour.
+What is decided about automation without writing to a forge is recorded as
+`automation`, whether the server decided it or a request to arm, cancel or queue
+did, so "why didn't it merge?" has an answer: the app-held auto-merge being
+armed or cleared and why, a queued action skipped, postponed or given up, and a
+merge stack that stopped or waits out its forge. A change the server couldn't
+save is one as well. It holds fixed words only. A wait or a failure that the
+refresh or a retry would repeat is recorded once an hour, and at once when it
+comes back after clearing up.
 
 Each webhook delivery is an event too, so a stale board can be traced to what
 the forge sent: accepted, ignored or refused, and why. It keeps the method and

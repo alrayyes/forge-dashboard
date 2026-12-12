@@ -209,8 +209,12 @@ func (appHeldAutoMerge) cancel(w http.ResponseWriter, r *http.Request, deps Deps
 		}
 	}
 
-	err := deps.SettingsStore.CancelAutoMerge(r.Context(), t.req.Forge, t.req.FullName, t.req.Number)
-	recordRequestedIntent(r.Context(), deps, t, dashboard.DecisionCleared, dashboard.DecisionNotCleared, err)
+	removed, err := deps.SettingsStore.RemoveAutoMergeIntent(r.Context(), t.req.Forge, t.req.FullName, t.req.Number)
+	// Cancelling what was never armed clears nothing. A merge scheduled on the
+	// forge alone can't be told from none: it answers both alike.
+	if removed || err != nil {
+		recordRequestedIntent(r.Context(), deps, t, dashboard.DecisionCleared, dashboard.DecisionNotCleared, err)
+	}
 	// After the intent is gone, so subscribers never read it as still on. The
 	// forge's schedule is cancelled even when removing the intent failed.
 	if can {

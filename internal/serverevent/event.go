@@ -24,8 +24,9 @@ const (
 	TypeMCPCall Type = "mcp_call"
 	// TypeWebhook is one webhook delivery and what became of it.
 	TypeWebhook Type = "webhook"
-	// TypeAutomation is what the server decided to do, or not to do, on its
-	// own.
+	// TypeAutomation is what was decided about an automation, short of a write
+	// to a forge: by the server, or on a user's request to arm, cancel or
+	// queue.
 	TypeAutomation Type = "automation"
 )
 

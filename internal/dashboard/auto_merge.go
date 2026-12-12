@@ -111,6 +111,7 @@ func (a *Aggregator) runAutoMerge(ctx context.Context, snap Snapshot) {
 		return
 	}
 	cfg.prune(armed)
+	a.forgetDisarmed(armed)
 	if len(armed) == 0 {
 		return
 	}
@@ -240,6 +241,10 @@ func (a *Aggregator) recordIntentCleared(ctx context.Context, forge Forge, repo 
 	d := AutomationDecision{By: AutomationAutoMerge, Outcome: DecisionCleared, Forge: forge, Repo: repo, Number: number, Reason: reason}
 	if err != nil {
 		d.Outcome = DecisionNotCleared
+	} else {
+		a.automationDecisions.forget(func(seen AutomationDecision) bool {
+			return seen.By == AutomationAutoMerge && seen.Forge == forge && seen.Repo == repo && seen.Number == number
+		})
 	}
 	a.recordDecision(ctx, d)
 }

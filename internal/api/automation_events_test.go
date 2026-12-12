@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -58,18 +59,22 @@ func TestAutomationDecisionEvent(t *testing.T) {
 
 // appHeldServer is a server with one Forgejo pull request whose checks run,
 // its events going to the sink, and breakWrites to stop a table being written.
-func appHeldServer(t *testing.T) (string, *http.Cookie, *eventSink, func(event, table string)) {
+func appHeldServer(t *testing.T, wrap ...func(*fakeConfiguredSource) dashboard.Source) (string, *http.Cookie, *eventSink, func(event, table string)) {
 	t.Helper()
 	src := &fakeConfiguredSource{}
 	src.health = dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true, RepoCount: 1}
 	src.prs = []dashboard.PullRequest{forgejoPR(nil)}
+	var source dashboard.Source = src
+	for _, w := range wrap {
+		source = w(src)
+	}
 	sink := &eventSink{}
 	srv, _, _, _, db, _ := newTestServerWithDatabase(t, func(c settingspkg.Credentials) []dashboard.Source {
 		if c.ForgejoToken == "" {
 			return nil
 		}
 
-		return []dashboard.Source{src}
+		return []dashboard.Source{source}
 	}, false, 0, func(d *api.Deps) { d.ServerEvents = sink })
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	resp := doJSON(t, http.MethodPut, srv.URL+"/api/v1/settings", `{"forgejoUrl":"https://f.example","forgejoToken":"fj_secret"}`, cookie)
@@ -87,6 +92,11 @@ func appHeldServer(t *testing.T) (string, *http.Cookie, *eventSink, func(event, 
 		require.NoError(t, err)
 	}
 }
+
+// schedulingSource can cancel a merge scheduled on its forge.
+type schedulingSource struct{ *fakeConfiguredSource }
+
+func (schedulingSource) DisableAutoMerge(context.Context, string, string, int) error { return nil }
 
 func appHeldAutoMergeEvent(severity serverevent.Severity, code string) serverevent.Event {
 	return serverevent.Event{
@@ -116,6 +126,28 @@ func TestAutomationEvents_AppHeldAutoMerge(t *testing.T) {
 			appHeldAutoMergeEvent(serverevent.SeverityInfo, "armed"),
 			appHeldAutoMergeEvent(serverevent.SeverityInfo, "cleared"),
 		}, automationEvents(sink))
+	})
+
+	t.Run("cancelling what was never armed records nothing", func(t *testing.T) {
+		t.Parallel()
+		url, cookie, sink, _ := appHeldServer(t)
+
+		post(t, url, cookie, cancel)
+
+		assert.Empty(t, automationEvents(sink))
+	})
+
+	// The forge answers the same whether it had a merge scheduled or not, so
+	// there is nothing to say was cleared.
+	t.Run("cancelling with only the forge's own schedule to cancel records nothing", func(t *testing.T) {
+		t.Parallel()
+		url, cookie, sink, _ := appHeldServer(t, func(src *fakeConfiguredSource) dashboard.Source {
+			return schedulingSource{src}
+		})
+
+		post(t, url, cookie, cancel)
+
+		assert.Empty(t, automationEvents(sink))
 	})
 
 	t.Run("an intent that can't be stored is recorded without the error", func(t *testing.T) {
