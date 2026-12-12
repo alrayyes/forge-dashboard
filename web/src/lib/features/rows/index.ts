@@ -15,7 +15,10 @@ import { createPullRows } from './pull-list.svelte.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
 export type { AutoMergeOffer } from './AutoMergeButton.svelte';
-export { type Dated, datedBy } from './activity.js';
+export {
+  type Dated,
+  datedBy,
+} from './activity.js';
 export type { CloseOffer } from './CloseButton.svelte';
 export type {
   DependabotCommand,
@@ -25,24 +28,22 @@ export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
 export { default as ListPager } from './ListPager.svelte';
-export {
-  type ListEntry,
-  listEntries,
-  listGroups,
-  pageHolding,
-} from './list-layout.js';
+
 export type { MergeOffer } from './MergeButton.svelte';
 export type {
   DrawnRow,
   PullPart,
-  PullRow,
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
 export type { RenovateOffer } from './RenovateButton.svelte';
-export {} from './retry-said.js';
+
 export { whenWritten } from './review-pill-tip.js';
 export { createRowChips } from './row-chips.js';
-export { ALL_FIELDS, type RowFields, rowFields } from './row-fields.js';
+export {
+  ALL_FIELDS,
+  type RowFields,
+  rowFields,
+} from './row-fields.js';
 export { createRowParts } from './row-parts.js';
 export type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
@@ -114,32 +115,27 @@ export function createRowCells(
     },
   };
 }
-export { createBoardFactory, type Drawn } from './board.js';
+export {
+  createBoardFactory,
+  type Drawn,
+} from './board.js';
 export { createBoardDraw } from './board-draw.js';
 export { createKeepPlace } from './keep-place.js';
 export { createRevealRow } from './reveal-row.js';
 export {
   dedupeRetryButtons,
   focusWaitChip,
-  isBuilt,
-  isDependabot,
-  isRenovate,
   lockedRenovate,
   oneLineList,
-  unlessRetrySaid,
 } from './row-dom.js';
 export {
   armedSaysCiWait,
   autoMergeCiWaitIsStale,
-  autoUpdateChip,
   CI_LABELS,
   CI_SLOT_GLYPHS,
   ciWaitIsStale,
-  conflictShown,
   conflictWarnsAlone,
   earlierWhyId,
-  holderNote,
-  liveUpdateBranch,
   mergePhaseIsBusy,
   mergePhaseIsSettled,
   mergeWaitKind,
