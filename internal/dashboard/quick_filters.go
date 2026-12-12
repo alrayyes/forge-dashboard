@@ -32,10 +32,11 @@ func IsQueuedOnly(pr PullRequest) bool {
 		pr.Checks.queuedOnly()
 }
 
-// queuedOnly is the count half of the rule: nothing runs, nothing is held or
-// ungradable, and every waiting check is a known queued one.
+// queuedOnly is the count half of the rule: nothing runs or has run (a skipped
+// check never ran), nothing is held or ungradable, and every waiting check is a
+// known queued one.
 func (c CheckCounts) queuedOnly() bool {
-	return c.Running == 0 && c.Held == 0 && c.Unknown == 0 && c.Queued > 0 && c.Queued == c.Waiting
+	return c.Running == 0 && c.Passed == c.Skipped && c.Failed == 0 && c.Held == 0 && c.Unknown == 0 && c.Queued > 0 && c.Queued == c.Waiting
 }
 
 // IsOutOfDate is the Out of date rule (#4993): the base branch has moved on and

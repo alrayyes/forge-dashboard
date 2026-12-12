@@ -69,14 +69,29 @@ describe('the Queued branch status', () => {
     expect(branchNavCount(countMainBranches(rows)).running).toBe(3);
   });
 
+  const jobs = (state: string) => [
+    { name: 'job', url: 'https://forge.example/run/1', ...factsOf(state) },
+  ];
+
   test('a live job list that has a job running drops the queued fact', () => {
-    const jobs = (state: string) => [
-      { name: 'job', url: 'https://forge.example/run/1', ...factsOf(state) },
-    ];
     const live = (state: string) =>
       withLiveJobs([queued], new Map([['github:o/queued', jobs(state)]]))[0];
 
     expect(live('queued').queuedOnly).toBe(true);
     expect(live('running').queuedOnly).toBe(false);
+  });
+
+  test('a live list with a finished job beside the queued one drops it', () => {
+    const [row] = withLiveJobs(
+      [queued],
+      new Map([
+        [
+          'github:o/queued',
+          [{ ...jobs('success')[0], name: 'lint' }, ...jobs('queued')],
+        ],
+      ]),
+    );
+
+    expect(row.queuedOnly).toBe(false);
   });
 });

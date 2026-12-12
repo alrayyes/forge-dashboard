@@ -172,6 +172,23 @@ describe('ciPillModel', () => {
     expect(m.count).toBe('0/5');
   });
 
+  test('a run part way through stays Running between jobs', () => {
+    for (const done of [{ passed: 1 }, { failed: 1 }]) {
+      const m = running({ ...done, waiting: 4 }, { reportsQueued: true });
+
+      expect(m.word).toBe('Running');
+      expect(m.classes).toBe('ci-pill pending filled');
+      expect(m.count).toBe('1/5');
+    }
+  });
+
+  test('skipped checks alone have not started a run', () => {
+    expect(
+      running({ passed: 2, skipped: 2, waiting: 3 }, { reportsQueued: true })
+        .word,
+    ).toBe('Queued');
+  });
+
   test('a queued forge says Running as soon as one check runs', () => {
     expect(
       running({ running: 1, waiting: 4 }, { reportsQueued: true }).word,

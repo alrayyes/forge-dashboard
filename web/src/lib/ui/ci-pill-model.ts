@@ -241,7 +241,13 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
       live: true,
     };
   }
-  const queued = input.reportsQueued === true && running === 0 && waiting > 0;
+  // Once a check has passed or failed the run is under way, so the gap between
+  // one job and the next still reads Running.
+  const queued =
+    input.reportsQueued === true &&
+    running === 0 &&
+    waiting > 0 &&
+    ran + failed === 0;
 
   return {
     ...plain,
