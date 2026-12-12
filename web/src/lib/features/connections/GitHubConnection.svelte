@@ -5,6 +5,7 @@
   import { suspendedLabel } from "#lib/setup.js";
   import ConnectionButton from "./ConnectionButton.svelte";
   import ConnectionDisconnect from "./ConnectionDisconnect.svelte";
+  import ConnectionSignInToggle from "./ConnectionSignInToggle.svelte";
   import GitHubAppCard from "./GitHubAppCard.svelte";
   import type { Disconnected } from "./disconnect.js";
   import type { CardView } from "./github-app.js";
@@ -39,7 +40,10 @@
     ondisconnected,
   }: {
     settings: SavedConnection &
-      Pick<Schema<"SettingsResponse">, "githubOAuthConfigured" | "githubLogin">;
+      Pick<
+        Schema<"SettingsResponse">,
+        "githubOAuthConfigured" | "githubLogin" | "githubSignInEnabled"
+      >;
     // GET /api/v1/setup, null until it is read.
     facts: Schema<"SetupResponse"> | null;
     factsFailed?: boolean;
@@ -182,6 +186,14 @@
 
 {#if factsFailed}
   <SetupDetailsFailed forge="GitHub" onretry={retry} />
+{/if}
+
+{#if status.connected}
+  <ConnectionSignInToggle
+    forge="github"
+    enabled={settings.githubSignInEnabled}
+    blocked={blocked || disconnecting}
+  />
 {/if}
 
 {#if unreadable}

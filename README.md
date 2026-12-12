@@ -189,9 +189,9 @@ See [Main branches](docs/main-branches.md#osv-advisories).
   endpoint.
 - [Rate limits](docs/rate-limits.md): why a forge is rate limited, what the
   dashboard does meanwhile, and what to change.
-- [Accounts](docs/accounts.md): passkey login, API tokens
-  and the GitHub and Forgejo credentials, including linking a Forgejo or GitHub
-  account over OAuth.
+- [Accounts](docs/accounts.md): passkey login and, once you allow it in
+  Settings, sign-in with a connected GitHub or Forgejo account. API tokens and
+  the forge credentials, including linking an account over OAuth.
 - [Configuration](docs/configuration.md): every environment variable, how repositories
   are discovered and the GitHub App option.
 - [Set up a GitHub App](docs/github-app.md): create the App, set every

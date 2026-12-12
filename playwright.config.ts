@@ -47,6 +47,7 @@ const singleUserSpecs = [
   '**/result-bar.spec.ts',
   '**/dashboard-error-banner.spec.ts',
   '**/settings-field-errors.spec.ts',
+  '**/settings-sign-in-opt-in.spec.ts',
   '**/github-token-saved-hint.spec.ts',
   '**/insights-webhooks-read-failure.spec.ts',
   '**/insights-webhooks-pending.spec.ts',

@@ -4,6 +4,7 @@
   import { forgejoAppsUrl } from "#lib/setup.js";
   import ConnectionButton from "./ConnectionButton.svelte";
   import ConnectionDisconnect from "./ConnectionDisconnect.svelte";
+  import ConnectionSignInToggle from "./ConnectionSignInToggle.svelte";
   import type { Disconnected } from "./disconnect.js";
   import ForgejoAppGuide from "./ForgejoAppGuide.svelte";
   import ForgejoSignIn from "./ForgejoSignIn.svelte";
@@ -30,7 +31,10 @@
     ondisconnected,
   }: {
     settings: SavedConnection &
-      Pick<Schema<"SettingsResponse">, "forgejoOAuthConfigured">;
+      Pick<
+        Schema<"SettingsResponse">,
+        "forgejoOAuthConfigured" | "forgejoSignInEnabled"
+      >;
     // GET /api/v1/setup, null until it is read.
     facts: Schema<"SetupResponse"> | null;
     factsFailed?: boolean;
@@ -186,6 +190,11 @@
 {/snippet}
 
 {#if status.connected}
+  <ConnectionSignInToggle
+    forge="forgejo"
+    enabled={settings.forgejoSignInEnabled}
+    blocked={blocked || disconnecting}
+  />
   {@render actions()}
 {:else}
   {#if factsFailed}
