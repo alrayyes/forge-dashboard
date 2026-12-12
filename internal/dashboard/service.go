@@ -1083,6 +1083,24 @@ func (s *Service) DetailsCurrent(forge Forge, repo string, number int, readAt ti
 	return false
 }
 
+// KeepMilestoneIssues delegates to the Aggregator, see
+// Aggregator.KeepMilestoneIssues. A no-op if none is running.
+func (s *Service) KeepMilestoneIssues(forge Forge, repo, page string, began, readAt time.Time) {
+	if agg := s.aggregator(); agg != nil {
+		agg.KeepMilestoneIssues(forge, repo, page, began, readAt)
+	}
+}
+
+// MilestoneIssuesCurrent delegates to the Aggregator, see
+// Aggregator.MilestoneIssuesCurrent. False if none is running.
+func (s *Service) MilestoneIssuesCurrent(forge Forge, repo, page string, readAt time.Time) bool {
+	if agg := s.aggregator(); agg != nil {
+		return agg.MilestoneIssuesCurrent(forge, repo, page, readAt)
+	}
+
+	return false
+}
+
 // RecordDetailsDoubt delegates to the Aggregator, see
 // Aggregator.RecordDetailsDoubt. A no-op if none is running.
 func (s *Service) RecordDetailsDoubt(forge Forge, repo string) {

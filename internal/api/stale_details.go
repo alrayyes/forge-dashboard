@@ -31,9 +31,7 @@ func readDetails[T any](
 		if !ok {
 			return zero, &statusError{status: http.StatusNotFound, message: "nothing was read for this before"}
 		}
-		if n, vouched := detailsRow(ref); vouched {
-			freshness(&kept).Current = deps.Service.DetailsCurrent(dashboard.Forge(ref.Forge), ref.Repo, n, readAt)
-		}
+		freshness(&kept).Current = vouchedFor(deps.Service, ref, readAt)
 
 		return kept, nil
 	}
@@ -72,13 +70,26 @@ func saveDetails[T any](ctx context.Context, deps Deps, ref settings.DetailsRef,
 
 		return
 	}
-	if n, vouched := detailsRow(ref); vouched {
+	if ref.Kind == milestoneIssuesKind {
+		deps.Service.KeepMilestoneIssues(dashboard.Forge(ref.Forge), ref.Repo, ref.ID, began, now)
+	} else if n, ok := detailsRow(ref); ok {
 		deps.Service.KeepDetails(dashboard.Forge(ref.Forge), ref.Repo, n, began, now)
 	}
 }
 
-// detailsRow is the pull request or issue number of ref, and whether the read is
-// one the server can vouch for: a release isn't, since no delivery names it.
+// vouchedFor says the read kept under ref, saved at readAt, can be shown as
+// current.
+func vouchedFor(service *dashboard.Service, ref settings.DetailsRef, readAt time.Time) bool {
+	if ref.Kind == milestoneIssuesKind {
+		return service.MilestoneIssuesCurrent(dashboard.Forge(ref.Forge), ref.Repo, ref.ID, readAt)
+	}
+	n, ok := detailsRow(ref)
+
+	return ok && service.DetailsCurrent(dashboard.Forge(ref.Forge), ref.Repo, n, readAt)
+}
+
+// detailsRow is the number of the pull request or issue ref reads, and whether
+// it reads one: a release isn't vouched for, since no delivery names it.
 func detailsRow(ref settings.DetailsRef) (int, bool) {
 	if ref.Kind != "pull-request" && ref.Kind != "issue" {
 		return 0, false

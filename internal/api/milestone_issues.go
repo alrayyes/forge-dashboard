@@ -14,6 +14,9 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
+// milestoneIssuesKind is the kind one page of a milestone's issues is kept as.
+const milestoneIssuesKind = "milestone-issues"
+
 // Relations of a pull request to an issue, as the milestone issues reply names
 // them. The overview row's own relation for a reference is "refs".
 const (
@@ -83,7 +86,7 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 		}
 
 		ref := settings.DetailsRef{
-			Forge: forge, Kind: "milestone-issues", Repo: fullName,
+			Forge: forge, Kind: milestoneIssuesKind, Repo: fullName,
 			ID: strconv.Itoa(number) + ":" + string(state) + ":" + strconv.Itoa(limit) + ":" + cursor,
 		}
 		var ended dashboard.MilestoneIssuesRead

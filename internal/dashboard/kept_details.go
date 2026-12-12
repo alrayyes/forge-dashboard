@@ -11,8 +11,8 @@ import (
 // a reaction, which no event is sent for.
 const keptDetailsWindow = time.Minute
 
-// maxKeptDetails bounds the reads remembered, so the store cannot grow with
-// every row a person opens. The oldest read goes first.
+// maxKeptDetails bounds the reads remembered of each sort, so the store cannot
+// grow with every row a person opens. The oldest read goes first.
 const maxKeptDetails = 64
 
 // detailsEventNames are the events that say a kept read is out of date. A hook
@@ -42,8 +42,50 @@ type detailsRepoKey struct {
 	repo  string
 }
 
+// keptListKey is one page of one milestone's issues.
+type keptListKey struct {
+	forge Forge
+	repo  string
+	page  string
+}
+
+// keepRead notes read under key, dropping the oldest read over the bound. A
+// read saved earlier than the one already noted is ignored, so concurrent saves
+// leave the later one.
+func keepRead[K comparable](reads map[K]keptRead, key K, read keptRead) {
+	if kept, ok := reads[key]; ok && kept.readAt.After(read.readAt) {
+		return
+	}
+	reads[key] = read
+	for len(reads) > maxKeptDetails {
+		var oldest K
+		var oldestAt time.Time
+		for k, v := range reads {
+			if oldestAt.IsZero() || v.began.Before(oldestAt) {
+				oldest, oldestAt = k, v.began
+			}
+		}
+		delete(reads, oldest)
+	}
+}
+
+// vouched returns the read noted under key when it can still be vouched for: it
+// is the one saved at readAt, and the webhooks worked when it was saved and
+// have not been seen to fail since.
+func vouched[K comparable](reads map[K]keptRead, key K, readAt time.Time, works bool) (keptRead, bool) {
+	kept, ok := reads[key]
+	if ok && !works {
+		// What the hook missed while it was broken stays missed once repaired.
+		kept.hooked = false
+		reads[key] = kept
+	}
+
+	return kept, ok && kept.hooked && kept.readAt.UnixMicro() == readAt.UnixMicro()
+}
+
 // keptDetailsStore is when the last read of each pull request's or issue's
-// details began, and when a delivery last touched what those reads show. The
+// details, and of each page of a milestone's issues, began, and when a delivery
+// last touched what those reads show. The
 // reads' content is saved elsewhere; this only says whether it can be vouched
 // for. In memory only: a restart forgets what was delivered while it was down,
 // so it must forget the reads too. The zero value is ready.
@@ -52,6 +94,10 @@ type keptDetailsStore struct {
 	began   map[detailsRow]keptRead
 	touched map[detailsRow]time.Time
 	doubted map[detailsRepoKey]time.Time
+	lists   map[keptListKey]keptRead
+	// moved is when a repo's issues or pull requests last changed, or may have.
+	// A list has no window to age out in, so this is never pruned.
+	moved map[detailsRepoKey]time.Time
 }
 
 // webhooksWork says the last fetch found the app's own webhook on the repo,
@@ -91,21 +137,53 @@ func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, began, re
 	if s.began == nil {
 		s.began = map[detailsRow]keptRead{}
 	}
-	row := detailsRow{forge, repo, number}
-	if kept, ok := s.began[row]; ok && kept.readAt.After(readAt) {
-		return
+	keepRead(s.began, detailsRow{forge, repo, number}, keptRead{began: began, readAt: readAt, hooked: hooked})
+}
+
+// KeepMilestoneIssues notes that a read of one page of a milestone's issues,
+// which began at began, was saved at readAt.
+func (a *Aggregator) KeepMilestoneIssues(forge Forge, repo, page string, began, readAt time.Time) {
+	hooked := a.webhooksWork(forge, repo)
+	s := &a.keptDetails
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.lists == nil {
+		s.lists = map[keptListKey]keptRead{}
 	}
-	s.began[row] = keptRead{began: began, readAt: readAt, hooked: hooked}
-	for len(s.began) > maxKeptDetails {
-		var oldest detailsRow
-		var oldestAt time.Time
-		for k, v := range s.began {
-			if oldestAt.IsZero() || v.began.Before(oldestAt) {
-				oldest, oldestAt = k, v.began
-			}
-		}
-		delete(s.began, oldest)
+	keepRead(s.lists, keptListKey{forge, repo, page}, keptRead{began: began, readAt: readAt, hooked: hooked})
+}
+
+// MilestoneIssuesCurrent says the saved read of one page of a milestone's
+// issues, the one saved at readAt, can be shown as current: the repo's webhooks
+// work and nothing about its issues or pull requests arrived since the read
+// began. It has no age limit. A forge whose events don't arrive by webhook is
+// never current.
+func (a *Aggregator) MilestoneIssuesCurrent(forge Forge, repo, page string, readAt time.Time) bool {
+	if c, _ := CapabilitiesOf(forge); !c.DetailsViaWebhook {
+		return false
 	}
+	works := a.webhooksWork(forge, repo)
+	s := &a.keptDetails
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	kept, ok := vouched(s.lists, keptListKey{forge, repo, page}, readAt, works)
+	if !ok {
+		return false
+	}
+	at, moved := s.moved[detailsRepoKey{forge, repo}]
+
+	return !moved || at.Before(kept.began)
+}
+
+// markMoved notes that the repo's issues or pull requests changed, or may have.
+// The caller holds s.mu.
+func (s *keptDetailsStore) markMoved(forge Forge, repo string, now time.Time) {
+	if s.moved == nil {
+		s.moved = map[detailsRepoKey]time.Time{}
+	}
+	s.moved[detailsRepoKey{forge, repo}] = now
 }
 
 // DetailsCurrent says the saved read of the pull request's or issue's details,
@@ -127,13 +205,8 @@ func (a *Aggregator) DetailsCurrent(forge Forge, repo string, number int, readAt
 	defer s.mu.Unlock()
 
 	row := detailsRow{forge, repo, number}
-	kept, ok := s.began[row]
-	if ok && !works {
-		// What the hook missed while it was broken stays missed once repaired.
-		kept.hooked = false
-		s.began[row] = kept
-	}
-	if !ok || !kept.hooked || kept.readAt.UnixMicro() != readAt.UnixMicro() {
+	kept, ok := vouched(s.began, row, readAt, works)
+	if !ok {
 		return false
 	}
 	began := kept.began
@@ -163,6 +236,7 @@ func (a *Aggregator) RecordDetailsDoubt(forge Forge, repo string) {
 	}
 	now := a.now()
 	s.doubted[detailsRepoKey{forge, repo}] = now
+	s.markMoved(forge, repo, now)
 	s.prune(now)
 }
 
@@ -195,6 +269,7 @@ func (a *Aggregator) recordDetailsDelivery(c RepoChange) {
 		s.touched = map[detailsRow]time.Time{}
 	}
 	now := a.now()
+	s.markMoved(c.Forge, c.Repo, now)
 	for _, n := range rows {
 		s.touched[detailsRow{c.Forge, c.Repo, n}] = now
 	}
@@ -215,6 +290,12 @@ func (s *keptDetailsStore) prune(now time.Time) {
 			delete(s.doubted, k)
 		}
 	}
+}
+
+// ReachesItems says a delivery declared to reach these kinds can change what a
+// pull request or issue read shows.
+func ReachesItems(kinds []FactKind) bool {
+	return slices.ContainsFunc(kinds, changesDetails)
 }
 
 // changesDetails is whether a fact of this kind can change what a pull request

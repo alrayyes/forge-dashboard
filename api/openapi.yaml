@@ -4370,7 +4370,9 @@ paths:
         The answer is saved with the other details. Reading follows
         GET /api/v1/issues/details: `cached=true` answers with the saved read
         or a 404, and a 429 or 502 from the forge answers 200 with the saved
-        read and `stale` set. Without a saved read those are errors.
+        read and `stale` set. Without a saved read those are errors. A
+        `cached=true` answer may carry `current`, which says the live read can
+        be skipped (see `MilestoneIssues.current`).
 
         Where `cached=true` finds nothing saved, a first-page read of `open` or
         `all` issues of a milestone the dashboard holds an open issue of is not
@@ -8754,6 +8756,16 @@ components:
             Closed issues in the milestone, pull requests not counted. Null
             while `complete` is false: the board holds no closed issue, so the
             count is not known until the forge is read.
+        current:
+          type: boolean
+          description: |
+            Set only on a `cached=true` answer, when the server can vouch that
+            nothing has changed since the read: the repository's webhook was
+            working when the read was made and has been since, and no delivery
+            about its issues, pull requests or milestones arrived since the
+            read began. It has no age limit. A client may then skip the live
+            read. Absent means read live. Always absent on Forgejo and after a
+            restart.
         complete:
           type: boolean
           description: |

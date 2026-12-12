@@ -80,6 +80,8 @@ export type Merged = {
   closedCount: number | null;
   /** Every reply is the forge's read, not the board's open issues alone. */
   complete: boolean;
+  /** The server vouches that nothing changed since every reply's read. */
+  current: boolean;
   /** The oldest read, since the list is only as fresh as that. */
   readAt: string;
   stale: boolean;
@@ -105,6 +107,7 @@ export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
       openCount: 0,
       closedCount: 0,
       complete: true,
+      current: true,
       readAt: '',
       stale: false,
       items: [],
@@ -124,6 +127,7 @@ export function mergeReplies(replies: MilestoneIssuesReply[]): Merged {
       ? null
       : replies.reduce((n, r) => n + (r.closedCount ?? 0), 0),
     complete: replies.every((r) => r.complete),
+    current: replies.every((r) => r.current === true),
     readAt: replies
       .map((r) => r.readAt)
       .reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a)),

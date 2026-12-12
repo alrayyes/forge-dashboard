@@ -417,6 +417,12 @@ it reads live, so a slow one never holds the dialog back. Forgejo never sets it.
 A reaction has no webhook, so nothing reports one; only the 60-second limit
 bounds how long a new reaction can go unseen.
 
+A milestone's kept list works the same way, one repository and page at a time.
+Marking it `current` needs the working webhook above, and no delivery about any
+of the repository's issues, pull requests or milestones since the read began.
+It has no 60-second limit: the dialog shows no reactions. Otherwise it draws
+the kept list and follows it with the live read.
+
 ## When nobody is looking
 
 The server refreshes your forges on a schedule (`REFRESH_INTERVAL`), but it
