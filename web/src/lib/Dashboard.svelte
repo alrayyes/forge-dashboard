@@ -710,6 +710,7 @@
       proactiveActionLockReason: (item) => proactiveActionLockReason(item),
       isSettled: (item) => isSettled(item),
       rowUpdateBranchOffer: (item) => rowUpdateBranchOffer(item),
+      updateRequested: (item) => updateRequested(item),
       fixRequested: (item) => fixRequested(item),
       queuedLive: (queued) => queuedCancel.live(queued),
       checkingLineShown: (item) => checkingLineShown(item),
