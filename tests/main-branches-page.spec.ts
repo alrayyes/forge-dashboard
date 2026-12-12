@@ -1453,12 +1453,7 @@ test('Refresh reads the forge, then the list, and locks through the cooldown', a
   let status = 200;
   await mock(page, () => {
     calls.push('list');
-    return mainBranchesBody({
-      generatedAt: new Date().toISOString(),
-      counts: { failed: 0, running: 0, passed: 0, unknown: 0 },
-      branches: [],
-      forges: [forgeHealth('github')],
-    });
+    return snapshot([row('acme/billing', 'passed')]);
   });
   await page.route('**/api/v1/dashboard/refresh', (route: Route) => {
     calls.push('refresh');
@@ -1500,10 +1495,17 @@ test('Refresh reads the forge, then the list, and locks through the cooldown', a
     'Could not refresh: backend answered 500',
   );
   await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('main-branch-row')).toHaveCount(1);
+  expect(calls).toEqual(['list', 'refresh']);
 
   status = 200;
   await button.click();
   await expect.poll(() => calls.slice(-2)).toEqual(['refresh', 'list']);
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByTestId('refresh-error')).toBeHidden();
+  // A press inside the cooldown asks nothing.
+  const asked = calls.length;
+  await button.click({ force: true });
+  await page.waitForTimeout(200);
+  expect(calls).toHaveLength(asked);
 });

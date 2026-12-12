@@ -473,7 +473,7 @@
       redrawOpenControl();
     } finally {
       loading = false;
-      refreshing = false;
+      if (!forcing) refreshing = false;
     }
   }
 
@@ -483,7 +483,11 @@
 
   // Refresh asks the server to read the forge first: the list alone is the
   // snapshot it already holds (#7125).
+  // Holds the button through the POST: a background read ending meanwhile
+  // must not unlock it.
+  let forcing = false;
   async function forceRefresh() {
+    forcing = true;
     refreshing = true;
     refreshError = null;
     try {
@@ -496,9 +500,14 @@
         clearTimeout(coolingTimer);
         coolingTimer = setTimeout(() => (cooling = false), wait * 1000);
       }
+      forcing = false;
       await load(false, true);
     } catch (err) {
-      refreshError = `Could not refresh: ${err instanceof Error ? err.message : String(err)}`;
+      forcing = false;
+      // With no rows the read-failure alert already says it.
+      if (data) {
+        refreshError = `Could not refresh: ${err instanceof Error ? err.message : String(err)}`;
+      }
       refreshing = false;
     }
   }

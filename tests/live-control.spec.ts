@@ -25,7 +25,7 @@ async function mockDashboard(page: Page, generatedAt = ago(12)) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
-  await page.route('**/api/v1/dashboard*', (route: Route) =>
+  const answer = (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -42,8 +42,10 @@ async function mockDashboard(page: Page, generatedAt = ago(12)) {
           firstRefreshDone: true,
         }),
       ),
-    }),
-  );
+    });
+  await page.route('**/api/v1/dashboard*', answer);
+  // Main branches' Refresh asks for this first (#7125).
+  await page.route('**/api/v1/dashboard/refresh', answer);
 }
 
 async function mockBranches(page: Page) {
