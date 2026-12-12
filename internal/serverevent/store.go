@@ -179,9 +179,23 @@ type Query struct {
 	Type Type
 	// MinSeverity keeps events at or above it.
 	MinSeverity Severity
+	// Subjects keeps events about any of them; empty keeps all.
+	Subjects []string
+	// Before keeps events older than this position, to page back from it.
+	Before *Cursor
 	// Limit is how many to return, at most the store's MaxRead.
 	Limit int
 }
+
+// Cursor is an event's position in time order. The id tells apart events that
+// share a millisecond.
+type Cursor struct {
+	At time.Time
+	ID int64
+}
+
+// Cursor is where e stands, for a read of what came before it.
+func (e Event) Cursor() Cursor { return Cursor{At: e.At, ID: e.ID} }
 
 // Page is what a read returns.
 type Page struct {
@@ -190,6 +204,8 @@ type Page struct {
 	// Cut says the answer is not the whole of what was asked for: more matched
 	// than were returned, or the range reaches back past the oldest kept event.
 	Cut bool
+	// More says older events match and are still kept.
+	More bool
 	// Earliest is the oldest event the store still holds; zero when empty.
 	Earliest time.Time
 }
@@ -217,7 +233,7 @@ func (s *Store) Read(ctx context.Context, q Query) (Page, error) {
 
 	page := Page{}
 	if len(newestFirst) > limit {
-		page.Cut = true
+		page.Cut, page.More = true, true
 		newestFirst = newestFirst[:limit]
 	}
 	for _, e := range slices.Backward(newestFirst) {
@@ -254,7 +270,7 @@ func (s *Store) earliest(ctx context.Context, cutoff int64) (time.Time, error) {
 // sql is the select for q, newest first, asking for one row past limit so the
 // caller can tell whether more matched.
 func (q Query) sql(limit int, cutoff int64) (string, []any) {
-	query := `SELECT at_ms, type, severity, subject, method, status, duration_ms, code, actor, attrs
+	query := `SELECT id, at_ms, type, severity, subject, method, status, duration_ms, code, actor, attrs
 		FROM server_events WHERE severity >= ? AND at_ms >= ?`
 	args := []any{int(q.MinSeverity), cutoff}
 	if !q.Since.IsZero() {
@@ -268,6 +284,16 @@ func (q Query) sql(limit int, cutoff int64) (string, []any) {
 	if q.Type != "" {
 		query += " AND type = ?"
 		args = append(args, string(q.Type))
+	}
+	if len(q.Subjects) > 0 {
+		// One argument however many subjects there are.
+		subjects, _ := json.Marshal(q.Subjects)
+		query += " AND subject IN (SELECT value FROM json_each(?))"
+		args = append(args, string(subjects))
+	}
+	if q.Before != nil {
+		query += " AND (at_ms, id) < (?, ?)"
+		args = append(args, q.Before.At.UnixMilli(), q.Before.ID)
 	}
 
 	return query + " ORDER BY at_ms DESC, id DESC LIMIT ?", append(args, limit+1)
@@ -283,7 +309,7 @@ func scanEvents(rows *sql.Rows) ([]Event, error) {
 			severity int
 			attrs    string
 		)
-		if err := rows.Scan(&atMS, &typ, &severity, &e.Subject, &e.Method, &e.Status, &e.DurationMS, &e.Code, &e.Actor, &attrs); err != nil {
+		if err := rows.Scan(&e.ID, &atMS, &typ, &severity, &e.Subject, &e.Method, &e.Status, &e.DurationMS, &e.Code, &e.Actor, &attrs); err != nil {
 			return nil, fmt.Errorf("serverevent: read: %w", err)
 		}
 		e.Attrs = decodeAttrs(attrs)
