@@ -50,6 +50,12 @@ func (r *requiredGlobsCache) store(key string, globs []string) {
 	r.answers[key] = requiredGlobsAnswer{globs: globs, fetched: time.Now()}
 }
 
+func (r *requiredGlobsCache) clear() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	clear(r.answers)
+}
+
 // requiredContexts is the status-check patterns base's rule requires. It is
 // none when the rule list can't be read (it needs admin on the repo), so a row
 // is never guessed pending from a rule nobody saw.

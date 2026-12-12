@@ -125,6 +125,9 @@ type advisoryCache struct {
 	lists   advisorycache.Lists
 	callsMu sync.Mutex
 	calls   map[string]*advisoryCall
+	// asked names the repos a person's refresh wants read again, until a read
+	// of each starts.
+	asked map[string]bool
 }
 
 type advisoryEntry struct {
@@ -158,7 +161,12 @@ type lockPackages struct {
 // advisoryCall is one repo's read in flight. A second ask for the repo while it
 // runs doesn't start another: a refresh and a webhook-scoped refresh arrive
 // together.
-type advisoryCall struct{}
+type advisoryCall struct {
+	// asked means a person's refresh waits for this read, and again that the
+	// click came after it started, so it has to read once more.
+	asked, again bool
+	done         chan struct{}
+}
 
 // join returns the repo's read in flight, or starts one and says the caller
 // is to run it.
@@ -171,15 +179,113 @@ func (c *advisoryCache) join(repo string) (leader bool) {
 	if c.calls == nil {
 		c.calls = map[string]*advisoryCall{}
 	}
-	c.calls[repo] = &advisoryCall{}
+	c.calls[repo] = &advisoryCall{asked: c.asked[repo], done: make(chan struct{})}
+	delete(c.asked, repo)
 
 	return true
 }
 
-func (c *advisoryCache) finish(repo string) {
+// finish ends the repo's read, unless a refresh asked again while it ran: then
+// it ages what the read stored and tells the leader to read once more.
+func (c *advisoryCache) finish(repo string) (again bool) {
 	c.callsMu.Lock()
+	defer c.callsMu.Unlock()
+	call, ok := c.calls[repo]
+	if !ok {
+		return false
+	}
+	if call.again {
+		call.again = false
+		c.age(repo)
+
+		return true
+	}
+	close(call.done)
 	delete(c.calls, repo)
-	c.callsMu.Unlock()
+
+	return false
+}
+
+// ask has the next read of each repo go to the forge: the lock files too, not
+// the packages kept for a retry.
+func (c *advisoryCache) ask(repos []string) {
+	c.callsMu.Lock()
+	defer c.callsMu.Unlock()
+	for _, repo := range repos {
+		c.lists.ExpireKey(repo)
+		if !c.age(repo) {
+			continue
+		}
+		if call, ok := c.calls[repo]; ok {
+			call.asked, call.again = true, true
+
+			continue
+		}
+		if c.asked == nil {
+			c.asked = map[string]bool{}
+		}
+		c.asked[repo] = true
+	}
+}
+
+// age expires the repo's answer, keeping it to fall back on, and drops the
+// packages kept with it. It reports whether the repo was known or being read.
+func (c *advisoryCache) age(repo string) bool {
+	if _, _, have := c.Get(repo); !have {
+		_, reading := c.calls[repo]
+
+		return reading
+	}
+	c.Update(repo, func(e advisoryEntry, _ bool) (advisoryEntry, time.Duration) {
+		e.pkgs, e.havePkgs, e.pkgsUntil, e.pkgsPartial = nil, false, time.Time{}, false
+
+		return e, -time.Second
+	})
+
+	return true
+}
+
+// awaited is the channel closed when the read a refresh asked for ends, or nil
+// when there is none.
+func (c *advisoryCache) awaited(repo string) <-chan struct{} {
+	c.callsMu.Lock()
+	defer c.callsMu.Unlock()
+	if call, ok := c.calls[repo]; ok && call.asked {
+		return call.done
+	}
+
+	return nil
+}
+
+// ExpireCached has the next read of these repos' advisories, and of every
+// branch rule, go to the forge. The advisory cache is shared between accounts,
+// so only the repos named are expired.
+func (c *Client) ExpireCached(repos []string) {
+	keys := make([]string, 0, len(repos))
+	for _, repo := range repos {
+		keys = append(keys, c.instanceURL+" "+repo)
+	}
+	c.advisories.ask(keys)
+	c.upToDate.Forget("")
+	c.required.clear()
+}
+
+// AwaitAdvisories waits, as long as ctx lasts, for a read ExpireCached asked
+// for, and returns the newest answer there is.
+func (c *Client) AwaitAdvisories(ctx context.Context, fullName string) (*dashboard.Advisories, bool) {
+	key := c.instanceURL + " " + fullName
+	if done := c.advisories.awaited(key); done != nil {
+		select {
+		case <-done:
+		case <-ctx.Done():
+		}
+	}
+	e, _, have := c.advisories.Get(key)
+	if !have || c.advisoryScanner == nil {
+		return nil, false
+	}
+
+	return &e.value, true
 }
 
 // readAdvisories reads a repo's advisories from the lockfiles anywhere in its
@@ -540,12 +646,14 @@ func (c *Client) advisoriesFor(ctx context.Context, repo dashboard.RepoRef) *das
 // finished the same repo between the cache check and the join, so it looks
 // again before reading.
 func (c *Client) lead(ctx context.Context, key string, repo dashboard.RepoRef) {
-	defer c.advisories.finish(key)
-	if _, fresh, _ := c.advisories.Get(key); fresh {
-		return
+	for {
+		if old, fresh, have := c.advisories.Get(key); !fresh {
+			c.refreshAdvisories(ctx, key, repo, old, have)
+		}
+		if !c.advisories.finish(key) {
+			return
+		}
 	}
-	old, _, have := c.advisories.Get(key)
-	c.refreshAdvisories(ctx, key, repo, old, have)
 }
 
 // refreshAdvisories reads a repo's advisories again and remembers the answer.
