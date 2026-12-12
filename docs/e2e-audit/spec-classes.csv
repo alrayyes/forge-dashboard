@@ -44,7 +44,7 @@ cancel-run.spec.ts,25.437,22,7,C,web/src/lib/cancel-run.test.ts,17.3
 cancelled-only-row.spec.ts,7.804,5,1,C,,6.2
 card-spacing.spec.ts,0.998,1,1,A,,0.0
 changelog-reference-dialogs.spec.ts,13.272,7,6,A,,1.9
-changelog.spec.ts,34.244,22,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-references.test.ts,18.7
+changelog.spec.ts,34.244,22,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-references.test.ts,18.7
 checking-for-conflicts.spec.ts,10.41,2,1,A,,5.2
 checks-incomplete-pill.spec.ts,4.891,3,1,C,,3.3
 ci-pill-actions.spec.ts,3.886,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
@@ -324,7 +324,7 @@ row-status-grammar.spec.ts,11.6,10,8,A,,2.3
 search-box-clear.spec.ts,15.89,6,5,A,,2.6
 search-single-row.spec.ts,21.498,8,4,A,,10.7
 segment-single-choice.spec.ts,31.083,22,18,A,,5.7
-service-status.spec.ts,19.709,8,6,A,web/src/lib/service-status.test.ts,4.9
+service-status.spec.ts,19.709,9,7,A,web/src/lib/service-status.test.ts,4.4
 settings-avatar-skipped.spec.ts,7.778,4,3,A,,1.9
 settings-connect.spec.ts,42.308,27,10,C,,26.6
 settings-control-border.spec.ts,2.255,2,2,A,,0.0

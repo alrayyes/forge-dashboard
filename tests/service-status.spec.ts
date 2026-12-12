@@ -183,6 +183,63 @@ test.describe('a new version', () => {
     );
   });
 
+  // A browser test: the list is read and rendered by the running page.
+  test('What changed lists the releases since this page loaded, as one', async ({
+    page,
+  }) => {
+    const release = (version: string, notes: string) => ({
+      version,
+      date: '2026-01-01',
+      url: '',
+      notes,
+    });
+    let reads = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/changelog.json')) reads++;
+    });
+    await page.route('**/changelog.json', (route) =>
+      route.fulfill({
+        json: {
+          releases: [
+            release('1.2.0', '### Features\n\n* newer thing'),
+            release('1.1.0', '### Features\n\n* older thing'),
+            release('1.0.0', '### Features\n\n* already there'),
+          ],
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    const status: Status = { phase: 'ready', version: '1.0.0' };
+    await open(page, status);
+    status.version = '1.2.0';
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('vite:preloadError')),
+    );
+    await prompt(page).getByRole('button', { name: 'What changed' }).click();
+    const card = page.getByRole('region', { name: '1.0.0 to 1.2.0' });
+    await expect(card.getByRole('listitem')).toHaveText([
+      'newer thing',
+      'older thing',
+    ]);
+    await expect(card.getByRole('heading', { name: 'Features' })).toHaveCount(
+      1,
+    );
+    const results = await new AxeBuilder({ page }).withTags(tags).analyze();
+    expect(results.violations).toEqual([]);
+
+    // Another answer naming the same releases changes nothing.
+    const toggle = prompt(page).getByRole('button', { name: 'What changed' });
+    await toggle.focus();
+    const answered = page.waitForResponse(/\/api\/v1\/status$/);
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('vite:preloadError')),
+    );
+    await answered;
+    await page.waitForTimeout(500);
+    await expect(toggle).toBeFocused();
+    expect(reads).toBe(1);
+  });
+
   test('leaves an open dialog open', async ({ page }) => {
     const status: Status = { phase: 'ready', version: '1.0.0' };
     await open(page, status, '/pull-requests.html', [pr]);
