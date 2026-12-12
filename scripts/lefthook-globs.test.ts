@@ -384,7 +384,6 @@ const formerlyBare: Record<string, string[]> = {
     'README.md',
     'docs/running.md',
     'scripts/check-doc-links.ts',
-    'docs/screenshots/a.png',
   ],
   'sort-package-json': ['package.json', 'web/package.json', 'bun.lock'],
   unit: [
@@ -507,15 +506,13 @@ test('unit runs for every file a unit test reads by name', () => {
 
 // What a push of images must not wake: a catch-all glob is only honest with
 // the media carved out.
-test('unit skips images under docs, and doc links still sees screenshots', () => {
+test('unit skips images under docs', () => {
   for (const f of [
     'docs/design/a.png',
     'docs/design/github-app-setup/b.jpg',
     'docs/ui-audit-2026-11/stitch/c.webp',
-    'docs/screenshots/d.png',
   ])
     expect({ f, hit: matches('unit', f) }).toEqual({ f, hit: false });
-  expect(matches('doc links', 'docs/screenshots/d.png')).toBe(true);
 });
 
 test('the dashboard size job runs the package script CI runs', () => {

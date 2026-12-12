@@ -37,7 +37,7 @@ while IFS= read -r path; do
       ;;
     # The scripts the image build and the browser jobs run (#5188).
     # test-changed-areas.sh fails when one of them is missing here.
-    scripts/capture-screenshots.ts | scripts/changelog-json.ts | scripts/check-image-bun.sh | scripts/e2e-flaky.ts | \
+    scripts/changelog-json.ts | scripts/check-image-bun.sh | scripts/e2e-flaky.ts | \
       scripts/e2e-shard-cancelled.sh | scripts/e2e-shards.ts | scripts/lighthouse-session.js | scripts/mock-spec-baseline.ts | \
       scripts/save-admin-session.ts | \
       scripts/stale-e2e-binary.ts | scripts/sync-web-build.sh | scripts/unlisted-e2e-specs.ts)
