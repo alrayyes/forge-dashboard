@@ -161,8 +161,7 @@ the board needs, with each of those permissions. That can differ from the App as
 a whole: an organization that never accepted a permission change still lacks it
 while the App's own list is complete. Accept the change on that installation's
 page on GitHub. An installation that couldn't be checked is listed with no
-verdict, and the card says nothing is known about it. After saving an App, reload
-the page to see its installations.
+verdict, and the card says nothing is known about it.
 
 A repo an installation lists can still answer Not Found, for example when its
 checks or commits are read, if that installation lacks a permission. The message

@@ -49,7 +49,7 @@ type GitHubApp struct {
 	// MissingPermissions is null until permissions are checked.
 	MissingPermissions []GitHubAppPermission `json:"missingPermissions"`
 	// Installations is each saved installation with what it has not accepted.
-	// It is empty for a server app, which has none saved.
+	// It is empty for a server app without its key.
 	Installations []GitHubAppInstallation `json:"installations"`
 	Webhook       string                  `json:"webhook"`
 }
