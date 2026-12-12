@@ -104,8 +104,6 @@
     forgePillList,
     CI_PILL_STATUS,
     focusFilterBar,
-    keepFocusInBar,
-    populateEvery,
     FILTER_CONTROLS,
     clearSegment,
     selectText,
