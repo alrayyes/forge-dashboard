@@ -126,6 +126,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 	addAdvisoriesTool(server, deps)
 	addPullRequestTools(server, deps)
 	addPullRequestWriteTools(server, deps)
+	addBotRebaseTools(server, deps)
 
 	addStoreTools(server, deps)
 	addSettingsTool(server, deps)
