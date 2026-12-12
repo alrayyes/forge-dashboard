@@ -242,6 +242,13 @@ func addOAuthStatus(ctx context.Context, w http.ResponseWriter, deps Deps, resp 
 		return false
 	}
 
+	resp.ForgejoSignInEnabled, resp.GitHubSignInEnabled, err = signInOptIns(ctx, deps)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the connection"))
+
+		return false
+	}
+
 	resp.ForgejoOAuthNeedsSignIn = forgejoNeedsSignIn
 	resp.GitHubOAuthNeedsSignIn = githubNeedsSignIn
 	resp.ForgejoOAuthConfigured = deps.ForgejoOAuth.Configured()
