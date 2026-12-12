@@ -8,6 +8,7 @@
     moreEntriesLabel,
     pickRendered,
   } from "#lib/changelog-notes.js";
+  import "#lib/changelog-card.css";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
   import {
@@ -243,115 +244,6 @@
       list-style: none;
       margin: 0;
       padding: 0;
-    }
-    .release {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 18px 22px 20px;
-      margin-bottom: 14px;
-    }
-    .release-head {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 8px 14px;
-      margin-bottom: 10px;
-    }
-    .release-head h2 {
-      font-size: 0.9375rem;
-      margin: 0;
-    }
-    .release-head h2 a {
-      color: var(--ink);
-      text-decoration: none;
-    }
-    .release-head h2 a:hover {
-      color: var(--accent);
-    }
-    .release-date {
-      font-size: 0.75rem;
-      color: var(--ink-3);
-    }
-    .release-notes {
-      font-size: 0.84375rem;
-      color: var(--ink-2);
-      line-height: 1.55;
-      overflow-wrap: anywhere;
-    }
-    .release-notes:focus {
-      outline: none;
-    }
-    .release-notes h3 {
-      font-size: 0.6875rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--ink-3);
-      margin: 14px 0 6px;
-    }
-    .release-notes h3:first-child {
-      margin-top: 0;
-    }
-    .release-notes p {
-      margin: 0 0 6px;
-    }
-    .release-notes .plain-notes {
-      white-space: pre-wrap;
-    }
-    .release-notes code {
-      font-size: 0.75rem;
-    }
-    .release-notes ul,
-    .release-notes ol {
-      margin: 0 0 4px;
-      padding-left: 20px;
-    }
-    .release-notes pre {
-      margin: 0 0 8px;
-      padding: 8px 10px;
-      overflow-x: auto;
-      background: var(--surface-sunken);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-    }
-    .release-notes pre:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .release-notes pre code {
-      font-size: 0.75rem;
-    }
-    .release-notes blockquote {
-      margin: 0 0 8px;
-      padding: 0 0 0 12px;
-      border-left: 3px solid var(--border-strong);
-      color: var(--ink-3);
-    }
-    .release-notes li {
-      margin-bottom: 3px;
-    }
-    .release-notes a {
-      color: var(--accent);
-    }
-    .release-notes .mono {
-      font-size: 0.75rem;
-    }
-    .more-entries {
-      min-height: 44px;
-      padding: 0 16px;
-      margin-top: 8px;
-      font-family: inherit;
-      font-size: 0.8125rem;
-      color: var(--ink);
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    .more-entries:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
     }
     .more-releases {
       display: block;

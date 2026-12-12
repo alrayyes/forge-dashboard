@@ -1,0 +1,109 @@
+// The details dialog's header and status block for a pull request (#1563). It
+// follows the row's three tiers and is built by the row's own builders, so the
+// two cannot drift: the CI slot and the merge state first, the attributes (the
+// row's cluster, then labels and the release version) below the title.
+import type { PullRequestItem } from '#lib/data/wire.js';
+import { labelChips } from '#lib/ui/attr-chip-model.js';
+import { el } from '#lib/ui/dom.js';
+import type { createHeaderParts } from '#lib/ui/drawn-parts.js';
+import { releaseVersion } from '#lib/ui/release-version.js';
+import { armedDetails, type autoMergeChip } from '#lib/wait-chip.js';
+import type { createRowChips } from './row-chips.js';
+import { conflictShown, stoppedCiReason } from './row-values.js';
+
+type RowChips = ReturnType<typeof createRowChips>;
+
+export type DialogHeaderPage<Related> = Pick<
+  RowChips,
+  | 'ciPillProps'
+  | 'mergeFacts'
+  | 'attributeChips'
+  | 'claimedChip'
+  | 'statusModel'
+> & {
+  parts: Pick<
+    ReturnType<typeof createHeaderParts>,
+    'drawCi' | 'drawMerge' | 'drawStatusBlock' | 'cluster'
+  >;
+  // Builds with the dialog's ids, so they are the ones the footer's buttons
+  // are described by (#4531).
+  inDialogScope: <T>(build: () => T) => T;
+  isSettled: (item: PullRequestItem) => boolean;
+  // Marks an element as an earlier answer while the forge can't be asked.
+  claimed: (pill: HTMLElement, item: PullRequestItem) => HTMLElement;
+  armedChipOf: (item: PullRequestItem) => ReturnType<typeof autoMergeChip>;
+  // The tickets it closes, references and mentions (#4220).
+  related: (item: PullRequestItem) => Related;
+};
+
+export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
+  // Fields the row has, nothing else.
+  function detailsStatus(item: PullRequestItem) {
+    const state = el('div', 'details-state');
+    state.setAttribute('role', 'group');
+    state.setAttribute('aria-label', 'Status');
+    const slot = el('div', 'ci-slot');
+    page.parts.drawCi(slot, page.ciPillProps(item, false));
+    state.appendChild(slot);
+    const merge = page.inDialogScope(() => page.mergeFacts(item, false));
+    page.parts.drawMerge(state, merge);
+    const chips = page.attributeChips(item);
+    // The dialog keeps saying a pull request is out of date even when it
+    // is empty, which the row's badge leaves out. A confirmed conflict says
+    // it already, here as on the row (#4531).
+    if (
+      item.behind &&
+      !conflictShown(item) &&
+      !chips.some((chip) => chip.name === 'behind')
+    )
+      chips.push(page.claimedChip('behind', 'Out of date', item));
+    if (item.kind === 'release') {
+      const version = releaseVersion(item.title);
+      if (version) chips.push({ name: 'mono', label: `v${version}` });
+    }
+    chips.push(...labelChips(item.labels));
+    const attributes = page.parts.cluster('Attributes', chips);
+    return { state, attributes, related: page.related(item) };
+  }
+
+  // The dialog's block, a node its footer adopts. Its footer already lists
+  // every action, so it has no button.
+  function statusArea(item: PullRequestItem): HTMLElement | null {
+    const model = page.statusModel(item, false);
+    if (!model) return null;
+    const { stacked, earlier, ...block } = model;
+    const area = el('div', 'status-area');
+    if (stacked) area.classList.add('status-area-stacked');
+    page.parts.drawStatusBlock(area, block);
+    return earlier === null ? area : page.claimed(area, item);
+  }
+
+  // The armed state's whole wording, in the details dialog (#4971). The Merge
+  // block's reason is left out when the status under it already says it.
+  function autoMergeDetails(
+    item: PullRequestItem,
+    status: HTMLElement | null,
+  ): HTMLElement | null {
+    const chip = page.armedChipOf(item);
+    if (!chip) return null;
+    const reason = stoppedCiReason(item);
+    if (reason && !status?.textContent?.includes(reason)) chip.detail = reason;
+    const [title, ...rest] = armedDetails(chip);
+    const block = el('div', 'details-auto-merge');
+    block.appendChild(el('strong', '', title));
+    for (const words of rest) block.appendChild(el('span', '', words));
+    return block;
+  }
+
+  function dialogStatus(item: PullRequestItem): HTMLElement | null {
+    if (page.isSettled(item)) return null;
+    const status = statusArea(item);
+    const armed = autoMergeDetails(item, status);
+    if (!armed || !status) return armed ?? status;
+    const both = el('div');
+    both.append(armed, status);
+    return both;
+  }
+
+  return { detailsStatus, dialogStatus };
+}

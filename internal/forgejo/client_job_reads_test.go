@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -200,4 +201,44 @@ func TestListOpenPullRequests_ARunningRunsJobsAreReadAgainOnTheNextPoll(t *testi
 	s.pullRequest(t)
 
 	assert.EqualValues(t, 2, s.jobReads.Load())
+}
+
+func TestRerunFailedChecks_AJobListThatCannotBeReadSendsNothing(t *testing.T) {
+	t.Parallel()
+	var reads atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls/5", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"number": 5, "head": map[string]string{"sha": "cafef00d"}})
+	})
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/actions/runs", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"workflow_runs": []map[string]any{{"id": 42, "status": "failure"}}})
+	})
+	// A failed run is not read while finding it, so this is the rerun's own read.
+	mux.HandleFunc("GET /api/v1/repos/alrayyes/a/actions/runs/42/jobs", func(w http.ResponseWriter, _ *http.Request) {
+		reads.Add(1)
+		http.Error(w, "boom", http.StatusInternalServerError)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	err := forgejo.NewClient(srv.URL, "test-token", "").RerunFailedChecks(t.Context(), "alrayyes", "a", 5)
+
+	require.Error(t, err)
+	assert.Positive(t, reads.Load())
+	assert.False(t, dashboard.Sent(err), "no job was asked to rerun")
+}
+
+func TestAddLabel_ALabelTheRepoLacksSendsNothing(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/labels", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []map[string]any{})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	err := forgejo.NewClient(srv.URL, "test-token", "").AddLabel(t.Context(), "alrayyes", "a", 5, "rebase")
+
+	require.Error(t, err)
+	assert.False(t, dashboard.Sent(err), "no label was put on the pull request")
 }

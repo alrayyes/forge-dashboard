@@ -24,7 +24,7 @@ var errNothingToRerun = errors.New("no failed GitHub Actions job to rerun on thi
 func (c *Client) RerunFailedChecks(ctx context.Context, owner, name string, number int) error {
 	runs, err := c.pullRequestCheckRuns(ctx, owner, name, number)
 	if err != nil {
-		return err
+		return dashboard.NotSent(err)
 	}
 
 	return c.rerunFailedRuns(ctx, owner, name, runs, errNothingToRerun)
@@ -73,15 +73,15 @@ var errNothingToRerunOnBranch = errors.New("no failed GitHub Actions job to reru
 func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name, _ string) error {
 	sha, _, err := c.defaultBranchChecks(ctx, owner, name)
 	if err != nil {
-		return err
+		return dashboard.NotSent(err)
 	}
 	if sha == "" {
-		return &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerunOnBranch}
+		return dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerunOnBranch})
 	}
 
 	runs, err := c.allCheckRuns(ctx, owner, name, sha)
 	if err != nil {
-		return asClientError(err)
+		return dashboard.NotSent(asClientError(err))
 	}
 
 	// A commit whose runs are held for approval has no check run, so nothing
@@ -95,7 +95,7 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 func (c *Client) rerunFailedRuns(ctx context.Context, owner, name string, checkRuns []*ghsdk.CheckRun, none error) error {
 	workflowRuns := c.failedWorkflowRuns(ctx, owner, name, checkRuns)
 	if len(workflowRuns) == 0 {
-		return &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: none}
+		return dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: none})
 	}
 
 	for _, runID := range workflowRuns {

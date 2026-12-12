@@ -41,6 +41,10 @@ func runRenovateRebase(w http.ResponseWriter, r *http.Request, deps Deps, t acti
 
 	label := creds.RenovateRebaseLabelOrDefault()
 	outcome, err := dashboard.RequestRenovateRebase(r.Context(), src, labeler, t.owner, t.name, t.req.Number, label)
+	// A rebase already asked for wrote nothing.
+	if err != nil || outcome != dashboard.RenovateRebaseAlreadyRequested {
+		recordForgeWrite(r.Context(), deps, forgeWrite{operation: string(dashboard.PullRequestActionRenovateRebase), forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
+	}
 	if err != nil {
 		slog.Warn("renovate rebase request failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "label", label, "error", err)
 		writeActionRefusal(r.Context(), w, labeler, dashboard.PullRequestActionRenovateRebase, t.owner, t.name, t.req.Number, err)
@@ -87,7 +91,11 @@ func runRenovateRebaseCancel(w http.ResponseWriter, r *http.Request, deps Deps, 
 		return
 	}
 
-	if err := dashboard.CancelRenovateRebase(r.Context(), editor, t.owner, t.name, t.req.Number); err != nil {
+	cleared, err := dashboard.CancelRenovateRebase(r.Context(), editor, t.owner, t.name, t.req.Number)
+	if err != nil || cleared {
+		recordForgeWrite(r.Context(), deps, forgeWrite{operation: string(dashboard.PullRequestActionCancelRenovateRebase), forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
+	}
+	if err != nil {
 		slog.Warn("renovate rebase cancel failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 		writeActionRefusal(r.Context(), w, src, dashboard.PullRequestActionCancelRenovateRebase, t.owner, t.name, t.req.Number, err)
 

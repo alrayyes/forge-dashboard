@@ -153,7 +153,7 @@ jobs:
         # since the logic it calls lives elsewhere.
         run: |
           go run gotest.tools/gotestsum@v1.13.0 --junitfile junit.xml -- \
-            -race -covermode=atomic -coverprofile=coverage.out -coverpkg=./... ./...
+            -covermode=atomic -coverprofile=coverage.out -coverpkg=./... ./...
       # The e2e-only reset route is compiled out of the run above, so its own
       # test would never run: vet and test the tagged package here (#1880).
       - name: go vet and test the e2e build
@@ -210,6 +210,26 @@ jobs:
           report_type: test_results
           files: junit.xml
           fail_ci_if_error: false
+
+  # The race detector in a job of its own: together with -coverpkg=./... it
+  # took `test` to the edge of its time limit.
+  race:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The embedded static files need the web build, as in `test`.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build:web
+      - run: go test -race ./...
 
   build:
     needs: changes
@@ -671,7 +691,7 @@ jobs:
   # `needs:` only resolves within one workflow file, which is why this is a job
   # here rather than a separate workflow.
   pages:
-    needs: [api, test, e2e, lighthouse]
+    needs: [api, test, race, e2e, lighthouse]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -987,6 +1007,7 @@ jobs:
         changes,
         lint,
         test,
+        race,
         build,
         container-integration,
         govulncheck,

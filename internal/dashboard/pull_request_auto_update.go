@@ -17,6 +17,9 @@ const (
 	AutoUpdateFromRepo AutoUpdateSource = "repo"
 	// AutoUpdateFromPullRequest means the user set it for this pull request.
 	AutoUpdateFromPullRequest AutoUpdateSource = "pullRequest"
+	// AutoUpdateFromAutoMerge means nothing else turned updates on, but
+	// auto-merge is waiting for the branch to be current.
+	AutoUpdateFromAutoMerge AutoUpdateSource = "autoMerge"
 )
 
 // The reasons a switch for automatic updates would do nothing. Matches
@@ -46,6 +49,9 @@ type AutoUpdate struct {
 	// switched, so a client shows the reason instead of a switch that does
 	// nothing.
 	Unavailable *AutoUpdateUnavailable `json:"unavailable"`
+	// Failure is why the last update didn't go through, while one is still
+	// going to be tried.
+	Failure *AutoUpdateFailure `json:"failure,omitempty"`
 }
 
 // PullRequestAutoUpdate works out pr's automatic-update state: its own choice
@@ -53,8 +59,9 @@ type AutoUpdate struct {
 // requests the background pass never touches: a draft, whose branch is still
 // being worked on. A release-please pull request rewrites its own branch with
 // every release, so it ignores its repo's setting and is updated only when its
-// own switch says so (#5433). The pass uses it too, so what a client shows is
-// what runs.
+// own switch says so (#5433). Auto-merge waiting on a behind branch turns
+// updates on by itself, unless the pull request was switched off. The pass uses
+// it too, so what a client shows is what runs.
 func PullRequestAutoUpdate(pr PullRequest, repoEnabled bool, own *bool) AutoUpdate {
 	if isReleasePleasePR(pr) {
 		repoEnabled = false
@@ -67,13 +74,34 @@ func PullRequestAutoUpdate(pr PullRequest, repoEnabled bool, own *bool) AutoUpda
 		state.Enabled = *own
 		state.Source = AutoUpdateFromPullRequest
 	}
+	if !state.Enabled && autoMergeNeedsUpdate(pr) {
+		if own != nil && !*own {
+			state.Source = AutoUpdateFromPullRequest
+		} else {
+			state = AutoUpdate{Enabled: true, Source: AutoUpdateFromAutoMerge}
+		}
+	}
 
 	if pr.Draft {
 		state.Enabled = false
 		state.Unavailable = &AutoUpdateUnavailable{Code: AutoUpdateDraft, Reason: "A draft pull request is never updated automatically: its branch is still being worked on."}
 	}
+	if state.Enabled {
+		state.Failure = pr.AutoUpdateFailure
+	}
 
 	return state
+}
+
+// autoMergeNeedsUpdate is whether auto-merge can't go on until pr's branch is
+// updated, and updating it could help. A release pull request follows its own
+// switch only (#5433).
+func autoMergeNeedsUpdate(pr PullRequest) bool {
+	return autoMergeOn(pr) && heldForBranchUpdate(pr) && pr.MergeStatus != MergeConflicting && !isReleasePleasePR(pr)
+}
+
+func autoMergeOn(pr PullRequest) bool {
+	return pr.AutoMergeEnabled != nil && *pr.AutoMergeEnabled
 }
 
 // staleAutoUpdateChoices are the keys of choices the pass can forget: those of a
@@ -85,12 +113,10 @@ func PullRequestAutoUpdate(pr PullRequest, repoEnabled bool, own *bool) AutoUpda
 // botRebased names the open bot pull requests a rebase-bots repo covers. The
 // repo setting is effectively on for them, so a choice of false differs from it
 // and is kept. releases names the open release pull requests, for which it is
-// effectively off, so a choice of true is kept.
+// effectively off, so a choice of true is kept. A choice of false is also kept
+// while auto-merge is or may be on, which would otherwise turn updates back on.
 func staleAutoUpdateChoices(snap Snapshot, enabledRepos map[string]struct{}, overrides map[string]bool, botRebased, releases map[string]struct{}) []string {
-	open := make(map[string]struct{}, len(snap.PullRequests))
-	for _, pr := range snap.PullRequests {
-		open[autoUpdateKey(pr.Forge, pr.Repo, pr.Number)] = struct{}{}
-	}
+	open, armed := openAndArmedKeys(snap.PullRequests)
 	reachable := make(map[Forge]bool, len(snap.Forges))
 	for _, f := range snap.Forges {
 		reachable[f.Forge] = ClaimOf(ClaimState, f, true).State == ClaimConfirmed
@@ -123,13 +149,36 @@ func staleAutoUpdateChoices(snap Snapshot, enabledRepos map[string]struct{}, ove
 		switch {
 		case !isOpen && reachable[forge] && !repoFailed:
 			stale = append(stale, key)
-		case isOpen && own == repoEnabled && !inSet(botRebased, key):
+		case isOpen && own == repoEnabled && !inSet(botRebased, key) && (own || !inSet(armed, key)):
 			stale = append(stale, key)
 		}
 	}
 	slices.Sort(stale)
 
 	return stale
+}
+
+// AutoMergeMayBeOn is true when pr's auto-merge is on, or isn't known on a
+// forge where that happens: a Forgejo merge scheduled on the forge shows only
+// once the pull request's timeline has been read.
+func AutoMergeMayBeOn(pr PullRequest) bool {
+	return autoMergeOn(pr) || pr.AutoMergeEnabled == nil && AppMergesArmed(pr.Forge)
+}
+
+// openAndArmedKeys names the open pull requests in prs, and the ones among them
+// whose auto-merge is or may be on.
+func openAndArmedKeys(prs []PullRequest) (open, armed map[string]struct{}) {
+	open = make(map[string]struct{}, len(prs))
+	armed = make(map[string]struct{})
+	for _, pr := range prs {
+		key := autoUpdateKey(pr.Forge, pr.Repo, pr.Number)
+		open[key] = struct{}{}
+		if AutoMergeMayBeOn(pr) {
+			armed[key] = struct{}{}
+		}
+	}
+
+	return open, armed
 }
 
 // autoUpdateKey is how a pull request is named in the choices the lister

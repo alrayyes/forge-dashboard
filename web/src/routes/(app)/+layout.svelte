@@ -49,13 +49,21 @@
   import { goToSignIn, signOut } from "#lib/data/sign-in.js";
   import { ErrorBanner } from "#lib/features/forge-health/index.js";
   import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
-  import { reloadMessage } from "#lib/service-status.js";
+  import { releasedRange, reloadMessage } from "#lib/service-status.js";
+  import WhatChanged from "#lib/WhatChanged.svelte";
   import { session as sessionState } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
 
+  let changesShown = $state(false);
+  // Each poll makes a new state. Taking the two releases out as strings keeps
+  // the banner and the list from being drawn again while they are the same.
+  const version = $derived(service.state.version);
+  const loadedWith = $derived(service.state.loadedWith);
+  const releaseRange = $derived(releasedRange(version, loadedWith));
+
   const reloadPrompt = $derived({
-    message: reloadMessage(service.state.version),
+    message: reloadMessage(version, loadedWith),
     actionLabel: "Reload",
     calm: true,
     onretry: () => location.reload(),
@@ -716,7 +724,28 @@
 
 <!-- A deploy changed the release: the person picks when to reload, so a
   dialog or an unsaved setting is never lost to it. -->
-<ErrorBanner id="reload-prompt" error={service.reload ? reloadPrompt : null} />
+<ErrorBanner id="reload-prompt" error={service.reload ? reloadPrompt : null}>
+  {#snippet extra()}
+    {#if releaseRange}
+      <button
+        type="button"
+        class="error-banner-retry"
+        aria-expanded={changesShown}
+        aria-controls="what-changed"
+        onclick={() => (changesShown = !changesShown)}
+      >
+        What changed
+      </button>
+    {/if}
+  {/snippet}
+</ErrorBanner>
+{#if service.reload && releaseRange}
+  <div id="what-changed">
+    {#if changesShown}
+      <WhatChanged {...releaseRange} />
+    {/if}
+  </div>
+{/if}
 
 <main>
   {@render children()}
