@@ -19,7 +19,7 @@ func TestBuildServerEvents_ReturnsAStoreThatKeepsWhatItIsGiven(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	events, err := buildServerEvents(t.Context(), db)
+	events, _, err := buildServerEvents(t.Context(), db)
 	require.NoError(t, err)
 	require.NoError(t, events.Record(t.Context(), serverevent.Event{Type: serverevent.TypeRequest, Subject: "GET /x", Actor: "anonymous"}))
 
@@ -55,7 +55,7 @@ func TestBuildServerEvents_FlushesWhatIsLeftWhenTheContextEnds(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	ctx, cancel := context.WithCancel(t.Context())
-	events, err := buildServerEvents(ctx, db)
+	events, _, err := buildServerEvents(ctx, db)
 	require.NoError(t, err)
 	require.NoError(t, events.Record(ctx, serverevent.Event{Type: serverevent.TypeRequest, Subject: "GET /x", Actor: "anonymous"}))
 
