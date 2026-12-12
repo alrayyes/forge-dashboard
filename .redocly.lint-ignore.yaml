@@ -11,3 +11,6 @@ api/openapi.yaml:
   # cannot reference from a response; the schema documents it for page authors.
   no-unused-components:
     - "#/components/schemas/SetupErrorCode"
+    # What a forge_call event's subject can be. ServerEvent.subject also carries
+    # route patterns, so it stays a plain string; a test holds the enum true.
+    - "#/components/schemas/ForgeCallSubject"

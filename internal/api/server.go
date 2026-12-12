@@ -160,6 +160,8 @@ type Deps struct {
 	// ServerEvents keeps what the server did: one event per request, by route
 	// pattern. Nil records nothing.
 	ServerEvents EventRecorder
+	// ServerEventLog reads those events back. Nil reads as none.
+	ServerEventLog EventReader
 	// PermissionCheckTimeout is how long the read of a saved app's permissions
 	// may take; zero or negative means the default (5s). Only tests set it.
 	PermissionCheckTimeout time.Duration
@@ -352,6 +354,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/images", auth.RequireAuth(deps.AuthStore)(handleImage(deps)))
 	mux.Handle("GET /api/v1/stats/forge-api", auth.RequireAuth(deps.AuthStore)(handleForgeAPIStats(deps)))
 	mux.Handle("GET /api/v1/stats/webhook-facts", auth.RequireAuth(deps.AuthStore)(handleWebhookFactStats(deps)))
+	mux.Handle(serverEventsPattern, auth.RequireAuth(deps.AuthStore)(handleServerEvents(deps)))
 	watches := newCheckWatches()
 	mux.Handle("GET /api/v1/dashboard/stream", auth.RequireAuth(deps.AuthStore)(handleDashboardStream(deps, watches)))
 	mux.Handle("POST /api/v1/dashboard/stream/watch", auth.RequireAuth(deps.AuthStore)(handleStreamWatch(watches)))

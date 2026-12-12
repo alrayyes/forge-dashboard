@@ -544,6 +544,11 @@ Events go through a buffer with one writer, so recording never waits on the
 database. When the buffer is full an event is dropped and counted. Rows older
 than seven days, and rows past 100,000, are pruned.
 
+`GET /api/v1/server-events`, and the `get_server_events` MCP tool, read them
+back a page at a time, newest page first. A page's cursor holds time and row
+id, so events sharing a millisecond are neither missed nor repeated. A
+successful read over HTTP records no request event of its own.
+
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as
 `request_id` on the request's log line. A caller's own id is kept only when it
@@ -768,6 +773,7 @@ and the cost are in
   `get_webhook_fact_stats` mirrors `GET /api/v1/stats/webhook-facts` (how
   often reads agreed and differed with webhook facts). It costs no forge
   budget.
+  `get_server_events` mirrors `GET /api/v1/server-events` (what the server did),
   `get_settings` mirrors `GET /api/v1/settings` without the webhook token and
   secret, which are never sent over MCP; it reports `webhookConfigured`
   instead, and unlike the HTTP read it never creates them. It carries
