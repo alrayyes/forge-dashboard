@@ -3,9 +3,9 @@ import type {
   CloseOffer,
   DependabotOffer,
   MergeOffer,
+  RenovateOffer,
   UpdateBranchOffer,
 } from '#lib/offers.js';
-import type { RenovateOffer } from './RenovateButton.svelte';
 import { retrySaidBefore } from './retry-said.js';
 
 // Whether the list is wide enough for the one-line row (#4502). The width
@@ -104,10 +104,6 @@ export function captureScrollAnchor(): ScrollAnchor {
   const first = rows.findIndex((r) => r.bottom > 0);
   if (first < 0) return null;
   return [...rows.slice(first), ...rows.slice(0, first).reverse()].slice(0, 60);
-}
-
-export function lockedRenovate(label: string, lock: LockInfo): RenovateOffer {
-  return { label, lock: lock.reason };
 }
 
 export function focusWaitChip(key: string) {

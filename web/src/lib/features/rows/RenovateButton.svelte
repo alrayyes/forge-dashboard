@@ -7,27 +7,8 @@ ignores more presses, until the row is drawn again. A locked one says why. The
 button stays focusable throughout. The details dialog's footer still builds its
 own.
 -->
-<script lang="ts" module>
-  export type RenovateOffer = {
-    label: string;
-    /** Outlined, in the secondary slot beside the toggle (#6380). */
-    secondary?: boolean;
-  } & (
-    | {
-        /** Why it can't be asked for. */
-        lock: string;
-      }
-    | {
-        /** A request is out. */
-        pending: boolean;
-        /** What it says from the press until the next draw. */
-        pressedLabel?: string;
-        press(button: HTMLButtonElement): void;
-      }
-  );
-</script>
-
 <script lang="ts">
+  import type { RenovateOffer } from "#lib/offers.js";
   let {
     offer,
     outlined = false,

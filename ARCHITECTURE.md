@@ -992,6 +992,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   commands (`createDependabot`): what the row and the dialog draw of `Rebase` and
   Recreate, the request a press sends, and the menu of the row. The page registers
   the menu's dismiss handlers.
+  `web/src/lib/features/actions/renovate.ts` asks Renovate to rebase, and cancels
+  that (`createRenovate`): what the row and the dialog offer, and what a press
+  sends.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
