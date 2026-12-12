@@ -9036,10 +9036,11 @@ components:
             Set only on a `cached=true` answer, when the server can vouch that
             nothing shown has changed since the read: no comment, review, label,
             edit or state delivery named this item since the read began, the
-            read is under a minute old (a reaction sends no event) and the forge
-            sends those events as webhooks. A client may then skip the live
-            read. Absent means read live. Always absent on Forgejo and after a
-            restart.
+            read is under a minute old (a reaction sends no event) and the
+            repository's webhook sends those events: the last refresh found it,
+            switched on and subscribed to them, when the read was made and
+            since. A client may then skip the live read. Absent means read
+            live. Always absent on Forgejo and after a restart.
         description:
           $ref: "#/components/schemas/DetailsBody"
         comments:
@@ -9139,10 +9140,11 @@ components:
             Set only on a `cached=true` answer, when the server can vouch that
             nothing shown has changed since the read: no comment, review, label,
             edit or state delivery named this item since the read began, the
-            read is under a minute old (a reaction sends no event) and the forge
-            sends those events as webhooks. A client may then skip the live
-            read. Absent means read live. Always absent on Forgejo and after a
-            restart.
+            read is under a minute old (a reaction sends no event) and the
+            repository's webhook sends those events: the last refresh found it,
+            switched on and subscribed to them, when the read was made and
+            since. A client may then skip the live read. Absent means read
+            live. Always absent on Forgejo and after a restart.
         kind:
           type: string
           enum: [issue, pullRequest]

@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"slices"
 	"sync"
 	"time"
 )
@@ -14,17 +15,26 @@ const keptDetailsWindow = time.Minute
 // every row a person opens. The oldest read goes first.
 const maxKeptDetails = 64
 
+// detailsEventNames are the events that say a kept read is out of date. A hook
+// lacking one of them leaves changes unheard.
+var detailsEventNames = []string{
+	"pull_request", "issues", "issue_comment", "milestone",
+	"pull_request_review", "pull_request_review_comment", "pull_request_review_thread",
+}
+
 type detailsRow struct {
 	forge  Forge
 	repo   string
 	number int
 }
 
-// keptRead is the read whose content was saved last for a row: when it began
-// and when it was saved. The save time is what ties it to a body.
+// keptRead is the read whose content was saved last for a row: when it began,
+// when it was saved and whether the repo's webhooks worked then. The save time
+// is what ties it to a body.
 type keptRead struct {
 	began  time.Time
 	readAt time.Time
+	hooked bool
 }
 
 type detailsRepoKey struct {
@@ -44,10 +54,36 @@ type keptDetailsStore struct {
 	doubted map[detailsRepoKey]time.Time
 }
 
+// webhooksWork says the last fetch found the app's own webhook on the repo,
+// sending every event that can put a kept read out of date. As in
+// webhooksCover, a delivery that once arrived proves nothing about the hook.
+func (a *Aggregator) webhooksWork(forge Forge, repo string) bool {
+	hooked := slices.ContainsFunc(a.Get().Repos, func(r Repo) bool {
+		return r.Forge == forge && r.FullName == repo && r.HasWebhook
+	})
+	if !hooked {
+		return false
+	}
+	reporter := a.webhookEventsFor(forge)
+	if reporter == nil {
+		return true
+	}
+	events, confirmed := reporter.WebhookEvents(repo)
+	if !confirmed {
+		return false
+	}
+	if slices.Contains(events, "*") {
+		return true
+	}
+
+	return !slices.ContainsFunc(detailsEventNames, func(e string) bool { return !slices.Contains(events, e) })
+}
+
 // KeepDetails notes that a read of the pull request's or issue's details, which
 // began at began, was saved at readAt. A read saved earlier than the one already
 // noted is ignored, so concurrent saves leave the later one.
 func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, began, readAt time.Time) {
+	hooked := a.webhooksWork(forge, repo)
 	s := &a.keptDetails
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -59,7 +95,7 @@ func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, began, re
 	if kept, ok := s.began[row]; ok && kept.readAt.After(readAt) {
 		return
 	}
-	s.began[row] = keptRead{began: began, readAt: readAt}
+	s.began[row] = keptRead{began: began, readAt: readAt, hooked: hooked}
 	for len(s.began) > maxKeptDetails {
 		var oldest detailsRow
 		var oldestAt time.Time
@@ -76,7 +112,8 @@ func (a *Aggregator) KeepDetails(forge Forge, repo string, number int, began, re
 // the one saved at readAt, can be shown as current: it is no more than keptDetailsWindow old, and no
 // delivery that changes what it shows arrived for the row, or for its repo with
 // no row to name, since the read began. A forge whose comment, review and label
-// events don't arrive by webhook is never current. A delivery in the same
+// events don't arrive by webhook is never current, nor is a repo whose webhook
+// didn't work when the read was saved or has been seen not to since. A delivery in the same
 // instant counts as since, so doubt is false. A read saved at another time than
 // the one noted, because a newer read has replaced it, is never current: its
 // start isn't known.
@@ -84,13 +121,19 @@ func (a *Aggregator) DetailsCurrent(forge Forge, repo string, number int, readAt
 	if c, _ := CapabilitiesOf(forge); !c.DetailsViaWebhook {
 		return false
 	}
+	works := a.webhooksWork(forge, repo)
 	s := &a.keptDetails
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	row := detailsRow{forge, repo, number}
 	kept, ok := s.began[row]
-	if !ok || kept.readAt.UnixMicro() != readAt.UnixMicro() {
+	if ok && !works {
+		// What the hook missed while it was broken stays missed once repaired.
+		kept.hooked = false
+		s.began[row] = kept
+	}
+	if !ok || !kept.hooked || kept.readAt.UnixMicro() != readAt.UnixMicro() {
 		return false
 	}
 	began := kept.began

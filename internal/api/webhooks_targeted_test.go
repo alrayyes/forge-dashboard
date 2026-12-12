@@ -25,6 +25,7 @@ type targetedSource struct {
 
 func (s *targetedSource) Fetch(ctx context.Context) dashboard.Result {
 	res := s.repoCountingSource.Fetch(ctx)
+	res.Repos = []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: targetedRepo, HasWebhook: true}}
 	res.PullRequests = []dashboard.PullRequest{{Forge: dashboard.ForgeGitHub, Repo: targetedRepo, Number: 1}}
 
 	return res
