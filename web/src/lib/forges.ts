@@ -79,21 +79,10 @@ export type AdvisoryFacts = {
   unknownNeedsReason: boolean;
 };
 
-// Seeded, and overridden by what the API sends: the wording around an advisory
-// stays here until the advisories' own change. A forge in neither has no
-// entry, so a page says nothing about its advisories rather than guessing they
-// read like GitHub's.
-const SEED_ADVISORY_FACTS: Record<string, AdvisoryFacts> = {
-  github: {
-    source: 'dependabot',
-    label: 'Dependabot',
-    unknownNeedsReason: false,
-  },
-  forgejo: { source: 'osv', label: 'OSV', unknownNeedsReason: true },
-};
-
-const ADVISORY_FACTS: Record<string, AdvisoryFacts> =
-  structuredClone(SEED_ADVISORY_FACTS);
+// Each forge's advisory facts, as the server last said. Nothing is seeded: a
+// forge no read has described has no entry, so a page says nothing about its
+// advisories rather than guessing.
+const ADVISORY_FACTS: Record<string, AdvisoryFacts> = {};
 
 // The advisory source's name as the server sent it, or '' when it didn't.
 export function advisorySourceLabelOf(forge: string): string {
@@ -154,13 +143,9 @@ export function forgeListText(): string {
 // The label of each forge, as the server last said. Nothing is seeded.
 export const FORGE_LABELS: Record<string, string> = {};
 
-// Each forge's public status page, seeded and overridden like the labels. A
-// forge with none, or one never heard of, has no entry.
-const SEED_STATUS_PAGES: Record<string, string> = {
-  github: 'https://www.githubstatus.com/',
-};
-
-const STATUS_PAGES: Record<string, string> = { ...SEED_STATUS_PAGES };
+// Each forge's public status page, as the server last said. Nothing is seeded.
+// A forge with none, or one never heard of, has no link.
+const STATUS_PAGES: Record<string, string> = {};
 
 // The tones the stylesheet draws. The server may add one; this page shows the
 // neutral badge until it has a colour for it.
@@ -218,9 +203,7 @@ export function resetForgeCapabilities() {
   AUTO_MERGE_MANAGERS = {};
   BRAND_MARKS = {};
   for (const k of Object.keys(ADVISORY_FACTS)) delete ADVISORY_FACTS[k];
-  Object.assign(ADVISORY_FACTS, structuredClone(SEED_ADVISORY_FACTS));
   for (const k of Object.keys(FORGE_LABELS)) delete FORGE_LABELS[k];
   for (const k of Object.keys(BADGE_TONES)) delete BADGE_TONES[k];
   for (const k of Object.keys(STATUS_PAGES)) delete STATUS_PAGES[k];
-  Object.assign(STATUS_PAGES, SEED_STATUS_PAGES);
 }

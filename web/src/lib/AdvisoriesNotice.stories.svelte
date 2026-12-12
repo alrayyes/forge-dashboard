@@ -14,7 +14,7 @@
   const DOCS =
     "https://github.com/alrayyes/forge-dashboard/blob/main/docs/main-branches.md";
   const GRANT_DOC = `${DOCS}#when-advisories-cant-be-read`;
-  const FORGEJO_DOC = `${DOCS}#forgejo-advisories`;
+  const FORGEJO_DOC = `${DOCS}#osv-advisories`;
 </script>
 
 <!-- Every GitHub row is unknown and the server gave no cause, or the rows
@@ -112,7 +112,7 @@
     const notice = within(canvasElement).getByRole("status");
     await expect(notice).toHaveAttribute(
       "data-testid",
-      "forgejo-advisories-notice",
+      "osv-advisories-notice",
     );
     await expect(notice).toHaveTextContent("Forgejo repositories");
     await expect(notice).toHaveTextContent("OSV may be unreachable");
