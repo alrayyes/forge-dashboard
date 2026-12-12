@@ -23,11 +23,10 @@ values.
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { mergeIsSolid, solidBeside } from "./one-solid.js";
   import ReviewPill from "./ReviewPill.svelte";
-  import AutoMergeButton, {
-    type AutoMergeOffer,
-  } from "./AutoMergeButton.svelte";
+  import AutoMergeButton from "./AutoMergeButton.svelte";
   import CloseButton, { type CloseOffer } from "./CloseButton.svelte";
-  import MergeButton, { type MergeOffer } from "./MergeButton.svelte";
+  import MergeButton from "./MergeButton.svelte";
+  import type { AutoMergeOffer, MergeOffer } from "#lib/offers.js";
   import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
   import DependabotButton, {
     type DependabotOffer,

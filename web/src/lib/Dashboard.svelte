@@ -45,14 +45,12 @@
     type DetailsChrome,
   } from "#lib/PullRequestDetailsDialog.svelte";
   import {
-    dropsBehindMerge,
     fixRequested as anyFixRequested,
     showsBehindStatus,
     updateRequestedIn,
   } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { watchRowFits } from "#lib/row-fit-watch.js";
-  import { dropsFailingMerge } from "#lib/failing-merge.js";
   import {
     detailsCache,
     detailsKey,
@@ -129,7 +127,7 @@
   import { SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
-  import { armedToggleTitle, holdIfMerging } from "#lib/auto-merge-adapter.js";
+  import { holdIfMerging } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
@@ -196,7 +194,6 @@
     createRowCells,
     datedBy,
     ListPager,
-    type AutoMergeOffer,
     type CloseOffer,
     createFooterButtons,
     createRowChips,
@@ -242,9 +239,7 @@
     type ActionRequestError,
     interpretActionFailure,
     failureDetails,
-    NETWORK_FAILURE,
     readActionFailure,
-    settledBadge,
   } from "#lib/action-error.js";
   import { CONFIRM_TIMEOUT_MS } from "#lib/confirm-arm.js";
   import type { FailureDetails } from "#lib/feedback.js";
@@ -285,8 +280,6 @@
   import {
     STILL_WAITING_MS,
     type MergeWait,
-    mergeWaitChip,
-    joinNames,
     requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
@@ -358,6 +351,9 @@
     createAutoMergeChoice,
     createAutoMergeRequests,
     createAutoMergeCells,
+    createAutoMergeOffers,
+    createMergeOffer,
+    createMergeRun,
     createQueueOffers,
     createRerunCells,
     createActionFeedback,
@@ -376,7 +372,6 @@
     type SyncedRequest,
     botRequestOf,
     retryRefresh,
-    postMerge,
     waiting,
   } from "#lib/features/actions/index.js";
   import {
@@ -2126,135 +2121,27 @@
       redraw: () => keepFocusAcross(renderPRBoard),
     });
 
-    // Actually calls the merge endpoint, once the confirm click lands —
-    // mergeActionCell's own click handler only ever flips into
-    // "confirming", so a single accidental click can never merge
-    // anything.
-    function doMerge(
-      item: PullRequestItem,
-      // A button the pop-up built, which this marks pending; the row's marks
-      // itself.
-      confirmButton: HTMLButtonElement | null,
-    ): void {
-      const key = prKey(item);
-      const shownHead = mergeState[key]?.headSha;
-      mergeState[key] = { phase: "merging" };
-      if (confirmButton) {
-        markPending(confirmButton, true);
-        confirmButton.textContent = "Merging…";
-      }
-      const fkey = `merge:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Merge",
-        kind: "merge",
-        phase: "working",
-        inline: "Merging…",
-        message: "Merging…",
-        announce: "Merging…",
-        // A merge is never re-sent without the confirm step.
-        retry: () => {
-          feedback.drop(fkey);
-          armConfirm("merge", (prBoard.find(key) as PullRequestItem) ?? item);
-          renderPRBoard();
-          document
-            .getElementById(`${activeScope()}merge-confirm-${domSafeId(key)}`)
-            ?.focus();
-        },
-      });
-      // The row's auto-merge switch goes inert for the merge (#6509).
-      renderPRBoard();
-
-      void postMerge(item, shownHead)
-        .then(() => {
-          delete mergeState[key];
-          closeDialogOf(key);
-          feedback.update(fkey, {
-            phase: "done",
-            message: "Merged.",
-            toast: true,
-            announce: "Merged.",
-          });
-          // The row leaves now; the snapshot that follows can be slow to answer
-          // (#6431). A refresh that fails is not a failed action.
-          prRows.dropClosed(key);
-          return refreshBoard();
-        })
-        .catch((err: ActionRequestError) => {
-          // A raw network failure (no HTTP status at all — the fetch
-          // itself rejected, not just a non-204 response) is genuinely
-          // ambiguous: the request might have reached the backend and
-          // the merge might have gone through even though no response
-          // ever made it back to this tab. Reported live: forge-
-          // dashboard's own backend can restart mid-request (a redeploy
-          // the merge itself can trigger) and the browser sees exactly
-          // this. Verify against a fresh refresh before declaring
-          // failure, rather than trusting an ambiguous error at face
-          // value — the same resilience doUpdateBranch's own fix
-          // (#447) already applies to its own ambiguous-outcome case.
-          if (err.status === undefined) {
-            return fetch(withDrafts("/api/v1/dashboard/refresh"), {
-              method: "POST",
-              headers: { Accept: "application/json" },
-            })
-              .then((res) => (res.ok ? res.json() : null))
-              .then((data: DashboardSnapshot | null) => {
-                const stillThere = (data?.pullRequests || []).some(
-                  (p: PullRequestItem) => prKey(p) === key,
-                );
-                if (data && !stillThere) {
-                  // Gone from the board — the merge almost certainly
-                  // went through despite the network error, so this
-                  // reports as the same success the happy path does
-                  // rather than a false failure.
-                  delete mergeState[key];
-                  closeDialogOf(key);
-                  applySnapshot(data, true);
-                  feedback.update(fkey, {
-                    phase: "done",
-                    message: "Merged.",
-                    toast: true,
-                    announce: "Merged.",
-                  });
-                  return;
-                }
-                mergeState[key] = { phase: "idle" };
-                if (data) {
-                  applySnapshot(data, true);
-                } else {
-                  renderPRBoard();
-                }
-                failAction(
-                  fkey,
-                  "merge",
-                  NETWORK_FAILURE,
-                  true,
-                  true,
-                  failureDetails(err, detailsContext(item, fkey)),
-                );
-              })
-              .catch(() => {
-                mergeState[key] = { phase: "idle" };
-                failAction(
-                  fkey,
-                  "merge",
-                  NETWORK_FAILURE,
-                  true,
-                  true,
-                  failureDetails(err, detailsContext(item, fkey)),
-                );
-                renderPRBoard();
-              });
-          }
-
-          renderActionRefusal(item, err, fkey, "merge", (next) => {
-            mergeState[key] = next;
-          });
-          // The row still shows the old head: read it again.
-          if (err.code === "head_moved") void refreshBoard();
-        });
-    }
+    // Merge as a request, sent once the confirm press lands.
+    const doMerge = createMergeRun({
+      states: mergeState,
+      feedback,
+      failAction,
+      refusal: renderActionRefusal,
+      rearm: (item) => {
+        const key = prKey(item);
+        armConfirm("merge", (prBoard.find(key) as PullRequestItem) ?? item);
+        renderPRBoard();
+        document
+          .getElementById(`${activeScope()}merge-confirm-${domSafeId(key)}`)
+          ?.focus();
+      },
+      redraw: () => renderPRBoard(),
+      closeDialogOf,
+      drop: (key) => prRows.dropClosed(key),
+      refreshBoard: () => refreshBoard(),
+      refreshUrl: () => withDrafts("/api/v1/dashboard/refresh"),
+      applySnapshot,
+    });
 
     // The one place on a row that says what the pull request is waiting on or
     // blocked by (#1375). Text and an icon, never colour alone. A locked Merge
@@ -2386,163 +2273,36 @@
         : null;
     }
 
-    // The badge that replaces Merge on a pull request found already merged or
-    // closed on the forge: say so, nothing to click.
-    function mergeActionCell(item: PullRequestItem): HTMLElement | null {
-      const settled = mergeState[prKey(item)]?.phase;
-      return settled === "merged" || settled === "closed"
-        ? settledBadge(settled)
-        : null;
-    }
-
-    // What Merge is on a pull request that is still open, said once for the
-    // row and the pop-up's footer, which each draw it. Always offered while
-    // open (#705): clickable when nothing holds it, else locked with a reason.
-    function mergeOffer(item: PullRequestItem): MergeOffer | null {
-      // The server decides whether Merge applies and, when it can't be
-      // taken yet, why (#805): empty, conflicting, draft, waiting on CI,
-      // behind, blocked by the forge. Merge stays on the row, locked with
-      // the reason in plain sight; the next snapshot builds it again, so it
-      // unlocks by itself (#705).
-      const merge = findAction(item, "merge");
-      if (!merge) return null;
-      // Read-only while the forge's budget is spent (#755), blocked or not:
-      // the banner says why, so a greyed Merge adds nothing.
-      if (
-        (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item))
-      )
-        return null;
-      // Failing CI, armed or not, whatever else holds it back: no Merge on
-      // the row, the phone card or the pop-up's footer. A Merge already
-      // confirming or running stays. The pill's own reading of the jobs
-      // decides, so the three surfaces agree with it (#4953, #4975).
-      if (
-        (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        dropsFailingMerge(ciModel(item).status, merge.blocked?.code)
-      )
-        return null;
-      if (merge.blocked) {
-        // Failing CI with auto-merge stopped: the status block carries the
-        // reason, so no button and no note (#4944).
-        if (stoppedBlockedReason(item)) return null;
-        // The CI pill or the waiting chip says it, once (#4663, #5886).
-        if (rowWaitOf(item)) return null;
-        // A behind Merge whose Update branch is on its way clears by itself:
-        // the Updating branch chip is the one sign, no locked button (#4532).
-        if (
-          dropsBehindMerge(
-            merge.blocked.code,
-            updateRequested(item),
-            idScope === "",
-          )
-        )
-          return null;
-        // An armed row's toggle already says it (#5886).
-        if (
-          idScope === "" &&
-          item.autoMerge?.state === "waiting" &&
-          mergeWaitOf(item)
-        )
-          return null;
-        const wait = mergeWaitOf(item);
-        if (wait) {
-          const words = mergeWaitChip(wait).label;
-          // The dialog's auto-merge block already says it, and once is
-          // enough (#4663).
-          if (idScope !== "" && armedChipOf(item)?.label === words) return null;
-          return { kind: "wait", words };
-        }
-        // The status block on the row already says why, and describes the
-        // button; without one (it is always sent for a blocked Merge) the
-        // reason is printed beside it as before.
-        if (ciWaitIsStale(item))
-          // Only the dialog's footer gets here: the row draws the chip.
-          return {
-            kind: "locked",
-            reason: "Updating from the latest CI results",
-            // The forge can count a check the job list never shows, so the
-            // lock can outlast a refresh (#4433): say where to look.
-            note: item.pendingChecks?.length
-              ? `The forge is waiting on ${joinNames(item.pendingChecks)}, which the pipeline doesn't list.`
-              : "Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
-          };
-        const described =
-          idScope === "" && snapshotWaitsOnCi(item) && armedSaysCiWait(item)
-            ? waitChipTipId(item)
-            : !item.status ||
-                !showsBehindStatus(item.status.code, idScope === "")
-              ? undefined
-              : unconfirmedConflict(item) && item.status.code === "conflict"
-                ? conflictReasonId(item)
-                : idScope === "" && isEarlierData(item.status)
-                  ? earlierWhyId(item)
-                  : statusAreaId(item);
-        return {
-          kind: "locked",
-          reason: merge.blocked.message,
-          note: described ? undefined : merge.blocked.next,
-          describedBy: described,
-        };
-      }
-
-      const key = prKey(item);
-      const entry = mergeState[key] || { phase: "idle" };
-
-      if (entry.phase === "locked")
-        return {
-          kind: "locked",
-          reason: lockOf(entry).reason,
-          retry: retryFor(entry.code, () => locks.retryLockedAction()),
-        };
-
-      // Only checked from idle — once a confirm/merge is already in
-      // flight, let it finish and report its own real outcome rather
-      // than yanking the button out from under a click that's already
-      // landed.
-      if (entry.phase === "idle") {
-        const proactiveReason = locks.proactiveActionLockReason(item);
-        if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason)
-          return {
-            kind: "locked",
-            reason: proactiveReason.reason,
-            retry: retryFor(proactiveReason.code, () =>
-              locks.retryLockedAction(),
-            ),
-          };
-      }
-
-      const confirmId = `${idScope}merge-confirm-${domSafeId(key)}`;
-      if (entry.phase === "merging") return { kind: "merging", id: confirmId };
-      if (entry.phase === "confirming") {
-        const armKey = `merge:${key}`;
-        return {
-          kind: "confirm",
-          id: confirmId,
-          number: item.number,
-          armKey,
-          timeoutMs: CONFIRM_TIMEOUT_MS,
-          elapsedMs: confirmArm.elapsedMs(),
-          confirm: (event) => {
-            if (tooSoonClick(armKey, event)) return false;
-            confirmArm.disarm("confirmed", armKey);
-            doMerge(item, null);
-            return true;
-          },
-          cancel: (event) => cancelConfirm("merge", item, event),
-        };
-      }
-
-      return {
-        kind: "open",
-        id: `${idScope}merge-arm-${domSafeId(key)}`,
-        press: () => {
-          armConfirm("merge", item);
-          renderPRBoard();
-        },
-      };
-    }
+    // What Merge is on a row and in the dialog's footer, in features/actions.
+    const { offer: mergeOffer, cell: mergeActionCell } = createMergeOffer({
+      states: mergeState,
+      scope: () => idScope,
+      proactiveLock: (item) => locks.proactiveActionLockReason(item),
+      retryLockedAction: () => locks.retryLockedAction(),
+      updateRequested: (item) => updateRequested(item),
+      ciStatus: (item) => ciModel(item).status,
+      stoppedReason: stoppedBlockedReason,
+      rowWait: (item) => rowWaitOf(item),
+      mergeWait: mergeWaitOf,
+      armedLabel: (item) => armedChipOf(item)?.label,
+      ciWaitIsStale: (item) => ciWaitIsStale(item),
+      waitsOnCi: snapshotWaitsOnCi,
+      armedSaysCiWait: (item) => armedSaysCiWait(item),
+      waitChipTipId,
+      unconfirmedConflict,
+      conflictReasonId,
+      earlierWhyId,
+      statusAreaId,
+      elapsedMs: () => confirmArm.elapsedMs(),
+      tooSoonClick: (armKey, event) => tooSoonClick(armKey, event),
+      disarm: (armKey) => confirmArm.disarm("confirmed", armKey),
+      cancel: (item, event) => cancelConfirm("merge", item, event),
+      arm: (item) => {
+        armConfirm("merge", item);
+        renderPRBoard();
+      },
+      merge: (item) => doMerge(item, null),
+    });
 
     // ---- enable auto-merge action ----
     // GitHub only, today (#526) — Forgejo has no separate "enable
@@ -2570,32 +2330,18 @@
     const doEnableAutoMerge = autoMergeRequests.enable;
     const doCancelAutoMerge = autoMergeRequests.cancel;
 
-    // The row's auto-merge switch while it is off. It draws a live button
-    // only: a locked one keeps its reason in the dialog's footer.
-    function rowEnableOffer(item: PullRequestItem): AutoMergeOffer | null {
-      if (!findAction(item, "auto_merge")) return null;
-      const entry = autoMergeState[prKey(item)] || { phase: "idle" };
-      if (entry.phase === "locked") return null;
-      if (
-        entry.phase === "idle" &&
-        locks.proactiveActionLockReason(item, "graphql")
-      )
-        return null;
-      const busy = entry.phase === "enabling";
-      return {
-        // Busy, the knob is already where the request takes it.
-        on: busy,
-        busy,
-        press: () => doEnableAutoMerge(item),
-      };
-    }
-
     // ---- cancel an armed auto-merge ----
-    const cancelOpen = (item: PullRequestItem) =>
-      !!findAction(item, "cancel_auto_merge") &&
-      !readOnlyBecauseRateLimited(
-        locks.proactiveActionLockReason(item, "graphql"),
-      );
+    const {
+      enableOffer: rowEnableOffer,
+      cancelOffer: rowCancelOffer,
+      cancelOpen,
+    } = createAutoMergeOffers({
+      enabling: autoMergeState,
+      cancelling: cancelAutoMergeState,
+      proactiveLock: (item) => locks.proactiveActionLockReason(item, "graphql"),
+      enable: (item) => doEnableAutoMerge(item),
+      cancel: (item) => doCancelAutoMerge(item),
+    });
 
     const { enableCell: autoMergeActionCell, cancelCell: cancelAutoMergeCell } =
       createAutoMergeCells({
@@ -2608,24 +2354,6 @@
         enable: (item, button) => doEnableAutoMerge(item, button),
         cancel: (item) => doCancelAutoMerge(item),
       });
-
-    // The row's auto-merge switch while it is on (#4971). `words` is the wait
-    // of a row with no chip. While the cancel runs it is busy, not replaced.
-    function rowCancelOffer(
-      item: PullRequestItem,
-      words?: string,
-      describedby?: string,
-    ): AutoMergeOffer | null {
-      if (!cancelOpen(item)) return null;
-      const busy = cancelAutoMergeState[prKey(item)]?.phase === "requesting";
-      return {
-        on: !busy,
-        busy,
-        title: armedToggleTitle(item, words),
-        describedby,
-        press: () => doCancelAutoMerge(item),
-      };
-    }
 
     // ---- pull request close action ----
     // For a pull request that needn't merge at all (a duplicate, or content

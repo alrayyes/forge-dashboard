@@ -14,7 +14,7 @@ import type { RowLayout } from './place-notes.js';
 import { createPullRows } from './pull-list.svelte.js';
 import type TitleAndLabels from './TitleAndLabels.svelte';
 
-export type { AutoMergeOffer } from './AutoMergeButton.svelte';
+export type { AutoMergeOffer, MergeOffer } from '#lib/offers.js';
 export {
   type Dated,
   datedBy,
@@ -28,8 +28,6 @@ export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
 export { default as ListPager } from './ListPager.svelte';
-
-export type { MergeOffer } from './MergeButton.svelte';
 export type {
   DrawnRow,
   PullPart,
