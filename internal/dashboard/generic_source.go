@@ -182,6 +182,7 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 			result.Health.RateLimitREST = &limit
 		}
 	}
+	s.awaitAdvisories(readCtx, repos, results)
 	for i, r := range results {
 		result.PullRequests = append(result.PullRequests, r.prs...)
 		result.Issues = append(result.Issues, r.issues...)
@@ -201,6 +202,49 @@ func (s *GenericSource) Fetch(ctx context.Context) Result {
 	}
 
 	return result
+}
+
+// advisoryAwaiter is a client that reads advisories in the background, and can
+// wait for a read a person's refresh asked for.
+type advisoryAwaiter interface {
+	AwaitAdvisories(ctx context.Context, fullName string) (*Advisories, bool)
+}
+
+// advisoryWait is how long a Fetch waits, over all its repos, for those reads.
+// What lands later shows on the next refresh.
+const advisoryWait = 20 * time.Second
+
+// awaitAdvisories puts the newest advisory answer on each default branch row.
+// It comes after every row is read, so the wait costs no repo its read.
+func (s *GenericSource) awaitAdvisories(ctx context.Context, repos []RepoRef, results []repoResult) {
+	awaiter, ok := s.client.(advisoryAwaiter)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, advisoryWait)
+	defer cancel()
+	for i, r := range results {
+		if r.branch == nil || r.branch.Advisories == nil {
+			continue
+		}
+		if latest, ok := awaiter.AwaitAdvisories(ctx, repos[i].FullName); ok {
+			r.branch.Advisories = latest
+		}
+	}
+}
+
+// ExpireCached implements CacheExpirer for a client that remembers answers. It
+// names the repos of the last listing, because a client's cache may be shared
+// with other accounts.
+func (s *GenericSource) ExpireCached() {
+	expirer, ok := s.client.(interface{ ExpireCached(repos []string) })
+	if !ok {
+		return
+	}
+	s.refsMu.Lock()
+	names := slices.Sorted(maps.Keys(s.refs))
+	s.refsMu.Unlock()
+	expirer.ExpireCached(names)
 }
 
 // unreadWebhooks names the repos whose webhook was not checked.

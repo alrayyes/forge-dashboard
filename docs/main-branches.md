@@ -337,10 +337,11 @@ a grey dash when other Forgejo rows have an answer, and when none has, one
 notice ahead of the list names the cause. That notice is about Forgejo only and
 sends nobody to a GitHub permission.
 
-Answers are cached for fifteen minutes. A failed read keeps the last answer for
-up to a day, or shows `unknown` if there is none or it is older, and is retried
-after five minutes, then ten, up to thirty while OSV stays down, without reading
-the lock files from the forge again. The read runs in the background, off the CI
+Answers are cached for fifteen minutes, and Refresh now reads them again. A
+failed read keeps the last answer for up to a day, or shows `unknown` if there is
+none or it is older, and is retried after five minutes, then ten, up to thirty
+while OSV stays down, without reading the lock files from the forge again. The
+read runs in the background, off the CI
 row. A row whose advisories are not cached comes back at once with the last
 answer, or `unknown` with no reason on a cold start, and the next refresh
 carries what the read found. One repo's read gives up after ten seconds of its
@@ -373,9 +374,9 @@ alerts, or alerts are off for it. The API and MCP tools still report that as
   is no separate refresh button.
 
 Dependabot alerts must also be enabled on the repo. Answers are cached for
-fifteen minutes, and a `dependabot_alert` [webhook](webhooks.md) delivery drops
-the repo's cached answer, so the refresh it starts reads again. A failed read,
-or the first refusal, is retried after five minutes; the same refusal again
+fifteen minutes. Refresh now reads them again, and so does the refresh a
+`dependabot_alert` [webhook](webhooks.md) delivery starts for its repo. A failed
+read, or the first refusal, is retried after five minutes; the same refusal again
 waits the full fifteen. A rate limit or a
 GitHub error shows as unknown too, so an unknown row does not always mean a
 missing permission. The API says which in `reason` on the unknown answer
