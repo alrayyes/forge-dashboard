@@ -199,3 +199,34 @@ func TestServerEventLog_TheMCPToolReadsTheSameEvents(t *testing.T) {
 	require.Len(t, events, 1)
 	assert.Equal(t, "close", events[0].(map[string]any)["subject"])
 }
+
+func TestServerEventLog_WithholdsAPrivateHost(t *testing.T) {
+	t.Parallel()
+
+	for host, kept := range map[string]bool{
+		"192.168.1.10": false, "100.64.0.1": false, "::1": false, "forge": false,
+		"git.internal": false, "nas.local": false, "git.example.com": true, "93.184.215.14": true,
+	} {
+		t.Run(host, func(t *testing.T) {
+			t.Parallel()
+			refused := forgeEvent("image", serverevent.SeverityInfo)
+			refused.Attrs = map[string]string{"forge": "github", "host": host}
+			srv, cookie, _ := eventLog(t, refused)
+
+			got := readEventLog(t, srv, cookie, "")
+
+			require.Len(t, got.Events, 1)
+			_, has := got.Events[0]["attrs"].(map[string]any)["host"]
+			assert.Equal(t, kept, has)
+		})
+	}
+}
+
+func TestServerEventLog_CutsAnyLimitOverTheCap(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t, forgeEvent("merge", serverevent.SeverityInfo))
+
+	got := readEventLog(t, srv, cookie, "?limit=99999999999999999999")
+
+	assert.Len(t, got.Events, 1)
+}
