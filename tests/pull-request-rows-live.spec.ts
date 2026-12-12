@@ -509,7 +509,7 @@ test.describe('pull request rows follow their jobs', () => {
 test.describe('a row with only queued jobs left', () => {
   const QUEUED = [
     // Skipped ran nothing, so the row still counts as queued.
-    { ...PASSED[0], status: 'skipped' },
+    { ...PASSED[0], conclusion: 'skipped' },
     { name: 'test', status: 'queued', url: 'https://example.com/r/2' },
   ];
 
