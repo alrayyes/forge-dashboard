@@ -343,7 +343,11 @@
       margin-top: 14px;
       font-size: 0.78125rem;
       text-align: center;
-      min-height: 1.4em;
+    }
+    /* Takes no room while empty. Not display: none: the live region has to be
+       there before its text is, or the message is not announced. */
+    .status:empty {
+      margin: 0;
     }
     .status.error {
       color: var(--critical);
@@ -366,12 +370,13 @@
         <path d="M8.2 16.8 15.8 13.2" stroke="#eef1f6" stroke-width="1.6" />
       </svg>
     </div>
-    <h1>Forge Board</h1>
+    <h1>Sign in to Forge Board</h1>
     <p class="sub">
-      {#if forges.length > 0 && mode === "login"}
-        Use a passkey, or the forge account linked to this board.
+      {#if mode === "login"}
+        Use the passkey on this device, or scan a QR code with your phone.
       {:else}
-        Sign in with a passkey — no password, ever.
+        Registering creates a passkey for this board. You'll sign in with it
+        from now on.
       {/if}
     </p>
     {#if notice}
