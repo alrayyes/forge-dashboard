@@ -172,7 +172,9 @@ func TestAutomationWrites_BotCommands(t *testing.T) {
 
 		agg.Refresh(t.Context())
 
-		assert.Equal(t, []dashboard.AutomationWrite{write("renovate_rebase")}, log.facts())
+		want := write("renovate_rebase")
+		want.Labeled = true
+		assert.Equal(t, []dashboard.AutomationWrite{want}, log.facts())
 	})
 }
 

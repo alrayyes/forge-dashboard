@@ -532,7 +532,7 @@ func (a *Aggregator) labelRenovatePR(ctx context.Context, pr PullRequest, label 
 	}
 	outcome, err := RequestRenovateRebase(ctx, labeler, labeler, owner, name, pr.Number, label)
 	if err != nil || outcome != RenovateRebaseAlreadyRequested {
-		a.recordWrite(ctx, AutomationWrite{By: AutomationAutoUpdateBranch, Operation: string(PullRequestActionRenovateRebase), Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Err: err})
+		a.recordWrite(ctx, AutomationWrite{By: AutomationAutoUpdateBranch, Operation: string(PullRequestActionRenovateRebase), Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Labeled: outcome == RenovateRebaseLabeled, Err: err})
 	}
 	if err != nil {
 		slog.Warn("auto-update-branch: renovate rebase label failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "label", label, "error", err)

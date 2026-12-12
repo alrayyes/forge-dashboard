@@ -349,7 +349,7 @@ func (a *Aggregator) performQueued(ctx context.Context, run queuedRun, q QueuedA
 
 	if err != nil || !alreadyRequested {
 		// A rebase already asked for wrote nothing.
-		a.recordWrite(ctx, AutomationWrite{By: AutomationQueuedAction, Operation: string(refusedAs), Forge: q.Forge, Repo: q.Repo, Number: q.Number, Err: err})
+		a.recordWrite(ctx, AutomationWrite{By: AutomationQueuedAction, Operation: string(refusedAs), Forge: q.Forge, Repo: q.Repo, Number: q.Number, Labeled: q.Action == ActionRenovateRebase && outcome == RenovateRebaseLabeled, Err: err})
 	}
 
 	switch {

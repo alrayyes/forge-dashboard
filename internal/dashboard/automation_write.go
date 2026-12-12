@@ -34,6 +34,9 @@ type AutomationWrite struct {
 	Number    int
 	// Command is which of a bot's commands was sent, empty otherwise.
 	Command string
+	// Labeled marks a Renovate rebase asked for with the label, which is
+	// added again for as long as the pull request stays behind.
+	Labeled bool
 	Err     error
 }
 
@@ -70,7 +73,7 @@ func (g *repeatGuard) repeats(w AutomationWrite) bool {
 		failed := key
 		failed.failed = true
 		delete(g.seen, failed)
-		if w.Operation != string(PullRequestActionRenovateRebase) {
+		if !w.Labeled {
 			return false
 		}
 	}
