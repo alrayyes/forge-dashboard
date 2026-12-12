@@ -375,7 +375,7 @@ func run() error {
 		return err
 	}
 
-	serverEvents, err := buildServerEvents(ctx, db)
+	serverEvents, serverEventLog, err := buildServerEvents(ctx, db)
 	if err != nil {
 		return err
 	}
@@ -435,6 +435,7 @@ func run() error {
 		TrustedProxies: trustedProxies,
 		SettingsStore:  settingsStore,
 		ServerEvents:   serverEvents,
+		ServerEventLog: serverEventLog,
 		Service:        service,
 		MergesInFlight: merges,
 		Database:       schemaPinger{db: db},

@@ -73,6 +73,19 @@ func TestAutomationWrites_AutoMerge(t *testing.T) {
 	})
 }
 
+func TestAutomationWrites_AMergeThatFailedBeforeItWasSentIsNotRecorded(t *testing.T) {
+	t.Parallel()
+	log := &writeLog{}
+	src := &fakeAutoMergeSource{mergeErr: dashboard.NotSent(errors.New("the read first failed"))}
+	src.result = dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true}, PullRequests: []dashboard.PullRequest{amPR(nil)}}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithAutomationWriteRecorder(log))
+	agg.EnableAutoMerge(armedStore(armedKey))
+
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, log.facts())
+}
+
 func TestAutomationWrites_AutoUpdateBranch(t *testing.T) {
 	t.Parallel()
 	log := &writeLog{}

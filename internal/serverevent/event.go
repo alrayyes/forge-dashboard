@@ -41,6 +41,8 @@ const MaxFieldLength = 200
 // Event is one thing the server did. Every field is fixed in meaning; none
 // holds free text.
 type Event struct {
+	// ID is set by the store when an event is read.
+	ID       int64
 	At       time.Time
 	Type     Type
 	Severity Severity
