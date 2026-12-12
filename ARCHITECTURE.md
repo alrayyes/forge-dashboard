@@ -545,7 +545,7 @@ database. When the buffer is full an event is dropped and counted. Rows older
 than seven days, and rows past 100,000, are pruned.
 
 `GET /api/v1/server-events`, and the `get_server_events` MCP tool, read them
-back a page at a time, newest page first. A page's cursor holds time and row
+back a page at a time, the newest page first. A page's cursor holds time and row
 id, so events sharing a millisecond are neither missed nor repeated. A
 successful read over HTTP records no request event of its own.
 
