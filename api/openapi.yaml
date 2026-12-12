@@ -1090,7 +1090,10 @@ paths:
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable` or `internal`.
+        `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+        callback counts against the address's sign-in allowance
+        (`AuthRateLimited`); past it the attempt is dropped and the redirect
+        says `rate_limited`, not 429. A connection's callback isn't counted.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -1311,7 +1314,10 @@ paths:
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable` or `internal`.
+        `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+        callback counts against the address's sign-in allowance
+        (`AuthRateLimited`); past it the attempt is dropped and the redirect
+        says `rate_limited`, not 429. A connection's callback isn't counted.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -6197,9 +6203,11 @@ components:
         This address made too many sign-in or registration requests. The
         four ceremony endpoints (`/api/v1/auth/register/begin`,
         `/api/v1/auth/register/finish`, `/api/v1/auth/login/begin` and
-        `/api/v1/auth/login/finish`) share one allowance per client address: a
-        burst of 10 requests, then one more every 6 seconds. A person signing
-        in uses two requests, so they never reach it. Wait `Retry-After`
+        `/api/v1/auth/login/finish`), the forge sign-in's begin
+        (`/api/v1/auth/oauth/{forge}/begin`) and its callback share one
+        allowance per client address: a burst of 10 requests, then one more
+        every 6 seconds. A person signing in uses two requests, so they never
+        reach it. Wait `Retry-After`
         seconds and try again. The client address is the connection's own, or
         the one a trusted reverse proxy forwarded in `X-Forwarded-For`; see
         the `TRUSTED_PROXIES` setting in the configuration docs.

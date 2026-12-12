@@ -29,6 +29,17 @@ var warnNoForwardedClient sync.Once
 // forward add their own allowance on top, so the total is not capped at 100.
 // A nil limiter lets every request through.
 func limitAuthAttempts(deps Deps, next http.Handler) http.Handler {
+	return limitAttempts(deps, next, func(w http.ResponseWriter, _ *http.Request, seconds int) {
+		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		writeJSON(w, http.StatusTooManyRequests, errorBody(
+			"too many sign-in attempts, try again in "+secondsText(seconds),
+		))
+	})
+}
+
+// limitAttempts is limitAuthAttempts with the answer to a refused request left
+// to refuse, which gets the whole seconds until the address may try again.
+func limitAttempts(deps Deps, next http.Handler, refuse func(http.ResponseWriter, *http.Request, int)) http.Handler {
 	if deps.AuthLimiter == nil {
 		return next
 	}
@@ -54,12 +65,7 @@ func limitAuthAttempts(deps Deps, next http.Handler) http.Handler {
 			return
 		}
 
-		seconds := int(math.Ceil(wait.Seconds()))
-		seconds = max(seconds, 1)
-		w.Header().Set("Retry-After", strconv.Itoa(seconds))
-		writeJSON(w, http.StatusTooManyRequests, errorBody(
-			"too many sign-in attempts, try again in "+secondsText(seconds),
-		))
+		refuse(w, r, max(int(math.Ceil(wait.Seconds())), 1))
 	})
 }
 

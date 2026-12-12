@@ -96,14 +96,18 @@ forge's `code` nor its `state` is put in the address.
 ### Rate limit
 
 The sign-in and registration endpoints take requests from anyone, and each
-`begin` call parks a ceremony on the server for five minutes. So they are
+`begin` call parks a ceremony or a sign-in attempt on the server. So they are
 limited per client address: `POST /api/v1/auth/register/begin`, `.../finish`,
-`login/begin` and `.../finish` share one allowance of 10 requests at once, then
-one more every 6 seconds. Past it the server answers `429` with a `Retry-After`
-header in seconds, and the login page says to wait that long. Signing in takes
-two requests, so the owner never reaches it. Over five minutes one address can
-make at most 60 requests, fewer than the 100 pending ceremonies the server
-holds, so a scanner can't push the owner's sign-in out.
+`login/begin`, `.../finish`, `oauth/{forge}/begin` and the callback that
+finishes a [forge sign-in](#signing-in-with-a-connected-forge-account) share
+one allowance of 10 requests at once, then one more every 6 seconds. Past it
+the server answers `429` with a `Retry-After` header in seconds, and the login
+page says to wait that long. The callback is a page load, so it redirects to
+the login page with `error=rate_limited` instead, and that attempt is over.
+Signing in takes two requests, so the owner never reaches it. Over five minutes
+one address can make at most 60 requests, fewer than the 100 pending ceremonies
+the server holds, so a scanner can't push the owner's sign-in out. Connecting a
+forge from a signed-in browser isn't counted.
 
 The limit is on the address, not the account: sign-in names no user, and a
 limit per account would let a stranger lock the owner out. The address is the
