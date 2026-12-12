@@ -205,7 +205,8 @@ func TestServerEventLog_WithholdsAPrivateHost(t *testing.T) {
 
 	for host, kept := range map[string]bool{
 		"192.168.1.10": false, "100.64.0.1": false, "::1": false, "forge": false,
-		"git.internal": false, "nas.local": false, "git.example.com": true, "93.184.215.14": true,
+		"git.internal": false, "nas.local": false, "192.168.1.10.": false,
+		"git.example.com": true, "93.184.215.14": true,
 	} {
 		t.Run(host, func(t *testing.T) {
 			t.Parallel()

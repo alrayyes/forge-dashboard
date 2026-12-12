@@ -25,12 +25,14 @@ func withoutPrivateHost(attrs map[string]string) map[string]string {
 }
 
 func privateHost(host string) bool {
+	// A trailing dot names the same place, for an address as much as a name.
+	host = strings.TrimSuffix(host, ".")
 	if ip, err := netip.ParseAddr(host); err == nil {
 		ip = ip.Unmap()
 
 		return !ip.IsGlobalUnicast() || ip.IsPrivate() || sharedAddresses.Contains(ip)
 	}
-	name := strings.ToLower(strings.TrimSuffix(host, "."))
+	name := strings.ToLower(host)
 	for _, suffix := range []string{".local", ".localhost", ".internal", ".lan", ".home.arpa"} {
 		if strings.HasSuffix(name, suffix) {
 			return true
