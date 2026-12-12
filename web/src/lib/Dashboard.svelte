@@ -48,13 +48,10 @@
   import {
     dropsBehindMerge,
     fixRequested as anyFixRequested,
-    showsBehindPill,
     showsBehindStatus,
     updateRequestedIn,
   } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import { armedRowActions } from "#lib/armed-row-actions.js";
-  import { rowCloseLock } from "#lib/row-close-lock.js";
   import { watchRowFits } from "#lib/row-fit-watch.js";
   import { dropsFailingMerge } from "#lib/failing-merge.js";
   import {
@@ -77,7 +74,6 @@
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
   import { checkSegments } from "#lib/check-counts.js";
-  import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
     BulkButtons,
@@ -87,15 +83,11 @@
   } from "#lib/features/bulk-actions/index.js";
   import {
     ActiveFilters,
-    activeFilterChips,
     createEmptyBoard,
     EmptyResults,
-    createFilterSheet,
     FilterSheet,
     AutoMergeSegment,
-    chipsSignature,
     DateFilters,
-    drawListControls,
     type FilterChip,
     GroupSelect,
     HeldPicks,
@@ -105,9 +97,6 @@
     CI_PILL_STATUS,
     focusFilterBar,
     FILTER_CONTROLS,
-    clearSegment,
-    selectText,
-    clearSelect,
     createOptionPools,
     createSharedOptions,
     reportDroppedPicks,
@@ -127,13 +116,10 @@
     type RunFacts,
   } from "#lib/check-feed.js";
   import {
-    clearFilterFor,
     releaseHeldPick,
     resetFilters,
     setDrafts,
     setGroupBy,
-    setHideDependencyDashboard,
-    setHideTitleRegex,
     setQuickPill,
     setSegment,
     setSharedControl,
@@ -144,11 +130,7 @@
   import { SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
-  import {
-    armedToggleTitle,
-    holdIfMerging,
-    ifMerging,
-  } from "#lib/auto-merge-adapter.js";
+  import { armedToggleTitle, holdIfMerging } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
@@ -214,12 +196,7 @@
     ALL_FIELDS,
     createRowCells,
     datedBy,
-    type IssuePart,
-    type ListEntry,
-    listEntries,
-    listGroups,
     ListPager,
-    pageHolding,
     type AutoMergeOffer,
     type CloseOffer,
     createFooterButtons,
@@ -233,32 +210,19 @@
     type DependabotCommand,
     type DependabotOffer,
     type MergeOffer,
-    type PullRow,
     type QueueOffer,
     type RenovateOffer,
     type RowFields,
-    rowFields,
     type UpdateBranchOffer,
     relativeTime,
     onePage,
-    CI_LABELS,
-    SEGMENTED_CI,
-    CI_SLOT_GLYPHS,
     unconfirmedConflict,
     earlierWhyId,
-    conflictShown,
-    liveUpdateBranch,
-    holderNote,
-    autoUpdateChip,
-    unlessRetrySaid,
     dedupeRetryButtons,
     lockedRenovate,
     oneLineList,
     createKeepPlace,
     focusWaitChip,
-    isBuilt,
-    isDependabot,
-    isRenovate,
     snapshotWaitsOnCi,
     ciWaitIsStale as rowCiWaitIsStale,
     autoMergeCiWaitIsStale as rowAutoMergeCiWaitIsStale,
@@ -272,12 +236,10 @@
     conflictWarnsAlone as rowConflictWarnsAlone,
     updateBranchBesidePrimary as rowUpdateBranchBesidePrimary,
   } from "#lib/features/rows/index.js";
-  import { labelChips, type AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
-  import { type ConflictFacts, type MergeFacts } from "#lib/ui/merge-state.js";
   import * as Stacks from "#lib/stacks.js";
   import { createTitleHover } from "#lib/title-hover.js";
-  import type { FilterableItem, HeldPick } from "#lib/filters.js";
+  import type { HeldPick } from "#lib/filters.js";
   import {
     type ActionCode,
     type ActionRequestError,
@@ -294,7 +256,6 @@
   import {
     type ClosingIssue,
     closingFold,
-    closingRow,
     findAddressedIssue,
     missingIssueNote,
     parseIssueAddress,
@@ -313,7 +274,6 @@
   import {
     type LinkedPullRequest,
     linkedFold,
-    linkedRow,
     withBoardState,
     linkedPillId,
     missingNote,
@@ -326,30 +286,18 @@
     hideButtons,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
-  import { rowState } from "#lib/row-state.js";
   import {
     STILL_WAITING_MS,
     type MergeWait,
     mergeWaitChip,
-    armedRowChip,
-    autoMergeWording,
     joinNames,
     requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
-  import type { RevealOutcome } from "#lib/feedback-ui.js";
   import { type RateLimit, rateLimitReasonText } from "#lib/rate-limit.js";
   import type { LockInfo } from "#lib/lock-info.js";
-  import {
-    type RowClaim,
-    rowClaim,
-    UNCONFIRMED_CONFLICT_WHY,
-  } from "#lib/row-claim.js";
-  import {
-    earlierForges,
-    isEarlierData,
-    isSaidAbove,
-  } from "#lib/earlier-data.js";
+  import { type RowClaim, rowClaim } from "#lib/row-claim.js";
+  import { earlierForges, isEarlierData } from "#lib/earlier-data.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
@@ -361,7 +309,6 @@
   import { settleCancelled } from "#lib/cancelled-bot-rebase.js";
   import { anyRowHoldsTheBoard } from "#lib/row-action-in-flight.js";
   import {
-    type ForgeHealthEntry,
     type RowFacts,
     carriedOverLock,
     dependabotBlockedReason,
@@ -377,7 +324,6 @@
 
   import { healthFacts } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
-  import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
@@ -410,7 +356,6 @@
     isPending,
     drawnFallback,
     onPhone,
-    modalDialogOpen,
   } from "#lib/ui/dom.js";
   import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
@@ -431,7 +376,6 @@
     lockOf,
     retryFor,
     readOnlyBecauseRateLimited,
-    type ConfirmKind,
     botLineInfo,
     queuedBotLabel,
     type SyncedRequest,
@@ -448,7 +392,6 @@
     noOutgoing,
     attributesSignature,
     labelsOf,
-    popUpMilestone,
     addressFocus,
     dropFromAddress,
   } from "#lib/features/details/index.js";
