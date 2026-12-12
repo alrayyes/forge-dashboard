@@ -95,6 +95,8 @@ type Service struct {
 	hidden HiddenPullRequestLister
 	// failures is nil until SetRefreshFailureRecorder is called.
 	failures RefreshFailureRecorder
+	// automationWrites is nil until SetAutomationWriteRecorder is called.
+	automationWrites AutomationWriteRecorder
 	// facts is what reads said of webhook facts, shared by every Aggregator.
 	facts *comparisonLog
 	// unknownEvents counts the deliveries of events nothing declares.
@@ -184,6 +186,15 @@ func (s *Service) SetRefreshFailureRecorder(r RefreshFailureRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.failures = r
+}
+
+// SetAutomationWriteRecorder makes every Aggregator this Service builds from
+// here on hand r each write it makes on its own (#6741). Call once, before the
+// first Ensure.
+func (s *Service) SetAutomationWriteRecorder(r AutomationWriteRecorder) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.automationWrites = r
 }
 
 // SetWebhookSeenStore keeps when each webhook delivery last arrived in store
@@ -419,6 +430,9 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	}
 	if s.failures != nil {
 		opts = append(opts, WithRefreshFailureRecorder(s.failures))
+	}
+	if s.automationWrites != nil {
+		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))
 	}
 	opts = append(opts, WithMergesInFlight(s.merges))
 	agg := NewAggregator(sources, opts...)
