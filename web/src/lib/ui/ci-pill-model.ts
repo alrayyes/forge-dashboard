@@ -90,9 +90,10 @@ const whole = (n: number | undefined): n is number =>
   n !== undefined && Number.isInteger(n) && n >= 0;
 
 /**
- * How far a run is: (passed + failed) over (passed + running + waiting +
- * failed). Skipped is already inside passed; held, cancelled, unknown and
- * not-started checks are outside it. Undefined with no checks to count.
+ * How far a run is: (ran + failed) over (ran + running + waiting + failed).
+ * A skipped check never runs, so it is in neither; held, cancelled, unknown
+ * and not-started checks are outside it too. Undefined with no checks to
+ * count.
  */
 export function ciFill(
   counts: CheckCounts | undefined,
@@ -100,9 +101,10 @@ export function ciFill(
   if (!counts) return undefined;
   const { passed, running, waiting, failed } = counts;
   if (![passed, running, waiting, failed].every(whole)) return undefined;
-  const total = passed + running + waiting + failed;
+  const { ran } = splitPassed(counts);
+  const total = ran + running + waiting + failed;
   if (total === 0) return undefined;
-  const done = passed + failed;
+  const done = ran + failed;
 
   return { done, total, fraction: done / total };
 }
@@ -200,6 +202,17 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
       summary: COUNTING_NOTE,
     };
   }
+  // A pass of skipped checks alone has nothing to fill, so it is said first.
+  if (
+    input.cls === 'success' &&
+    input.segmented !== false &&
+    input.counts &&
+    onlySkipped('success', checkSegments(input.counts))
+  ) {
+    const detail = `${checks(input.counts.passed)} skipped`;
+
+    return { ...plain, word: 'Skipped', detail, summary: detail };
+  }
   const known = ['pending', 'failure', 'success'].includes(input.cls);
   const fill =
     known && input.segmented !== false ? ciFill(input.counts) : undefined;
@@ -211,12 +224,6 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
   const extra = aside(input.counts);
   const { ran, skipped } = splitPassed(input.counts);
   if (input.cls === 'success') {
-    const segments = checkSegments(input.counts);
-    if (onlySkipped('success', segments)) {
-      const detail = `${checks(passed)} skipped`;
-
-      return { ...plain, word: 'Skipped', detail, summary: detail };
-    }
     const summary = `${checks(ran)} passed`;
     const detail = `${summary}${alsoSkipped(skipped)}${extra}`;
 
@@ -224,7 +231,7 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
   }
   if (input.cls === 'failure') {
     if (!going) {
-      const summary = `${failed} of ${checks(fill.total - skipped)} failed`;
+      const summary = `${failed} of ${checks(fill.total)} failed`;
       const detail = `${summary}${alsoSkipped(skipped)}${extra}`;
 
       return { ...plain, fill: 1, detail, summary };
