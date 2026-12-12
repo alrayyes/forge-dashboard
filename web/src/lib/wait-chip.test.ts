@@ -819,3 +819,53 @@ describe('what the row still draws as a chip', () => {
     expect(mergeWaitOnRow(wait)).toBe(true);
   });
 });
+
+describe('auto-merge waiting on a behind branch, and who updates it (#7082)', () => {
+  const behind = (autoUpdate?: AutoMergeInput['autoUpdate']) =>
+    autoMergeChip({
+      state: 'waiting',
+      code: 'behind',
+      message: 'Auto-merge is waiting for the branch to be updated.',
+      draft: false,
+      forge: 'forgejo',
+      autoUpdate,
+    });
+
+  test('says the dashboard will update it', () => {
+    const chip = behind({ enabled: true });
+    expect(chip?.label).toBe('Waiting for update');
+    expect(chip?.detail).toBe('The dashboard will update the branch');
+    expect(chip?.tooltip).toBe('Auto-merge is waiting for that.');
+  });
+
+  test('says a failed update failed', () => {
+    const chip = behind({ enabled: true, failure: { code: 'unknown' } });
+    expect(chip?.detail).toBe('The last branch update failed');
+    expect(chip?.tooltip).toBe('Auto-merge is still waiting for one.');
+  });
+
+  test('says it is stuck when nothing will update the branch', () => {
+    const chip = behind({ enabled: false });
+    expect(chip?.label).toBe('Waiting for update');
+    expect(chip?.detail).toBe('Update the branch to merge');
+    expect(chip?.tooltip).toBe('Auto-merge is stuck until then.');
+  });
+
+  test('promises nothing where a bot is asked to update it', () => {
+    const chip = autoMergeChip({
+      state: 'waiting',
+      code: 'behind',
+      message: '',
+      draft: false,
+      forge: 'github',
+      autoUpdate: { enabled: true },
+      bot: true,
+    });
+    expect(chip?.detail).toBe('The dashboard asks for a branch update');
+    expect(chip?.tooltip).toBe('Auto-merge is waiting for it.');
+  });
+
+  test('keeps the server’s sentence where it sends no auto-update state', () => {
+    expect(behind()?.detail).toBe('The branch must be up to date');
+  });
+});

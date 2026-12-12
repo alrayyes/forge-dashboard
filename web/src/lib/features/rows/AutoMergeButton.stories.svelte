@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, fn } from "storybook/test";
+  import { type AutoMergeInput, autoMergeChip } from "#lib/wait-chip.js";
   import AutoMergeButton, {
     type AutoMergeOffer,
   } from "./AutoMergeButton.svelte";
@@ -85,6 +86,40 @@
     const { violations } = await axe.run(el);
     await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   }
+
+  // An armed merge held on a behind branch says who brings it up to date
+  // (#7082). The switch is described by the same words as on the row.
+  const behind = (
+    autoUpdate: AutoMergeInput["autoUpdate"],
+    bot = false,
+  ): string => {
+    const chip = autoMergeChip({
+      state: "waiting",
+      code: "behind",
+      message: "",
+      draft: false,
+      forge: "github",
+      autoUpdate,
+      bot,
+    });
+    return `${chip?.detail}. ${chip?.tooltip}`;
+  };
+  const BEHIND = [
+    ["updating", behind({ enabled: true })],
+    ["bot", behind({ enabled: true }, true)],
+    ["stuck", behind({ enabled: false })],
+    ["failed", behind({ enabled: true, failure: {} })],
+  ] as const;
+
+  async function expectBehind(el: HTMLElement) {
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>("button")];
+    await expect(buttons).toHaveLength(BEHIND.length);
+    for (const [i, [, words]] of BEHIND.entries())
+      await expect(buttons[i]).toHaveAccessibleDescription(words);
+    await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+    const { violations } = await axe.run(el);
+    await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  }
 </script>
 
 {#snippet states()}
@@ -113,4 +148,22 @@
   play={async ({ canvasElement }) => expectStates(canvasElement)}
 >
   {@render states()}
+</Story>
+
+<!-- Armed and behind: updating, asking a bot, stuck, and a failed update. -->
+<Story
+  asChild
+  name="Armed, behind the base branch"
+  play={async ({ canvasElement }) => expectBehind(canvasElement)}
+>
+  <div style="display: grid; gap: 12px; max-width: 390px">
+    {#each BEHIND as [state, words] (state)}
+      <div>
+        <AutoMergeButton
+          offer={offer({ on: true, describedby: `behind-${state}` })}
+        />
+        <p id={`behind-${state}`}>{words}</p>
+      </div>
+    {/each}
+  </div>
 </Story>
