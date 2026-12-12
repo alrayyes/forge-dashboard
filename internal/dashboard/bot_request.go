@@ -332,6 +332,7 @@ func (a *Aggregator) annotateBotRequests(prs []PullRequest) {
 			prs[i].BotRequest = nil
 		}
 		prs[i].UpdateRequest = a.updateRequestOf(prs[i])
+		prs[i].AutoUpdateFailure = a.updateFailureOf(prs[i])
 	}
 }
 

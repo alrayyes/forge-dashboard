@@ -107,7 +107,7 @@ each job runs when its area is set:
 
 | Area       | Changes that set it                                                                                                          | Jobs                                                                                                                           |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                                       | `lint`, `test`, `build`, `container-integration`, `govulncheck`, `gomod`                                                       |
+| `go`       | Go files, `go.mod`, `api/openapi.yaml`, `integration/`                                                                       | `lint`, `test`, `race`, `build`, `container-integration`, `govulncheck`, `gomod`                                               |
 | `web`      | `web/`, `tests/`, `scripts/`, `api/`, `.semgrep/`, `package.json`, `biome.json`, `biome.grandfathered.jsonc`, `lefthook.yml` | `js`, `svelte-check`, `tests-types`, `audit`, `semgrep`, `storybook`, `storybook-screenshots` (pushes only), `component-tests` |
 | `image`    | Go, web, or Docker changes                                                                                                   | `docker`, `e2e`                                                                                                                |
 | `hadolint` | `Dockerfile*`, `.dockerignore`                                                                                               | `dockerfile`                                                                                                                   |
@@ -678,7 +678,9 @@ skipped without a word.
   wording from a forge's name: the API sends the fact. `bun run lint:forges` is
   a ratchet over `scripts/forge-names-baseline.json`, which holds how many lines
   in each file still name a forge or product. A file can't gain one and a new
-  file can't have one; when lines go, run
+  file can't have one. Tests, stories, fixtures, connections, setup, the
+  privacy and disclaimer pages and the changelog's own release links are
+  exempt. When lines go, run
   `bun scripts/check-forge-names.ts --update` to lower the baseline.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the

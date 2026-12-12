@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.66.0](https://github.com/alrayyes/forge-dashboard/compare/v16.65.0...v16.66.0) (2026-12-12)
+
+
+### Features
+
+* **api:** say why an automatic branch update failed ([#7127](https://github.com/alrayyes/forge-dashboard/issues/7127)) ([ef6aeb6](https://github.com/alrayyes/forge-dashboard/commit/ef6aeb689e067b1adf842c663f790cda60b7e937))
+
 ## [16.65.0](https://github.com/alrayyes/forge-dashboard/compare/v16.64.0...v16.65.0) (2026-12-12)
 
 

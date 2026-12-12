@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { installFakeStream, pushStream } from './fake-stream-helper';
+import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
@@ -95,6 +96,7 @@ async function open(page: Page, answer: (route: Route) => Promise<void>) {
       contentType: 'application/json',
       body: JSON.stringify(
         mainBranchesBody({
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           generatedAt: new Date().toISOString(),
           counts: {
             failed: 0,

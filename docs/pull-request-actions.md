@@ -1420,6 +1420,13 @@ switch needs to be on. A draft, a release-please pull request and a conflicting
 one are left alone, and switching auto-update off for the pull request wins. A
 bot pull request still gets its own rebase.
 
+When an automatic update is refused or fails, the pull request says so under
+`autoUpdate.failure`: a `code`, a `reason` to show, `failedAt` and `retryAt`. A
+refusal, usually a conflict, waits an hour and anything else five minutes. A
+push to the pull request retries it at once, and so does a push to its base
+branch after a refusal. The failure is gone once an update goes through, and
+isn't served for a pull request that nothing is going to update.
+
 A repo can also rebase only its bot pull requests. Switch on rebase bots for
 it in Settings, Repositories, beside Auto-update, and the background pass
 sends a behind Dependabot or Renovate pull request its own rebase, the same

@@ -17,6 +17,7 @@ import {
   resetForgeCapabilities,
   statusPageUrlOf,
 } from './forges';
+import { teachShippedForges } from './forges-fixture';
 
 beforeEach(resetForgeCapabilities);
 afterEach(resetForgeCapabilities);
@@ -54,17 +55,10 @@ describe('registerForgeCapabilities', () => {
 });
 
 describe('advisoryFactsOf', () => {
-  test('the shipped forges answer before any read', () => {
-    expect(advisoryFactsOf('github')).toEqual({
-      source: 'dependabot',
-      label: 'Dependabot',
-      unknownNeedsReason: false,
-    });
-    expect(advisoryFactsOf('forgejo')).toEqual({
-      source: 'osv',
-      label: 'OSV',
-      unknownNeedsReason: true,
-    });
+  test('before a read no forge has any: the page holds no table of them', () => {
+    expect(advisoryFactsOf('github')).toBeUndefined();
+    expect(advisoryFactsOf('forgejo')).toBeUndefined();
+    expect(statusPageUrlOf('github')).toBe('');
   });
 
   test('a forge learns its advisory facts from the capabilities the API sent', () => {
@@ -157,13 +151,11 @@ describe('statusPageUrlOf', () => {
     expect(statusPageUrlOf('nowhere')).toBe('');
   });
 
-  test('reset puts the seeded pages back', () => {
-    registerForgeCapabilities([
-      { forge: 'github', capabilities: { statusPageUrl: '' } },
-    ]);
+  test('reset forgets the pages', () => {
+    teachShippedForges();
     resetForgeCapabilities();
 
-    expect(statusPageUrlOf('github')).toBe('https://www.githubstatus.com/');
+    expect(statusPageUrlOf('github')).toBe('');
   });
 });
 
@@ -197,7 +189,7 @@ describe('resetForgeCapabilities', () => {
     expect(autoMergeManagerOf('forgejo')).toBe('unknown');
     expect(forgeBrandMarkOf('forgejo')).toBeNull();
     expect(FORGE_LABELS).toEqual({});
-    expect(advisoryFactsOf('forgejo')?.source).toBe('osv');
+    expect(advisoryFactsOf('forgejo')).toBeUndefined();
   });
 });
 
@@ -374,9 +366,7 @@ describe('registering a forge named like an inherited key', () => {
     expect(autoMergeManagerOf(id)).toBe('app');
     expect(advisoryFactsOf(id)?.source).toBe('dependabot');
     expect(Object.getPrototypeOf(FORGE_LABELS)).toBe(Object.prototype);
-    expect(Object.getPrototypeOf(advisoryFactsOf('github'))).toBe(
-      Object.prototype,
-    );
+    expect(advisoryFactsOf('github')).toBeUndefined();
   });
 });
 

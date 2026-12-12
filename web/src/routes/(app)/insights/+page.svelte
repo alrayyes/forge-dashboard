@@ -42,7 +42,7 @@
   } from "#lib/rate-limit.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
-  // GitHub tracks REST and GraphQL as two independent budgets (#361). The
+  // A forge may track REST and GraphQL as two independent budgets (#361). The
   // page draws one block for each, in this order, from the forge's list.
   const BUDGET_NAMES: RateLimitBudget["name"][] = ["graphql", "rest"];
   type Forge = Schema<"ForgeHealth">;
@@ -1230,7 +1230,7 @@
     <h2>API rate limits</h2>
     <p class="hint">
       How much of each forge's API budget is left before a refresh starts
-      failing. Not every forge reports one — Forgejo doesn't by default.
+      failing. Not every forge reports one.
     </p>
 
     {#snippet rateLimitBudget(kind: string, rl: RateLimitBudget | undefined)}

@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   type AdvisoryItem,
   type AdvisoryList,
@@ -18,6 +18,9 @@ import {
   unreadableText,
 } from './advisories-dialog';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
+
+beforeEach(teachShippedForges);
 
 afterEach(resetForgeCapabilities);
 

@@ -4,6 +4,8 @@
   import { mockFetch } from "../../.storybook/mock-fetch";
   import type { AdvisoryList } from "./advisories-dialog.js";
   import AdvisoriesDialog from "./AdvisoriesDialog.svelte";
+  import { teachShippedForges } from "./forges-fixture";
+  teachShippedForges();
 
   const { Story } = defineMeta({
     title: "AdvisoriesDialog",

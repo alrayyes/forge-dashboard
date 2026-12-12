@@ -1422,7 +1422,9 @@ test.describe('pull request pipeline checks panel', () => {
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.getByText('Loading checks')).toBeVisible();
     await page.clock.runFor(10000);
-    await expect(dialog.getByRole('alert')).toContainText(/no answer/i);
+    await expect(dialog.getByRole('alert')).toContainText(
+      /live connection is down/i,
+    );
     await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
     await expect(dialog.getByText('Loading checks')).toHaveCount(0);
 

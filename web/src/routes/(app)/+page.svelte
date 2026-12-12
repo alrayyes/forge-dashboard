@@ -1479,8 +1479,8 @@
                       only echoes it. -->
                     {#if advisoryPillOpensDialog(b.forge, adv)}
                       <!-- A pill opens the list of the row's advisories here;
-                        a GitHub dialog links on to GitHub, a Forgejo one to
-                        OSV's page for each advisory. -->
+                        each advisory there links on to the forge's page for it,
+                        or to OSV's. -->
                       <button
                         type="button"
                         class="mb-advisory"

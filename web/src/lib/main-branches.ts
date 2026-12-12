@@ -623,15 +623,15 @@ export function advisoryPill(a: Advisories | undefined): AdvisoryPill | null {
 // How much of one forge's advisory data was readable. 'none': every row that
 // has an answer says unknown, so the page shows one notice about the cause.
 // 'partial': a mix, so only the unknown rows get a quiet cue. 'full': nothing
-// to say. Rows with no field (no source reads that forge) don't count. A
-// Forgejo row counts only when its answer is unknown for a stated reason, since
+// to say. Rows with no field (no source reads that forge) don't count.
+// Where the source says an unknown needs a reason, a row counts only with one:
 // an unknown with none is usually a repo with no lock file, and `not_enabled`
 // means advisories are off for the whole forge.
 export type AdvisoryCoverage = 'full' | 'partial' | 'none';
 export type AdvisoryForge = string;
 
 // Whether the row's advisories are unknown in a way the page should say. A
-// forge the page has no facts for says nothing, rather than reading like GitHub.
+// forge the page has no facts for says nothing, rather than reading like another one.
 export function advisoryRowUnreadable(b: MainBranch): boolean {
   if (b.advisories?.state !== 'unknown') return false;
   const facts = advisoryFactsOf(b.forge);
@@ -691,7 +691,7 @@ type AdvisoryNoticeReason = Exclude<AdvisoryReason, 'not_enabled'>;
 // What the page says about one advisory source, keyed by the source the forge's
 // capabilities name (advisorySource), never by the forge's own name. A forge
 // whose source has no entry gets NEUTRAL_ADVISORY_WORDS, so it never reads like
-// GitHub.
+// another source.
 export type AdvisoryWords = (
   forgeLabel: string,
   sourceLabel?: string,
@@ -763,7 +763,7 @@ export const ADVISORY_WORDS_BY_SOURCE: Record<string, AdvisorySourceWords> = {
   },
   // OSV over the lock files: no permission to grant.
   osv: {
-    testId: 'forgejo-advisories-notice',
+    testId: 'osv-advisories-notice',
     reasons: {
       failed: (_forge, source) =>
         `${sourceNameOr(source)} could not be reached, or a lock file could not be read or is over 8 megabytes. The dashboard tries again shortly.`,
@@ -778,7 +778,7 @@ export const ADVISORY_WORDS_BY_SOURCE: Record<string, AdvisorySourceWords> = {
     },
     grantNote: null,
     help: {
-      href: `${MAIN_BRANCHES_DOC}#forgejo-advisories`,
+      href: `${MAIN_BRANCHES_DOC}#osv-advisories`,
       text: (label) => `How ${label} advisories are read`,
     },
     dialogNeedsUrl: false,
@@ -817,7 +817,7 @@ export function advisoryPillOpensDialog(
   return !advisoryWordsFor(forge).dialogNeedsUrl || !!pill.href;
 }
 
-// The hover hint on one unreadable row's cue. GitHub rows keep the plain label.
+// The hover hint on one unreadable row's cue. A source with no hint keeps the plain label.
 export function advisoryRowHint(b: MainBranch): string {
   const hints = advisoryWordsFor(b.forge).rowHints as Record<string, string>;
   const r = b.advisories?.reason;

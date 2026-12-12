@@ -116,18 +116,39 @@ export function createCheckFeed({
   const listed = new Set<string>();
   // Why a subject has no list, for the same late listener.
   const failed = new Map<string, string>();
+  // The subjects whose list is in doubt since a refused watch or a dropped
+  // stream, each with the wait before its listeners are told.
+  const overdue = new Map<string, ReturnType<typeof setTimeout>>();
   let open = false;
   let source: FeedSource | null = null;
   // Posts go one at a time, so a stale watch can't land after a newer one.
   let queue: Promise<unknown> = Promise.resolve();
 
-  function tellAll(message: CheckFeedMessage) {
-    for (const map of [listeners, waiters])
-      for (const set of [...map.values()])
-        for (const listener of [...set]) listener(message);
+  function settle(key: string) {
+    clearTimeout(overdue.get(key));
+    overdue.delete(key);
+  }
+
+  // A reconnect refuses a watch or drops the stream for a moment, and the
+  // watch goes again when the stream opens. So say the connection is down
+  // only if no list follows in time (#7123).
+  function doubt() {
+    for (const key of new Set([...listeners.keys(), ...waiters.keys()])) {
+      // A refresh leaves its emptied set behind, and nobody is waiting on it.
+      if (!listeners.has(key) && !waiters.get(key)?.size) continue;
+      if (overdue.has(key)) continue;
+      overdue.set(
+        key,
+        setTimeout(() => {
+          overdue.delete(key);
+          tell(key, { error: DOWN });
+        }, timeoutMs),
+      );
+    }
   }
 
   function tell(key: string, message: CheckFeedMessage) {
+    settle(key);
     for (const map of [listeners, waiters])
       for (const listener of [...(map.get(key) ?? [])]) listener(message);
   }
@@ -215,7 +236,7 @@ export function createCheckFeed({
         // Treated as a refusal below.
       }
       if (status === 401) unauthorized();
-      else if (status !== 204) tellAll({ error: DOWN });
+      else if (status !== 204) doubt();
     });
   }
 
@@ -247,7 +268,10 @@ export function createCheckFeed({
         runs.clear();
         listed.clear();
         failed.clear();
-        tellAll({ error: DOWN });
+        if (next.readyState !== CLOSED) doubt();
+        else
+          for (const key of new Set([...listeners.keys(), ...waiters.keys()]))
+            tell(key, { error: DOWN });
       });
       next.addEventListener('run', onRun);
     },
@@ -270,7 +294,10 @@ export function createCheckFeed({
       // A stream still connecting is not closed, so nothing says it won't
       // answer. Say so after a bounded wait; a list that comes later still
       // gets through.
-      const timer = setTimeout(() => follower({ error: SILENT }), timeoutMs);
+      const timer = setTimeout(() => {
+        // A list in doubt has its own wait, and says more when it ends.
+        if (!overdue.has(key)) follower({ error: SILENT });
+      }, timeoutMs);
       const listener: Listener = (message) => {
         clearTimeout(timer);
         follower(message);
@@ -298,6 +325,7 @@ export function createCheckFeed({
         set.delete(listener);
         if (set.size > 0) return;
         listeners.delete(key);
+        settle(key);
         subjects.delete(key);
         runs.delete(key);
         listed.delete(key);

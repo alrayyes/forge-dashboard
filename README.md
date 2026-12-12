@@ -168,7 +168,7 @@ repos. Nothing else is sent: no repo name, URL, or token. The dashboard logs a
 line at startup when it is on, and a warning when the value is neither `on` nor
 `off`, which leaves it off. While it is off, Forgejo rows say the repo was not
 checked. GitHub repos are not affected: they read Dependabot alerts from GitHub.
-See [Main branches](docs/main-branches.md#forgejo-advisories).
+See [Main branches](docs/main-branches.md#osv-advisories).
 
 ## Documentation
 
