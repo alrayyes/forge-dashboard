@@ -544,6 +544,12 @@ Events go through a buffer with one writer, so recording never waits on the
 database. When the buffer is full an event is dropped and counted. Rows older
 than seven days, and rows past 100,000, are pruned.
 
+Each MCP tool call is an event as well, so the owner can see what agents read:
+the tool's name, who called it, how long it took and whether it was `done`,
+`failed` or `refused`. A name the server doesn't serve is stored as `unknown`,
+and no argument or result is kept. A refused call never reaches the MCP server,
+so the handler in front of authentication reads the tool's name from the body.
+
 `GET /api/v1/server-events`, and the `get_server_events` MCP tool, read them
 back a page at a time, the newest page first. A page's cursor holds time and row
 id, so events sharing a millisecond are neither missed nor repeated. A
