@@ -372,6 +372,32 @@ test.describe('a merge is pinned to the head the page showed', () => {
     });
   }
 
+  test('a refresh inside the cooldown is asked again, so the new head arrives', async ({
+    page,
+  }) => {
+    await mockBoard(page, [{ ...makePR(), headSha: SHOWN }]);
+    // The first answer is the cooldown's: the old snapshot and how long to wait.
+    let refreshes = 0;
+    await page.route('**/api/v1/dashboard/refresh', (route) => {
+      const first = ++refreshes === 1;
+      const pr = first
+        ? { ...makePR(), headSha: SHOWN }
+        : { ...makePR(), title: 'Pushed to', headSha: PUSHED };
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: first ? { 'Retry-After': '1' } : {},
+        body: snapshot([pr]),
+      });
+    });
+    await refuseAsMoved(page);
+    await page.goto('/pull-requests.html');
+
+    const row = await confirmMerge(page);
+
+    await expect(row).toContainText('Pushed to');
+  });
+
   test('the dialog sends the head too', async ({ page }) => {
     await mockBoard(page, [{ ...makePR(), headSha: SHOWN }]);
     await mockRefresh(page, [{ ...makePR(), headSha: SHOWN }]);

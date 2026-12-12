@@ -2829,7 +2829,7 @@
             mergeState[key] = next;
           });
           // The row still shows the old head: read it again.
-          if (err.code === "head_moved") void refreshDashboardNow();
+          if (err.code === "head_moved") void refreshBoard();
         });
     }
 
