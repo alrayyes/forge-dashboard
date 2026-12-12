@@ -6,17 +6,21 @@
   // screen reader hears it again. role="alert" carries an implicit
   // aria-live="assertive", which is how a failed write to a forge surfaces. A
   // calm message is a status instead, said politely.
+  import type { Snippet } from "svelte";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import type { BannerError } from "./error-banner.js";
 
   let {
     error,
     id = "error-banner",
+    extra,
   }: {
     // What to say; none draws nothing.
     error: BannerError | null;
     // Another banner on the same page needs an id of its own.
     id?: string;
+    // A second control, before the action.
+    extra?: Snippet;
   } = $props();
 </script>
 
@@ -29,6 +33,7 @@
       role={error.calm ? "status" : "alert"}
     >
       <span class="error-banner-text">{error.message}</span>
+      {@render extra?.()}
       {#if error.onretry}
         {#snippet retryButton()}
           <button
