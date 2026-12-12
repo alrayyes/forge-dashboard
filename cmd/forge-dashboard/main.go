@@ -709,6 +709,8 @@ func buildAppSource(c settings.Credentials, ids []int64, appID int64, key []byte
 		return nil
 	case 1:
 		if client, ok := members[0].Source.(*github.Client); ok {
+			client.SetRouteMemory(shared.routes)
+
 			return client
 		}
 	}

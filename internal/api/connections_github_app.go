@@ -141,6 +141,16 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 
 		status.App = &app
 	case server != nil:
+		// The server's App is checked like a saved one. Without its key, or
+		// with nothing to ask GitHub with, there is nothing to check it by.
+		if key := inUse.Server.PrivateKeyPEM; key != "" {
+			// The App-wide permissions come with the name's read, so they cost
+			// GitHub no call of their own.
+			if _, granted, ok := deps.appNames.identityOf(r.Context(), deps, server.AppID, key); ok {
+				server.MissingPermissions = missingAppPermissions(granted)
+			}
+			server.Installations = checkInstallationPermissions(r.Context(), deps, server.AppID, key)
+		}
 		status.App = server
 	}
 

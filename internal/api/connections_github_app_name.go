@@ -19,12 +19,16 @@ const (
 	appNameRetry = time.Minute
 )
 
-// appNameEntry is one app's name. Its mutex is held while GitHub is asked, so
+// appNameEntry is one app's name and permissions. Its mutex is held while GitHub is asked, so
 // concurrent reads of a cold or expired entry make one call and share it.
 type appNameEntry struct {
 	mu      sync.Mutex
 	name    string
 	expires time.Time
+	// granted is what the app had when the name was read, meaningful only
+	// where known says the read worked.
+	granted map[string]string
+	known   bool
 	// outage thins the warning for a failed read to one per outage.
 	outage *nameOutage
 }
@@ -59,11 +63,18 @@ func (c *appNames) entry(appID int64) *appNameEntry {
 }
 
 // nameOf is the name of the app, or "" when GitHub can't say. It never fails.
-// The ask is bounded on its own clock, not the request's: a client that
-// disconnects must not record a failure that hides the name for a minute.
 func (c *appNames) nameOf(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) string {
+	name, _, _ := c.identityOf(ctx, deps, appID, privateKeyPEM)
+
+	return name
+}
+
+// identityOf is the app's name and permissions from one cached read, with false
+// when GitHub can't say. The ask is bounded on its own clock, not the request's: a client that
+// disconnects must not record a failure that hides the name for a minute.
+func (c *appNames) identityOf(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) (string, map[string]string, bool) {
 	if deps.GitHubAppVerifier == nil || appID == 0 || privateKeyPEM == "" {
-		return ""
+		return "", nil, false
 	}
 
 	e := c.entry(appID)
@@ -72,7 +83,7 @@ func (c *appNames) nameOf(ctx context.Context, deps Deps, appID int64, privateKe
 	defer e.mu.Unlock()
 
 	if c.now().Before(e.expires) {
-		return e.name
+		return e.name, e.granted, e.known
 	}
 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.timeout)
@@ -85,13 +96,15 @@ func (c *appNames) nameOf(ctx context.Context, deps Deps, appID int64, privateKe
 		}
 
 		e.name, e.expires = "", c.now().Add(appNameRetry)
+		e.granted, e.known = nil, false
 
-		return ""
+		return "", nil, false
 	}
 
 	e.outage.recovered()
 
 	e.name, e.expires = identity.Name, c.now().Add(appNameTTL)
+	e.granted, e.known = identity.Permissions, true
 
-	return e.name
+	return e.name, e.granted, true
 }

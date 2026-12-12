@@ -1410,10 +1410,13 @@ paths:
         unknown as a no.
         `missingPermissions` lists each permission a saved app has less of
         than the board asks for, with the level it has (`none` or `read`).
+        The server's app is checked too when the server has its key. Its list
+        is read with its name, so it is kept as long as the name is.
         Optional ones (`workflows`, `vulnerability_alerts`) are listed with
         `optional: true`, and a client doesn't warn about them. An empty list
         means nothing is missing. It is `null` when permissions could not be
-        checked: for the server's own app, or when GitHub could not be asked.
+        checked: the server has no key for its app, or GitHub could not be
+        asked.
         `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 
         A signed-in browser session only: a personal API token is refused
@@ -6416,6 +6419,11 @@ components:
             A stable name for the refusal, present where a client acts on it.
             `passkey_required` means the session began with a forge sign-in,
             which can't add a passkey or disconnect a forge.
+            `installation_permission` is a read a GitHub App installation
+            answered Not Found, because it has not accepted a permission the
+            board needs, or its permissions could not be read. `error` names
+            the account and, where known, each permission with what it needs
+            and has.
 
     RateLimitedError:
       description: >-
@@ -7280,8 +7288,8 @@ components:
             GitHub holds a permission the app gained later until an owner of
             the installation accepts it, so `missingPermissions` can be empty
             while one organization still lacks a permission. Empty for a
-            server app, and in the answer to a save, which does not read
-            installations.
+            server app without its key, and in the answer to a save, which
+            does not read installations.
           items:
             $ref: "#/components/schemas/GitHubAppInstallation"
         webhook:
@@ -9625,6 +9633,11 @@ components:
                 once the whole listing has arrived.
             error:
               type: string
+            code:
+              type: string
+              description: |
+                Goes with `error`, with the values `Error.code` has. Absent
+                for most failures.
 
     MergeStatus:
       type: string
