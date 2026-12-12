@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"code.gitea.io/sdk/gitea"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -51,6 +52,7 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, owner, name string, num
 		Repo: fullName,
 		Milestone: dashboard.MilestoneHeader{
 			Number: header.Number, Title: header.Title, State: header.State, DueOn: header.DueOn, URL: moreURL,
+			Description: milestone.Description, CreatedAt: createdAtOrNil(milestone.Created), ClosedAt: milestone.Closed,
 		},
 		Items: make([]dashboard.MilestoneIssue, 0, len(issues)),
 	}
@@ -213,3 +215,13 @@ func milestonePage(cursor string, limit int) (int, bool) {
 
 // The handler finds this through dashboard.MilestoneIssueReader.
 var _ dashboard.MilestoneIssueReader = (*Client)(nil)
+
+// createdAtOrNil leaves the time out when Forgejo sent none, so the header
+// never says a milestone began in the year 1.
+func createdAtOrNil(created time.Time) *time.Time {
+	if created.IsZero() {
+		return nil
+	}
+
+	return &created
+}
