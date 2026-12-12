@@ -42,11 +42,20 @@ export function autoUpdateControl(
   return {
     checked: state.enabled,
     disabled: false,
-    note: own
-      ? 'Set for this pull request.'
-      : "Follows the repo's setting. Changing it here applies to this pull request only.",
+    note: noteOf(state),
     canReset: own,
   };
+}
+
+const HERE = 'Changing it here applies to this pull request only.';
+
+// Why the switch stands where it does, or what stopped the last update.
+function noteOf(state: AutoUpdate): string {
+  if (state.failure) return `The last update failed: ${state.failure.reason}`;
+  if (state.source === 'pullRequest') return 'Set for this pull request.';
+  if (state.source === 'autoMerge')
+    return `On because auto-merge is set. ${HERE}`;
+  return `Follows the repo's setting. ${HERE}`;
 }
 
 // The row's marker, only where the pull request's value is its own choice.

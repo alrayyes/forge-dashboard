@@ -25,7 +25,6 @@ function armedBehind(overrides: MockPR = {}): MockPR {
   return { ...fixture.pullRequests.strict, ...overrides };
 }
 
-const strictMessage = fixture.pullRequests.strict.autoMerge.message;
 const cancelledMessage = fixture.pullRequests.notStrict.autoMerge.message;
 
 async function open(
@@ -60,7 +59,31 @@ async function open(
 const row = (page: Page) => page.locator('#pr-rows > .row').first();
 
 test.describe('an armed pull request that is behind (#3428)', () => {
-  test('in a repo that requires up-to-date branches it waits for the branch to be updated, and Update branch is offered', async ({
+  test('where the dashboard updates the branch for auto-merge, it says so and the switch names why (#7082)', async ({
+    page,
+  }) => {
+    await open(
+      page,
+      armedBehind({
+        autoUpdate: { enabled: true, source: 'autoMerge', unavailable: null },
+      }),
+    );
+    await expect(
+      row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
+    ).toHaveAccessibleDescription(
+      'Waiting for update: The dashboard updates the branch. Auto-merge is waiting. The dashboard will update the branch.',
+    );
+    const dialog = await openActionsDialog(row(page));
+    const update = dialog.getByRole('switch', {
+      name: 'Update this branch automatically',
+    });
+    await expect(update).toBeChecked();
+    await expect(update).toHaveAccessibleDescription(
+      'On because auto-merge is set. Changing it here applies to this pull request only.',
+    );
+  });
+
+  test('switched off for the pull request, it says the merge is stuck and offers Update branch', async ({
     page,
   }) => {
     await open(page, armedBehind());
@@ -69,7 +92,7 @@ test.describe('an armed pull request that is behind (#3428)', () => {
     await expect(
       row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
     ).toHaveAccessibleDescription(
-      `Waiting for update: The branch must be up to date. ${strictMessage}`,
+      'Waiting for update: Update the branch to merge. Auto-merge is stuck until the branch is updated.',
     );
     await expect(row(page)).not.toContainText('Waiting for CI');
     await expect(
@@ -146,13 +169,14 @@ test.describe('an armed pull request that is behind (#3428)', () => {
     for (const scheme of ['light', 'dark'] as const) {
       for (const [name, width, height] of [
         ['phone', 390, 844],
-        ['tablet', 820, 1180],
+        ['tablet', 768, 1024],
         ['desktop', 1280, 800],
       ] as const) {
         const where = `${name} in ${scheme}`;
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width, height });
         await open(page, armedBehind());
+        await expect(row(page), where).toBeVisible();
 
         const chip = row(page).getByRole('switch', {
           name: 'Auto-merge',
@@ -168,6 +192,17 @@ test.describe('an armed pull request that is behind (#3428)', () => {
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze();
         expect(results.violations, where).toEqual([]);
+
+        const dialog = await openActionsDialog(row(page));
+        const open_ = await new AxeBuilder({ page })
+          .include('dialog[open]')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(open_.violations, `${where}, dialog`).toEqual([]);
+        expect(
+          await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth),
+          `${where}, dialog width`,
+        ).toBe(true);
       }
     }
   });

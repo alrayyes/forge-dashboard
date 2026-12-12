@@ -1468,6 +1468,13 @@ a pull request the dashboard doesn't hold is refused. Update branch comes
 back on a pull request you have switched off, and goes away on one you have
 switched on.
 
+An armed pull request held only because its branch is behind says who updates
+it. With the dashboard updating it, the wait reads "The dashboard will update
+the branch" and, where only auto-merge turned updates on, the switch says so.
+Switched off, it reads that the merge is stuck until the branch is updated, and
+Update branch is offered. A failed update is named there, with its reason under
+the switch.
+
 An agent sets the same choice with the `set_pull_request_auto_update` MCP tool,
 which takes `forge`, `fullName`, `number` and `enabled`. It does what the
 endpoint does, answers the same refusals, and writes only this app's own

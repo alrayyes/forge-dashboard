@@ -48,6 +48,7 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
           forge: pr.forge,
           heldBy: pr.autoMergeHeldBy,
           manager: pr.autoMergeManager,
+          autoUpdate: pr.autoUpdate,
           holds: {
             review: reviewDecisionOf(pr.review?.decision),
             pendingChecks: pr.pendingChecks,
