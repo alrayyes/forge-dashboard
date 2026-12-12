@@ -43,6 +43,7 @@ export {} from './retry-said.js';
 export { whenWritten } from './review-pill-tip.js';
 export { createRowChips } from './row-chips.js';
 export { ALL_FIELDS, type RowFields, rowFields } from './row-fields.js';
+export { createRowParts, type RowPartsPage } from './row-parts.js';
 export type { UpdateBranchOffer } from './UpdateBranchButton.svelte';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
