@@ -29,7 +29,6 @@ check() {
 # Docs only: prose, nothing that builds or tests the app.
 check "prose" "README.md"
 check "prose" "docs/design/README.md"
-check "prose" "docs/screenshots/pull-requests-dark.png"
 check "prose" "styles/Vale/style.yml"
 check "prose" ".github/vale/Dockerfile"
 check "prose" ".github/ltex/Dockerfile"
@@ -65,9 +64,6 @@ check "web" "scripts/check-release-type.sh"
 check "web" "scripts/e2e-fixture/build.sh"
 check "go" "scripts/memory-bench/seed.go"
 
-# The screenshots-script job runs the release's capture script on a pull
-# request, through a package.json name the search below can't see (#6286).
-check "web image e2e" "scripts/capture-screenshots.ts"
 
 # Every script the build or a browser job names must still run them, so the
 # list in changed-areas.sh can't fall behind.

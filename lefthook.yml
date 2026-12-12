@@ -284,14 +284,13 @@ pre-push:
           # A moved page or renamed heading must not leave a dead link or anchor;
           # the script's header has the rules. Its own test runs in the unit job.
           # A link can point at any file, so a change to one a page links to
-          # runs it: the screenshots, the e2e audit data and scripts, and
+          # runs it: the e2e audit data and scripts, and
           # LICENSE. The design drafts under docs/design are linked from no page.
           - name: doc links
             glob:
               - "*.md"
               - "**/*.md"
               - "scripts/check-doc-links.ts"
-              - "docs/screenshots/**"
               - "docs/e2e-audit/**"
               - "LICENSE"
             run: bun run lint:links

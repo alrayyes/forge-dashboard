@@ -411,6 +411,7 @@ func run() error {
 	merges := &dashboard.MergesInFlight{}
 	service.SetMergesInFlight(merges)
 	service.SetRefreshFailureRecorder(refreshFailureEvents{serverEvents})
+	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
 	defer service.Stop()
 
 	// One writer for every request-log row (#902). On the way out it flushes
