@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -170,4 +171,25 @@ func TestPullRequestAutoUpdate_WithoutASession_Is401(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+// Auto-merge waiting on a behind branch turns updates on, so turning them off
+// has to be kept even though the repo is off too.
+func TestPullRequestAutoUpdate_AutoMergeHeld_ShowsItOnAndKeepsAnOffChoice(t *testing.T) {
+	t.Parallel()
+	srvURL, cookie := updateBranchServerWith(t, false, func(pr *dashboard.PullRequest) {
+		pr.AutoMergeEnabled, pr.BaseRequiresUpToDate = new(true), new(true)
+	})
+	before := autoUpdateStates(t, srvURL, cookie)
+	require.Equal(t, true, before[1]["enabled"])
+	require.Equal(t, "autoMerge", before[1]["source"])
+	require.Nil(t, updateBranchEntries(t, srvURL, cookie)[1], "the app is about to update it")
+
+	resp := setAutoUpdate(t, srvURL, cookie, 1, false)
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	got := autoUpdateStates(t, srvURL, cookie)
+	assert.Equal(t, false, got[1]["enabled"])
+	assert.Equal(t, "pullRequest", got[1]["source"])
 }

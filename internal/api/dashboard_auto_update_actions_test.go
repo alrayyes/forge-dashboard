@@ -18,6 +18,14 @@ import (
 func updateBranchServer(t *testing.T, autoUpdate bool) (srvURL string, sessionCookie *http.Cookie) {
 	t.Helper()
 
+	return updateBranchServerWith(t, autoUpdate, nil)
+}
+
+// updateBranchServerWith is updateBranchServer with the first pull request
+// changed by mutate.
+func updateBranchServerWith(t *testing.T, autoUpdate bool, mutate func(*dashboard.PullRequest)) (srvURL string, sessionCookie *http.Cookie) {
+	t.Helper()
+
 	const secretToken = "sekrit-token" // #nosec G101 -- a fake test fixture, not a real credential
 	source := &fakeConfiguredSource{
 		health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1},
@@ -31,6 +39,9 @@ func updateBranchServer(t *testing.T, autoUpdate bool) (srvURL string, sessionCo
 				Labels: []dashboard.Label{{Name: "autorelease: pending"}},
 			},
 		},
+	}
+	if mutate != nil {
+		mutate(&source.prs[0])
 	}
 	srv := newTestServerWithSources(t, func(c settingspkg.Credentials) []dashboard.Source {
 		if c.GitHubToken != secretToken {

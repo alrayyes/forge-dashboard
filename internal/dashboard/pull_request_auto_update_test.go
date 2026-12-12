@@ -98,3 +98,52 @@ func TestPullRequestAutoUpdate_AnOrdinaryPullRequestHasNoUnavailableReason(t *te
 
 	assert.Nil(t, got.Unavailable)
 }
+
+// behindUnderAutoMerge is a pull request auto-merge is waiting on only because
+// its branch has to be current first.
+func behindUnderAutoMerge() dashboard.PullRequest {
+	return dashboard.PullRequest{
+		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1,
+		Behind: true, BaseRequiresUpToDate: new(true), AutoMergeEnabled: new(true),
+	}
+}
+
+func TestPullRequestAutoUpdate_AutoMergeHeldByABehindBranchTurnsItOn(t *testing.T) {
+	t.Parallel()
+
+	got := dashboard.PullRequestAutoUpdate(behindUnderAutoMerge(), false, nil)
+
+	assert.Equal(t, dashboard.AutoUpdate{Enabled: true, Source: dashboard.AutoUpdateFromAutoMerge}, got)
+}
+
+func TestPullRequestAutoUpdate_TurnedOffForThePullRequestBeatsAutoMerge(t *testing.T) {
+	t.Parallel()
+
+	got := dashboard.PullRequestAutoUpdate(behindUnderAutoMerge(), false, new(false))
+
+	assert.Equal(t, dashboard.AutoUpdate{Enabled: false, Source: dashboard.AutoUpdateFromPullRequest}, got)
+}
+
+func TestPullRequestAutoUpdate_AutoMergeLeavesAloneWhatABehindBranchDoesNotHold(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]func(pr *dashboard.PullRequest){
+		"auto-merge off":           func(pr *dashboard.PullRequest) { pr.AutoMergeEnabled = new(false) },
+		"base does not require it": func(pr *dashboard.PullRequest) { pr.BaseRequiresUpToDate = new(false) },
+		"base rule unknown":        func(pr *dashboard.PullRequest) { pr.BaseRequiresUpToDate = nil },
+		"conflicting":              func(pr *dashboard.PullRequest) { pr.MergeStatus = dashboard.MergeConflicting },
+		"draft":                    func(pr *dashboard.PullRequest) { pr.Draft = true },
+		"release":                  func(pr *dashboard.PullRequest) { pr.Labels = releasePR().Labels },
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pr := behindUnderAutoMerge()
+			change(&pr)
+
+			got := dashboard.PullRequestAutoUpdate(pr, false, nil)
+
+			assert.False(t, got.Enabled)
+		})
+	}
+}
