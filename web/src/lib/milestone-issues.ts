@@ -1,4 +1,5 @@
 import type { Schema } from './data/api.js';
+import { effectiveZone } from './time.svelte.js';
 
 // What the milestone dialog reads and says: the address of one page of issues,
 // the merge of one reply per repository into one list, and the words of the
@@ -191,18 +192,21 @@ export function dateFacts(
   closedAt: string | null,
   state: string,
   now: number = Date.now(),
+  zone: string = effectiveZone(),
 ): string[] {
   const facts: string[] = [];
+  const yearOf = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone,
+    year: 'numeric',
+  });
   const add = (word: string, iso: string | null) => {
     const at = new Date(iso ?? Number.NaN);
     if (Number.isNaN(at.getTime())) return;
     const day = at.toLocaleDateString('en-GB', {
+      timeZone: zone,
       day: 'numeric',
       month: 'short',
-      year:
-        at.getFullYear() === new Date(now).getFullYear()
-          ? undefined
-          : 'numeric',
+      year: yearOf.format(at) === yearOf.format(now) ? undefined : 'numeric',
     });
     facts.push(`${word} ${day}`);
   };

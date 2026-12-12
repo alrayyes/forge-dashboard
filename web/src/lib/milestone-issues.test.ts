@@ -9,6 +9,7 @@ import {
   readText,
   summaryOf,
 } from './milestone-issues.js';
+import { setTimezoneSetting } from './time.svelte.js';
 
 const target = { forge: 'github', repo: 'alrayyes/api', number: 4 };
 
@@ -269,6 +270,28 @@ describe('dateFacts', () => {
     expect(dateFacts('2025-03-05T12:00:00Z', null, 'open', now)).toEqual([
       'Created 5 Mar 2025',
     ]);
+  });
+
+  // 23:30 on New Year's Eve in UTC is already the new year in Amsterdam.
+  test('writes the day and compares the year in the zone it is given', () => {
+    const eve = '2025-12-31T23:30:00Z';
+
+    expect(dateFacts(eve, null, 'open', now, 'Europe/Amsterdam')).toEqual([
+      'Created 1 Jan',
+    ]);
+    expect(dateFacts(eve, null, 'open', now, 'UTC')).toEqual([
+      'Created 31 Dec 2025',
+    ]);
+  });
+
+  test('a saved account zone wins over the browser one', () => {
+    const late = '2026-12-02T23:30:00Z';
+    setTimezoneSetting('Pacific/Kiritimati');
+    try {
+      expect(dateFacts(late, null, 'open', now)).toEqual(['Created 3 Dec']);
+    } finally {
+      setTimezoneSetting('');
+    }
   });
 
   test('says nothing without the facts, or with a date it cannot read', () => {

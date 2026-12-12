@@ -1256,6 +1256,23 @@ test('an issue added to the milestone while the dialog is open appears in it', a
   expect(calls.length).toBeGreaterThan(before);
 });
 
+test('an expanded description that a re-read shortens leaves no dead Show more', async () => {
+  const long = { description: LONG, state: 'open' };
+  issuesLanded([onBoard(1), onBoard(2)]);
+  serve({ kept: about(long, { items: [...open] }) });
+  const { dialog } = await openIt();
+  await page.getByRole('button', { name: 'Show more' }).click();
+
+  serve({
+    live: about({ ...long, description: 'Ship it.' }, { items: [...open] }),
+  });
+  issuesLanded([onBoard(1), onBoard(2), onBoard(9)]);
+  await expect.element(page.getByText('Ship it.')).toBeVisible();
+  await page.getByRole('button', { name: 'Show less' }).click();
+
+  await expect.poll(() => dialog.querySelector('.ms-about button')).toBeNull();
+});
+
 test('a snapshot with nothing new for the milestone reads nothing', async () => {
   issuesLanded([onBoard(1), onBoard(2)]);
   serve({ kept: reply({ items: [...open] }) });

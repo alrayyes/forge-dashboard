@@ -7,12 +7,14 @@
   let open = $state(false);
   let cut = $state(false);
 
-  // Measured while clamped. Reading `text` here measures again for a new one,
-  // and the observer for a new width.
+  // Measured while clamped. Reading `text` and `open` here measures again for
+  // a new text, on closing, and the observer for a new width. A text that
+  // changed while open is so measured once it is clamped again.
   function measure(el: HTMLElement) {
     void text;
+    if (open) return;
     const watch = new ResizeObserver(() => {
-      if (!open) cut = el.scrollHeight > el.clientHeight + 1;
+      cut = el.scrollHeight > el.clientHeight + 1;
     });
     watch.observe(el);
     return () => watch.disconnect();
