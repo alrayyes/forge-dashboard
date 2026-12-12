@@ -163,6 +163,13 @@ is complete. Accept the change on that installation's page on GitHub. An
 installation that couldn't be checked is listed with no permissions and no
 verdict, and the card says nothing is known about it.
 
+A repo an installation lists can still answer Not Found, for example when its
+checks or commits are read, if that installation lacks a permission. The message
+then names the account and each permission it is missing. It says only that one
+may be missing when the permissions couldn't be read, and adds nothing when the
+installation has all of them. The API gives the same answer with the error code
+`installation_permission`.
+
 ## Generate the secrets
 
 On the App's settings page:
@@ -393,7 +400,8 @@ board works.
 | "Your installations could not be read from GitHub just now. Use Check again in a moment."                                                                                                          | Press **Check again**.                                                                                                                                                                 |
 | "Waiting for an organization owner to approve the install. After they approve it, press Check again."                                                                                              | Shown on the Settings card. An organization owner has to approve the installation. Press **Check again** after. The setup page shows a waiting row labelled "An organization" instead. |
 | "Resource not accessible by integration"                                                                                                                                                           | The App lacks a permission. Add it, then accept the change on the installation's page.                                                                                                 |
-| "Not Found (the acme installation may be missing a permission)"                                                                                                                                    | GitHub answers Not Found, not Forbidden, when an installation lacks a permission for a private repo. Add the permission, then accept the change on that installation's page.           |
+| "Not Found (the acme installation is missing Contents: needs write access, has no access. Accept the permissions on GitHub)"                                                                       | GitHub answers Not Found, not Forbidden, when an installation lacks a permission for a private repo. Add the permission, then accept the change on that installation's page.           |
+| "Not Found (the acme installation may be missing a permission)"                                                                                                                                    | The installation's permissions couldn't be read. Check them on that installation's page.                                                                                               |
 | "GitHub won't let this app update a branch that changes workflow files."                                                                                                                           | Give the App the Workflows permission, or update the branch by hand.                                                                                                                   |
 | "Polling only: the forge cannot reach this dashboard."                                                                                                                                             | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                                                                                                      |
 | An installation stays in the list but fails to read                                                                                                                                                | It was removed or suspended on GitHub. See [Keeping the list current](configuration.md#github-account-sign-in).                                                                        |

@@ -46,7 +46,7 @@ func handleReleaseDetails(deps Deps) http.HandlerFunc {
 			if err != nil {
 				slog.Warn("release details fetch failed", "forge", forge, "repo", fullName, "tag", tag, "error", err)
 
-				return details, forgeReadErrorFor(src, owner, name, err)
+				return details, forgeReadErrorFor(r.Context(), deps, src, owner, name, err)
 			}
 
 			return details, nil

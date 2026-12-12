@@ -88,7 +88,7 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 		}
 		var ended dashboard.MilestoneIssuesRead
 		read, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), milestoneIssuesFreshness, func() (dashboard.MilestoneIssuesRead, *statusError) {
-			page, perr := readMilestonePage(r.Context(), src, reader, req)
+			page, perr := readMilestonePage(r.Context(), deps, src, reader, req)
 			if errors.Is(perr, errPastTheLast) {
 				ended = page
 			}
@@ -118,7 +118,7 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 
 // readMilestonePage asks the forge for one page and says what an answer to the
 // request is.
-func readMilestonePage(ctx context.Context, src dashboard.Source, reader dashboard.MilestoneIssueReader, req milestoneIssuesRequest) (dashboard.MilestoneIssuesRead, *statusError) {
+func readMilestonePage(ctx context.Context, deps Deps, src dashboard.Source, reader dashboard.MilestoneIssueReader, req milestoneIssuesRequest) (dashboard.MilestoneIssuesRead, *statusError) {
 	read, err := reader.GetMilestoneIssues(ctx, req.owner, req.name, req.number, req.state, req.cursor, req.limit)
 	if err != nil {
 		if errors.Is(err, dashboard.ErrInvalidCursor) {
@@ -126,7 +126,7 @@ func readMilestonePage(ctx context.Context, src dashboard.Source, reader dashboa
 		}
 		warnReadFailed("milestone issues fetch failed", src, req.owner, req.name, "forge", req.forge, "repo", req.fullName, "number", req.number, "error", err)
 
-		return read, forgeReadErrorFor(src, req.owner, req.name, err)
+		return read, forgeReadErrorFor(ctx, deps, src, req.owner, req.name, err)
 	}
 	if req.cursor != "" && len(read.Items) == 0 {
 		return read, errPastTheLast

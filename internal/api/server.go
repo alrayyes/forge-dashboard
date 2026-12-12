@@ -100,6 +100,8 @@ type Deps struct {
 	appNames *appNames
 	// appPermissionOutage thins the warning for a failed permission read, set by NewMux.
 	appPermissionOutage *permissionOutage
+	// installationGrants keeps what installations accepted, set by NewMux.
+	installationGrants *installationGrants
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
@@ -329,6 +331,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.appNames = newAppNames(deps.ManifestNow)
 	deps.appPermissionOutage = newPermissionOutage(deps.ManifestNow)
+	deps.installationGrants = newInstallationGrants(deps.ManifestNow)
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", handleHealth)

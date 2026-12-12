@@ -189,6 +189,9 @@ type Client struct {
 	// dispatch needs this as a second signal for "use GraphQL," since an
 	// App-mode Client's token field stays empty for its whole lifetime.
 	appAuthenticated bool
+	// installationID is the installation an App Client reads through, zero for
+	// any other.
+	installationID int64
 
 	// userAuth is true for a Client built by NewBearerClient: a linked user's
 	// token goes on every request by its transport, and discovery is the
@@ -415,12 +418,20 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 		graphqlURL:       baseURL + "/graphql",
 		restClient:       restClient,
 		appAuthenticated: true,
+		installationID:   installationID,
 		recorder:         rec,
 		renderedBodies:   NewRenderedBodyCache(),
 		advisories:       NewAdvisoryCache(),
 		headChecks:       NewHeadChecksCache(),
 		statusPresence:   NewStatusPresenceCache(),
 	}, nil
+}
+
+// RouteOf says which installation reads owner/name: its own, the only one it
+// has. It is what a Multi answers for several, and zero for a Client that is
+// not an installation's. The account is not known here.
+func (c *Client) RouteOf(_, _ string) (int64, string, bool) {
+	return c.installationID, "", c.installationID != 0
 }
 
 // SetStats counts every request this client makes in counters, under

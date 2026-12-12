@@ -57,6 +57,7 @@ type runEvent struct {
 	Gone        bool                      `json:"gone,omitempty"`
 	Final       bool                      `json:"final,omitempty"`
 	Error       string                    `json:"error,omitempty"`
+	Code        string                    `json:"code,omitempty"`
 }
 
 // checkWatches tracks which subjects each open stream follows. It is created
@@ -201,7 +202,7 @@ func (w *checkWatch) list(s checkSubject, held *watchedSubject, gen int) {
 	if current {
 		if serr != nil {
 			held.sig = retrySig
-			events = []runEvent{{checkSubject: s, Error: serr.message}}
+			events = []runEvent{{checkSubject: s, Error: serr.message, Code: serr.code}}
 		} else {
 			events = held.events(s, checks)
 		}

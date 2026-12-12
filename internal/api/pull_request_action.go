@@ -78,6 +78,8 @@ type statusError struct {
 	// resetsAt is when a rate-limited read's budget comes back, and nil
 	// where that isn't known.
 	resetsAt *time.Time
+	// code is components.schemas.Error's code, empty for most refusals.
+	code string
 }
 
 func (e *statusError) Error() string { return e.message }
@@ -85,7 +87,11 @@ func (e *statusError) Error() string { return e.message }
 // write answers w with the refusal.
 func (e *statusError) write(w http.ResponseWriter) {
 	if e.resetsAt == nil {
-		writeJSON(w, e.status, errorBody(e.message))
+		body := errorBody(e.message)
+		if e.code != "" {
+			body["code"] = e.code
+		}
+		writeJSON(w, e.status, body)
 
 		return
 	}
