@@ -279,7 +279,13 @@ how many of its issues are closed, its due date and when the list was read. A
 milestone in one repository has an Open on button in the footer, beside Close,
 that opens it on the forge in a new tab. One merged from several repositories
 has no such button: each repository name under the title is a link to its
-milestone instead. Its issues are drawn as the same rows as this page, in two
+milestone instead. A milestone with a description shows it under the
+repository line as plain text, never as Markdown or HTML, cut to three lines
+with a Show more button when it is longer. Where the repositories' descriptions
+differ, the first shows, followed by how many more differ. Under the read time
+a line says when the milestone was created and, once closed, when it was
+closed, with the year when that is not this one. Both appear only once the
+forge has been read. Its issues are drawn as the same rows as this page, in two
 groups, Open above Closed, each with its count. A row keeps its pull request
 relations: an open issue shows the pull requests that close, reference or
 mention it, and a closed one says which pull request closed it when the forge

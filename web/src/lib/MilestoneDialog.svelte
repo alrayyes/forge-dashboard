@@ -46,7 +46,9 @@
     whenWritten,
   } from "#lib/features/rows/index.js";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import MilestoneDescription from "#lib/MilestoneDescription.svelte";
   import {
+    dateFacts,
     dueFacts,
     footerText,
     readText,
@@ -348,6 +350,10 @@
   const ownPage = $derived(view && view.repos.length === 1 ? view.url : null);
   const repoPages = $derived(view && view.repos.length > 1 ? view.pages : []);
 
+  const dates = $derived(
+    view ? dateFacts(view.createdAt, view.closedAt, view.state) : [],
+  );
+
   const readAge = $derived(view ? whenWritten(view.readAt) : "");
 </script>
 
@@ -401,6 +407,12 @@
           {/each}
         </ul>
       {/if}
+      {#if view?.description}
+        <MilestoneDescription
+          text={view.description}
+          others={view.otherDescriptions}
+        />
+      {/if}
       {#if due}
         <p class="ms-due" class:overdue={due.overdue}>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -442,6 +454,16 @@
           {#if stale}<span class="ms-stale">
               This list may be out of date.
             </span>{/if}
+        </p>
+      {/if}
+      {#if dates.length > 0}
+        <p class="ms-dates">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+              d="M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+            />
+          </svg>
+          {#each dates as date (date)}<span>{date}</span>{/each}
         </p>
       {/if}
     </div>
@@ -685,7 +707,8 @@
     overflow-wrap: anywhere;
   }
   .ms-due,
-  .ms-read {
+  .ms-read,
+  .ms-dates {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -701,8 +724,17 @@
     gap: 4px 6px;
     font-size: 0.78125rem;
   }
+  .ms-dates {
+    margin: 4px 0 0;
+    font-size: 0.78125rem;
+    white-space: nowrap;
+  }
+  .ms-dates span + span {
+    margin-left: 6px;
+  }
   .ms-due svg,
   .ms-read svg,
+  .ms-dates svg,
   .ms-close-x svg {
     flex: none;
     width: 14px;

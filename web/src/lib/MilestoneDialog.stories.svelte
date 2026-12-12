@@ -134,6 +134,38 @@
   {@render opener()}
 </Story>
 
+<!-- A long description, cut to three lines, and when it was opened and closed. -->
+<Story
+  asChild
+  name="Description and dates"
+  beforeEach={() =>
+    mockFetch([
+      {
+        match: ANY,
+        body: page({
+          milestone: {
+            ...milestone,
+            state: "closed",
+            description: "Everything the next release needs. ".repeat(20),
+            createdAt: "2026-11-02T12:00:00Z",
+            closedAt: "2026-12-09T12:00:00Z",
+          },
+          items: closedIssues,
+          openCount: 0,
+          closedCount: 1,
+        }),
+      },
+    ])}
+  play={async ({ canvasElement }) => {
+    await opened(canvasElement);
+    await waitFor(() =>
+      expect(document.querySelector(".ms-about button")).not.toBeNull(),
+    );
+  }}
+>
+  {@render opener()}
+</Story>
+
 <!-- The read failed: it says so and offers Retry. -->
 <Story
   asChild
