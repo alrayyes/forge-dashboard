@@ -13,7 +13,7 @@ import (
 
 // Each pull request lists who was asked to review it and says whether that
 // includes the signed-in user (#695), by the username saved in Settings for
-// that forge.
+// that forge when no account is linked.
 func TestDashboard_PullRequestsSayWhetherTheirReviewIsRequestedFromMe(t *testing.T) {
 	t.Parallel()
 
@@ -53,4 +53,42 @@ func TestDashboard_PullRequestsSayWhetherTheirReviewIsRequestedFromMe(t *testing
 	assert.Equal(t, true, byNumber[1]["reviewRequestedFromMe"])
 	assert.Equal(t, false, byNumber[2]["reviewRequestedFromMe"])
 	assert.Equal(t, []any{"bob"}, byNumber[2]["requestedReviewerLogins"])
+}
+
+// A linked account says who the user is, so it beats the typed username and
+// needs none (#7088).
+func TestDashboard_ALinkedGitHubAccountSaysWhoseReviewIsRequested(t *testing.T) {
+	t.Parallel()
+
+	for name, saved := range map[string]string{"with no username": "", "over another username": "bob"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			source := &fakeConfiguredSource{
+				health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1},
+				prs: []dashboard.PullRequest{
+					{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, RequestedReviewerLogins: []string{"octocat"}},
+					{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 2, RequestedReviewerLogins: []string{"bob"}},
+				},
+			}
+			c := newGHConnFixtureWithSources(t, true, []dashboard.Source{source})
+			c.connect(t)
+			putResp := doJSON(t, http.MethodPut, c.srv.URL+"/api/v1/settings", `{"githubUsername":"`+saved+`"}`, c.cookie)
+			_ = putResp.Body.Close()
+			require.Equal(t, http.StatusOK, putResp.StatusCode)
+			require.Eventually(t, func() bool {
+				prs, _ := fetchDashboardWith(t, c.srv.URL, c.cookie, "")["pullRequests"].([]any)
+
+				return len(prs) == 2
+			}, pollBudget, 10*time.Millisecond)
+
+			prs := fetchDashboardWith(t, c.srv.URL, c.cookie, "")["pullRequests"].([]any)
+
+			requested := map[float64]any{}
+			for _, p := range prs {
+				pr := p.(map[string]any)
+				requested[pr["number"].(float64)] = pr["reviewRequestedFromMe"]
+			}
+			assert.Equal(t, map[float64]any{1: true, 2: false}, requested)
+		})
+	}
 }
