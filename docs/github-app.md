@@ -156,11 +156,11 @@ listed when the App has what it needs. Workflows and Dependabot alerts are
 optional and aren't listed. An App from the server's variables is checked too,
 but a change to what it was granted can take up to an hour to show.
 
-The card also lists each installation of the App with what that installation
-hasn't accepted yet. That can differ from the App as a whole: an organization
-that never accepted a permission change still lacks it while the App's own list
-is complete. Accept the change on that installation's page on GitHub. An
-installation that couldn't be checked is listed with no permissions and no
+The card also lists each installation of the App that hasn't accepted something
+the board needs, with each of those permissions. That can differ from the App as
+a whole: an organization that never accepted a permission change still lacks it
+while the App's own list is complete. Accept the change on that installation's
+page on GitHub. An installation that couldn't be checked is listed with no
 verdict, and the card says nothing is known about it.
 
 A repo an installation lists can still answer Not Found, for example when its

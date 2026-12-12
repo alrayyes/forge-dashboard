@@ -5,6 +5,7 @@
   import ConnectionButton from "./ConnectionButton.svelte";
   import { type AppReturn, appReturn } from "./create-app.js";
   import GitHubAppCreate from "./GitHubAppCreate.svelte";
+  import GitHubAppInstallations from "./GitHubAppInstallations.svelte";
   import { returnSearch } from "./return.js";
   import {
     type AppField,
@@ -504,6 +505,7 @@
           </p>
         </div>
       {/if}
+      <GitHubAppInstallations installations={view.app.installations} />
       {#if hookNotice}
         <p class="note" id="github-app-webhook">{hookNotice.text}</p>
         {#if hookNotice.retry && !retrying}

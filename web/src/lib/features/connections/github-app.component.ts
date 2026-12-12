@@ -666,6 +666,58 @@ test('permissions that were not checked, or none missing, say nothing', async ()
     .not.toBeInTheDocument();
 });
 
+const contents = {
+  name: 'contents',
+  required: 'read',
+  granted: 'none',
+  optional: false,
+};
+
+test('each installation lacking a permission is named with it', async () => {
+  server(
+    status({
+      app: {
+        ...serverApp,
+        missingPermissions: [],
+        installations: [
+          { id: 1, accountLogin: 'octo-demo', missingPermissions: [] },
+          { id: 2, accountLogin: 'acme-demo', missingPermissions: [contents] },
+          { id: 3, accountLogin: 'globex-demo', missingPermissions: null },
+        ],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByRole('listitem').filter({ hasText: 'acme-demo' }))
+    .toMatchTextContent(/Contents: needs read access, has no access/);
+  await expect
+    .element(screen.getByText(/globex-demo.*couldn't be checked/))
+    .toBeVisible();
+  await expect.element(screen.getByText(/octo-demo/)).not.toBeInTheDocument();
+});
+
+test('installations with everything the board needs add nothing', async () => {
+  server(
+    status({
+      app: {
+        ...app,
+        missingPermissions: [],
+        installations: [
+          { id: 1, accountLogin: 'octo-demo', missingPermissions: [] },
+        ],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+
+  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  await expect
+    .element(screen.getByText(/octo-demo|[Ii]nstallation.*accept/))
+    .not.toBeInTheDocument();
+});
+
 test('tells the page which app is in effect, on the read and after a save', async () => {
   const seen: (string | undefined)[] = [];
   server(status({ app: null }), {

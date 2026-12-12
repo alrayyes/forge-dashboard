@@ -14,6 +14,14 @@ type MissingPermission = {
   have: 'none' | 'read';
 };
 
+export type InstallationView = {
+  id: number;
+  // The account or organization, else the installation's ID.
+  name: string;
+  // Null when its permissions could not be checked.
+  missing: MissingPermission[] | null;
+};
+
 export type AppView = {
   // Never empty: the name, else the slug, else the App ID.
   name: string;
@@ -29,6 +37,9 @@ export type AppView = {
   // The permissions the app has less of than the board needs, optional ones
   // left out. Empty when none, or when they could not be checked.
   missing: MissingPermission[];
+  // The installations there is something to say about: each one lacking a
+  // permission, or that could not be checked.
+  installations: InstallationView[];
   // What the person may do to a saved app; null for anything else.
   remove: {
     label: 'Reset to default' | 'Remove saved app';
@@ -80,6 +91,23 @@ function missingOf(raw: unknown): MissingPermission[] {
   return out;
 }
 
+// An installation with everything the board needs is left out, and so is an
+// entry this page can't read.
+function installationsOf(raw: unknown): InstallationView[] {
+  if (!Array.isArray(raw)) return [];
+  const out: InstallationView[] = [];
+  for (const i of raw) {
+    if (!isObject(i) || typeof i.id !== 'number') continue;
+    const read = i.missingPermissions;
+    if (read !== null && !Array.isArray(read)) continue;
+    const missing = read === null ? null : missingOf(read);
+    if (missing?.length === 0) continue;
+    const name = text(i.accountLogin) || `Installation ${i.id}`;
+    out.push({ id: i.id, name, missing });
+  }
+  return out;
+}
+
 function appOf(raw: unknown): AppView | null {
   if (!isObject(raw) || typeof raw.appId !== 'number') return null;
   const source: AppSource =
@@ -102,6 +130,7 @@ function appOf(raw: unknown): AppView | null {
     webhook:
       raw.webhook === 'set' || raw.webhook === 'not_set' ? raw.webhook : '',
     missing: missingOf(raw.missingPermissions),
+    installations: installationsOf(raw.installations),
     remove,
   };
 }
@@ -114,7 +143,9 @@ function permissionWords(name: string): string {
 
 // One line per permission the app lacks, for a first-timer: what the board
 // needs, what the app has.
-export function missingPermissionLines(app: AppView): string[] {
+export function missingPermissionLines(app: {
+  missing: MissingPermission[];
+}): string[] {
   return app.missing.map(
     (p) =>
       `${permissionWords(p.name)}: needs ${p.need} access, has ${
