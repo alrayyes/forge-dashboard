@@ -280,7 +280,10 @@ One Go binary serves all of it. `web/` builds to static files that
   to be missing from that read and a reopened one expected to be listed. The
   comparison shows and changes nothing. Taking the row off the board, and
   holding it off until a read stops listing it, is the separate settle path
-  (`settleFromDelivery`). A state already compared is remembered, so a delivery
+  (`settleFromDelivery`). It runs once, as the delivery arrives: the refresh the
+  delivery starts only reads those facts to name the rows to fetch, so one that
+  runs late cannot take off a row that has since reopened. A state already
+  compared is remembered, so a delivery
   sent twice is counted once; the facts carry no time, so the newest arrival is
   taken as the newest state.
   An issue that a delivery closes or reopens is kept and compared the same way
