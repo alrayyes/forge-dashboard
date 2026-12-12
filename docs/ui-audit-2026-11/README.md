@@ -1,5 +1,7 @@
 # UI audit, November 2026
 
+The pictures these notes name are no longer kept in the repository.
+
 Screens behind the UI audit tickets. `before-*` are real captures of this app
 (light theme; 390px phone, 820px wide). `stitch/` are Google Stitch designs
 from project `14084734886395562922` ("Forge Board UI Audit 2026-11"). Stitch
