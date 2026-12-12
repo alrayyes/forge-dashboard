@@ -25,6 +25,7 @@ export {
   selectText,
 } from './bar-dom.js';
 export { default as DateFilters } from './DateFilters.svelte';
+export { reportDroppedPicks } from './dropped-picks.js';
 export { default as EmptyResults } from './EmptyResults.svelte';
 export { createEmptyBoard } from './empty-board.svelte.js';
 export {
@@ -79,6 +80,7 @@ export {
   sortOffered,
   staleForgePick,
 } from './offers.js';
+export { createOptionPools } from './option-pools.js';
 export {
   applyServerState,
   COOKIE_LIMIT,
@@ -126,8 +128,10 @@ export {
   setPill,
 } from './pill-groups.js';
 export { CI_PILL_STATUS, forgePillList } from './pill-values.js';
+export { restoreSharedControls } from './restore-controls.js';
 export { default as SortSelect } from './SortSelect.svelte';
 export type { SharedFilterState } from './shared-filter-state.js';
+export { createSharedOptions } from './shared-options.js';
 export { default as TitleSearch } from './TitleSearch.svelte';
 export {
   compileTitleRule,

@@ -104,12 +104,14 @@
     forgePillList,
     CI_PILL_STATUS,
     focusFilterBar,
-    keepFocusInBar,
-    populateEvery,
     FILTER_CONTROLS,
     clearSegment,
     selectText,
     clearSelect,
+    createOptionPools,
+    createSharedOptions,
+    reportDroppedPicks,
+    restoreSharedControls,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -136,7 +138,7 @@
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { offerAction } from "#lib/shown-list.js";
-  import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
+  import { SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
   import {
@@ -4795,18 +4797,8 @@
     // populated from — only the current page's own entity type (#1071), though a
     // picked filter still applies to both boards, so it carries over.
     const sharedState = Filters.loadState();
-    // A saved pick cut to fit the limits is said once, not left quietly smaller.
-    function reportDroppedPicks() {
-      const dropped = Filters.takeDroppedPicks();
-      if (dropped.length === 0) return;
-      const message = Filters.droppedPicksText(dropped);
-      feedback.notify({
-        title: "Filters trimmed",
-        message,
-        announce: message,
-      });
-    }
-    reportDroppedPicks();
+    const sayDroppedPicks = () => reportDroppedPicks((t) => feedback.notify(t));
+    sayDroppedPicks();
     // The cookie has every pick, including ones an earlier page held back.
     Filters.releaseAllHeld();
     let sharedControlsRestored = false;
@@ -4831,7 +4823,7 @@
       serverCopyLoaded = true;
       const before = JSON.stringify(sharedState);
       if (got) Filters.applyServerState(sharedState, got);
-      reportDroppedPicks();
+      sayDroppedPicks();
       // An edit made while the copy loaded was saved on top of the cookie's
       // values; save the merged state so the server keeps the copy's other
       // fields too (#1713).
@@ -4851,306 +4843,62 @@
       }
     });
 
-    // What the choices come from: the list on screen, not the newest snapshot,
-    // which can hold rows the list is still waiting to show (#1427). Before
-    // the first list lands the snapshot is all there is; after, an empty list
-    // offers nothing (#2196).
-    function itemsOnScreen(): FilterableItem[] {
-      const landed = pullsView ? prShown.landed : issueShown.landed;
-      if (!landed) return pullsView ? dashboard.pulls : dashboard.issues;
-      return pullsView ? prShown.items : issueShown.items;
-    }
-
-    // Leave-one-out narrowing (#550): each shared select's own options
-    // come from the combined pool filtered by every *other* active
-    // shared facet, not by excludeKey's own current selection — or a
-    // selected value could exclude itself from its own option list.
-    // excludeKey === "" scopes by all four (forge/repo/author/label),
-    // which is what the Title datalist wants: free text has no "own
-    // selection" to exclude itself from. The pull request board's own
-    // fields (quick pills, Auto-merge) narrow every choice list
-    // too, bar the one being populated, so a pick never leaves an empty list
-    // and no choice names something the list on screen lacks (#1427). The
-    // Issues page's default hiding of a bot's housekeeping issue is in,
-    // since a repo with nothing else has nothing to show.
-    function sharedPoolExcluding(
-      excludeKey: Filters.PoolKey,
-      board: "apply" | "applyExceptAutoMerge" | "applyExceptRefs" = "apply",
-      exceptPill?: Filters.PillGroup,
-    ): FilterableItem[] {
-      // Only this page's own entity: a repo, author or label that exists
-      // only on the other page would be an option that matches no row
-      // here (#1071).
-      const items = itemsOnScreen();
-      // The Issues page hides a bot's housekeeping issue by default, so a
-      // repo that has nothing else isn't a choice while it's hidden (#1427).
-      const withBoard = pullsView;
-      return Filters.optionPool(
-        items,
-        withBoard,
-        sharedState.shared,
-        excludeKey,
-        pullsView
-          ? withBoard
-            ? {
-                ...sharedState.pr,
-                ...(exceptPill && exceptPill !== "forge"
-                  ? { [exceptPill]: "" }
-                  : {}),
-                ...(board === "applyExceptAutoMerge" ? { autoMerge: "" } : {}),
-                ...(board === "applyExceptRefs" ? { refs: "" } : {}),
-              }
-            : undefined
-          : {
-              ...withSettings(sharedState.issue),
-              ...(board === "applyExceptRefs" ? { refBy: "" } : {}),
-            },
-      );
-    }
-
-    // What each pill group has picked on this page.
-    function pillPicks(): Record<Filters.PillGroup, string> {
-      const picks = {} as Record<Filters.PillGroup, string>;
-      for (const group of Filters.PILL_GROUP_NAMES)
-        picks[group] = Filters.effectivePill(
-          sharedState,
-          group,
-          view === "issues",
-        );
-      return picks;
-    }
-
-    // The items a forge pill is worth clicking for (#1427, #4273): see
-    // Filters.forgeScope for what it leaves in.
-    function forgePillPool(): FilterableItem[] {
-      return Filters.forgeScope(
-        itemsOnScreen(),
-        pullsView,
-        sharedState.shared,
-        pullsView ? sharedState.pr : withSettings(sharedState.issue),
-      );
-    }
-
-    // "Group by forge" is a no-op once the Forge filter already narrows
-    // every visible row to one forge — grouping by it would produce
-    // exactly one cluster, telling the user nothing a flat list didn't
-    // already. Hidden in that case; resets to no grouping if it was the
-    // active mode when a forge got picked (#112).
-    function updateGroupByOptions() {
-      const groupSelect = document.getElementById(
-        "shared-group-select",
-      ) as HTMLSelectElement | null;
-      const forgeOption = groupSelect?.querySelector<HTMLOptionElement>(
-        'option[value="forge"]',
-      );
-      if (!forgeOption) return;
-      const forgeFilterActive = Boolean(
-        Filters.effectiveForge(sharedState.shared.forge),
-      );
-      forgeOption.hidden = forgeFilterActive;
-      if (forgeFilterActive && sharedState.shared.groupBy === "forge") {
-        sharedState.shared.groupBy = "";
-        if (groupSelect) groupSelect.value = "";
-      }
-    }
-
-    // Repopulates the shared bar's dynamic controls (repo/author/label/
-    // title suggestions) from the combined, forge-scoped item pool. A
-    // filter left pointing at a value that no longer exists gets
-    // cleared here too — otherwise it keeps silently filtering out
-    // everything on a value nothing can match, with no visible cause
-    // (#112).
-    // skipTitleSuggestions: set while someone types in the title box, so the
-    // suggestion list isn't rebuilt under them (#1427).
-    // holdPicks: this is the page reconciling its saved picks with what it
-    // offers (the first snapshot, the server's copy), so a pick it does not
-    // offer is cleared here only, and stays in the saved copy for the page
-    // that does (#1620). A later change that makes a pick stale is the
-    // user's own, and clears it for good.
     // The Label filter's control, mounted once the shared bar exists.
     const picks = new SharedPicks(
       (key) => dashboard.repos.get(key)?.logoUrl,
       (from) => focusFilterBar(from),
     );
 
-    function offerTitles() {
-      Filters.populateDatalist(
-        document.getElementById(
-          "shared-title-options",
-        ) as HTMLDataListElement | null,
-        Filters.distinctValues((item) => item.title, sharedPoolExcluding("")),
-      );
-    }
-
-    function updateSharedFilterOptions(
-      skipTitleSuggestions = false,
-      holdPicks = !sharedControlsRestored,
-    ): boolean {
-      // Repo, Author, Label and Milestone (issues only) hold several picks: the
-      // ones this page does not offer are set aside, the rest stay picked.
-      const stalePicks = picks.refresh(
+    // ---- the choices the bar offers, in features/filters ----
+    const { itemsOnScreen, sharedPoolExcluding, pillPicks, forgePillPool } =
+      createOptionPools({
         sharedState,
-        (key) => sharedPoolExcluding(key),
-        holdPicks,
-        !pullsView,
-      );
-      if (!skipTitleSuggestions) offerTitles();
-      // The fixed choices offer only what the results have too (#1427): the
-      // age ranges something falls in.
-      const staleCreated = populateEvery(
-        'select[data-col="created"]',
-        Filters.ageChoices(sharedPoolExcluding("created"), "createdAt"),
-        sharedState.shared.created,
-      );
-      const staleUpdated = populateEvery(
-        'select[data-col="updated"]',
-        Filters.ageChoices(sharedPoolExcluding("updated"), "updatedAt"),
-        sharedState.shared.updated,
-      );
-      updateGroupByOptions();
-      const clearPick = (
-        stale: boolean,
-        group: "shared" | "pr",
-        key: string,
-      ) => {
-        if (!stale) return;
-        if (holdPicks) Filters.holdStale(sharedState, group, key);
-        else {
-          Filters.releaseHeld(group, key);
-          sharedState[group][key] = "";
-        }
-      };
-      clearPick(staleCreated, "shared", "created");
-      clearPick(staleUpdated, "shared", "updated");
-      // A forge pick the hidden Forge filter would leave active is dropped
-      // outright: it filters nothing, so there is nothing to hold (#4273).
-      const forgeScope = forgePillPool();
-      const staleForge = Filters.staleForgePick(
-        forgeScope,
-        sharedState.shared.forge ?? "",
-        sharedState.shared.repo,
-      );
-      if (staleForge) {
-        sharedState.shared.forge = "";
-        syncQuickPills();
-      }
-      const cleared =
-        !holdPicks &&
-        (stalePicks || staleCreated || staleUpdated || staleForge);
-      if (cleared) Filters.saveState(sharedState);
-      // A quick pill is offered only if clicking it would show something
-      // (#1427); the one active stays. Worked out after the stale picks are
-      // cleared, since the pools are built from what is left.
-      // Clearing a pick can hide the group that holds it; focus must not
-      // fall to the body (#3669).
-      const focused = document.activeElement;
-      if (pullsView)
-        Filters.offerAutoMerge(
-          document.querySelectorAll<HTMLElement>(".am-group"),
-          sharedPoolExcluding("", "applyExceptAutoMerge"),
-          sharedState.pr.autoMerge ?? "",
-        );
-      Filters.offerRefs(
-        document.querySelectorAll<HTMLElement>(".refs-group"),
-        sharedPoolExcluding("", "applyExceptRefs"),
-        pullsView,
-        pickGroup()[refsKey()] ?? "",
-      );
-      Filters.offerPills(
-        document.querySelectorAll<HTMLElement>(".quick-pill"),
-        {
-          forge: forgeScope,
-          ci: sharedPoolExcluding("", "apply", "ci"),
-          merge: sharedPoolExcluding("", "apply", "merge"),
-          review: sharedPoolExcluding("", "apply", "review"),
+        view: () => view,
+        pulls: () => pullsView,
+        onScreen: () => (pullsView ? prShown : issueShown),
+        snapshot: () => (pullsView ? dashboard.pulls : dashboard.issues),
+        withSettings,
+      });
+    const { offerTitles, updateSharedFilterOptions, applyPicks } =
+      createSharedOptions({
+        sharedState,
+        itemsOnScreen,
+        sharedPoolExcluding,
+        pillPicks,
+        forgePillPool,
+        pulls: () => pullsView,
+        reconciling: () => !sharedControlsRestored,
+        refreshPicks: (holdPicks) =>
+          picks.refresh(
+            sharedState,
+            (key) => sharedPoolExcluding(key),
+            holdPicks,
+            !pullsView,
+          ),
+        syncPills: () => syncQuickPills(),
+        syncBar: () => syncFilterBar(),
+        resetBoards: () => {
+          prBoard.resetPage();
+          issueBoard.resetPage();
         },
-        pillPicks(),
-        {
-          forge: sharedPoolExcluding("forge", "apply", "forge"),
-          ci: sharedPoolExcluding("", "apply", "ci"),
-          merge: sharedPoolExcluding("", "apply", "merge"),
-          review: sharedPoolExcluding("", "apply", "review"),
+        renderBoards: () => renderBoth(),
+        announcePick: (key) => {
+          const noun = view === "issues" ? "issue" : "pull request";
+          const plural = visibleResultCount === 1 ? "" : "s";
+          picks.announce(key, `${visibleResultCount} ${noun}${plural}`);
         },
-      );
-      keepFocusInBar(focused);
-      syncFilterBar();
-      return cleared;
-    }
+      });
 
-    // Restores the shared bar's controls to match the filters just
-    // loaded from the cookie. Only meaningful once real items exist:
-    // repo/author/label are dynamic <select>s populated from what's on
-    // screen. Runs once, right after the first combined item set — a
-    // later refresh must never repeat it, or it would stomp the title
-    // filter back to its lowercase canonical form over whatever case
-    // the user is mid-typing.
     function syncSharedControlsToState() {
       syncQuickPills();
       syncAutoMerge();
       syncRefs();
-      document
-        .querySelectorAll<HTMLInputElement | HTMLSelectElement>(FILTER_CONTROLS)
-        .forEach((c) => {
-          const value =
-            sharedState.shared[(c as HTMLElement).dataset.col ?? ""];
-          if (c instanceof HTMLInputElement && c.type === "radio") {
-            c.checked = c.value === (value || "");
-            return;
-          }
-          if (!value) return;
-          if (c instanceof HTMLSelectElement) {
-            const option = Array.from(c.options).find(
-              (o) => o.value.toLowerCase() === value,
-            );
-            if (option) c.value = option.value;
-          } else {
-            c.value = value;
-          }
-        });
-      const groupSelect = document.getElementById(
-        "shared-group-select",
-      ) as HTMLSelectElement | null;
-      if (groupSelect) groupSelect.value = sharedState.shared.groupBy || "";
-      const titleRegexField = document.getElementById(
-        "issue-hide-title-regex",
-      ) as HTMLInputElement | null;
-      if (titleRegexField)
-        titleRegexField.value = sharedState.issue.hideTitleRegex ?? "";
-      const hideDependencyDashboardField = document.getElementById(
-        "issue-hide-dependency-dashboard",
-      ) as HTMLInputElement | null;
-      if (hideDependencyDashboardField)
-        hideDependencyDashboardField.checked =
-          sharedState.issue.hideDependencyDashboard === "1";
-      const sortSelect = document.getElementById(
-        "pr-sort-select",
-      ) as HTMLSelectElement | null;
-      if (sortSelect) sortSelect.value = sharedState.view.sort || "";
+      restoreSharedControls(sharedState);
     }
 
     function renderBoth() {
       renderPRBoard();
       issueBoard.render();
-    }
-
-    // Sets the labels the shared Label filter matches (any of them) and
-    // re-renders both boards — a pick in the control, a chip click on either
-    // board's rows or a removed filter chip all land here, so they affect the
-    // other board too. The saved value is lowercase, like every saved pick.
-    function applyPicks(key: PickKey, next: string[]) {
-      savePick(sharedState, key, next);
-      prBoard.resetPage();
-      issueBoard.resetPage();
-      // The other choices narrow against what is picked (#550), and a pick
-      // that no longer matches anything is set aside.
-      updateSharedFilterOptions();
-      Filters.saveState(sharedState);
-      renderBoth();
-      const noun = view === "issues" ? "issue" : "pull request";
-      picks.announce(
-        key,
-        `${visibleResultCount} ${noun}${visibleResultCount === 1 ? "" : "s"}`,
-      );
     }
 
     // ---- the boards, in features/rows ----
