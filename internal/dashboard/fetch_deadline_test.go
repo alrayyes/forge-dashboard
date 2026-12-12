@@ -85,8 +85,8 @@ func (s *hangingSource) Fetch(context.Context) dashboard.Result {
 }
 
 // startRefresh runs agg.Refresh on a goroutine of its own and returns the
-// channel closed when it returns, with that goroutine's id. fetchSources
-// starts one goroutine per source from it, which is how answersDelivered finds
+// channel closed when it returns, with that goroutine's id. The fetches are
+// started from it through work.run, which is how answersDelivered finds
 // this refresh's fetches and no one else's.
 func startRefresh(t *testing.T, agg *dashboard.Aggregator) (<-chan struct{}, string) {
 	t.Helper()
@@ -124,7 +124,7 @@ func stacks(all bool) []byte {
 func answersDelivered(t *testing.T, id string) {
 	t.Helper()
 
-	started := "fetchSources in goroutine " + id + "\n"
+	started := "(*work).run in goroutine " + id + "\n"
 	between := func() bool {
 		for g := range strings.SplitSeq(string(stacks(true)), "\n\n") {
 			parked := strings.Contains(g, "(*hangingSource).Fetch") && strings.Contains(g, "[chan receive")
