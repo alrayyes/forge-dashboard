@@ -146,18 +146,18 @@ func (c *Client) failedRunsOfPullRequest(ctx context.Context, owner, name string
 func (c *Client) RerunFailedChecks(ctx context.Context, owner, name string, number int) error {
 	failed, err := c.failedRunsOfPullRequest(ctx, owner, name, number)
 	if err != nil {
-		return err
+		return dashboard.NotSent(err)
 	}
 	c = c.withContext(ctx)
 	if len(failed) == 0 {
-		return &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerun}
+		return dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerun})
 	}
 	n, err := c.rerunFailedJobs(ctx, owner, name, failed)
 	if err != nil {
 		return err
 	}
 	if n == 0 {
-		return &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerun}
+		return dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerun})
 	}
 
 	return nil
@@ -174,7 +174,7 @@ var errNothingToRerunOnBranch = errors.New("no failed job to rerun on this branc
 // it is. The row names the branch, so the repository isn't read to learn it.
 func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name, defaultBranch string) error {
 	if err := c.rerunBlocked(ctx); err != nil {
-		return err
+		return dashboard.NotSent(err)
 	}
 	c = c.withContext(ctx)
 	var failed []failedRun
@@ -184,18 +184,18 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 			FullName: owner + "/" + name, Owner: owner, Name: name, DefaultBranch: defaultBranch,
 		})
 		if err != nil {
-			return err
+			return dashboard.NotSent(err)
 		}
 	}
 	if len(failed) == 0 {
-		return &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerunOnBranch}
+		return dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerunOnBranch})
 	}
 	n, err := c.rerunFailedJobs(ctx, owner, name, failed)
 	if err != nil {
 		return err
 	}
 	if n == 0 {
-		return &dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerunOnBranch}
+		return dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerunOnBranch})
 	}
 
 	return nil
@@ -360,7 +360,12 @@ func (c *Client) rerunFailedJobs(ctx context.Context, owner, name string, runs [
 func (c *Client) rerunFailedJobsOfRun(ctx context.Context, owner, name string, run failedRun, progress *rerunProgress, laterRuns int) error {
 	jobs, err := c.listWholeRunJobs(ctx, owner, name, run.id)
 	if err != nil {
-		return withPartial(err, progress.partial(nil, laterRuns+1, "", false))
+		err = withPartial(err, progress.partial(nil, laterRuns+1, "", false))
+		if len(progress.restarted) == 0 {
+			return dashboard.NotSent(err)
+		}
+
+		return err
 	}
 	failed := run.toRerun(jobs)
 	for i, jobID := range failed {

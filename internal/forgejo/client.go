@@ -1028,7 +1028,7 @@ func (c *Client) AddLabel(ctx context.Context, owner, name string, number int, l
 	slog.Debug("forgejo request", "method", http.MethodGet, "url", labelsPath)
 	labels, resp, err := c.sdk.ListRepoLabels(owner, name, gitea.ListLabelsOptions{})
 	if err != nil {
-		return c.forgejoError(ctx, http.MethodGet, labelsPath, resp, err)
+		return dashboard.NotSent(c.forgejoError(ctx, http.MethodGet, labelsPath, resp, err))
 	}
 	c.recordRequest(ctx, http.MethodGet, labelsPath, resp.StatusCode, requestlog.OutcomeSuccess)
 
@@ -1045,7 +1045,7 @@ func (c *Client) AddLabel(ctx context.Context, owner, name string, number int, l
 	if !found {
 		wrapped := fmt.Errorf("forgejo: no label %q on %s/%s — create it on the repo first: %w", label, owner, name, errLabelMissing)
 
-		return &dashboard.ClientError{Kind: dashboard.ForgeErrorNotFound, Err: wrapped}
+		return dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorNotFound, Err: wrapped})
 	}
 
 	addPath := fmt.Sprintf("/repos/%s/%s/issues/%d/labels", owner, name, number)

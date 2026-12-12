@@ -98,6 +98,7 @@ func TestRerunFailedDefaultBranchChecks_NothingFailed_IsAConflict(t *testing.T) 
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
 	require.True(t, ok, "want a ClientError, got %v", err)
 	assert.Equal(t, dashboard.ForgeErrorConflict, clientErr.Kind)
+	assert.False(t, dashboard.Sent(err), "nothing was asked of the forge")
 	assert.Empty(t, s.reruns)
 }
 
