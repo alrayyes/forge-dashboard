@@ -725,6 +725,74 @@ test('closed while a page is being read, the next opening can load more', async 
     .not.toHaveAttribute('aria-disabled', 'true');
 });
 
+test('open issues all loaded so far are in progress: Open still says how many wait', async () => {
+  const busy = Array.from({ length: 30 }, (_, i) =>
+    fullMilestoneIssue({
+      number: 100 + i,
+      linked: [{ key: `${FORGE}:o/api#20`, relation: 'closes' }],
+    }),
+  );
+  const cut = reply({
+    items: busy,
+    openCount: 40,
+    closedCount: 0,
+    nextCursor: 'next',
+  });
+  serve({ kept: cut, live: cut });
+  await openIt();
+  await expect
+    .element(page.getByRole('heading', { name: 'Open 10' }))
+    .toBeVisible();
+});
+
+test('after Load more, focus goes to the first new row in progress', async () => {
+  const first = reply({
+    openCount: 32,
+    closedCount: 0,
+    items: Array.from({ length: 30 }, (_, i) =>
+      fullMilestoneIssue({ number: 100 + i }),
+    ),
+    nextCursor: 'c1',
+  });
+  const last = reply({
+    openCount: 32,
+    closedCount: 0,
+    items: [
+      fullMilestoneIssue({ number: 200 }),
+      fullMilestoneIssue({
+        number: 201,
+        linked: [{ key: `${FORGE}:o/api#20`, relation: 'closes' }],
+      }),
+    ],
+    nextCursor: null,
+  });
+  serve({ kept: first, live: first });
+  const answer = window.fetch;
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes('state=closed')
+      ? Promise.resolve(
+          json({ ...(first as object), items: [], nextCursor: null }),
+        )
+      : String(input).includes('cursor=')
+        ? Promise.resolve(json(last as object))
+        : answer(input, init)) as typeof fetch;
+  const { dialog } = await openIt();
+  const button = page.getByRole('button', { name: 'Load more' });
+  await expect.element(button).not.toHaveAttribute('aria-disabled', 'true');
+  const el = button.element() as HTMLButtonElement;
+  el.focus();
+  el.click();
+  await expect
+    .poll(() =>
+      document.activeElement
+        ?.closest('[data-milestone-issue-key]')
+        ?.getAttribute('data-milestone-issue-key')
+        ?.slice(-4),
+    )
+    .toBe('#201');
+  expect(dialog.textContent).not.toContain('Load more');
+});
+
 test('Load more stays in the keyboard path while loading, and focus lands on the first new row when it goes away', async () => {
   const first = reply({
     openCount: 33,

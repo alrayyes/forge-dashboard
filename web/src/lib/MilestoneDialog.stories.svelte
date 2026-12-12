@@ -121,10 +121,10 @@
   {@render opener()}
 </Story>
 
-<!-- Open issues with a pipeline, and a closed one with the pull request that closed it. -->
+<!-- An issue in progress, an open one, and a closed one with the pull request that closed it. -->
 <Story
   asChild
-  name="Open and closed"
+  name="In progress, open and closed"
   beforeEach={() => mockFetch(LIST)}
   play={async ({ canvasElement }) => {
     await opened(canvasElement);
