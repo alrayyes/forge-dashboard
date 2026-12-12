@@ -226,7 +226,8 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"Filter by type, subject, minSeverity, since and until; page " +
 			"back with before=nextBefore. cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
-			"A webhook event is one delivery and what became of it, never its payload.",
+			"A webhook event is one delivery and what became of it, never its payload, " +
+			"or, with subject hook, a webhook the server couldn't create or update.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input serverEventFilter) (*mcp.CallToolResult, serverEventPage, error) {
 		q, err := input.query()
 		if err != nil {
