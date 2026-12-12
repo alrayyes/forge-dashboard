@@ -114,10 +114,10 @@ export function createRowCells(
     },
   };
 }
-export { type BoardPage, createBoardFactory, type Drawn } from './board.js';
-export { type BoardLists, createBoardDraw } from './board-draw.js';
+export { createBoardFactory, type Drawn } from './board.js';
+export { createBoardDraw } from './board-draw.js';
 export { createKeepPlace } from './keep-place.js';
-export { createRevealRow, type RevealPage } from './reveal-row.js';
+export { createRevealRow } from './reveal-row.js';
 export {
   dedupeRetryButtons,
   focusWaitChip,

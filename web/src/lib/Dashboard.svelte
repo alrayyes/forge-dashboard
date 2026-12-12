@@ -5153,7 +5153,7 @@
       );
     }
 
-    // ---- the boards, in features/board ----
+    // ---- the boards, in features/rows ----
     // Around one draw of the pull request list: a locked row's unlock is
     // watched from before it, and the chips are fitted before anything reads
     // the new rows' places: keepFocusAcross puts the reader back as soon as
