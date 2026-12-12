@@ -10936,6 +10936,42 @@ components:
             Set when the pass skips this pull request however it is switched,
             so a client shows the reason instead of a switch that does
             nothing. Null otherwise.
+        failure:
+          $ref: "#/components/schemas/AutoUpdateFailure"
+          description: |
+            Why the branch is still behind: the last automatic update was
+            refused or failed. Absent when none did, or when nothing is going
+            to try again.
+
+    AutoUpdateFailure:
+      type: object
+      required: [code, reason, failedAt, retryAt]
+      properties:
+        code:
+          type: string
+          enum:
+            [
+              unreachable,
+              upstream_error,
+              unauthorized,
+              not_found,
+              rate_limited,
+              conflict,
+              signin_expired,
+              unknown,
+            ]
+        reason:
+          type: string
+          description: A sentence a client can show as it is.
+        failedAt:
+          type: string
+          format: date-time
+        retryAt:
+          type: string
+          format: date-time
+          description: |
+            The earliest the update is tried again, sooner if the pull request
+            moves, or its base branch does after a conflict.
 
     AutoUpdateUnavailable:
       type: object

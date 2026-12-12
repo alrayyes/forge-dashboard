@@ -147,3 +147,25 @@ func TestPullRequestAutoUpdate_AutoMergeLeavesAloneWhatABehindBranchDoesNotHold(
 		})
 	}
 }
+
+func TestPullRequestAutoUpdate_CarriesTheLastFailureWhileOn(t *testing.T) {
+	t.Parallel()
+	pr := behindUnderAutoMerge()
+	pr.AutoUpdateFailure = &dashboard.AutoUpdateFailure{Code: dashboard.ForgeErrorConflict}
+
+	got := dashboard.PullRequestAutoUpdate(pr, false, nil)
+
+	assert.Equal(t, pr.AutoUpdateFailure, got.Failure)
+}
+
+// Nothing is going to retry a pull request switched off, so the old failure
+// says nothing about it.
+func TestPullRequestAutoUpdate_DropsTheFailureWhenOff(t *testing.T) {
+	t.Parallel()
+	pr := behindUnderAutoMerge()
+	pr.AutoUpdateFailure = &dashboard.AutoUpdateFailure{Code: dashboard.ForgeErrorConflict}
+
+	got := dashboard.PullRequestAutoUpdate(pr, false, new(false))
+
+	assert.Nil(t, got.Failure)
+}
