@@ -605,7 +605,7 @@ cut off by the server stopping is not recorded.
 
 Signing in and setting up are events too (`auth`): the step, its outcome and the
 provider, with the account (or `anonymous`) and the request id where the step
-has them. Server failures are recorded as `error`, other failures as `warn`. No
+has them. A 5xx answer is recorded as `error`, any other failure as `warn`. No
 code, state, token, credential id or address is kept. The request id can be the
 caller's own `X-Request-Id`, kept as for any request. Everything but a success
 is recorded once every five minutes for each step, provider and outcome, and the

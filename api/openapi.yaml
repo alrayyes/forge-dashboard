@@ -6102,8 +6102,8 @@ paths:
         answered a request, its `request_id`, which can be the caller's own
         `X-Request-Id`. `actor` is the account or `anonymous`, and absent when
         no one took the step. It holds no code, state, token, credential id or
-        address. A server failure has `severity` `error`, any other failure
-        `warn`. Anything but `done` is recorded once every five minutes for
+        address. An event for a 5xx answer has `severity` `error`, any other
+        failure `warn`. Anything but `done` is recorded once every five minutes for
         each step, provider and code, and the next one says how many it left
         out in `attrs.suppressed`. An anonymous request with an `auth` event
         has no `request` event of its own.
