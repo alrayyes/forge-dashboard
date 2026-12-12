@@ -1,5 +1,7 @@
 # Stitch designs, 2026-11-19
 
+The pictures these notes name are no longer kept in the repository.
+
 Reference images for the shared filter pill, the pipeline log (numbered lines,
 per-line copy, Expand dialog) and the behind-the-base-branch count. Stitch
 project 14084734886395562922 ("Forge Board"). Demo data only. The wide and phone

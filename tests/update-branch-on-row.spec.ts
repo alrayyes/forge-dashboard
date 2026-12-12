@@ -303,3 +303,35 @@ test('a lone Merge on a phone is as wide as its label, not the card (#5886)', as
   expect(merge.height).toBeGreaterThanOrEqual(44);
   expect(merge.width).toBeLessThan(card.width * 0.6);
 });
+
+test('a branch update drops the old CI result from the pill at once (#7063)', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/pull-requests/update-branch', (route: Route) =>
+    route.fulfill({ status: 202, body: '' }),
+  );
+  const row = await open(
+    page,
+    1280,
+    pr({
+      ci: 'failure',
+      checks: {
+        passed: 2,
+        running: 0,
+        waiting: 0,
+        failed: 1,
+        skipped: 0,
+        unknown: 0,
+      },
+    }),
+  );
+  await expect(row.getByRole('button', { name: /^Failed/ })).toBeVisible();
+  await row.getByRole('button', { name: 'Update branch' }).first().click();
+
+  await expect(
+    row.getByRole('button', {
+      name: /^Running The list of checks is not complete yet/,
+    }),
+  ).toBeVisible();
+  await expect(row.getByRole('button', { name: /^Fail/ })).toHaveCount(0);
+});

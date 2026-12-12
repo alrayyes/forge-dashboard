@@ -67,10 +67,14 @@ was asked to review doesn't count.
 
 The **Review requested** pill keeps the pull requests that ask
 you in particular: `reviewRequestedFromMe` on each pull request, which the
-server matches, ignoring case, against the username saved for that forge in
-Settings. It needs that username: with none saved for a forge, none of that
-forge's pull requests match. It adds no requests, since the requested
-reviewers' names come with the data already fetched.
+server matches, ignoring case, against your login on that forge. With a GitHub
+account connected that's the account's own login. Otherwise it's the username
+saved for that forge in Settings, and with none saved, none of that forge's pull
+requests match. The saved username also stands in while a connected account
+needs signing in again, or GitHub hasn't answered yet: the board never waits
+for that answer, so just after a restart the mark can take one more update to
+appear. It adds no requests to each refresh, since the requested reviewers'
+names come with the data already fetched.
 
 Each pull request also counts its review comments, `reviewComments` in
 `/api/v1/dashboard`, and the review threads still open, `unresolvedThreads`.

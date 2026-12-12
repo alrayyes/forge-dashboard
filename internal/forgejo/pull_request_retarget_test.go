@@ -74,7 +74,8 @@ func TestRetargetPullRequest_ChangesTheBaseOnEverySupportedVersion(t *testing.T)
 			s := &retargetServer{version: version, base: "feat/parent"}
 			c := s.start(t)
 
-			require.NoError(t, c.RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main"))
+			_, retargetErr := c.RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+			require.NoError(t, retargetErr)
 
 			base, err := c.PullRequestBase(t.Context(), "alrayyes", "a", 5)
 			require.NoError(t, err)
@@ -87,7 +88,8 @@ func TestRetargetPullRequest_SendsOnlyTheBase(t *testing.T) {
 	t.Parallel()
 	s := &retargetServer{version: "16.0.6+gitea-1.22.0", base: "feat/parent"}
 
-	require.NoError(t, s.start(t).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main"))
+	_, retargetErr := s.start(t).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+	require.NoError(t, retargetErr)
 
 	patches := s.patchesSeen()
 	require.Len(t, patches, 1)
@@ -99,7 +101,9 @@ func TestRetargetPullRequest_LeavesAPullRequestTheForgeAlreadyRetargeted(t *test
 	t.Parallel()
 	s := &retargetServer{version: "16.0.6+gitea-1.22.0", base: "main"}
 
-	require.NoError(t, s.start(t).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main"))
+	sent, retargetErr := s.start(t).RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+	require.NoError(t, retargetErr)
+	assert.False(t, sent, "nothing was written")
 
 	assert.Empty(t, s.patchesSeen())
 }
@@ -121,7 +125,7 @@ func TestRetargetPullRequest_AForgeRefusalIsAClientError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
+	_, err := forgejo.NewClient(srv.URL, "test-token", "").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "main")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
@@ -145,7 +149,7 @@ func TestRetargetPullRequest_ABaseTheForgeDoesNotHaveIsNotFound(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	err := forgejo.NewClient(srv.URL, "test-token", "").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "gone")
+	_, err := forgejo.NewClient(srv.URL, "test-token", "").RetargetPullRequest(t.Context(), "alrayyes", "a", 5, "gone")
 
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)

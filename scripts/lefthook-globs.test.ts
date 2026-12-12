@@ -329,20 +329,6 @@ test('a push of only design images runs no job', () => {
   }
 });
 
-test('no job runs for a tracked image under docs/design', () => {
-  const files = tracked.filter(
-    (f) =>
-      f.startsWith('docs/design/') &&
-      /\.(png|jpe?g|webp|gif)$/.test(f) &&
-      existsSync(path.join(root, f)),
-  );
-  expect(files.length).toBeGreaterThan(0);
-  for (const f of files) {
-    const ran = jobs.filter((j) => matches(j.name ?? '', f)).map((j) => j.name);
-    expect({ f, ran }).toEqual({ f, ran: [] });
-  }
-});
-
 test('a Markdown push runs the Markdown jobs', () => {
   for (const f of ['README.md', 'docs/running.md', 'docs/adr/0001-x.md'])
     for (const name of [
@@ -398,7 +384,6 @@ const formerlyBare: Record<string, string[]> = {
     'README.md',
     'docs/running.md',
     'scripts/check-doc-links.ts',
-    'docs/screenshots/a.png',
   ],
   'sort-package-json': ['package.json', 'web/package.json', 'bun.lock'],
   unit: [
@@ -521,15 +506,13 @@ test('unit runs for every file a unit test reads by name', () => {
 
 // What a push of images must not wake: a catch-all glob is only honest with
 // the media carved out.
-test('unit skips images under docs, and doc links still sees screenshots', () => {
+test('unit skips images under docs', () => {
   for (const f of [
     'docs/design/a.png',
     'docs/design/github-app-setup/b.jpg',
     'docs/ui-audit-2026-11/stitch/c.webp',
-    'docs/screenshots/d.png',
   ])
     expect({ f, hit: matches('unit', f) }).toEqual({ f, hit: false });
-  expect(matches('doc links', 'docs/screenshots/d.png')).toBe(true);
 });
 
 test('the dashboard size job runs the package script CI runs', () => {

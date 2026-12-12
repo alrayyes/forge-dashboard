@@ -361,7 +361,11 @@ export function withLiveJobs(
       // The server's answer holds only until the list says a job runs: a list
       // can take the fact away, never give it.
       ...(row.queuedOnly === true && {
-        queuedOnly: status === 'running' && counts.running === 0,
+        // Nothing may have run: only skipped checks sit beside the queued.
+        queuedOnly:
+          status === 'running' &&
+          counts.running === 0 &&
+          counts.passed === (counts.skipped ?? 0),
       }),
       status,
       checks: counts,

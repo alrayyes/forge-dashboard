@@ -197,7 +197,7 @@ func noteUnlistedHost(ctx context.Context, deps Deps, seen *hostRefusals, forge,
 		return
 	}
 	_ = deps.ServerEvents.Record(ctx, serverevent.Event{
-		At: time.Now(), Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityInfo, Subject: "image",
+		At: time.Now(), Type: serverevent.TypeForgeCall, Severity: serverevent.SeverityWarn, Subject: "image",
 		Code: "refused", Attrs: map[string]string{"forge": forge, "host": u.Hostname(), "kind": "image"},
 	})
 }

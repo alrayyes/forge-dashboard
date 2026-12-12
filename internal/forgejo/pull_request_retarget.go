@@ -38,17 +38,17 @@ func (c *Client) PullRequestBase(ctx context.Context, owner, name string, number
 // Either way the time is noted for ReadStackMemberChecks. It is held in memory,
 // so a restart inside the settle window loses it, and the checks then read as
 // the forge shows them.
-func (c *Client) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error {
+func (c *Client) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) (bool, error) {
 	current, err := c.PullRequestBase(ctx, owner, name, number)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if current == base {
 		// The forge moved the child itself, and restarts its checks for that
 		// as it would for the edit below. Note the time the same way.
 		c.retargeted.Store(stackKey(owner, name, number), time.Now())
 
-		return nil
+		return false, nil
 	}
 	c = c.withContext(ctx)
 
@@ -56,10 +56,10 @@ func (c *Client) RetargetPullRequest(ctx context.Context, owner, name string, nu
 	slog.Debug("forgejo request", "method", http.MethodPatch, "url", path)
 	_, resp, err := c.sdk.EditPullRequest(owner, name, int64(number), gitea.EditPullRequestOption{Base: base})
 	if err != nil {
-		return c.forgejoError(ctx, http.MethodPatch, path, resp, err)
+		return true, c.forgejoError(ctx, http.MethodPatch, path, resp, err)
 	}
 	c.recordRequest(ctx, http.MethodPatch, path, resp.StatusCode, requestlog.OutcomeSuccess)
 	c.retargeted.Store(stackKey(owner, name, number), time.Now())
 
-	return nil
+	return true, nil
 }

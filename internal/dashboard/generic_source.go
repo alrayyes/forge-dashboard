@@ -991,10 +991,10 @@ func (s *GenericSource) PullRequestBase(ctx context.Context, owner, name string,
 }
 
 // RetargetPullRequest implements PullRequestRetargeter at the Source level.
-func (s *GenericSource) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) error {
+func (s *GenericSource) RetargetPullRequest(ctx context.Context, owner, name string, number int, base string) (bool, error) {
 	r, ok := s.client.(PullRequestRetargeter)
 	if !ok {
-		return fmt.Errorf("dashboard: %s's client can't retarget pull requests: %w", s.forge, errUnsupportedByClient)
+		return false, fmt.Errorf("dashboard: %s's client can't retarget pull requests: %w", s.forge, errUnsupportedByClient)
 	}
 
 	return r.RetargetPullRequest(ctx, owner, name, number, base) //nolint:wrapcheck // see AddLabel

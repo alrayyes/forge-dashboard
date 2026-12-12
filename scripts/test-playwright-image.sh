@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The e2e shards, the Lighthouse job and the release screenshots job run in
+# The e2e shards and the Lighthouse job run in
 # our own CI image (github.com/alrayyes/ci-playwright), tagged with the
 # Playwright version it carries, so no job downloads a browser or runs apt (a
 # hang in `playwright install` used to fail pipelines). The image's browsers
@@ -9,7 +9,7 @@
 # package.json and bun.lock, lacks a tag and a digest, or differs from another
 # job's image, so a bump of the library can't land with browsers that disagree.
 # WORKFLOWS (space separated), PACKAGE_JSON and LOCKFILE override the files
-# checked. WORKFLOWS must list ci.yml, release.yml and lighthouse.yml (by file
+# checked. WORKFLOWS must list ci.yml and lighthouse.yml (by file
 # name), since the browser jobs are looked up in them; the guard fails if one is
 # missing.
 set -euo pipefail
@@ -17,7 +17,7 @@ set -euo pipefail
 self=$(realpath "${BASH_SOURCE[0]}")
 cd "$(dirname "$self")/.."
 
-workflows=${WORKFLOWS:-.github/workflows/ci.yml .github/workflows/release.yml .github/workflows/lighthouse.yml}
+workflows=${WORKFLOWS:-.github/workflows/ci.yml .github/workflows/lighthouse.yml}
 package_json=${PACKAGE_JSON:-package.json}
 lockfile=${LOCKFILE:-bun.lock}
 
@@ -39,7 +39,7 @@ images=()
 while IFS= read -r line; do
   images+=("$line")
 done < <(grep -hE '^\s+image: ghcr\.io/alrayyes/ci-playwright:' $workflows | sed -E 's/^\s+image: //')
-[ "${#images[@]}" -ge 3 ] || fail "found ${#images[@]} jobs on the CI image, expected the e2e shards, lighthouse and the release screenshots"
+[ "${#images[@]}" -ge 3 ] || fail "found ${#images[@]} jobs on the CI image, expected the e2e shards, lighthouse"
 
 for image in "${images[@]}"; do
   if ! [[ $image =~ ^ghcr\.io/alrayyes/ci-playwright:([0-9]+\.[0-9]+\.[0-9]+)@sha256:[0-9a-f]{64}$ ]]; then
@@ -88,7 +88,7 @@ bun_step_state() { # job block
       else print "ok"
     }' <<<"$1"
 }
-for entry in ci.yml:e2e-shard ci.yml:lighthouse ci.yml:storybook ci.yml:storybook-screenshots ci.yml:component-tests ci.yml:screenshots-script release.yml:screenshots lighthouse.yml:lighthouse; do
+for entry in ci.yml:e2e-shard ci.yml:lighthouse ci.yml:storybook ci.yml:storybook-screenshots ci.yml:component-tests lighthouse.yml:lighthouse; do
   file=${entry%%:*}
   job=${entry#*:}
   path=$(printf '%s\n' $workflows | grep -E "(^|/)$file\$" | head -n1 || true)
@@ -103,9 +103,8 @@ for entry in ci.yml:e2e-shard ci.yml:lighthouse ci.yml:storybook ci.yml:storyboo
   grep -Eq '^\s+options: .*--ipc=host( |$)' <<<"$container" || fail "$path job '$job' lacks 'options: --ipc=host' in its container"
   grep -Eq '^\s+options: .*--init( |$)' <<<"$container" || fail "$path job '$job' lacks '--init' in its container options"
   # A job-level continue-on-error would hide a failed Bun check as well as a
-  # step-level one. Only the screenshots job opts in, deliberately: it runs
-  # after the release has shipped, so its failure must not turn the run red.
-  if [ "$job" != screenshots ] && grep -Eq '^    continue-on-error:' <<<"$block" &&
+  # step-level one.
+  if grep -Eq '^    continue-on-error:' <<<"$block" &&
     ! grep -Eq '^    continue-on-error: *["'\'']?false["'\'']? *(#.*)?$' <<<"$block"; then
     fail "$path job '$job' has a job-level 'continue-on-error' that is not false, so a failed Bun check would not fail the build"
   fi
@@ -193,7 +192,7 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
   doctored() { # name sed-or-perl-command file-to-doctor expected-message-fragment...
     local name=$1 tool=$2 prog=$3 file=$4 want=$5 dir="$tmp/doctored-$((++cases))" rc=0 out
     mkdir "$dir"
-    cp .github/workflows/ci.yml .github/workflows/release.yml .github/workflows/lighthouse.yml "$dir/"
+    cp .github/workflows/ci.yml .github/workflows/lighthouse.yml "$dir/"
     case $tool in
       sed) sed -i -E "$prog" "$dir/$file" ;;
       perl) perl -0pi -e "$prog" "$dir/$file" ;;
@@ -202,7 +201,7 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
       fail "doctoring '$name' changed nothing, so the case proves nothing"
       return
     fi
-    out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS="$dir/ci.yml $dir/release.yml $dir/lighthouse.yml" "$self" 2>&1) || rc=$?
+    out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS="$dir/ci.yml $dir/lighthouse.yml" "$self" 2>&1) || rc=$?
     if [ "$rc" -eq 0 ]; then
       fail "the guard passes a workflow with $name"
     elif ! grep -Fq -- "$want" <<<"$out"; then
@@ -212,25 +211,25 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
   doctored_ok() { # name sed-command file: a harmless edit the guard must still accept
     local name=$1 prog=$2 file=$3 dir="$tmp/doctored-$((++cases))" out
     mkdir "$dir"
-    cp .github/workflows/ci.yml .github/workflows/release.yml .github/workflows/lighthouse.yml "$dir/"
+    cp .github/workflows/ci.yml .github/workflows/lighthouse.yml "$dir/"
     sed -i -E "$prog" "$dir/$file"
     if cmp -s ".github/workflows/$file" "$dir/$file"; then
       fail "doctoring '$name' changed nothing, so the case proves nothing"
       return
     fi
-    out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS="$dir/ci.yml $dir/release.yml $dir/lighthouse.yml" "$self" 2>&1) || fail "the guard rejects a workflow with $name: $out"
+    out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS="$dir/ci.yml $dir/lighthouse.yml" "$self" 2>&1) || fail "the guard rejects a workflow with $name: $out"
   }
   check_step='        run: bash scripts/check-image-bun.sh'
   doctored "an if on the Bun check" sed "s|^$check_step\$|        if: false\n&|" ci.yml "has an 'if' or 'continue-on-error'"
-  doctored "continue-on-error on the Bun check" sed "s|^$check_step\$|        continue-on-error: true\n&|" release.yml "has an 'if' or 'continue-on-error'"
-  doctored "the Bun check after bun install" perl 's/(^      - name:[^\n]*\n        run: bash scripts\/check-image-bun\.sh\n)(      - run: bun install[^\n]*\n)/$2$1/m' release.yml "runs the Bun check after"
+  doctored "continue-on-error on the Bun check" sed "s|^$check_step\$|        continue-on-error: true\n&|" ci.yml "has an 'if' or 'continue-on-error'"
+  doctored "the Bun check after bun install" perl 's/(^      - name:[^\n]*\n        run: bash scripts\/check-image-bun\.sh\n)(      - run: bun install[^\n]*\n)/$2$1/m' ci.yml "runs the Bun check after"
   doctored "no --init in the container options" sed 's|^(      options: --ipc=host) --init$|\1|' ci.yml "lacks '--init'"
   # A services: entry elsewhere in the job must not stand in for the container's own lines.
-  doctored "options only on a service" perl 's/^      options: --ipc=host --init\n//m; s/^    permissions:\n/    services:\n      s:\n        options: --ipc=host --init\n$&/mg' release.yml "lacks 'options: --ipc=host'"
-  doctored "the CI image only on a service" perl 's/^(    container:\n)      image: (ghcr[^\n]*)\n/$1      image: ubuntu:24.04\n    services:\n      s:\n        image: $2\n/m' release.yml "does not run in the CI image"
+  doctored "options only on a service" perl 's/^      options: --ipc=host --init\n//m; s/^    permissions:\n/    services:\n      s:\n        options: --ipc=host --init\n$&/mg' ci.yml "lacks 'options: --ipc=host'"
+  doctored "the CI image only on a service" perl 's/^(    container:\n)      image: (ghcr[^\n]*)\n/$1      image: ubuntu:24.04\n    services:\n      s:\n        image: $2\n/m' ci.yml "does not run in the CI image"
   doctored "a commented-out Bun check" sed "s|^$check_step\$|        # run: bash scripts/check-image-bun.sh|" ci.yml "has no 'run: bash scripts/check-image-bun.sh' step"
   doctored "a multi-line run with bun install before the check" perl 's/^(      - name: the image.s bun)/      - run: |\n          bun install --frozen-lockfile\n$1/m' ci.yml "runs the Bun check after"
-  doctored "setup-bun before the check" perl 's/^(      - name: the image.s bun)/      - uses: oven-sh\/setup-bun\@0000000000000000000000000000000000000000 # v2\n$1/m' release.yml "runs the Bun check after"
+  doctored "setup-bun before the check" perl 's/^(      - name: the image.s bun)/      - uses: oven-sh\/setup-bun\@0000000000000000000000000000000000000000 # v2\n$1/m' ci.yml "runs the Bun check after"
   # A job-level continue-on-error hides a failed Bun check as surely as a step-level one.
   job_coe() { # job value: insert a job-level continue-on-error before the job's container
     printf 's/(^  %s:\\n(?:(?!^  [A-Za-z]).*\\n)*?)(    container:)/$1    continue-on-error: %s\\n$2/m' "$1" "$2"
@@ -238,8 +237,6 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
   doctored "a job-level continue-on-error on e2e-shard" perl "$(job_coe e2e-shard true)" ci.yml "job-level 'continue-on-error'"
   doctored "a job-level continue-on-error on lighthouse" perl "$(job_coe lighthouse true)" ci.yml "job-level 'continue-on-error'"
   doctored "a job-level continue-on-error: yes on lighthouse" perl "$(job_coe lighthouse yes)" ci.yml "job-level 'continue-on-error'"
-  # The screenshots job keeps its deliberate job-level continue-on-error; the real release.yml has it.
-  grep -Eq '^    continue-on-error: true' .github/workflows/release.yml || fail "release.yml's screenshots job lost its job-level continue-on-error, so the guard's allowance for it is untested"
   doctored_ok "a job-level continue-on-error: false on e2e-shard" "/^  e2e-shard:/,/^    container:/ s|^    container:|    continue-on-error: false\n&|" ci.yml
   # continue-on-error: false is a no-op, so it must not trip the guard.
   doctored_ok "continue-on-error: false on the Bun check" "s|^$check_step\$|        continue-on-error: false\n&|" ci.yml
@@ -253,15 +250,10 @@ if [ -z "${PLAYWRIGHT_IMAGE_NESTED:-}" ]; then
   doctored "an if on the scheduled workflow's Bun check" sed "s|^$check_step\$|        if: false\n&|" lighthouse.yml "has an 'if' or 'continue-on-error'"
   doctored "bun install before the scheduled workflow's Bun check" perl 's/^(      - name: the image.s bun)/      - run: bun install --frozen-lockfile\n$1/m' lighthouse.yml "runs the Bun check after"
   doctored "a job-level continue-on-error in the scheduled workflow" perl "$(job_coe lighthouse true)" lighthouse.yml "job-level 'continue-on-error'"
-  if out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS=".github/workflows/ci.yml .github/workflows/release.yml" "$self" 2>&1); then
+  if out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS=".github/workflows/ci.yml" "$self" 2>&1); then
     fail "the guard passes when WORKFLOWS leaves out lighthouse.yml"
   elif ! grep -Fq "no workflow named lighthouse.yml" <<<"$out"; then
     fail "the guard fails without lighthouse.yml without naming it (got: ${out:-nothing})"
-  fi
-  if out=$(PLAYWRIGHT_IMAGE_NESTED=1 WORKFLOWS=".github/workflows/ci.yml" "$self" 2>&1); then
-    fail "the guard passes when WORKFLOWS leaves out release.yml"
-  elif ! grep -Fq "no workflow named release.yml" <<<"$out"; then
-    fail "the guard fails without release.yml without naming it (got: ${out:-nothing})"
   fi
 fi
 

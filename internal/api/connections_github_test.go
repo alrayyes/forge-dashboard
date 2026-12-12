@@ -189,6 +189,14 @@ type ghConnFixture struct {
 func newGHConnFixture(t *testing.T, configured bool, opts ...func(*api.Deps)) *ghConnFixture {
 	t.Helper()
 
+	return newGHConnFixtureWithSources(t, configured, nil, opts...)
+}
+
+// newGHConnFixtureWithSources is newGHConnFixture whose every build reads from
+// sources.
+func newGHConnFixtureWithSources(t *testing.T, configured bool, sources []dashboard.Source, opts ...func(*api.Deps)) *ghConnFixture {
+	t.Helper()
+
 	gh := newFakeGitHubHost(t)
 	builds := &atomic.Int32{}
 	built := &atomic.Pointer[settingspkg.Credentials]{}
@@ -197,7 +205,7 @@ func newGHConnFixture(t *testing.T, configured bool, opts ...func(*api.Deps)) *g
 		built.Store(&creds)
 		builds.Add(1)
 
-		return nil
+		return sources
 	}, false, 0,
 		func(d *api.Deps) {
 			for _, opt := range opts {

@@ -1,5 +1,7 @@
 # CI state on a pull request row (spike)
 
+The pictures these notes name are no longer kept in the repository.
+
 Images for the spike on how a row shows the CI state. Demo data only.
 
 - `current-wrapped-ci-pill.png`: today's row. A Running pill with five counts

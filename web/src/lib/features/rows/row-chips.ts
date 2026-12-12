@@ -53,6 +53,9 @@ export type RowChipsPage = {
   isSettled: (item: PullRequestItem) => boolean;
   rowUpdateBranchOffer: (item: PullRequestItem) => unknown;
   fixRequested: (item: PullRequestItem) => boolean;
+  // An Update branch is under way, so the checks on the row belong to the
+  // head it replaces.
+  updateRequested: (item: PullRequestItem) => boolean;
   queuedLive: (queued: PullRequestItem['queued']) => unknown;
   checkingLineShown: (item: PullRequestItem) => boolean;
   earlierDataMarker: (item: PullRequestItem) => AttrChipModel | null;
@@ -80,6 +83,35 @@ export function createRowChips(page: RowChipsPage) {
     );
   }
 
+  // A reset pill says nothing of the old checks, so they are all zero.
+  function countsFor(
+    item: PullRequestItem,
+    live: PullRequestFold | null,
+    reset: boolean,
+  ) {
+    if (reset) return { passed: 0, running: 0, waiting: 0, failed: 0 };
+    return live?.counts ?? item.checks;
+  }
+
+  // Which pipeline the pill speaks of: the watched jobs, else the snapshot's.
+  // A branch update starts it over: nothing of the old head's result, and no
+  // count until the new head's checks are read.
+  function ciRead(item: PullRequestItem) {
+    const live = liveFold(item);
+    const read = live ? live.ci : item.ci;
+    const reset = read !== 'none' && page.updateRequested(item);
+    const awaiting = live
+      ? live.awaiting
+      : parseRunAwaitingApproval(item.runAwaitingApproval) === 'waiting';
+
+    return {
+      live,
+      reset,
+      status: reset ? 'pending' : read,
+      awaiting: awaiting && !reset,
+    };
+  }
+
   // The word and the counts a pipeline says, shared by the pull request row
   // and the pill on an issue row, so the two never word it differently. A
   // pipeline that ran says how far it got (#2004, #2074), running, passed or
@@ -90,11 +122,7 @@ export function createRowChips(page: RowChipsPage) {
     // row reads what the dialog lists. Null leaves the server's pill.
     // A row the page watches reads its own jobs the same way; the open
     // dialog's list wins for its row.
-    const live = liveFold(item);
-    const status = live ? live.ci : item.ci;
-    const awaiting = live
-      ? live.awaiting
-      : parseRunAwaitingApproval(item.runAwaitingApproval) === 'waiting';
+    const { live, reset, status, awaiting } = ciRead(item);
     const model = ciPillModel({
       cls: status,
       glyph: awaiting ? 'awaiting_approval' : (CI_SLOT_GLYPHS[status] ?? ''),
@@ -104,10 +132,10 @@ export function createRowChips(page: RowChipsPage) {
       awaiting,
       // The dialog's own list is read in full, so only the snapshot's pill
       // can be counting.
-      incomplete: !live && item.checksIncomplete === true,
+      incomplete: reset || (!live && item.checksIncomplete === true),
       // Kept on the dialog's own list too: that row is still being re-read.
       rechecking: isRechecking(item),
-      counts: countsShown(status) ? (live?.counts ?? item.checks) : undefined,
+      counts: countsShown(status) ? countsFor(item, live, reset) : undefined,
       reportsQueued: live?.reportsQueued,
     });
     return { status, awaiting, model };

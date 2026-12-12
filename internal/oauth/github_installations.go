@@ -185,6 +185,22 @@ func (g *GitHub) Login(ctx context.Context) string {
 	}
 }
 
+// KnownLogin is Login without the wait, for a read that must not depend on
+// GitHub answering: the remembered login, or "" while it starts the one lookup
+// that fetches it. It is safe on a nil *GitHub.
+func (g *GitHub) KnownLogin() string {
+	if g == nil {
+		return ""
+	}
+
+	known, flight, lead := g.joinLogin()
+	if lead {
+		go g.runLogin(g.ctx, flight)
+	}
+
+	return known
+}
+
 // finishLogin runs the lookup when lead, else waits for it. It is false when
 // the caller's own context ended first.
 func (g *GitHub) finishLogin(ctx context.Context, flight *loginFlight, lead bool) bool {
