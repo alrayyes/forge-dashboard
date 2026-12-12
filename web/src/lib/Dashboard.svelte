@@ -194,7 +194,6 @@
     createRowCells,
     datedBy,
     ListPager,
-    type CloseOffer,
     createFooterButtons,
     createRowChips,
     createRowParts,
@@ -352,6 +351,8 @@
     createAutoMergeRequests,
     createAutoMergeCells,
     createAutoMergeOffers,
+    createCloseOffer,
+    createCloseRun,
     createMergeOffer,
     createMergeRun,
     createQueueOffers,
@@ -2396,191 +2397,56 @@
     }
     if (prRowsEl) dropWithItsRow(prRowsEl);
 
-    function doClose(item: PullRequestItem, confirmButton: HTMLButtonElement) {
-      const key = prKey(item);
-      closeState[key] = { phase: "closing" };
-      markPending(confirmButton, true);
-      confirmButton.textContent = "Closing…";
-      const fkey = `close:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Close",
-        kind: "close",
-        phase: "working",
-        inline: "Closing…",
-        message: "Closing…",
-        announce: "Closing…",
-        // Like merge, a close is never re-sent without its confirm step.
-        retry: () => {
-          feedback.drop(fkey);
-          armConfirm("close", item);
-          renderPRBoard();
-          document
-            .getElementById(`${activeScope()}close-confirm-${domSafeId(key)}`)
-            ?.focus();
-        },
-      });
-
-      fetch("/api/v1/pull-requests/close", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 204) return null;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => {
-          delete closeState[key];
-          detailsCache.delete(
-            detailsKey({
-              forge: item.forge,
-              repo: item.repo,
-              subject: "pull-request",
-              number: item.number,
-            }),
-          );
-          // From the dialog the close is announced once, with the way back.
-          const inDialog = dialogKey === key;
-          feedback.update(fkey, {
-            phase: "done",
-            message: "Closed.",
-            toast: true,
-            announce: inDialog ? CLOSED_STATUS : "Closed.",
-          });
-          if (inDialog) showClosedInDialog(item);
-          // The 204 is the forge's answer: the row leaves now, not when the
-          // refresh below has asked every forge again (#3130).
-          prRows.dropClosed(key);
-          return refreshBoard();
-        })
-        .catch(async (err: ActionRequestError) => {
-          // No status: the close may have run. Gone from a fresh snapshot
-          // means it did.
-          if (err.status === undefined) {
-            const outcome = await readAmbiguousOutcome(
-              refreshSnapshot,
-              (data) =>
-                !(data.pullRequests || []).some(
-                  (p: PullRequestItem) => prKey(p) === key,
-                ),
-            );
-            if (outcome.ran && outcome.data) {
-              delete closeState[key];
-              feedback.update(fkey, { phase: "done", message: "Closed." });
-              applySnapshot(outcome.data, true);
-              return;
-            }
-          }
-          renderActionRefusal(item, err, fkey, "close", (next) => {
-            closeState[key] = next;
-          });
-        });
-    }
-
-    // The confirm step, or the request it sent, is on the board.
-    function closeStepShown(item: PullRequestItem): boolean {
-      const phase = closeState[prKey(item)]?.phase;
-      return phase === "confirming" || phase === "closing";
-    }
-
-    // Offered for every open pull request, gated only on the forge itself
-    // being reachable/within budget — unlike Merge, Close needs no
-    // particular mergeability or CI state to make sense. It lives in the
-    // details pop-up's footer, and on the row only when the server marks it
-    // primary (an empty pull request). Null while its confirm step is shown.
-    function closeOffer(item: PullRequestItem): CloseOffer | null {
-      if (!findAction(item, "close")) return null;
-      const key = prKey(item);
-      const scope = idScope;
-      const entry = closeState[key] || { phase: "idle" };
-
-      if (entry.phase === "locked") return lockedClose(item, lockOf(entry));
-
-      if (entry.phase === "idle") {
-        const proactiveReason = locks.proactiveActionLockReason(item);
-        if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason) return lockedClose(item, proactiveReason);
-      }
-      if (closeStepShown(item)) return null;
-
-      return {
-        kind: "open",
-        id: `${scope}close-arm-${domSafeId(key)}`,
-        press: () => {
-          armConfirm("close", item);
-          renderPRBoard();
-          document
-            .getElementById(`${scope}close-confirm-${domSafeId(key)}`)
-            ?.focus();
-        },
-      };
-    }
-
-    function lockedClose(item: PullRequestItem, lock: LockInfo): CloseOffer {
-      return {
-        kind: "locked",
-        reason: lock.reason,
-        retry: retryFor(lock.code, () => locks.retryLockedAction()),
-      };
-    }
-
-    // The row's Close: the one the server marks primary.
-    function rowCloseOffer(item: PullRequestItem): CloseOffer | null {
-      return primaryAction(item)?.action === "close" ? closeOffer(item) : null;
-    }
-
-    // The pop-up's button, which draws the row's own from the same offer, and
-    // the confirm step on a row or in the pop-up.
-    function closeActionCell(item: PullRequestItem): HTMLElement | null {
-      if (!findAction(item, "close")) return null;
-      const key = prKey(item);
-      const scope = idScope;
-      const entry = closeState[key] || { phase: "idle" };
-      const wrap = el("span", "row-action-group close-group");
-
-      const confirming = entry.phase === "confirming";
-      if (confirming || entry.phase === "closing") {
-        const confirmButton = buttonEl(
-          "row-action confirm",
-          confirming ? "Confirm close pull request?" : "Closing…",
-        );
-        confirmButton.id = `${scope}close-confirm-${domSafeId(key)}`;
-        markPending(confirmButton, !confirming);
-        if (confirming) {
-          confirmGroup("close", item, wrap, confirmButton, () =>
-            doClose(item, confirmButton),
-          );
-        } else {
-          wrap.appendChild(confirmButton);
-        }
-        return wrap;
-      }
-
-      const offer = closeOffer(item);
-      if (!offer) return null;
-      // The footer prints a locked Close's reason, which a hover bubble at its
-      // edge would clip. The row draws the button from the same offer.
-      return footerButtons.close(
-        offer.kind === "locked" && offer.note === undefined
-          ? { ...offer, note: "" }
-          : offer,
-      );
-    }
+    // Close as a request, and what Close is on a row and in the dialog, in
+    // features/actions.
+    const doClose = createCloseRun({
+      states: closeState,
+      feedback,
+      refusal: renderActionRefusal,
+      rearm: (item) => {
+        armConfirm("close", item);
+        renderPRBoard();
+        document
+          .getElementById(
+            `${activeScope()}close-confirm-${domSafeId(prKey(item))}`,
+          )
+          ?.focus();
+      },
+      forget: (item) =>
+        detailsCache.delete(
+          detailsKey({
+            forge: item.forge,
+            repo: item.repo,
+            subject: "pull-request",
+            number: item.number,
+          }),
+        ),
+      inDialog: (key) => dialogKey === key,
+      showClosedInDialog: (item) => showClosedInDialog(item),
+      closedStatus: CLOSED_STATUS,
+      drop: (key) => prRows.dropClosed(key),
+      refreshBoard: () => refreshBoard(),
+      refreshSnapshot,
+      applySnapshot,
+    });
+    const {
+      rowOffer: rowCloseOffer,
+      cell: closeActionCell,
+      stepShown: closeStepShown,
+    } = createCloseOffer({
+      states: closeState,
+      scope: () => idScope,
+      proactiveLock: (item) => locks.proactiveActionLockReason(item),
+      retryLockedAction: () => locks.retryLockedAction(),
+      arm: (item) => {
+        armConfirm("close", item);
+        renderPRBoard();
+      },
+      confirmGroup: (item, wrap, confirmButton, run) =>
+        confirmGroup("close", item, wrap, confirmButton, run),
+      button: (offer) => footerButtons.close(offer),
+      close: doClose,
+    });
 
     // ---- pull request update-branch action ----
     // Its own state map, parallel to mergeState — a Forgejo pull request

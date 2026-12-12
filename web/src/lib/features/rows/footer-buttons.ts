@@ -5,8 +5,8 @@
 // holds on to what a mount drew until it is unmounted.
 
 import { mount, unmount } from 'svelte';
-import type { MergeOffer } from '#lib/offers.js';
-import CloseButton, { type CloseOffer } from './CloseButton.svelte';
+import type { CloseOffer, MergeOffer } from '#lib/offers.js';
+import CloseButton from './CloseButton.svelte';
 import DependabotButton, {
   type DependabotOffer,
 } from './DependabotButton.svelte';

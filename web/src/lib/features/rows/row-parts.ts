@@ -17,12 +17,11 @@ import {
   type LinkedPullRequest,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
-import type { AutoMergeOffer, MergeOffer } from '#lib/offers.js';
+import type { AutoMergeOffer, CloseOffer, MergeOffer } from '#lib/offers.js';
 import { rowCloseLock } from '#lib/row-close-lock.js';
 import * as Stacks from '#lib/stacks.js';
 import { onPhone } from '#lib/ui/dom.js';
 import { armedRowChip, type Chip, type MergeWait } from '#lib/wait-chip.js';
-import type { CloseOffer } from './CloseButton.svelte';
 import type {
   DependabotCommand,
   DependabotOffer,
