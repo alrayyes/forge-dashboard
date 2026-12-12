@@ -15,8 +15,8 @@ const running = (counts: object, extra: object = {}) =>
   });
 
 describe('ciFill', () => {
-  // (passed + failed) / (passed + running + waiting + failed): skipped is
-  // already inside passed, and held, cancelled and unknown checks are not in it.
+  // (ran + failed) / (ran + running + waiting + failed): a skipped check never
+  // runs, and held, cancelled and unknown checks are not in it either.
   test('is the checks that finished over the checks that count', () => {
     expect(ciFill({ passed: 12, running: 2, waiting: 28, failed: 0 })).toEqual({
       done: 12,
@@ -26,6 +26,15 @@ describe('ciFill', () => {
     expect(ciFill({ passed: 3, running: 1, waiting: 0, failed: 4 })?.done).toBe(
       7,
     );
+  });
+
+  test('leaves skipped checks out of both numbers (#7065)', () => {
+    expect(
+      ciFill({ passed: 4, skipped: 4, running: 2, waiting: 11, failed: 0 }),
+    ).toEqual({ done: 0, total: 13, fraction: 0 });
+    expect(
+      ciFill({ passed: 4, skipped: 2, running: 2, waiting: 0, failed: 0 }),
+    ).toEqual({ done: 2, total: 4, fraction: 0.5 });
   });
 
   test('is nothing at all with no checks, never NaN', () => {
