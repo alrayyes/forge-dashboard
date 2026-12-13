@@ -6,10 +6,12 @@
   // list (place-notes.ts). No text between the elements, as the row's grid and
   // flex cells expect.
   import type { ComponentProps } from "svelte";
+  import { domSafeId } from "#lib/data/pull-key.js";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import type { PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
+  import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import StackLines from "./StackLines.svelte";
@@ -32,6 +34,7 @@
     dated,
     pills,
     onOpenLinked,
+    milestoneOpens,
     release,
     armed,
     actions,
@@ -60,7 +63,15 @@
         TitleProps["item"] &
         TimesProps["item"] &
         ReleaseProps["item"] &
-        StatusProps["item"];
+        StatusProps["item"] & {
+          milestone?: { number: number; title: string } | null;
+        };
+      /** What the milestone dialog asks of the page. A row without it draws
+       * no milestone chip. */
+      milestoneOpens?: Pick<
+        ComponentProps<typeof MilestoneChip>,
+        "onOpenIssue" | "onOpenLinked"
+      >;
       logoUrl: RepoProps["logoUrl"];
       /** What the list leaves out of the row (#5857). */
       fields?: RowFields;
@@ -87,7 +98,18 @@
       {...title}
       {item}
       {titleHover}
-    />{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
+    />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
+        title={item.milestone.title}
+        id="milestone-chip-{domSafeId(rowKey)}"
+        targets={[
+          {
+            forge: item.forge,
+            repo: item.repo,
+            number: item.milestone.number,
+          },
+        ]}
+        {...milestoneOpens}
+      />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
           {row}
           onopen={onOpenLinked}
         />{/if}{/each}{#if release}<ReleaseDetails
