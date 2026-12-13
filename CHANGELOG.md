@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.1.0](https://github.com/alrayyes/forge-dashboard/compare/v17.0.2...v17.1.0) (2026-12-13)
+
+
+### Features
+
+* **web:** give the advisories filter an Unknown choice ([#7256](https://github.com/alrayyes/forge-dashboard/issues/7256)) ([04f3065](https://github.com/alrayyes/forge-dashboard/commit/04f3065079b008c1573672056a0d502dbc6ca681))
+
 ## [17.0.2](https://github.com/alrayyes/forge-dashboard/compare/v17.0.1...v17.0.2) (2026-12-13)
 
 
