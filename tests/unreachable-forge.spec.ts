@@ -556,3 +556,14 @@ test.describe('a rate-limited forge is not called unreachable (#6344)', () => {
     }
   }
 });
+
+// A screen reader only speaks changes to a region it already knows, so the
+// region is on the page before the first answer (WCAG 4.1.3).
+test('the health live region is there before any data', async ({ page }) => {
+  await page.route('**/api/v1/dashboard*', (route) => route.abort());
+  await page.goto('/pull-requests.html');
+
+  const live = page.locator('#forge-health-live');
+  await expect(live).toHaveAttribute('aria-live', 'polite');
+  await expect(live).toHaveText('');
+});

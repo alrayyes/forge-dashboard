@@ -144,6 +144,7 @@ test('a low budget is said again only when its band changes (#1812)', () => {
 
   expect(show([budget(0)])).toBeGreaterThan(0);
   expect(live.textContent).toMatch(/rate limited/i);
+  expect(show([budget(0)])).toBe(0);
 
   expect(show([budget(4900)])).toBeGreaterThan(0);
   expect(live.textContent).not.toMatch(/rate limited/i);
