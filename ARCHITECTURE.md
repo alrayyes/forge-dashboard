@@ -1034,6 +1034,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/auto-merge-offers.ts` decides what the row's and
   the Auto-merge switch in the dialog offers (`createAutoMergeOffers`): on or off,
   busy, the reason it is unavailable and what a press asks for.
+  `web/src/lib/features/actions/rerun-run.ts` (`createRerunRun`) owns the
+  rerun itself: its state from request to queued or failed, and the failure
+  lines for a rerun, a Hide and an automatic-update change.
   `web/src/lib/features/actions/rerun-cells.ts` draws the Rerun failed checks
   button (`createRerunCells`): the busy and queued labels, the lock or hidden
   state of a read-only forge, and whether a rerun the forge accepted is still

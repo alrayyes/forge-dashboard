@@ -87,16 +87,6 @@ export type BoardDialogPage = {
   };
 };
 
-// The pull request as the last snapshot shows it. A dialog or a button drawn
-// earlier holds an older copy, so staleness is judged from this one.
-export function livePull(
-  pulls: PullRequestItem[],
-  item: { forge: string; repo: string; number: number },
-): PullRequestItem | undefined {
-  const key = prKey(item);
-  return pulls.find((p) => prKey(p) === key);
-}
-
 export function createBoardDialog(page: BoardDialogPage) {
   // The pull request the open dialog shows, by key (#943). Null while it is
   // closed; the footer follows this pull request's row.
