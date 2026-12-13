@@ -1,5 +1,17 @@
 # Changelog
 
+## [17.9.0](https://github.com/alrayyes/forge-dashboard/compare/v17.8.0...v17.9.0) (2026-12-13)
+
+
+### Features
+
+* **web:** open a commit's issue and PR numbers from Main branches ([#7316](https://github.com/alrayyes/forge-dashboard/issues/7316)) ([150727e](https://github.com/alrayyes/forge-dashboard/commit/150727eb767e05854def64ae60ddb2ca6b87ff25)), closes [#6150](https://github.com/alrayyes/forge-dashboard/issues/6150)
+
+
+### Bug Fixes
+
+* **web:** name no keyboard shortcut in the copy failure on touch devices ([#7318](https://github.com/alrayyes/forge-dashboard/issues/7318)) ([4b362e9](https://github.com/alrayyes/forge-dashboard/commit/4b362e94092d91cf226a40da1feaf66ca8d565fa)), closes [#7315](https://github.com/alrayyes/forge-dashboard/issues/7315)
+
 ## [17.8.0](https://github.com/alrayyes/forge-dashboard/compare/v17.7.0...v17.8.0) (2026-12-13)
 
 
