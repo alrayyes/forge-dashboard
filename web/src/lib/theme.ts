@@ -107,6 +107,9 @@ export function isThemeSavePending(): boolean {
 // the inline theme script already applied from the cookie alone.
 export async function syncThemeFromServer(): Promise<void> {
   const picksBefore = picks;
+  // A pick made just before this read can have its save answered, and the
+  // cookie cleared, before the read itself answers with the old value.
+  const pendingBefore = isThemeSavePending();
   try {
     const res = await fetch('/api/v1/settings/theme', {
       headers: { Accept: 'application/json' },
@@ -118,7 +121,7 @@ export async function syncThemeFromServer(): Promise<void> {
     const cookieTheme = getThemeCookie();
     if (serverTheme === cookieTheme) return;
 
-    if (isThemeSavePending()) {
+    if (pendingBefore || isThemeSavePending()) {
       // The tab that picked cookieTheme never got the chance to see its
       // own save's response (#548) — trust the cookie over this
       // possibly-stale GET instead of "reconciling" the just-picked

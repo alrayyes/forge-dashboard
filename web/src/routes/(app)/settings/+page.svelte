@@ -555,10 +555,13 @@
     saveLabel();
   }
 
-  // The Display section's own control; it is seeded from the cookie, not "",
-  // so a reload right after picking one shows the right control checked
-  // immediately. The settings load below corrects it.
-  let theme = $state<ThemePreference>(getThemeCookie());
+  // The Display section's own control. Null, so no radio is checked, until the
+  // page has hydrated: the prerendered HTML can't know the saved theme, and
+  // any radio it checked would hide a pick of that one, or undo a pick of
+  // another (#7289). onMount seeds it from the cookie (#548).
+  let theme = $state<ThemePreference | null>(null);
+  // Taken before hydration applies a choice made ahead of it.
+  const picksAtStart = themePickCount();
 
   // Mirrors settings.js's updateForgejoTokenLink — no window access, so
   // safe as a plain $derived that also runs during adapter-static's
@@ -905,8 +908,11 @@
     }
     loadSetupFacts();
     loadTimezone();
+    // After tick, which lets a choice made before hydration apply first.
+    tick().then(() => {
+      if (themePickCount() === picksAtStart) theme = getThemeCookie();
+    });
 
-    const picksBefore = themePickCount();
     fetch("/api/v1/settings", { headers: { Accept: "application/json" } })
       .then((res) => {
         if (res.status === 401) {
@@ -966,7 +972,7 @@
         // cookie already seeded above would show the wrong control
         // checked for exactly the reload this ticket is about. Skipped too
         // after a pick this response may predate (#7289).
-        if (!isThemeSavePending() && themePickCount() === picksBefore) {
+        if (!isThemeSavePending() && themePickCount() === picksAtStart) {
           theme = data.theme || "";
         }
       })

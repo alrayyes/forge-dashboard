@@ -5,6 +5,7 @@
   import {
     applyTheme,
     clearThemeSavePending,
+    getThemeCookie,
     markThemeSavePending,
     setThemeCookie,
     type ThemePreference,
@@ -19,8 +20,8 @@
 
   // ---- theme (#352) ----
   // The page seeds it from the cookie (#548) and corrects it once the
-  // settings load, so it is bound rather than owned here.
-  let { theme = $bindable() }: { theme: ThemePreference } = $props();
+  // settings load, so it is bound rather than owned here. Null until then.
+  let { theme = $bindable() }: { theme: ThemePreference | null } = $props();
   let themeStatus = $state("");
   let themeStatusKind = $state<"" | "error" | "ok">("");
 
@@ -29,7 +30,8 @@
   // dedicated endpoint — "set once and forget" (the ticket's own
   // research), not something that waits on the big form's Save button.
   function selectTheme(next: ThemePreference) {
-    const previous = theme;
+    // The cookie, not theme: a choice made before hydration finds that null.
+    const previous = getThemeCookie();
     theme = next;
     applyTheme(next);
     setThemeCookie(next);
@@ -87,8 +89,9 @@
     get theme() {
       return theme;
     },
-    set theme(next: ThemePreference) {
-      selectTheme(next);
+    // The getter's type includes null; a radio only ever sets a preference.
+    set theme(next: ThemePreference | null) {
+      if (next !== null) selectTheme(next);
     },
   };
 
