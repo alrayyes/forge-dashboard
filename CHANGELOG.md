@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.13.0](https://github.com/alrayyes/forge-dashboard/compare/v17.12.0...v17.13.0) (2026-12-13)
+
+
+### Features
+
+* **web:** let the dashboard be installed to a home screen ([#7333](https://github.com/alrayyes/forge-dashboard/issues/7333)) ([6afe6f5](https://github.com/alrayyes/forge-dashboard/commit/6afe6f5dd41d60009d4fc3eb0e3a7b39d3b98ad6))
+
 ## [17.12.0](https://github.com/alrayyes/forge-dashboard/compare/v17.11.0...v17.12.0) (2026-12-13)
 
 
