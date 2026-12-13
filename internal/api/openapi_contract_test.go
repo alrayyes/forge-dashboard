@@ -227,14 +227,14 @@ func contractBranches(now time.Time) []dashboard.MainBranch {
 		{
 			Forge: dashboard.ForgeGitHub, FullName: "alrayyes/a", URL: "https://github.com/alrayyes/a", Branch: "main",
 			Status: dashboard.MainBranchFailed, FailingJobs: []string{"test"}, RunURL: "https://github.com/alrayyes/a/actions/runs/1",
-			Commit:     &dashboard.MainBranchCommit{SHA: "0123456", Subject: "fix: stop the thing", Author: "alrayyes", CommittedAt: &now},
+			Commit:     &dashboard.MainBranchCommit{SHA: "0123456", FullSHA: "0123456789abcdef", URL: "https://example.test/o/r/commit/0123456789abcdef", Subject: "fix: stop the thing", Author: "alrayyes", CommittedAt: &now},
 			FinishedAt: &now, DurationSeconds: &seconds,
 			LatestRelease: &dashboard.MainBranchRelease{Tag: "v1.2.3", URL: "https://github.com/alrayyes/a/releases/tag/v1.2.3"},
 		},
 		{
 			Forge: dashboard.ForgeGitHub, FullName: "alrayyes/b", URL: "https://github.com/alrayyes/b", Branch: "main",
 			Status: dashboard.MainBranchRunning, FailingJobs: []string{}, RunURL: "https://github.com/alrayyes/b",
-			Commit: &dashboard.MainBranchCommit{SHA: "89abcde", Subject: "feat: add it", Author: "bob"},
+			Commit: &dashboard.MainBranchCommit{SHA: "89abcde", FullSHA: "89abcdef01234567", Subject: "feat: add it", Author: "bob"},
 		},
 		{
 			Forge: dashboard.ForgeGitHub, FullName: "alrayyes/empty", URL: "https://github.com/alrayyes/empty",

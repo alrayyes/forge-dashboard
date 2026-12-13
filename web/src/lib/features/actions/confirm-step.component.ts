@@ -15,6 +15,7 @@ function setUp() {
     render: vi.fn(),
     announce: vi.fn(),
     scope: () => '',
+    signal: new AbortController().signal,
   };
   return { page, step: createConfirmStep(page) };
 }

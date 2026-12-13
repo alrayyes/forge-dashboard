@@ -142,6 +142,10 @@
   // A kept read still out would otherwise watch and draw after teardown, so
   // the open it belongs to is ended too.
   onDestroy(() => {
+    // Ends the re-reads after a Cancel too.
+    target = null;
+    clearTimeout(settleTimer);
+    clearTimeout(lockTimer);
     excerptRun++;
     unwatch?.();
     unwatch = null;
