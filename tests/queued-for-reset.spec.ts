@@ -103,7 +103,8 @@ async function setup(
     state.posts.push(body);
     const item: Queued = {
       id: 'q1',
-      action: body.action,
+      // The server stores a queued bot rebase under the bot's own name.
+      action: body.action === 'bot_rebase' ? 'dependabot_rebase' : body.action,
       forge: body.forge,
       fullName: body.fullName,
       number: body.number,
@@ -267,7 +268,7 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
       .getByRole('button', { name: /^Queue rebase for \d/ })
       .click();
     await expect.poll(() => state.posts.length).toBe(1);
-    expect(state.posts[0]).toMatchObject({ action: 'dependabot_rebase' });
+    expect(state.posts[0]).toMatchObject({ action: 'bot_rebase' });
   });
 
   test('it is not offered where the action isn’t: a forge with budget, a pull request that is not behind', async ({

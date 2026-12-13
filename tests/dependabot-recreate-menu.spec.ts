@@ -69,13 +69,10 @@ function mockDashboard(page: Page, pr: Mock, forgeExtra: Mock = {}) {
 
 async function recordPosts(page: Page) {
   const posts: Mock[] = [];
-  await page.route(
-    '**/api/v1/pull-requests/dependabot-action',
-    (route: Route) => {
-      posts.push(route.request().postDataJSON());
-      return route.fulfill({ status: 204 });
-    },
-  );
+  await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
   return posts;
 }
 

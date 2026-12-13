@@ -145,7 +145,7 @@ export function createDependabot(page: {
       page.redraw();
     };
 
-    return fetch('/api/v1/pull-requests/dependabot-action', {
+    return fetch('/api/v1/pull-requests/bot-rebase', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -156,10 +156,7 @@ export function createDependabot(page: {
         fullName: item.repo,
         number: item.number,
         action,
-      } satisfies Loose<
-        'PullRequestDependabotActionRequest',
-        { forge: string }
-      >),
+      } satisfies Loose<'PullRequestBotRebaseRequest', { forge: string }>),
     })
       .then((res) => {
         if (res.status === 401) {

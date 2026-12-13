@@ -177,7 +177,7 @@ const drivers: Driver[] = [
   },
   {
     name: 'Dependabot: Rebase',
-    endpoint: '**/api/v1/pull-requests/dependabot-action',
+    endpoint: '**/api/v1/pull-requests/bot-rebase',
     pr: { author: 'dependabot' },
     button: 'Dependabot: Rebase',
     act: (row) =>
@@ -189,7 +189,7 @@ const drivers: Driver[] = [
   },
   {
     name: 'Renovate: Rebase',
-    endpoint: '**/api/v1/pull-requests/renovate-rebase',
+    endpoint: '**/api/v1/pull-requests/bot-rebase',
     pr: { author: 'renovate[bot]' },
     button: 'Renovate: Rebase',
     act: (row) =>

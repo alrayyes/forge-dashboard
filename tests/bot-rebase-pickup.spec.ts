@@ -91,7 +91,7 @@ const bots = [
     bot: 'Dependabot',
     id: 'dependabot',
     pr: makePR(),
-    endpoint: '**/api/v1/pull-requests/dependabot-action',
+    endpoint: '**/api/v1/pull-requests/bot-rebase',
     button: 'Dependabot: Rebase',
     tip: 'Dependabot acts on its own schedule, usually within a few minutes. No need to ask again.',
   },
@@ -99,7 +99,7 @@ const bots = [
     bot: 'Renovate',
     id: 'renovate',
     pr: makePR({ author: 'renovate[bot]' }),
-    endpoint: '**/api/v1/pull-requests/renovate-rebase',
+    endpoint: '**/api/v1/pull-requests/bot-rebase',
     button: 'Renovate: Rebase',
     tip: 'Renovate acts on its own schedule, usually within a few minutes. The rebase label is set. No need to ask again.',
   },
@@ -563,9 +563,8 @@ test.describe('bot rebase pickup with another row still queued', () => {
         body: JSON.stringify(both([first, second])),
       }),
     );
-    await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
-      (route: Route) => route.fulfill({ status: 204 }),
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+      route.fulfill({ status: 204 }),
     );
     // Bot pull requests are on the Bots page, not the main list (#1192).
     await page.goto('/bots.html');

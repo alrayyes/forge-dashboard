@@ -179,7 +179,7 @@ const scenarios: Scenario[] = [
   {
     name: 'Dependabot rebase',
     pr: makePR({ author: 'dependabot' }),
-    endpoint: '**/api/v1/pull-requests/dependabot-action',
+    endpoint: '**/api/v1/pull-requests/bot-rebase',
     inDialog: true,
     button: 'Dependabot: Rebase',
     queuedLabel: 'Rebase requested',
@@ -193,7 +193,7 @@ const scenarios: Scenario[] = [
   {
     name: 'Renovate rebase',
     pr: makePR({ author: 'renovate[bot]' }),
-    endpoint: '**/api/v1/pull-requests/renovate-rebase',
+    endpoint: '**/api/v1/pull-requests/bot-rebase',
     inDialog: true,
     button: 'Renovate: Rebase',
     queuedLabel: 'Rebase requested',
@@ -616,7 +616,7 @@ test.describe('queued state: bot rebases move on once a snapshot shows pickup', 
     let rebased = 0;
     let refreshes = 0;
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
+      '**/api/v1/pull-requests/bot-rebase',
       async (route: Route) => {
         await route.fulfill({ status: 204 });
         rebased += 1;
@@ -677,9 +677,8 @@ test.describe('queued state: bot rebases move on once a snapshot shows pickup', 
   }) => {
     const pr = makePR({ author: 'renovate[bot]', behind: true });
     await mockDashboard(page, pr);
-    await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
-      (route: Route) => route.fulfill({ status: 204 }),
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+      route.fulfill({ status: 204 }),
     );
     await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
       route.fulfill({
