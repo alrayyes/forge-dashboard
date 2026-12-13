@@ -15,9 +15,11 @@ import { setTimezoneSetting } from './time.svelte.js';
 // API: field buttons inside their borders (#4850, #4863), the room under Save
 // (#4851), and the Repositories filter box and table at narrow widths and large
 // text (#4855, #4868, #4886).
+// Also the size of helper text and the space under each card's content.
 // Moved from tests/settings-field-buttons-inside.spec.ts,
-// settings-save-gap.spec.ts, repositories-filter-box-fit.spec.ts and
-// repositories-table-reflow.spec.ts (#5931).
+// settings-save-gap.spec.ts, repositories-filter-box-fit.spec.ts,
+// repositories-table-reflow.spec.ts, settings-hint-size.spec.ts and
+// card-spacing.spec.ts (#5931).
 
 const SCHEMES = ['light', 'dark'] as const;
 const WIDTHS = [320, 390, 768, 1280];
@@ -701,3 +703,92 @@ test('with forced colours the regex token classes still differ by text style', a
     });
   }
 });
+
+// --- Helper text size ------------------------------------------------------
+
+// The Behaviour cards open with a `.field-hint` outside any `.field`, so the
+// `.field .field-hint` rule missed them and they fell back to 16px, the size
+// of the labels and inputs (#3365). Card-level hints get the helper style too.
+// Moved from tests/settings-hint-size.spec.ts (#5931).
+const HINT_GROUPS = ['display', 'connections', 'behaviour', 'integrations'];
+
+// Each visible hint in the group that has the wrong size, and how many were read.
+function hintSizes(group: string) {
+  const hints = all(`#${group} .field-hint`).filter(visible);
+  const misfits = hints.flatMap((el) => {
+    const cardLevel = el.closest('.field') === null;
+    const style = getComputedStyle(el);
+    const size = Number.parseFloat(style.fontSize);
+    const lineHeight = Number.parseFloat(style.lineHeight) || 1.5 * size;
+    const lines = Math.round(box(el).height / lineHeight);
+    const text = (el.textContent ?? '').trim().slice(0, 40);
+    const [min, max] = cardLevel && lines > 2 ? [13, 14] : [12, 16];
+    const ok = size < 16 && size >= min && (max === 16 || size <= max);
+    return ok ? [] : [`${text}: ${size}px`];
+  });
+  return { read: hints.length, misfits };
+}
+
+for (const scheme of SCHEMES) {
+  for (const group of HINT_GROUPS) {
+    test(`${group} helper text is smaller than the controls in ${scheme}`, async () => {
+      await open({ width: 320, scheme, group });
+      if (group === 'integrations') {
+        // Its one hint shows with a new token.
+        await userEvent.fill(byId('token-label'), 'ci script');
+        await userEvent.click(
+          document.querySelector(
+            '#token-form button[type="submit"]',
+          ) as HTMLElement,
+        );
+        await expect.poll(() => visible(byId('token-reveal-field'))).toBe(true);
+      }
+      // Display has no helper text: only the overflow is checked there.
+      if (group !== 'display') expect(hintSizes(group).read).toBeGreaterThan(0);
+      await expect.poll(() => hintSizes(group).misfits).toEqual([]);
+      const root = document.documentElement;
+      expect(root.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    });
+  }
+}
+
+// --- No tall empty space in the cards --------------------------------------
+
+// The cards carried tall empty space under their content, from empty status
+// lines that kept a minimum height and from empty states that borrowed the
+// boards' 28px padding (#1109). Moved from tests/card-spacing.spec.ts (#5931).
+const MAX_TRAILING_GAP = 8;
+
+// The space between each visible card's lowest content and its own padding.
+function trailingGaps() {
+  return all('.card')
+    .filter(visible)
+    .map((card) => {
+      const outer = box(card);
+      const padding = Number.parseFloat(getComputedStyle(card).paddingBottom);
+      let bottom = outer.top;
+      for (const el of all('*', card)) {
+        const rect = box(el);
+        if (rect.height === 0 || rect.width === 0) continue;
+        // An empty state's own padding is the space under its text.
+        const inner = el.classList.contains('empty-state')
+          ? rect.bottom - Number.parseFloat(getComputedStyle(el).paddingBottom)
+          : rect.bottom;
+        bottom = Math.max(bottom, inner);
+      }
+      return {
+        card: card.querySelector('h2')?.textContent?.trim() ?? card.className,
+        gap: Math.round(outer.bottom - padding - bottom),
+      };
+    });
+}
+
+for (const group of [...HINT_GROUPS, 'repositories']) {
+  test(`only the card's own padding trails the content in ${group}`, async () => {
+    await open({ width: 1280, group });
+    expect(trailingGaps().length).toBeGreaterThan(0);
+    await expect
+      .poll(() => trailingGaps().filter((c) => c.gap > MAX_TRAILING_GAP))
+      .toEqual([]);
+  });
+}
