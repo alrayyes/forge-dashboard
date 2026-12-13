@@ -212,7 +212,6 @@
     unconfirmedConflict,
     earlierWhyId,
     dedupeRetryButtons,
-    lockedRenovate,
     oneLineList,
     createKeepPlace,
     focusWaitChip,
@@ -276,7 +275,6 @@
   import {
     STILL_WAITING_MS,
     type MergeWait,
-    requestedAnnouncement,
     type WaitKind,
   } from "#lib/wait-chip.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
@@ -357,11 +355,11 @@
     createActionRefusal,
     createAutoUpdate,
     createDependabot,
+    createRenovate,
     createAutoMergedAnnouncer,
     queuedCancels,
     actionRef,
     detailsContext,
-    lockOf,
     readOnlyBecauseRateLimited,
     botLineInfo,
     queuedBotLabel,
@@ -2521,6 +2519,29 @@
     // request here carries no action field the way the Dependabot one
     // does.
     const renovateRebaseState = locks.lockableMap();
+    const cancelRenovateRebaseState = locks.lockableMap();
+    const {
+      send: doRenovateRebase,
+      offer: rowRenovateRebase,
+      cell: renovateRebaseActionCell,
+      cancelOffer: cancelRenovateRebaseOffer,
+      cancelCell: cancelRenovateRebaseCell,
+    } = createRenovate({
+      states: renovateRebaseState,
+      cancelStates: cancelRenovateRebaseState,
+      feedback,
+      markSent: (key) => bulkActions.markSent("rebase", key),
+      drawCounts: () => updateBulkButtons(),
+      queuedInfo: queuedRequestInfo,
+      confirm: (key) => confirmRequest(renovateRebaseState, key),
+      redraw: () => keepFocusAcross(renderPRBoard),
+      refresh: () => refreshBoard(true),
+      focusWaitChip,
+      refusal: renderActionRefusal,
+      proactiveLock: (item) => locks.proactiveActionLockReason(item),
+      lockedButton: (label, reason) => locks.lockedActionButton(label, reason),
+      requestedCell: requestedActionCell,
+    });
 
     // #212: a row armed for a second click (Merge's own "Confirm merge?"
     // step, or an update-branch/Dependabot/Renovate request already in
@@ -2819,90 +2840,6 @@
       bulkActions.draw();
     }
 
-    function doRenovateRebase(
-      item: PullRequestItem,
-      // The focus was on the button that asked, which the row then drops.
-      hadFocus = false,
-    ): Promise<boolean> {
-      const key = prKey(item);
-      bulkActions.markSent("rebase", key);
-      renovateRebaseState[key] = {
-        phase: "queued",
-        queued: queuedRequestInfo(item),
-      };
-      updateBulkButtons();
-      const fkey = `renovate:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Renovate: Rebase",
-        kind: "bot-rebase",
-        phase: "queued",
-        inline: "Renovate rebase requested",
-        message: "Renovate rebase requested.",
-        bot: botLineInfo("Renovate"),
-        retry: () => doRenovateRebase(item),
-      });
-
-      // Stays "queued" until the next snapshot, same as Dependabot.
-      const requested = (alreadyTicked = false) => {
-        confirmRequest(renovateRebaseState, key);
-        feedback.update(fkey, {
-          toast: true,
-          ...(alreadyTicked && { message: "Rebase requested." }),
-          announce: requestedAnnouncement("bot-rebase", "Renovate"),
-        });
-        keepFocusAcross(renderPRBoard);
-        // The row draws no button for a request made; the chip holds focus.
-        if (hadFocus) focusWaitChip(key);
-      };
-
-      return fetch("/api/v1/pull-requests/renovate-rebase", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 204) return null;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(() => {
-          requested();
-          return true;
-        })
-        .catch((err: ActionRequestError) => {
-          // The body's checkbox was already ticked: someone, or an earlier
-          // click, got there first. That is the state the user asked for.
-          if (err.code === "already_requested") {
-            requested(true);
-            return true;
-          }
-          renderActionRefusal(
-            item,
-            err,
-            fkey,
-            "ask Renovate to rebase",
-            (next) => {
-              renovateRebaseState[key] = next;
-            },
-          );
-          return false;
-        });
-    }
-
     // A fix the row already asked for, so its own chip says it: a bot rebase
     // or an Update branch. The behind message and the fix button leave the
     // row, the chip is the one sign (#4022, #4532).
@@ -2966,200 +2903,6 @@
       },
     });
     bulk = bulkActions;
-
-    // ---- the Renovate control ----
-    // The request and its cancel, as plain values: the row draws its own
-    // (RenovateButton.svelte) and the pop-up's footer builds one here.
-    // "requested" once the bot has been asked: the wait chip says so, and
-    // only the pop-up lists the control, locked.
-    function renovateRebaseOffer(
-      item: PullRequestItem,
-    ): RenovateOffer | "requested" | null {
-      const listed = findAction(item, "renovate_rebase");
-      if (!listed) return null;
-      const label = "Renovate: Rebase";
-      const entry = renovateRebaseState[prKey(item)] || { phase: "idle" };
-
-      if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
-      if (listed.blocked) return { label, lock: listed.blocked.message };
-
-      if (entry.phase === "idle") {
-        const proactiveReason = locks.proactiveActionLockReason(item);
-        if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason) return lockedRenovate(label, proactiveReason);
-      }
-
-      if (entry.phase === "queued" || entry.phase === "rebasing")
-        return "requested";
-      return {
-        label,
-        pending: false,
-        pressedLabel: queuedBotLabel(true),
-        press: (button) =>
-          void doRenovateRebase(item, document.activeElement === button),
-      };
-    }
-
-    function rowRenovateRebase(item: PullRequestItem): RenovateOffer | null {
-      const offer = renovateRebaseOffer(item);
-      return offer === "requested" ? null : offer;
-    }
-
-    // The pop-up's button for either offer.
-    function renovateCell(offer: RenovateOffer): HTMLElement {
-      if ("lock" in offer)
-        return locks.lockedActionButton(offer.label, offer.lock);
-      const button = buttonEl("row-action", offer.label);
-      button.type = "button";
-      // aria-disabled keeps the button focusable, so a keyboard user holds
-      // their place while a request posts.
-      markPending(button, offer.pending);
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        if (offer.pressedLabel) {
-          markPending(button, true);
-          button.textContent = offer.pressedLabel;
-        }
-        offer.press(button);
-      });
-      return button;
-    }
-
-    function renovateRebaseActionCell(item: PullRequestItem) {
-      const offer = renovateRebaseOffer(item);
-      if (offer === "requested") return requestedActionCell(true);
-      return offer && renovateCell(offer);
-    }
-
-    // ---- cancel a requested Renovate rebase ----
-    // A rebase asked for through Renovate's box in the description is withdrawn
-    // by clearing the box. The server lists this action instead of the request
-    // while the box is ticked, so a requested rebase never draws a second
-    // request button, only this.
-    const cancelRenovateRebaseState = locks.lockableMap();
-
-    function doCancelRenovateRebase(item: PullRequestItem) {
-      const key = prKey(item);
-      // A poll or a toast retry during the POST must not send a second one.
-      if (cancelRenovateRebaseState[key]?.phase === "requesting") return;
-      const cancelling = "Cancelling the Renovate rebase…";
-      const cancelled = "Renovate rebase cancelled.";
-      cancelRenovateRebaseState[key] = { phase: "requesting" };
-      // The request is withdrawn now, so the snapshot that follows reads as a
-      // cancel and not as a rebase that finished.
-      delete renovateRebaseState[key];
-      keepFocusAcross(renderPRBoard);
-      const fkey = `cancel-renovate-rebase:${key}`;
-      feedback.start({
-        actionKey: fkey,
-        ref: actionRef(item),
-        label: "Cancel Renovate rebase",
-        kind: "cancel-bot-rebase",
-        phase: "working",
-        bot: botLineInfo("Renovate"),
-        inline: cancelling,
-        message: cancelling,
-        announce: cancelling,
-        retry: () => doCancelRenovateRebase(item),
-      });
-
-      fetch("/api/v1/pull-requests/renovate-rebase/cancel", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        } satisfies Loose<"PullRequestActionRequest", { forge: string }>),
-      })
-        .then((res) => {
-          if (res.status === 401) {
-            goToSignIn();
-            throw new Error("session expired");
-          }
-          if (res.status === 204) return null;
-          return readActionFailure(res).then((err) => {
-            throw err;
-          });
-        })
-        .then(
-          () => true,
-          (err: ActionRequestError) => {
-            renderActionRefusal(
-              item,
-              err,
-              fkey,
-              "cancel the Renovate rebase",
-              (next) => {
-                cancelRenovateRebaseState[key] = next;
-              },
-            );
-            return false;
-          },
-        )
-        .then(async (took) => {
-          if (!took) return;
-          // The forge took the cancel. The old snapshot still lists it, so it
-          // stays hidden until a snapshot that has read the forge lands.
-          cancelRenovateRebaseState[key] = { phase: "cancelled" };
-          feedback.update(fkey, {
-            phase: "done",
-            message: cancelled,
-            toast: true,
-            announce: cancelled,
-          });
-          // A refresh that fails is not a failed action: refreshBoard swallows
-          // its own errors, and the next poll brings the board up to date.
-          // The entry is not dropped here: a stale or repeated snapshot still
-          // lists the cancel. Only a snapshot without it settles it.
-          await refreshBoard(true);
-          // The redraw runs from local state. A throw here is a bug to see in
-          // the console, not a failed cancel.
-          try {
-            keepFocusAcross(renderPRBoard);
-          } catch (err) {
-            console.error("redraw after cancelling the Renovate rebase", err);
-          }
-        });
-    }
-
-    function cancelRenovateRebaseOffer(
-      item: PullRequestItem,
-    ): RenovateOffer | null {
-      if (!findAction(item, "cancel_renovate_rebase")) return null;
-      const label = "Cancel Renovate rebase";
-      const entry = cancelRenovateRebaseState[prKey(item)] || { phase: "idle" };
-
-      // The forge took the cancel and the snapshot has not caught up.
-      if (entry.phase === "cancelled") return null;
-
-      // A refused cancel stays a lock with its reason, not a button that
-      // fails the same way again.
-      if (entry.phase === "locked") return lockedRenovate(label, lockOf(entry));
-
-      // Clearing the box is a write to the forge, so a spent REST budget makes
-      // the row read-only here as it does for the request.
-      if (entry.phase === "idle") {
-        const proactiveReason = locks.proactiveActionLockReason(item);
-        if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-        if (proactiveReason) return lockedRenovate(label, proactiveReason);
-      }
-
-      const requesting = entry.phase === "requesting";
-      return {
-        label: requesting ? "Cancelling…" : label,
-        pending: requesting,
-        press: () => doCancelRenovateRebase(item),
-      };
-    }
-
-    function cancelRenovateRebaseCell(item: PullRequestItem) {
-      const offer = cancelRenovateRebaseOffer(item);
-      return offer && renovateCell(offer);
-    }
 
     // ---- queue a safe action for the rate limit reset (#756) ----
     // The waiting chip is createRowQueuedChip's (#1229, #4971); the offer, its
