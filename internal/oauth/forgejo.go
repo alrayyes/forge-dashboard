@@ -108,8 +108,9 @@ type Forgejo struct {
 	// that was already running can't save its pair after Disconnect deleted it.
 	mu  sync.Mutex
 	gen int
-	// signInPairs counts the pairs a sign-in put under the link (#7159). A saver
-	// or a bearer made before one belongs to a retired pair.
+	// signInPairs counts the pairs a sign-in put under the link (#7159), by
+	// renewing it or by replacing it (#7234). A saver or a bearer made before one
+	// belongs to a retired pair.
 	signInPairs int
 	source      *Source
 	saver       *guardedSaver // the source's saver, which knows when a refresh was saved.
@@ -177,6 +178,9 @@ func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveL
 	// Read before the state is used up: a disconnect from here on wins.
 	epoch := f.flow.Epoch()
 
+	// From the exchange until the new pair is stored, the old one is refused.
+	defer f.signInStarted()()
+
 	token, instance, clientID, err := f.flow.complete(ctx, state, code)
 	if err != nil {
 		return "", "", err
@@ -203,6 +207,7 @@ func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveL
 	// Only now is an earlier link gone. After a failed save a refresh of its
 	// pair, already under way, still has to be stored: it has spent the old one.
 	f.gen++
+	f.signInPairs++
 	f.source = nil
 
 	return instance, account, nil
@@ -311,7 +316,12 @@ func (f *Forgejo) Bearer(ctx context.Context, instance string) (func() (string, 
 		// address, say it isn't linked: nothing of it is sent there, not the
 		// access token and not, on a refresh, the client secret.
 		if strings.TrimSuffix(linkedTo, "/") != instance {
-			f.source, f.instance = nil, ""
+			// Only a source for an address the link has left is stale. A client
+			// still asking for that address must not drop the current one, or a
+			// second source would spend the same refresh token.
+			if f.instance != strings.TrimSuffix(linkedTo, "/") {
+				f.source, f.instance = nil, ""
+			}
 
 			return nil, false
 		}
@@ -451,7 +461,7 @@ func (g *guardedSaver) superseded() bool {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
-	return g.f.gen == g.gen && g.f.signInPairs != g.signInPairs
+	return g.f.signInPairs != g.signInPairs
 }
 
 // settle waits for the sign-ins under way now, any of which may be why a
