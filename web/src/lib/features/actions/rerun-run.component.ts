@@ -104,3 +104,27 @@ test('a snapshot forgets a released hold and a pull request that left', async ()
   run.evict();
   expect(run.state[key]).toBeUndefined();
 });
+
+test('closing the dialog and a snapshot keep what is still under way', async () => {
+  const { run } = setUp(() => new Promise<void>(() => {}));
+  void run.send(item, true);
+  run.close(key);
+  run.evict();
+  expect(run.state[key]?.phase).toBe('requesting');
+});
+
+test('a failed rerun keeps its code and outlives a snapshot', async () => {
+  const { run } = setUp(() =>
+    Promise.reject(Object.assign(new Error('slow down'), { code: 'limited' })),
+  );
+  await run.send(item, true);
+  run.evict();
+  expect(run.state[key]).toMatchObject({ phase: 'failed', code: 'limited' });
+});
+
+test('a queued rerun records the listed update time, not the clicked one', async () => {
+  const { run, list } = setUp();
+  list([{ ...item, updatedAt: 't2' } as PullRequestItem]);
+  await run.send(item, true);
+  expect(run.state[key]).toMatchObject({ updatedAt: 't2' });
+});
