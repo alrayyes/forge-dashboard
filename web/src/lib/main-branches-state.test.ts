@@ -56,6 +56,8 @@ describe('the Branches filter as saved state', () => {
       forge: 'forgejo',
       advisories: 'has',
       query: 'Wiki',
+      author: '',
+      committed: '',
     } as const;
     expect(filterFromState(filterToState(filter))).toEqual(filter);
   });
@@ -100,7 +102,7 @@ describe('the Branches filter as saved state', () => {
   test('a stale or hand-edited value reads as its default', () => {
     expect(
       filterFromState({ status: 'bogus', forge: 'svn', query: 'x' }),
-    ).toEqual({ status: 'all', forge: 'all', advisories: 'all', query: 'x' });
+    ).toEqual({ ...DEFAULT_FILTER, query: 'x' });
   });
 
   test('the advisories choice is kept, and a stale one reads as any', () => {
@@ -127,6 +129,8 @@ describe('saving and restoring it', () => {
       forge: 'github',
       advisories: 'all',
       query: 'api',
+      author: '',
+      committed: '',
     }),
   });
 
@@ -159,6 +163,8 @@ describe('saving and restoring it', () => {
       forge: 'all',
       advisories: 'all',
       query: 'x',
+      author: '',
+      committed: '',
     });
   });
 

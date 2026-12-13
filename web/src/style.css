@@ -1827,6 +1827,8 @@ select.col-filter {
 .filter-bar select.col-filter,
 .filter-bar select.group-select,
 .filter-bar .label-filter-button,
+.mb-bar select.col-filter,
+.mb-bar .label-filter-button,
 .filter-sheet select.col-filter,
 .filter-sheet select.group-select,
 .filter-sheet .label-filter-button {
@@ -1853,6 +1855,7 @@ select.col-filter {
 @media (forced-colors: active) {
   .filter-bar select.col-filter,
   .filter-bar select.group-select,
+  .mb-bar select.col-filter,
   .filter-sheet select.col-filter,
   .filter-sheet select.group-select {
     appearance: auto;
@@ -1866,10 +1869,12 @@ select.col-filter {
      maps to system colors. It sits where the drawn chevron does, inside the
      22px the padding reserves. */
   .filter-bar .label-filter-button,
+  .mb-bar .label-filter-button,
   .filter-sheet .label-filter-button {
     position: relative;
   }
   .filter-bar .label-filter-button::after,
+  .mb-bar .label-filter-button::after,
   .filter-sheet .label-filter-button::after {
     content: "";
     position: absolute;
@@ -1917,6 +1922,7 @@ select.col-filter {
    \`.col-filter { width: auto }\` would size it to its text and a long pick
    would run out of the host, under the control beside it. */
 .filter-bar .label-filter-button,
+.mb-bar .label-filter-button,
 .filter-sheet .label-filter-button {
   width: 100%;
 }
@@ -2019,6 +2025,16 @@ select.col-filter {
   height: 16px;
   border-radius: inherit;
   object-fit: cover;
+}
+/* The "bot" after an author's name. */
+.pick-tag {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  color: var(--ink-2);
 }
 /* A milestone's repository and how much of it is closed, after its name. */
 .pick-detail {

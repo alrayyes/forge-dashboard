@@ -34,11 +34,19 @@
   import FilterGroup from "#lib/FilterGroup.svelte";
   import {
     createFilterSheet,
+    DateFilters,
     EmptyResults,
     emptyView,
     FilterSheet,
     SortSelect,
   } from "#lib/features/filters/index.js";
+  import {
+    AUTHOR_CONFIG,
+    joinLabels,
+    mountPickFilter,
+    parsePick,
+    type PickFilterControl,
+  } from "#lib/label-filter.js";
   import { branchCauses } from "#lib/main-branches-no-match.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
@@ -99,6 +107,8 @@
     chipCounts,
     offeredForges,
     offeredStatuses,
+    authorOptions,
+    committedOffered,
     isFiltered,
     filterFromState,
     filterToState,
@@ -225,6 +235,8 @@
       filter.forge,
       filter.advisories,
       filter.query,
+      filter.author,
+      filter.committed,
       onlyPolling,
       sort,
       pageSize,
@@ -277,6 +289,42 @@
     untrack(() => rowWatcher.set(wanted));
   });
   const chips = $derived(chipCounts(scoped, filter));
+  // The Author pick is the list pages' own control (#6163). With one author
+  // there is nothing to narrow, so it hides unless one is picked.
+  const authors = $derived(authorOptions(scoped, filter));
+  const ages = $derived(committedOffered(scoped, filter));
+  let authorControl = $state.raw<PickFilterControl>();
+  let authorHost = $state.raw<HTMLElement>();
+  function wireAuthors(host: HTMLElement) {
+    const control = mountPickFilter(
+      host,
+      {
+        ...AUTHOR_CONFIG,
+        hint: "Shows branches last committed to by any of the ticked authors.",
+        emptyText: "No authors on these branches.",
+      },
+      (next) => {
+        filter.author = joinLabels(next);
+        save(["author"]);
+      },
+    );
+    authorHost = host;
+    authorControl = control;
+    return () => {
+      control.destroy();
+      authorControl = undefined;
+    };
+  }
+  $effect(() => {
+    if (!authorControl || !authorHost) return;
+    const picked = parsePick(filter.author);
+    authorControl.render(authors, picked);
+    authorHost.hidden = !(
+      picked.length > 0 ||
+      (authors.length > 1 && scoped.length > 1) ||
+      authorHost.contains(document.activeElement)
+    );
+  });
   // A status or forge pill is offered only when clicking it would show
   // something, and the active one stays (#1427).
   const statusOffered = $derived(offeredStatuses(scoped, filter));
@@ -661,6 +709,10 @@
     filter.advisories = advisories;
     save(["advisories"]);
   }
+  function setCommitted(committed: string) {
+    filter.committed = committed;
+    save(["committed"]);
+  }
   function setSort(event: Event) {
     sort = mainSortFrom((event.currentTarget as HTMLSelectElement).value);
     save(["sort"]);
@@ -702,6 +754,11 @@
             filter.query = "";
             save(["query"], true);
           },
+          author: () => {
+            filter.author = "";
+            save(["author"]);
+          },
+          committed: () => setCommitted(""),
           polling: () => (onlyPolling = false),
         },
         {
@@ -717,7 +774,7 @@
   async function clearFilters() {
     filter = { ...DEFAULT_FILTER };
     onlyPolling = false;
-    save(["status", "forge", "advisories", "query"]);
+    save(["status", "forge", "advisories", "query", "author", "committed"]);
     await tick();
     drawn(
       document.querySelector<HTMLElement>("#filter-controls .filter-pill"),
@@ -738,9 +795,13 @@
   };
   $effect(() => {
     // The search box stays in the page, so only the pills count here.
-    const inSheet = [filter.status, filter.forge, filter.advisories].filter(
-      (pick) => pick !== "all",
-    ).length;
+    const inSheet = [
+      filter.status,
+      filter.forge,
+      filter.advisories,
+      filter.author || "all",
+      filter.committed || "all",
+    ].filter((pick) => pick !== "all").length;
     filterSheet?.render({
       filters: inSheet,
       results: visible.length,
@@ -959,6 +1020,25 @@
     /* Each filter group is a row of its own, as the design draws it (#4279). */
     .mb-bar .filter-group {
       flex: 1 1 100%;
+    }
+    /* The Author pick and the Committed select share a row, and stack in the
+       phone's Filters sheet (#6163). */
+    .mb-picks {
+      display: flex;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-width: 0;
+    }
+    .mb-bar .mb-picks .label-filter {
+      flex: 0 1 180px;
+    }
+    .mb-bar .mb-picks select {
+      max-width: 180px;
+    }
+    .filter-sheet .mb-picks {
+      flex-direction: column;
+      gap: 12px;
     }
     .mb-search:focus-visible {
       outline: 2px solid var(--accent);
@@ -1492,6 +1572,15 @@
               </FilterPill>
             </FilterGroup>
           {/if}
+          <div class="mb-picks">
+            <div id="mb-author-filter" {@attach wireAuthors}></div>
+            <DateFilters
+              filters={[["committed", "Committed"]]}
+              value={filter.committed}
+              offered={ages}
+              onchange={setCommitted}
+            />
+          </div>
         </div>
         <div class="mb-controls">
           <button
@@ -1509,8 +1598,8 @@
               type="search"
               id="mb-search"
               class="mb-search"
-              aria-label="Search repositories, commits, authors and failing jobs"
-              placeholder="Search repos, authors, jobs"
+              aria-label="Search repos, commit messages, authors, jobs"
+              placeholder="Search repos, commit messages, authors, jobs"
               value={filter.query}
               oninput={setQuery}
               bind:this={searchBox}
