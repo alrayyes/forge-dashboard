@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
-import { pickOnly } from './label-filter-helper';
+import { installFakeStream, pushStream } from './fake-stream-helper';
+import { pickedLabels, pickedValues, pickOnly } from './label-filter-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
@@ -32,22 +33,39 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
 
 const PRS = [
   pr(1),
-  pr(2, { repo: 'acme/infra', ci: 'failure', author: 'dana' }),
+  pr(2, {
+    repo: 'acme/infra',
+    ci: 'failure',
+    author: 'dana',
+    labels: [{ name: 'bug', color: 'd73a4a' }],
+  }),
   pr(3, { ci: 'failure' }),
 ];
 
-async function open(page: Page, url: string) {
+// With `pending`, reads answer as a server whose first refresh has not ended
+// does, nothing listed and `firstRefreshDone` false, until the returned
+// function ends it.
+async function open(page: Page, url: string, pending = false) {
+  let done = !pending;
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
-  await page.route('**/api/v1/dashboard*', (route: Route) =>
-    route.fulfill({
+  await page.route('**/api/v1/dashboard*', (route: Route) => {
+    return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(dashboardBody(fullDashboard(PRS))),
-    }),
-  );
+      body: JSON.stringify(
+        dashboardBody({
+          ...fullDashboard(done ? PRS : []),
+          firstRefreshDone: done,
+        }),
+      ),
+    });
+  });
   await page.goto(url);
+  return () => {
+    done = true;
+  };
 }
 
 const rows = (page: Page) => page.locator('#pr-rows > .row');
@@ -124,4 +142,34 @@ test('a filter changed on the page is saved, the rest stay as saved', async ({
   const saved = await savedOnServer(page);
   expect(saved.shared.author).toBe('github:claude');
   expect(saved.pr?.ci).toBeUndefined();
+});
+
+// The empty snapshot a restarting server sends first offers no repo, author,
+// label or age, which must not read as the address naming unknown ones.
+test('the address filters outlast the first refresh', async ({ page }) => {
+  // Without the last visit's rows, so the empty answer is the first one seen.
+  await page.evaluate(() => sessionStorage.clear());
+  await installFakeStream(page);
+  const endFirstRefresh = await open(
+    page,
+    '/pull-requests.html?repo=github:acme/infra&author=github:dana&label=bug&created=10080',
+    true,
+  );
+  await expect(page.getByText('Loading your pull requests…')).toBeVisible();
+  endFirstRefresh();
+  await pushStream(page, dashboardBody(fullDashboard(PRS)));
+
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('Pull request 2');
+  await expect
+    .poll(() => pickedValues(page, 'repo'))
+    .toEqual(['github:acme/infra']);
+  await expect
+    .poll(() => pickedValues(page, 'author'))
+    .toEqual(['github:dana']);
+  expect(await pickedLabels(page)).toEqual(['bug']);
+  await expect(page.locator('select[data-col="created"]').first()).toHaveValue(
+    '10080',
+  );
+  expect((await savedOnServer(page)).shared.author).toBe('github:claude');
 });

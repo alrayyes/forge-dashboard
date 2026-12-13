@@ -117,6 +117,8 @@ export {
   takeDroppedPicks,
   touchAll,
   touchKey,
+  waitsForRows,
+  watchRows,
 } from './persistence.js';
 export {
   activePill,

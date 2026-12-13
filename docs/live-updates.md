@@ -1138,7 +1138,8 @@ shows those filters alone: your saved ones are left out for this visit, and
 nothing is written over them. Group by and sort stay as you saved them.
 Changing a filter on the page saves that one filter. The Clear filters button
 ends your saved ones, as it always does. The filters stay in the address, so a
-reload applies them again.
+reload applies them again. They're also kept while the page has no rows, such
+as during the server's first refresh, so they apply once the rows land.
 
 | Name                 | Values                                                                |
 | -------------------- | --------------------------------------------------------------------- |

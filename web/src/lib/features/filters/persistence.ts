@@ -254,6 +254,8 @@ type Visit = {
   // "group.key" of each filter the person changed, or every one of them.
   changed: Set<string>;
   cleared: boolean;
+  // Whether the page has any row to offer choices from yet.
+  hasRows?: () => boolean;
 };
 const ADDRESS_GROUPS = ['shared', 'pr', 'issue'] as const;
 const visits = new WeakMap<SharedFilterState, Visit>();
@@ -290,6 +292,23 @@ export function startFilterVisit(
   }
   if (groupBy !== undefined) state.shared.groupBy = groupBy;
   trimPicks(state);
+}
+
+// Tells the visit how to see whether any row has arrived.
+export function watchRows(state: SharedFilterState, hasRows: () => boolean) {
+  const own = visits.get(state);
+  if (own) own.hasRows = hasRows;
+}
+
+// With no rows, as while the server's first refresh runs, nothing is offered,
+// so a value from the address may well be there once they land (#6196).
+export function waitsForRows(
+  state: SharedFilterState,
+  group: string,
+  key: string,
+): boolean {
+  const hasRows = visits.get(state)?.hasRows;
+  return hasRows?.() === false && fromAddress(state, group, key);
 }
 
 // True for a filter whose shown value came from the address, not the person.
@@ -484,6 +503,7 @@ export function holdStale(
   key: string,
 ): void {
   const value = state[group][key];
+  if (waitsForRows(state, group, key)) return;
   // A value from the address that the page does not offer is just dropped.
   if (value && !fromAddress(state, group, key)) {
     releaseHeld(group, key);
@@ -503,7 +523,7 @@ export function reconcilePick(
   hold: boolean,
 ): boolean {
   const { kept, dropped } = narrowLabels(parsePick(state.shared[key]), offered);
-  if (dropped.length === 0) return false;
+  if (dropped.length === 0 || waitsForRows(state, 'shared', key)) return false;
   const before = heldValue('shared', key) ?? '';
   releaseHeld('shared', key);
   if (hold && !fromAddress(state, 'shared', key))

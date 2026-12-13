@@ -12,6 +12,7 @@ import {
   reconcilePick,
   saveState,
   startFilterVisit,
+  watchRows,
 } from './filters';
 
 // #6196: a list page's address can set its filters for that visit, without
@@ -204,5 +205,21 @@ describe('startFilterVisit', () => {
     expect(state.shared.repo).toBe('');
     expect(state.shared.created).toBe('');
     expect(heldPicks()).toEqual([]);
+  });
+
+  test('address values wait for rows, then drop unsaved', () => {
+    const state = loadState();
+    let rows = false;
+    startFilterVisit(state, '?repo=github:acme/app&created=60');
+    watchRows(state, () => rows);
+    expect(reconcilePick(state, 'repo', [], false)).toBe(false);
+    holdStale(state, 'shared', 'created');
+    expect(state.shared.repo).toBe('github:acme/app');
+    expect(state.shared.created).toBe('60');
+
+    // With rows in, a pick not on offer goes, the saved one kept.
+    rows = true;
+    expect(reconcilePick(state, 'repo', [], false)).toBe(true);
+    expect(state.shared.repo).toBe('');
   });
 });
