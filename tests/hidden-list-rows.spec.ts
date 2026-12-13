@@ -40,12 +40,14 @@ function watchApi(page: Page) {
   return seen;
 }
 
-// The requests that read pull requests or the list they are in. The page's own
-// start-up asks (status, presence, settings) and the stream's retries can land
-// at any time, so they are not part of what opening the list asks for.
+// Everything but the page's own start-up asks and the stream's retries, which
+// can land at any time and are not part of what opening the list asks for.
 function reads(seen: string[]) {
-  return seen.filter((path) =>
-    /^\/api\/v1\/(dashboard(?!\/stream)|pull-requests|issues)/.test(path),
+  return seen.filter(
+    (path) =>
+      !/^\/api\/(version|v1\/(status|presence|setup|settings|auth|dashboard\/stream))/.test(
+        path,
+      ),
   );
 }
 
