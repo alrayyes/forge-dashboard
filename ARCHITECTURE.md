@@ -456,6 +456,10 @@ One Go binary serves all of it. `web/` builds to static files that
   of the details dialog is `footer.ts`: the two Hide buttons, and for a hidden
   pull request its Restore. The page hands it the count, the read that follows a
   hide, the open details dialog and how to open a pull request from the list.
+- **Settings' Integrations group** is `web/src/lib/features/integrations/`:
+  the Passkeys and API tokens cards with their requests and styles
+  (`IntegrationsSection.svelte`) and the passkey ceremony's base64url handling
+  (`webauthn.ts`). The page only shows or hides it.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
