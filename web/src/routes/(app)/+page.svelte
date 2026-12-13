@@ -31,6 +31,8 @@
   import AdvisoriesDialog from "#lib/AdvisoriesDialog.svelte";
   import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
+  import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
+  import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import {
     createFilterSheet,
@@ -402,6 +404,25 @@
     },
   });
 
+  // Where focus goes when a refresh takes its row off the screen (#7309).
+  const focusNearList = () =>
+    document.getElementById(drawnFallback(BRANCH_ROW_CANDIDATES))?.focus();
+  // A dialog closed: its opener may have left the list while it was open.
+  const leftList = (opener: Element) => {
+    if (!opener.isConnected) focusNearList();
+  };
+  // The same for a control in a row that goes while it has focus. Read before
+  // the rows are redrawn, looked at once they are.
+  $effect.pre(() => {
+    void shown.rows;
+    const held = document.activeElement;
+    if (!held?.closest(".mb-row")) return;
+    void tick().then(() => {
+      if (!held.isConnected && document.activeElement === document.body)
+        focusNearList();
+    });
+  });
+
   function openPipeline(b: MainBranch, opener: HTMLElement) {
     openRow = b;
     // Any other hold goes before the dialog watches; this row's own hold hands
@@ -451,6 +472,7 @@
       warm,
       opener,
       onClose: () => {
+        leftList(opener);
         openRow = null;
         dialogNote = null;
         liveChecks = null;
@@ -486,6 +508,7 @@
         url,
       },
       releaseTriggerId(b),
+      drawnFallback(BRANCH_ROW_CANDIDATES),
     );
   }
 
@@ -1722,6 +1745,7 @@
                             advisories: b.advisories,
                             warm: advisoriesReadInFlight(b),
                             opener: e.currentTarget,
+                            onClose: leftList.bind(null, e.currentTarget),
                           });
                           advisoryWarmer.opened(rowKey(b));
                         }}

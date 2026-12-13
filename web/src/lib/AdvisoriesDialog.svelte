@@ -15,6 +15,7 @@
     warm?: Promise<AdvisoryRead>;
     // The control to give focus back to when the dialog closes.
     opener?: HTMLElement | null;
+    onClose?: () => void;
   };
 </script>
 
@@ -241,6 +242,7 @@
     target = null;
     selected = null;
     done?.opener?.focus();
+    done?.onClose?.();
   }
 
   function outside(event: MouseEvent) {
