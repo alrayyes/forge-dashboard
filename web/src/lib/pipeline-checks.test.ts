@@ -2,10 +2,11 @@
 import { describe, expect, test } from 'bun:test';
 import { factsOf } from './check-facts-fixture';
 import {
-  blockingFirst,
   CHECK_STATE_LABELS,
   type Check,
+  type CheckGroupId,
   checkDurationSeconds,
+  checkGroupOf,
   checkRunKey,
   checkState,
   checkUnknownWord,
@@ -13,10 +14,12 @@ import {
   formatCheckDuration,
   groupChecks,
   isBlocking,
+  isUnfinished,
   rerunnableCounts,
   runLinkNoun,
   runLinkText,
   runPageUrl,
+  sharedNames,
 } from './pipeline-checks';
 
 const check = (over: Partial<Check>): Check => ({
@@ -88,59 +91,102 @@ describe('isBlocking', () => {
   });
 });
 
-describe('blockingFirst', () => {
-  test('moves blocking checks up and keeps the forge order otherwise', () => {
-    const a = check({ name: 'a' });
-    const b = check({
-      name: 'b',
-      required: true,
-      status: 'completed',
-      conclusion: 'failure',
+describe('checkGroupOf', () => {
+  const cases: [Partial<Check>, string][] = [
+    [{ conclusion: 'failure' }, 'attention'],
+    [{ conclusion: 'timed_out' }, 'attention'],
+    [{ conclusion: 'something_new' }, 'attention'],
+    [{ status: 'queued', notReported: true, required: true }, 'attention'],
+    [{ status: 'waiting', conclusion: '', required: true }, 'attention'],
+    [{ status: 'in_progress', conclusion: '' }, 'running'],
+    [{ status: 'queued', conclusion: '' }, 'queued'],
+    [{ status: 'waiting', conclusion: '' }, 'queued'],
+    [{ status: 'queued', notReported: true }, 'queued'],
+    [{ conclusion: 'success' }, 'passed'],
+    [{ conclusion: 'cancelled' }, 'cancelled'],
+    [{ conclusion: 'skipped' }, 'skipped'],
+  ];
+  for (const [over, group] of cases) {
+    test(`${JSON.stringify(over)} is ${group}`, () => {
+      expect(checkGroupOf(check(over))).toBe(group as CheckGroupId);
     });
-    const c = check({ name: 'c' });
-    const d = check({
-      name: 'd',
-      required: true,
-      status: 'completed',
-      conclusion: 'timed_out',
-    });
+  }
+});
 
-    expect(blockingFirst([a, b, c, d]).map((x) => x.name)).toEqual([
+describe('groupChecks', () => {
+  test('by status in a fixed order, empty groups left out', () => {
+    const list = [
+      check({ name: 'skip', conclusion: 'skipped' }),
+      check({ name: 'ok' }),
+      check({ name: 'off', conclusion: 'cancelled' }),
+      check({ name: 'wait', status: 'queued', conclusion: '' }),
+      check({ name: 'run', status: 'in_progress', conclusion: '' }),
+      check({ name: 'bad', conclusion: 'failure' }),
+    ];
+
+    expect(groupChecks(list).map((g) => g.title)).toEqual([
+      'Needs attention',
+      'Running',
+      'Queued',
+      'Passed',
+      'Cancelled',
+      'Skipped',
+    ]);
+    expect(groupChecks([check({})]).map((g) => g.id)).toEqual(['passed']);
+  });
+
+  test('required checks come first in a group, the rest keep their order', () => {
+    const list = [
+      check({ name: 'a' }),
+      check({ name: 'b', required: true }),
+      check({ name: 'c', required: false }),
+      check({ name: 'd', required: true }),
+    ];
+
+    expect(groupChecks(list)[0].checks.map((c) => c.name)).toEqual([
       'b',
       'd',
       'a',
       'c',
     ]);
   });
-});
-
-describe('groupChecks', () => {
-  test('one flat list when the forge said nothing about required', () => {
-    const list = [check({ name: 'a' }), check({ name: 'b' })];
-
-    expect(groupChecks(list)).toEqual([{ id: '', title: '', checks: list }]);
-  });
-
-  test('Required, Advisory and Not known if required, each only when it has checks', () => {
-    const req = check({ name: 'r', required: true });
-    const adv = check({ name: 'a', required: false });
-    const unk = check({ name: 'u' });
-
-    expect(groupChecks([unk, adv, req])).toEqual([
-      { id: 'pipeline-group-required', title: 'Required', checks: [req] },
-      { id: 'pipeline-group-advisory', title: 'Advisory', checks: [adv] },
-      {
-        id: 'pipeline-group-unknown',
-        title: 'Not known if required',
-        hint: "The forge didn't say whether these block the merge.",
-        checks: [unk],
-      },
-    ]);
-    expect(groupChecks([req]).map((g) => g.title)).toEqual(['Required']);
-  });
 
   test('no checks, no groups', () => {
     expect(groupChecks([])).toEqual([]);
+  });
+});
+
+describe('isUnfinished', () => {
+  test('is true while a check needs attention, runs or waits', () => {
+    for (const over of [
+      { conclusion: 'failure' },
+      { status: 'in_progress', conclusion: '' },
+      { status: 'queued', conclusion: '' },
+    ]) {
+      expect(isUnfinished([check({}), check(over)])).toBe(true);
+    }
+  });
+
+  test('is false once every check passed, was cancelled or skipped', () => {
+    expect(
+      isUnfinished([
+        check({}),
+        check({ conclusion: 'cancelled' }),
+        check({ conclusion: 'skipped' }),
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe('sharedNames', () => {
+  test('names the checks carried by more than one row', () => {
+    expect([
+      ...sharedNames([
+        check({ name: 'a' }),
+        check({ name: 'b' }),
+        check({ name: 'a' }),
+      ]),
+    ]).toEqual(['a']);
   });
 });
 

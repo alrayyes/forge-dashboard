@@ -54,6 +54,8 @@ async function open(
   await page.viewport(width, 900);
   const screen = await render(PipelineDialog);
   await document.fonts.ready;
+  // Every row is wanted: skipped ones shown, the passed group opened below.
+  sessionStorage.setItem('forge-dashboard:show-skipped-checks', '1');
   screen.component.open({
     subtitle: 'example/app#42',
     subject: {
@@ -68,7 +70,14 @@ async function open(
     errorText: "Couldn't load the checks",
   });
   await expect
-    .poll(() => dialog().querySelectorAll('.pipeline-check').length)
+    .poll(() => {
+      dialog()
+        .querySelector<HTMLElement>(
+          '.pipeline-group-toggle[aria-expanded="false"]',
+        )
+        ?.click();
+      return dialog().querySelectorAll('.pipeline-check').length;
+    })
     .toBe(checks.length);
   await document.fonts.ready;
   // The dialog slides in; boxes read during that would not compare.
@@ -104,6 +113,7 @@ afterEach(() => {
   axeFor.reset();
   document.querySelector('dialog')?.close();
   restore();
+  sessionStorage.clear();
   document.documentElement.removeAttribute('data-theme');
 });
 
@@ -221,6 +231,10 @@ for (const scheme of ['light', 'dark'] as const) {
 test('Show output does not move the open-job link (#3878)', async () => {
   await open(ROWS);
   const link = controls('passed-job')[0];
+  // Scrolled to first, so the click itself doesn't move the dialog.
+  row('passed-job')
+    .querySelector('button')
+    ?.scrollIntoView({ block: 'nearest' });
   const before = box(link);
   await userEvent.click(
     page.getByRole('button', { name: 'Show output: passed-job' }),

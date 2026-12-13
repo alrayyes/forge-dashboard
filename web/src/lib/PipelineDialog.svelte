@@ -58,6 +58,9 @@
   // meanwhile, and the next try then simply works, so the lock is a short rest
   // and not a verdict.
   const LOCK_MS = 5 * 60_000;
+  // Whether skipped checks show, remembered for the browser tab.
+  const SKIPPED_KEY = "forge-dashboard:show-skipped-checks";
+  const FOCUSABLE = "a[href], button, [tabindex]";
 </script>
 
 <script lang="ts">
@@ -99,8 +102,8 @@
     type ActiveRun,
   } from "#lib/cancel-run.js";
   import {
-    blockingFirst,
     CHECK_STATE_LABELS,
+    checkGroupOf,
     checkRunKey,
     checkUnknownWord,
     checkState,
@@ -108,8 +111,10 @@
     formatCheckDuration,
     groupChecks,
     isBlocking,
+    isUnfinished,
     footerRunLink,
     runLinkText,
+    sharedNames,
     type Check,
   } from "#lib/pipeline-checks.js";
   import {
@@ -121,6 +126,7 @@
   } from "#lib/pipeline-excerpts.js";
   import { announceChange, checkKeys, keepOrder } from "#lib/pipeline-live.js";
   import { readKeptChecks } from "#lib/pipeline-kept.js";
+  import { tabStorage } from "#lib/tab-storage.js";
 
   let dialog: HTMLDialogElement;
   let target = $state.raw<PipelineTarget | null>(null);
@@ -168,6 +174,11 @@
   // Each row's excerpt copy flow, by row key, for the panel to report a copy
   // that was pressed while the output loaded (#3343).
   let excerptFlows = $state.raw<Record<string, CopyFlow>>({});
+
+  let showSkipped = $state(false);
+  // What the person last chose for the Passed group; until they choose, it
+  // follows the run.
+  let passedChoice = $state<boolean>();
 
   // Cancel run: one entry per run the person has started to cancel, by run id.
   // `confirm` waits for the second click, `cancelling` is the forge accepting,
@@ -426,6 +437,8 @@
     excerpts = { ...next.warm?.excerpts };
     reads = next.warm?.reads ?? newExcerptReads();
     runStates = {};
+    showSkipped = tabStorage()?.getItem(SKIPPED_KEY) === "1";
+    passedChoice = undefined;
     clearTimeout(settleTimer);
     clearTimeout(lockTimer);
     if (next.cancel) armLockTimer(next.cancel);
@@ -532,7 +545,7 @@
     const nextRuns = event.runs ?? [];
     if (!again) {
       runFacts = nextRuns;
-      checks = blockingFirst(next);
+      checks = next;
       const said = reconcileRuns(checks);
       staleNote = "";
       phase = "ready";
@@ -555,23 +568,94 @@
     }
     runFacts = nextRuns;
     const line = announceChange(checks, ordered);
-    const hadFocus = dialog
-      ?.querySelector(".pipeline-dialog-body")
-      ?.contains(document.activeElement);
+    const spot = focusSpot();
+    // A row that changes group is drawn again, without the output it had open.
+    forgetRows(movedKeys(checks, ordered));
     checks = ordered;
     const said = reconcileRuns(ordered);
     askForExcerpts(ordered);
     // One message per list: the announcer holds one at a time.
     const both = [said, line].filter(Boolean).join(" ");
     if (both) speak(both);
-    // The control the keyboard was on is gone: its node went with it, so
-    // focus goes to the close button instead of the page behind.
-    if (hadFocus) {
+    if (spot) {
       await tick();
-      if (!dialog.contains(document.activeElement))
-        dialog
-          .querySelector<HTMLElement>(".pipeline-dialog-close")
-          ?.focus({ preventScroll: true });
+      restoreFocus(spot);
+    }
+  }
+
+  // Each check's group, by the check's key.
+  function groupsByKey(list: Check[]) {
+    return new Map(
+      checkKeys(list).map((key, i) => [key, checkGroupOf(list[i])]),
+    );
+  }
+
+  function movedKeys(prev: Check[], next: Check[]): string[] {
+    const now = groupsByKey(next);
+
+    return [...groupsByKey(prev)]
+      .filter(([key, group]) => now.get(key) !== group)
+      .map(([key]) => key);
+  }
+
+  // Rows that stop being drawn take their output panel and copy flow with them.
+  function forgetRows(keys: string[]) {
+    for (const key of keys) {
+      delete outputLoaded[key];
+      delete excerptFlows[key];
+    }
+  }
+
+  // Where the keyboard is in the list: the check's key and which of its row's
+  // controls. A key of "" is a control outside the rows.
+  function focusSpot() {
+    const active = document.activeElement as HTMLElement | null;
+    const body = dialog?.querySelector(".pipeline-dialog-body");
+    if (!active || !body?.contains(active)) return null;
+    const row = active.closest<HTMLElement>("[data-check]");
+    const inRow = [...(row?.querySelectorAll(FOCUSABLE) ?? [])];
+
+    return { key: row?.dataset.check ?? "", index: inRow.indexOf(active) };
+  }
+
+  // A check that changed group keeps the focus it had. One that folded away
+  // hands it to the Passed button, and a control that is gone to the close
+  // button, never to the page behind.
+  function restoreFocus({ key, index }: { key: string; index: number }) {
+    if (dialog.contains(document.activeElement)) return;
+    const row = [...dialog.querySelectorAll<HTMLElement>("[data-check]")].find(
+      (li) => li.dataset.check === key,
+    );
+    const inRow = row?.querySelectorAll<HTMLElement>(FOCUSABLE);
+    const folded = !row && groupsByKey(checks).get(key) === "passed";
+    const next =
+      inRow?.[index] ??
+      inRow?.[0] ??
+      (folded
+        ? dialog.querySelector<HTMLElement>(".pipeline-group-toggle")
+        : null) ??
+      dialog.querySelector<HTMLElement>(".pipeline-dialog-close");
+    next?.focus({ preventScroll: true });
+  }
+
+  function keysIn(group: "passed" | "skipped"): string[] {
+    return [...groupsByKey(checks)]
+      .filter(([, id]) => id === group)
+      .map(([key]) => key);
+  }
+
+  function togglePassed() {
+    if (passedOpen) forgetRows(keysIn("passed"));
+    passedChoice = !passedOpen;
+  }
+
+  function toggleSkipped() {
+    if (showSkipped) forgetRows(keysIn("skipped"));
+    showSkipped = !showSkipped;
+    try {
+      tabStorage()?.setItem(SKIPPED_KEY, showSkipped ? "1" : "0");
+    } catch {
+      // A full or blocked store only means the setting isn't remembered.
     }
   }
 
@@ -622,6 +706,14 @@
     new Map(checkKeys(checks).map((key, i) => [checks[i], key])),
   );
   const groups = $derived(groupChecks(checks));
+  const skippedCount = $derived(
+    groups.find((g) => g.id === "skipped")?.checks.length ?? 0,
+  );
+  const shownGroups = $derived(
+    groups.filter((g) => showSkipped || g.id !== "skipped"),
+  );
+  const passedOpen = $derived(passedChoice ?? !isUnfinished(checks));
+  const shared = $derived(sharedNames(checks));
   // The board's own run address or the run the checks name (the failed one,
   // else the one still going, when there are several), so a pull request links
   // to a run as a branch does. None, no link.
@@ -727,7 +819,7 @@
           <p class="pipeline-check-step">Failed step: {check.failedStep}</p>
         {/if}
       {/snippet}
-      <li class="pipeline-check">
+      <li class="pipeline-check" data-check={keyOf.get(check)}>
         <span
           class="pipeline-check-status {state}"
           title={word ? `Unknown: the forge reported "${word}"` : undefined}
@@ -754,10 +846,16 @@
           </code>
         {/if}
         <span class="pipeline-check-name">{check.name}</span>
+        {#if shared.has(check.name) && check.runName}
+          <span class="pipeline-check-workflow">{check.runName}</span>
+        {/if}
         {#if secs !== undefined}
           <span class="pipeline-check-duration">
             {formatCheckDuration(secs)}
           </span>
+        {/if}
+        {#if check.required === true}
+          <span class="pipeline-check-required">Required</span>
         {/if}
         {#if isBlocking(check)}
           <span class="pipeline-check-flag">Blocking</span>
@@ -984,27 +1082,40 @@
           {/each}
         </div>
       {/if}
-      {#each groups as group (group.id)}
-        {#if group.id === ""}
-          {@render list(group.checks)}
-        {:else}
-          <div
-            class="pipeline-group"
-            role="group"
-            aria-labelledby={group.id}
-            aria-describedby={group.hint ? `${group.id}-hint` : undefined}
-          >
-            <h3 class="pipeline-group-title" id={group.id}>
+      {#if skippedCount}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showSkipped}
+          class="pipeline-skip-switch"
+          onclick={toggleSkipped}
+        >
+          <span class="pipeline-skip-track" aria-hidden="true"></span>
+          Show skipped ({skippedCount})
+        </button>
+      {/if}
+      {#each shownGroups as group (group.id)}
+        {@const titleId = `pipeline-group-${group.id}`}
+        <div class="pipeline-group" role="group" aria-labelledby={titleId}>
+          <h3 class="pipeline-group-title" id={titleId}>
+            {#if group.id === "passed"}
+              <button
+                type="button"
+                class="pipeline-group-toggle"
+                aria-expanded={passedOpen}
+                onclick={togglePassed}
+              >
+                <span aria-hidden="true">{passedOpen ? "▾" : "▸"}</span>
+                {group.title} ({group.checks.length})
+              </button>
+            {:else}
               {group.title} ({group.checks.length})
-            </h3>
-            {#if group.hint}
-              <p class="pipeline-group-hint" id="{group.id}-hint">
-                {group.hint}
-              </p>
             {/if}
+          </h3>
+          {#if group.id !== "passed" || passedOpen}
             {@render list(group.checks)}
-          </div>
-        {/if}
+          {/if}
+        </div>
       {/each}
     {/if}
   </div>
@@ -1048,5 +1159,72 @@
   }
   .pipeline-cancel-refused {
     color: var(--critical);
+  }
+  .pipeline-skip-switch,
+  .pipeline-group-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  .pipeline-skip-switch {
+    margin-bottom: 8px;
+    font-size: 0.8125rem;
+    color: var(--ink);
+  }
+  .pipeline-skip-track {
+    display: inline-flex;
+    width: 32px;
+    height: 18px;
+    padding: 2px;
+    border: 1px solid var(--ink-3);
+    border-radius: 999px;
+  }
+  .pipeline-skip-track::after {
+    content: "";
+    width: 12px;
+    border-radius: 999px;
+    background: var(--ink-3);
+  }
+  [aria-checked="true"] > .pipeline-skip-track {
+    justify-content: flex-end;
+    border-color: var(--accent);
+  }
+  [aria-checked="true"] > .pipeline-skip-track::after {
+    background: var(--accent);
+  }
+  /* Forced colours paints the thumb's own fill as the background, which
+     loses it; a system colour survives. */
+  @media (forced-colors: active) {
+    .pipeline-skip-track::after {
+      background: CanvasText;
+    }
+    [aria-checked="true"] > .pipeline-skip-track::after {
+      background: Highlight;
+    }
+  }
+  .pipeline-group-toggle {
+    color: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+  }
+  .pipeline-check-required {
+    flex: none;
+    padding: 2px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    color: var(--ink-3);
+  }
+  .pipeline-check-workflow {
+    font-size: 0.75rem;
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
   }
 </style>

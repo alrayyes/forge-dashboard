@@ -6,6 +6,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 // A check whose conclusion the page was not written for is shown as unknown,
 // not as a failure or a wait, and a branch's pill counts every job its dialog
@@ -54,6 +55,7 @@ const ROW = {
 };
 
 async function open(page: Page) {
+  await showEveryCheck(page);
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({

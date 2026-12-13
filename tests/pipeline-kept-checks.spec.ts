@@ -4,6 +4,7 @@ import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 // The pipeline dialog opens on the checks the server kept of the pull request's
 // last read, when it has a good one, and the live list lands over them in
@@ -68,6 +69,7 @@ async function setUp(
   live: unknown[] | { error: string },
   row = TARGET - 1,
 ) {
+  await showEveryCheck(page);
   const opened = PULLS[row].number;
   const calls: string[] = [];
   let release = () => {};
@@ -135,26 +137,27 @@ test.describe('pipeline dialog opens on the kept checks', () => {
     const { calls, release } = await setUp(page, KEPT, LIVE);
     const rows = dialog(page).locator('.pipeline-check');
     await expect(rows).toHaveCount(2);
-    await expect(rows.nth(1)).toContainText('Running');
+    const running = rows.filter({ hasText: 'test' });
+    const passed = rows.filter({ hasText: 'build' });
+    await expect(running).toContainText('Running');
     // The kept call is the first request and the live list is still held.
     expect(calls[0]).toBe('kept');
     expect(calls).not.toContain('direct');
     await noViolations(page);
 
-    const link = rows.nth(0).getByRole('link').first();
+    const link = passed.getByRole('link').first();
     await link.focus();
-    await rows.nth(1).evaluate((node) => {
+    await passed.evaluate((node) => {
       (window as unknown as { __row: Element }).__row = node;
     });
     release();
-    await expect(rows.nth(1)).toContainText('Passed');
-    // The same node, and the keyboard still where it was.
+    await expect(running).toContainText('Passed');
+    // A row that stays in its group is the same node, and the keyboard is
+    // still where it was.
     expect(
-      await rows
-        .nth(1)
-        .evaluate(
-          (node) => node === (window as unknown as { __row: Element }).__row,
-        ),
+      await passed.evaluate(
+        (node) => node === (window as unknown as { __row: Element }).__row,
+      ),
     ).toBe(true);
     await expect(link).toBeFocused();
     await noViolations(page);

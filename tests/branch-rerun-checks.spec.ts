@@ -8,6 +8,7 @@ import { installFakeStream, pushStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 // The Main branches pipeline dialog offers "Rerun failed checks" on a failed
 // branch, as the pull request dialog does.
@@ -89,6 +90,7 @@ async function openPanel(
     ],
   },
 ) {
+  await showEveryCheck(page);
   await installFakeStream(page);
   opened.set(page, { status, state });
   await page.route('**/api/v1/main-branches', (route) =>
@@ -176,7 +178,9 @@ test.describe('main branches rerun failed checks', () => {
       { kind: 'main_branch', forge: 'github', fullName: 'acme/auth-service' },
       state.checks as CheckRow[],
     );
-    await expect(dialog.getByRole('listitem').first()).toContainText('Passed');
+    await expect(
+      dialog.getByRole('listitem').filter({ hasText: 'build' }),
+    ).toContainText('Passed');
     await expect(dialog.getByRole('status')).toContainText('Queuing the rerun');
     await expect(
       dialog.getByRole('button', { name: 'Rerun failed checks' }),
