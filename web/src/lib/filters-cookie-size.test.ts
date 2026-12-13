@@ -63,6 +63,15 @@ const state = (
 const LITERAL_LIMIT = 3800;
 
 describe('the filter cookie writer', () => {
+  test('with no pick left, the largest saved value goes, not the first', () => {
+    const { state: fitted, cut: gone } = fitToCookie(
+      state({}, { first: 'a'.repeat(500), second: 'b'.repeat(3500) }),
+      1,
+    );
+    expect(gone).toEqual(['the second filter']);
+    expect(fitted.issue).toEqual({ first: 'a'.repeat(500) });
+  });
+
   test('the limit leaves room under what a browser keeps', () => {
     expect(COOKIE_LIMIT).toBe(LITERAL_LIMIT);
   });
