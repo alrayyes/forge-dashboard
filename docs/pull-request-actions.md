@@ -32,7 +32,9 @@ merge`, `Rebase and merge`, or on Forgejo also `Rebase, then merge commit` and
 the merge deletes the head branch, the step says `Deletes the branch`. Where the
 method isn't known the button reads `Confirm merge?`. Escape, a click elsewhere,
 `Cancel` and eight seconds without a press all cancel it, and a screen reader
-hears "Merge confirmation cancelled" when the time runs out.
+hears "Merge confirmation cancelled" when the time runs out. Arming the step is
+announced too, naming the button to press as it reads, such as "Press Squash and
+merge or Cancel". Where the method isn't known it says "Press Confirm or Cancel".
 
 Both facts come with each pull request as `mergeMethod` and
 `mergeDeletesBranch`. On GitHub the method is the first the repository allows of

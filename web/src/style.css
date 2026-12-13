@@ -737,6 +737,52 @@ header,
   }
 }
 
+/* A wide screen is read from further off, so the numbers and icons grow
+   (#6134). The pill's height follows its text once that outgrows 24px, so
+   large text is not cut off. */
+@media (width >= 1024px) {
+  .header-status .theme-toggle {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+  }
+  .header-status .theme-toggle > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .app-nav .nav-pills {
+    height: max(24px, 1.2em);
+    font-size: 0.8125rem;
+  }
+  .app-nav .nav-pills svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* Too narrow yet for the larger items at their usual spacing: close it up, so
+   three digit counts stay on the brand's row (#6134). */
+@media (1024px <= width < 1140px) {
+  .header-status {
+    gap: 4px;
+  }
+  .app-nav {
+    gap: 2px;
+  }
+  .app-nav .theme-toggle:has(.nav-pills) {
+    gap: 3px;
+    padding: 0 4px;
+  }
+  .app-nav .nav-count,
+  .app-nav .nav-total {
+    gap: 2px;
+    padding: 0 3px;
+  }
+  .app-nav .nav-marker {
+    padding: 0 2px;
+  }
+}
+
 /* On a phone the numbers sit above the icon, so the tab keeps its width. The
    total takes its own line and the counts wrap beneath it (#1439). */
 .nav-pills.stacked {
