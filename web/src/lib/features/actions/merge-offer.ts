@@ -45,6 +45,18 @@ export type MergeOfferPage = {
   merge: (item: PullRequestItem) => void;
 };
 
+// The forges' own words for each method.
+const METHOD_ACTIONS: Record<
+  NonNullable<PullRequestItem['mergeMethod']>,
+  string
+> = {
+  merge: 'Create merge commit',
+  squash: 'Squash and merge',
+  rebase: 'Rebase and merge',
+  'rebase-merge': 'Rebase, then merge commit',
+  'fast-forward-only': 'Fast-forward merge',
+};
+
 export function createMergeOffer(page: MergeOfferPage) {
   const phaseOf = (item: PullRequestItem) =>
     page.states[prKey(item)]?.phase ?? 'idle';
@@ -138,6 +150,27 @@ export function createMergeOffer(page: MergeOfferPage) {
     };
   }
 
+  function confirmOffer(item: PullRequestItem, id: string): MergeOffer {
+    const armKey = `merge:${prKey(item)}`;
+    return {
+      kind: 'confirm',
+      id,
+      number: item.number,
+      action: item.mergeMethod && METHOD_ACTIONS[item.mergeMethod],
+      deletesBranch: item.mergeDeletesBranch === true,
+      armKey,
+      timeoutMs: CONFIRM_TIMEOUT_MS,
+      elapsedMs: page.elapsedMs(),
+      confirm: (event) => {
+        if (page.tooSoonClick(armKey, event)) return false;
+        page.disarm(armKey);
+        page.merge(item);
+        return true;
+      },
+      cancel: (event) => page.cancel(item, event),
+    };
+  }
+
   function stateOffer(item: PullRequestItem): MergeOffer | null {
     const key = prKey(item);
     const entry = page.states[key] || { phase: 'idle' };
@@ -155,24 +188,7 @@ export function createMergeOffer(page: MergeOfferPage) {
 
     const confirmId = `${page.scope()}merge-confirm-${domSafeId(key)}`;
     if (entry.phase === 'merging') return { kind: 'merging', id: confirmId };
-    if (entry.phase === 'confirming') {
-      const armKey = `merge:${key}`;
-      return {
-        kind: 'confirm',
-        id: confirmId,
-        number: item.number,
-        armKey,
-        timeoutMs: CONFIRM_TIMEOUT_MS,
-        elapsedMs: page.elapsedMs(),
-        confirm: (event) => {
-          if (page.tooSoonClick(armKey, event)) return false;
-          page.disarm(armKey);
-          page.merge(item);
-          return true;
-        },
-        cancel: (event) => page.cancel(item, event),
-      };
-    }
+    if (entry.phase === 'confirming') return confirmOffer(item, confirmId);
 
     return {
       kind: 'open',

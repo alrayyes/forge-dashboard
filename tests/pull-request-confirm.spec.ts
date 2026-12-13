@@ -704,3 +704,47 @@ test.describe('confirm step: screen readers', () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+// The armed Merge says what the press will do (#6186), at each width the page
+// is laid out for.
+for (const width of [390, 768, 1280]) {
+  test(`an armed Merge names its method and the deletion at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    await mockDashboard(page, [
+      makePR(2, {
+        mergeMethod: 'rebase-merge',
+        mergeDeletesBranch: true,
+      }),
+    ]);
+    await page.goto('/pull-requests.html');
+    const row = rowOf(page, 0);
+
+    await mergeButton(row).click();
+
+    const confirm = row.getByRole('button', {
+      name: 'Rebase, then merge commit #2',
+    });
+    await expect(confirm).toBeFocused();
+    await expect(confirm).toHaveText('Rebase, then merge commit');
+    await expect(confirm).toHaveAccessibleDescription('Deletes the branch');
+    for (const part of [confirm, row.getByText('Deletes the branch')]) {
+      const box = await part.boundingBox();
+      expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+}
