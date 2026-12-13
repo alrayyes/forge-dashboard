@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.77.0](https://github.com/alrayyes/forge-dashboard/compare/v16.76.0...v16.77.0) (2026-12-13)
+
+
+### Features
+
+* **web:** offer Use a different app for the server's GitHub App ([#7209](https://github.com/alrayyes/forge-dashboard/issues/7209)) ([ff879ba](https://github.com/alrayyes/forge-dashboard/commit/ff879bad215beae48d9c017cf014672e4d4628a4))
+
 ## [16.76.0](https://github.com/alrayyes/forge-dashboard/compare/v16.75.2...v16.76.0) (2026-12-13)
 
 
