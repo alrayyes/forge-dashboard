@@ -106,6 +106,9 @@ func (f *Forgejo) FinishLogin(ctx context.Context, state, browser, code string) 
 	since := f.gen
 	f.mu.Unlock()
 
+	// From the exchange until the new pair is stored, the old one is refused.
+	defer f.signInStarted()()
+
 	token, res, err := f.flow.CompleteLogin(ctx, state, browser, code)
 	if err != nil {
 		return LoginIdentity{}, err

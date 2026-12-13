@@ -10,3 +10,6 @@ func (g *GitHub) SetClock(now func() time.Time) { g.now = now }
 
 // SetAccount replaces the login lookup's request to GitHub.
 func (g *GitHub) SetAccount(f func(context.Context) (string, error)) { g.account = f }
+
+// OnSignInWait calls f when a refused renewal starts to wait for a sign-in.
+func (f *Forgejo) OnSignInWait(wait func()) { f.onSignInWait = wait }
