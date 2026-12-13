@@ -582,3 +582,19 @@ test('destroy lets go of both lists', () => {
   expect(unmount).toHaveBeenCalledTimes(2);
   expect(document.querySelector('.row')).toBeNull();
 });
+
+// #7198: the chip an Issues row has, on a pull request in a milestone.
+test('a pull request in a milestone names it, one in none draws nothing', () => {
+  const opens = { onOpenIssue: vi.fn(), onOpenLinked: vi.fn() };
+  const chip = '.title-cell [id^="milestone-chip-"]';
+
+  const without = draw({ milestoneOpens: opens });
+  expect(without.row.querySelector(chip)).toBeNull();
+  cells.destroy();
+
+  const { row } = draw({
+    item: { ...item, milestone: { number: 3, title: 'v2.0' } },
+    milestoneOpens: opens,
+  });
+  expect(row.querySelector(chip)?.textContent).toContain('v2.0');
+});
