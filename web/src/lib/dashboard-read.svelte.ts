@@ -44,6 +44,9 @@ export type DashboardReadData = Retyped<
     firstRefreshDone?: boolean;
     // When the server built this answer, to tell a slow one from a newer one.
     generatedAt?: string;
+    // What the banner for a forge that is down reads (#7196).
+    recentlyStarted?: boolean;
+    sharedFailure?: import('./data/api.js').Schema<'SharedFailure'>;
     // Why no hook can be created while the public address stays as it is
     // (#4682).
     webhookOriginProblem?: string;

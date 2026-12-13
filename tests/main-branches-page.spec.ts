@@ -918,6 +918,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       /starting up/i,
     );
     await expect(page.locator('[data-testid="stale-banner"]')).toHaveCount(0);
+    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/can't be read/i);
   });
 
@@ -943,6 +944,89 @@ test.describe('Main branches page (#1224, #1279)', () => {
       'stale',
     ]);
     await expect(page.getByRole('button', { name: /re-run/i })).toHaveCount(0);
+  });
+
+  test('a forge that is down gets the banner the other pages use (#7196)', async ({
+    page,
+  }) => {
+    const stale = { staleSince: minutesAgo(11) };
+    let down = true;
+    await mock(page, () =>
+      down
+        ? {
+            ...snapshot([
+              row('acme/a', 'passed', stale),
+              row('infra/c', 'passed', { forge: 'forgejo' }),
+            ]),
+            forges: [
+              forgeHealth('github', { reachable: false, ...stale }),
+              forgeHealth('forgejo'),
+            ],
+          }
+        : snapshot([row('acme/a', 'passed')]),
+    );
+    await page.route('**/api/v1/dashboard/refresh', (route) => {
+      down = false;
+      const now = new Date().toISOString();
+      const none = {
+        total: 0,
+        running: 0,
+        failed: 0,
+        passed: 0,
+        cancelled: 0,
+        noChecks: 0,
+        awaitingApproval: 0,
+        behindBase: 0,
+        inConflict: 0,
+      };
+      const branchPage = { generatedAt: now, forges: [], branches: [] };
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: now,
+            readIntervalSeconds: 60,
+            forges: [forgeHealth('github'), forgeHealth('forgejo')],
+            pullRequests: [],
+            issues: [],
+            repos: [],
+            hiddenDrafts: 0,
+            hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
+            hiddenDraftsByKind: { regular: 0, dependency: 0, release: 0 },
+            navCounts: {
+              pullRequests: none,
+              issues: { total: 0 },
+              releases: none,
+              bots: none,
+            },
+            countsByKind: {
+              regular: none,
+              dependency: none,
+              release: none,
+              issues: { total: 0 },
+            },
+            mainBranches: branchPage,
+            mainBranchPage: branchPage,
+            autoMerged: [],
+            queuedActions: [],
+            recentlyStarted: false,
+            firstRefreshDone: true,
+            hideDependencyDashboard: false,
+            ignoredTitlesSet: false,
+          }),
+        ),
+      });
+    });
+    await page.goto('/');
+
+    const banner = page.locator('#unreachable-banner');
+    await expect(banner).toContainText('GitHub');
+    await expect(page.locator('[data-testid="stale-banner"]')).toHaveCount(0);
+    await expect(rows(page).locator('.mb-stale')).toHaveText(['stale']);
+
+    await banner.getByRole('button', { name: 'Retry' }).click();
+    await expect(banner).toHaveCount(0);
   });
 
   test('says so when every default branch is passing', async ({ page }) => {

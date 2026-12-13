@@ -9,6 +9,7 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/pipeline-live.js";
   import type { Check } from "#lib/pipeline-checks.js";
+  import { forgesNotAsked } from "#lib/service-status.svelte.js";
   import { healthFacts, splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
@@ -56,6 +57,11 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
+  import {
+    downForges,
+    UnreachableBanner,
+  } from "#lib/features/forge-health/index.js";
+  import { relativeTime } from "#lib/features/rows/index.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
@@ -246,7 +252,25 @@
   const staleSplit = $derived(
     splitStaleRows(branches.filter(isStale), data?.forges),
   );
-  const staleRows = $derived(staleSplit.outage);
+  // A forge that is down is the shared banner's to say, as on the other pages
+  // (#7196). The clock makes a new list each second, so the age keeps counting.
+  let clock = $state(Date.now());
+  const layoutRead = $derived(dashboardRead.data);
+  const bannerForges = $derived(
+    forgesNotAsked(firstRefresh.done)
+      ? []
+      : downForges(data?.forges ?? [], {
+          recentlyStarted: layoutRead?.recentlyStarted,
+          readOnly: new Set(),
+          now: clock,
+        }),
+  );
+  // The page's own box is for stale rows the banner does not explain.
+  const staleRows = $derived(
+    staleSplit.outage.filter(
+      (b) => !bannerForges.some((f) => f.forge === b.forge),
+    ),
+  );
   const startingRows = $derived(staleSplit.starting);
   const staleSince = $derived(
     staleRows
@@ -744,12 +768,17 @@
       loading = false;
     }
     load(!heldRows);
-    return followMainBranchPage({
+    const everySecond = setInterval(() => (clock = Date.now()), 1000);
+    const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
       onDown: () => load(),
       onUp: () => load(),
       onStream: connection.hooks.streamDown,
     });
+    return () => {
+      clearInterval(everySecond);
+      unfollow();
+    };
   });
 </script>
 
@@ -1236,6 +1265,13 @@
         </p>
       </div>
     {/if}
+    <UnreachableBanner
+      down={bannerForges}
+      shared={layoutRead?.sharedFailure}
+      earlier={false}
+      ago={relativeTime}
+      onretry={forceRefresh}
+    />
     {#if staleRows.length > 0}
       <div class="mb-banner" role="status" data-testid="stale-banner">
         <p>
