@@ -57,7 +57,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const github = (remaining: number): Forge => ({
+const said = (state: string) => `GitHub ${state}`;
+
+const budget = (remaining: number): Forge => ({
   forge: 'github',
   reachable: true,
   rateLimits: [
@@ -87,30 +89,69 @@ test('draws the chips and, after them, an empty polite region', () => {
 test('says the state once it is known, in the same element', () => {
   const { el, live, show } = draw([]);
 
-  expect(show([github(4000)])).toBeGreaterThan(0);
+  expect(show([budget(4000)])).toBeGreaterThan(0);
 
   expect(el.querySelector('#forge-health-live')).toBe(live);
-  expect(live.textContent).toBe('GitHub reachable');
+  expect(live.textContent).toBe(said('reachable'));
 });
 
 test('writes nothing while only the counts change', () => {
-  const { show, live } = draw([github(4000)]);
+  const { show, live } = draw([budget(4000)]);
 
-  expect(show([github(3900)])).toBe(0);
-  expect(show([github(3800)])).toBe(0);
-  expect(live.textContent).toBe('GitHub reachable');
+  expect(show([budget(3900)])).toBe(0);
+  expect(show([budget(3800)])).toBe(0);
+  expect(live.textContent).toBe(said('reachable'));
 });
 
 test('writes again when the state changes', () => {
-  const { show, live } = draw([github(4000)]);
+  const { show, live } = draw([budget(4000)]);
 
-  expect(show([github(0)])).toBeGreaterThan(0);
-  expect(live.textContent).toBe('GitHub reachable, rate limited');
+  expect(show([budget(0)])).toBeGreaterThan(0);
+  expect(live.textContent).toBe(said('reachable, rate limited'));
+});
+
+test('a healthy forge draws no chip, only the words (#3681)', () => {
+  const { el, live } = draw([budget(4000)]);
+
+  expect(el.querySelector('#forge-health .forge-health')).toBeNull();
+  expect(live.textContent).toBe(said('reachable'));
+});
+
+test('says an outage once, and the recovery once', () => {
+  const { show, live } = draw([budget(4000)]);
+  const down = { ...budget(4000), reachable: false };
+
+  expect(show([down])).toBeGreaterThan(0);
+  expect(live.textContent).toBe(said('unreachable'));
+  expect(show([{ ...down }])).toBe(0);
+
+  expect(show([budget(4000)])).toBeGreaterThan(0);
+  expect(live.textContent).toBe(said('reachable'));
+  expect(show([budget(4000)])).toBe(0);
+});
+
+test('a low budget is said again only when its band changes (#1812)', () => {
+  const { show, live } = draw([budget(4000)]);
+
+  expect(show([budget(200)])).toBeGreaterThan(0);
+  expect(live.textContent).toMatch(/rate limit low.*under 5%/i);
+  expect(live.textContent).not.toMatch(/rate limited/i);
+  expect(show([budget(150)])).toBe(0);
+  expect(show([budget(110)])).toBe(0);
+
+  expect(show([budget(60)])).toBeGreaterThan(0);
+  expect(live.textContent).toMatch(/under 2%/i);
+
+  expect(show([budget(0)])).toBeGreaterThan(0);
+  expect(live.textContent).toMatch(/rate limited/i);
+
+  expect(show([budget(4900)])).toBeGreaterThan(0);
+  expect(live.textContent).not.toMatch(/rate limited/i);
 });
 
 // The chips' styles moved with them, the pulse's keyframes included.
 test('a chip is drawn as a pill whose dot pulses', () => {
-  const { el } = draw([github(0)]);
+  const { el } = draw([budget(0)]);
   const chip = el.querySelector('.forge-health') as HTMLElement;
   const dot = chip.querySelector('.pulse-dot') as HTMLElement;
 
