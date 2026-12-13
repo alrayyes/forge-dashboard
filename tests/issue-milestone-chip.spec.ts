@@ -205,6 +205,7 @@ test.describe('Issue row milestone chip', () => {
     const chip = row(page, 'Long milestone').locator('.milestone-chip');
     await chip.click();
     const milestone = page.getByRole('dialog', { name: LONG });
+    await milestone.getByRole('button', { name: /^Closed \d/ }).click();
     const pill = milestone.getByRole('link', {
       name: 'Closed by #30, pull request',
     });
@@ -239,6 +240,7 @@ test.describe('Issue row milestone chip', () => {
         }
         await chip.click();
         const dialog = page.getByRole('dialog');
+        await dialog.getByRole('button', { name: /^Closed \d/ }).click();
         await expect(
           dialog.getByRole('button', { name: /Login loops/ }),
         ).toBeVisible();
