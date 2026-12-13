@@ -3,7 +3,7 @@
 // the image viewer, the header, the description, the comments and the board's
 // own dialog.
 
-export { createBoardDialog, livePull } from './board-dialog.js';
+export { createBoardDialog } from './board-dialog.js';
 export { closeSection } from './close-section.js';
 export { default as DetailsComments } from './DetailsComments.svelte';
 export { default as DetailsDescription } from './DetailsDescription.svelte';
