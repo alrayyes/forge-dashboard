@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.9.1](https://github.com/alrayyes/forge-dashboard/compare/v17.9.0...v17.9.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** keep focus near the list when a branch row leaves it ([#7317](https://github.com/alrayyes/forge-dashboard/issues/7317)) ([e5fab61](https://github.com/alrayyes/forge-dashboard/commit/e5fab61c8ec9e7e5b02ef7fc52c3b53b9a2d44ee)), closes [#7309](https://github.com/alrayyes/forge-dashboard/issues/7309)
+
 ## [17.9.0](https://github.com/alrayyes/forge-dashboard/compare/v17.8.0...v17.9.0) (2026-12-13)
 
 
