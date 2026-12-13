@@ -415,6 +415,15 @@
   const leftList = (opener: Element) => {
     if (!opener.isConnected) focusNearList();
   };
+  // The details dialog focuses its opener, or a fallback in the same row, as
+  // it closes. With the whole row gone neither is there, so look afterwards.
+  const afterDetails = () =>
+    queueMicrotask(() => {
+      // Focus may still be on a control of the closed dialog.
+      const at = document.activeElement;
+      if (at === document.body || at?.closest("dialog:not([open])"))
+        focusNearList();
+    });
   // The same for a control in a row that goes while it has focus. Read before
   // the rows are redrawn, looked at once they are.
   $effect.pre(() => {
@@ -519,7 +528,6 @@
         url,
       },
       releaseTriggerId(b),
-      drawnFallback(BRANCH_ROW_CANDIDATES),
     );
   }
 
@@ -1941,6 +1949,7 @@
 <AdvisoriesDialog bind:this={advisories} />
 <PullRequestDetailsDialog
   bind:this={detailsDialog}
+  onClosed={afterDetails}
   trackedRepo={(forge, repo) =>
     branches.some(
       (b) =>

@@ -24,7 +24,7 @@ const row = (name: string, minutesOld: number, status = 'passed') => ({
   status,
   commit: {
     sha: 'd98f3c2',
-    subject: 'fix: a change',
+    subject: 'fix: a change (#404)',
     author: 'somebody',
     committedAt: new Date(
       Date.UTC(2026, 9, 1) - minutesOld * 60_000,
@@ -118,6 +118,7 @@ const dialogs = {
   pipeline: '.ci-host button',
   advisories: '[data-testid="main-branch-advisories"]',
   release: '[data-testid="main-branch-release"]',
+  commit: '.mb-ref',
 };
 
 const open = async (selector: string) => {
@@ -220,4 +221,18 @@ test('a refresh that keeps the focused row leaves focus on its link', async () =
   await new Promise((r) => setTimeout(r, 100));
 
   expect(document.activeElement).toBe(link);
+});
+
+test('a row that stays but loses the number closes onto its repository link', async () => {
+  await mount();
+  await open(dialogs.commit);
+
+  const commit = { ...target.commit, subject: 'fix: another change' };
+  refresh([{ ...target, commit }, ...others]);
+  await expect.poll(() => rowOf('target')?.querySelector('.mb-ref')).toBeNull();
+  await close();
+
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(rowOf('target')?.querySelector('.mb-repo'));
 });
