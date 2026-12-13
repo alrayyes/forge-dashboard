@@ -440,6 +440,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `web/src/lib/features/details/board-dialog.ts` (`createBoardDialog`): it
   opens it, redraws its footer as the pull request changes and offers Reopen
   after a Close. The page hands it the buttons other features draw.
+- **Leaving the page** aborts the dashboard's `leaving` signal. Whatever
+  listens on the document, the window or `document.fonts`, watches the DOM or
+  holds a timer stops on it. `tests/dashboard-teardown.spec.ts` visits each
+  view three times and counts what is left.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,

@@ -22,6 +22,8 @@ export function createConfirmStep(page: {
   announce: (message: string) => void;
   /** The id prefix of the surface in use: the rows, or the open dialog. */
   scope: () => string;
+  /** Aborted when the page is left. */
+  signal: AbortSignal;
 }) {
   const { states } = page;
 
@@ -42,6 +44,9 @@ export function createConfirmStep(page: {
         ?.focus();
   }
   const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
+  // A countdown left running would draw onto whatever page comes next.
+  // "dropped" disarms without a render.
+  page.signal.addEventListener('abort', () => confirmArm.disarm('dropped'));
 
   function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
     const key = prKey(item);
@@ -136,14 +141,18 @@ export function createConfirmStep(page: {
 
   // The countdown waits while the pointer is over the group or keyboard
   // focus is in it (confirm-pause.ts).
-  const confirmPause = watchConfirmPause(document, {
-    inArmedGroup,
-    armedGroup,
-    pause: () => confirmArm.pause(),
-    resume: () => confirmArm.resume(),
-  });
+  const confirmPause = watchConfirmPause(
+    document,
+    {
+      inArmedGroup,
+      armedGroup,
+      pause: () => confirmArm.pause(),
+      resume: () => confirmArm.resume(),
+    },
+    page.signal,
+  );
 
-  dismissHandlers.dismissArmedConfirm(document, {
+  const stopDismissing = dismissHandlers.dismissArmedConfirm(document, {
     armedKey: () => confirmArm.armedKey(),
     guardActive: (key) => confirmArm.guardActive(key),
     disarm: (reason, key) => confirmArm.disarm(reason, key),
@@ -153,12 +162,13 @@ export function createConfirmStep(page: {
       setTimeout(fn, 0);
     },
   });
+  page.signal.addEventListener('abort', stopDismissing);
 
   // A row's controls are built anew on every render, so the group is
   // checked against the DOM afterwards: a pull request that left the board
   // (a filter, a page change) takes its armed state with it.
   function dropWithItsRow(rows: HTMLElement) {
-    new MutationObserver(() => {
+    const dropped = new MutationObserver(() => {
       const armKey = confirmArm.armedKey();
       if (!armKey) return;
       const [, key] = splitArmKey(armKey);
@@ -171,7 +181,9 @@ export function createConfirmStep(page: {
         return;
       }
       confirmPause.read();
-    }).observe(rows, { childList: true, subtree: true });
+    });
+    dropped.observe(rows, { childList: true, subtree: true });
+    page.signal.addEventListener('abort', () => dropped.disconnect());
   }
 
   return {

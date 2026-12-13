@@ -24,7 +24,7 @@ export function createListAnnouncer(region: HTMLElement | null) {
     if (parts.length === 0 && diff.moved > 0) parts.push('reordered');
     if (parts.length > 0) say(`List updated: ${parts.join(', ')}`);
   }
-  return { say, listUpdated };
+  return { say, listUpdated, destroy: () => clearTimeout(timer) };
 }
 
 function hasWaitChip(row: HTMLElement): boolean {
