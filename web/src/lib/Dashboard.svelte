@@ -46,7 +46,6 @@
   } from "#lib/PullRequestDetailsDialog.svelte";
   import {
     fixRequested as anyFixRequested,
-    showsBehindStatus,
     updateRequestedIn,
   } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
@@ -158,12 +157,7 @@
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
 
-  import {
-    type ActionName,
-    findAction,
-    primaryAction,
-    statusAction,
-  } from "#lib/allowed-actions.js";
+  import { findAction, primaryAction } from "#lib/allowed-actions.js";
 
   import {
     ALL_FIELDS,
@@ -300,6 +294,7 @@
     createCloseOffer,
     createCloseRun,
     createUpdateBranch,
+    createStatusFix,
     createMergeOffer,
     createMergeRun,
     createQueueOffers,
@@ -504,7 +499,7 @@
           return [
             ["merge", mergeNow ? footerButtons.merge(mergeNow) : null],
             ["update_branch", updateBranchActionCell(item)],
-            ["dependabot_rebase", dependabotRebaseCell(item)],
+            ["dependabot_rebase", statusFix.dependabotCell(item)],
             [
               "dependabot_recreate",
               findAction(item, "dependabot_recreate")
@@ -973,7 +968,7 @@
     ): HTMLElement | MergeOffer | RenovateOffer | DependabotOffer | null {
       if (settledRow) return mergeAction;
       const primary = rowPrimaryAction(pr);
-      const fix = statusFixName(pr);
+      const fix = statusFix.name(pr);
       switch (primary) {
         case "merge":
           return mergeAction;
@@ -1108,51 +1103,14 @@
       return `${idScope}status-area-${domSafeId(prKey(item))}`;
     }
 
-    // The action the server says clears this pull request's status, or null.
-    // A settled pull request has nothing left to fix.
-    // Only a name the page can draw, and only while its button exists, so the
-    // row and the footer never drop their copy for a button that isn't there.
-    function statusFixName(item: PullRequestItem): ActionName | null {
-      const action = statusAction(item);
-      if (!action || isSettled(item)) return null;
-      // Update branch is the action column's, never the block's (#6481).
-      if (action === "update_branch") return null;
-      // A row draws no behind block, so it draws the button itself (#4578).
-      if (!showsBehindStatus(item.status?.code, true)) return null;
-      // The row draws Dependabot's control from an offer: there's no button.
-      const drawn =
-        action === "dependabot_rebase" && idScope === ""
-          ? dependabotOffer(item)
-          : fixCellFor(item, action);
-      return drawn ? action : null;
-    }
-
-    function statusFixCell(item: PullRequestItem): HTMLElement | null {
-      const action = statusAction(item);
-      return action && !isSettled(item) ? fixCellFor(item, action) : null;
-    }
-
-    function fixCellFor(
-      item: PullRequestItem,
-      action: string,
-    ): HTMLElement | null {
-      switch (action) {
-        case "update_branch":
-          return updateBranchActionCell(item);
-        case "dependabot_rebase":
-          return dependabotRebaseCell(item);
-        case "renovate_rebase":
-          return renovateRebaseActionCell(item);
-        default:
-          return null;
-      }
-    }
-
-    function dependabotRebaseCell(item: PullRequestItem): HTMLElement | null {
-      return findAction(item, "dependabot_rebase")
-        ? dependabotActionButton(item, "rebase")
-        : null;
-    }
+    const statusFix = createStatusFix({
+      scope: () => idScope,
+      isSettled: (item) => isSettled(item),
+      dependabotOffer: (item) => dependabotOffer(item),
+      dependabotButton: (item) => dependabotActionButton(item, "rebase"),
+      updateBranchCell: (item) => updateBranchActionCell(item),
+      renovateRebaseCell: (item) => renovateRebaseActionCell(item),
+    });
 
     // What Merge is on a row and in the dialog's footer, in features/actions.
     const { offer: mergeOffer, cell: mergeActionCell } = createMergeOffer({
@@ -1774,7 +1732,7 @@
       isSettled,
       mergeActionCell,
       mergeOffer,
-      statusFixCell,
+      statusFixCell: statusFix.cell,
       armedChipOf,
       autoMergeWaitChip,
       queuedWaitChip,
