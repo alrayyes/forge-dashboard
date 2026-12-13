@@ -705,3 +705,21 @@ test('an open pipeline dialog follows the run asking for its row', async ({
   release(2);
   await expect(button).toHaveText('Rerun queued');
 });
+
+for (const touch of [false, true]) {
+  test.describe(`the dialog on a ${touch ? 'touch screen' : 'desktop'} (#6214)`, () => {
+    test.use({ hasTouch: touch, isMobile: touch });
+
+    test(`${touch ? 'names no key' : 'says Esc closes it'}`, async ({
+      page,
+    }) => {
+      await open(page, '/pull-requests.html', [...mixed], mixedProbes);
+      await page
+        .getByRole('button', { name: 'Rerun failed checks (3)' })
+        .click();
+      const hint = page.getByRole('dialog').getByText('Esc closes this.');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(hint).toBeVisible({ visible: !touch });
+    });
+  });
+}
