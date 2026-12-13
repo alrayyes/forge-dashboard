@@ -13,6 +13,8 @@ import type {
 import {
   type ForgeItem,
   followInApp,
+  nameLink,
+  openPastPopup,
   type TrackedRepo,
 } from './in-app-links.js';
 import type { LinkedPullRequest } from './linked-pull-requests.js';
@@ -44,7 +46,6 @@ export type PopupLinks = {
 
 export function createPopupLinks(page: PopupLinks) {
   const { dashboard } = page;
-  let linkCount = 0;
 
   // One dialog at a time: the open one closes, and the reference's opens once
   // its close has run.
@@ -87,15 +88,13 @@ export function createPopupLinks(page: PopupLinks) {
 
   // A pop-up the link sits in closes first; the item's own pop-up swaps.
   function openForgeItem(item: ForgeItem, anchor: HTMLAnchorElement): boolean {
-    // Two links to one item must not share the id focus returns to.
-    anchor.id ||= `forge-link-${++linkCount}`;
+    nameLink(anchor);
     if (
       page.detailsDialog()?.isOpen() &&
       anchor.closest('dialog.details-dialog')
     )
       return followReference(item, anchor.id);
-    const open = () => {
-      const from = document.activeElement?.id || anchor.id;
+    openPastPopup(anchor, (from) => {
       if (item.pull) {
         page.openLinked(item as unknown as LinkedPullRequest, from);
         return;
@@ -108,13 +107,7 @@ export function createPopupLinks(page: PopupLinks) {
         from,
         drawnFallback(POPUP_CANDIDATES),
       );
-    };
-    const host = anchor.closest('dialog');
-    if (!host) open();
-    else {
-      host.addEventListener('close', () => setTimeout(open, 0), { once: true });
-      host.close();
-    }
+    });
     return true;
   }
 
