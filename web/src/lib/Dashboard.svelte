@@ -155,26 +155,18 @@
     settleFirstRefresh,
   } from "#lib/first-refresh.svelte.js";
   import {
-    computeRateLimitAlerts,
-    createRateLimitReset,
-    type DownForge,
-    downForges,
-    type SharedFailure,
-    type BannerError,
+    createBannerDraws,
     EarlierDataNotice,
     ErrorBanner,
     ForgeHealthBar,
-    type NoticeForge,
-    noticeForges,
+    HealthBanners,
     RateLimitBanner,
-    type RateLimitAlert,
     UnreachableBanner,
     createUpdatingBanner,
     UPDATING_LOCK,
   } from "#lib/features/forge-health/index.js";
   import {
     checkServiceStatus,
-    forgesNotAsked,
     onServiceStatus,
     servicePhase,
   } from "#lib/service-status.svelte.js";
@@ -275,7 +267,6 @@
   import { STILL_WAITING_MS, type MergeWait } from "#lib/wait-chip.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
   import { type RowClaim, rowClaim } from "#lib/row-claim.js";
-  import { earlierForges } from "#lib/earlier-data.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
@@ -465,18 +456,8 @@
 
   // The forges the toolbar's health draws and says.
   let healthForges = $state.raw<Forge[]>([]);
-  // The forges the unreachable banner names, and whether rows of one of them are
-  // marked as earlier data.
-  let bannerForges = $state.raw<DownForge[]>([]);
-  let bannerShared = $state.raw<SharedFailure | undefined>(undefined);
-  let bannerEarlier = $state(false);
-  let bannerRefused = $state(false);
-  // The forges the earlier-data notice names: those the banner doesn't.
-  let noticeList = $state.raw<NoticeForge[]>([]);
-  // What the rate limit banner says.
-  let rateLimitList = $state.raw<RateLimitAlert[]>([]);
-  // What the error banner says, if anything.
-  let errorBanner = $state.raw<BannerError | null>(null);
+  // What the banners above the list say; features/forge-health fills it.
+  const banners = new HealthBanners();
   // The saved picks this page does not offer, said under the filter bar.
   let heldList = $state.raw<HeldPick[]>([]);
   // The phone's chips for what is filtered.
@@ -528,13 +509,39 @@
     const { keepPlace, keepFocusAcross } = createKeepPlace((y) =>
       pointerHold.scrolledTo(y),
     );
+    // What the banners are told, and the re-enable at a rate limit's reset.
+    const {
+      renderEarlierData,
+      renderUnreachableBanner,
+      renderRateLimitBanner,
+      rateLimitsRead,
+      showError,
+      clearError,
+      stop: stopBanners,
+    } = createBannerDraws(banners, {
+      said: dashboard,
+      firstRefreshDone: () => firstRefresh.done,
+      listsPulls: () => !!document.getElementById("pr-rows"),
+      pulls: () => prShown.items,
+      draw: drawNow,
+      destroyed: () => destroyed,
+      lockStates: () => locks.stateMaps(),
+      redrawRows: () => renderPRBoard(),
+      read: () => feed.read(true),
+      resetDone: () =>
+        feedback.notify({
+          title: "Rate limit",
+          message: "Rate limit reset, actions available again",
+          announce: "Rate limit reset, actions available again",
+        }),
+    });
     // The calm "Updating" banner: its rows are drawn again when it comes or goes,
     // since their actions are paused while it shows.
     const updating = createUpdatingBanner({
       firstRefreshDone: () => firstRefresh.done,
       phase: servicePhase,
-      banner: () => errorBanner,
-      setBanner: (banner) => (errorBanner = banner),
+      banner: () => banners.error,
+      setBanner: (banner) => (banners.error = banner),
       redraw: (changed) => {
         if (destroyed) return;
         drawNow();
@@ -3858,87 +3865,6 @@
       if (hadFocus && clearFiltersButton.hidden) focusFilterBar();
     });
 
-    // ---- rate-limit-exceeded banner (#361) ----
-    // features/forge-health draws it. The alerts are the page's too: the
-    // unreachable banner leaves out a forge that is read-only for its limit.
-    let rateLimitAlerts: RateLimitAlert[] = [];
-
-    // ---- unreachable-forge banner (#1199, #3719) ----
-    // features/forge-health draws it. The toolbar draws no chip for a forge it
-    // names. A forge held back by its rate limit has that banner instead.
-
-    // Says once, above the list, what the marked rows are (#5127). The
-    // unreachable banner already names a forge that is down, so it takes one
-    // line more; a forge it doesn't cover, such as one still starting up, gets
-    // a notice of its own. Both follow the loaded pull requests and the
-    // current health, not the rows drawn, and neither holds anything
-    // focusable, so removing them moves no focus.
-    function renderEarlierData() {
-      // The issues page loads pull requests too, and lists none of them.
-      if (!document.getElementById("pr-rows")) return;
-      const asked = healthFacts(dashboard.forges, dashboard.generatedAt);
-      const kinds = earlierForges(prShown.items, asked);
-      const inBanner = bannerForges.map((f) => f.forge);
-      const named = noticeForges(
-        kinds.filter((kind) => inBanner.includes(kind)),
-        asked,
-      );
-      bannerEarlier = named.length > 0;
-      bannerRefused = noticeForges(kinds, asked).some((f) => f.refused);
-      // A new list each time, so the notice's age counts.
-      noticeList = noticeForges(
-        kinds.filter((kind) => !inBanner.includes(kind)),
-        asked,
-      );
-      drawNow();
-    }
-
-    function renderUnreachableBanner() {
-      // A new list each time, so the banner's age counts.
-      bannerShared = dashboard.sharedFailure;
-      // Until the first refresh has finished no forge has been asked, so none
-      // is down yet, and the "updating" banner is the one that speaks (#5739).
-      bannerForges = forgesNotAsked(firstRefresh.done)
-        ? []
-        : downForges(dashboard.forges, {
-            recentlyStarted: dashboard.recentlyStarted,
-            readOnly: new Set(
-              rateLimitAlerts
-                .filter((a) => a.kind === "readonly")
-                .map((a) => a.label),
-            ),
-          });
-      drawNow();
-    }
-
-    function renderRateLimitBanner() {
-      renderUnreachableBanner();
-      // After it, whatever it did: a held board draws no rows, and a forge
-      // that answers again must stop being named all the same.
-      renderEarlierData();
-      // A new list each time, so the countdown counts.
-      rateLimitList = [...rateLimitAlerts];
-      drawNow();
-    }
-
-    // ---- automatic re-enable at the reset time (#732) ----
-    const rateLimitReset = createRateLimitReset({
-      forges: () => dashboard.forges,
-      lockStates: () => locks.stateMaps(),
-      redraw: (alerts) => {
-        rateLimitAlerts = alerts;
-        renderRateLimitBanner();
-        renderPRBoard();
-      },
-      read: () => feed.read(true),
-      done: () =>
-        feedback.notify({
-          title: "Rate limit",
-          message: "Rate limit reset, actions available again",
-          announce: "Rate limit reset, actions available again",
-        }),
-    });
-
     // The status resource names the phase, so Starting up shows at once and the
     // forge banner waits for the forges' first reads.
     const stopServiceStatus = onServiceStatus(() => {
@@ -3953,19 +3879,6 @@
       // still something exhausted, redraws a handful of rows.
       renderRateLimitBanner,
     ]);
-
-    // A new object each time, so the banner is drawn anew and said again.
-    function showError(message: string, onRetry?: () => void) {
-      if (destroyed) return;
-      errorBanner = { message, onretry: onRetry };
-      drawNow();
-    }
-
-    function clearError() {
-      if (errorBanner === null) return;
-      errorBanner = null;
-      drawNow();
-    }
 
     // ---- queued actions (#680, #714) ----
 
@@ -4067,9 +3980,7 @@
         // refresh, and the "updating" one shows in its place (#5739).
         setFirstRefresh(data.firstRefreshDone);
         updating.sync();
-        rateLimitAlerts = computeRateLimitAlerts(dashboard.forges);
-        renderRateLimitBanner();
-        rateLimitReset.schedule();
+        rateLimitsRead();
 
         // A locked merge/update-branch reason only reflects what the
         // forge said at the moment of the last attempt — re-derived here
@@ -4215,7 +4126,7 @@
       feed.stop();
       window.clearTimeout(lateTimer);
       stopTick();
-      rateLimitReset.stop();
+      stopBanners();
       rowObserver?.disconnect();
       rowWatcher.stop();
       // The next page reads none of these jobs.
@@ -4381,20 +4292,20 @@
     <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
   <UnreachableBanner
-    down={bannerForges}
-    shared={bannerShared}
-    earlier={bannerEarlier}
-    refused={bannerRefused}
+    down={banners.down}
+    shared={banners.shared}
+    earlier={banners.earlier}
+    refused={banners.refused}
     ago={relativeTime}
     onretry={retryRefresh}
   />
   <EarlierDataNotice
-    forges={noticeList}
-    besideBanner={bannerEarlier}
+    forges={banners.notice}
+    besideBanner={banners.earlier}
     ago={relativeTime}
   />
-  <RateLimitBanner alerts={rateLimitList} />
-  <ErrorBanner error={errorBanner} />
+  <RateLimitBanner alerts={banners.rateLimits} />
+  <ErrorBanner error={banners.error} />
   <div
     class="filter-bar"
     hidden
