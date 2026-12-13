@@ -6100,9 +6100,8 @@ paths:
         A `webhook` event with `hook` as its `subject` is a repository's webhook
         the server couldn't check during a refresh, or create or bring up to
         date on its own. Its `code` is `unavailable` (the forge was rate
-        limited, unreachable or failing, or the sign-in has to be renewed, so the
-        server tries again), `refused`
-        or `failed`. `attrs` names the forge, the repository, the `operation`
+        limited, unreachable or failing, or the linked account's token couldn't
+        be renewed, so the server tries again), `refused` or `failed`. `attrs` names the forge, the repository, the `operation`
         (`check`, `create`, `upgrade` or `rewrite_secret`) and, when the forge
         gave one, the `errorKind`. `status` is set when the forge itself
         failed. It is also the server failing to use its own storage while

@@ -214,10 +214,17 @@ func TestAutoMerge_FailedMerge_IsNotRetriedOnTheNextRefresh(t *testing.T) {
 func TestAutoMerge_TransientMergeFailure_WaitsFiveMinutesThenTriesAgain(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []dashboard.ForgeErrorKind{dashboard.ForgeErrorUnreachable, dashboard.ForgeErrorUpstream, dashboard.ForgeErrorSigninExpired} {
-		t.Run(string(kind), func(t *testing.T) {
+	for name, failure := range map[string]dashboard.ClientError{
+		"unreachable":                {Kind: dashboard.ForgeErrorUnreachable},
+		"upstream":                   {Kind: dashboard.ForgeErrorUpstream},
+		"sign-in refused":            {Kind: dashboard.ForgeErrorSigninExpired, TokenNotRenewed: true},
+		"new pair not saved":         {Kind: dashboard.ForgeErrorUnknown, TokenNotRenewed: true},
+		"client refused at renewing": {Kind: dashboard.ForgeErrorUnauthorized, TokenNotRenewed: true},
+	} {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			forever, wait := dashboard.MergeRetryAfterFailureForTest(&dashboard.ClientError{Kind: kind, Err: errors.New("x")})
+			failure.Err = errors.New("x")
+			forever, wait := dashboard.MergeRetryAfterFailureForTest(&failure)
 
 			assert.False(t, forever)
 			assert.InDelta(t, (5 * time.Minute).Seconds(), wait.Seconds(), 5)

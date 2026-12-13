@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -90,5 +91,32 @@ func TestBuildSources_ALinkedAccountSaysWhyItsTokenCouldNotBeRenewed(t *testing.
 				assert.Equal(t, dashboard.HumanizeForgeError(tc.want), health.Error)
 			})
 		}
+	}
+}
+
+// The background writes go by the mark, so it has to survive each forge
+// client, whatever stopped the renewal.
+func TestBuildSources_AWriteWhoseTokenCouldNotBeRenewedSaysNothingWasSent(t *testing.T) {
+	granted := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"new","refresh_token":"r2","token_type":"bearer","expires_in":3600}`))
+	}
+
+	for forge, build := range linkedSources {
+		t.Run(string(forge), func(t *testing.T) {
+			srv := failingRenewal(t, granted)
+			store := &pairStore{instance: srv.URL, token: &oauth2.Token{AccessToken: "old", RefreshToken: "r", Expiry: time.Now().Add(-time.Minute)}, saveErr: errors.New("disk full")}
+			sources := build(t, srv, store)
+			require.Len(t, sources, 1)
+			merger, ok := sources[0].(dashboard.PullRequestMerger)
+			require.True(t, ok)
+
+			err := merger.MergePullRequest(t.Context(), "alice", "repo", 1, "sha")
+
+			clientErr, ok := errors.AsType[*dashboard.ClientError](err)
+			require.True(t, ok, "%v", err)
+			assert.True(t, clientErr.TokenNotRenewed)
+			assert.Equal(t, dashboard.ForgeErrorUnknown, clientErr.Kind)
+		})
 	}
 }

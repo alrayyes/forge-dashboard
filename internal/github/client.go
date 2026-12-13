@@ -1693,6 +1693,8 @@ type apiError struct {
 	tooHeavy bool
 	// askedToWait marks a 5xx that carried Retry-After.
 	askedToWait bool
+	// tokenNotRenewed is ClientError's.
+	tokenNotRenewed bool
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -1709,7 +1711,7 @@ func asClientError(err error) error {
 		return nil
 	}
 	if apiErr, ok := errors.AsType[*apiError](err); ok {
-		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID, Fault: apiErr.fault, UnreadableReply: apiErr.unreadable}
+		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID, Fault: apiErr.fault, UnreadableReply: apiErr.unreadable, TokenNotRenewed: apiErr.tokenNotRenewed}
 	}
 
 	return err
@@ -5052,16 +5054,16 @@ func (c *Client) unreadableReply(ctx context.Context, method, path string, resp 
 // kind the token's source gave it, so a refused sign-in is not read as the
 // forge being unreachable (#7192).
 func noResponse(request string, err error) *apiError {
-	kind := dashboard.ForgeErrorUnreachable
-	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok {
-		kind = clientErr.Kind
-	}
-
-	return &apiError{
+	failure := &apiError{
 		msg:   fmt.Sprintf("%s: %s", request, err),
-		kind:  kind,
+		kind:  dashboard.ForgeErrorUnreachable,
 		fault: dashboard.FaultOf(err),
 	}
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok {
+		failure.kind, failure.tokenNotRenewed = clientErr.Kind, clientErr.TokenNotRenewed
+	}
+
+	return failure
 }
 
 // statusCodeOf returns resp's own status code, or 0 for a nil resp — a

@@ -158,3 +158,27 @@ func TestAggregator_Refresh_APermissionRefusalWaitsAsLongAsAConflict(t *testing.
 	require.NotNil(t, pr.AutoUpdateFailure)
 	assert.Equal(t, time.Hour, pr.AutoUpdateFailure.RetryAt.Sub(pr.AutoUpdateFailure.FailedAt))
 }
+
+func TestAggregator_Refresh_ARefusedSignInSaysToSignInAgain(t *testing.T) {
+	t.Parallel()
+
+	_, pr := refreshedOnce(t, refusing(&dashboard.ClientError{Kind: dashboard.ForgeErrorSigninExpired, Err: errors.New("invalid_grant"), TokenNotRenewed: true}))
+
+	require.NotNil(t, pr.AutoUpdateFailure)
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorSigninExpired), pr.AutoUpdateFailure.Reason)
+}
+
+// Nothing was asked of the forge, so it has not refused the update.
+func TestAggregator_Refresh_ATokenThatCouldNotBeRenewedIsNotARefusedUpdate(t *testing.T) {
+	t.Parallel()
+	wait := func(err error) time.Duration {
+		_, pr := refreshedOnce(t, refusing(err))
+		require.NotNil(t, pr.AutoUpdateFailure)
+
+		return pr.AutoUpdateFailure.RetryAt.Sub(pr.AutoUpdateFailure.FailedAt).Round(time.Second)
+	}
+
+	got := wait(&dashboard.ClientError{Kind: dashboard.ForgeErrorUnauthorized, Err: errors.New("invalid_client"), TokenNotRenewed: true})
+
+	assert.Equal(t, wait(errors.New("timeout")), got)
+}

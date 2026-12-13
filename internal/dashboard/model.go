@@ -861,6 +861,10 @@ type ClientError struct {
 	// a body that could not be read. Whether it did what was asked is unknown,
 	// so it is never read as a refusal.
 	UnreadableReply bool
+	// TokenNotRenewed is set when the request was never sent because the
+	// user's token could not be renewed, whatever Kind says about why. Nothing
+	// was asked of the forge, so background work tries again (#7192).
+	TokenNotRenewed bool
 }
 
 // ForgeFailed reports whether the forge answered with a 5xx: its own failure,

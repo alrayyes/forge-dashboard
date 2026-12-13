@@ -61,7 +61,7 @@ func tokenError(err error) error {
 		kind, fault = re.kind, re.fault
 	}
 
-	return &dashboard.ClientError{Kind: kind, Fault: fault, Err: fmt.Errorf("%w: no usable token: %w", ErrAccount, err)}
+	return &dashboard.ClientError{Kind: kind, Fault: fault, TokenNotRenewed: true, Err: fmt.Errorf("%w: no usable token: %w", ErrAccount, err)}
 }
 
 // bearerError is the error a request that was to carry the token fails with.
@@ -73,7 +73,7 @@ func bearerError(err error) error {
 		return err
 	}
 
-	return &dashboard.ClientError{Kind: re.kind, Fault: re.fault, Err: err}
+	return &dashboard.ClientError{Kind: re.kind, Fault: re.fault, TokenNotRenewed: true, Err: err}
 }
 
 // Source hands out a valid access token, refreshing it when it expires and

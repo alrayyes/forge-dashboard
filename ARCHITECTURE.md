@@ -606,6 +606,11 @@ Forgejo client, the linked-user GitHub client and the installation reads all
 report the same. The same failure is logged and kept once every five minutes,
 since every request that wants the token tries again.
 
+A request stopped this way also carries `TokenNotRenewed` on its
+`ClientError`, whatever the kind. Nothing was asked of the forge, so auto-merge,
+merge stacks, automatic branch updates and webhook upkeep go by that and try
+again rather than record a refusal.
+
 What is decided about automation without writing to a forge is recorded as
 `automation`, whether the server decided it or a request to arm, cancel or queue
 did, so "why didn't it merge?" has an answer: the app-held auto-merge being

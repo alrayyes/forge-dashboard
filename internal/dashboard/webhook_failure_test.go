@@ -112,10 +112,10 @@ func TestHookFailures(t *testing.T) {
 		assert.Empty(t, got.recorded(t))
 	})
 
-	t.Run("a refused sign-in is not the forge refusing the hook", func(t *testing.T) {
+	t.Run("a token that could not be renewed is not the forge refusing the hook", func(t *testing.T) {
 		t.Parallel()
 		src := upgradeSource(githubUp(), hookless(dashboard.ForgeGitHub, true, "me/bare")...)
-		src.ensureResults = map[string]error{"me/bare": &dashboard.ClientError{Kind: dashboard.ForgeErrorSigninExpired, Err: errors.New("invalid_grant")}}
+		src.ensureResults = map[string]error{"me/bare": &dashboard.ClientError{Kind: dashboard.ForgeErrorUnknown, Err: errors.New("save"), TokenNotRenewed: true}}
 		agg, got := recordingHooks(t, dashboard.NewWebhookUpgrades(0), src)
 
 		refreshAndWait(t, agg)
