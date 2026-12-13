@@ -14,7 +14,13 @@ import {
   staleForgePick,
 } from './offers.js';
 import type { createOptionPools } from './option-pools.js';
-import { holdStale, releaseHeld, saveState } from './persistence.js';
+import {
+  holdStale,
+  releaseHeld,
+  saveState,
+  waitsForRows,
+  watchRows,
+} from './persistence.js';
 import { effectiveForge } from './pill-groups.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
@@ -36,6 +42,7 @@ export type OptionsPage = ReturnType<typeof createOptionPools> & {
 
 export function createSharedOptions(page: OptionsPage) {
   const { sharedState, sharedPoolExcluding } = page;
+  watchRows(page.sharedState, () => page.itemsOnScreen().length > 0);
 
   // "Group by forge" is a no-op once the Forge filter already narrows every
   // visible row to one forge. Hidden in that case; resets to no grouping if
@@ -74,7 +81,7 @@ export function createSharedOptions(page: OptionsPage) {
       sharedState.shared[key],
     );
     return () => {
-      if (!stale) return false;
+      if (!stale || waitsForRows(sharedState, 'shared', key)) return false;
       if (holdPicks) holdStale(sharedState, 'shared', key);
       else {
         releaseHeld('shared', key);
@@ -87,6 +94,7 @@ export function createSharedOptions(page: OptionsPage) {
   // A forge pick the hidden Forge filter would leave active is dropped
   // outright: it filters nothing, so there is nothing to hold (#4273).
   function dropStaleForge(scope: ReturnType<OptionsPage['forgePillPool']>) {
+    if (waitsForRows(sharedState, 'shared', 'forge')) return false;
     const stale = staleForgePick(
       scope,
       sharedState.shared.forge ?? '',
