@@ -576,6 +576,16 @@ of what was sent. The request's own event still follows when the stream ends.
 The buffer outlives the shutdown signal and writes what is left once the server
 has stopped, so what open streams and last requests record is kept.
 
+The server records its own start and end as `system` events with the build
+version, so a restart is on record. A process that is killed records no end.
+
+A dashboard answer still succeeds when one of the things it adds from the store
+can't be read: hidden or ignored items, queued actions, auto-merge intents and
+so on. Each of those is a `degraded` event naming the part and `failed`,
+`timeout` or `invalid`, never the error's text. Every page load and live update
+reads them again, so each part and outcome is recorded once every five minutes,
+and the next event counts what was left out.
+
 A write the server makes to a pull request with nobody clicking is an event
 too: auto-merge, auto-update, a queued action and a merge-stack job. It names
 the operation, the repository, the pull request and what did it, and says `done`

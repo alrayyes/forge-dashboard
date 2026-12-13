@@ -231,3 +231,13 @@ func TestServerEventLog_CutsAnyLimitOverTheCap(t *testing.T) {
 
 	assert.Len(t, got.Events, 1)
 }
+
+func TestServerEventLog_FiltersSystemAndDegradedEvents(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t,
+		serverevent.Event{Type: serverevent.TypeSystem, Subject: "server", Code: "starting"},
+		serverevent.Event{Type: serverevent.TypeDegraded, Subject: "ignored_repos", Code: "failed"})
+
+	assert.Equal(t, []string{"server"}, readEventLog(t, srv, cookie, "?type=system").subjects())
+	assert.Equal(t, []string{"ignored_repos"}, readEventLog(t, srv, cookie, "?type=degraded").subjects())
+}

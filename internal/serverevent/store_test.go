@@ -367,3 +367,13 @@ func TestInit_AddsTheAttributesColumnToATableAnEarlierVersionMade(t *testing.T) 
 	require.NoError(t, err)
 	assert.Len(t, page.Events, 2)
 }
+
+func TestStore_KeepsSystemAndDegradedEvents(t *testing.T) {
+	t.Parallel()
+
+	s := newStore(t, serverevent.DefaultLimits(), nil)
+
+	for _, typ := range []serverevent.Type{serverevent.TypeSystem, serverevent.TypeDegraded} {
+		require.NoError(t, s.Record(context.Background(), serverevent.Event{At: t0, Type: typ}), typ)
+	}
+}
