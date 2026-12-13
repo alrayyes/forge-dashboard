@@ -127,23 +127,9 @@
   import { SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
-  import { pipelineTarget } from "#lib/pipeline-target.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
 
-  import { type Check, rerunnableCounts } from "#lib/pipeline-checks.js";
-  import {
-    foldPullRequest,
-    type PullRequestFold,
-    parseRunAwaitingApproval,
-  } from "#lib/pr-fold.js";
-  import {
-    linkedPullRequestsToWatch,
-    pullRequestKey,
-    pullRequestsInView,
-    pullRequestsToWatch,
-  } from "#lib/pr-row-watch.js";
-  import { createRowWatcher } from "#lib/row-watcher.js";
   import {
     firstRefreshLoading,
     firstRefreshPending,
@@ -373,6 +359,8 @@
     type RerunState,
     RERUN_HOLD_MS,
     postRerunChecks,
+    createPullChecks,
+    createRowFolds,
   } from "#lib/features/pipeline/index.js";
   import {
     QUEUE_LABELS,
@@ -641,11 +629,11 @@
       statusShown,
       statusModel,
     } = createRowChips({
-      pipelineLive: () => pipelineLive,
-      rowFolds: () => rowFolds,
+      pipelineLive: () => rowFolds.live(),
+      rowFolds: () => rowFolds.folds,
       idScope: () => idScope,
       stateClaim: (item) => stateClaim(item),
-      openPipelineDialog: (item) => openPipelineDialog(item),
+      openPipelineDialog: (item) => pullChecks.open(item),
       proactiveActionLockReason: (item) =>
         locks.proactiveActionLockReason(item),
       isSettled: (item) => isSettled(item),
@@ -928,10 +916,6 @@
     // A change to a pull request's automatic update that the server refused.
     const autoUpdateFailure: Record<string, string> = {};
 
-    // The open pipeline dialog's rerun control. A board render doesn't redraw
-    // it, so a request for its pull request tells it.
-    let pipelineRerun: { key: string; sync: () => void } | null = null;
-
     // The one rerun flow, behind the details dialog's button, the pipeline
     // panel's and Rerun failed checks (all). It marks the row as requesting
     // before it asks, so no control offers it again meanwhile. Resolves with
@@ -945,7 +929,7 @@
       bulkActions.markSent("rerun", key);
       rerunState[key] = { phase: "requesting" };
       const redraw = () => {
-        if (pipelineRerun?.key === key) pipelineRerun.sync();
+        pullChecks.syncRerun(key);
         keepFocusAcross(renderPRBoard);
       };
       redraw();
@@ -2594,7 +2578,7 @@
         if (view !== "issues") announcer.listUpdated(diff);
       },
       offer: (change) => offerWhatIsShown(change),
-      idle: () => drawRowFolds(),
+      idle: () => rowFolds.draw(),
       paused: () => updatesPaused(),
       pointerOnList: () => pointerHold.restsOnList(),
       frozen: () => interactionFreezesBoard(),
@@ -2624,7 +2608,7 @@
       adopt: () => issueBoard.replaceItems(issueShown.items),
       announce: (diff) => announcer.listUpdated(diff),
       offer: (change) => offerWhatIsShown(change),
-      idle: () => drawRowFolds(),
+      idle: () => rowFolds.draw(),
       holds: () => issuesHeld(),
       replaceRows: (items) => replaceIssueRows(items),
     });
@@ -2948,70 +2932,38 @@
       text: queuedText,
     });
 
-    // ---- pipeline checks dialog ----
-    // The dialog itself is PipelineDialog, shared with the Main branches page.
-    // This file hands it what only the pull request board knows: the control
-    // for a rerun, the pause state, and the pill to give focus back to.
-
-    // Which row's dialog this is. Closing it (Escape, a backdrop click or the
-    // close button) moves focus back to that row's own CI pill, the same "return
-    // focus to what opened it" contract every other transient UI in this file
-    // honors. Not a direct element reference: a later render can replace the
-    // row (it joins a stack, say), which leaves any node captured at open time
-    // stale, so the pill is found again by its stable id.
-    let pipelineDialogRowKey: string | null = null;
-    // The newest copy of the open dialog's pull request, for the reads it makes.
-    let pipelineItem: PullRequestItem | null = null;
-    // What the open dialog's jobs fold to, for the row it was opened from.
-    let pipelineLive: { key: string; fold: PullRequestFold } | null = null;
-    // What the jobs of each watched row fold to, by prKey. A row with no entry
-    // reads the refresh's pill. Read by ciModel, which is hoisted above this.
-    // (A function declaration reads it only once the page has mounted.)
-    const rowFolds = new Map<string, PullRequestFold>();
-    let rowFoldRedraw = false;
-    // A fold landed that the board has not drawn yet, because a hold kept it.
-    let rowFoldsDirty = false;
-    // The forge of each watched key. The pull request page finds it on its own
-    // board, but a pull request an issue row links may not be on that board.
-    const watchedForge = new Map<string, string>();
-    const rowWatcher = createRowWatcher({
-      feed: checkFeed,
-      keyOf: pullRequestKey,
-      onChecks(key, checks, runs) {
-        const forge = watchedForge.get(key) ?? prItemFor(key)?.forge;
-        // A pull request that is not on the board has no answer to read.
-        const fold = forge
-          ? foldPullRequest(
-              parseRunAwaitingApproval(prItemFor(key)?.runAwaitingApproval),
-              checks,
-              runs,
-            )
-          : null;
-        if (!fold) {
-          rowFolds.delete(key);
-        } else if (JSON.stringify(rowFolds.get(key)) === JSON.stringify(fold)) {
-          return;
+    // ---- row checks and their dialog, in features/pipeline ----
+    const rowFolds = createRowFolds({
+      find: (key) => prBoard.find(key) as PullRequestItem | undefined,
+      held: () =>
+        destroyed ||
+        (view !== "pulls" && view !== "issues") ||
+        updatesPaused() ||
+        interactionFreezesBoard() ||
+        pointerHold.restsOnList(),
+      draw: () => {
+        if (view === "issues") {
+          keepPlace(() => issueBoard.setItems(issueShown.items, true));
         } else {
-          rowFolds.set(key, fold);
-        }
-        countLiveFolds();
-        redrawRowFolds();
-      },
-      onDrop(key) {
-        // The board redraws on its own next render; a row let go of reads the
-        // refresh again then.
-        if (rowFolds.delete(key)) countLiveFolds();
-      },
-      onError(key) {
-        // The stream dropped, so the live fold is stale. The row stays watched
-        // and reads the refresh until a list comes again, and the board is
-        // redrawn for it since nothing else will.
-        if (rowFolds.delete(key)) {
-          countLiveFolds();
-          redrawRowFolds();
+          keepFocusAcross(renderPRBoard);
         }
       },
     });
+    const pullChecks = createPullChecks({
+      dialog: () => pipelineDialog,
+      pulls: () => dashboard.pulls,
+      paused: updatesPaused,
+      draw: () => renderPRBoard(),
+      folds: rowFolds,
+      rerunState,
+      rerunQueued,
+      sendRerun,
+      proactiveLock: (item) => locks.proactiveActionLockReason(item),
+      hiddenByRateLimit: readOnlyBecauseRateLimited,
+      lockedButton: (label, lock) =>
+        locks.lockedActionButton(label, lock, undefined, ""),
+    });
+
     // ---- what the lists draw for one item, in features/rows ----
     const { pullPart, issuePart, placeAllNotes } = createRowParts({
       view: () => view,
@@ -3057,291 +3009,6 @@
       feedbackUI,
       milestoneOpens,
     });
-    // The menu pills count what the rows read, in ciModel's order of
-    // preference. They follow at once, also while a held board waits to redraw,
-    // as they follow a snapshot.
-    function countLiveFolds() {
-      const folds = new Map(rowFolds);
-      if (pipelineLive) folds.set(pipelineLive.key, pipelineLive.fold);
-      setLiveFolds(folds);
-    }
-    function prItemFor(key: string): PullRequestItem | undefined {
-      return prBoard.find(key) as PullRequestItem | undefined;
-    }
-    // One redraw for the rows that changed together. The feed can answer inside
-    // watch(), while the watcher is still being set up, so the draw waits a
-    // tick. A board someone is using keeps its rows until the next render picks
-    // the folds up.
-    function redrawRowFolds() {
-      if (rowFoldRedraw) return;
-      rowFoldRedraw = true;
-      queueMicrotask(() => {
-        rowFoldRedraw = false;
-        rowFoldsDirty = true;
-        drawRowFolds();
-      });
-    }
-    // Draws the folds that wait for a board nobody is using. Called when a fold
-    // lands and again by reconcilePRs, which every end of a hold goes through
-    // (unpause, the pointer leaving, a row action finishing, a modal closing).
-    function drawRowFolds() {
-      if (!rowFoldsDirty || destroyed) return;
-      if (view !== "pulls" && view !== "issues") return;
-      if (
-        updatesPaused() ||
-        interactionFreezesBoard() ||
-        pointerHold.restsOnList()
-      )
-        return;
-      rowFoldsDirty = false;
-      if (view === "issues") {
-        keepPlace(() => issueBoard.setItems(issueShown.items, true));
-      } else {
-        keepFocusAcross(renderPRBoard);
-      }
-    }
-    function watchRows(subjects: ReturnType<typeof pullRequestsToWatch>) {
-      watchedForge.clear();
-      for (const s of subjects) watchedForge.set(pullRequestKey(s), s.forge);
-      rowWatcher.set(subjects);
-    }
-    let rowObserver: IntersectionObserver | null = null;
-    // The pull request rows on screen, by row key, as the observer last told.
-    // Unset until it has reported once. A render keeps it, since the rows it
-    // draws are mostly the ones the person is already looking at.
-    let lastInView: Set<string> | undefined;
-    // Watch the pull request rows the person can see. The rows are read back
-    // from the page, so a filter, a page of the pager or a group shows the rows
-    // the person sees, and scrolling moves the watch with the view. A render
-    // can add and drop rows, so the observer is set up again for them.
-    function watchVisiblePullRequests(
-      container: HTMLElement,
-      items: readonly PullRequestItem[],
-    ) {
-      const rows = Array.from(
-        container.querySelectorAll<HTMLElement>(".row[data-pr-key]"),
-      );
-      const byKey = new Map(items.map((i) => [prKey(i), i]));
-      const shown = rows.flatMap(
-        (row) => byKey.get(row.dataset.prKey ?? "") ?? [],
-      );
-      rowObserver?.disconnect();
-      rowObserver = null;
-      // Until the observer has told which rows are on screen the first rows
-      // are watched, so no row waits unwatched for its first report. After
-      // that a render starts from the last report, so an unchanged view
-      // changes nothing. Without an observer the first rows stay watched.
-      watchRows(pullRequestsInView(shown, lastInView));
-      if (typeof IntersectionObserver === "undefined") return;
-      const seen = new Map<string, boolean>();
-      const observer = new IntersectionObserver((entries) => {
-        // An entry queued before a render replaced this observer is about rows
-        // the page no longer draws.
-        if (rowObserver !== observer) return;
-        for (const entry of entries) {
-          const key = (entry.target as HTMLElement).dataset.prKey;
-          if (key) seen.set(key, entry.isIntersecting);
-        }
-        lastInView = new Set(
-          [...seen].flatMap(([key, visible]) => (visible ? [key] : [])),
-        );
-        const folds = rowFolds.size;
-        watchRows(pullRequestsInView(shown, lastInView));
-        // A row let go of reads the refresh again, and nothing else draws it.
-        if (rowFolds.size < folds) redrawRowFolds();
-      });
-      rowObserver = observer;
-      for (const row of rows) observer.observe(row);
-    }
-    // Watch the pull requests the issue rows on screen draw a pill for.
-    function watchVisibleIssueLinks(
-      container: HTMLElement,
-      items: readonly IssueItem[],
-    ) {
-      const keys = Array.from(
-        container.querySelectorAll<HTMLElement>(".row[data-issue-key]"),
-        (row) => row.dataset.issueKey,
-      );
-      const byKey = new Map(items.map((i) => [prKey(i), i]));
-      const shown = keys.flatMap((key) => byKey.get(key ?? "") ?? []);
-      watchRows(linkedPullRequestsToWatch(shown));
-    }
-    // What the open dialog's controls were drawn for. They draw once per change
-    // of the checks, so a change of the row or forge under them asks for one.
-    const pipelineRerunLock = new LockRedraw();
-    function pipelineRerunLockKey(item: PullRequestItem): string {
-      return JSON.stringify([
-        dialogActionsKey(item),
-        locks.proactiveActionLockReason(item)?.reason ?? "",
-        rerunBlockedLock(item)?.reason ?? "",
-      ]);
-    }
-
-    // "Rerun failed checks" (#698), shown only where the server lists
-    // rerun_checks for this pull request and something actually failed. The
-    // forge queues the jobs; the next refresh carries their result.
-    function pipelineRerunControl(
-      item: PullRequestItem,
-      checks: Check[],
-    ): HTMLElement | null {
-      pipelineRerunLock.drawn(pipelineRerunLockKey(item));
-      if (!findAction(item, "rerun_checks")) return null;
-      // The same locks as the row's cell: a spent budget or an unreachable
-      // forge draws no button, one banner says why.
-      const proactive = locks.proactiveActionLockReason(item);
-      if (readOnlyBecauseRateLimited(proactive)) return null;
-      if (proactive)
-        return locks.lockedActionButton(
-          "Rerun failed checks",
-          proactive,
-          undefined,
-          "",
-        );
-      const wrap = el("div", "pipeline-rerun");
-      const noRoute = rerunBlockedLock(item);
-      if (noRoute) {
-        const why = el("p", "pipeline-rerun-status");
-        why.setAttribute("role", "status");
-        why.textContent = noRoute.reason;
-        wrap.appendChild(why);
-        return wrap;
-      }
-      const key = prKey(item);
-      // What the press will do, from the checks the dialog shows.
-      const { rerun, skipped } = rerunnableCounts(checks);
-      const count = el("p", "pipeline-rerun-count");
-      const forgeName = forgeLabelOf(item.forge);
-      const left = skipped > 0 ? ` ${skipped} can't be rerun from here.` : "";
-      count.textContent =
-        rerun > 0
-          ? `${rerun} failed ${rerun === 1 ? "check" : "checks"} will rerun on ${forgeName}.${left}`
-          : skipped === 1
-            ? "The failed check can't be rerun from here."
-            : `None of the ${skipped} failed checks can be rerun from here.`;
-      if (rerun === 0) {
-        wrap.appendChild(count);
-        return wrap;
-      }
-      const label = `Rerun failed checks (${rerun})`;
-      const button = buttonEl("row-action", label);
-      button.type = "button";
-      const status = el("p", "pipeline-rerun-status");
-      status.setAttribute("role", "status");
-      // The failure sentence is the alert; Copy sits beside it, outside, so
-      // it is not announced again (#1323).
-      const failureBox = el("div", "pipeline-rerun-failure");
-      const failure = el("p", "pipeline-error");
-      failure.setAttribute("role", "alert");
-      failureBox.appendChild(failure);
-      // Draws the control from the one rerun state the row and the details
-      // dialog read too, so a request still in flight or a hold survives the
-      // panel closing (#1941). The button is marked pending, not disabled,
-      // so it keeps focus and Tab still reaches it (#690).
-      const sync = () => {
-        const held = rerunQueued(item);
-        const state = rerunState[key];
-        const sending = state?.phase === "requesting";
-        button.textContent = held ? "Rerun queued" : label;
-        markPending(button, held || sending);
-        status.textContent = held
-          ? "The new results show here after the next refresh."
-          : sending
-            ? "Queuing the rerun…"
-            : "";
-        for (const extra of failureBox.querySelectorAll(
-          ".pipeline-rerun-copy, .feedback-details",
-        ))
-          extra.remove();
-        if (state?.phase === "failed") {
-          failure.textContent = state.message;
-          failureBox.hidden = false;
-          failureBox.appendChild(
-            copyButton(state.details, "row-action pipeline-rerun-copy"),
-          );
-        } else {
-          failureBox.hidden = true;
-          failure.textContent = "";
-        }
-      };
-      sync();
-      pipelineRerun = { key, sync };
-      button.addEventListener("click", () => {
-        if (isPending(button)) return;
-        void sendRerun(item, true);
-      });
-      wrap.append(count, button, status, failureBox);
-      return wrap;
-    }
-
-    // Draws the row's pill from the dialog's jobs once they say something
-    // other than the pill already shows. The whole board is drawn again, and
-    // only when the fold changed, so a dialog that re-lists the same jobs does
-    // not redraw the board.
-    function showLiveFold(
-      item: PullRequestItem,
-      checks: Check[],
-      runs: RunFacts[],
-    ) {
-      const fold = foldPullRequest(
-        parseRunAwaitingApproval(item.runAwaitingApproval),
-        checks,
-        runs,
-      );
-      const next = fold ? { key: prKey(item), fold } : null;
-      if (JSON.stringify(next) === JSON.stringify(pipelineLive)) return;
-      pipelineLive = next;
-      countLiveFolds();
-      renderPRBoard();
-    }
-
-    function openPipelineDialog(item: PullRequestItem) {
-      if (!pipelineDialog) return;
-      pipelineDialogRowKey = prKey(item);
-      pipelineItem = item;
-      pipelineRerunLock.reset();
-      pipelineDialog.open({
-        // The job list is detail a row doesn't show until the dialog is opened
-        // for it: the stream sends it for as long as the dialog follows it.
-        ...pipelineTarget({
-          forge: item.forge,
-          fullName: item.repo,
-          number: item.number,
-        }),
-        paused: updatesPaused,
-        controls: (failed, checks, runs) => {
-          showLiveFold(item, checks, runs);
-          return failed && pipelineItem
-            ? pipelineRerunControl(pipelineItem, checks)
-            : null;
-        },
-        // Cancel run is offered while the server lists cancel_run for the row,
-        // which it does for a pull request whose CI is running.
-        cancel: {
-          forge: item.forge,
-          fullName: item.repo,
-          allowed: () =>
-            pipelineItem !== null &&
-            findAction(pipelineItem, "cancel_run") !== undefined,
-        },
-        // renderPRBoard() draws the board again first, which can replace the
-        // row, so the refocus has to find the pill by its stable id.
-        onClose: () => {
-          const rowKey = pipelineDialogRowKey;
-          pipelineDialogRowKey = null;
-          pipelineItem = null;
-          pipelineLive = null;
-          countLiveFolds();
-          pipelineRerunLock.reset();
-          renderPRBoard();
-          if (rowKey) {
-            document
-              .getElementById(`pipeline-trigger-${domSafeId(rowKey)}`)
-              ?.focus();
-          }
-        },
-      });
-    }
-
     // ---- shared filter state ----
     // One object for forge/repo/label/author/title/created/updated/
     // groupBy, applied to both boards at once, plus the two fields with
@@ -3512,12 +3179,12 @@
         visibleRows = visible;
         bulkActions.setRows(visible as PullRequestItem[]);
         hiddenPulls.refilter();
-        rowFoldsDirty = false;
+        rowFolds.drawn();
         if (isPR && view === "pulls")
-          watchVisiblePullRequests(container, items as PullRequestItem[]);
+          rowFolds.watchPulls(container, items as PullRequestItem[]);
         else if (!isPR && view === "issues")
-          watchVisibleIssueLinks(container, items as IssueItem[]);
-        else rowWatcher.stop();
+          rowFolds.watchIssueLinks(container, items as IssueItem[]);
+        else rowFolds.unwatch();
         updateBulkButtons();
       }
       const count = document.getElementById(`${idPrefix}-count`);
@@ -4021,18 +3688,6 @@
       feedback.notify({ title: "Auto-merge", message, announce: message }),
     );
 
-    // The open pipeline panel gets its checks from the stream; this keeps its
-    // pull request and the controls that read the row current.
-    function followOpenPipeline() {
-      if (!pipelineDialogRowKey) return;
-      const now = dashboard.pulls.find(
-        (p) => prKey(p) === pipelineDialogRowKey,
-      );
-      pipelineItem = now ?? null;
-      const key = now ? pipelineRerunLockKey(now) : "gone";
-      if (pipelineRerunLock.changed(key)) pipelineDialog?.redrawControls();
-    }
-
     // The page's part of the one handler, in the order the store asks.
     const snapshotPage: SnapshotPage<
       Forge,
@@ -4131,7 +3786,7 @@
         const present = new Set(dashboard.pulls.map(prKey));
         for (const key of statusUnknownSince.keys())
           if (!present.has(key)) statusUnknownSince.delete(key);
-        followOpenPipeline();
+        pullChecks.follow();
         evictRerunState();
       },
       draw({
@@ -4216,10 +3871,7 @@
       window.clearTimeout(lateTimer);
       stopTick();
       rateLimitReset.stop();
-      rowObserver?.disconnect();
-      rowWatcher.stop();
-      // The next page reads none of these jobs.
-      setLiveFolds(new Map());
+      rowFolds.destroy();
     };
   }
 </script>
