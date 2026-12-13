@@ -3242,9 +3242,10 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	slog.Debug("github request", "method", http.MethodPost, "url", c.graphqlURL, "cursor", variables["cursor"])
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, 0, string(dashboard.ForgeErrorUnreachable), nil)
+		failure := noResponse("github: POST /graphql", err)
+		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, 0, string(failure.kind), nil)
 
-		return nil, noResponse("github: POST /graphql", err)
+		return nil, failure
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if rl := rateLimitFromHeaders(resp.Header); rl != nil && rl.Limit > 0 {
@@ -4991,9 +4992,10 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 	if repliedInFull(resp, err) {
 		return c.unreadableReply(ctx, method, path, resp, err)
 	}
-	c.recordRequest(ctx, method, path, 0, string(dashboard.ForgeErrorUnreachable), nil)
+	failure := noResponse(fmt.Sprintf("github: %s %s", method, path), err)
+	c.recordRequest(ctx, method, path, 0, string(failure.kind), nil)
 
-	return noResponse(fmt.Sprintf("github: %s %s", method, path), err)
+	return failure
 }
 
 // repliedInFull reports a success reply that arrived whole, so what failed is
@@ -5045,10 +5047,19 @@ func (c *Client) unreadableReply(ctx context.Context, method, path string, resp 
 
 // noResponse is the error of a request that got no response. Its fault is read
 // from err here, before the message flattens it to text (#4977).
+//
+// A request that was never sent because the token could not be had keeps the
+// kind the token's source gave it, so a refused sign-in is not read as the
+// forge being unreachable (#7192).
 func noResponse(request string, err error) *apiError {
+	kind := dashboard.ForgeErrorUnreachable
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok {
+		kind = clientErr.Kind
+	}
+
 	return &apiError{
 		msg:   fmt.Sprintf("%s: %s", request, err),
-		kind:  dashboard.ForgeErrorUnreachable,
+		kind:  kind,
 		fault: dashboard.FaultOf(err),
 	}
 }

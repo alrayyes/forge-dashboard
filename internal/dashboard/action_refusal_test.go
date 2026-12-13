@@ -163,6 +163,7 @@ func TestClassifyActionRefusal_UnknownMessageIsPlainWords(t *testing.T) {
 		{"JSON is not shown", refusal(dashboard.ForgeErrorUnknown, `forgejo: PATCH x: {"message":"nope","url":"y"}`), noReason},
 		{"an empty answer says no reason", refusal(dashboard.ForgeErrorUnknown, "forgejo: PATCH x: "), noReason},
 		{"an unreachable forge says it didn't answer", refusal(dashboard.ForgeErrorUnreachable, "github: PUT x: dial tcp: refused"), "The forge didn't answer. Try again in a moment."},
+		{"a refused sign-in asks for a new one", refusal(dashboard.ForgeErrorSigninExpired, `forgejo: PATCH x: oauth: refresh token: invalid_grant`), dashboard.HumanizeForgeError(dashboard.ForgeErrorSigninExpired)},
 		{"a merge's 404 is not rewritten as a missing route", refusal(dashboard.ForgeErrorNotFound, "forgejo: POST /repos/o/r/pulls/5/merge: refused: 404 page not found"), "refused: 404 page not found"},
 	}
 	for _, tc := range cases {

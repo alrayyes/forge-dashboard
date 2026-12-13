@@ -350,6 +350,10 @@ func unknownRefusal(actionErr error, forgeText string) ActionRefusal {
 		if clientErr.Kind == ForgeErrorUnreachable {
 			return ActionRefusal{Code: ActionUnknown, Message: unreachableMessage}
 		}
+		// Nothing was sent, so there is no sentence of the forge's to show.
+		if clientErr.Kind == ForgeErrorSigninExpired {
+			return ActionRefusal{Code: ActionUnknown, Message: HumanizeForgeError(clientErr.Kind)}
+		}
 		if isPlainSentence(forgeText) {
 			return ActionRefusal{Code: ActionUnknown, Message: forgeText}
 		}

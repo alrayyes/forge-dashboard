@@ -70,9 +70,11 @@ func WithHookFailureRecorder(r HookFailureRecorder) AggregatorOption {
 }
 
 // forgeUnavailable reports whether err says the forge couldn't be asked right
-// now, rather than answering about the repository.
+// now, rather than answering about the repository. A sign-in that has to be
+// renewed is one way it couldn't: nothing was sent.
 func forgeUnavailable(err *ClientError) bool {
-	return err.Kind == ForgeErrorRateLimited || err.Kind == ForgeErrorUnreachable || err.Kind == ForgeErrorUpstream
+	return err.Kind == ForgeErrorRateLimited || err.Kind == ForgeErrorUnreachable || err.Kind == ForgeErrorUpstream ||
+		err.Kind == ForgeErrorSigninExpired
 }
 
 // recordFailure hands job's failure to the recorder, if there is one.

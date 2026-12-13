@@ -600,10 +600,11 @@ A token of a linked account that can't be renewed is a `forge_call` event with
 reason. It names the forge, the step (asking for a new pair or storing it), the
 status and OAuth error code, and whether the link was marked as needing a
 sign-in. A refused or missing refresh token reads as `signin_expired`, which
-makes the board ask for a sign-in, on GitHub App installation reads. The Forgejo
-and linked-user GitHub reads still report it as unreachable. A forge that can't
-be reached is reported as unreachable. The same failure is logged and kept once
-every five minutes, since every request that wants the token tries again.
+makes the board ask for a sign-in, and a forge that can't be reached reads as
+unreachable. The token's source hands the kind to the request it stops, so the
+Forgejo client, the linked-user GitHub client and the installation reads all
+report the same. The same failure is logged and kept once every five minutes,
+since every request that wants the token tries again.
 
 What is decided about automation without writing to a forge is recorded as
 `automation`, whether the server decided it or a request to arm, cancel or queue

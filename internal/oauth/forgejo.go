@@ -317,7 +317,7 @@ func (f *Forgejo) Bearer(ctx context.Context, instance string) (func() (string, 
 	return func() (string, error) {
 		tok, err := source.Token()
 		if err != nil {
-			return "", err
+			return "", bearerError(err)
 		}
 
 		saver.backfill(tok.AccessToken)

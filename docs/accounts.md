@@ -436,8 +436,8 @@ and puts focus on that input. The page holds no copy of those rules.
   reports `githubOAuthConfigured`, `githubOAuthConnected` and the account's
   `githubLogin`. When GitHub rejects the saved refresh token, it also reports
   `githubOAuthNeedsSignIn: true` until you sign in again; a GitHub that is
-  only unreachable or rate limited doesn't set it. The board then says what
-  failed instead of asking you to sign in, and a
+  only unreachable or rate limited doesn't set it. The board asks you to sign
+  in when the token was rejected, and otherwise says what failed. A
   `token_refresh` [server event](api.md) records it. Signing in again replaces
   the link without disconnecting first. Disconnect asks GitHub to revoke the
   App's grant, so the access and refresh token stop working at once, then
@@ -497,11 +497,12 @@ scope(s): [read:user]`, before it was added to the token.
   `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
   `forgejoOAuthConnected`. When the instance rejects the saved refresh token it
   also reports `forgejoOAuthNeedsSignIn: true` until you sign in again; an
-  instance that is only unreachable or failing doesn't set it. A renewal that
-  fails is recorded as a `token_refresh` [server event](api.md). Signing in
-  again replaces the link without disconnecting first. Saving settings can't
-  change the instance URL while linked; signing in to another instance moves
-  the link there and
+  instance that is only unreachable or failing doesn't set it. The board asks
+  you to sign in when the token was rejected, and otherwise says what failed.
+  A renewal that fails is recorded as a `token_refresh`
+  [server event](api.md). Signing in again replaces the link without
+  disconnecting first. Saving settings can't change the instance URL while
+  linked; signing in to another instance moves the link there and
   [drops the choices made on the old one](#moving-to-another-forgejo-instance).
   A pasted token saved for a different instance is cleared when you link, since
   it was issued for another host.

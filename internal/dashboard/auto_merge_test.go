@@ -214,7 +214,7 @@ func TestAutoMerge_FailedMerge_IsNotRetriedOnTheNextRefresh(t *testing.T) {
 func TestAutoMerge_TransientMergeFailure_WaitsFiveMinutesThenTriesAgain(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []dashboard.ForgeErrorKind{dashboard.ForgeErrorUnreachable, dashboard.ForgeErrorUpstream} {
+	for _, kind := range []dashboard.ForgeErrorKind{dashboard.ForgeErrorUnreachable, dashboard.ForgeErrorUpstream, dashboard.ForgeErrorSigninExpired} {
 		t.Run(string(kind), func(t *testing.T) {
 			t.Parallel()
 			forever, wait := dashboard.MergeRetryAfterFailureForTest(&dashboard.ClientError{Kind: kind, Err: errors.New("x")})

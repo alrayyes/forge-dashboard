@@ -64,6 +64,18 @@ func tokenError(err error) error {
 	return &dashboard.ClientError{Kind: kind, Fault: fault, Err: fmt.Errorf("%w: no usable token: %w", ErrAccount, err)}
 }
 
+// bearerError is the error a request that was to carry the token fails with.
+// A failed renewal says why, so a forge client reports a refused sign-in as
+// that and not as a forge it couldn't reach. Anything else is left as it is.
+func bearerError(err error) error {
+	re, ok := errors.AsType[*renewalError](err)
+	if !ok {
+		return err
+	}
+
+	return &dashboard.ClientError{Kind: re.kind, Fault: re.fault, Err: err}
+}
+
 // Source hands out a valid access token, refreshing it when it expires and
 // saving the new pair before anyone uses it. Refresh tokens rotate (GitHub
 // invalidates the old pair on every refresh), so the pair that isn't saved is

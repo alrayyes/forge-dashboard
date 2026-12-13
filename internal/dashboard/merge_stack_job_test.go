@@ -452,6 +452,17 @@ func TestStackMerger_AForgeThatCannotBeReachedIsAskedAgainInAMinute(t *testing.T
 	assert.Equal(t, dashboard.ActionForgeUnreachable, job.Code)
 }
 
+func TestStackMerger_ARefusedSignInWaitsForANewOne(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.mergeErr = &dashboard.ClientError{Kind: dashboard.ForgeErrorSigninExpired, Err: errors.New("invalid_grant")}
+
+	job := stepOnce(t, forge, runningAtMerge())
+
+	assert.Equal(t, dashboard.MergeStackRunning, job.Status)
+	assert.Equal(t, dashboard.HumanizeForgeError(dashboard.ForgeErrorSigninExpired), job.Message)
+}
+
 func TestStackMerger_AForgeThatIsDownLeavesTheJobRunning(t *testing.T) {
 	t.Parallel()
 	forge := threeStack()
