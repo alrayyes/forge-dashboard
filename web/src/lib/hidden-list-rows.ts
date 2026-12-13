@@ -121,6 +121,7 @@ function hiddenParts(
               (status as string) === 'unknown'
                 ? pr.checks
                 : undefined,
+            reportsQueued: pr.queuedOnly === true,
           }),
           id: `hidden-pipeline-${domSafeId(key)}`,
           earlier: '',
