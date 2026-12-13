@@ -22,11 +22,15 @@ async function mount(text: string): Promise<HTMLElement> {
   return host;
 }
 
+// The grammar is a lazy chunk: on a loaded runner it has taken over two
+// seconds, past waitFor's one-second default (#7213).
 const coloured = (root: HTMLElement) =>
-  vi.waitFor(() =>
-    expect(
-      root.querySelector('code[data-highlighted] [class^="tok-"]'),
-    ).not.toBeNull(),
+  vi.waitFor(
+    () =>
+      expect(
+        root.querySelector('code[data-highlighted] [class^="tok-"]'),
+      ).not.toBeNull(),
+    { timeout: 10_000 },
   );
 
 const SOURCE = 'package main\n\nfunc main() {\n\tfmt.Println("<b>&")\n}\n';
