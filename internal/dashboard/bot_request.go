@@ -232,13 +232,14 @@ func (a *Aggregator) settleBoxOverrides(prs []PullRequest, seq uint64, covers fu
 }
 
 // annotateUnderLock is what a full refresh does just before it swaps its
-// snapshot in: it settles the box and auto-merge overrides and re-annotates the requests,
-// including on rows added since applyBotRequests ran. read names the rows the refresh fetched;
-// rows carried over for a failed or skipped repo keep their override. The caller
+// snapshot in: it settles the box, auto-merge and conflict overrides and
+// re-annotates the requests, including on rows added since applyBotRequests
+// ran. read names the rows the refresh fetched; rows carried over for a failed or skipped repo keep their override. The caller
 // holds mu.
 func (a *Aggregator) annotateUnderLock(prs []PullRequest, seq uint64, covers func(Forge, string) bool, read readRows) {
 	a.settleBoxOverrides(prs, seq, covers, read)
 	a.settleAutoMergeOverrides(prs, seq, covers, read)
+	a.settleConflictOverrides(prs, seq, covers, read)
 	a.annotateBotRequests(prs)
 }
 
