@@ -399,6 +399,17 @@ describe('copyStatus', () => {
     expect(said).toContain('Ctrl+C (Cmd+C on a Mac)');
   });
 
+  test.each([whole, excerpt, { ...whole, kind: 'cut' as const }])(
+    'a selection fallback with no keyboard names no shortcut ($kind)',
+    (prepared) => {
+      const said = copyStatus('selected', prepared, 'GitHub', 'log', false);
+
+      expect(said).toContain('is selected below');
+      expect(said).toContain('touch and hold it, then choose Copy');
+      expect(said).not.toMatch(/Ctrl|Cmd/);
+    },
+  );
+
   test('a selection fallback with only the excerpt says so, and why', () => {
     expect(copyStatus('selected', excerpt, 'GitHub')).toContain(
       'The excerpt is selected below',
