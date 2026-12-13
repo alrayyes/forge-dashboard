@@ -348,6 +348,23 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
   };
 }
 
+// What moving off the server's app loses and keeps (#5341). Only a different
+// App ID ends the sign-in and installations (ApplyGitHubApp), and the server's
+// variables are never touched.
+export function differentAppConfirmation(name: string): Confirmation {
+  return {
+    heading: `Use a different app instead of ${name}?`,
+    paragraphs: [
+      'Nothing changes until the new app is created or saved. Cancelling on the next screen keeps this one.',
+      `Saving an app with a different App ID removes your sign-in and installations for ${name}, so you connect and install again. A saved token and username stay.`,
+      `To move ${name} itself into Settings, enter it on the next screen. The same App ID keeps your sign-in and installations.`,
+      `The server's configuration is not changed, so you can reset to ${name} later. ${name} stays on GitHub.`,
+    ],
+    confirm: 'Continue',
+    busy: 'Continue',
+  };
+}
+
 // Saving an app entered by hand (#5338). The form holds text; the server's
 // limits are the OpenAPI ones (GitHubAppInput).
 export type AppFields = {

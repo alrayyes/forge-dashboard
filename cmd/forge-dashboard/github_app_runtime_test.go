@@ -338,3 +338,36 @@ func TestGitHubAppRuntime_OwnBotSlugFollowsTheAppInUse(t *testing.T) {
 	assert.Equal(t, "saved", slug, "an app saved in the UI is the one excluded")
 	assert.True(t, inUse)
 }
+
+// Moving the server's App into Settings (#5341): the first save of an App with
+// the server App's own ID is the same App, so what it granted stays, now and at
+// the next start.
+func TestGitHubAppRuntime_SavingTheServersOwnAppForTheFirstTimeKeepsWhatItGranted(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	urls, asked := revokeServer(t, http.StatusNoContent)
+	rt, _ := newRuntime(t, store, urls, serverIdentity)
+	_, err := store.ReconcileGitHubApp(t.Context(), serverIdentity.ID)
+	require.NoError(t, err)
+	linkGitHub(t, store, urls.Web)
+	saved := runtimeSavedApp()
+	saved.ID = serverIdentity.ID
+	require.NoError(t, store.SaveGitHubApp(t.Context(), saved))
+
+	applied, err := rt.Apply(t.Context())
+
+	require.NoError(t, err)
+	assert.False(t, applied.SignInRemoved)
+	assert.Nil(t, applied.Revoked)
+	assert.Empty(t, asked())
+	assert.Equal(t, "saved", rt.Current().Source)
+	next, err := store.ReconcileGitHubApp(t.Context(), saved.ID)
+	require.NoError(t, err)
+	assert.False(t, next.Forgot)
+	linked, err := store.HasOAuthToken(t.Context(), "github")
+	require.NoError(t, err)
+	assert.True(t, linked)
+	rows, err := store.Installations(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, rows, 1)
+}
