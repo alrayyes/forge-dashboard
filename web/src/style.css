@@ -240,7 +240,11 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: "IBM Plex Sans", system-ui, sans-serif;
-  padding: 0 20px 64px;
+  padding: 0 20px 16px;
+  /* A short page still fills the viewport, so the footer has a bottom to sit
+     at (#6167). */
+  box-sizing: border-box;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -3718,7 +3722,15 @@ footer {
   text-align: center;
   font-size: 0.75rem;
   color: var(--ink-3);
-  padding-top: 8px;
+  /* The room a long page scrolls its last row into, clear of the toasts fixed
+     over the bottom corner. Above the footer, so the footer itself can sit at
+     the bottom (#6167). */
+  padding-top: 56px;
+  /* Pushed to the bottom of its parent when the page is short, and left where
+     it falls when the page is long. The parent is the body, or a page's own
+     full-height wrapper (#6167). */
+  position: sticky;
+  top: 100vh;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: .brand p .mono
    (higher specificity, earlier) sets color to this exact same value --
@@ -3726,12 +3738,8 @@ footer {
 footer .mono {
   color: var(--ink-2);
 }
-footer a.mono {
-  text-decoration: none;
-}
 footer a.mono:hover,
 footer a.mono:focus-visible {
-  text-decoration: underline;
   color: var(--ink);
 }
 
@@ -3957,19 +3965,19 @@ footer a.mono:focus-visible {
     --bottom-nav-h: 66px;
   }
   /* Reserves room for the fixed .bottom-nav so it doesn't cover the last bit
-     of page content, on top of body's own base 64px (the footer's). */
+     of page content. */
   body {
     padding-bottom: calc(
-      64px +
-      64px +
+      var(--bottom-nav-h) +
       12px +
       env(safe-area-inset-bottom, 0px) +
       var(--text-grow)
     );
   }
   /* A page with no tab bar keeps the base room only. */
-  html[data-bare] body {
-    padding-bottom: 64px;
+  html[data-bare] body,
+  body:has(.error-card) {
+    padding-bottom: 16px;
   }
   html[data-bare] {
     scroll-padding-bottom: 0;

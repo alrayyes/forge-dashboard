@@ -34,7 +34,12 @@
   // The links are drawn once the version request answers (or fails).
   const released = async (el: HTMLElement) =>
     waitFor(() =>
-      expect(names(el)).toEqual(["GitHub", "v9.2.9", "Disclaimer", "Privacy"]),
+      expect(names(el)).toEqual([
+        "GitHub (opens in a new tab)",
+        "v9.2.9",
+        "Disclaimer",
+        "Privacy",
+      ]),
     );
 
   // Runs axe over the story in the given theme and fails on any violation.
@@ -92,12 +97,12 @@
       ).toContain("dev build"),
     );
     await expect(names(canvasElement)).toEqual([
-      "GitHub",
+      "GitHub (opens in a new tab)",
       "Disclaimer",
       "Privacy",
     ]);
     await expect(text(canvasElement)).toMatch(
-      /^GitHub\s+· dev build\s+· Disclaimer\s+· Privacy$/,
+      /^GitHub\s+\(opens in a new tab\)\s+· dev build\s+· Disclaimer\s+· Privacy$/,
     );
     await expect(current(canvasElement)).toEqual([]);
   }}
@@ -117,12 +122,12 @@
       ).toContain("dev build"),
     );
     await expect(names(canvasElement)).toEqual([
-      "GitHub",
+      "GitHub (opens in a new tab)",
       "Disclaimer",
       "Privacy",
     ]);
     await expect(text(canvasElement)).toMatch(
-      /^GitHub\s+· dev build\s+· Disclaimer\s+· Privacy$/,
+      /^GitHub\s+\(opens in a new tab\)\s+· dev build\s+· Disclaimer\s+· Privacy$/,
     );
     await expect(current(canvasElement).map((a) => a.textContent)).toEqual([
       "Disclaimer",
