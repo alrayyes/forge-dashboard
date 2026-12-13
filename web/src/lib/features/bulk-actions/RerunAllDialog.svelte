@@ -186,5 +186,5 @@ dialog it opened closes, however it closes. Rerun closes it and answers.
       {mode ? `Rerun ${count} ${noun}` : "Rerun"}
     </button>
   </div>
-  <p class="rebase-all-hint">Esc closes this.</p>
+  <p class="rebase-all-hint keyboard-only">Esc closes this.</p>
 </ConfirmDialog>

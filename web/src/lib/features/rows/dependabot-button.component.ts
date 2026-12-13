@@ -267,7 +267,9 @@ test('the confirm step stands in for the whole split button', () => {
   expect(group.children[2].textContent).toBe(
     'Recreate discards any edits made to this pull request.',
   );
-  expect(group.children[3].textContent).toBe('Esc or click away to cancel');
+  expect(
+    [...group.children[3].children].map((part) => part.textContent),
+  ).toEqual(['Esc or click away to cancel', 'Tap elsewhere to cancel']);
   const line = group.children[4] as HTMLElement;
   expect(line.getAttribute('aria-hidden')).toBe('true');
   expect(line.style.animationDuration).toBe('8000ms');

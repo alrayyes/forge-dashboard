@@ -10,6 +10,7 @@ buttons stay focusable throughout. The details dialog's footer draws the same
 component, a command to a button, from a single offer, with no menu to open.
 -->
 <script lang="ts">
+  import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
   import type { DependabotCommand, DependabotOffer } from "#lib/offers.js";
 
   let {
@@ -104,7 +105,7 @@ component, a command to a button, from a single offer, with no menu to open.
       >Cancel</button
     ><span class="confirm-hint" id={offer.noteId}
       >Recreate discards any edits made to this pull request.</span
-    ><span class="confirm-hint">Esc or click away to cancel</span
+    ><span class="confirm-hint"><span class="keyboard-only">{CANCEL_HINT_KEYBOARD}</span><span class="touch-only">{CANCEL_HINT_TOUCH}</span></span
     ><span
       class="confirm-countdown"
       aria-hidden="true"
