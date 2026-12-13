@@ -2137,8 +2137,8 @@
     const sharedState = Filters.loadState();
     const sayDroppedPicks = () => reportDroppedPicks((t) => feedback.notify(t));
     sayDroppedPicks();
-    // The cookie has every pick, including ones an earlier page held back.
-    Filters.releaseAllHeld();
+    // Drops held picks; filters in the address apply to this visit (#6196).
+    Filters.startFilterVisit(sharedState, window.location.search);
     let sharedControlsRestored = false;
     // The server's copy has been asked for and answered (or failed). A pick
     // rewritten before that is saved after, so the cookie's version doesn't

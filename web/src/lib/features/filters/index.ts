@@ -17,6 +17,7 @@ export {
   chipsSignature,
   type FilterChip,
 } from './active-filters.js';
+export { parseAddressFilters } from './address.js';
 export {
   clearSegment,
   clearSelect,
@@ -112,6 +113,7 @@ export {
   saveState,
   setCookieTrimmedHandler,
   setSaveRefusedHandler,
+  startFilterVisit,
   takeDroppedPicks,
   touchAll,
   touchKey,

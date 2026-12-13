@@ -14,6 +14,7 @@ import {
   unionLabels,
 } from '../../label-filter.js';
 import { requestIdOf } from '../../request-id.js';
+import { parseAddressFilters } from './address.js';
 import { milestoneName, milestoneText } from './milestone-pick.js';
 import { AGE_RANGES, FILTER_NAMES, pickGroup, refsKey } from './offers.js';
 import {
@@ -204,6 +205,7 @@ export function loadState(): SharedFilterState {
   // page before it is now stale.
   pageGeneration++;
   resetTouched();
+  visit = null;
   droppedPicks.length = 0;
   loadedCookieRev = cookieRev();
   if (loadedCookieRev !== null) knownRev = Math.max(knownRev, loadedCookieRev);
@@ -240,6 +242,110 @@ export function readCookieState(): SharedFilterState {
   dropRetiredKeys(state);
   trimPicks(state);
   return state;
+}
+
+// A page opened with filters in its address shows those alone, and the saved
+// ones stay as they were (#6196): a save puts the saved value back for every
+// filter the person has not changed since. Kept by state object, so a save
+// still waiting when the next page loads does the same.
+type FilterGroups = Pick<SharedFilterState, 'shared' | 'pr' | 'issue'>;
+type Visit = {
+  saved: FilterGroups;
+  // "group.key" of each filter the person changed, or every one of them.
+  changed: Set<string>;
+  cleared: boolean;
+};
+const ADDRESS_GROUPS = ['shared', 'pr', 'issue'] as const;
+const visits = new WeakMap<SharedFilterState, Visit>();
+// The visit of the page being shown, if its address set filters.
+let visit: Visit | null = null;
+
+// Group by is how the list is laid out, not a filter.
+const isFilter = (group: string, key: string) =>
+  !(group === 'shared' && key === 'groupBy');
+
+export function startFilterVisit(
+  state: SharedFilterState,
+  search: string,
+): void {
+  // The cookie has every pick, including ones an earlier page held back.
+  releaseAllHeld();
+  const address = parseAddressFilters(search);
+  if (!address) return;
+  visit = {
+    saved: {
+      shared: { ...state.shared },
+      pr: { ...state.pr },
+      issue: { ...state.issue },
+    },
+    changed: new Set(),
+    cleared: false,
+  };
+  visits.set(state, visit);
+  const { groupBy } = state.shared;
+  const defaults = defaultState();
+  for (const group of ADDRESS_GROUPS) {
+    for (const key of Object.keys(state[group])) delete state[group][key];
+    Object.assign(state[group], defaults[group], address[group]);
+  }
+  if (groupBy !== undefined) state.shared.groupBy = groupBy;
+  trimPicks(state);
+}
+
+// True for a filter whose shown value came from the address, not the person.
+function fromAddress(
+  state: SharedFilterState,
+  group: string,
+  key: string,
+): boolean {
+  const own = visits.get(state);
+  return (
+    !!own &&
+    !own.cleared &&
+    group !== 'view' &&
+    isFilter(group, key) &&
+    !own.changed.has(`${group}.${key}`)
+  );
+}
+
+// The address decides what is shown, so a server copy's value for such a
+// filter only updates what stays saved. True if it was taken that way.
+function keepAsSaved(
+  state: SharedFilterState,
+  group: StateGroup,
+  key: string,
+  value: string,
+): boolean {
+  const own = visits.get(state);
+  if (!own || group === 'view' || !fromAddress(state, group, key)) return false;
+  own.saved[group][key] = value;
+  return true;
+}
+
+// Puts the saved value back into a copy for every filter the address still
+// decides.
+function restoreSaved(
+  state: SharedFilterState,
+  copy: SharedFilterState,
+): SharedFilterState {
+  const own = visits.get(state);
+  if (!own || own.cleared) return copy;
+  const restored = { ...copy };
+  for (const group of ADDRESS_GROUPS) {
+    const values = { ...copy[group] };
+    const keys = new Set([
+      ...Object.keys(values),
+      ...Object.keys(own.saved[group]),
+    ]);
+    for (const key of keys) {
+      if (!fromAddress(state, group, key)) continue;
+      const saved = own.saved[group][key];
+      if (saved === undefined) delete values[key];
+      else values[key] = saved;
+    }
+    restored[group] = values;
+  }
+  return restored;
 }
 
 // A saved auto-merge choice is only 'on' or 'off'; anything else is a stale
@@ -378,7 +484,8 @@ export function holdStale(
   key: string,
 ): void {
   const value = state[group][key];
-  if (value) {
+  // A value from the address that the page does not offer is just dropped.
+  if (value && !fromAddress(state, group, key)) {
     releaseHeld(group, key);
     held.push({ group, key, value });
   }
@@ -399,7 +506,7 @@ export function reconcilePick(
   if (dropped.length === 0) return false;
   const before = heldValue('shared', key) ?? '';
   releaseHeld('shared', key);
-  if (hold)
+  if (hold && !fromAddress(state, 'shared', key))
     held.push({
       group: 'shared',
       key,
@@ -480,6 +587,10 @@ export function heldPickClearLabel(pick: HeldPick): string {
 // What gets saved: the state with every held pick put back where the page
 // cleared it.
 function savedCopy(state: SharedFilterState): SharedFilterState {
+  return restoreSaved(state, withHeld(state));
+}
+
+function withHeld(state: SharedFilterState): SharedFilterState {
   if (held.length === 0) return state;
   const copy: SharedFilterState = {
     shared: { ...state.shared },
@@ -799,6 +910,7 @@ export function leavePage(page: number): void {
   if (page !== pageGeneration) return;
   pageGeneration++;
   resetTouched();
+  visit = null;
 }
 
 // Contract: every code path where the user changes a filter, view or sort
@@ -809,10 +921,12 @@ export function leavePage(page: number): void {
 // the shared state, such as one for branches, has to follow the same rule.
 export function touchKey(group: TouchGroup, key: string): void {
   touchedKeys.add(`${group}.${key}`);
+  visit?.changed.add(`${group}.${key}`);
 }
 
 export function touchAll(): void {
   clearedAll = true;
+  if (visit) visit.cleared = true;
 }
 
 export function resetTouched(): void {
@@ -826,6 +940,7 @@ export function resetTouched(): void {
 // unit tests, which share one module between files (#4215). A request already
 // sent is not recalled; it settles on its own and finds the flags clear.
 export function resetModuleState(): void {
+  visit = null;
   knownRev = 0;
   loadedCookieRev = null;
   droppedPicks.length = 0;
@@ -881,6 +996,7 @@ export function applyServerState(
       // with what is held, so it stays cleared here. A different value is
       // another device's newer choice and wins.
       if (heldValue(group, key) === value) continue;
+      if (keepAsSaved(state, group, key, value)) continue;
       releaseHeld(group, key);
       state[group][key] = value;
     }

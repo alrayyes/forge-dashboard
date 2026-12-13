@@ -153,6 +153,7 @@ export {
   sortChoices,
   sortOffered,
   staleForgePick,
+  startFilterVisit,
   takeDroppedPicks,
   touchAll,
   touchKey,
