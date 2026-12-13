@@ -1280,7 +1280,7 @@ Renovate's rebase checkbox is ticked, a rebase is already waiting for Renovate,
 so the server lists `cancel_renovate_rebase` instead of `renovate_rebase`, and
 the row and the pop-up draw `Cancel Renovate rebase` and no `Renovate: Rebase`.
 The cancel clears the checkbox in the pull request description
-(`POST /api/v1/pull-requests/renovate-rebase/cancel`). The server reads the box
+(`POST /api/v1/pull-requests/bot-rebase/cancel`). The server reads the box
 from the description in the same list call (no extra request), so it holds
 whether the box was ticked here or on the forge. Renovate clears the box once it
 has rebased, and the next snapshot offers the rebase again. If the refresh

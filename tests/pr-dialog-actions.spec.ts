@@ -234,20 +234,20 @@ test.describe('the dialog footer offers every action of the row (every type)', (
     {
       action: 'dependabot_rebase',
       button: 'Dependabot: Rebase',
-      path: '/api/v1/pull-requests/dependabot-action',
+      path: '/api/v1/pull-requests/bot-rebase',
       body: { action: 'rebase' },
     },
     {
       action: 'dependabot_recreate',
       button: 'Dependabot: Recreate',
-      path: '/api/v1/pull-requests/dependabot-action',
+      path: '/api/v1/pull-requests/bot-rebase',
       body: { action: 'recreate' },
       confirm: 'Confirm recreate?',
     },
     {
       action: 'renovate_rebase',
       button: 'Renovate: Rebase',
-      path: '/api/v1/pull-requests/renovate-rebase',
+      path: '/api/v1/pull-requests/bot-rebase',
     },
     {
       action: 'rerun_checks',

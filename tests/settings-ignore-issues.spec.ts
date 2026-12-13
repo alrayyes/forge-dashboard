@@ -308,7 +308,7 @@ test.describe('Settings: Issues (#1630)', () => {
     await expect(page.locator('#renovate-rebase-label-status')).toHaveText(
       'Saved.',
     );
-    expect(server.puts).toEqual([{ renovateRebaseLabel: 'refresh' }]);
+    expect(server.puts).toEqual([{ botRebaseLabel: 'refresh' }]);
     expect(server.stored.ignoredTitles).toEqual(['^Weekly report']);
   });
 

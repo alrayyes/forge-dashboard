@@ -110,7 +110,7 @@ test.describe('Dependabot acknowledgment (#1082)', () => {
       });
     await page.route('**/api/v1/dashboard*', answer);
     await page.route('**/api/v1/dashboard/refresh', answer);
-    await page.route('**/api/v1/pull-requests/dependabot-action', (route) => {
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route) => {
       posts++;
       current = { ...current, botRequest: dependabotRequest('queued') };
       return route.fulfill({ status: 204 });

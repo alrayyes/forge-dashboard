@@ -95,7 +95,7 @@ export function createRenovate(page: {
       if (hadFocus) page.focusWaitChip(key);
     };
 
-    return fetch('/api/v1/pull-requests/renovate-rebase', {
+    return fetch('/api/v1/pull-requests/bot-rebase', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -105,7 +105,8 @@ export function createRenovate(page: {
         forge: item.forge,
         fullName: item.repo,
         number: item.number,
-      } satisfies Loose<'PullRequestActionRequest', { forge: string }>),
+        action: 'rebase',
+      } satisfies Loose<'PullRequestBotRebaseRequest', { forge: string }>),
     })
       .then((res) => {
         if (res.status === 401) {
@@ -238,7 +239,7 @@ export function createRenovate(page: {
       retry: () => doCancelRenovateRebase(item),
     });
 
-    void fetch('/api/v1/pull-requests/renovate-rebase/cancel', {
+    void fetch('/api/v1/pull-requests/bot-rebase/cancel', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -248,7 +249,7 @@ export function createRenovate(page: {
         forge: item.forge,
         fullName: item.repo,
         number: item.number,
-      } satisfies Loose<'PullRequestActionRequest', { forge: string }>),
+      } satisfies Loose<'PullRequestBotCancelRequest', { forge: string }>),
     })
       .then((res) => {
         if (res.status === 401) {

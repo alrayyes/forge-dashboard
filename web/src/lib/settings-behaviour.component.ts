@@ -171,7 +171,7 @@ test('the rebase label saves on blur, trimmed, only when it changed', async () =
   expect(puts).toEqual([]);
   await userEvent.fill(label, ' update ');
   await userEvent.tab();
-  await expect.poll(() => puts).toEqual([{ renovateRebaseLabel: 'update' }]);
+  await expect.poll(() => puts).toEqual([{ botRebaseLabel: 'update' }]);
   await expect.poll(() => text('#renovate-rebase-label-status')).toBe('Saved.');
 });
 
@@ -180,7 +180,7 @@ test('Enter in the rebase label saves it once, and not Connections', async () =>
   const label = el<HTMLInputElement>('#renovate-rebase-label');
   await userEvent.fill(label, 'update');
   await userEvent.keyboard('{Enter}');
-  await expect.poll(() => puts).toEqual([{ renovateRebaseLabel: 'update' }]);
+  await expect.poll(() => puts).toEqual([{ botRebaseLabel: 'update' }]);
   await userEvent.tab();
   await new Promise((r) => setTimeout(r, 50));
   expect(puts).toHaveLength(1);
@@ -191,7 +191,7 @@ test('Connections Save sends no Behaviour field', async () => {
   await userEvent.fill(el('#forgejo-username'), 'someone');
   await userEvent.click(el('#save-connections-button'));
   await expect.poll(() => puts.length).toBe(1);
-  expect(Object.keys(puts[0])).not.toContain('renovateRebaseLabel');
+  expect(Object.keys(puts[0])).not.toContain('botRebaseLabel');
   expect(Object.keys(puts[0])).not.toContain('ignoredTitles');
   expect(Object.keys(puts[0])).not.toContain('hideDependencyDashboard');
 });
@@ -201,8 +201,8 @@ test('a Connections Save leaves the rebase label error showing', async () => {
   refuse = {
     status: 400,
     body: {
-      error: 'renovateRebaseLabel is invalid',
-      field: 'renovateRebaseLabel',
+      error: 'botRebaseLabel is invalid',
+      field: 'botRebaseLabel',
     },
   };
   await userEvent.fill(el('#renovate-rebase-label'), 'bad label');

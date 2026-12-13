@@ -47,7 +47,7 @@ async function open(page: Page, pullRequests: unknown[]) {
       ),
     }),
   );
-  await page.route('**/api/v1/pull-requests/dependabot-action', (route) =>
+  await page.route('**/api/v1/pull-requests/bot-rebase', (route) =>
     route.fulfill({ status: 204 }),
   );
   await page.goto('/bots.html');
@@ -119,7 +119,7 @@ test('a row a refusal locked is left out until a snapshot frees it', async ({
   page,
 }) => {
   await open(page, [pr(1), pr(2), pr(3)]);
-  await page.route('**/api/v1/pull-requests/dependabot-action', (route) => {
+  await page.route('**/api/v1/pull-requests/bot-rebase', (route) => {
     if (route.request().postDataJSON().number === 2) {
       return route.fulfill({
         status: 409,
