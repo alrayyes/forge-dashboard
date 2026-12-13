@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { viaActionsDialog } from './actions-dialog-helper';
+import { autoMergeSwitch, viaActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -74,6 +74,10 @@ async function clickAction(page: Page, name: string) {
   await viaActionsDialog(row(page), async (footer) => {
     await footer.getByRole('button', { name }).click();
   });
+}
+
+async function clickAutoMerge(page: Page) {
+  await viaActionsDialog(row(page), () => autoMergeSwitch(page).click());
 }
 
 async function clickUpdate(page: Page) {
@@ -160,9 +164,9 @@ test.describe('an action request that got no answer', () => {
     );
   });
 
-  for (const [name, button, armed] of [
-    ['enable auto-merge', 'Enable auto-merge', false],
-    ['cancel auto-merge', 'Cancel auto-merge', true],
+  for (const [name, armed] of [
+    ['enable auto-merge', false],
+    ['cancel auto-merge', true],
   ] as const) {
     const route = armed
       ? '**/api/v1/pull-requests/auto-merge/cancel'
@@ -178,7 +182,7 @@ test.describe('an action request that got no answer', () => {
       await page.route(route, (r) => r.abort('failed'));
       await page.goto('/pull-requests.html');
       const refreshed = page.waitForRequest('**/api/v1/dashboard/refresh');
-      await clickAction(page, button);
+      await clickAutoMerge(page);
       await refreshed;
       await expect(page.locator('body')).not.toContainText(
         "Couldn't reach the server",
@@ -200,7 +204,7 @@ test.describe('an action request that got no answer', () => {
       await setup(page, () => [same], same);
       await page.route(route, (r) => r.abort('failed'));
       await page.goto('/pull-requests.html');
-      await clickAction(page, button);
+      await clickAutoMerge(page);
       await expect(line(page)).toContainText("Couldn't reach the server");
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -218,7 +222,7 @@ test.describe('an action request that got no answer', () => {
       r.abort('failed'),
     );
     await page.goto('/pull-requests.html');
-    await clickAction(page, 'Cancel auto-merge');
+    await clickAutoMerge(page);
     await expect(line(page)).toContainText("Couldn't reach the server");
   });
 });

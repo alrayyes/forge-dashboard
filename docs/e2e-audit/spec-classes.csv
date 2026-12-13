@@ -252,7 +252,7 @@ pr-details-images.spec.ts,23.478,10,10,A,,0.0
 pr-details-short-viewport.spec.ts,4.665,5,5,A,,0.0
 pr-details-task-lists.spec.ts,3.239,3,3,A,,0.0
 pr-details-title-code.spec.ts,7.701,5,3,A,,3.1
-pr-dialog-actions.spec.ts,26.247,29,14,C,web/src/lib/footer-order.test.ts (proven),13.6
+pr-dialog-actions.spec.ts,26.247,31,16,A,web/src/lib/footer-order.test.ts (proven),12.7
 pr-dialog-header-follows.spec.ts,1.458,2,2,A,,0.0
 pr-filter-pill.spec.ts,15.389,12,7,A,,6.4
 pr-list-columns.spec.ts,20.938,10,5,A,web/src/lib/features/rows/list-columns.component.ts (proven),10.5

@@ -127,7 +127,6 @@
   import { SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
-  import { holdIfMerging } from "#lib/auto-merge-adapter.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import { setLiveFolds, setNavCounts } from "#lib/nav-counts.svelte.js";
@@ -201,6 +200,7 @@
     createRevealRow,
     type Drawn,
     createDialogHeader,
+    holderNote,
     type DependabotOffer,
     type MergeOffer,
     type QueueOffer,
@@ -333,7 +333,6 @@
     createRowWaitChips,
     createAutoMergeChoice,
     createAutoMergeRequests,
-    createAutoMergeCells,
     createAutoMergeOffers,
     createCloseOffer,
     createCloseRun,
@@ -875,6 +874,8 @@
       isSettled: (item) => isSettled(item),
       claimed: (pill, item) => claimed(pill, item),
       armedChipOf: (item) => armedChipOf(item),
+      hasAutoMergeSwitch: (item) =>
+        !!dialogOffer(item, mergeState[prKey(item)]),
       related: relatedBand,
     });
     const { detailsStatus, dialogStatus } = dialogHeader;
@@ -1051,11 +1052,8 @@
         ],
         ["renovate_rebase", renovateRebaseActionCell(item)],
         ["cancel_renovate_rebase", cancelRenovateRebaseCell(item)],
-        ["auto_merge", autoMergeActionCell(item)],
-        ["cancel_auto_merge", cancelAutoMergeCell(item)],
         ["rerun_checks", rerunChecksActionCell(item)],
       ];
-      holdIfMerging(named, mergeState[prKey(item)]);
       const primary = primaryAction(item)?.action;
       const extras: HTMLElement[] = [];
       const queueCell = queueActionCell(item);
@@ -1255,6 +1253,7 @@
         status: dialogStatus(item),
         feedback: feedbackNode,
         option: autoUpdate.option(item),
+        autoMerge: dialogOffer(item, mergeState[prKey(item)]),
         actions: footerActionCells(item),
       };
     }
@@ -1266,6 +1265,7 @@
     }
 
     let lastChromeSig = "";
+    let dialogSwitched = false;
     let lastChromeItem: PullRequestItem | undefined;
 
     // Draws the open dialog's footer area from the board's current copy of
@@ -1290,6 +1290,7 @@
         chrome.status?.outerHTML,
         chrome.feedback?.outerHTML,
         chrome.option?.outerHTML,
+        JSON.stringify(chrome.autoMerge), // drawn by the switch, not markup
         ...chrome.actions.map((a) => a.outerHTML),
       ].join("\n");
       if (
@@ -1329,6 +1330,13 @@
         optionHost.contains(document.activeElement)
           ? document.activeElement.id
           : "";
+      // A switch arriving or leaving takes the chip with it.
+      const header =
+        item && !!chrome.autoMerge !== dialogSwitched
+          ? detailsStatus(item)
+          : null;
+      dialogSwitched = !!chrome.autoMerge;
+      if (header) detailsDialog.setStatus(header);
       detailsDialog.setChrome(chrome);
       footerButtons.settle(true);
       if (optionFocusId) {
@@ -1363,6 +1371,7 @@
       dialogGone = false;
       lastChromeSig = "";
       lastChromeItem = undefined;
+      dialogSwitched = !!dialogOffer(item, mergeState[prKey(item)]);
       dialogFollow.opened(item);
       detailsDialog?.open(
         { ...item, status: detailsStatus(item) },
@@ -2320,25 +2329,16 @@
       enableOffer: rowEnableOffer,
       cancelOffer: rowCancelOffer,
       cancelOpen,
+      dialogOffer,
     } = createAutoMergeOffers({
       enabling: autoMergeState,
       cancelling: cancelAutoMergeState,
       proactiveLock: (item) => locks.proactiveActionLockReason(item, "graphql"),
+      isSettled: (item) => isSettled(item),
+      holderNote,
       enable: (item) => doEnableAutoMerge(item),
       cancel: (item) => doCancelAutoMerge(item),
     });
-
-    const { enableCell: autoMergeActionCell, cancelCell: cancelAutoMergeCell } =
-      createAutoMergeCells({
-        enabling: autoMergeState,
-        cancelling: cancelAutoMergeState,
-        proactiveLock: (item) =>
-          locks.proactiveActionLockReason(item, "graphql"),
-        lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
-        cancelOpen: (item) => cancelOpen(item),
-        enable: (item, button) => doEnableAutoMerge(item, button),
-        cancel: (item) => doCancelAutoMerge(item),
-      });
 
     // ---- pull request close action ----
     // For a pull request that needn't merge at all (a duplicate, or content

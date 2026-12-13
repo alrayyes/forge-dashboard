@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { actionError } from './action-error-helper';
 import {
   actionsFooter,
+  autoMergeSwitch,
   openActionsDialog,
   viaActionsDialog,
 } from './actions-dialog-helper';
@@ -163,11 +164,11 @@ const drivers: Driver[] = [
     pr: {},
     button: 'Enable auto-merge',
     act: (row) =>
-      viaActionsDialog(row, (footer) =>
-        footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
-      ),
-    find: async (row) =>
-      (await footerOf(row)).getByRole('button', { name: 'Enable auto-merge' }),
+      viaActionsDialog(row, () => autoMergeSwitch(row.page()).click()),
+    find: async (row) => {
+      await footerOf(row);
+      return autoMergeSwitch(row.page());
+    },
     specific: actionError({
       code: 'auto_merge_not_allowed',
       message:
@@ -556,9 +557,7 @@ test.describe('Enable auto-merge with a transient refusal', () => {
     );
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
-    await viaActionsDialog(row, (footer) =>
-      footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
-    );
+    await viaActionsDialog(row, () => autoMergeSwitch(row.page()).click());
 
     await expect(row.locator('.row-feedback')).toContainText(
       'Try again once it settles',
@@ -571,9 +570,8 @@ test.describe('Enable auto-merge with a transient refusal', () => {
       'a non-required check is still running or has failed',
     );
     await expect(toast).not.toContainText('graphql');
-    await expect(
-      (await footerOf(row)).getByRole('button', { name: 'Enable auto-merge' }),
-    ).toBeEnabled();
+    await footerOf(row);
+    await expect(autoMergeSwitch(page)).toBeEnabled();
   });
 
   test('ready_to_merge points to Merge and locks', async ({ page }) => {
@@ -592,9 +590,7 @@ test.describe('Enable auto-merge with a transient refusal', () => {
     );
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
-    await viaActionsDialog(row, (footer) =>
-      footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
-    );
+    await viaActionsDialog(row, () => autoMergeSwitch(row.page()).click());
 
     await expect(row.locator('.row-feedback')).toContainText(
       'Use Merge instead',
@@ -605,8 +601,10 @@ test.describe('Enable auto-merge with a transient refusal', () => {
     );
     await expect(toast).toContainText('already ready to merge');
     await expect(toast).not.toContainText('graphql');
-    await expect(
-      (await footerOf(row)).getByRole('button', { name: 'Enable auto-merge' }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    await footerOf(row);
+    await expect(autoMergeSwitch(page)).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { viaActionsDialog } from './actions-dialog-helper';
+import { autoMergeSwitch, viaActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -101,7 +101,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
 
     const row = page.locator('#pr-rows .row').first();
     await viaActionsDialog(row, (footer) =>
-      footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
+      autoMergeSwitch(footer.page()).click(),
     );
 
     await expect(

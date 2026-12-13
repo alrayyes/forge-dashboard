@@ -31,6 +31,8 @@ export type DialogHeaderPage<Related> = Pick<
   isSettled: (item: PullRequestItem) => boolean;
   // Marks an element as an earlier answer while the forge can't be asked.
   claimed: (pill: HTMLElement, item: PullRequestItem) => HTMLElement;
+  // The header draws a switch for it, so no chip repeats it (#6183).
+  hasAutoMergeSwitch: (item: PullRequestItem) => boolean;
   armedChipOf: (item: PullRequestItem) => ReturnType<typeof autoMergeChip>;
   // The tickets it closes, references and mentions (#4220).
   related: (item: PullRequestItem) => Related;
@@ -47,7 +49,10 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     state.appendChild(slot);
     const merge = page.inDialogScope(() => page.mergeFacts(item, false));
     page.parts.drawMerge(state, merge);
-    const chips = page.attributeChips(item);
+    const switched = page.hasAutoMergeSwitch(item);
+    const chips = page
+      .attributeChips(item)
+      .filter((chip) => !(switched && chip.name === 'auto-merge'));
     // The dialog keeps saying a pull request is out of date even when it
     // is empty, which the row's badge leaves out. A confirmed conflict says
     // it already, here as on the row (#4531).

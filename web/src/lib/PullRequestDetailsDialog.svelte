@@ -64,6 +64,8 @@
     // The per-pull-request switch for automatic branch updates, above the
     // footer; null where there is none to show.
     option: HTMLElement | null;
+    // The auto-merge switch, drawn in the header; null where there is none.
+    autoMerge?: DialogAutoMergeOffer | null;
     actions: HTMLElement[];
   };
 </script>
@@ -76,6 +78,8 @@
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
   import RelatedBand from "#lib/RelatedBand.svelte";
+  import { AutoMergeButton } from "#lib/features/rows/index.js";
+  import type { DialogAutoMergeOffer } from "#lib/offers.js";
   import {
     DetailsComments,
     DetailsDescription,
@@ -218,6 +222,7 @@
   let optionHost = $state<HTMLElement>();
   let actionsHost = $state<HTMLElement>();
   let target = $state<DetailsTarget | null>(null);
+  let autoMerge = $state.raw<DialogAutoMergeOffer | null>(null);
   let returnFocusId = "";
   let returnFocusFallbackId = $state("");
   let phase = $state<"loading" | "error" | "ready">("loading");
@@ -466,6 +471,7 @@
   // Replaces what the page built for the footer area. Synchronous: the page
   // finds its new buttons by id straight after.
   export function setChrome(chrome: DetailsChrome) {
+    autoMerge = chrome.autoMerge ?? null;
     statusHost?.replaceChildren(...(chrome.status ? [chrome.status] : []));
     if (statusHost) statusHost.hidden = chrome.status === null;
     feedbackHost?.replaceChildren(
@@ -554,6 +560,7 @@
     landedId = null;
     landOnRetry = false;
     target = item;
+    autoMerge = null;
     returnFocusId = triggerId;
     returnFocusFallbackId = fallbackFocusId;
     brokenAvatars = {};
@@ -1098,6 +1105,21 @@
   onpointerdown={warmReference}
   onfocusin={warmReference}
 >
+  {#snippet autoMergeControl()}
+    {#if autoMerge}
+      <div class="details-auto-merge-switch">
+        <AutoMergeButton
+          offer={autoMerge.note
+            ? { ...autoMerge, describedby: "dialog-auto-merge-note" }
+            : autoMerge}
+        />
+        {#if autoMerge.note}
+          <span id="dialog-auto-merge-note">{autoMerge.note}</span>
+        {/if}
+      </div>
+    {/if}
+  {/snippet}
+
   {#if target}
     <DetailsHeader
       {target}
@@ -1108,6 +1130,7 @@
       {byline}
       bind:brokenFilerAvatar
       {mergedGlyph}
+      controls={autoMerge ? autoMergeControl : undefined}
       onClose={() => dialogEl?.close()}
     />
   {/if}

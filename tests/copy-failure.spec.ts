@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { actionError } from './action-error-helper';
-import { viaActionsDialog } from './actions-dialog-helper';
+import { autoMergeSwitch, viaActionsDialog } from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -126,7 +126,7 @@ const ACTIONS: {
     action: 'auto-merge',
     start: (row) =>
       viaActionsDialog(row, async (footer) => {
-        await footer.getByRole('button', { name: 'Enable auto-merge' }).click();
+        await autoMergeSwitch(footer.page()).click();
       }),
   },
   {

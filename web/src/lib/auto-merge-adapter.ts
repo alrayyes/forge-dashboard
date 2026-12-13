@@ -49,22 +49,3 @@ export function ifMerging<T extends object>(
     ? { ...offer, unavailable: MERGE_UNDER_WAY }
     : offer;
 }
-
-/**
- * A dialog button for Enable or Cancel auto-merge while the merge runs:
- * aria-disabled and still focusable, with the reason, and a press goes nowhere.
- */
-export function holdIfMerging(
-  named: [string, HTMLElement | null][],
-  state: { phase: string } | undefined,
-) {
-  if (state?.phase !== 'merging') return;
-  for (const [name, cell] of named) {
-    if (!cell || !name.endsWith('auto_merge')) continue;
-    cell.setAttribute('aria-disabled', 'true');
-    cell.title = [MERGE_UNDER_WAY, cell.title].filter(Boolean).join(' ');
-    cell.addEventListener('click', (e) => e.stopImmediatePropagation(), {
-      capture: true,
-    });
-  }
-}
