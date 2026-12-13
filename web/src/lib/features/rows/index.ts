@@ -42,6 +42,7 @@ export {
 } from './row-fields.js';
 export { createRowParts } from './row-parts.js';
 export { holderNote } from './row-values.js';
+export { createRowWaits } from './row-waits.js';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
@@ -124,23 +125,18 @@ export {
   oneLineList,
 } from './row-dom.js';
 export {
-  armedSaysCiWait,
-  autoMergeCiWaitIsStale,
   CI_LABELS,
   CI_SLOT_GLYPHS,
-  ciWaitIsStale,
   conflictWarnsAlone,
   earlierWhyId,
   mergePhaseIsBusy,
   mergePhaseIsSettled,
-  mergeWaitKind,
   onePage,
   rebaseBesideMergeWanted,
   relativeTime,
   rowPrimaryAction,
   SEGMENTED_CI,
   snapshotWaitsOnCi,
-  stoppedCiReason,
   unconfirmedConflict,
   updateBranchBesidePrimary,
 } from './row-values.js';

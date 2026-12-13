@@ -447,3 +447,53 @@ test('a row and a heading with no fields given draw them all', () => {
   expect(r.querySelector('.repo-name')).not.toBeNull();
   expect(r.querySelector('.author-name')).not.toBeNull();
 });
+
+// The auto-merge toggle stays first in the bar (#6429), and a live Merge is
+// the row's solid button and stands last (#5886).
+test("the board's controls go after the toggle and before a solid Merge", () => {
+  const { el, draw } = setup();
+  draw([
+    row(1, {
+      autoMerge: { on: false, busy: false, press: () => {} },
+      mergeAction: { kind: 'open', id: 'merge-1', press: () => {} },
+      built: { leading: [node('lead')], actions: [node('action')] },
+    }),
+  ]);
+
+  const names = classes(one(el, '.row-action-bar'));
+
+  expect(names[0]).toContain('row-action-toggle');
+  expect(names.slice(1, 3)).toEqual(['lead', 'action']);
+  expect(names).toHaveLength(4);
+});
+
+test('with no toggle or solid Merge, leading goes first and actions last', () => {
+  const { el, draw } = setup();
+  draw([
+    row(1, {
+      close: { kind: 'open', id: 'close-1', press: () => {} },
+      built: { leading: [node('lead')], actions: [node('action')] },
+    }),
+  ]);
+
+  const names = classes(one(el, '.row-action-bar'));
+
+  expect(names).toHaveLength(3);
+  expect(names[0]).toBe('lead');
+  expect(names[2]).toBe('action');
+});
+
+test('a CI pill with nothing to open opens nothing', () => {
+  const { el, draw } = setup();
+  const said = row(1);
+  draw([
+    {
+      ...said,
+      row: { ...said.row, ci: { ...said.row.ci, onopen: undefined } },
+    },
+  ]);
+
+  one(el, '.ci-slot > .ci-pill').click();
+
+  expect(opened).toEqual([]);
+});
