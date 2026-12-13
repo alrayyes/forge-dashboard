@@ -20,6 +20,7 @@
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { referenceFromClick } from "#lib/reference-links.js";
+  import { catchItemLinks } from "#lib/in-app-links.js";
 
   // One entry per release in CHANGELOG.md, written to /changelog.json at
   // build time by scripts/changelog-json.ts (#813). This page makes no
@@ -126,6 +127,14 @@
     const anchor = found.anchor as HTMLElement;
     if (!anchor.id) anchor.id = `release-ref-${++anchorCount}`;
     event.preventDefault();
+    openItem(ref, found.url, anchor.id);
+  }
+
+  function openItem(
+    ref: { forge: string; repo: string; number: number },
+    url: string,
+    from: string,
+  ) {
     dialog?.open(
       {
         ...ref,
@@ -136,11 +145,28 @@
           ),
           ref.number,
         ),
-        url: found.url,
+        url,
       },
-      anchor.id,
+      from,
     );
   }
+
+  // Any other link to an item of the project's repository opens here (#7205).
+  const projectRepo = () =>
+    project
+      ? [
+          {
+            forge: project.forge,
+            fullName: new URL(project.repoUrl).pathname.slice(1),
+            url: project.repoUrl,
+          },
+        ]
+      : [];
+  onMount(() =>
+    catchItemLinks(projectRepo, ({ forge, repo, number, url }, from) =>
+      openItem({ forge, repo, number }, url, from),
+    ),
+  );
 
   function isProject(forge: string, repo: string): boolean {
     return (
