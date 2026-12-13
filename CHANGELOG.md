@@ -1,5 +1,23 @@
 # Changelog
 
+## [17.0.0](https://github.com/alrayyes/forge-dashboard/compare/v16.78.1...v17.0.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** AllowedAction.action, PullRequestStatus.action, QueuedAction.action and ActionLock.actions now say bot_rebase where they said dependabot_rebase or renovate_rebase, bot_recreate where they said dependabot_recreate, and cancel_bot_rebase where they said cancel_renovate_rebase.
+
+### Features
+
+* **api:** name the bot actions without the bot ([#7222](https://github.com/alrayyes/forge-dashboard/issues/7222)) ([44d31a0](https://github.com/alrayyes/forge-dashboard/commit/44d31a00b6a886f7e7cb487e0b78a7e8814a00ae))
+
+
+### Bug Fixes
+
+* **github-app:** say when creating a different App left the old grant in place ([#7227](https://github.com/alrayyes/forge-dashboard/issues/7227)) ([cc011ab](https://github.com/alrayyes/forge-dashboard/commit/cc011ab730fa81e896750d7a4a6a745a6d035171)), closes [#7210](https://github.com/alrayyes/forge-dashboard/issues/7210)
+* **oauth:** don't report a renewal a sign-in replaced ([#7225](https://github.com/alrayyes/forge-dashboard/issues/7225)) ([8763588](https://github.com/alrayyes/forge-dashboard/commit/8763588b6298241de02cd7ccd1f26f006e0dbaa4))
+* **web:** open forge links to tracked issues and pull requests in the app ([#7220](https://github.com/alrayyes/forge-dashboard/issues/7220)) ([9d9dc39](https://github.com/alrayyes/forge-dashboard/commit/9d9dc399ebcad46623f477d88daaaa886e7fcf90))
+
 ## [16.78.1](https://github.com/alrayyes/forge-dashboard/compare/v16.78.0...v16.78.1) (2026-12-13)
 
 
