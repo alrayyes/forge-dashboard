@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.2.0](https://github.com/alrayyes/forge-dashboard/compare/v17.1.0...v17.2.0) (2026-12-13)
+
+
+### Features
+
+* **web:** group pipeline checks by status and hide skipped ones ([#7261](https://github.com/alrayyes/forge-dashboard/issues/7261)) ([3eda8b0](https://github.com/alrayyes/forge-dashboard/commit/3eda8b0d6a4dda5dd01f4690e0f54f0122c5b33d))
+
 ## [17.1.0](https://github.com/alrayyes/forge-dashboard/compare/v17.0.2...v17.1.0) (2026-12-13)
 
 
