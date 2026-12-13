@@ -14,6 +14,10 @@
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
+  import { splitRefs } from "#lib/commit-refs.js";
+  import { referenceFromClick } from "#lib/reference-links.js";
+  import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
+  import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import { createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
@@ -460,23 +464,30 @@
     checkWarmer.opened(key);
   }
 
-  // The same dialog the Releases page uses, here fed a published release: it
-  // reads the title and notes by tag when it opens.
-  let releaseDialog = $state<PullRequestDetailsDialog>();
-  const releaseTriggerId = (b: MainBranch) =>
-    `release-trigger-${rowKey(b).replace(/[^A-Za-z0-9_-]/g, "-")}`;
+  // The same dialog the Releases page uses, here fed a published release or an
+  // item a commit subject names: it reads the forge when it opens, not before.
+  let detailsDialog = $state<PullRequestDetailsDialog>();
+  const domRowKey = (b: MainBranch) =>
+    rowKey(b).replace(/[^A-Za-z0-9_-]/g, "-");
+  const releaseTriggerId = (b: MainBranch) => `release-trigger-${domRowKey(b)}`;
+  const repoLinkId = (b: MainBranch) => `repo-link-${domRowKey(b)}`;
 
-  function openRelease(b: MainBranch) {
-    const release = b.latestRelease;
-    const url = release ? httpHref(release.url) : null;
-    if (!release || !url) return;
-    releaseDialog?.setChrome({
+  // No footer and no status of the row's own to draw.
+  function bareDialog() {
+    detailsDialog?.setChrome({
       status: null,
       feedback: null,
       option: null,
       actions: [],
     });
-    releaseDialog?.open(
+  }
+
+  function openRelease(b: MainBranch) {
+    const release = b.latestRelease;
+    const url = release ? httpHref(release.url) : null;
+    if (!release || !url) return;
+    bareDialog();
+    detailsDialog?.open(
       {
         subject: "release",
         forge: b.forge,
@@ -754,9 +765,37 @@
     return more > 0 ? `${names} +${more} more` : names;
   }
 
-  function commitText(c: NonNullable<MainBranch["commit"]>): string {
-    return c.author ? `${c.subject} by ${c.author}` : c.subject;
+  // The forge redirects an issue address to the pull request that has the
+  // number, so one address does for both.
+  function itemUrl(b: MainBranch, number: number): string | null {
+    const repo = httpHref(b.url);
+    return repo ? `${repo.replace(/\/$/, "")}/issues/${number}` : null;
   }
+
+  // A plain click opens the item here; a modified or middle one is the
+  // browser's (#6150). A row redrawn while the dialog is open can lose the
+  // number, so focus falls back to the repository link.
+  function openReference(event: MouseEvent, b: MainBranch) {
+    const found = referenceFromClick(event);
+    if (!found) return;
+    event.preventDefault();
+    const ref = { forge: b.forge, repo: found.repo, number: found.number };
+    const kind = cachedKind(
+      detailsCache.get(detailsKey({ ...ref, subject: "issue" })),
+    );
+    bareDialog();
+    detailsDialog?.open(
+      {
+        ...ref,
+        subject: "issue",
+        title: referenceTitle(kind, ref.number),
+        url: found.url,
+      },
+      (found.anchor as HTMLElement).id,
+      repoLinkId(b),
+    );
+  }
+
   function noRunText(b: MainBranch): string {
     const last = ago(b.commit?.committedAt ?? null);
     return last
@@ -1189,6 +1228,31 @@
       font-family: "IBM Plex Mono", ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
       font-size: 0.75rem;
+    }
+    /* A commit subject's numbers. Above the repository link's reach, and as
+       big as the commit hash beside them. */
+    .mb-ref {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      box-sizing: border-box;
+      min-width: 24px;
+      min-height: 24px;
+      color: var(--ink);
+      text-decoration: underline;
+    }
+    @media (width <= 760px) {
+      .mb-ref {
+        min-width: 32px;
+        min-height: 32px;
+      }
+      .mb-ref::after {
+        content: "";
+        position: absolute;
+        inset: -6px 0;
+      }
     }
     .mb-failing {
       color: var(--critical);
@@ -1629,6 +1693,7 @@
               <div class="mb-main">
                 <div class="mb-top">
                   <a
+                    id={repoLinkId(b)}
                     class="mb-repo"
                     href={b.url}
                     title={b.fullName}
@@ -1762,7 +1827,7 @@
                         full={b.commit.fullSha}
                         url={b.commit.url}
                       />
-                    </span>{" "}{commitText(b.commit)}{/if}
+                    </span>{" "}{@render commitLine(b, b.commit)}{/if}
                 </p>
                 {#if b.status === "failed" && b.failingJobs.length > 0}
                   <p class="mb-failing">Failing: {failingNames(b)}</p>
@@ -1825,10 +1890,33 @@
   {/if}
 </div>
 
+<!-- The subject, its numbers linked, and the author. No space between the
+  pieces: the subject's own are the only ones. -->
+{#snippet commitLine(b: MainBranch, commit: NonNullable<MainBranch["commit"]>)}
+  {#each splitRefs(commit.subject) as part, i (i)}{@const url = part.number
+      ? itemUrl(b, part.number)
+      : null}{#if url}<a
+        id="commit-ref-{domRowKey(b)}-{i}"
+        class="mb-ref"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="{part.text} in {b.fullName}, open details"
+        data-ref-repo={b.fullName}
+        data-ref-number={part.number}
+        data-ref-url={url}
+        onclick={(e) => openReference(e, b)}
+      >
+        {part.text}
+      </a>{:else}{part.text}{/if}{/each}{commit.author
+    ? ` by ${commit.author}`
+    : ""}
+{/snippet}
+
 <PipelineDialog bind:this={pipeline} />
 <AdvisoriesDialog bind:this={advisories} />
 <PullRequestDetailsDialog
-  bind:this={releaseDialog}
+  bind:this={detailsDialog}
   trackedRepo={(forge, repo) =>
     branches.some(
       (b) =>
