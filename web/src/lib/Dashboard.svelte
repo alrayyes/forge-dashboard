@@ -123,7 +123,7 @@
     setSort,
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
-  import { offerAction } from "#lib/shown-list.js";
+  import { createBoardHolds } from "#lib/board-holds.js";
   import { SharedPicks } from "#lib/shared-picks.js";
   import { forgeLabelOf, registerForgeCapabilities } from "#lib/forges.js";
   import { pageDescription } from "#lib/forge-copy.js";
@@ -259,7 +259,6 @@
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
   import { dependabotActionKey } from "#lib/dependabot-action.js";
   import { settleCancelled } from "#lib/cancelled-bot-rebase.js";
-  import { anyRowHoldsTheBoard } from "#lib/row-action-in-flight.js";
   import {
     type RowFacts,
     carriedOverLock,
@@ -305,7 +304,6 @@
     drawnFallback,
     onPhone,
   } from "#lib/ui/dom.js";
-  import { createPointerHold } from "#lib/ui/pointer-hold.js";
   import {
     createConfirmStep,
     createRowQueuedChip,
@@ -495,9 +493,9 @@
     // still running would draw this view onto the next page (#1259).
     let destroyed = false;
     const leaving = new AbortController(); // ends the window listeners
-    // pointerHold is made further down, and nothing draws before it is.
+    // holds is made further down, and nothing draws before it is.
     const { keepPlace, keepFocusAcross } = createKeepPlace((y) =>
-      pointerHold.scrolledTo(y),
+      holds.pointer.scrolledTo(y),
     );
     // What the banners are told, and the re-enable at a rate limit's reset.
     const {
@@ -1374,7 +1372,7 @@
     }
 
     // An issue opens the same dialog as a pull request. Its footer carries
-    // the issue actions (issueActions below), not the board's. The board's
+    // the issue actions (issueActions, in features/details), not the board's. The board's
     // dialog state (dialogKey) stays null, so a poll neither redraws its
     // footer nor reloads it.
     const following = createFollowing({
@@ -2029,31 +2027,6 @@
       lockedButton: (label, reason) => locks.lockedActionButton(label, reason),
     });
 
-    // #212: a row armed for a second click (Merge's own "Confirm merge?"
-    // step, or an update-branch/Dependabot/Renovate request already in
-    // flight) must not have its position stolen by a live snapshot
-    // landing mid-interaction — aggregator.go sorts pullRequests by
-    // UpdatedAt descending, so any other tracked pull request updating
-    // in that window reshuffles the whole board on the next poll or SSE
-    // push, and the confirm click lands wherever that row used to be
-    // instead of the button itself. "locked" is deliberately excluded:
-    // that state already swaps the button for a single-click "Retry",
-    // not a two-step interaction a moved target can break.
-    function anyRowActionInFlight(): boolean {
-      return anyRowHoldsTheBoard([
-        mergeState,
-        closeState,
-        updateBranchState,
-        dependabotActionState,
-        renovateRebaseState,
-        cancelRenovateRebaseState,
-        // The switch's request: a snapshot (the stream's, ahead of the answer)
-        // must not redraw the row under it. The answer draws it once (#6508).
-        autoMergeState,
-        cancelAutoMergeState,
-      ]);
-    }
-
     // Live updates land by themselves. What is shown, what waits and what
     // holds it are in data/row-holds.ts; what follows is what the page sees
     // and draws for it.
@@ -2067,12 +2040,12 @@
       announce: (diff) => {
         if (view !== "issues") announcer.listUpdated(diff);
       },
-      offer: (change) => offerWhatIsShown(change),
+      offer: (change) => holds.offer(change),
       idle: () => rowFolds.draw(),
       paused: () => updatesPaused(),
-      pointerOnList: () => pointerHold.restsOnList(),
-      frozen: () => interactionFreezesBoard(),
-      followDialog: (latest) => followDialogIn(latest),
+      pointerOnList: () => holds.pointer.restsOnList(),
+      frozen: () => holds.freezes(),
+      followDialog: (latest) => holds.followDialog(latest),
       dropFailures: (key) => feedback.dropFailedFor(key, ""),
       refreshDialogChrome: () => refreshDialogChrome(),
     });
@@ -2097,38 +2070,12 @@
       drawFirst: () => issueBoard.setItems(issueShown.items, true),
       adopt: () => issueBoard.replaceItems(issueShown.items),
       announce: (diff) => announcer.listUpdated(diff),
-      offer: (change) => offerWhatIsShown(change),
+      offer: (change) => holds.offer(change),
       idle: () => rowFolds.draw(),
-      holds: () => issuesHeld(),
+      holds: () => holds.issuesHeld(),
       replaceRows: (items) => replaceIssueRows(items),
     });
     const issueShown = issueRows.shown;
-
-    // Whether a re-render now would be felt: a row action is in flight (or
-    // an armed confirm waits for its second click), or a modal other than
-    // the details dialog is open. The details
-    // dialog is deliberately not here: it follows its own pull request,
-    // and nothing behind it can be clicked, so the board behind it may
-    // move.
-    function interactionFreezesBoard(): boolean {
-      return anyRowActionInFlight() || otherModalOpen();
-    }
-
-    // A modal that isn't the details dialog.
-    function otherModalOpen(): boolean {
-      const open = document.querySelectorAll("dialog[open]").length;
-      return open > (detailsDialog?.isOpen() ? 1 : 0);
-    }
-
-    const pointerHold = createPointerHold({
-      lists: ["pr-rows", "issue-rows"].map((id) => document.getElementById(id)),
-      toasts: document.getElementById("feedback-toasts"),
-      settle: reconcileCurrentView,
-    });
-    function reconcileCurrentView() {
-      if (view === "issues") reconcileIssues();
-      else reconcilePRs();
-    }
 
     const announcer = createListAnnouncer(
       document.getElementById("list-updates-status"),
@@ -2146,6 +2093,43 @@
     function updatesPaused(): boolean {
       return livePaused;
     }
+
+    // What holds a list update back, in board-holds.ts.
+    const holds = createBoardHolds<PullRequestItem>({
+      view: () => view,
+      rowStates: () => [
+        mergeState,
+        closeState,
+        updateBranchState,
+        dependabotActionState,
+        renovateRebaseState,
+        cancelRenovateRebaseState,
+        // The switch's request: a snapshot (the stream's, ahead of the answer)
+        // must not redraw the row under it. The answer draws it once (#6508).
+        autoMergeState,
+        cancelAutoMergeState,
+      ],
+      detailsOpen: () => !!detailsDialog?.isOpen(),
+      paused: () => updatesPaused(),
+      reconcile: {
+        pulls: () => reconcilePRs(),
+        issues: () => reconcileIssues(),
+      },
+      titleFilterSet: () => Boolean(sharedState.shared.title),
+      suggestTitles: () => offerTitles(),
+      rebuildChoices: (typing) => {
+        if (updateSharedFilterOptions(typing)) renderBoth();
+      },
+      dialog: {
+        key: () => dialogKey,
+        closedKey: () => dialogClosed?.key,
+        keyOf: prKey,
+        gone: (gone) => {
+          dialogGone = gone;
+        },
+        follow: (item) => dialogFollow.follow(item),
+      },
+    });
 
     // ---- show drafts (#791) ----
     // The API leaves drafts out unless asked and counts them, so this only
@@ -2248,22 +2232,6 @@
       issueRows.applyPending(offer);
     }
 
-    // Below the top (a little slack for a resting scroll position) or a
-    // control in the list has focus: rows must not move under the reader.
-    function issuesHeld(): boolean {
-      const scrolled = window.scrollY > 8;
-      const focusInList = Boolean(
-        document.activeElement?.closest("#issue-rows"),
-      );
-      return (
-        scrolled ||
-        focusInList ||
-        pointerHold.restsOnList() ||
-        otherModalOpen() ||
-        updatesPaused()
-      );
-    }
-
     // Draws just these rows again, each where it stands.
     function replaceIssueRows(items: IssueItem[]) {
       issueList?.replace(items.map((item) => issuePart(item)));
@@ -2271,37 +2239,6 @@
 
     function reconcileIssues(): boolean {
       return issueRows.reconcile();
-    }
-
-    // The Repo, Author and Label choices follow the list on screen, which
-    // can trail the newest snapshot while it waits (#1427), so they are
-    // offered again when a waiting list lands.
-    function offerWhatIsShown(change: "none" | "titles" | "all" = "all") {
-      const typing = Boolean(
-        document.activeElement?.matches('input[data-col="title"]'),
-      );
-      const action = offerAction(
-        change,
-        Boolean(sharedState.shared.title),
-        typing,
-      );
-      if (action === "suggest") offerTitles();
-      // A pick the landed list no longer offers is cleared, so the list on
-      // screen is filtered again without it.
-      else if (action === "rebuild" && updateSharedFilterOptions(typing))
-        renderBoth();
-    }
-
-    // Lets the open details dialog see the newest list, held or not, so it is
-    // never left saying "gone" once its pull request is back.
-    function followDialogIn(latest: PullRequestItem[]): string | null {
-      if (dialogKey === null) return null;
-      const key = dialogKey;
-      const fresh = latest.find((p) => prKey(p) === key);
-      dialogGone = !fresh;
-      // Not over the Closed state a close from the dialog drew.
-      if (fresh && dialogClosed?.key !== key) dialogFollow.follow(fresh);
-      return key;
     }
 
     function reconcilePRs(): boolean {
@@ -2429,8 +2366,8 @@
         destroyed ||
         (view !== "pulls" && view !== "issues") ||
         updatesPaused() ||
-        interactionFreezesBoard() ||
-        pointerHold.restsOnList(),
+        holds.freezes() ||
+        holds.pointer.restsOnList(),
       draw: () => {
         if (view === "issues") {
           keepPlace(() => issueBoard.setItems(issueShown.items, true));
@@ -3155,8 +3092,8 @@
       settle(pulls, startedSeq) {
         // Only a snapshot that shows the request settled ends a queued bot
         // rebase or Update branch — not just any snapshot (#706, #982). Cleared before
-        // anyRowActionInFlight is consulted below, so a resolved row
-        // doesn't also hold the board back.
+        // the row states are consulted below, so a resolved row doesn't also
+        // hold the board back.
         const botChanged = serverRequests.sync(pulls, startedSeq);
         if (
           Object.values(cancelRenovateRebaseState).some(
@@ -3261,7 +3198,7 @@
       picks.destroy();
       stopTimezone();
       stopSlashShortcut();
-      pointerHold.stop();
+      holds.pointer.stop();
       feed.stop();
       window.clearTimeout(lateTimer);
       stopTick();
