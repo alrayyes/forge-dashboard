@@ -20,6 +20,7 @@
     byline,
     brokenFilerAvatar = $bindable(),
     mergedGlyph,
+    controls,
     onClose,
   }: {
     target: {
@@ -37,6 +38,8 @@
     // The filer's avatar failed to load; the dialog clears it on every open.
     brokenFilerAvatar: boolean;
     mergedGlyph: Snippet;
+    // The pull request's own settings, beside its status (#6183).
+    controls?: Snippet;
     onClose: () => void;
   } = $props();
 
@@ -117,6 +120,7 @@
           </div>
         </div>
       {/if}
+      {@render controls?.()}
       {#if byline}
         {#snippet filer()}
           {@const src = avatarSrc(forgeId, byline?.avatar)}

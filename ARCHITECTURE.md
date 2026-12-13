@@ -982,7 +982,7 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   flight, and the click that sends nothing while it is. The page passes the
   cancel state (`queuedCancels`) and the function that sends the cancel.
   `web/src/lib/features/actions/auto-update.ts` is a pull request's automatic
-  branch update (`createAutoUpdate`): the checkbox in the dialog and the write
+  branch update (`createAutoUpdate`): the switch in the dialog and the write
   behind it, where the last click wins, and the accepted choice drawn over
   reads that predate it. The page passes its lists and what redraws them.
   `web/src/lib/features/actions/auto-merge-choice.ts` does the same for an
@@ -992,10 +992,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   (`createAutoMergeRequests`): the state each holds while it runs, its feedback
   line, and what follows an answer or one that never arrived. The page passes the
   state maps it walks for locks and holds, and the refusal line.
-  `web/src/lib/features/actions/auto-merge-cells.ts` draws the two footer buttons
-  (`createAutoMergeCells`): Enable auto-merge, which a lock or a read-only forge
-  turns into a locked button or hides, and Cancel auto-merge with its busy label
-  and focus slot. The page passes the state maps, the lock and the two requests.
+  `web/src/lib/features/actions/auto-merge-offers.ts` decides what the row's and
+  the Auto-merge switch in the dialog offers (`createAutoMergeOffers`): on or off,
+  busy, the reason it is unavailable and what a press asks for.
   `web/src/lib/features/actions/rerun-cells.ts` draws the Rerun failed checks
   button (`createRerunCells`): the busy and queued labels, the lock or hidden
   state of a read-only forge, and whether a rerun the forge accepted is still

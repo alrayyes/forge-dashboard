@@ -6,8 +6,7 @@ it alone, and a screen reader hears the switch's state. It is a setting of the
 pull request, so it is not drawn as an action button. The board says what it
 reads and makes the request. A pressed one is busy, and ignores more presses,
 until the row is drawn again, and its knob is already where it is going. It stays focusable throughout. The widget is
-the shared `Switch`. The details dialog's footer still builds its own Enable
-and Cancel.
+the shared `Switch`, and the details dialog draws this one too (#6183).
 -->
 <script lang="ts">
   import type { AutoMergeOffer } from "#lib/offers.js";

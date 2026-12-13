@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import {
+  actionsFooter,
+  autoMergeSwitch,
+  openActionsDialog,
+} from './actions-dialog-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -312,9 +316,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
 
     const row = page.locator('#pr-rows .row').first();
     const footer = actionsFooter(await openActionsDialog(row));
-    await expect(
-      footer.getByRole('button', { name: 'Enable auto-merge', exact: true }),
-    ).toHaveCount(0);
+    await expect(autoMergeSwitch(page)).toHaveCount(0);
     const close = footer.getByRole('button', {
       name: 'Close pull request',
       exact: true,
@@ -340,9 +342,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     // Auto-merge isn't the primary action, so it is in the pop-up's footer.
     const row = page.locator('#pr-rows .row').first();
     const footer = actionsFooter(await openActionsDialog(row));
-    await expect(
-      footer.getByRole('button', { name: 'Enable auto-merge', exact: true }),
-    ).toBeVisible();
+    await expect(autoMergeSwitch(page)).toBeVisible();
     await expect(
       footer.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
@@ -533,10 +533,8 @@ test('after a refused refresh, rows are earlier data, REST controls are gone, au
   ).toHaveCount(0);
   await expect(row).not.toContainText('The limit is reached.');
   await expect(page.locator('body')).not.toContainText('no action can run');
-  const footer = actionsFooter(await openActionsDialog(row));
-  await expect(
-    footer.getByRole('button', { name: 'Enable auto-merge', exact: true }),
-  ).toBeVisible();
+  await openActionsDialog(row);
+  await expect(autoMergeSwitch(page)).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   expect(results.violations).toEqual([]);
 });
@@ -577,8 +575,8 @@ for (const [name, graphql, count] of [
       await expect(
         row.locator('.wait-chip', { hasText: /auto-merge/i }),
       ).toHaveCount(1);
-    const footer = actionsFooter(await openActionsDialog(row));
-    await expect(footer.getByRole('button', cancel)).toHaveCount(count);
+    await openActionsDialog(row);
+    await expect(autoMergeSwitch(page)).toHaveCount(count);
   });
 }
 

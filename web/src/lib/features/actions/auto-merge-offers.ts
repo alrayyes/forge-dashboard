@@ -1,12 +1,12 @@
 // The row's auto-merge switch (#5182), off and on. The page passes the state
 // maps and the two requests.
 import { findAction } from '#lib/allowed-actions.js';
-import { armedToggleTitle } from '#lib/auto-merge-adapter.js';
+import { armedToggleTitle, ifMerging } from '#lib/auto-merge-adapter.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import type { LockInfo } from '#lib/lock-info.js';
-import type { AutoMergeOffer } from '#lib/offers.js';
-import { readOnlyBecauseRateLimited } from './row-state.js';
+import type { AutoMergeOffer, DialogAutoMergeOffer } from '#lib/offers.js';
+import { lockOf, readOnlyBecauseRateLimited } from './row-state.js';
 
 export function createAutoMergeOffers(page: {
   /** The state of each pull request's Enable, by its key. */
@@ -14,11 +14,15 @@ export function createAutoMergeOffers(page: {
   /** The state of each pull request's Cancel, by its key. */
   cancelling: Record<string, ActionState>;
   proactiveLock: (item: PullRequestItem) => LockInfo | null;
+  /** It has been merged or closed. */
+  isSettled: (item: PullRequestItem) => boolean;
+  /** Who holds a merge this app runs, in words. */
+  holderNote: (item: PullRequestItem) => string | undefined;
   enable: (item: PullRequestItem) => void;
   cancel: (item: PullRequestItem) => void;
 }) {
   // The row's auto-merge switch while it is off. It draws a live button only:
-  // a locked one keeps its reason in the dialog's footer.
+  // a locked one keeps its reason on the dialog's switch.
   function enableOffer(item: PullRequestItem): AutoMergeOffer | null {
     if (!findAction(item, 'auto_merge')) return null;
     const entry = page.enabling[prKey(item)] || { phase: 'idle' };
@@ -55,5 +59,42 @@ export function createAutoMergeOffers(page: {
     };
   }
 
-  return { enableOffer, cancelOffer, cancelOpen };
+  // The dialog's switch (#6183). Unlike the row's it stays where enabling is
+  // locked, and prints why.
+  function dialogOffer(
+    item: PullRequestItem,
+    merging: { phase: string } | undefined,
+  ): DialogAutoMergeOffer | null {
+    if (page.isSettled(item)) return null;
+    const offer = switchOffer(item, merging);
+    if (!offer || offer.note || item.autoMergeManager !== 'dashboard')
+      return offer;
+    return { ...offer, note: page.holderNote(item) };
+  }
+
+  function switchOffer(
+    item: PullRequestItem,
+    merging: { phase: string } | undefined,
+  ): DialogAutoMergeOffer | null {
+    const armed = cancelOffer(item);
+    if (armed) return ifMerging(armed, merging);
+    if (!findAction(item, 'auto_merge')) return null;
+    const entry = page.enabling[prKey(item)] || { phase: 'idle' };
+    let lock: LockInfo | null = null;
+    if (entry.phase === 'locked') lock = lockOf(entry);
+    else if (entry.phase === 'idle') {
+      lock = page.proactiveLock(item);
+      if (readOnlyBecauseRateLimited(lock)) return null;
+    }
+    if (!lock) return ifMerging(enableOffer(item), merging);
+    return {
+      on: false,
+      busy: false,
+      unavailable: lock.reason,
+      note: lock.reason,
+      press: () => {},
+    };
+  }
+
+  return { enableOffer, cancelOffer, cancelOpen, dialogOffer };
 }

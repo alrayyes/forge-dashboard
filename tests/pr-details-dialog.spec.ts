@@ -1182,11 +1182,15 @@ test.describe('pull request details dialog', () => {
     await trigger(page).click();
     const status = dialog(page).locator('.details-status');
     const attributes = dialog(page).locator('.attr-cluster');
-    for (const text of ['Draft', 'Auto-merge on', 'kind/chore', 'v1.2.0']) {
+    for (const text of ['Draft', 'kind/chore', 'v1.2.0']) {
       await expect(
         attributes.locator('.attr-chip', { hasText: text }),
       ).toBeVisible();
     }
+    // The switch says auto-merge is on, so no chip repeats it (#6183).
+    await expect(
+      dialog(page).getByRole('switch', { name: 'Auto-merge' }),
+    ).toBeChecked();
     // A confirmed conflict says the pull request is out of date already (#4531).
     await expect(attributes.locator('.attr-chip.behind')).toHaveCount(0);
     // The words are the row's: Failed and Conflicting, never Failing/Conflicts.
@@ -1341,7 +1345,7 @@ test.describe('pull request details dialog', () => {
     await page.goto('/bots.html');
     await trigger(page).click();
     const chips = dialog(page).locator('.attr-cluster .attr-chip');
-    await expect(chips).toHaveCount(5);
+    await expect(chips).toHaveCount(4);
     const quietStyles = () =>
       chips.evaluateAll((els) =>
         els
@@ -1372,7 +1376,7 @@ test.describe('pull request details dialog', () => {
         }));
       })
       .toEqual(
-        Array.from({ length: 3 }, () => ({
+        Array.from({ length: 2 }, () => ({
           bg: 'rgba(0, 0, 0, 0)',
           border: '1px',
           sameColour: true,

@@ -1,6 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import {
-  actionsFooter,
+  autoMergeSwitch,
   openActionsDialog,
   viaActionsDialog,
 } from './actions-dialog-helper';
@@ -123,12 +123,10 @@ test('a stacked lock on Enable auto-merge clears when the next snapshot has the 
   const row = page.locator('#pr-rows .row').first();
   await expect(row).toBeVisible();
 
-  await viaActionsDialog(row, (footer) =>
-    footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
-  );
+  await viaActionsDialog(row, () => autoMergeSwitch(page).click());
   // The dialog closes after the click; reopen it to see the lock.
-  const footer = actionsFooter(await openActionsDialog(row));
-  const button = footer.getByRole('button', { name: 'Enable auto-merge' });
+  await openActionsDialog(row);
+  const button = autoMergeSwitch(page);
   await expect(button).toHaveAttribute('aria-disabled', 'true');
 
   // The parent merged: the same pull request, no longer stacked.

@@ -22,6 +22,7 @@ export type {
   RenovateOffer,
   UpdateBranchOffer,
 } from '#lib/offers.js';
+export { default as AutoMergeButton } from './AutoMergeButton.svelte';
 export {
   type Dated,
   datedBy,
@@ -43,6 +44,7 @@ export {
   rowFields,
 } from './row-fields.js';
 export { createRowParts } from './row-parts.js';
+export { holderNote } from './row-values.js';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;

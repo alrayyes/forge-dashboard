@@ -53,6 +53,9 @@ export type AutoMergeOffer = {
   press(button: HTMLButtonElement): void;
 };
 
+/** The details dialog's switch, with the words it prints under itself. */
+export type DialogAutoMergeOffer = AutoMergeOffer & { note?: string };
+
 export type CloseOffer =
   | {
       kind: 'open';

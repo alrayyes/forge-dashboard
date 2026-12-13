@@ -1,4 +1,4 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 // Opens a pull request row's details dialog and returns it, the scope a spec
 // searches for the row's actions in. The row's title button opens it (#1690);
@@ -23,6 +23,14 @@ export async function openActionsDialog(
 // last. Specs look for an action by role and name in here, never in the row.
 export function actionsFooter(dialog: Locator): Locator {
   return dialog.locator('.details-footer');
+}
+
+// The dialog's auto-merge switch (#6183). It sits in the header, not the
+// footer.
+export function autoMergeSwitch(page: Page): Locator {
+  return page
+    .getByRole('dialog', { name: /^Pull request details/ })
+    .getByRole('switch', { name: 'Auto-merge' });
 }
 
 // The failure lines the dialog shows above its footer.
