@@ -74,6 +74,7 @@
             <a
               class="ref-link"
               href={target.url}
+              data-forge-link
               target="_blank"
               rel="noopener noreferrer"
             >

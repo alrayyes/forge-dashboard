@@ -99,6 +99,35 @@ const issueDialog = (page: Page) =>
 const link = (page: Page, name: RegExp) => page.getByRole('link', { name });
 
 test.describe('a reference in a release note opens its dialog (#3764)', () => {
+  // #7205: the pop-up's own text holds references too.
+  test('a reference inside the pop-up swaps it for that item, and closing returns to the release note', async ({
+    page,
+  }) => {
+    await answerDetails(page, [12, 13]);
+    await page.route('**/api/v1/issues/details*number=12*', (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...details(`Follows ${FORGE}/issues/13`),
+          state: 'closed',
+        }),
+      }),
+    );
+    await open(page);
+    const ref = link(page, /^#12/);
+    await ref.click();
+    await issueDialog(page)
+      .getByRole('link', { name: /issues\/13/ })
+      .click();
+
+    await expect(issueDialog(page)).toContainText(`Text of ${REPO}#13`);
+    expect(page.context().pages()).toHaveLength(1);
+    await page.keyboard.press('Escape');
+    await expect(issueDialog(page)).toBeHidden();
+    await expect(ref).toBeFocused();
+  });
+
   test('a plain click opens the dialog, read-only, with no navigation, and Escape returns focus to the link', async ({
     page,
   }) => {
