@@ -16,6 +16,11 @@ export type Line = Span[];
 // would hold the page (about a second at 200,000 characters).
 const MAX_CHARS = 50_000;
 const MAX_LINE_CHARS = 2_000;
+// A line that takes longer is left uncoloured from where it stopped, and the
+// library says nothing. Its default, 500 ms, is within reach of a slow phone
+// or a busy machine on the first line of a language, where the grammar's
+// patterns are compiled (#7246). This only guards against a runaway pattern.
+const MAX_LINE_MS = 5_000;
 
 const PREFIX = '--tok-';
 const THEME = 'css-variables';
@@ -104,6 +109,7 @@ export async function highlight(
       lang: name,
       theme: THEME,
       tokenizeMaxLineLength: MAX_LINE_CHARS,
+      tokenizeTimeLimit: MAX_LINE_MS,
     });
     return tokens.map((line) => {
       const spans: Span[] = [];
