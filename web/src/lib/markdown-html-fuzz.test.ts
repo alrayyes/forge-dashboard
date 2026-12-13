@@ -155,6 +155,26 @@ function generate(rand: () => number): string {
   return out;
 }
 
+// What is wrong with one tag's attributes.
+function attributeProblems(rest: string): string[] {
+  const found: string[] = [];
+  for (const attr of rest.matchAll(/\s([^\s=/]+)(?:="([^"]*)")?/g)) {
+    const key = attr[1].toLowerCase();
+    if (!ATTRIBUTES.has(key)) found.push(`attribute ${key}`);
+    // The proxy address is the one relative link, on an image.
+    if (
+      key === 'href' &&
+      !/^(https?:|mailto:|\/api\/image\?u=)/i.test(attr[2] ?? '')
+    ) {
+      found.push(`href ${attr[2]}`);
+    }
+    if (key === 'data-original' && !/^https?:/i.test(attr[2] ?? '')) {
+      found.push(`data-original ${attr[2]}`);
+    }
+  }
+  return found;
+}
+
 // Every problem in one rendered string, empty when it is fine.
 function problems(html: string): string[] {
   const found: string[] = [];
@@ -163,20 +183,7 @@ function problems(html: string): string[] {
     const [, closing, name, rest] = m;
     const tag = name.toLowerCase();
     if (!TAGS.has(tag)) found.push(`tag ${tag}`);
-    for (const attr of rest.matchAll(/\s([^\s=/]+)(?:="([^"]*)")?/g)) {
-      const key = attr[1].toLowerCase();
-      if (!ATTRIBUTES.has(key)) found.push(`attribute ${key}`);
-      // The proxy address is the one relative link, on an image.
-      if (
-        key === 'href' &&
-        !/^(https?:|mailto:|\/api\/image\?u=)/i.test(attr[2] ?? '')
-      ) {
-        found.push(`href ${attr[2]}`);
-      }
-      if (key === 'data-original' && !/^https?:/i.test(attr[2] ?? '')) {
-        found.push(`data-original ${attr[2]}`);
-      }
-    }
+    found.push(...attributeProblems(rest));
     if (VOID.has(tag)) continue;
     if (!closing) {
       stack.push(tag);
@@ -187,6 +194,23 @@ function problems(html: string): string[] {
   if (stack.length > 0) found.push(`unclosed ${stack.join(',')}`);
   return found;
 }
+
+// The fuzz only means something if the check itself catches each problem.
+describe('what the fuzz calls a problem', () => {
+  test.each([
+    ['<p><a href="https://e.example">x</a><br></p>', []],
+    ['<img src="/api/image?u=x"><a href="/api/image?u=x">y</a>', []],
+    ['<script></script>', ['tag script', 'tag script']],
+    ['<p onclick="y"></p>', ['attribute onclick']],
+    ['<a href="javascript:1"></a>', ['href javascript:1']],
+    ['<a href></a>', ['href undefined']],
+    ['<img data-original="/x">', ['data-original /x']],
+    ['<p></em>', ['unbalanced </em>']],
+    ['<p><em>', ['unclosed p,em']],
+  ])('%s', (html, expected) => {
+    expect(problems(html)).toEqual(expected);
+  });
+});
 
 describe('the HTML allow-list under random input', () => {
   test('nothing outside the allow-list, and always balanced', async () => {
