@@ -9,6 +9,7 @@ import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 const pr = {
   forge: 'github',
@@ -566,6 +567,7 @@ test.describe('a check run output in the pipeline dialog', () => {
   });
 
   test('a passed check has no Copy output button', async ({ page }) => {
+    await showEveryCheck(page);
     await setup(page, { status: 200, body: { text: '', truncated: false } });
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.getByRole('listitem')).toHaveCount(2);

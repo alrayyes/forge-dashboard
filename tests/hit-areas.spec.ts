@@ -6,6 +6,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 // https://github.com/alrayyes/forge-dashboard/issues/1753
 //
@@ -609,6 +610,7 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
   // One Show output is expanded so the run-output Copy and Hide output buttons,
   // which share the row link class, are swept too.
   test('pull requests: the Pipeline checks dialog open', async ({ page }) => {
+    await showEveryCheck(page);
     const problems: string[] = [];
     const base = 'https://github.com/alrayyes/forge-dashboard/actions/runs/1';
     await mockDashboard(page);
@@ -720,6 +722,7 @@ test.describe('hit areas on the mocked boards (#1753)', () => {
   test('pull requests: the Pipeline checks dialog output buttons at desktop widths', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     const problems: string[] = [];
     const base = 'https://github.com/alrayyes/forge-dashboard/actions/runs/1';
     await mockDashboard(page);

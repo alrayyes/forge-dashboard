@@ -1961,23 +1961,30 @@ and the list intact, and the run id still lets the panel offer the cancel. The
 panel doesn't claim a run has finished or stopped until it sees the run's own
 jobs finish.
 
-When the forge says which checks the base branch's protection requires,
-the panel groups them: a `Required` group first, with a failing required
-check flagged `Blocking`, then `Advisory`. GitHub's classic required
+The panel groups checks by status, in this order: `Needs attention`,
+`Running`, `Queued`, `Passed`, `Cancelled`, `Skipped`. A group with no check
+isn't drawn. `Needs attention` holds failed and timed out checks, any state the
+dashboard doesn't know, and a required check that is waiting for approval or
+hasn't reported. An advisory one in either of those two states sits under
+`Queued`. Skipped checks are hidden until you turn on `Show skipped`, which the
+tab remembers. While some check needs attention, is running or is queued,
+`Passed` is folded behind a button. Jobs that share a name also show their
+workflow. A check that changes group on a live update moves there, and keyboard
+focus stays with it.
+
+When the forge says which checks the base branch's protection requires, those
+carry a `Required` tag and come first in their group, with a required check
+that is holding the merge also flagged `Blocking`. GitHub's classic required
 status checks and its rulesets are both read, and Forgejo's
 `status_check_contexts` patterns. Reading branch protection needs more
 permission than listing checks. On GitHub, a token without admin gets the
 classic required checks from the branch itself, which read access is enough
 for. Forgejo has no such fallback and needs admin. When the branch can't be
 read either, on Forgejo with a token that isn't an admin's, or for a check the
-dashboard can't match to a protection entry, the check lands under
-`Not known if required`,
-with a one-line hint that the forge didn't say whether it blocks the merge,
-rather than being guessed advisory (the pill has its own fallback, described
-earlier). A
-Forgejo Actions job is only marked required when a pattern matches its job
-name or its workflow-file context; it is never marked advisory. If nothing is
-known for any check, the panel stays the flat list.
+dashboard can't match to a protection entry, the check carries no tag rather
+than being guessed advisory (the pill has its own fallback, described earlier).
+A Forgejo Actions job is only marked required when a pattern matches its job
+name or its workflow-file context; it is never marked advisory.
 
 Each check's state has its own glyph inside a tinted pill, so states differ
 by shape and word, not colour alone. Passed is a check in a circle, Failed and
