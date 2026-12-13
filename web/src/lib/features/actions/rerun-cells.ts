@@ -30,6 +30,11 @@ export type RerunCellsPage = {
   send: (item: PullRequestItem, fromRow: boolean) => void;
 };
 
+function rerunLabel(phase: RerunStateEntry['phase'] | undefined): string {
+  if (phase === 'requesting') return 'Queuing the rerun…';
+  return phase === 'queued' ? 'Rerun queued' : 'Rerun failed checks';
+}
+
 export function createRerunCells(page: RerunCellsPage) {
   // A rerun the forge accepted is held until CI moves on (the pull request
   // stops reading failed or changes) or the hold runs out. A pure read.
@@ -45,32 +50,35 @@ export function createRerunCells(page: RerunCellsPage) {
     );
   }
 
-  // Offered where the server lists rerun_checks and something failed.
-  function cell(item: PullRequestItem): HTMLElement | null {
-    if (!findAction(item, 'rerun_checks') || item.ci !== 'failure') return null;
+  // The button for a row that takes no click: its lock and the reason. Null
+  // where the forge is read only, which draws nothing; undefined where the row
+  // is open.
+  function lockedCell(item: PullRequestItem): HTMLElement | null | undefined {
     const proactiveReason = page.proactiveLock(item);
     if (readOnlyBecauseRateLimited(proactiveReason)) return null;
-    if (proactiveReason)
-      return page.lockedButton('Rerun failed checks', proactiveReason);
-    // A forge with no rerun route: no click, only the reason.
-    const noRoute = page.blockedLock(item);
-    if (noRoute) return page.lockedButton('Rerun failed checks', noRoute);
+    // A forge with no rerun route is the other lock.
+    const lock = proactiveReason ?? page.blockedLock(item);
+    return lock ? page.lockedButton('Rerun failed checks', lock) : undefined;
+  }
+
+  function liveButton(item: PullRequestItem): HTMLElement {
     const phase = queued(item) ? 'queued' : page.state[prKey(item)]?.phase;
-    const button = buttonEl(
-      'row-action',
-      phase === 'requesting'
-        ? 'Queuing the rerun…'
-        : phase === 'queued'
-          ? 'Rerun queued'
-          : 'Rerun failed checks',
-    );
+    const pending = phase === 'requesting' || phase === 'queued';
+    const button = buttonEl('row-action', rerunLabel(phase));
     button.type = 'button';
-    markPending(button, phase === 'requesting' || phase === 'queued');
+    markPending(button, pending);
     button.addEventListener('click', () => {
       if (isPending(button)) return;
       page.send(item, true);
     });
     return button;
+  }
+
+  // Offered where the server lists rerun_checks and something failed.
+  function cell(item: PullRequestItem): HTMLElement | null {
+    if (!findAction(item, 'rerun_checks') || item.ci !== 'failure') return null;
+    const locked = lockedCell(item);
+    return locked === undefined ? liveButton(item) : locked;
   }
 
   return { queued, cell };

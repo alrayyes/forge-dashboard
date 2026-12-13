@@ -9,6 +9,21 @@ import { buttonEl, el } from '#lib/ui/dom.js';
 import Switch from '#lib/ui/Switch.svelte';
 import { imposeChoice, postAutoUpdate } from './requests.js';
 
+type Choice = { enabled: boolean | null; seq: number };
+
+// An accepted choice has had its day once a read says the same, or one that
+// began after the write answers on its own.
+function isOutdated(
+  choice: Choice,
+  read: NonNullable<PullRequestItem['autoUpdate']>,
+  startedSeq: number | undefined,
+): boolean {
+  if (startedSeq !== undefined && startedSeq > choice.seq) return true;
+  return choice.enabled === null
+    ? read.source === 'repo'
+    : read.source === 'pullRequest' && read.enabled === choice.enabled;
+}
+
 export function createAutoUpdate(page: {
   /** Why a pull request's last change was refused, by its key. */
   failures: Record<string, string>;
@@ -42,10 +57,7 @@ export function createAutoUpdate(page: {
   // later read whose snapshot still predates the write is trusted too. That
   // is the trade: it rests on the server finishing its write before it
   // serves any read that arrives after the 204.
-  const autoUpdateChoices: Record<
-    string,
-    { enabled: boolean | null; seq: number }
-  > = {};
+  const autoUpdateChoices: Record<string, Choice> = {};
 
   function withAutoUpdateChoices(
     prs: PullRequestItem[],
@@ -56,11 +68,7 @@ export function createAutoUpdate(page: {
       const choice = autoUpdateChoices[key];
       if (!choice || !p.autoUpdate) return p;
       const au = p.autoUpdate;
-      const same =
-        choice.enabled === null
-          ? au.source === 'repo'
-          : au.source === 'pullRequest' && au.enabled === choice.enabled;
-      if (same || (startedSeq !== undefined && startedSeq > choice.seq)) {
+      if (isOutdated(choice, au, startedSeq)) {
         delete autoUpdateChoices[key];
         return p;
       }
