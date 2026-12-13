@@ -28,6 +28,10 @@ type ForgeCapabilities struct {
 	// Server-side only: the page reads a per-forge reason instead
 	// (the dependabot_unavailable action block).
 	DependabotCommands bool `json:"-"`
+	// IssueCloseReasons is true when a closed issue records why: completed or
+	// not planned. Server-side only: the page reads each issue's
+	// closeReasonSupported instead.
+	IssueCloseReasons bool `json:"-"`
 	// AdvisorySource names where the repository advisories come from.
 	AdvisorySource string `json:"advisorySource"`
 	// AdvisorySourceLabel is the source's name as a person reads it
@@ -136,6 +140,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		ServesRunningLog:           false,
 		ServerLogExcerpts:          false,
 		DependabotCommands:         true,
+		IssueCloseReasons:          true,
 		AdvisorySource:             AdvisorySourceDependabot,
 		AdvisorySourceLabel:        "Dependabot",
 		AdvisoryUnknownNeedsReason: false,
@@ -182,6 +187,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		ServesRunningLog:           true,
 		ServerLogExcerpts:          true,
 		DependabotCommands:         false,
+		IssueCloseReasons:          false,
 		AdvisorySource:             AdvisorySourceOSV,
 		AdvisorySourceLabel:        "OSV",
 		AdvisoryUnknownNeedsReason: true,

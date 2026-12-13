@@ -57,6 +57,9 @@ func handleIssueDetails(deps Deps) http.HandlerFunc {
 
 			return
 		}
+		// Set on the way out, so a kept read says it too.
+		caps, _ := dashboard.CapabilitiesOf(dashboard.Forge(forge))
+		details.CloseReasonSupported = caps.IssueCloseReasons && details.Kind != dashboard.ItemKindPullRequest
 		writeJSON(w, http.StatusOK, details)
 	}
 }

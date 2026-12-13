@@ -518,10 +518,21 @@ type WebhookGapReporter interface {
 // IssueCloser is implemented by a ForgeClient (or, for github.Client, a Source
 // directly) that can close one of its own issues, checked by type assertion
 // like PullRequestCloser. Closing one that is already closed is not an error
-// on either forge.
+// on either forge. reason is empty, or one the forge's capabilities say it
+// records.
 type IssueCloser interface {
-	CloseIssue(ctx context.Context, owner, name string, number int) error
+	CloseIssue(ctx context.Context, owner, name string, number int, reason IssueCloseReason) error
 }
+
+// IssueCloseReason is why an issue was closed, in this API's own words. Empty
+// means none was given.
+type IssueCloseReason string
+
+// The reasons a close can carry.
+const (
+	IssueCompleted  IssueCloseReason = "completed"
+	IssueNotPlanned IssueCloseReason = "not_planned"
+)
 
 // IssueReopener is the undo for IssueCloser.
 type IssueReopener interface {

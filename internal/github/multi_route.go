@@ -385,13 +385,13 @@ func (m *Multi) JobLog(ctx context.Context, owner, name string, id int64) (dashb
 }
 
 // CloseIssue implements dashboard.IssueCloser.
-func (m *Multi) CloseIssue(ctx context.Context, owner, name string, number int) error {
+func (m *Multi) CloseIssue(ctx context.Context, owner, name string, number int, reason dashboard.IssueCloseReason) error {
 	t, err := routeWrite[dashboard.IssueCloser](m, owner, name)
 	if err != nil {
 		return err
 	}
 
-	return t.CloseIssue(ctx, owner, name, number)
+	return t.CloseIssue(ctx, owner, name, number, reason)
 }
 
 // ReopenIssue implements dashboard.IssueReopener.

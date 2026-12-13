@@ -27,8 +27,9 @@ func issuePermission(err error) error {
 }
 
 // CloseIssue implements dashboard.IssueCloser: closes owner/name#number.
-// Forgejo treats closing an issue that is already closed as done.
-func (c *Client) CloseIssue(ctx context.Context, owner, name string, number int) error {
+// Forgejo treats closing an issue that is already closed as done. It records no
+// reason for a close, so the API refuses one before it gets here.
+func (c *Client) CloseIssue(ctx context.Context, owner, name string, number int, _ dashboard.IssueCloseReason) error {
 	return c.setIssueState(ctx, owner, name, number, gitea.StateClosed)
 }
 
