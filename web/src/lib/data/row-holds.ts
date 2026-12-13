@@ -168,6 +168,46 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       if (!keep.has(itemKey(p))) page.dropFailures(itemKey(p));
   }
 
+  // Rows stay where they are, but a row a bot just acted on, and the one the
+  // open dialog shows, take their fresh data in place.
+  function settleHeld(
+    latest: T[],
+    changed: string[],
+    dialogKey: string | null,
+  ): boolean {
+    const fresh = new Set(latest.map(itemKey));
+    const settled = new Set(
+      list.shown.items
+        .map(itemKey)
+        .filter(
+          (k) =>
+            (botResolved.has(k) || (k === dialogKey && changed.includes(k))) &&
+            fresh.has(k),
+        ),
+    );
+    botResolved.clear();
+    if (settled.size > 0) {
+      list.shown.land(inPlace(list.shown.items, latest, (k) => settled.has(k)));
+      page.draw(true);
+    }
+    page.refreshDialogChrome();
+    return settled.size > 0;
+  }
+
+  // Only content changes land, each row where it stands.
+  function landContent(
+    latest: T[],
+    changed: string[],
+    structural: number,
+  ): boolean {
+    if (changed.length > 0) {
+      list.shown.land(inPlace(list.shown.items, latest));
+      page.draw(true);
+    }
+    if (structural === 0) list.latest = null;
+    return changed.length > 0;
+  }
+
   function settle(): boolean {
     if (!list.latest) return false;
     const dialogKey = page.followDialog(list.latest);
@@ -178,30 +218,8 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
     const diff = diffItems(list.shown.items, list.latest);
     const structural = diff.added + diff.removed + diff.moved;
 
-    if (page.frozen() || (page.paused() && !userAsked)) {
-      // Rows stay where they are, but a row a bot just acted on, and the one
-      // the open dialog shows, take their fresh data in place.
-      const fresh = new Set(list.latest.map(itemKey));
-      const settled = new Set(
-        list.shown.items
-          .map(itemKey)
-          .filter(
-            (k) =>
-              (botResolved.has(k) ||
-                (k === dialogKey && diff.changed.includes(k))) &&
-              fresh.has(k),
-          ),
-      );
-      botResolved.clear();
-      if (settled.size > 0) {
-        list.shown.land(
-          inPlace(list.shown.items, list.latest, (k) => settled.has(k)),
-        );
-        page.draw(true);
-      }
-      page.refreshDialogChrome();
-      return settled.size > 0;
-    }
+    if (page.frozen() || (page.paused() && !userAsked))
+      return settleHeld(list.latest, diff.changed, dialogKey);
     botResolved.clear();
     if (userAsked) {
       // Retiring a failure can settle the board itself, which empties
@@ -229,13 +247,7 @@ export function createPullRows<T extends Row>(page: PullRowsPage<T>) {
       page.announce(shownDiff);
       return true;
     }
-    // Otherwise only content changes land, each row where it stands.
-    if (diff.changed.length > 0) {
-      list.shown.land(inPlace(list.shown.items, list.latest));
-      page.draw(true);
-    }
-    if (structural === 0) list.latest = null;
-    return diff.changed.length > 0;
+    return landContent(list.latest, diff.changed, structural);
   }
 
   const reconcile = () => pass(list, page, settle);
@@ -288,6 +300,37 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
   // list has nothing to add, so without this the empty state would never show.
   let drawn = false;
 
+  // Nothing on screen differs, but the rows off screen may. Keep them current
+  // so a filter change later shows fresh data, without drawing.
+  function settleUnseen(latest: T[]): boolean {
+    list.shown.land(latest);
+    list.latest = null;
+    if (!drawn) {
+      drawn = true;
+      page.drawFirst();
+      return true;
+    }
+    page.adopt();
+    return false;
+  }
+
+  // Only content changes land, each row where it stands; structural changes
+  // (held here) land when the hold lifts.
+  function landContent(
+    latest: T[],
+    changed: string[],
+    structural: number,
+  ): boolean {
+    if (changed.length > 0) {
+      const next = inPlace(list.shown.items, latest);
+      const replaced = next.filter((i) => changed.includes(itemKey(i)));
+      list.shown.land(next);
+      page.replaceRows(replaced);
+    }
+    if (structural === 0) list.latest = null;
+    return changed.length > 0;
+  }
+
   function settle(): boolean {
     if (!list.latest) return false;
     const userAsked = list.asked || list.shown.items.length === 0;
@@ -297,19 +340,8 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
     const diff = diffItems(listed(list.shown.items), listed(list.latest));
     const structural = diff.added + diff.removed + diff.moved;
 
-    if (structural === 0 && diff.changed.length === 0) {
-      // Nothing on screen differs, but the rows off screen may. Keep them
-      // current so a filter change later shows fresh data, without drawing.
-      list.shown.land(list.latest);
-      list.latest = null;
-      if (!drawn) {
-        drawn = true;
-        page.drawFirst();
-        return true;
-      }
-      page.adopt();
-      return false;
-    }
+    if (structural === 0 && diff.changed.length === 0)
+      return settleUnseen(list.latest);
     const held = !userAsked && page.holds();
     if (!held && (structural > 0 || userAsked)) {
       if (!userAsked) page.announce(diff);
@@ -320,16 +352,7 @@ export function createIssueRows<T extends Row>(page: IssueRowsPage<T>) {
       page.draw();
       return true;
     }
-    // Anything else lands only as content changes, each row where it stands;
-    // structural changes (held here) land when the hold lifts.
-    if (diff.changed.length > 0) {
-      const next = inPlace(list.shown.items, list.latest);
-      const changed = next.filter((i) => diff.changed.includes(itemKey(i)));
-      list.shown.land(next);
-      page.replaceRows(changed);
-    }
-    if (structural === 0) list.latest = null;
-    return diff.changed.length > 0;
+    return landContent(list.latest, diff.changed, structural);
   }
 
   const reconcile = () => pass(list, page, settle);
