@@ -206,6 +206,9 @@ describe('tabLabel', () => {
   });
 });
 
+// A count when the mask has its bit, so a loop over masks visits every mix.
+const ifSet = (mask: number, bit: number, n: number) => (mask & bit ? n : 0);
+
 // The pill, the header name and the tab name all take their counts from
 // pillParts, so the order and the zero rule cannot drift between them (#1944).
 describe('pillParts', () => {
@@ -237,11 +240,11 @@ describe('pillParts', () => {
     for (let mask = 0; mask < 32; mask++) {
       const count = {
         total: 100,
-        failed: mask & 1 ? 1 : 0,
-        passed: mask & 2 ? 2 : 0,
-        running: mask & 4 ? 3 : 0,
-        none: mask & 8 ? 4 : 0,
-        noChecks: mask & 16 ? 5 : 0,
+        failed: ifSet(mask, 1, 1),
+        passed: ifSet(mask, 2, 2),
+        running: ifSet(mask, 4, 3),
+        none: ifSet(mask, 8, 4),
+        noChecks: ifSet(mask, 16, 5),
       };
       const expected = ['100', ...pillParts(count).map((p) => String(p.n))];
       expect(headerLabel('X', count).split(',')[0]).toBe(expected.join(' '));
