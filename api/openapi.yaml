@@ -12448,6 +12448,12 @@ components:
         sha:
           type: string
           description: The commit id, shortened to seven characters.
+        fullSha:
+          type: string
+          description: The whole commit id. Absent when unknown.
+        url:
+          type: string
+          description: The commit's page on its forge. Absent when unknown.
         subject:
           type: string
           description: The first line of the commit message.

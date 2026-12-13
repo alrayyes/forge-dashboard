@@ -117,6 +117,8 @@ func TestFetch_MainBranch(t *testing.T) {
 		assert.Equal(t, "main", row.Branch)
 		require.NotNil(t, row.Commit)
 		assert.Equal(t, "0123456", row.Commit.SHA)
+		assert.Equal(t, "0123456789abcdef0123456789abcdef01234567", row.Commit.FullSHA)
+		assert.Equal(t, row.URL+"/commit/0123456789abcdef0123456789abcdef01234567", row.Commit.URL)
 		assert.Equal(t, "fix: stop the thing", row.Commit.Subject)
 		assert.Equal(t, "alrayyes", row.Commit.Author, "the login, not the name on the commit")
 		assert.Equal(t, time.Date(2026, 10, 10, 9, 0, 0, 0, time.UTC), *row.Commit.CommittedAt)

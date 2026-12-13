@@ -228,10 +228,8 @@ func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *grap
 		return row
 	}
 
-	row.Commit = &dashboard.MainBranchCommit{
-		SHA:     dashboard.ShortSHA(target.OID),
-		Subject: target.MessageHeadline,
-	}
+	row.Commit = dashboard.NewMainBranchCommit(repoURL, target.OID)
+	row.Commit.Subject = target.MessageHeadline
 	if target.Author != nil {
 		row.Commit.Author = target.Author.Name
 		if target.Author.User != nil && target.Author.User.Login != "" {
