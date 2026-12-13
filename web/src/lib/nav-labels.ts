@@ -18,8 +18,8 @@ export type PillKind =
   | 'noChecks';
 
 // The counts after the total, in the order the pill draws them (#1563): the
-// outcomes (failing, passing, then cancelled, #3958), then the running state,
-// then the branches held for approval (#2024), then the branches without a
+// outcomes (failing, passing, then cancelled, #3958), then the running and
+// queued states, then the branches held for approval (#2024), then the branches without a
 // pipeline. They split the total (#4656): behind and in conflict are facts
 // beside them, drawn as markers and not as numbers. Zero is
 // never drawn or spoken (#1439). The pill

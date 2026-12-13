@@ -74,9 +74,10 @@ func (c countsByKind) byPage() navCounts {
 // (#1630). Show drafts and Show hidden change the list a request gets, not the
 // counts, so a badge doesn't jump when a toggle flips. A pull request is
 // running when its CI is pending, or queued when nothing of it runs yet,
-// failed when it is failing and passed when it succeeded; one whose only failure is workflow runs held for approval is
-// awaiting approval (#4656). A pull request is cancelled when its only non-passing runs
-// were cancelled (#3967), and one with no checks counts as such (#3241).
+// failed when it is failing and passed when it succeeded; one whose only
+// failure is workflow runs held for approval is awaiting approval (#4656). A
+// pull request is cancelled when its only non-passing runs were cancelled
+// (#3967), and one with no checks counts as such (#3241).
 func buildCountsByKind(pullRequests []pullRequestView, openIssues int) countsByKind {
 	var counts countsByKind
 	for _, pr := range pullRequests {

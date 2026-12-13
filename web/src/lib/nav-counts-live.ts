@@ -62,6 +62,21 @@ function stateOf(ci: string, failing: boolean, queued: boolean): State {
   }
 }
 
+// The server's queuedOnly, which the Running and Queued filters read. It is
+// stricter than the row's CI pill: a check held, ungradable or never reported
+// beside a queued one keeps the run running (#7306).
+function isLiveQueuedOnly(fold: PullRequestFold): boolean {
+  const { held, unknown, unreported } = fold.counts;
+
+  return (
+    !fold.awaiting &&
+    !held &&
+    !unknown &&
+    !unreported &&
+    isQueuedRun(fold.reportsQueued, fold.counts)
+  );
+}
+
 function pageOf(kind: string | undefined): Page {
   if (kind === 'release') return 'releases';
   if (kind === 'dependency') return 'bots';
@@ -106,7 +121,7 @@ export function applyLiveCi(
     const to = stateOf(
       fold.ci,
       !fold.awaiting || fold.counts.failed > 0 || fold.counts.cancelled > 0,
-      isQueuedRun(fold.reportsQueued, fold.counts),
+      isLiveQueuedOnly(fold),
     );
     if (from === to) continue;
 

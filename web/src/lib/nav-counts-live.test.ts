@@ -229,3 +229,29 @@ describe('applyLiveCi', () => {
     expect(applyLiveCi(null, [pr(1)], live([1, fold('pending')]))).toBeNull();
   });
 });
+
+// The Queued filter reads the server's queuedOnly, so a live read has to call
+// a run queued by the server's rule and not the CI pill's (#7306).
+describe('a queued job beside one that waits for something else', () => {
+  for (const [what, extra] of [
+    ['held for approval', { held: 1 }],
+    ['nobody reported', { waiting: 2, unreported: 1 }],
+    ['of a state nobody can grade', { unknown: 1 }],
+  ] as const) {
+    test(`a check ${what} moves nothing`, () => {
+      const counts = nav({
+        pullRequests: page({ total: 1, running: 1 }),
+      });
+      const read: PullRequestFold = {
+        ci: 'pending',
+        awaiting: false,
+        counts: { ...jobs, waiting: 1, ...extra },
+        reportsQueued: true,
+      };
+
+      expect(
+        applyLiveCi(counts, [pr(1, { ci: 'pending' })], live([1, read])),
+      ).toBe(counts);
+    });
+  }
+});

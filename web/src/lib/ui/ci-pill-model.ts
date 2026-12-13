@@ -111,8 +111,6 @@ export function ciFill(
 
 const checks = (n: number) => `${n} ${n === 1 ? 'check' : 'checks'}`;
 
-// Skipped is inside passed on the wire, but a skipped check neither passed nor
-// ran, so nothing here says it did.
 // Whether a pipeline only waits for a runner. Once a check has passed or
 // failed the run is under way, so the gap between one job and the next still
 // reads Running.
@@ -130,6 +128,8 @@ export function isQueuedRun(
   );
 }
 
+// Skipped is inside passed on the wire, but a skipped check neither passed nor
+// ran, so nothing here says it did.
 function splitPassed(counts: CheckCounts): { ran: number; skipped: number } {
   const skipped =
     checkSegments(counts).find((s) => s.kind === 'skipped')?.n ?? 0;
