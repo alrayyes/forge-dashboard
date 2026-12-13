@@ -137,12 +137,14 @@ for (const theme of ['light', 'dark'] as const) {
         const activity = one(first, '.activity');
         if (width >= 1280) {
           // The cell is 138px, the title keeps what the two dates gave back.
+          // The 1400px page cap (#6144) leaves a pull request title 514px at
+          // 1920, against 346px at 1280.
           const cell = activity.getBoundingClientRect().width;
           expect(cell).toBeGreaterThanOrEqual(134);
           expect(cell).toBeLessThanOrEqual(138);
           expect(
             one(first, '.title-cell').getBoundingClientRect().width,
-          ).toBeGreaterThanOrEqual(width === 1920 ? 600 : 300);
+          ).toBeGreaterThanOrEqual(width === 1920 ? 500 : 300);
           // Two lines of content, not three.
           expect(first.getBoundingClientRect().height).toBeLessThanOrEqual(80);
         } else {
