@@ -507,7 +507,10 @@ One Go binary serves all of it. `web/` builds to static files that
   other's place, or a Renovate request and its cancel change slot. What a list
   holds, in order (rows, whole
   stacks and groups), is worked out by `list-layout.ts`, which also finds the
-  page holding a row, and `Stacks.pagesOf` splits it into pages. A group's
+  page holding a row, and `Stacks.pagesOf` splits it into pages. The Issues
+  page's grouping by milestone is `milestone-groups.ts`, which merges same-named
+  milestones; that pick is saved apart from the grouping by repository or forge,
+  so it never replaces the Pull requests page's. A group's
   heading and the note under it are `GroupHeading.svelte`, and a stack's list is
   `StackGroup.svelte`, with a member's row in each item. The page buttons under
   a list are a component, `ListPager.svelte`: a button stays as the page

@@ -51,7 +51,8 @@ The pages:
   output with a Copy button. Rerun failed checks, or Cancel run behind a confirm
   step. It opens from a row's CI pill.
 - **Issues**. Open issues across both forges. Close one from its dialog,
-  commenting if you like.
+  commenting if you like. Group by milestone for each one's progress and due
+  date, overdue first.
 - **Milestone details**. A milestone's progress and issues: those with an open
   pull request first, then the other open ones, then the closed. Opened from the
   milestone chip on an issue or pull request row.

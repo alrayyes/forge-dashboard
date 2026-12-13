@@ -67,6 +67,7 @@ export {
   forgeScope,
   groupChoices,
   groupOffered,
+  milestoneGroupOffered,
   offerAutoMerge,
   offerDrafts,
   offerFilterBar,
@@ -138,7 +139,10 @@ export {
 export { CI_PILL_STATUS, forgePillList } from './pill-values.js';
 export { restoreSharedControls } from './restore-controls.js';
 export { default as SortSelect } from './SortSelect.svelte';
-export type { SharedFilterState } from './shared-filter-state.js';
+export {
+  groupingFor,
+  type SharedFilterState,
+} from './shared-filter-state.js';
 export { createSharedOptions } from './shared-options.js';
 export { default as TitleSearch } from './TitleSearch.svelte';
 export {

@@ -389,6 +389,14 @@ export function groupChoices(rows: { forge: string; repo: string }[]): {
   return { repo: repos.size > 1, forge: forges.size > 1 };
 }
 
+// Grouping by milestone says something as soon as one issue is in one, its
+// progress if nothing else (#6248).
+export function milestoneGroupOffered(
+  rows: { milestone?: unknown }[],
+): boolean {
+  return rows.some((r) => r.milestone);
+}
+
 // The grouping select, only while one of its options would split the rows. A
 // saved grouping is kept and applies again once it does.
 export function groupOffered(choices: {

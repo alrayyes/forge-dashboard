@@ -3,6 +3,7 @@ import {
   dateFilterOffered,
   groupChoices,
   groupOffered,
+  milestoneGroupOffered,
   sortChoices,
   sortOffered,
 } from './offers.js';
@@ -16,7 +17,9 @@ export function drawListControls(
   doc: Document,
   input: {
     rows: number;
-    visibleRows: { forge: string; repo: string }[];
+    visibleRows: { forge: string; repo: string; milestone?: unknown }[];
+    /** Whether the page lists pull requests. */
+    pulls: boolean;
     saved: { sort: string; group: string };
     focusFilterBar: (from: Element) => void;
   },
@@ -55,12 +58,13 @@ export function drawListControls(
     'shared-group-select',
   ) as HTMLSelectElement | null;
   if (groupSelect) {
+    const byMilestone = !input.pulls && milestoneGroupOffered(visibleRows);
     optionsOf(
       groupSelect,
-      { repo: choices.repo, forge: choices.forge },
+      { repo: choices.repo, forge: choices.forge, milestone: byMilestone },
       saved.group,
     );
-    showOnly(groupSelect, groupOffered(choices));
+    showOnly(groupSelect, groupOffered(choices) || byMilestone);
   }
   for (const id of ['created-filter', 'updated-filter']) {
     const select = doc.getElementById(id) as HTMLSelectElement | null;

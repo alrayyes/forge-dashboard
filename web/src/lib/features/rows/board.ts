@@ -18,6 +18,7 @@ import * as Filters from '#lib/filters.js';
 import * as Stacks from '#lib/stacks.js';
 import type { BoardItem, createBoardDraw, Part } from './board-draw.js';
 import { listEntries, listGroups, pageHolding } from './list-layout.js';
+import { listMilestoneGroups } from './milestone-groups.js';
 import { type RowFields, rowFields } from './row-fields.js';
 import { drawTitleRuleNotes } from './title-rule.js';
 
@@ -45,6 +46,8 @@ export type BoardPage = ReturnType<typeof createBoardDraw> & {
   choicesChanged: () => void;
 };
 
+type Grouping = 'repo' | 'forge' | 'milestone';
+
 type Pager = {
   page: number;
   pages: number;
@@ -70,11 +73,12 @@ export function createBoardFactory(page: BoardPage) {
   const { sharedState, dashboard } = page;
 
   // The saved grouping, while it would make more than one group over these
-  // rows. Otherwise the list is flat and the saved choice waits (#4680).
-  function groupByFor(
-    rows: { forge: string; repo: string }[],
-  ): 'repo' | 'forge' | '' {
-    const saved = sharedState.shared.groupBy;
+  // rows, or for milestone while any is in one. Otherwise the list is flat and
+  // the saved choice waits (#4680).
+  function groupByFor(rows: BoardItem[], isPR: boolean): Grouping | '' {
+    const saved = Filters.groupingFor(sharedState, isPR);
+    if (saved === 'milestone')
+      return Filters.milestoneGroupOffered(rows as IssueItem[]) ? saved : '';
     const choices = Filters.groupChoices(rows);
     if (saved === 'repo' && choices.repo) return 'repo';
     if (saved === 'forge' && choices.forge) return 'forge';
@@ -124,27 +128,28 @@ export function createBoardFactory(page: BoardPage) {
     // Under a real heading, not a styled div, so a group is announced as
     // structure. Off by default: a chosen mode, not a change to how the flat
     // list reads.
-    function groupedParts(
-      items: BoardItem[],
-      groupBy: 'repo' | 'forge',
-    ): Part[] {
-      return listGroups(items, state.items, groupBy, isPR).flatMap(
-        (group): Part[] => [
-          {
-            kind: 'heading',
-            heading: {
-              group,
-              by: groupBy,
-              info: dashboard.repos.get(
-                Filters.repoKey(group.forge, group.repo),
-              ),
-              pulls: isPR,
-              fields: page.fields(isPR),
-            },
+    function groupedParts(items: BoardItem[], groupBy: Grouping): Part[] {
+      const groups =
+        groupBy === 'milestone'
+          ? listMilestoneGroups(items as IssueItem[])
+          : listGroups(items, state.items, groupBy, isPR);
+      return groups.flatMap((group): Part[] => [
+        {
+          kind: 'heading',
+          heading: {
+            group,
+            by: groupBy,
+            // A milestone's group can span repositories.
+            info:
+              groupBy === 'milestone'
+                ? undefined
+                : dashboard.repos.get(Filters.repoKey(group.forge, group.repo)),
+            pulls: isPR,
+            fields: page.fields(isPR),
           },
-          ...group.entries,
-        ],
-      );
+        },
+        ...group.entries,
+      ]);
     }
 
     // Pages hold whole stacks (#861).
@@ -186,7 +191,7 @@ export function createBoardFactory(page: BoardPage) {
     const draw = (parts: Part[]) =>
       isPR ? page.drawPulls(parts) : page.drawIssues(parts);
 
-    function drawList(visible: BoardItem[], groupBy: 'repo' | 'forge' | '') {
+    function drawList(visible: BoardItem[], groupBy: Grouping | '') {
       if (groupBy) {
         // Grouping and pagination stay mutually exclusive: paginating grouped
         // clusters coherently is a bigger problem than either feature's own
@@ -228,7 +233,7 @@ export function createBoardFactory(page: BoardPage) {
       const visible = orderFor(matching(), isPR);
       const settle = page.aroundDraw(isPR, container);
 
-      const groupBy = groupByFor(visible);
+      const groupBy = groupByFor(visible, isPR);
       page.setFields(
         isPR,
         rowFields(visible, sharedState.shared, groupBy, page.view()),
@@ -315,7 +320,7 @@ export function createBoardFactory(page: BoardPage) {
       showPageOf: (key) => {
         // Grouped mode has no pages: every filtered row is on screen.
         const visible = matching();
-        if (groupByFor(visible)) return null;
+        if (groupByFor(visible, isPR)) return null;
         const found = pageHolding(pagesFor(visible), key);
         if (found === 0 || found === state.page) return null;
         state.page = found;

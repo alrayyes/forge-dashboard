@@ -2167,7 +2167,7 @@
       "shared-group-select",
     ) as HTMLSelectElement | null;
     sharedGroupSelect?.addEventListener("change", () => {
-      setGroupBy(sharedState, sharedGroupSelect.value || "");
+      setGroupBy(sharedState, sharedGroupSelect.value || "", pullsView);
       prBoard.resetPage();
       issueBoard.resetPage();
       Filters.saveState(sharedState);
