@@ -164,7 +164,10 @@ nothing, because nothing on the board can have changed:
 
 Any other delivery about a repository that isn't on the board yet refreshes it.
 A delivery for a Dependabot alert, a branch rule or a held run first drops the
-answer the dashboard had cached for it, so the refresh reads it again.
+answer the dashboard had cached for it, so the refresh reads it again. A check
+that's queued or running does the same for its commit's held runs, because
+that's what GitHub sends when you approve one. A read that started before the
+delivery is used once and not cached.
 
 A repository that's renamed, transferred, deleted, or moved in or out of the
 archive refreshes everything instead of the one repository, because only a
