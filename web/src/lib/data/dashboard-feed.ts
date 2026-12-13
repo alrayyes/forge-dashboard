@@ -352,6 +352,15 @@ export function createDashboardFeed<S>(
     };
     // One event changes one subject, or the facts that belong to none. What
     // can't be read or applied is left for the next poll to put right.
+    const apply = (
+      change: (snapshot: StreamSnapshot, data: never) => StreamSnapshot,
+      data: never,
+    ) => {
+      const base = current as unknown as StreamSnapshot;
+      const next = change(base, data);
+      if (next !== base) deliver(next as unknown as S);
+      else heard();
+    };
     const follow =
       (change: (snapshot: StreamSnapshot, data: never) => StreamSnapshot) =>
       (event: MessageEvent) => {
@@ -359,11 +368,8 @@ export function createDashboardFeed<S>(
         if (current === undefined) return;
         try {
           const data = JSON.parse(event.data);
-          if (data === null || typeof data !== 'object') return;
-          const base = current as unknown as StreamSnapshot;
-          const next = change(base, data as never);
-          if (next !== base) deliver(next as unknown as S);
-          else heard();
+          if (data !== null && typeof data === 'object')
+            apply(change, data as never);
         } catch {
           /* as above */
         }
