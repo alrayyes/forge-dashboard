@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"path"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -507,6 +508,12 @@ func NewMux(deps Deps) http.Handler {
 		})
 	}
 	mux.Handle("GET /login.html", skipSignIn(deps.AuthStore, publicFiles))
+	// Help is public, like Disclaimer and Privacy: it is the repository's own
+	// docs (#6852). Each address has its file, and without these the file
+	// server would list the help/ directory.
+	mux.Handle("GET /help", servePage("/help.html", publicFiles))
+	mux.Handle("GET /help/{$}", servePage("/help.html", publicFiles))
+	mux.Handle("GET /help/{doc}", helpPage(publicFiles))
 	mux.Handle("GET /", publicFiles)
 	// An unknown API path is JSON, never the page for people (#1175). It covers
 	// all of /api/, so a wrong-method webhook call and a bare /api/v1 answer
@@ -613,6 +620,18 @@ func servePage(file string, next http.Handler) http.Handler {
 		clone.URL.Path = file
 		clone.URL.RawPath = ""
 		next.ServeHTTP(w, clone)
+	})
+}
+
+// helpPage serves /help/<doc> from help/<doc>.html. A doc that isn't there, or
+// an address that already ends in .html, is left to next as it is.
+func helpPage(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		file := r.URL.Path
+		if path.Ext(file) == "" {
+			file += ".html"
+		}
+		servePage(file, next).ServeHTTP(w, r)
 	})
 }
 

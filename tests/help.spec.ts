@@ -1,0 +1,159 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+import { test } from './server-fixture';
+
+// Help's pages are prerendered and drawn by the browser: routing without a
+// session, client-side moves, what the network is asked for, anchor scrolling,
+// computed sizes, reflow and axe all need one. The docs list, links, heading
+// ids and server routes are pinned lower, in web/src/lib/help/docs.test.ts and
+// internal/api/help_pages_test.go (#6852).
+
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+const violations = async (page: Page) =>
+  (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations;
+
+const pageScrollsSideways = (page: Page) =>
+  page.evaluate(
+    () =>
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth,
+  );
+
+test.describe('help', { tag: '@smoke' }, () => {
+  test('is read without a session and without leaving the server', async ({
+    page,
+    baseURL,
+  }) => {
+    const elsewhere: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).origin !== new URL(baseURL ?? '').origin) {
+        elsewhere.push(request.url());
+      }
+    });
+    await page.context().clearCookies();
+
+    await page.goto('/help');
+    await expect(page.locator('.legal-header h1')).toHaveText('Help');
+    await page.getByRole('link', { name: /^Rate limits/ }).click();
+    await expect(page).toHaveURL(/\/help\/rate-limits$/);
+
+    // A link between docs opens in Help, in the same tab.
+    await page.goto('/help/how-merge-is-held-back');
+    await page
+      .locator('.legal-body')
+      .getByRole('link', { name: 'Pull request actions' })
+      .first()
+      .click();
+    await expect(page.locator('.legal-header h1')).toHaveText(
+      'Pull request actions',
+    );
+    await expect(page).toHaveURL(/\/help\/pull-request-actions/);
+
+    await page.getByRole('link', { name: /^Next:/ }).click();
+    await expect(page.locator('.legal-header h1')).toHaveText(
+      'How Merge is held back',
+    );
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Help' })
+      .click();
+    await expect(page).toHaveURL(/\/help$/);
+    expect(elsewhere).toEqual([]);
+  });
+
+  test('opens at the heading its address names, with code coloured', async ({
+    page,
+  }) => {
+    await page.goto('/help/accounts#api-tokens');
+    await expect(page.locator('#api-tokens')).toBeInViewport();
+    await expect(
+      page.locator('.legal-body code[data-highlighted]').first(),
+    ).toBeAttached();
+  });
+
+  // Computed values, so only a browser can prove the cascade lands them.
+  for (const { width, h1, h2, h3 } of [
+    { width: 1280, h1: '28px', h2: '21px', h3: '17.5px' },
+    { width: 390, h1: '24px', h2: '19px', h3: '17px' },
+  ]) {
+    test(`reads at the text-page sizes at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/help/accounts');
+      const style = (selector: string, ...props: string[]) =>
+        page
+          .locator(selector)
+          .first()
+          .evaluate(
+            (el, names) =>
+              names.map((n) => getComputedStyle(el).getPropertyValue(n)),
+            props,
+          );
+      expect(await style('.legal-header h1', 'font-size')).toEqual([h1]);
+      expect(await style('.legal-body h2', 'font-size')).toEqual([h2]);
+      expect(await style('.legal-body h3', 'font-size')).toEqual([h3]);
+      expect(
+        await style('.legal-body', 'font-size', 'line-height', 'text-align'),
+      ).toEqual(['16px', '25.6px', 'left']);
+      expect(
+        await style('.legal-body pre code', 'font-size', 'line-height'),
+      ).toEqual(['14px', '21.7px']);
+      expect(await style('.legal-body table', 'font-size')).toEqual(['15px']);
+      expect(await style('.legal-body td', 'padding')).toEqual(['9px 14px']);
+    });
+  }
+
+  for (const width of [1280, 768, 390]) {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`is axe clean with no sideways page scroll at ${width}px, ${scheme}`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height: 844 });
+        for (const path of ['/help', '/help/accounts']) {
+          await page.goto(path);
+          await expect(page.locator('.legal-header h1')).toBeVisible();
+          expect(await violations(page)).toEqual([]);
+          expect(await pageScrollsSideways(page)).toBe(false);
+        }
+      });
+    }
+  }
+
+  test('keeps "On this page" beside the text when wide, and in a bar under the title on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/help/accounts');
+    const outline = page.getByRole('navigation', { name: 'On this page' });
+    const text = await page.locator('.legal-body').boundingBox();
+    const side = await outline.boundingBox();
+    expect(side?.x).toBeGreaterThan((text?.x ?? 0) + (text?.width ?? 0));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(outline).toBeHidden();
+    await page.locator('summary', { hasText: 'On this page' }).click();
+    await outline.getByRole('link', { name: 'API tokens' }).click();
+    await expect(page.locator('#api-tokens')).toBeInViewport();
+  });
+
+  // WCAG 1.4.10 and 1.4.4: the widest tables scroll in their own box.
+  for (const { name, width, zoom } of [
+    { name: 'at 320px', width: 320, zoom: '100%' },
+    { name: 'with text at 200%', width: 1280, zoom: '200%' },
+  ]) {
+    test(`reflows ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/help/forge-differences');
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size;
+      }, zoom);
+      expect(await pageScrollsSideways(page)).toBe(false);
+      const box = page.getByRole('region', { name: 'Table 1' });
+      expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+        true,
+      );
+      expect(await violations(page)).toEqual([]);
+    });
+  }
+});

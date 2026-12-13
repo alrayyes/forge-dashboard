@@ -897,7 +897,7 @@ function renderImage(
 }
 
 // Turns a link into a span. Its own closer is the one at the same depth.
-function unlink(tokens: Tok[], idx: number): void {
+export function unlink(tokens: Tok[], idx: number): void {
   tokens[idx].tag = 'span';
   tokens[idx].attrs = null;
   let depth = 1;
@@ -1002,6 +1002,17 @@ function load(): Promise<Renderer> {
       throw err;
     });
   return renderer;
+}
+
+// A renderer of its own, with the same rules as renderMarkdown's, for a caller
+// that adds rules to it (Help's docs, help/docs.ts) without changing how a
+// forge's text is drawn.
+export async function createRenderer(): Promise<Renderer> {
+  const [{ default: MarkdownItCtor }, { full }] = await Promise.all([
+    import('markdown-it'),
+    import('markdown-it-emoji'),
+  ]);
+  return create(MarkdownItCtor, full);
 }
 
 // Moves every heading below a dialog's own h3: `#` becomes h4, `##` h5, the

@@ -186,6 +186,11 @@ See [Main branches](docs/main-branches.md#osv-advisories).
 
 ## Documentation
 
+The app shows the pages for people who use it at `/help`, signed in or not. They
+are the files below that
+[`docs-list.ts`](web/src/lib/help/docs-list.ts) names, built into the binary, so
+nothing is fetched from GitHub. The footer and menu don't link to it yet.
+
 - [Pull request actions](docs/pull-request-actions.md): what a row offers, and
   why a blocked action is blocked.
 - [How Merge is held back](docs/how-merge-is-held-back.md): what each block

@@ -3,33 +3,59 @@
   import LegalBackLink from "#lib/LegalBackLink.svelte";
 
   // One layout and one set of reading tokens for the pages that are mostly
-  // prose: Disclaimer, Privacy and, next, Help. A page passes its words and
+  // prose: Disclaimer, Privacy and Help. A page passes its words and
   // nothing about their size, so the pages cannot drift apart. The sizes
   // live here and nowhere else (text-page.test.ts fails if a page sets its
   // own). #6166
   let {
     title,
     updated,
+    titleId,
+    crumbs,
+    outline,
+    after,
     children,
   }: {
     title: string;
-    /** ISO date (YYYY-MM-DD) the page text last changed. */
-    updated: string;
+    /** ISO date (YYYY-MM-DD) the page text last changed; the legal pages. */
+    updated?: string;
+    /** The anchor the h1 answers to. */
+    titleId?: string;
+    /** Takes the back link's place above the title. */
+    crumbs?: Snippet;
+    /** "On this page": beside the text when wide, under the title when not. */
+    outline?: Snippet;
+    /** Below the card. */
+    after?: Snippet;
     children: Snippet;
   } = $props();
 </script>
 
-<div class="legal-wrap">
-  <LegalBackLink />
+<div class="legal-wrap" class:outlined={outline}>
+  {#if crumbs}
+    {@render crumbs()}
+  {:else}
+    <LegalBackLink />
+  {/if}
   <div class="legal-header">
-    <h1>{title}</h1>
-    <p class="updated">
-      Last updated <time datetime={updated}>{updated}</time>
-    </p>
+    <h1 id={titleId}>{title}</h1>
+    {#if updated}
+      <p class="updated">
+        Last updated <time datetime={updated}>{updated}</time>
+      </p>
+    {/if}
   </div>
 
-  <div class="legal-body text-page">
-    {@render children()}
+  <div class="text-columns">
+    {#if outline}
+      <div class="text-outline">{@render outline()}</div>
+    {/if}
+    <div class="text-main">
+      <div class="legal-body text-page">
+        {@render children()}
+      </div>
+      {@render after?.()}
+    </div>
   </div>
 </div>
 
@@ -58,6 +84,36 @@
       --text-h1: 1.5rem;
       --text-h2: 1.1875rem;
       --text-h3: 1.0625rem;
+    }
+  }
+  .text-main {
+    min-width: 0;
+    max-width: calc(var(--text-measure) + 44px);
+  }
+  .text-outline {
+    margin-bottom: 14px;
+  }
+  @media (min-width: 1000px) {
+    .legal-wrap.outlined {
+      /* The text card, the gap and the outline, so the three sit centred. */
+      max-width: min(960px, calc(var(--text-measure) + 44px + 32px + 220px));
+    }
+    .outlined .text-columns {
+      display: flex;
+      align-items: flex-start;
+      gap: 32px;
+    }
+    .outlined .text-main {
+      flex: 1;
+    }
+    .outlined .text-outline {
+      order: 1;
+      width: 220px;
+      flex: none;
+      position: sticky;
+      top: 16px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
     }
   }
   .legal-header {
@@ -99,6 +155,12 @@
     margin: 18px 0 6px;
     line-height: var(--text-heading-leading);
   }
+  .legal-body :global(h4) {
+    font-size: var(--text-body);
+    color: var(--ink);
+    margin: 14px 0 4px;
+    line-height: var(--text-heading-leading);
+  }
   .legal-body :global(h2:first-child) {
     margin-top: 0;
   }
@@ -134,6 +196,22 @@
     border-collapse: collapse;
     font-size: var(--text-table);
     margin: 0 0 12px;
+  }
+  .legal-body :global(.doc-scroll) {
+    overflow-x: auto;
+    margin: 0 0 12px;
+    /* Words stay whole in a table: it scrolls instead. */
+    overflow-wrap: normal;
+  }
+  .legal-body :global(.doc-scroll table) {
+    margin: 0;
+  }
+  .legal-body :global(.doc-scroll td) {
+    min-width: 12ch;
+    vertical-align: top;
+  }
+  .legal-body :global(.callout > :last-child) {
+    margin-bottom: 0;
   }
   .legal-body :global(th),
   .legal-body :global(td) {

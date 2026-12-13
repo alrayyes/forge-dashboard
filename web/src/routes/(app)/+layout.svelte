@@ -93,7 +93,7 @@
     );
   }
 
-  // Disclaimer and privacy are inside this (app) route
+  // Disclaimer, privacy and Help are inside this (app) route
   // group by file location, but are meant to stay reachable without a
   // session (nav.js's old behavior read a document.body.dataset.
   // pageRequiresAuth = "false" flag these pages set, and skipped
@@ -105,7 +105,11 @@
   const PUBLIC_ROUTES = ["/disclaimer", "/privacy"];
 
   function isPublicRoute(): boolean {
-    return PUBLIC_ROUTES.some((route) => isCurrentRoute(route));
+    return (
+      PUBLIC_ROUTES.some((route) => isCurrentRoute(route)) ||
+      isCurrentRoute("/help") ||
+      currentPath.startsWith("/help/")
+    );
   }
 
   // Whether the session check has found a session: null until it answers. A
