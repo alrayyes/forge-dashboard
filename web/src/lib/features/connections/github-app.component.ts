@@ -50,35 +50,38 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function requestUrl(input: RequestInfo | URL): URL {
+  const raw =
+    typeof input === 'string'
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  return new URL(raw, location.href);
+}
+
+type WriteAnswer = { status?: number; body?: unknown; hang?: boolean };
+
+function writeAnswer(write?: WriteAnswer): Promise<Response> {
+  if (write?.hang) return new Promise<Response>(() => {});
+  return Promise.resolve(
+    new Response(JSON.stringify(write?.body ?? {}), {
+      status: write?.status ?? 200,
+    }),
+  );
+}
+
 // GET answers `read`; DELETE answers `del` (a change around the status).
-function server(
-  read: unknown,
-  del?: { status?: number; body?: unknown; hang?: boolean },
-) {
+function server(read: unknown, del?: WriteAnswer) {
   const methods: string[] = [];
   const original = window.fetch;
   window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(
-      typeof input === 'string'
-        ? input
-        : input instanceof URL
-          ? input.href
-          : input.url,
-      location.href,
-    );
-    if (url.pathname !== '/api/v1/connections/github/app')
+    if (requestUrl(input).pathname !== '/api/v1/connections/github/app')
       return original(input, init);
     const method = init?.method ?? 'GET';
     methods.push(method);
     if (method === 'PUT') sent.push(JSON.parse(String(init?.body)));
-    if (method === 'DELETE' || method === 'PUT') {
-      if (del?.hang) return new Promise<Response>(() => {});
-      return Promise.resolve(
-        new Response(JSON.stringify(del?.body ?? {}), {
-          status: del?.status ?? 200,
-        }),
-      );
-    }
+    if (method === 'DELETE' || method === 'PUT') return writeAnswer(del);
     return Promise.resolve(new Response(JSON.stringify(read), { status: 200 }));
   }) as unknown as typeof fetch;
   restore = () => {
