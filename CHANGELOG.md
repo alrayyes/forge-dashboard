@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.4.0](https://github.com/alrayyes/forge-dashboard/compare/v17.3.0...v17.4.0) (2026-12-13)
+
+
+### Features
+
+* **web:** move Close pull request away from the dialog's dismiss corner ([#7290](https://github.com/alrayyes/forge-dashboard/issues/7290)) ([e1dfdfc](https://github.com/alrayyes/forge-dashboard/commit/e1dfdfc3dd3e37373a32b915741f3c6342e11019)), closes [#6182](https://github.com/alrayyes/forge-dashboard/issues/6182)
+
 ## [17.3.0](https://github.com/alrayyes/forge-dashboard/compare/v17.2.0...v17.3.0) (2026-12-13)
 
 
