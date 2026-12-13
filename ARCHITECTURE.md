@@ -541,13 +541,16 @@ One Go binary serves all of it. `web/` builds to static files that
 
 ### Server events
 
-`internal/serverevent` keeps a small, bounded log of what the server did, so
-the owner can read what happened around a slow or refused moment. The access
-log middleware records each request as one event: the route pattern (never the
-path or query), the method (anything unusual folds into `OTHER`), status,
-duration and the signed-in account or `anonymous`. No header, address, token or
-body is stored. Successful page and static-file loads and the health probes are
-left out; a failed one is kept.
+`internal/serverevent` keeps a small, bounded log of what the server did, so the
+owner can read what happened around a slow or refused moment. The access log
+middleware records each request as one event: the route pattern (never the path
+or query), the method (anything unusual folds into `OTHER`), status, duration
+and the signed-in account or `anonymous`. No header, address, token or body is
+stored. Of what a signed-in request named, the event keeps the forge, the
+repository (only a value shaped like `owner/repo`) and, on a pull request or
+issue route, the number. They are read from the query, the path or the first 64
+KiB of the body, and never from an MCP call. Successful page and static-file
+loads and the health probes are left out; a failed one is kept.
 
 Events go through a buffer with one writer, so recording never waits on the
 database. When the buffer is full an event is dropped and counted. Rows older
@@ -567,6 +570,11 @@ past either bound is stored as a refused call, with `unknown` as the tool.
 back a page at a time, the newest page first. A page's cursor holds time and row
 id, so events sharing a millisecond are neither missed nor repeated. A
 successful read over HTTP records no request event of its own.
+
+Both take `repo`, to keep the events naming one repository, and `number` to
+narrow those to one pull request or issue. The name is matched whole, ignoring
+ASCII case, on either forge. There is no index for it: the store reads the
+attributes while it scans in time order, and the row limit bounds that scan.
 
 A live dashboard stream is two events: `opened`, then why it ended
 (`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was
