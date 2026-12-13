@@ -23,10 +23,7 @@ export type {
   UpdateBranchOffer,
 } from '#lib/offers.js';
 export { default as AutoMergeButton } from './AutoMergeButton.svelte';
-export {
-  type Dated,
-  datedBy,
-} from './activity.js';
+export { authorParts, type Dated, datedBy } from './activity.js';
 export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';

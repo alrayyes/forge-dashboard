@@ -6,6 +6,12 @@ import type { CheckCounts } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
 import type { Retyped, Schema } from './data/api.js';
+import {
+  AGE_RANGES,
+  authorChoices,
+  minutesAgo,
+} from './features/filters/index.js';
+import { authorParts } from './features/rows/index.js';
 import type { ForgeHealthEntry } from './forge-lock';
 import {
   advisoryFactsOf,
@@ -16,6 +22,12 @@ import {
   ownOf,
   setOwn,
 } from './forges';
+import {
+  joinLabels,
+  type PickChoice,
+  parsePick,
+  repoName,
+} from './label-filter';
 import type { NavCount } from './nav-counts.svelte';
 import type { Check } from './pipeline-checks';
 import { rowClaim } from './row-claim';
@@ -273,6 +285,10 @@ export type MainBranchFilter = {
   forge: ForgeFilter;
   advisories: AdvisoryFilter;
   query: string;
+  // The picked authors, forge-qualified, one per line (label-filter.ts), and
+  // the most minutes since the newest commit. Empty is any (#6163).
+  author: string;
+  committed: string;
 };
 
 export const DEFAULT_FILTER: MainBranchFilter = {
@@ -280,6 +296,8 @@ export const DEFAULT_FILTER: MainBranchFilter = {
   forge: 'all',
   advisories: 'all',
   query: '',
+  author: '',
+  committed: '',
 };
 
 export const STATUS_LABEL: Record<MainBranchStatus, string> = {
@@ -440,7 +458,68 @@ export function isFiltered(filter: MainBranchFilter): boolean {
     filter.status !== 'all' ||
     filter.forge !== 'all' ||
     filter.advisories !== 'all' ||
-    filter.query !== ''
+    filter.query !== '' ||
+    filter.author !== '' ||
+    filter.committed !== ''
+  );
+}
+
+// The newest commit's author as a pick saves it.
+const authorKey = (b: MainBranch) =>
+  `${b.forge}:${b.commit?.author ?? ''}`.toLowerCase();
+
+// A row with no commit time is in no range.
+const committedWithin = (b: MainBranch, minutes: string) =>
+  minutesAgo(b.commit?.committedAt ?? '') <= Number(minutes);
+
+// Whether the newest commit is by a picked author and young enough. No pick and
+// no range keep everything.
+const matchesCommit = (b: MainBranch, authors: string[], minutes: string) =>
+  (authors.length === 0 || authors.includes(authorKey(b))) &&
+  (minutes === '' || committedWithin(b, minutes));
+
+// The authors the pick offers, each counted over the rows the other filters
+// keep. A picked one stays at zero, so it can be unticked.
+export function authorOptions(
+  branches: MainBranch[],
+  filter: MainBranchFilter,
+): PickChoice[] {
+  const rows = applyFilter(branches, { ...filter, author: '' });
+  const counts = new Map<string, number>();
+  for (const b of rows)
+    counts.set(authorKey(b), (counts.get(authorKey(b)) ?? 0) + 1);
+  const picked = parsePick(filter.author);
+  const listed = [
+    ...rows.map((b) => ({ forge: b.forge, author: b.commit?.author ?? '' })),
+    ...picked
+      .filter((key) => !counts.has(key))
+      .map((key) => ({
+        forge: key.slice(0, key.indexOf(':')),
+        author: repoName(key),
+      })),
+  ];
+  return authorChoices(listed).map((choice) => {
+    const { name, bot } = authorParts(choice.text);
+    return {
+      ...choice,
+      text: name,
+      detail: String(counts.get(choice.value) ?? 0),
+      tag: bot ? 'bot' : undefined,
+    };
+  });
+}
+
+// The commit ages worth offering (#1427): those some row is in, given the
+// other filters, plus the picked one.
+export function committedOffered(
+  branches: MainBranch[],
+  filter: MainBranchFilter,
+): Set<string> {
+  const rows = applyFilter(branches, { ...filter, committed: '' });
+  return new Set(
+    AGE_RANGES.map((r) => r.value).filter(
+      (v) => v === filter.committed || rows.some((b) => committedWithin(b, v)),
+    ),
   );
 }
 
@@ -451,7 +530,9 @@ export function applyFilter(
   filter: MainBranchFilter,
 ): MainBranch[] {
   const query = filter.query.trim().toLowerCase();
+  const authors = parsePick(filter.author);
   return branches.filter((b) => {
+    if (!matchesCommit(b, authors, filter.committed)) return false;
     if (filter.status !== 'all' && filedStatus(b) !== filter.status)
       return false;
     if (filter.forge !== 'all' && b.forge !== filter.forge) return false;
@@ -610,7 +691,15 @@ export function filterFromState(
     : 'all';
   const query =
     typeof saved?.query === 'string' ? saved.query.slice(0, 200) : '';
-  return { status, forge, advisories, query };
+  // Held to the limits the pick control holds them to.
+  const author =
+    typeof saved?.author === 'string'
+      ? joinLabels(parsePick(saved.author))
+      : '';
+  const committed = AGE_RANGES.some((r) => r.value === saved?.committed)
+    ? (saved?.committed as string)
+    : '';
+  return { status, forge, advisories, query, author, committed };
 }
 
 // A link (a release, an advisories page) is shown only for an http(s) url, so
@@ -634,6 +723,10 @@ export function filterToState(
     forge: filter.forge,
     advisories: filter.advisories,
     query: filter.query,
+    // Written while empty too: a browser takes only the keys the server copy
+    // has, so a cleared pick has to be in it.
+    author: filter.author,
+    committed: filter.committed,
   };
 }
 
