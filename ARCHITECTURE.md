@@ -405,6 +405,11 @@ One Go binary serves all of it. `web/` builds to static files that
   `list-controls.ts` (`drawListControls`) shows or hides them over the rows in
   view and hands focus on from one that hides. The rest of the bar's controls
   are still the page's.
+- **A link to an issue or pull request of a tracked repository opens here.**
+  `in-app-links.ts` is the one rule, applied to every plain click nothing else
+  handled; `popup-links.ts` opens the item. The link keeps its forge address,
+  so a middle or modified click still goes there. A link that means to leave
+  says so with `data-forge-link`.
 - **The dialog that shows an item's details** is
   `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
   `web/src/lib/features/details/`. The image viewer is the first out:

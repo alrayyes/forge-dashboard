@@ -135,7 +135,7 @@
       <p class="details-note" class:details-cut-pinned={landedId !== null}>
         Showing the first {comments.length} of {commentCount}
         comments.
-        <a href={url} target="_blank" rel="noopener noreferrer">
+        <a href={url} data-forge-link target="_blank" rel="noopener noreferrer">
           Read the rest on {forgeLabel}<span class="visually-hidden">
             (opens in a new tab)
           </span>
@@ -146,7 +146,7 @@
   {#if lineNote}
     <p class="details-note">
       {lineNote.text}
-      <a href={url} target="_blank" rel="noopener noreferrer">
+      <a href={url} data-forge-link target="_blank" rel="noopener noreferrer">
         {lineNote.link} on {forgeLabel}<span class="visually-hidden">
           (opens in a new tab)
         </span>

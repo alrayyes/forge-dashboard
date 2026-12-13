@@ -316,6 +316,7 @@
     sameAddress,
     DIALOG_ID_SCOPE,
   } from "#lib/data/pull-key.js";
+  import { createPopupLinks } from "#lib/popup-links.js";
   import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
   import {
     drawNow,
@@ -1681,51 +1682,18 @@
       void untrackedItems.warm(ref);
     };
 
-    function followReference(
-      ref: {
-        forge: string;
-        repo: string;
-        number: number;
-        url: string;
-        untracked?: boolean;
-      },
-      triggerId: string,
-    ): boolean {
-      const wanted = { forge: ref.forge, repo: ref.repo, number: ref.number };
-      if (ref.untracked && !untrackedItems.isReady(wanted)) return false;
-      const back = swapFocus(triggerId);
-      afterDetailsClosed = () => {
-        const pr = pullsView
-          ? dashboard.pulls.find((p) => sameAddress(wanted, p))
-          : undefined;
-        if (pr) {
-          openDetailsDialog(pr, back, drawnFallback(POPUP_CANDIDATES));
-          return;
-        }
-        openIssueDialog(
-          findAddressedIssue(dashboard.issues, wanted) ?? {
-            ...wanted,
-            title: `Issue #${ref.number}`,
-            url: ref.url,
-          },
-          back,
-          drawnFallback(POPUP_CANDIDATES),
-        );
-      };
-      detailsDialog?.close();
-      return true;
-    }
-
-    // Whether the dashboard tracks a repository: the forge's snapshot lists it,
-    // or it has an item on this page.
-    function trackedRepo(forge: string, repo: string): boolean {
-      const key = Filters.repoKey(forge, repo).toLowerCase();
-      for (const k of dashboard.repos.keys())
-        if (k.toLowerCase() === key) return true;
-      const here = (i: { forge: string; repo: string }) =>
-        i.forge === forge && i.repo.toLowerCase() === repo.toLowerCase();
-      return dashboard.pulls.some(here) || dashboard.issues.some(here);
-    }
+    const popups = createPopupLinks({
+      dashboard,
+      pullsView: () => pullsView,
+      detailsDialog: () => detailsDialog,
+      swapFocus: (triggerId) => swapFocus(triggerId),
+      afterDetailsClosed: (run) => (afterDetailsClosed = run),
+      untrackedReady: (ref) => untrackedItems.isReady(ref),
+      openPull: openDetailsDialog,
+      openIssue: openIssueDialog,
+      openLinked: (linked, from) => void openLinkedPullRequest(linked, from),
+    });
+    const { followReference, trackedRepo } = popups;
 
     // One dialog at a time: the pull request's closes, then the issue's opens
     // once its close has run, with focus returning to the pull request's title.
@@ -4201,6 +4169,7 @@
 
     return () => {
       destroyed = true;
+      popups.destroy();
       stopServiceStatus();
       leaving.abort();
       Filters.leavePage(page);

@@ -43,7 +43,7 @@ bulk-actions-header.spec.ts,25.486,9,9,A,web/src/lib/features/bulk-actions/bulk-
 cancel-run.spec.ts,25.437,22,7,C,web/src/lib/cancel-run.test.ts,17.3
 cancelled-only-row.spec.ts,7.804,5,1,C,,6.2
 card-spacing.spec.ts,0.998,1,1,A,,0.0
-changelog-reference-dialogs.spec.ts,13.272,7,6,A,,1.9
+changelog-reference-dialogs.spec.ts,13.272,8,7,A,,1.7
 changelog.spec.ts,34.244,22,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-references.test.ts,18.7
 checking-for-conflicts.spec.ts,10.41,2,1,A,,5.2
 checks-incomplete-pill.spec.ts,4.891,3,1,C,,3.3
@@ -145,7 +145,7 @@ issue-dialog-live.spec.ts,13.979,24,12,A,,7.0
 issue-dialog-refresh-subject.spec.ts,16.03,3,3,A,,0.0
 issue-dialog.spec.ts,8.896,11,4,C,web/src/lib/issue-dialog-actions.test.ts,5.7
 issue-hide-title-regex.spec.ts,11.923,13,4,C,,8.3
-issue-milestone-chip.spec.ts,7.187,8,7,A,,0.9
+issue-milestone-chip.spec.ts,7.187,9,7,A,,1.6
 issue-rows-live.spec.ts,1.598,2,1,A,,0.8
 issue-settings-effect.spec.ts,12.053,16,2,C,web/src/lib/issue-settings.test.ts,10.5
 issues-dialog-close-focus.spec.ts,12.868,11,9,A,,2.3
