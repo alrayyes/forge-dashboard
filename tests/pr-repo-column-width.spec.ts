@@ -7,7 +7,8 @@ import { test } from './server-fixture';
 
 // The one-line pull request row gave the repo column 168px at every width, so
 // a 1920px window cut repository names beside a title track of about 800px.
-// The column now grows with the list once the title has room to spare.
+// The column now grows with the list once the title has room to spare, which
+// under the 1400px page cap (#6144) is 12px for a pull request.
 // https://github.com/alrayyes/forge-dashboard/issues/470
 
 // 34 characters each, the longest the column has to show whole.
@@ -240,11 +241,14 @@ const VIEWS = [
   ['Issues grouped', { path: '/issues.html', groupBy: 'repo' }, 280],
 ] as const;
 
+// The page column stops at 1400px (#6144), which leaves a pull request's repo
+// column 12px to grow by and an issue's none, so a 34 character name is cut on
+// any screen, with the full name on hover.
 for (const [view, options, narrow] of VIEWS) {
   for (const width of [1920, 2560]) {
     // A grouped list leaves the name to the heading.
     if (!('groupBy' in options)) {
-      test(`${view}: a 34 character repository name shows whole at ${width}px`, async ({
+      test(`${view}: at ${width}px a 34 character repository name is cut, whole on hover`, async ({
         page,
       }) => {
         await open(page, width, options);
@@ -255,11 +259,13 @@ for (const [view, options, narrow] of VIEWS) {
               .map((r) => ({ cut: r.cut, hover: r.hover })),
           )
           .toEqual([
-            { cut: false, hover: null },
-            { cut: false, hover: null },
+            { cut: true, hover: NAME_34 },
+            { cut: true, hover: OTHER_34 },
           ]);
         const rows = await measure(page);
-        expect(oneWidth(rows)).toBe(1);
+        expect(rows.map((r) => Math.round(r.repo))).toEqual(
+          Array(4).fill(Math.max(narrow, 192)),
+        );
         expect(rows[0].overflow).toBeLessThanOrEqual(0);
       });
     }
@@ -275,21 +281,18 @@ for (const [view, options, narrow] of VIEWS) {
 }
 
 // A stacked row is indented by its depth, and the indent comes out of the repo
-// column, so the column has to be that much wider for the name to fit.
+// column, so the rows' titles still start at one x.
 for (const [view, options] of VIEWS.slice(0, 4)) {
   for (const width of [1920, 2560]) {
     // A grouped list leaves the name to the heading.
     if (!('groupBy' in options)) {
-      test(`${view}: stacked rows show a 34 character name whole at ${width}px`, async ({
+      test(`${view}: stacked rows stay in line at ${width}px`, async ({
         page,
       }) => {
         await open(page, width, { ...options, stacked: true });
         await expect(page.locator('#pr-rows .stack-member > .row')).toHaveCount(
           4,
         );
-        await expect
-          .poll(async () => (await measure(page)).map((r) => r.cut))
-          .toEqual(Array(5).fill(false));
         const lefts = await page
           .locator('#pr-rows .row .title-cell')
           .evaluateAll((cells) =>
@@ -422,8 +425,8 @@ for (const width of [1280, 1600, 1920, 2560]) {
   });
 }
 
-// 1600px is where the column starts to grow and 1664px where the list passes
-// 94rem and the waiting chip moves beside the pills (#4784).
+// The page column is at its 1400px cap from about 1556px (#6144), so every
+// width from there on draws the same list.
 for (const width of [1280, 1503, 1600, 1601, 1664, 1700, 1800, 1920, 2560]) {
   test(`at ${width}px the columns line up and the title keeps its room`, async ({
     page,
