@@ -1,5 +1,18 @@
 # Changelog
 
+## [16.76.0](https://github.com/alrayyes/forge-dashboard/compare/v16.75.2...v16.76.0) (2026-12-13)
+
+
+### Features
+
+* show a pull request's milestone on its row ([#7202](https://github.com/alrayyes/forge-dashboard/issues/7202)) ([bb261f0](https://github.com/alrayyes/forge-dashboard/commit/bb261f05dbca1c76094f9012cfedf57bf6c01428)), closes [#7198](https://github.com/alrayyes/forge-dashboard/issues/7198)
+
+
+### Bug Fixes
+
+* **api:** say when a forge hasn't run a scheduled merge ([#7197](https://github.com/alrayyes/forge-dashboard/issues/7197)) ([f0a1ce1](https://github.com/alrayyes/forge-dashboard/commit/f0a1ce15e1b7742832b6f2b9203be4289397ca1b))
+* **auth:** keep the Forgejo connection working after a sign-in ([#7204](https://github.com/alrayyes/forge-dashboard/issues/7204)) ([89f5379](https://github.com/alrayyes/forge-dashboard/commit/89f5379d2cd53c5bfcf4f49796407028dee9fa73))
+
 ## [16.75.2](https://github.com/alrayyes/forge-dashboard/compare/v16.75.1...v16.75.2) (2026-12-13)
 
 
