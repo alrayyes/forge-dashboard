@@ -362,9 +362,7 @@ test.describe('steady issues refresh', () => {
     page,
   }) => {
     await open(page);
-    await page
-      .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
-      .click();
+    await page.getByRole('switch', { name: 'Live updates' }).click();
 
     await push(page, [makeIssue(100, { title: 'Brand new' }), ...BASE]);
 
@@ -372,9 +370,7 @@ test.describe('steady issues refresh', () => {
     await expect(page.locator('#issue-rows')).not.toContainText('Brand new');
 
     // Resuming applies what waited.
-    await page
-      .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
-      .click();
+    await page.getByRole('switch', { name: 'Live updates' }).click();
     await expect(page.locator('#issue-rows')).toContainText('Brand new');
   });
 
@@ -464,9 +460,7 @@ test.describe('steady issues refresh', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
     await scrollDown(page);
-    await page
-      .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
-      .click();
+    await page.getByRole('switch', { name: 'Live updates' }).click();
     await push(page, [makeIssue(100, { title: 'Brand new' }), ...BASE]);
     await expect(page.locator('.live-control')).toContainText('Paused');
 

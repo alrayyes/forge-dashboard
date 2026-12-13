@@ -163,7 +163,7 @@ linked-pull-request-pipeline.spec.ts,7.868,11,3,C,,5.7
 linked-pull-requests.spec.ts,13.059,14,5,C,web/src/lib/linked-pull-requests.test.ts,8.4
 list-column-tightness.spec.ts,28.272,7,4,A,,12.1
 list-date-columns-root-font-size.spec.ts,17.916,6,4,A,,6.0
-live-control.spec.ts,29.94,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),20.0
+live-control.spec.ts,29.94,16,7,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),16.8
 load-failure-copy.spec.ts,11.87,5,5,A,,0.0
 locked-note-align.spec.ts,18.408,6,5,A,,3.1
 login-forge-signin.spec.ts,1.577,2,2,A,,0.0

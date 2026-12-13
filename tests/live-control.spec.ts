@@ -7,8 +7,8 @@ import { branchFields, mainBranchPageOf } from './nav-counts-helper';
 import { refreshedBody } from './refreshed-body-helper';
 import { test } from './server-fixture';
 
-// One live control (status, updated time, Pause, refresh) leads the right-hand
-// group of every list card header. Design: docs/ui-audit-2026-11/stitch/
+// One live control (status, updated time, Live updates switch, refresh)
+// leads the right-hand group of every list card header. Design: docs/ui-audit-2026-11/stitch/
 // live-control-live-desktop-1280.png, live-control-paused-desktop-1280.png and
 // live-control-bots-desktop-1280.png.
 // https://github.com/alrayyes/forge-dashboard/issues/3699
@@ -98,25 +98,26 @@ for (const c of CARDS) {
       await expect(first).toHaveClass(/live-control/);
     });
 
-    test('paused reads Paused and Resume, and the old pieces are gone', async ({
+    test('switched off reads Paused, and the old pieces are gone', async ({
       page,
     }) => {
       await mockDashboard(page);
       await page.goto(c.path);
-      await control(page).getByRole('button', { name: /Pause/ }).click();
+      const toggle = control(page).getByRole('switch', {
+        name: 'Live updates',
+      });
+      await expect(toggle).toBeChecked();
+      await toggle.press('Space');
+      await expect(toggle).not.toBeChecked();
       await expect(control(page)).toContainText('Paused');
       await expect(control(page)).toContainText(/updated \d+s ago/);
-      await expect(
-        control(page).getByRole('button', { name: /Resume/ }),
-      ).toBeVisible();
       await expect(page.getByText('Refreshed', { exact: false })).toHaveCount(
         0,
       );
       await expect(page.locator('.updates-bar')).toHaveCount(0);
       await expect(page.locator('#updates-paused-hint')).toHaveCount(0);
-      await control(page)
-        .getByRole('button', { name: /Resume/ })
-        .click();
+      await toggle.press('Space');
+      await expect(toggle).toBeChecked();
       await expect(control(page)).toContainText('Live');
     });
 
@@ -129,8 +130,18 @@ for (const c of CARDS) {
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze();
         expect(results.violations, `${size.width}px`).toEqual([]);
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+          ),
+          `${size.width}px overflow`,
+        ).toBe(0);
         if (size.width < 761) {
-          for (const b of await control(page).getByRole('button').all()) {
+          const targets = control(page).locator('button');
+          await expect(targets).toHaveCount(2);
+          for (const b of await targets.all()) {
             const box = await b.boundingBox();
             expect(
               box?.height,
@@ -143,6 +154,26 @@ for (const c of CARDS) {
         }
       }
     });
+  });
+}
+
+// #6137: the switch is scanned off as well as on, in both themes.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`is accessible switched off in ${scheme} at 390, 820 and 1280`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await mockDashboard(page);
+    await page.goto('/pull-requests.html');
+    await control(page).getByRole('switch', { name: 'Live updates' }).click();
+    await expect(control(page)).toContainText('Paused');
+    for (const width of [390, 820, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(results.violations, `${width}px`).toEqual([]);
+    }
   });
 }
 
@@ -215,12 +246,12 @@ for (const c of CARDS) {
       await page.goto(c.path);
       const live = control(page);
       await expect(live).toContainText('updated 2h ago');
-      await live.getByRole('button', { name: /Pause/ }).click();
+      await live.getByRole('switch', { name: 'Live updates' }).click();
       await pushSnapshot(page, ago(5));
       // Give a wrongly advanced time a moment to show.
       await page.waitForTimeout(400);
       await expect(live).toContainText('updated 2h ago');
-      await live.getByRole('button', { name: /Resume/ }).click();
+      await live.getByRole('switch', { name: 'Live updates' }).click();
       await expect(live).toContainText(/updated \d+s ago/);
     });
 
@@ -298,7 +329,7 @@ test.describe('Branches pause and refresh (#3699)', () => {
     await open(page);
     const live = control(page);
     await expect(live).toContainText('updated 1h ago');
-    await live.getByRole('button', { name: /Pause/ }).click();
+    await live.getByRole('switch', { name: 'Live updates' }).click();
     await expect(page.locator('#list-updates-status')).toHaveText(
       'Live updates paused',
     );
@@ -306,7 +337,7 @@ test.describe('Branches pause and refresh (#3699)', () => {
     await page.waitForTimeout(400);
     await expect(rows(page)).toHaveCount(2);
     await expect(live).toContainText('updated 1h ago');
-    await live.getByRole('button', { name: /Resume/ }).click();
+    await live.getByRole('switch', { name: 'Live updates' }).click();
     await expect(rows(page)).toHaveCount(3);
     await expect(live).toContainText(/updated \d+s ago/);
   });
@@ -315,7 +346,7 @@ test.describe('Branches pause and refresh (#3699)', () => {
     page,
   }) => {
     const server = await open(page);
-    await control(page).getByRole('button', { name: /Pause/ }).click();
+    await control(page).getByRole('switch', { name: 'Live updates' }).click();
     server.serve(pageOf(['passed', 'failed', 'running'], ago(5)));
     await control(page).getByRole('button', { name: 'Refresh now' }).click();
     await expect(rows(page)).toHaveCount(3);

@@ -531,7 +531,7 @@ test("a row's own update leaves the count before the forge answers", async ({
 
   // Updates paused, so the board is held: the count still follows the row,
   // and the rows keep their places.
-  await page.getByRole('button', { name: 'Pause live updates' }).click();
+  await page.getByRole('switch', { name: 'Live updates' }).click();
   const rows = page.locator('#pr-rows .row');
   await rowUpdate(page, 1).click();
   await expect(all).toHaveText('Update all (1)');
