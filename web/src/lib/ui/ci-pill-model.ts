@@ -159,8 +159,9 @@ function aside(counts: CheckCounts): string {
     .join('');
 }
 
-function shape(input: CiPillInput, awaiting: boolean): Shape {
-  const plain = {
+// The input's own word and glyph, with nothing said or drawn beside them.
+function plainShape(input: CiPillInput): Shape {
+  return {
     word: input.word,
     glyph: input.glyph,
     fill: undefined,
@@ -170,102 +171,140 @@ function shape(input: CiPillInput, awaiting: boolean): Shape {
     live: false,
     queued: false,
   };
-  if (awaiting) {
-    return { ...plain, word: 'Approval', detail: input.word };
+}
+
+function cancelledShape(input: CiPillInput): Shape {
+  const detail = cancelledDetail(input);
+
+  return { ...plainShape(input), detail, summary: detail };
+}
+
+function asideAlone(input: CiPillInput): string {
+  return input.counts ? aside(input.counts).slice(2) : '';
+}
+
+function unknownShape(input: CiPillInput): Shape {
+  const said = asideAlone(input);
+
+  return { ...plainShape(input), detail: said, summary: said };
+}
+
+// The list is not final, so there is no fill and no count. A failure with
+// checks still going is still Failing, with its live marker, as it is when the
+// list is complete.
+function incompleteShape(input: CiPillInput): Shape {
+  const said = asideAlone(input);
+  const going =
+    input.cls === 'failure' &&
+    !!input.counts &&
+    input.counts.running + input.counts.waiting > 0;
+
+  return {
+    ...plainShape(input),
+    word: going ? 'Failing' : input.word,
+    live: going,
+    detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
+    summary: COUNTING_NOTE,
+  };
+}
+
+// A pass of skipped checks alone has nothing to fill, so it is said first.
+function skippedShape(input: CiPillInput): Shape | undefined {
+  const { cls, segmented, counts } = input;
+  if (cls !== 'success' || segmented === false || !counts) return undefined;
+  if (!onlySkipped('success', checkSegments(counts))) return undefined;
+  const detail = `${checks(counts.passed)} skipped`;
+
+  return { ...plainShape(input), word: 'Skipped', detail, summary: detail };
+}
+
+type Filled = NonNullable<ReturnType<typeof ciFill>>;
+
+function passedShape(input: CiPillInput, counts: CheckCounts): Shape {
+  const { ran, skipped } = splitPassed(counts);
+  const summary = `${checks(ran)} passed`;
+  const detail = `${summary}${alsoSkipped(skipped)}${aside(counts)}`;
+
+  return { ...plainShape(input), fill: 1, detail, summary };
+}
+
+const doneOf = (fill: Filled) => `${fill.done} of ${fill.total} checks done`;
+
+function failedShape(
+  input: CiPillInput,
+  counts: CheckCounts,
+  fill: Filled,
+): Shape {
+  const { running, waiting, failed } = counts;
+  if (running + waiting === 0) {
+    const summary = `${failed} of ${checks(fill.total)} failed`;
+    const { skipped } = splitPassed(counts);
+    const detail = `${summary}${alsoSkipped(skipped)}${aside(counts)}`;
+
+    return { ...plainShape(input), fill: 1, detail, summary };
   }
-  if (input.cls === 'cancelled') {
-    const detail = cancelledDetail(input);
+  const summary = `${doneOf(fill)}, ${failed} failed`;
 
-    return { ...plain, detail, summary: detail };
-  }
-  if (input.cls === 'unknown') {
-    const said = input.counts ? aside(input.counts).slice(2) : '';
+  return {
+    ...plainShape(input),
+    word: 'Failing',
+    fill: fill.fraction,
+    count: `${fill.done}/${fill.total}`,
+    detail: `${summary}${aside(counts)}`,
+    summary,
+    live: true,
+  };
+}
 
-    return { ...plain, detail: said, summary: said };
-  }
-  if (input.incomplete === true) {
-    const said = input.counts ? aside(input.counts).slice(2) : '';
-
-    // The list is not final, so there is no fill and no count. A failure
-    // with checks still going is still Failing, with its live marker, as it is
-    // when the list is complete.
-    const going =
-      input.cls === 'failure' &&
-      !!input.counts &&
-      input.counts.running + input.counts.waiting > 0;
-
-    return {
-      ...plain,
-      word: going ? 'Failing' : plain.word,
-      live: going,
-      detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
-      summary: COUNTING_NOTE,
-    };
-  }
-  // A pass of skipped checks alone has nothing to fill, so it is said first.
-  if (
-    input.cls === 'success' &&
-    input.segmented !== false &&
-    input.counts &&
-    onlySkipped('success', checkSegments(input.counts))
-  ) {
-    const detail = `${checks(input.counts.passed)} skipped`;
-
-    return { ...plain, word: 'Skipped', detail, summary: detail };
-  }
-  const known = ['pending', 'failure', 'success'].includes(input.cls);
-  const fill =
-    known && input.segmented !== false ? ciFill(input.counts) : undefined;
-  if (!fill || !input.counts) return plain;
-
-  const { passed, running, waiting, failed } = input.counts;
-  const going = running + waiting > 0;
-  const done = `${fill.done} of ${fill.total} checks done`;
-  const extra = aside(input.counts);
-  const { ran, skipped } = splitPassed(input.counts);
-  if (input.cls === 'success') {
-    const summary = `${checks(ran)} passed`;
-    const detail = `${summary}${alsoSkipped(skipped)}${extra}`;
-
-    return { ...plain, fill: 1, detail, summary };
-  }
-  if (input.cls === 'failure') {
-    if (!going) {
-      const summary = `${failed} of ${checks(fill.total)} failed`;
-      const detail = `${summary}${alsoSkipped(skipped)}${extra}`;
-
-      return { ...plain, fill: 1, detail, summary };
-    }
-    const summary = `${done}, ${failed} failed`;
-
-    return {
-      ...plain,
-      word: 'Failing',
-      fill: fill.fraction,
-      count: `${fill.done}/${fill.total}`,
-      detail: `${summary}${extra}`,
-      summary,
-      live: true,
-    };
-  }
+function pendingShape(
+  input: CiPillInput,
+  counts: CheckCounts,
+  fill: Filled,
+): Shape {
+  const { running, waiting, failed } = counts;
   // Once a check has passed or failed the run is under way, so the gap between
   // one job and the next still reads Running.
   const queued =
     input.reportsQueued === true &&
     running === 0 &&
     waiting > 0 &&
-    ran + failed === 0;
+    splitPassed(counts).ran + failed === 0;
+  const done = doneOf(fill);
 
   return {
-    ...plain,
+    ...plainShape(input),
     word: queued ? 'Queued' : input.word,
     glyph: queued ? 'queued' : input.glyph,
     fill: fill.fraction,
-    count: going ? `${fill.done}/${fill.total}` : '',
-    detail: `${done}${extra}`,
+    count: running + waiting > 0 ? `${fill.done}/${fill.total}` : '',
+    detail: `${done}${aside(counts)}`,
     summary: done,
     queued,
   };
+}
+
+// The states that have a fill: a pass, a failure and a run still going.
+function filledShape(input: CiPillInput): Shape {
+  const { cls, counts, segmented } = input;
+  const known = ['pending', 'failure', 'success'].includes(cls);
+  const fill = known && segmented !== false ? ciFill(counts) : undefined;
+  if (!fill || !counts) return plainShape(input);
+  if (cls === 'success') return passedShape(input, counts);
+  if (cls === 'failure') return failedShape(input, counts, fill);
+
+  return pendingShape(input, counts, fill);
+}
+
+// The order is the precedence: the first state that applies words the pill.
+function shape(input: CiPillInput, awaiting: boolean): Shape {
+  if (awaiting) {
+    return { ...plainShape(input), word: 'Approval', detail: input.word };
+  }
+  if (input.cls === 'cancelled') return cancelledShape(input);
+  if (input.cls === 'unknown') return unknownShape(input);
+  if (input.incomplete === true) return incompleteShape(input);
+
+  return skippedShape(input) ?? filledShape(input);
 }
 
 // The popover lists the states worst first and skipped last. Each is a check
