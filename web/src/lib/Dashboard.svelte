@@ -70,7 +70,6 @@
     POPUP_CANDIDATES,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import { checkSegments } from "#lib/check-counts.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
     BulkButtons,
@@ -216,13 +215,10 @@
   } from "#lib/action-error.js";
   import {
     type ClosingIssue,
-    closingFold,
     findAddressedIssue,
     missingIssueNote,
     parseIssueAddress,
   } from "#lib/closing-issues.js";
-  import { mentionFold } from "#lib/mentioned-issues.js";
-  import { relatedBandData } from "#lib/related-band.js";
   import {
     type IncomingRows,
     type ItemReference,
@@ -238,7 +234,6 @@
     withBoardState,
     linkedPillId,
     missingNote,
-    type PillCi,
     parsePullRequestAddress,
   } from "#lib/linked-pull-requests.js";
   import {

@@ -58,7 +58,7 @@ export function createPullRelated(page: PullRelatedPage) {
           `${key}:dialog`,
           item.repo,
           item.mentionsIssues,
-          (issue) => page.followIssueFromDialog(item, issue),
+          follow,
           {
             repoTracked: (repo) => page.trackedRepo(item.forge, repo),
             warm: (issue) =>
