@@ -330,7 +330,7 @@ func (g *GitHub) Bearer(ctx context.Context) (func() (string, error), bool) {
 
 		tok, err := source.Token()
 		if err != nil {
-			return "", err
+			return "", bearerError(err)
 		}
 
 		saver.backfill(tok.AccessToken)

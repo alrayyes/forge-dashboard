@@ -630,11 +630,23 @@ func (c *Client) forgejoError(ctx context.Context, method, path string, resp *gi
 	return clientErr
 }
 
+// noResponseKind is the kind of a request that got no response. One never sent
+// because the token could not be had keeps the kind the token's source gave
+// it, so a refused sign-in is not read as the forge being unreachable (#7192),
+// and says so.
+func noResponseKind(err error) (dashboard.ForgeErrorKind, bool) {
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok {
+		return clientErr.Kind, clientErr.TokenNotRenewed
+	}
+
+	return dashboard.ForgeErrorUnreachable, false
+}
+
 // classifyForgejoError is forgejoError without the request log entry, and the
 // status code it would log.
 func classifyForgejoError(method, path string, resp *gitea.Response, err error) (*dashboard.ClientError, int) {
 	msg := err.Error()
-	kind := dashboard.ForgeErrorUnreachable
+	kind, tokenNotRenewed := noResponseKind(err)
 	statusCode := 0
 	upstreamStatus := 0
 	var rateLimit *dashboard.RateLimit
@@ -674,7 +686,7 @@ func classifyForgejoError(method, path string, resp *gitea.Response, err error) 
 		wrapped = fmt.Errorf("forgejo: unreadable reply to %s %s: %w", method, path, err)
 	}
 
-	clientErr := &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus, UnreadableReply: unreadable}
+	clientErr := &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus, UnreadableReply: unreadable, TokenNotRenewed: tokenNotRenewed}
 	if resp == nil || cutOff {
 		clientErr.Fault = fault
 	}

@@ -452,6 +452,25 @@ func TestStackMerger_AForgeThatCannotBeReachedIsAskedAgainInAMinute(t *testing.T
 	assert.Equal(t, dashboard.ActionForgeUnreachable, job.Code)
 }
 
+func TestStackMerger_ATokenThatCouldNotBeRenewedWaits(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []dashboard.ForgeErrorKind{
+		dashboard.ForgeErrorSigninExpired, dashboard.ForgeErrorUnknown, dashboard.ForgeErrorUnauthorized,
+	} {
+		t.Run(string(kind), func(t *testing.T) {
+			t.Parallel()
+			forge := threeStack()
+			forge.mergeErr = &dashboard.ClientError{Kind: kind, Err: errors.New("x"), TokenNotRenewed: true}
+
+			job := stepOnce(t, forge, runningAtMerge())
+
+			assert.Equal(t, dashboard.MergeStackRunning, job.Status)
+			require.NotNil(t, job.RetryAt)
+		})
+	}
+}
+
 func TestStackMerger_AForgeThatIsDownLeavesTheJobRunning(t *testing.T) {
 	t.Parallel()
 	forge := threeStack()

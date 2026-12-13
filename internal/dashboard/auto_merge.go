@@ -345,11 +345,12 @@ func (c *autoMergeConfig) recordMerged(m AutoMerged, now time.Time) {
 }
 
 // isTransientMergeFailure reports a merge the forge never answered or
-// answered with its own server error: both clear by themselves.
+// answered with its own server error, which clear by themselves, or one never
+// sent because the token could not be renewed.
 func isTransientMergeFailure(err error) bool {
 	clientErr, ok := errors.AsType[*ClientError](err)
 
-	return ok && (clientErr.Kind == ForgeErrorUnreachable || clientErr.Kind == ForgeErrorUpstream)
+	return ok && (clientErr.TokenNotRenewed || clientErr.Kind == ForgeErrorUnreachable || clientErr.Kind == ForgeErrorUpstream)
 }
 
 // prune forgets the attempts of pull requests that are no longer armed, so
