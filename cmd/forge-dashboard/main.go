@@ -477,7 +477,9 @@ func run() error {
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
 
-	err = listenAndServe(ctx, newServer(addr, deps), &drain)
+	err = serveRecorded(ctx, serverEvents, version, processStart, func(ctx context.Context) error {
+		return listenAndServe(ctx, newServer(addr, deps), &drain)
+	})
 	flushEvents(serverEvents.Done())
 
 	return err

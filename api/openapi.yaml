@@ -6069,6 +6069,22 @@ paths:
         limited time and number, so `cut` is true when the answer is not all
         of what was asked for, and `earliest` is the oldest event still kept.
 
+        A `system` event has `server` as its `subject`, and `attrs.version` is
+        the build. Its `code` is `starting`, then `stopped` or `failed` when the
+        server's run ends, with how long it ran as `durationMs`. A process that
+        is killed records no end, so two `starting` events in a row mean that.
+
+        A `degraded` event is a part of a dashboard answer the server went
+        without, and the answer itself still succeeded. Its `subject` is
+        `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
+        `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
+        `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
+        `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+        `invalid` (a saved pattern that no longer compiles). The error's own
+        text is left out. Each `subject` and `code` is recorded once every five
+        minutes at most, and the next one says how many it left out in
+        `attrs.suppressed`.
+
         A `webhook` event with `delivery` as its `subject` is one delivery a
         forge sent, and its `code` says what became of it: `accepted`,
         `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
@@ -6127,6 +6143,8 @@ paths:
                   webhook,
                   scheduled_merge,
                   automation,
+                  system,
+                  degraded,
                 ],
             }
         - name: subject
@@ -6420,6 +6438,8 @@ components:
                 webhook,
                 scheduled_merge,
                 automation,
+                system,
+                degraded,
               ],
           }
         severity: { type: string, enum: [info, warn, error] }
@@ -6428,16 +6448,17 @@ components:
           description: >-
             What the event was about: a route pattern, for a forge call one of
             ForgeCallSubject, for an MCP call the tool's name, `stream` for a
-            live stream, `delivery` for a webhook delivery, `hook` for a webhook
-            the server couldn't check or maintain, or, for an automation event,
-            `auto_merge`, `queued_action` or `merge_stack`. A `scheduled_merge`
-            event is about `scheduled_merge`: its `code` is `scheduled`,
-            `pushed`, `cancelled`, `merged`, `left` (no longer open) or
-            `not_merged`, a `warn` recorded once per head when checks passed and
-            the forge still hasn't merged after a few minutes. A merge that
-            only a refresh saw is recorded `left`, since the list of open pull
-            requests doesn't say how one ended. `attrs` name the forge, repo,
-            number, head, mergeStatus and ci.
+            live stream, `delivery` for a webhook delivery, `hook` for a
+            webhook the server couldn't check or maintain, `server` for a start
+            or stop, the part of a dashboard answer that was left out, or, for
+            an automation event, `auto_merge`, `queued_action` or `merge_stack`.
+            A `scheduled_merge` event is about `scheduled_merge`: its `code` is
+            `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer
+            open) or `not_merged`, a `warn` recorded once per head when checks
+            passed and the forge still hasn't merged after a few minutes. A
+            merge that only a refresh saw is recorded `left`, since the list of
+            open pull requests doesn't say how one ended. `attrs` name the
+            forge, repo, number, head, mergeStatus and ci.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }
