@@ -28,4 +28,5 @@ export {
 } from './row-state.js';
 export { createRowWaitChips } from './row-wait-chips.js';
 export { createServerRequests } from './server-requests.js';
+export { createStatusFix } from './status-fix.js';
 export { createUpdateBranch } from './update-branch.js';
