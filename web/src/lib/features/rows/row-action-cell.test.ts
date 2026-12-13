@@ -1,0 +1,93 @@
+import { expect, test } from 'bun:test';
+import type { PullRequestItem } from '#lib/data/wire.js';
+import type { DependabotOffer, RenovateOffer } from '#lib/offers.js';
+import { createRowActionCell } from './row-action-cell.js';
+
+const MERGE = {} as HTMLElement;
+const CLOSE = {} as HTMLElement;
+const BOT = {} as DependabotOffer;
+const CANCEL = {} as RenovateOffer;
+
+type Action = { action: string; primary?: boolean; blocked?: string };
+
+const pull = (allowedActions: Action[], over: object = {}) =>
+  ({
+    forge: 'github',
+    author: 'dependabot[bot]',
+    kind: 'bot',
+    allowedActions,
+    ...over,
+  }) as unknown as PullRequestItem;
+
+function cells({
+  fix = null as string | null,
+  busy = false,
+  settled = false,
+  closeShown = false,
+  renovate = null as RenovateOffer | null,
+} = {}) {
+  return createRowActionCell({
+    mergeBusy: () => busy,
+    isSettled: () => settled,
+    statusFix: () => fix,
+    dependabotOffer: () => BOT,
+    renovateRebase: () => renovate,
+    cancelRenovateRebase: () => CANCEL,
+    closeStepShown: () => closeShown,
+    closeCell: () => CLOSE,
+    updateBranchOffer: () => ({ kind: 'described', describedBy: 'x' }),
+  });
+}
+
+test('a primary Merge takes the action column', () => {
+  const pr = pull([{ action: 'merge', primary: true }]);
+  expect(cells().action(pr, false, MERGE)).toBe(MERGE);
+});
+
+test('a settled row keeps the merge cell, whatever is primary', () => {
+  const pr = pull([{ action: 'close', primary: true }]);
+  expect(cells().action(pr, true, MERGE)).toBe(MERGE);
+});
+
+test('a primary Close is drawn only once asked or refused', () => {
+  const pr = pull([{ action: 'close', primary: true }]);
+  expect(cells().action(pr, false, MERGE)).toBeNull();
+  expect(cells({ closeShown: true }).action(pr, false, MERGE)).toBe(CLOSE);
+});
+
+test('with no primary, a requested rebase offers its cancel', () => {
+  const pr = pull([{ action: 'cancel_renovate_rebase' }]);
+  expect(cells().action(pr, false, MERGE)).toBe(CANCEL);
+});
+
+test('with no primary, a blocked Merge stays as the only button', () => {
+  const pr = pull([{ action: 'merge', blocked: 'behind' }]);
+  expect(cells().action(pr, false, MERGE)).toBe(MERGE);
+  expect(cells().action(pull([]), false, MERGE)).toBeNull();
+});
+
+test('a blocked rebase keeps its place unless the status block draws it', () => {
+  const pr = pull([
+    { action: 'bot_rebase', blocked: 'held' },
+    { action: 'bot_recreate' },
+  ]);
+  expect(cells().action(pr, false, MERGE)).toBe(BOT);
+  expect(
+    cells({ fix: 'dependabot_rebase' }).action(pr, false, MERGE),
+  ).toBeNull();
+});
+
+test('Update branch is offered where the server marks it primary', () => {
+  const pr = pull([{ action: 'update_branch', primary: true }]);
+  expect(cells().updateBranch(pr)).not.toBeNull();
+  expect(cells().updateBranch(pull([]))).toBeNull();
+});
+
+test('a rebase stays beside Merge on a behind pull request', () => {
+  const pr = pull(
+    [{ action: 'merge', primary: true }, { action: 'bot_rebase' }],
+    { behind: true },
+  );
+  expect(cells().beside(pr)).toBe(CANCEL);
+  expect(cells({ busy: true }).beside(pr)).toBeNull();
+});

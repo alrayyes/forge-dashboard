@@ -34,6 +34,7 @@ export type {
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
 export { whenWritten } from './review-pill-tip.js';
+export { createRowActionCell } from './row-action-cell.js';
 export { createRowChips } from './row-chips.js';
 export {
   ALL_FIELDS,
@@ -132,11 +133,8 @@ export {
   mergePhaseIsBusy,
   mergePhaseIsSettled,
   onePage,
-  rebaseBesideMergeWanted,
   relativeTime,
-  rowPrimaryAction,
   SEGMENTED_CI,
   snapshotWaitsOnCi,
   unconfirmedConflict,
-  updateBranchBesidePrimary,
 } from './row-values.js';
