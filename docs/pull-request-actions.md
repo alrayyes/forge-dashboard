@@ -1718,7 +1718,9 @@ counts as one that can't be read. Pressing the button again within a minute
 reuses the log it read; after that it reads the log again, since a read just
 after a job finished can miss lines. Where the browser refuses every way of copying,
 the log is put in a text field, selected, for the
-person to copy with Ctrl+C (Cmd+C on a Mac).
+person to copy by hand. With a mouse (`(hover: hover) and (pointer: fine)`) the
+status line says to press Ctrl+C (Cmd+C on a Mac), and otherwise to touch and
+hold the text and choose Copy.
 
 A failed check's excerpt is drawn by the same log view as its full output:
 numbered lines, a copy button per line, formatted lines, the `Timestamps` and

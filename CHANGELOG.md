@@ -1,5 +1,29 @@
 # Changelog
 
+## [17.9.0](https://github.com/alrayyes/forge-dashboard/compare/v17.8.0...v17.9.0) (2026-12-13)
+
+
+### Features
+
+* **web:** open a commit's issue and PR numbers from Main branches ([#7316](https://github.com/alrayyes/forge-dashboard/issues/7316)) ([150727e](https://github.com/alrayyes/forge-dashboard/commit/150727eb767e05854def64ae60ddb2ca6b87ff25)), closes [#6150](https://github.com/alrayyes/forge-dashboard/issues/6150)
+
+
+### Bug Fixes
+
+* **web:** name no keyboard shortcut in the copy failure on touch devices ([#7318](https://github.com/alrayyes/forge-dashboard/issues/7318)) ([4b362e9](https://github.com/alrayyes/forge-dashboard/commit/4b362e94092d91cf226a40da1feaf66ca8d565fa)), closes [#7315](https://github.com/alrayyes/forge-dashboard/issues/7315)
+
+## [17.8.0](https://github.com/alrayyes/forge-dashboard/compare/v17.7.0...v17.8.0) (2026-12-13)
+
+
+### Features
+
+* **web:** show keyboard hints only where there is a keyboard ([#7314](https://github.com/alrayyes/forge-dashboard/issues/7314)) ([a316d96](https://github.com/alrayyes/forge-dashboard/commit/a316d964fa384665dc6a73b8038db13248fe0cef))
+
+
+### Bug Fixes
+
+* **web:** keep a theme picked while Settings is still loading ([#7311](https://github.com/alrayyes/forge-dashboard/issues/7311)) ([be06422](https://github.com/alrayyes/forge-dashboard/commit/be06422a1d3d4cc34b06e235097ae62bbed13578)), closes [#7289](https://github.com/alrayyes/forge-dashboard/issues/7289)
+
 ## [17.7.0](https://github.com/alrayyes/forge-dashboard/compare/v17.6.0...v17.7.0) (2026-12-13)
 
 
