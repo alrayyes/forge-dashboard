@@ -1199,6 +1199,16 @@
   [aria-checked="true"] > .pipeline-skip-track::after {
     background: var(--accent);
   }
+  /* Forced colours paints the thumb's own fill as the background, which
+     loses it; a system colour survives. */
+  @media (forced-colors: active) {
+    .pipeline-skip-track::after {
+      background: CanvasText;
+    }
+    [aria-checked="true"] > .pipeline-skip-track::after {
+      background: Highlight;
+    }
+  }
   .pipeline-group-toggle {
     color: inherit;
     text-transform: inherit;

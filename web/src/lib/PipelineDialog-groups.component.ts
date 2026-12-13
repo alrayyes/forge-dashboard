@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../.storybook/mock-feed';
 import { checkFeed } from './check-feed';
@@ -189,4 +189,28 @@ test('the switch and the Passed button are 44px targets and pass axe', async () 
   await userEvent.click(passed(1));
   expect(await axeFor.clean()).toEqual([]);
   expect(await axeFor.contrastClean()).toEqual([]);
+});
+
+const forcedColors = (value: 'active' | 'none') =>
+  cdp().send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value }],
+  });
+
+test('forced colors still draws the skipped switch thumb, off and on', async () => {
+  await forcedColors('active');
+  try {
+    await open(MIXED);
+    const thumb = () => {
+      const track = dialog().querySelector('.pipeline-skip-track') as Element;
+      return getComputedStyle(track, '::after').backgroundColor;
+    };
+    const behind = () => getComputedStyle(dialog()).backgroundColor;
+
+    expect(thumb()).not.toBe(behind());
+    await skipSwitch().click();
+    await expect.element(skipSwitch()).toHaveAttribute('aria-checked', 'true');
+    expect(thumb()).not.toBe(behind());
+  } finally {
+    await forcedColors('none');
+  }
 });
