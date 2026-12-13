@@ -25,14 +25,12 @@
 		// See "Complexity limit" in CONTRIBUTING.md.
 		{
 			"includes": [
-				"web/.storybook/mock-fetch.ts",
 				"web/src/lib/Dashboard.svelte",
 				"web/src/lib/RepositoriesSection.svelte",
 				"web/src/lib/bulk-run.ts",
 				"web/src/lib/data/dashboard-feed.ts",
 				"web/src/lib/data/row-holds.ts",
 				"web/src/lib/features/connections/disconnect.test.ts",
-				"web/src/lib/features/connections/github-app.component.ts",
 				"web/src/lib/features/connections/github-app.ts",
 				"web/src/lib/features/rows/list-columns.component.ts",
 				"web/src/lib/features/rows/pull-list.svelte.ts",
@@ -41,7 +39,6 @@
 				"web/src/lib/label-filter.ts",
 				"web/src/lib/markdown-html-fuzz.test.ts",
 				"web/src/lib/markdown.ts",
-				"web/src/lib/settings-page.component.ts",
 				"web/src/routes/(app)/+page.svelte",
 				"web/src/routes/(app)/settings/+page.svelte",
 				"web/src/routes/setup/+page.svelte"
