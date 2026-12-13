@@ -97,5 +97,5 @@ Cancel and Escape ask for nothing.
       Rebase
     </button>
   </div>
-  <p class="rebase-all-hint">Esc closes this.</p>
+  <p class="rebase-all-hint keyboard-only">Esc closes this.</p>
 </ConfirmDialog>

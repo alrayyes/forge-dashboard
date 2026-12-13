@@ -2666,6 +2666,19 @@ select.col-filter {
   font-size: 0.75rem;
   color: var(--ink-3);
 }
+/* Keyboard hints only where there is a keyboard (#6214), taken to mean a
+   mouse or trackpad. */
+.touch-only {
+  display: none;
+}
+@media not all and (hover: hover) and (pointer: fine) {
+  .keyboard-only {
+    display: none;
+  }
+  .touch-only {
+    display: inline;
+  }
+}
 .confirm-countdown {
   position: absolute;
   left: 0;

@@ -4,6 +4,8 @@
 // row's DOM, so a row drawn again comes back still armed. Dependabot's Recreate
 // is armed the same way: it discards edits made to the pull request, so it
 // never fires on one click.
+
+import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from '#lib/cancel-hint.js';
 import {
   CONFIRM_TIMEOUT_MS,
   createConfirmArm,
@@ -113,7 +115,12 @@ export function createConfirmStep(page: {
 
     // How to back out without finding Cancel (#767). Plain text, not
     // live: the arming announcement stays the only message spoken.
-    wrap.appendChild(el('span', 'confirm-hint', 'Esc or click away to cancel'));
+    const hint = el('span', 'confirm-hint');
+    hint.append(
+      el('span', 'keyboard-only', CANCEL_HINT_KEYBOARD),
+      el('span', 'touch-only', CANCEL_HINT_TOUCH),
+    );
+    wrap.appendChild(hint);
 
     // Decoration for sighted users; the announcement carries the rest.
     // Started part-way through when the row was rebuilt mid-countdown.

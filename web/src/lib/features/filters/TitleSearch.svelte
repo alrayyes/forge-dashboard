@@ -23,7 +23,7 @@
     list="shared-title-options"
     autocomplete="off"
   />
-  <kbd class="search-hint" aria-hidden="true">/</kbd>
+  <kbd class="search-hint keyboard-only" aria-hidden="true">/</kbd>
   <button
     type="button"
     class="search-clear"
