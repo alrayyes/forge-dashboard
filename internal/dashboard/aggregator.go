@@ -124,6 +124,9 @@ type Aggregator struct {
 	// autoMergeOverrides holds the auto-merge states this app set on a forge,
 	// guarded by botMu like boxOverrides.
 	autoMergeOverrides map[string]autoMergeOverride
+	// conflictOverrides holds, for each conflict a refused action confirmed,
+	// the newest fetch started by then. Guarded by botMu like boxOverrides.
+	conflictOverrides map[string]uint64
 	// updateRequests holds the Update branch requests the forge accepted
 	// (#982), under botMu too and keyed the same way.
 	updateRequests map[string]*updateEntry
@@ -336,6 +339,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		botRequests:        make(map[string]*botEntry),
 		boxOverrides:       make(map[string]boxOverride),
 		autoMergeOverrides: make(map[string]autoMergeOverride),
+		conflictOverrides:  make(map[string]uint64),
 		updateRequests:     make(map[string]*updateEntry),
 		now:                time.Now,
 		after:              realAfterFunc,
@@ -804,6 +808,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 		// the settling and the swap (#976).
 		a.settleBoxOverrides(next.snap.PullRequests, seq, eff.covers, read)
 		a.settleAutoMergeOverrides(next.snap.PullRequests, seq, eff.covers, read)
+		a.settleConflictOverrides(next.snap.PullRequests, seq, eff.covers, read)
 		a.applyBotRequests(next.snap.PullRequests, seq, eff.covers)
 		// A request recorded since applyBotRequests ran lives only in the
 		// registry and on the snapshot this one replaces (#976).
