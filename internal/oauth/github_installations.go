@@ -37,7 +37,7 @@ func (g *GitHub) UserInstallations(ctx context.Context) ([]UserInstallation, err
 
 	token, err := bearer()
 	if err != nil {
-		return nil, signinExpired()
+		return nil, tokenError(err)
 	}
 
 	var out []UserInstallation
@@ -116,7 +116,7 @@ func (g *GitHub) Account(ctx context.Context) (string, error) {
 
 	token, err := bearer()
 	if err != nil {
-		return "", signinExpired()
+		return "", tokenError(err)
 	}
 
 	who, err := g.readAccount(ctx, token)
