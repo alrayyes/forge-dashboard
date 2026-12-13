@@ -192,7 +192,7 @@ merged-pr-pill.spec.ts,16.774,12,7,A,,7.0
 mobile-filters.spec.ts,17.95,13,9,A,,5.5
 mock-spec-guard.spec.ts,0.374,2,0,C,,0.4
 mono-figures.spec.ts,1.281,4,0,A,,1.3
-nav-branches-pill-matches-page.spec.ts,0.423,1,0,C,,0.4
+nav-branches-pill-matches-page.spec.ts,0.423,2,0,C,,0.4
 nav-branches-pills.spec.ts,1.023,3,2,A,NavPills.stories.svelte (proven),0.3
 nav-count-reads.spec.ts,4.456,5,2,C,,2.7
 nav-counts-first-paint.spec.ts,4.145,7,2,C,,3.0

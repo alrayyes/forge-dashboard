@@ -11,14 +11,15 @@ export type PillKind =
   | 'passed'
   | 'cancelled'
   | 'running'
+  | 'queued'
   | 'awaiting'
   | 'unknown'
   | 'none'
   | 'noChecks';
 
 // The counts after the total, in the order the pill draws them (#1563): the
-// outcomes (failing, passing, then cancelled, #3958), then the running state,
-// then the branches held for approval (#2024), then the branches without a
+// outcomes (failing, passing, then cancelled, #3958), then the running and
+// queued states, then the branches held for approval (#2024), then the branches without a
 // pipeline. They split the total (#4656): behind and in conflict are facts
 // beside them, drawn as markers and not as numbers. Zero is
 // never drawn or spoken (#1439). The pill
@@ -32,6 +33,7 @@ export function pillParts(
     { kind: 'passed' as const, n: count.passed ?? 0, words: 'passing' },
     { kind: 'cancelled' as const, n: count.cancelled ?? 0, words: 'cancelled' },
     { kind: 'running' as const, n: count.running ?? 0, words: 'running' },
+    { kind: 'queued' as const, n: count.queued ?? 0, words: 'queued' },
     {
       kind: 'awaiting' as const,
       n: count.awaitingApproval ?? 0,

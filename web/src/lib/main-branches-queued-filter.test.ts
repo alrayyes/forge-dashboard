@@ -65,8 +65,12 @@ describe('the Queued branch status', () => {
     expect(filterFromState({ status: 'waiting' }).status).toBe('all');
   });
 
-  test('the nav pill still counts queued rows as running', () => {
-    expect(branchNavCount(countMainBranches(rows)).running).toBe(3);
+  test('the nav pill counts queued rows as the filters do', () => {
+    const tally = countMainBranches(rows);
+    const nav = branchNavCount(tally);
+
+    expect(nav.running).toBe(statusCount(tally, 'running'));
+    expect(nav.queued).toBe(statusCount(tally, 'queued'));
   });
 
   const jobs = (state: string) => [

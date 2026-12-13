@@ -20,6 +20,7 @@ const part = (total: number, failed = 0) => ({
   total,
   failed,
   running: 0,
+  queued: 0,
   passed: 0,
   cancelled: 0,
   noChecks: 0,

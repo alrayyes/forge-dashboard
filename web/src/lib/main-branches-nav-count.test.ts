@@ -30,12 +30,24 @@ const counts: MainBranchCounts = {
 };
 
 describe('branchNavCount', () => {
+  // The page files these under Queued, so the pill may not call them running.
+  test('a queued branch is queued, not running', () => {
+    const nav = branchNavCount(
+      countMainBranches([{ status: 'running', queuedOnly: true }]),
+    );
+
+    expect(nav.queued).toBe(1);
+    expect(nav.running).toBe(0);
+    expect(pillParts(nav).map((p) => p.words)).toEqual(['queued']);
+  });
+
   test('carries every chip of the page into the pill', () => {
     expect(branchNavCount(counts)).toEqual({
       total: 76,
       failed: 2,
       passed: 64,
       running: 4,
+      queued: 0,
       none: 6,
       awaitingApproval: 0,
       unknown: 2,

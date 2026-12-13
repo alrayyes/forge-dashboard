@@ -21,11 +21,14 @@ type Mock = {
   // In conflict with its base (#4656); a row's `mergeStatus` says it too.
   conflicting?: boolean;
   mergeStatus?: string;
+  // Pending with every check waiting for a runner (#7306).
+  queuedOnly?: boolean;
 };
 
 type Page = {
   total: number;
   running: number;
+  queued: number;
   failed: number;
   passed: number;
   cancelled: number;
@@ -47,6 +50,7 @@ const states = [
 const empty = (): Page => ({
   total: 0,
   running: 0,
+  queued: 0,
   failed: 0,
   passed: 0,
   cancelled: 0,
@@ -107,7 +111,7 @@ export function navCountsFor(pullRequests: unknown[], openIssueCount: number) {
       throw new Error(
         `nav-counts fixture row for kind "${row.kind}", ci "${row.ci}" names state "${row.state}", which this helper does not count`,
       );
-    page[state]++;
+    page[state === 'running' && pr.queuedOnly ? 'queued' : state]++;
     page.behindBase += row.navBehind;
     page.inConflict += row.navConflict;
   }
@@ -169,9 +173,9 @@ const byKind = (pages: ByPage) => ({
   dependency: pages.bots,
 });
 
-// The three numbers beside the parts a mock rarely cares about (#4656): a page
+// The numbers beside the parts a mock rarely cares about (#4656): a page
 // that doesn't set them holds none.
-const FACTS = { awaitingApproval: 0, behindBase: 0, inConflict: 0 };
+const FACTS = { queued: 0, awaitingApproval: 0, behindBase: 0, inConflict: 0 };
 
 const withFacts = (page: unknown) =>
   page && typeof page === 'object' && 'failed' in page
