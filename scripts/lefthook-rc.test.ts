@@ -39,7 +39,11 @@ afterAll(() => {
 });
 
 function run(cwd: string, ...cmd: string[]) {
-  const p = Bun.spawnSync(cmd, { cwd, env });
+  return runWith(env, cwd, ...cmd);
+}
+
+function runWith(vars: typeof env, cwd: string, ...cmd: string[]) {
+  const p = Bun.spawnSync(cmd, { cwd, env: vars });
   return { code: p.exitCode, out: `${p.stdout}${p.stderr}` };
 }
 
@@ -109,5 +113,20 @@ test('a push that updates one branch and deletes another is checked', () => {
   // The job still reads every line git gave the hook.
   expect(r.out).toContain('refs/heads/main');
   expect(r.out).toContain('(delete)');
+  expect(r.code).toBe(0);
+});
+
+// Only grep saying "no other line" may skip: any other failure has to check.
+test('an update is checked where grep fails', () => {
+  const clone = repo();
+  git(clone, 'commit', '-q', '--allow-empty', '-m', 'next');
+  const stubs = path.join(clone, '..', 'stubs');
+  mkdirSync(stubs);
+  writeFileSync(path.join(stubs, 'grep'), '#!/bin/sh\nexit 2\n', {
+    mode: 0o755,
+  });
+  const broken = { ...env, PATH: `${stubs}:${process.env.PATH}` };
+  const r = runWith(broken, clone, 'git', 'push', 'origin', 'main');
+  expect(r.out).toContain('CHECKED');
   expect(r.code).toBe(0);
 });

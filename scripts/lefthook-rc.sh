@@ -12,8 +12,12 @@ case $0 in
     if [ ! -t 0 ]; then
       pushed=$(cat)
       # git writes `(delete)` as the local ref of a deletion.
-      if [ -n "$pushed" ] && ! printf '%s\n' "$pushed" | grep -qv '^(delete) '; then
-        exit 0
+      # Skip only on grep's 1, no line that isn't a deletion. A missing or
+      # failing grep has to check. `||` keeps a `set -e` shell going.
+      if [ -n "$pushed" ]; then
+        found=0
+        printf '%s\n' "$pushed" | grep -qv '^(delete) ' || found=$?
+        [ "$found" -eq 1 ] && exit 0
       fi
       # Hand lefthook the lines just read.
       exec <<REFS
