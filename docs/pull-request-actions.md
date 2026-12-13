@@ -276,12 +276,16 @@ below. The phone card and the one-line row keep their own spacing.
 The details pop-up (see Pull request pages) draws the same actions in its
 footer, built by the same code as the row's buttons so the two cannot disagree.
 The order in the footer is the primary action first, then the others, then Close
-pull request last. The status block under the pop-up's header is the same
-`status` message the row shows, and a locked Merge in the footer is described by
-it. Their ids carry a `dlg-` prefix, so the row and the pop-up never repeat one.
-One more difference: a stopped auto-merge has no text line of its own any more
-(it is the `Stopped` chip below), so a phone card draws the status block like a
-wide row does. The pop-up keeps its own.
+pull request last, in a "Close without merging" section of its own below them,
+under a divider and held to the left, so it isn't in the corner where you'd look
+for a pop-up's Close. It stays there when it is the primary action. An issue's
+pop-up has no such section: closing an issue is easy to undo. The status block
+under the pop-up's header is the same `status` message the row shows, and a
+locked Merge in the footer is described by it. Their ids carry a `dlg-` prefix,
+so the row and the pop-up never repeat one. One more difference: a stopped
+auto-merge has no text line of its own any more (it is the `Stopped` chip
+below), so a phone card draws the status block like a wide row does. The pop-up
+keeps its own.
 
 A pull request stacked on another open one shows a chip with only its place, such
 as `Stack 2 of 3`. The dependency is said once, in the note on the child, which

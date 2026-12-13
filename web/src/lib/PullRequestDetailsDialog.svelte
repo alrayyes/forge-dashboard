@@ -1451,7 +1451,7 @@
      footer actions stay reachable by scrolling (#3271). */
   @media (max-height: 500px) {
     .details-body {
-      min-height: 120px;
+      min-height: 150px;
     }
     .details-footer {
       /* Top only: the phone rule below owns the bottom (safe-area inset). */
