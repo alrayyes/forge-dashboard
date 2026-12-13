@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.78.0](https://github.com/alrayyes/forge-dashboard/compare/v16.77.1...v16.78.0) (2026-12-13)
+
+
+### Features
+
+* **web:** switch auto-merge in the pull request dialog like on a row ([#7211](https://github.com/alrayyes/forge-dashboard/issues/7211)) ([4c7d520](https://github.com/alrayyes/forge-dashboard/commit/4c7d520e90149437432e99fa1c1ff6a7dc2a6a4a)), closes [#6183](https://github.com/alrayyes/forge-dashboard/issues/6183) [#6817](https://github.com/alrayyes/forge-dashboard/issues/6817)
+
+
+### Bug Fixes
+
+* **web:** give the main branches page the unreachable banner ([#7217](https://github.com/alrayyes/forge-dashboard/issues/7217)) ([2e5e42e](https://github.com/alrayyes/forge-dashboard/commit/2e5e42e0156f6f5ba51119f089767594a96a18a5)), closes [#7196](https://github.com/alrayyes/forge-dashboard/issues/7196)
+
 ## [16.77.1](https://github.com/alrayyes/forge-dashboard/compare/v16.77.0...v16.77.1) (2026-12-13)
 
 
