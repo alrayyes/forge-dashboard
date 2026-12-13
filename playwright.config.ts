@@ -267,7 +267,6 @@ const singleUserSpecs = [
   '**/fonts.spec.ts',
   '**/footer-consistency.spec.ts',
   '**/forge-health-budgets.spec.ts',
-  '**/forge-health-live-region.spec.ts',
   '**/unreachable-fresh-read.spec.ts',
   '**/forgejo-auto-merge.spec.ts',
   '**/hit-areas.spec.ts',
