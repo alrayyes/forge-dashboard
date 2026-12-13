@@ -433,6 +433,8 @@ One Go binary serves all of it. `web/` builds to static files that
   search. The Related band of a pull request's dialog is `pull-related.ts`,
   and `following.ts` hands it out. The CI pill of a linked pull request comes
   from `features/rows/row-chips.ts`, the rules a row's own pill follows.
+  What a row waits on, and the timer that turns an unknown merge status into a
+  late one, is `features/rows/row-waits.ts`.
 - **What holds a list update back** while the reader types, scrolls, hovers or
   has a dialog open is `web/src/lib/board-holds.ts`.
 - **How the board gets its snapshots** is `web/src/lib/board-reads.ts`
