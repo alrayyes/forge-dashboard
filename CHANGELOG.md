@@ -1,5 +1,17 @@
 # Changelog
 
+## [17.8.0](https://github.com/alrayyes/forge-dashboard/compare/v17.7.0...v17.8.0) (2026-12-13)
+
+
+### Features
+
+* **web:** show keyboard hints only where there is a keyboard ([#7314](https://github.com/alrayyes/forge-dashboard/issues/7314)) ([a316d96](https://github.com/alrayyes/forge-dashboard/commit/a316d964fa384665dc6a73b8038db13248fe0cef))
+
+
+### Bug Fixes
+
+* **web:** keep a theme picked while Settings is still loading ([#7311](https://github.com/alrayyes/forge-dashboard/issues/7311)) ([be06422](https://github.com/alrayyes/forge-dashboard/commit/be06422a1d3d4cc34b06e235097ae62bbed13578)), closes [#7289](https://github.com/alrayyes/forge-dashboard/issues/7289)
+
 ## [17.7.0](https://github.com/alrayyes/forge-dashboard/compare/v17.6.0...v17.7.0) (2026-12-13)
 
 
