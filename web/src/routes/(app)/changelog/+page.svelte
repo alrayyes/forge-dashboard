@@ -142,6 +142,36 @@
     );
   }
 
+  function isProject(forge: string, repo: string): boolean {
+    return (
+      forge === project?.forge &&
+      !!project.repoUrl.toLowerCase().endsWith(`/${repo.toLowerCase()}`)
+    );
+  }
+
+  // A reference in the pop-up's own text swaps it for that item (#7205). Only
+  // this project's: anything else is followed to the forge.
+  function followReference(
+    ref: { forge: string; repo: string; number: number },
+    triggerId: string,
+  ): boolean {
+    if (!project || !isProject(ref.forge, ref.repo)) return false;
+    void dialog?.close().then(() =>
+      dialog?.open(
+        {
+          forge: ref.forge,
+          repo: ref.repo,
+          number: ref.number,
+          subject: "issue",
+          title: referenceTitle(undefined, ref.number),
+          url: `${project?.repoUrl}/issues/${ref.number}`,
+        },
+        triggerId,
+      ),
+    );
+    return true;
+  }
+
   // The plain-text fallback, stripped once per release.
   const plainNotes = createPlainNotes();
 
@@ -352,4 +382,8 @@
   </p>
 </div>
 
-<PullRequestDetailsDialog bind:this={dialog} />
+<PullRequestDetailsDialog
+  bind:this={dialog}
+  onReference={followReference}
+  trackedRepo={(forge, repo) => isProject(forge, repo)}
+/>

@@ -726,6 +726,14 @@ test.describe('pull request details dialog', () => {
     await expect(
       dialog(page).getByRole('link', { name: /Read the rest on GitHub/ }),
     ).toHaveAttribute('href', 'https://example.com/42');
+    // It means to leave, so the in-app link rule passes it by (#7205).
+    await expect(
+      dialog(page).getByRole('link', { name: /Read the rest on GitHub/ }),
+    ).toHaveAttribute('data-forge-link');
+    await expect(dialog(page).locator('.details-open-link')).toHaveAttribute(
+      'data-forge-link',
+      '',
+    );
   });
 
   test('a release pull request shows release notes in place of the description', async ({
