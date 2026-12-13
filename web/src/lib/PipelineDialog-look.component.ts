@@ -72,6 +72,15 @@ async function open(
   const screen = await render(PipelineDialog);
   await document.fonts.ready;
   screen.component.open({ ...target, ...over });
+  // Passed is folded while something failed: these tests read every row.
+  await expect
+    .poll(() => document.querySelector('#pipeline-dialog .pipeline-group'))
+    .not.toBeNull();
+  document
+    .querySelector<HTMLElement>(
+      '#pipeline-dialog .pipeline-group-toggle[aria-expanded="false"]',
+    )
+    ?.click();
   await expect
     .poll(
       () =>

@@ -150,14 +150,6 @@ export function isBlocking(check: Check): boolean {
   );
 }
 
-// Blocking checks first, once, when the dialog opens. A stable sort, so the
-// forge's own order stands otherwise.
-export function blockingFirst(checks: Check[]): Check[] {
-  return [...checks].sort(
-    (a, b) => Number(isBlocking(b)) - Number(isBlocking(a)),
-  );
-}
-
 const RUN_PAGE = /^(.*\/actions\/runs\/(\d+))(?:\/|$)/;
 
 export type RunLinkKind =
@@ -290,41 +282,77 @@ export function rerunnableCounts(checks: Check[]): {
   return { rerun, skipped };
 }
 
+export type CheckGroupId =
+  | 'attention'
+  | 'running'
+  | 'queued'
+  | 'passed'
+  | 'cancelled'
+  | 'skipped';
+
 export type CheckGroup = {
-  id: string;
+  id: CheckGroupId;
   title: string;
-  // One generic line under the heading, for a group that needs one.
-  hint?: string;
   checks: Check[];
 };
 
-// The dialog's sections. Without a single known `required` the forge said
-// nothing about branch protection, so the checks stay one flat list (an empty
-// id and title). A check with no `required` is never filed under Advisory on a
-// guess.
-export function groupChecks(checks: Check[]): CheckGroup[] {
-  if (checks.length === 0) return [];
-  if (!checks.some((check) => check.required !== undefined)) {
-    return [{ id: '', title: '', checks }];
-  }
-  const groups: CheckGroup[] = [
-    {
-      id: 'pipeline-group-required',
-      title: 'Required',
-      checks: checks.filter((check) => check.required === true),
-    },
-    {
-      id: 'pipeline-group-advisory',
-      title: 'Advisory',
-      checks: checks.filter((check) => check.required === false),
-    },
-    {
-      id: 'pipeline-group-unknown',
-      title: 'Not known if required',
-      hint: "The forge didn't say whether these block the merge.",
-      checks: checks.filter((check) => check.required === undefined),
-    },
-  ];
+// The dialog's sections, in the order it lists them.
+const GROUP_TITLES: [CheckGroupId, string][] = [
+  ['attention', 'Needs attention'],
+  ['running', 'Running'],
+  ['queued', 'Queued'],
+  ['passed', 'Passed'],
+  ['cancelled', 'Cancelled'],
+  ['skipped', 'Skipped'],
+];
 
-  return groups.filter((group) => group.checks.length > 0);
+const GROUP_BY_STATE: Partial<Record<string, CheckGroupId>> = {
+  running: 'running',
+  queued: 'queued',
+  awaiting_approval: 'queued',
+  not_reported: 'queued',
+  success: 'passed',
+  cancelled: 'cancelled',
+  skipped: 'skipped',
+};
+
+// Failed, timed out and blocking checks need attention, and so does a state the
+// forge reported that isn't known here, so it is never filed out of sight.
+export function checkGroupOf(check: Check): CheckGroupId {
+  if (isBlocking(check)) return 'attention';
+
+  return GROUP_BY_STATE[checkState(check)] ?? 'attention';
+}
+
+// One group per status that has a check, required checks first in each and the
+// order given otherwise.
+export function groupChecks(checks: Check[]): CheckGroup[] {
+  return GROUP_TITLES.map(([id, title]) => ({
+    id,
+    title,
+    checks: checks
+      .filter((check) => checkGroupOf(check) === id)
+      .sort(
+        (a, b) => Number(b.required === true) - Number(a.required === true),
+      ),
+  })).filter((group) => group.checks.length > 0);
+}
+
+// Whether anything is still failing, running or waiting.
+export function isUnfinished(checks: Check[]): boolean {
+  return checks.some((check) =>
+    ['attention', 'running', 'queued'].includes(checkGroupOf(check)),
+  );
+}
+
+// The names more than one check carries, whose rows need their workflow.
+export function sharedNames(checks: Check[]): Set<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { name } of checks) {
+    if (seen.has(name)) shared.add(name);
+    seen.add(name);
+  }
+
+  return shared;
 }

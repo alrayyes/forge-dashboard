@@ -5,6 +5,7 @@ import { type CheckRow, serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 // A Forgejo default branch's pill and its pipeline dialog describe one set of
 // jobs: the server counts the pill from the same list it serves the dialog.
@@ -60,6 +61,7 @@ async function open(
   } = ROW,
   jobs: unknown[] = JOBS,
 ) {
+  await showEveryCheck(page);
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({

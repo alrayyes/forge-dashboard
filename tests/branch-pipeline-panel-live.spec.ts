@@ -8,6 +8,7 @@ import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 // The Main branches pipeline panel draws the job lists the server sends on the
 // dashboard stream. Whether the server sends one (only when the row's CI
@@ -113,6 +114,7 @@ async function open(
   checks: unknown[],
   count = 2,
 ) {
+  await showEveryCheck(page);
   const state = { row: first, checks, status: 200 };
   await page.clock.install();
   await serveChecks(page, () => state.checks as CheckRow[]);
@@ -193,14 +195,15 @@ test.describe('main branches pipeline panel updates live', () => {
   }) => {
     const state = await open(page, RUNNING, RUN);
     const items = panel(page).getByRole('listitem');
-    await expect(items.nth(1)).toContainText('Running');
+    const testRow = items.filter({ hasText: 'test' });
+    await expect(testRow).toContainText('Running');
 
     state.row = PASSED;
     state.checks = DONE;
     await update(page, state);
 
-    await expect(items.nth(1)).toContainText('Passed');
-    await expect(items.nth(0)).toContainText('build');
+    await expect(testRow).toContainText('Passed');
+    await expect(items.filter({ hasText: 'build' })).toHaveCount(1);
     await expect(
       panel(page).getByText('Checks updated: test is now Passed.'),
     ).toBeAttached();
@@ -463,7 +466,7 @@ test.describe('main branches pipeline panel draws what a check carries', () => {
     ).toBeVisible();
   });
 
-  test('required and advisory checks are grouped and a blocking failure is flagged', async ({
+  test('a required failure comes first in its group and is flagged as blocking', async ({
     page,
   }) => {
     await open(
@@ -489,10 +492,7 @@ test.describe('main branches pipeline panel draws what a check carries', () => {
     );
 
     await expect(
-      panel(page).getByRole('heading', { name: 'Required (1)' }),
-    ).toBeVisible();
-    await expect(
-      panel(page).getByRole('heading', { name: 'Advisory (1)' }),
+      panel(page).getByRole('heading', { name: 'Needs attention (2)' }),
     ).toBeVisible();
     await expect(panel(page).getByText('Blocking')).toHaveCount(1);
     await expect(panel(page).getByRole('listitem').first()).toContainText(

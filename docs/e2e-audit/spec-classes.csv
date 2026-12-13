@@ -263,7 +263,7 @@ profile-links.spec.ts,13.914,20,6,C,,9.7
 pull-milestone-chip.spec.ts,,1,1,A,,0.0
 pull-request-action-refusals.spec.ts,31.109,11,6,A,,14.1
 pull-request-auto-merge.spec.ts,4.001,4,1,C,,3.0
-pull-request-checks.spec.ts,27.486,41,15,C,,17.4
+pull-request-checks.spec.ts,27.486,40,17,C,,15.8
 pull-request-close.spec.ts,16.97,18,5,C,,12.3
 pull-request-confirm.spec.ts,11.871,26,16,A,,4.6
 pull-request-dependabot-action.spec.ts,11.173,18,3,C,,9.3

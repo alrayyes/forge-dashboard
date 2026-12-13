@@ -16,6 +16,7 @@ import {
   navCountsFor,
 } from './nav-counts-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 import { setTheme } from './theme-helper';
 
 // #1224: one page with the CI status of every tracked repo's default branch,
@@ -489,6 +490,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
   test('the status pill opens the pipeline panel with the run jobs, nothing navigates away, and the open panel has no axe violations in light and dark, desktop and 390px', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await page.setViewportSize({ width: 1280, height: 900 });
     await mock(page, snapshot(MIXED));
     const asked = await mockChecks(page);
@@ -685,6 +687,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
   test('a row with a status but no run URL still opens the panel, without a run link', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mock(
       page,
       snapshot([row('acme/failed-blank', 'failed', { runUrl: '' })]),
@@ -724,6 +727,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
   test('a failed read of the jobs says so, offers Retry and recovers', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mock(page, snapshot(MIXED));
     const { asked } = await serveChecks(page, (_, call) =>
       call === 1 ? { error: 'token cannot read checks' } : JOBS,
@@ -744,6 +748,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
   test('two jobs with the same name and no page both list', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mock(page, snapshot(MIXED));
     await mockChecks(page, [
       { name: 'build', status: 'completed', conclusion: 'success', url: '' },
