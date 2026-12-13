@@ -414,6 +414,15 @@ func (g *guardedSaver) replaced() bool {
 	return g.f.gen != g.gen || g.f.signInPairs != g.signInPairs
 }
 
+// superseded reports whether a sign-in put a newer pair under the link this
+// saver was made for, which its bearers move to by themselves.
+func (g *guardedSaver) superseded() bool {
+	g.f.mu.Lock()
+	defer g.f.mu.Unlock()
+
+	return g.f.gen == g.gen && g.f.signInPairs != g.signInPairs
+}
+
 // Rejected records that the forge refused the refresh token, while the
 // connection this was made for is still the current one.
 func (g *guardedSaver) Rejected(ctx context.Context) error {
