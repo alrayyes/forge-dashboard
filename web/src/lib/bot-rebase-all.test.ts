@@ -30,7 +30,7 @@ function row(over: Partial<Row> & { number: number }): Row {
     repo: 'acme/api',
     title: 'bump x',
     outOfDate: true,
-    allowedActions: [{ action: 'dependabot_rebase' }],
+    allowedActions: [{ action: 'bot_rebase' }, { action: 'bot_recreate' }],
     ...over,
   };
 }
@@ -42,9 +42,10 @@ const noToken = (number: number, message = 'no token') =>
     number,
     allowedActions: [
       {
-        action: 'dependabot_rebase',
+        action: 'bot_rebase',
         blocked: { code: 'dependabot_unavailable', message },
       },
+      { action: 'bot_recreate' },
     ],
   });
 
@@ -55,7 +56,7 @@ describe('rebaseAllPlan', () => {
       row({
         number: 2,
         forge: 'forgejo',
-        allowedActions: [{ action: 'renovate_rebase' }],
+        allowedActions: [{ action: 'bot_rebase' }],
       }),
       row({ number: 3, outOfDate: false }),
     ]);
@@ -77,9 +78,10 @@ describe('rebaseAllPlan', () => {
         number: 1,
         allowedActions: [
           {
-            action: 'dependabot_rebase',
+            action: 'bot_rebase',
             blocked: { code: 'x', message: 'no' },
           },
+          { action: 'bot_recreate' },
         ],
       }),
     ]);
@@ -97,7 +99,7 @@ describe('rebaseAllPlan', () => {
       row({
         number: 2,
         forge: 'forgejo',
-        allowedActions: [{ action: 'renovate_rebase' }],
+        allowedActions: [{ action: 'bot_rebase' }],
       }),
     ]);
     expect(plan.eligible.map((e) => e.item.number)).toEqual([2]);
@@ -254,9 +256,10 @@ describe('rebaseAllPlan left-out rows', () => {
         number: 1,
         allowedActions: [
           {
-            action: 'dependabot_rebase',
+            action: 'bot_rebase',
             blocked: { code: 'something_new', message: 'Wait.' },
           },
+          { action: 'bot_recreate' },
         ],
       }),
     ]);
@@ -270,9 +273,10 @@ describe('rebaseAllPlan left-out rows', () => {
         number: 1,
         allowedActions: [
           {
-            action: 'dependabot_rebase',
+            action: 'bot_rebase',
             blocked: { code: 'x', message: 'Conflicts need a human.' },
           },
+          { action: 'bot_recreate' },
         ],
       }),
     ]);

@@ -59,7 +59,7 @@ func resolveQueuedActionsFor(ctx context.Context, deps Deps) ([]dashboard.Queued
 		return nil, errCouldNotLoadQueuedActions
 	}
 
-	return items, nil
+	return publicQueuedActions(items), nil
 }
 
 // handleQueuedActionsCreate implements POST /api/v1/queued-actions (#756). It
@@ -111,13 +111,13 @@ func handleQueuedActionsCreate(deps Deps) http.HandlerFunc {
 			return
 		}
 		if !created {
-			writeJSON(w, http.StatusOK, item)
+			writeJSON(w, http.StatusOK, publicQueuedAction(item))
 
 			return
 		}
 
 		deps.Service.QueuedActionsChanged()
-		writeJSON(w, http.StatusCreated, item)
+		writeJSON(w, http.StatusCreated, publicQueuedAction(item))
 	}
 }
 

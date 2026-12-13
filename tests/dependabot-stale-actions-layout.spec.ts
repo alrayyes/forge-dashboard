@@ -63,11 +63,11 @@ const pr = (scenario: Scenario) => ({
     { action: 'merge', blocked: SCENARIOS[scenario].blocked.merge },
     { action: 'close', blocked: SCENARIOS[scenario].blocked.close },
     {
-      action: 'dependabot_rebase',
+      action: 'bot_rebase',
       blocked: SCENARIOS[scenario].blocked.rebase,
     },
     {
-      action: 'dependabot_recreate',
+      action: 'bot_recreate',
       blocked: SCENARIOS[scenario].blocked.recreate,
     },
   ],

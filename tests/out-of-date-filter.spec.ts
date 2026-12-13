@@ -43,14 +43,17 @@ const BOTS = [
     author: 'dependabot[bot]',
     kind: 'dependency',
     behind: true,
-    allowedActions: [{ action: 'dependabot_rebase', allowed: true }],
+    allowedActions: [
+      { action: 'bot_rebase', allowed: true },
+      { action: 'bot_recreate' },
+    ],
   }),
   makePR(12, {
     title: 'Renovate behind',
     author: 'renovate[bot]',
     kind: 'dependency',
     behind: true,
-    allowedActions: [{ action: 'renovate_rebase', allowed: true }],
+    allowedActions: [{ action: 'bot_rebase', allowed: true }],
   }),
   makePR(13, {
     title: 'Bot behind without a rebase',

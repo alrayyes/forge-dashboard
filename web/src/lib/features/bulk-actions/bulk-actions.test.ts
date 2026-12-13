@@ -21,7 +21,7 @@ function row(number: number, over: Partial<Row> = {}): Row {
     failingCi: true,
     allowedActions: [
       { action: 'update_branch' },
-      { action: 'renovate_rebase' },
+      { action: 'bot_rebase' },
       { action: 'rerun_checks' },
     ] as Row['allowedActions'],
     ...over,
@@ -352,7 +352,8 @@ describe('bulk actions and the forge limits', () => {
       row(2, {
         allowedActions: [
           { action: 'update_branch' },
-          { action: 'dependabot_rebase' },
+          { action: 'bot_rebase' },
+          { action: 'bot_recreate' },
         ] as Row['allowedActions'],
       }),
     ]);
@@ -361,10 +362,7 @@ describe('bulk actions and the forge limits', () => {
     await settle();
     expect(t.asked).toEqual([]);
     // Whatever the row's bot, never the update_branch it may also offer.
-    expect(t.queuedActions).toEqual([
-      'renovate_rebase 1',
-      'dependabot_rebase 2',
-    ]);
+    expect(t.queuedActions).toEqual(['bot_rebase 1', 'bot_rebase 2']);
   });
 
   test('Rerun failed checks queues nothing for a held row and counts it', async () => {
@@ -402,7 +400,8 @@ describe('a refusal told apart for the rate limit', () => {
     const dependabot = (n: number) =>
       row(n, {
         allowedActions: [
-          { action: 'dependabot_rebase' },
+          { action: 'bot_rebase' },
+          { action: 'bot_recreate' },
         ] as Row['allowedActions'],
       });
     t.bulk.setRows([
@@ -415,10 +414,7 @@ describe('a refusal told apart for the rate limit', () => {
     t.confirm.rebase?.();
     await settle();
     expect(t.asked).toEqual(['dependabot 1', 'dependabot 2']);
-    expect(t.queuedActions).toEqual([
-      'dependabot_rebase 3',
-      'dependabot_rebase 4',
-    ]);
+    expect(t.queuedActions).toEqual(['bot_rebase 3', 'bot_rebase 4']);
   });
 
   test('another refusal does not stop the run', async () => {

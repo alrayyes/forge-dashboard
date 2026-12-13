@@ -7,10 +7,7 @@ const item = {
   forge: 'github',
   repo: 'o/r',
   number: 1,
-  allowedActions: [
-    { action: 'dependabot_rebase' },
-    { action: 'dependabot_recreate' },
-  ],
+  allowedActions: [{ action: 'bot_rebase' }, { action: 'bot_recreate' }],
 } as unknown as PullRequestItem;
 
 const dependabotWith = (states: Record<string, ActionState>) =>

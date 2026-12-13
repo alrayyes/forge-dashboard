@@ -181,7 +181,7 @@ test('a Renovate rebase that is already requested has no rebase button and keeps
       allowedActions: [
         { action: 'merge', blocked: behind },
         { action: 'close' },
-        { action: 'cancel_renovate_rebase' },
+        { action: 'cancel_bot_rebase' },
       ],
       // No `action`: the rebase is already requested.
       status: behind,

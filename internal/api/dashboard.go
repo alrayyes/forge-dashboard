@@ -469,6 +469,36 @@ type pullRequestView struct {
 	HiddenUntil *time.Time `json:"hiddenUntil,omitempty"`
 }
 
+// publishActionNames swaps the row's action names for the ones a response
+// gives (#6865). It copies the list, which may be shared.
+func (pr *pullRequestView) publishActionNames() {
+	actions := slices.Clone(pr.AllowedActions)
+	for i := range actions {
+		actions[i].Action = actions[i].Action.Public()
+	}
+	pr.AllowedActions = actions
+	if pr.Status != nil {
+		status := *pr.Status
+		status.Action = status.Action.Public()
+		pr.Status = &status
+	}
+}
+
+// publicQueuedAction is q as a response gives it.
+func publicQueuedAction(q dashboard.QueuedAction) dashboard.QueuedAction {
+	q.Action = q.Action.Public()
+
+	return q
+}
+
+func publicQueuedActions(items []dashboard.QueuedAction) []dashboard.QueuedAction {
+	for i := range items {
+		items[i] = publicQueuedAction(items[i])
+	}
+
+	return items
+}
+
 // queuedActions is the user's queue, never nil: the contract promises an array.
 func (b boardSettings) queuedActions() []dashboard.QueuedAction {
 	if b.queued == nil {
@@ -714,6 +744,7 @@ func loadBoardSettings(ctx context.Context, deps Deps) boardSettings {
 		deps.degrade(ctx, "could not load queued actions for dashboard response", degradedQueuedActions, err)
 		queued = nil
 	}
+	queued = publicQueuedActions(queued)
 
 	autoMerge, err := store.AutoMergeIntents(ctx)
 	if err != nil {
@@ -887,6 +918,8 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 		item.OutOfDate = pr.IsOutOfDate()
 		item.GreenBehindBase = item.countsAsBehind()
 		item.NavBehind, item.NavConflict = item.holdsBehind(), item.holdsConflict()
+		// Last: everything above reads the server's own action names.
+		item.publishActionNames()
 		if isHidden && !hide.Until.IsZero() {
 			until := hide.Until
 			item.HiddenUntil = &until

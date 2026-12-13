@@ -169,17 +169,19 @@ const block = (action: string, code: string, message = 'why') => ({
 
 describe('dependabotBlockedReason', () => {
   test('reads the block on either Dependabot action', () => {
-    for (const action of ['dependabot_rebase', 'dependabot_recreate'])
-      expect(
-        dependabotBlockedReason(
-          row([block(action, 'dependabot_unavailable', 'no token')]),
-        ),
-      ).toBe('no token');
+    const code = 'dependabot_unavailable';
+    for (const actions of [
+      [block('bot_rebase', code, 'no token'), { action: 'bot_recreate' }],
+      [block('bot_recreate', code, 'no token')],
+    ])
+      expect(dependabotBlockedReason(row(actions))).toBe('no token');
   });
 
   test('an open action, an absent one and no list at all block nothing', () => {
     expect(
-      dependabotBlockedReason(row([{ action: 'dependabot_rebase' }])),
+      dependabotBlockedReason(
+        row([{ action: 'bot_rebase' }, { action: 'bot_recreate' }]),
+      ),
     ).toBeUndefined();
     expect(dependabotBlockedReason(row([]))).toBeUndefined();
     expect(
@@ -189,13 +191,11 @@ describe('dependabotBlockedReason', () => {
 
   test('a code it does not know, or another block, is not this block', () => {
     expect(
-      dependabotBlockedReason(
-        row([block('dependabot_rebase', 'something_new')]),
-      ),
+      dependabotBlockedReason(row([block('bot_recreate', 'something_new')])),
     ).toBeUndefined();
     expect(
       dependabotBlockedReason(
-        row([block('dependabot_rebase', 'forge_unreachable')]),
+        row([block('bot_recreate', 'forge_unreachable')]),
       ),
     ).toBeUndefined();
     expect(

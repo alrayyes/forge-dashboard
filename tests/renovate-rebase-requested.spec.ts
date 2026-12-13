@@ -13,8 +13,8 @@ import { settle } from './settle-helper';
 // `renovate_rebase`, and the page draws what the list says.
 // https://github.com/alrayyes/forge-dashboard/issues/2748
 
-const REQUEST = { action: 'renovate_rebase' };
-const CANCEL = { action: 'cancel_renovate_rebase' };
+const REQUEST = { action: 'bot_rebase' };
+const CANCEL = { action: 'cancel_bot_rebase' };
 
 const BOT_REQUEST = {
   bot: 'renovate',

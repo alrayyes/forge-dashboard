@@ -25,7 +25,7 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
     updatedAt: new Date().toISOString(),
     mergeStatus: 'blocked',
     behind: true,
-    allowedActions: [{ action: 'dependabot_rebase' }],
+    allowedActions: [{ action: 'bot_rebase' }, { action: 'bot_recreate' }],
     ...overrides,
   };
 }
@@ -35,9 +35,10 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
 const noToken = (message: string) => ({
   allowedActions: [
     {
-      action: 'dependabot_rebase',
+      action: 'bot_rebase',
       blocked: { code: 'dependabot_unavailable', message },
     },
+    { action: 'bot_recreate' },
   ],
 });
 
@@ -46,7 +47,7 @@ const renovate = (number: number) =>
     forge: 'forgejo',
     repo: 'acme/site',
     author: 'renovate[bot]',
-    allowedActions: [{ action: 'renovate_rebase' }],
+    allowedActions: [{ action: 'bot_rebase' }],
   });
 
 async function open(page: Page, pullRequests: unknown[], forges?: unknown[]) {
@@ -356,7 +357,7 @@ test('the chips count the rows the filters leave, not held CI or waiting request
         forge: 'forgejo',
         repo: 'acme/site',
         author: 'renovate[bot]',
-        allowedActions: [{ action: 'renovate_rebase', primary: true }],
+        allowedActions: [{ action: 'bot_rebase', primary: true }],
       }),
     ],
     [forgeHealth('github'), forgeHealth('forgejo')],
