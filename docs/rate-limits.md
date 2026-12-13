@@ -406,8 +406,8 @@ token that can't read branch protection (it needs admin) makes a third, the
 branch summary read, which names the same required checks to anyone who can
 read the repository. They go through the conditional cache. When none of the
 three can name the required checks, the panel stays empty while the row says
-pending. A panel with any check listed reads them too, to mark each check
-required or advisory.
+pending. A panel with any check listed reads them too, to tag the required
+checks.
 
 The answer is remembered for each repository and base branch, and the checks
 panel shares it with the "required check hasn't reported yet" rule. A complete

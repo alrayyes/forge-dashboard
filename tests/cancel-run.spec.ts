@@ -5,6 +5,7 @@ import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 // The pipeline checks dialog offers "Cancel run" for each queued or running
 // Actions run, behind a confirm step that names the whole run, and shows the
@@ -151,6 +152,7 @@ async function open(
     readStatus?: number;
   },
 ) {
+  await showEveryCheck(page);
   // The job list comes down the stream; each ask counts as a read.
   await serveChecks(page, () => {
     state.reads = (state.reads ?? 0) + 1;

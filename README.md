@@ -44,10 +44,12 @@ The pages:
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.
-- **Pipeline checks**. A pull request's checks with state, time, failure
-  excerpt, a Copy log button for the whole log of a failed or timed-out check,
-  each run's output with a Copy button, and Rerun failed checks or Cancel run
-  behind a confirm step, from its CI pill.
+- **Pipeline checks**. A pull request's checks grouped by status, those
+  needing attention first, skipped ones hidden until asked for and passed ones
+  folded while the run isn't done. Each has its time, failure excerpt, a Copy
+  log button for the whole log of a failed or timed-out check and each run's
+  output with a Copy button. Rerun failed checks, or Cancel run behind a confirm
+  step. It opens from a row's CI pill.
 - **Issues**. Open issues across both forges. Close one from its dialog,
   commenting if you like.
 - **Milestone details**. A milestone's progress and issues: those with an open

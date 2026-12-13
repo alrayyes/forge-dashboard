@@ -14,6 +14,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { closeStream } from './fake-stream-helper';
 import { type Forge, forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 interface MockPR {
   forge: string;
@@ -116,6 +117,7 @@ test.describe('pull request pipeline checks panel', () => {
   test('clicking View pipeline requests checks for that exact pull request and lists them', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mockDashboard(page, 'github', makePR());
     const { asked } = await mockChecks(page, {
       checks: [
@@ -143,10 +145,11 @@ test.describe('pull request pipeline checks panel', () => {
 
     const items = dialog.locator('.pipeline-check');
     await expect(items).toHaveCount(2);
-    await expect(items.nth(0)).toContainText('build');
-    await expect(items.nth(0)).toContainText('Passed');
-    await expect(items.nth(1)).toContainText('test');
-    await expect(items.nth(1)).toContainText('Running');
+    // Running comes before Passed, whatever order the forge sent.
+    await expect(items.nth(0)).toContainText('test');
+    await expect(items.nth(0)).toContainText('Running');
+    await expect(items.nth(1)).toContainText('build');
+    await expect(items.nth(1)).toContainText('Passed');
 
     const buildLink = dialog.getByRole('link', {
       name: checkLinkName('Open check page', 'build'),
@@ -171,6 +174,7 @@ test.describe('pull request pipeline checks panel', () => {
   test('a skipped check shows its status but no "Open check page" link', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mockDashboard(page, 'github', makePR());
     await mockChecks(page, {
       checks: [
@@ -269,68 +273,64 @@ test.describe('pull request pipeline checks panel', () => {
     );
   });
 
-  // #681: required (blocks the merge) vs advisory, from the forge's own
-  // branch protection. Absent `required` means the forge couldn't tell.
-  test('checks with a known required flag are grouped Required first, then Advisory', async ({
-    page,
-  }) => {
-    await mockDashboard(page, 'github', makePR());
-    await mockChecks(page, {
-      checks: [
-        {
-          name: 'codecov',
-          status: 'completed',
-          conclusion: 'success',
-          url: '',
-          required: false,
-        },
-        {
-          name: 'build',
-          status: 'completed',
-          conclusion: 'success',
-          url: '',
-          required: true,
-        },
-        {
-          name: 'lint',
-          status: 'completed',
-          conclusion: 'failure',
-          url: '',
-          required: true,
-        },
-        {
-          name: 'docs',
-          status: 'completed',
-          conclusion: 'failure',
-          url: '',
-          required: false,
-        },
-      ],
+  // The groups themselves are pinned in PipelineDialog-groups.component.ts;
+  // this is the whole dialog over the app's page, where axe and the widths are.
+  for (const width of [390, 768, 1280]) {
+    test(`at ${width}px the checks are grouped by status, with no axe-core violations`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockDashboard(page, 'github', makePR());
+      const row = (name: string, status: string, conclusion?: string) => ({
+        name,
+        status,
+        conclusion,
+        url: `https://example.com/${name}`,
+      });
+      await mockChecks(page, {
+        checks: [
+          row('docs', 'completed', 'skipped'),
+          row('build', 'completed', 'success'),
+          row('old', 'completed', 'cancelled'),
+          row('e2e', 'queued'),
+          row('test', 'in_progress'),
+          { ...row('lint', 'completed', 'failure'), required: true },
+        ],
+      });
+      await page.goto('/pull-requests.html');
+      await page
+        .locator('#pr-rows .row')
+        .first()
+        .getByRole('button', PIPELINE)
+        .click();
+
+      const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
+      await expect(dialog.getByRole('heading', { level: 3 })).toHaveText([
+        'Needs attention (1)',
+        'Running (1)',
+        'Queued (1)',
+        /Passed \(1\)/,
+        'Cancelled (1)',
+      ]);
+      const passed = dialog.getByRole('button', { name: 'Passed (1)' });
+      const skipped = dialog.getByRole('switch', { name: 'Show skipped (1)' });
+      await expect(passed).toHaveAttribute('aria-expanded', 'false');
+      for (const control of [passed, skipped]) {
+        const box = await control.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+      await passed.click();
+      await skipped.click();
+      await expect(
+        dialog.getByRole('group', { name: 'Skipped (1)' }),
+      ).toContainText('docs');
+
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
     });
-    await page.goto('/pull-requests.html');
-
-    await page
-      .locator('#pr-rows .row')
-      .first()
-      .getByRole('button', PIPELINE)
-      .click();
-
-    const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
-    const required = dialog.getByRole('group', { name: /^Required/ });
-    const advisory = dialog.getByRole('group', { name: /^Advisory/ });
-    await expect(required).toContainText('Required (2)');
-    await expect(advisory).toContainText('Advisory (2)');
-
-    // Required comes first in the DOM, failing required checks first
-    // within it.
-    const groups = dialog.locator('.pipeline-group');
-    await expect(groups.nth(0)).toContainText('Required');
-    await expect(groups.nth(1)).toContainText('Advisory');
-    const requiredItems = required.locator('.pipeline-check');
-    await expect(requiredItems.nth(0)).toContainText('lint');
-    await expect(requiredItems.nth(1)).toContainText('build');
-    await expect(advisory.locator('.pipeline-check')).toHaveCount(2);
-  });
+  }
 
   test('a failing required check is flagged "Blocking" in text, an advisory failure is not', async ({
     page,
@@ -371,6 +371,7 @@ test.describe('pull request pipeline checks panel', () => {
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     const items = dialog.locator('.pipeline-check');
+    await dialog.getByRole('button', { name: /^Passed/ }).click();
     await expect(
       items.filter({ hasText: 'lint' }).getByText('Blocking'),
     ).toBeVisible();
@@ -382,7 +383,7 @@ test.describe('pull request pipeline checks panel', () => {
     ).toHaveCount(0);
   });
 
-  test('a required workflow held for approval sits with the required checks and says it blocks (#1946)', async ({
+  test('a required workflow held for approval needs attention and says it blocks (#1946)', async ({
     page,
   }) => {
     await mockDashboard(page, 'github', makePR());
@@ -408,6 +409,7 @@ test.describe('pull request pipeline checks panel', () => {
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     const items = dialog.locator('.pipeline-check');
+    await dialog.getByRole('button', { name: /^Passed/ }).click();
     await expect(
       items.filter({ hasText: 'ci' }).getByText('Blocking'),
     ).toBeVisible();
@@ -417,13 +419,12 @@ test.describe('pull request pipeline checks panel', () => {
     await expect(items.first()).toContainText('ci');
   });
 
-  test('with no known required flag on any check the flat list shows unchanged', async ({
+  test('a check the forge said nothing about carries no Required tag', async ({
     page,
   }) => {
     await mockDashboard(page, 'github', makePR());
     await mockChecks(page, {
       checks: [
-        { name: 'build', status: 'completed', conclusion: 'success', url: '' },
         {
           name: 'test',
           status: 'completed',
@@ -442,57 +443,15 @@ test.describe('pull request pipeline checks panel', () => {
       .click();
 
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
-    await expect(dialog.locator('.pipeline-check')).toHaveCount(2);
-    await expect(dialog.locator('.pipeline-group')).toHaveCount(0);
+    await expect(dialog.locator('.pipeline-check')).toHaveCount(1);
+    await expect(dialog.getByText('Required')).toHaveCount(0);
     await expect(dialog.getByText('Blocking')).toHaveCount(0);
-  });
-
-  test('checks of unknown required status sit apart from known groups, never in Advisory', async ({
-    page,
-  }) => {
-    await mockDashboard(page, 'github', makePR());
-    await mockChecks(page, {
-      checks: [
-        {
-          name: 'build',
-          status: 'completed',
-          conclusion: 'success',
-          url: '',
-          required: true,
-        },
-        {
-          name: 'mystery',
-          status: 'completed',
-          conclusion: 'success',
-          url: '',
-        },
-      ],
-    });
-    await page.goto('/pull-requests.html');
-
-    await page
-      .locator('#pr-rows .row')
-      .first()
-      .getByRole('button', PIPELINE)
-      .click();
-
-    const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
-    await expect(dialog.getByRole('group', { name: /^Advisory/ })).toHaveCount(
-      0,
-    );
-    const unknown = dialog.getByRole('group', {
-      name: /^Not known if required/,
-    });
-    await expect(unknown).toContainText('mystery');
-    await expect(unknown).toContainText(
-      "The forge didn't say whether these block the merge.",
-    );
-    await expect(dialog.getByText('Status unknown')).toHaveCount(0);
   });
 
   test('a failed check shows its failed step, how long it ran and the log excerpt as plain text', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mockDashboard(page, 'github', makePR());
     await mockChecks(page, {
       checks: [
@@ -1265,7 +1224,7 @@ test.describe('pull request pipeline checks panel', () => {
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(
-      dialog.getByRole('group', { name: /^Required/ }),
+      dialog.getByRole('group', { name: /^Needs attention|^Passed/ }).first(),
     ).toBeVisible();
 
     const results = await new AxeBuilder({ page })
@@ -1309,7 +1268,7 @@ test.describe('pull request pipeline checks panel', () => {
       .click();
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(
-      dialog.getByRole('group', { name: /^Required/ }),
+      dialog.getByRole('group', { name: /^Needs attention|^Passed/ }).first(),
     ).toBeVisible();
 
     const box = await dialog.boundingBox();
@@ -1470,6 +1429,7 @@ test.describe('pull request pipeline checks panel', () => {
   });
 
   test('the open panel is reachable by keyboard', async ({ page }) => {
+    await showEveryCheck(page);
     await mockDashboard(page, 'github', makePR());
     await mockChecks(page, {
       checks: [
@@ -1501,8 +1461,9 @@ test.describe('pull request pipeline checks panel', () => {
     await expect(
       dialog.getByRole('button', { name: 'Close pipeline checks' }),
     ).toBeFocused();
+    // The failed check leads, under Needs attention.
     const firstLink = dialog.getByRole('link', {
-      name: checkLinkName('Open check page', 'build'),
+      name: checkLinkName('Open check page', 'test'),
     });
     await expect(firstLink).toBeVisible();
     await page.keyboard.press('Tab');
