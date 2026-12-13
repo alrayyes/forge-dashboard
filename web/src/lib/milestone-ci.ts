@@ -37,6 +37,7 @@ export function milestoneCiPill(pr: LinkedPullRequest): PillCi | null {
       SEGMENTED_CI.has(status) || status === 'cancelled' || status === 'unknown'
         ? pr.checks
         : undefined,
+    reportsQueued: pr.queuedOnly === true,
   });
   return {
     badge: { model, earlier: '' },

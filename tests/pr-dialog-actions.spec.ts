@@ -349,7 +349,7 @@ test.describe('the footer order', () => {
     { action: 'merge', primary: true },
   ];
 
-  test('the primary action comes first and Close last, on the right', async ({
+  test('the primary action comes first and Close last, below the rest', async ({
     page,
   }) => {
     await start(page, [makePR({ behind: true, allowedActions: offered })]);
@@ -360,10 +360,13 @@ test.describe('the footer order', () => {
     expect(list).toContain('Update branch');
     await expect(autoMergeSwitch(page)).toBeVisible();
 
+    // Away from the corner a dialog's own Close is looked for (#6182).
     const boxes = await footerButtons(dialog).evaluateAll((els) =>
-      els.map((e) => e.getBoundingClientRect().right),
+      els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect),
     );
-    expect(boxes[boxes.length - 1]).toBe(Math.max(...boxes));
+    const close = boxes.pop() as DOMRect;
+    expect(close.top).toBeGreaterThan(Math.max(...boxes.map((b) => b.bottom)));
+    expect(close.right).toBeLessThan(Math.max(...boxes.map((b) => b.right)));
   });
 
   test('"Open on GitHub" stays in the footer', async ({ page }) => {

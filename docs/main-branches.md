@@ -16,7 +16,12 @@ with the same glyphs and colours, so a run turns into its result without the row
 moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
 pipeline" note instead. The row also shows the repo, the branch, the short SHA,
 subject and author of the newest commit, how long ago the run finished and how
-long it ran. While any check is running or waiting, also after one has failed,
+long it ran. The short SHA links to the commit on its forge, in a new tab. The
+button beside it, named "Copy full commit hash" and the short SHA, copies the
+whole SHA and says "Copied" once the clipboard has taken it, or "Couldn't copy"
+when it can't, on screen and to a screen reader. Both are at least 24 pixels, and
+on a phone they are drawn 32 pixels tall with a 44 pixel tap area. While any
+check is running or waiting, also after one has failed,
 the line says "Running, commit made" with the commit's age instead. That line is
 worded like the other lists' dates ("finished 12 min
 ago", then the run time): the age is a `<time>` element holding the exact value,
@@ -405,7 +410,8 @@ requests, as the endpoint does.
 default branch, so a broken main shows up without opening each repo. One row per
 repo: its default branch, the status of the pipeline on the newest commit
 (`failed`, `passed`, `running`, `cancelled`, `awaiting_approval`, `unknown` or
-`none`), the commit (short SHA, subject, author), the names of the failed jobs,
+`none`), the commit (short and full SHA, its address on the forge, subject,
+author), the names of the failed jobs,
 when the pipeline finished and how long it ran, a link to the run, and the repository's
 latest published release (`latestRelease`, its tag and the page of its notes, or
 null) and its open dependency advisories (`advisories`: `state`, `count`, the

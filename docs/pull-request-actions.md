@@ -25,6 +25,25 @@ The page's Merge button sends the head the row showed when you pressed it. If th
 branch has moved since, the failure line says so, nothing is merged and the page
 refreshes the board, so you can look and merge again.
 
+The first press on Merge arms a confirm step. Its button says what the second
+press will do, by the repository's method: `Create merge commit`, `Squash and
+merge`, `Rebase and merge`, or on Forgejo also `Rebase, then merge commit` and
+`Fast-forward merge`. Its accessible name adds the pull request's number. Where
+the merge deletes the head branch, the step says `Deletes the branch`. Where the
+method isn't known the button reads `Confirm merge?`. Escape, a click elsewhere,
+`Cancel` and eight seconds without a press all cancel it, and a screen reader
+hears "Merge confirmation cancelled" when the time runs out.
+
+Both facts come with each pull request as `mergeMethod` and
+`mergeDeletesBranch`. On GitHub the method is the first the repository allows of
+merge commit, squash and rebase, passing over a merge commit where the base
+branch requires linear history. That rule is re-read at most hourly, or at once
+on a branch rule webhook, so a change to it can reach the button after it
+reaches the merge. The branch goes where "automatically delete head branches" is
+on, unless it is a fork's, the default branch or protected from deletion. On
+Forgejo the method is the repository's default merge style, and this app's merge
+keeps the branch unless it is asked to delete it.
+
 One entry in `allowedActions` can carry `primary: true`, the action the row and
 the phone card draw as the main button. The server picks it, so no client does.
 Merge is primary when it is offered and not blocked, unless CI is failing. An
@@ -276,12 +295,16 @@ below. The phone card and the one-line row keep their own spacing.
 The details pop-up (see Pull request pages) draws the same actions in its
 footer, built by the same code as the row's buttons so the two cannot disagree.
 The order in the footer is the primary action first, then the others, then Close
-pull request last. The status block under the pop-up's header is the same
-`status` message the row shows, and a locked Merge in the footer is described by
-it. Their ids carry a `dlg-` prefix, so the row and the pop-up never repeat one.
-One more difference: a stopped auto-merge has no text line of its own any more
-(it is the `Stopped` chip below), so a phone card draws the status block like a
-wide row does. The pop-up keeps its own.
+pull request last, in a "Close without merging" section of its own below them,
+under a divider and held to the left, so it isn't in the corner where you'd look
+for a pop-up's Close. It stays there when it is the primary action. An issue's
+pop-up has no such section: closing an issue is easy to undo. The status block
+under the pop-up's header is the same `status` message the row shows, and a
+locked Merge in the footer is described by it. Their ids carry a `dlg-` prefix,
+so the row and the pop-up never repeat one. One more difference: a stopped
+auto-merge has no text line of its own any more (it is the `Stopped` chip
+below), so a phone card draws the status block like a wide row does. The pop-up
+keeps its own.
 
 A pull request stacked on another open one shows a chip with only its place, such
 as `Stack 2 of 3`. The dependency is said once, in the note on the child, which
@@ -1629,11 +1652,14 @@ or "Failed". A failure with checks still going says "Failing" and keeps its
 running marker. A pass of only skipped checks says "Skipped" and is not filled,
 a cancelled run keeps its word and is not filled, and a run held for approval
 says "Approval", with the whole phrase in its accessible name. A forge that
-reports queued jobs says "Queued" while nothing has started. The pill has no
-tooltip, so nothing depends on hovering: its accessible name carries the same
-facts in words, "Running. 12 of 44 checks done", and a screen reader still hears
-one button. The same pill is on the Bots page, the issue rows and Main branches.
-A tap anywhere on a pill that has checks opens the pipeline panel.
+reports queued jobs says "Queued" while nothing has started. A pull request
+with `queuedOnly` says it from the first read, on its row, on the issue pills
+that close it and in the milestone dialog, before any of its jobs are read. The
+pill has no tooltip, so nothing depends on hovering: its accessible name
+carries the same facts in words, "Running. 12 of 44 checks done", and a screen
+reader still hears one button. The same pill is on the Bots page, the issue
+rows and Main branches. A tap anywhere on a pill that has checks opens the
+pipeline panel.
 
 A skipped check is never said to have passed or run. Four skipped among 44 read
 "40 checks passed, 4 skipped" on a pass and "4 of 40 checks failed, 4 skipped"

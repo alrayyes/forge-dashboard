@@ -97,5 +97,9 @@ export function createFilterChrome(page: FilterChromePage) {
     updateClearFiltersButton();
   }
 
-  return { updateClearFiltersButton, clearHeldPick };
+  return {
+    updateClearFiltersButton,
+    clearHeldPick,
+    destroy: filterSheet.destroy,
+  };
 }

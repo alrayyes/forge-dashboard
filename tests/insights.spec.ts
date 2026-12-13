@@ -790,6 +790,29 @@ test.describe('insights page', () => {
     });
   });
 
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const width of [390, 768, 1280]) {
+      test(`the Queued bar passes axe in ${scheme} at ${width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await mockDashboard(page, {
+          pullRequests: [pr('pending', { queuedOnly: true })],
+        });
+        await page.goto('/insights.html');
+        await expect(
+          page.locator('[data-ci-status="queued"] .ci-count'),
+        ).toHaveText('1');
+
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
+  }
+
   test('has no axe-core violations at desktop width, with real chart content present', async ({
     page,
   }) => {

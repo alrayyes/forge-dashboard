@@ -142,6 +142,35 @@ test.describe('the pipeline on an issue row pill', () => {
     await expect(pill(page, 1)).toHaveText('closes #12 Approval');
   });
 
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const width of [390, 768, 1280]) {
+      test(`says Queued for a queued-only pipeline, ${scheme} at ${width}px`, async ({
+        page,
+      }) => {
+        await mockBoard(page, [
+          issue(1, [
+            linked(12, {
+              ci: 'pending',
+              checks: { ...none, waiting: 2, queued: 2 },
+              queuedOnly: true,
+            }),
+          ]),
+        ]);
+        await page.setViewportSize({ width, height: 800 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto('/issues.html');
+
+        await expect(pill(page, 1)).toHaveText('closes #12 Queued', {
+          useInnerText: true,
+        });
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
+  }
+
   test('keeps the plain pill for no checks even while the list is incomplete', async ({
     page,
   }) => {

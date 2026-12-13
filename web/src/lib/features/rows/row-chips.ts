@@ -145,7 +145,9 @@ export function createRowChips(page: RowChipsPage) {
       // Kept on the dialog's own list too: that row is still being re-read.
       rechecking: isRechecking(item),
       counts: countsShown(status) ? countsFor(item, live, reset) : undefined,
-      reportsQueued: live?.reportsQueued,
+      // Before a read of the jobs, only the server knows the pipeline is
+      // queued and nothing has run.
+      reportsQueued: live ? live.reportsQueued : item.queuedOnly === true,
     });
     return { status, awaiting, model };
   }

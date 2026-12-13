@@ -1,5 +1,25 @@
 # Changelog
 
+## [17.4.0](https://github.com/alrayyes/forge-dashboard/compare/v17.3.0...v17.4.0) (2026-12-13)
+
+
+### Features
+
+* **web:** move Close pull request away from the dialog's dismiss corner ([#7290](https://github.com/alrayyes/forge-dashboard/issues/7290)) ([e1dfdfc](https://github.com/alrayyes/forge-dashboard/commit/e1dfdfc3dd3e37373a32b915741f3c6342e11019)), closes [#6182](https://github.com/alrayyes/forge-dashboard/issues/6182)
+
+## [17.3.0](https://github.com/alrayyes/forge-dashboard/compare/v17.2.0...v17.3.0) (2026-12-13)
+
+
+### Features
+
+* **web:** link and copy a main branch row's commit hash ([#7269](https://github.com/alrayyes/forge-dashboard/issues/7269)) ([6f80cba](https://github.com/alrayyes/forge-dashboard/commit/6f80cba90f96ad6ccec2c1efc9e63e9e48a0ca75))
+* **web:** say Queued on a queued-only pill from the first read ([#7275](https://github.com/alrayyes/forge-dashboard/issues/7275)) ([2f042f6](https://github.com/alrayyes/forge-dashboard/commit/2f042f606406c0334e02104bed789d62e7787bcb)), closes [#6661](https://github.com/alrayyes/forge-dashboard/issues/6661)
+
+
+### Bug Fixes
+
+* **web:** stop what the dashboard started when it is left ([#7272](https://github.com/alrayyes/forge-dashboard/issues/7272)) ([aff1636](https://github.com/alrayyes/forge-dashboard/commit/aff163638f39956baac354f993dc1af56d580387))
+
 ## [17.2.0](https://github.com/alrayyes/forge-dashboard/compare/v17.1.0...v17.2.0) (2026-12-13)
 
 

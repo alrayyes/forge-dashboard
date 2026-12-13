@@ -121,6 +121,7 @@ function hiddenParts(
               (status as string) === 'unknown'
                 ? pr.checks
                 : undefined,
+            reportsQueued: pr.queuedOnly === true,
           }),
           id: `hidden-pipeline-${domSafeId(key)}`,
           earlier: '',
@@ -154,9 +155,10 @@ function hiddenParts(
  * drawing it reaches no forge (#6483).
  */
 export function createHiddenRows(host: HTMLElement) {
+  const titleHover = createTitleHover();
   const cells = createRowCells({
     ago: relativeTime,
-    titleHover: createTitleHover(),
+    titleHover,
     prefetch: { enter() {}, leave() {} },
   });
   const list = cells.pullList(host);
@@ -166,6 +168,9 @@ export function createHiddenRows(host: HTMLElement) {
       act: Act,
       layout: { oneLine: boolean; phone: boolean },
     ) => list.draw(hiddenParts(pulls, act), layout),
-    destroy: () => cells.destroy(),
+    destroy: () => {
+      cells.destroy();
+      titleHover.destroy();
+    },
   };
 }

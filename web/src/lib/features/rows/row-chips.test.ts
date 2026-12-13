@@ -61,6 +61,33 @@ describe('the CI pill', () => {
   });
 });
 
+describe('the CI pill of a pipeline that is only queued', () => {
+  const counts = { passed: 0, running: 0, waiting: 2, failed: 0, queued: 2 };
+  const queued = { ci: 'pending', checks: counts, queuedOnly: true };
+
+  test('says Queued from the snapshot, before any read of its jobs', () => {
+    expect(chips().ciModel(pr(queued)).model.word).toBe('Queued');
+  });
+
+  test('keeps Running when the server does not say queued only', () => {
+    const item = pr({ ...queued, queuedOnly: false });
+
+    expect(chips().ciModel(item).model.word).toBe('Running');
+  });
+
+  test('lets the jobs it has read since overrule the snapshot', () => {
+    const fold = {
+      ci: 'pending',
+      awaiting: false,
+      counts: { passed: 0, running: 1, waiting: 1, failed: 0 },
+      reportsQueued: true,
+    } as never;
+    const c = chips({ pipelineLive: () => ({ key: prKey(pr()), fold }) });
+
+    expect(c.ciModel(pr(queued)).model.word).toBe('Running');
+  });
+});
+
 describe('the CI pill during a branch update', () => {
   const counts = { passed: 2, running: 0, waiting: 0, failed: 1 };
 
