@@ -115,4 +115,15 @@ describe('createRateLimitReset', () => {
     expect(calls.reads).toBe(1);
     expect(calls.said).toBe(1);
   });
+
+  test('a reset already past is not waited for', async () => {
+    const { reset, calls } = setup([forge(-1), forge(10)]);
+    reset.schedule();
+    jest.advanceTimersByTime(1000);
+    await settle();
+    expect(calls.reads).toBe(0);
+    jest.advanceTimersByTime(10 * 60_000);
+    await settle();
+    expect(calls.reads).toBe(1);
+  });
 });

@@ -61,6 +61,46 @@ function cookieSize(state: SharedFilterState, rev: number): number {
 const GROUPS = ['shared', 'pr', 'issue', 'view', 'branches'] as const;
 type CookieGroup = (typeof GROUPS)[number];
 
+const encodedBytes = (v: string | undefined) =>
+  encodeURIComponent(v ?? '').length;
+
+// Takes the last name off whichever pick is largest in encoded bytes and
+// returns what the notice calls it, or null when no pick is left.
+function dropLastPick(copy: SharedFilterState): string | null {
+  let widest: string | null = null;
+  for (const key of PICK_KEYS) {
+    const pick = copy.shared[key];
+    if (typeof pick !== 'string' || !pick) continue;
+    if (
+      widest === null ||
+      encodedBytes(pick) > encodedBytes(copy.shared[widest])
+    )
+      widest = key;
+  }
+  if (widest === null) return null;
+  const parts = (copy.shared[widest] ?? '').split('\n');
+  const last = parts.pop() ?? '';
+  if (parts.length > 0) copy.shared[widest] = parts.join('\n');
+  else delete copy.shared[widest];
+  return widest === 'repo' ? repoName(last) : last;
+}
+
+// Drops the largest saved value of any group and returns what the notice
+// calls it, or null when nothing is saved.
+function dropWidestValue(copy: SharedFilterState): string | null {
+  let biggest: { group: CookieGroup; key: string; size: number } | null = null;
+  for (const group of GROUPS) {
+    for (const [key, value] of Object.entries(copy[group] ?? {})) {
+      const size = encodedBytes(value);
+      if (biggest === null || size > biggest.size)
+        biggest = { group, key, size };
+    }
+  }
+  if (biggest === null) return null;
+  delete copy[biggest.group]?.[biggest.key];
+  return `the ${biggest.key} filter`;
+}
+
 // Cuts the state down to what the cookie can hold, on purpose: the title
 // search first, then the last name of whichever pick is largest in encoded
 // bytes, then, with no pick left, the largest remaining saved value. Returns
@@ -83,38 +123,12 @@ export function fitToCookie(
     cut.push('the title search');
     delete copy.shared.title;
   }
-  const bytes = (v: string | undefined) => encodeURIComponent(v ?? '').length;
   while (cookieSize(copy, rev) > COOKIE_LIMIT) {
-    let widest: string | null = null;
-    for (const key of PICK_KEYS) {
-      const pick = copy.shared[key];
-      if (typeof pick !== 'string' || !pick) continue;
-      if (widest === null || bytes(pick) > bytes(copy.shared[widest]))
-        widest = key;
-    }
-    if (widest !== null) {
-      const parts = (copy.shared[widest] ?? '').split('\n');
-      const last = parts.pop() ?? '';
-      if (parts.length > 0) copy.shared[widest] = parts.join('\n');
-      else delete copy.shared[widest];
-      cut.push(widest === 'repo' ? repoName(last) : last);
-      continue;
-    }
-    // No pick is left: drop the largest saved value of any other group.
-    let biggest: { group: CookieGroup; key: string } | null = null;
-    for (const group of GROUPS) {
-      for (const [key, value] of Object.entries(copy[group] ?? {})) {
-        if (
-          biggest === null ||
-          bytes(value) > bytes(copy[biggest.group]?.[biggest.key])
-        )
-          biggest = { group, key };
-      }
-    }
+    // With no pick left, the largest saved value of any other group goes.
+    const dropped = dropLastPick(copy) ?? dropWidestValue(copy);
     // Safe: a first cut always fills `cut`, so the caller still shows the notice.
-    if (biggest === null) break;
-    delete copy[biggest.group]?.[biggest.key];
-    cut.push(`the ${biggest.key} filter`);
+    if (dropped === null) break;
+    cut.push(dropped);
   }
   return { state: copy, cut };
 }
@@ -714,6 +728,12 @@ export function saveState(
   putFilterStateToServer(state);
 }
 
+function isEmptyCopy(copy: Partial<SharedFilterState>): boolean {
+  return GROUPS.every(
+    (group) => !copy[group] || Object.keys(copy[group]).length === 0,
+  );
+}
+
 // Fetches the signed-in user's own saved filter state from the server
 // (#353) — a separate, async step from loadState's own synchronous
 // cookie read, called once at page load right after it so the first
@@ -734,15 +754,7 @@ export function loadStateFromServer(): Promise<Partial<SharedFilterState> | null
       // copy, a fresh browser) would send saves it silently discards.
       const copyRev = revOf((parsed as { rev?: unknown }).rev);
       if (copyRev !== null) knownRev = Math.max(knownRev, copyRev);
-      if (
-        (!parsed.shared || Object.keys(parsed.shared).length === 0) &&
-        (!parsed.pr || Object.keys(parsed.pr).length === 0) &&
-        (!parsed.issue || Object.keys(parsed.issue).length === 0) &&
-        (!parsed.view || Object.keys(parsed.view).length === 0) &&
-        (!parsed.branches || Object.keys(parsed.branches).length === 0)
-      ) {
-        return null;
-      }
+      if (isEmptyCopy(parsed)) return null;
       // The cookie holds a newer save than the copy: the copy is what a slow or
       // lost save left behind, so it must not overwrite the cookie. Send the
       // cookie's state so the server catches up. A missing or equal revision on
@@ -836,6 +848,17 @@ function isTouched(group: TouchGroup, key: string): boolean {
   );
 }
 
+// Branches has no held picks: its controls keep the active choice on offer.
+function applyServerBranches(
+  state: SharedFilterState,
+  incoming: SharedFilterState['branches'],
+): void {
+  if (!incoming || typeof incoming !== 'object') return;
+  state.branches ??= {};
+  for (const [key, value] of Object.entries(incoming))
+    if (!isTouched('branches', key)) state.branches[key] = value;
+}
+
 // Merges got (a real server response from loadStateFromServer, already
 // known non-null) into state in place — mutated, not reassigned, since
 // callers close over this exact state object and a reassignment here
@@ -862,16 +885,7 @@ export function applyServerState(
       state[group][key] = value;
     }
   }
-  // Branches has no held picks: its controls keep the active choice on offer.
-  {
-    const incoming = got.branches;
-    if (incoming && typeof incoming === 'object') {
-      state.branches ??= {};
-      const into = state.branches;
-      for (const [key, value] of Object.entries(incoming))
-        if (!isTouched('branches', key)) into[key] = value;
-    }
-  }
+  applyServerBranches(state, got.branches);
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropNonStringTitleRule(state);
