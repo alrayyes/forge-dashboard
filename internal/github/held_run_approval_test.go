@@ -130,3 +130,30 @@ func TestApproval_AReadInFlightDuringTheDelivery_IsNotRemembered(t *testing.T) {
 		})
 	}
 }
+
+func TestApproval_OnADefaultBranch_TheQueuedCheckRunDeliveryStopsTheWait(t *testing.T) {
+	t.Parallel()
+
+	const head = "d77a71648ce53adf4e77dc02ce7c434f55538953"
+	var approved atomic.Bool
+	var requests atomic.Int32
+	srv := heldBranchServer(t, &requests, func(w http.ResponseWriter, _ *http.Request) {
+		runs := []map[string]any{}
+		if !approved.Load() {
+			runs = append(runs, map[string]any{"id": 9, "name": "ci", "workflow_id": 7, "conclusion": "action_required"})
+		}
+		writeJSON(t, w, map[string]any{"total_count": len(runs), "workflow_runs": runs})
+	})
+	client := github.NewClient("test-token", "", srv.URL)
+	agg := dashboard.NewAggregator([]dashboard.Source{client})
+	before := client.Fetch(t.Context())
+	require.Len(t, before.MainBranches, 1)
+	require.Equal(t, dashboard.MainBranchAwaitingApproval, before.MainBranches[0].Status)
+
+	approved.Store(true)
+	agg.RecordCheckFacts(delivery("check_run", strings.ReplaceAll(queuedAfterApproval, "cafef00d", head)).CheckFacts)
+
+	after := client.Fetch(t.Context())
+	require.Len(t, after.MainBranches, 1)
+	assert.NotEqual(t, dashboard.MainBranchAwaitingApproval, after.MainBranches[0].Status)
+}
