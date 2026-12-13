@@ -24,6 +24,32 @@ export interface RowNotes {
   restore(): void;
 }
 
+// The stack note is a sentence: on a wider screen it sits under the row across
+// its title and status tracks, where it reads at a measure of its own instead
+// of in the narrow title track. On a phone the title cell is as wide as the
+// card, so it stays there (#4775).
+function placeStack(
+  row: HTMLElement,
+  titleCell: HTMLElement,
+  stack: HTMLElement,
+  band: HTMLElement,
+  stackedReason: HTMLElement | null,
+  phone: boolean,
+) {
+  const focused = stack.contains(document.activeElement)
+    ? (document.activeElement as HTMLElement)
+    : null;
+  if (phone) {
+    titleCell.appendChild(stack);
+    band.remove();
+  } else {
+    band.appendChild(stack);
+    if (stackedReason) band.appendChild(stackedReason);
+    row.appendChild(band);
+  }
+  focused?.focus();
+}
+
 /** Takes hold of a drawn row's moving nodes, before any of them has moved. */
 export function rowNotes(row: HTMLElement): RowNotes {
   const find = (selector: string) => row.querySelector<HTMLElement>(selector);
@@ -39,36 +65,26 @@ export function rowNotes(row: HTMLElement): RowNotes {
   const stack = find('.stack-info');
   const band = find(':scope > .stack-band');
 
-  // The chips are under the title on the one-line row and on the phone card;
-  // the status note only on the one-line row, since on a phone it stays below
-  // the pills, on the side of the pill the waiting chip is on.
-  function place({ oneLine, phone }: RowLayout) {
-    // The stack note is a sentence: on a wider screen it sits under the row
-    // across its title and status tracks, where it reads at a measure of its
-    // own instead of in the narrow title track. On a phone the title cell is as
-    // wide as the card, so it stays there (#4775).
-    const stackedArea =
-      area?.classList.contains('status-area-stacked') ?? false;
-    if (stack && band) {
-      const focused = stack.contains(document.activeElement)
-        ? (document.activeElement as HTMLElement)
-        : null;
-      if (phone) {
-        titleCell.appendChild(stack);
-        band.remove();
-      } else {
-        band.appendChild(stack);
-        if (stackedArea && area) band.appendChild(area);
-        row.appendChild(band);
-      }
-      focused?.focus();
-    }
-    if (oneLine || phone) titleCell.appendChild(cluster);
-    else ciSlot.after(cluster);
+  // The status note is under the title only on the one-line row, since on a
+  // phone it stays below the pills, on the side of the pill the waiting chip
+  // is on. A stacked one above a phone is in the band already.
+  function placeArea({ oneLine, phone }: RowLayout, stacked: boolean) {
     if (!area) return;
-    if (stackedArea && band && !phone) return;
+    if (stacked && band && !phone) return;
     if (oneLine) titleCell.appendChild(area);
     else statusCell.insertBefore(area, waitSlot);
+  }
+
+  // The chips are under the title on the one-line row and on the phone card.
+  function place(layout: RowLayout) {
+    const stacked = area?.classList.contains('status-area-stacked') ?? false;
+    if (stack && band) {
+      const reason = stacked ? area : null;
+      placeStack(row, titleCell, stack, band, reason, layout.phone);
+    }
+    if (layout.oneLine || layout.phone) titleCell.appendChild(cluster);
+    else ciSlot.after(cluster);
+    placeArea(layout, stacked);
   }
 
   // A node already where it was drawn is left alone, and so is its focus.
