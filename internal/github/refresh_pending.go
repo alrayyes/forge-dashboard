@@ -39,7 +39,10 @@ func pendingAlias(i int) string {
 }
 
 type pendingAnswer struct {
-	PullRequest *graphqlPullRequest `json:"pullRequest"`
+	graphqlMergeSettings
+
+	DefaultBranchRef *graphqlBranchRef   `json:"defaultBranchRef"`
+	PullRequest      *graphqlPullRequest `json:"pullRequest"`
 }
 
 func (c *Client) refreshPendingChunk(ctx context.Context, refs []dashboard.PullRequestRef, result *dashboard.PendingResult) error {
@@ -68,7 +71,10 @@ func (c *Client) refreshPendingChunk(ctx context.Context, refs []dashboard.PullR
 
 			continue
 		}
-		open = append(open, repoPullRequest{owner: ref.Owner, name: ref.Name, fullName: ref.FullName, node: *answer.PullRequest})
+		open = append(open, repoPullRequest{
+			owner: ref.Owner, name: ref.Name, fullName: ref.FullName, node: *answer.PullRequest,
+			merge: mergeFactsOf(answer.graphqlMergeSettings, answer.DefaultBranchRef),
+		})
 	}
 	result.Pulls = append(result.Pulls, c.mapPullRequestsAcross(ctx, open)...)
 
@@ -92,7 +98,7 @@ func buildPendingQuery(refs []dashboard.PullRequestRef) (string, map[string]any)
 	}
 	query.WriteString(") {\n  rateLimit {\n    cost\n  }\n")
 	for i := range refs {
-		fmt.Fprintf(&query, "  pr%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {\n    pullRequest(number: $number%[1]d) {\n      state\n%[2]s\n    }\n  }\n", i, pullRequestFields)
+		fmt.Fprintf(&query, "  pr%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {\n    mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge\n    defaultBranchRef { name }\n    pullRequest(number: $number%[1]d) {\n      state\n%[2]s\n    }\n  }\n", i, pullRequestFields)
 	}
 	query.WriteString("}")
 

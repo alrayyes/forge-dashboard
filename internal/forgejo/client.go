@@ -1084,6 +1084,18 @@ func (c *Client) ListRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
 	}
 }
 
+// mergeMethod names the merge style MergePullRequest will send for a repo, and
+// nothing for a style this build doesn't know or a repo that reports none.
+func mergeMethod(style gitea.MergeStyle) dashboard.MergeMethod {
+	switch method := dashboard.MergeMethod(style); method {
+	case dashboard.MergeMethodMerge, dashboard.MergeMethodSquash, dashboard.MergeMethodRebase,
+		dashboard.MergeMethodRebaseMerge, dashboard.MergeMethodFastForwardOnly:
+		return method
+	default:
+		return ""
+	}
+}
+
 func repoRef(r *gitea.Repository) dashboard.RepoRef {
 	owner := ""
 	if r.Owner != nil {
@@ -1106,6 +1118,11 @@ func repoRef(r *gitea.Repository) dashboard.RepoRef {
 		// one says nothing about the user's role: don't blame it.
 		WebhookLockedByConnection: r.Permissions == nil,
 		DefaultBranch:             r.DefaultBranch,
+		MergeMethod:               mergeMethod(r.DefaultMergeStyle),
+		// MergePullRequest doesn't send delete_branch_after_merge, and
+		// Forgejo's API merge deletes the branch only when that is sent. The
+		// repo's default_delete_branch_after_merge only prefills its web form.
+		MergeDeletesBranch: new(false),
 	}
 }
 
