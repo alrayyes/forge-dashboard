@@ -743,6 +743,16 @@
       color: var(--ink);
       text-align: right;
     }
+    /* A thumb needs 44px (#1753). */
+    @media (width <= 760px), (max-height: 440px) and (orientation: landscape) {
+      .count-link {
+        min-width: 44px;
+        min-height: 44px;
+      }
+      .ci-bar-row {
+        grid-template-columns: 88px 1fr 44px;
+      }
+    }
 
     /* ---- repo ranking (single neutral hue — repo identity rides the
        label, not a color, since a fixed categorical hue order doesn't
@@ -776,6 +786,11 @@
       grid-template-columns: 1fr 28px;
       align-items: center;
       gap: 8px;
+    }
+    @media (width <= 760px), (max-height: 440px) and (orientation: landscape) {
+      .rank-row {
+        grid-template-columns: 1fr 44px;
+      }
     }
     .rank-label {
       font-size: 0.78125rem;
