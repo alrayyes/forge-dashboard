@@ -21,6 +21,7 @@ type fakeIssueActionsSource struct {
 	err     error
 	calls   []string
 	comment string
+	reason  dashboard.IssueCloseReason
 }
 
 func (f *fakeIssueActionsSource) Forge() dashboard.Forge { return f.forge }
@@ -29,7 +30,8 @@ func (f *fakeIssueActionsSource) Fetch(_ context.Context) dashboard.Result {
 	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}}
 }
 
-func (f *fakeIssueActionsSource) CloseIssue(_ context.Context, owner, name string, number int) error {
+func (f *fakeIssueActionsSource) CloseIssue(_ context.Context, owner, name string, number int, reason dashboard.IssueCloseReason) error {
+	f.reason = reason
 	f.calls = append(f.calls, "close "+owner+"/"+name+"#"+itoa(number))
 
 	return f.err
@@ -93,6 +95,65 @@ func TestIssueActions_CallTheForgeWithOwnerNameAndNumber(t *testing.T) {
 
 			assert.Equal(t, http.StatusNoContent, resp.StatusCode)
 			assert.Equal(t, []string{want}, source.calls)
+		})
+	}
+}
+
+func TestIssueClose_HandsTheReasonToTheForge(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		forge dashboard.Forge
+		extra map[string]any
+		want  dashboard.IssueCloseReason
+	}{
+		"completed":                  {dashboard.ForgeGitHub, map[string]any{"reason": "completed"}, dashboard.IssueCompleted},
+		"not planned":                {dashboard.ForgeGitHub, map[string]any{"reason": "not_planned"}, dashboard.IssueNotPlanned},
+		"none":                       {dashboard.ForgeGitHub, nil, ""},
+		"none on a forge without it": {dashboard.ForgeForgejo, nil, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			source := &fakeIssueActionsSource{forge: tc.forge}
+			srvURL, cookie := newTestServerWithForgeSource(t, tc.forge, source)
+			payload := issuePayload(tc.extra)
+			payload["forge"] = string(tc.forge)
+
+			resp := postIssueAction(t, srvURL, cookie, "close", payload)
+			defer func() { _ = resp.Body.Close() }()
+
+			assert.Equal(t, http.StatusNoContent, resp.StatusCode)
+			assert.Len(t, source.calls, 1)
+			assert.Equal(t, tc.want, source.reason)
+		})
+	}
+}
+
+func TestIssueClose_ReasonItCantRecord_Returns400WithoutCallingTheForge(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		forge  dashboard.Forge
+		reason string
+	}{
+		"unknown value":           {dashboard.ForgeGitHub, "duplicate"},
+		"forge records no reason": {dashboard.ForgeForgejo, "completed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			source := &fakeIssueActionsSource{forge: tc.forge}
+			srvURL, cookie := newTestServerWithForgeSource(t, tc.forge, source)
+
+			resp := postIssueAction(t, srvURL, cookie, "close", issuePayload(map[string]any{"forge": string(tc.forge), "reason": tc.reason}))
+			defer func() { _ = resp.Body.Close() }()
+
+			assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+			var got map[string]any
+			require.NoError(t, readJSON(resp, &got))
+			assert.Equal(t, "reason", got["field"])
+			assert.Empty(t, source.calls)
 		})
 	}
 }

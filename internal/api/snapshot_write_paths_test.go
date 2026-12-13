@@ -53,7 +53,9 @@ func (s *boardSource) FetchRepo(context.Context, string, string, string) ([]dash
 	return nil, nil, errors.New("boom")
 }
 
-func (*boardSource) CloseIssue(context.Context, string, string, int) error           { return nil }
+func (*boardSource) CloseIssue(context.Context, string, string, int, dashboard.IssueCloseReason) error {
+	return nil
+}
 func (*boardSource) ReopenIssue(context.Context, string, string, int) error          { return nil }
 func (*boardSource) CommentIssue(context.Context, string, string, int, string) error { return nil }
 func (*boardSource) ClosePullRequest(context.Context, string, string, int) error     { return nil }

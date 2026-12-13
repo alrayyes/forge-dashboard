@@ -105,6 +105,39 @@ func TestIssueDetails_ReturnsTheDescriptionAndTheConversation(t *testing.T) {
 	assert.NotContains(t, body, "releaseNotes", "an issue has no release notes")
 }
 
+// Whether a close can record a reason is a fact about the issue, so the page
+// never asks which forge it is on (#7279).
+func TestIssueDetails_SaysWhetherACloseReasonIsSupported(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		forge dashboard.Forge
+		kind  dashboard.ItemKind
+		want  bool
+	}{
+		"github issue":        {dashboard.ForgeGitHub, dashboard.ItemKindIssue, true},
+		"github pull request": {dashboard.ForgeGitHub, dashboard.ItemKindPullRequest, false},
+		"forgejo issue":       {dashboard.ForgeForgejo, dashboard.ItemKindIssue, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			details := sampleIssueDetails()
+			details.Kind = tc.kind
+			source := &fakeIssueDetailerSource{forge: tc.forge, details: details}
+			srvURL, sessionCookie := newTestServerWithForgeSource(t, tc.forge, source)
+
+			resp := getIssueDetails(t, srvURL, sessionCookie, string(tc.forge), "alrayyes/tempus-fugit", 42)
+			defer func() { _ = resp.Body.Close() }()
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			var body map[string]any
+			require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+			assert.Equal(t, tc.want, body["closeReasonSupported"])
+		})
+	}
+}
+
 func TestIssueDetails_ForgeWithNoSupport_Returns400(t *testing.T) {
 	t.Parallel()
 

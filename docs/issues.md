@@ -120,6 +120,12 @@ has answered, and none at all if the forge can't be read.
   posts the comment, then closes the issue. A blank comment is not sent.
   Escape closes the field and keeps the pop-up open.
 
+On GitHub a close can also record why, `completed` or `not_planned`, sent as
+`reason` to `POST /api/v1/issues/close`. Forgejo records no reason, so each
+issue's details say `closeReasonSupported` and nothing has to check the forge.
+The pop-up doesn't offer the choice yet and sends no reason, which leaves the
+forge its default.
+
 A close works the way it does on a pull request. The pop-up stays open, the
 badge turns to Closed, and focus moves to **Reopen issue**, which is the undo:
 there is no timer. The issue leaves the list and the counts as soon as the

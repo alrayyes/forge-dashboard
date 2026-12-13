@@ -622,12 +622,12 @@ func (s *GenericSource) ReopenPullRequest(ctx context.Context, owner, name strin
 
 // CloseIssue implements IssueCloser at the Source level by delegating to the
 // underlying client, the same shape ClosePullRequest uses.
-func (s *GenericSource) CloseIssue(ctx context.Context, owner, name string, number int) error {
+func (s *GenericSource) CloseIssue(ctx context.Context, owner, name string, number int, reason IssueCloseReason) error {
 	closer, ok := s.client.(IssueCloser)
 	if !ok {
 		return fmt.Errorf("dashboard: %s's client can't close issues: %w", s.forge, errUnsupportedByClient)
 	}
-	if err := closer.CloseIssue(ctx, owner, name, number); err != nil {
+	if err := closer.CloseIssue(ctx, owner, name, number, reason); err != nil {
 		return fmt.Errorf("dashboard: close issue: %w", err)
 	}
 
