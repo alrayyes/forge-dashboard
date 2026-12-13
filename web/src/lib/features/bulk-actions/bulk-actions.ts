@@ -462,6 +462,13 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     drawRerun();
   }
 
+  // A failed probe is kept only while the dialog is open (the row is left in,
+  // and the forge decides). It is dropped when the dialog closes, so the next
+  // press asks again.
+  function rememberProbe(item: Row, answer: Probe, stillOpen: boolean) {
+    if (stillOpen || !('unknown' in answer)) probes.set(probeKey(item), answer);
+  }
+
   async function openRerun() {
     const dialog = page.dialogs()?.rerunDialog();
     if (!dialog || dialog.isOpen() || runs.rerun.active()) return;
@@ -478,11 +485,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
       asked++;
       dialog.progress(`Checking ${asked} of ${total}.`);
       const answer = await page.rerun.probe(next);
-      // A failed probe is kept only while the dialog is open (the row is left
-      // in, and the forge decides). It is dropped when the dialog closes, so
-      // the next press asks again.
-      if (opened === round || !('unknown' in answer))
-        probes.set(probeKey(next), answer);
+      rememberProbe(next, answer, opened === round);
       if (opened !== round) {
         // The dialog closed while this was out; the count may have moved.
         drawRerun();
