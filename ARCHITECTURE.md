@@ -433,6 +433,9 @@ One Go binary serves all of it. `web/` builds to static files that
   search.
 - **What holds a list update back** while the reader types, scrolls, hovers or
   has a dialog open is `web/src/lib/board-holds.ts`.
+- **How the board gets its snapshots** is `web/src/lib/board-reads.ts`
+  (`createBoardReads`): it makes the feed below, applies what arrives, runs the
+  forced refreshes and holds the drafts toggle.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,

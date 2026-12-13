@@ -1,26 +1,9 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import {
-  everySecond,
-  redrawOnTimezoneChange,
-  syncDraftsPreference,
-} from './page-subscriptions';
+import { everySecond, redrawOnTimezoneChange } from './page-subscriptions';
 
 // The two hooks the dashboard page wires once its feed runs: a saved drafts
 // choice arriving late, and the time zone changing (#996).
-
-describe('syncDraftsPreference', () => {
-  test('moves the toggle first, then has the feed redo its data and stream', () => {
-    const calls: string[] = [];
-    const sync = syncDraftsPreference({
-      syncToggle: () => calls.push('toggle'),
-      draftsChanged: () => calls.push('feed'),
-    });
-    expect(calls).toEqual([]);
-    sync();
-    expect(calls).toEqual(['toggle', 'feed']);
-  });
-});
 
 describe('redrawOnTimezoneChange', () => {
   function setup(generatedAt: string | null) {
