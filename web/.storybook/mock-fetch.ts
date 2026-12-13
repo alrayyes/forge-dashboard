@@ -19,32 +19,40 @@ export type MockRoute = {
   onCall?: (body: string) => void;
 };
 
+function requestUrl(input: RequestInfo | URL): URL {
+  const raw =
+    typeof input === 'string'
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  return new URL(raw, window.location.href);
+}
+
+function answerFrom(route: MockRoute): Promise<Response> {
+  if (route.status === 204)
+    return Promise.resolve(new Response(null, { status: 204 }));
+  const answer = new Response(JSON.stringify(route.body ?? {}), {
+    status: route.status ?? 200,
+    headers: { 'Content-Type': 'application/json', ...route.headers },
+  });
+  const { until } = route;
+  if (until) return until.then(() => answer);
+  if (!route.delayMs) return Promise.resolve(answer);
+  return new Promise<Response>((resolve) =>
+    setTimeout(() => resolve(answer), route.delayMs),
+  );
+}
+
 export function mockFetch(routes: MockRoute[]): () => void {
   const original = window.fetch;
   window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    const raw =
-      typeof input === 'string'
-        ? input
-        : input instanceof URL
-          ? input.href
-          : input.url;
-    const url = new URL(raw, window.location.href);
+    const url = requestUrl(input);
     const route = routes.find((r) => r.match.test(url.pathname + url.search));
     if (!route) return original(input, init);
     if (route.hang) return new Promise<Response>(() => {});
     route.onCall?.(typeof init?.body === 'string' ? init.body : '');
-    if (route.status === 204)
-      return Promise.resolve(new Response(null, { status: 204 }));
-    const answer = new Response(JSON.stringify(route.body ?? {}), {
-      status: route.status ?? 200,
-      headers: { 'Content-Type': 'application/json', ...route.headers },
-    });
-    const { until } = route;
-    if (until) return until.then(() => answer);
-    if (!route.delayMs) return Promise.resolve(answer);
-    return new Promise<Response>((resolve) =>
-      setTimeout(() => resolve(answer), route.delayMs),
-    );
+    return answerFrom(route);
   }) as typeof fetch;
   return () => {
     window.fetch = original;

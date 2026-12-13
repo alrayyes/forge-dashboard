@@ -107,12 +107,16 @@ test.describe('dashboard page', () => {
   }) => {
     await landOnPullRequests(page);
     const footer = page.locator('footer');
-    const link = footer.getByRole('link', { name: 'GitHub', exact: true });
+    const link = footer.getByRole('link', {
+      name: 'GitHub (opens in a new tab)',
+      exact: true,
+    });
     await expect(link).toHaveAttribute(
       'href',
       'https://github.com/alrayyes/forge-dashboard',
     );
-    await expect(link.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    // The mark and the new-tab icon, both decoration.
+    await expect(link.locator('svg[aria-hidden="true"]')).toHaveCount(2);
     await expect(footer.getByRole('link', { name: 'Source' })).toHaveCount(0);
   });
 

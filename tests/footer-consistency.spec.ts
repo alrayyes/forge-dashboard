@@ -10,10 +10,11 @@ import { test } from './server-fixture';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-const EXPECTED = ['GitHub', 'v1.2.3', 'Disclaimer', 'Privacy'] as const;
+const GITHUB = 'GitHub (opens in a new tab)';
+const EXPECTED = [GITHUB, 'v1.2.3', 'Disclaimer', 'Privacy'] as const;
 // A signed-out visitor is never told the version (#4427), so the footer has
 // no version link to show.
-const EXPECTED_SIGNED_OUT = ['GitHub', 'Disclaimer', 'Privacy'] as const;
+const EXPECTED_SIGNED_OUT = [GITHUB, 'Disclaimer', 'Privacy'] as const;
 
 // Which footer link is current at each path; absent means none.
 const SIGNED_IN: Record<string, string | undefined> = {
@@ -146,16 +147,16 @@ test.describe('the footer is the same on every page', () => {
         );
         await expect(page.locator('#footer-version')).toBeEmpty();
         await expect(page.locator('footer a')).toHaveText([
-          'GitHub',
-          'Disclaimer',
-          'Privacy',
+          ...EXPECTED_SIGNED_OUT,
         ]);
         const text = await page
           .locator('footer')
           .evaluate((el) =>
             (el as HTMLElement).innerText.replace(/\u00a0/g, ' ').trim(),
           );
-        expect(text).toMatch(/^GitHub\s+· Disclaimer\s+· Privacy$/);
+        expect(text).toMatch(
+          /^GitHub\s+\(opens in a new tab\)\s+· Disclaimer\s+· Privacy$/,
+        );
         await expect(page.locator('footer a[aria-current]')).toHaveCount(0);
       });
     }
