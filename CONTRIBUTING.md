@@ -145,6 +145,11 @@ bun run lint:dupes         # jscpd: copy-pasted blocks in web/src
 bun run format:check       # bun run lint:md, lint:api, lint:prose, lint:mechanics too
 ```
 
+The install icons in `internal/api/static/icons` are drawn from
+`internal/api/static/favicon.svg`. After changing it, run
+`./scripts/generate-icons.sh` (needs `rsvg-convert`), compress the results
+without loss and commit them.
+
 ### Formatting
 
 Biome formats everything it can read: TypeScript, JavaScript, JSON, CSS,

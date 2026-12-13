@@ -1,0 +1,64 @@
+{
+	"id": "/",
+	"name": "Forge Board",
+	"short_name": "Forge Board",
+	"description": "Pull requests, branches and issues from your forges on one board.",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"theme_color": "#eef1f6",
+	"background_color": "#eef1f6",
+	"icons": [
+		{
+			"src": "/icons/icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-maskable-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	],
+	"screenshots": [
+		{
+			"src": "/screenshots/narrow.png",
+			"sizes": "780x1688",
+			"type": "image/png",
+			"form_factor": "narrow",
+			"label": "Pull requests on a phone"
+		},
+		{
+			"src": "/screenshots/wide.png",
+			"sizes": "1280x800",
+			"type": "image/png",
+			"form_factor": "wide",
+			"label": "Pull requests on a wide screen"
+		}
+	],
+	"shortcuts": [
+		{
+			"name": "Pull requests",
+			"url": "/pull-requests.html",
+			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+		},
+		{
+			"name": "Branches",
+			"url": "/",
+			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+		},
+		{
+			"name": "Issues",
+			"url": "/issues.html",
+			"icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+		}
+	]
+}

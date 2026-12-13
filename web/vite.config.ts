@@ -83,6 +83,9 @@ export default defineConfig({
           message: string;
         }) => {
           if (path === '/style.css' || path === '/favicon.svg') return;
+          // The same goes for what installing the app reads (#6846).
+          if (path === '/manifest.webmanifest') return;
+          if (path === '/icons/apple-touch-icon.png') return;
           throw new Error(message);
         },
       },
