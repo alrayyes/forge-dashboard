@@ -380,10 +380,8 @@ for (const width of [360, 390]) {
     expect(
       Math.abs((await middle('.merge-pill.behind')) - ci),
     ).toBeLessThanOrEqual(1);
-    // Where the button has no room beside the chip it takes the next line.
-    const chip = await row.locator('.merge-pill.behind').boundingBox();
-    const button = await row.locator('.review-pill').boundingBox();
-    if ((button?.x ?? 0) >= (chip?.x ?? 0) + (chip?.width ?? 0)) {
+    // At 360px the button has no room beside the chip and takes the next line.
+    if (width === 390) {
       expect(Math.abs((await middle('.review-pill')) - ci)).toBeLessThanOrEqual(
         1,
       );
