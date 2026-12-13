@@ -80,8 +80,21 @@ older than the click, and a read that fails offers Retry. The pill has the pull
 request board's colours but is taller and larger, 32 pixels high on a desktop
 and 44 on a phone, because this page has room and the pill is the main control
 on the row. The "No pipeline" note is plain, not a button, since there is no
-pipeline to open. The page orders the rows, latest commit first, whatever order
-the server sends them in.
+pipeline to open.
+
+The page orders the rows itself, whatever order the server sends them in, and
+the sort select picks how. **Latest commit** is the default. **Status** puts
+failed first, then running, queued, waiting for approval, cancelled, unknown,
+passed and no pipeline, latest commit first within each. **Repository** goes by
+name, then forge. The pick is kept for the next visit, as the filters are, and
+**Clear filters** leaves it alone.
+
+The list is drawn in pages of 25 rows, or 10, 50 or 100 from **Per page**, with
+the pager under it. A short list has no pager. A count in the filter bar reads
+"30 repositories", or "3 of 30 repositories" while a filter is on, and the
+chips and the navigation count the whole list, not one page. A filter, a
+search, a sort or a new page size starts over at page 1. The page size is not
+kept. Live job updates go to the rows of the page on screen.
 
 The filter bar is laid out like the pull request page's: each group (Status,
 Forge and Advisories) on a row of its own, then a last row with the search box

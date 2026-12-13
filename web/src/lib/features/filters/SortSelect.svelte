@@ -1,16 +1,33 @@
 <script lang="ts">
-  // The sort select in the result bar. The page finds it by id, hides it over
-  // one row and hides the Repository option below two repos (#4680).
-  let { noun = "pull requests" }: { noun?: "pull requests" | "issues" } =
-    $props();
+  import type { HTMLSelectAttributes } from "svelte/elements";
+
+  // The sort select of a result bar. The list pages find theirs by id, hide it
+  // over one row and hide the Repository option below two repos (#4680). Main
+  // branches passes its own options, value and change handler (#6162).
+  type Props = Omit<HTMLSelectAttributes, "class" | "aria-label"> & {
+    noun?: "pull requests" | "issues" | "branches";
+    options?: readonly { value: string; label: string }[];
+  };
+
+  let {
+    noun = "pull requests",
+    options = [
+      { value: "", label: "Sorted by Last activity" },
+      { value: "created", label: "Sorted by Created" },
+      { value: "repo", label: "Sorted by Repository" },
+    ],
+    id = "pr-sort-select",
+    ...rest
+  }: Props = $props();
 </script>
 
 <select
+  {...rest}
   class="group-select result-sort"
-  id="pr-sort-select"
+  {id}
   aria-label="Sort {noun} by"
 >
-  <option value="">Sorted by Last activity</option>
-  <option value="created">Sorted by Created</option>
-  <option value="repo">Sorted by Repository</option>
+  {#each options as option (option.value)}
+    <option value={option.value}>{option.label}</option>
+  {/each}
 </select>
