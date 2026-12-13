@@ -91,6 +91,17 @@ link to open the original in a new tab; a tall image is capped in height in the
 text, with a "View larger" button under it that opens the same viewer, and holds
 its space with a placeholder while it loads.
 
+## Install it on a phone or desktop
+
+Forge Board can sit on a home screen or in an app launcher, with its own icon
+and no browser bar. In Chrome, choose the install option in the address bar or
+menu. On an iPhone, choose Share, then Add to Home Screen, in Safari. The
+installed iOS app keeps its own sign-in, so you sign in there once even if
+Safari already has a session.
+
+There is no offline mode and no service worker: a cached page would show stale
+pull request state, so the app needs the server to be reachable.
+
 ## Requirements
 
 - **Go 1.27 or newer**, to build.
