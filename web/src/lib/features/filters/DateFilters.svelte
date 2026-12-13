@@ -27,6 +27,8 @@
     onchange
       ? {
           value,
+          // No range any row is in, and none picked: nothing to choose.
+          hidden: offered?.size === 0,
           onchange: (e: Event) =>
             onchange((e.currentTarget as HTMLSelectElement).value),
         }

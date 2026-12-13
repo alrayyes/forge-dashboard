@@ -151,6 +151,28 @@ test('a saved pick is applied on the next visit', async () => {
   await expect.element(authorButton()).toHaveTextContent('ann');
 });
 
+test('Committed is not drawn when no row is in any range', async () => {
+  await page.viewport(1280, 844);
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    repos: [],
+    pullRequests: [],
+    issues: [],
+    firstRefreshDone: true,
+    mainBranches: {
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      branches: [row('old', 'ann', 60 * 24 * 90)],
+    },
+  } as never);
+  await render(Branches);
+  await expect.poll(rows).toBe(1);
+
+  expect(committed().query()).toBeNull();
+  expect(document.querySelector('.mb-picks')?.checkVisibility()).toBe(false);
+});
+
 test('the search names what it searches', async () => {
   await page.viewport(1280, 844);
   await mount();

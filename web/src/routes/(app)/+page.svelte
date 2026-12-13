@@ -1036,6 +1036,10 @@
     .mb-bar .mb-picks select {
       max-width: 180px;
     }
+    /* Neither is drawn: no empty row, no gap. */
+    .mb-picks:not(:has(> :not([hidden]))) {
+      display: none;
+    }
     .filter-sheet .mb-picks {
       flex-direction: column;
       gap: 12px;

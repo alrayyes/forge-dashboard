@@ -141,6 +141,8 @@ describe('saving and restoring it', () => {
       forge: 'github',
       advisories: 'all',
       query: 'api',
+      author: '',
+      committed: '',
     });
     expect(puts).toHaveLength(1);
     expect(puts[0].branches?.status).toBe('failed');
@@ -176,6 +178,19 @@ describe('saving and restoring it', () => {
     expect(await loadStateFromServer()).toEqual({
       branches: { status: 'failed' },
     });
+  });
+});
+
+describe('a pick cleared in another browser', () => {
+  test('the cleared server copy clears the local pick', () => {
+    const state = loadState();
+    state.branches = filterToState({
+      ...DEFAULT_FILTER,
+      author: 'github:ann',
+      committed: '1440',
+    });
+    applyServerState(state, { branches: filterToState(DEFAULT_FILTER) });
+    expect(filterFromState(state.branches)).toEqual(DEFAULT_FILTER);
   });
 });
 

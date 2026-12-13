@@ -723,9 +723,10 @@ export function filterToState(
     forge: filter.forge,
     advisories: filter.advisories,
     query: filter.query,
-    // Left out while unset, to keep the cookie small.
-    ...(filter.author && { author: filter.author }),
-    ...(filter.committed && { committed: filter.committed }),
+    // Written while empty too: a browser takes only the keys the server copy
+    // has, so a cleared pick has to be in it.
+    author: filter.author,
+    committed: filter.committed,
   };
 }
 

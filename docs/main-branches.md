@@ -122,13 +122,14 @@ the page. Wider screens keep them inline and draw no button.
 **Author** is the pull request page's control, filtering on who wrote the newest
 commit: tick one or more, and a row matching any of them stays. Each author
 shows how many rows ticking it would give, and a bot account carries a **bot**
-tag in place of `[bot]`. The control is there once the list has at least two
-authors, or one is picked. A picked author with no row left stays at 0, so it
-can be cleared.
+tag in place of `[bot]`. The control is there while the rows the other filters
+keep have at least two authors, or one is picked. A picked author with no row
+left stays at 0, so it can be cleared.
 
 **Committed** keeps rows whose newest commit is under 1 hour, 24 hours, 7 days
 or 30 days old. A row with no commit time is in none of them. A range is offered
-only when a row would show under it, and the picked one always stays.
+only when a row would show under it, and the picked one always stays. With no
+range to offer and none picked, the select is not drawn.
 
 The filter groups (Status, Forge and Advisories) are drawn with the shared
 filter pill: 32 pixels high, outlined, the accent tint when pressed, a visible
