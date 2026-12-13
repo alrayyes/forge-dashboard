@@ -20,7 +20,7 @@ func TestIssueState_CloseAndReopenGoThroughTheIssueEditEndpoint(t *testing.T) {
 		state string
 		call  func(c *github.Client) error
 	}{
-		{"close", "closed", func(c *github.Client) error { return c.CloseIssue(t.Context(), "alrayyes", "a", 7) }},
+		{"close", "closed", func(c *github.Client) error { return c.CloseIssue(t.Context(), "alrayyes", "a", 7, "") }},
 		{"reopen", "open", func(c *github.Client) error { return c.ReopenIssue(t.Context(), "alrayyes", "a", 7) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -39,6 +39,29 @@ func TestIssueState_CloseAndReopenGoThroughTheIssueEditEndpoint(t *testing.T) {
 			require.NoError(t, tc.call(github.NewClient("test-token", "", srv.URL)))
 			assert.Equal(t, tc.state, editBody["state"])
 			assert.Len(t, editBody, 1, "only the state changes")
+		})
+	}
+}
+
+func TestCloseIssue_SendsTheReasonAsGitHubsStateReason(t *testing.T) {
+	t.Parallel()
+
+	for _, reason := range []dashboard.IssueCloseReason{dashboard.IssueCompleted, dashboard.IssueNotPlanned} {
+		t.Run(string(reason), func(t *testing.T) {
+			t.Parallel()
+
+			var editBody map[string]any
+			mux := http.NewServeMux()
+			mux.HandleFunc("/repos/alrayyes/a/issues/7", func(w http.ResponseWriter, r *http.Request) {
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&editBody))
+				writeJSON(t, w, map[string]any{"number": 7, "state": "closed"})
+			})
+			srv := httptest.NewServer(mux)
+			defer srv.Close()
+
+			client := github.NewClient("test-token", "", srv.URL)
+			require.NoError(t, client.CloseIssue(t.Context(), "alrayyes", "a", 7, reason))
+			assert.Equal(t, map[string]any{"state": "closed", "state_reason": string(reason)}, editBody)
 		})
 	}
 }
@@ -80,7 +103,7 @@ func TestIssueActions_NoWriteAccess_ClassifiesAsUnauthorized(t *testing.T) {
 	client := github.NewClient("test-token", "", srv.URL)
 
 	for name, err := range map[string]error{
-		"close":   client.CloseIssue(t.Context(), "alrayyes", "a", 7),
+		"close":   client.CloseIssue(t.Context(), "alrayyes", "a", 7, ""),
 		"reopen":  client.ReopenIssue(t.Context(), "alrayyes", "a", 7),
 		"comment": client.CommentIssue(t.Context(), "alrayyes", "a", 7, "hi"),
 	} {

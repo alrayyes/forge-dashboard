@@ -217,6 +217,7 @@ test('Open and Closed are headed with their counts, and rows are the overview ro
 test('an open row keeps its pipeline pill, a closed one says Closed in words with the pull request that closed it', async () => {
   serve({ kept: reply(), live: reply() });
   const { dialog } = await openIt();
+  await userEvent.click(page.getByRole('button', { name: 'Closed 1' }));
   await expect
     .element(page.getByRole('button', { name: /Login loops/ }))
     .toBeVisible();
@@ -636,6 +637,7 @@ test('no accessibility violations, with a list, and with an error', async () => 
     live: reply({ stale: { reason: 'x' } }),
   });
   const { dialog } = await openIt();
+  await userEvent.click(page.getByRole('button', { name: 'Closed 1' }));
   await expect
     .element(page.getByRole('button', { name: /Login loops/ }))
     .toBeVisible();
@@ -1192,6 +1194,7 @@ test('after a partial answer the live read replaces the list, the counts and the
   release();
 
   await expect.element(page.getByText('1 of 3 closed')).toBeVisible();
+  await userEvent.click(page.getByRole('button', { name: 'Closed 1' }));
   await expect
     .element(page.getByRole('button', { name: /Login loops/ }))
     .toBeVisible();
@@ -1447,4 +1450,77 @@ test('a re-read that fails leaves the list as it was', async () => {
   await expect
     .element(page.getByRole('button', { name: /Search forgets the filter/ }))
     .toBeVisible();
+});
+
+const toggle = (name: string) => page.getByRole('button', { name });
+
+test('Closed starts folded while issues are open, and In progress and Open start open', async () => {
+  serve({ kept: reply(), live: reply() });
+  const { dialog } = await openIt();
+
+  await expect
+    .element(toggle('Closed 1'))
+    .toHaveAttribute('aria-expanded', 'false');
+  await expect
+    .element(toggle('Open 1'))
+    .toHaveAttribute('aria-expanded', 'true');
+  await expect
+    .element(toggle('In progress 1'))
+    .toHaveAttribute('aria-expanded', 'true');
+  const closedList = dialog.querySelector(
+    '[aria-labelledby="ms-closed-heading"] .ms-list',
+  ) as HTMLElement;
+  expect(closedList.checkVisibility()).toBe(false);
+
+  await userEvent.click(toggle('Closed 1'));
+  await expect
+    .element(page.getByRole('button', { name: /Login loops/ }))
+    .toBeVisible();
+
+  await userEvent.click(toggle('Open 1'));
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .not.toBeInTheDocument();
+});
+
+test('Closed starts open when nothing is left open', async () => {
+  const all = reply({ items: done, openCount: 0, closedCount: 1 });
+  serve({ kept: all, live: all });
+  await openIt();
+
+  await expect
+    .element(toggle('Closed 1'))
+    .toHaveAttribute('aria-expanded', 'true');
+  await expect
+    .element(page.getByRole('button', { name: /Login loops/ }))
+    .toBeVisible();
+});
+
+test('a folded Closed shows no skeleton while its issues are loading', async () => {
+  serve({ kept: board(), live: reply() }, true);
+  const { dialog } = await openIt();
+
+  await expect.element(page.getByText('Loading closed issues')).toBeVisible();
+  expect(
+    dialog.querySelector('.ms-closed-pending')?.checkVisibility() ?? false,
+  ).toBe(false);
+  release();
+});
+
+test('an issue reopening does not fold Closed under the reader', async () => {
+  const all = reply({ items: done, openCount: 0, closedCount: 1 });
+  issuesLanded([onBoard(1)]);
+  serve({ kept: all });
+  await openIt();
+  await expect
+    .element(toggle('Closed 1'))
+    .toHaveAttribute('aria-expanded', 'true');
+
+  serve({ live: reply() });
+  issuesLanded([onBoard(1), onBoard(2)]);
+  await expect.element(toggle('Open 1')).toBeVisible();
+
+  await expect
+    .element(toggle('Closed 1'))
+    .toHaveAttribute('aria-expanded', 'true');
 });

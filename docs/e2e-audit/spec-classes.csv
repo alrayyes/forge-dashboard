@@ -77,6 +77,7 @@ empty-filter-message.spec.ts,7.303,7,7,A,,0.0
 error-pages.spec.ts,3.44,4,2,A,ErrorPage.stories.svelte (proven),1.7
 failed-pills-clear-comment.spec.ts,6.796,4,2,A,,3.4
 failure-line-stays.spec.ts,8.841,9,3,C,,5.9
+filter-address.spec.ts,,3,2,A,,0.0
 filter-bar-one-control.spec.ts,7.253,6,5,A,,1.2
 filter-bar-overlap.spec.ts,5.255,1,1,A,,0.0
 filter-bar-short-list.spec.ts,36.587,8,7,A,,4.6
@@ -118,7 +119,7 @@ forced-colors-pressed-toggles.spec.ts,2.007,1,1,A,,0.0
 foreign-relation-pill.spec.ts,5.017,5,0,C,,5.0
 forge-cause.spec.ts,8.675,6,2,C,,5.8
 forge-filter-single-forge.spec.ts,6.121,7,3,C,,3.5
-forge-health-budgets.spec.ts,6.504,5,2,C,ForgeHealth.stories.svelte (proven),3.9
+forge-health-budgets.spec.ts,6.504,7,4,A,ForgeHealth.stories.svelte (proven),2.8
 forge-odd-ids.spec.ts,2.186,6,0,C,,2.2
 forgejo-auto-merge.spec.ts,9.265,16,5,C,,6.4
 github-token-saved-hint.spec.ts,9.514,6,2,C,,6.3
@@ -260,7 +261,7 @@ pull-request-action-refusals.spec.ts,31.109,11,6,A,,14.1
 pull-request-auto-merge.spec.ts,4.001,4,1,C,,3.0
 pull-request-checks.spec.ts,27.486,40,17,C,,15.8
 pull-request-close.spec.ts,16.97,18,5,C,,12.3
-pull-request-confirm.spec.ts,11.871,27,17,A,,4.4
+pull-request-confirm.spec.ts,11.871,28,18,A,,4.2
 pull-request-dependabot-action.spec.ts,11.173,18,3,C,,9.3
 pull-request-merge-refusal.spec.ts,7.676,10,4,C,,4.6
 pull-request-merge-states.spec.ts,8.215,8,3,C,,5.1
@@ -296,7 +297,7 @@ repo-author-multi-select.spec.ts,19.603,24,6,C,,14.7
 repo-logo.spec.ts,10.608,10,3,C,,7.4
 repo-name-hover.spec.ts,7.055,7,5,A,,2.0
 repositories-table-reflow.spec.ts,5.437,1,1,A,web/src/lib/repositories.test.ts,0.0
-rerun-all.spec.ts,29.399,16,8,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,14.7
+rerun-all.spec.ts,29.399,17,8,C,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,15.6
 rerun-count.spec.ts,14.525,9,2,C,web/src/lib/features/pipeline/rerun.test.ts,11.3
 restarting-banner.spec.ts,15.114,7,2,C,,10.8
 result-bar.spec.ts,10.199,10,6,A,web/src/lib/result-bar.test.ts,4.1
@@ -339,7 +340,7 @@ settings-repositories-status-line.spec.ts,1.639,3,0,C,,1.6
 settings-repositories-toggle-filters.spec.ts,23.409,5,2,C,,14.0
 settings-repositories.spec.ts,13.565,16,5,C,,9.3
 settings-sign-in-opt-in.spec.ts,,1,1,A,,0.0
-settings.spec.ts,31.864,47,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,25.1
+settings.spec.ts,31.864,50,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,25.5
 shared-dashboard-read.spec.ts,5.605,6,0,C,,5.6
 shared-failure-banner.spec.ts,1.807,2,1,A,,0.9
 show-drafts-by-page.spec.ts,8.245,2,2,A,,0.0

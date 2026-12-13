@@ -15,7 +15,12 @@ test('a pull request has no review comments unless a spec says so', () => {
 
 test('an issue body is an open issue with nothing related', () => {
   const body = issueDetailsBody({});
-  expect(body).toEqual({ kind: 'issue', state: 'open', references: [] });
+  expect(body).toEqual({
+    kind: 'issue',
+    state: 'open',
+    references: [],
+    closeReasonSupported: false,
+  });
 });
 
 test('a body that carries a pull request is of kind pullRequest', () => {

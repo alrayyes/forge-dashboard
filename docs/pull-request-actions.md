@@ -36,6 +36,11 @@ hears "Merge confirmation cancelled" when the time runs out. Arming the step is
 announced too, naming the button to press as it reads, such as "Press Squash and
 merge or Cancel". Where the method isn't known it says "Press Confirm or Cancel".
 
+The armed step says how to back out: `Esc or click away to cancel` with a mouse
+(`(hover: hover) and (pointer: fine)`), and `Tap elsewhere to cancel` otherwise.
+The other keyboard hints, `Esc closes this.` in the bulk action pop-ups and the
+`/` in the search box, show only with a mouse too.
+
 Both facts come with each pull request as `mergeMethod` and
 `mergeDeletesBranch`. On GitHub the method is the first the repository allows of
 merge commit, squash and rebase, passing over a merge commit where the base
