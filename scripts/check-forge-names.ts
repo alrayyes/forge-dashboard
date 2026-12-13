@@ -1,115 +1,227 @@
 // Outside connection settings and setup, the web app decides nothing from a
 // forge's name: the API sends the fact (the forge-agnostic part of the
-// split-frontend-by-feature change). Many lines still do, so this is a ratchet:
-// scripts/forge-names-baseline.json holds how many lines in each file name a
-// forge or product today. A file may not gain one, a new file may not have
-// one, and a count that fell must be written down so it can't creep back.
-// `bun scripts/check-forge-names.ts --update` rewrites the baseline.
+// split-frontend-by-feature change). This fails on any forge name in the web
+// app's code, strings, markup and CSS. Comments aren't read. What may stay is
+// listed in EXCEPTIONS, each with its reason.
 // Run by `bun run lint:forges` (lefthook, ci.yml).
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+
+// Svelte is the web workspace's dependency, so it's asked for from there.
+const { parse } = createRequire(
+  new URL('../web/package.json', import.meta.url),
+)('svelte/compiler') as {
+  parse: (source: string, options: { modern: true }) => unknown;
+};
 
 // Identifiers and product names, in any case: github, forgejo, gitea, and the
-// short forms GH and FJ as whole words.
+// short forms GH and FJ as whole words, which covers `--gh` and `.fj` too.
 const NAME = /github|forgejo|gitea|\b(?:GH|FJ)\b/i;
 
-// The two folders the design lists, the pages that are prose about the
-// products, and files that aren't shipped code.
-const EXEMPT = [
-  /^web\/src\/lib\/features\/connections\//,
-  /^web\/src\/routes\/setup\//,
-  /^web\/src\/routes\/\(app\)\/(privacy|disclaimer)\//,
-  /\.(test|spec)\.[cm]?[jt]s$/,
-  /\.stories\.(svelte|[jt]s)$/,
-  /\.d\.ts$/,
-  // Reads this project's own release links, which live on GitHub: there is no
-  // API answer to take the forge from on the public changelog page.
-  /^web\/src\/lib\/changelog-references\.ts$/,
-  // Test data, named one by one so a shipped file can't slip through.
-  /^web\/src\/lib\/(forge-labels|features\/rows\/pull-row)-fixture\.ts$/,
+const SOURCE = /\.([cm]?[jt]s|[jt]sx|json|svelte|css|html)$/;
+
+// `file` alone exempts the file. `allow` removes its matches from each line
+// before the line is read, in `file` when one is given.
+export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
+  {
+    file: /^web\/src\/lib\/features\/connections\//,
+    why: 'connection settings',
+  },
+  { file: /^web\/src\/routes\/setup\//, why: 'setup' },
+  { file: /^web\/src\/lib\/setup(-gate)?\.ts$/, why: 'setup' },
+  {
+    file: /^web\/src\/routes\/\(app\)\/settings\/\+page\.svelte$/,
+    why: 'the connection cards; narrow this once Settings is split by section (task 5.4)',
+  },
+  {
+    file: /^web\/src\/lib\/settings-groups\.ts$/,
+    allow: /'(github|forgejo)-(token|url)'/g,
+    why: 'ids of the connection fields in Settings',
+  },
+  {
+    file: /^web\/src\/lib\/avatar-skipped\.ts$/,
+    allow: /\bforgejoSkippedAvatarHosts\b/g,
+    why: 'a connection setting the API names',
+  },
+  {
+    file: /^web\/src\/lib\/action-error\.ts$/,
+    allow: /\(forgejo\|github\): /g,
+    why: 'hides a raw server prefix, and decides no behaviour',
+  },
+  {
+    file: /^web\/src\/routes\/\(app\)\/(privacy|disclaimer)\//,
+    why: 'prose about the products',
+  },
+  {
+    file: /^web\/src\/lib\/Footer\.svelte$/,
+    allow: /\bgithub-link\b|<\/svg>GitHub\b/g,
+    why: "the footer's link to this project",
+  },
+  {
+    allow: /https:\/\/github\.com\/alrayyes\/forge-dashboard\b/g,
+    why: "this project's own docs, licence and releases, not a tracked forge",
+  },
+  {
+    file: /^web\/src\/lib\/changelog-references\.ts$/,
+    why: "reads this project's own release links, on a public page with no API to ask",
+  },
+  { file: /\.(test|spec)\.[cm]?[jt]s$/, why: 'tests use the ids as data' },
+  { file: /\.component\.ts$/, why: 'component tests use the ids as data' },
+  { file: /\.stories\.(svelte|[jt]s)$/, why: 'stories use the ids as data' },
+  { file: /\.d\.ts$/, why: 'types only, nothing runs' },
+  { file: /^web\/src\/lib\/testdata\//, why: 'recorded API answers for tests' },
+  { file: /\.fixture\.json$/, why: 'test data' },
+  {
+    // Named one by one, so a shipped file can't slip through.
+    file: /^web\/src\/lib\/(forge-labels|features\/rows\/pull-row)-fixture\.ts$/,
+    why: 'test data',
+  },
 ];
 
-const SOURCE = /\.(ts|js|svelte)$/;
+const blank = (text: string) => text.replace(/[^\n]/g, ' ');
 
-export const BASELINE = 'scripts/forge-names-baseline.json';
-
-export function isExempt(file: string): boolean {
-  return EXEMPT.some((re) => re.test(file));
+// The parser, not a pattern, says where comments are: `//` in a string or a
+// regular expression is not one.
+function withoutScriptComments(code: string): string {
+  const source = ts.createSourceFile(
+    'x.ts',
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const ranges: ts.CommentRange[] = [];
+  const visit = (node: ts.Node) => {
+    if (node.kind >= ts.SyntaxKind.FirstJSDocNode) {
+      if (node.kind <= ts.SyntaxKind.LastJSDocNode) return;
+    }
+    ranges.push(
+      ...(ts.getLeadingCommentRanges(code, node.pos) ?? []),
+      ...(ts.getTrailingCommentRanges(code, node.end) ?? []),
+    );
+    for (const child of node.getChildren(source)) visit(child);
+  };
+  visit(source);
+  let out = code;
+  for (const { pos, end } of ranges) {
+    out = out.slice(0, pos) + blank(out.slice(pos, end)) + out.slice(end);
+  }
+  return out;
 }
 
-export function countForgeNames(text: string): number {
-  return text.split('\n').filter((line) => NAME.test(line)).length;
+// Strings and unquoted url()s are matched too, and kept: `/*` in one opens
+// nothing.
+const CSS_PARTS =
+  /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|url\(\s*[^"'\s)][^)]*\))|\/\*[\s\S]*?\*\//g;
+
+const withoutCssComments = (css: string) =>
+  css.replace(CSS_PARTS, (all, kept) => (kept ? all : blank(all)));
+
+type Node = {
+  type: string;
+  name?: string;
+  start: number;
+  end: number;
+  fragment?: { nodes: Node[] };
+  [key: string]: unknown;
+};
+
+function walk(value: unknown, visit: (node: Node) => void): void {
+  if (!value || typeof value !== 'object') return;
+  if (typeof (value as Node).type === 'string') visit(value as Node);
+  for (const [key, child] of Object.entries(value)) {
+    if (key !== 'metadata') walk(child, visit);
+  }
 }
 
-export function scanFiles(root: string): Record<string, number> {
-  const out: Record<string, number> = {};
+// Svelte's parser says where the comments in scripts and markup are. CSS, and
+// a `<script>` or `<style>` nested in markup (app.html), it reads as text.
+function withoutSvelteComments(text: string): string {
+  const root = parse(text, { modern: true }) as unknown as {
+    comments?: Node[];
+    css?: { content: { start: number; end: number } };
+    fragment: unknown;
+  };
+  let out = text;
+  const strip = (
+    { start, end }: { start: number; end: number },
+    how: (part: string) => string,
+  ) => {
+    out = out.slice(0, start) + how(out.slice(start, end)) + out.slice(end);
+  };
+  for (const comment of root.comments ?? []) strip(comment, blank);
+  if (root.css) strip(root.css.content, withoutCssComments);
+  walk(root.fragment, (node) => {
+    if (node.type === 'Comment') strip(node, blank);
+    if (node.type !== 'RegularElement') return;
+    const how =
+      node.name === 'script'
+        ? withoutScriptComments
+        : node.name === 'style'
+          ? withoutCssComments
+          : null;
+    if (how) for (const child of node.fragment?.nodes ?? []) strip(child, how);
+  });
+  return out;
+}
+
+function withoutComments(file: string, text: string): string {
+  if (/\.(svelte|html)$/.test(file)) return withoutSvelteComments(text);
+  if (file.endsWith('.css')) return withoutCssComments(text);
+  if (file.endsWith('.json')) return text;
+  return withoutScriptComments(text);
+}
+
+export function findForgeNames(
+  file: string,
+  text: string,
+): { line: number; text: string }[] {
+  const applying = EXCEPTIONS.filter((e) => !e.file || e.file.test(file));
+  if (applying.some((e) => !e.allow)) return [];
+  const original = text.split('\n');
+  return withoutComments(file, text)
+    .split('\n')
+    .flatMap((line, i) => {
+      let rest = line;
+      for (const e of applying) rest = rest.replace(e.allow as RegExp, '');
+      return NAME.test(rest)
+        ? [{ line: i + 1, text: (original[i] as string).trim() }]
+        : [];
+    });
+}
+
+export function scanFiles(root: string): string[] {
+  const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of readdirSync(path.join(root, dir), {
       withFileTypes: true,
     })) {
       const rel = `${dir}/${entry.name}`;
       if (entry.isDirectory()) walk(rel);
-      else if (SOURCE.test(entry.name) && !isExempt(rel)) {
-        const n = countForgeNames(readFileSync(path.join(root, rel), 'utf8'));
-        if (n > 0) out[rel] = n;
+      else if (SOURCE.test(entry.name)) {
+        const text = readFileSync(path.join(root, rel), 'utf8');
+        for (const hit of findForgeNames(rel, text)) {
+          out.push(`${rel}:${hit.line}: ${hit.text}`);
+        }
       }
     }
   };
   walk('web/src');
-  return out;
-}
-
-export function compare(
-  counts: Record<string, number>,
-  baseline: Record<string, number>,
-): { failures: string[]; stale: string[] } {
-  const failures: string[] = [];
-  const stale: string[] = [];
-  for (const [file, n] of Object.entries(counts)) {
-    const allowed = baseline[file] ?? 0;
-    if (n > allowed) {
-      failures.push(
-        `${file}: ${n} ${n === 1 ? 'line names' : 'lines name'} a forge, the baseline allows ${allowed}`,
-      );
-    }
-  }
-  for (const [file, allowed] of Object.entries(baseline)) {
-    const n = counts[file] ?? 0;
-    if (n < allowed) stale.push(`${file}: ${n} now, baseline says ${allowed}`);
-  }
-  return {
-    failures: failures.sort((a, b) => a.localeCompare(b)),
-    stale: stale.sort((a, b) => a.localeCompare(b)),
-  };
+  return out.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const counts = scanFiles(root);
-  const sorted = Object.fromEntries(
-    Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)),
-  );
-  if (process.argv.includes('--update')) {
-    writeFileSync(
-      path.join(root, BASELINE),
-      `${JSON.stringify(sorted, null, 2)}\n`,
+  const failures = scanFiles(root);
+  for (const failure of failures) console.error(failure);
+  if (failures.length) {
+    console.error(
+      '\nOutside connection settings and setup, nothing decides from a ' +
+        "forge's name: have the API send the fact. An exception goes in " +
+        'scripts/check-forge-names.ts, with its reason.',
     );
-    console.log(`wrote ${BASELINE}`);
-  } else {
-    const baseline = JSON.parse(
-      readFileSync(path.join(root, BASELINE), 'utf8'),
-    ) as Record<string, number>;
-    const { failures, stale } = compare(counts, baseline);
-    for (const f of failures) console.error(f);
-    for (const s of stale) console.error(`${s} (lower the baseline)`);
-    if (failures.length || stale.length) {
-      console.error(
-        '\nOutside connection settings and setup, nothing decides from a ' +
-          "forge's name: have the API send the fact. If lines went away, run " +
-          '`bun scripts/check-forge-names.ts --update`.',
-      );
-      process.exit(1);
-    }
+    process.exit(1);
   }
 }
