@@ -112,7 +112,8 @@ func TestForgejo_FinishWith_ASlowRefreshCannotOverwriteTheNewLink(t *testing.T) 
 	_, _, err := finish(t.Context(), conn, store, q.Get("state"), goodCode)
 	require.NoError(t, err)
 
-	require.Error(t, release())
+	// The waiting request moves to the new link (#7234).
+	require.NoError(t, release())
 	assert.Equal(t, "access-1", store.current().AccessToken, "the pair from the new sign-in stands")
 }
 
