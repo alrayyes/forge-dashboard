@@ -62,6 +62,92 @@ export function pickExcerptJobs(checks: Check[], reads: ExcerptReads): Check[] {
 
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+// How one excerpt read ended. `refused` is an answer every later read would get
+// too; `failed` is one of this job's own.
+type LogRead =
+  | { kind: 'refused' }
+  | { kind: 'failed' }
+  | { kind: 'answered'; text: unknown };
+
+// Throws when the request itself does.
+async function readExcerpt(
+  url: string,
+  fetchImpl: typeof fetch,
+): Promise<LogRead> {
+  const res = await fetchImpl(url, {
+    headers: { Accept: 'application/json' },
+  });
+  if (res.status === 401 || res.status === 403 || res.status === 429) {
+    return { kind: 'refused' };
+  }
+  if (!res.ok) return { kind: 'failed' };
+  const body: Unchecked<'CheckLog'> | null = await res.json().catch(() => null);
+
+  return { kind: 'answered', text: body?.text };
+}
+
+// What the rounds of one fillExcerpts call share.
+type Fill = {
+  fill: (check: Check, text: string) => void;
+  fetchImpl: typeof fetch;
+  stopped: () => boolean;
+  reads: ExcerptReads;
+};
+
+// What one job's turn came to: `stop` ends the whole call, `empty` asks to be
+// read again, `done` is nothing more for this job.
+type Turn = 'stop' | 'empty' | 'done';
+
+async function askOne(
+  check: Check,
+  url: string,
+  retry: boolean,
+  { fill, fetchImpl, stopped, reads }: Fill,
+): Promise<Turn> {
+  // Check `stopped` before spending: after the hand-off the budget is the
+  // dialog's, and a read taken here would never be made.
+  if (stopped()) return 'stop';
+  if (retry) {
+    if (reads.left <= 0) return 'stop';
+    reads.left--;
+  }
+  try {
+    const read = await readExcerpt(url, fetchImpl);
+    if (read.kind === 'refused') return 'stop';
+    if (read.kind === 'failed') return 'done';
+    if (stopped()) return 'stop';
+    if (typeof read.text !== 'string') return 'done';
+    if (!read.text) return 'empty';
+    fill(check, read.text);
+  } catch {
+    // This one shows without an excerpt; the next may still land.
+  }
+
+  return 'done';
+}
+
+// One pass over the jobs, giving back those whose log came back empty, or
+// undefined when nothing more is to be asked for.
+async function askRound(
+  pending: Check[],
+  retry: boolean,
+  shared: Fill,
+): Promise<Check[] | undefined> {
+  const empty: Check[] = [];
+  for (const check of pending) {
+    // A job with no excerpt address shows without an excerpt and costs no
+    // read; the others are still asked for theirs. The address is read as
+    // the server sent it.
+    const url = check.excerptUrl;
+    if (!url) continue;
+    const turn = await askOne(check, url, retry, shared);
+    if (turn === 'stop') return undefined;
+    if (turn === 'empty') empty.push(check);
+  }
+
+  return empty;
+}
+
 // Asks for the excerpt of each pick (from pickExcerptJobs) in turn and hands every one that has text
 // to `fill` as it lands. A job whose read came back empty is asked for again
 // after `wait` (EXCERPT_RETRY_DELAY_MS), at most twice, since its log may not
@@ -78,44 +164,15 @@ export async function fillExcerpts(
   wait: (ms: number) => Promise<void> = pause,
   reads: ExcerptReads = newExcerptReads(),
 ): Promise<void> {
+  const shared = { fill, fetchImpl, stopped, reads };
   let pending = picks;
   for (let round = 0; round <= EXCERPT_RETRIES && pending.length; round++) {
     if (round > 0) {
       await wait(EXCERPT_RETRY_DELAY_MS);
       if (stopped()) return;
     }
-    const empty: Check[] = [];
-    for (const check of pending) {
-      // A job with no excerpt address shows without an excerpt and costs no
-      // read; the others are still asked for theirs. The address is read as
-      // the server sent it.
-      const url = check.excerptUrl;
-      if (!url) continue;
-      // Check `stopped` before spending: after the hand-off the budget is the
-      // dialog's, and a read taken here would never be made.
-      if (stopped()) return;
-      if (round > 0) {
-        if (reads.left <= 0) return;
-        reads.left--;
-      }
-      try {
-        const res = await fetchImpl(url, {
-          headers: { Accept: 'application/json' },
-        });
-        if (res.status === 401 || res.status === 403 || res.status === 429)
-          return;
-        if (!res.ok) continue;
-        const body: Unchecked<'CheckLog'> | null = await res
-          .json()
-          .catch(() => null);
-        if (stopped()) return;
-        if (typeof body?.text !== 'string') continue;
-        if (body.text) fill(check, body.text);
-        else empty.push(check);
-      } catch {
-        // This one shows without an excerpt; the next may still land.
-      }
-    }
+    const empty = await askRound(pending, round > 0, shared);
+    if (!empty) return;
     pending = empty;
   }
 }
