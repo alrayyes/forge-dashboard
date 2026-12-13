@@ -122,8 +122,8 @@ the page. Wider screens keep them inline and draw no button.
 **Author** is the pull request page's control, filtering on who wrote the newest
 commit: tick one or more, and a row matching any of them stays. Each author
 shows how many rows ticking it would give, and a bot account carries a **bot**
-tag in place of `[bot]`. The control is there while the rows the other filters
-keep have at least two authors, or one is picked. A picked author with no row
+tag in place of `[bot]`. The control is there when the other filters leave rows
+by at least two authors, or when an author is picked. A picked author with no row
 left stays at 0, so it can be cleared.
 
 **Committed** keeps rows whose newest commit is under 1 hour, 24 hours, 7 days
