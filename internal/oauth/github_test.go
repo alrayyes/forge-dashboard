@@ -143,6 +143,8 @@ type fakeGitHub struct {
 	mux    *http.ServeMux
 	down   atomic.Bool            // set by hangUp
 	raw    atomic.Pointer[string] // set by answerRaw
+	// tokenReply is set by answerToken.
+	tokenReply atomic.Pointer[func(http.ResponseWriter)]
 
 	mu        sync.Mutex
 	challenge string
@@ -202,12 +204,20 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 
 			return
 		}
+		if reply := f.tokenReply.Load(); reply != nil && r.URL.Path == "/login/oauth/access_token" {
+			(*reply)(w)
+
+			return
+		}
 		mux.ServeHTTP(w, r)
 	}))
 	t.Cleanup(f.server.Close)
 
 	return f
 }
+
+// answerToken makes the token endpoint answer every request with reply.
+func (f *fakeGitHub) answerToken(reply func(http.ResponseWriter)) { f.tokenReply.Store(&reply) }
 
 // hangUp makes the fake drop every request unanswered, as an unreachable GitHub
 // would. It keeps the port: a closed server's port can be taken by a parallel
@@ -988,12 +998,12 @@ func TestGitHub_Account_ARefusedRefresh_SaysTheSigninExpiredAndStaysAnAccountErr
 
 	gh := newFakeGitHub(t)
 	conn, _ := linkedGitHub(t, gh, time.Now().Add(-time.Minute))
-	gh.refreshFail = 1
+	gh.valid = "retired"
 
 	_, err := conn.Account(t.Context())
 
 	require.ErrorIs(t, err, oauth.ErrAccount)
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
-	require.True(t, ok, "a refresh that cannot renew the token says the sign-in no longer works")
+	require.True(t, ok, "a refused refresh token says the sign-in no longer works")
 	assert.Equal(t, dashboard.ForgeErrorSigninExpired, clientErr.Kind)
 }

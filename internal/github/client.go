@@ -3371,7 +3371,7 @@ func (c *Client) unreachableResult(err error) dashboard.Result {
 		health.RateLimitGraphQL = apiErr.rateLimit
 		health.ErrorKind = apiErr.kind
 		upstreamHealth(&health, apiErr)
-	} else if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok && clientErr.Kind == dashboard.ForgeErrorSigninExpired {
+	} else if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok {
 		health.ErrorKind = clientErr.Kind
 	}
 	mapHealthError(&health)

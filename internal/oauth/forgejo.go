@@ -33,15 +33,6 @@ const (
 	maxAccountBody = 1 << 20
 )
 
-// signinExpired is the error for a sign-in token that cannot be used or
-// renewed. It stays an ErrAccount and tells a refresh why it failed.
-func signinExpired() error {
-	return &dashboard.ClientError{
-		Kind: dashboard.ForgeErrorSigninExpired,
-		Err:  fmt.Errorf("%w: no usable token", ErrAccount),
-	}
-}
-
 // ErrAccount means the instance granted a token but would not say whose it is.
 var ErrAccount = errors.New("oauth: could not read the account name")
 
@@ -108,6 +99,8 @@ type Forgejo struct {
 	// clients holds a public client's id. Nil when only a server-configured
 	// client is in use.
 	clients ClientStore
+	// renewals is set once, before use. Nil records nothing.
+	renewals RenewalRecorder
 
 	// mu guards the fields below, and every write to the store, so a refresh
 	// that was already running can't save its pair after Disconnect deleted it.

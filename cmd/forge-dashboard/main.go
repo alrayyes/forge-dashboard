@@ -468,6 +468,8 @@ func run() error {
 	deps.GitHubOAuth = oauth.NewGitHub(ctx,
 		githubApp.ClientID, githubApp.ClientSecret,
 		strings.TrimSuffix(deps.PublicOrigin, "/")+"/api/v1/connections/github/callback", settingsStore)
+	deps.ForgejoOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
+	deps.GitHubOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
 	appRuntime := newGitHubAppRuntime(settingsStore, serverApp, githubApp, deps.GitHubOAuth)
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}

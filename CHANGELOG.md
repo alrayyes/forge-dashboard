@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.75.0](https://github.com/alrayyes/forge-dashboard/compare/v16.74.0...v16.75.0) (2026-12-13)
+
+
+### Features
+
+* **api:** record server restarts and degraded answers as server events ([#7179](https://github.com/alrayyes/forge-dashboard/issues/7179)) ([8e52f80](https://github.com/alrayyes/forge-dashboard/commit/8e52f80c23eee546a0f7c35c1ce93a4bea57609b))
+
 ## [16.74.0](https://github.com/alrayyes/forge-dashboard/compare/v16.73.0...v16.74.0) (2026-12-12)
 
 
