@@ -22,7 +22,7 @@ export function createAutoMergeOffers(page: {
   cancel: (item: PullRequestItem) => void;
 }) {
   // The row's auto-merge switch while it is off. It draws a live button only:
-  // a locked one keeps its reason in the dialog's footer.
+  // a locked one keeps its reason on the dialog's switch.
   function enableOffer(item: PullRequestItem): AutoMergeOffer | null {
     if (!findAction(item, 'auto_merge')) return null;
     const entry = page.enabling[prKey(item)] || { phase: 'idle' };

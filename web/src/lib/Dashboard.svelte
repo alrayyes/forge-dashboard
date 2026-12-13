@@ -1305,9 +1305,8 @@
       lastChromeSig = sig;
       lastChromeItem = item;
 
-      // Where focus is in the footer, to put it back on the same control
-      // once the buttons are new nodes (a click that changes a button's own
-      // label, a refused action, the confirm step arriving or leaving).
+      // Where focus is in the footer, to put it back on the same control once
+      // the buttons are new nodes (a new label, a refusal, the confirm step).
       const host = detailsDialog.actionsElement();
       const active = document.activeElement;
       const here =
@@ -1321,8 +1320,7 @@
               ),
             }
           : null;
-      // The same for the update option, whose controls are not buttons in
-      // the actions: put focus back on the one it was on, by id.
+      // The update option's controls are outside the actions: focus by id.
       const optionHost = detailsDialog.optionElement();
       const optionFocusId =
         optionHost &&
@@ -1332,7 +1330,9 @@
           : "";
       // A switch arriving or leaving takes the chip with it.
       const header =
-        item && !!chrome.autoMerge !== dialogSwitched
+        item &&
+        !!chrome.autoMerge !== dialogSwitched &&
+        dialogClosed?.key !== dialogKey
           ? detailsStatus(item)
           : null;
       dialogSwitched = !!chrome.autoMerge;

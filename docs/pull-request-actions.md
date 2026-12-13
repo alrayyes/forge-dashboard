@@ -1121,7 +1121,7 @@ snapshot ahead of the answer doesn't redraw the row; the answer, or the stream
 message if that lands last, draws the settled state once. Nothing re-reads the
 board after the answer: the server published the row before it
 answered. A refused request puts the thumb back and shows the usual failure
-toast. The details pop-up still has its own Enable and Cancel buttons. A screen
+toast. The details pop-up draws the same switch. A screen
 reader hears the pending request and its outcome once, from the polite feedback
 line (`Enabling auto-merge…`), not from the switch. Focus stays on the same
 switch, on and off, and a refused request leaves it there.

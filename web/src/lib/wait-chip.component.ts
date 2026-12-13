@@ -107,7 +107,7 @@ test('a wait that cannot arm has a tooltip that does not offer auto-merge', () =
 
 test('a chip that offers arming says so in its tooltip', () => {
   expect(tip(draw(mergeWaitChip('ci', false, true))).textContent).toMatch(
-    /Enable auto-merge/,
+    /turn on Auto-merge/,
   );
 });
 

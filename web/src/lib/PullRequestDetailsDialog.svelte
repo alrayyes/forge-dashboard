@@ -471,7 +471,12 @@
   // Replaces what the page built for the footer area. Synchronous: the page
   // finds its new buttons by id straight after.
   export function setChrome(chrome: DetailsChrome) {
+    // A focused switch that is about to go hands focus to the close button.
+    const onSwitch = document.activeElement?.closest(
+      ".details-auto-merge-switch",
+    );
     autoMerge = chrome.autoMerge ?? null;
+    if (onSwitch && !autoMerge) focusClose();
     statusHost?.replaceChildren(...(chrome.status ? [chrome.status] : []));
     if (statusHost) statusHost.hidden = chrome.status === null;
     feedbackHost?.replaceChildren(
@@ -1391,6 +1396,18 @@
     padding: 10px 18px 0;
   }
   .details-status-block[hidden],
+  .details-auto-merge-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+  }
+
+  .details-auto-merge-switch span[id] {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+
   .details-option[hidden],
   .details-feedback[hidden] {
     display: none;

@@ -463,7 +463,7 @@ test.describe('Forgejo auto-merge explained where it is used', () => {
       section.getByRole('heading', { name: 'Forgejo auto-merge' }),
     ).toBeVisible();
     await expect(section).toContainText(CALLOUT);
-    await expect(section).toContainText('Enable auto-merge');
+    await expect(section).toContainText('turn on the "Auto-merge" switch');
     await expect(section).toContainText(
       'Turning "Auto-merge" off removes the intent',
     );

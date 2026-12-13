@@ -508,6 +508,37 @@ test.describe('confirming Close in the footer', () => {
     await expect.poll(() => state.posted.length).toBe(1);
   });
 
+  // #6183: the switch leaving the header must not redraw the closed state.
+  test('a closed pull request reads Closed with the switch gone', async ({
+    page,
+  }) => {
+    await start(page, [
+      makePR({
+        allowedActions: [{ action: 'auto_merge' }, { action: 'close' }],
+      }),
+    ]);
+    const dialog = await openActionsDialog(row(page));
+    await footer(dialog)
+      .getByRole('button', { name: 'Close pull request' })
+      .click();
+    await footer(dialog)
+      .getByRole('button', { name: 'Confirm close pull request?' })
+      .click();
+    await expect(autoMergeSwitch(page)).toHaveCount(0);
+    await expect(dialog.locator('.details-state')).toContainText('Closed');
+  });
+
+  test('focus moves to the dialog’s close button when the focused switch goes', async ({
+    page,
+  }) => {
+    await start(page, [makePR({ allowedActions: [{ action: 'auto_merge' }] })]);
+    const dialog = await openActionsDialog(row(page));
+    await autoMergeSwitch(page).focus();
+    await push(page, [makePR({ allowedActions: [] })]);
+    await expect(autoMergeSwitch(page)).toHaveCount(0);
+    await expect(dialog.locator('.details-close')).toBeFocused();
+  });
+
   test('Merge has the same confirm step', async ({ page }) => {
     const state = await start(page, [makePR()]);
     const dialog = await openActionsDialog(row(page));
