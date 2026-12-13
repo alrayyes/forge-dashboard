@@ -637,8 +637,9 @@ row matches again. The
 unfinished check waits for a runner and none has started. **Running** leaves
 those out, so a pull request with one check running and one queued is under
 Running only, and a row from a server that sends no `queuedOnly` stays under
-Running. The Insights CI status chart has a matching Queued bar, so its bars
-still add up to the number of open pull requests. The
+Running. A run held for approval counts as Running, not Failing. The Insights
+CI status chart draws both pills the same way and has a matching Queued bar, so
+its bars still add up to the number of open pull requests. The
 **Cancelled** pill shows the pull requests whose row reads Cancelled, the ones
 whose only non-passing runs were cancelled. A pull request doesn't read Passing
 while its row counts a cancelled job.

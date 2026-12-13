@@ -125,9 +125,20 @@ test('a screen reader gets each chart number once, from its table', async () => 
   });
 
   await expect.poll(() => all('#ci-status-chart').length).toBe(1);
+  // The CI chart's links are read (#6197); nothing else in it is.
+  const spoken = document.createTreeWalker(
+    document.getElementById('ci-status-chart') as Node,
+    NodeFilter.SHOW_TEXT,
+  );
+  while (spoken.nextNode()) {
+    const text = spoken.currentNode.textContent?.trim();
+    const holder = spoken.currentNode.parentElement;
+    if (text) expect(holder?.closest('a, [aria-hidden]'), text).not.toBeNull();
+  }
   for (const id of ['ci-status', 'pr-age', 'issue-age']) {
     const chart = document.getElementById(`${id}-chart`);
-    expect(chart?.getAttribute('aria-hidden'), id).toBe('true');
+    if (id !== 'ci-status')
+      expect(chart?.getAttribute('aria-hidden'), id).toBe('true');
     expect(
       document.getElementById(`${id}-table`)?.closest('[aria-hidden]'),
       id,

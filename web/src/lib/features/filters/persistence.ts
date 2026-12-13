@@ -248,12 +248,14 @@ export function readCookieState(): SharedFilterState {
 // ones stay as they were (#6196): a save puts the saved value back for every
 // filter the person has not changed since. Kept by state object, so a save
 // still waiting when the next page loads does the same.
-type FilterGroups = Pick<SharedFilterState, 'shared' | 'pr' | 'issue'>;
+type FilterGroups = Pick<SharedFilterState, 'shared' | 'pr' | 'issue' | 'view'>;
 type Visit = {
   saved: FilterGroups;
   // "group.key" of each filter the person changed, or every one of them.
   changed: Set<string>;
   cleared: boolean;
+  // The address named drafts, the one view choice it can set.
+  drafts: boolean;
   // Whether the page has any row to offer choices from yet.
   hasRows?: () => boolean;
 };
@@ -279,9 +281,11 @@ export function startFilterVisit(
       shared: { ...state.shared },
       pr: { ...state.pr },
       issue: { ...state.issue },
+      view: { ...state.view },
     },
     changed: new Set(),
     cleared: false,
+    drafts: address.view.drafts !== undefined,
   };
   visits.set(state, visit);
   const { groupBy } = state.shared;
@@ -291,6 +295,8 @@ export function startFilterVisit(
     Object.assign(state[group], defaults[group], address[group]);
   }
   if (groupBy !== undefined) state.shared.groupBy = groupBy;
+  // The other view choices stay as saved, drafts too unless it is named.
+  Object.assign(state.view, address.view);
   trimPicks(state);
 }
 
@@ -318,13 +324,10 @@ function fromAddress(
   key: string,
 ): boolean {
   const own = visits.get(state);
-  return (
-    !!own &&
-    !own.cleared &&
-    group !== 'view' &&
-    isFilter(group, key) &&
-    !own.changed.has(`${group}.${key}`)
-  );
+  if (!own || own.changed.has(`${group}.${key}`)) return false;
+  // Clear filters doesn't touch the view group.
+  if (group === 'view') return own.drafts && key === 'drafts';
+  return !own.cleared && group !== 'branches' && isFilter(group, key);
 }
 
 // The address decides what is shown, so a server copy's value for such a
@@ -336,7 +339,7 @@ function keepAsSaved(
   value: string,
 ): boolean {
   const own = visits.get(state);
-  if (!own || group === 'view' || !fromAddress(state, group, key)) return false;
+  if (!own || !fromAddress(state, group, key)) return false;
   own.saved[group][key] = value;
   return true;
 }
@@ -348,9 +351,9 @@ function restoreSaved(
   copy: SharedFilterState,
 ): SharedFilterState {
   const own = visits.get(state);
-  if (!own || own.cleared) return copy;
+  if (!own) return copy;
   const restored = { ...copy };
-  for (const group of ADDRESS_GROUPS) {
+  for (const group of [...ADDRESS_GROUPS, 'view'] as const) {
     const values = { ...copy[group] };
     const keys = new Set([
       ...Object.keys(values),

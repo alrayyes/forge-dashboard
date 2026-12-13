@@ -26,6 +26,8 @@ interface PullRequestFixture {
   updatedAt: string;
   ci: string;
   queuedOnly?: boolean;
+  failingCi?: boolean;
+  kind?: 'release' | 'dependency';
 }
 
 interface IssueFixture {
@@ -236,6 +238,97 @@ test.describe('insights page', () => {
 
     await expect(page.locator('#ci-status-empty')).toBeVisible();
     await expect(page.locator('#ci-status-chart')).toBeHidden();
+  });
+
+  // #6197: each count is a link to the list that shows the same number.
+  test.describe('count links', () => {
+    const failing = (number: number, overrides = {}) =>
+      pr('failure', { number, repo: 'alrayyes/app', ...overrides });
+    const data = {
+      pullRequests: [
+        failing(1),
+        failing(2),
+        failing(3),
+        failing(4, { draft: true }),
+        failing(5, { kind: 'dependency' }),
+        failing(6, { kind: 'release' }),
+        pr('pending', { number: 7, repo: 'alrayyes/app', failingCi: false }),
+        pr('failure', { number: 8, repo: 'alrayyes/app', failingCi: false }),
+      ],
+      issues: [
+        issue({ repo: 'alrayyes/app', number: 1 }),
+        issue({
+          repo: 'alrayyes/app',
+          number: 2,
+          title: 'Dependency Dashboard',
+        }),
+      ],
+    };
+    // The server leaves drafts out unless asked for them.
+    const mock = (page: Page) =>
+      page.route('**/api/v1/dashboard*', (route: Route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            dashboardBody({
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              issues: data.issues,
+              pullRequests: route.request().url().includes('includeDrafts=true')
+                ? data.pullRequests
+                : data.pullRequests.filter((p) => !p.draft),
+            }),
+          ),
+        }),
+      );
+
+    for (const [name, path, rows] of [
+      ['3 failing pull requests, show them', 'pull-requests', 3],
+      ['1 failing bot pull request, show it', 'bots', 1],
+      ['1 failing release pull request, show it', 'releases', 1],
+      ['2 running pull requests, show them', 'pull-requests', 2],
+      [
+        '5 pull requests in alrayyes/app on GitHub, show them',
+        'pull-requests',
+        5,
+      ],
+      ['2 issues in alrayyes/app on GitHub, show them', 'issues', 2],
+    ] as const) {
+      test(`"${name}" opens that many rows`, async ({ page }) => {
+        await mock(page);
+        await page.goto('/insights.html');
+        if (path === 'issues')
+          await page.getByLabel('Hide Dependency Dashboard').uncheck();
+
+        await page.getByRole('link', { name }).click();
+
+        await expect(page).toHaveURL(new RegExp(`/${path}\\.html\\?`));
+        const list = path === 'issues' ? '#issue-rows' : '#pr-rows';
+        await expect(page.locator(`${list} > .row`)).toHaveCount(rows);
+      });
+    }
+
+    for (const width of [390, 1280]) {
+      test(`passes axe without overflow at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await mock(page);
+        await page.goto('/insights.html');
+        await expect(page.locator('.count-link').first()).toBeVisible();
+
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+          ),
+        ).toBeLessThanOrEqual(0);
+      });
+    }
   });
 
   test.describe('busiest repos', () => {

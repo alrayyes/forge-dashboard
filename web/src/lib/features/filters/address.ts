@@ -9,7 +9,10 @@ import { AGE_RANGES } from './offers.js';
 import { PILL_GROUPS } from './pill-groups.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
-export type AddressFilters = Pick<SharedFilterState, 'shared' | 'pr' | 'issue'>;
+export type AddressFilters = Pick<
+  SharedFilterState,
+  'shared' | 'pr' | 'issue' | 'view'
+>;
 
 // Picks that may repeat, and what one value of each has to look like. A repo
 // and an author are forge-qualified ("github:acme/api").
@@ -29,6 +32,8 @@ type Single = {
   // The name in the address.
   param: string;
   accepts: (value: string) => boolean;
+  // What is kept for a value, where that isn't the value itself.
+  kept?: Record<string, string>;
   // Where the value is kept: group and key.
   into: [keyof AddressFilters, string][];
 };
@@ -54,12 +59,25 @@ const SINGLES: Single[] = [
       ['issue', 'refBy'],
     ],
   },
+  // What an Insights count leaves out or lets in (#6197).
+  {
+    param: 'drafts',
+    accepts: isYesNo,
+    kept: { yes: '1', no: '' },
+    into: [['view', 'drafts']],
+  },
+  {
+    param: 'dependency-dashboard',
+    accepts: (value) => value === 'hide' || value === 'show',
+    kept: { hide: '1', show: '' },
+    into: [['issue', 'hideDependencyDashboard']],
+  },
 ];
 
 // The filters in an address's query, or null when it names none.
 export function parseAddressFilters(search: string): AddressFilters | null {
   const query = new URLSearchParams(search);
-  const found: AddressFilters = { shared: {}, pr: {}, issue: {} };
+  const found: AddressFilters = { shared: {}, pr: {}, issue: {}, view: {} };
   let any = false;
   const keep = (group: keyof AddressFilters, key: string, value: string) => {
     found[group][key] = value;
@@ -74,10 +92,10 @@ export function parseAddressFilters(search: string): AddressFilters | null {
   // Matching compares lower case, as the title box saves it.
   const title = query.get('title')?.toLowerCase();
   if (title) keep('shared', 'title', title);
-  for (const { param, accepts, into } of SINGLES) {
+  for (const { param, accepts, kept, into } of SINGLES) {
     const value = query.get(param);
     if (value === null || !accepts(value)) continue;
-    for (const [group, key] of into) keep(group, key, value);
+    for (const [group, key] of into) keep(group, key, kept?.[value] ?? value);
   }
   return any ? found : null;
 }

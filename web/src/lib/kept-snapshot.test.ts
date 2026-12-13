@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { KEPT_SNAPSHOT_KEY } from './kept-snapshot';
+import { KEPT_SNAPSHOT_KEY, keptRows } from './kept-snapshot';
 import { keptSnapshot } from './kept-snapshot.svelte';
 
 // A page switch is a full page load, so the rows the last page drew are kept in
@@ -49,6 +49,20 @@ describe('kept snapshot', () => {
     keptSnapshot.show((d) => drawn.push(d), storage);
     expect(drawn).toHaveLength(1);
     expect(keptSnapshot.from).toBe('2026-12-09T10:00:00Z');
+  });
+
+  // #6197: kept rows may lack what a link's filter names, so it isn't
+  // dropped while they're all there is.
+  test('marks the rows as kept while it draws them, and after', () => {
+    keptSnapshot.fresh(answer, storage);
+    let during = false;
+    keptSnapshot.show(() => {
+      during = keptRows.painted;
+    }, storage);
+    expect(during).toBe(true);
+    expect(keptRows.painted).toBe(true);
+    keptSnapshot.forget(storage);
+    expect(keptRows.painted).toBe(false);
   });
 
   test('a page that has seen nothing draws nothing', () => {
