@@ -68,6 +68,28 @@ test('pressing the toggle flips the choice', () => {
   expect(state.drafts).toBe(true);
 });
 
+test('a late drafts choice redraws the toggle only once reading has started', () => {
+  const real = window.fetch;
+  const asked: string[] = [];
+  window.fetch = ((url: string) => {
+    asked.push(url);
+    return Promise.resolve(new Response('{}', { status: 500 }));
+  }) as unknown as typeof fetch;
+  const { reads, state } = board();
+  stop = () => {
+    window.fetch = real;
+    reads.stop();
+  };
+  const toggle = button('show-drafts-toggle');
+  state.drafts = true;
+  reads.draftsPreferenceArrived();
+  expect(toggle.getAttribute('aria-pressed')).toBeNull();
+  reads.start();
+  reads.draftsPreferenceArrived();
+  expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  expect(asked.at(-1)).toContain('includeDrafts=true');
+});
+
 test('a snapshot is applied and kept, until the page is left', () => {
   const { reads, applied, fresh } = board();
   reads.apply({ generatedAt: 'one' });

@@ -983,10 +983,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   installation. [Rate limits](docs/rate-limits.md#reading-the-stats) says how
   to read them.
 - **Modules taken out of `Dashboard.svelte`.**
-  `web/src/lib/page-subscriptions.ts` holds two: the drafts choice
-  that arrives late (`syncDraftsPreference`) and the redraw on a time zone
-  change (`redrawOnTimezoneChange`). Each takes the page's functions as
-  arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
+  `web/src/lib/page-subscriptions.ts` holds two: the redraw on a time zone
+  change (`redrawOnTimezoneChange`) and the once-a-second tick
+  (`everySecond`). Each takes the page's functions as arguments.
+  `web/src/lib/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
   `web/src/lib/dismiss-handlers.ts` holds what closes things when the person
