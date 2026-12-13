@@ -431,6 +431,8 @@ One Go binary serves all of it. `web/` builds to static files that
   Opening an item from an address, a pill or a link is `following.ts`
   (`createFollowing`), which the dashboard page wires to its dialog, board and
   search.
+- **What holds a list update back** while the reader types, scrolls, hovers or
+  has a dialog open is `web/src/lib/board-holds.ts`.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
