@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -33,24 +34,24 @@ var (
 )
 
 // deliveryRecord records what became of one delivery, with the repository it
-// names. repo is empty unless the delivery's signature was good and the
-// delivery is kept.
-type deliveryRecord func(code, repo string)
+// names, and the pull request. repo is empty, and number 0, unless the
+// delivery's signature was good and the delivery is kept.
+type deliveryRecord func(code, repo string, number int)
 
 // recordedDelivery returns the writer to answer r's delivery with and what
 // records it, once answered. The event keeps the method and status, the forge,
 // the shaped event name and delivery id, and the request id of the answer:
 // never the path, a signature or anything of the body but the repository's
-// name. It stands for the request, so no request event is recorded beside it.
+// name and the pull request's number. It stands for the request, so no request event is recorded beside it.
 func recordedDelivery(w http.ResponseWriter, r *http.Request, events EventRecorder, forge dashboard.Forge, id, event string) (http.ResponseWriter, deliveryRecord) {
 	if events == nil {
-		return w, func(string, string) {}
+		return w, func(string, string, int) {}
 	}
 
 	start := time.Now()
 	answer := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 
-	return answer, func(code, repo string) {
+	return answer, func(code, repo string, number int) {
 		attrs := map[string]string{"forge": string(forge)}
 		if deliveryEventName.MatchString(event) {
 			attrs["event"] = event
@@ -60,6 +61,9 @@ func recordedDelivery(w http.ResponseWriter, r *http.Request, events EventRecord
 		}
 		if repo != "" {
 			attrs["repo"] = repo
+			if number > 0 {
+				attrs["number"] = strconv.Itoa(number)
+			}
 		}
 		if requestID := w.Header().Get(requestIDHeader); requestID != "" {
 			attrs["request_id"] = requestID

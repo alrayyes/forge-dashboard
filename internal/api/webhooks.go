@@ -108,7 +108,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 
 		secret, refused := webhookSecret(w, r, store, forge, token, event, delivery)
 		if refused != "" {
-			record(refused, "")
+			record(refused, "", 0)
 
 			return
 		}
@@ -117,7 +117,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		if err != nil {
 			slog.Warn("webhook body unreadable", "forge", forge, "event", event, "delivery", delivery, "error", err)
 			writeJSON(w, http.StatusBadRequest, errorBody("could not read request body"))
-			record(deliveryUnreadable, "")
+			record(deliveryUnreadable, "", 0)
 
 			return
 		}
@@ -125,7 +125,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		if !validSignature(body, secret, signatureOf(r.Header)) {
 			slog.Warn("webhook signature invalid", "forge", forge, "event", event, "delivery", delivery)
 			writeJSON(w, http.StatusUnauthorized, errorBody("invalid webhook signature"))
-			record(deliveryRefusedSignature, "")
+			record(deliveryRefusedSignature, "", 0)
 
 			return
 		}
@@ -133,12 +133,12 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		d := read(r.Header, body)
 		service.CountUnknownEvent(forge, d.Unknown)
 		if installations.wants(d) {
-			record(installations.respond(appCtx, w, forge, d), "")
+			record(installations.respond(appCtx, w, forge, d), "", 0)
 
 			return
 		}
 		if ignoreOtherInstance(r.Context(), w, store, service, forge, d) {
-			record(deliveryOtherInstance, "")
+			record(deliveryOtherInstance, "", 0)
 
 			return
 		}
@@ -150,7 +150,7 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		}
 
 		code := acknowledgeDelivery(appCtx, w, service, warmUp, forge, d)
-		record(code, installations.nameable(r.Context(), d))
+		record(code, installations.nameable(r.Context(), d), d.PullRequest)
 	}
 }
 
