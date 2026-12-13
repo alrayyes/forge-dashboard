@@ -31,7 +31,7 @@ func (g *GitHub) InstallationRepos(ctx context.Context, id int64) (map[string]st
 		// disconnected mid-walk stops the walk.
 		token, err := bearer()
 		if err != nil {
-			return nil, signinExpired()
+			return nil, tokenError(err)
 		}
 
 		names, err := g.installationReposPage(ctx, token, id, page)
