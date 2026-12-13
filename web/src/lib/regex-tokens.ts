@@ -51,56 +51,62 @@ function classLength(s: string): number {
   return 0;
 }
 
+// Each of these reads the token at the head of `rest`. One that cannot be read
+// takes the whole of `rest` as literal text, which ends the walk.
+function escapeToken(rest: string): RegexToken {
+  const n = escapeLength(rest);
+  if (n === 0) return { kind: 'literal', text: rest };
+  const kind = ANCHOR_ESCAPES.has(rest[1]) ? 'anchor' : 'escape';
+  return { kind, text: rest.slice(0, n) };
+}
+
+function classToken(rest: string): RegexToken {
+  const n = classLength(rest);
+  if (n === 0) return { kind: 'literal', text: rest };
+  return { kind: 'class', text: rest.slice(0, n) };
+}
+
+// A repeat, or else one character of literal text.
+function plainToken(rest: string): RegexToken {
+  const repeat = SIMPLE_REPEAT.exec(rest) ?? REPEAT.exec(rest);
+  if (repeat) return { kind: 'quantifier', text: repeat[0] };
+  return {
+    kind: 'literal',
+    text: String.fromCodePoint(rest.codePointAt(0) ?? 0),
+  };
+}
+
+function nextToken(rest: string): RegexToken {
+  switch (rest[0]) {
+    case '\\':
+      return escapeToken(rest);
+    case '[':
+      return classToken(rest);
+    case '^':
+    case '$':
+      return { kind: 'anchor', text: rest[0] };
+    case '(':
+      return { kind: 'group', text: GROUP_OPEN.exec(rest)?.[0] ?? '(' };
+    case ')':
+    case '|':
+      return { kind: 'group', text: rest[0] };
+    case '.':
+      return { kind: 'class', text: '.' };
+    default:
+      return plainToken(rest);
+  }
+}
+
 export function tokenizeRegex(pattern: string): RegexToken[] {
   const tokens: RegexToken[] = [];
-  const push = (kind: RegexTokenKind, text: string) => {
-    const last = tokens[tokens.length - 1];
-    if (kind === 'literal' && last?.kind === 'literal') last.text += text;
-    else tokens.push({ kind, text });
-  };
-
   let i = 0;
   while (i < pattern.length) {
-    const rest = pattern.slice(i);
-    const c = rest[0];
-    if (c === '\\') {
-      const n = escapeLength(rest);
-      if (n === 0) {
-        push('literal', rest);
-        break;
-      }
-      push(ANCHOR_ESCAPES.has(rest[1]) ? 'anchor' : 'escape', rest.slice(0, n));
-      i += n;
-    } else if (c === '^' || c === '$') {
-      push('anchor', c);
-      i++;
-    } else if (c === '(') {
-      const open = GROUP_OPEN.exec(rest);
-      const text = open ? open[0] : '(';
-      push('group', text);
-      i += text.length;
-    } else if (c === ')' || c === '|') {
-      push('group', c);
-      i++;
-    } else if (c === '[') {
-      const n = classLength(rest);
-      if (n === 0) {
-        push('literal', rest);
-        break;
-      }
-      push('class', rest.slice(0, n));
-      i += n;
-    } else if (c === '.') {
-      push('class', c);
-      i++;
-    } else {
-      const repeat = SIMPLE_REPEAT.exec(rest) ?? REPEAT.exec(rest);
-      const text = repeat
-        ? repeat[0]
-        : String.fromCodePoint(rest.codePointAt(0) ?? 0);
-      push(repeat ? 'quantifier' : 'literal', text);
-      i += text.length;
-    }
+    const token = nextToken(pattern.slice(i));
+    i += token.text.length;
+    const last = tokens[tokens.length - 1];
+    if (token.kind === 'literal' && last?.kind === 'literal')
+      last.text += token.text;
+    else tokens.push(token);
   }
   return tokens;
 }
