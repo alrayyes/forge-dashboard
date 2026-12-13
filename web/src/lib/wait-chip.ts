@@ -487,7 +487,7 @@ const sentence = (words: string) =>
 // A pull request that waits on CI running, on Forgejo checking for conflicts,
 // or on a refresh of CI results has nothing for a person to merge yet. Except
 // on CI (mergeWaitOnRow), the row draws a one-line chip. The chip reports
-// status only: the button, Enable auto-merge or Cancel auto-merge, is the
+// status only: the Auto-merge switch is the
 // row's action (#5064).
 // The longer explanation is the chip's tooltip and accessible description
 // (#4663, which replaced #4531's bare "Merge after CI" text).
@@ -503,7 +503,7 @@ export type MergeWait =
   | 'status-unknown'
   | 'status-unknown-late';
 
-// canArm is whether the row draws an Enable auto-merge button: the server may not
+// canArm is whether the row draws an Auto-merge switch: the server may not
 // offer it, or the forge may be locked or rate limited. The tooltip only
 // suggests turning it on when there is a button to do it with.
 export function mergeWaitChip(
@@ -512,7 +512,7 @@ export function mergeWaitChip(
   canArm = true,
   pendingChecks: readonly string[] = [],
 ): Chip {
-  const orArm = canArm ? ', or use Enable auto-merge to merge it then' : '';
+  const orArm = canArm ? ', or turn on Auto-merge to merge it then' : '';
   const words = (label: string, tooltip: string): Chip => ({
     state: 'waiting',
     icon: 'hourglass',
@@ -543,7 +543,7 @@ export function mergeWaitChip(
       return {
         ...words(
           STILL_WAITING.label,
-          `The forge still hasn't said whether it merges cleanly. Open the pull request on the forge to see why${canArm ? ', or use Enable auto-merge to merge it once it does' : ''}.`,
+          `The forge still hasn't said whether it merges cleanly. Open the pull request on the forge to see why${canArm ? ', or turn on Auto-merge to merge it once it does' : ''}.`,
         ),
         ...STILL_WAITING,
       };

@@ -77,6 +77,7 @@ function header(over: Partial<DialogHeaderPage<string>> = {}) {
     isSettled: () => false,
     claimed: (pill) => pill,
     armedChipOf: () => null,
+    hasAutoMergeSwitch: () => false,
     related: (item) => `related-${item.number}`,
     ...over,
   };
@@ -101,6 +102,19 @@ describe('the dialog header', () => {
       pr({ behind: true, kind: 'release', title: 'chore: release 1.2.3' }),
     );
     expect(h.drawn.chips).toEqual(['behind', 'mono']);
+  });
+
+  test('leaves the auto-merge chip to the switch where there is one', () => {
+    const attributeChips = () => [{ name: 'auto-merge', label: 'on' } as never];
+    const without = header({ attributeChips });
+    without.detailsStatus(pr());
+    expect(without.drawn.chips).toEqual(['auto-merge']);
+    const switched = header({
+      attributeChips,
+      hasAutoMergeSwitch: () => true,
+    });
+    switched.detailsStatus(pr());
+    expect(switched.drawn.chips).toEqual([]);
   });
 
   test('has no status block for a settled pull request', () => {

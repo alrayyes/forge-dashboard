@@ -32,7 +32,9 @@ describe('autoUpdateControl', () => {
       state({ enabled: false, source: 'pullRequest' }),
     );
 
-    expect(control?.note).toBe('Set for this pull request.');
+    expect(control?.note).toBe(
+      'Set for this pull request. Changing it here applies to this pull request only.',
+    );
     expect(control?.canReset).toBe(true);
   });
 

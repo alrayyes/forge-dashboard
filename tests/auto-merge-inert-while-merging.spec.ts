@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import {
   actionsFooter,
+  autoMergeSwitch,
   closeActionsDialog,
   openActionsDialog,
 } from './actions-dialog-helper';
@@ -152,11 +153,8 @@ for (const c of cases) {
     const server = await serve(page, c.state);
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
-    const dialog = await startMerge(row);
-    const control = actionsFooter(dialog).getByRole('button', {
-      name: c.name,
-      exact: true,
-    });
+    await startMerge(row);
+    const control = autoMergeSwitch(page);
     await expect(control).toHaveAttribute('aria-disabled', 'true');
     await expect(control).toHaveAttribute('title', new RegExp(REASON));
     await pressAll(page, control);
@@ -200,10 +198,7 @@ for (const width of [390, 768, 1280]) {
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
     const dialog = await startMerge(row);
-    const control = actionsFooter(dialog).getByRole('button', {
-      name: 'Cancel auto-merge',
-      exact: true,
-    });
+    const control = autoMergeSwitch(page);
     await expect(control).toHaveAttribute('aria-disabled', 'true');
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await closeActionsDialog(dialog);

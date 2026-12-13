@@ -1,5 +1,9 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import {
+  actionsFooter,
+  autoMergeSwitch,
+  openActionsDialog,
+} from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -99,7 +103,7 @@ const scenarios: Scenario[] = [
     before: ARMED,
     after: IDLE,
     endpoint: '/api/v1/pull-requests/auto-merge/cancel',
-    label: /^Cancel auto-merge$/,
+    label: /^Auto-merge$/,
     pending: /^Cancelling…$/,
     inDialog: true,
   },
@@ -108,7 +112,7 @@ const scenarios: Scenario[] = [
     before: IDLE,
     after: ARMED,
     endpoint: '/api/v1/pull-requests/auto-merge',
-    label: /^Enable auto-merge$/,
+    label: /^Auto-merge$/,
     pending: /^Enabling…$/,
     inDialog: true,
   },
@@ -193,11 +197,13 @@ for (const sc of scenarios) {
       const row = page.locator('#pr-rows .row').first();
       await expect(row).toBeVisible();
 
-      let scope: Locator = row;
+      const scope: Locator = row;
       if (sc.inDialog) {
-        scope = actionsFooter(await openActionsDialog(row));
+        await openActionsDialog(row);
       }
-      const button = scope.locator('button').filter({ hasText: sc.label });
+      const button = sc.inDialog
+        ? autoMergeSwitch(page)
+        : scope.locator('button').filter({ hasText: sc.label });
       await button.focus();
       const f0 = await sample(page);
 
@@ -231,6 +237,18 @@ for (const sc of scenarios) {
       // f2 is taken once the route has answered, not at a fixed delay.
       await expect.poll(() => replied).toBe(true);
       const f2 = await sample(page);
+      if (sc.inDialog) {
+        // The dialog's switch (#6183) stays where it is: busy while the
+        // request runs, then on its new side, or back where it was.
+        expect(f1.text).toContain('Auto-merge');
+        await expect(button).not.toHaveAttribute('aria-busy', 'true');
+        await expect(button).toBeChecked({
+          checked: (sc.before === ARMED) !== (status === 204),
+        });
+        await expect(button).toBeFocused();
+        expect(posted).toHaveLength(1);
+        return;
+      }
       // Settled: the pending label is gone, and on a 204 so is the pressed
       // button, which the reply replaced or removed.
       await expect(
@@ -245,8 +263,7 @@ for (const sc of scenarios) {
         // hold before the reply is handled. When the reply lands the stale chip
         // comes back until the refreshed board replaces it. The row has no chip
         // of its own once that board is in, which is the settled state.
-        if (!sc.inDialog)
-          await expect(row.locator('.wait-chip')).toHaveCount(0);
+        await expect(row.locator('.wait-chip')).toHaveCount(0);
       } else
         await expect(
           scope.locator('button').filter({ hasText: sc.label }),
@@ -258,11 +275,9 @@ for (const sc of scenarios) {
       for (const s of [f0, f1, f2, f3]) expect(s.tag, trace).not.toBe('BODY');
       // The pressed control is gone or says it is running; either way focus
       // sits on something that says so.
-      expect(f1.text, trace).toMatch(
-        sc.inDialog ? /Cancelling|Enabling…/ : sc.label,
-      );
+      expect(f1.text, trace).toMatch(sc.label);
       expect(posted).toHaveLength(1);
-      if (status === 204 && !sc.inDialog) {
+      if (status === 204) {
         // A 204 never puts focus on the stale chip the reply re-attaches.
         const focused = await page.evaluate(
           () => (window as unknown as { __focused: string[] }).__focused,
@@ -275,8 +290,6 @@ for (const sc of scenarios) {
       if (status === 429) {
         // A rate limit refusal gives the button back, with focus on it.
         expect(f3.text, trace).toMatch(sc.label);
-      } else if (sc.inDialog) {
-        expect(f3.inDialog, trace).toBe(true);
       } else {
         // AC2: the row's title button, never BODY.
         expect(f3.id, trace).toMatch(/^details-trigger-/);
@@ -469,18 +482,14 @@ const directions = [
     name: 'cancel',
     before: ARMED,
     endpoint: '/api/v1/pull-requests/auto-merge/cancel',
-    press: 'Cancel auto-merge',
-    pending: 'Cancelling…',
-    next: 'Enable auto-merge',
+    checked: true,
     pressed: 0,
   },
   {
     name: 'enable',
     before: IDLE,
     endpoint: '/api/v1/pull-requests/auto-merge',
-    press: 'Enable auto-merge',
-    pending: 'Enabling…',
-    next: 'Cancel auto-merge',
+    checked: false,
     pressed: 1,
   },
 ];
@@ -531,15 +540,14 @@ for (const d of directions) {
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
     const dialog = await openActionsDialog(row);
-    const footer = actionsFooter(dialog);
+    const control = autoMergeSwitch(page);
 
-    await footer.getByText(d.press, { exact: true }).click();
-    await expect(footer.getByText(d.pending, { exact: true })).toBeVisible();
+    await control.click();
+    await expect(control).toHaveAttribute('aria-busy', 'true');
     answer();
 
-    const next = footer.getByText(d.next, { exact: true });
-    await expect(next).toBeVisible();
-    await expect(footer.getByText(d.press, { exact: true })).toHaveCount(0);
+    await expect(control).toBeChecked({ checked: !d.checked });
+    await expect(control).not.toHaveAttribute('aria-busy', 'true');
     if (d.name === 'cancel')
       await expect(dialog.locator('.details-auto-merge')).toHaveCount(0);
     const toggle = row.locator('.row-action-enable[aria-checked="true"]');
@@ -549,7 +557,7 @@ for (const d of directions) {
     // never waited for; if one comes it still cannot undo the answer.
     reread();
     expect(rereads).toBe(0);
-    await expect(next).toBeVisible();
+    await expect(control).toBeChecked({ checked: !d.checked });
     await expect(toggle).toHaveCount(d.pressed);
   });
 }
@@ -583,12 +591,10 @@ test('a refused cancel leaves the dialog and the row on', async ({ page }) => {
   await page.goto('/pull-requests.html');
   const row = page.locator('#pr-rows .row').first();
   const dialog = await openActionsDialog(row);
-  const cancel = actionsFooter(dialog).getByText('Cancel auto-merge', {
-    exact: true,
-  });
+  const cancel = autoMergeSwitch(page);
   await cancel.click();
   await expect(dialog).toContainText("Couldn't cancel auto-merge");
-  await expect(cancel).toBeVisible();
+  await expect(cancel).toBeChecked();
   await expect(dialog.locator('.details-auto-merge')).toHaveCount(1);
   await expect(
     row.locator('.row-action-enable[aria-checked="true"]'),

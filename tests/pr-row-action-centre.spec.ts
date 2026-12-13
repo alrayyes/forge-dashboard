@@ -392,8 +392,8 @@ for (const variant of VARIANTS) {
       ).toBeVisible();
     else await expect(dialog).toContainText(variant.inDialog.text);
     await expect(
-      dialog.getByRole('button', { name: 'Cancel auto-merge' }),
-    ).toBeVisible();
+      dialog.getByRole('switch', { name: 'Auto-merge' }),
+    ).toBeChecked();
   });
 }
 

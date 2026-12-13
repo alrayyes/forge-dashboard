@@ -166,81 +166,80 @@ hovering. A pull request with no status has no block.
 A wait on CI running is said once, by the CI pill (Running or Queued). The row
 draws no "Waiting for CI" chip or text, and the `Auto-merge` switch is its only
 button. A wait the pill doesn't show, Forgejo checking for conflicts, a merge
-status the forge hasn't reported yet or CI results being refreshed, is said
-once as a one-line chip: "Checking for conflicts", say. The chip reports status
-only. Where the server offers auto-merge (it does while CI runs), the
-`Auto-merge` switch is the row's action, in the column Merge sits in. It is a
-switch with one name, off or on (`aria-checked`): the thumb moves right and the
-track fills when it is on, and turning it off cancels. Focus stays on the
-same switch
-when you turn it on or off. While the row's own merge is under way (Merging)
-the switch is inert: it is dimmed, `aria-disabled`, still in the tab order, a
-press sends nothing, and its description says the merge is under way. It works
-again when the row leaves Merging, with no reload. If the server
-refuses a change because a merge of that pull request is under way (a merge the
-row didn't start), the row shows the server's line, "Try again once that
-finishes", and the switch stays usable instead of locking. Enable
-and Cancel auto-merge in the dialog do the same. While the request is out the switch
-itself says so
-(below), with no chip beside it. An armed wait draws no chip: the switch
-shows it is on, and what
-the pull request waits for is the switch's tooltip, which is its accessible
-description, and the pop-up. A chip stays for what the switch can't show:
-`Merging` (a merge under way). A stopped one is the `Stopped` chip in the
-merge-state slot, below. There is no
-locked Merge and no dashed placeholder. Where an armed pull request is behind
-and Update branch or a bot's rebase is listed, the row draws that button,
-outlined, right of the switch, whatever auto-merge waits for, and beside a
-`Merging` chip or the `Stopped` chip too. A blocked one is locked with its reason.
-Dependabot's is the rebase alone, with no Recreate menu. A confirmed conflict
-(its warning stands alone) and an action already queued are the exceptions. The
-longer explanation of a chip is its tooltip, which opens on hover and on
-keyboard focus and is the chip's accessible description, so a keyboard, a touch
-screen and a screen reader all get it. A waiting row whose chip is its only
-extra, with no button and no merge-state or comment pill, is no taller than a
-normal one. On a list 1191px wide or more, a row with a button or such a pill
-beside the chip puts the chip on a line of its own, because every row shares the
-same columns. The row grows by that line, once, when the chip arrives.
-An armed row with a chip is the exception: its chip stays on the CI pill's line,
-beside the switch, wherever it fits there without lying over a pill, which the
-page measures in the browser. Where it doesn't fit, the chip and the switch make
-a second line, and the row is taller than one with Merge (about 28px more at
-1280px). At the default text size, from 1280px of window width, that happens
-beside a comment pill. The Pull requests, Releases and Bots pages share the row,
-so they share the chip. When the forge allows the merge, Merge takes the slot
-back, and a screen reader hears "Merge is available." only if focus is in that
-row. The pop-up's footer has no chip, so it keeps the words as a line of text.
-Reasons a person can act on keep their locked Merge and printed words. The
-tooltip only names `Auto-merge` when the row has the switch; a row where the
-server doesn't offer it, or the forge is rate limited, says only that Merge
-unlocks by itself. A queued action (Update branch waiting for a rate limit to
-reset) keeps its own chip and Cancel in place of the waiting chip. On an armed
-row that chip has no Cancel of its own: it is in the pop-up. A merge status the
-forge hasn't reported reads "Status unknown", with the code `status_unknown`
-behind it. If the forge still says unknown after two minutes on this page, the
-chip changes to "Still waiting", "Over 2 min", as soon as the two minutes have
-passed, and its tooltip says to open the pull request on the forge, since a
-forge that never reports (a pull request with no checks, say) shouldn't look as
-if it is about to. The count starts again if the forge reports a status or the
-pull request leaves this page's list. The `Auto-merge` switch stays on the row
-throughout. A draft keeps its locked Merge. The words follow the CI pill: while
-the pill reads the live jobs and says they have finished, an unarmed row, which
-drew no chip while CI ran, gains one that says "Waiting for the forge", with
-"Updating from the latest CI results" in its tooltip, and the Merge button stays
-away until the next refresh. If the row still waits after one refresh, the forge
-is counting a check the jobs don't show, such as a status from an external CI.
-On Forgejo the pipeline list shows those statuses beside the jobs, so the pill
-waits with them. The server also sends `pendingChecks`, the names of the checks
-it waits on that no job shows: a pending status no job stands behind, and a
-check the branch rule requires that nothing has reported (on Forgejo that counts
-as waiting, so the row stays pending; on GitHub the name comes from the same
-lookup that keeps it pending). The tooltip names them, "The forge is waiting on
-deploy/gate, a check the pipeline doesn't list", and the locked Merge in the
-pop-up says the same. With no name, which is the case when Forgejo's branch
-rules can't be read without admin on the repository, the tooltip points at the
-pull request on the forge instead. An armed row follows the pill the same way,
-whatever its status says, when the last refresh read CI as pending: it draws no
-chip, and the refresh words are on the switch and in the pop-up.
+status the forge hasn't reported yet or CI results being refreshed, is said once
+as a one-line chip: "Checking for conflicts", say. The chip reports status only.
+Where the server offers auto-merge (it does while CI runs), the `Auto-merge`
+switch is the row's action, in the column Merge sits in. It is a switch with one
+name, off or on (`aria-checked`): the thumb moves right and the track fills when
+it is on, and turning it off cancels. Focus stays on the same switch when you
+turn it on or off. While the row's own merge is under way (Merging) the switch
+is inert: it is dimmed, `aria-disabled`, still in the tab order, a press sends
+nothing, and its description says the merge is under way. It works again when
+the row leaves Merging, with no reload. If the server refuses a change because a
+merge of that pull request is under way (a merge the row didn't start), the row
+shows the server's line, "Try again once that finishes", and the switch stays
+usable instead of locking. The pop-up draws the same switch in its header, in
+place of the "Auto-merge on" chip, with who holds a merge this app runs beside
+it. Where auto-merge can't be turned on it is unavailable there and the reason
+is printed beside it. While the request is out the switch itself says so
+(below), with no chip beside it. An armed wait draws no chip: the switch shows
+it is on, and what the pull request waits for is the switch's tooltip, which is
+its accessible description, and the pop-up. A chip stays for what the switch
+can't show: `Merging` (a merge under way). A stopped one is the `Stopped` chip
+in the merge-state slot, below. There is no locked Merge and no dashed
+placeholder. Where an armed pull request is behind and Update branch or a bot's
+rebase is listed, the row draws that button, outlined, right of the switch,
+whatever auto-merge waits for, and beside a `Merging` chip or the `Stopped` chip
+too. A blocked one is locked with its reason. Dependabot's is the rebase alone,
+with no Recreate menu. A confirmed conflict (its warning stands alone) and an
+action already queued are the exceptions. The longer explanation of a chip is
+its tooltip, which opens on hover and on keyboard focus and is the chip's
+accessible description, so a keyboard, a touch screen and a screen reader all
+get it. A waiting row whose chip is its only extra, with no button and no
+merge-state or comment pill, is no taller than a normal one. On a list 1191px
+wide or more, a row with a button or such a pill beside the chip puts the chip
+on a line of its own, because every row shares the same columns. The row grows
+by that line, once, when the chip arrives. An armed row with a chip is the
+exception: its chip stays on the CI pill's line, beside the switch, wherever it
+fits there without lying over a pill, which the page measures in the browser.
+Where it doesn't fit, the chip and the switch make a second line, and the row is
+taller than one with Merge (about 28px more at 1280px). At the default text
+size, from 1280px of window width, that happens beside a comment pill. The Pull
+requests, Releases and Bots pages share the row, so they share the chip. When
+the forge allows the merge, Merge takes the slot back, and a screen reader hears
+"Merge is available." only if focus is in that row. The pop-up's footer has no
+chip, so it keeps the words as a line of text. Reasons a person can act on keep
+their locked Merge and printed words. The tooltip only names `Auto-merge` when
+the row has the switch; a row where the server doesn't offer it, or the forge is
+rate limited, says only that Merge unlocks by itself. A queued action (Update
+branch waiting for a rate limit to reset) keeps its own chip and Cancel in place
+of the waiting chip. On an armed row that chip has no Cancel of its own: it is
+in the pop-up. A merge status the forge hasn't reported reads "Status unknown",
+with the code `status_unknown` behind it. If the forge still says unknown after
+two minutes on this page, the chip changes to "Still waiting", "Over 2 min", as
+soon as the two minutes have passed, and its tooltip says to open the pull
+request on the forge, since a forge that never reports (a pull request with no
+checks, say) shouldn't look as if it is about to. The count starts again if the
+forge reports a status or the pull request leaves this page's list. The
+`Auto-merge` switch stays on the row throughout. A draft keeps its locked Merge.
+The words follow the CI pill: while the pill reads the live jobs and says they
+have finished, an unarmed row, which drew no chip while CI ran, gains one that
+says "Waiting for the forge", with "Updating from the latest CI results" in its
+tooltip, and the Merge button stays away until the next refresh. If the row
+still waits after one refresh, the forge is counting a check the jobs don't
+show, such as a status from an external CI. On Forgejo the pipeline list shows
+those statuses beside the jobs, so the pill waits with them. The server also
+sends `pendingChecks`, the names of the checks it waits on that no job shows: a
+pending status no job stands behind, and a check the branch rule requires that
+nothing has reported (on Forgejo that counts as waiting, so the row stays
+pending; on GitHub the name comes from the same lookup that keeps it pending).
+The tooltip names them, "The forge is waiting on deploy/gate, a check the
+pipeline doesn't list", and the locked Merge in the pop-up says the same. With
+no name, which is the case when Forgejo's branch rules can't be read without
+admin on the repository, the tooltip points at the pull request on the forge
+instead. An armed row follows the pill the same way, whatever its status says,
+when the last refresh read CI as pending: it draws no chip, and the refresh
+words are on the switch and in the pop-up.
 
 To find out why a row is stuck, set `LOG_LEVEL=debug`. The server then logs one
 `merge status held` line when a pull request enters Status unknown, Checking
@@ -723,11 +722,10 @@ conflicts. Try again in a moment." and the pull request is not called
 conflicting. A missing review or
 check is named when the refusal's own text names it.
 
-Enable and Cancel auto-merge show on the row and in the pop-up as soon as the
-server accepts them. The page does not read the board again after the
-answer. A read no
-newer than that answer doesn't put the old state back. After an enable, the
-pop-up's "Auto-merge on" wording arrives with the next read. A refused request
+Turning auto-merge on or off shows on the row and in the pop-up as soon as the
+server accepts it. The page does not read the board again after the answer. A
+read no newer than that answer doesn't put the old state back. After an enable,
+what the pull request waits for arrives with the next read. A refused request
 changes nothing.
 
 Every other action (Close, Update branch, Enable auto-merge, Dependabot and
@@ -938,56 +936,53 @@ issues, and the header says so next to it: "Showing data from 3m ago". The
 time comes from the server's `staleSince`, which is gone again after the next
 good refresh.
 
-A GitHub pull request that isn't already auto-merging gets an "Enable
-auto-merge" action in the pop-up's footer, arming the forge's
-own native auto-merge (GitHub's `enablePullRequestAutoMerge` mutation)
-instead of switching to GitHub's own UI just to turn it on. It picks a
-merge method the repo actually allows, the same `merge` > `squash` >
-`rebase` precedence Merge already uses, with no override of its own.
-Merge is skipped when the default branch requires linear history.
-A squash, from Merge or from auto-merge, is titled with the pull request's own
-title and its number, `title (#N)`, whatever commits the branch holds, so a stray
-commit message can't become the subject and the changelog entry. Its body is the
-pull request description, sent explicitly: given a title alone GitHub writes a
-body that repeats the title, which release-please reads as a second commit and
-lists the change twice.
-Available whenever the pull request isn't a genuine conflict — unlike
-Merge, a pending or not-yet-required check doesn't hide it, since
-arming auto-merge ahead of CI finishing is the whole point. It only
-shows when GitHub itself accepts the request (`viewerCanEnableAutoMerge`):
-a stacked pull request whose base branch has no protection rule has
-nothing to wait for, so GitHub refuses it and the action stays hidden.
-When GitHub's answer isn't known, the action shows as usual.
+On a GitHub pull request that isn't already auto-merging, the pop-up's
+`Auto-merge` switch is off; turning it on arms the forge's own native auto-merge
+(GitHub's `enablePullRequestAutoMerge` mutation) instead of switching to
+GitHub's own UI just to turn it on. It picks a merge method the repo actually
+allows, the same `merge` > `squash` > `rebase` precedence Merge already uses,
+with no override of its own. Merge is skipped when the default branch requires
+linear history. A squash, from Merge or from auto-merge, is titled with the pull
+request's own title and its number, `title (#N)`, whatever commits the branch
+holds, so a stray commit message can't become the subject and the changelog
+entry. Its body is the pull request description, sent explicitly: given a title
+alone GitHub writes a body that repeats the title, which release-please reads as
+a second commit and lists the change twice. Available whenever the pull request
+isn't a genuine conflict — unlike Merge, a pending or not-yet-required check
+doesn't hide it, since arming auto-merge ahead of CI finishing is the whole
+point. The switch only shows when GitHub itself accepts the request
+(`viewerCanEnableAutoMerge`): a stacked pull request whose base branch has no
+protection rule has nothing to wait for, so GitHub refuses it and the switch
+stays hidden. When GitHub's answer isn't known, the switch shows as usual.
 
-On Forgejo this app does the merge itself. "Enable auto-merge" stores your
+On Forgejo this app does the merge itself. Turning the switch on stores your
 intent for that pull request and sends nothing to Forgejo. The pull request then
 shows the `Auto-merge` switch turned on (and a chip where it merges or stops),
-and the details pop-up shows "Auto-merge on" and
-"Managed by Forge Dashboard". The note follows the server's `autoMergeHeldBy`
-field: a merge scheduled on Forgejo itself reads "Scheduled on Forgejo" (the
-forge's label, so another forge says its own name), and when the server doesn't
-say who holds it the chip has no note, since the page never guesses. After each
-refresh the server merges an armed pull request once its checks have passed and
-Forgejo says it can merge, with the repo's own merge method, the same as Merge.
-A pull request you didn't arm is never merged. Checks that fail, conflicts, a
-draft, a stack parent that hasn't merged yet or no checks at all keep it
-waiting, and it merges once that clears. The switch's tooltip and the pop-up say
-which: `Waiting for CI`, `Waiting for parent`, `Rate limited` and so on. One
-that has stopped because the forge refused the merge (including a token without
-merge permission), or because the pull request went empty, draws a `Stopped`
-chip in the merge-state slot, beside the CI pill, with the forge's reason as
-text next to it. A failed check is the Failed pill's to say and a conflict is
-the Conflict chip's, so neither is a `Stopped` chip. The Auto-merge switch keeps
-its fixed label and is described by the reason text, so a screen reader reads
-both. The row has no `Stopped:` text line, no stopped wait chip and no boxed
-note. The same words are in the pop-up. When the server merges one it tells
-the page, which shows "Auto-merged owner/repo#N after checks passed" for the
-next few minutes. If Forgejo refuses the merge, the server doesn't ask again
-until the pull request changes (a rate limit or an unreachable forge is retried
-after five minutes), and the log records each attempt by repo and number.
-Closing or merging the pull request elsewhere removes the intent, once Forgejo
-confirms it. A token that can push but not merge only finds out at the merge
-itself.
+and the details pop-up's switch is on, with "Managed by Forge Dashboard" beside
+it. The note follows the server's `autoMergeHeldBy` field: a merge scheduled on
+Forgejo itself reads "Scheduled on Forgejo" (the forge's label, so another forge
+says its own name), and when the server doesn't say who holds it the chip has no
+note, since the page never guesses. After each refresh the server merges an
+armed pull request once its checks have passed and Forgejo says it can merge,
+with the repo's own merge method, the same as Merge. A pull request you didn't
+arm is never merged. Checks that fail, conflicts, a draft, a stack parent that
+hasn't merged yet or no checks at all keep it waiting, and it merges once that
+clears. The switch's tooltip and the pop-up say which: `Waiting for CI`,
+`Waiting for parent`, `Rate limited` and so on. One that has stopped because the
+forge refused the merge (including a token without merge permission), or because
+the pull request went empty, draws a `Stopped` chip in the merge-state slot,
+beside the CI pill, with the forge's reason as text next to it. A failed check
+is the Failed pill's to say and a conflict is the Conflict chip's, so neither is
+a `Stopped` chip. The Auto-merge switch keeps its fixed label and is described
+by the reason text, so a screen reader reads both. The row has no `Stopped:`
+text line, no stopped wait chip and no boxed note. The same words are in the
+pop-up. When the server merges one it tells the page, which shows "Auto-merged
+owner/repo#N after checks passed" for the next few minutes. If Forgejo refuses
+the merge, the server doesn't ask again until the pull request changes (a rate
+limit or an unreachable forge is retried after five minutes), and the log
+records each attempt by repo and number. Closing or merging the pull request
+elsewhere removes the intent, once Forgejo confirms it. A token that can push
+but not merge only finds out at the merge itself.
 
 A pull request whose CI is failing never offers Merge, whether auto-merge was
 armed or not and whatever else holds it back: a draft, a conflict or a branch
@@ -1133,7 +1128,7 @@ snapshot ahead of the answer doesn't redraw the row; the answer, or the stream
 message if that lands last, draws the settled state once. Nothing re-reads the
 board after the answer: the server published the row before it
 answered. A refused request puts the thumb back and shows the usual failure
-toast. The details pop-up still has its own Enable and Cancel buttons. A screen
+toast. The details pop-up draws the same switch. A screen
 reader hears the pending request and its outcome once, from the polite feedback
 line (`Enabling auto-merge…`), not from the switch. Focus stays on the same
 switch, on and off, and a refused request leaves it there.

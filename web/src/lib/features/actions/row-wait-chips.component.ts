@@ -81,7 +81,7 @@ test('a settled row keeps its chip though its toggle is open', () => {
   ).not.toBeNull();
 });
 
-test('the tooltip names Enable auto-merge only where the row draws it', () => {
+test('the tooltip names the Auto-merge switch only where the row draws it', () => {
   const tip = (enableOffered: boolean) =>
     tipOf(
       setUp({
@@ -89,6 +89,6 @@ test('the tooltip names Enable auto-merge only where the row draws it', () => {
         enableOffered: () => enableOffered,
       }).unarmedWaitChip(pr()),
     );
-  expect(tip(true)).toContain('Enable auto-merge');
-  expect(tip(false)).not.toContain('Enable auto-merge');
+  expect(tip(true)).toContain('turn on Auto-merge');
+  expect(tip(false)).not.toContain('turn on Auto-merge');
 });

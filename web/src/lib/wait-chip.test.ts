@@ -585,18 +585,18 @@ describe('mergeWaitChip', () => {
     expect(chip.state).toBe('waiting');
     expect(chip.action).toBe('arm');
     expect(chip.tooltip).toBe(
-      'CI is still running. Merge unlocks when it passes, or use Enable auto-merge to merge it then.',
+      'CI is still running. Merge unlocks when it passes, or turn on Auto-merge to merge it then.',
     );
   });
 
-  test('no unarmed tooltip names a bare Auto-merge button', () => {
+  test('no tooltip names the dialog’s old Enable auto-merge button', () => {
     for (const wait of [
       'ci',
       'conflict-check',
       'status-unknown',
       'status-unknown-late',
     ] as const)
-      expect(mergeWaitChip(wait).tooltip).not.toMatch(/turn on Auto-merge/);
+      expect(mergeWaitChip(wait).tooltip).not.toMatch(/Enable auto-merge/);
   });
 
   test('the conflict check reads as its own short label', () => {
@@ -641,7 +641,7 @@ describe('mergeWaitChip', () => {
     expect(chip.detail).toBe('');
     expect(chip.action).toBe('arm');
     expect(chip.tooltip).toBe(
-      "The forge hasn't said yet whether it merges cleanly. Merge unlocks once it does, or use Enable auto-merge to merge it then.",
+      "The forge hasn't said yet whether it merges cleanly. Merge unlocks once it does, or turn on Auto-merge to merge it then.",
     );
   });
 
