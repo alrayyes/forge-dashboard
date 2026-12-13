@@ -5757,6 +5757,7 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	opts := &ghsdk.ListWorkflowRunsOptions{HeadSHA: sha}
 	opts.PerPage = perPage
+	began := time.Now()
 	runs, resp, err := c.restClient.Actions.ListRepositoryWorkflowRuns(ctx, owner, name, opts)
 	if err != nil {
 		// Through restError so a rate limit is recorded as for any other call.
@@ -5766,13 +5767,13 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 		if !cached || !previous.unknown {
 			slog.Debug("github workflow runs unreadable", "forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "error", clientErr)
 		}
-		c.requiredChecks.storeUnknownHeld(sha)
+		c.requiredChecks.storeUnknownHeld(sha, began)
 
 		return heldAnswer{unknown: true}
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	held, failed := sortWorkflowRuns(runs.WorkflowRuns)
-	c.requiredChecks.storeRuns(sha, held, failed)
+	c.requiredChecks.storeRuns(sha, held, failed, began)
 
 	return heldAnswer{held: len(held) > 0, checks: held, failed: failed}
 }

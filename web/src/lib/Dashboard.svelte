@@ -272,21 +272,14 @@
     hideButtons,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
-  import {
-    STILL_WAITING_MS,
-    type MergeWait,
-    type WaitKind,
-  } from "#lib/wait-chip.js";
+  import { STILL_WAITING_MS, type MergeWait } from "#lib/wait-chip.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
   import { type RowClaim, rowClaim } from "#lib/row-claim.js";
   import { earlierForges } from "#lib/earlier-data.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
-  import {
-    DEPENDABOT_ACTION_LABELS,
-    dependabotActionKey,
-  } from "#lib/dependabot-action.js";
+  import { dependabotActionKey } from "#lib/dependabot-action.js";
   import { settleCancelled } from "#lib/cancelled-bot-rebase.js";
   import { anyRowHoldsTheBoard } from "#lib/row-action-in-flight.js";
   import {
@@ -309,7 +302,6 @@
   import {
     type QueuedActionItem,
     type PullRequestItem,
-    type ServerBotRequest,
     type IssueItem,
     type IssueDialogItem,
     type Forge,
@@ -356,15 +348,14 @@
     createAutoUpdate,
     createDependabot,
     createRenovate,
+    createQueuedAnnouncer,
+    createServerRequests,
+    refreshCountdown,
     createAutoMergedAnnouncer,
     queuedCancels,
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
-    botLineInfo,
-    queuedBotLabel,
-    type SyncedRequest,
-    botRequestOf,
     retryRefresh,
     waiting,
   } from "#lib/features/actions/index.js";
@@ -589,7 +580,7 @@
     const { feedback, feedbackUI, failAction } = createActionFeedback({
       liveTarget: () =>
         dialogKey !== null ? (detailsDialog?.liveElement() ?? null) : null,
-      countdownText: () => queuedCountdownText(),
+      countdownText: () => refreshCountdown(feed.nextPollAt),
       revealRow: (key) => revealRow(key),
       // The write may have landed before the connection dropped, so the row
       // is read again from the server before the action is offered anew.
@@ -2458,8 +2449,8 @@
       states: updateBranchState,
       feedback,
       markSent: (key) => bulkActions.markSent("update", key),
-      queuedInfo: queuedRequestInfo,
-      confirm: (key) => confirmRequest(updateBranchState, key),
+      queuedInfo: (item) => serverRequests.queuedInfo(item),
+      confirm: (key) => serverRequests.confirm(updateBranchState, key),
       redrawButtons: updateBulkButtons,
       redraw: () => keepFocusAcross(renderPRBoard),
       focusWaitChip,
@@ -2492,8 +2483,8 @@
       recreateState,
       feedback,
       markSent: (key) => bulkActions.markSent("rebase", key),
-      queuedInfo: queuedRequestInfo,
-      confirm: (key) => confirmRequest(dependabotActionState, key),
+      queuedInfo: (item) => serverRequests.queuedInfo(item),
+      confirm: (key) => serverRequests.confirm(dependabotActionState, key),
       render: () => renderPRBoard(),
       redraw: () => keepFocusAcross(renderPRBoard),
       focusWaitChip,
@@ -2532,15 +2523,36 @@
       feedback,
       markSent: (key) => bulkActions.markSent("rebase", key),
       drawCounts: () => updateBulkButtons(),
-      queuedInfo: queuedRequestInfo,
-      confirm: (key) => confirmRequest(renovateRebaseState, key),
+      queuedInfo: (item) => serverRequests.queuedInfo(item),
+      confirm: (key) => serverRequests.confirm(renovateRebaseState, key),
       redraw: () => keepFocusAcross(renderPRBoard),
       refresh: () => refreshBoard(true),
       focusWaitChip,
       refusal: renderActionRefusal,
       proactiveLock: (item) => locks.proactiveActionLockReason(item),
       lockedButton: (label, reason) => locks.lockedActionButton(label, reason),
-      requestedCell: requestedActionCell,
+      requestedCell: (rebase) => serverRequests.requestedCell(rebase),
+    });
+
+    // The page only calls this after its setup, so it can sit below the
+    // three actions whose states it follows.
+    const serverRequests = createServerRequests({
+      states: {
+        dependabot: dependabotActionState,
+        renovate: renovateRebaseState,
+        updateBranch: updateBranchState,
+      },
+      feedback,
+      seq: () => feed.seq,
+      shown: () => prShown.items,
+      retry: {
+        dependabot: (item, action) =>
+          doDependabotAction(item, action, buttonEl("row-action")),
+        renovate: (item) => doRenovateRebase(item),
+        updateBranch: (item) => doUpdateBranch(item, buttonEl("row-action")),
+      },
+      inDialog: () => idScope !== "",
+      lockedButton: (label, reason) => locks.lockedActionButton(label, reason),
     });
 
     // #212: a row armed for a second click (Merge's own "Confirm merge?"
@@ -2931,26 +2943,10 @@
         resetsIn: resetsInText,
       });
 
-    // The one polite toast for each queued-action outcome that arrives while
-    // the page is open. What was already final when the page loaded is not
-    // announced.
-    const announcedQueued = new Set<string>();
-    let queuedSeen = false;
-
-    function syncQueuedActions(items: QueuedActionItem[]) {
-      for (const q of items) {
-        if (q.status === "queued" || announcedQueued.has(q.id)) continue;
-        announcedQueued.add(q.id);
-        if (!queuedSeen) continue;
-        const text = `${queuedText(q)}.`;
-        feedback.notify({
-          title: `${q.fullName}#${q.number}`,
-          message: text,
-          announce: `${q.fullName}#${q.number}: ${text}`,
-        });
-      }
-      queuedSeen = true;
-    }
+    const syncQueuedActions = createQueuedAnnouncer({
+      feedback,
+      text: queuedText,
+    });
 
     // ---- pipeline checks dialog ----
     // The dialog itself is PipelineDialog, shared with the Main branches page.
@@ -3972,281 +3968,6 @@
     }
 
     // ---- queued actions (#680, #714) ----
-    // Update branch and the Dependabot/Renovate rebases are requests the
-    // forge or a bot acts on later, so the page can't confirm the result
-    // until a refresh. The row says so inline, with a countdown to the
-    // next poll that sits in an aria-hidden span (feedback-ui.ts) so a
-    // screen reader isn't read a new number every second.
-
-    // A bot request that is already made. The row draws nothing: its wait chip
-    // is the one place that says so, and a disabled button would be a dead tab
-    // stop. The pop-up's footer lists it locked, with the reason printed.
-    function requestedActionCell(rebase: boolean): HTMLElement | null {
-      if (idScope === "") return null;
-      return locks.lockedActionButton(
-        queuedBotLabel(rebase),
-        "The bot has your request. No need to ask again.",
-      );
-    }
-
-    function queuedRequestInfo(item: PullRequestItem) {
-      return {
-        prKey: prKey(item),
-        // Until the server has answered 204 it has no record to show.
-        posted: false,
-        // The last fetch started before this click (#691): an answer to
-        // it or to anything earlier can't show what the click did.
-        seq: feed.seq,
-      };
-    }
-
-    // The server has the request now (204, or 202 for Update branch): from
-    // here a snapshot without a botRequest or updateRequest means it was
-    // settled. A fetch that started before this moment can't have seen it,
-    // so the bar moves up to now (#691).
-    function confirmRequest(
-      stateMap: Record<string, ActionState>,
-      key: string,
-    ) {
-      const queued = stateMap[key]?.queued;
-      if (!queued) return;
-      queued.posted = true;
-      queued.seq = feed.seq;
-    }
-
-    // The kinds of request the server tracks and the page draws: the two
-    // bot rebases (#808) and Update branch (#982). Each one's row state,
-    // where its record sits on the pull request, and its own words.
-    const requestKinds = [
-      {
-        stateMap: dependabotActionState,
-        fkeyOf: (key: string) => `dependabot:${key}`,
-        requestOf: botRequestOf(
-          "dependabot",
-          (pk, request) => `${pk}:${request.action}`,
-        ),
-        finishedMessage: "Dependabot rebase finished.",
-        expiredMessage: (reason: string) =>
-          `Dependabot hasn't acted: ${reason}`,
-        // A rebase with no thumbs-up after the wait may have been dropped;
-        // one that was acknowledged but never pushed is a different story
-        // (#1082).
-        expiredReason: (request: ServerBotRequest) => {
-          if (request.action !== "rebase") return undefined;
-          return request.acknowledgedAt
-            ? "Dependabot acknowledged it but hasn't pushed a rebase."
-            : "No reply from Dependabot yet. The command may have been dropped or rate limited.";
-        },
-        askAgainLabel: (request: ServerBotRequest) =>
-          request.action === "rebase" && !request.acknowledgedAt
-            ? "Ask again"
-            : undefined,
-        pickedUpMessage: "Dependabot picked up the rebase.",
-        restoredFeedback: (pr: PullRequestItem, request: SyncedRequest) => {
-          const server = request.request as ServerBotRequest;
-          const action = server.action;
-          return {
-            label: DEPENDABOT_ACTION_LABELS[action],
-            kind: (action === "rebase"
-              ? "bot-rebase"
-              : "bot-recreate") as WaitKind,
-            inline: queuedBotLabel(action === "rebase"),
-            message: `Dependabot ${action} requested.`,
-            bot:
-              action === "rebase"
-                ? botLineInfo("Dependabot", Boolean(server.acknowledgedAt))
-                : undefined,
-            retry: () => doDependabotAction(pr, action, buttonEl("row-action")),
-          };
-        },
-      },
-      {
-        stateMap: renovateRebaseState,
-        fkeyOf: (key: string) => `renovate:${key}`,
-        requestOf: botRequestOf("renovate", (pk) => pk),
-        finishedMessage: "Renovate rebase finished.",
-        expiredMessage: (reason: string) => `Renovate hasn't acted: ${reason}`,
-        expiredReason: (_request: ServerBotRequest) => undefined,
-        askAgainLabel: (_request: ServerBotRequest) => undefined,
-        pickedUpMessage: "Renovate picked up the rebase.",
-        restoredFeedback: (pr: PullRequestItem, request: SyncedRequest) => ({
-          label: "Renovate: Rebase",
-          kind: "bot-rebase" as WaitKind,
-          inline: "Rebase requested",
-          message: `Renovate ${(request.request as ServerBotRequest).action} requested.`,
-          bot:
-            (request.request as ServerBotRequest).action === "rebase"
-              ? botLineInfo("Renovate")
-              : undefined,
-          retry: () => doRenovateRebase(pr),
-        }),
-      },
-      {
-        stateMap: updateBranchState,
-        fkeyOf: (key: string) => `update-branch:${key}`,
-        requestOf: (pr: PullRequestItem): SyncedRequest | undefined =>
-          pr.updateRequest
-            ? { key: prKey(pr), request: pr.updateRequest }
-            : undefined,
-        finishedMessage: "Branch updated.",
-        expiredMessage: (reason: string) =>
-          `The branch update hasn't landed: ${reason}`,
-        expiredReason: (_request: ServerBotRequest) => undefined,
-        askAgainLabel: (_request: ServerBotRequest) => undefined,
-        pickedUpMessage: "",
-        restoredFeedback: (pr: PullRequestItem) => ({
-          label: "Update branch",
-          kind: "update-branch" as WaitKind,
-          inline: "Branch update requested",
-          message: "Branch update requested.",
-          bot: undefined,
-          retry: () => doUpdateBranch(pr, buttonEl("row-action")),
-        }),
-      },
-    ];
-
-    // The server owns these requests (#808, #982): each is on the pull
-    // request as botRequest or updateRequest, queued, rebasing (bots only)
-    // or expired, and it is gone once the server has settled it. This only
-    // draws that. A click shows queued at once; each snapshot then takes
-    // over:
-    //   - a record in phase rebasing moves the row to Rebasing…
-    //   - phase expired ends it with an error toast and Retry
-    //   - no record ends it as finished, unless the fetch can't have seen
-    //     the request yet (it started before the server had it)
-    //   - a record this page never clicked (a reload, another tab)
-    //     starts the same row state, so a wait survives a reload.
-    // Returns the pull requests whose request state changed.
-    function syncServerRequests(
-      prs: PullRequestItem[],
-      startedSeq: number | undefined,
-    ): Set<string> {
-      const changed = new Set<string>();
-      const byKey = new Map(prs.map((p) => [prKey(p), p]));
-      for (const kind of requestKinds) {
-        const stateMap: Record<string, ActionState> = kind.stateMap;
-        for (const key of Object.keys(stateMap)) {
-          const entry = stateMap[key];
-          const queued = entry.queued;
-          if (
-            !queued ||
-            (entry.phase !== "queued" && entry.phase !== "rebasing")
-          )
-            continue;
-          const fkey = kind.fkeyOf(key);
-          const pr = byKey.get(queued.prKey);
-          const found = pr && kind.requestOf(pr);
-          const current =
-            found && found.key === key ? found.request : undefined;
-          if (!current) {
-            // Not there yet, or already settled? Only a fetch that started
-            // after the server had it can tell. A push from the live
-            // stream has no start to compare, so it counts.
-            if (!queued.posted) continue;
-            if (startedSeq !== undefined && startedSeq <= queued.seq) continue;
-            finishRequest(stateMap, key, fkey, kind.finishedMessage);
-            changed.add(queued.prKey);
-            continue;
-          }
-          // The row the server's record is on takes it in place, even
-          // while this click holds the board: the record is no news to
-          // the user, so it must not read as "1 update available".
-          const shown = prShown.items.find((p) => prKey(p) === queued.prKey);
-          const shownRecord = shown && kind.requestOf(shown)?.request;
-          if (JSON.stringify(shownRecord) !== JSON.stringify(current))
-            changed.add(queued.prKey);
-          if (current.phase === "expired") {
-            delete stateMap[key];
-            // Only a bot request has these; an update request has none.
-            const bot = current as ServerBotRequest;
-            const reason =
-              kind.expiredReason(bot) ?? "No change seen in the time allowed.";
-            const message = kind.expiredMessage(reason);
-            feedback.update(fkey, {
-              phase: "expired",
-              inline: reason,
-              message,
-              toast: true,
-              announce: message,
-              canRetry: true,
-              retryLabel: kind.askAgainLabel(bot),
-              commentUrl: bot.commentUrl,
-            });
-          } else if (
-            current.phase === "queued" &&
-            (current as ServerBotRequest).acknowledgedAt &&
-            !feedback.entries().find((e) => e.actionKey === fkey)?.bot
-              ?.acknowledged
-          ) {
-            // Dependabot thumbed up the command (#1082): say so, once.
-            feedback.update(fkey, {
-              acknowledged: true,
-              announce: "Dependabot acknowledged your rebase.",
-            });
-          } else if (current.phase === "rebasing" && entry.phase === "queued") {
-            entry.phase = "rebasing";
-            feedback.update(fkey, {
-              phase: "rebasing",
-              message: kind.pickedUpMessage,
-              announce: kind.pickedUpMessage,
-            });
-          }
-        }
-      }
-      // A request this page didn't click.
-      for (const pr of prs) {
-        for (const kind of requestKinds) {
-          const found = kind.requestOf(pr);
-          if (!found || found.request.phase === "expired") continue;
-          const stateMap: Record<string, ActionState> = kind.stateMap;
-          if (stateMap[found.key]) continue;
-          const pk = prKey(pr);
-          stateMap[found.key] = {
-            phase: found.request.phase,
-            queued: { prKey: pk, posted: true, seq: 0 },
-          };
-          changed.add(pk);
-          const fkey = kind.fkeyOf(found.key);
-          feedback.start({
-            actionKey: fkey,
-            ref: actionRef(pr),
-            phase: "queued",
-            startedAt: Date.parse(found.request.requestedAt) || undefined,
-            ...kind.restoredFeedback(pr, found),
-          });
-          if (found.request.phase === "rebasing")
-            feedback.update(fkey, {
-              phase: "rebasing",
-              message: kind.pickedUpMessage,
-            });
-        }
-      }
-      return changed;
-    }
-
-    function finishRequest(
-      stateMap: Record<string, ActionState>,
-      key: string,
-      fkey: string,
-      message: string,
-    ) {
-      delete stateMap[key];
-      feedback.update(fkey, {
-        phase: "done",
-        message,
-        toast: true,
-        announce: message,
-      });
-    }
-
-    function queuedCountdownText(): string {
-      const seconds = Math.max(
-        0,
-        Math.ceil((feed.nextPollAt - Date.now()) / 1000),
-      );
-      // The snapshot is late, not lost: say so instead of "0s".
-      return seconds === 0 ? "Refreshing…" : `Next refresh in ${seconds}s`;
-    }
 
     // ---- force-refresh: retry right now instead of waiting out the
     // rest of the background poll's own interval ----
@@ -4387,7 +4108,7 @@
         // rebase or Update branch — not just any snapshot (#706, #982). Cleared before
         // anyRowActionInFlight is consulted below, so a resolved row
         // doesn't also hold the board back.
-        const botChanged = syncServerRequests(pulls, startedSeq);
+        const botChanged = serverRequests.sync(pulls, startedSeq);
         if (
           Object.values(cancelRenovateRebaseState).some(
             (e) => e.phase === "cancelled",
