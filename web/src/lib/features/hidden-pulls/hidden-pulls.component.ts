@@ -222,6 +222,24 @@ const dialog = (holds: boolean) => ({
   close: vi.fn(async () => {}),
 });
 
+test('a hidden pull request that is only queued says Queued', async () => {
+  const queued: HiddenPull = {
+    ...pr,
+    ci: 'pending',
+    queuedOnly: true,
+    checks: { passed: 0, running: 0, waiting: 2, failed: 0, queued: 2 },
+  };
+  const page = draw({ hidden: [queued] });
+
+  page.state.setOpen(true);
+
+  await vi.waitFor(() =>
+    expect(page.items()[0]?.querySelector('.ci-word')?.textContent).toBe(
+      'Queued',
+    ),
+  );
+});
+
 test('the toggle shows only while something is hidden, with the count', () => {
   const page = draw();
   expect(page.toggle().hidden).toBe(true);
