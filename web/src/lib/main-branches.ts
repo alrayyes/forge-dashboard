@@ -134,13 +134,13 @@ export function statusCount(counts: MainBranchCounts, key: StatusPill): number {
 }
 
 // The Branches nav pill's numbers from the page's own counts, so the pill and
-// the chips are one tally however their two reads fall. The pill has no Queued
-// part, so a queued row stays in its running number.
+// the chips are one tally however their two reads fall.
 export function branchNavCount(counts: MainBranchCounts): NavCount {
   return {
     total: counts.total,
     failed: counts.failed,
-    running: counts.running + counts.queued,
+    running: counts.running,
+    queued: counts.queued,
     passed: counts.passed,
     cancelled: counts.cancelled,
     none: counts.none,

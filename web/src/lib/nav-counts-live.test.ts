@@ -46,6 +46,7 @@ const page = (over: Record<string, number> = {}) => ({
   total: 0,
   failed: 0,
   running: 0,
+  queued: 0,
   passed: 0,
   cancelled: 0,
   noChecks: 0,
@@ -68,6 +69,33 @@ const live = (...entries: [number, PullRequestFold][]) =>
   new Map(entries.map(([n, f]) => [`github:acme/app#${n}`, f]));
 
 describe('applyLiveCi', () => {
+  test('a row whose jobs all wait for a runner moves to the queued number', () => {
+    const queued = fold('pending');
+    queued.reportsQueued = true;
+    queued.counts.waiting = 1;
+
+    const after = applyLiveCi(
+      nav({ pullRequests: page({ total: 1, running: 1 }) }),
+      [pr(1, { ci: 'pending' })],
+      live([1, queued]),
+    );
+
+    expect(after?.pullRequests).toEqual(page({ total: 1, queued: 1 }));
+  });
+
+  test('a queued pull request that starts moves to the running number', () => {
+    const started = fold('pending');
+    started.counts.running = 1;
+
+    const after = applyLiveCi(
+      nav({ pullRequests: page({ total: 1, queued: 1 }) }),
+      [pr(1, { ci: 'pending', queuedOnly: true })],
+      live([1, started]),
+    );
+
+    expect(after?.pullRequests).toEqual(page({ total: 1, running: 1 }));
+  });
+
   test('moves a pull request from the snapshot number to the live one', () => {
     const before = nav();
     const after = applyLiveCi(
@@ -200,4 +228,30 @@ describe('applyLiveCi', () => {
   test('unknown counts stay unknown', () => {
     expect(applyLiveCi(null, [pr(1)], live([1, fold('pending')]))).toBeNull();
   });
+});
+
+// The Queued filter reads the server's queuedOnly, so a live read has to call
+// a run queued by the server's rule and not the CI pill's (#7306).
+describe('a queued job beside one that waits for something else', () => {
+  for (const [what, extra] of [
+    ['held for approval', { held: 1 }],
+    ['nobody reported', { waiting: 2, unreported: 1 }],
+    ['of a state nobody can grade', { unknown: 1 }],
+  ] as const) {
+    test(`a check ${what} moves nothing`, () => {
+      const counts = nav({
+        pullRequests: page({ total: 1, running: 1 }),
+      });
+      const read: PullRequestFold = {
+        ci: 'pending',
+        awaiting: false,
+        counts: { ...jobs, waiting: 1, ...extra },
+        reportsQueued: true,
+      };
+
+      expect(
+        applyLiveCi(counts, [pr(1, { ci: 'pending' })], live([1, read])),
+      ).toBe(counts);
+    });
+  }
 });

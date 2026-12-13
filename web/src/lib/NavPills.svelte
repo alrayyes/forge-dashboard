@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CheckGlyphs from "#lib/ui/CheckGlyphs.svelte";
   import type { NavCount } from "#lib/nav-counts.svelte.js";
   import { pillMarkers, pillParts, showTotal } from "#lib/nav-labels.js";
 
@@ -146,11 +147,20 @@
             />
           </svg>{part.n}
         </span>
+      {:else if part.kind === "queued"}
+        <!-- Only waiting for a runner (#7306): the hourglass and the queued
+           ink of a row's Queued pill. -->
+        {#if i > 0 && !parts.some((p, j) => j < i && p.kind === "running")}
+          <span class="nav-divider" aria-hidden="true"></span>
+        {/if}
+        <span class="nav-count nav-queued">
+          <CheckGlyphs state="queued" />{part.n}
+        </span>
       {:else if part.kind === "awaiting"}
         <!-- Workflow runs held until someone approves them (#2024): the pause
            glyph the row and the pipeline panel use for it, in the warning ink
            of the other pending state. -->
-        {#if i > 0 && !parts.some((p, j) => j < i && p.kind === "running")}
+        {#if i > 0 && !parts.some((p, j) => j < i && (p.kind === "running" || p.kind === "queued"))}
           <span class="nav-divider" aria-hidden="true"></span>
         {/if}
         <span class="nav-count nav-awaiting">

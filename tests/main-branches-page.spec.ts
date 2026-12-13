@@ -976,6 +976,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       const none = {
         total: 0,
         running: 0,
+        queued: 0,
         failed: 0,
         passed: 0,
         cancelled: 0,

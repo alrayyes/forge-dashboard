@@ -118,3 +118,19 @@ func TestBuildNavCounts_BehindAndConflictAreFactsBesideTheParts(t *testing.T) {
 	assert.Equal(t, 1, counts.Bots.InConflict, "conflict counts whatever its CI, not hidden")
 	assert.Equal(t, 2, counts.Bots.Total, "the markers add nothing to the total")
 }
+
+// A pull request whose checks all wait for a runner is queued, not running: the
+// page's Queued filter holds it, so the pill counts it there too (#7306).
+func TestBuildNavCounts_QueuedOnlyIsItsOwnPart(t *testing.T) {
+	t.Parallel()
+
+	var queued, running pullRequestView
+	queued.CI, queued.Checks = dashboard.CIPending, dashboard.CheckCounts{Queued: 1, Waiting: 1}
+	running.CI, running.Checks = dashboard.CIPending, dashboard.CheckCounts{Running: 1}
+
+	counts := buildNavCounts([]pullRequestView{queued, running}).PullRequests
+
+	assert.Equal(t, 1, counts.Queued)
+	assert.Equal(t, 1, counts.Running)
+	assert.Equal(t, 2, counts.Total)
+}
