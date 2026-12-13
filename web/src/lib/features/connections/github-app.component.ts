@@ -1,6 +1,8 @@
+import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { AXE_TAGS } from '#lib/dialog-axe.js';
 import { GitHubAppCard } from './index.js';
 
 // The GitHub App section of the Connections card: what it says about the app
@@ -123,7 +125,12 @@ test('the server app is named and offers nothing to remove', async () => {
   await expect
     .element(screen.getByText("From the server's configuration"))
     .toBeVisible();
-  await expect.element(screen.getByRole('button')).not.toBeInTheDocument();
+  await expect
+    .element(button(screen, 'Reset to default'))
+    .not.toBeInTheDocument();
+  await expect
+    .element(button(screen, 'Remove saved app'))
+    .not.toBeInTheDocument();
 });
 
 test('with no app, and nothing to create one with, it says why and offers nothing', async () => {
@@ -731,4 +738,129 @@ test('tells the page which app is in effect, on the read and after a save', asyn
   await button(screen, 'Save GitHub App').click();
 
   await expect.poll(() => seen).toEqual([undefined, 'demo-forge-board']);
+});
+
+// "Use a different app" (#5341): the way to move off the server's App without
+// first removing the server's variables.
+const different = (screen: Awaited<ReturnType<typeof render>>) =>
+  button(screen, 'Use a different app');
+const confirmHeading = 'Use a different app instead of demo-server-app?';
+
+async function openDifferent(screen: Awaited<ReturnType<typeof render>>) {
+  await different(screen).click();
+  // Past the guard against a double click on the button that opened it.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.now() + 1000);
+  await button(screen, 'Continue').click();
+}
+
+async function expectNoViolations() {
+  const result = await axe.run(document.body, {
+    runOnly: AXE_TAGS,
+  });
+  expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
+test('a different app is confirmed first, and Cancel and Escape return focus', async () => {
+  const methods = server(status({ app: serverApp }));
+  const screen = await render(GitHubAppCard, {});
+
+  await different(screen).click();
+  await expect
+    .element(screen.getByRole('heading', { name: confirmHeading }))
+    .toBeVisible();
+  await expect.element(button(screen, 'Continue')).toHaveFocus();
+  await expect
+    .element(button(screen, 'Continue'))
+    .toHaveAccessibleDescription(/Nothing changes until/);
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expectNoViolations();
+
+  await button(screen, `Cancel: ${confirmHeading}`).click();
+  await expect.element(different(screen)).toHaveFocus();
+
+  await different(screen).click();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(different(screen)).toHaveFocus();
+  expect(methods).toEqual(['GET']);
+});
+
+test('a double click on Use a different app does not continue', async () => {
+  server(status({ app: serverApp }));
+  const screen = await render(GitHubAppCard, {});
+
+  await different(screen).click();
+  await button(screen, 'Continue').click();
+
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+});
+
+test('continuing offers to create or enter an app, and can keep the current one', async () => {
+  await page.viewport(390, 844);
+  const methods = server(status({ app: serverApp }));
+  const screen = await render(GitHubAppCard, {});
+
+  await openDifferent(screen);
+
+  await expect
+    .element(screen.getByRole('heading', { name: 'A different app' }))
+    .toHaveFocus();
+  await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
+  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(different(screen)).not.toBeInTheDocument();
+  await expectNoViolations();
+
+  await field(screen, 'Client secret').fill('typed');
+  await button(screen, 'Cancel: use a different app').click();
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(different(screen)).toHaveFocus();
+
+  await openDifferent(screen);
+  await expect.element(field(screen, 'Client secret')).toHaveValue('');
+  await userEvent.keyboard('{Escape}');
+  await expect.element(different(screen)).toHaveFocus();
+  expect(methods).toEqual(['GET']);
+});
+
+test('saving a different app shows it as saved here', async () => {
+  server(status({ app: serverApp }), { body: change(status()) });
+  const screen = await render(GitHubAppCard, {});
+  await openDifferent(screen);
+
+  await fill(screen);
+  await button(screen, 'Save GitHub App').click();
+
+  await expect.element(screen.getByText('Saved here')).toBeVisible();
+  expect(sent[0]).toMatchObject({ appId: 42 });
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect
+    .element(button(screen, 'Create a GitHub App'))
+    .not.toBeInTheDocument();
+});
+
+test('a board that cannot keep secrets offers no different app', async () => {
+  server(status({ app: serverApp, canSave: false }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect.element(screen.getByText('demo-server-app')).toBeVisible();
+  await expect.element(different(screen)).not.toBeInTheDocument();
+});
+
+test('with an unreadable saved app the way out is removing it, not replacing', async () => {
+  server(status({ app: serverApp, savedUnreadable: true }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect.element(button(screen, 'Remove saved app')).toBeVisible();
+  await expect.element(different(screen)).not.toBeInTheDocument();
+});
+
+test('a failed creation with a server app says where to start again', async () => {
+  history.replaceState(null, '', '?error=app_creation_failed');
+  server(status({ app: serverApp }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByRole('alert'))
+    .toMatchTextContent(/It is under Use a different app\./);
+  history.replaceState(null, '', location.pathname);
 });

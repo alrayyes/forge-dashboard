@@ -3,6 +3,7 @@ import {
   appBody,
   appFormProblems,
   appPossessive,
+  differentAppConfirmation,
   missingPermissionLines,
   viewOf as parse,
   readGitHubApp,
@@ -140,6 +141,27 @@ describe('viewOf', () => {
     expect(
       parse({ app: { source: 'saved' }, savedUnreadable: false }),
     ).toBeNull();
+  });
+});
+
+describe('differentAppConfirmation', () => {
+  const c = differentAppConfirmation('demo-server-app');
+  const text = c.paragraphs.join(' ');
+
+  test('names the app and says nothing changes yet', () => {
+    expect(c.heading).toBe('Use a different app instead of demo-server-app?');
+    expect(c.confirm).toBe('Continue');
+    expect(text).toContain('Nothing changes until');
+  });
+
+  test('says what another app removes and what stays', () => {
+    expect(text).toContain('sign-in and installations');
+    expect(text).toContain('A saved token and username stay.');
+    expect(text).toContain("server's configuration is not changed");
+  });
+
+  test('says the same App ID keeps the sign-in', () => {
+    expect(text).toMatch(/same App ID.*keeps your sign-in and installations/);
   });
 });
 
