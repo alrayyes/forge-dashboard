@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { flushSync } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { expect, test } from 'vitest';
@@ -471,3 +472,38 @@ test('the same pills for another pull request follow for that one', async () => 
 
   expect(followed).toEqual(['second']);
 });
+
+// Moved from tests/closed-issue-pill.spec.ts (#5931).
+test.each(['light', 'dark'])(
+  'a closed issue pill in the band is struck through, says closed and passes axe, %s',
+  async (theme) => {
+    document.documentElement.setAttribute('data-theme', theme);
+    const closes = [ticket(10, { relation: 'closes', state: 'closed' })];
+    const { container } = await render(RelatedBand, {
+      band: relatedBandData(
+        'pull-request',
+        { closes },
+        { closes: closingFold('closed', REPO, closes, () => {}) },
+      ) as NonNullable<ReturnType<typeof relatedBandData>>,
+    });
+
+    const all = document.querySelectorAll<HTMLElement>('a.closing-issue');
+    expect(all).toHaveLength(1);
+    const [pill] = all;
+    const word = pill.querySelector('.linked-pr-closed') as HTMLElement;
+    expect(word.textContent).toBe('closed');
+    expect(getComputedStyle(word).textDecorationLine).toBe('none');
+    expect(
+      getComputedStyle(pill.querySelector('.linked-pr-struck') as Element)
+        .textDecorationLine,
+    ).toBe('line-through');
+    expect(pill.getAttribute('aria-label')).toBe(
+      'Closes: #10, closed, opens the issue',
+    );
+    const { violations } = await axe.run(container, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    });
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    document.documentElement.removeAttribute('data-theme');
+  },
+);
