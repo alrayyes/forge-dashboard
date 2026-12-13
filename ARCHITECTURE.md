@@ -433,6 +433,9 @@ One Go binary serves all of it. `web/` builds to static files that
   search.
 - **What holds a list update back** while the reader types, scrolls, hovers or
   has a dialog open is `web/src/lib/board-holds.ts`.
+- **How the board gets its snapshots** is `web/src/lib/board-reads.ts`
+  (`createBoardReads`): it makes the feed below, applies what arrives, runs the
+  forced refreshes and holds the drafts toggle.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -980,10 +983,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   installation. [Rate limits](docs/rate-limits.md#reading-the-stats) says how
   to read them.
 - **Modules taken out of `Dashboard.svelte`.**
-  `web/src/lib/page-subscriptions.ts` holds two: the drafts choice
-  that arrives late (`syncDraftsPreference`) and the redraw on a time zone
-  change (`redrawOnTimezoneChange`). Each takes the page's functions as
-  arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
+  `web/src/lib/page-subscriptions.ts` holds two: the redraw on a time zone
+  change (`redrawOnTimezoneChange`) and the once-a-second tick
+  (`everySecond`). Each takes the page's functions as arguments.
+  `web/src/lib/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
   `web/src/lib/dismiss-handlers.ts` holds what closes things when the person

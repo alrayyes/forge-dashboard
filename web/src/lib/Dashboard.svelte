@@ -35,7 +35,7 @@
   );
 
   import { type ComponentProps, onMount, tick } from "svelte";
-  import { createDashboardFeed } from "#lib/data/dashboard-feed.js";
+  import { createBoardReads } from "#lib/board-reads.js";
   import {
     DashboardStore,
     type SnapshotPage,
@@ -536,35 +536,47 @@
         if (changed) renderPRBoard();
       },
     });
-    // The board's first read, poll, forced refreshes and stream. A snapshot
-    // drawn on the board goes through applySnapshot. Not every request is here:
-    // a merge with an ambiguous outcome posts its own refresh, and the pull
-    // request lookup and the hidden list read for themselves.
-    const feed = createDashboardFeed<DashboardSnapshot>({
-      withDrafts: (url) => withDrafts(url),
-      draftsOn: () => draftsOn(),
-      hasForges: () => dashboard.forges.length > 0,
-      apply: (data, userAsked, startedSeq) =>
-        applySnapshot(data, userAsked, startedSeq),
-      readFailed: (err, timedOut, retry) => {
-        // No answer means no flag: show the real state, not a skeleton that
-        // would never end.
-        settleFirstRefresh();
-        // No answer, or a gateway's, is what a restart looks like: say it is
-        // updating, not that the backend could not be reached. Any other
-        // answer is a real error.
-        const step = updating.readFailed(err, timedOut, retry);
-        void checkServiceStatus();
-        if (step.restart && !step.gaveUp) return;
-        showError(dashboardReadFailureMessage(err, timedOut), retry);
+    // The board's first read, poll, forced refreshes and stream, and the drafts
+    // choice each read carries. Not every request is here: a merge with an
+    // ambiguous outcome posts its own refresh, and the pull request lookup and
+    // the hidden list read for themselves.
+    const reads = createBoardReads<DashboardSnapshot>({
+      drafts: {
+        chosen: () => sharedState.view.drafts === "1",
+        choose: (on) => {
+          setDrafts(sharedState, on);
+          Filters.saveState(sharedState);
+        },
       },
-      restarting: (on) => updating.restarting(on),
-      sessionExpired: goToSignIn,
-      ...connection.hooks,
-      streamUrl: (url) => checkFeed.streamUrl(url),
-      attachStream: (source) =>
-        checkFeed.attach(source as unknown as FeedSource),
+      hiddenDrafts: () => dashboard.hiddenDrafts,
+      apply: (data, userAsked, startedSeq) =>
+        dashboard.apply(data, snapshotPage, userAsked, startedSeq),
+      fresh: (data) => keptSnapshot.fresh(data),
+      keepFocus: (draw) => keepFocusAcross(draw),
+      showError: (message) => showError(message),
+      feed: {
+        hasForges: () => dashboard.forges.length > 0,
+        readFailed: (err, timedOut, retry) => {
+          // No answer means no flag: show the real state, not a skeleton that
+          // would never end.
+          settleFirstRefresh();
+          // No answer, or a gateway's, is what a restart looks like: say it is
+          // updating, not that the backend could not be reached. Any other
+          // answer is a real error.
+          const step = updating.readFailed(err, timedOut, retry);
+          void checkServiceStatus();
+          if (step.restart && !step.gaveUp) return;
+          showError(dashboardReadFailureMessage(err, timedOut), retry);
+        },
+        restarting: (on) => updating.restarting(on),
+        sessionExpired: goToSignIn,
+        ...connection.hooks,
+        streamUrl: (url) => checkFeed.streamUrl(url),
+        attachStream: (source) =>
+          checkFeed.attach(source as unknown as FeedSource),
+      },
     });
+    const feed = reads.feed;
 
     // Per-pull-request action feedback (#714): inline row lines and the
     // toast stack. State lives here, outside the DOM, so it
@@ -579,11 +591,11 @@
       // The write may have landed before the connection dropped, so the row
       // is read again from the server before the action is offered anew.
       onTransientFailureCleared: () => {
-        refreshDashboardNow().catch(() => {});
+        reads.refreshNow().catch(() => {});
       },
       // A wait that has run two minutes: read the row again (#1229).
       onCheckAgain: () => {
-        refreshDashboardNow().catch((err: Error) => {
+        reads.refreshNow().catch((err: Error) => {
           showError(`Could not refresh: ${err.message}`);
         });
       },
@@ -596,7 +608,7 @@
         feedback
           .entries()
           .some((e) => e.actionKey === actionKey && e.phase === "failed"),
-      refresh: () => refreshDashboardNow(),
+      refresh: () => reads.refreshNow(),
       showError: (message) => showError(message),
     });
 
@@ -1180,7 +1192,7 @@
           // brings it up to date; the dialog goes back to its normal state
           // once that is in.
           prRows.restoreReopened(item);
-          return refreshBoard();
+          return reads.refreshBoard();
         })
         .then(() => {
           if (dialogClosed !== closed) return;
@@ -1392,7 +1404,7 @@
       linkedCi: (...args) => linkedCi(...args),
       hidden: hiddenPulls,
       announce: (text) => feedback.announce(text),
-      refresh: () => refreshDashboardNow(),
+      refresh: () => reads.refreshNow(),
       locks: {
         proactiveActionLockReason: ({ forge }) =>
           locks.proactiveActionLockReason({ forge }),
@@ -1550,7 +1562,7 @@
 
     // ---- pull request merge action ----
     // mergeState persists per-PR merge-button UI state across renders —
-    // the dashboard polls and pushes fresh snapshots (applySnapshot)
+    // the dashboard polls and pushes fresh snapshots (reads.apply)
     // that build every row's controls anew, so a lock earned from a real
     // permission/rate-limit/conflict failure has to live outside the DOM
     // node itself, or the next poll would silently hand back a
@@ -1584,7 +1596,7 @@
         mergeState[key] = next;
       },
       closeDialogOf,
-      refresh: () => refreshDashboardNow(),
+      refresh: () => reads.refreshNow(),
       redraw: () => keepFocusAcross(renderPRBoard),
     });
 
@@ -1605,9 +1617,9 @@
       redraw: () => renderPRBoard(),
       closeDialogOf,
       drop: (key) => prRows.dropClosed(key),
-      refreshBoard: () => refreshBoard(),
-      refreshUrl: () => withDrafts("/api/v1/dashboard/refresh"),
-      applySnapshot,
+      refreshBoard: () => reads.refreshBoard(),
+      refreshUrl: () => reads.withDrafts("/api/v1/dashboard/refresh"),
+      applySnapshot: reads.apply,
     });
 
     // The one place on a row that says what the pull request is waiting on or
@@ -1789,8 +1801,8 @@
       accept: (item, on, answer) => autoMergeChoice.accept(item, on, answer),
       refusal: renderActionRefusal,
       redraw: () => keepFocusAcross(renderPRBoard),
-      refreshSnapshot,
-      applySnapshot,
+      refreshSnapshot: reads.refreshSnapshot,
+      applySnapshot: reads.apply,
       keepCancelFocus,
     });
     const doEnableAutoMerge = autoMergeRequests.enable;
@@ -1881,9 +1893,9 @@
       showClosedInDialog: (item) => showClosedInDialog(item),
       closedStatus: CLOSED_STATUS,
       drop: (key) => prRows.dropClosed(key),
-      refreshBoard: () => refreshBoard(),
-      refreshSnapshot,
-      applySnapshot,
+      refreshBoard: () => reads.refreshBoard(),
+      refreshSnapshot: reads.refreshSnapshot,
+      applySnapshot: reads.apply,
     });
     const {
       rowOffer: rowCloseOffer,
@@ -1927,8 +1939,8 @@
       redraw: () => keepFocusAcross(renderPRBoard),
       focusWaitChip,
       refresh: () => feed.refreshQuietly(undefined, false),
-      refreshSnapshot,
-      applySnapshot,
+      refreshSnapshot: reads.refreshSnapshot,
+      applySnapshot: reads.apply,
       refusal: renderActionRefusal,
       proactiveLock: (item) => locks.proactiveActionLockReason(item),
       retryLockedAction: () => locks.retryLockedAction(),
@@ -1998,7 +2010,7 @@
       queuedInfo: (item) => serverRequests.queuedInfo(item),
       confirm: (key) => serverRequests.confirm(renovateRebaseState, key),
       redraw: () => keepFocusAcross(renderPRBoard),
-      refresh: () => refreshBoard(true),
+      refresh: () => reads.refreshBoard(true),
       focusWaitChip,
       refusal: renderActionRefusal,
       proactiveLock: (item) => locks.proactiveActionLockReason(item),
@@ -2131,45 +2143,8 @@
       },
     });
 
-    // ---- show drafts (#791) ----
-    // The API leaves drafts out unless asked and counts them, so this only
-    // passes the choice on and shows the count. Kept in view state: how the
-    // list is shown, not something "Clear filters" resets.
-    function draftsOn(): boolean {
-      return sharedState.view.drafts === "1";
-    }
-
-    function withDrafts(url: string): string {
-      if (!draftsOn()) return url;
-      return `${url}${url.includes("?") ? "&" : "?"}includeDrafts=true`;
-    }
-
-    const showDraftsButton = document.getElementById(
-      "show-drafts-toggle",
-    ) as HTMLButtonElement | null;
-    const draftsHiddenCount = document.getElementById("drafts-hidden-count");
-    let syncDraftsPreference: () => void = () => {};
-
-    function syncDraftsToggle() {
-      showDraftsButton?.setAttribute("aria-pressed", String(draftsOn()));
-      if (!draftsHiddenCount) return;
-      const shown = !draftsOn() && dashboard.hiddenDrafts > 0;
-      draftsHiddenCount.hidden = !shown;
-      draftsHiddenCount.textContent = shown
-        ? `${dashboard.hiddenDrafts} hidden`
-        : "";
-    }
-
-    function refreshSnapshot(): Promise<DashboardSnapshot | null> {
-      return feed.forcedSnapshot();
-    }
-
-    // Asks for the board again, whatever holds the list back.
-    function refreshBoard(keepFocus = false): Promise<void> {
-      return feed.refreshQuietly(keepFocus ? keepFocusAcross : undefined);
-    }
     hiddenPulls.connect(
-      refreshBoard,
+      reads.refreshBoard,
       (item, id) => openPullRequestReadOnly(item as PullRequestItem, id),
       { rows: prRows, feed, filters: () => sharedState },
     );
@@ -2192,7 +2167,7 @@
       failures: autoUpdateFailure,
       seq: () => feed.seq,
       lists: () => [dashboard.pulls, ...prRows.copies()],
-      refresh: () => refreshBoard(),
+      refresh: () => reads.refreshBoard(),
       drawDialog: () => refreshDialogChrome(),
       redraw: () => redrawAccepted(),
       announce: (message) => feedback.announce(message),
@@ -2341,7 +2316,7 @@
       text: queuedText,
       announce: (text) => feedback.announce(text),
       showError: (text) => showError(text),
-      refresh: (keepFocus) => refreshDashboardNow(keepFocus),
+      refresh: (keepFocus) => reads.refreshNow(keepFocus),
     });
     const { offer: queueOffer, forResets: queueForResets } = queueOffers;
     const queueActionCell = (item: PullRequestItem) =>
@@ -2476,7 +2451,7 @@
       // values; save the merged state so the server keeps the copy's other
       // fields too (#1713).
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
-      syncDraftsPreference();
+      reads.draftsPreferenceArrived();
       // Only when the server's copy actually differs from what the cookie
       // already gave the page: a re-render for nothing replaces every row
       // under the reader (#827).
@@ -2559,7 +2534,7 @@
       visibleCount: () => visibleResultCount,
       visibleRows: () => visibleRows,
       subject: () => loadingSubject,
-      draftsButton: showDraftsButton,
+      draftsButton: reads.draftsButton,
     });
 
     function syncSharedControlsToState() {
@@ -2685,12 +2660,7 @@
       if (view === "issues") reconcileIssues();
       else reconcilePRs();
     };
-    showDraftsButton?.addEventListener("click", () => {
-      setDrafts(sharedState, !draftsOn());
-      Filters.saveState(sharedState);
-      syncDraftsPreference();
-    });
-    syncDraftsToggle();
+    reads.syncDraftsToggle();
     // Focus leaving a row (or a dialog closing) lifts the hold. Deferred a
     // tick so document.activeElement has settled on the new target.
     document.getElementById("pr-rows")?.addEventListener("focusout", () => {
@@ -2866,10 +2836,10 @@
     const chrome = createFilterChrome({
       sharedState,
       pulls: () => pullsView,
-      drafts: () => draftsOn(),
+      drafts: () => reads.draftsOn(),
       picks,
       applyPicks,
-      draftsButton: showDraftsButton,
+      draftsButton: reads.draftsButton,
       visibleCount: () => visibleResultCount,
       filtersAreDefault: bar.filtersAreDefault,
       syncBar: bar.syncFilterBar,
@@ -2969,53 +2939,6 @@
 
     // ---- queued actions (#680, #714) ----
 
-    // ---- force-refresh: retry right now instead of waiting out the
-    // rest of the background poll's own interval ----
-    const forceRefreshButton = document.getElementById(
-      "force-refresh-button",
-    ) as HTMLButtonElement | null;
-
-    // Shared by this button and every locked merge/update-branch row's
-    // own "Retry" — a locked reason can only be known to have cleared by
-    // asking the forge again right now, not by staring at data already
-    // on screen. Resolves to the cooldown's seconds, as refreshNow says.
-    function refreshDashboardNow(
-      keepFocus = false,
-    ): Promise<number | undefined> {
-      return feed.refreshNow(keepFocus ? keepFocusAcross : undefined);
-    }
-
-    // aria-disabled, not `disabled`, so the button keeps keyboard focus while
-    // it runs and through the cooldown (#3289, #690); a press while pending
-    // is ignored here.
-    forceRefreshButton?.addEventListener("click", () => {
-      if (isPending(forceRefreshButton)) return;
-      markPending(forceRefreshButton, true);
-      forceRefreshButton.classList.add("is-refreshing");
-      let lockSeconds: number | undefined;
-      refreshDashboardNow()
-        .then((wait) => {
-          lockSeconds = wait;
-        })
-        .catch((err: Error) => {
-          showError(`Could not refresh: ${err.message}`);
-        })
-        .finally(() => {
-          forceRefreshButton.classList.remove("is-refreshing");
-          // The server enforces the cooldown. A click inside it was answered
-          // with the current snapshot and a Retry-After, and the button
-          // stays locked that long; a click that fetched needs no lock, the
-          // next one is the server's to answer.
-          if (lockSeconds === undefined) {
-            markPending(forceRefreshButton, false);
-            return;
-          }
-          setTimeout(() => {
-            markPending(forceRefreshButton, false);
-          }, lockSeconds * 1000);
-        });
-    });
-
     // ---- main fetch/render loop ----
     const announceAutoMerged = createAutoMergedAnnouncer((message) =>
       feedback.notify({ title: "Auto-merge", message, announce: message }),
@@ -3085,8 +3008,8 @@
         );
       },
       counted(pulls) {
-        Filters.offerDrafts(showDraftsButton, pulls, dashboard.hiddenDrafts);
-        syncDraftsToggle();
+        Filters.offerDrafts(reads.draftsButton, pulls, dashboard.hiddenDrafts);
+        reads.syncDraftsToggle();
         hiddenPulls.sync(dashboard.hiddenPullRequests);
       },
       settle(pulls, startedSeq) {
@@ -3157,27 +3080,12 @@
       },
     };
 
-    // Everything that brings a snapshot ends up here.
-    function applySnapshot(
-      data: DashboardSnapshot,
-      userAsked = false,
-      startedSeq?: number,
-    ) {
-      if (destroyed) return;
-      if (dashboard.apply(data, snapshotPage, userAsked, startedSeq))
-        keptSnapshot.fresh(data);
-    }
-
     // The last page's rows, before the first answer.
     keptSnapshot.show((data: DashboardSnapshot) =>
       dashboard.apply(data, snapshotPage),
     );
-    feed.start();
+    reads.start();
 
-    syncDraftsPreference = pageSubscriptions.syncDraftsPreference({
-      syncToggle: syncDraftsToggle,
-      draftsChanged: () => feed.draftsChanged(),
-    });
     const stopTimezone = pageSubscriptions.redrawOnTimezoneChange({
       subscribe: onTimezoneChange,
       generatedAt: () => dashboard.generatedAt,
@@ -3199,7 +3107,7 @@
       stopTimezone();
       stopSlashShortcut();
       holds.pointer.stop();
-      feed.stop();
+      reads.stop();
       window.clearTimeout(lateTimer);
       stopTick();
       stopBanners();
