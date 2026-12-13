@@ -229,12 +229,9 @@ pill-groups-combine.spec.ts,7.198,5,2,C,,4.3
 pill-prefetch.spec.ts,4.488,9,8,A,web/src/lib/pill-prefetch.test.ts,0.5
 pill-titles.spec.ts,4.571,8,4,A,,2.3
 pills-axe.spec.ts,22.005,4,4,A,,0.0
-pipeline-check-action-layout.spec.ts,7.9,3,3,A,,0.0
 pipeline-check-states.spec.ts,6.634,9,5,A,,2.9
-pipeline-check-waiting.spec.ts,1.286,2,1,A,,0.6
 pipeline-controls-follow-row.spec.ts,9.083,4,2,A,,4.5
 pipeline-kept-checks.spec.ts,4.413,4,1,C,web/src/lib/pipeline-kept.test.ts,3.3
-pipeline-long-check-name.spec.ts,4.226,1,1,A,,0.0
 pipeline-panel-live.spec.ts,11.549,14,7,A,,5.8
 pipeline-run-output.spec.ts,95.65,91,65,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),27.3
 placeholder-contrast.spec.ts,1.518,2,2,A,web/src/lib/placeholder-contrast.test.ts,0.0
