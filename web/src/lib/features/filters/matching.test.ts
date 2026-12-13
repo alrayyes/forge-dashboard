@@ -59,3 +59,92 @@ test('the Milestone pick narrows issues and leaves pull requests alone', () => {
   ]);
   expect(failingFilters(none, true, { milestone: 't:v2' }, {})).toEqual([]);
 });
+
+const stale = item({
+  forge: 'github',
+  repo: 'a/one',
+  author: 'ryan',
+  labels: [],
+  createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+  updatedAt: new Date(Date.now() - 3_600_000).toISOString(),
+  housekeeping: true,
+});
+const everyShared = {
+  forge: 'forgejo',
+  repo: 'forgejo:a/two',
+  title: 'nothing like it',
+  author: 'github:someone',
+  created: '1',
+  updated: '1',
+  label: 'bug',
+  milestone: 't:v2',
+};
+const everyExtra = {
+  ci: 'passing',
+  merge: 'ready',
+  review: 'needs-review',
+  autoMerge: 'on',
+  refs: 'yes',
+  refBy: 'yes',
+  hideDependencyDashboard: '1',
+  hideTitleRegex: 'login',
+};
+
+test('a pull request names every filter that excludes it, in order', () => {
+  expect(failingFilters(stale, true, everyShared, everyExtra)).toEqual([
+    'forge',
+    'repo',
+    'title',
+    'author',
+    'created',
+    'updated',
+    'label',
+    'ci',
+    'merge',
+    'review',
+    'autoMerge',
+    'refs',
+  ]);
+});
+
+test('an issue names every filter that excludes it, in order', () => {
+  expect(failingFilters(stale, false, everyShared, everyExtra)).toEqual([
+    'forge',
+    'repo',
+    'title',
+    'author',
+    'created',
+    'updated',
+    'label',
+    'milestone',
+    'refBy',
+    'hideDependencyDashboard',
+    'hideTitleRegex',
+  ]);
+});
+
+test('filters that let a row through name nothing', () => {
+  const shared = {
+    forge: 'github',
+    repo: 'github:a/one',
+    title: 'login',
+    author: 'github:ryan',
+    created: '120',
+    updated: '120',
+  };
+  for (const isPR of [true, false])
+    expect(failingFilters(stale, isPR, shared, undefined)).toEqual([]);
+});
+
+test('a forge pick that is no forge id narrows nothing', () => {
+  expect(failingFilters(stale, false, { forge: 'not a forge' }, {})).toEqual(
+    [],
+  );
+});
+
+test('the dashboard rule leaves an ordinary issue alone', () => {
+  const extra = { hideDependencyDashboard: '1' };
+  expect(
+    failingFilters({ ...stale, housekeeping: false }, false, {}, extra),
+  ).toEqual([]);
+});

@@ -58,6 +58,24 @@ export function failingFilters(
   shared: Record<string, string>,
   extra: Record<string, string> | undefined,
 ): string[] {
+  const failing = sharedFailures(item, shared);
+  failing.push(
+    ...(isPR
+      ? pullRequestFailures(item, extra)
+      : issueFailures(item, shared, extra)),
+  );
+  return failing;
+}
+
+function olderThan(iso: string, minutes: string | undefined): boolean {
+  return !!minutes && minutesAgo(iso) > Number(minutes);
+}
+
+// The filters both pages have.
+function sharedFailures(
+  item: FilterableItem,
+  shared: Record<string, string>,
+): string[] {
   const repoKey = `${item.forge}:${item.repo}`.toLowerCase();
   const failing: string[] = [];
   const forge = effectiveForge(shared.forge);
@@ -67,27 +85,41 @@ export function failingFilters(
     failing.push('title');
   if (!pickedHas(shared.author, `${item.forge}:${item.author || ''}`))
     failing.push('author');
-  if (shared.created && minutesAgo(item.createdAt) > Number(shared.created))
-    failing.push('created');
-  if (shared.updated && minutesAgo(item.updatedAt) > Number(shared.updated))
-    failing.push('updated');
+  if (olderThan(item.createdAt, shared.created)) failing.push('created');
+  if (olderThan(item.updatedAt, shared.updated)) failing.push('updated');
   // Any of the picked labels (shared.label holds one or several).
   if (!carriesAny(item.labels, shared.label)) failing.push('label');
+  return failing;
+}
+
+function pullRequestFailures(
+  item: FilterableItem,
+  extra: Record<string, string> | undefined,
+): string[] {
+  const failing: string[] = ['ci', 'merge', 'review'].filter(
+    (group) => !matchesQuickFilter(item, extra?.[group]),
+  );
+  if (!matchesAutoMerge(item, extra?.autoMerge)) failing.push('autoMerge');
+  if (!matchesRefs(item, true, extra?.refs)) failing.push('refs');
+  return failing;
+}
+
+function issueFailures(
+  item: FilterableItem,
+  shared: Record<string, string>,
+  extra: Record<string, string> | undefined,
+): string[] {
+  const failing: string[] = [];
   // Only issues are in a milestone here; a pull request is never held back by it.
-  if (!isPR && !carriesMilestone(item.milestone, shared.milestone))
+  if (!carriesMilestone(item.milestone, shared.milestone))
     failing.push('milestone');
-  for (const group of ['ci', 'merge', 'review'] as const)
-    if (isPR && !matchesQuickFilter(item, extra?.[group])) failing.push(group);
-  if (isPR && !matchesAutoMerge(item, extra?.autoMerge))
-    failing.push('autoMerge');
-  if (isPR && !matchesRefs(item, true, extra?.refs)) failing.push('refs');
-  if (!isPR && !matchesRefs(item, false, extra?.refBy)) failing.push('refBy');
+  if (!matchesRefs(item, false, extra?.refBy)) failing.push('refBy');
   // A bot's housekeeping issue (Renovate's Dependency Dashboard): the
   // server says which ones those are (#980), so this only reads the flag.
-  if (!isPR && extra?.hideDependencyDashboard && item.housekeeping)
+  if (extra?.hideDependencyDashboard && item.housekeeping)
     failing.push('hideDependencyDashboard');
   // The user's own hide rule on the Issues page (#1593).
-  if (!isPR && titleRuleHides(extra?.hideTitleRegex, item.title))
+  if (titleRuleHides(extra?.hideTitleRegex, item.title))
     failing.push('hideTitleRegex');
   return failing;
 }
