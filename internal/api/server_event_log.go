@@ -51,7 +51,7 @@ type serverEventPage struct {
 
 // serverEventFilter is what a read asks for, as its caller wrote it.
 type serverEventFilter struct {
-	Type        string   `json:"type,omitempty" jsonschema:"request, stream, forge_call, mcp_call or webhook"`
+	Type        string   `json:"type,omitempty" jsonschema:"request, stream, forge_call, mcp_call, webhook or automation"`
 	Subject     []string `json:"subject,omitempty" jsonschema:"keep events about any of these"`
 	MinSeverity string   `json:"minSeverity,omitempty" jsonschema:"info, warn or error: that severity or worse"`
 	Since       string   `json:"since,omitempty" jsonschema:"RFC 3339 time"`
@@ -64,7 +64,7 @@ var severityNames = []string{"info", "warn", "error"}
 
 // The reasons a read is refused. Each names the parameter, and is safe to show.
 var (
-	errEventType     = errors.New("type: not one of request, stream, forge_call, mcp_call or webhook")
+	errEventType     = errors.New("type: not one of request, stream, forge_call, mcp_call, webhook or automation")
 	errEventSeverity = errors.New("minSeverity: not one of info, warn or error")
 	errEventTime     = errors.New("not an RFC 3339 time")
 	errEventLimit    = errors.New("limit: not a number of at least 1")
@@ -77,7 +77,7 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 	q := serverevent.Query{Type: serverevent.Type(f.Type), Subjects: f.Subject}
 
 	switch q.Type {
-	case "", serverevent.TypeRequest, serverevent.TypeStream, serverevent.TypeForgeCall, serverevent.TypeMCPCall, serverevent.TypeWebhook, serverevent.TypeScheduledMerge:
+	case "", serverevent.TypeRequest, serverevent.TypeStream, serverevent.TypeForgeCall, serverevent.TypeMCPCall, serverevent.TypeWebhook, serverevent.TypeScheduledMerge, serverevent.TypeAutomation:
 	default:
 		return q, errEventType
 	}
@@ -231,7 +231,9 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"or storage it couldn't use while maintaining hooks. " +
 			"A scheduled_merge event is a change to a merge a forge holds: code " +
 			"scheduled, pushed, cancelled, merged, left (no longer open) or " +
-			"not_merged, a warn for checks passed and no merge after a few minutes.",
+			"not_merged, a warn for checks passed and no merge after a few minutes. " +
+			"An automation event is what was decided about auto-merge, a queued action " +
+			"or a merge stack: armed, cleared, not done, stopped or not saved.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input serverEventFilter) (*mcp.CallToolResult, serverEventPage, error) {
 		q, err := input.query()
 		if err != nil {

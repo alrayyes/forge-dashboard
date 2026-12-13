@@ -219,6 +219,8 @@ type Aggregator struct {
 	failures RefreshFailureRecorder
 	// hookFailures is nil without WithHookFailureRecorder.
 	hookFailures HookFailureRecorder
+	// automationDecisions keeps a repeated decision from being recorded twice.
+	automationDecisions decisionGuard
 	// hookCheckRepeats is for an Aggregator with no webhook pass to share.
 	hookCheckRepeats *WebhookUpgrades
 	// automationWrites is nil without WithAutomationWriteRecorder.

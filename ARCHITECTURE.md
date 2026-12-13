@@ -594,6 +594,15 @@ and the check state, and the row's auto-merge status says so. Nothing is
 repeated while nothing changes. The waits are held in memory, so a restart
 starts them again.
 
+What is decided about automation without writing to a forge is recorded as
+`automation`, whether the server decided it or a request to arm, cancel or queue
+did, so "why didn't it merge?" has an answer: the app-held auto-merge being
+armed or cleared and why, a queued action skipped, postponed or given up, and a
+merge stack that stopped or waits out its forge. A change the server couldn't
+save is one as well. It holds fixed words only. A wait or a failure that the
+refresh or a retry would repeat is recorded once an hour, and at once when it
+comes back after clearing up.
+
 Each webhook delivery is an event too, so a stale board can be traced to what
 the forge sent: accepted, ignored or refused, and why. It keeps the method and
 status, the forge, the event name, the delivery id, the request id and, for a
@@ -992,6 +1001,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   commands (`createDependabot`): what the row and the dialog draw of `Rebase` and
   Recreate, the request a press sends, and the menu of the row. The page registers
   the menu's dismiss handlers.
+  `web/src/lib/features/actions/renovate.ts` asks Renovate to rebase, and cancels
+  that (`createRenovate`): what the row and the dialog offer, and what a press
+  sends.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

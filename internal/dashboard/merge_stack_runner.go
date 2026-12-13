@@ -248,13 +248,22 @@ func (a *Aggregator) advanceMergeStack(ctx context.Context, job MergeStackJob) {
 		if err != nil {
 			if !errors.Is(err, ErrMergeStackJobGone) {
 				slog.Warn("merge stacks: could not advance the job", "job", job.ID, "error", err)
+				a.recordStackDecision(ctx, job, DecisionNotAdvanced, "")
 			}
 
 			return
 		}
+		a.forgetStack(job.ID, DecisionNotAdvanced, DecisionNotEnded)
 		if next.Equal(job) {
+			// Unchanged after the wait was over: the forge answered, and the
+			// job is held by something else now.
+			if job.RetryAt != nil && !job.RetryAt.After(a.now()) {
+				a.forgetStack(job.ID, DecisionWaiting)
+			}
+
 			return
 		}
+		a.noteMergeStack(ctx, next)
 		job = next
 	}
 	slog.Warn("merge stacks: a pass reached its step limit, so the job goes on in the next", "job", job.ID, "steps", mergeStackMaxSteps)
@@ -265,9 +274,41 @@ func (a *Aggregator) advanceMergeStack(ctx context.Context, job MergeStackJob) {
 // Left alone it would be tried, and logged, again and again for nothing.
 func (a *Aggregator) failUnservedMergeStack(ctx context.Context, job MergeStackJob) {
 	merger := StackMerger{Store: a.stacks.store, Now: a.now}
-	if _, err := merger.fail(ctx, job, ActionNotMergeable, "This forge can't merge a stack in order."); err != nil && !errors.Is(err, ErrMergeStackJobGone) {
+	next, err := merger.fail(ctx, job, ActionNotMergeable, "This forge can't merge a stack in order.")
+	switch {
+	case err == nil:
+		a.noteMergeStack(ctx, next)
+	case !errors.Is(err, ErrMergeStackJobGone):
 		slog.Warn("merge stacks: could not end a job the forge can't serve", "forge", job.Forge, "job", job.ID, "error", err)
+		a.recordStackDecision(ctx, job, DecisionNotEnded, "")
 	}
+}
+
+// noteMergeStack records a job that was just saved as stopped, or as waiting
+// out a forge. Progress is told by the writes the job makes.
+func (a *Aggregator) noteMergeStack(ctx context.Context, job MergeStackJob) {
+	switch {
+	case job.Status == MergeStackFailed:
+		a.recordStackDecision(ctx, job, DecisionFailed, job.Code)
+	case job.Status == MergeStackRefused:
+		a.recordStackDecision(ctx, job, DecisionRefused, job.Code)
+	case job.RetryAt != nil:
+		a.recordStackDecision(ctx, job, DecisionWaiting, job.Code)
+	default:
+		a.forgetStack(job.ID)
+	}
+}
+
+// recordStackDecision records a decision about job, naming the member it is at.
+func (a *Aggregator) recordStackDecision(ctx context.Context, job MergeStackJob, outcome DecisionOutcome, reason ActionCode) {
+	d := AutomationDecision{
+		By: AutomationMergeStack, Outcome: outcome, Forge: job.Forge, Repo: job.Repo,
+		Reason: string(reason), Job: job.ID,
+	}
+	if len(job.Members) > 0 {
+		d.Number = job.Members[min(job.Step, len(job.Members)-1)]
+	}
+	a.recordDecision(ctx, d)
 }
 
 // stackFacts is the snapshot's row of a pull request, for StackForge.

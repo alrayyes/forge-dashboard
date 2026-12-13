@@ -19,6 +19,7 @@ export type {
   CloseOffer,
   DependabotOffer,
   MergeOffer,
+  RenovateOffer,
   UpdateBranchOffer,
 } from '#lib/offers.js';
 export {
@@ -34,7 +35,6 @@ export type {
   PullPart,
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
-export type { RenovateOffer } from './RenovateButton.svelte';
 export { whenWritten } from './review-pill-tip.js';
 export { createRowChips } from './row-chips.js';
 export {
@@ -122,7 +122,6 @@ export { createRevealRow } from './reveal-row.js';
 export {
   dedupeRetryButtons,
   focusWaitChip,
-  lockedRenovate,
   oneLineList,
 } from './row-dom.js';
 export {

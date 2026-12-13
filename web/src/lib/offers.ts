@@ -138,3 +138,21 @@ export type DependabotOffer =
       confirm(event: MouseEvent, button: HTMLButtonElement): void;
       cancel(event: MouseEvent): void;
     };
+
+export type RenovateOffer = {
+  label: string;
+  /** Outlined, in the secondary slot beside the toggle (#6380). */
+  secondary?: boolean;
+} & (
+  | {
+      /** Why it can't be asked for. */
+      lock: string;
+    }
+  | {
+      /** A request is out. */
+      pending: boolean;
+      /** What it says from the press until the next draw. */
+      pressedLabel?: string;
+      press(button: HTMLButtonElement): void;
+    }
+);
