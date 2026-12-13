@@ -5,7 +5,7 @@
 // Worker would make the synchronous filter pipeline async, so the page bounds
 // the work instead. This is a measured heuristic, not a proof:
 //  1. The pattern is at most MAX_TITLE_REGEX_LENGTH characters.
-//  2. pathCost() estimates how many ways the engine can try to match the
+//  2. alternationCost() estimates how many ways the engine can try to match the
 //     pattern, as a product over its choice points: an alternation adds its
 //     branches, a quantifier on an atom or group with cost c allows
 //     c^min + ... + c^max ways (a plain atom counts one way per repeat count),
@@ -54,74 +54,82 @@ function repeatCost(inner: number, min: number, max: number): number {
   return power >= OVER_COST ? OVER_COST : total;
 }
 
-// Estimated ways to match `pattern` from index `start`, up to the closing
-// bracket of the current group; `end` is where it stopped.
-function pathCost(pattern: string): number {
-  let i = 0;
+// Where the parse has got to in the pattern.
+type Cursor = { readonly pattern: string; i: number };
 
-  function alternation(depth: number): number {
-    if (depth > MAX_PATTERN_DEPTH) return OVER_COST;
-    let total = 0;
-    let branch = 1;
-    while (i < pattern.length && pattern[i] !== ')') {
-      if (pattern[i] === '|') {
-        total = Math.min(OVER_COST, total + branch);
-        branch = 1;
-        i++;
-        continue;
-      }
-      branch = times(branch, term(depth));
+// Estimated ways to match the pattern from the cursor up to the closing
+// bracket of the current group.
+function alternationCost(at: Cursor, depth: number): number {
+  if (depth > MAX_PATTERN_DEPTH) return OVER_COST;
+  let total = 0;
+  let branch = 1;
+  while (at.i < at.pattern.length && at.pattern[at.i] !== ')') {
+    if (at.pattern[at.i] === '|') {
+      total = Math.min(OVER_COST, total + branch);
+      branch = 1;
+      at.i++;
+      continue;
     }
-    return Math.min(OVER_COST, total + branch);
+    branch = times(branch, termCost(at, depth));
   }
+  return Math.min(OVER_COST, total + branch);
+}
 
-  function atom(depth: number): number {
-    const c = pattern[i];
-    if (c === '(') {
-      i++;
-      const prefix = GROUP_PREFIX.exec(pattern.slice(i));
-      if (prefix) i += prefix[0].length;
-      const inner = alternation(depth + 1);
-      i++; // the ")"
-      return inner;
-    }
-    if (c === '[') {
-      i++;
-      while (i < pattern.length && pattern[i] !== ']')
-        i += pattern[i] === '\\' ? 2 : 1;
-      i++;
-      return 1;
-    }
-    if (c === '\\') {
-      // A back reference may re-match what a repeat matched.
-      const backReference = /[1-9k]/.test(pattern[i + 1] ?? '');
-      i += 2;
-      return backReference ? MAX_TITLE_TESTED : 1;
-    }
-    i++;
-    return 1;
-  }
+function groupCost(at: Cursor, depth: number): number {
+  at.i++; // the "("
+  const prefix = GROUP_PREFIX.exec(at.pattern.slice(at.i));
+  if (prefix) at.i += prefix[0].length;
+  const inner = alternationCost(at, depth + 1);
+  at.i++; // the ")"
+  return inner;
+}
 
-  function term(depth: number): number {
-    const inner = atom(depth);
-    const q = QUANTIFIER.exec(pattern.slice(i));
-    if (!q) return inner;
-    i += q[0].length;
-    const first = q[0][0];
-    if (first === '*') return repeatCost(inner, 0, OPEN_REPEAT);
-    if (first === '+') return repeatCost(inner, 1, OPEN_REPEAT);
-    if (first === '?') return repeatCost(inner, 0, 1);
-    const min = Number(q[1]);
-    const max =
-      q[2] === undefined ? min : q[3] === '' ? OPEN_REPEAT : Number(q[3]);
-    return repeatCost(inner, min, max);
-  }
+function classCost(at: Cursor): number {
+  at.i++; // the "["
+  while (at.i < at.pattern.length && at.pattern[at.i] !== ']')
+    at.i += at.pattern[at.i] === '\\' ? 2 : 1;
+  at.i++;
+  return 1;
+}
 
-  return alternation(0);
+function escapeCost(at: Cursor): number {
+  // A back reference may re-match what a repeat matched.
+  const backReference = /[1-9k]/.test(at.pattern[at.i + 1] ?? '');
+  at.i += 2;
+  return backReference ? MAX_TITLE_TESTED : 1;
+}
+
+function atomCost(at: Cursor, depth: number): number {
+  const c = at.pattern[at.i];
+  if (c === '(') return groupCost(at, depth);
+  if (c === '[') return classCost(at);
+  if (c === '\\') return escapeCost(at);
+  at.i++;
+  return 1;
+}
+
+// The fewest and most times a matched QUANTIFIER repeats.
+function repeatRange(q: RegExpExecArray): [number, number] {
+  const first = q[0][0];
+  if (first === '*') return [0, OPEN_REPEAT];
+  if (first === '+') return [1, OPEN_REPEAT];
+  if (first === '?') return [0, 1];
+  const min = Number(q[1]);
+  if (q[2] === undefined) return [min, min];
+  return [min, q[3] === '' ? OPEN_REPEAT : Number(q[3])];
+}
+
+// An atom and the quantifier after it, if it has one.
+function termCost(at: Cursor, depth: number): number {
+  const inner = atomCost(at, depth);
+  const q = QUANTIFIER.exec(at.pattern.slice(at.i));
+  if (!q) return inner;
+  at.i += q[0].length;
+  return repeatCost(inner, ...repeatRange(q));
 }
 
 function isTooComplex(pattern: string): boolean {
-  return pathCost(pattern) > MAX_COST;
+  return alternationCost({ pattern, i: 0 }, 0) > MAX_COST;
 }
 
 // Compiled once per pattern text: typing and every re-render ask the same
