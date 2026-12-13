@@ -152,14 +152,17 @@ test.describe('the behind chip (#4624)', () => {
     await expect(rows(page)).toHaveCount(3);
   });
 
-  test('no chip when no green bot pull request is behind', async ({ page }) => {
+  test('the chip is disabled when no green bot pull request is behind', async ({
+    page,
+  }) => {
     await mockDashboard(page, [
       bump(1),
       bump(2, { behind: true, ci: 'failure' }),
     ]);
     await page.goto('/bots.html');
     await expect(rows(page)).toHaveCount(2);
-    await expect(chip(page)).toHaveCount(0);
+    await expect(chip(page)).toHaveText('0 behind the base branch');
+    await expect(chip(page)).toBeDisabled();
   });
 
   for (const scheme of ['light', 'dark'] as const)

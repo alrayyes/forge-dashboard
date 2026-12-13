@@ -482,7 +482,8 @@ and lists them at any CI state.
 
 The chip and Out of date are one choice, like the other pills in a group:
 pressing one lets go of the other. Pressing the chip again clears it, it turns
-amber while pressed, and it is not drawn when no pull request qualifies.
+amber while pressed. When no pull request qualifies it reads 0 and is disabled,
+like any other pill.
 
 Blocked stays a merge pill, since it says what the merge needs. A confirmed
 conflict on a row is the red "Conflict" chip beside the CI pill and no boxed
