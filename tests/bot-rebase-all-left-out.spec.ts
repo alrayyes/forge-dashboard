@@ -22,7 +22,10 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
     updatedAt: new Date().toISOString(),
     mergeStatus: 'blocked',
     behind: true,
-    allowedActions: [{ action: 'dependabot_rebase', primary: true }],
+    allowedActions: [
+      { action: 'bot_rebase', primary: true },
+      { action: 'bot_recreate' },
+    ],
     ...overrides,
   };
 }
@@ -71,9 +74,10 @@ const blockedRow = (number: number) =>
   pr(number, {
     allowedActions: [
       {
-        action: 'dependabot_rebase',
+        action: 'bot_rebase',
         blocked: { code: 'conflict', message: 'Conflicts need a human.' },
       },
+      { action: 'bot_recreate' },
     ],
   });
 

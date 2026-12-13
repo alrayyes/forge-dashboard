@@ -185,6 +185,7 @@
     type ActionName,
     findAction,
     primaryAction,
+    statusAction,
   } from "#lib/allowed-actions.js";
 
   import {
@@ -2225,23 +2226,22 @@
     // Only a name the page can draw, and only while its button exists, so the
     // row and the footer never drop their copy for a button that isn't there.
     function statusFixName(item: PullRequestItem): ActionName | null {
-      const action = item.status?.action;
+      const action = statusAction(item);
       if (!action || isSettled(item)) return null;
       // Update branch is the action column's, never the block's (#6481).
       if (action === "update_branch") return null;
       // A row draws no behind block, so it draws the button itself (#4578).
       if (!showsBehindStatus(item.status?.code, true)) return null;
-      // The row draws the Dependabot control from an offer, so there is no
-      // button to look for.
+      // The row draws Dependabot's control from an offer: there's no button.
       const drawn =
         action === "dependabot_rebase" && idScope === ""
           ? dependabotOffer(item)
           : fixCellFor(item, action);
-      return drawn ? (action as ActionName) : null;
+      return drawn ? action : null;
     }
 
     function statusFixCell(item: PullRequestItem): HTMLElement | null {
-      const action = item.status?.action;
+      const action = statusAction(item);
       return action && !isSettled(item) ? fixCellFor(item, action) : null;
     }
 

@@ -197,6 +197,8 @@ test.describe('the dialog footer offers every action of the row (every type)', (
   // [action, button, endpoint, extra PR fields, steps before the request]
   const cases: {
     action: string;
+    // Listed beside it, where the server never lists the action alone.
+    also?: string;
     button: string;
     path: string;
     pr?: Record<string, unknown>;
@@ -222,20 +224,21 @@ test.describe('the dialog footer offers every action of the row (every type)', (
       pr: { behind: true },
     },
     {
-      action: 'dependabot_rebase',
+      action: 'bot_rebase',
+      also: 'bot_recreate',
       button: 'Dependabot: Rebase',
       path: '/api/v1/pull-requests/bot-rebase',
       body: { action: 'rebase' },
     },
     {
-      action: 'dependabot_recreate',
+      action: 'bot_recreate',
       button: 'Dependabot: Recreate',
       path: '/api/v1/pull-requests/bot-rebase',
       body: { action: 'recreate' },
       confirm: 'Confirm recreate?',
     },
     {
-      action: 'renovate_rebase',
+      action: 'bot_rebase',
       button: 'Renovate: Rebase',
       path: '/api/v1/pull-requests/bot-rebase',
     },
@@ -254,7 +257,10 @@ test.describe('the dialog footer offers every action of the row (every type)', (
       const state = await start(page, [
         makePR({
           ...c.pr,
-          allowedActions: [{ action: c.action }],
+          allowedActions: [
+            { action: c.action },
+            ...(c.also ? [{ action: c.also }] : []),
+          ],
         }),
       ]);
       const dialog = await openActionsDialog(row(page));

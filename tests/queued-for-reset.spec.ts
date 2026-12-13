@@ -103,8 +103,7 @@ async function setup(
     state.posts.push(body);
     const item: Queued = {
       id: 'q1',
-      // The server stores a queued bot rebase under the bot's own name.
-      action: body.action === 'bot_rebase' ? 'dependabot_rebase' : body.action,
+      action: body.action,
       forge: body.forge,
       fullName: body.fullName,
       number: body.number,
@@ -259,7 +258,7 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
       makePR({
         author: 'dependabot',
         title: 'Bump foo from 1 to 2',
-        allowedActions: [{ action: 'dependabot_rebase' }],
+        allowedActions: [{ action: 'bot_rebase' }, { action: 'bot_recreate' }],
       }),
     );
     await page.goto('/pull-requests.html');

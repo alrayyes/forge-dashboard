@@ -8,7 +8,7 @@ const item = {
   forge: 'github',
   repo: 'o/r',
   number: 1,
-  allowedActions: [{ action: 'renovate_rebase' }],
+  allowedActions: [{ action: 'bot_rebase' }],
 } as unknown as PullRequestItem;
 
 const renovateWith = (

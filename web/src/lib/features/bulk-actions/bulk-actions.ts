@@ -310,7 +310,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     const held = await settleHeld(
       run.held,
       (h) => h.item,
-      (h) => (h.bot === 'dependabot' ? 'dependabot_rebase' : 'renovate_rebase'),
+      () => 'bot_rebase',
     );
     page.say(
       'rebase',

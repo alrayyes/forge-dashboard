@@ -1,4 +1,4 @@
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction, statusAction } from '#lib/allowed-actions.js';
 import { armedRowActions } from '#lib/armed-row-actions.js';
 import { ifMerging } from '#lib/auto-merge-adapter.js';
 import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
@@ -189,7 +189,7 @@ export function createRowParts(page: RowPartsPage) {
     pr: PullRequestItem,
     action: 'renovate_rebase' | 'dependabot_rebase',
   ) {
-    return !!status?.fix && pr.status?.action === action;
+    return !!status?.fix && statusAction(pr) === action;
   }
 
   // An armed wait draws no chip, a wait the pill has seen end included: the

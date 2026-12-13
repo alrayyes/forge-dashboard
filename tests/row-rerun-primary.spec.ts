@@ -98,7 +98,7 @@ test.describe('a failing row whose primary is Rerun failed (#5886)', () => {
     const row = await open(page, 'renovate[bot]', [
       mergeLocked,
       { action: 'close' },
-      { action: 'cancel_renovate_rebase' },
+      { action: 'cancel_bot_rebase' },
       rerun,
     ]);
     await expect(
@@ -114,12 +114,13 @@ test.describe('a failing row whose primary is Rerun failed (#5886)', () => {
       mergeLocked,
       { action: 'close' },
       {
-        action: 'dependabot_rebase',
+        action: 'bot_rebase',
         blocked: {
           code: 'awaiting_approval',
           message: 'Runs are held for approval',
         },
       },
+      { action: 'bot_recreate' },
       rerun,
     ]);
     await expect(

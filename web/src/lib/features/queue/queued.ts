@@ -4,20 +4,18 @@ import { formatTime } from '#lib/time.svelte.js';
 
 // While a forge's REST budget is spent its row is read-only (#755), and
 // the one thing still worth offering is to do the safe, idempotent part
-// later: Update branch, or a Dependabot or Renovate rebase. The server
+// later: Update branch, or a bot's rebase. The server
 // keeps the queue, re-reads the pull request at the reset and runs the
 // action only if it still applies. Merge and Close are never offered
 // here: running them unattended is the case to avoid.
 export const QUEUE_LABELS: Record<QueuedActionItem['action'], string> = {
   update_branch: 'Update branch',
-  dependabot_rebase: 'Dependabot rebase',
-  renovate_rebase: 'Renovate rebase',
+  bot_rebase: 'Bot rebase',
 };
 
 export const QUEUE_VERBS: Record<QueuedActionItem['action'], string> = {
   update_branch: 'update',
-  dependabot_rebase: 'rebase',
-  renovate_rebase: 'rebase',
+  bot_rebase: 'rebase',
 };
 
 // What can be queued on this row, if anything: a pull request that is behind,
@@ -27,17 +25,17 @@ export function queueableAction(
   item: PullRequestItem,
 ): QueuedActionItem['action'] | null {
   if (!item.behind) return null;
-  for (const action of [
-    'update_branch',
-    'dependabot_rebase',
-    'renovate_rebase',
+  for (const [name, queued] of [
+    ['update_branch', 'update_branch'],
+    ['dependabot_rebase', 'bot_rebase'],
+    ['renovate_rebase', 'bot_rebase'],
   ] as const) {
-    const offered = findAction(item, action);
+    const offered = findAction(item, name);
     if (
       offered &&
       (!offered.blocked || offered.blocked.code === 'rate_limited')
     )
-      return action;
+      return queued;
   }
   return null;
 }

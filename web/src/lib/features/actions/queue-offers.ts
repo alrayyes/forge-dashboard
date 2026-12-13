@@ -76,9 +76,7 @@ export function createQueueOffers(page: QueueOffersPage) {
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        // A queued bot rebase is asked for without naming the bot, which the
-        // server reads off the pull request.
-        action: action === 'update_branch' ? action : 'bot_rebase',
+        action,
         forge: item.forge,
         fullName: item.repo,
         number: item.number,

@@ -174,10 +174,7 @@ test('a confirmed conflict on a Renovate pull request keeps the cancel of a pend
         kind: 'dependency',
         mergeStatus: 'conflicting',
         conflictConfirmed: true,
-        allowedActions: [
-          { action: 'cancel_renovate_rebase' },
-          { action: 'close' },
-        ],
+        allowedActions: [{ action: 'cancel_bot_rebase' }, { action: 'close' }],
         status: null,
       }),
     ],

@@ -21,7 +21,7 @@ import (
 var (
 	knownActions = []string{
 		"merge", "close", "update_branch", "auto_merge", "cancel_auto_merge",
-		"dependabot_rebase", "dependabot_recreate", "renovate_rebase", "cancel_renovate_rebase", "rerun_checks", "cancel_run",
+		"bot_rebase", "bot_recreate", "cancel_bot_rebase", "rerun_checks", "cancel_run",
 	}
 	knownBlockedCodes = []string{
 		"already_up_to_date", "conflict", "not_mergeable", "checks_pending",
@@ -245,7 +245,7 @@ func TestAllowedActions_OnlyEmitsValuesTheSpecListsAsKnown(t *testing.T) {
 
 	for _, pr := range prs {
 		for _, a := range dashboard.AllowedActions(pr, []string{"renovate"}) {
-			assert.Contains(t, knownActions, string(a.Action), "action is emitted but not in the known list or the spec")
+			assert.Contains(t, knownActions, string(a.Action.Public()), "action is emitted but not in the known list or the spec")
 			if a.Blocked != nil {
 				assert.Contains(t, knownBlockedCodes, string(a.Blocked.Code), "blocked code is emitted but not in the known list or the spec")
 			}
