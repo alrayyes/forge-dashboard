@@ -99,58 +99,69 @@ export async function runBulk<Item, Answer>(
     lanes.set(forge, [...(lanes.get(forge) ?? []), at]);
   });
 
-  await Promise.all(
-    [...lanes].map(
-      ([forge, rows]) =>
-        new Promise<void>((finish) => {
-          let next = 0;
-          let inFlight = 0;
-          const pump = () => {
-            while (next < rows.length) {
-              const at = rows[next];
-              const item = items[at];
-              if (run.sent.has(options.key(item))) {
-                next++;
-                skipped++;
-                step();
-                continue;
-              }
-              const pace = limitedForges.has(forge) ? 'stop' : paceOf(forge);
-              if (pace === 'stop') {
-                for (; next < rows.length; next++) {
-                  held.push({ item: items[rows[next]], at: rows[next] });
-                  step();
-                }
-                break;
-              }
-              if (
-                inFlight >= (pace === 'one' ? 1 : Math.max(1, widthOf(forge)))
-              )
-                break;
-              next++;
-              inFlight++;
-              // A throw is caught here so it can't end the run for the rest.
-              Promise.resolve()
-                .then(() => options.send(item))
-                .then(
-                  (answer) => {
-                    answered.set(at, answer);
-                    if (options.limited?.(answer)) limitedForges.add(forge);
-                  },
-                  (error) => void failures.push({ item, error, at }),
-                )
-                .finally(() => {
-                  inFlight--;
-                  step();
-                  pump();
-                });
-            }
-            if (inFlight === 0 && next >= rows.length) finish();
-          };
+  // How many requests a forge's lane may have in flight right now; none once
+  // it says stop.
+  const roomOn = (forge: string): number => {
+    const pace = limitedForges.has(forge) ? 'stop' : paceOf(forge);
+    if (pace === 'stop') return 0;
+    return pace === 'one' ? 1 : Math.max(1, widthOf(forge));
+  };
+  const hold = (rows: number[]) => {
+    for (const at of rows) {
+      held.push({ item: items[at], at });
+      step();
+    }
+  };
+  // A throw is caught here so it can't end the run for the rest.
+  const sendRow = (forge: string, at: number) => {
+    const item = items[at];
+    return Promise.resolve()
+      .then(() => options.send(item))
+      .then(
+        (answer) => {
+          answered.set(at, answer);
+          if (options.limited?.(answer)) limitedForges.add(forge);
+        },
+        (error) => void failures.push({ item, error, at }),
+      );
+  };
+  const runLane = (forge: string, rows: number[]) =>
+    new Promise<void>((finish) => {
+      let next = 0;
+      let inFlight = 0;
+      // Deals with the next row. False when the lane has to wait for an answer.
+      const take = (): boolean => {
+        const at = rows[next];
+        if (run.sent.has(options.key(items[at]))) {
+          next++;
+          skipped++;
+          step();
+          return true;
+        }
+        const room = roomOn(forge);
+        if (room === 0) {
+          hold(rows.slice(next));
+          next = rows.length;
+          return true;
+        }
+        if (inFlight >= room) return false;
+        next++;
+        inFlight++;
+        void sendRow(forge, at).finally(() => {
+          inFlight--;
+          step();
           pump();
-        }),
-    ),
-  );
+        });
+        return true;
+      };
+      const pump = () => {
+        while (next < rows.length) if (!take()) break;
+        if (inFlight === 0 && next >= rows.length) finish();
+      };
+      pump();
+    });
+
+  await Promise.all([...lanes].map(([forge, rows]) => runLane(forge, rows)));
 
   holder.set(null);
   const byRow = <T extends { at: number }>(list: T[]) =>
