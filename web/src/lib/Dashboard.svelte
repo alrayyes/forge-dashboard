@@ -238,7 +238,6 @@
     hideButtons,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
-  import { type MergeWait } from "#lib/wait-chip.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
   import { type RowClaim, rowClaim } from "#lib/row-claim.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
