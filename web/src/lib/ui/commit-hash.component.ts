@@ -98,6 +98,38 @@ test('the outcome is cleared after a while', async () => {
   expect(status(screen.container).textContent).toBe('');
 });
 
+test('a new commit empties the outcome and keeps the button focused', async () => {
+  clipboard(() => Promise.resolve());
+  const screen = await render(CommitHash, props);
+  const copy = button(screen.container);
+  copy.focus();
+  copy.click();
+  await expect.poll(() => status(screen.container).textContent).toBe('Copied');
+
+  await screen.rerender({ short: '0a1b2c3', full: `0a1b2c3${full.slice(7)}` });
+
+  expect(status(screen.container).textContent).toBe('');
+  expect(button(screen.container)).toBe(copy);
+  expect(document.activeElement).toBe(copy);
+});
+
+test('a write that finishes after a new commit says nothing', async () => {
+  let resolve = () => {};
+  clipboard(
+    () =>
+      new Promise<void>((r) => {
+        resolve = r;
+      }),
+  );
+  const screen = await render(CommitHash, props);
+  button(screen.container).click();
+  await screen.rerender({ short: '0a1b2c3', full: `0a1b2c3${full.slice(7)}` });
+  resolve();
+  await new Promise((r) => setTimeout(r, 50));
+
+  expect(status(screen.container).textContent).toBe('');
+});
+
 test('with no address or whole hash there is only the short hash', async () => {
   const screen = await render(CommitHash, { short: 'd98f3c2' });
   expect(screen.container.querySelector('a, button')).toBeNull();

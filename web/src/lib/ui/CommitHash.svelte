@@ -14,27 +14,30 @@ copies the whole id. Success is said only once the clipboard write resolves.
   const SAID_MS = 4000;
 
   const href = $derived(url ? httpHref(url) : null);
-  let said = $state("");
+  // The outcome belongs to the hash that was copied, so a new commit on the
+  // same row shows none, and the button stays where focus is.
+  let outcome = $state({ of: "", text: "" });
+  const said = $derived(outcome.of === full ? outcome.text : "");
   let timer: ReturnType<typeof setTimeout> | undefined;
   let press = 0;
 
-  function say(text: string) {
-    said = text;
-    timer = setTimeout(() => (said = ""), SAID_MS);
+  function say(of: string, text: string) {
+    outcome = { of, text };
+    timer = setTimeout(() => (outcome = { of, text: "" }), SAID_MS);
   }
 
   async function copy(text: string) {
     const mine = ++press;
     // Emptied first, so a second press is announced again.
     clearTimeout(timer);
-    said = "";
-    let outcome = "Copied";
+    outcome = { of: text, text: "" };
+    let result = "Copied";
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      outcome = "Couldn't copy";
+      result = "Couldn't copy";
     }
-    if (mine === press) say(outcome);
+    if (mine === press) say(text, result);
   }
 
   onDestroy(() => {

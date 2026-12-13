@@ -3,7 +3,10 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
-import { resetDashboardRead } from './dashboard-read.svelte.js';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from './dashboard-read.svelte.js';
 import '../style.css';
 
 // The head commit on a Main branches row: its targets on a phone, a tablet and
@@ -114,4 +117,46 @@ test.each(['light', 'dark'])('axe is clean on the row in %s', async (theme) => {
     screen.container.querySelector<HTMLElement>('.mb-list')!,
   );
   expect(result.violations.map((v) => v.id)).toEqual([]);
+});
+
+test('focus stays on the Copy button when a new commit arrives', async () => {
+  let answer = () => {};
+  const next = `0a1b2c3${full.slice(7)}`;
+  const newer = {
+    ...body,
+    generatedAt: new Date(Date.now() + 5000).toISOString(),
+    branches: [
+      {
+        ...body.branches[0],
+        commit: { ...body.branches[0].commit, sha: '0a1b2c3', fullSha: next },
+      },
+    ],
+  };
+  window.fetch = ((input: RequestInfo | URL) => {
+    const at = String(input instanceof Request ? input.url : input);
+    if (!at.includes('/api/v1/main-branches')) {
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    }
+    return new Promise<Response>((resolve) => {
+      answer = () => resolve(new Response(JSON.stringify(newer)));
+    });
+  }) as typeof fetch;
+  settleDashboardRead({
+    generatedAt: body.generatedAt,
+    forges: [],
+    repos: [],
+    pullRequests: [],
+    issues: [],
+    firstRefreshDone: true,
+    mainBranches: body,
+  } as never);
+
+  const { copy } = await draw(1280);
+  copy.focus();
+  answer();
+
+  await expect
+    .poll(() => copy.getAttribute('aria-label'))
+    .toBe('Copy full commit hash 0a1b2c3');
+  expect(document.activeElement).toBe(copy);
 });

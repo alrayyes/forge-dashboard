@@ -1625,11 +1625,11 @@
                       {b.branch}
                     </span>{" "}{/if}
                   {#if b.commit}<span class="mb-sha">
-                      {#key b.commit.fullSha}<CommitHash
-                          short={b.commit.sha}
-                          full={b.commit.fullSha}
-                          url={b.commit.url}
-                        />{/key}
+                      <CommitHash
+                        short={b.commit.sha}
+                        full={b.commit.fullSha}
+                        url={b.commit.url}
+                      />
                     </span>{" "}{commitText(b.commit)}{/if}
                 </p>
                 {#if b.status === "failed" && b.failingJobs.length > 0}
