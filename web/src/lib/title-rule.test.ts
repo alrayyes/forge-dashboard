@@ -198,6 +198,55 @@ describe('a pathological pattern cannot freeze the page', () => {
   });
 });
 
+// The guard's estimate, pinned at its limit: a two-way choice repeated 11
+// times costs 2048 and is accepted, one more is refused.
+describe('where the guard draws the line', () => {
+  const status = (pattern: string) => compileTitleRule(pattern).status;
+
+  test.each([
+    ['a chain of alternations', '(a|b)', 11],
+    ['a chain of optional atoms', 'x?', 11],
+    ['non-capturing groups', '(?:a|b)', 11],
+    ['a four-way choice', '(a|b|c|d)', 5],
+    ['a two-repeat range', 'a{1,2}', 11],
+  ])('%s', (_name, unit, most) => {
+    expect(status(unit.repeat(most))).toBe('ok');
+    expect(status(unit.repeat(most + 1))).toBe('complex');
+  });
+
+  test('a fixed count costs one way, however often', () => {
+    expect(status('a{5}'.repeat(30))).toBe('ok');
+  });
+
+  test('a class is one way, brackets and pipes in it included', () => {
+    expect(status('[a|b(\\])*]'.repeat(12))).toBe('ok');
+  });
+
+  test('an escaped bracket or pipe is a plain character', () => {
+    expect(status('\\(\\|\\)'.repeat(12))).toBe('ok');
+  });
+
+  test('an open repeat of a plain atom is 128 ways', () => {
+    expect(status('a*')).toBe('ok');
+    expect(status('a+b{1,16}')).toBe('ok');
+    expect(status('a+b{1,17}')).toBe('complex');
+    expect(status('a{2,}b{1,16}')).toBe('ok');
+    expect(status('a*?b{1,16}')).toBe('ok');
+  });
+
+  test('a back reference counts as an open repeat', () => {
+    expect(status('(a)\\1')).toBe('ok');
+    expect(status('(a)\\1\\1')).toBe('complex');
+    expect(status('(?<n>a)\\k<n>\\k<n>')).toBe('complex');
+  });
+
+  test('groups nest eight deep and no further', () => {
+    const nest = (n: number) => `${'('.repeat(n)}a${')'.repeat(n)}`;
+    expect(status(nest(8))).toBe('ok');
+    expect(status(nest(9))).toBe('complex');
+  });
+});
+
 // The reviewer's corpus (#1598): each pattern is refused as too complex, or it
 // finishes inside the budget on a 256-character title built to hurt it.
 describe('the guard is sound for a corpus of slow patterns', () => {
