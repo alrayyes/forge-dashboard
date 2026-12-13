@@ -1,5 +1,13 @@
 # Changelog
 
+## [17.10.0](https://github.com/alrayyes/forge-dashboard/compare/v17.9.1...v17.10.0) (2026-12-13)
+
+
+### Features
+
+* **web:** filter Main branches by author and commit date ([#7319](https://github.com/alrayyes/forge-dashboard/issues/7319)) ([0b47a9a](https://github.com/alrayyes/forge-dashboard/commit/0b47a9af98ef41c5f07a8bee238fb3547ebf174a)), closes [#6163](https://github.com/alrayyes/forge-dashboard/issues/6163)
+* **web:** replace the Pause and Resume button with a Live updates switch ([#7323](https://github.com/alrayyes/forge-dashboard/issues/7323)) ([f8598fd](https://github.com/alrayyes/forge-dashboard/commit/f8598fd047d6ba3b9faba9b98c5367eac995d59b))
+
 ## [17.9.1](https://github.com/alrayyes/forge-dashboard/compare/v17.9.0...v17.9.1) (2026-12-13)
 
 
