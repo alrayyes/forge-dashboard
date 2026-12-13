@@ -185,7 +185,7 @@ test.describe('Settings: counting after the first save (#1676)', () => {
     await firstSave(page, '^Weekly');
     server.counts = { '^Weekly': 3 };
     // Edit a text field, not the list: the retries go on and take only counts.
-    const label = page.locator('input[name="renovateRebaseLabel"]');
+    const label = page.locator('input[name="botRebaseLabel"]');
     await label.fill('mine');
     await page.clock.runFor(2000);
     await expect(row(page, '^Weekly')).toContainText('hides 3 issues');

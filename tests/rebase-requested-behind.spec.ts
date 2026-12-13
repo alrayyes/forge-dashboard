@@ -298,9 +298,8 @@ test.describe('keyboard focus after a Dependabot request', () => {
         body: JSON.stringify({ allowBotPrUpdates: false }),
       }),
     );
-    await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
-      (route: Route) => route.fulfill({ status: 204 }),
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+      route.fulfill({ status: 204 }),
     );
     await open(page, 1280, '/bots.html', [FRESH]);
   });

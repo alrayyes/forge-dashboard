@@ -172,13 +172,10 @@ test.describe('the waiting chip on a bot rebase', () => {
     // Before the hooks, so the skew sits on top of the fake clock's Date.now.
     await page.clock.install();
     await bots(page, current, () => current);
-    await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
-      (route: Route) => {
-        current = { ...current, botRequest: botRequest('queued') };
-        return route.fulfill({ status: 204 });
-      },
-    );
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+      current = { ...current, botRequest: botRequest('queued') };
+      return route.fulfill({ status: 204 });
+    });
     await page.goto('/bots.html');
   });
 

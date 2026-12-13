@@ -350,8 +350,8 @@ for (const width of [1000, 1280, 1503]) {
 
 // A bot pull request lists its own rebase and no Update branch (#6380).
 const BOTS = [
-  ['Dependabot: Rebase', 'dependabot_rebase', 'dependabot-action'],
-  ['Renovate: Rebase', 'renovate_rebase', 'renovate-rebase'],
+  ['Dependabot: Rebase', 'dependabot_rebase', 'bot-rebase'],
+  ['Renovate: Rebase', 'renovate_rebase', 'bot-rebase'],
 ] as const;
 
 const botPr = (

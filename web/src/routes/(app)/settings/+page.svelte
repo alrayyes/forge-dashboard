@@ -352,7 +352,7 @@
     return false;
   }
 
-  let renovateRebaseLabel = $state("");
+  let botRebaseLabel = $state("");
 
   // ---- Issues (#1630): the server keeps both and applies them to what it
   // sends, so this form only edits them. A save sends both, even when it was
@@ -388,7 +388,7 @@
     forgejoUrl: "Instance URL",
     forgejoToken: "Forgejo API token",
     forgejoUsername: "Forgejo username",
-    renovateRebaseLabel: "Renovate rebase label",
+    botRebaseLabel: "Renovate rebase label",
   };
   function describedBy(field: string, base: string): string {
     return fieldErrors[field] ? `${base}-hint ${base}-error` : `${base}-hint`;
@@ -515,7 +515,7 @@
   let behaviourQueue: Promise<void> = Promise.resolve();
 
   type BehaviourField =
-    "renovateRebaseLabel" | "hideDependencyDashboard" | "ignoredTitles";
+    "botRebaseLabel" | "hideDependencyDashboard" | "ignoredTitles";
 
   function saveBehaviour(field: BehaviourField, restore?: string) {
     behaviourQueue = behaviourQueue.then(() =>
@@ -525,13 +525,13 @@
 
   async function sendBehaviour(field: BehaviourField, restore?: string) {
     if (!settingsLoaded) return;
-    const isLabel = field === "renovateRebaseLabel";
+    const isLabel = field === "botRebaseLabel";
     const setNote = (note: Note) =>
       isLabel ? (labelNote = note) : (issuesNote = note);
     // Read now, not when it was asked for, so a refusal earlier in the queue
     // has already taken its change back.
     const body = {
-      renovateRebaseLabel: { renovateRebaseLabel: renovateRebaseLabel.trim() },
+      botRebaseLabel: { botRebaseLabel: botRebaseLabel.trim() },
       hideDependencyDashboard: { hideDependencyDashboard },
       ignoredTitles: { ignoredTitles },
     }[field] satisfies Schema<"SettingsRequest">;
@@ -558,10 +558,10 @@
       const answer = data as SettingsResponse;
       const issues = issueSettingsFrom(answer);
       if (isLabel) {
-        savedLabel = answer.renovateRebaseLabel || "";
+        savedLabel = answer.botRebaseLabel || "";
         // Show what was kept (trimmed), unless typing went on meanwhile.
-        if (renovateRebaseLabel.trim() === body.renovateRebaseLabel)
-          renovateRebaseLabel = savedLabel;
+        if (botRebaseLabel.trim() === body.botRebaseLabel)
+          botRebaseLabel = savedLabel;
       } else {
         savedHideDependencyDashboard = issues.hideDependencyDashboard;
         savedIgnoredTitles = issues.ignoredTitles;
@@ -584,7 +584,7 @@
       if (isLabel) {
         // Typed text stays so it can be fixed; the server named the field.
         labelSent = savedLabel;
-        fieldErrors = { ...fieldErrors, renovateRebaseLabel: message };
+        fieldErrors = { ...fieldErrors, botRebaseLabel: message };
       } else if (field === "hideDependencyDashboard") {
         hideDependencyDashboard = savedHideDependencyDashboard;
       } else {
@@ -606,10 +606,10 @@
   }
 
   function saveLabel() {
-    const next = renovateRebaseLabel.trim();
+    const next = botRebaseLabel.trim();
     if (next === labelSent) return;
     labelSent = next;
-    saveBehaviour("renovateRebaseLabel");
+    saveBehaviour("botRebaseLabel");
   }
 
   function onLabelKeydown(e: KeyboardEvent) {
@@ -1174,7 +1174,7 @@
     forgejoUrl: "connections",
     forgejoToken: "connections",
     forgejoUsername: "connections",
-    renovateRebaseLabel: "behaviour",
+    botRebaseLabel: "behaviour",
     hideDependencyDashboard: "behaviour",
     ignoredTitles: "behaviour",
   };
@@ -1287,14 +1287,14 @@
       snapshotsOf(connectionFields()).connections !== savedSnapshots.connections
     )
       groups.push("Connections");
-    if (ignoredPattern.trim() || renovateRebaseLabel.trim() !== labelSent)
+    if (ignoredPattern.trim() || botRebaseLabel.trim() !== labelSent)
       groups.push("Behaviour");
     return groups;
   });
 
   const unsavedIds = $derived<SettingsGroupId[]>([
     ...(changedConnections.length ? (["connections"] as const) : []),
-    ...(ignoredPattern.trim() || renovateRebaseLabel.trim() !== labelSent
+    ...(ignoredPattern.trim() || botRebaseLabel.trim() !== labelSent
       ? (["behaviour"] as const)
       : []),
   ]);
@@ -1413,9 +1413,9 @@
         githubAppConfigured = data.githubAppConfigured;
         forgejoTokenSet = data.forgejoTokenSet;
         skippedAvatarHostList = skippedAvatarHosts(data);
-        savedLabel = data.renovateRebaseLabel || "";
-        if (!renovateRebaseLabel) {
-          renovateRebaseLabel = savedLabel;
+        savedLabel = data.botRebaseLabel || "";
+        if (!botRebaseLabel) {
+          botRebaseLabel = savedLabel;
           labelSent = savedLabel;
         }
         const issueSettings = issueSettingsFrom(data);
@@ -2582,28 +2582,26 @@
               <label for="renovate-rebase-label">Renovate rebase label</label>
               <input
                 id="renovate-rebase-label"
-                name="renovateRebaseLabel"
+                name="botRebaseLabel"
                 type="text"
                 autocomplete="off"
                 placeholder="rebase"
-                aria-invalid={fieldErrors.renovateRebaseLabel
-                  ? "true"
-                  : undefined}
+                aria-invalid={fieldErrors.botRebaseLabel ? "true" : undefined}
                 aria-describedby={describedBy(
-                  "renovateRebaseLabel",
+                  "botRebaseLabel",
                   "renovate-rebase-label",
                 )}
                 disabled={!settingsLoaded}
-                bind:value={renovateRebaseLabel}
+                bind:value={botRebaseLabel}
                 onblur={saveLabel}
                 onkeydown={onLabelKeydown}
               />
               <p
                 class="pattern-error"
                 id="renovate-rebase-label-error"
-                hidden={!fieldErrors.renovateRebaseLabel}
+                hidden={!fieldErrors.botRebaseLabel}
               >
-                {fieldErrors.renovateRebaseLabel}
+                {fieldErrors.botRebaseLabel}
               </p>
               <p
                 class={`status${labelNote.kind ? ` ${labelNote.kind}` : ""}`}

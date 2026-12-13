@@ -131,7 +131,7 @@ const ACTIONS: {
   },
   {
     name: 'Renovate: Rebase',
-    endpoint: 'renovate-rebase',
+    endpoint: 'bot-rebase',
     action: 'renovate',
     start: (row) =>
       viaActionsDialog(row, async (footer) => {
@@ -171,14 +171,12 @@ test.describe('Copy error on a failed action (#1323)', () => {
   // action has to say which of the two failed.
   for (const verb of ['Rebase', 'Recreate'] as const) {
     test(`Dependabot ${verb} copies which command it was`, async ({ page }) => {
-      await page.route(
-        '**/api/v1/pull-requests/dependabot-action',
-        (route: Route) =>
-          route.fulfill({
-            status: 403,
-            contentType: 'application/json',
-            body: JSON.stringify(REFUSAL),
-          }),
+      await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+        route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify(REFUSAL),
+        }),
       );
       const row = await open(
         page,
@@ -213,7 +211,7 @@ test.describe('Copy error on a failed action (#1323)', () => {
   test('the row keeps showing the plain sentence, never the raw text', async ({
     page,
   }) => {
-    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    await refuse(page, 'bot-rebase', 403, REFUSAL);
     const row = await open(page);
     await ACTIONS[4].start(row);
 
@@ -259,7 +257,7 @@ test.describe('Copy error on a failed action (#1323)', () => {
   test('Copy puts one JSON object on the clipboard: status, the body as received, the action, the pull request and a time', async ({
     page,
   }) => {
-    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    await refuse(page, 'bot-rebase', 403, REFUSAL);
     const row = await open(page);
     await ACTIONS[4].start(row);
     await dismissToasts(page);
@@ -280,9 +278,8 @@ test.describe('Copy error on a failed action (#1323)', () => {
   test('a failure with only the network has Copy too, holding the action and the browser’s error', async ({
     page,
   }) => {
-    await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
-      (route: Route) => route.abort(),
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+      route.abort(),
     );
     const row = await open(page);
     await ACTIONS[4].start(row);
@@ -322,7 +319,7 @@ test.describe('Copy error on a failed action (#1323)', () => {
   test('the row has Copy while its toast is up, and the toast leaves it to the row', async ({
     page,
   }) => {
-    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    await refuse(page, 'bot-rebase', 403, REFUSAL);
     const row = await open(page);
     await ACTIONS[4].start(row);
 
@@ -334,7 +331,7 @@ test.describe('Copy error on a failed action (#1323)', () => {
   });
 
   test('it is reachable by keyboard and Enter copies', async ({ page }) => {
-    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    await refuse(page, 'bot-rebase', 403, REFUSAL);
     const row = await open(page);
     await ACTIONS[4].start(row);
     await dismissToasts(page);
@@ -350,7 +347,7 @@ test.describe('Copy error on a failed action (#1323)', () => {
   test('has no axe-core violations in the failure journey', async ({
     page,
   }) => {
-    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    await refuse(page, 'bot-rebase', 403, REFUSAL);
     const row = await open(page);
     await ACTIONS[4].start(row);
     await dismissToasts(page);
@@ -390,7 +387,7 @@ test.describe('Copy error carries the row state', () => {
   test('the copy holds the failure and the row state, and nothing about people', async ({
     page,
   }) => {
-    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    await refuse(page, 'bot-rebase', 403, REFUSAL);
     const row = await open(
       page,
       makePR({
@@ -451,7 +448,7 @@ test.describe('Copy error carries the row state', () => {
   test('the outcome is announced, and the journey passes axe', async ({
     page,
   }) => {
-    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    await refuse(page, 'bot-rebase', 403, REFUSAL);
     const row = await open(page);
     await ACTIONS[4].start(row);
     await dismissToasts(page);
@@ -602,7 +599,7 @@ test.describe('Copy error without a clipboard (#1323)', () => {
   test('a row’s Copy shows the details box instead of failing silently', async ({
     page,
   }) => {
-    await refuse(page, 'renovate-rebase', 403, REFUSAL);
+    await refuse(page, 'bot-rebase', 403, REFUSAL);
     const row = await open(page);
     await ACTIONS[4].start(row);
     await dismissToasts(page);

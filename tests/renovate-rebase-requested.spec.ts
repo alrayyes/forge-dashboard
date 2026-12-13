@@ -133,7 +133,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     let posted: unknown = null;
     const state: State = { rebase: CANCEL };
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase/cancel',
+      '**/api/v1/pull-requests/bot-rebase/cancel',
       (route: Route) => {
         posted = route.request().postDataJSON();
         // The box is clear, so the next snapshot offers the request again.
@@ -173,7 +173,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
         : route.fallback(),
     );
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase/cancel',
+      '**/api/v1/pull-requests/bot-rebase/cancel',
       (route: Route) => {
         cancelled = true;
         return route.fulfill({ status: 204 });
@@ -199,7 +199,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
         : route.fallback(),
     );
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase/cancel',
+      '**/api/v1/pull-requests/bot-rebase/cancel',
       (route: Route) => {
         cancelled = true;
         return route.fulfill({ status: 204 });
@@ -225,7 +225,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       extra: { botRequest: BOT_REQUEST },
     });
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase/cancel',
+      '**/api/v1/pull-requests/bot-rebase/cancel',
       (route: Route) => route.fulfill({ status: 204 }),
     );
     const row = await openRow(page);
@@ -252,7 +252,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       down ? route.fulfill({ status: 500, body: 'down' }) : route.fallback(),
     );
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase/cancel',
+      '**/api/v1/pull-requests/bot-rebase/cancel',
       (route: Route) => {
         down = true;
         return route.fulfill({ status: 204 });
@@ -285,7 +285,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
 
   test('a refused cancel says why and keeps the cancel', async ({ page }) => {
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase/cancel',
+      '**/api/v1/pull-requests/bot-rebase/cancel',
       (route: Route) =>
         route.fulfill({
           status: 409,
@@ -370,13 +370,10 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     page,
   }) => {
     let posted: unknown = null;
-    await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
-      (route: Route) => {
-        posted = route.request().postDataJSON();
-        return route.fulfill({ status: 204 });
-      },
-    );
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+      posted = route.request().postDataJSON();
+      return route.fulfill({ status: 204 });
+    });
     await serve(page, { rebase: REQUEST });
     const dialog = await open(page);
 
@@ -388,6 +385,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
         forge: 'forgejo',
         fullName: 'alrayyes/scaffold-python-cli',
         number: 77,
+        action: 'rebase',
       });
   });
 
@@ -397,7 +395,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
     page,
   }) => {
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase/cancel',
+      '**/api/v1/pull-requests/bot-rebase/cancel',
       (route: Route) =>
         route.fulfill({
           status: 403,
@@ -453,9 +451,8 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
         }
       };
     });
-    await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
-      (route: Route) => route.fulfill({ status: 204 }),
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+      route.fulfill({ status: 204 }),
     );
     // Merge is the primary action of a behind, mergeable pull request, so the
     // rebase sits beside it on the row.
@@ -522,7 +519,7 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       },
     };
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase/cancel',
+      '**/api/v1/pull-requests/bot-rebase/cancel',
       async (route: Route) => {
         await new Promise((resolve) => setTimeout(resolve, 300));
         state.rebase = REQUEST;
