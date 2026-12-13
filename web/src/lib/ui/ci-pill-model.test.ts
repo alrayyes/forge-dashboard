@@ -404,6 +404,76 @@ describe('ciPillModel', () => {
   });
 });
 
+// Which state wins when a pipeline is in two at once, and the states that have
+// no counts to say.
+describe('ciPillModel precedence', () => {
+  const counts = {
+    passed: 2,
+    skipped: 2,
+    running: 0,
+    waiting: 0,
+    failed: 0,
+    cancelled: 1,
+  };
+  const pill = (extra: object) =>
+    ciPillModel({ cls: 'success', glyph: 'success', word: 'Passed', ...extra });
+
+  test('awaiting approval wins over cancelled and an incomplete list', () => {
+    const m = pill({
+      cls: 'cancelled',
+      awaiting: true,
+      incomplete: true,
+      counts,
+    });
+
+    expect(m.name).toBe('Approval. Passed');
+  });
+
+  test('cancelled and unknown are not reworded by an incomplete list', () => {
+    for (const cls of ['cancelled', 'unknown']) {
+      const m = pill({ cls, incomplete: true, counts });
+
+      expect(m.detail).not.toContain('not complete');
+    }
+  });
+
+  test('an incomplete pass of skipped checks is not called Skipped', () => {
+    const m = pill({ incomplete: true, counts });
+
+    expect(m.word).toBe('Passed');
+    expect(m.detail).toBe(
+      'The list of checks is not complete yet. 1 cancelled.',
+    );
+  });
+
+  test('cancelled with nothing to count is the word alone', () => {
+    for (const extra of [
+      {},
+      { counts: { ...counts, cancelled: 0 } },
+      { counts, segmented: false },
+    ]) {
+      const m = pill({ cls: 'cancelled', word: 'Cancelled', ...extra });
+
+      expect(m.name).toBe('Cancelled');
+      expect(m.tip).toBeUndefined();
+    }
+  });
+
+  test('unknown and incomplete pills with no counts say only what they know', () => {
+    expect(pill({ cls: 'unknown', word: 'Unknown' }).name).toBe('Unknown');
+    expect(
+      pill({ cls: 'failure', word: 'Failed', incomplete: true }).name,
+    ).toBe('Failed. The list of checks is not complete yet.');
+  });
+
+  test('a status with no fill of its own stays plain though it has counts', () => {
+    const m = pill({ cls: 'none', word: 'No checks', counts });
+
+    expect(m.fill).toBeUndefined();
+    expect(m.name).toBe('No checks');
+  });
+});
+
 describe('isRechecking', () => {
   test('is true only for true', () => {
     expect(isRechecking({ rechecking: true })).toBe(true);
