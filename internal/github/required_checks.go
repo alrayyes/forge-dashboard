@@ -64,9 +64,11 @@ type heldAnswer struct {
 	// runs (the panel's and the branch's do; the pull request pill's reads
 	// only a count). A branch row links it (#2024).
 	runURL string
-	// forgotten marks no answer at all, only when a delivery dropped one, so a
-	// read begun before then doesn't put its old answer back (#7099).
+	// forgotten marks no answer at all, only that a delivery dropped one.
 	forgotten bool
+	// since orders writes: when the answer's read began, or when the delivery
+	// dropped it. A read that began earlier is older and isn't stored (#7099).
+	since time.Time
 	// checks are the head commit's held workflows and failed the ones whose run
 	// ended in startup_failure, which created no jobs. Both come from the one
 	// workflow-runs read (#3305).
@@ -99,14 +101,15 @@ func (r *requiredChecks) storeUnknownHeld(sha string, began time.Time) {
 	r.storeAnswer(sha, heldAnswer{unknown: true, fetched: time.Now()}, began)
 }
 
-// storeAnswer keeps answer, unless the commit was forgotten since its read
-// began.
+// storeAnswer keeps answer, unless the entry is newer than its read: a delivery
+// has dropped it since, or a later read has already answered.
 func (r *requiredChecks) storeAnswer(sha string, answer heldAnswer, began time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if a, found := r.held[sha]; found && a.forgotten && !a.fetched.Before(began) {
+	if a, found := r.held[sha]; found && a.since.After(began) {
 		return
 	}
+	answer.since = began
 	r.putHeld(sha, answer)
 }
 

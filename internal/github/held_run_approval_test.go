@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -33,7 +32,9 @@ type approvableRun struct {
 	approved atomic.Bool
 	// before runs once, after a runs read has its answer and before it is sent.
 	before func()
-	once   sync.Once
+	// ran is a flag and not a sync.Once: before may read the runs itself, and a
+	// Once would hold that read until before returned.
+	ran atomic.Bool
 }
 
 func (a *approvableRun) client(t *testing.T) *github.Client {
@@ -49,8 +50,8 @@ func (a *approvableRun) client(t *testing.T) *github.Client {
 		if !a.approved.Load() {
 			runs = append(runs, map[string]any{"name": "ci", "status": "completed", "conclusion": "action_required"})
 		}
-		if a.before != nil {
-			a.once.Do(a.before)
+		if a.before != nil && a.ran.CompareAndSwap(false, true) {
+			a.before()
 		}
 		writeJSON(t, w, map[string]any{"total_count": len(runs), "workflow_runs": runs})
 	})
@@ -123,6 +124,28 @@ func TestApproval_AReadInFlightDuringTheDelivery_IsNotRemembered(t *testing.T) {
 				if d.Change != nil {
 					agg.Delivered(*d.Change)
 				}
+			}
+			require.True(t, isWaiting(t, client), "the read that began before the approval")
+
+			assertNotWaiting(t, client)
+		})
+
+		t.Run(name+", after a later read", func(t *testing.T) {
+			t.Parallel()
+
+			forge := &approvableRun{}
+			client := forge.client(t)
+			agg := dashboard.NewAggregator([]dashboard.Source{client})
+			forge.before = func() {
+				forge.approved.Store(true)
+				d := delivery(strings.ReplaceAll(name, " ", "_"), event)
+				agg.RecordCheckFacts(d.CheckFacts)
+				if d.Change != nil {
+					agg.Delivered(*d.Change)
+				}
+				// A second read, begun after the delivery, answers first.
+				_, err := client.ListChecks(t.Context(), "alrayyes", "a", 25)
+				assert.NoError(t, err)
 			}
 			require.True(t, isWaiting(t, client), "the read that began before the approval")
 

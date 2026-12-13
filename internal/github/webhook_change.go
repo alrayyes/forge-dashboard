@@ -577,5 +577,6 @@ func (r *requiredChecks) forgetRules(prefix string) {
 func (r *requiredChecks) forgetHeld(sha string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.putHeld(sha, heldAnswer{forgotten: true, fetched: time.Now()})
+	now := time.Now()
+	r.putHeld(sha, heldAnswer{forgotten: true, fetched: now, since: now})
 }
