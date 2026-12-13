@@ -1046,6 +1046,8 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   state of a read-only forge, and whether a rerun the forge accepted is still
   held. `rerun-run.ts` passes it the state map, the hold length, the lock and
   the request.
+  `web/src/lib/features/actions/status-fix.ts` (`createStatusFix`) says which
+  action a status block offers to clear it and draws that button.
   `web/src/lib/features/actions/queue-offers.ts` builds the offer to queue a
   safe action for the rate limit reset (`createQueueOffers`): when a row gets
   one, its label, the request that queues it, `forResets` (a bulk run's held
