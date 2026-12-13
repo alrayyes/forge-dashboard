@@ -292,7 +292,8 @@ const EXPECTED: Record<
     filterBar: 140,
   },
   '1280x800': {
-    header: 82,
+    // Two pixels taller from 1024px: the nav items are 36px (#6134).
+    header: 84,
     toolbar: 24,
     // Two pixels taller: the pills are 32px high (#4611).
     // And two pixels for the result bar (#4288).
