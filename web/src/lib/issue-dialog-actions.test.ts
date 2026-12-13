@@ -56,11 +56,15 @@ const original = {
 let chrome: Chrome;
 let posts: Array<{ path: string; body: Record<string, unknown> }>;
 let answers: Record<string, number[]>;
+let codes: Record<string, string>;
+let said: string[];
 
-function setup() {
+function setup(over: Partial<IssueActionsHost> = {}) {
   chrome = { actions: [], option: null, feedback: null };
   posts = [];
   answers = {};
+  codes = {};
+  said = [];
   (globalThis as { document: unknown }).document = {
     createElement: (tag: string) => new FakeNode(tag),
     getElementById: () => null,
@@ -73,7 +77,10 @@ function setup() {
       new Response(
         status === 204
           ? null
-          : JSON.stringify({ code: 'forge_error', message: 'Bad gateway.' }),
+          : JSON.stringify({
+              code: codes[kind] ?? 'forge_error',
+              message: 'Bad gateway.',
+            }),
         { status },
       ),
     );
@@ -84,10 +91,11 @@ function setup() {
     },
     showClosed: () => {},
     refresh: () => {},
-    announce: () => {},
+    announce: (line) => said.push(line),
     forgeLock: () => null,
     rateLimitReason: () => 'limited',
     forgeLabel: (f) => f,
+    ...over,
   };
   return createIssueActions(host);
 }
@@ -242,5 +250,268 @@ describe('an issue the board does not list', () => {
     actions.forgeState(false);
 
     expect(chrome.actions).toEqual([]);
+  });
+});
+
+const buttons = () =>
+  chrome.actions.flatMap((n) => walk(n)).filter((n) => n.tag === 'button');
+const labels = () => buttons().map((n) => n.textContent);
+const line = () => chrome.feedback?.textContent;
+
+async function confirmClose() {
+  button('Close issue').fire('click');
+  button('Confirm close issue?').fire('click');
+  await settle();
+}
+
+describe('the confirm step', () => {
+  test('Cancel and Escape both go back to the two Close buttons', () => {
+    const actions = setup();
+    actions.open(target);
+    button('Close issue').fire('click');
+    expect(labels()).toEqual(['Confirm close issue?', 'Cancel']);
+    expect(said).toEqual(['Confirm close of #7? Press Confirm or Cancel.']);
+    button('Cancel').fire('click');
+    expect(labels()).toEqual(['Close issue', 'Close with a comment']);
+
+    button('Close issue').fire('click');
+    expect(actions.escape()).toBe(true);
+    expect(labels()).toEqual(['Close issue', 'Close with a comment']);
+    expect(actions.escape()).toBe(false);
+  });
+
+  test('confirming closes without a comment and offers Reopen', async () => {
+    const actions = setup();
+    actions.open(target);
+    await confirmClose();
+
+    expect(posts.map((p) => p.path)).toEqual(['close']);
+    expect(labels()).toEqual(['Reopen issue']);
+  });
+});
+
+describe('the comment field', () => {
+  test('a blank comment posts nothing and says so', async () => {
+    const actions = setup();
+    actions.open(target);
+    await typeAndSend('   ');
+
+    expect(posts).toEqual([]);
+    expect(line()).toStartWith('Write a comment first');
+    expect(labels()).toEqual(['Comment and close', 'Cancel']);
+  });
+
+  test('while sending, the field is read-only and only the disabled send stays', () => {
+    const actions = setup();
+    actions.open(target);
+    button('Close with a comment').fire('click');
+    field().value = 'Hi';
+    field().fire('input');
+    button('Comment and close').fire('click');
+
+    expect(labels()).toEqual(['Closing…']);
+    expect(buttons()[0].attrs['aria-disabled']).toBe('true');
+    expect(field().readOnly).toBe(true);
+  });
+
+  test('a close without a comment in flight disables both buttons', () => {
+    const actions = setup();
+    actions.open(target);
+    button('Close issue').fire('click');
+    button('Confirm close issue?').fire('click');
+
+    expect(buttons().map((b) => b.attrs['aria-disabled'])).toEqual([
+      'true',
+      'true',
+    ]);
+  });
+});
+
+describe('a refused half', () => {
+  test('a refused comment offers Retry comment with the field kept', async () => {
+    const actions = setup();
+    answers.comment = [502];
+    actions.open(target);
+    await typeAndSend('Hi');
+
+    expect(line()).toBe(
+      'Your comment was not posted. The issue is still open. Bad gateway.',
+    );
+    expect(labels()).toEqual(['Retry comment']);
+    expect(field().value).toBe('Hi');
+
+    button('Retry comment').fire('click');
+    await settle();
+    expect(posts.map((p) => p.path)).toEqual(['comment', 'comment', 'close']);
+  });
+
+  test('a refused close after a comment offers Retry close and no field', async () => {
+    const actions = setup();
+    answers.close = [502];
+    actions.open(target);
+    await typeAndSend('Hi');
+
+    expect(line()).toBe(
+      'Your comment was posted. The issue is still open. Bad gateway.',
+    );
+    expect(labels()).toEqual(['Retry close']);
+    expect(chrome.option).toBeNull();
+
+    button('Retry close').fire('click');
+    await settle();
+    expect(posts.map((p) => p.path)).toEqual(['comment', 'close', 'close']);
+  });
+
+  test('a refused close without a comment says it could not close', async () => {
+    const actions = setup();
+    answers.close = [502];
+    actions.open(target);
+    await confirmClose();
+
+    expect(line()).toBe("Couldn't close the issue. Bad gateway.");
+    expect(said.at(-1)).toBe(line() as string);
+  });
+
+  test('a refused reopen keeps Reopen and says why', async () => {
+    const actions = setup();
+    answers.reopen = [502];
+    actions.open(target);
+    await confirmClose();
+    button('Reopen issue').fire('click');
+    await settle();
+
+    expect(line()).toBe("Couldn't reopen the issue. Bad gateway.");
+    expect(labels()).toEqual(['Reopen issue']);
+  });
+
+  test('a settled answer gives its own sentence', async () => {
+    const actions = setup();
+    answers.close = [409];
+    codes.close = 'already_closed';
+    actions.open(target);
+    await confirmClose();
+
+    expect(line()).toBe("Couldn't close the issue. Already closed.");
+  });
+});
+
+describe('a locked forge', () => {
+  const names = ['Close issue', 'Close with a comment'];
+  const disabled = () => buttons().map((b) => b.attrs['aria-disabled']);
+  const note = () =>
+    chrome.actions.find((n) => n.className === 'row-action-note')?.textContent;
+
+  test('a permission refusal locks both buttons with its reason', async () => {
+    const actions = setup();
+    answers.close = [403];
+    codes.close = 'permission';
+    actions.open(target);
+    await confirmClose();
+
+    expect(labels()).toEqual(names);
+    expect(disabled()).toEqual(['true', 'true']);
+    expect(note()).toBe('Bad gateway.');
+    expect(chrome.feedback).toBeNull();
+    expect(said.at(-1)).toBe("Couldn't change the issue: Bad gateway.");
+  });
+
+  test('a lock after a posted comment still says it was posted', async () => {
+    const actions = setup();
+    answers.close = [403];
+    codes.close = 'permission';
+    actions.open(target);
+    await typeAndSend('Hi');
+
+    expect(line()).toBe('Your comment was posted. The issue is still open.');
+    expect(chrome.option).toBeNull();
+    expect(disabled()).toEqual(['true', 'true']);
+  });
+
+  test('a rate limit uses the host sentence', async () => {
+    const actions = setup();
+    answers.close = [429];
+    codes.close = 'rate_limited';
+    actions.open(target);
+    await confirmClose();
+
+    expect(note()).toBe('limited');
+  });
+
+  test('a permission lock from the snapshot disables from the start', () => {
+    const actions = setup({
+      forgeLock: () => ({ code: 'permission', reason: 'No scope.' }),
+    });
+    actions.open(target);
+
+    expect(labels()).toEqual(names);
+    expect(note()).toBe('No scope.');
+  });
+
+  test('a snapshot lock leaves Reopen of a closed issue open', () => {
+    const actions = setup({
+      forgeLock: () => ({ code: 'permission', reason: 'No scope.' }),
+    });
+    actions.open(target);
+    actions.forgeState(true);
+
+    expect(labels()).toEqual(['Reopen issue']);
+    expect(buttons()[0].attrs).not.toHaveProperty('aria-disabled');
+  });
+
+  test('a refused reopen locks Reopen', async () => {
+    const actions = setup();
+    answers.reopen = [403];
+    codes.reopen = 'permission';
+    actions.open(target);
+    await confirmClose();
+    button('Reopen issue').fire('click');
+    await settle();
+
+    expect(labels()).toEqual(['Reopen issue']);
+    expect(disabled()).toEqual(['true']);
+    expect(note()).toBe('Bad gateway.');
+  });
+});
+
+describe('what a read says after our own close', () => {
+  test('an open answer right after is not believed, a later one is', async () => {
+    const actions = setup();
+    actions.open(target);
+    await confirmClose();
+
+    expect(actions.forgeState(false)).toBe(false);
+    expect(labels()).toEqual(['Reopen issue']);
+
+    const real = Date.now;
+    Date.now = () => real() + 60_000;
+    try {
+      expect(actions.forgeState(false)).toBe(true);
+    } finally {
+      Date.now = real;
+    }
+    expect(labels()).toEqual(['Close issue', 'Close with a comment']);
+  });
+
+  test('a reopen goes back to the two Close buttons', async () => {
+    const actions = setup();
+    actions.open(target);
+    await confirmClose();
+    button('Reopen issue').fire('click');
+    expect(buttons()[0].attrs['aria-disabled']).toBe('true');
+    await settle();
+
+    expect(labels()).toEqual(['Close issue', 'Close with a comment']);
+    expect(said.at(-1)).toBe('a/b#7: Reopened.');
+  });
+
+  test('an answer after the dialog closed changes nothing', async () => {
+    const actions = setup();
+    actions.open(target);
+    button('Close issue').fire('click');
+    button('Confirm close issue?').fire('click');
+    actions.dispose();
+    await settle();
+
+    expect(said).toHaveLength(1);
   });
 });
