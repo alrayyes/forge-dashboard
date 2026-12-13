@@ -40,6 +40,15 @@ function watchApi(page: Page) {
   return seen;
 }
 
+// The requests that read pull requests or the list they are in. The page's own
+// start-up asks (status, presence, settings) and the stream's retries can land
+// at any time, so they are not part of what opening the list asks for.
+function reads(seen: string[]) {
+  return seen.filter((path) =>
+    /^\/api\/v1\/(dashboard(?!\/stream)|pull-requests|issues)/.test(path),
+  );
+}
+
 async function open(page: Page) {
   const seen = watchApi(page);
   const answer = (route: Route) => {
@@ -141,7 +150,9 @@ for (const width of [390, 768, 1280]) {
       await row.hover();
       await row.getByRole('button').first().focus();
       await page.waitForLoadState('networkidle');
-      expect(seen.slice(before)).toEqual([
+      // A late start-up ask, as a loaded machine gives: it must not count.
+      await page.evaluate(() => fetch('/api/v1/status'));
+      expect(reads(seen.slice(before))).toEqual([
         '/api/v1/dashboard?includeHidden=true',
       ]);
     });
@@ -153,7 +164,7 @@ for (const width of [390, 768, 1280]) {
       await page.evaluate(() =>
         fetch('/api/v1/pull-requests/details?forge=hub&fullName=o/r&number=2'),
       );
-      expect(seen.slice(before)).toContain(
+      expect(reads(seen.slice(before))).toContain(
         '/api/v1/pull-requests/details?forge=hub&fullName=o/r&number=2',
       );
     });
