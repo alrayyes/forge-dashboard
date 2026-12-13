@@ -50,7 +50,7 @@
     updateRequestedIn,
   } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import { watchRowFits } from "#lib/row-fit-watch.js";
+  import { watchRows } from "#lib/row-fit-watch.js";
   import {
     detailsCache,
     detailsKey,
@@ -1297,10 +1297,12 @@
       return boardDialog.key() !== null ? DIALOG_ID_SCOPE : "";
     }
 
-    feedback.subscribe(() => {
+    leaving.signal.addEventListener("abort", () => feedbackUI.destroy());
+    const stopLocks = feedback.subscribe(() => {
       if (locks.releaseDismissedPermissionLocks()) renderPRBoard();
       else boardDialog.refresh();
     });
+    leaving.signal.addEventListener("abort", stopLocks);
 
     function isSettled(item: PullRequestItem): boolean {
       return mergePhaseIsSettled(mergeState[prKey(item)]?.phase);
@@ -1560,29 +1562,23 @@
       confirmGroup,
       dropWithItsRow,
     } = createConfirmStep({
+      signal: leaving.signal,
       states: { merge: mergeState, close: closeState, recreate: recreateState },
       render: () => renderPRBoard(),
       announce: (message) => feedback.announce(message),
       scope: () => activeScope(),
     });
 
-    // A row's controls are built anew on every render, so the group is
-    // checked against the DOM afterwards: a pull request that left the board
-    // (a filter, a page change) takes its armed state with it.
+    // Rows are built anew on every render, so the armed group is checked against
+    // the DOM: a pull request that left the board takes its armed state along.
     const prRowsEl = document.getElementById("pr-rows");
-    if (prRowsEl) watchRowFits(prRowsEl, fitArmedChips);
-    if (prRowsEl && typeof ResizeObserver !== "undefined") {
-      let was = "";
-      new ResizeObserver(() => {
-        oneLineKnown = oneLineList();
-        const phoneNow = onPhone();
-        const now = `${oneLineKnown}${phoneNow}`;
-        if (now === was) return;
-        was = now;
-        placeAllNotes();
-      }).observe(prRowsEl);
+    if (prRowsEl) {
+      watchRows(prRowsEl, leaving.signal, fitArmedChips, {
+        layout: () => `${(oneLineKnown = oneLineList())}${onPhone()}`,
+        changed: () => placeAllNotes(),
+      });
+      dropWithItsRow(prRowsEl);
     }
-    if (prRowsEl) dropWithItsRow(prRowsEl);
 
     // Close as a request, and what Close is on a row and in the dialog, in
     // features/actions.
@@ -1704,6 +1700,7 @@
     dismissHandlers.dismissBotMenu(document, {
       isOpen: isBotMenuOpen,
       close: closeBotMenu,
+      signal: leaving.signal,
     });
 
     // ---- Renovate rebase action ----
@@ -1811,6 +1808,7 @@
     const announcer = createListAnnouncer(
       document.getElementById("list-updates-status"),
     );
+    leaving.signal.addEventListener("abort", announcer.destroy);
     const unlock = createUnlockWatch({
       unarmedWaits: (keys) =>
         new Set(
@@ -2571,6 +2569,7 @@
         drawNow();
       },
     });
+    leaving.signal.addEventListener("abort", chrome.destroy);
     clearHeldPick = chrome.clearHeldPick;
 
     const revealRow = createRevealRow({
@@ -2829,6 +2828,7 @@
       stopTick();
       stopBanners();
       rowFolds.destroy();
+      hiddenPulls.destroy();
     };
   }
 </script>

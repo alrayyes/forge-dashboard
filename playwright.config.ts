@@ -17,6 +17,7 @@ const singleUserSpecs = [
   '**/main-branches-header-400.spec.ts',
   '**/main-branches-live-pill-gap.spec.ts',
   '**/merged-pr-pill.spec.ts',
+  '**/dashboard-teardown.spec.ts',
   '**/page-tops.spec.ts',
   '**/page-landmarks.spec.ts',
   '**/filter-stale-forge-pick.spec.ts',

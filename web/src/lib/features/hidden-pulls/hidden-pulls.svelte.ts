@@ -223,6 +223,12 @@ export class HiddenPulls {
       document.removeEventListener('visibilitychange', onShown);
   }
 
+  /** Stops listening for the tab being shown again. */
+  destroy() {
+    this.#stopShown?.();
+    this.#stopShown = undefined;
+  }
+
   // One message at a time. An Undo rides along when there is something to
   // undo; the Hidden list has the same restore, so nothing depends on reaching
   // it in time.
