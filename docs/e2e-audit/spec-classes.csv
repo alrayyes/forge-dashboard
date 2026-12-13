@@ -237,7 +237,6 @@ popup-focus-fallback-sites.spec.ts,4.784,7,0,C,,4.8
 pr-author-avatar.spec.ts,5.757,13,7,A,,2.7
 pr-auto-update.spec.ts,17.473,12,4,C,,11.6
 pr-details-cache.spec.ts,29.509,13,12,A,,2.3
-pr-details-code-blocks.spec.ts,10.336,1,1,A,,0.0
 pr-details-dependabot-description.spec.ts,5.843,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,22.227,5,5,A,,0.0
 pr-details-dialog.spec.ts,40.309,41,25,A,,15.7
@@ -371,7 +370,6 @@ title-hover-text.spec.ts,6.036,9,4,C,web/src/lib/title-hover.test.ts,3.4
 transient-failure-clears.spec.ts,7.667,9,3,C,,5.1
 unknown-check-pill.spec.ts,5.733,5,2,C,,3.4
 unreachable-age-tick.spec.ts,2.95,2,1,A,,1.5
-unreachable-banner-height.spec.ts,5.163,1,1,A,web/src/lib/features/forge-health/unreachable-banner.test.ts,0.0
 unreachable-forge.spec.ts,23.225,17,5,C,,16.4
 unreachable-fresh-read.spec.ts,0.626,2,0,C,,0.6
 unreachable-incident.spec.ts,9.521,5,2,C,,5.7
