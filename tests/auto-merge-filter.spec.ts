@@ -130,7 +130,7 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     await expect(pill(page, 'Passing')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('a pill or an option that would change nothing is not offered, and the segment goes with it', async ({
+  test('a pill or an option nothing matches is drawn disabled (#6171)', async ({
     page,
   }) => {
     await open(page, [
@@ -138,20 +138,25 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
       pr(2, 'Running off', 'pending', false),
     ]);
 
-    await expect(pill(page, 'Passing')).toBeVisible();
-    await expect(pill(page, 'Running')).toBeVisible();
-    await expect(pill(page, 'Failing')).toBeHidden();
-    await expect(am(page, 'on')).toBeVisible();
-    await expect(am(page, 'off')).toBeVisible();
+    await expect(pill(page, 'Passing')).toBeEnabled();
+    await expect(pill(page, 'Running')).toBeEnabled();
+    await expect(pill(page, 'Failing')).toBeDisabled();
+    await expect(am(page, 'on')).toBeEnabled();
+    await expect(am(page, 'off')).toBeEnabled();
 
-    // Every row is passing and armed: those choices show what Any shows.
+    // Every row is passing and armed: nothing is left for Off.
     current = [
       pr(3, 'Armed', 'success', true),
       pr(4, 'Also armed', 'success', true),
     ];
     await page.reload();
-    await expect(page.locator('.filter-bar > .am-group')).toBeHidden();
-    await expect(pill(page, 'Passing')).toBeHidden();
+    await expect(am(page, 'on')).toBeEnabled();
+    await expect(am(page, 'off')).toBeDisabled();
+    await expect(am(page, 'off')).toHaveAttribute(
+      'title',
+      'Nothing matches with the other filters',
+    );
+    await expect(pill(page, 'Passing')).toBeEnabled();
   });
 
   test('the choice survives a reload, stays offered when nothing matches it, and Clear filters resets it', async ({
@@ -195,7 +200,7 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     await expect(titles(page)).toHaveCount(2);
   });
 
-  test('on a 360px phone the sheet draws no segment when nothing is on or off, and its buttons are 44px', async ({
+  test('on a 360px phone the sheet disables On and Off when nothing matches, and its buttons are 44px', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 740 });
@@ -220,7 +225,9 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     current = [pr(1, 'Unknown', 'success'), pr(2, 'Unknown', 'success')];
     await page.reload();
     await page.getByRole('button', { name: /^Filters/ }).click();
-    await expect(sheet.locator('.am-group')).toBeHidden();
+    await expect(sheet.locator('.am-group [data-am="on"]')).toBeDisabled();
+    await expect(sheet.locator('.am-group [data-am="off"]')).toBeDisabled();
+    await expect(sheet.locator('.am-group [data-am="any"]')).toBeEnabled();
   });
 
   test('a saved choice that is not on or off reads as Any', async ({

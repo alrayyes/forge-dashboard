@@ -6,10 +6,9 @@ import { pickedValues, pickOnly, togglePicks } from './label-filter-helper';
 import { type PillGroup, quickPill } from './quick-pills-helper';
 import { test } from './server-fixture';
 
-// #1427: a quick pill is offered only when clicking it would show something,
-// like every other filter choice. The one that is active stays, so it can be
-// seen and cleared.
-// https://github.com/alrayyes/forge-dashboard/issues/1427
+// #6171: every quick pill is drawn. One that would show nothing is disabled and
+// says why; the one that is active stays enabled, so it can be cleared.
+// https://github.com/alrayyes/forge-dashboard/issues/6171
 
 function pr(number: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -84,8 +83,8 @@ async function open(
 const pill = (page: Page, name: string, group?: PillGroup) =>
   quickPill(page, name, group);
 
-test.describe('quick pills offer only what would show something (#1427)', () => {
-  test('only the pills some pull request matches are offered', async ({
+test.describe('quick pills stay put and disable what matches nothing (#6171)', () => {
+  test('only the pills some pull request matches are enabled', async ({
     page,
   }) => {
     await open(page, '/pull-requests.html', [
@@ -95,18 +94,21 @@ test.describe('quick pills offer only what would show something (#1427)', () => 
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
 
     for (const name of ['Failing', 'Ready']) {
-      await expect(pill(page, name)).toBeVisible();
+      await expect(pill(page, name)).toBeEnabled();
     }
-    // Every row is on GitHub, so that pill would show what All shows (#3669).
+    await expect(pill(page, 'GitHub')).toBeEnabled();
     for (const name of [
-      'GitHub',
       'Forgejo',
       'Conflicting',
       'Out of date',
       'Needs review',
       'Review requested',
     ]) {
-      await expect(pill(page, name)).toBeHidden();
+      await expect(pill(page, name)).toBeDisabled();
+      await expect(pill(page, name)).toHaveAttribute(
+        'title',
+        'Nothing matches with the other filters',
+      );
     }
   });
 
@@ -116,12 +118,12 @@ test.describe('quick pills offer only what would show something (#1427)', () => 
       pr(2, { ci: 'failure', author: 'dana' }),
       pr(3, { ci: 'success' }),
     ]);
-    await expect(pill(page, 'Failing')).toBeVisible();
+    await expect(pill(page, 'Failing')).toBeEnabled();
 
     await pickOnly(page, 'author', 'github:claude');
 
-    await expect(pill(page, 'Failing')).toBeHidden();
-    await expect(pill(page, 'Ready')).toBeVisible();
+    await expect(pill(page, 'Failing')).toBeDisabled();
+    await expect(pill(page, 'Ready')).toBeEnabled();
   });
 
   test('the active pill stays offered after a reload that finds nothing for it', async ({
@@ -143,18 +145,18 @@ test.describe('quick pills offer only what would show something (#1427)', () => 
     await serve(page, [pr(1, { ci: 'success' })]);
     await page.reload();
 
-    await expect(pill(page, 'Failing')).toBeVisible();
+    await expect(pill(page, 'Failing')).toBeEnabled();
     await expect(pill(page, 'Failing')).toHaveAttribute('aria-pressed', 'true');
     await expect(pill(page, 'All', 'ci')).toBeVisible();
   });
 
-  test('the Issues page offers a forge only when its issues are on both', async ({
+  test('the Issues page enables a forge only while it has issues', async ({
     page,
   }) => {
     await open(page, '/issues.html', [], [issue(1), issue(2)]);
     await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
-    await expect(pill(page, 'GitHub')).toBeHidden();
-    await expect(pill(page, 'Forgejo')).toBeHidden();
+    await expect(pill(page, 'GitHub')).toBeEnabled();
+    await expect(pill(page, 'Forgejo')).toBeDisabled();
 
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await open(
@@ -164,8 +166,8 @@ test.describe('quick pills offer only what would show something (#1427)', () => 
       [issue(1), issue(2, { forge: 'forgejo' })],
     );
     await expect(pill(page, 'All', 'forge')).toBeVisible();
-    await expect(pill(page, 'GitHub')).toBeVisible();
-    await expect(pill(page, 'Forgejo')).toBeVisible();
+    await expect(pill(page, 'GitHub')).toBeEnabled();
+    await expect(pill(page, 'Forgejo')).toBeEnabled();
   });
 
   test('the forge pills in the Filters sheet follow the same rule on a phone', async ({
@@ -181,9 +183,9 @@ test.describe('quick pills offer only what would show something (#1427)', () => 
     await page.getByRole('button', { name: /^Filters/ }).click();
     const sheet = page.locator('dialog#filter-sheet');
 
-    // Every row is on GitHub: neither forge changes the list.
-    await expect(sheet.getByRole('button', { name: 'GitHub' })).toBeHidden();
-    await expect(sheet.getByRole('button', { name: 'Forgejo' })).toBeHidden();
+    // Every row is on GitHub: Forgejo matches nothing.
+    await expect(sheet.getByRole('button', { name: 'GitHub' })).toBeEnabled();
+    await expect(sheet.getByRole('button', { name: 'Forgejo' })).toBeDisabled();
 
     await page.keyboard.press('Escape');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -193,8 +195,8 @@ test.describe('quick pills offer only what would show something (#1427)', () => 
     ]);
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
     await page.getByRole('button', { name: /^Filters/ }).click();
-    await expect(sheet.getByRole('button', { name: 'GitHub' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Forgejo' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'GitHub' })).toBeEnabled();
+    await expect(sheet.getByRole('button', { name: 'Forgejo' })).toBeEnabled();
   });
 
   test('a pill that becomes useful once a pick clears is offered at once', async ({
@@ -207,7 +209,7 @@ test.describe('quick pills offer only what would show something (#1427)', () => 
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
     await pickOnly(page, 'repo', 'forgejo:h/x');
     // The repo pick leaves only the passing Forgejo pull request.
-    await expect(pill(page, 'Failing')).toBeHidden();
+    await expect(pill(page, 'Failing')).toBeDisabled();
 
     await togglePicks(page, 'repo', 'forgejo:h/x');
 
@@ -215,19 +217,40 @@ test.describe('quick pills offer only what would show something (#1427)', () => 
     // its pill is offered without another action.
     await expect.poll(() => pickedValues(page, 'repo')).toEqual([]);
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
-    await expect(pill(page, 'Failing')).toBeVisible();
+    await expect(pill(page, 'Failing')).toBeEnabled();
   });
 
-  test('has no axe-core violations with pills hidden', async ({ page }) => {
-    await open(page, '/pull-requests.html', [
-      pr(1, { ci: 'failure' }),
-      pr(2, { ci: 'success' }),
-    ]);
-    await expect(pill(page, 'Failing')).toBeVisible();
+  test('has no axe-core violations with pills disabled, and no overflow', async ({
+    page,
+  }) => {
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, '/pull-requests.html', [
+        pr(1, { ci: 'failure' }),
+        pr(2, { ci: 'success' }),
+      ]);
+      await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
+      if (width === 390)
+        await page.getByRole('button', { name: /^Filters/ }).click();
+      // At 390 the pills are in the sheet.
+      const running =
+        width === 390
+          ? page
+              .locator('dialog#filter-sheet')
+              .getByRole('button', { name: /^Running/ })
+          : pill(page, 'Running');
+      await expect(running).toBeDisabled();
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(results.violations).toEqual([]);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
   });
 });

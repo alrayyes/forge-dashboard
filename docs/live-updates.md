@@ -966,36 +966,40 @@ pages and on Insights come from what the page can show: the items every other
 filter lets through, and without the Dependency Dashboard while it is hidden. A
 repo whose only issue is that one isn't offered until **Hide Dependency
 Dashboard** is unchecked. Hiding it again clears a repo picked on that basis.
-The Created and Updated ranges and the forge buttons on Insights follow the same
-rule: a range or a forge appears only when something in the results is in it,
-and a pick that nothing matches any more is cleared. The Forge filter as a
-whole goes once the repo filter (and the title) leave repos on one forge, since
-it could only return an empty list. A forge picked at that moment is cleared,
-which changes nothing for rows already on that forge. On the pull request page
-the repo, author and label choices and the age choices also follow the board's
-own filters (the quick pills, Auto-merge and the closing-issue choice; on the
-issue page, the closing-pull-request choice), so an author with nothing in the
-list on screen isn't offered and picking a choice never leaves an empty list.
-The quick pills do too: a pill is offered only when clicking it would show
-something and not when it matches the whole pool, and the one that is active
-stays so it can be cleared. The count on each pill is worked out from the same
-pool, so it moves with every filter that changes what the pill would show.
+The Created and Updated ranges and the forge buttons on Insights follow the
+same rule: a range appears only when something in the results is in it, and a
+pick that nothing matches any more is cleared. On Insights the Forge filter as
+a whole goes once the repo filter (and the title) leave repos on one forge, and
+a forge picked at that moment is cleared. The quick pills, the Auto-merge and
+the Refs controls are the exception, and are described below. On the pull
+request page the repo, author and label choices and the age choices also follow
+the board's own filters (the quick pills, Auto-merge and the closing-issue
+choice; on the issue page, the closing-pull-request choice), so an author with
+nothing in the list on screen isn't offered and picking a choice never leaves
+an empty list. The quick pills, **Auto-merge** and **Refs** stay where they are
+instead: every choice is drawn, one that matches nothing with the other filters
+is disabled and says why, and the picked one stays enabled so it can be taken
+off. Each pill keeps its count, worked out from the same pool, so it moves with
+every filter that changes what the pill would show. The one thing that hides a
+group is configuration: there is no Forge group when only one forge is
+configured. If the choice that has keyboard focus becomes disabled, focus moves
+to another control in the filter bar.
 
-Settings, Repositories follows the same rule. A choice in the Forge, Ignored,
-Auto-update or `Rebase bots` group is offered only if picking it would give a
-different, non-empty list, or it is the active one, and a group with nothing to
-offer is not drawn, label and all. So Auto-update is missing while every repo
-the other filters leave has it the same way. The default (**All**, or **Hide**
-for Ignored) stays beside whatever is offered, so a pick can be undone. Forge
-needs two forges or a picked one. The search box goes while at most one repo is
-listed, counting a row kept after a toggle, and it holds no text. The whole bar
-goes when only one repo is tracked, unless that repo is ignored or a filter is
-set. Toggling a row can add or remove a group or a bulk button above the list.
-The page scrolls to make up for it, so the control you pressed stays where it
-was. At the top of the page, or where the page is too short to scroll that far,
-blank space is added above or below the list instead, until you change a filter
-or the toggle is undone. If the control you are on goes, focus moves to another
-one.
+Settings, Repositories offers only what would change its list. A choice in the
+Forge, Ignored, Auto-update or `Rebase bots` group is offered only if picking
+it would give a different, non-empty list, or it is the active one, and a group
+with nothing to offer is not drawn, label and all. So Auto-update is missing
+while every repo the other filters leave has it the same way. The default
+(**All**, or **Hide** for Ignored) stays beside whatever is offered, so a pick
+can be undone. Forge needs two forges or a picked one. The search box goes
+while at most one repo is listed, counting a row kept after a toggle, and it
+holds no text. The whole bar goes when only one repo is tracked, unless that
+repo is ignored or a filter is set. Toggling a row can add or remove a group or
+a bulk button above the list. The page scrolls to make up for it, so the
+control you pressed stays where it was. At the top of the page, or where the
+page is too short to scroll that far, blank space is added above or below the
+list instead, until you change a filter or the toggle is undone. If the control
+you are on goes, focus moves to another one.
 
 ## The Label filter
 
