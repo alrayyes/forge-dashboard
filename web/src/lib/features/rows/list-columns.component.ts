@@ -80,13 +80,114 @@ interface Spec {
   release?: boolean;
 }
 
+type Offered = { offers: Partial<Props>; built: Partial<Built> };
+
+const openMerge = (number: number) => ({
+  kind: 'open' as const,
+  id: `merge-${number}-merge`,
+  press: () => {},
+});
+
+// A row whose Merge is waiting, with the board's chip that says so.
+function waitOffers(
+  number: number,
+  wait: NonNullable<Spec['wait']>,
+  repo: string,
+  forge: string,
+): Offered {
+  const chip: Chip =
+    wait === 'armed'
+      ? armedRowChip(
+          autoMergeChip({
+            state: 'waiting',
+            code: 'checks_pending',
+            message: 'Auto-merge is waiting for the checks to finish.',
+            draft: false,
+            forge,
+          }) as Chip,
+        )
+      : mergeWaitChip('ci');
+  return {
+    offers: {
+      mergeAction: { kind: 'wait', words: 'Waiting for CI' },
+      autoMerge: { on: wait === 'armed', busy: false, press: () => {} },
+      armed: wait === 'armed',
+    },
+    built: {
+      wait: buildWaitChip(chip, {
+        source: 'auto-merge',
+        subject: `${repo}#${number}`,
+        tipId: `wait-chip-tip-${number}`,
+      }),
+      actions: [button('Close')],
+    },
+  };
+}
+
+const dependabotOffer = (number: number): Props['dependabot'] => ({
+  kind: 'split',
+  main: {
+    kind: 'open',
+    action: 'rebase',
+    id: `rebase-${number}`,
+    label: 'Rebase',
+    press: () => {},
+  },
+  recreate: {
+    kind: 'open',
+    action: 'recreate',
+    id: `recreate-${number}`,
+    label: 'Recreate',
+    press: () => {},
+  },
+  toggleId: `toggle-${number}`,
+  menuId: `menu-${number}`,
+  open: false,
+  toggle: () => {},
+});
+
+// What each kind of row offers besides a waiting Merge. Every one but `close`
+// and `none` has a Merge, and the board's Close beside it.
+const EXTRAS: Record<
+  NonNullable<Spec['actions']>,
+  (number: number) => Partial<Props>
+> = {
+  none: () => ({}),
+  close: (number) => ({
+    close: { kind: 'open', id: `close-${number}`, press: () => {} },
+  }),
+  merge: () => ({}),
+  update: () => ({ update: { kind: 'open', press: () => {} } }),
+  dependabot: (number) => ({ dependabot: dependabotOffer(number) }),
+  renovate: () => ({
+    renovate: { label: 'Cancel rebase', pending: true, press: () => {} },
+  }),
+};
+
+function actionOffers(
+  number: number,
+  actions: NonNullable<Spec['actions']>,
+): Offered {
+  const offers = EXTRAS[actions](number);
+  if (actions === 'none' || actions === 'close') {
+    return { offers, built: { actions: [] } };
+  }
+  return {
+    offers: { mergeAction: openMerge(number), ...offers },
+    built: { actions: [button('Close')] },
+  };
+}
+
 function pr(number: number, title: string, spec: Spec = {}): One {
-  const ci = spec.ci ?? 'success';
+  const {
+    ci = 'success',
+    repo = REPO,
+    forge = 'alpha',
+    actions = 'merge',
+    author = 'demo-user',
+  } = spec;
   const counts = spec.counts ?? (ci === 'pending' ? RUNNING : SUCCESS);
-  const repo = spec.repo ?? REPO;
-  const forge = spec.forge ?? 'alpha';
-  const actions = spec.actions ?? 'merge';
-  const bot = spec.author?.endsWith('[bot]') ?? false;
+  const bot = author.endsWith('[bot]');
   const item = {
     forge,
     repo,
@@ -94,87 +195,15 @@ function pr(number: number, title: string, spec: Spec = {}): One {
     title,
     url: `https://example.com/pull/${number}`,
     labels: spec.labels ?? [],
-    author: spec.author ?? 'demo-user',
-    authorUrl: `https://example.com/${spec.author ?? 'demo-user'}`,
+    author,
+    authorUrl: `https://example.com/${author}`,
     createdAt: new Date(Date.now() - 86_400_000).toISOString(),
     updatedAt: new Date(Date.now() - number * 1000).toISOString(),
     behind: actions === 'update' || actions === 'dependabot',
   };
-  const open = (kind: 'merge') => ({
-    kind: 'open' as const,
-    id: `merge-${number}-${kind}`,
-    press: () => {},
-  });
-  const offers: Partial<Props> = {};
-  const built: Partial<Built> = { actions: [] };
-  if (spec.wait) {
-    const chip: Chip =
-      spec.wait === 'armed'
-        ? armedRowChip(
-            autoMergeChip({
-              state: 'waiting',
-              code: 'checks_pending',
-              message: 'Auto-merge is waiting for the checks to finish.',
-              draft: false,
-              forge,
-            }) as Chip,
-          )
-        : mergeWaitChip('ci');
-    built.wait = buildWaitChip(chip, {
-      source: 'auto-merge',
-      subject: `${repo}#${number}`,
-      tipId: `wait-chip-tip-${number}`,
-    });
-    offers.mergeAction = { kind: 'wait', words: 'Waiting for CI' };
-    built.actions = [button('Close')];
-    offers.autoMerge = {
-      on: spec.wait === 'armed',
-      busy: false,
-      press: () => {},
-    };
-    offers.armed = spec.wait === 'armed';
-  } else if (actions === 'merge') {
-    offers.mergeAction = open('merge');
-    built.actions = [button('Close')];
-  } else if (actions === 'close') {
-    offers.close = { kind: 'open', id: `close-${number}`, press: () => {} };
-  } else if (actions === 'update') {
-    offers.mergeAction = open('merge');
-    offers.update = { kind: 'open', press: () => {} };
-    built.actions = [button('Close')];
-  } else if (actions === 'dependabot') {
-    offers.mergeAction = open('merge');
-    offers.dependabot = {
-      kind: 'split',
-      main: {
-        kind: 'open',
-        action: 'rebase',
-        id: `rebase-${number}`,
-        label: 'Rebase',
-        press: () => {},
-      },
-      recreate: {
-        kind: 'open',
-        action: 'recreate',
-        id: `recreate-${number}`,
-        label: 'Recreate',
-        press: () => {},
-      },
-      toggleId: `toggle-${number}`,
-      menuId: `menu-${number}`,
-      open: false,
-      toggle: () => {},
-    };
-    built.actions = [button('Close')];
-  } else if (actions === 'renovate') {
-    offers.mergeAction = open('merge');
-    offers.renovate = {
-      label: 'Cancel rebase',
-      pending: true,
-      press: () => {},
-    };
-    built.actions = [button('Close')];
-  }
+  const { offers, built } = spec.wait
+    ? waitOffers(number, spec.wait, repo, forge)
+    : actionOffers(number, actions);
   const merge = {
     status: spec.wait
       ? 'blocked'

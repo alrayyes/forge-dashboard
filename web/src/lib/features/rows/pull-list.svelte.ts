@@ -67,6 +67,55 @@ interface Filling {
 
 const ROWS = ':scope > .row, :scope > ul.stack-group > li > .row';
 
+const within = (row: HTMLElement, selector: string) =>
+  row.querySelector<HTMLElement>(selector) as HTMLElement;
+
+/** Puts the controls the board built into their places in a row. */
+function placeControls(
+  row: HTMLElement,
+  built: BuiltNodes,
+  mergeAction: PullRowLine<unknown>['mergeAction'],
+) {
+  // In a bar of its own: on a phone it is the card's last tier, after a
+  // divider; on a wider screen the bar adds no box of its own.
+  if (built.leading.length > 0) {
+    // The auto-merge toggle stays first (#6429).
+    const bar = within(row, '.row-action-bar');
+    const toggle = bar.querySelector(':scope > .row-action-toggle');
+    if (toggle) toggle.after(...built.leading);
+    else bar.prepend(...built.leading);
+  }
+  // A live Merge is the row's solid button and stands last, in the
+  // right-hand slot (#5886): what the board builds goes in before it.
+  const bar = within(row, '.row-action-bar');
+  const solidMerge = mergeIsSolid(mergeAction) ? bar.lastElementChild : null;
+  for (const action of built.actions) bar.insertBefore(action, solidMerge);
+  if (built.fix) within(row, '.status-area-fix').appendChild(built.fix);
+}
+
+/** Dims a row the filters left out, and returns the words that say why. */
+function dim(row: HTMLElement, titleCell: HTMLElement): HTMLElement {
+  row.classList.add('stack-dim');
+  const why = document.createElement('span');
+  why.className = 'sr-only';
+  why.textContent = "Doesn't match the filters.";
+  titleCell.appendChild(why);
+  return why;
+}
+
+/** What each row's key was said with, a key drawn twice in the order said. */
+function saidByKey<T>(parts: PullPart<T>[]): Map<string, Filled<T>[]> {
+  const said = new Map<string, Filled<T>[]>();
+  for (const part of parts) {
+    if (part.kind === 'heading') continue;
+    for (const member of part.kind === 'row' ? [part] : part.members) {
+      const key = member.row.rowKey;
+      said.set(key, [...(said.get(key) ?? []), member]);
+    }
+  }
+  return said;
+}
+
 export function createPullRows() {
   const fillings = new WeakMap<HTMLElement, Filling>();
   // The row's own pill is set up once per element, so its click looks up what
@@ -98,8 +147,7 @@ export function createPullRows() {
     layout: RowLayout,
     listenBadges: (within: Element) => void,
   ) {
-    const at = (selector: string) =>
-      row.querySelector<HTMLElement>(selector) as HTMLElement;
+    const at = (selector: string) => within(row, selector);
     const titleCell = at(':scope > .title-cell');
     const statusCell = at(':scope > .row-meta > .status-cell');
     const waitSlot = at('.wait-slot');
@@ -123,23 +171,7 @@ export function createPullRows() {
     // (tests/pr-row-centering.spec.ts pins it).
     const { built } = said;
     if (built.wait) waitSlot.appendChild(built.wait);
-    // In a bar of its own: on a phone it is the card's last tier, after a
-    // divider; on a wider screen the bar adds no box of its own.
-    if (built.leading.length > 0) {
-      // The auto-merge toggle stays first (#6429).
-      const bar = at('.row-action-bar');
-      const toggle = bar.querySelector(':scope > .row-action-toggle');
-      if (toggle) toggle.after(...built.leading);
-      else bar.prepend(...built.leading);
-    }
-    // A live Merge is the row's solid button and stands last, in the
-    // right-hand slot (#5886): what the board builds goes in before it.
-    const bar = at('.row-action-bar');
-    const solidMerge = mergeIsSolid(said.row.mergeAction)
-      ? bar.lastElementChild
-      : null;
-    for (const action of built.actions) bar.insertBefore(action, solidMerge);
-    if (built.fix) at('.status-area-fix').appendChild(built.fix);
+    placeControls(row, built, said.row.mergeAction);
     const place = rowNotes(row);
     const filling: Filling = { place, built, waitSlot, why: null };
     fillings.set(row, filling);
@@ -147,11 +179,7 @@ export function createPullRows() {
     said.drawn?.({ row, titleCell, statusCell });
     if (said.matched === false) {
       // Kept so the stack stays whole, but not what was asked for.
-      row.classList.add('stack-dim');
-      filling.why = document.createElement('span');
-      filling.why.className = 'sr-only';
-      filling.why.textContent = "Doesn't match the filters.";
-      titleCell.appendChild(filling.why);
+      filling.why = dim(row, titleCell);
     }
   }
 
@@ -229,16 +257,7 @@ export function createPullRows() {
             list.draw(parts.map(lineFor));
             // By key and not by place: should the update not have run, nothing
             // built for one row goes into another.
-            const said = new Map<string, Filled<T>[]>();
-            for (const part of parts) {
-              if (part.kind === 'heading') continue;
-              for (const member of part.kind === 'row'
-                ? [part]
-                : part.members) {
-                const key = member.row.rowKey;
-                said.set(key, [...(said.get(key) ?? []), member]);
-              }
-            }
+            const said = saidByKey(parts);
             for (const row of rows()) {
               const next = said.get(row.dataset.prKey ?? '')?.shift();
               if (next !== undefined) fill(row, next, layout, listenBadges);
