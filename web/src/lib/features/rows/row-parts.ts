@@ -410,6 +410,7 @@ export function createRowParts(page: RowPartsPage) {
         // attribute cluster (#1563).
         ci: ciPillProps(pr),
         merge: mergeFacts(pr, true),
+        milestoneOpens,
       },
       built: { wait: rowWait, leading, actions, fix },
       drawn: drawnOf(pr),
