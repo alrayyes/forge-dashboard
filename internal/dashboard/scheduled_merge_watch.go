@@ -127,8 +127,13 @@ func (w *ScheduledMergeWatch) observeOne(key string, pr PullRequest, now time.Ti
 	e := w.entries[key]
 	if !heldByForge(pr) {
 		// Nil is a schedule that wasn't read, not one that is gone.
-		if e != nil && pr.AutoMergeEnabled != nil {
+		switch {
+		case e == nil:
+		case pr.AutoMergeEnabled != nil:
 			w.end(key, e, ScheduledMergeCancelled, now)
+		case !readyForTheForge(pr):
+			// A draft's schedule isn't read, and it starts the wait again.
+			e.reset()
 		}
 
 		return

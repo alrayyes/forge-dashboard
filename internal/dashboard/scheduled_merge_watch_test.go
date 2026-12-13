@@ -138,6 +138,27 @@ func TestScheduledMergeWatch_APushStartsTheWaitAgain(t *testing.T) {
 	}, r.log.outcomes())
 }
 
+func TestScheduledMergeWatch_ADraftStartsTheWaitAgain(t *testing.T) {
+	t.Parallel()
+
+	r := newWatchRig(t, forgeScheduled)
+	r.wait(dashboard.ScheduledMergeGrace)
+
+	// A draft's schedule isn't read.
+	r.set(func(pr *dashboard.PullRequest) {
+		forgeScheduled(pr)
+		pr.Draft, pr.AutoMergeEnabled, pr.AutoMergeHeldBy = true, nil, ""
+	})
+	r.agg.Refresh(t.Context())
+	assert.False(t, r.overdue())
+
+	r.wait(time.Hour)
+	r.set(forgeScheduled)
+	r.agg.Refresh(t.Context())
+
+	assert.False(t, r.overdue(), "the forge gets its few minutes again once it is ready")
+}
+
 func TestScheduledMergeWatch_NotReadyIsNeverOverdue(t *testing.T) {
 	t.Parallel()
 
@@ -180,6 +201,12 @@ func TestScheduledMergeWatch_RecordsHowTheScheduleEnded(t *testing.T) {
 		"merged": {func(_ *testing.T, r *watchRig) {
 			r.agg.MarkMerged(dashboard.ForgeForgejo, "alrayyes/a", 1)
 		}, dashboard.ScheduledMergeMerged},
+		"the forge's merged fact": {func(_ *testing.T, r *watchRig) {
+			r.agg.Report(dashboard.Fact{Kind: dashboard.FactPullRequestMerged, Forge: dashboard.ForgeForgejo, Repo: "alrayyes/a", Number: 1})
+		}, dashboard.ScheduledMergeMerged},
+		"the forge's closed fact": {func(_ *testing.T, r *watchRig) {
+			r.agg.Report(dashboard.Fact{Kind: dashboard.FactPullRequestClosed, Forge: dashboard.ForgeForgejo, Repo: "alrayyes/a", Number: 1})
+		}, dashboard.ScheduledMergeLeft},
 		"gone from the forge's list": {func(t *testing.T, r *watchRig) {
 			t.Helper()
 			r.set(nil)

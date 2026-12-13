@@ -586,13 +586,13 @@ Renovate label added again while a pull request stays behind, are recorded once
 an hour; a success in between lets the next failure through.
 
 A merge a forge holds is followed from one published board to the next, with no
-call to the forge. A `scheduled_merge` event records that it was seen
-scheduled, pushed to, cancelled or merged, or that the pull request left the
-board without saying which. When checks have passed and the forge still hasn't
-merged five minutes later, one `warn` event records the head, the merge status
-and the check state, and the row's auto-merge status says so. Nothing is
-repeated while nothing changes. The waits are held in memory, so a restart
-starts them again.
+call to the forge. A `scheduled_merge` event records that it was seen scheduled,
+pushed to, cancelled or merged, or that the pull request left the board without
+saying which, as a merge only a refresh saw does. When checks have passed and
+the forge still hasn't merged five minutes later, one `warn` event records the
+head, the merge status and the check state, and the row's auto-merge status says
+so. Nothing is repeated while nothing changes. The waits are held in memory, so
+a restart starts them again.
 
 What is decided about automation without writing to a forge is recorded as
 `automation`, whether the server decided it or a request to arm, cancel or queue

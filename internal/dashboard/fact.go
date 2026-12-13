@@ -198,10 +198,16 @@ func (a *Aggregator) Report(f Fact) []Item {
 	a.board = next
 	a.mu.Unlock()
 
+	over := f.Kind == FactPullRequestMerged || f.Kind == FactPullRequestClosed
+	// Before notify, or the watch takes the missing row for one that left
+	// without saying how.
+	if over {
+		a.scheduled.removed(f.Forge, f.Repo, f.Number, f.Kind == FactPullRequestMerged)
+	}
 	if eff.wrote {
 		a.notify(next.snap)
 	}
-	if f.Kind == FactPullRequestMerged || f.Kind == FactPullRequestClosed {
+	if over {
 		a.forgetAutoUpdateChoice(settledKey(f.Forge, f.Repo, f.Number))
 	}
 
