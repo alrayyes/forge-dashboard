@@ -25,11 +25,18 @@
   import {
     AGE_BUCKETS,
     bucketAges,
+    type ChartScope,
     CI_STATES,
+    ciBarOf,
+    type Counted,
     countByCi,
     filteredOutNote,
     filterSummary,
+    linkName,
+    type ListPage,
+    listHref,
     rankByRepo,
+    splitByList,
   } from "#lib/insights.js";
   import {
     budgetLabel,
@@ -214,6 +221,17 @@
 
   const prRepoRanking = $derived.by(() => rankByRepo(prItems));
   const issueRepoRanking = $derived.by(() => rankByRepo(issueItems));
+  const LIST_LABELS: Record<ListPage, string> = {
+    "pull-requests": "Pull requests",
+    bots: "Bots",
+    releases: "Releases",
+  };
+  function pullsIn(repo: { forge: string; repo: string }) {
+    const key = Filters.repoKey(repo.forge, repo.repo);
+    return prItems.filter(
+      (item) => Filters.repoKey(item.forge, item.repo) === key,
+    );
+  }
   const prAgeHistogram = $derived.by(() => bucketAges(prItems));
   const issueAgeHistogram = $derived.by(() => bucketAges(issueItems));
 
@@ -419,6 +437,16 @@
   // real cookie/server value in onMount.
   let hideDependencyDashboard = $state(true);
 
+  // What each count's link takes with it to the list (#6197).
+  const scope = $derived<ChartScope>({
+    forge: forgePick,
+    repo: parsePick(sharedState.shared.repo),
+    author: parsePick(sharedState.shared.author),
+    label: parsePick(sharedState.shared.label),
+    title: sharedState.shared.title ?? "",
+    showDependencyDashboard: !hideDependencyDashboard,
+  });
+
   // The Issues settings (#1630). The server leaves the issues they match out
   // of the snapshot, so this page only stops drawing the checkbox the setting
   // replaces (the page's own saved value stays and comes back) and says how
@@ -504,6 +532,30 @@
     });
   });
 </script>
+
+{#snippet countLink(page: ListPage | "issues", count: number, counted: Counted)}
+  <a
+    class="count-link"
+    href={listHref(page, scope, counted)}
+    aria-label={linkName(count, page, counted)}
+  >
+    {count}
+  </a>
+{/snippet}
+
+<!-- A count of pull requests spanning several list pages links to each. -->
+{#snippet splitLinks(parts: ReturnType<typeof splitByList>, counted: Counted)}
+  {#if parts.length > 1}
+    <div class="count-split">
+      {#each parts as part (part.list)}
+        <span>
+          <span aria-hidden="true">{LIST_LABELS[part.list]}</span>
+          {@render countLink(part.list, part.count, counted)}
+        </span>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
 
 <svelte:head>
   <title>Insights — Forge Board</title>
@@ -661,6 +713,29 @@
     }
     .ci-bar-fill.ci-neutral {
       background: var(--neutral);
+    }
+    /* Each count's link, at least 24px each way (#6197). */
+    .count-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-width: 24px;
+      min-height: 24px;
+      color: inherit;
+      text-decoration: underline;
+    }
+    .count-split {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0 14px;
+      font-size: 0.71875rem;
+      color: var(--ink-2);
+    }
+    .count-split a {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      color: var(--ink);
     }
     .ci-count {
       font-family: "IBM Plex Mono", ui-monospace, monospace;
@@ -1079,20 +1154,34 @@
     {:else if prItems.length === 0}
       <p class="empty-state" id="ci-status-empty">{noPulls}</p>
     {:else}
-      <!-- The table below says the same to a screen reader (#6203). -->
-      <div class="ci-bars" id="ci-status-chart" aria-hidden="true">
+      <!-- The table below says the same to a screen reader (#6203), so only
+           the links are left for one to read here. -->
+      <div class="ci-bars" id="ci-status-chart">
         {#each CI_STATES as state (state.key)}
           {@const count = ciCounts[state.key]}
           {@const pct = prItems.length > 0 ? (count / prItems.length) * 100 : 0}
+          {@const parts = splitByList(
+            prItems.filter((item) => ciBarOf(item) === state.key),
+          )}
           <div class="ci-bar-row" data-ci-status={state.key}>
-            <span class="ci-bar-label">{state.label}</span>
-            <div class="ci-bar-track">
+            <span class="ci-bar-label" aria-hidden="true">{state.label}</span>
+            <div class="ci-bar-track" aria-hidden="true">
               <div
                 class={`ci-bar-fill ${state.className}`}
                 style={`width: ${pct}%`}
               ></div>
             </div>
-            <span class="ci-count">{count}</span>
+            <span
+              class="ci-count"
+              aria-hidden={parts.length === 1 ? undefined : "true"}
+            >
+              {#if parts.length === 1}
+                {@render countLink(parts[0].list, count, { ci: state.key })}
+              {:else}
+                {count}
+              {/if}
+            </span>
+            {@render splitLinks(parts, { ci: state.key })}
           </div>
         {/each}
       </div>
@@ -1313,12 +1402,22 @@
             aria-labelledby="repo-pr-ranking-heading"
           >
             {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
+              {@const parts = splitByList(pullsIn(entry))}
               <li class="rank-row">
                 <span class="rank-label" title={entry.repo}>
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
                 </span>
-                <span class="rank-count">{entry.count}</span>
+                <span class="rank-count">
+                  {#if parts.length === 1}
+                    {@render countLink(parts[0].list, entry.count, {
+                      repo: entry,
+                    })}
+                  {:else}
+                    {entry.count}
+                  {/if}
+                </span>
+                {@render splitLinks(parts, { repo: entry })}
                 <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
@@ -1357,7 +1456,9 @@
                   <ForgeBadge forge={entry.forge} />
                   {entry.repo}
                 </span>
-                <span class="rank-count">{entry.count}</span>
+                <span class="rank-count">
+                  {@render countLink("issues", entry.count, { repo: entry })}
+                </span>
                 <div class="rank-track" aria-hidden="true">
                   <div
                     class="rank-fill"
