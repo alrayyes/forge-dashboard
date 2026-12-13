@@ -70,7 +70,6 @@
     POPUP_CANDIDATES,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import { checkSegments } from "#lib/check-counts.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
     BulkButtons,
@@ -216,13 +215,10 @@
   } from "#lib/action-error.js";
   import {
     type ClosingIssue,
-    closingFold,
     findAddressedIssue,
     missingIssueNote,
     parseIssueAddress,
   } from "#lib/closing-issues.js";
-  import { mentionFold } from "#lib/mentioned-issues.js";
-  import { relatedBandData } from "#lib/related-band.js";
   import {
     type IncomingRows,
     type ItemReference,
@@ -238,7 +234,6 @@
     withBoardState,
     linkedPillId,
     missingNote,
-    type PillCi,
     parsePullRequestAddress,
   } from "#lib/linked-pull-requests.js";
   import {
@@ -710,6 +705,7 @@
 
     const {
       ciModel,
+      linkedCi,
       ciPillProps,
       conflictReasonId,
       conflictFacts,
@@ -776,34 +772,6 @@
       if (name) pill.setAttribute("aria-label", `${name} ${earlier}`);
       else pill.appendChild(el("span", "sr-only", ` ${earlier}`));
       return pill;
-    }
-
-    // The pipeline on the pill of the pull request that will close an issue:
-    // the pull request row's own badge, so the word, glyphs and counts are the
-    // same. Nothing for a pull request with no checks, which keeps the plain
-    // pill.
-    function linkedCi(pr: LinkedPullRequest): PillCi | null {
-      // A linked pull request carries only the older boolean: map it to the row's.
-      const item = {
-        ...pr,
-        runAwaitingApproval: pr.awaitingWorkflowApproval
-          ? "waiting"
-          : "not_waiting",
-      } as unknown as PullRequestItem;
-      const { status, awaiting, model } = ciModel(item);
-      // A list that is still being counted keeps its pill: the word is true and
-      // the name says why there is no count.
-      const counting = item.checksIncomplete === true && status !== "none";
-      // Only a pull request with nothing to say keeps the plain pill. A
-      // cancelled, all-skipped or unknown one has counts, so it keeps its word.
-      const counted = checkSegments(item.checks).length > 0;
-      if (!counted && !awaiting && !counting) return null;
-      return {
-        badge: { model, earlier: stateClaim(item).earlier },
-        label: model.word,
-        said: model.name,
-        count: model.count,
-      };
     }
 
     // The id of the printed words that say why a conflict locks a button: the
@@ -879,63 +847,6 @@
     // What the details header draws with components.
     const headerParts = createHeaderParts();
 
-    function relatedBand(item: PullRequestItem) {
-      // The tickets it closes, references and mentions sit in the Related
-      // band, not here (#4220).
-      return relatedBandData(
-        "pull-request",
-        {
-          closes: item.closesIssues,
-          refs: item.refsIssues,
-          mentions: item.mentionsIssues,
-        },
-        {
-          closes: closingFold(
-            `${prKey(item)}:dialog`,
-            item.repo,
-            item.closesIssues,
-            (issue) => followIssueFromDialog(item, issue),
-            (repo) => !trackedRepo(item.forge, repo),
-          ),
-          refs: closingFold(
-            `${prKey(item)}:dialog:refs`,
-            item.repo,
-            item.refsIssues,
-            (issue) => followIssueFromDialog(item, issue),
-            (repo) => !trackedRepo(item.forge, repo),
-          ),
-          mentions: mentionFold(
-            `${prKey(item)}:dialog`,
-            item.repo,
-            item.mentionsIssues,
-            (issue) => followIssueFromDialog(item, issue),
-            {
-              repoTracked: (repo) => trackedRepo(item.forge, repo),
-              warm: (issue) =>
-                referenceWarmed({
-                  forge: item.forge,
-                  repo: issue.repo,
-                  number: issue.number,
-                }),
-              open: (issue) =>
-                followReference(
-                  {
-                    forge: item.forge,
-                    repo: issue.repo,
-                    number: issue.number,
-                    url: issue.url,
-                    // A tracked repository's dialog opens at once and does
-                    // its own read (#5089).
-                    untracked: !trackedRepo(item.forge, issue.repo),
-                  },
-                  addressFocus(item),
-                ),
-            },
-          ),
-        },
-      );
-    }
-
     const dialogHeader = createDialogHeader({
       parts: headerParts,
       ciPillProps,
@@ -958,7 +869,7 @@
       armedChipOf: (item) => armedChipOf(item),
       hasAutoMergeSwitch: (item) =>
         !!dialogOffer(item, mergeState[prKey(item)]),
-      related: relatedBand,
+      related: (item) => following.relatedBand(item),
     });
     const { detailsStatus, dialogStatus } = dialogHeader;
 

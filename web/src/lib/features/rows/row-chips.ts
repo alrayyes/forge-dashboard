@@ -9,6 +9,7 @@ import {
   showsBehindPill,
   showsBehindStatus,
 } from '#lib/behind-signals.js';
+import { checkSegments } from '#lib/check-counts.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import {
@@ -19,6 +20,7 @@ import {
 } from '#lib/earlier-data.js';
 import type { ForgeHealthEntry } from '#lib/forge-lock.js';
 import { isQuietRestart, type StartingHealth } from '#lib/forge-starting.js';
+import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import {
   type PullRequestFold,
@@ -396,7 +398,36 @@ export function createRowChips(page: RowChipsPage) {
     };
   }
 
+  // The pipeline on the pill of the pull request that will close an issue:
+  // the pull request row's own badge, so the word, glyphs and counts are the
+  // same. Nothing for a pull request with no checks, which keeps the plain
+  // pill.
+  function linkedCi(pr: LinkedPullRequest): PillCi | null {
+    // A linked pull request carries only the older boolean: map it to the row's.
+    const item = {
+      ...pr,
+      runAwaitingApproval: pr.awaitingWorkflowApproval
+        ? 'waiting'
+        : 'not_waiting',
+    } as unknown as PullRequestItem;
+    const { status, awaiting, model } = ciModel(item);
+    // A list that is still being counted keeps its pill: the word is true and
+    // the name says why there is no count.
+    const counting = item.checksIncomplete === true && status !== 'none';
+    // Only a pull request with nothing to say keeps the plain pill. A
+    // cancelled, all-skipped or unknown one has counts, so it keeps its word.
+    const counted = checkSegments(item.checks).length > 0;
+    if (!counted && !awaiting && !counting) return null;
+    return {
+      badge: { model, earlier: page.stateClaim(item).earlier },
+      label: model.word,
+      said: model.name,
+      count: model.count,
+    };
+  }
+
   return {
+    linkedCi,
     ciModel,
     ciPillProps,
     conflictReasonId,
