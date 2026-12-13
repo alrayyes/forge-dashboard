@@ -1,5 +1,21 @@
 # Changelog
 
+## [17.7.0](https://github.com/alrayyes/forge-dashboard/compare/v17.6.0...v17.7.0) (2026-12-13)
+
+
+### Features
+
+* **api:** close an issue as completed or as not planned ([#7300](https://github.com/alrayyes/forge-dashboard/issues/7300)) ([5d6b5ac](https://github.com/alrayyes/forge-dashboard/commit/5d6b5ac2ea2d9e956c1c5bf2f51244c4669f1f98))
+* **web:** fold the milestone dialog's sections, Closed by default ([#7299](https://github.com/alrayyes/forge-dashboard/issues/7299)) ([5cf68f2](https://github.com/alrayyes/forge-dashboard/commit/5cf68f293adeb3c1e298d48c71e43a236835217b))
+* **web:** open a list page with filters set from its address ([#7310](https://github.com/alrayyes/forge-dashboard/issues/7310)) ([d215b90](https://github.com/alrayyes/forge-dashboard/commit/d215b90b1815fa06683061385d38770959d3a634)), closes [#6196](https://github.com/alrayyes/forge-dashboard/issues/6196)
+* **web:** paginate and sort Main branches ([#7307](https://github.com/alrayyes/forge-dashboard/issues/7307)) ([23053fb](https://github.com/alrayyes/forge-dashboard/commit/23053fbf2fab373a3e983bb7e5089321c9d60952))
+
+
+### Bug Fixes
+
+* **web:** centre the merge-state chip on the CI pill on a phone ([#7308](https://github.com/alrayyes/forge-dashboard/issues/7308)) ([8dabf10](https://github.com/alrayyes/forge-dashboard/commit/8dabf1052432101d40599e26fb6e77f648947070)), closes [#7302](https://github.com/alrayyes/forge-dashboard/issues/7302)
+* **web:** drop the empty toolbar row under the header ([#7304](https://github.com/alrayyes/forge-dashboard/issues/7304)) ([ce71d63](https://github.com/alrayyes/forge-dashboard/commit/ce71d63cfffb83dd90c432a4348a5f21ebb7ca3c)), closes [#7301](https://github.com/alrayyes/forge-dashboard/issues/7301)
+
 ## [17.6.0](https://github.com/alrayyes/forge-dashboard/compare/v17.5.0...v17.6.0) (2026-12-13)
 
 
