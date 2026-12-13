@@ -595,6 +595,15 @@ though the forge may have done it. A failure repeated on every refresh, and the
 Renovate label added again while a pull request stays behind, are recorded once
 an hour; a success in between lets the next failure through.
 
+A merge a forge holds is followed from one published board to the next, with no
+call to the forge. A `scheduled_merge` event records that it was seen scheduled,
+pushed to, cancelled or merged, or that the pull request left the board without
+saying which, as a merge only a refresh saw does. When checks have passed and
+the forge still hasn't merged five minutes later, one `warn` event records the
+head, the merge status and the check state, and the row's auto-merge status says
+so. Nothing is repeated while nothing changes. The waits are held in memory, so
+a restart starts them again.
+
 A token of a linked account that can't be renewed is a `forge_call` event with
 `token_refresh` as its subject, and a line in the server log with a redacted
 reason. It names the forge, the step (asking for a new pair or storing it), the

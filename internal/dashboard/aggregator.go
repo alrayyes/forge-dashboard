@@ -17,6 +17,8 @@ import (
 // was last successfully assembled, even if a refresh is running right now
 // or every source just failed.
 type Aggregator struct {
+	// scheduled follows the merges forges hold.
+	scheduled *ScheduledMergeWatch
 	// work counts the goroutines this Aggregator runs, for Service.Stop.
 	work work
 
@@ -346,6 +348,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		writeBudget:        defaultWriteBudget,
 		writeAfter:         realAfterFunc,
 		firstRefreshedCh:   make(chan struct{}),
+		scheduled:          NewScheduledMergeWatch(time.Now, realAfterFunc),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
 		hookCheckRepeats:   NewWebhookUpgrades(0),
@@ -402,6 +405,7 @@ func (a *Aggregator) markRemoved(forge Forge, repo string, number int, merged bo
 	a.board = next
 	a.mu.Unlock()
 
+	a.scheduled.removed(forge, repo, number, merged)
 	a.notify(next.snap)
 	a.forgetAutoUpdateChoice(settledKey(forge, repo, number))
 }
@@ -522,6 +526,7 @@ func (a *Aggregator) notifyCurrent() {
 
 // send puts snap in every subscriber's buffer. The caller holds subsMu.
 func (a *Aggregator) send(snap Snapshot) {
+	a.scheduled.observe(snap, a.Republish)
 	for ch := range a.subs {
 		select {
 		case <-ch:
