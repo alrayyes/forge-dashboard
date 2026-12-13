@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.5.0](https://github.com/alrayyes/forge-dashboard/compare/v17.4.0...v17.5.0) (2026-12-13)
+
+
+### Features
+
+* **web:** say what the second merge click will do ([#7291](https://github.com/alrayyes/forge-dashboard/issues/7291)) ([f57f284](https://github.com/alrayyes/forge-dashboard/commit/f57f284c5f5a2cdc6c06e5dbc6d05cc595285dad)), closes [#6186](https://github.com/alrayyes/forge-dashboard/issues/6186)
+
 ## [17.4.0](https://github.com/alrayyes/forge-dashboard/compare/v17.3.0...v17.4.0) (2026-12-13)
 
 
