@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.13.1](https://github.com/alrayyes/forge-dashboard/compare/v17.13.0...v17.13.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** open tracked item links here on the branches and release history pages ([#7344](https://github.com/alrayyes/forge-dashboard/issues/7344)) ([9182dac](https://github.com/alrayyes/forge-dashboard/commit/9182dac7503e73614a58bb1d44111e15e5a3c935))
+
 ## [17.13.0](https://github.com/alrayyes/forge-dashboard/compare/v17.12.0...v17.13.0) (2026-12-13)
 
 
