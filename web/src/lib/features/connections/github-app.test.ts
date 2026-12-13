@@ -676,6 +676,26 @@ describe('saveGitHubApp', () => {
     }
   });
 
+  test('reads what happened to the sign-in the replaced app had', async () => {
+    const answer = async (revoked: unknown) =>
+      saveGitHubApp(fields, async () => json(change({ revoked })));
+    expect(await answer(false)).toMatchObject({ revoked: 'not-revoked' });
+    expect(await answer(null)).toMatchObject({ revoked: 'not-tried' });
+  });
+
+  test('another refusal says nothing was saved', async () => {
+    const r = await saveGitHubApp(fields, async () => json({}, 403));
+    expect(r).toMatchObject({ kind: 'failed', applied: false });
+    if (r.kind === 'failed') {
+      expect(r.message).toContain('refused');
+    }
+  });
+
+  test('a timeout answer may already be in effect', async () => {
+    const r = await saveGitHubApp(fields, async () => json({}, 408));
+    expect(r).toMatchObject({ kind: 'failed', applied: true });
+  });
+
   test('401 sends the person to sign in', async () => {
     expect((await saveGitHubApp(fields, async () => json({}, 401))).kind).toBe(
       'signed-out',
