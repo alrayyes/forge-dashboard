@@ -2636,8 +2636,8 @@
      single-choice group with its own All, combined with AND. Once in the
      filter bar (class quick-pills) and once in the phone Filters sheet (class
      sheet-pills), so the two cannot drift apart. The issues page has only
-     Forge. Each group starts hidden: offerPills shows it once a snapshot says
-     it is worth offering, so a Forge group that never is never flashes (#4273). -->
+     Forge. Each group starts hidden until offerPills has run, so the Forge
+     group of a one-forge setup never flashes (#4273, #6171). -->
 {#snippet pillGroups(sheet: boolean)}
   {#each Filters.PILL_GROUP_NAMES as group (group)}
     {#if group === "forge" || pullsView}

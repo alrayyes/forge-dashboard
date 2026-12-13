@@ -4848,6 +4848,11 @@ button.pipeline-check-link:disabled {
   color: var(--accent-text);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+
+.segment button:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
 /* Forced colors drops the accent fill of a pressed segment button (#3388).
    Same mark as the quick pills: a 3px system-colour border, padding cut to
    match so nothing moves. */

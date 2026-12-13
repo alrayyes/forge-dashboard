@@ -185,18 +185,14 @@ test.describe('Conflicts quick filter (#1215)', () => {
     await expect(rows(page)).toHaveCount(2);
   });
 
-  test('a pill nothing matches is not offered', async ({ page }) => {
+  test('a pill nothing matches is drawn disabled (#6171)', async ({ page }) => {
     await mockDashboard(page, [
       makePR(2),
       makePR(3, { mergeStatus: 'unknown' }),
     ]);
     await page.goto('/pull-requests.html');
 
-    await expect(pill(page, 'Conflicting')).toBeHidden();
-    // Every row is on one forge and no other pill backs any, so only All is
-    // left, and a group with only All is hidden whole (#3669).
-    await expect(page.locator('.filter-bar .quick-pills:visible')).toHaveCount(
-      0,
-    );
+    await expect(pill(page, 'Conflicting')).toBeDisabled();
+    await expect(pill(page, 'All', 'merge')).toBeEnabled();
   });
 });

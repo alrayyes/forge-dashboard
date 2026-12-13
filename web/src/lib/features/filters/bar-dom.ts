@@ -46,13 +46,14 @@ export function focusFilterBar(from: Element | null = null) {
     ?.focus();
 }
 
-// After a filter group hides under focus, moves focus to a control that
-// is still there. `focused` is the element that held it before.
+// After a filter control hides or is disabled under focus, moves focus to
+// one that can still take it. `focused` is the element that held it before.
 export function keepFocusInBar(focused: Element | null) {
   if (
     focused instanceof HTMLElement &&
     focused.closest('.quick-pills, .sheet-pills, .am-group, .refs-group') &&
-    focused.getClientRects().length === 0
+    (focused.getClientRects().length === 0 ||
+      (focused as HTMLButtonElement).disabled)
   )
     focusFilterBar(focused);
 }
