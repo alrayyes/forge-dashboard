@@ -295,22 +295,26 @@ describe('the rerun check behind the dialog', () => {
 
   test('closing the dialog stops the check, and the unknown answer is asked again', async () => {
     let answer = () => {};
+    const probed: number[] = [];
     const t = setup(['rerun'], {
-      probe: () =>
-        new Promise((resolve) => {
+      probe: (number) => {
+        probed.push(number);
+        return new Promise((resolve) => {
           answer = () => resolve({ unknown: true });
-        }),
+        });
+      },
     });
     t.bulk.setRows([row(1), row(2)]);
     t.bulk.press('rerun');
     t.close();
     answer();
     await settle();
-    expect(t.probes()).toBe(1);
+    expect(probed).toEqual([1]);
     expect(t.confirm.rerun).toBeUndefined();
     t.bulk.press('rerun');
     await settle();
-    expect(t.probes()).toBe(2);
+    // The first row again: nothing was kept from the closed dialog.
+    expect(probed).toEqual([1, 1]);
   });
 });
 
