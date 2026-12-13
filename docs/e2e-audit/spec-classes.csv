@@ -118,7 +118,7 @@ forced-colors-pressed-toggles.spec.ts,2.007,1,1,A,,0.0
 foreign-relation-pill.spec.ts,5.017,5,0,C,,5.0
 forge-cause.spec.ts,8.675,6,2,C,,5.8
 forge-filter-single-forge.spec.ts,6.121,7,3,C,,3.5
-forge-health-budgets.spec.ts,6.504,5,2,C,ForgeHealth.stories.svelte (proven),3.9
+forge-health-budgets.spec.ts,6.504,7,4,A,ForgeHealth.stories.svelte (proven),2.8
 forge-odd-ids.spec.ts,2.186,6,0,C,,2.2
 forgejo-auto-merge.spec.ts,9.265,16,5,C,,6.4
 github-token-saved-hint.spec.ts,9.514,6,2,C,,6.3

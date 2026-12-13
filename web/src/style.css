@@ -361,6 +361,12 @@ header,
   padding-top: var(--toolbar-pad-top);
 }
 
+/* Healthy forges draw no chips (#7301): the empty row must not keep its
+   padding, which sat as a blank band under the header. */
+.dashboard-toolbar:has(> #forge-health:empty) {
+  padding-block: 0;
+}
+
 .brand {
   display: flex;
   align-items: center;
