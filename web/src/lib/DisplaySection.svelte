@@ -82,6 +82,16 @@
     );
   }
 
+  // The radios' bind:group, which takes no function pair.
+  const picked = {
+    get theme() {
+      return theme;
+    },
+    set theme(next: ThemePreference) {
+      selectTheme(next);
+    },
+  };
+
   // ---- time zone (#996) ----
   // "" is the browser's own zone. The shared formatter (#lib/time) reads the
   // saved value, so setting it here redraws every time on the page at once.
@@ -141,6 +151,8 @@
 
 <div class="card">
   <h2>Appearance</h2>
+  <!-- A binding, not onchange: the page is prerendered, and hydration only
+       picks up a choice made before it through a binding (#7289). -->
   <fieldset class="theme-segmented">
     <legend class="sr-only">Theme</legend>
     <label>
@@ -148,8 +160,8 @@
         type="radio"
         name="theme"
         value=""
-        checked={theme === ""}
-        onchange={() => selectTheme("")}
+        autocomplete="off"
+        bind:group={picked.theme}
       />
       <span>System</span>
     </label>
@@ -158,8 +170,8 @@
         type="radio"
         name="theme"
         value="light"
-        checked={theme === "light"}
-        onchange={() => selectTheme("light")}
+        autocomplete="off"
+        bind:group={picked.theme}
       />
       <span>Light</span>
     </label>
@@ -168,8 +180,8 @@
         type="radio"
         name="theme"
         value="dark"
-        checked={theme === "dark"}
-        onchange={() => selectTheme("dark")}
+        autocomplete="off"
+        bind:group={picked.theme}
       />
       <span>Dark</span>
     </label>

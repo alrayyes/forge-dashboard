@@ -62,6 +62,7 @@
   import {
     getThemeCookie,
     isThemeSavePending,
+    themePickCount,
     type ThemePreference,
   } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
@@ -905,6 +906,7 @@
     loadSetupFacts();
     loadTimezone();
 
+    const picksBefore = themePickCount();
     fetch("/api/v1/settings", { headers: { Accept: "application/json" } })
       .then((res) => {
         if (res.status === 401) {
@@ -962,8 +964,11 @@
         // save is still pending (#548): this response can be racing
         // that save's own reconciliation, and trusting it over the
         // cookie already seeded above would show the wrong control
-        // checked for exactly the reload this ticket is about.
-        if (!isThemeSavePending()) theme = data.theme || "";
+        // checked for exactly the reload this ticket is about. Skipped too
+        // after a pick this response may predate (#7289).
+        if (!isThemeSavePending() && themePickCount() === picksBefore) {
+          theme = data.theme || "";
+        }
       })
       .catch(() => {
         status = SETTINGS_NOT_LOADED;

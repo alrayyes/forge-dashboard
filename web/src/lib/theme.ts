@@ -66,7 +66,17 @@ const THEME_SAVE_PENDING_COOKIE = 'forge-board-theme-pending';
 // cross-device sync for more than a minute.
 const SAVE_PENDING_MAX_AGE_SECONDS = 60;
 
+// Picks made in this tab. A read that started before one answers with the old
+// value, and can land after the pick's save has cleared the pending cookie
+// (#7289).
+let picks = 0;
+
+export function themePickCount(): number {
+  return picks;
+}
+
 export function markThemeSavePending(): void {
+  picks++;
   try {
     // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store API isn't in Safari yet, and this repo targets more than just Chromium (browser-compat.md).
     document.cookie = `${THEME_SAVE_PENDING_COOKIE}=1; path=/; max-age=${SAVE_PENDING_MAX_AGE_SECONDS}; SameSite=Lax`;
@@ -96,12 +106,14 @@ export function isThemeSavePending(): boolean {
 // the login page itself) or any network failure just leaves whatever
 // the inline theme script already applied from the cookie alone.
 export async function syncThemeFromServer(): Promise<void> {
+  const picksBefore = picks;
   try {
     const res = await fetch('/api/v1/settings/theme', {
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return;
     const data = (await res.json()) as Partial<Schema<'ThemeResponse'>>;
+    if (picks !== picksBefore) return;
     const serverTheme = normalize(data.theme);
     const cookieTheme = getThemeCookie();
     if (serverTheme === cookieTheme) return;
