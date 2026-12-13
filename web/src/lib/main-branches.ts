@@ -203,10 +203,9 @@ export function supersedes(
 export type StatusPill = 'all' | MainBranchStatus | 'queued';
 export type ForgeFilter = string;
 
-// Any row, only rows with open advisories, or only rows known to have none.
-// A row whose answer is unknown, or that has none, is under neither of the
-// last two: unknown is no answer and never zero.
-export type AdvisoryFilter = 'all' | 'has' | 'none';
+// Any row, only rows with open advisories, only rows known to have none, or
+// only rows with no answer. Unknown is its own choice and never zero.
+export type AdvisoryFilter = 'all' | 'has' | 'none' | 'unknown';
 
 export type MainBranchFilter = {
   status: StatusPill;
@@ -413,19 +412,19 @@ export function applyFilter(
   });
 }
 
-// Which advisory choice a row falls under, or null when its answer is
-// unknown or absent: no source reading a repo says nothing about it either.
-function advisoryChoice(b: MainBranch): 'has' | 'none' | null {
-  if (b.advisories?.state !== 'known') return null;
+// Which advisory choice a row falls under. An absent answer is unknown too: no
+// source reading a repo says nothing about it.
+function advisoryChoice(b: MainBranch): Exclude<AdvisoryFilter, 'all'> {
+  if (b.advisories?.state !== 'known') return 'unknown';
   if (b.advisories.count > 0) return 'has';
   // A zero over part of the lock files is not a clean bill.
-  return b.advisories.partial ? null : 'none';
+  return b.advisories.partial ? 'unknown' : 'none';
 }
 
-// How many rows each choice holds, and how many are under neither.
+// How many rows each choice holds.
 export function advisoryCounts(branches: readonly MainBranch[]) {
   const counts = { has: 0, none: 0, unknown: 0 };
-  for (const b of branches) counts[advisoryChoice(b) ?? 'unknown']++;
+  for (const b of branches) counts[advisoryChoice(b)]++;
   return counts;
 }
 
@@ -437,8 +436,7 @@ export function offeredAdvisories(
 ): Set<AdvisoryFilter> {
   const offered = new Set<AdvisoryFilter>(['all', filter.advisories]);
   for (const b of applyFilter(branches, { ...filter, advisories: 'all' })) {
-    const choice = advisoryChoice(b);
-    if (choice) offered.add(choice);
+    offered.add(advisoryChoice(b));
   }
   return offered;
 }
@@ -534,7 +532,7 @@ export const MAIN_BRANCH_STATUSES = [
   'unknown',
   'none',
 ];
-const ADVISORY_CHOICES = ['all', 'has', 'none'];
+const ADVISORY_CHOICES = ['all', 'has', 'none', 'unknown'];
 
 export function filterFromState(
   saved: Record<string, string> | undefined,
