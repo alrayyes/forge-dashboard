@@ -28,6 +28,10 @@ const (
 	// to a forge: by the server, or on a user's request to arm, cancel or
 	// queue.
 	TypeAutomation Type = "automation"
+	// TypeSystem is the server itself starting or stopping.
+	TypeSystem Type = "system"
+	// TypeDegraded is a part an answer had to go without.
+	TypeDegraded Type = "degraded"
 )
 
 // Severity ranks an event so a read can ask for "warn or worse".
@@ -112,7 +116,7 @@ var ErrType = errors.New("serverevent: unknown event type")
 
 func (t Type) valid() bool {
 	switch t {
-	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook, TypeAutomation:
+	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook, TypeAutomation, TypeSystem, TypeDegraded:
 		return true
 	}
 
