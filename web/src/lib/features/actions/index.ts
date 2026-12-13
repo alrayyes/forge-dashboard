@@ -15,6 +15,7 @@ export { createMergeOffer } from './merge-offer.js';
 export { createMergeRun } from './merge-run.js';
 export { createQueueOffers } from './queue-offers.js';
 export { queuedCancels } from './queued-cancel.js';
+export { createRenovate } from './renovate.js';
 export { retryRefresh } from './requests.js';
 export { createRerunCells } from './rerun-cells.js';
 export { createRowQueuedChip } from './row-queued-chip.js';
@@ -23,7 +24,6 @@ export {
   botLineInfo,
   botRequestOf,
   detailsContext,
-  lockOf,
   queuedBotLabel,
   readOnlyBecauseRateLimited,
   type SyncedRequest,
