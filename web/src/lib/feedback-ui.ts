@@ -157,7 +157,7 @@ export function mountFeedbackUI(
       announceHandle = null;
     }, 30);
   }
-  store.onAnnounce(announce);
+  const stopAnnouncing = store.onAnnounce(announce);
 
   // ---- countdown ----
   function countdownNode(): HTMLElement {
@@ -826,14 +826,14 @@ export function mountFeedbackUI(
     }
   }
   const rowsHost = document.getElementById('pr-rows');
-  if (rowsHost)
-    new MutationObserver(syncToasts).observe(rowsHost, { childList: true });
+  const rowsWatch = new MutationObserver(syncToasts);
+  if (rowsHost) rowsWatch.observe(rowsHost, { childList: true });
 
   function render() {
     renderToasts();
     syncRows();
   }
-  store.subscribe(render);
+  const stopDrawing = store.subscribe(render);
   render();
 
   return {
@@ -841,5 +841,14 @@ export function mountFeedbackUI(
     syncRows,
     tick,
     inlineLines: (key: string) => buildInline(key),
+    /** Stops following the store and the list, and drops the pending timers. */
+    destroy() {
+      stopAnnouncing();
+      stopDrawing();
+      rowsWatch.disconnect();
+      if (announceHandle !== null) window.clearTimeout(announceHandle);
+      for (const { handle } of [...timers.values(), ...failureTimers.values()])
+        if (handle !== null) window.clearTimeout(handle);
+    },
   };
 }
