@@ -196,98 +196,80 @@ export function createIssueActions(host: IssueActionsHost) {
     return wrap;
   }
 
-  function chrome(): DetailsChrome {
-    if (target?.readOnly || target?.unread)
-      return { status: null, feedback: null, option: null, actions: [] };
-    const status =
-      phase === 'closed' || phase === 'reopening'
-        ? node('p', 'status-area details-closed', CLOSED_STATUS)
-        : null;
-    const feedback = feedbackLine();
-    const reason = lockReason();
+  // What every state of the footer shows above its buttons.
+  type Head = Pick<DetailsChrome, 'status' | 'feedback'>;
 
-    if (phase === 'closed' || phase === 'reopening') {
-      if (reason)
-        return {
-          status,
-          feedback,
-          option: null,
-          actions: lockedActions(reason, ['Reopen issue']),
-        };
-      const working = phase === 'reopening';
-      const reopen = button(
-        ID.reopen,
-        working ? 'Reopening…' : 'Reopen issue',
-        'row-action reopen details-action-primary',
-        () => {
-          if (phase === 'closed') void reopenNow();
-        },
-      );
-      if (working) reopen.setAttribute('aria-disabled', 'true');
-      return { status, feedback, option: null, actions: [reopen] };
-    }
-
-    // A half that failed: only that half is offered again.
-    if (failure?.retry && failure.retry !== 'reopen' && !reason) {
-      const retry = button(
-        ID.retry,
-        failure.retry === 'comment' ? 'Retry comment' : 'Retry close',
-        'row-action details-action-primary',
-        () => void run(withNote),
-      );
-      const keepField = withNote && !commentPosted;
+  function closedChrome(head: Head, reason: string | null): DetailsChrome {
+    if (reason)
       return {
-        status,
-        feedback,
-        option: keepField ? composer() : null,
-        actions: [retry],
-      };
-    }
-
-    if (reason) {
-      return {
-        status,
-        feedback,
+        ...head,
         option: null,
-        actions: lockedActions(reason, ['Close issue', 'Close with a comment']),
+        actions: lockedActions(reason, ['Reopen issue']),
       };
-    }
+    const working = phase === 'reopening';
+    const reopen = button(
+      ID.reopen,
+      working ? 'Reopening…' : 'Reopen issue',
+      'row-action reopen details-action-primary',
+      () => {
+        if (phase === 'closed') void reopenNow();
+      },
+    );
+    if (working) reopen.setAttribute('aria-disabled', 'true');
+    return { ...head, option: null, actions: [reopen] };
+  }
 
-    if (phase === 'confirming') {
-      const confirm = button(
-        ID.confirm,
-        'Confirm close issue?',
-        'row-action confirm',
-        () => void run(false),
-      );
-      const cancel = button(ID.close, 'Cancel', 'row-action cancel', () =>
-        drop(ID.close),
-      );
-      return { status, feedback, option: null, actions: [confirm, cancel] };
-    }
+  // A half that failed: only that half is offered again.
+  function retryChrome(head: Head, half: Retry): DetailsChrome {
+    const retry = button(
+      ID.retry,
+      half === 'comment' ? 'Retry comment' : 'Retry close',
+      'row-action details-action-primary',
+      () => void run(withNote),
+    );
+    const keepField = withNote && !commentPosted;
+    return {
+      ...head,
+      option: keepField ? composer() : null,
+      actions: [retry],
+    };
+  }
 
-    if (phase === 'composing' || (phase === 'working' && withNote)) {
-      const working = phase === 'working';
-      const send = button(
-        ID.send,
-        working ? 'Closing…' : 'Comment and close',
-        'row-action details-action-primary',
-        () => {
-          if (phase === 'composing') void run(true);
-        },
-      );
-      if (working) send.setAttribute('aria-disabled', 'true');
-      const cancel = button(ID.comment, 'Cancel', 'row-action cancel', () =>
-        drop(ID.comment),
-      );
-      return {
-        status,
-        feedback,
-        option: composer(),
-        actions: working ? [send] : [send, cancel],
-      };
-    }
+  function confirmChrome(head: Head): DetailsChrome {
+    const confirm = button(
+      ID.confirm,
+      'Confirm close issue?',
+      'row-action confirm',
+      () => void run(false),
+    );
+    const cancel = button(ID.close, 'Cancel', 'row-action cancel', () =>
+      drop(ID.close),
+    );
+    return { ...head, option: null, actions: [confirm, cancel] };
+  }
 
+  function composeChrome(head: Head): DetailsChrome {
+    const working = phase === 'working';
+    const send = button(
+      ID.send,
+      working ? 'Closing…' : 'Comment and close',
+      'row-action details-action-primary',
+      () => {
+        if (phase === 'composing') void run(true);
+      },
+    );
+    if (working) send.setAttribute('aria-disabled', 'true');
+    const cancel = button(ID.comment, 'Cancel', 'row-action cancel', () =>
+      drop(ID.comment),
+    );
+    return {
+      ...head,
+      option: composer(),
+      actions: working ? [send] : [send, cancel],
+    };
+  }
+
+  function idleChrome(head: Head): DetailsChrome {
     const close = button(ID.close, 'Close issue', 'row-action close', () => {
       failure = null;
       phase = 'confirming';
@@ -310,7 +292,37 @@ export function createIssueActions(host: IssueActionsHost) {
       close.setAttribute('aria-disabled', 'true');
       withComment.setAttribute('aria-disabled', 'true');
     }
-    return { status, feedback, option: null, actions: [close, withComment] };
+    return { ...head, option: null, actions: [close, withComment] };
+  }
+
+  function openChrome(head: Head, reason: string | null): DetailsChrome {
+    if (reason)
+      return {
+        ...head,
+        option: null,
+        actions: lockedActions(reason, ['Close issue', 'Close with a comment']),
+      };
+    if (failure?.retry && failure.retry !== 'reopen')
+      return retryChrome(head, failure.retry);
+    if (phase === 'confirming') return confirmChrome(head);
+    if (phase === 'composing' || (phase === 'working' && withNote))
+      return composeChrome(head);
+    return idleChrome(head);
+  }
+
+  const isClosed = () => phase === 'closed' || phase === 'reopening';
+
+  function chrome(): DetailsChrome {
+    if (target?.readOnly || target?.unread)
+      return { status: null, feedback: null, option: null, actions: [] };
+    const head: Head = {
+      status: isClosed()
+        ? node('p', 'status-area details-closed', CLOSED_STATUS)
+        : null,
+      feedback: feedbackLine(),
+    };
+    const reason = lockReason();
+    return isClosed() ? closedChrome(head, reason) : openChrome(head, reason);
   }
 
   function draw(focusId = '') {
@@ -332,44 +344,48 @@ export function createIssueActions(host: IssueActionsHost) {
     draw(focusId);
   }
 
-  function refused(err: ActionRequestError, half: Retry) {
-    if (!target) return;
-    const forge = target.forge;
+  // The sentence a refusal is shown as, and whether it locks the buttons.
+  function refusal(
+    err: ActionRequestError,
+    forge: string,
+  ): { reason: string; locks: boolean } {
     const outcome = interpretActionFailure(err, (resetsAt) =>
       host.rateLimitReason(forge, resetsAt),
     );
-    const state =
-      half === 'reopen' ? 'closed' : withNote ? 'composing' : 'idle';
-    const reason =
-      outcome.kind === 'settled'
-        ? outcome.message
-        : outcome.kind === 'locked' &&
-            err.code === 'permission' &&
-            err.fromServer
-          ? err.message
-          : outcome.reason;
-    if (outcome.kind === 'locked') {
-      locked = reason;
-      phase = state;
-      failure =
-        half === 'close' && commentPosted
-          ? { line: 'Your comment was posted. The issue is still open.' }
-          : null;
-      host.announce(`Couldn't change the issue: ${reason}`);
-      draw();
+    if (outcome.kind === 'settled')
+      return { reason: outcome.message, locks: false };
+    return { reason: outcome.reason, locks: outcome.kind === 'locked' };
+  }
+
+  function halfLine(half: Retry): string {
+    if (half === 'comment')
+      return 'Your comment was not posted. The issue is still open.';
+    if (commentPosted)
+      return 'Your comment was posted. The issue is still open.';
+    return half === 'close'
+      ? "Couldn't close the issue."
+      : "Couldn't reopen the issue.";
+  }
+
+  function lockedBy(reason: string, half: Retry) {
+    locked = reason;
+    failure =
+      half === 'close' && commentPosted ? { line: halfLine(half) } : null;
+    host.announce(`Couldn't change the issue: ${reason}`);
+    draw();
+  }
+
+  function refused(err: ActionRequestError, half: Retry) {
+    if (!target) return;
+    const { reason, locks } = refusal(err, target.forge);
+    const retryPhase = withNote ? 'composing' : 'idle';
+    phase = half === 'reopen' ? 'closed' : retryPhase;
+    if (locks) {
+      lockedBy(reason, half);
       return;
     }
-    phase = state;
-    const prefix =
-      half === 'comment'
-        ? 'Your comment was not posted. The issue is still open.'
-        : commentPosted
-          ? 'Your comment was posted. The issue is still open.'
-          : half === 'close'
-            ? "Couldn't close the issue."
-            : "Couldn't reopen the issue.";
     failure = {
-      line: `${prefix} ${reason}`,
+      line: `${halfLine(half)} ${reason}`,
       retry: half,
     };
     host.announce(failure.line);
@@ -391,18 +407,7 @@ export function createIssueActions(host: IssueActionsHost) {
     failure = null;
     phase = 'working';
     draw();
-    if (withComment && !commentPosted) {
-      try {
-        await post('/api/v1/issues/comment', {
-          ...ref(),
-          body: text,
-        } satisfies Loose<'IssueCommentRequest', Target>);
-      } catch (e) {
-        if (mine === session) refused(e as ActionRequestError, 'comment');
-        return;
-      }
-      commentPosted = true;
-    }
+    if (withComment && !commentPosted && !(await postComment(mine))) return;
     try {
       await post('/api/v1/issues/close', ref());
     } catch (e) {
@@ -410,6 +415,26 @@ export function createIssueActions(host: IssueActionsHost) {
       return;
     }
     if (mine !== session) return;
+    closed();
+  }
+
+  // Whether the comment went through, so the close may follow.
+  async function postComment(mine: number): Promise<boolean> {
+    try {
+      await post('/api/v1/issues/comment', {
+        ...ref(),
+        body: text,
+      } satisfies Loose<'IssueCommentRequest', Target>);
+    } catch (e) {
+      if (mine === session) refused(e as ActionRequestError, 'comment');
+      return false;
+    }
+    commentPosted = true;
+    return true;
+  }
+
+  function closed() {
+    if (!target) return;
     commentPosted = false;
     text = '';
     closedAt = Date.now();
@@ -439,6 +464,29 @@ export function createIssueActions(host: IssueActionsHost) {
     draw(ID.close);
     host.announce(`${target.repo}#${target.number}: Reopened.`);
     host.refresh();
+  }
+
+  // A read found the issue closed: the attempt in hand is moot, unless its
+  // own request is still out.
+  function readClosed() {
+    if (phase === 'working' || isClosed()) return;
+    phase = 'closed';
+    failure = null;
+    text = '';
+    forgetAttempt();
+    draw();
+  }
+
+  // A read found it open. Returns whether that is believed.
+  function readOpen(first: boolean): boolean {
+    if (!isClosed()) {
+      if (first) draw();
+      return true;
+    }
+    if (Date.now() - closedAt < SETTLE_MS) return false;
+    phase = 'idle';
+    draw();
+    return true;
   }
 
   return {
@@ -480,25 +528,8 @@ export function createIssueActions(host: IssueActionsHost) {
       if (!target) return true;
       const first = target.unread === true;
       if (first) target = { ...target, unread: false };
-      if (closed) {
-        if (
-          phase === 'idle' ||
-          phase === 'confirming' ||
-          phase === 'composing'
-        ) {
-          phase = 'closed';
-          failure = null;
-          text = '';
-          forgetAttempt();
-          draw();
-        }
-        return true;
-      }
-      if (phase === 'closed' || phase === 'reopening') {
-        if (Date.now() - closedAt < SETTLE_MS) return false;
-        phase = 'idle';
-        draw();
-      } else if (first) draw();
+      if (!closed) return readOpen(first);
+      readClosed();
       return true;
     },
   };
