@@ -53,6 +53,8 @@ test('offers an Install button once the browser does, and uses it once', () => {
 
   expect(prompt).toHaveBeenCalledOnce();
   expect(button()).toBeUndefined();
+  // The button held focus and is gone, so the card's heading takes it.
+  expect(document.activeElement).toBe(root.querySelector('h2'));
 });
 
 test('tells an iPhone how, and that it signs in separately', async () => {

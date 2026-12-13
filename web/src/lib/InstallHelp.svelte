@@ -8,6 +8,14 @@
   // Unknown until mounted: the page is prerendered, with no browser to ask.
   let found = $state<{ ios: boolean; installed: boolean } | null>(null);
 
+  let heading = $state<HTMLHeadingElement>();
+
+  // Using the offer takes the button away, with the focus on it.
+  function useOffer() {
+    heading?.focus();
+    void install();
+  }
+
   onMount(() => {
     const agent = navigator.userAgent;
     found = {
@@ -23,7 +31,7 @@
 </script>
 
 <div class="card" id="install-help">
-  <h2>Install the app</h2>
+  <h2 tabindex="-1" bind:this={heading}>Install the app</h2>
   {#if found?.installed}
     <p>You are using the installed app.</p>
   {:else if found?.ios}
@@ -38,7 +46,7 @@
       icon and no browser bar.
     </p>
     {#if installPrompt.event}
-      <button type="button" class="btn btn-primary" onclick={install}>
+      <button type="button" class="btn btn-primary" onclick={useOffer}>
         Install app
       </button>
     {:else}
