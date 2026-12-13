@@ -58,7 +58,6 @@
 				"web/src/lib/nav-labels.test.ts",
 				"web/src/lib/pipeline-excerpts.ts",
 				"web/src/lib/pressed-tick-scope.test.ts",
-				"web/src/lib/regex-tokens.ts",
 				"web/src/lib/settings-page.component.ts",
 				"web/src/lib/ui/ci-pill-model.ts",
 				"web/src/routes/(app)/+page.svelte",
