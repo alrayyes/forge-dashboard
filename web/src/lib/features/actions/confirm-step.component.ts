@@ -52,6 +52,24 @@ test('arming says what is waiting for a second click', () => {
   );
 });
 
+test('arming a merge names the button the method puts there', () => {
+  const { page, step } = setUp();
+  step.armConfirm('merge', { ...item, mergeMethod: 'squash' });
+
+  expect(page.announce).toHaveBeenCalledWith(
+    'Confirm merge of #7? Press Squash and merge or Cancel.',
+  );
+});
+
+test('the merge method does not rename the button that closes', () => {
+  const { page, step } = setUp();
+  step.armConfirm('close', { ...item, mergeMethod: 'squash' });
+
+  expect(page.announce).toHaveBeenCalledWith(
+    'Confirm close of #7? Press Confirm or Cancel.',
+  );
+});
+
 test('arming a merge keeps the head the page showed', () => {
   const { page, step } = setUp();
   step.armConfirm('merge', { ...item, headSha: 'abc123' });

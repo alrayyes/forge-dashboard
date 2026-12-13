@@ -14,6 +14,7 @@ import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import * as dismissHandlers from '#lib/dismiss-handlers.js';
 import { buttonEl, el, isPending, modalDialogOpen } from '#lib/ui/dom.js';
+import { mergeActionName } from './merge-offer.js';
 import { type ConfirmKind, splitArmKey } from './row-state.js';
 
 export function createConfirmStep(page: {
@@ -53,8 +54,10 @@ export function createConfirmStep(page: {
     // The head as drawn at this press; a later push must not slip in.
     states[kind][key] = { phase: 'confirming', headSha: item.headSha };
     confirmArm.arm(`${kind}:${key}`);
+    // Merge's button is named after the repo's method, so say that name.
+    const button = (kind === 'merge' && mergeActionName(item)) || 'Confirm';
     page.announce(
-      `Confirm ${kind} of #${item.number}? Press Confirm or Cancel.`,
+      `Confirm ${kind} of #${item.number}? Press ${button} or Cancel.`,
     );
   }
 
