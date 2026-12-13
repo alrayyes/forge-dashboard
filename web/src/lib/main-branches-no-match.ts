@@ -1,8 +1,9 @@
 // What the Branches page says when its filters leave no branch, and what each
 // filter that is set offers to undo (#6126).
 
-import type { EmptyCause } from './features/filters/index.js';
+import { AGE_RANGES, type EmptyCause } from './features/filters/index.js';
 import { forgeLabelOf } from './forges.js';
+import { parsePick, repoName } from './label-filter.js';
 import type { MainBranchFilter, StatusPill } from './main-branches.js';
 
 const STATUS: Record<
@@ -39,6 +40,8 @@ export type BranchClears = {
   forge: () => void;
   advisories: () => void;
   query: () => void;
+  author: () => void;
+  committed: () => void;
   polling: () => void;
 };
 
@@ -81,6 +84,20 @@ export function branchCauses(
       reset: 'Show any advisories',
       clear: clear.advisories,
       focus: focus.advisories,
+    });
+  }
+  if (filter.author !== '')
+    causes.push({
+      label: `Author ${parsePick(filter.author).map(repoName).join(', ')}`,
+      reset: 'Show all authors',
+      clear: clear.author,
+    });
+  if (filter.committed !== '') {
+    const range = AGE_RANGES.find((r) => r.value === filter.committed);
+    causes.push({
+      label: `Committed ${range?.label}`,
+      reset: 'Show any commit date',
+      clear: clear.committed,
     });
   }
   if (filter.query !== '')

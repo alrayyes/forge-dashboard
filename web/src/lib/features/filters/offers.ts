@@ -464,7 +464,9 @@ export function repoChoices(
 // What the Author filter offers: forge-qualified so one login on two forges
 // (two different people) is two choices, each once with the first avatar seen,
 // listed under the forge's name only when several forges show.
-export function authorChoices(items: FilterableItem[]): PickChoice[] {
+export function authorChoices(
+  items: Pick<FilterableItem, 'forge' | 'author' | 'authorAvatarUrl'>[],
+): PickChoice[] {
   const grouped = new Set(items.map((i) => i.forge)).size > 1;
   const byKey = new Map<string, PickChoice>();
   for (const item of items) {

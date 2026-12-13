@@ -196,6 +196,8 @@ export interface PickChoice {
   // A quieter line after the name: where a milestone lives and how much of it
   // is closed.
   detail?: string;
+  // A small tag after the name, such as "bot".
+  tag?: string;
 }
 
 export interface PickFilterConfig {
@@ -512,6 +514,7 @@ export function mountPickFilter(
         styleChip(name, choice);
         row.dataset.look = look;
         row.append(name);
+        if (choice.tag) row.append(node('span', 'pick-tag', choice.tag));
       }
       rows.delete(key);
       const detail = row.querySelector('.pick-detail');
