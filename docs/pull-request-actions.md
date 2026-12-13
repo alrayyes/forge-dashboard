@@ -1629,11 +1629,14 @@ or "Failed". A failure with checks still going says "Failing" and keeps its
 running marker. A pass of only skipped checks says "Skipped" and is not filled,
 a cancelled run keeps its word and is not filled, and a run held for approval
 says "Approval", with the whole phrase in its accessible name. A forge that
-reports queued jobs says "Queued" while nothing has started. The pill has no
-tooltip, so nothing depends on hovering: its accessible name carries the same
-facts in words, "Running. 12 of 44 checks done", and a screen reader still hears
-one button. The same pill is on the Bots page, the issue rows and Main branches.
-A tap anywhere on a pill that has checks opens the pipeline panel.
+reports queued jobs says "Queued" while nothing has started. A pull request
+with `queuedOnly` says it from the first read, on its row, on the issue pills
+that close it and in the milestone dialog, before any of its jobs are read. The
+pill has no tooltip, so nothing depends on hovering: its accessible name
+carries the same facts in words, "Running. 12 of 44 checks done", and a screen
+reader still hears one button. The same pill is on the Bots page, the issue
+rows and Main branches. A tap anywhere on a pill that has checks opens the
+pipeline panel.
 
 A skipped check is never said to have passed or run. Four skipped among 44 read
 "40 checks passed, 4 skipped" on a pass and "4 of 40 checks failed, 4 skipped"
