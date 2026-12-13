@@ -527,6 +527,29 @@ describe('offerPills when a pill would change nothing', () => {
     offerPills(pills, pools([], [gh, running]), actives('all'));
     expect(raw[0].hidden).toBe(false);
   });
+
+  test("counts an All pill from the pool of the group it's in", () => {
+    const count = { textContent: '' };
+    const all = {
+      dataset: { pill: 'all' },
+      hidden: false,
+      closest: () => ({ hidden: false, getAttribute: () => 'ci' }),
+      querySelector: () => count,
+    };
+    offerPills(
+      [all as unknown as HTMLElement],
+      pools([gh], [running, running]),
+      actives('all'),
+    );
+    expect(count.textContent).toBe('2');
+  });
+
+  test('hides a group whose only button names no pill', () => {
+    const { pills, raw, group } = fakePills(['']);
+    offerPills(pills, pools([gh, fj], [gh, running]), actives('all'));
+    expect(raw[0].hidden).toBe(false);
+    expect(group.hidden).toBe(true);
+  });
 });
 
 // The issues page ignores the pull-request-only groups, so only the forge pick
