@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.78.1](https://github.com/alrayyes/forge-dashboard/compare/v16.78.0...v16.78.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** offer Merge on a row whose scheduled merge the forge never ran ([#7224](https://github.com/alrayyes/forge-dashboard/issues/7224)) ([c11a5cc](https://github.com/alrayyes/forge-dashboard/commit/c11a5cccf09f60ccf220488c8c600697088a5a3d)), closes [#7182](https://github.com/alrayyes/forge-dashboard/issues/7182)
+
 ## [16.78.0](https://github.com/alrayyes/forge-dashboard/compare/v16.77.1...v16.78.0) (2026-12-13)
 
 
