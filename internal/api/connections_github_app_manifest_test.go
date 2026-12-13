@@ -103,7 +103,7 @@ func (c *manifestClock) advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-func newManifestFixture(t *testing.T, origin string) manifestFixture {
+func newManifestFixture(t *testing.T, origin string, more ...func(*api.Deps)) manifestFixture {
 	t.Helper()
 
 	creator := &fakeAppCreator{app: api.CreatedGitHubApp{ //nolint:gosec // fake values the tests look for
@@ -118,6 +118,9 @@ func newManifestFixture(t *testing.T, origin string) manifestFixture {
 		d.GitHubAppCreator = creator
 		d.PublicOrigin = origin
 		d.ManifestNow = clock.Now
+		for _, set := range more {
+			set(d)
+		}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 

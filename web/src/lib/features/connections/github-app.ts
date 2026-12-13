@@ -282,7 +282,7 @@ export async function removeGitHubApp(
 
 // What became of the sign-in of the app that was replaced or removed, or ''
 // when none was linked.
-function signInSentence(result: {
+export function signInSentence(result: {
   signInRemoved: boolean;
   revoked: Revocation;
 }): string {

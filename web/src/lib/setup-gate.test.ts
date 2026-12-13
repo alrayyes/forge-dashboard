@@ -139,6 +139,11 @@ describe('boardNeedsSetup', () => {
     ).toBe(true);
   });
 
+  test('Settings keeps the warning about an old grant (#7210)', async () => {
+    const at = { pathname: '/settings.html', search: '?revoke=not_confirmed' };
+    expect(await boardNeedsSetup(answering(unlinked), at)).toBe(false);
+  });
+
   test('settings that cannot be read: no, an upgraded owner is not bounced', async () => {
     expect(await boardNeedsSetup(answering(unlinked, {}, false))).toBe(false);
   });

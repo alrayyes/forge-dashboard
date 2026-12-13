@@ -337,6 +337,10 @@ Once another App is saved, it takes over from the server's App:
 - The same App ID moves the server's App into the board. The sign-in and
   installations stay.
 
+If GitHub didn't confirm revoking the removed sign-in's access, the GitHub App
+section says so. Revoke it under GitHub's **Settings, Applications, Authorized
+GitHub Apps**.
+
 The server's configuration is not changed, so **Reset to default** brings its
 App back. The button is not offered without `ENCRYPTION_KEY`, or while the board
 holds a saved App it can't read: use **Remove saved app** first.
@@ -560,8 +564,13 @@ yet. An unknown, used or expired state cannot say where it came from, so
 `app_invalid_state` lands on the setup page, not on Settings.
 
 `webhook=not_set` on the way back means the app is saved without its webhook, so
-instant updates are off. Nothing else is affected. No secret passes through the
-page: the manifest holds addresses and permissions only.
+instant updates are off. Nothing else is affected. `revoke=not_confirmed` or
+`revoke=not_tried` on the way back to Settings means the replaced App's sign-in
+was removed, but its access at GitHub may still stand. With `not_confirmed`
+GitHub didn't confirm the revocation, and with `not_tried` the board never tried
+one. The section says to revoke it yourself. The code can come with
+`webhook=not_set` or `apply_failed`. No secret passes through the page: the
+manifest holds addresses and permissions only.
 
 1. `POST /api/v1/connections/github/app/manifest` takes `webhook` (whether the
    App gets a webhook), and optionally `owner` (an organization's login; left
