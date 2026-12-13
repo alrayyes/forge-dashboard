@@ -623,7 +623,9 @@ Forgejo client, the linked-user GitHub client and the installation reads all
 report the same. The same failure is logged and kept once every five minutes,
 since every request that wants the token tries again. A refresh that fails
 after a sign-in stored a newer pair is neither logged nor kept: the request goes
-on with the new one.
+on with the new one. Forgejo retires the old pair before a sign-in has stored
+the new one, so a refresh that fails while a sign-in is under way waits for it
+to end before it is judged.
 
 A request stopped this way also carries `TokenNotRenewed` on its
 `ClientError`, whatever the kind. Nothing was asked of the forge, so auto-merge,

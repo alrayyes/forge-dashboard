@@ -42,6 +42,12 @@ type superseder interface {
 	superseded() bool
 }
 
+// settler is a Saver that waits out whatever may be replacing its pair, before
+// a failed refresh is judged.
+type settler interface {
+	settle()
+}
+
 // renewalRepeat is how long the same renewal failure is reported once only:
 // every request asks for the token, so a lasting one would otherwise fill the
 // log.
@@ -142,6 +148,10 @@ func (s *Source) Token() (*oauth2.Token, error) {
 
 // refreshFailed marks a refused link and reports err, the failed refresh.
 func (s *Source) refreshFailed(err error) error {
+	if saver, ok := s.saver.(settler); ok {
+		saver.settle()
+	}
+
 	f := RenewalFailure{Step: RenewalRefresh, Kind: dashboard.ForgeErrorUnknown, Fault: dashboard.FaultOf(err)}
 	reason := transportReason(err)
 

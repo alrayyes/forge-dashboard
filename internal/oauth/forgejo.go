@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -112,6 +114,12 @@ type Forgejo struct {
 	source      *Source
 	saver       *guardedSaver // the source's saver, which knows when a refresh was saved.
 	instance    string
+	// signIns has a channel for each sign-in that may have retired the pair and
+	// not stored its own yet. It is closed when the sign-in ends.
+	signIns map[chan struct{}]struct{}
+
+	// onSignInWait is set by tests only, to know a renewal is waiting.
+	onSignInWait func()
 }
 
 // NewForgejo builds the connection for an OAuth client registered on the
@@ -357,6 +365,29 @@ func (f *Forgejo) renewedSince(seen int, instance string) (func() (string, error
 	return f.Bearer(f.ctx, instance)
 }
 
+// signInStarted notes a sign-in that is about to exchange its code, and
+// returns what ends it.
+func (f *Forgejo) signInStarted() (ended func()) {
+	done := make(chan struct{})
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.signIns == nil {
+		f.signIns = map[chan struct{}]struct{}{}
+	}
+
+	f.signIns[done] = struct{}{}
+
+	return func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+
+		delete(f.signIns, done)
+		close(done)
+	}
+}
+
 // guardedSaver saves a refreshed pair only while the connection it was made
 // for is still the current one.
 type guardedSaver struct {
@@ -421,6 +452,28 @@ func (g *guardedSaver) superseded() bool {
 	defer g.f.mu.Unlock()
 
 	return g.f.gen == g.gen && g.f.signInPairs != g.signInPairs
+}
+
+// settle waits for the sign-ins under way now, any of which may be why a
+// refresh was refused (#7226). Ones that start later are not waited for, so a
+// stream of them can't hold a request. The caller holds its source's lock,
+// which a sign-in never takes, and not f.mu.
+func (g *guardedSaver) settle() {
+	g.f.mu.Lock()
+	under := slices.Collect(maps.Keys(g.f.signIns))
+	g.f.mu.Unlock()
+
+	if len(under) > 0 && g.f.onSignInWait != nil {
+		g.f.onSignInWait()
+	}
+
+	for _, done := range under {
+		select {
+		case <-done:
+		case <-g.f.ctx.Done():
+			return
+		}
+	}
 }
 
 // Rejected records that the forge refused the refresh token, while the
