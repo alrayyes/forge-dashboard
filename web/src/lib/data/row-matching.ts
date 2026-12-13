@@ -41,7 +41,9 @@ export function matchesQuickFilter(
     case 'running':
       // Pending that is not only queued: the server's queuedOnly says which, so
       // Running and Queued split the pending rows between them.
-      return item.ci === 'pending' && item.queuedOnly !== true;
+      // ciBucket counts a run held for approval as running, as the Insights
+      // chart does, so a count there opens the same rows (#6197).
+      return ciBucket(item) === 'pending' && item.queuedOnly !== true;
     case 'queued':
       return item.queuedOnly === true;
     case 'passing':

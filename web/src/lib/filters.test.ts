@@ -285,6 +285,12 @@ describe('the failing filters follow failingCi', () => {
     expect(matchesQuickFilter(oldServer, 'failing')).toBe(true);
   });
 
+  // #6197: Running means what the Insights chart counts as running.
+  test('the Running filter lists a held pull request', () => {
+    expect(matchesQuickFilter(held, 'running')).toBe(true);
+    expect(matchesQuickFilter(broken, 'running')).toBe(false);
+  });
+
   test('a draft is filtered by its CI like any other row', () => {
     const draft = (ci: string) => choiceItem({ ci, draft: true });
     expect(matchesQuickFilter(draft('failure'), 'failing')).toBe(true);
