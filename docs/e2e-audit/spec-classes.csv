@@ -40,7 +40,6 @@ branches-load-failure.spec.ts,2.06,3,1,C,,1.4
 bulk-actions-header.spec.ts,25.486,9,9,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
 cancel-run.spec.ts,25.437,22,7,C,web/src/lib/cancel-run.test.ts,17.3
 cancelled-only-row.spec.ts,7.804,5,1,C,,6.2
-card-spacing.spec.ts,0.998,1,1,A,,0.0
 changelog-reference-dialogs.spec.ts,13.272,8,7,A,,1.7
 changelog.spec.ts,34.244,22,10,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-references.test.ts,18.7
 checking-for-conflicts.spec.ts,10.41,2,1,A,,5.2
@@ -328,7 +327,6 @@ settings-field-errors.spec.ts,1.869,4,2,B,,0.9
 settings-github-app-create.spec.ts,4.558,2,2,A,,0.0
 settings-github-app.spec.ts,24.307,8,6,A,,6.1
 settings-groups.spec.ts,34.499,22,13,A,web/src/lib/settings-groups.test.ts,14.1
-settings-hint-size.spec.ts,2.721,1,1,A,,0.0
 settings-ignore-counts.spec.ts,4.438,8,2,C,,3.3
 settings-ignore-issues.spec.ts,12.971,19,5,C,,9.6
 settings-installation-previous.spec.ts,3.669,4,0,C,,3.7
