@@ -10517,6 +10517,18 @@ components:
             What one poll of this budget costs. Sent for the `graphql` budget
             only; a `rest` request is one point and carries none.
 
+    PullRequestMilestone:
+      type: object
+      description: |
+        The milestone a pull request is in: enough to name it on the row and
+        open its dialog. Left out for a pull request in none.
+      required: [number, title]
+      properties:
+        number:
+          type: integer
+        title:
+          type: string
+
     PullRequest:
       type: object
       required:
@@ -10570,6 +10582,8 @@ components:
           autoUpdate,
         ]
       properties:
+        milestone:
+          $ref: "#/components/schemas/PullRequestMilestone"
         forge:
           $ref: "#/components/schemas/Forge"
         repo:

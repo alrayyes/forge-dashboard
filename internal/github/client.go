@@ -2264,6 +2264,7 @@ type graphqlEnabledBy struct {
 }
 
 type graphqlPullRequest struct {
+	Milestone *dashboard.PullRequestMilestone `json:"milestone"`
 	// State is only asked for by the batched pending-check query, which looks
 	// pull requests up by number and so may find one that has since closed.
 	State            string        `json:"state"`
@@ -2547,6 +2548,10 @@ query($cursor: String, $since: DateTime) {
           nodes {
             number
             title
+            milestone {
+              number
+              title
+            }
             url
             isDraft
             author {
@@ -2714,6 +2719,10 @@ const appRepoFieldsTemplate = `
       nodes {
         number
         title
+        milestone {
+          number
+          title
+        }
         url
         isDraft
         author {
@@ -4186,6 +4195,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		Repo:                     fullName,
 		Number:                   p.Number,
 		Title:                    p.Title,
+		Milestone:                p.Milestone,
 		URL:                      p.URL,
 		Author:                   authorLogin(p.Author),
 		EditedByOthers:           editedByOthers(p),
@@ -4466,6 +4476,14 @@ func withIssueCounts(issues []dashboard.Issue, milestones []*dashboard.Milestone
 	}
 }
 
+func restPullRequestMilestone(m *ghsdk.Milestone) *dashboard.PullRequestMilestone {
+	if m == nil {
+		return nil
+	}
+
+	return &dashboard.PullRequestMilestone{Number: m.GetNumber(), Title: m.GetTitle()}
+}
+
 func restMilestone(m *ghsdk.Milestone) *dashboard.Milestone {
 	if m == nil {
 		return nil
@@ -4619,6 +4637,10 @@ query($owner: String!, $name: String!, $after: String) {
 // fetched.
 const pullRequestFields = `        number
         title
+        milestone {
+          number
+          title
+        }
         url
         isDraft
         author {
@@ -5207,6 +5229,7 @@ func (c *Client) listOpenPullRequestsREST(ctx context.Context, owner, name, repo
 				Repo:                    repo,
 				Number:                  p.GetNumber(),
 				Title:                   p.GetTitle(),
+				Milestone:               restPullRequestMilestone(p.Milestone),
 				URL:                     p.GetHTMLURL(),
 				MentionsIssues:          mentionsIn(p.GetTitle(), p.GetBody(), p.GetHTMLURL(), p.GetNumber(), repo),
 				RefsIssues:              refsIn(p.GetTitle(), p.GetBody(), p.GetHTMLURL(), p.GetNumber(), repo),

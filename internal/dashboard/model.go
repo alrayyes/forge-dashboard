@@ -303,6 +303,9 @@ func DeriveReviewDecision(approvals, changesRequested, requested int) ReviewDeci
 
 // PullRequest matches components.schemas.PullRequest in api/openapi.yaml.
 type PullRequest struct {
+	// Milestone is nil for a pull request in none, and then left out.
+	Milestone *PullRequestMilestone `json:"milestone,omitempty"`
+
 	Forge  Forge  `json:"forge"`
 	Repo   string `json:"repo"`
 	Number int    `json:"number"`
@@ -540,6 +543,13 @@ const (
 	MilestoneOpen   MilestoneState = "open"
 	MilestoneClosed MilestoneState = "closed"
 )
+
+// PullRequestMilestone matches components.schemas.PullRequestMilestone: what a
+// row needs to name the milestone and open its dialog (#7198).
+type PullRequestMilestone struct {
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+}
 
 // Milestone matches components.schemas.Milestone in api/openapi.yaml.
 type Milestone struct {

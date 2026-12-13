@@ -1445,12 +1445,12 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 	}
 
 	verdict := c.mergeStatus(owner, name, p)
-
 	row := dashboard.PullRequest{
 		Forge:                   dashboard.ForgeForgejo,
 		Repo:                    repo,
 		Number:                  int(p.Index),
 		Title:                   p.Title,
+		Milestone:               toPullRequestMilestone(p.Milestone),
 		URL:                     p.HTMLURL,
 		Author:                  posterLogin(p.Poster),
 		AuthorAvatarURL:         posterAvatarURL(p.Poster),
@@ -1675,6 +1675,15 @@ func (c *Client) closedIssues(ctx context.Context, owner, name string, m *dashbo
 	c.milestoneClosed.Store(key, closedIssueCount{raw: raw, issues: total})
 
 	return total
+}
+
+// toPullRequestMilestone numbers a milestone by its id, as toMilestone does.
+func toPullRequestMilestone(m *gitea.Milestone) *dashboard.PullRequestMilestone {
+	if m == nil {
+		return nil
+	}
+
+	return &dashboard.PullRequestMilestone{Number: int(m.ID), Title: m.Title}
 }
 
 // toMilestone maps an issue's milestone. Forgejo sends no address for one, so
