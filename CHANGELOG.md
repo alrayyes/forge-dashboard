@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.75.1](https://github.com/alrayyes/forge-dashboard/compare/v16.75.0...v16.75.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **oauth:** ask for a new sign-in only when the forge refused the token ([#7191](https://github.com/alrayyes/forge-dashboard/issues/7191)) ([2ac4acd](https://github.com/alrayyes/forge-dashboard/commit/2ac4acdd45db001f477cad79785f7b1e2564dce1)), closes [#7181](https://github.com/alrayyes/forge-dashboard/issues/7181) [#7186](https://github.com/alrayyes/forge-dashboard/issues/7186)
+
 ## [16.75.0](https://github.com/alrayyes/forge-dashboard/compare/v16.74.0...v16.75.0) (2026-12-13)
 
 
