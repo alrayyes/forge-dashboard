@@ -362,8 +362,9 @@ counts only while it is the newest run of its workflow on the head commit, so a
 rerun that started clears it. A required check that nothing on the head
 reported is listed as "Not reported" with "Required check {name} hasn't
 reported." The panel and the pull request row share one workflow-runs read per
-head commit, kept for a minute. A `failure` or `cancelled` run with no jobs is
-not listed, since telling it from a normal one takes a request per run.
+head commit, kept for a minute, or until a webhook says the commit's runs
+changed. A `failure` or `cancelled` run with no jobs is not listed, since telling
+it from a normal one takes a request per run.
 
 A "Not reported" row blocks the merge but doesn't count as failed. When it is
 the only problem, the dialog has no failed check, so it offers no Copy log or
