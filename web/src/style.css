@@ -3704,7 +3704,10 @@ footer {
   text-align: center;
   font-size: 0.75rem;
   color: var(--ink-3);
-  padding-top: 8px;
+  /* The room a long page scrolls its last row into, clear of the toasts fixed
+     over the bottom corner. Above the footer, so the footer itself can sit at
+     the bottom (#6167). */
+  padding-top: 56px;
   /* Pushed to the bottom of its parent when the page is short, and left where
      it falls when the page is long. The parent is the body, or a page's own
      full-height wrapper (#6167). */
