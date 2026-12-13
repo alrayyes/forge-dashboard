@@ -598,10 +598,13 @@ browser holding it can finish that attempt. A forge that isn't on offer answers
 404 `not_available`, and at most 100 sign-ins wait at once, 20 of them from one
 address. The forge sends the browser back to the same callback a connection
 uses, and the state says which it is. A sign-in needs no session. It checks the
-cookie, reads whose account signed in, and saves nothing. When that is the
-account you linked and allowed, a session starts and the browser goes on to the
-page it asked for. Otherwise it lands on the login page with the reason in the
-URL, and no session starts.
+cookie and reads whose account signed in. On GitHub, it saves nothing. On
+Forgejo, when the account and instance are the connected ones, the sign-in's
+token pair replaces the connection's, because Forgejo
+[retires the old refresh token](configuration.md#forgejo-oauth) at every
+sign-in. When that is the account you linked and allowed, a session starts and
+the browser goes on to the page it asked for. Otherwise it lands on the login
+page with the reason in the URL, and no session starts.
 
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each

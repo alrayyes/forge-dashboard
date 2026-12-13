@@ -111,8 +111,11 @@ type Forgejo struct {
 
 	// mu guards the fields below, and every write to the store, so a refresh
 	// that was already running can't save its pair after Disconnect deleted it.
-	mu       sync.Mutex
-	gen      int
+	mu  sync.Mutex
+	gen int
+	// renewals counts the pairs a sign-in put under the link (#7159). A saver
+	// or a bearer made before one belongs to a retired pair.
+	renewals int
 	source   *Source
 	saver    *guardedSaver // the source's saver, which knows when a refresh was saved.
 	instance string
@@ -313,24 +316,52 @@ func (f *Forgejo) Bearer(ctx context.Context, instance string) (func() (string, 
 		}
 
 		cfg := f.refreshConfig(ctx, instance)
-		saver := &guardedSaver{f: f, gen: f.gen, instance: instance}
+		saver := &guardedSaver{f: f, gen: f.gen, renewals: f.renewals, instance: instance}
 		f.saver = saver
 		f.source = NewSource(f.ctx, cfg, stored, saver)
 		f.instance = instance
 	}
 
-	source, saver := f.source, f.saver
+	return f.bearerFrom(f.source, f.saver, f.renewals, instance), true
+}
 
+// bearerFrom is the bearer Bearer hands out. A client holds it for as long as
+// it lives, so after a sign-in replaced the pair (more than seen renewals) it
+// moves to the new one by itself.
+func (f *Forgejo) bearerFrom(source *Source, saver *guardedSaver, seen int, instance string) func() (string, error) {
 	return func() (string, error) {
+		if newer, ok := f.renewedSince(seen, instance); ok {
+			return newer()
+		}
+
 		tok, err := source.Token()
 		if err != nil {
+			// The sign-in may have landed while this was refreshing.
+			if newer, ok := f.renewedSince(seen, instance); ok {
+				return newer()
+			}
+
 			return "", err
 		}
 
 		saver.backfill(tok.AccessToken)
 
 		return tok.AccessToken, nil
-	}, true
+	}
+}
+
+// renewedSince is a bearer for instance when a sign-in has replaced the pair
+// since there had been seen renewals.
+func (f *Forgejo) renewedSince(seen int, instance string) (func() (string, error), bool) {
+	f.mu.Lock()
+	renewed := f.renewals != seen
+	f.mu.Unlock()
+
+	if !renewed {
+		return nil, false
+	}
+
+	return f.Bearer(f.ctx, instance)
 }
 
 // guardedSaver saves a refreshed pair only while the connection it was made
@@ -338,6 +369,7 @@ func (f *Forgejo) Bearer(ctx context.Context, instance string) (func() (string, 
 type guardedSaver struct {
 	f        *Forgejo
 	gen      int
+	renewals int
 	instance string
 	// refreshed is set when a refresh was saved and its account id not yet checked.
 	refreshed atomic.Bool
@@ -347,7 +379,7 @@ func (g *guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
-	if g.f.gen != g.gen {
+	if g.replaced() {
 		return errDisconnected
 	}
 
@@ -380,7 +412,13 @@ func (g *guardedSaver) stillCurrent() bool {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
-	return g.f.gen == g.gen
+	return !g.replaced()
+}
+
+// replaced reports whether the pair this saver was made for is no longer the
+// link's. Callers hold f.mu.
+func (g *guardedSaver) replaced() bool {
+	return g.f.gen != g.gen || g.f.renewals != g.renewals
 }
 
 // Rejected records that the forge refused the refresh token, while the
@@ -389,7 +427,7 @@ func (g *guardedSaver) Rejected(ctx context.Context) error {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
-	if g.f.gen != g.gen {
+	if g.replaced() {
 		return errDisconnected
 	}
 
