@@ -103,6 +103,8 @@ type Service struct {
 	hookFailures HookFailureRecorder
 	// automationWrites is nil until SetAutomationWriteRecorder is called.
 	automationWrites AutomationWriteRecorder
+	// scheduled follows the merges forges hold, across every Aggregator.
+	scheduled *ScheduledMergeWatch
 	// facts is what reads said of webhook facts, shared by every Aggregator.
 	facts *comparisonLog
 	// unknownEvents counts the deliveries of events nothing declares.
@@ -128,6 +130,7 @@ func NewService(refreshInterval time.Duration) *Service {
 		firstRefreshGrace: defaultFirstRefreshGrace,
 		now:               time.Now,
 		facts:             newComparisonLog(time.Now(), nil),
+		scheduled:         NewScheduledMergeWatch(time.Now, realAfterFunc),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
 
@@ -201,6 +204,12 @@ func (s *Service) SetHookFailureRecorder(r HookFailureRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hookFailures = r
+}
+
+// SetScheduledMergeRecorder makes the Service hand r each change to a merge a
+// forge holds (#7187).
+func (s *Service) SetScheduledMergeRecorder(r ScheduledMergeRecorder) {
+	s.scheduled.SetRecorder(r)
 }
 
 // SetAutomationWriteRecorder makes every Aggregator this Service builds from
@@ -455,7 +464,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.automationWrites != nil {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))
 	}
-	opts = append(opts, WithMergesInFlight(s.merges))
+	opts = append(opts, WithMergesInFlight(s.merges), WithScheduledMergeWatch(s.scheduled))
 	agg := NewAggregator(sources, opts...)
 	if s.autoUpdateBranchLister != nil {
 		agg.EnableAutoUpdateBranch(scopeAutoUpdateBranch(s.autoUpdateBranchLister, sources))

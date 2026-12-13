@@ -1019,6 +1019,13 @@ the refresh. Cancel auto-merge also calls Forgejo's
 cancel endpoint (`DELETE /repos/{owner}/{repo}/pulls/{n}/merge`), and treats
 "nothing scheduled" (404 or 409) as done.
 
+A forge can fail to run a scheduled merge: it gets one try, and a try that
+fails can drop the schedule without telling the timeline. When the forge holds
+the merge, checks have passed and it still hasn't merged five minutes later,
+the pull request's `autoMerge` says `stopped` with code `forge_has_not_merged`,
+and why when the server knows. Merge stays offered whenever the forge would
+take it. A push starts the wait again.
+
 Each pull request that is auto-merging also carries `autoMergeHeldBy`, so a
 client can word it right: `dashboard` when this app holds the intent and merges
 itself, `forge` when the merge is scheduled on the forge (Forgejo's scheduled

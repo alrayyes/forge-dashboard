@@ -418,6 +418,7 @@ func run() error {
 	service.SetRefreshFailureRecorder(refreshFailureEvents{serverEvents})
 	service.SetHookFailureRecorder(hookFailureEvents{serverEvents})
 	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
+	service.SetScheduledMergeRecorder(scheduledMergeEvents{serverEvents})
 	defer service.Stop()
 
 	// One writer for every request-log row (#902). On the way out it flushes
