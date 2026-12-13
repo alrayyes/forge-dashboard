@@ -54,6 +54,8 @@ export type PullRequestItem = FilterableItem &
       | 'botRequest'
       | 'updateRequest'
       | 'autoMerge'
+      | 'mergeMethod'
+      | 'mergeDeletesBranch'
       | 'hidden'
       | 'hiddenUntil'
     >

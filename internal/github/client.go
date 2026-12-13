@@ -174,6 +174,8 @@ type Client struct {
 	workflowNames workflowNames
 	// upToDate remembers each base branch's up-to-date rule (#3428).
 	upToDate dashboard.UpToDateRuleCache
+	// linearHistory is each base branch's linear-history rule, for MergeMethod.
+	linearHistory dashboard.UpToDateRuleCache
 
 	// headChecks remembers what a head commit's checks said that its counts
 	// can't (#5116, #5167).
@@ -325,14 +327,15 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 	}
 
 	return &Client{
-		httpClient: httpClient,
-		etag:       etag,
-		baseURL:    baseURL,
-		graphqlURL: baseURL + "/graphql",
-		token:      token,
-		username:   username,
-		restClient: restClient,
-		recorder:   rec,
+		linearHistory: dashboard.UpToDateRuleCache{TTL: linearHistoryTTL},
+		httpClient:    httpClient,
+		etag:          etag,
+		baseURL:       baseURL,
+		graphqlURL:    baseURL + "/graphql",
+		token:         token,
+		username:      username,
+		restClient:    restClient,
+		recorder:      rec,
 
 		renderedBodies: NewRenderedBodyCache(),
 		advisories:     NewAdvisoryCache(),
@@ -418,6 +421,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	}
 
 	return &Client{
+		linearHistory:    dashboard.UpToDateRuleCache{TTL: linearHistoryTTL},
 		httpClient:       httpClient,
 		etag:             etag,
 		baseURL:          baseURL,
@@ -1300,18 +1304,29 @@ func pickMergeMethod(merge, squash, rebase, linearHistory bool) string {
 // admin scope, no rule) reads as not required, so the merge goes ahead
 // with today's precedence rather than being refused here.
 func (c *Client) linearHistoryRequired(ctx context.Context, owner, name, branch string) bool {
+	required, _ := c.readLinearHistory(ctx, owner, name, branch)
+
+	return required
+}
+
+// readLinearHistory is linearHistoryRequired that also says whether a read
+// failed in a way that may pass, so "not required" isn't taken as an answer.
+func (c *Client) readLinearHistory(ctx context.Context, owner, name, branch string) (required, failed bool) {
 	if branch == "" {
-		return false
+		return false, false
 	}
 	path := fmt.Sprintf("/repos/%s/%s/branches/%s/protection", owner, name, branch)
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	prot, resp, err := c.restClient.Repositories.GetBranchProtection(ctx, owner, name, branch)
-	if err == nil {
+	switch {
+	case err == nil:
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		if prot.RequireLinearHistory != nil && prot.RequireLinearHistory.Enabled {
-			return true
+			return true, false
 		}
-	} else {
+	case errors.Is(err, ghsdk.ErrBranchNotProtected):
+	default:
+		failed = !definitive(err)
 		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("github branch protection unreadable, linear history assumed off", "repo", owner+"/"+name, "branch", branch, "error", err)
 	}
@@ -1320,10 +1335,10 @@ func (c *Client) linearHistoryRequired(ctx context.Context, owner, name, branch 
 	if err != nil {
 		slog.Debug("github rulesets unreadable, linear history assumed off", "repo", owner+"/"+name, "branch", branch, "error", err)
 
-		return false
+		return false, failed || !definitive(err)
 	}
 
-	return len(rules.RequiredLinearHistory) > 0
+	return len(rules.RequiredLinearHistory) > 0, failed
 }
 
 // autoMergeLookupQuery fetches what EnableAutoMerge needs in one
@@ -2289,6 +2304,7 @@ type graphqlPullRequest struct {
 	// tickets it mentions (MentionsIssues) and references (RefsIssues). It is never sent on as it is.
 	Body              string                   `json:"body"`
 	IsCrossRepository bool                     `json:"isCrossRepository"`
+	HeadRef           *graphqlHeadRef          `json:"headRef"`
 	AutoMergeRequest  *graphqlAutoMergeRequest `json:"autoMergeRequest"`
 	// ViewerCanEnableAutoMerge is GitHub's own per-viewer answer to
 	// whether enablePullRequestAutoMerge would be accepted (#738). A
@@ -2423,6 +2439,8 @@ type graphqlTotal struct {
 }
 
 type graphqlRepo struct {
+	graphqlMergeSettings
+
 	Name       string `json:"name"`
 	URL        string `json:"url"`
 	IsArchived bool   `json:"isArchived"`
@@ -2541,6 +2559,7 @@ query($cursor: String, $since: DateTime) {
         isFork
         visibility
         viewerPermission
+        mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge
         usesCustomOpenGraphImage
         openGraphImageUrl
         owner {
@@ -2567,6 +2586,7 @@ query($cursor: String, $since: DateTime) {
             headRefName
             body
             isCrossRepository
+            headRef { refUpdateRule { allowsDeletions } }
             additions
             deletions
             changedFiles
@@ -2715,6 +2735,7 @@ var reposQuery = fmt.Sprintf(reposQueryTemplate, itemsPerRepo, defaultBranchSele
 // each repo in the first place, and there's no viewerPermission to ask
 // an installation token's "viewer" for (#625).
 const appRepoFieldsTemplate = `
+    mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge
     usesCustomOpenGraphImage
     openGraphImageUrl
     pullRequests(states: OPEN, first: %[1]d, orderBy: {field: CREATED_AT, direction: DESC}) {
@@ -2738,6 +2759,7 @@ const appRepoFieldsTemplate = `
         headRefName
         body
         isCrossRepository
+        headRef { refUpdateRule { allowsDeletions } }
         additions
         deletions
         changedFiles
@@ -3897,6 +3919,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 			c.notePullRequestStatuses(fullName, p)
 			res.PullRequests = append(res.PullRequests, mapPullRequest(fullName, p))
 			res.PullRequests[len(res.PullRequests)-1].AutoMergeByAutomation = c.armedByAutomation(p.AutoMergeRequest)
+			c.annotateMergeFacts(ctx, &res.PullRequests[len(res.PullRequests)-1], r.Owner.Login, r.Name, mergeFactsOf(r.graphqlMergeSettings, r.DefaultBranchRef), p)
 			unreported = appendUnreported(unreported, res.PullRequests, r.Owner.Login, r.Name, p)
 			if ambiguousMergeState(p.MergeStateStatus) {
 				behindChecks = append(behindChecks, behindCheck{
@@ -4515,6 +4538,8 @@ const repoQueryTemplate = `
 query($owner: String!, $name: String!) {
   rateLimit { cost }
   repository(owner: $owner, name: $name) {
+    mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge
+    defaultBranchRef { name }
     pullRequests(states: OPEN, first: %[1]d, orderBy: {field: CREATED_AT, direction: DESC}) {
       pageInfo {
         hasNextPage
@@ -4657,6 +4682,7 @@ const pullRequestFields = `        number
         headRefName
         body
         isCrossRepository
+        headRef { refUpdateRule { allowsDeletions } }
         additions
         deletions
         changedFiles
@@ -4746,9 +4772,12 @@ var pullRequestsPageQuery = fmt.Sprintf(pullRequestsPageQueryTemplate, itemsPerR
 
 type repoQueryResponse struct {
 	Repository *struct {
-		PullRequests graphqlPullRequestsPage `json:"pullRequests"`
-		Issues       graphqlIssuesPage       `json:"issues"`
-		Milestones   struct {
+		graphqlMergeSettings
+
+		DefaultBranchRef *graphqlBranchRef       `json:"defaultBranchRef"`
+		PullRequests     graphqlPullRequestsPage `json:"pullRequests"`
+		Issues           graphqlIssuesPage       `json:"issues"`
+		Milestones       struct {
 			Nodes []graphqlMilestone `json:"nodes"`
 		} `json:"milestones"`
 	} `json:"repository"`
@@ -4774,10 +4803,10 @@ type graphqlIssuesPage struct {
 
 // mapPullRequests maps one repo's pull request nodes and settles what the
 // query alone leaves ambiguous (behind, required checks that never reported).
-func (c *Client) mapPullRequests(ctx context.Context, owner, name, fullName string, nodes []graphqlPullRequest) []dashboard.PullRequest {
+func (c *Client) mapPullRequests(ctx context.Context, owner, name, fullName string, merge mergeFacts, nodes []graphqlPullRequest) []dashboard.PullRequest {
 	entries := make([]repoPullRequest, len(nodes))
 	for i, p := range nodes {
-		entries[i] = repoPullRequest{owner: owner, name: name, fullName: fullName, node: p}
+		entries[i] = repoPullRequest{owner: owner, name: name, fullName: fullName, node: p, merge: merge}
 	}
 
 	return c.mapPullRequestsAcross(ctx, entries)
@@ -4787,6 +4816,7 @@ func (c *Client) mapPullRequests(ctx context.Context, owner, name, fullName stri
 type repoPullRequest struct {
 	owner, name, fullName string
 	node                  graphqlPullRequest
+	merge                 mergeFacts
 }
 
 // mapPullRequestsAcross is mapPullRequests for nodes of several repos. The
@@ -4806,6 +4836,7 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 		c.notePullRequestStatuses(e.fullName, p)
 		prs = append(prs, mapPullRequest(e.fullName, p))
 		prs[len(prs)-1].AutoMergeByAutomation = c.armedByAutomation(p.AutoMergeRequest)
+		c.annotateMergeFacts(ctx, &prs[len(prs)-1], e.owner, e.name, e.merge, p)
 		unreported = appendUnreported(unreported, prs, e.owner, e.name, p)
 		if ambiguousMergeState(p.MergeStateStatus) {
 			behindChecks = append(behindChecks, behindCheck{
@@ -4845,7 +4876,7 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 	if err != nil {
 		return nil, nil, err
 	}
-	prs := c.mapPullRequests(ctx, owner, name, fullName, pulls)
+	prs := c.mapPullRequests(ctx, owner, name, fullName, mergeFactsOf(resp.Repository.graphqlMergeSettings, resp.Repository.DefaultBranchRef), pulls)
 	issues := make([]dashboard.Issue, 0, len(resp.Repository.Issues.Nodes))
 	for _, i := range resp.Repository.Issues.Nodes {
 		issues = append(issues, mapIssue(fullName, i))

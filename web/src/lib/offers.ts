@@ -13,6 +13,10 @@ export type MergeOffer =
       /** The confirm button's id. */
       id: string;
       number: number;
+      /** What pressing it does, by the repo's method; none where the server
+       * doesn't say. */
+      action?: string;
+      deletesBranch?: boolean;
       armKey: string;
       /** The step's whole time, and how much of it is already gone. */
       timeoutMs: number;
