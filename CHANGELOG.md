@@ -1,5 +1,19 @@
 # Changelog
 
+## [17.6.0](https://github.com/alrayyes/forge-dashboard/compare/v17.5.0...v17.6.0) (2026-12-13)
+
+
+### Features
+
+* **web:** make the top navigation numbers and icons larger on desktop ([#7298](https://github.com/alrayyes/forge-dashboard/issues/7298)) ([067cb3b](https://github.com/alrayyes/forge-dashboard/commit/067cb3b41e64927ca4945c48957898727391cb78))
+* **web:** tidy the footer links and keep the footer at the bottom ([#7276](https://github.com/alrayyes/forge-dashboard/issues/7276)) ([002065d](https://github.com/alrayyes/forge-dashboard/commit/002065d20db5a5c56ff4a0c587b5bfd6d2e3eb93)), closes [#6167](https://github.com/alrayyes/forge-dashboard/issues/6167)
+
+
+### Bug Fixes
+
+* **web:** name the merge button in the arming announcement ([#7303](https://github.com/alrayyes/forge-dashboard/issues/7303)) ([30d29a5](https://github.com/alrayyes/forge-dashboard/commit/30d29a5ba95e607e76e27a57d12b1b4dac4172c5))
+* **web:** print "Description" once in the details dialog ([#7295](https://github.com/alrayyes/forge-dashboard/issues/7295)) ([ba4311a](https://github.com/alrayyes/forge-dashboard/commit/ba4311a3418f9b92c01bf6725f54341fe8026538)), closes [#7285](https://github.com/alrayyes/forge-dashboard/issues/7285)
+
 ## [17.5.0](https://github.com/alrayyes/forge-dashboard/compare/v17.4.0...v17.5.0) (2026-12-13)
 
 
