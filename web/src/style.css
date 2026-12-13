@@ -3415,7 +3415,7 @@ select.col-filter {
 }
 
 /* The details dialog's footer (#943): the row's own buttons, the primary one
-   first and Close last, on the right. They wrap on a narrow screen rather
+   first, on the right. They wrap on a narrow screen rather
    than shrink. */
 .details-actions {
   display: flex;
@@ -3463,8 +3463,26 @@ select.col-filter {
 .details-actions .row-action-group {
   flex-wrap: wrap;
 }
-.details-actions .details-action-close {
-  margin-inline-start: auto;
+/* Close pull request's own section (#6182): a whole row of the footer under
+   the other actions, held to the left, away from the dismiss corner. */
+.details-actions:has(> .details-close-section) {
+  width: 100%;
+}
+.details-actions > .details-close-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  flex: 0 0 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.details-close-heading {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 /* The dialog's "Update this branch automatically" switch (#6817), the one the
