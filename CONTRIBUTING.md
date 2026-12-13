@@ -70,7 +70,8 @@ The pre-push hook runs the quick lint and test jobs in parallel. The Storybook
 axe scan, the component tests and the image build start Chromium or a container
 build, so CI alone runs them. A job has a file filter and runs only when the
 push touches a matching file, so a docs-only push skips the Go tests and Go
-lint, and a push of only images under `docs/design/` runs nothing at all.
+lint, and a push of only images under `docs/design/` runs nothing at all. Neither
+does a push that only deletes remote branches (`scripts/lefthook-rc.sh`).
 `lefthook run pre-push --verbose` lists each skip. The filters are each job's
 inputs, and `scripts/lefthook-globs.test.ts` fails when one drifts. CI still
 runs everything the hook skips, and the CI-only list at the top of
