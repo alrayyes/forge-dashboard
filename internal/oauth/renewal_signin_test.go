@@ -72,3 +72,88 @@ func TestForgejo_Bearer_AFailedRefreshIsReportedOnlyWithoutANewerPair(t *testing
 		})
 	}
 }
+
+// A sign-in retires the old pair when it exchanges its code, and stores its own
+// only after reading the account. A renewal refused in between waits to see how
+// that ends (#7226).
+//
+// Not parallel: it swaps the process's logger.
+func TestForgejo_Bearer_ARefusalDuringASignInWaitsForItsPair(t *testing.T) {
+	for name, tc := range map[string]struct {
+		signInFails bool
+	}{
+		"the sign-in stores its pair": {},
+		"the sign-in fails":           {signInFails: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logs bytes.Buffer
+			previous := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+			t.Cleanup(func() { slog.SetDefault(previous) })
+
+			conn, forge, store := signingIn(t, expired("access-1", "refresh-1"))
+			recorded := &renewals{}
+			conn.SetRenewalRecorder(recorded)
+			waiting := make(chan struct{})
+			conn.OnSignInWait(func() { close(waiting) })
+			forge.gate, forge.entered = make(chan struct{}), make(chan struct{})
+			forge.userGate, forge.userEntered = make(chan struct{}), make(chan struct{})
+			bearer, ok := conn.Bearer(t.Context(), forge.server.URL)
+			require.True(t, ok)
+			state, browser := loginState(t, conn, forge)
+
+			var token string
+			renewed := make(chan error, 1)
+			go func() {
+				var err error
+				token, err = bearer()
+				renewed <- err
+			}()
+			<-forge.entered
+
+			signedIn := make(chan error, 1)
+			go func() {
+				_, err := conn.FinishLogin(t.Context(), state, browser, goodCode)
+				signedIn <- err
+			}()
+			<-forge.userEntered // the code is exchanged, the pair not yet stored.
+			close(forge.gate)
+
+			var err error
+			select {
+			case <-waiting:
+				forge.failUser(tc.signInFails)
+				close(forge.userGate)
+				err = <-renewed
+			case err = <-renewed:
+				forge.failUser(tc.signInFails)
+				close(forge.userGate)
+			}
+			signInErr := <-signedIn
+
+			if tc.signInFails {
+				require.Error(t, signInErr)
+				require.Error(t, err)
+				require.Len(t, recorded.all(), 1)
+				assert.True(t, recorded.all()[0].SignInDead)
+				assert.True(t, store.needsSignIn())
+
+				return
+			}
+
+			require.NoError(t, signInErr)
+			require.NoError(t, err)
+			assert.Equal(t, "access-grant-1", token)
+			assert.False(t, store.needsSignIn())
+			assert.Empty(t, recorded.all())
+			assert.NotContains(t, logs.String(), "could not renew")
+		})
+	}
+}
+
+func (f *fakeForgejo) failUser(fail bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.userFails = fail
+}
