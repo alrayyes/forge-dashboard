@@ -169,6 +169,6 @@ func (f *Forgejo) renewLink(ctx context.Context, since int, res LoginResult, acc
 		return
 	}
 
-	f.renewals++
+	f.signInPairs++
 	f.source = nil
 }

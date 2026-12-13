@@ -33,15 +33,6 @@ const (
 	maxAccountBody = 1 << 20
 )
 
-// signinExpired is the error for a sign-in token that cannot be used or
-// renewed. It stays an ErrAccount and tells a refresh why it failed.
-func signinExpired() error {
-	return &dashboard.ClientError{
-		Kind: dashboard.ForgeErrorSigninExpired,
-		Err:  fmt.Errorf("%w: no usable token", ErrAccount),
-	}
-}
-
 // ErrAccount means the instance granted a token but would not say whose it is.
 var ErrAccount = errors.New("oauth: could not read the account name")
 
@@ -108,17 +99,19 @@ type Forgejo struct {
 	// clients holds a public client's id. Nil when only a server-configured
 	// client is in use.
 	clients ClientStore
+	// renewals is set once, before use. Nil records nothing.
+	renewals RenewalRecorder
 
 	// mu guards the fields below, and every write to the store, so a refresh
 	// that was already running can't save its pair after Disconnect deleted it.
 	mu  sync.Mutex
 	gen int
-	// renewals counts the pairs a sign-in put under the link (#7159). A saver
+	// signInPairs counts the pairs a sign-in put under the link (#7159). A saver
 	// or a bearer made before one belongs to a retired pair.
-	renewals int
-	source   *Source
-	saver    *guardedSaver // the source's saver, which knows when a refresh was saved.
-	instance string
+	signInPairs int
+	source      *Source
+	saver       *guardedSaver // the source's saver, which knows when a refresh was saved.
+	instance    string
 }
 
 // NewForgejo builds the connection for an OAuth client registered on the
@@ -316,17 +309,17 @@ func (f *Forgejo) Bearer(ctx context.Context, instance string) (func() (string, 
 		}
 
 		cfg := f.refreshConfig(ctx, instance)
-		saver := &guardedSaver{f: f, gen: f.gen, renewals: f.renewals, instance: instance}
+		saver := &guardedSaver{f: f, gen: f.gen, signInPairs: f.signInPairs, instance: instance}
 		f.saver = saver
 		f.source = NewSource(f.ctx, cfg, stored, saver)
 		f.instance = instance
 	}
 
-	return f.bearerFrom(f.source, f.saver, f.renewals, instance), true
+	return f.bearerFrom(f.source, f.saver, f.signInPairs, instance), true
 }
 
 // bearerFrom is the bearer Bearer hands out. A client holds it for as long as
-// it lives, so after a sign-in replaced the pair (more than seen renewals) it
+// it lives, so after a sign-in replaced the pair (more than seen of them) it
 // moves to the new one by itself.
 func (f *Forgejo) bearerFrom(source *Source, saver *guardedSaver, seen int, instance string) func() (string, error) {
 	return func() (string, error) {
@@ -351,10 +344,10 @@ func (f *Forgejo) bearerFrom(source *Source, saver *guardedSaver, seen int, inst
 }
 
 // renewedSince is a bearer for instance when a sign-in has replaced the pair
-// since there had been seen renewals.
+// since there had been seen of those.
 func (f *Forgejo) renewedSince(seen int, instance string) (func() (string, error), bool) {
 	f.mu.Lock()
-	renewed := f.renewals != seen
+	renewed := f.signInPairs != seen
 	f.mu.Unlock()
 
 	if !renewed {
@@ -367,10 +360,10 @@ func (f *Forgejo) renewedSince(seen int, instance string) (func() (string, error
 // guardedSaver saves a refreshed pair only while the connection it was made
 // for is still the current one.
 type guardedSaver struct {
-	f        *Forgejo
-	gen      int
-	renewals int
-	instance string
+	f           *Forgejo
+	gen         int
+	signInPairs int
+	instance    string
 	// refreshed is set when a refresh was saved and its account id not yet checked.
 	refreshed atomic.Bool
 }
@@ -418,7 +411,7 @@ func (g *guardedSaver) stillCurrent() bool {
 // replaced reports whether the pair this saver was made for is no longer the
 // link's. Callers hold f.mu.
 func (g *guardedSaver) replaced() bool {
-	return g.f.gen != g.gen || g.f.renewals != g.renewals
+	return g.f.gen != g.gen || g.f.signInPairs != g.signInPairs
 }
 
 // Rejected records that the forge refused the refresh token, while the
