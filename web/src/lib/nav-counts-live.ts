@@ -9,6 +9,7 @@ import type { Retyped } from './data/api.js';
 import type { NavCount, NavCounts } from './nav-counts.svelte';
 import type { PullRequestFold } from './pr-fold';
 import { pullRequestKey } from './pr-row-watch';
+import { isQueuedRun } from './ui/ci-pill-model';
 
 // The facts the snapshot sends about a pull request that say where it was
 // counted.
@@ -24,6 +25,8 @@ export type CountedPullRequest = Retyped<
     hidden?: boolean;
     // Failing, and not only because a run waits for approval.
     failingCi?: boolean;
+    // Pending with every check waiting for a runner.
+    queuedOnly?: boolean;
     outOfDate?: boolean;
     // Whether the snapshot counted it in its page's behindBase (#4656).
     navBehind?: boolean;
@@ -33,6 +36,7 @@ export type CountedPullRequest = Retyped<
 type Page = 'pullRequests' | 'releases' | 'bots';
 type State =
   | 'running'
+  | 'queued'
   | 'failed'
   | 'passed'
   | 'cancelled'
@@ -41,10 +45,10 @@ type State =
   | null;
 
 // A run held for approval has not failed: it is a part of its own (#4656).
-function stateOf(ci: string, failing: boolean): State {
+function stateOf(ci: string, failing: boolean, queued: boolean): State {
   switch (ci) {
     case 'pending':
-      return 'running';
+      return queued ? 'queued' : 'running';
     case 'failure':
       return failing ? 'failed' : 'awaitingApproval';
     case 'success':
@@ -96,12 +100,13 @@ export function applyLiveCi(
     // The server counts neither a draft nor a hidden pull request.
     if (!fold || pr.draft || pr.hidden) continue;
 
-    const from = stateOf(pr.ci, pr.failingCi === true);
+    const from = stateOf(pr.ci, pr.failingCi === true, pr.queuedOnly === true);
     // A held run beside a job that failed or was cancelled is still a failure,
     // as the server reads it.
     const to = stateOf(
       fold.ci,
       !fold.awaiting || fold.counts.failed > 0 || fold.counts.cancelled > 0,
+      isQueuedRun(fold.reportsQueued, fold.counts),
     );
     if (from === to) continue;
 

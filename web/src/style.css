@@ -623,6 +623,13 @@ header,
 .nav-passed {
   color: var(--good);
 }
+.nav-queued {
+  color: var(--queued);
+}
+.nav-queued svg {
+  width: 11px;
+  height: 11px;
+}
 /* Cancelled (#3958): nothing broke, so the neutral ink, like the cancelled
    pill on a row. The stop glyph carries it, not the colour. */
 .nav-cancelled {

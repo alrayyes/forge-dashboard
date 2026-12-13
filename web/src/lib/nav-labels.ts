@@ -11,6 +11,7 @@ export type PillKind =
   | 'passed'
   | 'cancelled'
   | 'running'
+  | 'queued'
   | 'awaiting'
   | 'unknown'
   | 'none'
@@ -32,6 +33,7 @@ export function pillParts(
     { kind: 'passed' as const, n: count.passed ?? 0, words: 'passing' },
     { kind: 'cancelled' as const, n: count.cancelled ?? 0, words: 'cancelled' },
     { kind: 'running' as const, n: count.running ?? 0, words: 'running' },
+    { kind: 'queued' as const, n: count.queued ?? 0, words: 'queued' },
     {
       kind: 'awaiting' as const,
       n: count.awaitingApproval ?? 0,

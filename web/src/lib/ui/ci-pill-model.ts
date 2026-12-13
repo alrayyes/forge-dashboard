@@ -113,6 +113,23 @@ const checks = (n: number) => `${n} ${n === 1 ? 'check' : 'checks'}`;
 
 // Skipped is inside passed on the wire, but a skipped check neither passed nor
 // ran, so nothing here says it did.
+// Whether a pipeline only waits for a runner. Once a check has passed or
+// failed the run is under way, so the gap between one job and the next still
+// reads Running.
+export function isQueuedRun(
+  reportsQueued: boolean | undefined,
+  counts: CheckCounts,
+): boolean {
+  const { running, waiting, failed } = counts;
+
+  return (
+    reportsQueued === true &&
+    running === 0 &&
+    waiting > 0 &&
+    splitPassed(counts).ran + failed === 0
+  );
+}
+
 function splitPassed(counts: CheckCounts): { ran: number; skipped: number } {
   const skipped =
     checkSegments(counts).find((s) => s.kind === 'skipped')?.n ?? 0;
@@ -262,13 +279,7 @@ function pendingShape(
   fill: Filled,
 ): Shape {
   const { running, waiting, failed } = counts;
-  // Once a check has passed or failed the run is under way, so the gap between
-  // one job and the next still reads Running.
-  const queued =
-    input.reportsQueued === true &&
-    running === 0 &&
-    waiting > 0 &&
-    splitPassed(counts).ran + failed === 0;
+  const queued = isQueuedRun(input.reportsQueued, counts);
   const done = doneOf(fill);
 
   return {

@@ -790,44 +790,45 @@ stays hidden until a snapshot carries a real time.
 Every item in the navigation shows how many items its page lists, and how many
 of them are failing. It is one pill: a neutral **total**, then the outcomes,
 failing (red) and passing (green), then a thin divider and the state, running
-(amber, a spinner, or a still clock under reduced motion). Each count has its
-own glyph so colour is never the only signal. Branches counts default branches.
-Pull requests, Releases and Bots count their pull requests (without the ones
-that belong to another of the three). All four show the failing, passing and
-running counts. The divider appears only when a running count follows an
-outcome, and not on a phone. A pull request with no checks gets a neutral count
-with a dashed circle, last, worded "without checks"; it is not counted as
-running. One held for workflow approval is a part of its own ("waiting for
-approval"), so the numbers add up to the total. All four draw a stop glyph in
-neutral ink for what was cancelled, shown after passing: a pull request whose
-only non-passing runs were cancelled, or a branch whose last run was. Branches
-adds a neutral count with the same dashed circle for the branches with no
-pipeline, so its numbers do add
-up. A zero is never drawn. The total is left out when it would only repeat the
-pill's single count (2 running of 2 shows "2 running", not the same number
-twice); with two categories, or one that falls short of the total, it stays.
-Behind and in conflict are not parts, so they are not numbers. Each is a glyph
-at the end of the pill, on a tint, on every page that has a pill: a red
-triangle when the page holds a pull request in conflict, then an amber up arrow
-when it holds one behind its base branch. Conflict comes first, since it needs
-fixing by hand and a behind one needs only Update branch. Under forced colours
-the tints go and the glyphs keep the system text colour. The link's name says
-the same in words, in the same order, after the numbers as drawn: "15 2 10 3,
-Pull requests, 15 total, 2 failing, 10 passing, 3 running", and "8 2 3 1 1 1,
-Branches, 8 total, 2 failing, 3 passing, 1 cancelled, 1 running, 1 without a
-pipeline". On a phone the total sits on its own line before the counts, and with
-three-digit numbers each count takes a line, so the busy tabs grow to about
-110px. The markers are said after the parts, with their counts: "8 2 6, Bots,
-8 total, 2 failing, 6 passing, 1 in conflict, 1 behind the base branch". The
-header icon's tooltip says the same without the leading numbers. The pill
-itself stays aria-hidden. Issues counts open issues, without Renovate's
-Dependency Dashboard or what your settings hide, and has no failed count. The
-server works the numbers out from the same lists the pages show
-(`countsByKind` on `/api/v1/dashboard`), so a page agrees with its icon, and a
-hidden pull request is in neither. The dashboard pages set them from each
-snapshot. The other signed-in pages (Branches, Insights, Settings and the rest)
-load them and ask again every 30 seconds while the tab is visible, so a refresh
-or a webhook changes them without a reload.
+(amber, a spinner, or a still clock under reduced motion) and queued (an
+hourglass), for what only waits for a runner and is filed under Queued on the
+page. Each count has its own glyph so colour is never the only signal. Branches
+counts default branches. Pull requests, Releases and Bots count their pull
+requests (without the ones that belong to another of the three). All four show
+the failing, passing and running and queued counts. The divider appears only
+when a state count follows an outcome, and not on a phone. A pull request with
+no checks gets a neutral count with a dashed circle, last, worded "without
+checks"; it is not counted as running. One held for workflow approval is a part
+of its own ("waiting for approval"), so the numbers add up to the total. All
+four draw a stop glyph in neutral ink for what was cancelled, shown after
+passing: a pull request whose only non-passing runs were cancelled, or a branch
+whose last run was. Branches adds a neutral count with the same dashed circle
+for the branches with no pipeline, so its numbers do add up. A zero is never
+drawn. The total is left out when it would only repeat the pill's single count
+(2 running of 2 shows "2 running", not the same number twice); with two
+categories, or one that falls short of the total, it stays. Behind and in
+conflict are not parts, so they are not numbers. Each is a glyph at the end of
+the pill, on a tint, on every page that has a pill: a red triangle when the
+page holds a pull request in conflict, then an amber up arrow when it holds one
+behind its base branch. Conflict comes first, since it needs fixing by hand and
+a behind one needs only Update branch. Under forced colours the tints go and
+the glyphs keep the system text colour. The link's name says the same in words,
+in the same order, after the numbers as drawn: "15 2 10 3, Pull requests, 15
+total, 2 failing, 10 passing, 3 running", and "8 2 3 1 1 1, Branches, 8 total,
+2 failing, 3 passing, 1 cancelled, 1 running, 1 without a pipeline". On a phone
+the total sits on its own line before the counts, and with three-digit numbers
+each count takes a line, so the busy tabs grow to about 110px. The markers are
+said after the parts, with their counts: "8 2 6, Bots, 8 total, 2 failing, 6
+passing, 1 in conflict, 1 behind the base branch". The header icon's tooltip
+says the same without the leading numbers. The pill itself stays aria-hidden.
+Issues counts open issues, without Renovate's Dependency Dashboard or what your
+settings hide, and has no failed count. The server works the numbers out from
+the same lists the pages show (`countsByKind` on `/api/v1/dashboard`), so a
+page agrees with its icon, and a hidden pull request is in neither. The
+dashboard pages set them from each snapshot. The other signed-in pages
+(Branches, Insights, Settings and the rest) load them and ask again every 30
+seconds while the tab is visible, so a refresh or a webhook changes them
+without a reload.
 
 A zero is never drawn: a page with nothing in it has no total, and nothing
 failing means no red pill. A page with nothing to show leaves the navigation:
