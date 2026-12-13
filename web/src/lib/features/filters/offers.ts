@@ -204,47 +204,61 @@ export function offerPills(
   const groups = new Map<HTMLElement, boolean>();
   for (const button of pills) {
     const pill = button.dataset.pill ?? '';
-    // The group is the labelled element that holds the pills, so hiding it
-    // takes its label too.
-    const parent = (button.closest?.('[data-group]') ??
-      button.parentElement) as HTMLElement | null;
+    const parent = holderOfPills(button);
     if (parent && !groups.has(parent)) groups.set(parent, false);
     if (!pill) continue;
-    const pool =
-      pools[pill === 'all' ? groupOfPill(button) : pillGroupOf(pill)];
-    const count = button.querySelector?.('.filter-pill-count');
-    if (count) {
-      const countPool =
-        counts[pill === 'all' ? groupOfPill(button) : pillGroupOf(pill)];
-      count.textContent = String(pillCount(countPool, pill));
-    }
+    const group = groupOfPill(button, pill);
+    writePillCount(button, counts[group], pill);
     if (pill === 'all') continue;
-    const group = pillGroupOf(pill);
-    const matches = (item: FilterableItem) =>
-      group === 'forge' ? item.forge === pill : matchesQuickFilter(item, pill);
     button.hidden = !(
-      pill === active[group] ||
-      (pool.some(matches) && !pool.every(matches))
+      pill === active[group] || wouldChangeList(pools[group], pill)
     );
     if (parent && !button.hidden) groups.set(parent, true);
   }
   for (const [parent, anyOffered] of groups) parent.hidden = !anyOffered;
 }
 
-// The group an All pill sits in, read from the group element around it.
-function groupOfPill(button: HTMLElement): PillGroup {
+// The group is the labelled element that holds the pills, so hiding it takes
+// its label too.
+function holderOfPills(button: HTMLElement): HTMLElement | null {
+  return (button.closest?.('[data-group]') ??
+    button.parentElement) as HTMLElement | null;
+}
+
+// A pill's group. An All pill has none of its own, so it is read from the
+// group element around it.
+function groupOfPill(button: HTMLElement, pill: string): PillGroup {
+  if (pill !== 'all') return pillGroupOf(pill);
   return (button.closest?.('[data-group]')?.getAttribute('data-group') ??
     'forge') as PillGroup;
+}
+
+function writePillCount(
+  button: HTMLElement,
+  pool: FilterableItem[],
+  pill: string,
+): void {
+  const count = button.querySelector?.('.filter-pill-count');
+  if (count) count.textContent = String(pillCount(pool, pill));
+}
+
+// A forge pill matches the items on that forge, any other pill its own rule.
+function matchesPill(item: FilterableItem, pill: string): boolean {
+  return pillGroupOf(pill) === 'forge'
+    ? item.forge === pill
+    : matchesQuickFilter(item, pill);
+}
+
+function wouldChangeList(pool: FilterableItem[], pill: string): boolean {
+  const matches = (item: FilterableItem) => matchesPill(item, pill);
+  return pool.some(matches) && !pool.every(matches);
 }
 
 // The number on a pill: what choosing it would list out of the pool its group
 // counts. All is the whole pool.
 export function pillCount(pool: FilterableItem[], pill: string): number {
   if (pill === 'all') return pool.length;
-  const group = pillGroupOf(pill);
-  return pool.filter((item) =>
-    group === 'forge' ? item.forge === pill : matchesQuickFilter(item, pill),
-  ).length;
+  return pool.filter((item) => matchesPill(item, pill)).length;
 }
 
 // Which page's refs pick counts: a pull request's `refs` or an issue's
