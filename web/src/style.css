@@ -3834,6 +3834,13 @@ footer a.mono:focus-visible {
     flex-flow: row wrap;
     justify-content: flex-start;
   }
+  /* The chip is shorter than the CI pill's 44px line, and sat flush with its
+     top. The margin keeps it on that line's middle, also where the comment
+     pill wraps under it (#7302). */
+  .row:not(.issue-row) .status-cell > .status-flags > .merge-pill,
+  .row:not(.issue-row) .status-cell > .status-flags > .merge-state {
+    margin-block: 10px;
+  }
   /* An Approve link is taller than the CI pill and shares its line, so those
      cards keep the line's parts centred on each other. */
   .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .state-group,

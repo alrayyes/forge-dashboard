@@ -157,24 +157,85 @@ export function mainBranchClaim(
   });
 }
 
-// The rows newest default-branch commit first, whatever their status. A row
-// with no readable commit time goes after every dated one. Ties and undated
-// rows go by full name, then forge. The server sends rows unordered; this is
-// the one place the page orders them. Returns a new array.
-export function sortMainBranches(rows: readonly MainBranch[]): MainBranch[] {
-  const committed = (b: MainBranch): number | null => {
-    const t = Date.parse(b.commit?.committedAt ?? '');
-    return Number.isNaN(t) ? null : t;
+// What the list can be ordered by (#6162).
+export type MainSort = 'commit' | 'status' | 'repo';
+
+export const MAIN_SORT_OPTIONS: readonly { value: MainSort; label: string }[] =
+  [
+    { value: 'commit', label: 'Sorted by Latest commit' },
+    { value: 'status', label: 'Sorted by Status' },
+    { value: 'repo', label: 'Sorted by Repository' },
+  ];
+
+// A saved sort, or the default for none and for one this page does not know.
+export const mainSortFrom = (saved: string | undefined): MainSort =>
+  MAIN_SORT_OPTIONS.find((o) => o.value === saved)?.value ?? 'commit';
+
+// Worst first, then what is under way or waiting, then what is over.
+const STATUS_ORDER: readonly (MainBranchStatus | 'queued')[] = [
+  'failed',
+  'running',
+  'queued',
+  'awaiting_approval',
+  'cancelled',
+  'unknown',
+  'passed',
+  'none',
+];
+
+// A status the page does not know sorts with having no pipeline, as it counts.
+const statusRank = (b: MainBranch): number => {
+  const rank = STATUS_ORDER.indexOf(filedStatus(b));
+  return rank < 0 ? STATUS_ORDER.length - 1 : rank;
+};
+
+const committed = (b: MainBranch): number | null => {
+  const t = Date.parse(b.commit?.committedAt ?? '');
+  return Number.isNaN(t) ? null : t;
+};
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+// Newest commit first. A row with no readable commit time goes after every
+// dated one. Ties and undated rows go by full name, then forge.
+function byCommit(a: MainBranch, b: MainBranch): number {
+  const ta = committed(a);
+  const tb = committed(b);
+  if (ta !== null && tb === null) return -1;
+  if (ta === null && tb !== null) return 1;
+  if (ta !== null && tb !== null && ta !== tb) return tb - ta;
+  return compare(a.fullName, b.fullName) || compare(a.forge, b.forge);
+}
+
+const byName = (a: MainBranch, b: MainBranch) =>
+  compare(a.fullName.toLowerCase(), b.fullName.toLowerCase()) ||
+  compare(a.forge, b.forge);
+
+const ORDERS: Record<MainSort, (a: MainBranch, b: MainBranch) => number> = {
+  commit: byCommit,
+  status: (a, b) => statusRank(a) - statusRank(b) || byCommit(a, b),
+  repo: byName,
+};
+
+// The rows in the order asked for, latest commit first by default. The server
+// sends rows unordered; this is the one place the page orders them. Returns a
+// new array.
+export function sortMainBranches(
+  rows: readonly MainBranch[],
+  by: MainSort = 'commit',
+): MainBranch[] {
+  return rows.toSorted(ORDERS[by]);
+}
+
+// One page of the rows. A page past the end is the last one, and no rows at all
+// is still one page.
+export function pageOfRows<T>(rows: readonly T[], page: number, size: number) {
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const shown = Math.min(page, pages);
+  return {
+    page: shown,
+    pages,
+    rows: rows.slice((shown - 1) * size, shown * size),
   };
-  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  return rows.toSorted((a, b) => {
-    const ta = committed(a);
-    const tb = committed(b);
-    if (ta !== null && tb === null) return -1;
-    if (ta === null && tb !== null) return 1;
-    if (ta !== null && tb !== null && ta !== tb) return tb - ta;
-    return compare(a.fullName, b.fullName) || compare(a.forge, b.forge);
-  });
 }
 
 export type MainBranches = Omit<Schema<'MainBranches'>, 'forges' | 'branches'> &

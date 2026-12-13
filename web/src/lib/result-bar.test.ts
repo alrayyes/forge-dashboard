@@ -46,3 +46,8 @@ describe('resultBarText (#4288)', () => {
     );
   });
 });
+
+test('a noun in -ies has its own singular', () => {
+  expect(resultBarSentence(1, 1, 'repositories', false)).toBe('1 repository');
+  expect(resultBarSentence(2, 2, 'repositories', false)).toBe('2 repositories');
+});
