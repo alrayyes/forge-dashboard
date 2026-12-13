@@ -15,7 +15,7 @@ type fakeIssueActionsClient struct {
 	calls []string
 }
 
-func (f *fakeIssueActionsClient) CloseIssue(_ context.Context, owner, name string, number int) error {
+func (f *fakeIssueActionsClient) CloseIssue(_ context.Context, owner, name string, number int, _ dashboard.IssueCloseReason) error {
 	f.calls = append(f.calls, fmt.Sprintf("close %s/%s#%d", owner, name, number))
 
 	return nil
@@ -40,7 +40,7 @@ func TestGenericSource_IssueActions_DelegateToClient(t *testing.T) {
 	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, client, 4)
 
 	require.NoError(t, source.CommentIssue(t.Context(), "homelab", "vps-docker", 12, "Done."))
-	require.NoError(t, source.CloseIssue(t.Context(), "homelab", "vps-docker", 12))
+	require.NoError(t, source.CloseIssue(t.Context(), "homelab", "vps-docker", 12, dashboard.IssueNotPlanned))
 	require.NoError(t, source.ReopenIssue(t.Context(), "homelab", "vps-docker", 12))
 
 	assert.Equal(t, []string{
@@ -55,7 +55,7 @@ func TestGenericSource_IssueActions_ClientWithoutSupport_ReturnsError(t *testing
 
 	source := dashboard.NewGenericSource(dashboard.ForgeForgejo, &fakeForgeClient{}, 4)
 
-	require.Error(t, source.CloseIssue(t.Context(), "homelab", "vps-docker", 12))
+	require.Error(t, source.CloseIssue(t.Context(), "homelab", "vps-docker", 12, dashboard.IssueNotPlanned))
 	require.Error(t, source.ReopenIssue(t.Context(), "homelab", "vps-docker", 12))
 	require.Error(t, source.CommentIssue(t.Context(), "homelab", "vps-docker", 12, "x"))
 }

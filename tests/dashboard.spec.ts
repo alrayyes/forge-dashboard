@@ -107,12 +107,16 @@ test.describe('dashboard page', () => {
   }) => {
     await landOnPullRequests(page);
     const footer = page.locator('footer');
-    const link = footer.getByRole('link', { name: 'GitHub', exact: true });
+    const link = footer.getByRole('link', {
+      name: 'GitHub (opens in a new tab)',
+      exact: true,
+    });
     await expect(link).toHaveAttribute(
       'href',
       'https://github.com/alrayyes/forge-dashboard',
     );
-    await expect(link.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    // The mark and the new-tab icon, both decoration.
+    await expect(link.locator('svg[aria-hidden="true"]')).toHaveCount(2);
     await expect(footer.getByRole('link', { name: 'Source' })).toHaveCount(0);
   });
 
@@ -3231,27 +3235,27 @@ test.describe('quick filter pills and "/" shortcut (#678)', () => {
     await expect(rowTitles(page)).toHaveCount(LISTED);
   });
 
-  test('shows the pills something matches in a labelled group with exactly one active', async ({
+  test('draws every pill in a labelled group with exactly one active', async ({
     page,
   }) => {
     const groups = page.locator('.filter-bar .quick-pills');
-    // A pill is offered only when clicking it would show something (#1427);
-    // none of these pull requests asks the signed-in user for a review. Each
+    // Every pill is drawn (#6171); one nothing matches is disabled. Each
     // pill's count follows its word (#4611).
-    await expect(groups.getByRole('button')).toHaveText([
-      /^All \d+$/,
-      /^GitHub \d+$/,
-      /^Forgejo \d+$/,
-      /^All \d+$/,
-      /^Failing \d+$/,
-      /^Running \d+$/,
-      /^Passing \d+$/,
-      /^All \d+$/,
-      /^Conflicting \d+$/,
-      /^All \d+$/,
-      /^Ready \d+$/,
-      /^Needs review \d+$/,
-    ]);
+    for (const [group, names] of [
+      ['forge', ['All', 'GitHub', 'Forgejo']],
+      [
+        'merge',
+        ['All', 'Conflicting', 'Out of date', 'behind the base branch'],
+      ],
+      ['review', ['All', 'Ready', 'Needs review', 'Review requested']],
+    ] as const)
+      await expect(
+        page.locator(
+          `.filter-bar .quick-pills[data-group="${group}"] button[aria-pressed]`,
+        ),
+      ).toHaveText(names.map((name) => new RegExp(name)));
+    // None of these pull requests asks the signed-in user for a review.
+    await expect(pill(page, 'Review requested')).toBeDisabled();
     // Each group is a labelled group (#3734) with exactly its All active.
     for (const name of ['Forge', 'CI', 'Merge', 'Review'])
       await expect(
@@ -3337,7 +3341,7 @@ test.describe('quick filter pills and "/" shortcut (#678)', () => {
     );
   });
 
-  test('quick filters leave the issues page alone, and a single forge offers no pill', async ({
+  test('quick filters leave the issues page alone, and disable a forge with no issue', async ({
     page,
   }) => {
     await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
@@ -3347,13 +3351,10 @@ test.describe('quick filter pills and "/" shortcut (#678)', () => {
     // filters nothing there: the one issue is listed (#827).
     await expect(pill(page, 'Failing')).toHaveCount(0);
     await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-    // The one issue is on GitHub, so neither forge pill changes the list and
-    // neither is offered, and a group left with only All is hidden whole
-    // (#1427, #3669).
-    await expect(page.locator('.quick-pills')).toBeHidden();
-    await expect(pill(page, 'All', 'forge')).toBeHidden();
-    await expect(pill(page, 'Forgejo')).toBeHidden();
-    await expect(pill(page, 'GitHub')).toBeHidden();
+    // The one issue is on GitHub, so Forgejo matches nothing (#6171).
+    await expect(pill(page, 'All', 'forge')).toBeEnabled();
+    await expect(pill(page, 'GitHub')).toBeEnabled();
+    await expect(pill(page, 'Forgejo')).toBeDisabled();
   });
 
   test('the active pill survives a reload', async ({ page }) => {

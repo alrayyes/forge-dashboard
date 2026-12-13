@@ -118,6 +118,8 @@ describe('chipCounts', () => {
       forge: 'forgejo',
       advisories: 'none',
       query: 'a',
+      author: '',
+      committed: '',
     };
     const counts = chipCounts(ROWS, filter);
     const shown = (choice: Partial<MainBranchFilter>) =>

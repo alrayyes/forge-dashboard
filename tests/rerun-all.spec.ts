@@ -231,10 +231,12 @@ test('when no failing row can run the dialog says so and sends nothing', async (
   // Now the answers are in, nothing is left to press: the button is gone, and
   // focus moved to the All quick filter instead of dropping to the body.
   await expect(page.locator('#rerun-all-button')).toBeHidden();
-  // Every row is failing and on one forge, so the pill group has nothing to
-  // offer and is hidden (#3669), and focus goes to the next control of the bar.
+  // The pill groups stay drawn (#6171), so focus goes to the All of the first;
+  // one forge is configured, so that is CI.
   await expect(
-    page.locator('.filter-bar .col-filter[data-col="title"]'),
+    page.locator(
+      '.filter-bar .quick-pills[data-group="ci"] .quick-pill[data-pill="all"]',
+    ),
   ).toBeFocused();
   await expect(page.locator('.rerun-all')).toBeHidden();
   expect(posts).toEqual([]);
@@ -705,3 +707,21 @@ test('an open pipeline dialog follows the run asking for its row', async ({
   release(2);
   await expect(button).toHaveText('Rerun queued');
 });
+
+for (const touch of [false, true]) {
+  test.describe(`the dialog on a ${touch ? 'touch screen' : 'desktop'} (#6214)`, () => {
+    test.use({ hasTouch: touch, isMobile: touch });
+
+    test(`${touch ? 'names no key' : 'says Esc closes it'}`, async ({
+      page,
+    }) => {
+      await open(page, '/pull-requests.html', [...mixed], mixedProbes);
+      await page
+        .getByRole('button', { name: 'Rerun failed checks (3)' })
+        .click();
+      const hint = page.getByRole('dialog').getByText('Esc closes this.');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(hint).toBeVisible({ visible: !touch });
+    });
+  });
+}

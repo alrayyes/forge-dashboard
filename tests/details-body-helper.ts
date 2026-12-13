@@ -3,10 +3,13 @@
 // requires (PullRequestDetails, IssueDetails) filled in one place. What a spec
 // states wins.
 
-// No review comments, and none left uncounted.
+// No review comments, and none left uncounted. Many specs answer the issue
+// endpoint with this body too, so it carries the one field only IssueDetails
+// requires.
 export const pullRequestDetailsBody = <T extends object>(over: T) => ({
   reviewCommentCount: 0,
   reviewCommentsTruncated: false,
+  closeReasonSupported: false,
   ...over,
 });
 
@@ -16,5 +19,6 @@ export const issueDetailsBody = <T extends object>(over: T) => ({
   kind: 'pullRequest' in over ? ('pullRequest' as const) : ('issue' as const),
   state: 'open',
   references: [],
+  closeReasonSupported: false,
   ...over,
 });

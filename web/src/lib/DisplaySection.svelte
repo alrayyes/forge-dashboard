@@ -5,6 +5,7 @@
   import {
     applyTheme,
     clearThemeSavePending,
+    getThemeCookie,
     markThemeSavePending,
     setThemeCookie,
     type ThemePreference,
@@ -19,8 +20,8 @@
 
   // ---- theme (#352) ----
   // The page seeds it from the cookie (#548) and corrects it once the
-  // settings load, so it is bound rather than owned here.
-  let { theme = $bindable() }: { theme: ThemePreference } = $props();
+  // settings load, so it is bound rather than owned here. Null until then.
+  let { theme = $bindable() }: { theme: ThemePreference | null } = $props();
   let themeStatus = $state("");
   let themeStatusKind = $state<"" | "error" | "ok">("");
 
@@ -29,7 +30,8 @@
   // dedicated endpoint — "set once and forget" (the ticket's own
   // research), not something that waits on the big form's Save button.
   function selectTheme(next: ThemePreference) {
-    const previous = theme;
+    // The cookie, not theme: a choice made before hydration finds that null.
+    const previous = getThemeCookie();
     theme = next;
     applyTheme(next);
     setThemeCookie(next);
@@ -81,6 +83,17 @@
       },
     );
   }
+
+  // The radios' bind:group, which takes no function pair.
+  const picked = {
+    get theme() {
+      return theme;
+    },
+    // The getter's type includes null; a radio only ever sets a preference.
+    set theme(next: ThemePreference | null) {
+      if (next !== null) selectTheme(next);
+    },
+  };
 
   // ---- time zone (#996) ----
   // "" is the browser's own zone. The shared formatter (#lib/time) reads the
@@ -141,6 +154,8 @@
 
 <div class="card">
   <h2>Appearance</h2>
+  <!-- A binding, not onchange: the page is prerendered, and hydration only
+       picks up a choice made before it through a binding (#7289). -->
   <fieldset class="theme-segmented">
     <legend class="sr-only">Theme</legend>
     <label>
@@ -148,8 +163,8 @@
         type="radio"
         name="theme"
         value=""
-        checked={theme === ""}
-        onchange={() => selectTheme("")}
+        autocomplete="off"
+        bind:group={picked.theme}
       />
       <span>System</span>
     </label>
@@ -158,8 +173,8 @@
         type="radio"
         name="theme"
         value="light"
-        checked={theme === "light"}
-        onchange={() => selectTheme("light")}
+        autocomplete="off"
+        bind:group={picked.theme}
       />
       <span>Light</span>
     </label>
@@ -168,8 +183,8 @@
         type="radio"
         name="theme"
         value="dark"
-        checked={theme === "dark"}
-        onchange={() => selectTheme("dark")}
+        autocomplete="off"
+        bind:group={picked.theme}
       />
       <span>Dark</span>
     </label>

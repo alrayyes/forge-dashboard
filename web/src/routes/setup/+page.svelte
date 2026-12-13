@@ -156,8 +156,14 @@
   />
   <meta name="robots" content="noindex, nofollow" />
   <style>
+    /* The app's bottom padding makes room for a nav this page lacks. */
+    body:has(.setup-wrap) {
+      padding-bottom: 0;
+    }
     .setup-wrap {
+      box-sizing: border-box;
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;

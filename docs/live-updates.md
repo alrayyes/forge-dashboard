@@ -23,20 +23,20 @@ Keyboard focus on a row doesn't hold either, and stays on the row
 when the list redraws. When rows land, one polite line tells a screen reader
 what changed ("List updated: 1 added, 2 removed"). One live control leads the
 right-hand controls in the header of every list card (Pull requests, Bots,
-Issues, Releases and Main branches): a status dot reading "Live", "Paused",
+Issues, Releases and Main branches): a status word reading "Live", "Paused",
 "Slow to answer", "Starting up" or "Not updating", "updated 12 seconds ago",
-**Pause**
-(**Resume** while paused) and a refresh button. Pause is your own control: it
-stops every automatic update until you resume, which applies what waited
-(Refresh now still works). The time is the snapshot's own: it holds still while
-paused and moves to the newest one on Resume, and a refresh that fails leaves
+a **Live updates** switch and a refresh button. The switch is your own control:
+turning it off stops every automatic update until you turn it on again, which
+applies what waited (Refresh now still works). The time is the snapshot's own:
+it holds still while paused and moves to the newest one when you switch back
+on, and a refresh that fails leaves
 it where it was. "Live" means no forge has a cause: none is starting up, and
 none is slow to answer. It doesn't promise that every
 row is fresh, because a held server error, an unreachable forge's last rows and
 a spent rate limit can all leave older rows under "Live". While a forge has a
 cause, the control reads "Slow to answer" or "Starting up" (starting up wins
-when both apply) with an amber dot. It reads "Not updating", also with an amber
-dot, when the server hasn't answered for twice `readIntervalSeconds` or the
+when both apply). It reads "Not updating" when the server hasn't answered for
+twice `readIntervalSeconds` or the
 live stream has been down for longer than one (never less than 30 seconds). It
 goes back by itself when updates arrive, and a screen reader hears each change
 once. Time spent in a hidden tab doesn't count toward the unanswered wait,
@@ -49,7 +49,8 @@ hears it. The Main branches page has no forge health chips, so only the control
 shows it there, and one polite line tells a screen reader which forge is "slow
 to answer" or "starting up". It speaks once when a forge gains the state,
 including one already there when the page loads, and stays quiet while nothing
-changes. While paused, it waits for the page that Resume or Refresh now draws.
+changes. While paused, it waits for the page that switching back on or
+Refresh now draws.
 The pause isn't saved: a reload, or moving to another list, goes back to live.
 The **Sort** control offers Last activity (the default, the server's order:
 most recently updated first, whether or not a pull request is ready to merge),
@@ -790,44 +791,45 @@ stays hidden until a snapshot carries a real time.
 Every item in the navigation shows how many items its page lists, and how many
 of them are failing. It is one pill: a neutral **total**, then the outcomes,
 failing (red) and passing (green), then a thin divider and the state, running
-(amber, a spinner, or a still clock under reduced motion). Each count has its
-own glyph so colour is never the only signal. Branches counts default branches.
-Pull requests, Releases and Bots count their pull requests (without the ones
-that belong to another of the three). All four show the failing, passing and
-running counts. The divider appears only when a running count follows an
-outcome, and not on a phone. A pull request with no checks gets a neutral count
-with a dashed circle, last, worded "without checks"; it is not counted as
-running. One held for workflow approval is a part of its own ("waiting for
-approval"), so the numbers add up to the total. All four draw a stop glyph in
-neutral ink for what was cancelled, shown after passing: a pull request whose
-only non-passing runs were cancelled, or a branch whose last run was. Branches
-adds a neutral count with the same dashed circle for the branches with no
-pipeline, so its numbers do add
-up. A zero is never drawn. The total is left out when it would only repeat the
-pill's single count (2 running of 2 shows "2 running", not the same number
-twice); with two categories, or one that falls short of the total, it stays.
-Behind and in conflict are not parts, so they are not numbers. Each is a glyph
-at the end of the pill, on a tint, on every page that has a pill: a red
-triangle when the page holds a pull request in conflict, then an amber up arrow
-when it holds one behind its base branch. Conflict comes first, since it needs
-fixing by hand and a behind one needs only Update branch. Under forced colours
-the tints go and the glyphs keep the system text colour. The link's name says
-the same in words, in the same order, after the numbers as drawn: "15 2 10 3,
-Pull requests, 15 total, 2 failing, 10 passing, 3 running", and "8 2 3 1 1 1,
-Branches, 8 total, 2 failing, 3 passing, 1 cancelled, 1 running, 1 without a
-pipeline". On a phone the total sits on its own line before the counts, and with
-three-digit numbers each count takes a line, so the busy tabs grow to about
-110px. The markers are said after the parts, with their counts: "8 2 6, Bots,
-8 total, 2 failing, 6 passing, 1 in conflict, 1 behind the base branch". The
-header icon's tooltip says the same without the leading numbers. The pill
-itself stays aria-hidden. Issues counts open issues, without Renovate's
-Dependency Dashboard or what your settings hide, and has no failed count. The
-server works the numbers out from the same lists the pages show
-(`countsByKind` on `/api/v1/dashboard`), so a page agrees with its icon, and a
-hidden pull request is in neither. The dashboard pages set them from each
-snapshot. The other signed-in pages (Branches, Insights, Settings and the rest)
-load them and ask again every 30 seconds while the tab is visible, so a refresh
-or a webhook changes them without a reload.
+(amber, a spinner, or a still clock under reduced motion) and queued (an
+hourglass), for what only waits for a runner and is filed under Queued on the
+page. Each count has its own glyph so colour is never the only signal. Branches
+counts default branches. Pull requests, Releases and Bots count their pull
+requests (without the ones that belong to another of the three). All four show
+the failing, passing and running and queued counts. The divider appears only
+when a state count follows an outcome, and not on a phone. A pull request with
+no checks gets a neutral count with a dashed circle, last, worded "without
+checks"; it is not counted as running. One held for workflow approval is a part
+of its own ("waiting for approval"), so the numbers add up to the total. All
+four draw a stop glyph in neutral ink for what was cancelled, shown after
+passing: a pull request whose only non-passing runs were cancelled, or a branch
+whose last run was. Branches adds a neutral count with the same dashed circle
+for the branches with no pipeline, so its numbers do add up. A zero is never
+drawn. The total is left out when it would only repeat the pill's single count
+(2 running of 2 shows "2 running", not the same number twice); with two
+categories, or one that falls short of the total, it stays. Behind and in
+conflict are not parts, so they are not numbers. Each is a glyph at the end of
+the pill, on a tint, on every page that has a pill: a red triangle when the
+page holds a pull request in conflict, then an amber up arrow when it holds one
+behind its base branch. Conflict comes first, since it needs fixing by hand and
+a behind one needs only Update branch. Under forced colours the tints go and
+the glyphs keep the system text colour. The link's name says the same in words,
+in the same order, after the numbers as drawn: "15 2 10 3, Pull requests, 15
+total, 2 failing, 10 passing, 3 running", and "8 2 3 1 1 1, Branches, 8 total,
+2 failing, 3 passing, 1 cancelled, 1 running, 1 without a pipeline". On a phone
+the total sits on its own line before the counts, and with three-digit numbers
+each count takes a line, so the busy tabs grow to about 110px. The markers are
+said after the parts, with their counts: "8 2 6, Bots, 8 total, 2 failing, 6
+passing, 1 in conflict, 1 behind the base branch". The header icon's tooltip
+says the same without the leading numbers. The pill itself stays aria-hidden.
+Issues counts open issues, without Renovate's Dependency Dashboard or what your
+settings hide, and has no failed count. The server works the numbers out from
+the same lists the pages show (`countsByKind` on `/api/v1/dashboard`), so a
+page agrees with its icon, and a hidden pull request is in neither. The
+dashboard pages set them from each snapshot. The other signed-in pages
+(Branches, Insights, Settings and the rest) load them and ask again every 30
+seconds while the tab is visible, so a refresh or a webhook changes them
+without a reload.
 
 A zero is never drawn: a page with nothing in it has no total, and nothing
 failing means no red pill. A page with nothing to show leaves the navigation:
@@ -874,6 +876,12 @@ When the filters on Insights leave no pull requests or no issues to chart while
 some are open, the page says so, announces it, and offers **Clear filters**,
 which empties the filters on that page and no others. On a phone the filters
 sit behind a **Filters** button, with a line that says what they are set to.
+
+The CI status and busiest repos counts on Insights are links to the list that
+shows the same number, carrying the Insights filters, as in "3 failing pull
+requests, show them". Bots and releases are listed on their own pages, so a
+count that spans more than one of those pages stays a plain total with a link
+for each underneath. A count of zero isn't a link.
 
 On a phone the numbers sit on top of each tab's icon. An item's accessible name
 says
@@ -958,36 +966,40 @@ pages and on Insights come from what the page can show: the items every other
 filter lets through, and without the Dependency Dashboard while it is hidden. A
 repo whose only issue is that one isn't offered until **Hide Dependency
 Dashboard** is unchecked. Hiding it again clears a repo picked on that basis.
-The Created and Updated ranges and the forge buttons on Insights follow the same
-rule: a range or a forge appears only when something in the results is in it,
-and a pick that nothing matches any more is cleared. The Forge filter as a
-whole goes once the repo filter (and the title) leave repos on one forge, since
-it could only return an empty list. A forge picked at that moment is cleared,
-which changes nothing for rows already on that forge. On the pull request page
-the repo, author and label choices and the age choices also follow the board's
-own filters (the quick pills, Auto-merge and the closing-issue choice; on the
-issue page, the closing-pull-request choice), so an author with nothing in the
-list on screen isn't offered and picking a choice never leaves an empty list.
-The quick pills do too: a pill is offered only when clicking it would show
-something and not when it matches the whole pool, and the one that is active
-stays so it can be cleared. The count on each pill is worked out from the same
-pool, so it moves with every filter that changes what the pill would show.
+The Created and Updated ranges and the forge buttons on Insights follow the
+same rule: a range appears only when something in the results is in it, and a
+pick that nothing matches any more is cleared. On Insights the Forge filter as
+a whole goes once the repo filter (and the title) leave repos on one forge, and
+a forge picked at that moment is cleared. The quick pills, the Auto-merge and
+the Refs controls are the exception, and are described below. On the pull
+request page the repo, author and label choices and the age choices also follow
+the board's own filters (the quick pills, Auto-merge and the closing-issue
+choice; on the issue page, the closing-pull-request choice), so an author with
+nothing in the list on screen isn't offered and picking a choice never leaves
+an empty list. The quick pills, **Auto-merge** and **Refs** stay where they are
+instead: every choice is drawn, one that matches nothing with the other filters
+is disabled and says why, and the picked one stays enabled so it can be taken
+off. Each pill keeps its count, worked out from the same pool, so it moves with
+every filter that changes what the pill would show. The one thing that hides a
+group is configuration: there is no Forge group when only one forge is
+configured. If the choice that has keyboard focus becomes disabled, focus moves
+to another control in the filter bar.
 
-Settings, Repositories follows the same rule. A choice in the Forge, Ignored,
-Auto-update or `Rebase bots` group is offered only if picking it would give a
-different, non-empty list, or it is the active one, and a group with nothing to
-offer is not drawn, label and all. So Auto-update is missing while every repo
-the other filters leave has it the same way. The default (**All**, or **Hide**
-for Ignored) stays beside whatever is offered, so a pick can be undone. Forge
-needs two forges or a picked one. The search box goes while at most one repo is
-listed, counting a row kept after a toggle, and it holds no text. The whole bar
-goes when only one repo is tracked, unless that repo is ignored or a filter is
-set. Toggling a row can add or remove a group or a bulk button above the list.
-The page scrolls to make up for it, so the control you pressed stays where it
-was. At the top of the page, or where the page is too short to scroll that far,
-blank space is added above or below the list instead, until you change a filter
-or the toggle is undone. If the control you are on goes, focus moves to another
-one.
+Settings, Repositories offers only what would change its list. A choice in the
+Forge, Ignored, Auto-update or `Rebase bots` group is offered only if picking
+it would give a different, non-empty list, or it is the active one, and a group
+with nothing to offer is not drawn, label and all. So Auto-update is missing
+while every repo the other filters leave has it the same way. The default
+(**All**, or **Hide** for Ignored) stays beside whatever is offered, so a pick
+can be undone. Forge needs two forges or a picked one. The search box goes
+while at most one repo is listed, counting a row kept after a toggle, and it
+holds no text. The whole bar goes when only one repo is tracked, unless that
+repo is ignored or a filter is set. Toggling a row can add or remove a group or
+a bulk button above the list. The page scrolls to make up for it, so the
+control you pressed stays where it was. At the top of the page, or where the
+page is too short to scroll that far, blank space is added above or below the
+list instead, until you change a filter or the toggle is undone. If the control
+you are on goes, focus moves to another one.
 
 ## The Label filter
 
@@ -1129,6 +1141,42 @@ the open Filters sheet on a phone, held updates, open menus and pop-ups, the
 hidden pull requests panel, and the expanded rows on Branches. The Branches
 status, forge, advisories and search follow you to another browser the same
 way.
+
+## Filters in the address
+
+A link to Pull requests, Issues, Releases or Bots can set that page's filters,
+as in `/pull-requests.html?ci=failing&repo=github:acme/api`, which is what the
+counts on Insights do. The page then shows those filters alone: your saved
+ones are left out for this visit, and nothing is written over them. Group by
+and sort stay as you saved them, and so does Show drafts unless the address
+names `drafts`. Changing a filter on the page saves that one filter. The Clear
+filters button ends your saved ones, as it always does. The filters stay in
+the address, so a reload applies them again. They're also kept while the page
+has no rows, such as during the server's first refresh, or only the rows kept
+from the last page, so they apply once the server's rows land.
+
+| Name                 | Values                                                                |
+| -------------------- | --------------------------------------------------------------------- |
+| `forge`              | `github` or `forgejo`                                                 |
+| `repo`               | the forge and repository, as in `github:acme/api`                     |
+| `author`             | the forge and login, as in `github:ann`                               |
+| `label`              | a label's name                                                        |
+| `milestone`          | `t:` and the milestone's title, or `none`                             |
+| `title`              | the text to search titles for                                         |
+| `created`, `updated` | `60`, `1440`, `10080` or `43200` (minutes)                            |
+| `ci`                 | `failing`, `running`, `queued`, `passing`, `cancelled` or `no-checks` |
+| `merge`              | `conflicting`, `out-of-date` or `behind-base`                         |
+| `review`             | `ready`, `needs-review` or `review-requested`                         |
+| `auto-merge`         | `on` or `off`                                                         |
+| `refs`               | `yes` or `no`                                                         |
+
+`repo`, `author`, `label` and `milestone` can be given more than once. A name
+or value that isn't listed here is ignored, and so is a repository, author,
+label or milestone the page doesn't offer.
+
+Two more names cover what an Insights count leaves out. `drafts=yes` or
+`drafts=no` sets Show drafts, and `dependency-dashboard=show` or
+`dependency-dashboard=hide` sets Hide Dependency Dashboard on Issues.
 
 ## Filters on a phone
 

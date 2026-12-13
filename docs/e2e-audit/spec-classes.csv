@@ -21,7 +21,7 @@ avatar-placeholder-edge.spec.ts,15.893,7,2,C,web/src/lib/avatar.test.ts,11.4
 awaiting-approval.spec.ts,6.115,5,3,A,,2.4
 back-closes-dialog.spec.ts,5.821,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,1.5
 behind-chip.spec.ts,13.41,9,3,C,,8.9
-behind-fix-button.spec.ts,7.278,7,3,C,,4.2
+behind-fix-button.spec.ts,7.278,8,4,A,,3.6
 behind-merge-chip.spec.ts,12.0,5,3,A,,4.8
 board-title-width.spec.ts,10.915,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,14.366,5,2,C,web/src/lib/bot-rebase-all.test.ts,8.6
@@ -77,6 +77,7 @@ empty-filter-message.spec.ts,7.303,7,7,A,,0.0
 error-pages.spec.ts,3.44,4,2,A,ErrorPage.stories.svelte (proven),1.7
 failed-pills-clear-comment.spec.ts,6.796,4,2,A,,3.4
 failure-line-stays.spec.ts,8.841,9,3,C,,5.9
+filter-address.spec.ts,,3,2,A,,0.0
 filter-bar-one-control.spec.ts,7.253,6,5,A,,1.2
 filter-bar-overlap.spec.ts,5.255,1,1,A,,0.0
 filter-bar-short-list.spec.ts,36.587,8,7,A,,4.6
@@ -118,11 +119,11 @@ forced-colors-pressed-toggles.spec.ts,2.007,1,1,A,,0.0
 foreign-relation-pill.spec.ts,5.017,5,0,C,,5.0
 forge-cause.spec.ts,8.675,6,2,C,,5.8
 forge-filter-single-forge.spec.ts,6.121,7,3,C,,3.5
-forge-health-budgets.spec.ts,6.504,5,2,C,ForgeHealth.stories.svelte (proven),3.9
+forge-health-budgets.spec.ts,6.504,7,4,A,ForgeHealth.stories.svelte (proven),2.8
 forge-odd-ids.spec.ts,2.186,6,0,C,,2.2
 forgejo-auto-merge.spec.ts,9.265,16,5,C,,6.4
 github-token-saved-hint.spec.ts,9.514,6,2,C,,6.3
-header-widths.spec.ts,6.573,7,1,C,,5.6
+header-widths.spec.ts,6.573,11,2,C,,5.4
 hidden-attribute-phone.spec.ts,6.774,1,1,A,,0.0
 hidden-list-rows.spec.ts,16.345,5,3,A,,6.5
 hide-pull-request.spec.ts,18.125,23,7,C,,12.6
@@ -133,7 +134,8 @@ insights-chart-read-failure.spec.ts,1.976,1,1,A,web/src/lib/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.365,1,0,C,web/src/lib/insights.test.ts,0.4
 insights-webhooks-pending.spec.ts,4.643,6,3,A,web/src/lib/insights.test.ts,2.3
 insights-webhooks-read-failure.spec.ts,1.527,4,1,C,web/src/lib/insights.test.ts;ReadFailureAlert.stories.svelte (proven),1.1
-insights.spec.ts,10.882,28,8,C,web/src/lib/insights.test.ts,7.8
+insights.spec.ts,10.882,30,9,C,web/src/lib/insights.test.ts,7.6
+install-app.spec.ts,,2,0,C,,0.0
 issue-author-avatar.spec.ts,6.181,10,6,A,,2.5
 issue-close.spec.ts,17.076,15,6,C,,10.2
 issue-dialog-closing-pr.spec.ts,9.938,11,8,A,,2.7
@@ -162,7 +164,7 @@ linked-pull-request-pipeline.spec.ts,7.868,11,3,C,,5.7
 linked-pull-requests.spec.ts,13.059,14,5,C,web/src/lib/linked-pull-requests.test.ts,8.4
 list-column-tightness.spec.ts,28.272,7,4,A,,12.1
 list-date-columns-root-font-size.spec.ts,17.916,6,4,A,,6.0
-live-control.spec.ts,29.94,15,5,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),20.0
+live-control.spec.ts,29.94,16,7,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),16.8
 load-failure-copy.spec.ts,11.87,5,5,A,,0.0
 locked-note-align.spec.ts,18.408,6,5,A,,3.1
 login-forge-signin.spec.ts,1.577,2,2,A,,0.0
@@ -191,7 +193,7 @@ merged-pr-pill.spec.ts,16.774,12,7,A,,7.0
 mobile-filters.spec.ts,17.95,13,9,A,,5.5
 mock-spec-guard.spec.ts,0.374,2,0,C,,0.4
 mono-figures.spec.ts,1.281,4,0,A,,1.3
-nav-branches-pill-matches-page.spec.ts,0.423,1,0,C,,0.4
+nav-branches-pill-matches-page.spec.ts,0.423,2,0,C,,0.4
 nav-branches-pills.spec.ts,1.023,3,2,A,NavPills.stories.svelte (proven),0.3
 nav-count-reads.spec.ts,4.456,5,2,C,,2.7
 nav-counts-first-paint.spec.ts,4.145,7,2,C,,3.0
@@ -230,7 +232,7 @@ pipeline-check-states.spec.ts,6.634,9,5,A,,2.9
 pipeline-controls-follow-row.spec.ts,9.083,4,2,A,,4.5
 pipeline-kept-checks.spec.ts,4.413,4,1,C,web/src/lib/pipeline-kept.test.ts,3.3
 pipeline-panel-live.spec.ts,11.549,14,7,A,,5.8
-pipeline-run-output.spec.ts,95.65,91,65,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),27.3
+pipeline-run-output.spec.ts,95.65,92,66,A,CheckRunOutput.stories.svelte (proven);PipelineDialog.stories.svelte (proven),27.0
 placeholder-contrast.spec.ts,1.518,2,2,A,web/src/lib/placeholder-contrast.test.ts,0.0
 polling-only.spec.ts,12.109,14,5,C,web/src/lib/polling-only.test.ts,7.8
 popup-focus-fallback-sites.spec.ts,4.784,7,0,C,,4.8
@@ -260,7 +262,7 @@ pull-request-action-refusals.spec.ts,31.109,11,6,A,,14.1
 pull-request-auto-merge.spec.ts,4.001,4,1,C,,3.0
 pull-request-checks.spec.ts,27.486,40,17,C,,15.8
 pull-request-close.spec.ts,16.97,18,5,C,,12.3
-pull-request-confirm.spec.ts,11.871,27,17,A,,4.4
+pull-request-confirm.spec.ts,11.871,28,18,A,,4.2
 pull-request-dependabot-action.spec.ts,11.173,18,3,C,,9.3
 pull-request-merge-refusal.spec.ts,7.676,10,4,C,,4.6
 pull-request-merge-states.spec.ts,8.215,8,3,C,,5.1
@@ -296,7 +298,7 @@ repo-author-multi-select.spec.ts,19.603,24,6,C,,14.7
 repo-logo.spec.ts,10.608,10,3,C,,7.4
 repo-name-hover.spec.ts,7.055,7,5,A,,2.0
 repositories-table-reflow.spec.ts,5.437,1,1,A,web/src/lib/repositories.test.ts,0.0
-rerun-all.spec.ts,29.399,16,8,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,14.7
+rerun-all.spec.ts,29.399,17,8,C,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,15.6
 rerun-count.spec.ts,14.525,9,2,C,web/src/lib/features/pipeline/rerun.test.ts,11.3
 restarting-banner.spec.ts,15.114,7,2,C,,10.8
 result-bar.spec.ts,10.199,10,6,A,web/src/lib/result-bar.test.ts,4.1
@@ -315,7 +317,7 @@ row-rerun-primary.spec.ts,1.363,4,0,C,,1.4
 row-status-grammar.spec.ts,11.6,10,8,A,,2.3
 search-box-clear.spec.ts,15.89,6,5,A,,2.6
 search-single-row.spec.ts,21.498,8,4,A,,10.7
-segment-single-choice.spec.ts,31.083,22,18,A,,5.7
+segment-single-choice.spec.ts,31.083,16,12,A,,7.8
 service-status.spec.ts,19.709,9,7,A,web/src/lib/service-status.test.ts,4.4
 settings-connect.spec.ts,42.308,27,10,C,,26.6
 settings-control-border.spec.ts,2.255,2,2,A,,0.0
@@ -339,7 +341,7 @@ settings-repositories-status-line.spec.ts,1.639,3,0,C,,1.6
 settings-repositories-toggle-filters.spec.ts,23.409,5,2,C,,14.0
 settings-repositories.spec.ts,13.565,16,5,C,,9.3
 settings-sign-in-opt-in.spec.ts,,1,1,A,,0.0
-settings.spec.ts,31.864,47,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,25.1
+settings.spec.ts,31.864,50,10,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,25.5
 shared-dashboard-read.spec.ts,5.605,6,0,C,,5.6
 shared-failure-banner.spec.ts,1.807,2,1,A,,0.9
 show-drafts-by-page.spec.ts,8.245,2,2,A,,0.0

@@ -20,7 +20,13 @@ long it ran. The short SHA links to the commit on its forge, in a new tab. The
 button beside it, named "Copy full commit hash" and the short SHA, copies the
 whole SHA and says "Copied" once the clipboard has taken it, or "Couldn't copy"
 when it can't, on screen and to a screen reader. Both are at least 24 pixels, and
-on a phone they are drawn 32 pixels tall with a 44 pixel tap area. While any
+on a phone they are drawn 32 pixels tall with a 44 pixel tap area. A `#123` in
+the subject links to that issue or pull request in the branch's repository, at
+the same sizes. A click, tap or Enter opens the same read-only details dialog as
+elsewhere, which reads the item then, not with the page, and says so if it can't
+be loaded; closing it puts focus back on the number. A modified or middle click
+opens the forge in a new tab. Another repository's `owner/repo#123` stays text.
+While any
 check is running or waiting, also after one has failed,
 the line says "Running, commit made" with the commit's age instead. That line is
 worded like the other lists' dates ("finished 12 min
@@ -80,30 +86,56 @@ older than the click, and a read that fails offers Retry. The pill has the pull
 request board's colours but is taller and larger, 32 pixels high on a desktop
 and 44 on a phone, because this page has room and the pill is the main control
 on the row. The "No pipeline" note is plain, not a button, since there is no
-pipeline to open. The page orders the rows, latest commit first, whatever order
-the server sends them in.
+pipeline to open.
+
+The page orders the rows itself, whatever order the server sends them in, and
+the sort select picks how. **Latest commit** is the default. **Status** puts
+failed first, then running, queued, waiting for approval, cancelled, unknown,
+passed and no pipeline, latest commit first within each. **Repository** goes by
+name, then forge. The pick is kept for the next visit, as the filters are, and
+**Clear filters** leaves it alone.
+
+The list is drawn in pages of 25 rows, or 10, 50 or 100 from **Per page**, with
+the pager under it. A short list has no pager. A count in the filter bar reads
+"30 repositories", or "3 of 30 repositories" while a filter is on, and the
+chips and the navigation count the whole list, not one page. A filter, a
+search, a sort or a new page size starts over at page 1. The page size is not
+kept. Live job updates go to the rows of the page on screen.
 
 The filter bar is laid out like the pull request page's: each group (Status,
-Forge and Advisories) on a row of its own, then a last row with the search box
-and a **Clear filters** button at its end. The button is always there. It is
-disabled, and a screen reader says so, while every group is at its default and
-the search is empty. Once anything is set it turns on, and pressing it returns
-every group and the search to their defaults and puts focus on the first pill
-of the bar, since the button turns itself off again. On a phone the button is a
-44px target, and on a narrow screen or at large text it wraps under the search
-box instead of squeezing it, so the bar never scrolls sideways at 320px.
-The page header does the same: at 400% text on a 320px screen the title and
-the live control wrap rather than push the page sideways. So do the other
-boards' headers.
+Forge and Advisories) on a row of its own, then a row with **Author** and
+**Committed**, then a last row with the search box and a **Clear filters**
+button at its end. The button is always there. It is disabled, and a screen
+reader says so, while every group is at its default, neither Author nor
+Committed is set and the search is empty. Once anything is set it turns on, and
+pressing it returns every filter and the search to their defaults and puts focus
+on the first pill of the bar, since the button turns itself off again. On a
+phone the button is a 44px target, and on a narrow screen or at large text it
+wraps under the search box instead of squeezing it, so the bar never scrolls
+sideways at 320px. The page header does the same: at 400% text on a 320px screen
+the title and the live control wrap rather than push the page sideways. So do
+the other boards' headers.
 
 On a phone (760px and narrower, or a short window held sideways) the three
-groups are not in the page. A **Filters** button, a 44px target, sits above the
-search box and opens the same Filters sheet the pull request pages use: the
-groups move into it while it is open, a pick applies at once, **Show N results**
-closes it and focus goes back to the button, which reads "Filters (2)" while two
-groups are set. **Clear all** in the sheet does what **Clear filters** does. The
-search box and the Polling only note stay in the page. Wider screens keep the
-groups inline and draw no button.
+groups, Author and Committed are not in the page. A **Filters** button, a 44px
+target, sits above the search box and opens the same Filters sheet the pull
+request pages use: the filters move into it while it is open, a pick applies at
+once, **Show N results** closes it and focus goes back to the button, which
+reads "Filters (2)" while two of them are set. **Clear all** in the sheet does
+what **Clear filters** does. The search box and the Polling only note stay in
+the page. Wider screens keep them inline and draw no button.
+
+**Author** is the pull request page's control, filtering on who wrote the newest
+commit: tick one or more, and a row matching any of them stays. Each author
+shows how many rows ticking it would give, and a bot account carries a **bot**
+tag in place of `[bot]`. The control is there when the other filters leave rows
+by at least two authors, or when an author is picked. A picked author with no row
+left stays at 0, so it can be cleared.
+
+**Committed** keeps rows whose newest commit is under 1 hour, 24 hours, 7 days
+or 30 days old. A row with no commit time is in none of them. A range is offered
+only when a row would show under it, and the picked one always stays. With no
+range to offer and none picked, the select is not drawn.
 
 The filter groups (Status, Forge and Advisories) are drawn with the shared
 filter pill: 32 pixels high, outlined, the accent tint when pressed, a visible
@@ -128,13 +160,13 @@ whatever the filter, the unknown ones with the question-mark glyph and an
 only when a row would show under it, given the search and the other pills, so
 none leads to an empty list; the one that is active always stays, so it can be
 cleared. The forge group and a search box narrow the list further; search
-matches the repo, branch, commit, author, and failing job names. Once the box
-holds text, a **Clear search** button appears inside it, and Escape with focus
-inside the box does the same: both empty the search alone, leave the other
-filters as they are, and keep focus inside the box. On a phone the button is a
-44px target. The filter is saved with the other pages' filters, in the shared
-filter cookie and in the copy on the server, so it is still set after a reload
-and in another browser.
+(**Search repos, commit messages, authors, jobs**) matches the repo, branch,
+commit, author, and failing job names. Once the box holds text, a **Clear
+search** button appears inside it, and Escape with focus inside the box does the
+same: both empty the search alone, leave the other filters as they are, and keep
+focus inside the box. On a phone the button is a 44px target. The filter is
+saved with the other pages' filters, in the shared filter cookie and in the copy
+on the server, so it is still set after a reload and in another browser.
 
 An advisories group (**Any**, **Has advisories**, **No advisories** and
 **Unknown**) has its own row under the forge group once a row would show under
@@ -150,21 +182,21 @@ Rows from a forge that can't be read, or whose rate limit is spent, keep their
 last known status, are marked **stale**, and sit under one banner. The page
 offers no write at all: there is no Re-run, because the only re-run endpoint
 works on a pull request's checks, not on a default-branch run, so the pipeline
-panel here only reads. With every
-default branch passing the page says so. When the filters leave no branch the
-page says what is set and never changes a pick by itself: a lone status pick
-reads as an answer ("Nothing is failing."), and with several set the message
-names each (`No branches match these filters: Status Failing, Search "build".`),
-with one button for each filter that undoes only that one (**Show all
-statuses**, **Show all forges**, **Show any advisories**, **Clear search**,
-**Show all repos**). The other filters stay. Pressing a pill group's button
-puts focus on that group's first pill, **All** or **Any**. A message written
-into a status region tells a screen reader once when the list empties, and
-focus never moves by itself. The message goes as soon as a branch matches
-again, under the same pick. Both empty states (no repository tracked, no match
-for the filters) wrap their words at any text size, so at 400% text on a phone
-they stay inside the screen and the page doesn't scroll sideways. A repo with no
-pipeline says no run was found.
+panel here only reads. With every default branch passing the page says so. When
+the filters leave no branch the page says what is set and never changes a pick
+by itself: a lone status pick reads as an answer ("Nothing is failing."), and
+with several set the message names each (`No branches match these filters:
+Status Failing, Search "build".`), with one button for each filter that undoes
+only that one (**Show all statuses**, **Show all forges**, **Show any
+advisories**, **Show all authors**, **Show any commit date**, **Clear search**,
+**Show all repos**). The other filters stay. Pressing a pill group's button puts
+focus on that group's first pill, **All** or **Any**. A message written into a
+status region tells a screen reader once when the list empties, and focus never
+moves by itself. The message goes as soon as a branch matches again, under the
+same pick. Both empty states (no repository tracked, no match for the filters)
+wrap their words at any text size, so at 400% text on a phone they stay inside
+the screen and the page doesn't scroll sideways. A repo with no pipeline says no
+run was found.
 
 ## Advisories dialog
 

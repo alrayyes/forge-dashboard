@@ -223,7 +223,9 @@ for (const size of LANDSCAPE) {
 
 // Portrait phones and desktop windows keep the layout they had: the same
 // chrome heights, measured at a few sizes.
-// Heights are those of main before #3406.
+// Heights are those of main before #3406. The toolbar row of healthy forges
+// is empty and takes no height since #7301. Every pill group is drawn since
+// #6171, so the bar is as tall as the pills wrap.
 const UNCHANGED = [
   { width: 390, height: 844 },
   { width: 820, height: 1180 },
@@ -275,7 +277,7 @@ const EXPECTED: Record<
 > = {
   '390x844': {
     header: 84,
-    toolbar: 24,
+    toolbar: 0,
     // The result bar adds one 44px line with Filters, the count and the sort
     // (#4288).
     filterBar: 118,
@@ -284,18 +286,21 @@ const EXPECTED: Record<
   // without a repeated total (#3489), so the nav pills fit beside the brand.
   '820x1180': {
     header: 82,
-    toolbar: 24,
+    toolbar: 0,
     // One row shorter since the page offers no Show drafts when no draft
     // exists (#3680): the mock holds none. A row taller again, since the
     // pills are 32px, carry a count and wrap sooner (#4611).
     // Two pixels taller again for the result bar's row (#4288).
-    filterBar: 140,
+    // Taller since every pill group is drawn and they wrap (#6171).
+    filterBar: 284,
   },
   '1280x800': {
-    header: 82,
-    toolbar: 24,
+    // Two pixels taller from 1024px: the nav items are 36px (#6134).
+    header: 84,
+    toolbar: 0,
     // Two pixels taller: the pills are 32px high (#4611).
     // And two pixels for the result bar (#4288).
-    filterBar: 100,
+    // Taller since every pill group is drawn and they wrap (#6171).
+    filterBar: 182,
   },
 };

@@ -120,6 +120,12 @@ has answered, and none at all if the forge can't be read.
   posts the comment, then closes the issue. A blank comment is not sent.
   Escape closes the field and keeps the pop-up open.
 
+On GitHub a close can also record why, `completed` or `not_planned`, sent as
+`reason` to `POST /api/v1/issues/close`. Forgejo records no reason, so each
+issue's details say `closeReasonSupported` and nothing has to check the forge.
+The pop-up doesn't offer the choice yet and sends no reason, which leaves the
+forge its default.
+
 A close works the way it does on a pull request. The pop-up stays open, the
 badge turns to Closed, and focus moves to **Reopen issue**, which is the undo:
 there is no timer. The issue leaves the list and the counts as soon as the
@@ -285,8 +291,10 @@ with a Show more button when it is longer. Where the repositories' descriptions
 differ, the first shows, followed by how many more differ. Under the read time
 a line says when the milestone was created and, once closed, when it was
 closed, with the year when that is not this one. Both appear only once the
-forge has been read. Its issues are drawn as the same rows as this page, in two
-groups, Open above Closed, each with its count. A row keeps its pull request
+forge has been read. Its issues are drawn as the same rows as this page, in
+sections each with its count: In progress, then Open, then Closed. Each
+heading folds its section. In progress and Open start open, and Closed starts
+folded while the milestone has open issues. A row keeps its pull request
 relations: an open issue shows the pull requests that close, reference or
 mention it, and a closed one says which pull request closed it when the forge
 says. The first page of 30 shows at once from what the server kept, and a live
@@ -299,11 +307,11 @@ nothing new for the milestone reads nothing.
 When more issues wait, the footer says how many of the total
 are shown and offers Load more and a link to the milestone on the forge. Load
 more stays in the keyboard order while it reads. When the last page arrives,
-focus moves to the first new row. Each page, a screen reader hears how many more
-were loaded and how many are shown. Escape, the close button, the Close button,
-and a click outside close the dialog, and focus returns to the chip. If a filter
-has hidden the chip's row since, focus goes to the title filter, or to the
-Filters button on a phone.
+focus moves to the first new row on show. Each page, a screen reader hears how
+many more were loaded and how many are shown. Escape, the close button, the
+Close button, and a click outside close the dialog, and focus returns to the
+chip. If a filter has hidden the chip's row since, focus goes to the title
+filter, or to the Filters button on a phone.
 
 A row's title opens the issue's pop-up, as on this page, and a pull request pill
 opens that pull request's pop-up here, without leaving the page. The pop-up
@@ -548,19 +556,18 @@ label, created and updated, plus Group by. Those filters are shared and saved
 with your other filters, so a filter set on one page is still set on the other.
 A **Refs PR** control adds Any, **Has PR** and **No PR** (a pull request
 references the issue, or none does; the full wording is the button's name and
-tooltip). A pull request that closes an issue counts as
-referencing it, since a close is the strong form of a ref, so there is no
-separate closing control. It finds the issues something is already working on
-and the ones nothing is. Only this page's list is filtered by it, it is saved
-and restored like the others, and a choice is offered only when some issue is
-that way and not every issue is. On a phone it is in the Filters sheet. A value
-other than yes or no in a saved pick is dropped on load, and so is a closing
-choice saved before the two controls were merged. The row's pills still tell a
-close from a ref.
-The pull-request-only controls (the CI quick filters, the quick filters for
-failing, ready, needs-review and conflicting pull requests, Show drafts) are not
-on the issues page. Which choices a page offers, and how filters are remembered,
-is in [Live updates and filters](live-updates.md#remembered-filters).
+tooltip). A pull request that closes an issue counts as referencing it, since a
+close is the strong form of a ref, so there is no separate closing control. It
+finds the issues something is already working on and the ones nothing is. Only
+this page's list is filtered by it, it is saved and restored like the others,
+and a choice no issue matches is disabled unless it is picked. On a phone it is
+in the Filters sheet. A value other than yes or no in a saved pick is dropped
+on load, and so is a closing choice saved before the two controls were merged.
+The row's pills still tell a close from a ref. The pull-request-only controls
+(the CI quick filters, the quick filters for failing, ready, needs-review and
+conflicting pull requests, Show drafts) are not on the issues page. Which
+choices a page offers, and how filters are remembered, is in [Live updates and
+filters](live-updates.md#remembered-filters).
 
 The issue list holds still while you read it. A refresh that would add, remove
 or move rows waits while you're scrolled below the top, a control in the list

@@ -127,6 +127,9 @@ type IssueDetails struct {
 	DetailsFreshness
 	Kind  ItemKind   `json:"kind"`
 	State IssueState `json:"state"`
+	// CloseReasonSupported is true when closing this issue can record why. The
+	// API sets it, from the forge's capabilities.
+	CloseReasonSupported bool `json:"closeReasonSupported"`
 	// PullRequest is set only when Kind is pullRequest.
 	PullRequest       *IssuePullRequest `json:"pullRequest,omitempty"`
 	Description       DetailsBody       `json:"description"`

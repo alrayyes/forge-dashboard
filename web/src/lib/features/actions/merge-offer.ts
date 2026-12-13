@@ -57,6 +57,11 @@ const METHOD_ACTIONS: Record<
   'fast-forward-only': 'Fast-forward merge',
 };
 
+/** What the confirm button says, by the repo's method; none where the server
+ * doesn't say. */
+export const mergeActionName = (item: PullRequestItem): string | undefined =>
+  item.mergeMethod && METHOD_ACTIONS[item.mergeMethod];
+
 export function createMergeOffer(page: MergeOfferPage) {
   const phaseOf = (item: PullRequestItem) =>
     page.states[prKey(item)]?.phase ?? 'idle';
@@ -156,7 +161,7 @@ export function createMergeOffer(page: MergeOfferPage) {
       kind: 'confirm',
       id,
       number: item.number,
-      action: item.mergeMethod && METHOD_ACTIONS[item.mergeMethod],
+      action: mergeActionName(item),
       deletesBranch: item.mergeDeletesBranch === true,
       armKey,
       timeoutMs: CONFIRM_TIMEOUT_MS,

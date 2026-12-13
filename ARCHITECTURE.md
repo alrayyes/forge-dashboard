@@ -430,7 +430,11 @@ One Go binary serves all of it. `web/` builds to static files that
   and `DetailsReactions` (the thumbs pills).
   Opening an item from an address, a pill or a link is `following.ts`
   (`createFollowing`), which the dashboard page wires to its dialog, board and
-  search.
+  search. The Related band of a pull request's dialog is `pull-related.ts`,
+  and `following.ts` hands it out. The CI pill of a linked pull request comes
+  from `features/rows/row-chips.ts`, the rules a row's own pill follows.
+  What a row waits on, and the timer that turns an unknown merge status into a
+  late one, is `features/rows/row-waits.ts`.
 - **What holds a list update back** while the reader types, scrolls, hovers or
   has a dialog open is `web/src/lib/board-holds.ts`.
 - **How the board gets its snapshots** is `web/src/lib/board-reads.ts`
@@ -1034,11 +1038,16 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/auto-merge-offers.ts` decides what the row's and
   the Auto-merge switch in the dialog offers (`createAutoMergeOffers`): on or off,
   busy, the reason it is unavailable and what a press asks for.
+  `web/src/lib/features/actions/rerun-run.ts` (`createRerunRun`) owns the
+  rerun itself: its state from request to queued or failed, and the failure
+  lines for a rerun, a Hide and an automatic-update change.
   `web/src/lib/features/actions/rerun-cells.ts` draws the Rerun failed checks
   button (`createRerunCells`): the busy and queued labels, the lock or hidden
   state of a read-only forge, and whether a rerun the forge accepted is still
-  held. The page passes the rerun state map, the hold length, the lock and the
-  request.
+  held. `rerun-run.ts` passes it the state map, the hold length, the lock and
+  the request.
+  `web/src/lib/features/actions/status-fix.ts` (`createStatusFix`) says which
+  action a status block offers to clear it and draws that button.
   `web/src/lib/features/actions/queue-offers.ts` builds the offer to queue a
   safe action for the rate limit reset (`createQueueOffers`): when a row gets
   one, its label, the request that queues it, `forResets` (a bulk run's held

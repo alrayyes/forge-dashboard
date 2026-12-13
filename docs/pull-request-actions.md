@@ -32,7 +32,14 @@ merge`, `Rebase and merge`, or on Forgejo also `Rebase, then merge commit` and
 the merge deletes the head branch, the step says `Deletes the branch`. Where the
 method isn't known the button reads `Confirm merge?`. Escape, a click elsewhere,
 `Cancel` and eight seconds without a press all cancel it, and a screen reader
-hears "Merge confirmation cancelled" when the time runs out.
+hears "Merge confirmation cancelled" when the time runs out. Arming the step is
+announced too, naming the button to press as it reads, such as "Press Squash and
+merge or Cancel". Where the method isn't known it says "Press Confirm or Cancel".
+
+The armed step says how to back out: `Esc or click away to cancel` with a mouse
+(`(hover: hover) and (pointer: fine)`), and `Tap elsewhere to cancel` otherwise.
+The other keyboard hints, `Esc closes this.` in the bulk action pop-ups and the
+`/` in the search box, show only with a mouse too.
 
 Both facts come with each pull request as `mergeMethod` and
 `mergeDeletesBranch`. On GitHub the method is the first the repository allows of
@@ -475,7 +482,8 @@ and lists them at any CI state.
 
 The chip and Out of date are one choice, like the other pills in a group:
 pressing one lets go of the other. Pressing the chip again clears it, it turns
-amber while pressed, and it is not drawn when no pull request qualifies.
+amber while pressed. When no pull request qualifies it reads 0 and is disabled,
+like any other pill.
 
 Blocked stays a merge pill, since it says what the merge needs. A confirmed
 conflict on a row is the red "Conflict" chip beside the CI pill and no boxed
@@ -1711,7 +1719,9 @@ counts as one that can't be read. Pressing the button again within a minute
 reuses the log it read; after that it reads the log again, since a read just
 after a job finished can miss lines. Where the browser refuses every way of copying,
 the log is put in a text field, selected, for the
-person to copy with Ctrl+C (Cmd+C on a Mac).
+person to copy by hand. With a mouse (`(hover: hover) and (pointer: fine)`) the
+status line says to press Ctrl+C (Cmd+C on a Mac), and otherwise to touch and
+hold the text and choose Copy.
 
 A failed check's excerpt is drawn by the same log view as its full output:
 numbered lines, a copy button per line, formatted lines, the `Timestamps` and

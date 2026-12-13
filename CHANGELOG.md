@@ -1,5 +1,107 @@
 # Changelog
 
+## [17.13.0](https://github.com/alrayyes/forge-dashboard/compare/v17.12.0...v17.13.0) (2026-12-13)
+
+
+### Features
+
+* **web:** let the dashboard be installed to a home screen ([#7333](https://github.com/alrayyes/forge-dashboard/issues/7333)) ([6afe6f5](https://github.com/alrayyes/forge-dashboard/commit/6afe6f5dd41d60009d4fc3eb0e3a7b39d3b98ad6))
+
+## [17.12.0](https://github.com/alrayyes/forge-dashboard/compare/v17.11.0...v17.12.0) (2026-12-13)
+
+
+### Features
+
+* **web:** draw every quick filter and disable what matches nothing ([#7335](https://github.com/alrayyes/forge-dashboard/issues/7335)) ([4e5ee1b](https://github.com/alrayyes/forge-dashboard/commit/4e5ee1b60978a4875dd44a57ae9e8d56428c96b8))
+
+## [17.11.0](https://github.com/alrayyes/forge-dashboard/compare/v17.10.0...v17.11.0) (2026-12-13)
+
+
+### Features
+
+* **web:** make Insights counts link to the matching list ([#7322](https://github.com/alrayyes/forge-dashboard/issues/7322)) ([3ba41dd](https://github.com/alrayyes/forge-dashboard/commit/3ba41ddc23c04479da463a500ee471257f8f13b0))
+
+
+### Bug Fixes
+
+* **web:** count queued pull requests and branches apart in the nav pill ([#7324](https://github.com/alrayyes/forge-dashboard/issues/7324)) ([018fb64](https://github.com/alrayyes/forge-dashboard/commit/018fb648159a068ada8e6e96fc3c7eda3934f1cc)), closes [#7306](https://github.com/alrayyes/forge-dashboard/issues/7306)
+
+## [17.10.0](https://github.com/alrayyes/forge-dashboard/compare/v17.9.1...v17.10.0) (2026-12-13)
+
+
+### Features
+
+* **web:** filter Main branches by author and commit date ([#7319](https://github.com/alrayyes/forge-dashboard/issues/7319)) ([0b47a9a](https://github.com/alrayyes/forge-dashboard/commit/0b47a9af98ef41c5f07a8bee238fb3547ebf174a)), closes [#6163](https://github.com/alrayyes/forge-dashboard/issues/6163)
+* **web:** replace the Pause and Resume button with a Live updates switch ([#7323](https://github.com/alrayyes/forge-dashboard/issues/7323)) ([f8598fd](https://github.com/alrayyes/forge-dashboard/commit/f8598fd047d6ba3b9faba9b98c5367eac995d59b))
+
+## [17.9.1](https://github.com/alrayyes/forge-dashboard/compare/v17.9.0...v17.9.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** keep focus near the list when a branch row leaves it ([#7317](https://github.com/alrayyes/forge-dashboard/issues/7317)) ([e5fab61](https://github.com/alrayyes/forge-dashboard/commit/e5fab61c8ec9e7e5b02ef7fc52c3b53b9a2d44ee)), closes [#7309](https://github.com/alrayyes/forge-dashboard/issues/7309)
+
+## [17.9.0](https://github.com/alrayyes/forge-dashboard/compare/v17.8.0...v17.9.0) (2026-12-13)
+
+
+### Features
+
+* **web:** open a commit's issue and PR numbers from Main branches ([#7316](https://github.com/alrayyes/forge-dashboard/issues/7316)) ([150727e](https://github.com/alrayyes/forge-dashboard/commit/150727eb767e05854def64ae60ddb2ca6b87ff25)), closes [#6150](https://github.com/alrayyes/forge-dashboard/issues/6150)
+
+
+### Bug Fixes
+
+* **web:** name no keyboard shortcut in the copy failure on touch devices ([#7318](https://github.com/alrayyes/forge-dashboard/issues/7318)) ([4b362e9](https://github.com/alrayyes/forge-dashboard/commit/4b362e94092d91cf226a40da1feaf66ca8d565fa)), closes [#7315](https://github.com/alrayyes/forge-dashboard/issues/7315)
+
+## [17.8.0](https://github.com/alrayyes/forge-dashboard/compare/v17.7.0...v17.8.0) (2026-12-13)
+
+
+### Features
+
+* **web:** show keyboard hints only where there is a keyboard ([#7314](https://github.com/alrayyes/forge-dashboard/issues/7314)) ([a316d96](https://github.com/alrayyes/forge-dashboard/commit/a316d964fa384665dc6a73b8038db13248fe0cef))
+
+
+### Bug Fixes
+
+* **web:** keep a theme picked while Settings is still loading ([#7311](https://github.com/alrayyes/forge-dashboard/issues/7311)) ([be06422](https://github.com/alrayyes/forge-dashboard/commit/be06422a1d3d4cc34b06e235097ae62bbed13578)), closes [#7289](https://github.com/alrayyes/forge-dashboard/issues/7289)
+
+## [17.7.0](https://github.com/alrayyes/forge-dashboard/compare/v17.6.0...v17.7.0) (2026-12-13)
+
+
+### Features
+
+* **api:** close an issue as completed or as not planned ([#7300](https://github.com/alrayyes/forge-dashboard/issues/7300)) ([5d6b5ac](https://github.com/alrayyes/forge-dashboard/commit/5d6b5ac2ea2d9e956c1c5bf2f51244c4669f1f98))
+* **web:** fold the milestone dialog's sections, Closed by default ([#7299](https://github.com/alrayyes/forge-dashboard/issues/7299)) ([5cf68f2](https://github.com/alrayyes/forge-dashboard/commit/5cf68f293adeb3c1e298d48c71e43a236835217b))
+* **web:** open a list page with filters set from its address ([#7310](https://github.com/alrayyes/forge-dashboard/issues/7310)) ([d215b90](https://github.com/alrayyes/forge-dashboard/commit/d215b90b1815fa06683061385d38770959d3a634)), closes [#6196](https://github.com/alrayyes/forge-dashboard/issues/6196)
+* **web:** paginate and sort Main branches ([#7307](https://github.com/alrayyes/forge-dashboard/issues/7307)) ([23053fb](https://github.com/alrayyes/forge-dashboard/commit/23053fbf2fab373a3e983bb7e5089321c9d60952))
+
+
+### Bug Fixes
+
+* **web:** centre the merge-state chip on the CI pill on a phone ([#7308](https://github.com/alrayyes/forge-dashboard/issues/7308)) ([8dabf10](https://github.com/alrayyes/forge-dashboard/commit/8dabf1052432101d40599e26fb6e77f648947070)), closes [#7302](https://github.com/alrayyes/forge-dashboard/issues/7302)
+* **web:** drop the empty toolbar row under the header ([#7304](https://github.com/alrayyes/forge-dashboard/issues/7304)) ([ce71d63](https://github.com/alrayyes/forge-dashboard/commit/ce71d63cfffb83dd90c432a4348a5f21ebb7ca3c)), closes [#7301](https://github.com/alrayyes/forge-dashboard/issues/7301)
+
+## [17.6.0](https://github.com/alrayyes/forge-dashboard/compare/v17.5.0...v17.6.0) (2026-12-13)
+
+
+### Features
+
+* **web:** make the top navigation numbers and icons larger on desktop ([#7298](https://github.com/alrayyes/forge-dashboard/issues/7298)) ([067cb3b](https://github.com/alrayyes/forge-dashboard/commit/067cb3b41e64927ca4945c48957898727391cb78))
+* **web:** tidy the footer links and keep the footer at the bottom ([#7276](https://github.com/alrayyes/forge-dashboard/issues/7276)) ([002065d](https://github.com/alrayyes/forge-dashboard/commit/002065d20db5a5c56ff4a0c587b5bfd6d2e3eb93)), closes [#6167](https://github.com/alrayyes/forge-dashboard/issues/6167)
+
+
+### Bug Fixes
+
+* **web:** name the merge button in the arming announcement ([#7303](https://github.com/alrayyes/forge-dashboard/issues/7303)) ([30d29a5](https://github.com/alrayyes/forge-dashboard/commit/30d29a5ba95e607e76e27a57d12b1b4dac4172c5))
+* **web:** print "Description" once in the details dialog ([#7295](https://github.com/alrayyes/forge-dashboard/issues/7295)) ([ba4311a](https://github.com/alrayyes/forge-dashboard/commit/ba4311a3418f9b92c01bf6725f54341fe8026538)), closes [#7285](https://github.com/alrayyes/forge-dashboard/issues/7285)
+
+## [17.5.0](https://github.com/alrayyes/forge-dashboard/compare/v17.4.0...v17.5.0) (2026-12-13)
+
+
+### Features
+
+* **web:** say what the second merge click will do ([#7291](https://github.com/alrayyes/forge-dashboard/issues/7291)) ([f57f284](https://github.com/alrayyes/forge-dashboard/commit/f57f284c5f5a2cdc6c06e5dbc6d05cc595285dad)), closes [#6186](https://github.com/alrayyes/forge-dashboard/issues/6186)
+
 ## [17.4.0](https://github.com/alrayyes/forge-dashboard/compare/v17.3.0...v17.4.0) (2026-12-13)
 
 

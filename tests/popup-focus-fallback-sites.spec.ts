@@ -165,7 +165,14 @@ async function closeAndSettle(page: Page) {
 // control that is drawn, so the id alone tells the lists apart.
 const POPUP_LAST_CANDIDATE = 'title-filter';
 // The first control of the bar that is drawn and enabled once both are hidden.
-const FIRST_DRAWN_CONTROL = 'shared-author-filter-button';
+// The Pull requests page draws its pill groups whatever the rows hold (#6171),
+// so there it is the CI group's All; the Issues page has no pills.
+const firstDrawnControl = (page: Page) =>
+  new URL(page.url()).pathname === '/issues.html'
+    ? page.locator('#shared-author-filter-button')
+    : page.locator(
+        '.filter-bar .quick-pills[data-group="ci"] .quick-pill[data-pill="all"]',
+      );
 
 async function expectPopupFallback(dialog: ReturnType<typeof prDialog>) {
   const page = dialog.page();
@@ -174,7 +181,7 @@ async function expectPopupFallback(dialog: ReturnType<typeof prDialog>) {
     POPUP_LAST_CANDIDATE,
   );
   await closeAndSettle(page);
-  await expect(page.locator(`#${FIRST_DRAWN_CONTROL}`)).toBeFocused();
+  await expect(firstDrawnControl(page)).toBeFocused();
 }
 
 test.describe('the pop-up fallback at each call site, both candidates hidden', () => {

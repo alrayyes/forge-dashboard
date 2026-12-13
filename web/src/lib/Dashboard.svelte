@@ -46,7 +46,6 @@
   } from "#lib/PullRequestDetailsDialog.svelte";
   import {
     fixRequested as anyFixRequested,
-    showsBehindStatus,
     updateRequestedIn,
   } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
@@ -70,7 +69,6 @@
     POPUP_CANDIDATES,
   } from "#lib/address-focus.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import { checkSegments } from "#lib/check-counts.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import {
     BulkButtons,
@@ -159,12 +157,7 @@
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
 
-  import {
-    type ActionName,
-    findAction,
-    primaryAction,
-    statusAction,
-  } from "#lib/allowed-actions.js";
+  import { findAction, primaryAction } from "#lib/allowed-actions.js";
 
   import {
     ALL_FIELDS,
@@ -193,13 +186,9 @@
     dedupeRetryButtons,
     oneLineList,
     createKeepPlace,
+    createRowWaits,
     focusWaitChip,
     snapshotWaitsOnCi,
-    ciWaitIsStale as rowCiWaitIsStale,
-    autoMergeCiWaitIsStale as rowAutoMergeCiWaitIsStale,
-    armedSaysCiWait as rowArmedSaysCiWait,
-    stoppedCiReason,
-    mergeWaitKind,
     mergePhaseIsBusy,
     mergePhaseIsSettled,
     rebaseBesideMergeWanted,
@@ -211,22 +200,15 @@
   import { createTitleHover } from "#lib/title-hover.js";
   import type { HeldPick } from "#lib/filters.js";
   import {
-    type ActionRequestError,
     interpretActionFailure,
-    failureDetails,
     readActionFailure,
   } from "#lib/action-error.js";
-  import type { FailureDetails } from "#lib/feedback.js";
-  import { copyButton } from "#lib/copy-details.js";
   import {
     type ClosingIssue,
-    closingFold,
     findAddressedIssue,
     missingIssueNote,
     parseIssueAddress,
   } from "#lib/closing-issues.js";
-  import { mentionFold } from "#lib/mentioned-issues.js";
-  import { relatedBandData } from "#lib/related-band.js";
   import {
     type IncomingRows,
     type ItemReference,
@@ -242,7 +224,6 @@
     withBoardState,
     linkedPillId,
     missingNote,
-    type PillCi,
     parsePullRequestAddress,
   } from "#lib/linked-pull-requests.js";
   import {
@@ -251,7 +232,6 @@
     hideButtons,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
-  import { STILL_WAITING_MS, type MergeWait } from "#lib/wait-chip.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
   import { type RowClaim, rowClaim } from "#lib/row-claim.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
@@ -314,10 +294,11 @@
     createCloseOffer,
     createCloseRun,
     createUpdateBranch,
+    createStatusFix,
     createMergeOffer,
     createMergeRun,
     createQueueOffers,
-    createRerunCells,
+    createRerunRun,
     createActionFeedback,
     createActionLocks,
     createActionRefusal,
@@ -339,7 +320,6 @@
     createFollowing,
     CLOSED_STATUS,
     createBoardDialog,
-    livePull,
     reopenButtonId,
     type ReadOnlyPull,
     noOutgoing,
@@ -349,7 +329,6 @@
     dropFromAddress,
   } from "#lib/features/details/index.js";
   import {
-    type RerunState,
     RERUN_HOLD_MS,
     postRerunChecks,
     createPullChecks,
@@ -510,7 +489,7 @@
         option: (item) => autoUpdate.option(item),
         autoMerge: (item) => dialogOffer(item, mergeState[prKey(item)]),
         inlineLines: (key) => feedbackUI.inlineLines(key),
-        ownFailureLines: (item) => ownFailureLines(item),
+        ownFailureLines: (item) => reruns.failureLines(item),
       },
       footer: {
         isSettled: (item) => isSettled(item),
@@ -520,7 +499,7 @@
           return [
             ["merge", mergeNow ? footerButtons.merge(mergeNow) : null],
             ["update_branch", updateBranchActionCell(item)],
-            ["dependabot_rebase", dependabotRebaseCell(item)],
+            ["dependabot_rebase", statusFix.dependabotCell(item)],
             [
               "dependabot_recreate",
               findAction(item, "dependabot_recreate")
@@ -529,7 +508,7 @@
             ],
             ["renovate_rebase", renovateRebaseActionCell(item)],
             ["cancel_renovate_rebase", cancelRenovateRebaseCell(item)],
-            ["rerun_checks", rerunChecksActionCell(item)],
+            ["rerun_checks", reruns.cell(item)],
           ];
         },
         primary: (item) => primaryAction(item)?.action,
@@ -716,6 +695,7 @@
 
     const {
       ciModel,
+      linkedCi,
       ciPillProps,
       conflictReasonId,
       conflictFacts,
@@ -741,11 +721,11 @@
       updateRequested: (item) => updateRequested(item),
       fixRequested: (item) => fixRequested(item),
       queuedLive: (queued) => queuedCancel.live(queued),
-      checkingLineShown: (item) => checkingLineShown(item),
+      checkingLineShown: (item) => waits.checkingLineShown(item),
       forges: () => dashboard.forges,
-      ciWaitIsStale: (item) => ciWaitIsStale(item),
-      armedSaysCiWait: (item) => armedSaysCiWait(item),
-      mergeWaitOf: (item) => mergeWaitOf(item),
+      ciWaitIsStale: (item) => waits.ciWaitIsStale(item),
+      armedSaysCiWait: (item) => waits.armedSaysCiWait(item),
+      mergeWaitOf: (item) => waits.mergeWaitOf(item),
       statusAreaId: (item) => statusAreaId(item),
     });
 
@@ -784,34 +764,6 @@
       return pill;
     }
 
-    // The pipeline on the pill of the pull request that will close an issue:
-    // the pull request row's own badge, so the word, glyphs and counts are the
-    // same. Nothing for a pull request with no checks, which keeps the plain
-    // pill.
-    function linkedCi(pr: LinkedPullRequest): PillCi | null {
-      // A linked pull request carries only the older boolean: map it to the row's.
-      const item = {
-        ...pr,
-        runAwaitingApproval: pr.awaitingWorkflowApproval
-          ? "waiting"
-          : "not_waiting",
-      } as unknown as PullRequestItem;
-      const { status, awaiting, model } = ciModel(item);
-      // A list that is still being counted keeps its pill: the word is true and
-      // the name says why there is no count.
-      const counting = item.checksIncomplete === true && status !== "none";
-      // Only a pull request with nothing to say keeps the plain pill. A
-      // cancelled, all-skipped or unknown one has counts, so it keeps its word.
-      const counted = checkSegments(item.checks).length > 0;
-      if (!counted && !awaiting && !counting) return null;
-      return {
-        badge: { model, earlier: stateClaim(item).earlier },
-        label: model.word,
-        said: model.name,
-        count: model.count,
-      };
-    }
-
     // The id of the printed words that say why a conflict locks a button: the
     // unconfirmed pill's reason, or the status block's. Undefined when the
     // locked button has to print its own.
@@ -826,27 +778,19 @@
       return rowConflictWarnsAlone(item, mergeBusy(item));
     }
 
-    // A failing-CI row whose auto-merge stopped draws no Merge button of its
-    // own: the Failed pill and the status block say why (#4944).
-    function stoppedBlockedReason(pr: PullRequestItem): string | null {
-      return idScope === "" ? stoppedCiReason(pr) : null;
-    }
-
-    // The pill, which reads the live jobs, says the checks are over.
-    function ciPillIsDone(pr: PullRequestItem): boolean {
-      const { status, awaiting } = ciModel(pr);
-      return status !== "pending" && !awaiting;
-    }
-
-    const ciWaitIsStale = (pr: PullRequestItem) =>
-      rowCiWaitIsStale(pr, ciPillIsDone(pr));
-    const autoMergeCiWaitIsStale = (pr: PullRequestItem) =>
-      rowAutoMergeCiWaitIsStale(pr, ciPillIsDone(pr));
-    const armedSaysCiWait = (pr: PullRequestItem) =>
-      rowArmedSaysCiWait(pr, {
-        ciDone: ciPillIsDone(pr),
-        settled: isSettled(pr),
-      });
+    const waits = createRowWaits({
+      ciModel,
+      isSettled: (pr) => isSettled(pr),
+      idScope: () => idScope,
+      mergePhase: (pr) => mergeState[prKey(pr)]?.phase,
+      proactiveActionLockReason: (pr) => locks.proactiveActionLockReason(pr),
+      hiddenByRateLimit: readOnlyBecauseRateLimited,
+      redraw: () => {
+        keepFocusAcross(renderPRBoard);
+        boardDialog.refresh();
+      },
+    });
+    const { autoMergeCiWaitIsStale, rowWaitOf, mergeWaitOf } = waits;
 
     function waitChipTipId(pr: PullRequestItem): string {
       return `${idScope}wait-chip-tip-${domSafeId(prKey(pr))}`;
@@ -862,85 +806,12 @@
     });
     const { armedChipOf, autoMergeWaitChip, unarmedWaitChip } = rowWaitChips;
 
-    // What an unarmed row waits on. The CI pill says a wait on CI, the others
-    // get a chip. null in the dialog and on an armed wait (#4663, #5886).
-    function rowWaitOf(pr: PullRequestItem): MergeWait | null {
-      if (idScope !== "" || isSettled(pr)) return null;
-      if (pr.autoMerge?.state === "waiting") return null;
-      const merge = findAction(pr, "merge");
-      if (!merge?.blocked) return null;
-      if (
-        (mergeState[prKey(pr)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(pr))
-      )
-        return null;
-      if (ciWaitIsStale(pr)) return "refresh";
-      return mergeWaitOf(pr);
-    }
-
     const dialogFollow = createDialogFollow<PullRequestItem>({
       reload: () => detailsDialog?.reload(),
       redraw: (item) => detailsDialog?.setStatus(detailsStatus(item)),
     });
     // What the details header draws with components.
     const headerParts = createHeaderParts();
-
-    function relatedBand(item: PullRequestItem) {
-      // The tickets it closes, references and mentions sit in the Related
-      // band, not here (#4220).
-      return relatedBandData(
-        "pull-request",
-        {
-          closes: item.closesIssues,
-          refs: item.refsIssues,
-          mentions: item.mentionsIssues,
-        },
-        {
-          closes: closingFold(
-            `${prKey(item)}:dialog`,
-            item.repo,
-            item.closesIssues,
-            (issue) => followIssueFromDialog(item, issue),
-            (repo) => !trackedRepo(item.forge, repo),
-          ),
-          refs: closingFold(
-            `${prKey(item)}:dialog:refs`,
-            item.repo,
-            item.refsIssues,
-            (issue) => followIssueFromDialog(item, issue),
-            (repo) => !trackedRepo(item.forge, repo),
-          ),
-          mentions: mentionFold(
-            `${prKey(item)}:dialog`,
-            item.repo,
-            item.mentionsIssues,
-            (issue) => followIssueFromDialog(item, issue),
-            {
-              repoTracked: (repo) => trackedRepo(item.forge, repo),
-              warm: (issue) =>
-                referenceWarmed({
-                  forge: item.forge,
-                  repo: issue.repo,
-                  number: issue.number,
-                }),
-              open: (issue) =>
-                followReference(
-                  {
-                    forge: item.forge,
-                    repo: issue.repo,
-                    number: issue.number,
-                    url: issue.url,
-                    // A tracked repository's dialog opens at once and does
-                    // its own read (#5089).
-                    untracked: !trackedRepo(item.forge, issue.repo),
-                  },
-                  addressFocus(item),
-                ),
-            },
-          ),
-        },
-      );
-    }
 
     const dialogHeader = createDialogHeader({
       parts: headerParts,
@@ -964,7 +835,7 @@
       armedChipOf: (item) => armedChipOf(item),
       hasAutoMergeSwitch: (item) =>
         !!dialogOffer(item, mergeState[prKey(item)]),
-      related: relatedBand,
+      related: (item) => following.relatedBand(item),
     });
     const { detailsStatus, dialogStatus } = dialogHeader;
 
@@ -976,135 +847,21 @@
     // action's feedback changes, so the open dialog shows its own pull
     // request as it is now.
 
-    const rerunState: Record<string, RerunState> = {};
-    const { queued: rerunQueued, cell: rerunChecksActionCell } =
-      createRerunCells({
-        state: rerunState,
-        holdMs: RERUN_HOLD_MS,
-        live: (item) => livePull(dashboard.pulls, item),
-        proactiveLock: (item) => locks.proactiveActionLockReason(item),
-        blockedLock: (item) => rerunBlockedLock(item),
-        lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
-        send: (item, fromRow) => void sendRerun(item, fromRow),
-      });
-
-    // Forgets rerun state for pull requests no longer listed, and holds that
-    // have been released. Run on each snapshot.
-    function evictRerunState() {
-      for (const key of Object.keys(rerunState)) {
-        const state = rerunState[key];
-        const live = dashboard.pulls.find((p) => prKey(p) === key);
-        if (!live) delete rerunState[key];
-        else if (state.phase === "queued" && !rerunQueued(live))
-          delete rerunState[key];
-      }
-    }
-    // A Hide that failed while the dialog was open: the page's own status
-    // line is behind the modal, so the dialog shows and speaks it itself.
-    const hideFailure: Record<string, string> = {};
-    // A change to a pull request's automatic update that the server refused.
-    const autoUpdateFailure: Record<string, string> = {};
-
-    // The one rerun flow, behind the details dialog's button, the pipeline
-    // panel's and Rerun failed checks (all). It marks the row as requesting
-    // before it asks, so no control offers it again meanwhile. Resolves with
-    // the refusal's message, or null once the forge queued it. The bulk run
-    // passes announce=false and speaks once at the end.
-    function sendRerun(
-      item: PullRequestItem,
-      announce: boolean,
-    ): Promise<string | null> {
-      const key = prKey(item);
-      bulkActions.markSent("rerun", key);
-      rerunState[key] = { phase: "requesting" };
-      const redraw = () => {
+    const reruns = createRerunRun({
+      holdMs: RERUN_HOLD_MS,
+      pulls: () => dashboard.pulls,
+      post: postRerunChecks,
+      proactiveLock: (item) => locks.proactiveActionLockReason(item),
+      blockedLock: (item) => rerunBlockedLock(item),
+      lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
+      markSent: (key) => bulkActions.markSent("rerun", key),
+      redraw: (key) => {
         pullChecks.syncRerun(key);
         keepFocusAcross(renderPRBoard);
-      };
-      redraw();
-      return postRerunChecks(item)
-        .then(() => {
-          rerunState[key] = {
-            phase: "queued",
-            queuedAt: Date.now(),
-            updatedAt:
-              livePull(dashboard.pulls, item)?.updatedAt ?? item.updatedAt,
-          };
-          if (announce)
-            feedback.announce(
-              "Rerun queued. The new results show after the next refresh.",
-            );
-          return null;
-        })
-        .catch((err: ActionRequestError) => {
-          if (announce)
-            feedback.announce(`Couldn't rerun the checks: ${err.message}`);
-          rerunState[key] = {
-            phase: "failed",
-            message: err.message,
-            code: err.code,
-            details: failureDetails(err, detailsContext(item, "rerun-checks")),
-          };
-          return err.message;
-        })
-        .finally(redraw);
-    }
-
-    // A failure the feedback store doesn't hold (a rerun, a Hide), in the
-    // same line as any other action's failure. Visible text only: it was
-    // announced once when it happened.
-    function plainFailureLine(
-      item: PullRequestItem,
-      text: string,
-      details: FailureDetails | undefined,
-      onDismiss: () => void,
-    ): HTMLElement {
-      const line = el("div", "row-feedback-line");
-      line.dataset.phase = "failed";
-      line.appendChild(el("span", "row-feedback-text", text));
-      if (details)
-        line.appendChild(copyButton(details, "row-action row-feedback-copy"));
-      const dismiss = buttonEl("row-action row-feedback-dismiss", "Dismiss");
-      dismiss.type = "button";
-      dismiss.setAttribute(
-        "aria-label",
-        `Dismiss failure for ${item.repo}#${item.number}`,
-      );
-      dismiss.addEventListener("click", () => {
-        onDismiss();
-        renderPRBoard();
-      });
-      line.appendChild(dismiss);
-      return line;
-    }
-
-    function ownFailureLines(item: PullRequestItem): HTMLElement[] {
-      const key = prKey(item);
-      const lines: HTMLElement[] = [];
-      const rerun = rerunState[key];
-      if (rerun?.phase === "failed")
-        lines.push(
-          plainFailureLine(
-            item,
-            `Failed: couldn't rerun the checks: ${rerun.message}`,
-            rerun.details,
-            () => delete rerunState[key],
-          ),
-        );
-      if (autoUpdateFailure[key])
-        lines.push(
-          plainFailureLine(item, autoUpdateFailure[key], undefined, () => {
-            delete autoUpdateFailure[key];
-          }),
-        );
-      if (hideFailure[key])
-        lines.push(
-          plainFailureLine(item, hideFailure[key], undefined, () => {
-            delete hideFailure[key];
-          }),
-        );
-      return lines;
-    }
+      },
+      dismissed: () => renderPRBoard(),
+      announce: (message) => feedback.announce(message),
+    });
 
     // An issue opens the same dialog as a pull request. Its footer carries
     // the issue actions (issueActions, in features/details), not the board's. The board's
@@ -1158,11 +915,7 @@
       following.closed();
       const dialogKey = boardDialog.closed();
       if (dialogKey !== null) {
-        // A queued or in-flight rerun outlives the dialog; only a failure line goes.
-        if (!["queued", "requesting"].includes(rerunState[dialogKey]?.phase))
-          delete rerunState[dialogKey];
-        delete hideFailure[dialogKey];
-        delete autoUpdateFailure[dialogKey];
+        reruns.close(dialogKey);
       }
       if (confirmArm.disarm("dropped")) renderPRBoard();
       // The dialog hands focus back to its row. When that row left the board
@@ -1215,7 +968,7 @@
     ): HTMLElement | MergeOffer | RenovateOffer | DependabotOffer | null {
       if (settledRow) return mergeAction;
       const primary = rowPrimaryAction(pr);
-      const fix = statusFixName(pr);
+      const fix = statusFix.name(pr);
       switch (primary) {
         case "merge":
           return mergeAction;
@@ -1350,127 +1103,14 @@
       return `${idScope}status-area-${domSafeId(prKey(item))}`;
     }
 
-    // When this page first saw each pull request's merge status unknown, so a
-    // forge that keeps saying so changes the chip after STILL_WAITING_MS.
-    const statusUnknownSince = new Map<string, number>();
-
-    // A row nothing has changed on isn't redrawn by a snapshot, so a wait
-    // redraws the list itself when it runs long (#5062). One timer serves
-    // every wait: it is set for the earliest one still to run long, and a
-    // wait that starts later can only run long after that.
-    let lateTimer: number | undefined;
-    function scheduleLateRedraw(after = Date.now()) {
-      if (lateTimer !== undefined) return;
-      const next = Math.min(
-        ...[...statusUnknownSince.values()]
-          .map((since) => since + STILL_WAITING_MS)
-          .filter((late) => late > after),
-      );
-      if (next === Infinity) return;
-      lateTimer = window.setTimeout(
-        () => {
-          lateTimer = undefined;
-          if (destroyed) return;
-          const now = Date.now();
-          // The wait this timer was set for may have ended since.
-          const ranLong = [...statusUnknownSince.values()].some((since) => {
-            const late = since + STILL_WAITING_MS;
-            return late >= next && late <= now;
-          });
-          if (ranLong) {
-            keepFocusAcross(renderPRBoard);
-            boardDialog.refresh();
-          }
-          scheduleLateRedraw(now);
-        },
-        next - Date.now() + 100,
-      );
-    }
-
-    function statusUnknownWait(item: PullRequestItem): MergeWait {
-      const key = prKey(item);
-      let since = statusUnknownSince.get(key);
-      if (since === undefined) {
-        since = Date.now();
-        statusUnknownSince.set(key, since);
-        scheduleLateRedraw();
-      }
-      return Date.now() - since >= STILL_WAITING_MS
-        ? "status-unknown-late"
-        : "status-unknown";
-    }
-
-    // The only wait on this row is the forge's own, which passes by itself:
-    // CI running, or Forgejo checking for conflicts. Nothing is for a person
-    // to do, so Merge's slot says so in a line of text and holds no locked
-    // button (#4528). A pill that has moved on keeps the locked Merge and its
-    // pointer to the forge.
-    function mergeWaitOf(item: PullRequestItem): MergeWait | null {
-      // A status the forge hasn't reported is the same wait (#4666). Once it
-      // has run over two minutes the chip says Still waiting instead.
-      const kind = mergeWaitKind(item, ciPillIsDone(item));
-      if (kind === "status-unknown") return statusUnknownWait(item);
-      statusUnknownSince.delete(prKey(item));
-      return kind;
-    }
-
-    // The wait chip says "Checking for conflicts", so the pill that says
-    // it stays out: one place says it (#4531, #4663). Not while
-    // Merge is hidden for a spent rate limit, when nothing else would.
-    function checkingLineShown(item: PullRequestItem): boolean {
-      if (mergeWaitOf(item) !== "conflict-check") return false;
-      if (isSettled(item)) return false;
-      return !(
-        (mergeState[prKey(item)]?.phase ?? "idle") === "idle" &&
-        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item))
-      );
-    }
-
-    // The action the server says clears this pull request's status, or null.
-    // A settled pull request has nothing left to fix.
-    // Only a name the page can draw, and only while its button exists, so the
-    // row and the footer never drop their copy for a button that isn't there.
-    function statusFixName(item: PullRequestItem): ActionName | null {
-      const action = statusAction(item);
-      if (!action || isSettled(item)) return null;
-      // Update branch is the action column's, never the block's (#6481).
-      if (action === "update_branch") return null;
-      // A row draws no behind block, so it draws the button itself (#4578).
-      if (!showsBehindStatus(item.status?.code, true)) return null;
-      // The row draws Dependabot's control from an offer: there's no button.
-      const drawn =
-        action === "dependabot_rebase" && idScope === ""
-          ? dependabotOffer(item)
-          : fixCellFor(item, action);
-      return drawn ? action : null;
-    }
-
-    function statusFixCell(item: PullRequestItem): HTMLElement | null {
-      const action = statusAction(item);
-      return action && !isSettled(item) ? fixCellFor(item, action) : null;
-    }
-
-    function fixCellFor(
-      item: PullRequestItem,
-      action: string,
-    ): HTMLElement | null {
-      switch (action) {
-        case "update_branch":
-          return updateBranchActionCell(item);
-        case "dependabot_rebase":
-          return dependabotRebaseCell(item);
-        case "renovate_rebase":
-          return renovateRebaseActionCell(item);
-        default:
-          return null;
-      }
-    }
-
-    function dependabotRebaseCell(item: PullRequestItem): HTMLElement | null {
-      return findAction(item, "dependabot_rebase")
-        ? dependabotActionButton(item, "rebase")
-        : null;
-    }
+    const statusFix = createStatusFix({
+      scope: () => idScope,
+      isSettled: (item) => isSettled(item),
+      dependabotOffer: (item) => dependabotOffer(item),
+      dependabotButton: (item) => dependabotActionButton(item, "rebase"),
+      updateBranchCell: (item) => updateBranchActionCell(item),
+      renovateRebaseCell: (item) => renovateRebaseActionCell(item),
+    });
 
     // What Merge is on a row and in the dialog's footer, in features/actions.
     const { offer: mergeOffer, cell: mergeActionCell } = createMergeOffer({
@@ -1480,13 +1120,13 @@
       retryLockedAction: () => locks.retryLockedAction(),
       updateRequested: (item) => updateRequested(item),
       ciStatus: (item) => ciModel(item).status,
-      stoppedReason: stoppedBlockedReason,
+      stoppedReason: waits.stoppedBlockedReason,
       rowWait: (item) => rowWaitOf(item),
       mergeWait: mergeWaitOf,
       armedLabel: (item) => armedChipOf(item)?.label,
-      ciWaitIsStale: (item) => ciWaitIsStale(item),
+      ciWaitIsStale: (item) => waits.ciWaitIsStale(item),
       waitsOnCi: snapshotWaitsOnCi,
-      armedSaysCiWait: (item) => armedSaysCiWait(item),
+      armedSaysCiWait: (item) => waits.armedSaysCiWait(item),
       waitChipTipId,
       unconfirmedConflict,
       conflictReasonId,
@@ -1870,7 +1510,7 @@
       const hid = await hiddenPulls.hide(item, days, {
         holds: () => boardDialog.key() === key,
         fail: (message) => {
-          hideFailure[key] = message;
+          reruns.hideFailures[key] = message;
           feedback.announce(message);
         },
         close: () => detailsDialog?.close(),
@@ -1879,7 +1519,7 @@
     }
 
     const autoUpdate = createAutoUpdate({
-      failures: autoUpdateFailure,
+      failures: reruns.autoUpdateFailures,
       seq: () => feed.seq,
       lists: () => [dashboard.pulls, ...prRows.copies()],
       refresh: () => reads.refreshBoard(),
@@ -1984,7 +1624,7 @@
         kind === "update"
           ? updateBranchState[prKey(item)]
           : kind === "rerun"
-            ? rerunState[prKey(item)]
+            ? reruns.state[prKey(item)]
             : (renovateRebaseState[prKey(item)] ??
               dependabotActionState[
                 dependabotActionKey(prKey(item), "rebase")
@@ -2009,9 +1649,10 @@
           locks.proactiveActionLockReason(item ?? { forge })?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
-          rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
+          reruns.state[prKey(item)]?.phase === "requesting" ||
+          reruns.queued(item),
         probe: probeRerunnable,
-        ask: (item) => sendRerun(item, false),
+        ask: (item) => reruns.send(item, false),
         finished: () => renderPRBoard(),
       },
     });
@@ -2072,9 +1713,9 @@
       paused: updatesPaused,
       draw: () => renderPRBoard(),
       folds: rowFolds,
-      rerunState,
-      rerunQueued,
-      sendRerun,
+      rerunState: reruns.state,
+      rerunQueued: reruns.queued,
+      sendRerun: reruns.send,
       proactiveLock: (item) => locks.proactiveActionLockReason(item),
       hiddenByRateLimit: readOnlyBecauseRateLimited,
       lockedButton: (label, lock) =>
@@ -2091,7 +1732,7 @@
       isSettled,
       mergeActionCell,
       mergeOffer,
-      statusFixCell,
+      statusFixCell: statusFix.cell,
       armedChipOf,
       autoMergeWaitChip,
       queuedWaitChip,
@@ -2137,8 +1778,8 @@
     const sharedState = Filters.loadState();
     const sayDroppedPicks = () => reportDroppedPicks((t) => feedback.notify(t));
     sayDroppedPicks();
-    // The cookie has every pick, including ones an earlier page held back.
-    Filters.releaseAllHeld();
+    // Drops held picks; filters in the address apply to this visit (#6196).
+    Filters.startFilterVisit(sharedState, window.location.search);
     let sharedControlsRestored = false;
     // The server's copy has been asked for and answered (or failed). A pick
     // rewritten before that is saved after, so the cookie's version doesn't
@@ -2751,13 +2392,9 @@
         return botChanged;
       },
       pullsStored() {
-        // A pull request that left the snapshot starts its wait afresh if it
-        // comes back unknown (#4843).
-        const present = new Set(dashboard.pulls.map(prKey));
-        for (const key of statusUnknownSince.keys())
-          if (!present.has(key)) statusUnknownSince.delete(key);
+        waits.keepOnly(new Set(dashboard.pulls.map(prKey)));
         pullChecks.follow();
-        evictRerunState();
+        reruns.evict();
       },
       draw({
         data,
@@ -2824,7 +2461,7 @@
       stopSlashShortcut();
       holds.pointer.stop();
       reads.stop();
-      window.clearTimeout(lateTimer);
+      waits.destroy();
       stopTick();
       stopBanners();
       rowFolds.destroy();
@@ -2848,8 +2485,8 @@
      single-choice group with its own All, combined with AND. Once in the
      filter bar (class quick-pills) and once in the phone Filters sheet (class
      sheet-pills), so the two cannot drift apart. The issues page has only
-     Forge. Each group starts hidden: offerPills shows it once a snapshot says
-     it is worth offering, so a Forge group that never is never flashes (#4273). -->
+     Forge. Each group starts hidden until offerPills has run, so the Forge
+     group of a one-forge setup never flashes (#4273, #6171). -->
 {#snippet pillGroups(sheet: boolean)}
   {#each Filters.PILL_GROUP_NAMES as group (group)}
     {#if group === "forge" || pullsView}

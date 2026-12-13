@@ -28,14 +28,15 @@ func issuePermission(err error) error {
 
 // CloseIssue implements dashboard.IssueCloser: closes owner/name#number. GitHub
 // treats closing an issue that is already closed as done, so there is no
-// "already closed" refusal to classify.
-func (c *Client) CloseIssue(ctx context.Context, owner, name string, number int) error {
-	return c.setIssueState(ctx, owner, name, number, "closed")
+// "already closed" refusal to classify. A reason goes as state_reason, whose
+// values are this API's own; none leaves GitHub its default.
+func (c *Client) CloseIssue(ctx context.Context, owner, name string, number int, reason dashboard.IssueCloseReason) error {
+	return c.setIssueState(ctx, owner, name, number, "closed", string(reason))
 }
 
 // ReopenIssue implements dashboard.IssueReopener: the undo for CloseIssue.
 func (c *Client) ReopenIssue(ctx context.Context, owner, name string, number int) error {
-	return c.setIssueState(ctx, owner, name, number, "open")
+	return c.setIssueState(ctx, owner, name, number, "open", "")
 }
 
 // CommentIssue implements dashboard.IssueCommenter: posts body as a comment on
@@ -44,10 +45,14 @@ func (c *Client) CommentIssue(ctx context.Context, owner, name string, number in
 	return issuePermission(c.postComment(ctx, owner, name, number, body))
 }
 
-func (c *Client) setIssueState(ctx context.Context, owner, name string, number int, state string) error {
+func (c *Client) setIssueState(ctx context.Context, owner, name string, number int, state, reason string) error {
 	path := fmt.Sprintf("/repos/%s/%s/issues/%d", owner, name, number)
 	slog.Debug("github request", "method", http.MethodPatch, "url", path)
-	_, resp, err := c.restClient.Issues.Edit(ctx, owner, name, number, &ghsdk.IssueRequest{State: &state})
+	edit := &ghsdk.IssueRequest{State: &state}
+	if reason != "" {
+		edit.StateReason = &reason
+	}
+	_, resp, err := c.restClient.Issues.Edit(ctx, owner, name, number, edit)
 	if err != nil {
 		return issuePermission(asClientError(c.restError(ctx, http.MethodPatch, path, resp, err)))
 	}

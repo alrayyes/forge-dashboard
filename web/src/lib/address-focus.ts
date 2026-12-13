@@ -25,6 +25,11 @@ export const ADDRESS_CANDIDATES = [
 // the bar (#4360).
 export const POPUP_CANDIDATES = ['filters-button', 'title-filter'];
 
+// A Main branches row that a refresh took off the screen, with its dialog open
+// or a control of its own in focus (#7309). The search box is in the bar
+// whatever the list holds; a phone draws the Filters button before it.
+export const BRANCH_ROW_CANDIDATES = ['filters-button', 'mb-search'];
+
 export function focusFallback(
   candidates: readonly string[],
   isDrawn: (id: string) => boolean,

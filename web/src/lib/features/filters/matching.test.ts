@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test';
+import { beforeEach, expect, test } from 'bun:test';
 import type { FilterableItem } from '../../data/filterable-item.js';
+import { resetForgeCapabilities } from '../../forges.js';
 import { failingFilters, matchesTitleTerm } from './matching.js';
 
 function item(over: Partial<FilterableItem>): FilterableItem {
@@ -10,6 +11,10 @@ function item(over: Partial<FilterableItem>): FilterableItem {
     ...over,
   } as FilterableItem;
 }
+
+// The forges a read registers are module state, and another file's would turn
+// a forge pick here into All (forges.ts).
+beforeEach(resetForgeCapabilities);
 
 const inSpring = { number: 3, title: 'Spring cleanup' };
 

@@ -61,6 +61,7 @@ import {
   type ReadOnlyPull,
 } from './dialog-values.js';
 import { createIssueHeader } from './issue-header.js';
+import { createPullRelated } from './pull-related.js';
 
 type References = Parameters<typeof outgoingRows>[0];
 
@@ -411,6 +412,12 @@ export function createFollowing(page: Following) {
     openLinked: (linked, from) => void openLinkedPullRequest(linked, from),
   });
   const { followReference, trackedRepo } = popups;
+  const relatedBand = createPullRelated({
+    trackedRepo,
+    followIssueFromDialog: (pr, issue) => followIssueFromDialog(pr, issue),
+    warm,
+    followReference,
+  });
 
   // One dialog at a time: the pull request's closes, then the issue's opens
   // once its close has run, with focus returning to the pull request's title.
@@ -658,6 +665,7 @@ export function createFollowing(page: Following) {
       void openAddressedPullRequest(pulls),
     openAddressedIssue,
     warm,
+    relatedBand,
     stateShown,
     referencesRead,
     foundRead,

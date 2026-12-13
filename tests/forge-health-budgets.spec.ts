@@ -128,4 +128,30 @@ test.describe('the budget text on the overview (#1433)', () => {
       expect(results.violations).toEqual([]);
     });
   }
+
+  for (const width of [390, 1280]) {
+    test(`the toolbar takes no room while there is nothing to say at ${width}px (#7301)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, { restBudget: rateLimit(5000, 4900, inMinutes(40)) });
+      await expect(page.locator('.board')).toBeVisible();
+      await expect(page.locator('.dashboard-toolbar')).toHaveCSS(
+        'height',
+        '0px',
+      );
+    });
+
+    test(`the toolbar keeps its spacing around the health chips at ${width}px (#7301)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, { restBudget: rateLimit(5000, 10, inMinutes(40)) });
+      await expect(budgets(page)).toHaveCount(1);
+      await expect(page.locator('.dashboard-toolbar')).toHaveCSS(
+        'padding-bottom',
+        '20px',
+      );
+    });
+  }
 });

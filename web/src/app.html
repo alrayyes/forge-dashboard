@@ -5,6 +5,10 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
 		<meta name="robots" content="noindex, nofollow" />
+		<!-- Above the script below, which recolours them for a picked theme.
+		     The colours are style.css's page background in each theme. -->
+		<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1f6" data-scheme="light" data-colour="#eef1f6" />
+		<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0f14" data-scheme="dark" data-colour="#0b0f14" />
 		<!-- Synchronous, before first paint, so there's no flash of the
 		     wrong theme. Reads the forge-board-theme cookie #lib/theme.ts writes
 		     (from Settings, the only place theme is ever set — #352) and
@@ -21,6 +25,13 @@
 					const stored = match ? decodeURIComponent(match[1]) : null;
 					if (stored === "dark" || stored === "light") {
 						document.documentElement.setAttribute("data-theme", stored);
+						const tags = document.querySelectorAll(
+							'meta[name="theme-color"]',
+						);
+						const picked = [...tags].find(
+							(tag) => tag.dataset.scheme === stored,
+						);
+						for (const tag of tags) tag.content = picked.dataset.colour;
 					}
 				} catch {
 					/* private browsing, etc. */
@@ -28,6 +39,10 @@
 			})();
 		</script>
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<!-- Installing to a home screen (#6846). iOS reads the last two. -->
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="Forge Board" />
 		<link rel="stylesheet" href="/style.css" />
 		%sveltekit.head%
 	</head>

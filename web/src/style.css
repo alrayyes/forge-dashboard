@@ -240,7 +240,11 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: "IBM Plex Sans", system-ui, sans-serif;
-  padding: 0 20px 64px;
+  padding: 0 20px 16px;
+  /* A short page still fills the viewport, so the footer has a bottom to sit
+     at (#6167). */
+  box-sizing: border-box;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -353,6 +357,12 @@ header,
    paid that cost. */
 .dashboard-toolbar {
   padding-top: var(--toolbar-pad-top);
+}
+
+/* Healthy forges draw no chips (#7301): the empty row must not keep its
+   padding, which sat as a blank band under the header. */
+.dashboard-toolbar:has(> #forge-health:empty) {
+  padding-block: 0;
 }
 
 .brand {
@@ -611,6 +621,13 @@ header,
 .nav-passed {
   color: var(--good);
 }
+.nav-queued {
+  color: var(--queued);
+}
+.nav-queued svg {
+  width: 11px;
+  height: 11px;
+}
 /* Cancelled (#3958): nothing broke, so the neutral ink, like the cancelled
    pill on a row. The stop glyph carries it, not the colour. */
 .nav-cancelled {
@@ -717,6 +734,52 @@ header,
     gap: 2px;
   }
   /* Tight enough for three digit counts on one row at 768px. */
+  .app-nav .theme-toggle:has(.nav-pills) {
+    gap: 3px;
+    padding: 0 4px;
+  }
+  .app-nav .nav-count,
+  .app-nav .nav-total {
+    gap: 2px;
+    padding: 0 3px;
+  }
+  .app-nav .nav-marker {
+    padding: 0 2px;
+  }
+}
+
+/* A wide screen is read from further off, so the numbers and icons grow
+   (#6134). The pill's height follows its text once that outgrows 24px, so
+   large text is not cut off. */
+@media (width >= 1024px) {
+  .header-status .theme-toggle {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+  }
+  .header-status .theme-toggle > svg {
+    width: 18px;
+    height: 18px;
+  }
+  .app-nav .nav-pills {
+    height: max(24px, 1.2em);
+    font-size: 0.8125rem;
+  }
+  .app-nav .nav-pills svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* Too narrow yet for the larger items at their usual spacing: close it up, so
+   three digit counts stay on the brand's row (#6134). */
+@media (1024px <= width < 1140px) {
+  .header-status {
+    gap: 4px;
+  }
+  .app-nav {
+    gap: 2px;
+  }
   .app-nav .theme-toggle:has(.nav-pills) {
     gap: 3px;
     padding: 0 4px;
@@ -1769,6 +1832,8 @@ select.col-filter {
 .filter-bar select.col-filter,
 .filter-bar select.group-select,
 .filter-bar .label-filter-button,
+.mb-bar select.col-filter,
+.mb-bar .label-filter-button,
 .filter-sheet select.col-filter,
 .filter-sheet select.group-select,
 .filter-sheet .label-filter-button {
@@ -1795,6 +1860,7 @@ select.col-filter {
 @media (forced-colors: active) {
   .filter-bar select.col-filter,
   .filter-bar select.group-select,
+  .mb-bar select.col-filter,
   .filter-sheet select.col-filter,
   .filter-sheet select.group-select {
     appearance: auto;
@@ -1808,10 +1874,12 @@ select.col-filter {
      maps to system colors. It sits where the drawn chevron does, inside the
      22px the padding reserves. */
   .filter-bar .label-filter-button,
+  .mb-bar .label-filter-button,
   .filter-sheet .label-filter-button {
     position: relative;
   }
   .filter-bar .label-filter-button::after,
+  .mb-bar .label-filter-button::after,
   .filter-sheet .label-filter-button::after {
     content: "";
     position: absolute;
@@ -1859,6 +1927,7 @@ select.col-filter {
    \`.col-filter { width: auto }\` would size it to its text and a long pick
    would run out of the host, under the control beside it. */
 .filter-bar .label-filter-button,
+.mb-bar .label-filter-button,
 .filter-sheet .label-filter-button {
   width: 100%;
 }
@@ -1961,6 +2030,16 @@ select.col-filter {
   height: 16px;
   border-radius: inherit;
   object-fit: cover;
+}
+/* The "bot" after an author's name. */
+.pick-tag {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  color: var(--ink-2);
 }
 /* A milestone's repository and how much of it is closed, after its name. */
 .pick-detail {
@@ -2121,7 +2200,7 @@ select.col-filter {
 }
 
 /* The one live control in a list card header (#3699): status, the time of
-   the snapshot on screen, Pause or Resume, and refresh, in one bordered group
+   the snapshot on screen, the updates switch and refresh, in one bordered group
    that leads the card's right-hand controls. */
 .live-control {
   display: inline-flex;
@@ -2153,23 +2232,8 @@ select.col-filter {
   max-width: max-content;
 }
 .live-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-weight: 600;
   color: var(--ink);
-}
-.live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ok, #157347);
-}
-.live-control.paused .live-dot,
-.live-control.held .live-dot {
-  /* Amber as in the Stitch paused screen. --warning clears 3:1 against the
-     card in both themes; the status word carries the meaning, not the dot. */
-  background: var(--warning);
 }
 .live-updated,
 .live-kept {
@@ -2185,6 +2249,21 @@ select.col-filter {
   background: transparent;
   color: var(--ink);
   cursor: pointer;
+}
+/* The thumb's side says on or off (#6137), so the button has no words. */
+.live-control .live-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+}
+/* The two buttons abut: the group's gap would sit beside the switch only, and
+   push it off the centre of its segment. */
+.live-control button + button {
+  margin-left: -10px;
+}
+.live-control .live-switch:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .live-control .live-refresh {
   display: inline-flex;
@@ -2205,13 +2284,6 @@ select.col-filter {
 .live-control .live-refresh[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
-}
-@media (forced-colors: active) {
-  .live-control.paused .live-dot,
-  .live-control.held .live-dot {
-    background: GrayText;
-    border: 1px solid GrayText;
-  }
 }
 
 .forge-badge {
@@ -2607,6 +2679,19 @@ select.col-filter {
   flex-basis: 100%;
   font-size: 0.75rem;
   color: var(--ink-3);
+}
+/* Keyboard hints only where there is a keyboard (#6214), taken to mean a
+   mouse or trackpad. */
+.touch-only {
+  display: none;
+}
+@media not all and (hover: hover) and (pointer: fine) {
+  .keyboard-only {
+    display: none;
+  }
+  .touch-only {
+    display: inline;
+  }
 }
 .confirm-countdown {
   position: absolute;
@@ -3716,7 +3801,15 @@ footer {
   text-align: center;
   font-size: 0.75rem;
   color: var(--ink-3);
-  padding-top: 8px;
+  /* The room a long page scrolls its last row into, clear of the toasts fixed
+     over the bottom corner. Above the footer, so the footer itself can sit at
+     the bottom (#6167). */
+  padding-top: 56px;
+  /* Pushed to the bottom of its parent when the page is short, and left where
+     it falls when the page is long. The parent is the body, or a page's own
+     full-height wrapper (#6167). */
+  position: sticky;
+  top: 100vh;
 }
 /* biome-ignore lint/style/noDescendingSpecificity: .brand p .mono
    (higher specificity, earlier) sets color to this exact same value --
@@ -3724,12 +3817,8 @@ footer {
 footer .mono {
   color: var(--ink-2);
 }
-footer a.mono {
-  text-decoration: none;
-}
 footer a.mono:hover,
 footer a.mono:focus-visible {
-  text-decoration: underline;
   color: var(--ink);
 }
 
@@ -3777,6 +3866,13 @@ footer a.mono:focus-visible {
     flex: 1 1 0;
     flex-flow: row wrap;
     justify-content: flex-start;
+  }
+  /* The chip is shorter than the CI pill's 44px line, and sat flush with its
+     top. The margin keeps it on that line's middle, also where the comment
+     pill wraps under it (#7302). */
+  .row:not(.issue-row) .status-cell > .status-flags > .merge-pill,
+  .row:not(.issue-row) .status-cell > .status-flags > .merge-state {
+    margin-block: 10px;
   }
   /* An Approve link is taller than the CI pill and shares its line, so those
      cards keep the line's parts centred on each other. */
@@ -3955,19 +4051,19 @@ footer a.mono:focus-visible {
     --bottom-nav-h: 66px;
   }
   /* Reserves room for the fixed .bottom-nav so it doesn't cover the last bit
-     of page content, on top of body's own base 64px (the footer's). */
+     of page content. */
   body {
     padding-bottom: calc(
-      64px +
-      64px +
+      var(--bottom-nav-h) +
       12px +
       env(safe-area-inset-bottom, 0px) +
       var(--text-grow)
     );
   }
   /* A page with no tab bar keeps the base room only. */
-  html[data-bare] body {
-    padding-bottom: 64px;
+  html[data-bare] body,
+  body:has(.error-card) {
+    padding-bottom: 16px;
   }
   html[data-bare] {
     scroll-padding-bottom: 0;
@@ -4750,6 +4846,11 @@ button.pipeline-check-link:disabled {
   color: var(--accent-text);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+
+.segment button:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
 /* Forced colors drops the accent fill of a pressed segment button (#3388).
    Same mark as the quick pills: a 3px system-colour border, padding cut to
    match so nothing moves. */
@@ -5131,8 +5232,8 @@ button.pipeline-check-link:disabled {
 }
 
 /* A short, wide window (a phone held sideways) is mostly chrome. Fold it up so
-   the first list row shows (#3406): Pause live
-   updates sits beside the filter bar, search and the quick filters share a
+   the first list row shows (#3406): the live
+   control sits beside the filter bar, search and the quick filters share a
    line, and the header and filter bar scroll away with the page. Keyed to
    height, so a short desktop window gets the same treatment. */
 @media (max-height: 440px) and (orientation: landscape) {
@@ -5535,7 +5636,7 @@ footer a[aria-current="page"] {
       .error-brand,
       .error-links a,
       .theme-toggle,
-      .live-pause,
+      .live-switch,
       .live-refresh,
       .segment button,
       .clear-filters,
@@ -5564,7 +5665,7 @@ footer a[aria-current="page"] {
     body
     :is(
       .theme-toggle,
-      .live-pause,
+      .live-switch,
       .live-refresh,
       .token-toggle,
       .token-copy-button,

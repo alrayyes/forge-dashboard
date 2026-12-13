@@ -114,6 +114,11 @@ func withCacheHeaders(fsys fs.FS, revalidate string, next http.Handler) http.Han
 				w.Header().Set("Cache-Control", revalidate)
 			}
 			w.Header().Set("ETag", etag)
+			// Go reads types from the host's mime table, which a minimal image
+			// doesn't have.
+			if path.Ext(name) == ".webmanifest" {
+				w.Header().Set("Content-Type", "application/manifest+json")
+			}
 		}
 
 		next.ServeHTTP(w, r)

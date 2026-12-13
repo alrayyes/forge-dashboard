@@ -96,3 +96,27 @@ test('draws the reactions of the text', () => {
     '1 thumbs up, from alice',
   );
 });
+
+test('leaves out a heading of its own that says what the section says', () => {
+  const el = draw({
+    html: '<h6 class="md-h2">Description:</h6>\n<p>Fixes it.</p>',
+  });
+
+  expect(el.querySelector('.markdown')?.textContent?.trim()).toBe('Fixes it.');
+});
+
+test('keeps any other first heading, and a later one of the same name', () => {
+  const html =
+    '<h6 class="md-h2">Why</h6>\n<h6 class="md-h2">Description</h6>\n';
+  const el = draw({ html });
+
+  expect(el.querySelector('.markdown')?.innerHTML).toBe(html);
+});
+
+test('says there is nothing when the heading was all of it', () => {
+  const el = draw({ html: '<h6 class="md-h2">Description</h6>\n' });
+
+  expect(el.querySelector('.details-note')?.textContent).toBe(
+    'No description.',
+  );
+});

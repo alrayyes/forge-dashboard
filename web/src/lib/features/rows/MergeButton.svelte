@@ -9,6 +9,7 @@ button stays focusable throughout. The details dialog's footer draws it too, in
 a node of its own, from the same offer.
 -->
 <script lang="ts">
+  import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
   import type { MergeOffer } from "#lib/offers.js";
   let { offer }: { offer: MergeOffer } = $props();
 
@@ -74,7 +75,7 @@ a node of its own, from the same offer.
       >Cancel</button
     >{#if offer.deletesBranch}<span class="confirm-hint" id={deletesId}
         >Deletes the branch</span
-      >{/if}<span class="confirm-hint">Esc or click away to cancel</span
+      >{/if}<span class="confirm-hint"><span class="keyboard-only">{CANCEL_HINT_KEYBOARD}</span><span class="touch-only">{CANCEL_HINT_TOUCH}</span></span
     ><span
       class="confirm-countdown"
       aria-hidden="true"

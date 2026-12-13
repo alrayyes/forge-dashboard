@@ -178,7 +178,10 @@ test('the confirm step is a group of Confirm, Cancel, a hint and the countdown',
   expect(confirm.getAttribute('aria-disabled')).toBeNull();
   expect(cancel.textContent).toBe('Cancel');
   expect((cancel as HTMLButtonElement).type).toBe('button');
-  expect(hint.textContent).toBe('Esc or click away to cancel');
+  expect([...hint.children].map((part) => part.textContent)).toEqual([
+    'Esc or click away to cancel',
+    'Tap elsewhere to cancel',
+  ]);
   expect(line.getAttribute('aria-hidden')).toBe('true');
   expect(line.style.animationDuration).toBe('8000ms');
   expect(line.style.animationDelay).toBe('-2500ms');

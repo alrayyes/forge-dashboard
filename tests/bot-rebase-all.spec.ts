@@ -690,7 +690,9 @@ test('initial focus is Cancel whether or not the list overflows', async ({
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, [pr(1), pr(2)]);
   await page.getByRole('button', { name: 'Rebase all (2)' }).click();
-  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(
+    page.getByRole('button', { name: 'Cancel', exact: true }),
+  ).toBeFocused();
 });
 
 // The tab stop follows the list while the dialog is open (#3402).
@@ -761,12 +763,12 @@ test('focus moves to the All quick filter when the strip hides under it', async 
     .locator('#force-refresh-button')
     .evaluate((el) => (el as HTMLElement).click());
   await expect(page.locator('.rebase-all')).toBeHidden();
-  // Two rows, since the bar is not drawn over one (#3670). The pill group is
-  // drawn over two rows, so focus lands on the All of the first group still
-  // drawn: these rows share a forge and a CI state, so that is Merge.
+  // Two rows, since the bar is not drawn over one (#3670). Every pill group is
+  // drawn (#6171), so focus lands on the All of the first: these rows'
+  // forges are both configured, so that is Forge.
   await expect(
     page.locator(
-      '.filter-bar .quick-pills[data-group="merge"] .quick-pill[data-pill="all"]',
+      '.filter-bar .quick-pills[data-group="forge"] .quick-pill[data-pill="all"]',
     ),
   ).toBeFocused();
 });

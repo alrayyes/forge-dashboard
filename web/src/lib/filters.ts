@@ -153,8 +153,10 @@ export {
   sortChoices,
   sortOffered,
   staleForgePick,
+  startFilterVisit,
   takeDroppedPicks,
   touchAll,
   touchKey,
+  watchRows,
 } from './features/filters/index.js';
 export { FORGE_LABELS };

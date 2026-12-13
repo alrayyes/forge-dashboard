@@ -23,10 +23,7 @@ export type {
   UpdateBranchOffer,
 } from '#lib/offers.js';
 export { default as AutoMergeButton } from './AutoMergeButton.svelte';
-export {
-  type Dated,
-  datedBy,
-} from './activity.js';
+export { authorParts, type Dated, datedBy } from './activity.js';
 export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
@@ -45,6 +42,7 @@ export {
 } from './row-fields.js';
 export { createRowParts } from './row-parts.js';
 export { holderNote } from './row-values.js';
+export { createRowWaits } from './row-waits.js';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
@@ -127,23 +125,18 @@ export {
   oneLineList,
 } from './row-dom.js';
 export {
-  armedSaysCiWait,
-  autoMergeCiWaitIsStale,
   CI_LABELS,
   CI_SLOT_GLYPHS,
-  ciWaitIsStale,
   conflictWarnsAlone,
   earlierWhyId,
   mergePhaseIsBusy,
   mergePhaseIsSettled,
-  mergeWaitKind,
   onePage,
   rebaseBesideMergeWanted,
   relativeTime,
   rowPrimaryAction,
   SEGMENTED_CI,
   snapshotWaitsOnCi,
-  stoppedCiReason,
   unconfirmedConflict,
   updateBranchBesidePrimary,
 } from './row-values.js';
