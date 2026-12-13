@@ -1,0 +1,119 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import type { PullRequestItem } from '#lib/data/wire.js';
+import { type BoardDialogPage, createBoardDialog } from './board-dialog.js';
+
+// The dialog on a row the board lists (#6993): what it draws when opened and
+// as the board's copy changes. The page's own cells are stand-ins.
+
+const item = {
+  forge: 'github',
+  repo: 'o/r',
+  number: 1,
+  title: 'T',
+} as PullRequestItem;
+
+function button(text: string): HTMLElement {
+  const b = document.createElement('button');
+  b.id = `cell-${text}`;
+  b.textContent = text;
+  return b;
+}
+
+function page() {
+  const host = document.createElement('div');
+  const chromes: { actions: string[]; status: string }[] = [];
+  const state = { listed: true, label: 'Merge', settled: false };
+  const dialog = {
+    open: vi.fn(),
+    close: vi.fn(),
+    setStatus: vi.fn(),
+    setHeaderState: vi.fn(),
+    focusClose: vi.fn(),
+    actionsElement: () => host,
+    optionElement: () => undefined,
+    setChrome: (c: { actions: HTMLElement[]; status: HTMLElement | null }) => {
+      host.replaceChildren(...c.actions);
+      chromes.push({
+        actions: c.actions.map((a) => String(a.textContent)),
+        status: c.status?.textContent ?? '',
+      });
+    },
+  };
+  document.body.replaceChildren(host);
+  const deps = {
+    dialog: () => dialog,
+    find: () => [item].find(() => state.listed),
+    scoped: <T>(build: () => T) => build(),
+    detailsStatus: () => ({}),
+    drawClosedChips: () => {},
+    opened: () => {},
+    offersAutoMerge: () => false,
+    chrome: {
+      status: () => null,
+      option: () => null,
+      autoMerge: () => undefined,
+      inlineLines: () => null,
+      ownFailureLines: () => [],
+    },
+    footer: {
+      isSettled: () => state.settled,
+      settledBadge: () => button('Merged'),
+      named: () => [['merge', button(state.label)]],
+      primary: () => 'merge',
+      extras: () => [button('Hide')],
+      close: () => button('Close'),
+      dedupeRetryButtons: () => {},
+    },
+    buttons: { settle: () => {} },
+    reopen: {},
+  } as unknown as BoardDialogPage;
+  return { boardDialog: createBoardDialog(deps), dialog, chromes, state, host };
+}
+
+afterEach(() => document.body.replaceChildren());
+
+test('opening draws the footer for the pull request it was opened on', () => {
+  const { boardDialog, dialog, chromes } = page();
+
+  boardDialog.open(item, 'trigger');
+
+  expect(boardDialog.key()).not.toBeNull();
+  expect(dialog.open).toHaveBeenCalledTimes(1);
+  expect(chromes[0]?.actions).toEqual(['Merge', 'Hide', 'Close']);
+});
+
+test('an unchanged board redraws nothing, a changed button keeps focus', () => {
+  const { boardDialog, chromes, state, host } = page();
+  boardDialog.open(item, 'trigger');
+
+  boardDialog.refresh();
+  expect(chromes).toHaveLength(1);
+
+  host.querySelector('button')?.focus();
+  state.label = 'Merging';
+  boardDialog.refresh();
+  expect(chromes).toHaveLength(2);
+  expect(document.activeElement?.textContent).toBe('Merging');
+});
+
+test('a pull request that left the board says so, with nothing to press', () => {
+  const { boardDialog, chromes, state } = page();
+  boardDialog.open(item, 'trigger');
+
+  state.listed = false;
+  boardDialog.setGone(true);
+  boardDialog.refresh();
+
+  expect(chromes.at(-1)?.status).toContain('no longer on the board');
+  expect(chromes.at(-1)?.actions).toEqual([]);
+});
+
+test('closing reports the pull request once, and draws nothing after', () => {
+  const { boardDialog, chromes } = page();
+  boardDialog.open(item, 'trigger');
+
+  expect(boardDialog.closed()).toContain('o/r');
+  expect(boardDialog.closed()).toBeNull();
+  boardDialog.refresh();
+  expect(chromes).toHaveLength(1);
+});

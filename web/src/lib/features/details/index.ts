@@ -1,6 +1,9 @@
 // The one entry to the details feature: the pieces of the pull request and
 // issue details dialog, which move out of it one by one (#5182). So far that is
-// the image viewer, the header, the description and the comments.
+// the image viewer, the header, the description, the comments and the board's
+// own dialog.
+
+export { createBoardDialog, livePull } from './board-dialog.js';
 export { default as DetailsComments } from './DetailsComments.svelte';
 export { default as DetailsDescription } from './DetailsDescription.svelte';
 export { default as DetailsHeader } from './DetailsHeader.svelte';
