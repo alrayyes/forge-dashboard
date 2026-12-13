@@ -1362,7 +1362,7 @@
                 disabled={!advisoryOffered.has("unknown")}
                 title={advisoryOffered.has("unknown")
                   ? undefined
-                  : "No branch has unknown advisories"}
+                  : "No branch matching the other filters has unknown advisories"}
                 onclick={() => setAdvisories("unknown")}
               >
                 Unknown

@@ -33,6 +33,9 @@ const row = (fullName: string, advisories?: object) => ({
   ...(advisories ? { advisories } : {}),
 });
 
+const NONE_UNKNOWN =
+  'No branch matching the other filters has unknown advisories';
+
 const clean = row('acme/clean', { state: 'known', count: 0 });
 const unsure = row('acme/unsure', { state: 'unknown', count: 0 });
 const silent = row('acme/silent');
@@ -116,7 +119,21 @@ test('with no unknown row Unknown is drawn disabled and says why', async () => {
 
   expect(label('Unknown')).toBe('Unknown 0');
   expect(pill('Unknown')?.disabled).toBe(true);
-  expect(pill('Unknown')?.title).toBe('No branch has unknown advisories');
+  expect(pill('Unknown')?.title).toBe(NONE_UNKNOWN);
+});
+
+test('unknown rows hidden by another filter leave a true reason', async () => {
+  await page.viewport(1280, 844);
+  settle([clean, unsure]);
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(2);
+
+  await page.getByRole('searchbox').fill('clean');
+  await expect.poll(() => rows()).toEqual(['acme/clean']);
+
+  expect(label('Unknown')).toBe('Unknown 0');
+  expect(pill('Unknown')?.disabled).toBe(true);
+  expect(pill('Unknown')?.title).toBe(NONE_UNKNOWN);
 });
 
 test('an active Unknown stays enabled when the search leaves it nothing', async () => {
