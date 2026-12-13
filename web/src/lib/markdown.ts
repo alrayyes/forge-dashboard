@@ -287,6 +287,148 @@ function itemOf(
 const REFERENCE =
   /(?<![\w/&#.@-])([A-Za-z0-9][\w.-]*\/(?!\d+#)[\w.-]+)?#(\d{1,9})(?![\w-])/g;
 
+type TokenCtor = StateCore['Token'];
+type Token = InstanceType<TokenCtor>;
+
+// What the references of one text are resolved against.
+type ReferenceContext = {
+  Token: TokenCtor;
+  host: string;
+  ownRepo: string;
+  dashboard: ReferenceOptions | undefined;
+};
+
+// The dashboard's options when it opens items of `repo` itself, else null.
+function inApp(
+  dashboard: ReferenceOptions | undefined,
+  repo: string,
+): ReferenceOptions | null {
+  if (!dashboard || !/^[a-z]+$/.test(dashboard.forge)) return null;
+  return dashboard.tracked(repo) ? dashboard : null;
+}
+
+function html(Token: TokenCtor, content: string): Token {
+  const token = new Token('html_inline', '', 0);
+  token.content = content;
+  return token;
+}
+
+function textToken(Token: TokenCtor, content: string): Token {
+  const token = new Token('text', '', 0);
+  token.content = content;
+  return token;
+}
+
+// An explicit or linkified link to an item. Returns the in-app link to put in
+// its place when the dashboard tracks the repository, else null, leaving the
+// link as it is.
+function itemLink(ctx: ReferenceContext, child: Token): Token | null {
+  const { dashboard, host, Token } = ctx;
+  if (!dashboard) return null;
+  const item = itemOf(String(child.attrGet('href') ?? ''), host);
+  if (!item) return null;
+  const local = inApp(dashboard, item.repo);
+  if (local) {
+    // An item address is the same reference as `#N`: same in-app link, the
+    // visible text untouched.
+    return html(
+      Token,
+      `<a href="/issues.html?issue=${local.forge}/${item.repo}/${item.n}" data-ref-repo="${item.repo}" data-ref-number="${item.n}" data-ref-url="${host}/${item.repo}/issues/${item.n}">`,
+    );
+  }
+  // An item of a repository the dashboard does not track goes to the forge,
+  // and says so like an untracked `#N` does. A click first tries the dialog
+  // and falls back to this address (#4269).
+  child.meta = { opensOnForge: !dashboard.opensDialog };
+  markUntracked(child, item.repo, item.n, String(child.attrGet('href')));
+  return null;
+}
+
+// The tokens one `#N` or `owner/repo#N` becomes.
+function referenceTokens(ctx: ReferenceContext, m: RegExpExecArray): Token[] {
+  const { dashboard, host, Token } = ctx;
+  const repo = m[1] || ctx.ownRepo;
+  // `#05` is item 5, as `/issues/05` is in itemOf.
+  const n = String(Number(m[2]));
+  const forgeUrl = `${host}/${repo}/issues/${n}`;
+  const local = inApp(dashboard, repo);
+  if (local) {
+    // The dashboard opens it in place; the address keeps middle-click and
+    // copy-link working. Built here, not as a link token: the link rule below
+    // turns an address that is not absolute http(s) into text. Every part is a
+    // number or the characters REFERENCE allows.
+    return [
+      html(
+        Token,
+        `<a href="/issues.html?issue=${local.forge}/${repo}/${n}" data-ref-repo="${repo}" data-ref-number="${n}" data-ref-url="${forgeUrl}">${m[0]}</a>`,
+      ),
+    ];
+  }
+  // Nothing to open here: a repository the dashboard does not track goes to
+  // the forge, and says so.
+  const open = new Token('link_open', 'a', 1);
+  open.attrSet('href', forgeUrl);
+  if (dashboard) markUntracked(open, repo, n, forgeUrl);
+  // The note is added here, so the link rule must not add a second.
+  open.meta = { opensOnForge: false };
+  const note = dashboard?.opensDialog
+    ? []
+    : [
+        html(
+          Token,
+          '<span class="sr-only"> (opens on the forge in a new tab)</span>',
+        ),
+      ];
+  return [
+    open,
+    textToken(Token, m[0]),
+    ...note,
+    new Token('link_close', 'a', -1),
+  ];
+}
+
+// A plain text token with its references split out as links.
+function splitText(ctx: ReferenceContext, child: Token): Token[] {
+  const out: Token[] = [];
+  let last = 0;
+  for (const m of child.content.matchAll(REFERENCE)) {
+    // There is no item 0, and `/issues/0` is no reference either (itemOf):
+    // `#0` and `#00` stay plain text.
+    if (Number(m[2]) === 0) continue;
+    out.push(
+      textToken(ctx.Token, child.content.slice(last, m.index)),
+      ...referenceTokens(ctx, m),
+    );
+    last = m.index + m[0].length;
+  }
+  if (last === 0) return [child];
+  out.push(textToken(ctx.Token, child.content.slice(last)));
+  return out;
+}
+
+function linkReferences(ctx: ReferenceContext, children: Token[]): Token[] {
+  const out: Token[] = [];
+  let inLink = 0;
+  let swapClose = false;
+  for (const child of children) {
+    if (child.type === 'link_open') {
+      inLink++;
+      const swapped = itemLink(ctx, child);
+      swapClose ||= swapped !== null;
+      out.push(swapped ?? child);
+    } else if (child.type === 'link_close') {
+      inLink--;
+      out.push(swapClose ? html(ctx.Token, '</a>') : child);
+      swapClose = false;
+    } else if (child.type === 'text' && inLink === 0) {
+      out.push(...splitText(ctx, child));
+    } else {
+      out.push(child);
+    }
+  }
+  return out;
+}
+
 // Turns references into links to the item on the same forge. Only plain
 // text tokens are touched: code spans and blocks are other token types, and
 // text inside a link (an explicit one or a linkified URL) is skipped.
@@ -298,115 +440,15 @@ function references(state: StateCore): void {
   const repoUrl = env?.repoUrl;
   if (!repoUrl) return;
   const url = new URL(repoUrl);
-  const host = url.origin;
-  const ownRepo = url.pathname.replace(/^\/+|\/+$/g, '');
-  const dashboard = env?.dashboardRefs;
-  const { Token } = state;
+  const ctx: ReferenceContext = {
+    Token: state.Token,
+    host: url.origin,
+    ownRepo: url.pathname.replace(/^\/+|\/+$/g, ''),
+    dashboard: env?.dashboardRefs,
+  };
   for (const block of state.tokens) {
     if (block.type !== 'inline' || !block.children) continue;
-    const out: typeof block.children = [];
-    let inLink = 0;
-    let swapClose = false;
-    for (const child of block.children) {
-      if (child.type === 'link_open') {
-        const item = dashboard
-          ? itemOf(String(child.attrGet('href') ?? ''), host)
-          : null;
-        if (
-          dashboard &&
-          item &&
-          /^[a-z]+$/.test(dashboard.forge) &&
-          dashboard.tracked(item.repo)
-        ) {
-          // An item address is the same reference as `#N`: same in-app link,
-          // the visible text untouched.
-          const open = new Token('html_inline', '', 0);
-          open.content = `<a href="/issues.html?issue=${dashboard.forge}/${item.repo}/${item.n}" data-ref-repo="${item.repo}" data-ref-number="${item.n}" data-ref-url="${host}/${item.repo}/issues/${item.n}">`;
-          out.push(open);
-          swapClose = true;
-          inLink++;
-          continue;
-        }
-        // An item of a repository the dashboard does not track goes to the
-        // forge, and says so like an untracked `#N` does. A click first tries
-        // the dialog and falls back to this address (#4269).
-        if (dashboard && item) {
-          child.meta = { opensOnForge: !dashboard.opensDialog };
-          markUntracked(
-            child,
-            item.repo,
-            item.n,
-            String(child.attrGet('href')),
-          );
-        }
-        inLink++;
-      }
-      if (child.type === 'link_close') {
-        inLink--;
-        if (swapClose) {
-          swapClose = false;
-          const close = new Token('html_inline', '', 0);
-          close.content = '</a>';
-          out.push(close);
-          continue;
-        }
-      }
-      if (child.type !== 'text' || inLink > 0) {
-        out.push(child);
-        continue;
-      }
-      let last = 0;
-      for (const m of child.content.matchAll(REFERENCE)) {
-        // There is no item 0, and `/issues/0` is no reference either (itemOf):
-        // `#0` and `#00` stay plain text.
-        if (Number(m[2]) === 0) continue;
-        const text = new Token('text', '', 0);
-        text.content = child.content.slice(last, m.index);
-        const repo = m[1] || ownRepo;
-        // `#05` is item 5, as `/issues/05` is in itemOf.
-        const n = String(Number(m[2]));
-        const forgeUrl = `${host}/${repo}/issues/${n}`;
-        if (
-          dashboard &&
-          /^[a-z]+$/.test(dashboard.forge) &&
-          dashboard.tracked(repo)
-        ) {
-          // The dashboard opens it in place; the address keeps middle-click
-          // and copy-link working. Built here, not as a link token: the link
-          // rule below turns an address that is not absolute http(s) into
-          // text. Every part is a number or the characters REFERENCE allows.
-          const link = new Token('html_inline', '', 0);
-          link.content = `<a href="/issues.html?issue=${dashboard.forge}/${repo}/${n}" data-ref-repo="${repo}" data-ref-number="${n}" data-ref-url="${forgeUrl}">${m[0]}</a>`;
-          out.push(text, link);
-        } else {
-          // Nothing to open here: a repository the dashboard does not track
-          // goes to the forge, and says so.
-          const open = new Token('link_open', 'a', 1);
-          open.attrSet('href', forgeUrl);
-          if (dashboard) markUntracked(open, repo, n, forgeUrl);
-          // The note is added here, so the link rule must not add a second.
-          open.meta = { opensOnForge: false };
-          const label = new Token('text', '', 0);
-          label.content = m[0];
-          const note = new Token('html_inline', '', 0);
-          note.content =
-            '<span class="sr-only"> (opens on the forge in a new tab)</span>';
-          const close = new Token('link_close', 'a', -1);
-          out.push(text, open, label);
-          if (!dashboard?.opensDialog) out.push(note);
-          out.push(close);
-        }
-        last = m.index + m[0].length;
-      }
-      if (last === 0) {
-        out.push(child);
-      } else {
-        const rest = new Token('text', '', 0);
-        rest.content = child.content.slice(last);
-        out.push(rest);
-      }
-    }
-    block.children = out;
+    block.children = linkReferences(ctx, block.children);
   }
 }
 
@@ -596,6 +638,109 @@ function blockTokens(
   return out;
 }
 
+// The state of one balancing pass over a token stream.
+type Balance = {
+  Token: StateCore['Token'];
+  out: Tok[];
+  // Levels in this stack never fall as you go up it, and none is above
+  // `level`: a container's close pops every entry at its level before
+  // lowering it. So the entries at the current level are a run at the top,
+  // and `=== level` and `>= level` select the same ones.
+  open: { name: string; level: number }[];
+  level: number;
+  links: number;
+};
+
+function closeTop(b: Balance): void {
+  const e = b.open.pop();
+  if (!e) return;
+  const link = e.name === 'a';
+  const t = new b.Token(link ? 'link_close' : 'raw_close', e.name, -1);
+  t.markup = 'raw';
+  b.out.push(t);
+  if (link) b.links--;
+}
+
+// The end of an HTML block: close every tag that may not span blocks, and what
+// was opened inside it, in this container.
+function atBoundary(b: Balance): void {
+  const { open } = b;
+  let first = -1;
+  for (let i = open.length - 1; i >= 0 && open[i].level === b.level; i--) {
+    if (!SPANNING_TAGS.has(open[i].name)) first = i;
+  }
+  while (first !== -1 && open.length > first) closeTop(b);
+}
+
+// A link never nests in a link: the inner one loses its address.
+function enterLink(b: Balance, t: Tok): void {
+  if (b.links > 0) t.attrs = null;
+  b.links++;
+}
+
+function rawOpen(b: Balance, t: Tok): void {
+  if (b.open.length >= MAX_RAW_DEPTH) {
+    const text = new b.Token('text', '', 0);
+    text.content = t.content;
+    b.out.push(text);
+    return;
+  }
+  if (t.tag === 'a') enterLink(b, t);
+  b.open.push({ name: t.tag, level: b.level });
+  b.out.push(t);
+}
+
+// A closer with no opener in this container is dropped.
+function rawClose(b: Balance, t: Tok): void {
+  const { open, level } = b;
+  let at = open.length - 1;
+  while (at >= 0 && open[at].level === level && open[at].name !== t.tag) {
+    at--;
+  }
+  if (at < 0 || open[at].level !== level) return;
+  while (open.length > at + 1) closeTop(b);
+  open.pop();
+  if (t.tag === 'a') b.links--;
+  b.out.push(t);
+}
+
+// A markdown container closing closes the raw tags opened inside it.
+function containerClose(b: Balance, t: Tok): void {
+  while (b.open.length > 0 && b.open[b.open.length - 1].level === b.level) {
+    closeTop(b);
+  }
+  b.level--;
+  if (t.type === 'link_close') b.links--;
+  b.out.push(t);
+}
+
+function containerOpen(b: Balance, t: Tok): void {
+  b.level++;
+  if (t.type === 'link_open') enterLink(b, t);
+  b.out.push(t);
+}
+
+function nest(b: Balance, t: Tok): void {
+  const enter = isRaw(t) ? rawOpen : containerOpen;
+  const leave = isRaw(t) ? rawClose : containerClose;
+  (t.nesting === 1 ? enter : leave)(b, t);
+}
+
+function step(b: Balance, t: Tok): void {
+  if (t.type === 'raw_boundary') {
+    atBoundary(b);
+    return;
+  }
+  if (t.nesting !== 0) {
+    nest(b, t);
+    return;
+  }
+  if (t.type === 'inline' && t.children) {
+    t.children = balance(t.children, b.Token, b.links > 0);
+  }
+  b.out.push(t);
+}
+
 // Opens and closes what the author opened. A markdown container (list item,
 // quote) closing closes the raw tags opened inside it. A tag that may not
 // span blocks closes where its HTML block ends (a boundary token), and one
@@ -606,80 +751,16 @@ function balance(
   Token: StateCore['Token'],
   insideLink: boolean,
 ): Tok[] {
-  const out: Tok[] = [];
-  // Levels in this stack never fall as you go up it, and none is above
-  // `level`: a container's close pops every entry at its level before
-  // lowering it. So the entries at the current level are a run at the top,
-  // and `=== level` and `>= level` select the same ones.
-  const open: { name: string; level: number }[] = [];
-  let level = 0;
-  let links = insideLink ? 1 : 0;
-  const closeTop = () => {
-    const e = open.pop();
-    if (!e) return;
-    const link = e.name === 'a';
-    const t = new Token(link ? 'link_close' : 'raw_close', e.name, -1);
-    t.markup = 'raw';
-    out.push(t);
-    if (link) links--;
+  const b: Balance = {
+    Token,
+    out: [],
+    open: [],
+    level: 0,
+    links: insideLink ? 1 : 0,
   };
-  for (const t of tokens) {
-    if (t.type === 'raw_boundary') {
-      // The end of an HTML block: close every tag that may not span blocks,
-      // and what was opened inside it, in this container.
-      let first = -1;
-      for (let i = open.length - 1; i >= 0 && open[i].level === level; i--) {
-        if (!SPANNING_TAGS.has(open[i].name)) first = i;
-      }
-      while (first !== -1 && open.length > first) closeTop();
-      continue;
-    }
-    if (isRaw(t) && t.nesting === 1) {
-      if (open.length >= MAX_RAW_DEPTH) {
-        const text = new Token('text', '', 0);
-        text.content = t.content;
-        out.push(text);
-        continue;
-      }
-      if (t.tag === 'a') {
-        if (links > 0) t.attrs = null;
-        links++;
-      }
-      open.push({ name: t.tag, level });
-      out.push(t);
-    } else if (isRaw(t) && t.nesting === -1) {
-      let at = open.length - 1;
-      while (at >= 0 && open[at].level === level && open[at].name !== t.tag) {
-        at--;
-      }
-      if (at < 0 || open[at].level !== level) continue;
-      while (open.length > at + 1) closeTop();
-      open.pop();
-      if (t.tag === 'a') links--;
-      out.push(t);
-    } else if (t.nesting === -1) {
-      while (open.length > 0 && open[open.length - 1].level === level) {
-        closeTop();
-      }
-      level--;
-      if (t.type === 'link_close') links--;
-      out.push(t);
-    } else if (t.nesting === 1) {
-      level++;
-      if (t.type === 'link_open') {
-        if (links > 0) t.attrs = null;
-        links++;
-      }
-      out.push(t);
-    } else {
-      if (t.type === 'inline' && t.children) {
-        t.children = balance(t.children, Token, links > 0);
-      }
-      out.push(t);
-    }
-  }
-  while (open.length > 0) closeTop();
-  return out;
+  for (const t of tokens) step(b, t);
+  while (b.open.length > 0) closeTop(b);
+  return b.out;
 }
 
 // Core rule: raw HTML blocks become tokens, then every token stream is
@@ -770,6 +851,79 @@ function narrowHtmlBlock(md: Renderer): void {
 
 const MONO_LABEL = /^(#\d+|[0-9a-f]{7,40})$/;
 
+// Links the tokens before `idx` leave open.
+function linkDepth(tokens: Tok[], idx: number): number {
+  let depth = 0;
+  for (const t of tokens.slice(0, idx)) {
+    if (t.type === 'link_open') depth++;
+    if (t.type === 'link_close') depth--;
+  }
+  return depth;
+}
+
+function renderImage(
+  md: Renderer,
+  tokens: Tok[],
+  idx: number,
+  env: Parameters<Renderer['renderer']['renderInlineAsText']>[2],
+): string {
+  const token = tokens[idx];
+  const src = String(token.attrGet('src') ?? '');
+  const alt = token.children
+    ? md.renderer.renderInlineAsText(token.children, md.options, env)
+    : token.content;
+  const esc = md.utils.escapeHtml;
+  const imageSource = (env as { imageSource?: ImageSource } | undefined)
+    ?.imageSource;
+  const inLink = linkDepth(tokens, idx) !== 0;
+  const web = /^https?:/i.test(src);
+  const proxy = imageSource?.(src) ?? null;
+  if (!proxy) {
+    // Never loaded: a link to it where a link may go, else its text.
+    const label = esc(alt || src);
+    return !inLink && web
+      ? `<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${label}</a>`
+      : label;
+  }
+  // The original address rides along for a link, should the server refuse or
+  // fail the image (image-fallback). Not inside a link: a link can't nest.
+  const original = !inLink && web ? ` data-original="${esc(src)}"` : '';
+  const img = `<img src="${esc(proxy)}" alt="${esc(alt)}"${original} class="md-image" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+  // A decorative image (no alt) or one already in a link gets no link of its
+  // own: an empty link has no name for a screen reader.
+  return alt && !inLink
+    ? `<a href="${esc(proxy)}" target="_blank" rel="noopener noreferrer">${img}</a>`
+    : img;
+}
+
+// Turns a link into a span. Its own closer is the one at the same depth.
+function unlink(tokens: Tok[], idx: number): void {
+  tokens[idx].tag = 'span';
+  tokens[idx].attrs = null;
+  let depth = 1;
+  for (let i = idx + 1; i < tokens.length; i++) {
+    if (tokens[i].type === 'link_open') depth++;
+    if (tokens[i].type === 'link_close' && --depth === 0) {
+      tokens[i].tag = 'span';
+      break;
+    }
+  }
+}
+
+// Release notes ask for it: a link labelled `#123` or a commit hash is a
+// reference, not prose, so it gets the mono class. The label is matched, never
+// the surrounding text.
+function markReference(tokens: Tok[], idx: number): void {
+  const label = tokens[idx + 1]?.content ?? '';
+  if (!MONO_LABEL.test(label)) return;
+  tokens[idx].attrSet('class', 'mono');
+  // A pull request or issue number there has no dialog to open (#3764), so it
+  // says where it goes.
+  if (!tokens[idx].meta && /^#\d+$/.test(label)) {
+    tokens[idx].meta = { opensOnForge: true };
+  }
+}
+
 function create(
   MarkdownItCtor: typeof MarkdownIt,
   emoji: (
@@ -806,73 +960,19 @@ function create(
     md.renderer.rules[rule] = (...args) =>
       base(...args).replace('<pre', '<pre tabindex="0"');
   }
-  md.renderer.rules.image = (tokens, idx, _options, env) => {
-    const token = tokens[idx];
-    const src = String(token.attrGet('src') ?? '');
-    const alt = token.children
-      ? md.renderer.renderInlineAsText(token.children, md.options, env)
-      : token.content;
-    const esc = md.utils.escapeHtml;
-    const imageSource = (env as { imageSource?: ImageSource } | undefined)
-      ?.imageSource;
-    let inLink = 0;
-    for (const t of tokens.slice(0, idx)) {
-      if (t.type === 'link_open') inLink++;
-      if (t.type === 'link_close') inLink--;
-    }
-    const proxy = imageSource?.(src) ?? null;
-    if (!proxy) {
-      // Never loaded: a link to it where a link may go, else its text.
-      const label = esc(alt || src);
-      return inLink === 0 && /^https?:/i.test(src)
-        ? `<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${label}</a>`
-        : label;
-    }
-    // The original address rides along for a link, should the server refuse or
-    // fail the image (image-fallback). Not inside a link: a link can't nest.
-    const original =
-      inLink === 0 && /^https?:/i.test(src)
-        ? ` data-original="${esc(src)}"`
-        : '';
-    const img = `<img src="${esc(proxy)}" alt="${esc(alt)}"${original} class="md-image" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
-    // A decorative image (no alt) or one already in a link gets no link of
-    // its own: an empty link has no name for a screen reader.
-    return alt && inLink === 0
-      ? `<a href="${esc(proxy)}" target="_blank" rel="noopener noreferrer">${img}</a>`
-      : img;
-  };
+  md.renderer.rules.image = (tokens, idx, _options, env) =>
+    renderImage(md, tokens, idx, env);
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const href = String(tokens[idx].attrGet('href') ?? '');
     // Only absolute http(s) and mailto links are links. A relative or
     // protocol-relative href would resolve against the dashboard's own
     // origin, so it stays as plain text instead.
     if (!/^(https?:|mailto:)/i.test(href)) {
-      tokens[idx].tag = 'span';
-      tokens[idx].attrs = null;
-      // Its own closer is the one at the same depth.
-      let depth = 1;
-      for (let i = idx + 1; i < tokens.length; i++) {
-        if (tokens[i].type === 'link_open') depth++;
-        if (tokens[i].type === 'link_close' && --depth === 0) {
-          tokens[i].tag = 'span';
-          break;
-        }
-      }
+      unlink(tokens, idx);
       return self.renderToken(tokens, idx, options);
     }
-    // Release notes ask for it: a link labelled `#123` or a commit hash is a
-    // reference, not prose, so it gets the mono class. The label is matched,
-    // never the surrounding text.
-    if (
-      (env as { monoReferences?: boolean } | undefined)?.monoReferences &&
-      MONO_LABEL.test(tokens[idx + 1]?.content ?? '')
-    ) {
-      tokens[idx].attrSet('class', 'mono');
-      // A pull request or issue number there has no dialog to open (#3764),
-      // so it says where it goes.
-      if (!tokens[idx].meta && /^#\d+$/.test(tokens[idx + 1]?.content ?? '')) {
-        tokens[idx].meta = { opensOnForge: true };
-      }
+    if ((env as { monoReferences?: boolean } | undefined)?.monoReferences) {
+      markReference(tokens, idx);
     }
     tokens[idx].attrSet('target', '_blank');
     tokens[idx].attrSet('rel', 'noopener noreferrer');
