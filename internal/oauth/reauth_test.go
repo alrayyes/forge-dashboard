@@ -169,7 +169,8 @@ func TestForgejo_Bearer_ARefreshRejectedAfterTheLinkWasReplacedDoesNotMarkTheNew
 	forge.valid = "someone-else"
 	forge.mu.Unlock()
 
-	require.Error(t, release())
+	// The waiting request moves to the new link (#7234).
+	require.NoError(t, release())
 
 	assert.False(t, store.needsSignIn())
 }
