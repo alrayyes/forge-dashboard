@@ -50,11 +50,25 @@ func MainBranchStatusOfCI(ci CIStatus) MainBranchStatus {
 // components.schemas.MainBranchCommit.
 type MainBranchCommit struct {
 	// SHA is shortened to seven characters.
-	SHA     string `json:"sha"`
+	SHA string `json:"sha"`
+	// FullSHA is the whole commit id, and URL the commit's page on the forge.
+	FullSHA string `json:"fullSha,omitempty"`
+	URL     string `json:"url,omitempty"`
 	Subject string `json:"subject"`
 	Author  string `json:"author"`
 	// CommittedAt is nil when the forge didn't say.
 	CommittedAt *time.Time `json:"committedAt"`
+}
+
+// NewMainBranchCommit names a commit by its id on the repository at repoURL.
+// Every forge read here serves a commit's page at /commit/<id>.
+func NewMainBranchCommit(repoURL, sha string) *MainBranchCommit {
+	commit := &MainBranchCommit{SHA: ShortSHA(sha), FullSHA: sha}
+	if repoURL != "" && sha != "" {
+		commit.URL = strings.TrimSuffix(repoURL, "/") + "/commit/" + sha
+	}
+
+	return commit
 }
 
 // ShortSHA cuts a commit id to the seven characters a person recognises.

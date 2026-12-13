@@ -13,6 +13,7 @@
   import { healthFacts, splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
+  import CommitHash from "#lib/ui/CommitHash.svelte";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import { createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
@@ -1083,6 +1084,19 @@
     .mb-failing {
       color: var(--critical);
     }
+    /* The commit hash and its Copy button reach 44px on a phone. The top line
+       is made tall enough that the repository link's own reach, which runs
+       down from it, ends above theirs, and the line keeps theirs clear of
+       the time below. */
+    @media (width <= 760px) {
+      .mb-top {
+        min-height: 44px;
+        align-content: flex-start;
+      }
+      .mb-meta {
+        margin-block: 2px;
+      }
+    }
     .mb-empty {
       padding: 28px 16px;
       text-align: center;
@@ -1611,7 +1625,11 @@
                       {b.branch}
                     </span>{" "}{/if}
                   {#if b.commit}<span class="mb-sha">
-                      {b.commit.sha}
+                      <CommitHash
+                        short={b.commit.sha}
+                        full={b.commit.fullSha}
+                        url={b.commit.url}
+                      />
                     </span>{" "}{commitText(b.commit)}{/if}
                 </p>
                 {#if b.status === "failed" && b.failingJobs.length > 0}

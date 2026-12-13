@@ -533,7 +533,8 @@ func failingJobNames(runs []*branchRun, jobs map[int64][]*gitea.ActionWorkflowJo
 // commit that can't be read falls back to the newest run's title and actor,
 // which says less but still names it.
 func (c *Client) branchCommit(ctx context.Context, repo dashboard.RepoRef, run *branchRun) *dashboard.MainBranchCommit {
-	commit := &dashboard.MainBranchCommit{SHA: dashboard.ShortSHA(run.CommitSHA), Subject: run.Title}
+	commit := dashboard.NewMainBranchCommit(repo.URL, run.CommitSHA)
+	commit.Subject = run.Title
 	if run.Trigger != nil {
 		commit.Author = run.Trigger.Login
 	}
