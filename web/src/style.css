@@ -1482,6 +1482,12 @@ section.board:has(.row-action-locked:is(:hover, :focus-within))
       row-gap: 4px;
       align-items: center;
     }
+    /* Lines under the counts (#6158) sit clear of them, in room taken from
+       the row's padding. */
+    .row:not(.issue-row) .status-cell:has(> .state-group .ci-tally) {
+      row-gap: 12px;
+      margin-block: -4px;
+    }
     .row:not(.issue-row) .status-cell > * {
       grid-column: 1 / -1;
     }
@@ -1727,6 +1733,14 @@ section.board:has(.row-action-locked:is(:hover, :focus-within))
     }
     .row:not(.issue-row) .status-cell .ci-pill {
       min-height: var(--pill-line);
+    }
+    /* The counts hang under the pill (#6158): the next line starts below
+       them, and the cell takes that room back from the row's padding. */
+    .row:not(.issue-row) .status-cell:has(> .state-group .ci-tally) {
+      margin-bottom: -6px;
+    }
+    .row:not(.issue-row) .status-cell > .state-group:has(.ci-tally) {
+      margin-bottom: 6px;
     }
     .row:not(.issue-row) .title {
       display: flex;

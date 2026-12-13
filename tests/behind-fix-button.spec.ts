@@ -346,9 +346,14 @@ test('on a phone the merge-state chip starts at the same place on every card', a
       }),
     );
     const [ci, approve, flags] = middles;
-    // At 320px the link and the chip take their own line under the CI pill.
-    expect(Math.abs(flags! - approve!)).toBeLessThanOrEqual(1);
-    if (width === 390) expect(Math.abs(approve! - ci!)).toBeLessThanOrEqual(1);
+    // At 390px the link fits beside the pill and its counts (#6158) and the
+    // chip takes the next line. At 320px both take their own line under it.
+    if (width === 390) {
+      expect(Math.abs(approve! - ci!)).toBeLessThanOrEqual(1);
+      expect(flags!).toBeGreaterThan(approve!);
+    } else {
+      expect(Math.abs(flags! - approve!)).toBeLessThanOrEqual(1);
+    }
   }
 
   for (const theme of ['light', 'dark'] as const) {

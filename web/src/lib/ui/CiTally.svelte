@@ -69,31 +69,26 @@ label. ciPillModel() decides what is counted.
   :global(.ci-tally-item[data-kind="skipped"]) {
     color: var(--ink-2);
   }
-  /* Under the pill the counts draw into the row's bottom padding, so the row
-     is no taller for them. A line under the cell's first one would be drawn
-     over, so there they take their own room. */
+  /* Under the pill the counts take no room: they draw into the row's padding,
+     so the pill stays on the row's line and the row is no taller for them. */
   @media (width > 760px) {
-    :global(.ci-tally) {
-      line-height: 12px;
-      margin-bottom: -12px;
+    :global(.ci-slot:has(> .ci-tally)) {
+      position: relative;
     }
-    :global(
-      .status-cell:has(
-          > .status-area,
-          > .wait-slot:not(:empty),
-          > .row-lock-cue,
-          > .row-action-bar > :is(button, .split-button, .row-action-note)
-        )
-        .ci-tally
-    ) {
-      margin-bottom: 0;
+    :global(.ci-tally) {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      width: max-content;
+      line-height: 12px;
     }
   }
   @media (width <= 760px) {
     /* Beside the pill, which keeps its own width, within the height of its
-       44px button. */
+       44px button. Narrow enough to leave the comment pill on the line at
+       390px: two counts to a line. */
     :global(.ci-slot:has(> .ci-tally)) {
-      width: calc(6.25rem + 4px + 2.5rem + 4px + 3.75rem);
+      width: calc(6.25rem + 4px + 2.5rem + 4px + 3.25rem);
       column-gap: 4px;
       align-content: center;
       align-items: center;
@@ -104,6 +99,12 @@ label. ciPillModel() decides what is counted.
     }
     :global(.ci-tally) {
       flex: 1 1 0;
+    }
+    :global(.ci-tally-marks) {
+      column-gap: 2px;
+    }
+    :global(.ci-tally-item) {
+      gap: 1px;
     }
   }
 </style>
