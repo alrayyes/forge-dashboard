@@ -90,7 +90,7 @@ test('Renovate rebase', async () => {
 test('cancelling a requested rebase', () => {
   const offer = renovate().cancelOffer({
     ...item,
-    allowedActions: [{ action: 'cancel_renovate_rebase' }],
+    allowedActions: [{ action: 'cancel_bot_rebase' }],
   } as unknown as PullRequestItem);
   if (!offer || 'lock' in offer) throw new Error('no cancel offered');
   offer.press(button());
@@ -100,8 +100,7 @@ test('cancelling a requested rebase', () => {
 });
 
 test.each([
-  ['dependabot_rebase', 'bot_rebase'],
-  ['renovate_rebase', 'bot_rebase'],
+  ['bot_rebase', 'bot_rebase'],
   ['update_branch', 'update_branch'],
 ] as const)('queueing %s sends %s', async (offered, sent) => {
   const queue = createQueueOffers({

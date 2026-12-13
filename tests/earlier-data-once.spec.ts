@@ -171,7 +171,8 @@ for (const width of [390, 1280]) {
       author: 'dependabot',
       allowedActions: [
         { action: 'merge', blocked: STALE },
-        { action: 'dependabot_rebase', blocked: STALE },
+        { action: 'bot_rebase', blocked: STALE },
+        { action: 'bot_recreate' },
       ],
     });
     // The second host of the kind still answers, so the buttons stay drawn.

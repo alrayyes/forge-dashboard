@@ -279,8 +279,8 @@ const dependabot = {
   behind: true,
   allowedActions: [
     { action: 'merge', primary: true },
-    { action: 'dependabot_rebase' },
-    { action: 'dependabot_recreate' },
+    { action: 'bot_rebase' },
+    { action: 'bot_recreate' },
     { action: 'close' },
   ],
 };
@@ -290,7 +290,7 @@ const renovate = {
   behind: true,
   allowedActions: [
     { action: 'merge', primary: true },
-    { action: 'cancel_renovate_rebase' },
+    { action: 'cancel_bot_rebase' },
     { action: 'close' },
   ],
 };

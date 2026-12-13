@@ -15,12 +15,14 @@ const NONE = { update: null, renovate: null, dependabot: null };
 
 describe('armedRowActions (#6380)', () => {
   test('draws the listed bot rebase as a secondary button', () => {
-    expect(armedRowActions(pr('renovate_rebase'), false, offers)).toEqual({
+    expect(armedRowActions(pr('bot_rebase'), false, offers)).toEqual({
       ...NONE,
       renovate: { label: 'Renovate: Rebase', secondary: true },
     });
     // Rebase alone: Recreate stays in the pop-up.
-    expect(armedRowActions(pr('dependabot_rebase'), false, offers)).toEqual({
+    expect(
+      armedRowActions(pr('bot_rebase', 'bot_recreate'), false, offers),
+    ).toEqual({
       ...NONE,
       dependabot: { kind: 'single', main: open, secondary: true },
     });
@@ -35,7 +37,7 @@ describe('armedRowActions (#6380)', () => {
 
   test('draws nothing for a rebase already requested', () => {
     expect(
-      armedRowActions(pr('dependabot_rebase'), false, {
+      armedRowActions(pr('bot_rebase', 'bot_recreate'), false, {
         ...offers,
         dependabot: () => 'requested' as const,
       }),
@@ -43,7 +45,7 @@ describe('armedRowActions (#6380)', () => {
   });
 
   test('draws nothing when not behind, queued or held back', () => {
-    const bot = pr('renovate_rebase', 'dependabot_rebase', 'update_branch');
+    const bot = pr('bot_rebase', 'update_branch');
     expect(armedRowActions({ ...bot, behind: false }, false, offers)).toEqual(
       NONE,
     );

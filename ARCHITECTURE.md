@@ -405,6 +405,11 @@ One Go binary serves all of it. `web/` builds to static files that
   `list-controls.ts` (`drawListControls`) shows or hides them over the rows in
   view and hands focus on from one that hides. The rest of the bar's controls
   are still the page's.
+- **A link to an issue or pull request of a tracked repository opens here.**
+  `in-app-links.ts` is the one rule, applied to every plain click nothing else
+  handled; `popup-links.ts` opens the item. The link keeps its forge address,
+  so a middle or modified click still goes there. A link that means to leave
+  says so with `data-forge-link`.
 - **The dialog that shows an item's details** is
   `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
   `web/src/lib/features/details/`. The image viewer is the first out:
@@ -524,6 +529,8 @@ One Go binary serves all of it. `web/` builds to static files that
   the app, seals and saves it, and applies it as above. A webhook asked for
   on a public address gets the board's own secret afterwards, signed as the
   app; if that step fails the app stays and the redirect says `webhook=not_set`.
+  A return to Settings also says `revoke=not_confirmed` or `not_tried` when a
+  removed sign-in's grant may still stand.
   Settings shows it in `GitHubAppCard.svelte`
   (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
   mounts above the sign-in. It reads that status itself and removes a saved
@@ -621,7 +628,9 @@ makes the board ask for a sign-in, and a forge that can't be reached reads as
 unreachable. The token's source hands the kind to the request it stops, so the
 Forgejo client, the linked-user GitHub client and the installation reads all
 report the same. The same failure is logged and kept once every five minutes,
-since every request that wants the token tries again.
+since every request that wants the token tries again. A refresh that fails
+after a sign-in stored a newer pair is neither logged nor kept: the request goes
+on with the new one.
 
 A request stopped this way also carries `TokenNotRenewed` on its
 `ClientError`, whatever the kind. Nothing was asked of the forge, so auto-merge,

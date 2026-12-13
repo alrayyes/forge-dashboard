@@ -201,8 +201,8 @@
       allowedActions: [
         { action: "merge", primary: true },
         { action: "close" },
-        { action: "dependabot_rebase" },
-        { action: "dependabot_recreate" },
+        { action: "bot_rebase" },
+        { action: "bot_recreate" },
       ],
     }),
   };

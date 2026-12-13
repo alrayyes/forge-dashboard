@@ -301,8 +301,8 @@ test.describe('Dependabot Recreate beside Rebase on the Bots page row', () => {
       page,
       makePR({
         allowedActions: [
-          { action: 'dependabot_rebase', blocked },
-          { action: 'dependabot_recreate', blocked },
+          { action: 'bot_rebase', blocked },
+          { action: 'bot_recreate', blocked },
           { action: 'close' },
         ],
       }),

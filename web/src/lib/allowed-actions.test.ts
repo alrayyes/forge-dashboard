@@ -4,6 +4,7 @@ import {
   type AllowedAction,
   findAction,
   primaryAction,
+  statusAction,
 } from './allowed-actions';
 
 // The server marks at most one available action primary and the page only
@@ -57,10 +58,10 @@ describe('findAction', () => {
     { action: 'merge' },
     { action: 'update_branch' },
     { action: 'auto_merge' },
-    { action: 'renovate_rebase' },
+    { action: 'bot_rebase' },
   ];
 
-  test.each(['update_branch', 'auto_merge', 'renovate_rebase'] as const)(
+  test.each(['update_branch', 'auto_merge'] as const)(
     'a listed %s is found',
     (action) => {
       expect(findAction({ allowedActions }, action)?.action).toBe(action);
@@ -78,5 +79,43 @@ describe('findAction', () => {
       findAction({ allowedActions: [{ action: 'merge', blocked }] }, 'merge')
         ?.blocked,
     ).toEqual(blocked);
+  });
+});
+
+describe('the bot values, which do not name the bot', () => {
+  const dependabot = {
+    allowedActions: [
+      { action: 'bot_rebase' as const, primary: true },
+      { action: 'bot_recreate' as const },
+    ],
+    status: { action: 'bot_rebase' },
+  };
+  const renovate = {
+    allowedActions: [
+      { action: 'bot_rebase' as const, primary: true },
+      { action: 'cancel_bot_rebase' as const },
+    ],
+    status: { action: 'bot_rebase' },
+  };
+
+  test('a pull request offering recreate is a Dependabot one', () => {
+    expect(findAction(dependabot, 'dependabot_rebase')).toBeDefined();
+    expect(findAction(dependabot, 'dependabot_recreate')).toBeDefined();
+    expect(findAction(dependabot, 'renovate_rebase')).toBeUndefined();
+    expect(primaryAction(dependabot)?.action).toBe('dependabot_rebase');
+    expect(statusAction(dependabot)).toBe('dependabot_rebase');
+  });
+
+  test('one offering no recreate is a Renovate one', () => {
+    expect(findAction(renovate, 'renovate_rebase')).toBeDefined();
+    expect(findAction(renovate, 'cancel_renovate_rebase')).toBeDefined();
+    expect(findAction(renovate, 'dependabot_rebase')).toBeUndefined();
+    expect(primaryAction(renovate)?.action).toBe('renovate_rebase');
+    expect(statusAction(renovate)).toBe('renovate_rebase');
+  });
+
+  test('a status with no action has none', () => {
+    expect(statusAction({})).toBeUndefined();
+    expect(statusAction({ status: {} })).toBeUndefined();
   });
 });

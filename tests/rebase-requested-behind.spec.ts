@@ -18,7 +18,7 @@ import { test } from './server-fixture';
 const BEHIND_STATUS = {
   code: 'behind',
   message: 'Behind the base branch',
-  action: 'dependabot_rebase',
+  action: 'bot_rebase',
 };
 
 const ALLOWED = [
@@ -29,7 +29,8 @@ const ALLOWED = [
       message: 'Behind the base branch',
     },
   },
-  { action: 'dependabot_rebase', primary: true },
+  { action: 'bot_rebase', primary: true },
+  { action: 'bot_recreate' },
   { action: 'close' },
 ];
 
@@ -78,7 +79,7 @@ function pr(
 
 const MERGE_FIRST = [
   { ...ALLOWED[0], primary: true },
-  { action: 'dependabot_rebase' },
+  { action: 'bot_rebase' },
   { action: 'close' },
 ];
 
@@ -90,7 +91,7 @@ const PRS = [
   pr(6, 'Renovate rebase', request('queued', 'renovate'), {
     author: 'renovate[bot]',
     allowedActions: [
-      { action: 'cancel_renovate_rebase', primary: true },
+      { action: 'cancel_bot_rebase', primary: true },
       ALLOWED[0],
       { action: 'close' },
     ],
@@ -284,8 +285,8 @@ test.describe('keyboard focus after a Dependabot request', () => {
   const FRESH = pr(9, 'Fresh bump', undefined, {
     allowedActions: [
       ALLOWED[0],
-      { action: 'dependabot_rebase', primary: true },
-      { action: 'dependabot_recreate' },
+      { action: 'bot_rebase', primary: true },
+      { action: 'bot_recreate' },
       { action: 'close' },
     ],
   });

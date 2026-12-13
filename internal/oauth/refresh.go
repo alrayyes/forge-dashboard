@@ -35,6 +35,13 @@ type renewalReporter interface {
 	renewalFailed(ctx context.Context, f RenewalFailure, reason string)
 }
 
+// superseder is a Saver that knows when a newer pair took its pair's place. A
+// renewal that fails after that is not reported: the request moves to the new
+// pair (#7214).
+type superseder interface {
+	superseded() bool
+}
+
 // renewalRepeat is how long the same renewal failure is reported once only:
 // every request asks for the token, so a lasting one would otherwise fill the
 // log.
@@ -197,6 +204,10 @@ func (s *Source) scrub(text string) string {
 }
 
 func (s *Source) report(f RenewalFailure, reason string) {
+	if old, ok := s.saver.(superseder); ok && old.superseded() {
+		return
+	}
+
 	reporter, ok := s.saver.(renewalReporter)
 	if !ok || (f == s.reported && time.Since(s.reportedAt) < renewalRepeat) {
 		return

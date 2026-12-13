@@ -655,8 +655,8 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
               makePR({
                 behind: true,
                 allowedActions: [
-                  { action: 'dependabot_rebase', blocked },
-                  { action: 'dependabot_recreate', blocked },
+                  { action: 'bot_rebase', blocked },
+                  { action: 'bot_recreate', blocked },
                   { action: 'close' },
                 ],
               }),
@@ -703,7 +703,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
         editedByOthers: true,
         allowedActions: [
           { action: 'update_branch', primary: true },
-          { action: 'dependabot_recreate' },
+          { action: 'bot_recreate' },
         ],
       }),
     );
