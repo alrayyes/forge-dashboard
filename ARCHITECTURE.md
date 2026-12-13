@@ -524,6 +524,8 @@ One Go binary serves all of it. `web/` builds to static files that
   the app, seals and saves it, and applies it as above. A webhook asked for
   on a public address gets the board's own secret afterwards, signed as the
   app; if that step fails the app stays and the redirect says `webhook=not_set`.
+  A return to Settings also says `revoke=not_confirmed` or `not_tried` when a
+  removed sign-in's grant may still stand.
   Settings shows it in `GitHubAppCard.svelte`
   (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
   mounts above the sign-in. It reads that status itself and removes a saved

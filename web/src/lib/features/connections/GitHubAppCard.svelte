@@ -67,6 +67,7 @@
   let back = $state.raw<AppReturn>({
     message: "",
     webhookNotSet: false,
+    oldSignIn: "",
   });
 
   onMount(async () => {
@@ -466,6 +467,13 @@
   </div>
 {/snippet}
 
+<!-- The replaced app's grant may still stand, whatever the card shows now. -->
+{#snippet oldSignIn()}
+  {#if back.oldSignIn}
+    <p class="note" role="alert">{back.oldSignIn}</p>
+  {/if}
+{/snippet}
+
 <!-- Escape closes the confirmation it is pressed in, not every open one. -->
 <svelte:window
   onkeydown={(e) => {
@@ -486,6 +494,7 @@
         {#if movable}It is under Use a different app.{/if}
       </p>
     {/if}
+    {@render oldSignIn()}
     {#if back.webhookNotSet}
       <p class="note">
         The app was created and saved, but GitHub's webhook could not be set, so
@@ -679,6 +688,7 @@
     {#if back.message}
       <p class="problem" role="alert">{back.message}</p>
     {/if}
+    {@render oldSignIn()}
     {#if view.canSave}
       <p>
         The board reads GitHub through a GitHub App that you own. Create one
@@ -701,6 +711,7 @@
   {#if back.message}
     <p class="problem" role="alert">{back.message}</p>
   {/if}
+  {@render oldSignIn()}
   <p class="github-app read-failed">
     Which GitHub App the board uses could not be read just now. Reload the page
     to try again.

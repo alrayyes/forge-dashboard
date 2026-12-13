@@ -211,7 +211,11 @@ describe('postManifest', () => {
 
 describe('appReturn', () => {
   test('no query says nothing', () => {
-    expect(appReturn('')).toEqual({ message: '', webhookNotSet: false });
+    expect(appReturn('')).toEqual({
+      message: '',
+      webhookNotSet: false,
+      oldSignIn: '',
+    });
   });
 
   test('app_creation_failed: nothing was made, start again', () => {
@@ -232,6 +236,21 @@ describe('appReturn', () => {
     expect(message).toMatch(/saved/);
     expect(message).toMatch(/Check/);
     expect(message).not.toMatch(/start again/i);
+  });
+
+  test('an old grant GitHub did not confirm revoking says where to revoke it', () => {
+    const { oldSignIn } = appReturn('?revoke=not_confirmed');
+    expect(oldSignIn).toMatch(/did not confirm it revoked/);
+    expect(oldSignIn).toMatch(/Revoke it in your GitHub settings/);
+  });
+
+  test('an old grant GitHub was never asked about says so', () => {
+    const { oldSignIn } = appReturn('?revoke=not_tried&webhook=not_set');
+    expect(oldSignIn).toMatch(/was not asked to revoke/);
+  });
+
+  test('an unknown revoke code says nothing', () => {
+    expect(appReturn('?revoke=toString').oldSignIn).toBe('');
   });
 
   test("the sign-in's own codes are not this card's", () => {

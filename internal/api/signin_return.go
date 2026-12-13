@@ -51,6 +51,16 @@ func redirectSignInError(w http.ResponseWriter, r *http.Request, to oauth.Return
 		return
 	}
 
-	query := url.Values{"error": {code}, "forge": {forge}}.Encode()
-	http.Redirect(w, r, settingsPath+"?"+query+"#"+settingsSection, http.StatusSeeOther)
+	redirectSettings(w, r, url.Values{"error": {code}, "forge": {forge}})
+}
+
+// redirectSettings sends the browser to the Settings page's connections, with
+// what it is to say there in the query.
+func redirectSettings(w http.ResponseWriter, r *http.Request, query url.Values) {
+	target := settingsPath
+	if len(query) > 0 {
+		target += "?" + query.Encode()
+	}
+
+	http.Redirect(w, r, target+"#"+settingsSection, http.StatusSeeOther)
 }

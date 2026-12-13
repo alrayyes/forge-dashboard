@@ -7,6 +7,15 @@ function nonEmpty(v: unknown): boolean {
   return typeof v === 'string' && v.trim() !== '';
 }
 
+// Whether the query says how a sign-in or an App creation ended.
+function hasWayBack(search: string): boolean {
+  const { error, installRequested } = parseSetupQuery(search);
+  const query = new URLSearchParams(search);
+  return Boolean(
+    error || installRequested || query.has('webhook') || query.has('revoke'),
+  );
+}
+
 // Whether the signed-in board has nothing to show, so every page should send
 // the person to /setup. It says no whenever it is unsure: an answer that is
 // not the setup facts, a failed request (setup or settings), or a board that
@@ -17,7 +26,8 @@ function nonEmpty(v: unknown): boolean {
 // through that:
 //
 // - back from a failed or pending sign-in (`at.search`);
-// - back from creating an App, with its webhook notice (`webhook`);
+// - back from creating an App, with a notice about its webhook (`webhook`) or
+//   the replaced app's grant (`revoke`);
 // - signed in with the app still to install;
 // - on a server with no app at all, where Settings is the only place to create
 //   one (#5988).
@@ -30,9 +40,7 @@ export async function boardNeedsSetup(
   at?: { pathname: string; search: string },
 ): Promise<boolean> {
   const onSettings = /^\/settings(\.html)?$/.test(at?.pathname ?? '');
-  const { error, installRequested } = parseSetupQuery(at?.search ?? '');
-  const webhookNotice = new URLSearchParams(at?.search ?? '').has('webhook');
-  if (onSettings && (error || installRequested || webhookNotice)) return false;
+  if (onSettings && hasWayBack(at?.search ?? '')) return false;
   try {
     const res = await fetcher('/api/v1/setup', {
       headers: { Accept: 'application/json' },

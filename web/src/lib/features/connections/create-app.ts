@@ -4,6 +4,8 @@
 // server, which saves the app and returns here. The server states facts and
 // this decides the wording. No secret passes through the browser: the manifest
 // holds addresses and permissions only.
+import { signInSentence } from './github-app';
+
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 const START_URL = '/api/v1/connections/github/app/manifest';
@@ -178,7 +180,15 @@ export type AppReturn = {
   message: string;
   // The app was saved but GitHub's webhook could not be set.
   webhookNotSet: boolean;
+  // The sign-in of the replaced app is gone but its grant may still stand, and
+  // where to revoke it; '' otherwise.
+  oldSignIn: string;
 };
+
+const REVOKE = {
+  not_confirmed: 'not-revoked',
+  not_tried: 'not-tried',
+} as const;
 
 // The app flow has its own redirect codes, so none is shared with the
 // sign-in's `save_failed` and `invalid_state`, which the sign-in still says.
@@ -195,9 +205,20 @@ const WORDS = {
 export function appReturn(search: string): AppReturn {
   const params = new URLSearchParams(search);
   const webhookNotSet = params.get('webhook') === 'not_set';
+  const revoke = params.get('revoke') ?? '';
+  const oldSignIn = Object.hasOwn(REVOKE, revoke)
+    ? signInSentence({
+        signInRemoved: true,
+        revoked: REVOKE[revoke as keyof typeof REVOKE],
+      })
+    : '';
   const code = params.get('error') ?? '';
   if (params.get('forge') === 'forgejo' || !Object.hasOwn(WORDS, code)) {
-    return { message: '', webhookNotSet };
+    return { message: '', webhookNotSet, oldSignIn };
   }
-  return { message: WORDS[code as keyof typeof WORDS], webhookNotSet };
+  return {
+    message: WORDS[code as keyof typeof WORDS],
+    webhookNotSet,
+    oldSignIn,
+  };
 }
