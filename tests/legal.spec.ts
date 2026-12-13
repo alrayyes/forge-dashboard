@@ -127,12 +127,18 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
   }) => {
     // Signed in, so the footer has a version to separate.
     await page.goto('/privacy.html');
+    // The version label arrives after the footer does (#7195), so poll.
     // A separator and its link are joined by a no-break space, so they never
     // split across two lines; it reads as a space.
-    const text = await page
-      .locator('footer')
-      .evaluate((el) => (el as HTMLElement).innerText.replace(/\u00a0/g, ' '));
-    expect(text).toContain('dev build · Disclaimer · Privacy');
+    await expect
+      .poll(() =>
+        page
+          .locator('footer')
+          .evaluate((el) =>
+            (el as HTMLElement).innerText.replace(/\u00a0/g, ' '),
+          ),
+      )
+      .toContain('dev build · Disclaimer · Privacy');
   });
 
   // The owner decided (#1679) that the footer keeps the link to the page
