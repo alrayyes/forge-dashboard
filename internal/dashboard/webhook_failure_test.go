@@ -112,6 +112,18 @@ func TestHookFailures(t *testing.T) {
 		assert.Empty(t, got.recorded(t))
 	})
 
+	t.Run("a token that could not be renewed is not the forge refusing the hook", func(t *testing.T) {
+		t.Parallel()
+		src := upgradeSource(githubUp(), hookless(dashboard.ForgeGitHub, true, "me/bare")...)
+		src.ensureResults = map[string]error{"me/bare": &dashboard.ClientError{Kind: dashboard.ForgeErrorUnknown, Err: errors.New("save"), TokenNotRenewed: true}}
+		agg, got := recordingHooks(t, dashboard.NewWebhookUpgrades(0), src)
+
+		refreshAndWait(t, agg)
+
+		require.Len(t, got.recorded(t), 1)
+		assert.Equal(t, dashboard.HookUnavailable, got.recorded(t)[0].Outcome)
+	})
+
 	t.Run("a forge that stays unavailable is recorded once an hour", func(t *testing.T) {
 		t.Parallel()
 		now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

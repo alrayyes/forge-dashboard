@@ -290,7 +290,7 @@ func (r *jobTimeReader) times(ctx context.Context, id, attempt int64) attemptTim
 }
 
 // refusesEveryJob reports whether err would meet the next job's read too: the
-// token is refused, the rate is limited, or nothing answered. A job that is
+// token is refused or can't be renewed, the rate is limited, or nothing answered. A job that is
 // missing or that the forge fails on says nothing about the others.
 func refusesEveryJob(err error) bool {
 	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
@@ -298,7 +298,8 @@ func refusesEveryJob(err error) bool {
 		return false
 	}
 
-	return clientErr.Kind == dashboard.ForgeErrorUnauthorized ||
+	return clientErr.TokenNotRenewed ||
+		clientErr.Kind == dashboard.ForgeErrorUnauthorized ||
 		clientErr.Kind == dashboard.ForgeErrorRateLimited ||
 		clientErr.Kind == dashboard.ForgeErrorUnreachable
 }

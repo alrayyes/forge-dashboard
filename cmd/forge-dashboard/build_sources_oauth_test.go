@@ -18,9 +18,14 @@ import (
 type pairStore struct {
 	instance string
 	token    *oauth2.Token
+	saveErr  error
 }
 
 func (p *pairStore) SaveOAuthToken(_ context.Context, _, instance string, t *oauth2.Token) error {
+	if p.saveErr != nil {
+		return p.saveErr
+	}
+
 	p.instance, p.token = instance, t
 
 	return nil
@@ -35,6 +40,10 @@ func (p *pairStore) OAuthToken(context.Context, string) (string, *oauth2.Token, 
 }
 
 func (p *pairStore) SaveOAuthAccount(_ context.Context, _, instance string, _ int64, t *oauth2.Token) error {
+	if p.saveErr != nil {
+		return p.saveErr
+	}
+
 	p.instance, p.token = instance, t
 
 	return nil

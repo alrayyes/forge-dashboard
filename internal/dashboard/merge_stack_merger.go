@@ -259,8 +259,8 @@ const (
 )
 
 // backOff handles a forge error on member number: a rate limit, the forge's
-// own failure or the forge being unreachable waits, anything else ends the job
-// with the reason.
+// own failure, the forge being unreachable or a token that could not be renewed
+// waits, anything else ends the job with the reason.
 func (m StackMerger) backOff(ctx context.Context, job MergeStackJob, number int, err error, call stackCall) (MergeStackJob, error) {
 	refusal := ClassifyActionRefusalFor(PullRequestActionMerge, err, nil)
 	now := m.Now()
@@ -278,6 +278,9 @@ func (m StackMerger) backOff(ctx context.Context, job MergeStackJob, number int,
 	}
 	if ce, ok := errors.AsType[*ClientError](err); ok && ce.Kind == ForgeErrorUnreachable {
 		return m.waitMinute(ctx, job, ActionForgeUnreachable, "The forge can't be reached")
+	}
+	if ce, ok := errors.AsType[*ClientError](err); ok && ce.TokenNotRenewed {
+		return m.waitMinute(ctx, job, refusal.Code, refusal.Message)
 	}
 	if call == retargeting {
 		return m.fail(ctx, job, refusal.Code, fmt.Sprintf("Could not retarget #%d: %s", number, refusal.Message))

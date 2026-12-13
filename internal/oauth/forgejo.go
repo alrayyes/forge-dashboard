@@ -334,7 +334,7 @@ func (f *Forgejo) bearerFrom(source *Source, saver *guardedSaver, seen int, inst
 				return newer()
 			}
 
-			return "", err
+			return "", bearerError(err)
 		}
 
 		saver.backfill(tok.AccessToken)
