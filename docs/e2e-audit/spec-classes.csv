@@ -315,6 +315,7 @@ row-layout-fractional-width.spec.ts,2.398,3,2,A,,0.8
 row-opens-dialog.spec.ts,8.963,14,9,A,,3.2
 row-rerun-primary.spec.ts,1.363,4,0,C,,1.4
 row-status-grammar.spec.ts,11.6,10,8,A,,2.3
+safe-areas.spec.ts,,2,2,A,,0.0
 search-box-clear.spec.ts,15.89,6,5,A,,2.6
 search-single-row.spec.ts,21.498,8,4,A,,10.7
 segment-single-choice.spec.ts,31.083,22,18,A,,5.7
