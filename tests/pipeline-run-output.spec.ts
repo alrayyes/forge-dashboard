@@ -1085,6 +1085,33 @@ test.describe('a rerun gives a failed check a new job', () => {
   });
 });
 
+test.describe('copying by hand on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const width of [390, 1280]) {
+    test(`the status line names no keyboard shortcut at ${width}px`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 844 });
+      await refuseClipboard(page);
+      await setup(page, {
+        status: 200,
+        body: { text: 'line one\n', truncated: false },
+      });
+      const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
+
+      await dialog.getByRole('button', { name: 'Copy output: build' }).tap();
+
+      const status = dialog.locator('.pipeline-check-copy-status');
+      await expect(status).toContainText('touch and hold it, then choose Copy');
+      await expect(status).not.toContainText(/Ctrl|Cmd/);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+});
+
 test.describe('the copy status line', () => {
   test('a selection that throws leaves no hidden field behind and still offers the field to copy from', async ({
     page,

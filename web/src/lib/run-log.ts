@@ -394,12 +394,16 @@ export function copyStatus(
   forgeName: string,
   // What was copied, for the sentences that name it.
   noun = 'log',
+  // Whether there is a keyboard to press, which the caller reads off the page.
+  keyboard = true,
 ): string {
   const only = prepared.kind === 'excerpt';
   const lost = only ? ` ${prepared.why}` : '';
   if (outcome === 'nothing') return `Nothing was copied.${lost}`;
   if (outcome === 'selected') {
-    const press = 'press Ctrl+C (Cmd+C on a Mac) to copy it';
+    const press = keyboard
+      ? 'press Ctrl+C (Cmd+C on a Mac) to copy it'
+      : 'touch and hold it, then choose Copy';
     if (only) {
       return `Couldn't copy automatically. The excerpt is selected below: ${press}.${lost}`;
     }

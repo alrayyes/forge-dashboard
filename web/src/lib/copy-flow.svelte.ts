@@ -142,7 +142,11 @@ export class CopyFlow {
       });
       // The log changed meanwhile: this log is not its log any more.
       if (run !== this.#generation) return;
-      said = copyStatus(outcome, prepared, forgeName, this.#noun);
+      // A keyboard is taken to mean a mouse or trackpad.
+      const keyboard = window.matchMedia(
+        '(hover: hover) and (pointer: fine)',
+      ).matches;
+      said = copyStatus(outcome, prepared, forgeName, this.#noun, keyboard);
       stale = outcome === 'copied';
       // The field from an earlier press stays until there is a new result, so
       // pressing the button again never takes away what the person is copying.
