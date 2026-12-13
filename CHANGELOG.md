@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.0.2](https://github.com/alrayyes/forge-dashboard/compare/v17.0.1...v17.0.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** colour code blocks on slow devices too ([#7247](https://github.com/alrayyes/forge-dashboard/issues/7247)) ([f423519](https://github.com/alrayyes/forge-dashboard/commit/f423519114b486d20a60bfb5ebc88a5ae0af5976)), closes [#7246](https://github.com/alrayyes/forge-dashboard/issues/7246)
+
 ## [17.0.1](https://github.com/alrayyes/forge-dashboard/compare/v17.0.0...v17.0.1) (2026-12-13)
 
 
