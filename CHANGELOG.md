@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.77.1](https://github.com/alrayyes/forge-dashboard/compare/v16.77.0...v16.77.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **oauth:** ask for a sign-in when a linked read's token is refused ([#7206](https://github.com/alrayyes/forge-dashboard/issues/7206)) ([33f29a4](https://github.com/alrayyes/forge-dashboard/commit/33f29a49432c813a23aee16d193372f27fa6a899))
+
 ## [16.77.0](https://github.com/alrayyes/forge-dashboard/compare/v16.76.0...v16.77.0) (2026-12-13)
 
 
