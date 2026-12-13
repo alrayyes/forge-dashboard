@@ -40,6 +40,27 @@ function watchApi(page: Page) {
   return seen;
 }
 
+// The page's own start-up asks and the stream's retries, which can land at any
+// time and are not part of what opening the list asks for. Named one by one, so
+// that anything else still counts.
+const STARTUP = new Set(
+  [
+    'version',
+    'v1/status',
+    'v1/presence',
+    'v1/setup',
+    'v1/auth/session',
+    'v1/settings/theme',
+    'v1/settings/timezone',
+    'v1/settings/filter-state',
+    'v1/dashboard/stream',
+  ].map((path) => `/api/${path}`),
+);
+
+function reads(seen: string[]) {
+  return seen.filter((path) => !STARTUP.has(path.split('?')[0]));
+}
+
 async function open(page: Page) {
   const seen = watchApi(page);
   const answer = (route: Route) => {
@@ -141,7 +162,9 @@ for (const width of [390, 768, 1280]) {
       await row.hover();
       await row.getByRole('button').first().focus();
       await page.waitForLoadState('networkidle');
-      expect(seen.slice(before)).toEqual([
+      // A late start-up ask, as a loaded machine gives: it must not count.
+      await page.evaluate(() => fetch('/api/v1/status'));
+      expect(reads(seen.slice(before))).toEqual([
         '/api/v1/dashboard?includeHidden=true',
       ]);
     });
@@ -153,7 +176,7 @@ for (const width of [390, 768, 1280]) {
       await page.evaluate(() =>
         fetch('/api/v1/pull-requests/details?forge=hub&fullName=o/r&number=2'),
       );
-      expect(seen.slice(before)).toContain(
+      expect(reads(seen.slice(before))).toContain(
         '/api/v1/pull-requests/details?forge=hub&fullName=o/r&number=2',
       );
     });
