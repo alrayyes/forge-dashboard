@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.12.0](https://github.com/alrayyes/forge-dashboard/compare/v17.11.0...v17.12.0) (2026-12-13)
+
+
+### Features
+
+* **web:** draw every quick filter and disable what matches nothing ([#7335](https://github.com/alrayyes/forge-dashboard/issues/7335)) ([4e5ee1b](https://github.com/alrayyes/forge-dashboard/commit/4e5ee1b60978a4875dd44a57ae9e8d56428c96b8))
+
 ## [17.11.0](https://github.com/alrayyes/forge-dashboard/compare/v17.10.0...v17.11.0) (2026-12-13)
 
 
