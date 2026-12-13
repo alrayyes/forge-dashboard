@@ -203,6 +203,17 @@ export function createRowParts(page: RowPartsPage) {
     return { armedWait, heldWait, rowWait: heldWait ?? unarmedWait };
   }
 
+  // A merge the forge never ran is the one armed state that offers Merge
+  // again (#7182): the schedule will not fire by itself.
+  function actionWithheld(
+    pr: PullRequestItem,
+    armed: boolean,
+    settledRow: boolean,
+  ) {
+    if (armed) return pr.autoMerge?.code !== 'forge_has_not_merged';
+    return !settledRow && conflictWarnsAlone(pr);
+  }
+
   // The row draws one control: the action the server marked primary, or,
   // while Merge is locked, the greyed Merge with its reason. Every other
   // action is in the details pop-up's footer, built by the same functions
@@ -211,10 +222,9 @@ export function createRowParts(page: RowPartsPage) {
   function controlsOf(pr: PullRequestItem, settledRow: boolean) {
     const mergeAction = settledRow ? mergeActionCell(pr) : mergeOffer(pr);
     const armed = !settledRow && !!findAction(pr, 'cancel_auto_merge');
-    const rowAction =
-      armed || (!settledRow && conflictWarnsAlone(pr))
-        ? null
-        : rowActionCell(pr, settledRow, mergeAction);
+    const rowAction = actionWithheld(pr, armed, settledRow)
+      ? null
+      : rowActionCell(pr, settledRow, mergeAction);
     const isMergeAction = !!rowAction && rowAction === mergeAction;
     const rebase = isMergeAction ? rebaseBesideMerge(pr) : null;
     const merge =

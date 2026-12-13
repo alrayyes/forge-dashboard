@@ -61,7 +61,7 @@ async function open(page: Page, width: number, mock: object) {
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
           pullRequests: [mock],
           issues: [],
           repos: [],
@@ -167,5 +167,45 @@ for (const [name, mock] of [
     await open(page, 1280, mock);
     await expect(row(page).locator('.merge-pill.stopped')).toHaveCount(0);
     await expect(row(page)).not.toContainText('Stopped');
+  });
+}
+
+// #7182: a forge gets one try at a scheduled merge, so the server reports one
+// it never ran as stopped. The row must say so and still offer Merge.
+for (const width of [390, 1280]) {
+  test(`a scheduled merge the forge never ran says so and offers Merge at ${width}px`, async ({
+    page,
+  }) => {
+    await open(
+      page,
+      width,
+      pr(
+        {
+          state: 'stopped',
+          code: 'forge_has_not_merged',
+          message:
+            "Auto-merge hasn't happened: checks passed, but the forge hasn't merged it.",
+        },
+        {
+          forge: 'forgejo',
+          autoMergeHeldBy: 'forge',
+          autoMergeManager: 'forge',
+        },
+      ),
+    );
+    await expect(row(page).locator('.merge-pill.stopped')).toBeVisible();
+    await expect(row(page).locator('.merge-where')).toHaveText(
+      "Auto-merge hasn't happened: checks passed, but Forgejo hasn't merged it.",
+    );
+    await expect(
+      row(page).getByRole('button', { name: 'Merge', exact: true }),
+    ).toBeEnabled();
+    await expect(row(page).getByText('Merging')).toHaveCount(0);
+    await expect(
+      row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
   });
 }

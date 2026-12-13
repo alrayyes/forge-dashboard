@@ -1024,7 +1024,8 @@ fails can drop the schedule without telling the timeline. When the forge holds
 the merge, checks have passed and it still hasn't merged five minutes later,
 the pull request's `autoMerge` says `stopped` with code `forge_has_not_merged`,
 and why when the server knows. Merge stays offered whenever the forge would
-take it. A push starts the wait again.
+take it, and the row draws it beside the `Auto-merge` switch, the only time
+it does while armed. A push starts the wait again.
 
 Each pull request that is auto-merging also carries `autoMergeHeldBy`, so a
 client can word it right: `dashboard` when this app holds the intent and merges
