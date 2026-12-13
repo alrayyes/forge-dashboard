@@ -16,6 +16,7 @@
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
   import { referenceFromClick } from "#lib/reference-links.js";
+  import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
@@ -867,11 +868,12 @@
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
   // number, so focus falls back to the repository link.
-  function openReference(event: MouseEvent, b: MainBranch) {
-    const found = referenceFromClick(event);
-    if (!found) return;
-    event.preventDefault();
-    const ref = { forge: b.forge, repo: found.repo, number: found.number };
+  function openItem(
+    ref: { forge: string; repo: string; number: number },
+    url: string,
+    from: string,
+    fallback?: string,
+  ) {
     const kind = cachedKind(
       detailsCache.get(detailsKey({ ...ref, subject: "issue" })),
     );
@@ -881,12 +883,33 @@
         ...ref,
         subject: "issue",
         title: referenceTitle(kind, ref.number),
-        url: found.url,
+        url,
       },
+      from,
+      fallback,
+    );
+  }
+
+  function openReference(event: MouseEvent, b: MainBranch) {
+    const found = referenceFromClick(event);
+    if (!found) return;
+    event.preventDefault();
+    openItem(
+      { forge: b.forge, repo: found.repo, number: found.number },
+      found.url,
       (found.anchor as HTMLElement).id,
       repoLinkId(b),
     );
   }
+
+  // Any other link to an item of a listed repository opens here too (#7205).
+  onMount(() =>
+    catchItemLinks(
+      () => branches,
+      ({ forge, repo, number, url }: ForgeItem, from) =>
+        openItem({ forge, repo, number }, url, from),
+    ),
+  );
 
   function noRunText(b: MainBranch): string {
     const last = ago(b.commit?.committedAt ?? null);

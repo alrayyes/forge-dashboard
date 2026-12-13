@@ -57,3 +57,40 @@ export function followInApp(
   const item = forgeItemAt(anchor.href, repos);
   if (item && open(item, anchor)) event.preventDefault();
 }
+
+/** A pop-up the link sits in closes first, then `open` runs. */
+export function openPastPopup(
+  anchor: HTMLAnchorElement,
+  open: (from: string) => void,
+): void {
+  const run = () => open(document.activeElement?.id || anchor.id);
+  const host = anchor.closest('dialog');
+  if (!host) {
+    run();
+    return;
+  }
+  host.addEventListener('close', () => setTimeout(run, 0), { once: true });
+  host.close();
+}
+
+let linkCount = 0;
+
+/** Two links to one item must not share the id focus returns to. */
+export function nameLink(anchor: HTMLAnchorElement): void {
+  anchor.id ||= `forge-link-${++linkCount}`;
+}
+
+/** The rule for a page that has no pop-ups of its own to choose between. */
+export function catchItemLinks(
+  repos: () => Iterable<TrackedRepo>,
+  open: (item: ForgeItem, from: string) => void,
+): () => void {
+  const onClick = (event: MouseEvent) =>
+    followInApp(event, repos(), (item, anchor) => {
+      nameLink(anchor);
+      openPastPopup(anchor, (from) => open(item, from));
+      return true;
+    });
+  document.addEventListener('click', onClick);
+  return () => document.removeEventListener('click', onClick);
+}
