@@ -2,6 +2,7 @@ import {
   forgetKeptAnswer,
   type KeptAnswer,
   keepAnswer,
+  keptRows,
   readKeptAnswer,
 } from './kept-snapshot';
 import type { TabStorage } from './tab-storage';
@@ -41,9 +42,11 @@ export const keptSnapshot = {
   ) {
     const kept = readKeptAnswer<S>(storage);
     if (!kept) return;
+    keptRows.painted = true;
     try {
       draw(kept);
     } catch {
+      keptRows.painted = false;
       // A copy this page cannot draw is not worth keeping: wait for the
       // first answer instead.
       this.forget(storage);
@@ -71,11 +74,13 @@ export const keptSnapshot = {
   // The session is gone: no row is the next visitor's to see.
   forget(storage: TabStorage | undefined = tabStorage()) {
     ended = true;
+    keptRows.painted = false;
     state.from = null;
     pending = null;
     forgetKeptAnswer(storage);
   },
   reset() {
+    keptRows.painted = false;
     ended = false;
     state.from = null;
     pending = null;

@@ -876,6 +876,12 @@ some are open, the page says so, announces it, and offers **Clear filters**,
 which empties the filters on that page and no others. On a phone the filters
 sit behind a **Filters** button, with a line that says what they are set to.
 
+The CI status and busiest repos counts on Insights are links to the list that
+shows the same number, carrying the Insights filters, as in "3 failing pull
+requests, show them". Bots and releases are listed on their own pages, so a
+count that spans more than one of those pages stays a plain total with a link
+for each underneath. A count of zero isn't a link.
+
 On a phone the numbers sit on top of each tab's icon. An item's accessible name
 says
 both in words, and opens with the numbers as drawn so the name contains the text
@@ -1134,13 +1140,15 @@ way.
 ## Filters in the address
 
 A link to Pull requests, Issues, Releases or Bots can set that page's filters,
-as in `/pull-requests.html?ci=failing&repo=github:acme/api`. The page then
-shows those filters alone: your saved ones are left out for this visit, and
-nothing is written over them. Group by and sort stay as you saved them.
-Changing a filter on the page saves that one filter. The Clear filters button
-ends your saved ones, as it always does. The filters stay in the address, so a
-reload applies them again. They're also kept while the page has no rows, such
-as during the server's first refresh, so they apply once the rows land.
+as in `/pull-requests.html?ci=failing&repo=github:acme/api`, which is what the
+counts on Insights do. The page then shows those filters alone: your saved
+ones are left out for this visit, and nothing is written over them. Group by
+and sort stay as you saved them, and so does Show drafts unless the address
+names `drafts`. Changing a filter on the page saves that one filter. The Clear
+filters button ends your saved ones, as it always does. The filters stay in
+the address, so a reload applies them again. They're also kept while the page
+has no rows, such as during the server's first refresh, or only the rows kept
+from the last page, so they apply once the server's rows land.
 
 | Name                 | Values                                                                |
 | -------------------- | --------------------------------------------------------------------- |
@@ -1160,6 +1168,10 @@ as during the server's first refresh, so they apply once the rows land.
 `repo`, `author`, `label` and `milestone` can be given more than once. A name
 or value that isn't listed here is ignored, and so is a repository, author,
 label or milestone the page doesn't offer.
+
+Two more names cover what an Insights count leaves out. `drafts=yes` or
+`drafts=no` sets Show drafts, and `dependency-dashboard=show` or
+`dependency-dashboard=hide` sets Hide Dependency Dashboard on Issues.
 
 ## Filters on a phone
 

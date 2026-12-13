@@ -7,6 +7,7 @@ import type { Schema } from './data/api.js';
 import { repoKey } from './data/repo-ref.js';
 import { ciBucket } from './data/row-matching.js';
 import type { FilterableItem } from './filters';
+import { forgeLabelOf } from './forges.js';
 import { type PickChoice, pickSummary, repoName } from './label-filter';
 
 // One bar per CI status the API has, and Queued beside Running for the rows the
@@ -27,14 +28,20 @@ export const CI_STATES = (Object.keys(CI_BARS) as CiBar[]).map((key) => ({
   ...CI_BARS[key],
 }));
 
+// The bar a pull request is counted in.
+export function ciBarOf(item: FilterableItem): CiBar | undefined {
+  const bar = item.queuedOnly === true ? 'queued' : ciBucket(item);
+  return bar && Object.hasOwn(CI_BARS, bar) ? (bar as CiBar) : undefined;
+}
+
 export function countByCi(items: FilterableItem[]) {
   const counts = Object.fromEntries(CI_STATES.map((s) => [s.key, 0])) as Record<
     CiBar,
     number
   >;
   for (const item of items) {
-    const bucket = item.queuedOnly === true ? 'queued' : ciBucket(item);
-    if (bucket && Object.hasOwn(counts, bucket)) counts[bucket as CiBar]++;
+    const bar = ciBarOf(item);
+    if (bar) counts[bar]++;
   }
   return counts;
 }
@@ -132,4 +139,94 @@ export function filterSummary(
   }
   if (picked.title) parts.push(`Title "${picked.title}"`);
   return parts.join(', ') || 'No filters';
+}
+
+// The counts are links to the list that shows the same rows (#6197). Bots and
+// releases have their own pages, so a count is split by the page each pull
+// request is listed on.
+export type ListPage = 'pull-requests' | 'bots' | 'releases';
+const LIST_OF_KIND = {
+  regular: 'pull-requests',
+  dependency: 'bots',
+  release: 'releases',
+} as const satisfies Record<string, ListPage>;
+
+export function splitByList(items: FilterableItem[]) {
+  return Object.values(LIST_OF_KIND)
+    .map((list) => ({
+      list: list as ListPage,
+      count: items.filter(
+        (item) => LIST_OF_KIND[item.kind ?? 'regular'] === list,
+      ).length,
+    }))
+    .filter((part) => part.count > 0);
+}
+
+// What a count is of: one CI bar, or one repository.
+export type Counted = {
+  ci?: CiBar;
+  repo?: { forge: string; repo: string };
+};
+
+// The filters scoping the charts, which the list has to take over.
+export type ChartScope = {
+  forge: string;
+  repo: string[];
+  author: string[];
+  label: string[];
+  title: string;
+  showDependencyDashboard: boolean;
+};
+
+// The CI bars by the names the address gives the pills.
+const CI_PARAM: Record<CiBar, string> = {
+  success: 'passing',
+  failure: 'failing',
+  pending: 'running',
+  queued: 'queued',
+  cancelled: 'cancelled',
+  none: 'no-checks',
+};
+
+export function listHref(
+  page: ListPage | 'issues',
+  scope: ChartScope,
+  { ci, repo }: Counted,
+): string {
+  const query = new URLSearchParams();
+  if (scope.forge) query.set('forge', scope.forge);
+  for (const value of repo ? [repoKey(repo.forge, repo.repo)] : scope.repo)
+    query.append('repo', value);
+  for (const value of scope.author) query.append('author', value);
+  for (const value of scope.label) query.append('label', value);
+  if (scope.title) query.set('title', scope.title);
+  if (ci) query.set('ci', CI_PARAM[ci]);
+  if (page === 'issues')
+    query.set(
+      'dependency-dashboard',
+      scope.showDependencyDashboard ? 'show' : 'hide',
+    );
+  else query.set('drafts', 'no');
+  return `/${page}.html?${query}`;
+}
+
+const LIST_NOUNS = {
+  'pull-requests': 'pull request',
+  bots: 'bot pull request',
+  releases: 'release pull request',
+  issues: 'issue',
+} as const;
+
+export function linkName(
+  count: number,
+  page: ListPage | 'issues',
+  { ci, repo }: Counted,
+): string {
+  const noun = `${LIST_NOUNS[page]}${count === 1 ? '' : 's'}`;
+  let what = noun;
+  if (ci === 'none') what = `${noun} with no checks`;
+  else if (ci) what = `${CI_PARAM[ci]} ${noun}`;
+  else if (repo)
+    what = `${noun} in ${repo.repo} on ${forgeLabelOf(repo.forge)}`;
+  return `${count} ${what}, show ${count === 1 ? 'it' : 'them'}`;
 }

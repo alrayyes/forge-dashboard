@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { parseAddressFilters } from './features/filters/index.js';
-import { resetFilters, setSharedControl } from './filter-wiring';
+import { resetFilters, setDrafts, setSharedControl } from './filter-wiring';
 import {
   applyServerState,
   currentPage,
@@ -90,6 +90,7 @@ describe('parseAddressFilters', () => {
         refs: 'no',
       },
       issue: { refBy: 'no' },
+      view: {},
     });
   });
 
@@ -107,6 +108,7 @@ describe('parseAddressFilters', () => {
       shared: {},
       pr: { ci: 'failing' },
       issue: {},
+      view: {},
     });
   });
 
@@ -221,5 +223,53 @@ describe('startFilterVisit', () => {
     rows = true;
     expect(reconcilePick(state, 'repo', [], false)).toBe(true);
     expect(state.shared.repo).toBe('');
+  });
+});
+
+// #6197: an Insights link also has to leave drafts out and match the issue
+// chart's Dependency Dashboard choice, without saving either.
+describe('drafts and the Dependency Dashboard in the address', () => {
+  const view = () => written().view as Record<string, string | undefined>;
+  const withDrafts = () => {
+    cookie = `forge-board-filters=${encodeURIComponent(
+      JSON.stringify({ ...SAVED, view: { sort: 'repo', drafts: '1' } }),
+    )}`;
+  };
+
+  test('reads both', () => {
+    const read = parseAddressFilters('?drafts=no&dependency-dashboard=show');
+    expect(read?.view).toEqual({ drafts: '' });
+    expect(read?.issue).toEqual({ hideDependencyDashboard: '' });
+    const other = parseAddressFilters('?drafts=yes&dependency-dashboard=hide');
+    expect(other?.view).toEqual({ drafts: '1' });
+    expect(other?.issue).toEqual({ hideDependencyDashboard: '1' });
+    expect(parseAddressFilters('?drafts=maybe')).toBeNull();
+  });
+
+  test('leaves drafts out for the visit and keeps the saved choice', () => {
+    withDrafts();
+    const state = loadState();
+    startFilterVisit(state, '?drafts=no');
+    expect(state.view).toEqual({ sort: 'repo', drafts: '' });
+    applyServerState(state, { view: { drafts: '1' } });
+    expect(state.view.drafts).toBe('');
+    saveState(state);
+    expect(view().drafts).toBe('1');
+  });
+
+  test('an address that does not name drafts leaves them as saved', () => {
+    withDrafts();
+    const state = loadState();
+    startFilterVisit(state, '?ci=failing');
+    expect(state.view.drafts).toBe('1');
+  });
+
+  test('a change on the page saves the drafts choice', () => {
+    withDrafts();
+    const state = loadState();
+    startFilterVisit(state, '?drafts=no');
+    setDrafts(state, false);
+    saveState(state);
+    expect(view().drafts).toBe('');
   });
 });
