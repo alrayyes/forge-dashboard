@@ -4,9 +4,8 @@ import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 import { setTheme } from './theme-helper';
 
-// The Branches page filters on open advisories: any, has, or none. A row
-// whose answer is unknown is under neither choice, and the control says how
-// many are left out so nobody reads a missing row as clean.
+// The Branches page filters on open advisories: any, has, none, or unknown. A
+// row with no answer is under Unknown, never read as clean.
 // https://github.com/alrayyes/forge-dashboard/issues/2588
 
 function row(
@@ -91,7 +90,7 @@ const names = async (page: Page) =>
   );
 
 test.describe('Branches advisories filter (#2588)', () => {
-  test('offers any, has and no advisories with counts, any by default', async ({
+  test('offers any, has, no and unknown advisories with counts, any by default', async ({
     page,
   }) => {
     await open(page);
@@ -102,6 +101,7 @@ test.describe('Branches advisories filter (#2588)', () => {
     );
     await expect(choice(page, /^Has advisories 2$/)).toBeVisible();
     await expect(choice(page, /^No advisories 1$/)).toBeVisible();
+    await expect(choice(page, /^Unknown 2$/)).toBeVisible();
   });
 
   test('has keeps the rows with a count, no keeps the known zeros', async ({
@@ -122,15 +122,11 @@ test.describe('Branches advisories filter (#2588)', () => {
     );
   });
 
-  test('unknown and absent answers are under neither, and the control counts them', async ({
+  test('unknown and absent answers are under Unknown, and under neither of the other two', async ({
     page,
   }) => {
     await open(page);
 
-    const left = page.getByTestId('advisory-filter-unknown');
-    await expect(left).toHaveText(
-      '2 branches with unknown advisories are in neither choice',
-    );
     for (const name of [/^Has advisories/, /^No advisories/]) {
       await choice(page, name).click();
       await expect(page.getByTestId('main-branch-row')).not.toContainText([
@@ -140,6 +136,11 @@ test.describe('Branches advisories filter (#2588)', () => {
         'acme/nofield',
       ]);
     }
+    await choice(page, /^Unknown/).click();
+    await expect(page.getByTestId('main-branch-row')).toHaveCount(2);
+    expect(await names(page)).toEqual(
+      expect.arrayContaining(['infra/unsure', 'acme/nofield']),
+    );
   });
 
   test('combines with status and search, and an empty result explains itself', async ({
@@ -181,10 +182,15 @@ test.describe('Branches advisories filter (#2588)', () => {
     );
   });
 
-  test('is not offered when no row has an answer', async ({ page }) => {
+  test('offers only any and unknown when no row has an answer', async ({
+    page,
+  }) => {
     await open(page, [row('acme/a', UNKNOWN), row('acme/b')]);
 
-    await expect(group(page)).toHaveCount(0);
+    await expect(group(page).getByRole('button')).toHaveText([
+      /^Any\s+2$/,
+      /^Unknown\s+2$/,
+    ]);
   });
 
   test('is keyboard operable and has no axe violations', async ({ page }) => {

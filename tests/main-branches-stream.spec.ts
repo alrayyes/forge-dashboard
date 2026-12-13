@@ -98,7 +98,9 @@ test.describe('main branches on the dashboard stream', () => {
     });
 
     await expect(browser.getByText('fix: after')).toBeVisible();
-    await expect(browser.getByRole('button', PIPELINE)).toContainText('Passed');
+    await expect(
+      browser.getByTestId('main-branch-row').getByRole('button', PIPELINE),
+    ).toContainText('Passed');
     expect(reads).toHaveLength(1);
   });
 

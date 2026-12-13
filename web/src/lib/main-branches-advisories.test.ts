@@ -22,6 +22,8 @@ import {
   advisoryWordsFor,
   applyFilter,
   DEFAULT_FILTER,
+  filterFromState,
+  filterToState,
   isFiltered,
   type MainBranch,
   NEUTRAL_ADVISORY_WORDS,
@@ -351,6 +353,41 @@ describe('the advisories filter', () => {
         }),
       ].sort(),
     ).toEqual(['all', 'has', 'none']);
+  });
+
+  test('unknown keeps the rows with no answer, a partial zero among them, and never the known ones', () => {
+    const mixed = [
+      ...rows,
+      { ...rows[0], advisories: undefined },
+      { ...rows[1], advisories: { state: 'known', count: 0, partial: true } },
+    ] as MainBranch[];
+    const kept = applyFilter(mixed, {
+      ...DEFAULT_FILTER,
+      advisories: 'unknown',
+    });
+    expect(kept).toHaveLength(advisoryCounts(mixed).unknown);
+    expect(kept).toEqual(mixed.slice(2));
+  });
+
+  test('unknown is offered when a row has no answer, or while it is the choice', () => {
+    expect(offeredAdvisories(rows as MainBranch[], DEFAULT_FILTER)).toContain(
+      'unknown',
+    );
+    const onlyClean = [rows[1]] as MainBranch[];
+    expect(offeredAdvisories(onlyClean, DEFAULT_FILTER)).not.toContain(
+      'unknown',
+    );
+    expect(
+      offeredAdvisories(onlyClean, {
+        ...DEFAULT_FILTER,
+        advisories: 'unknown',
+      }),
+    ).toContain('unknown');
+  });
+
+  test('the unknown choice survives being saved', () => {
+    const saved = filterToState({ ...DEFAULT_FILTER, advisories: 'unknown' });
+    expect(filterFromState(saved).advisories).toBe('unknown');
   });
 
   test('the other filters narrow what is offered', () => {

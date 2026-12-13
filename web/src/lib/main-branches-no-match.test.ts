@@ -57,6 +57,13 @@ test('advisories and search have their own reset', () => {
   expect(view.resets[0].reset).toBe('Clear search');
 });
 
+test('the unknown advisories pick is named for what it is', () => {
+  const view = say({ advisories: 'unknown' });
+
+  expect(view.text).toBe('Nothing has unknown advisories.');
+  expect(view.resets[0].reset).toBe('Show any advisories');
+});
+
 test('several picks are all named, each with its reset', () => {
   const view = say({ status: 'failed', query: 'api' }, true);
 
