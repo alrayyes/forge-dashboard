@@ -119,8 +119,8 @@ test('a behind bot pull request waiting for workflow approval has its rebase and
       allowedActions: [
         { action: 'merge', blocked: approval },
         { action: 'close' },
-        { action: 'dependabot_rebase', blocked: headPush },
-        { action: 'dependabot_recreate', blocked: headPush },
+        { action: 'bot_rebase', blocked: headPush },
+        { action: 'bot_recreate', blocked: headPush },
       ],
       status: approval,
     }),
@@ -151,7 +151,7 @@ const mergeable = {
   mergeStatus: 'mergeable',
   author: 'renovate',
 };
-const requested = { action: 'cancel_renovate_rebase' };
+const requested = { action: 'cancel_bot_rebase' };
 
 test('a behind mergeable Renovate pull request with the box ticked shows the cancel beside Merge', async ({
   page,
@@ -188,7 +188,7 @@ test('a behind mergeable Renovate pull request with the box unticked shows Renov
       allowedActions: [
         { action: 'merge', primary: true },
         { action: 'close' },
-        { action: 'renovate_rebase' },
+        { action: 'bot_rebase' },
       ],
     }),
   );
@@ -212,7 +212,8 @@ test('a behind mergeable Dependabot pull request shows Dependabot: Rebase beside
       allowedActions: [
         { action: 'merge', primary: true },
         { action: 'close' },
-        { action: 'dependabot_rebase' },
+        { action: 'bot_rebase' },
+        { action: 'bot_recreate' },
       ],
     }),
   );
@@ -234,7 +235,7 @@ test('the rebase beside Merge goes while Merge waits for its confirmation', asyn
       allowedActions: [
         { action: 'merge', primary: true },
         { action: 'close' },
-        { action: 'renovate_rebase' },
+        { action: 'bot_rebase' },
       ],
     }),
   );
@@ -299,7 +300,8 @@ test('the rebase beside Merge stays after Merge is refused for being behind', as
       allowedActions: [
         { action: 'merge', primary: true },
         { action: 'close' },
-        { action: 'dependabot_rebase' },
+        { action: 'bot_rebase' },
+        { action: 'bot_recreate' },
       ],
     }),
   );

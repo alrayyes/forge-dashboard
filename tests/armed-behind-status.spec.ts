@@ -319,7 +319,7 @@ test('a behind row with a fix queued for the reset adds no Behind chip (#6339)',
   };
   for (const [action, shape] of [
     ['update_branch', { ...pr, ...unarmed }],
-    ['renovate_rebase', pr],
+    ['bot_rebase', pr],
   ] as const) {
     await open(
       page,

@@ -39,7 +39,7 @@ function makePR(overrides: Record<string, unknown> = {}) {
       { action: 'close' },
       { action: 'auto_merge' },
       { action: 'update_branch' },
-      { action: 'renovate_rebase' },
+      { action: 'bot_rebase' },
     ],
     ...overrides,
   };
@@ -185,8 +185,8 @@ test.describe('Copy error on a failed action (#1323)', () => {
           behind: false,
           allowedActions: [
             { action: 'merge' },
-            { action: 'dependabot_rebase' },
-            { action: 'dependabot_recreate' },
+            { action: 'bot_rebase' },
+            { action: 'bot_recreate' },
           ],
         }),
       );
@@ -438,7 +438,7 @@ test.describe('Copy error carries the row state', () => {
     });
     expect(
       payload.state.allowedActions.map((a: { action: string }) => a.action),
-    ).toContain('renovate_rebase');
+    ).toContain('bot_rebase');
     expect(text).not.toContain('Update dependency foo');
     expect(text).not.toContain('avatars.example');
     expect(text).not.toContain('Private description');

@@ -10,6 +10,10 @@ own. Only
 live state is the page's: a rate-limited or unreachable forge, a missing token,
 an action already in flight.
 
+The bot actions are named `bot_rebase`, `bot_recreate` and `cancel_bot_rebase`,
+whichever bot opened the pull request. Only Dependabot has a recreate, and it
+is listed beside its rebase, so that entry tells a client which bot it is.
+
 An API client can pin a merge to the commit it looked at, by sending the pull
 request's `headSha` as `expectedHeadSha` to `POST /api/v1/pull-requests/merge`.
 If someone pushed since, nothing is merged and the answer is 409 with the code
@@ -884,8 +888,10 @@ While a forge is rate limited, you can queue Update branch, `Dependabot: Rebase`
 or `Renovate: Rebase` to run when its budget comes back, instead of returning to
 click again. `POST /api/v1/queued-actions` stores the choice on the server,
 so it survives a page reload and a server restart. A client that doesn't
-want to know which bot opened a pull request queues `bot_rebase`, and the
-item carries that bot's own rebase. The pull request
+want to know which bot opened a pull request queues `bot_rebase`. The older
+`dependabot_rebase` and `renovate_rebase` are still accepted, and the item
+answers `bot_rebase` either way, so the page calls it `Bot rebase` once it is
+queued. The pull request
 carries the waiting item as `queued`, for a row to show a waiting chip,
 `Queued · 14:32` with `Resets in 8m` and `Cancel` (the "Queue update" button
 comes back once you cancel). With auto-merge armed the row offers neither: the
@@ -1273,7 +1279,7 @@ out, with an error toast, and a Retry.
 
 Once a rebase is requested, the pull request offers no second request. While
 Renovate's rebase checkbox is ticked, a rebase is already waiting for Renovate,
-so the server lists `cancel_renovate_rebase` instead of `renovate_rebase`, and
+so the server lists `cancel_bot_rebase` instead of `bot_rebase`, and
 the row and the pop-up draw `Cancel Renovate rebase` and no `Renovate: Rebase`.
 The cancel clears the checkbox in the pull request description
 (`POST /api/v1/pull-requests/bot-rebase/cancel`). The server reads the box
@@ -1320,7 +1326,7 @@ request as queued the moment you click, until the next snapshot says otherwise.
 
 A queued Dependabot request names itself: `Rebase requested` or `Recreate
 requested` on the chip. While either command is pending the server lists
-neither `dependabot_rebase` nor `dependabot_recreate`, so the page draws no
+neither `bot_rebase` nor `bot_recreate`, so the page draws no
 button for the other one. Recreating over a pending rebase would throw its work
 away, and rebasing during a pending Recreate is pointless since recreating
 rebuilds the whole pull request. Dependabot has no command to withdraw a
@@ -1892,9 +1898,9 @@ block. The Main branches page has no actions on its rows, so it learns of the
 block from the 409: the refusal's sentence shows and the button goes.
 
 The same holds for the Dependabot commands. On a GitHub App with no saved
-personal token, `dependabot_rebase` and `dependabot_recreate` are listed
-blocked with the code `dependabot_unavailable` and the reason as `message`.
-The page reads the entry's block: the row's
+personal token, a Dependabot pull request's `bot_rebase` and `bot_recreate` are
+listed blocked with the code `dependabot_unavailable` and the reason as
+`message`. The page reads the entry's block: the row's
 buttons and the bulk rebase lock from it. The repositories settings have no
 pull request of their own, so they read the forge's own entry in
 `GET /api/v1/dashboard`, whose `blocks` is an array of `{code, message}`

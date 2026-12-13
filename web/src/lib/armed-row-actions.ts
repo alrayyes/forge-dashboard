@@ -3,7 +3,11 @@
 // (#6380). A bot's is outlined; Update branch is drawn like any row action
 // (#6481). Pure: the board hands in how to build each offer.
 
-import { type AllowedAction, findAction } from './allowed-actions';
+import {
+  type ActionName,
+  type AllowedAction,
+  findAction,
+} from './allowed-actions';
 
 type Armed = {
   behind?: boolean;
@@ -23,7 +27,7 @@ export function armedRowActions<U extends object, R extends object, D>(
 ) {
   // A queued action's chip says it was asked for.
   const usable = pr.behind && !pr.queued && !held;
-  const listed = (action: AllowedAction['action']) =>
+  const listed = (action: ActionName) =>
     usable && findAction(pr, action) !== undefined;
   const secondary = true as const;
   const update = listed('update_branch') ? offers.update() : null;

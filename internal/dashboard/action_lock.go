@@ -99,6 +99,9 @@ func WithActionLocks(forges []ForgeHealth, now time.Time) []ForgeHealth {
 	out := make([]ForgeHealth, len(forges))
 	for i, h := range forges {
 		h.ActionLock = ActionLockOf(h, now)
+		if h.ActionLock != nil {
+			h.ActionLock.Actions = publicActionNames(h.ActionLock.Actions)
+		}
 		out[i] = h
 	}
 

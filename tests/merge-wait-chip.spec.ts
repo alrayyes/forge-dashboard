@@ -584,7 +584,8 @@ for (const width of [1280, 1024]) {
           allowedActions: [
             { action: 'merge', blocked: CI_BLOCK },
             { action: 'auto_merge' },
-            { action: 'dependabot_rebase', primary: true },
+            { action: 'bot_rebase', primary: true },
+            { action: 'bot_recreate' },
             { action: 'close' },
           ],
         }),
@@ -593,7 +594,8 @@ for (const width of [1280, 1024]) {
           mergeStatus: 'mergeable',
           allowedActions: [
             { action: 'merge', primary: true },
-            { action: 'dependabot_rebase' },
+            { action: 'bot_rebase' },
+            { action: 'bot_recreate' },
             { action: 'close' },
           ],
         }),
