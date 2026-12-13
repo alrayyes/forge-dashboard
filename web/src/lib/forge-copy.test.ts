@@ -152,7 +152,7 @@ describe('settings copy comes from the label', () => {
       'An armed pull request shows its "Auto-merge" switch turned on, and its pop-up shows that switch on with "Managed by Forge Dashboard".',
     );
     expect(items[2]).toBe(
-      'While it waits, the reason is in that button\'s tooltip and in the pop-up, such as checks still running. Once it stops, the row reads "Stopped" and the pop-up says why: a failed check, a conflict, or a merge Forgejo refused.',
+      'While it waits, the reason is in the switch\'s tooltip and in the pop-up, such as checks still running. Once it stops, the row reads "Stopped" and the pop-up says why: a failed check, a conflict, or a merge Forgejo refused.',
     );
     expect(items[3]).toStartWith(
       'Turning "Auto-merge" off removes the intent.',
