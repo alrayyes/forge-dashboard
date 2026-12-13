@@ -1,0 +1,56 @@
+import { expect, test } from './server-fixture';
+
+// The head tags a phone reads to install the app, as the built binary serves
+// them: on the sign-in page, which needs no session, and on a signed-in one.
+// The manifest and image routes are covered in internal/api/install_test.go.
+// https://github.com/alrayyes/forge-dashboard/issues/6846
+
+for (const path of ['/login.html', '/settings.html']) {
+  test(`${path} carries what installing needs`, async ({ page, request }) => {
+    await page.goto(path);
+
+    const manifestURL = await page
+      .locator('link[rel="manifest"]')
+      .getAttribute('href');
+    const manifest = await (await request.get(manifestURL ?? '')).json();
+    expect(manifest).toMatchObject({
+      name: 'Forge Board',
+      start_url: '/',
+      display: 'standalone',
+    });
+    for (const image of [...manifest.icons, ...manifest.screenshots]) {
+      expect((await request.get(image.src)).status(), image.src).toBe(200);
+    }
+
+    const touchIcon = await page
+      .locator('link[rel="apple-touch-icon"]')
+      .getAttribute('href');
+    expect((await request.get(touchIcon ?? '')).status()).toBe(200);
+    await expect(
+      page.locator('meta[name="apple-mobile-web-app-title"]'),
+    ).toHaveAttribute('content', 'Forge Board');
+    await expect(
+      page.locator('meta[name="theme-color"][media*="light"]'),
+    ).toHaveAttribute('content', '#eef1f6');
+    await expect(
+      page.locator('meta[name="theme-color"][media*="dark"]'),
+    ).toHaveAttribute('content', '#0b0f14');
+  });
+}
+
+test('a picked theme colours the status bar before the app starts', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([
+    { name: 'forge-board-theme', value: 'dark', url: baseURL ?? '' },
+  ]);
+  // No script but the inline one runs, so only it can have done this.
+  await page.route('**/_app/**', (route) => route.abort());
+  await page.goto('/login.html');
+
+  await expect(
+    page.locator('meta[name="theme-color"][media*="light"]'),
+  ).toHaveAttribute('content', '#0b0f14');
+});

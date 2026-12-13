@@ -48,6 +48,20 @@ export function applyTheme(theme: ThemePreference): void {
   } else {
     root.removeAttribute('data-theme');
   }
+  colourStatusBar(theme);
+}
+
+// app.html's two theme-color tags follow the system's colour scheme. A picked
+// theme overrides that scheme, so both take the picked theme's colour. The
+// inline script there does the same before first paint.
+function colourStatusBar(theme: ThemePreference): void {
+  const tags = [
+    ...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
+  ];
+  const picked = tags.find((tag) => tag.dataset.scheme === theme);
+  for (const tag of tags) {
+    tag.content = (picked ?? tag).dataset.colour ?? tag.content;
+  }
 }
 
 const THEME_SAVE_PENDING_COOKIE = 'forge-board-theme-pending';
