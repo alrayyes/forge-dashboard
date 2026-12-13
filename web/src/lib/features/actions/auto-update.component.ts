@@ -5,7 +5,11 @@ import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { createAutoUpdate } from './auto-update.js';
 
-const fromRepo = { enabled: false, source: 'repo', unavailable: null };
+const fromRepo: AutoUpdate = {
+  enabled: false,
+  source: 'repo',
+  unavailable: null,
+};
 const pull = (autoUpdate = fromRepo) =>
   ({
     forge: 'f',
@@ -279,3 +283,53 @@ test.each(['light', 'dark'])(
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   },
 );
+
+// A pull request holding the given automatic update, as a read would carry it.
+const read = (autoUpdate: Partial<AutoUpdate>) =>
+  [pull({ ...fromRepo, ...autoUpdate } as AutoUpdate)] as PullRequestItem[];
+
+// Accepts one choice, then returns the reads' filter.
+async function accept(start: AutoUpdate, press: (option: HTMLElement) => void) {
+  const forge = server();
+  const { page, item, update } = setUp(pull(start));
+  const option = update.option(item) as HTMLElement;
+  draw(option);
+  press(option);
+  forge.answer(204);
+  await vi.waitFor(() => expect(page.redraw).toHaveBeenCalledOnce());
+  return update.withChoices;
+}
+
+test('a read that says the same drops the choice', async () => {
+  const withChoices = await accept(fromRepo, (o) => boxOf(o).click());
+  const same: Partial<AutoUpdate> = { enabled: true, source: 'pullRequest' };
+
+  expect(withChoices(read(same), 5)[0].autoUpdate).toMatchObject(same);
+  expect(withChoices(read({}), 5)[0].autoUpdate).toMatchObject(fromRepo);
+});
+
+test('a reset is held until a read follows the repo', async () => {
+  const own: AutoUpdate = { ...fromRepo, enabled: true, source: 'pullRequest' };
+  const withChoices = await accept(own, (o) =>
+    (o.querySelector('.auto-update-reset') as HTMLElement).click(),
+  );
+
+  expect(withChoices(read(own), 5)[0].autoUpdate).toMatchObject({
+    source: 'repo',
+  });
+  withChoices(read({ enabled: true }), 5);
+  expect(withChoices(read(own), 5)[0].autoUpdate).toEqual(own);
+});
+
+test('an unavailable read is left as it is, and the choice kept', async () => {
+  const withChoices = await accept(fromRepo, (o) => boxOf(o).click());
+  const unavailable = { code: 'draft', reason: 'A draft is never updated.' };
+
+  expect(
+    withChoices(read({ unavailable } as never), 5)[0].autoUpdate,
+  ).toMatchObject({ enabled: false, source: 'repo' });
+  expect(withChoices(read({}), undefined)[0].autoUpdate).toMatchObject({
+    enabled: true,
+    source: 'pullRequest',
+  });
+});
