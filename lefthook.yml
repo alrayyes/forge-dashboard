@@ -402,7 +402,6 @@ pre-push:
             glob:
               - "web/**"
               - "scripts/check-forge-names.ts"
-              - "scripts/forge-names-baseline.json"
             run: bun run lint:forges
 
           - name: dashboard size

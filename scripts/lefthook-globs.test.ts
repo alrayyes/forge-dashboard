@@ -450,11 +450,7 @@ const formerlyBare: Record<string, string[]> = {
     '.editorconfig',
     '.gitignore',
   ],
-  'forge names': [
-    'web/src/lib/a.ts',
-    'scripts/check-forge-names.ts',
-    'scripts/forge-names-baseline.json',
-  ],
+  'forge names': ['web/src/lib/a.ts', 'scripts/check-forge-names.ts'],
   'dashboard size': [
     'web/src/lib/Dashboard.svelte',
     'scripts/check-dashboard-size.ts',

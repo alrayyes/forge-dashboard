@@ -137,7 +137,7 @@ golangci-lint fmt          # the fixer; `run` stays the check
 ./tests/run-local.sh       # the Playwright suite in one command, see below
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
-bun run lint:forges        # no new line in web/src decides from a forge's name
+bun run lint:forges        # web/src names no forge outside the listed exceptions
 bun run lint:dashboard-size # Dashboard.svelte is no longer than at the merge base
 bun run lint:dead          # Knip: unused files, exports and dependencies in web/
 bun run lint:dupes         # jscpd: copy-pasted blocks in web/src
@@ -168,7 +168,7 @@ exemptions below it keeps the last word.
   `biome.grandfathered.jsonc`, one block with the rule turned off for them. The
   list may only shrink. Fixing a file means splitting its function until Biome
   stops reporting it, then deleting its line from the list: `bunx biome lint
-  --only=complexity/noExcessiveCognitiveComplexity <file>` shows what is left.
+--only=complexity/noExcessiveCognitiveComplexity <file>` shows what is left.
   Don't add a file, and don't use a `biome-ignore` comment: split the function.
 - `scripts/biome-complexity.test.ts` proves it: a function over the limit is
   reported in a `.ts` and a `.svelte` file, a file on the list is exempt, and every
@@ -675,13 +675,10 @@ skipped without a word.
   that names `plugin`, `lint` or `lint/plugin`. An inline `import { type X }`
   from `data` in `ui` is flagged too, since it leaves the import in the output.
 - Outside connection settings and setup, web code doesn't decide behaviour or
-  wording from a forge's name: the API sends the fact. `bun run lint:forges` is
-  a ratchet over `scripts/forge-names-baseline.json`, which holds how many lines
-  in each file still name a forge or product. A file can't gain one and a new
-  file can't have one. Tests, stories, fixtures, connections, setup, the
-  privacy and disclaimer pages and the changelog's own release links are
-  exempt. When lines go, run
-  `bun scripts/check-forge-names.ts --update` to lower the baseline.
+  wording from a forge's name: the API sends the fact. `bun run lint:forges`
+  fails on `github`, `forgejo`, `gitea`, `GH` or `FJ` anywhere in `web/src`:
+  code, strings, markup and CSS. Comments aren't read. Each exception is a path
+  or a pattern in `scripts/check-forge-names.ts`, with its reason beside it.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the
   count at the merge base with the base branch. It is a ratchet, not a cap: the
