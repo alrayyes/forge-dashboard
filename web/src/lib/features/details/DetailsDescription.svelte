@@ -28,18 +28,29 @@
     forgeLabel: string;
     shown: string | null;
   } = $props();
+
+  // A text that opens with the section's own name would print it twice (#7285).
+  const rest = $derived(
+    html.replace(
+      new RegExp(`^\\s*<(h[1-6])[^>]*>\\s*${heading}\\s*:?\\s*</\\1>\\s*`, "i"),
+      "",
+    ),
+  );
+  const empty = $derived(
+    body.text.trim() === "" || (html !== "" && rest === ""),
+  );
 </script>
 
 <DetailsSection {heading}>
-  {#if body.text.trim() === ""}
+  {#if empty}
     <p class="details-note">{emptyNote}</p>
   {:else if collapsed}
     <details class="details-collapsed">
       <summary>Show the generated description</summary>
-      <DetailsMarkdown {html} />
+      <DetailsMarkdown html={rest} />
     </details>
   {:else}
-    <DetailsMarkdown {html} />
+    <DetailsMarkdown html={rest} />
   {/if}
   {#if body.truncated}
     <p class="details-note">
