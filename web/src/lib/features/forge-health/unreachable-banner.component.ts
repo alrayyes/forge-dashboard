@@ -1,7 +1,11 @@
+import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
+import { cdp, page } from 'vitest/browser';
+import './../../../../.storybook/app-styles.ts';
 import { goToSignIn } from '../../data/sign-in.js';
+import { AXE_TAGS } from '../../dialog-axe';
 import { setTimezoneSetting } from '../../time.svelte.js';
 import UnreachableBanner from './UnreachableBanner.svelte';
 import type { DownForge, SharedFailure } from './unreachable-banner.js';
@@ -88,7 +92,8 @@ function watch(node: Node) {
   return () => observer.takeRecords();
 }
 
-afterEach(() => {
+afterEach(async () => {
+  await cdp().send('Emulation.setEmulatedMedia', { features: [] });
   vi.unstubAllGlobals();
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
@@ -507,3 +512,56 @@ test('Copy error details looks like the other buttons of the banner', () => {
     look('.unreachable-banner-signin'),
   );
 });
+
+// On a phone the banner is as tall as its message plus its two controls, with
+// no empty block between them (#3802).
+for (const scheme of ['dark', 'light'] as const) {
+  for (const width of [360, 390, 1280]) {
+    test(`the banner has no empty gap at ${width}px, ${scheme}`, async () => {
+      await cdp().send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value: scheme }],
+      });
+      await page.viewport(width, 800);
+      const { banner, show } = draw([github]);
+      show([{ ...github }], '26m ago');
+      const root = banner() as HTMLElement;
+      const part = (selector: string) =>
+        root.querySelector(selector) as HTMLElement;
+      const box = (selector: string) => part(selector).getBoundingClientRect();
+      await document.fonts.ready;
+
+      const bannerBox = root.getBoundingClientRect();
+      const text = box('.unreachable-banner-text');
+      const status = box('.unreachable-banner-link');
+      const retry = box('.unreachable-banner-retry:not(a)');
+      expect(status.height).toBeGreaterThanOrEqual(44);
+      expect(retry.height).toBeGreaterThanOrEqual(44);
+
+      // The message is as tall as the lines it holds, not a flex-basis.
+      const range = document.createRange();
+      range.selectNodeContents(part('.unreachable-banner-text'));
+      expect(text.height).toBeLessThanOrEqual(
+        range.getBoundingClientRect().height + 2,
+      );
+      // Content height: stacked on a phone, side by side on a desktop.
+      const content =
+        width <= 480
+          ? text.height + status.height + retry.height + 2 * 12
+          : Math.max(text.height, status.height, retry.height);
+      // Padding 12 + 12, borders 2, row gap(s) with a small tolerance.
+      expect(bannerBox.height).toBeLessThanOrEqual(content + 24 + 2 + 8);
+
+      // Message and both controls are in view together.
+      expect(retry.bottom).toBeLessThanOrEqual(800);
+
+      // The age ticking does not move the banner.
+      show([{ ...github }], '27m ago');
+      expect(root.textContent).toContain('27m ago');
+      expect(root.getBoundingClientRect().height).toBe(bannerBox.height);
+
+      const results = await axe.run(root, { runOnly: AXE_TAGS });
+      expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+      expect(results.passes.map((p) => p.id)).toContain('color-contrast');
+    });
+  }
+}
