@@ -529,6 +529,7 @@ func (c *Client) Forget(f dashboard.Fact) {
 	case dashboard.FactBranchRule:
 		c.requiredChecks.forgetRules(f.Repo + "@")
 		c.upToDate.Forget(f.Repo + "@")
+		c.linearHistory.Forget(f.Repo + "@")
 	case dashboard.FactCheck:
 		c.requiredChecks.forgetHeld(f.Commit)
 	default:
@@ -553,6 +554,7 @@ func (c *Client) ExpireCached() {
 	c.advisories.lists.ExpireWhere(mine)
 	c.requiredChecks.expireRules()
 	c.upToDate.Expire("")
+	c.linearHistory.Expire("")
 }
 
 // ExpireCached implements dashboard.CacheExpirer for every installation.

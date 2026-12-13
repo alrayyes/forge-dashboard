@@ -25,6 +25,25 @@ The page's Merge button sends the head the row showed when you pressed it. If th
 branch has moved since, the failure line says so, nothing is merged and the page
 refreshes the board, so you can look and merge again.
 
+The first press on Merge arms a confirm step. Its button says what the second
+press will do, by the repository's method: `Create merge commit`, `Squash and
+merge`, `Rebase and merge`, or on Forgejo also `Rebase, then merge commit` and
+`Fast-forward merge`. Its accessible name adds the pull request's number. Where
+the merge deletes the head branch, the step says `Deletes the branch`. Where the
+method isn't known the button reads `Confirm merge?`. Escape, a click elsewhere,
+`Cancel` and eight seconds without a press all cancel it, and a screen reader
+hears "Merge confirmation cancelled" when the time runs out.
+
+Both facts come with each pull request as `mergeMethod` and
+`mergeDeletesBranch`. On GitHub the method is the first the repository allows of
+merge commit, squash and rebase, passing over a merge commit where the base
+branch requires linear history. That rule is re-read at most hourly, or at once
+on a branch rule webhook, so a change to it can reach the button after it
+reaches the merge. The branch goes where "automatically delete head branches" is
+on, unless it is a fork's, the default branch or protected from deletion. On
+Forgejo the method is the repository's default merge style, and this app's merge
+keeps the branch unless it is asked to delete it.
+
 One entry in `allowedActions` can carry `primary: true`, the action the row and
 the phone card draw as the main button. The server picks it, so no client does.
 Merge is primary when it is offered and not blocked, unless CI is failing. An

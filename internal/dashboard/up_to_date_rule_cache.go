@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"cmp"
 	"maps"
 	"strings"
 	"sync"
@@ -16,12 +17,14 @@ const upToDateRuleTTL = 5 * time.Minute
 // repo whose protection can't be read isn't asked about on every poll.
 const unknownUpToDateRuleTTL = time.Minute
 
-// UpToDateRuleCache remembers each branch's answer to "must a pull request be
-// up to date to merge" (#3428), so a refresh reads the forge's protection once
+// UpToDateRuleCache remembers each branch's answer to a yes or no rule, first
+// "must a pull request be up to date to merge" (#3428), so a refresh reads the forge's protection once
 // per branch instead of once per pull request. The zero value is ready to use.
 // Store drops the entries that have expired, so it holds only the pairs seen
 // within the last few minutes.
 type UpToDateRuleCache struct {
+	// TTL is how long a known answer is reused; zero means upToDateRuleTTL.
+	TTL     time.Duration
 	mu      sync.Mutex
 	answers map[string]upToDateAnswer
 	// now is the clock; nil means time.Now. A test sets it to pin the TTLs.
@@ -50,15 +53,15 @@ func (c *UpToDateRuleCache) Cached(key string) (*bool, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a, found := c.answers[key]
-	if !found || a.stale || a.expired(c.clock()) {
+	if !found || a.stale || a.expired(c.clock(), c.TTL) {
 		return nil, false
 	}
 
 	return a.required, true
 }
 
-func (a upToDateAnswer) expired(now time.Time) bool {
-	ttl := upToDateRuleTTL
+func (a upToDateAnswer) expired(now time.Time, known time.Duration) bool {
+	ttl := cmp.Or(known, upToDateRuleTTL)
 	if a.required == nil {
 		ttl = unknownUpToDateRuleTTL
 	}
@@ -75,7 +78,7 @@ func (c *UpToDateRuleCache) Store(key string, required *bool) {
 	}
 	now := c.clock()
 	for k, a := range c.answers {
-		if a.expired(now) {
+		if a.expired(now, c.TTL) {
 			delete(c.answers, k)
 		}
 	}
@@ -110,7 +113,7 @@ func (c *UpToDateRuleCache) Keep(key string) (*bool, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a, found := c.answers[key]
-	if !found || a.expired(c.clock()) {
+	if !found || a.expired(c.clock(), c.TTL) {
 		return nil, false
 	}
 	a.stale = false
