@@ -38,7 +38,7 @@ merge or Cancel". Where the method isn't known it says "Press Confirm or Cancel"
 
 The armed step says how to back out: `Esc or click away to cancel` with a mouse
 (`(hover: hover) and (pointer: fine)`), and `Tap elsewhere to cancel` otherwise.
-The other keyboard hints, `Esc closes this.` in the bulk action dialogs and the
+The other keyboard hints, `Esc closes this.` in the bulk action pop-ups and the
 `/` in the search box, show only with a mouse too.
 
 Both facts come with each pull request as `mergeMethod` and
