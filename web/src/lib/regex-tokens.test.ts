@@ -154,6 +154,25 @@ describe('tokenizeRegex', () => {
     ]);
   });
 
+  test('a short hex or property escape takes only what is there', () => {
+    expect(kinds('\\x4g\\p')).toEqual([
+      ['escape', '\\x'],
+      ['literal', '4g'],
+      ['escape', '\\p'],
+    ]);
+  });
+
+  test('an escaped astral character is not split', () => {
+    expect(kinds('\\\u{1F600}')).toEqual([['escape', '\\\u{1F600}']]);
+  });
+
+  test('a [: with no closing :] does not hide the end of the class', () => {
+    expect(kinds('[[:a]z')).toEqual([
+      ['class', '[[:a]'],
+      ['literal', 'z'],
+    ]);
+  });
+
   test('a trailing backslash is literal and does not throw', () => {
     expect(kinds('a\\')).toEqual([['literal', 'a\\']]);
   });
