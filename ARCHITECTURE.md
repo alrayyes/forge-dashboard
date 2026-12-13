@@ -621,7 +621,9 @@ makes the board ask for a sign-in, and a forge that can't be reached reads as
 unreachable. The token's source hands the kind to the request it stops, so the
 Forgejo client, the linked-user GitHub client and the installation reads all
 report the same. The same failure is logged and kept once every five minutes,
-since every request that wants the token tries again.
+since every request that wants the token tries again. A refresh that fails
+after a sign-in stored a newer pair is neither logged nor kept: the request goes
+on with the new one.
 
 A request stopped this way also carries `TokenNotRenewed` on its
 `ClientError`, whatever the kind. Nothing was asked of the forge, so auto-merge,
