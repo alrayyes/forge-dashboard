@@ -36,6 +36,103 @@ type State =
 
 export type RerunTarget = Loose<'MainBranchRerunRequest', { forge: string }>;
 
+type Failed = Extract<State, { phase: 'failed' }>;
+
+// The elements of one control, and the draws that need nothing but them.
+function controlElements() {
+  const wrap = document.createElement('div');
+  wrap.className = 'pipeline-rerun';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'row-action';
+  const status = document.createElement('p');
+  status.className = 'pipeline-rerun-status';
+  status.setAttribute('role', 'status');
+  const failureBox = document.createElement('div');
+  failureBox.className = 'pipeline-rerun-failure';
+  const failure = document.createElement('p');
+  failure.className = 'pipeline-error';
+  failure.setAttribute('role', 'alert');
+  failureBox.appendChild(failure);
+  wrap.append(status, failureBox);
+
+  // Keep keyboard focus in the control when the element holding it goes: on
+  // the button if it is on screen, else on the wrapper, which leaves the tab
+  // order again as soon as focus moves on.
+  const keepFocus = () => {
+    if (button.isConnected) {
+      button.focus();
+      return;
+    }
+    wrap.tabIndex = -1;
+    wrap.addEventListener('blur', () => wrap.removeAttribute('tabindex'), {
+      once: true,
+    });
+    wrap.focus();
+  };
+
+  // Takes the button off a locked control and puts it back on an open one.
+  const placeButton = (locked: boolean) => {
+    if (locked) {
+      // Take keyboard focus along, or it drops to the page.
+      const hadFocus = document.activeElement === button;
+      button.remove();
+      if (hadFocus) keepFocus();
+    } else if (!button.isConnected) {
+      wrap.prepend(button);
+      // Focus was parked on the wrapper while the button was away.
+      if (document.activeElement === wrap) button.focus();
+      wrap.removeAttribute('tabindex');
+    }
+  };
+
+  const drawButton = (isHeld: boolean, sending: boolean) => {
+    button.textContent = isHeld ? 'Rerun queued' : 'Rerun failed checks';
+    // Pending, not disabled, so the button keeps focus.
+    if (isHeld || sending) button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+  };
+
+  // A live region: write only a change, or each redraw re-announces it.
+  const drawStatus = (text: string) => {
+    if (status.textContent !== text) status.textContent = text;
+  };
+
+  // Drawn once per failure, so a redraw keeps the Copy button's focus and
+  // its "Copied" feedback.
+  let shownFailure: Failed | null = null;
+  const drawFailure = (failed: Failed | null) => {
+    if (failed === shownFailure) return;
+    shownFailure = failed;
+    // Focus on the Copy button would drop to the page when it goes.
+    const focused = document.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      failureBox.contains(focused) &&
+      focused !== failure
+    )
+      keepFocus();
+    for (const extra of failureBox.querySelectorAll(
+      '.pipeline-rerun-copy, .feedback-details',
+    ))
+      extra.remove();
+    failure.textContent = failed?.message ?? '';
+    failureBox.hidden = !failed;
+    if (failed)
+      failureBox.appendChild(
+        copyButton(failed.details, 'row-action pipeline-rerun-copy'),
+      );
+  };
+
+  return { wrap, button, placeButton, drawButton, drawStatus, drawFailure };
+}
+
+// What the status line says about the rerun itself.
+function progressText(isHeld: boolean, sending: boolean): string {
+  if (isHeld) return 'The new results show here after the next refresh.';
+  return sending ? 'Queuing the rerun…' : '';
+}
+
 export function createBranchRerun() {
   const states = new Map<string, State>();
   // The controls on screen per repository. The dialog draws its control again
@@ -102,6 +199,43 @@ export function createBranchRerun() {
     throw await readActionFailure(res);
   }
 
+  // Arms the redraw for when a rate limit lifts. Armed once per reset time, so
+  // a redraw does not restart it. Only a rate limit says when it ends; an
+  // unreachable forge is looked at again by the next poll's redraw.
+  function armUnlock(key: string, at: string | undefined) {
+    if (unlocks.get(key)?.at === at) return;
+    clearTimeout(unlocks.get(key)?.timer);
+    unlocks.delete(key);
+    if (!at) return;
+    // setTimeout wraps past about 24 days and would fire at once, looping;
+    // the next poll arms it again anyway. A reset that passed since the lock
+    // was computed: look again shortly.
+    const wait = Math.min(msUntilReset(at) ?? 250, MAX_UNLOCK_WAIT_MS);
+    unlocks.set(key, {
+      at,
+      timer: setTimeout(() => {
+        unlocks.delete(key);
+        syncAll(key);
+      }, wait),
+    });
+  }
+
+  // What a draw goes by. A forge that can't be reached or has no budget left
+  // would refuse the click, so there is no button, only the reason. A forge
+  // with no rerun route says so only when asked: the refusal that came back
+  // stands in for the lock, with the server's sentence.
+  function lockedState(key: string, forgeLock: ForgeLock | null) {
+    const before = states.get(key);
+    const refused = before?.phase === 'failed' ? before.block : null;
+    const locked = forgeLock ?? refused;
+    // Deliberate, though it writes from a draw: an outage or rate-limit
+    // failure from before the lock is stale once the lock lifts, for every
+    // view of this repository.
+    if (locked && before?.phase === 'failed' && before.passes)
+      states.delete(key);
+    return { locked, state: states.get(key) };
+  }
+
   // The control to draw above the list. `signature` says what the open checks
   // show (see runSignature) and `lock` is why the forge would refuse a rerun,
   // both read again by the caller for each draw.
@@ -111,132 +245,24 @@ export function createBranchRerun() {
     lock: () => ForgeLock | null = () => null,
   ): HTMLElement {
     const key = keyOf(t);
-    const wrap = document.createElement('div');
-    wrap.className = 'pipeline-rerun';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'row-action';
-    const status = document.createElement('p');
-    status.className = 'pipeline-rerun-status';
-    status.setAttribute('role', 'status');
-    const failureBox = document.createElement('div');
-    failureBox.className = 'pipeline-rerun-failure';
-    const failure = document.createElement('p');
-    failure.className = 'pipeline-error';
-    failure.setAttribute('role', 'alert');
-    failureBox.appendChild(failure);
+    const { wrap, button, ...draw } = controlElements();
 
-    // Keep keyboard focus in the control when the element holding it goes: on
-    // the button if it is on screen, else on the wrapper, which leaves the tab
-    // order again as soon as focus moves on.
-    const keepFocus = () => {
-      if (button.isConnected) {
-        button.focus();
-        return;
-      }
-      wrap.tabIndex = -1;
-      wrap.addEventListener('blur', () => wrap.removeAttribute('tabindex'), {
-        once: true,
-      });
-      wrap.focus();
-    };
-
-    let shownFailure: unknown = null;
     const sync = () => {
       const isHeld = held(t, signature());
-      // A forge that can't be reached or has no budget left would refuse the
-      // click, so there is no button, only the reason.
-      // A forge with no rerun route says so only when asked: the refusal
-      // that came back stands in for the lock, with the server's sentence.
-      const before = states.get(key);
-      const refused = before?.phase === 'failed' ? before.block : null;
       const forgeLock = lock();
-      const locked = forgeLock ?? refused;
-      // Deliberate, though it writes from a draw: an outage or rate-limit
-      // failure from before the lock is stale once the lock lifts, for every
-      // view of this repository.
-      if (locked && before?.phase === 'failed' && before.passes)
-        states.delete(key);
-      const state = states.get(key);
+      const { locked, state } = lockedState(key, forgeLock);
       const sending = state?.phase === 'requesting';
-      if (locked) {
-        // Take keyboard focus along, or it drops to the page.
-        const hadFocus = document.activeElement === button;
-        button.remove();
-        if (hadFocus) keepFocus();
-      } else if (!button.isConnected) {
-        wrap.prepend(button);
-        // Focus was parked on the wrapper while the button was away.
-        if (document.activeElement === wrap) button.focus();
-        wrap.removeAttribute('tabindex');
-      }
-      button.textContent = isHeld ? 'Rerun queued' : 'Rerun failed checks';
-      // Pending, not disabled, so the button keeps focus.
-      if (isHeld || sending) button.setAttribute('aria-disabled', 'true');
-      else button.removeAttribute('aria-disabled');
+      draw.placeButton(Boolean(locked));
+      draw.drawButton(isHeld, sending);
       // The lock adds to what the status already says; it never replaces it.
-      const text = [
-        isHeld
-          ? 'The new results show here after the next refresh.'
-          : sending
-            ? 'Queuing the rerun…'
-            : '',
-        // The refusal's own sentence already shows in the failure line.
-        forgeLock?.reason ?? '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      // A live region: write only a change, or each redraw re-announces it.
-      if (status.textContent !== text) status.textContent = text;
-      // Armed once per reset time, so a redraw does not restart it. Only a
-      // rate limit says when it ends; an unreachable forge is looked at again
-      // by the next poll's redraw.
-      const at = locked?.resetsAt;
-      if (unlocks.get(key)?.at !== at) {
-        clearTimeout(unlocks.get(key)?.timer);
-        unlocks.delete(key);
-        // setTimeout wraps past about 24 days and would fire at once, looping;
-        // the next poll arms it again anyway.
-        const left = at ? msUntilReset(at) : null;
-        // A reset that passed since the lock was computed: look again shortly.
-        const wait = Math.min(left ?? 250, MAX_UNLOCK_WAIT_MS);
-        if (at)
-          unlocks.set(key, {
-            at,
-            timer: setTimeout(() => {
-              unlocks.delete(key);
-              syncAll(key);
-            }, wait),
-          });
-      }
-      // Drawn once per failure, so a redraw keeps the Copy button's focus and
-      // its "Copied" feedback.
-      const failed = state?.phase === 'failed' ? state : null;
-      if (failed !== shownFailure) {
-        shownFailure = failed;
-        // Focus on the Copy button would drop to the page when it goes.
-        const focused = document.activeElement;
-        if (
-          focused instanceof HTMLElement &&
-          failureBox.contains(focused) &&
-          focused !== failure
-        )
-          keepFocus();
-        for (const extra of failureBox.querySelectorAll(
-          '.pipeline-rerun-copy, .feedback-details',
-        ))
-          extra.remove();
-        if (failed) {
-          failure.textContent = failed.message;
-          failureBox.hidden = false;
-          failureBox.appendChild(
-            copyButton(failed.details, 'row-action pipeline-rerun-copy'),
-          );
-        } else {
-          failureBox.hidden = true;
-          failure.textContent = '';
-        }
-      }
+      // The refusal's own sentence already shows in the failure line.
+      draw.drawStatus(
+        [progressText(isHeld, sending), forgeLock?.reason ?? '']
+          .filter(Boolean)
+          .join(' '),
+      );
+      armUnlock(key, locked?.resetsAt);
+      draw.drawFailure(state?.phase === 'failed' ? state : null);
     };
     const view = { node: wrap, sync };
     const live = views.get(key) ?? new Set();
@@ -280,7 +306,6 @@ export function createBranchRerun() {
         .finally(() => syncAll(key));
     });
 
-    wrap.append(status, failureBox);
     sync();
     return wrap;
   }
