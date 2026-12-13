@@ -1395,7 +1395,6 @@
     flex: none;
     padding: 10px 18px 0;
   }
-  .details-status-block[hidden],
   .details-auto-merge-switch {
     display: flex;
     flex-wrap: wrap;
@@ -1404,10 +1403,11 @@
   }
 
   .details-auto-merge-switch span[id] {
-    color: var(--text-muted);
+    color: var(--ink-2);
     font-size: 0.8125rem;
   }
 
+  .details-status-block[hidden],
   .details-option[hidden],
   .details-feedback[hidden] {
     display: none;
