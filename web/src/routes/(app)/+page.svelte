@@ -37,6 +37,7 @@
     EmptyResults,
     emptyView,
     FilterSheet,
+    SortSelect,
   } from "#lib/features/filters/index.js";
   import { branchCauses } from "#lib/main-branches-no-match.js";
   import FilterPill from "#lib/FilterPill.svelte";
@@ -62,7 +63,8 @@
     downForges,
     UnreachableBanner,
   } from "#lib/features/forge-health/index.js";
-  import { relativeTime } from "#lib/features/rows/index.js";
+  import { ListPager, relativeTime } from "#lib/features/rows/index.js";
+  import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
@@ -88,6 +90,10 @@
     isStale,
     mainBranchClaim,
     sortMainBranches,
+    MAIN_SORT_OPTIONS,
+    mainSortFrom,
+    pageOfRows,
+    type MainSort,
     DEFAULT_FILTER,
     duration,
     chipCounts,
@@ -184,12 +190,13 @@
       : rowChecks,
   );
 
-  // Sorted by the refresh, then every row with runs is read from them, and each
-  // watched row and the open dialog's row from its live jobs: the row keeps its
+  // Every row with runs is read from them and then sorted, and each watched row
+  // and the open dialog's row is read from its live jobs: the row keeps its
   // place, and the pill, the chips, the filter and the nav pill all count it
   // one way.
+  let sort = $state<MainSort>("commit");
   const refreshed = $derived(
-    withSnapshotRuns(sortMainBranches(data?.branches ?? [])),
+    sortMainBranches(withSnapshotRuns(data?.branches ?? []), sort),
   );
   const branches = $derived(withLiveJobs(refreshed, liveLists));
   // Repos that refresh on a schedule (#4028), from the layout's dashboard read.
@@ -208,13 +215,49 @@
   // so the rows, the chips offered and their counts all start from these.
   const scoped = $derived(scopeToPolling(branches, onlyPolling, pollingKeys));
   const visible = $derived(applyFilter(scoped, filter));
+  // The list is drawn a page at a time (#6162). Any change to what it lists or
+  // to its order starts over at page 1.
+  let pageSize = $state(25);
+  let sizeChosen = $state(false);
+  const listed = $derived(
+    [
+      filter.status,
+      filter.forge,
+      filter.advisories,
+      filter.query,
+      onlyPolling,
+      sort,
+      pageSize,
+    ].join("\n"),
+  );
+  let pageNumber = $derived.by(() => {
+    void listed;
+    return 1;
+  });
+  const shown = $derived(pageOfRows(visible, pageNumber, pageSize));
+  // Said after a press on the pager, as on the other lists.
+  let pageNote = $derived.by(() => {
+    void listed;
+    return "";
+  });
+  function setPage(to: number) {
+    pageNumber = to;
+    pageNote = `Page ${to} of ${shown.pages}`;
+  }
   // The rows to watch are chosen from the snapshot's pills, not the live ones: a
   // row whose live pill left the filter would be let go, read the snapshot
-  // again, come back and flap. They are the first rows the page shows, up to
+  // again, come back and flap. They are the first rows of the page shown, up to
   // the stream's cap less the dialog's slot; the rest keep the snapshot's pill.
   const watchedRows = $derived(
     rowsToWatch(
-      applyFilter(scopeToPolling(refreshed, onlyPolling, pollingKeys), filter),
+      pageOfRows(
+        applyFilter(
+          scopeToPolling(refreshed, onlyPolling, pollingKeys),
+          filter,
+        ),
+        pageNumber,
+        pageSize,
+      ).rows,
     ),
   );
   const rowWatcher = createRowWatcher({
@@ -283,6 +326,24 @@
   // all-green states count every branch, whatever the filter (#5540).
   const counts = $derived(countMainBranches(branches));
   const allGreen = $derived(counts.total > 0 && counts.passed === counts.total);
+  // The result count, worded as the other lists' is (#4288). The polite region
+  // says it when it changes, and not for the first one.
+  const resultArgs = $derived([
+    visible.length,
+    counts.total,
+    "repositories",
+    isFiltered(filter) || onlyPolling,
+  ] as const);
+  const result = $derived(resultBarText(...resultArgs));
+  let resultNote = $state("");
+  let lastResult: string | undefined;
+  $effect(() => {
+    if (!data) return;
+    const sentence = resultBarSentence(...resultArgs);
+    if (lastResult !== undefined && lastResult !== sentence)
+      resultNote = sentence;
+    lastResult = sentence;
+  });
   // The pill in the header folds the same rows as the chips below it, and moves
   // with them when the open dialog's jobs do. The write reads the pill's own
   // state, so it is untracked: otherwise it would run again on its own write.
@@ -585,7 +646,7 @@
     // cookie is shared, so start from it and change only this page's group.
     if (document.cookie.includes("forge-board-filters="))
       saved = { ...readCookieState(), branches: {} };
-    saved.branches = filterToState(filter);
+    saved.branches = { ...filterToState(filter), sort };
     saveState(saved, freeText ? "title" : undefined);
   }
   function setStatus(status: StatusPill) {
@@ -599,6 +660,10 @@
   function setAdvisories(advisories: AdvisoryFilter) {
     filter.advisories = advisories;
     save(["advisories"]);
+  }
+  function setSort(event: Event) {
+    sort = mainSortFrom((event.currentTarget as HTMLSelectElement).value);
+    save(["sort"]);
   }
   let searchBox: HTMLInputElement | undefined = $state();
   let searchClear: HTMLButtonElement | undefined = $state();
@@ -683,7 +748,7 @@
     });
   });
 
-  function listed(b: MainBranch): string {
+  function failingNames(b: MainBranch): string {
     const names = b.failingJobs.slice(0, 2).join(", ");
     const more = b.failingJobs.length - 2;
     return more > 0 ? `${names} +${more} more` : names;
@@ -746,6 +811,7 @@
   onMount(() => {
     saved = loadState();
     filter = filterFromState(saved.branches);
+    sort = mainSortFrom(saved.branches?.sort);
     page = currentPage();
     // The cookie painted the page; the server copy is what a second browser
     // sees, and it wins as it does on the other pages (#353).
@@ -753,6 +819,7 @@
       if (page !== currentPage() || !got) return;
       applyServerState(saved, got);
       filter = filterFromState(saved.branches);
+      sort = mainSortFrom(saved.branches?.sort);
       // An edit made while the copy loaded went out on top of the cookie's
       // values; save the merged state so the server keeps the rest too.
       if (hasTouched()) saveState(saved);
@@ -846,6 +913,48 @@
     }
     .mb-controls .clear-filters {
       margin-left: auto;
+    }
+    .mb-result {
+      display: flex;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+    /* At 400% text both wrap or shrink, never widen the page. */
+    .mb-result .result-count {
+      min-width: 0;
+      margin: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .mb-sort-wrap {
+      display: inline-flex;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .mb-sort-wrap select.result-sort {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 32px;
+      padding: 0 8px;
+      font-size: 0.75rem;
+    }
+    .mb-pagination {
+      margin-top: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    @media (width <= 760px) {
+      .mb-sort-wrap select.result-sort,
+      .mb-pagination .pagination-size select {
+        min-height: 44px;
+      }
     }
     /* Each filter group is a row of its own, as the design draws it (#4279). */
     .mb-bar .filter-group {
@@ -1439,6 +1548,29 @@
             Clear filters
           </button>
         </div>
+        <!-- The count and the sort stay in the bar on a phone too (#6162). -->
+        <div class="mb-result">
+          <p class="result-count">
+            <strong>{result.number}</strong>{result.rest}
+          </p>
+          <label class="mb-sort-wrap">
+            <SortSelect
+              id="mb-sort-select"
+              noun="branches"
+              options={MAIN_SORT_OPTIONS}
+              value={sort}
+              onchange={setSort}
+            />
+          </label>
+          <span
+            class="sr-only"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {resultNote}
+          </span>
+        </div>
       </div>
       <FilterSheet />
 
@@ -1450,7 +1582,7 @@
       />
       {#if visible.length > 0}
         <ul class="mb-list" aria-label="Default branches">
-          {#each visible as b (rowKey(b))}
+          {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
             {@const pill = { status: b.status, counts: b.checks }}
             <li
@@ -1633,7 +1765,7 @@
                     </span>{" "}{commitText(b.commit)}{/if}
                 </p>
                 {#if b.status === "failed" && b.failingJobs.length > 0}
-                  <p class="mb-failing">Failing: {listed(b)}</p>
+                  <p class="mb-failing">Failing: {failingNames(b)}</p>
                 {/if}
                 {#if b.status === "none"}
                   <p class="mb-none">{noRunText(b)}</p>
@@ -1650,6 +1782,45 @@
           {/each}
         </ul>
       {/if}
+      <!-- A short list needs no pager; a picked size keeps its select, so
+        another can be picked (#3400). -->
+      {#if shown.pages > 1 || (sizeChosen && visible.length > 0)}
+        <div class="pagination mb-pagination">
+          {#if shown.pages > 1}
+            <div class="pagination-pages">
+              <ListPager
+                page={shown.page}
+                pages={shown.pages}
+                onpage={setPage}
+              />
+            </div>
+          {/if}
+          <label class="pagination-size">
+            Per page
+            <select
+              aria-label="Results per page"
+              value={pageSize}
+              onchange={(e) => {
+                pageSize = Number(e.currentTarget.value);
+                sizeChosen = true;
+              }}
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </label>
+        </div>
+      {/if}
+      <span
+        class="sr-only"
+        id="mb-pagination-live"
+        role="status"
+        aria-live="polite"
+      >
+        {pageNote}
+      </span>
     {/if}
   {/if}
 </div>

@@ -1,6 +1,12 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { isStale, type MainBranch, sortMainBranches } from './main-branches';
+import {
+  isStale,
+  type MainBranch,
+  mainSortFrom,
+  pageOfRows,
+  sortMainBranches,
+} from './main-branches';
 
 // The server sends rows unsorted; the page orders them (#2886).
 
@@ -73,5 +79,78 @@ describe('isStale', () => {
       true,
     );
     expect(isStale(row('github', 'o/a', null))).toBe(false);
+  });
+});
+
+describe('sortMainBranches by another order', () => {
+  const at = (day: number) => `2026-10-0${day}T00:00:00Z`;
+
+  test('status: failed, running, queued, waiting, the rest, passed, none; newest first within one', () => {
+    const rows = [
+      row('github', 'o/none', at(9), { status: 'none' }),
+      row('github', 'o/passed', at(8), { status: 'passed' }),
+      row('github', 'o/unknown', at(7), { status: 'unknown' }),
+      row('github', 'o/cancelled', at(6), { status: 'cancelled' }),
+      row('github', 'o/held', at(5), { status: 'awaiting_approval' }),
+      row('github', 'o/queued', at(4), {
+        status: 'running',
+        queuedOnly: true,
+      }),
+      row('github', 'o/running', at(3), { status: 'running' }),
+      row('github', 'o/old-failed', at(1), { status: 'failed' }),
+      row('github', 'o/new-failed', at(2), { status: 'failed' }),
+    ];
+
+    expect(sortMainBranches(rows, 'status').map((r) => r.fullName)).toEqual([
+      'o/new-failed',
+      'o/old-failed',
+      'o/running',
+      'o/queued',
+      'o/held',
+      'o/cancelled',
+      'o/unknown',
+      'o/passed',
+      'o/none',
+    ]);
+  });
+
+  test('repository: by name whatever the case, then forge', () => {
+    const rows = [
+      row('github', 'o/zed', at(3)),
+      row('github', 'o/Beta', at(1)),
+      row('forgejo', 'o/alpha', at(1)),
+      row('github', 'o/alpha', at(2)),
+    ];
+
+    expect(names(sortMainBranches(rows, 'repo'))).toEqual([
+      'forgejo:o/alpha',
+      'github:o/alpha',
+      'github:o/Beta',
+      'github:o/zed',
+    ]);
+  });
+
+  test('a saved sort the page does not know is the default', () => {
+    expect(mainSortFrom('status')).toBe('status');
+    expect(mainSortFrom('repo')).toBe('repo');
+    expect(mainSortFrom('stars')).toBe('commit');
+    expect(mainSortFrom(undefined)).toBe('commit');
+  });
+});
+
+describe('pageOfRows', () => {
+  const rows = Array.from({ length: 23 }, (_, i) => i);
+
+  test('cuts the page asked for', () => {
+    expect(pageOfRows(rows, 2, 10)).toEqual({
+      page: 2,
+      pages: 3,
+      rows: rows.slice(10, 20),
+    });
+  });
+
+  test('a page past the end is the last one, and no rows is one page', () => {
+    expect(pageOfRows(rows, 9, 10).page).toBe(3);
+    expect(pageOfRows([], 2, 10)).toEqual({ page: 1, pages: 1, rows: [] });
   });
 });
