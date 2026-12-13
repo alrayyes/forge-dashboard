@@ -20,7 +20,13 @@ long it ran. The short SHA links to the commit on its forge, in a new tab. The
 button beside it, named "Copy full commit hash" and the short SHA, copies the
 whole SHA and says "Copied" once the clipboard has taken it, or "Couldn't copy"
 when it can't, on screen and to a screen reader. Both are at least 24 pixels, and
-on a phone they are drawn 32 pixels tall with a 44 pixel tap area. While any
+on a phone they are drawn 32 pixels tall with a 44 pixel tap area. A `#123` in
+the subject links to that issue or pull request in the branch's repository, at
+the same sizes. A click, tap or Enter opens the same read-only details dialog as
+elsewhere, which reads the item then, not with the page, and says so if it can't
+be loaded; closing it puts focus back on the number. A modified or middle click
+opens the forge in a new tab. Another repository's `owner/repo#123` stays text.
+While any
 check is running or waiting, also after one has failed,
 the line says "Running, commit made" with the commit's age instead. That line is
 worded like the other lists' dates ("finished 12 min
