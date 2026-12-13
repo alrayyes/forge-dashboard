@@ -436,6 +436,10 @@ One Go binary serves all of it. `web/` builds to static files that
 - **How the board gets its snapshots** is `web/src/lib/board-reads.ts`
   (`createBoardReads`): it makes the feed below, applies what arrives, runs the
   forced refreshes and holds the drafts toggle.
+- **The dialog on a board row** is
+  `web/src/lib/features/details/board-dialog.ts` (`createBoardDialog`): it
+  opens it, redraws its footer as the pull request changes and offers Reopen
+  after a Close. The page hands it the buttons other features draw.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
