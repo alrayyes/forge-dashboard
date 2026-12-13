@@ -23,20 +23,20 @@ Keyboard focus on a row doesn't hold either, and stays on the row
 when the list redraws. When rows land, one polite line tells a screen reader
 what changed ("List updated: 1 added, 2 removed"). One live control leads the
 right-hand controls in the header of every list card (Pull requests, Bots,
-Issues, Releases and Main branches): a status dot reading "Live", "Paused",
+Issues, Releases and Main branches): a status word reading "Live", "Paused",
 "Slow to answer", "Starting up" or "Not updating", "updated 12 seconds ago",
-**Pause**
-(**Resume** while paused) and a refresh button. Pause is your own control: it
-stops every automatic update until you resume, which applies what waited
-(Refresh now still works). The time is the snapshot's own: it holds still while
-paused and moves to the newest one on Resume, and a refresh that fails leaves
+a **Live updates** switch and a refresh button. The switch is your own control:
+turning it off stops every automatic update until you turn it on again, which
+applies what waited (Refresh now still works). The time is the snapshot's own:
+it holds still while paused and moves to the newest one when you switch back
+on, and a refresh that fails leaves
 it where it was. "Live" means no forge has a cause: none is starting up, and
 none is slow to answer. It doesn't promise that every
 row is fresh, because a held server error, an unreachable forge's last rows and
 a spent rate limit can all leave older rows under "Live". While a forge has a
 cause, the control reads "Slow to answer" or "Starting up" (starting up wins
-when both apply) with an amber dot. It reads "Not updating", also with an amber
-dot, when the server hasn't answered for twice `readIntervalSeconds` or the
+when both apply). It reads "Not updating" when the server hasn't answered for
+twice `readIntervalSeconds` or the
 live stream has been down for longer than one (never less than 30 seconds). It
 goes back by itself when updates arrive, and a screen reader hears each change
 once. Time spent in a hidden tab doesn't count toward the unanswered wait,
@@ -49,7 +49,8 @@ hears it. The Main branches page has no forge health chips, so only the control
 shows it there, and one polite line tells a screen reader which forge is "slow
 to answer" or "starting up". It speaks once when a forge gains the state,
 including one already there when the page loads, and stays quiet while nothing
-changes. While paused, it waits for the page that Resume or Refresh now draws.
+changes. While paused, it waits for the page that switching back on or
+Refresh now draws.
 The pause isn't saved: a reload, or moving to another list, goes back to live.
 The **Sort** control offers Last activity (the default, the server's order:
 most recently updated first, whether or not a pull request is ready to merge),

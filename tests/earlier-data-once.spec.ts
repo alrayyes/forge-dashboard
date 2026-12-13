@@ -241,7 +241,7 @@ for (const [name, down] of [
     page,
   }) => {
     await openStreamed(page, { forges: [down()], prs: [stale(1), stale(2)] });
-    await page.getByRole('button', { name: 'Pause live updates' }).click();
+    await page.getByRole('switch', { name: 'Live updates' }).click();
 
     await push(page, { forges: [up()], prs: [pr(1), pr(2)] });
 

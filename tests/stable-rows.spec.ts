@@ -600,12 +600,12 @@ test.describe('stable rows: choices the server saves', () => {
     await openInitial(page, initial);
   });
 
-  test('Pause live updates stops everything from applying, and a reload starts live', async ({
+  test('switching Live updates off stops everything from applying, and a reload starts live', async ({
     page,
   }) => {
     const live = page.locator('.live-control');
     await expect(live).toContainText('Live');
-    await live.getByRole('button', { name: 'Pause live updates' }).click();
+    await live.getByRole('switch', { name: 'Live updates' }).click();
     await expect(live).toContainText('Paused');
 
     await push(page, [makePR(3), makePR(1, { ci: 'failure' }), initial[1]]);
@@ -616,16 +616,14 @@ test.describe('stable rows: choices the server saves', () => {
     );
 
     // Resuming applies what waited.
-    await page
-      .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
-      .click();
+    await page.getByRole('switch', { name: 'Live updates' }).click();
     await expect(page.locator('#pr-rows .row')).toHaveCount(3);
     await expect(
       page.locator('#pr-rows .row', { hasText: 'Pull request 1' }),
     ).toContainText('Failed');
 
     // A pause is the page's own, so it does not outlive a reload.
-    await live.getByRole('button', { name: 'Pause live updates' }).click();
+    await live.getByRole('switch', { name: 'Live updates' }).click();
     await expect(live).toContainText('Paused');
     await page.reload();
     await expect(live).toContainText('Live');
@@ -662,14 +660,12 @@ test.describe('stable rows: choices the server saves', () => {
 
   // Pausing saves a choice for the user, so this sits with the other
   // spec that does.
-  test('has no axe violations after live rows arrive, with the pause control showing', async ({
+  test('has no axe violations after live rows arrive, with updates switched off', async ({
     page,
   }) => {
     await push(page, [makePR(3), ...initial]);
     await expect(page.locator('#pr-rows .row')).toHaveCount(3);
-    await page
-      .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
-      .click();
+    await page.getByRole('switch', { name: 'Live updates' }).click();
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();

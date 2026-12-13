@@ -86,7 +86,7 @@ for (const width of [390, 320]) {
         await open(page, width, percent, state === 'stale' ? 300 : 12);
         const pill = page.locator('.mb-header .live-control');
         if (state === 'paused')
-          await pill.getByRole('button', { name: /Pause/ }).click();
+          await pill.getByRole('switch', { name: 'Live updates' }).click();
         await expect(pill).toContainText(
           state === 'paused' ? 'Paused' : 'Live',
         );

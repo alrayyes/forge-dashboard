@@ -136,9 +136,7 @@ test('a pick the sort-landed list lacks is cleared once, and the rows agree', as
   await open(page, [...TWO, pr(3, 'claude')]);
   await pickOnly(page, 'author', 'github:claude');
   await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
-  await page
-    .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
-    .click();
+  await page.getByRole('switch', { name: 'Live updates' }).click();
   await push(page, ONE);
   await expect(page.locator('.live-control')).toContainText('Paused');
 
