@@ -40,15 +40,25 @@ function watchApi(page: Page) {
   return seen;
 }
 
-// Everything but the page's own start-up asks and the stream's retries, which
-// can land at any time and are not part of what opening the list asks for.
+// The page's own start-up asks and the stream's retries, which can land at any
+// time and are not part of what opening the list asks for. Named one by one, so
+// that anything else still counts.
+const STARTUP = new Set(
+  [
+    'version',
+    'v1/status',
+    'v1/presence',
+    'v1/setup',
+    'v1/auth/session',
+    'v1/settings/theme',
+    'v1/settings/timezone',
+    'v1/settings/filter-state',
+    'v1/dashboard/stream',
+  ].map((path) => `/api/${path}`),
+);
+
 function reads(seen: string[]) {
-  return seen.filter(
-    (path) =>
-      !/^\/api\/(version|v1\/(status|presence|setup|settings|auth|dashboard\/stream))/.test(
-        path,
-      ),
-  );
+  return seen.filter((path) => !STARTUP.has(path.split('?')[0]));
 }
 
 async function open(page: Page) {
