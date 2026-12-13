@@ -1,5 +1,17 @@
 # Changelog
 
+## [17.11.0](https://github.com/alrayyes/forge-dashboard/compare/v17.10.0...v17.11.0) (2026-12-13)
+
+
+### Features
+
+* **web:** make Insights counts link to the matching list ([#7322](https://github.com/alrayyes/forge-dashboard/issues/7322)) ([3ba41dd](https://github.com/alrayyes/forge-dashboard/commit/3ba41ddc23c04479da463a500ee471257f8f13b0))
+
+
+### Bug Fixes
+
+* **web:** count queued pull requests and branches apart in the nav pill ([#7324](https://github.com/alrayyes/forge-dashboard/issues/7324)) ([018fb64](https://github.com/alrayyes/forge-dashboard/commit/018fb648159a068ada8e6e96fc3c7eda3934f1cc)), closes [#7306](https://github.com/alrayyes/forge-dashboard/issues/7306)
+
 ## [17.10.0](https://github.com/alrayyes/forge-dashboard/compare/v17.9.1...v17.10.0) (2026-12-13)
 
 
