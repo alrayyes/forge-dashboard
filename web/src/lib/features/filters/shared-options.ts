@@ -1,6 +1,7 @@
 // Repopulating the shared bar's choices and pills from what is on screen
 // (#6977).
 import { type PickKey, savePick } from '#lib/shared-picks.js';
+import { keptRows } from '../../kept-snapshot.js';
 import { keepFocusInBar, populateEvery } from './bar-dom.js';
 import {
   ageChoices,
@@ -42,7 +43,12 @@ export type OptionsPage = ReturnType<typeof createOptionPools> & {
 
 export function createSharedOptions(page: OptionsPage) {
   const { sharedState, sharedPoolExcluding } = page;
-  watchRows(page.sharedState, () => page.itemsOnScreen().length > 0);
+  // Rows kept from an earlier page can be older than the link that opened
+  // this one (#6197), so they don't count.
+  watchRows(
+    page.sharedState,
+    () => !keptRows.painted && page.itemsOnScreen().length > 0,
+  );
 
   // "Group by forge" is a no-op once the Forge filter already narrows every
   // visible row to one forge. Hidden in that case; resets to no grouping if

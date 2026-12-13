@@ -1135,11 +1135,13 @@ way.
 A link to Pull requests, Issues, Releases or Bots can set that page's filters,
 as in `/pull-requests.html?ci=failing&repo=github:acme/api`. The page then
 shows those filters alone: your saved ones are left out for this visit, and
-nothing is written over them. Group by and sort stay as you saved them.
-Changing a filter on the page saves that one filter. The Clear filters button
-ends your saved ones, as it always does. The filters stay in the address, so a
-reload applies them again. They're also kept while the page has no rows, such
-as during the server's first refresh, so they apply once the rows land.
+nothing is written over them. Group by and sort stay as you saved them, and so
+does Show drafts unless the address names `drafts`. Changing a filter on the
+page saves that one filter. The Clear filters button ends your saved ones, as
+it always does. The filters stay in the address, so a reload applies them
+again. They're also kept while the page has no rows, such as during the
+server's first refresh, or only the rows kept from the last page, so they
+apply once the server's rows land.
 
 | Name                 | Values                                                                |
 | -------------------- | --------------------------------------------------------------------- |
@@ -1159,6 +1161,10 @@ as during the server's first refresh, so they apply once the rows land.
 `repo`, `author`, `label` and `milestone` can be given more than once. A name
 or value that isn't listed here is ignored, and so is a repository, author,
 label or milestone the page doesn't offer.
+
+Two more names set what a page lists. `drafts=yes` or
+`drafts=no` sets Show drafts, and `dependency-dashboard=show` or
+`dependency-dashboard=hide` sets Hide Dependency Dashboard on Issues.
 
 ## Filters on a phone
 

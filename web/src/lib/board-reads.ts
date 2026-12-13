@@ -3,6 +3,7 @@
 // a snapshot changes on the page stays with the page's own handler.
 
 import { createDashboardFeed, type FeedPage } from './data/dashboard-feed.js';
+import { keptRows } from './kept-snapshot.js';
 import { isPending, markPending } from './ui/dom.js';
 
 export type BoardReadsPage<D> = {
@@ -54,6 +55,8 @@ export function createBoardReads<D>(page: BoardReadsPage<D>) {
 
   function apply(data: D, userAsked = false, startedSeq?: number) {
     if (stopped) return;
+    // Before the draw, so the rows are judged as the server's (#6197).
+    keptRows.painted = false;
     if (page.apply(data, userAsked, startedSeq)) page.fresh(data);
   }
 
