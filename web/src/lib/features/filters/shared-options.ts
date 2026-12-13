@@ -12,7 +12,6 @@ import {
   pickGroup,
   populateDatalist,
   refsKey,
-  staleForgePick,
 } from './offers.js';
 import type { createOptionPools } from './option-pools.js';
 import {
@@ -97,24 +96,8 @@ export function createSharedOptions(page: OptionsPage) {
     };
   }
 
-  // A forge pick the hidden Forge filter would leave active is dropped
-  // outright: it filters nothing, so there is nothing to hold (#4273).
-  function dropStaleForge(scope: ReturnType<OptionsPage['forgePillPool']>) {
-    if (waitsForRows(sharedState, 'shared', 'forge')) return false;
-    const stale = staleForgePick(
-      scope,
-      sharedState.shared.forge ?? '',
-      sharedState.shared.repo,
-    );
-    if (stale) {
-      sharedState.shared.forge = '';
-      page.syncPills();
-    }
-    return stale;
-  }
-
-  // A choice is offered only if clicking it would show something (#1427); the
-  // one active stays. Worked out after the stale picks are cleared, since the
+  // Every choice is drawn; one that would show nothing is disabled, the active
+  // one excepted (#6171). Worked out after the stale picks are cleared, since the
   // pools are built from what is left.
   function offerButtons(forge: ReturnType<OptionsPage['forgePillPool']>) {
     const pulls = page.pulls();
@@ -170,13 +153,11 @@ export function createSharedOptions(page: OptionsPage) {
     const staleCreated = clearCreated();
     const staleUpdated = clearUpdated();
     const forge = page.forgePillPool();
-    const staleForge = dropStaleForge(forge);
     const cleared =
-      !holdPicks &&
-      [stalePicks, staleCreated, staleUpdated, staleForge].some(Boolean);
+      !holdPicks && [stalePicks, staleCreated, staleUpdated].some(Boolean);
     if (cleared) saveState(sharedState);
-    // Clearing a pick can hide the group that holds it; focus must not fall
-    // to the body (#3669).
+    // A choice can be disabled under focus; focus must not fall to the body
+    // (#3669).
     const focused = document.activeElement;
     offerButtons(forge);
     keepFocusInBar(focused);
