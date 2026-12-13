@@ -211,13 +211,9 @@
   import { createTitleHover } from "#lib/title-hover.js";
   import type { HeldPick } from "#lib/filters.js";
   import {
-    type ActionRequestError,
     interpretActionFailure,
-    failureDetails,
     readActionFailure,
   } from "#lib/action-error.js";
-  import type { FailureDetails } from "#lib/feedback.js";
-  import { copyButton } from "#lib/copy-details.js";
   import {
     type ClosingIssue,
     closingFold,
@@ -317,7 +313,7 @@
     createMergeOffer,
     createMergeRun,
     createQueueOffers,
-    createRerunCells,
+    createRerunRun,
     createActionFeedback,
     createActionLocks,
     createActionRefusal,
@@ -339,7 +335,6 @@
     createFollowing,
     CLOSED_STATUS,
     createBoardDialog,
-    livePull,
     reopenButtonId,
     type ReadOnlyPull,
     noOutgoing,
@@ -349,7 +344,6 @@
     dropFromAddress,
   } from "#lib/features/details/index.js";
   import {
-    type RerunState,
     RERUN_HOLD_MS,
     postRerunChecks,
     createPullChecks,
@@ -510,7 +504,7 @@
         option: (item) => autoUpdate.option(item),
         autoMerge: (item) => dialogOffer(item, mergeState[prKey(item)]),
         inlineLines: (key) => feedbackUI.inlineLines(key),
-        ownFailureLines: (item) => ownFailureLines(item),
+        ownFailureLines: (item) => reruns.failureLines(item),
       },
       footer: {
         isSettled: (item) => isSettled(item),
@@ -529,7 +523,7 @@
             ],
             ["renovate_rebase", renovateRebaseActionCell(item)],
             ["cancel_renovate_rebase", cancelRenovateRebaseCell(item)],
-            ["rerun_checks", rerunChecksActionCell(item)],
+            ["rerun_checks", reruns.cell(item)],
           ];
         },
         primary: (item) => primaryAction(item)?.action,
@@ -976,135 +970,21 @@
     // action's feedback changes, so the open dialog shows its own pull
     // request as it is now.
 
-    const rerunState: Record<string, RerunState> = {};
-    const { queued: rerunQueued, cell: rerunChecksActionCell } =
-      createRerunCells({
-        state: rerunState,
-        holdMs: RERUN_HOLD_MS,
-        live: (item) => livePull(dashboard.pulls, item),
-        proactiveLock: (item) => locks.proactiveActionLockReason(item),
-        blockedLock: (item) => rerunBlockedLock(item),
-        lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
-        send: (item, fromRow) => void sendRerun(item, fromRow),
-      });
-
-    // Forgets rerun state for pull requests no longer listed, and holds that
-    // have been released. Run on each snapshot.
-    function evictRerunState() {
-      for (const key of Object.keys(rerunState)) {
-        const state = rerunState[key];
-        const live = dashboard.pulls.find((p) => prKey(p) === key);
-        if (!live) delete rerunState[key];
-        else if (state.phase === "queued" && !rerunQueued(live))
-          delete rerunState[key];
-      }
-    }
-    // A Hide that failed while the dialog was open: the page's own status
-    // line is behind the modal, so the dialog shows and speaks it itself.
-    const hideFailure: Record<string, string> = {};
-    // A change to a pull request's automatic update that the server refused.
-    const autoUpdateFailure: Record<string, string> = {};
-
-    // The one rerun flow, behind the details dialog's button, the pipeline
-    // panel's and Rerun failed checks (all). It marks the row as requesting
-    // before it asks, so no control offers it again meanwhile. Resolves with
-    // the refusal's message, or null once the forge queued it. The bulk run
-    // passes announce=false and speaks once at the end.
-    function sendRerun(
-      item: PullRequestItem,
-      announce: boolean,
-    ): Promise<string | null> {
-      const key = prKey(item);
-      bulkActions.markSent("rerun", key);
-      rerunState[key] = { phase: "requesting" };
-      const redraw = () => {
+    const reruns = createRerunRun({
+      holdMs: RERUN_HOLD_MS,
+      pulls: () => dashboard.pulls,
+      post: postRerunChecks,
+      proactiveLock: (item) => locks.proactiveActionLockReason(item),
+      blockedLock: (item) => rerunBlockedLock(item),
+      lockedButton: (label, lock) => locks.lockedActionButton(label, lock),
+      markSent: (key) => bulkActions.markSent("rerun", key),
+      redraw: (key) => {
         pullChecks.syncRerun(key);
         keepFocusAcross(renderPRBoard);
-      };
-      redraw();
-      return postRerunChecks(item)
-        .then(() => {
-          rerunState[key] = {
-            phase: "queued",
-            queuedAt: Date.now(),
-            updatedAt:
-              livePull(dashboard.pulls, item)?.updatedAt ?? item.updatedAt,
-          };
-          if (announce)
-            feedback.announce(
-              "Rerun queued. The new results show after the next refresh.",
-            );
-          return null;
-        })
-        .catch((err: ActionRequestError) => {
-          if (announce)
-            feedback.announce(`Couldn't rerun the checks: ${err.message}`);
-          rerunState[key] = {
-            phase: "failed",
-            message: err.message,
-            code: err.code,
-            details: failureDetails(err, detailsContext(item, "rerun-checks")),
-          };
-          return err.message;
-        })
-        .finally(redraw);
-    }
-
-    // A failure the feedback store doesn't hold (a rerun, a Hide), in the
-    // same line as any other action's failure. Visible text only: it was
-    // announced once when it happened.
-    function plainFailureLine(
-      item: PullRequestItem,
-      text: string,
-      details: FailureDetails | undefined,
-      onDismiss: () => void,
-    ): HTMLElement {
-      const line = el("div", "row-feedback-line");
-      line.dataset.phase = "failed";
-      line.appendChild(el("span", "row-feedback-text", text));
-      if (details)
-        line.appendChild(copyButton(details, "row-action row-feedback-copy"));
-      const dismiss = buttonEl("row-action row-feedback-dismiss", "Dismiss");
-      dismiss.type = "button";
-      dismiss.setAttribute(
-        "aria-label",
-        `Dismiss failure for ${item.repo}#${item.number}`,
-      );
-      dismiss.addEventListener("click", () => {
-        onDismiss();
-        renderPRBoard();
-      });
-      line.appendChild(dismiss);
-      return line;
-    }
-
-    function ownFailureLines(item: PullRequestItem): HTMLElement[] {
-      const key = prKey(item);
-      const lines: HTMLElement[] = [];
-      const rerun = rerunState[key];
-      if (rerun?.phase === "failed")
-        lines.push(
-          plainFailureLine(
-            item,
-            `Failed: couldn't rerun the checks: ${rerun.message}`,
-            rerun.details,
-            () => delete rerunState[key],
-          ),
-        );
-      if (autoUpdateFailure[key])
-        lines.push(
-          plainFailureLine(item, autoUpdateFailure[key], undefined, () => {
-            delete autoUpdateFailure[key];
-          }),
-        );
-      if (hideFailure[key])
-        lines.push(
-          plainFailureLine(item, hideFailure[key], undefined, () => {
-            delete hideFailure[key];
-          }),
-        );
-      return lines;
-    }
+      },
+      dismissed: () => renderPRBoard(),
+      announce: (message) => feedback.announce(message),
+    });
 
     // An issue opens the same dialog as a pull request. Its footer carries
     // the issue actions (issueActions, in features/details), not the board's. The board's
@@ -1158,11 +1038,7 @@
       following.closed();
       const dialogKey = boardDialog.closed();
       if (dialogKey !== null) {
-        // A queued or in-flight rerun outlives the dialog; only a failure line goes.
-        if (!["queued", "requesting"].includes(rerunState[dialogKey]?.phase))
-          delete rerunState[dialogKey];
-        delete hideFailure[dialogKey];
-        delete autoUpdateFailure[dialogKey];
+        reruns.close(dialogKey);
       }
       if (confirmArm.disarm("dropped")) renderPRBoard();
       // The dialog hands focus back to its row. When that row left the board
@@ -1870,7 +1746,7 @@
       const hid = await hiddenPulls.hide(item, days, {
         holds: () => boardDialog.key() === key,
         fail: (message) => {
-          hideFailure[key] = message;
+          reruns.hideFailures[key] = message;
           feedback.announce(message);
         },
         close: () => detailsDialog?.close(),
@@ -1879,7 +1755,7 @@
     }
 
     const autoUpdate = createAutoUpdate({
-      failures: autoUpdateFailure,
+      failures: reruns.autoUpdateFailures,
       seq: () => feed.seq,
       lists: () => [dashboard.pulls, ...prRows.copies()],
       refresh: () => reads.refreshBoard(),
@@ -1984,7 +1860,7 @@
         kind === "update"
           ? updateBranchState[prKey(item)]
           : kind === "rerun"
-            ? rerunState[prKey(item)]
+            ? reruns.state[prKey(item)]
             : (renovateRebaseState[prKey(item)] ??
               dependabotActionState[
                 dependabotActionKey(prKey(item), "rebase")
@@ -2009,9 +1885,10 @@
           locks.proactiveActionLockReason(item ?? { forge })?.reason,
         // A rerun still being asked for is as taken as a queued one.
         queued: (item) =>
-          rerunState[prKey(item)]?.phase === "requesting" || rerunQueued(item),
+          reruns.state[prKey(item)]?.phase === "requesting" ||
+          reruns.queued(item),
         probe: probeRerunnable,
-        ask: (item) => sendRerun(item, false),
+        ask: (item) => reruns.send(item, false),
         finished: () => renderPRBoard(),
       },
     });
@@ -2072,9 +1949,9 @@
       paused: updatesPaused,
       draw: () => renderPRBoard(),
       folds: rowFolds,
-      rerunState,
-      rerunQueued,
-      sendRerun,
+      rerunState: reruns.state,
+      rerunQueued: reruns.queued,
+      sendRerun: reruns.send,
       proactiveLock: (item) => locks.proactiveActionLockReason(item),
       hiddenByRateLimit: readOnlyBecauseRateLimited,
       lockedButton: (label, lock) =>
@@ -2757,7 +2634,7 @@
         for (const key of statusUnknownSince.keys())
           if (!present.has(key)) statusUnknownSince.delete(key);
         pullChecks.follow();
-        evictRerunState();
+        reruns.evict();
       },
       draw({
         data,

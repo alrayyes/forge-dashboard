@@ -18,7 +18,7 @@ export { queuedCancels } from './queued-cancel.js';
 export { refreshCountdown } from './refresh-countdown.js';
 export { createRenovate } from './renovate.js';
 export { retryRefresh } from './requests.js';
-export { createRerunCells } from './rerun-cells.js';
+export { createRerunRun } from './rerun-run.js';
 export { createRowQueuedChip } from './row-queued-chip.js';
 export {
   actionRef,

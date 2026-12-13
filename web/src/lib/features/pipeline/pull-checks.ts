@@ -11,8 +11,8 @@ import type PipelineDialog from '#lib/PipelineDialog.svelte';
 import { type Check, rerunnableCounts } from '#lib/pipeline-checks.js';
 import { pipelineTarget } from '#lib/pipeline-target.js';
 import { foldPullRequest, parseRunAwaitingApproval } from '#lib/pr-fold.js';
+import type { RerunState } from '#lib/rerun-state.js';
 import { buttonEl, el, isPending, markPending } from '#lib/ui/dom.js';
-import type { RerunState } from './rerun.js';
 import type { createRowFolds } from './row-folds.js';
 
 // What only the pull request board knows.
