@@ -80,3 +80,30 @@ describe('highlight', () => {
     expect(text((await highlight('\n\n', 'js')) ?? [])).toBe('\n\n');
   });
 });
+
+// Shiki stops a line after a time limit and hands back the rest uncoloured,
+// with no error, so the block would stay plain for good (#7246). A clock that
+// jumps on every reading stands in for a slow device.
+async function coloursWhenEveryReadingTakes(ms: number): Promise<boolean> {
+  await highlight('a', 'js');
+  const now = Date.now;
+  let clock = now();
+  Date.now = () => {
+    clock += ms;
+    return clock;
+  };
+  try {
+    const lines = await highlight('const a = 1;', 'js');
+    return !!lines?.[0]?.some((span) => span.cls !== null);
+  } finally {
+    Date.now = now;
+  }
+}
+
+test('a slow device still gets its colours', async () => {
+  expect(await coloursWhenEveryReadingTakes(600)).toBe(true);
+});
+
+test('a line that runs far too long is still given up on', async () => {
+  expect(await coloursWhenEveryReadingTakes(60_000)).toBe(false);
+});
