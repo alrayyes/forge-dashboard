@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.0.1](https://github.com/alrayyes/forge-dashboard/compare/v17.0.0...v17.0.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **oauth:** wait for a sign-in before judging a refused renewal ([#7233](https://github.com/alrayyes/forge-dashboard/issues/7233)) ([f5e41b5](https://github.com/alrayyes/forge-dashboard/commit/f5e41b5ec20d47333757290ffb88edc01a2bd93e))
+
 ## [17.0.0](https://github.com/alrayyes/forge-dashboard/compare/v16.78.1...v17.0.0) (2026-12-13)
 
 
