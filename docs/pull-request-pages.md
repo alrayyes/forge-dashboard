@@ -4,39 +4,26 @@
 
 Clicking a pull request row, anywhere on it, opens a pop-up. The row's title is
 the button that does it, stretched over the row; the CI pill, the labels, and
-the row's own buttons stay clickable on top of it. Pointing at the CI pill, or
-focusing it with the keyboard, opens a small popover under it that sums up what
-the checks did: one line such as "13 of 44 checks done, 3 failed", then a line
-for each state that has any checks, by urgency (failed, running, queued, not
-started, held, unknown, cancelled, passed, skipped), each with its glyph, a
-number and a word, as in "1 check failed". Each line uses the pipeline dialog
-state colours (red for failed, amber for running, blue for queued and held,
-green for passed, grey for the rest), so colour is never the only cue. "Not
-started" has no dialog state and keeps the plain ink. Escape closes it and
-leaves focus on the pill; moving the pointer off or tabbing away closes it too,
-and the pointer can move onto it without it closing. It names no checks, because
-the list doesn't fetch their names: the pipeline dialog the pill opens has the
-full list, and the popover only repeats and summarises. It is hidden from a
-screen reader: the pill's own name already carries the summary line ("13 of 44
-checks done, 3 failed"), and the per-state lines are in the pipeline dialog. It
-does not repeat the pill's "earlier answer" and "reading again" notes; those
-stay in the name. When the dialog it opened closes by Escape and focus returns
-to the pill, the popover opens again under the keyboard focus ring. It draws
-only while open, hangs outside the row so nothing moves, and shifts or flips to
-stay on the screen. A pill with a single line that would say what the summary
-says (a plain pass) has no popover. On a touch screen a tap anywhere on the pill
-opens the pipeline and never the popover. The Main branches page and the bot
-rows show the same popover; a badge that opens nothing has none. On a phone the
-row's buttons (Merge, and Update branch when the pull request is behind) are the
-last tier of the card: after a divider, in a row that wraps, each as wide as its
-label and 44 pixels tall. A locked Merge stays there greyed, except on a
-confirmed conflict, which shows its warning alone; the status block directly on
-top of it says why, and the button is described by it. The pop-up has the pull
-request's description, its comments and the thumbs up and thumbs down reactions
-on each, and an **Open on GitHub** (or Forgejo) link. On the Releases page the
-pop-up shows the release notes in place of the description. A Dependabot or
-Renovate pull request opens the same pop-up, with its long generated description
-folded away until you open it.
+the row's own buttons stay clickable on top of it. Each row also says what its
+checks did, without a hover: a glyph and a number for each state that has any
+checks, by urgency (failed, running, waiting, passed, skipped), in the state
+colours of the pipeline dialog, so colour is never the only cue. They sit under
+the CI pill, or next to it on a phone. A screen reader gets one label instead,
+such as "Checks: 3 failed, 8 passed". Waiting covers queued jobs and checks
+nothing has reported yet. Held, cancelled, unknown and not started checks have
+no count: the pill's name and the pipeline dialog say those. The counts name no
+checks, because the list doesn't fetch their names: the pipeline dialog the
+pill opens has the full list. The Main branches page and the bot rows draw the
+same counts. On a phone the row's buttons (Merge, and Update branch when the
+pull request is behind) are the last tier of the card: after a divider, in a
+row that wraps, each as wide as its label and 44 pixels tall. A locked Merge
+stays there greyed, except on a confirmed conflict, which shows its warning
+alone; the status block directly on top of it says why, and the button is
+described by it. The pop-up has the pull request's description, its comments
+and the thumbs up and thumbs down reactions on each, and an **Open on GitHub**
+(or Forgejo) link. On the Releases page the pop-up shows the release notes in
+place of the description. A Dependabot or Renovate pull request opens the same
+pop-up, with its long generated description folded away until you open it.
 
 The footer of the pop-up has every action a pull request offers, so it can be
 acted on from it. The row itself draws only the main one. The footer lists the

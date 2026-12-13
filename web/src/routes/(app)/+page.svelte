@@ -13,6 +13,7 @@
   import { healthFacts, splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
+  import CiTally from "#lib/ui/CiTally.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
   import { referenceFromClick } from "#lib/reference-links.js";
@@ -1806,6 +1807,7 @@
                       wire={(el) => intentOn(el, checkWarmer, () => rowKey(b))}
                     />
                   </span>
+                  <CiTally tally={model.tally} />
                 {:else}
                   <AttrChip
                     name="mb-nopipe"

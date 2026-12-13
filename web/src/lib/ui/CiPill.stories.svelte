@@ -3,6 +3,7 @@
   import axe from "axe-core";
   import { expect, userEvent } from "storybook/test";
   import CiPill from "./CiPill.svelte";
+  import CiTally from "./CiTally.svelte";
   import { ciPillModel } from "./ci-pill-model.js";
 
   // The CI pill: one fixed-size fill pill. A run shows its word and one count
@@ -161,39 +162,24 @@
     };
   }
 
-  // The popover (#6059): hover or keyboard focus opens it with the summary and
-  // a line per state; axe finds nothing with it open, and it moves nothing.
-  async function expectPopover(
-    el: HTMLElement,
-    summary: string,
-    rows: string[],
-    open: (pill: HTMLElement) => Promise<void>,
-  ) {
-    const pill = el.querySelector<HTMLElement>(".ci-pill")!;
-    const before = pill.getBoundingClientRect();
-    await open(pill);
-    const tip = el.querySelector(".ci-tip");
-    await expect(tip?.getAttribute("aria-hidden")).toBe("true");
-    await expect(el.querySelector(".ci-tip-summary")?.textContent).toBe(
-      summary,
+  // The row's counts (#6158): a glyph and a number per state under the pill,
+  // said once in words, and axe finds nothing.
+  async function expectTally(el: HTMLElement, label: string, drawn: string) {
+    await expect(el.querySelector(".ci-tally .sr-only")?.textContent).toBe(
+      label,
     );
+    const marks = el.querySelector(".ci-tally-marks");
+    await expect(marks?.getAttribute("aria-hidden")).toBe("true");
     await expect(
-      [...el.querySelectorAll(".ci-tip-row")].map((r) => r.textContent?.trim()),
-    ).toEqual(rows);
-    const after = pill.getBoundingClientRect();
-    await expect([after.width, after.height]).toEqual([
-      before.width,
-      before.height,
-    ]);
+      [...el.querySelectorAll(".ci-tally-item")]
+        .map((i) => i.textContent?.trim())
+        .join(" "),
+    ).toBe(drawn);
     const results = await axe.run(el, {
       runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
     });
     await expect(results.violations).toEqual([]);
   }
-  const hover = (pill: HTMLElement) => userEvent.hover(pill);
-  const focus = async () => {
-    await userEvent.tab();
-  };
 
   // Every state is the same box, and none has an axe violation.
   async function expectEvery(el: HTMLElement) {
@@ -306,60 +292,31 @@
     expectState(canvasElement, STATES[9].word, STATES[9].name)}
 />
 
-<!-- Room under the pill for the popover, so the story shows all of it. -->
-<Story
-  name="Popover, failed"
-  args={{ model: STATES[3].model, onopen: () => {} }}
-  parameters={{ layout: "padded" }}
-  play={async ({ canvasElement }) =>
-    expectPopover(
-      canvasElement,
-      "4 of 44 checks failed",
-      ["4 checks failed", "40 checks passed"],
-      hover,
-    )}
-/>
+{#snippet counted(state: (typeof STATES)[number])}
+  <div class="ci-slot" style="display: flex">
+    <CiPill model={state.model} onopen={() => {}} />
+    <CiTally tally={state.model.tally} />
+  </div>
+{/snippet}
 
 <Story
-  name="Popover, failing"
-  args={{ model: STATES[4].model, onopen: () => {} }}
-  parameters={{ layout: "padded" }}
+  asChild
+  name="With counts, failing"
   play={async ({ canvasElement }) =>
-    expectPopover(
+    expectTally(
       canvasElement,
-      "13 of 44 checks done, 3 failed",
-      [
-        "3 checks failed",
-        "3 checks running",
-        "28 checks waiting",
-        "10 checks passed",
-      ],
-      hover,
+      "Checks: 3 failed, 3 running, 28 waiting, 10 passed",
+      "3 3 28 10",
     )}
-/>
+>
+  {@render counted(STATES[4])}
+</Story>
 
 <Story
-  name="Popover, running, on keyboard focus"
-  args={{ model: STATES[0].model, onopen: () => {} }}
-  parameters={{ layout: "padded" }}
+  asChild
+  name="With counts, skipped"
   play={async ({ canvasElement }) =>
-    expectPopover(
-      canvasElement,
-      "12 of 44 checks done",
-      ["2 checks running", "30 checks waiting", "12 checks passed"],
-      focus,
-    )}
-/>
-
-<Story
-  name="Popover, list not complete"
-  args={{ model: STATES[9].model, onopen: () => {} }}
-  parameters={{ layout: "padded" }}
-  play={async ({ canvasElement }) =>
-    expectPopover(
-      canvasElement,
-      "The list of checks is not complete yet.",
-      ["1 check running", "2 checks waiting", "1 check passed"],
-      hover,
-    )}
-/>
+    expectTally(canvasElement, "Checks: 3 skipped", "3")}
+>
+  {@render counted(STATES[5])}
+</Story>
