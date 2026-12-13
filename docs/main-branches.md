@@ -115,8 +115,7 @@ A pill's count is the number of rows choosing it would show. So the status
 pills count what the forge, the advisories choice, the search and **Polling
 only** keep, "All" included, and the forge and advisories pills do the same
 with the others. A group's own choice never narrows its own counts, so you can
-still see what switching would show. The line about branches left out of both
-advisories choices counts the same way.
+still see what switching would show.
 
 The Branches item in the navigation draws the status counts over every branch,
 whatever the filter, the unknown ones with the question-mark glyph and an
@@ -132,14 +131,15 @@ filters as they are, and keep focus inside the box. On a phone the button is a
 filter cookie and in the copy on the server, so it is still set after a reload
 and in another browser.
 
-An advisories group (Any, Has advisories, No advisories) has its own row under
-the forge group once some row has an answer, and follows the same rule: a choice
-is offered only when a row would show under it. **Has** keeps rows with at least
-one open advisory and **No** keeps rows known to have none. A row whose answer
-is unknown, or that no source reads, is under neither, because unknown is never
-zero. The group says how many rows are left out for that reason, so a missing
-row is not read as clean. Pressing **Clear filters** sets it back to Any, along
-with the other groups.
+An advisories group (**Any**, **Has advisories**, **No advisories** and
+**Unknown**) has its own row under the forge group once a row would show under
+one of its choices. **Has** keeps rows with at least one open advisory and **No**
+keeps rows known to have none, and each is offered only when a row would show
+under it. **Unknown**, with the question-mark glyph, keeps the rows whose answer
+is unknown or that no source reads, so unknown is never counted as none. With no
+such row it stays in the group, disabled, and its tooltip says why; while it's
+the choice it stays enabled. Pressing **Clear filters** sets the group back to
+Any, along with the other groups.
 
 Rows from a forge that can't be read, or whose rate limit is spent, keep their
 last known status, are marked **stale**, and sit under one banner. The page
@@ -324,8 +324,8 @@ When only some packages were left out, the answer is `known` and marked
 least this many". A module on the Forgejo host itself or a local `replace`
 directive counts as left out too. The pill then says "At least 3 advisories,
 high", and a count of zero says "None found, partly checked" instead of
-passing for a clean repo. A partly checked zero is in neither **Has advisories**
-nor **No advisories** in the filter, since it proves neither.
+passing for a clean repo. In the filter a partly checked zero is under
+**Unknown**, since it proves neither **Has advisories** nor **No advisories**.
 The MCP `get_main_branches` tool says the same in its description, so an
 agent doesn't read a partial zero as a clean repo.
 

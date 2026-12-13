@@ -1344,9 +1344,13 @@ test.describe('Main branches page (#1224, #1279)', () => {
       ),
     ).toBeAttached();
 
-    await expect(pill(page, /^Unknown \d/)).toContainText('1');
+    // The advisories group has an Unknown pill of its own.
+    const unknown = page
+      .getByRole('group', { name: 'Status', exact: true })
+      .getByRole('button', { name: /^Unknown \d/ });
+    await expect(unknown).toContainText('1');
     await expect(pill(page, /^Running \d/)).toContainText('1');
-    await pill(page, /^Unknown \d/).click();
+    await unknown.click();
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText('acme/odd');
 

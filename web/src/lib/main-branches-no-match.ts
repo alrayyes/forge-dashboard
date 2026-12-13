@@ -22,6 +22,18 @@ const STATUS: Record<
   none: { label: 'No pipeline', nothing: 'Nothing is without a pipeline' },
 };
 
+const ADVISORIES: Record<
+  Exclude<MainBranchFilter['advisories'], 'all'>,
+  { label: string; nothing: string }
+> = {
+  has: { label: 'Has advisories', nothing: 'Nothing has advisories' },
+  none: { label: 'No advisories', nothing: 'Nothing is without advisories' },
+  unknown: {
+    label: 'Unknown advisories',
+    nothing: 'Nothing has unknown advisories',
+  },
+};
+
 export type BranchClears = {
   status: () => void;
   forge: () => void;
@@ -62,10 +74,10 @@ export function branchCauses(
     });
   }
   if (filter.advisories !== 'all') {
-    const has = filter.advisories === 'has';
+    const a = ADVISORIES[filter.advisories];
     causes.push({
-      label: has ? 'Has advisories' : 'No advisories',
-      nothing: has ? 'Nothing has advisories' : 'Nothing is without advisories',
+      label: a.label,
+      nothing: a.nothing,
       reset: 'Show any advisories',
       clear: clear.advisories,
       focus: focus.advisories,

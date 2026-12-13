@@ -1,0 +1,181 @@
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import Branches from '../routes/(app)/+page.svelte';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from './dashboard-read.svelte.js';
+
+// The advisories filter's Unknown choice (#6138): the choices cover every row,
+// and Unknown stays drawn, disabled, when no row has it (#6171).
+
+const realFetch = window.fetch;
+
+const row = (fullName: string, advisories?: object) => ({
+  forge: 'foundry',
+  fullName,
+  url: `https://example.test/${fullName}`,
+  branch: 'main',
+  status: 'passed',
+  commit: {
+    sha: 'd98f3c2',
+    subject: 'fix: a change',
+    author: 'somebody',
+    committedAt: new Date().toISOString(),
+  },
+  failingJobs: [],
+  finishedAt: new Date().toISOString(),
+  durationSeconds: 60,
+  runUrl: `https://example.test/${fullName}/actions/runs/1`,
+  staleSince: null,
+  ...(advisories ? { advisories } : {}),
+});
+
+const NONE_UNKNOWN =
+  'No branch matching the other filters has unknown advisories';
+
+const clean = row('acme/clean', { state: 'known', count: 0 });
+const unsure = row('acme/unsure', { state: 'unknown', count: 0 });
+const silent = row('acme/silent');
+
+function settle(branches: object[]) {
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    repos: [],
+    pullRequests: [],
+    issues: [],
+    firstRefreshDone: true,
+    mainBranches: {
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      counts: {
+        failed: 0,
+        running: 0,
+        none: 0,
+        passed: branches.length,
+        total: branches.length,
+      },
+      branches,
+    },
+  } as never);
+}
+
+beforeEach(() => {
+  window.fetch = (() =>
+    new Promise<Response>(() => {})) as unknown as typeof fetch;
+});
+
+afterEach(() => {
+  window.fetch = realFetch;
+  resetDashboardRead();
+  delete document.documentElement.dataset.theme;
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    // biome-ignore lint/suspicious/noDocumentCookie: clearing test state
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
+  localStorage.clear();
+});
+
+const rows = () =>
+  [...document.querySelectorAll('[data-testid="main-branch-row"]')].map(
+    (r) => r.textContent?.match(/acme\/\w+/)?.[0],
+  );
+const pill = (name: string) =>
+  [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      '[aria-labelledby="mb-advisories-label"] .filter-pill',
+    ),
+  ].find((b) => b.textContent?.trim().startsWith(name));
+const label = (name: string) =>
+  pill(name)?.textContent?.replace(/\s+/g, ' ').trim();
+
+test('Unknown has the question-mark glyph and lists the rows with no answer', async () => {
+  await page.viewport(1280, 844);
+  settle([clean, unsure, silent]);
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(3);
+
+  expect(label('Unknown')).toBe('Unknown 2');
+  expect(pill('Unknown')?.querySelector('[data-glyph="question"]')).not.toBe(
+    null,
+  );
+  expect(document.body.textContent).not.toContain('neither choice');
+
+  pill('Unknown')?.click();
+  await expect
+    .poll(() => rows().sort())
+    .toEqual(['acme/silent', 'acme/unsure']);
+});
+
+test('with no unknown row Unknown is drawn disabled and says why', async () => {
+  await page.viewport(1280, 844);
+  settle([clean]);
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(1);
+
+  expect(label('Unknown')).toBe('Unknown 0');
+  expect(pill('Unknown')?.disabled).toBe(true);
+  expect(pill('Unknown')?.title).toBe(NONE_UNKNOWN);
+});
+
+test('unknown rows hidden by another filter leave a true reason', async () => {
+  await page.viewport(1280, 844);
+  settle([clean, unsure]);
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(2);
+
+  await page.getByRole('searchbox').fill('clean');
+  await expect.poll(() => rows()).toEqual(['acme/clean']);
+
+  expect(label('Unknown')).toBe('Unknown 0');
+  expect(pill('Unknown')?.disabled).toBe(true);
+  expect(pill('Unknown')?.title).toBe(NONE_UNKNOWN);
+});
+
+test('an active Unknown stays enabled when the search leaves it nothing', async () => {
+  await page.viewport(1280, 844);
+  settle([clean, unsure]);
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(2);
+  pill('Unknown')?.click();
+  await expect.poll(() => rows()).toEqual(['acme/unsure']);
+
+  await page.getByRole('searchbox').fill('clean');
+  await expect.poll(() => rows().length).toBe(0);
+
+  expect(label('Unknown')).toBe('Unknown 0');
+  expect(pill('Unknown')?.disabled).toBe(false);
+  expect(pill('Unknown')?.getAttribute('aria-pressed')).toBe('true');
+});
+
+test.each(['light', 'dark'])(
+  'the choices are axe clean and fit, enabled and disabled, %s',
+  async (theme) => {
+    document.documentElement.dataset.theme = theme;
+    settle([clean, unsure]);
+    await render(Branches);
+    await expect.poll(() => rows().length).toBe(2);
+
+    for (const width of [390, 820, 1280]) {
+      await page.viewport(width, 844);
+      const sheet = width === 390;
+      if (sheet) document.getElementById('filters-button')?.click();
+      await expect
+        .poll(() => pill('Unknown')?.getClientRects().length)
+        .toBeGreaterThan(0);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      const result = await axe.run(document.body, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+      });
+      expect(
+        result.violations.map((v) => v.id),
+        `${width}px`,
+      ).toEqual([]);
+      if (sheet) document.getElementById('filter-sheet-show')?.click();
+    }
+  },
+);

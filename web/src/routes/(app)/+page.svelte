@@ -854,11 +854,6 @@
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
-    .mb-left-out {
-      align-self: center;
-      font-size: 0.75rem;
-      color: var(--ink-muted);
-    }
     .mb-search {
       flex: 1 1 220px;
       min-width: 0;
@@ -1358,14 +1353,20 @@
                   </FilterPill>
                 {/if}
               {/each}
-              {#if chips.advisories.unknown > 0}
-                <span class="mb-left-out" data-testid="advisory-filter-unknown">
-                  {chips.advisories.unknown}
-                  {chips.advisories.unknown === 1
-                    ? "branch with unknown advisories is"
-                    : "branches with unknown advisories are"} in neither choice
-                </span>
-              {/if}
+              <!-- Drawn even with nothing to show, so the control stays put
+                (#6171); the title says why it can't be picked. -->
+              <FilterPill
+                status="unknown"
+                pressed={filter.advisories === "unknown"}
+                count={chips.advisories.unknown}
+                disabled={!advisoryOffered.has("unknown")}
+                title={advisoryOffered.has("unknown")
+                  ? undefined
+                  : "No branch matching the other filters has unknown advisories"}
+                onclick={() => setAdvisories("unknown")}
+              >
+                Unknown
+              </FilterPill>
             </FilterGroup>
           {/if}
         </div>
