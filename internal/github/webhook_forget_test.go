@@ -2,6 +2,7 @@ package github
 
 import (
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/advisorycache"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -21,7 +22,7 @@ func remembering(t *testing.T) *Client {
 		c.upToDate.Store("o/"+repo+"@main", new(true))
 	}
 	c.requiredChecks.markComplete("abc", "o/r@main", c.requiredChecks.epoch())
-	c.requiredChecks.storeRuns("abc", nil, nil)
+	c.requiredChecks.storeRuns("abc", nil, nil, time.Now())
 
 	return c
 }
