@@ -67,7 +67,14 @@ function page() {
     buttons: { settle: () => {} },
     reopen: {},
   } as unknown as BoardDialogPage;
-  return { boardDialog: createBoardDialog(deps), dialog, chromes, state, host };
+  return {
+    boardDialog: createBoardDialog(deps),
+    dialog,
+    chromes,
+    state,
+    host,
+    footer: deps.footer,
+  };
 }
 
 afterEach(() => document.body.replaceChildren());
@@ -79,7 +86,45 @@ test('opening draws the footer for the pull request it was opened on', () => {
 
   expect(boardDialog.key()).not.toBeNull();
   expect(dialog.open).toHaveBeenCalledTimes(1);
-  expect(chromes[0]?.actions).toEqual(['Merge', 'Hide', 'Close']);
+  expect(chromes[0]?.actions).toEqual([
+    'Merge',
+    'Hide',
+    'Close without mergingClose',
+  ]);
+});
+
+test('Close has a named section of its own, after the other actions', () => {
+  const { boardDialog, host } = page();
+
+  boardDialog.open(item, 'trigger');
+
+  const section = host.lastElementChild as HTMLElement;
+  expect(section.tagName).toBe('SECTION');
+  const heading = document.getElementById(
+    String(section.getAttribute('aria-labelledby')),
+  );
+  expect(heading?.tagName).toBe('H3');
+  expect(heading?.textContent).toBe('Close without merging');
+  expect(section.querySelectorAll('button')).toHaveLength(1);
+  expect(section.querySelector('button')?.textContent).toBe('Close');
+});
+
+test('a row with no Close has no section for one', () => {
+  const { boardDialog, host, footer } = page();
+  footer.close = () => null;
+
+  boardDialog.open(item, 'trigger');
+
+  expect(host.querySelector('section')).toBeNull();
+});
+
+test('a Close the retry dedupe drops leaves no empty section', () => {
+  const { boardDialog, host, footer } = page();
+  footer.dedupeRetryButtons = (holder) => holder.lastElementChild?.remove();
+
+  boardDialog.open(item, 'trigger');
+
+  expect(host.querySelector('section')).toBeNull();
 });
 
 test('an unchanged board redraws nothing, a changed button keeps focus', () => {

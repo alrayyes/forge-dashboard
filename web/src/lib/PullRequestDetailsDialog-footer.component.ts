@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { AXE_TAGS, dialogAxe } from './dialog-axe';
+import { closeSection } from './features/details/index.js';
 import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';
@@ -91,7 +92,7 @@ function tallChrome() {
       first,
       button('Update branch'),
       button('Rebase'),
-      button('Close', 'row-action close details-action-close'),
+      closeSection(button('Close', 'row-action close')),
     ],
   };
 }
@@ -171,13 +172,44 @@ for (const [width, height] of [
   });
 }
 
-test('the tall pop-up passes axe', async () => {
-  await openWith(390, 700);
-  const axeFor = dialogAxe(() => dialogEl());
-  expect(await axeFor.clean(dialogEl(), AXE_TAGS)).toEqual([]);
-  // axe skips contrast inside a modal dialog; the helper checks a copy.
-  expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
-});
+for (const width of [390, 768, 1280]) {
+  test(`Close sits apart, under a divider, away from the corner at ${width}px`, async () => {
+    await openWith(width, 800);
+    const section = dialogEl().querySelector(
+      '.details-actions section',
+    ) as HTMLElement;
+    const box = section.getBoundingClientRect();
+    expect(getComputedStyle(section).borderTopWidth).toBe('1px');
+    const others = [
+      ...dialogEl().querySelectorAll<HTMLElement>(
+        '.details-footer a[href], .details-actions > button',
+      ),
+    ];
+    expect(others).toHaveLength(4);
+    for (const node of others) {
+      expect(
+        node.getBoundingClientRect().bottom,
+        `${node.textContent} is above the section`,
+      ).toBeLessThanOrEqual(box.top);
+    }
+    const close = section.querySelector('button') as HTMLElement;
+    const at = close.getBoundingClientRect();
+    // Left aligned: the dismiss corner on the right stays empty.
+    expect(at.left - box.left).toBeLessThan(1);
+    expect(box.right - at.right).toBeGreaterThan(at.width);
+    expect(dialogEl().scrollWidth).toBeLessThanOrEqual(dialogEl().clientWidth);
+  });
+}
+
+for (const width of [390, 1280]) {
+  test(`the tall pop-up passes axe at ${width}px`, async () => {
+    await openWith(width, 700);
+    const axeFor = dialogAxe(() => dialogEl());
+    expect(await axeFor.clean(dialogEl(), AXE_TAGS)).toEqual([]);
+    // axe skips contrast inside a modal dialog; the helper checks a copy.
+    expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
+  });
+}
 
 const dialogEl = () => document.querySelector('dialog') as HTMLDialogElement;
 

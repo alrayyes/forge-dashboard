@@ -30,6 +30,7 @@ import type {
 } from '#lib/PullRequestDetailsDialog.svelte';
 import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { buttonEl, el, markPending } from '#lib/ui/dom.js';
+import { closeSection } from './close-section.js';
 import { CLOSED_STATUS, reopenButtonId } from './dialog-values.js';
 import { holdFooterFocus } from './footer-focus.js';
 
@@ -120,16 +121,16 @@ export function createBoardDialog(page: BoardDialogPage) {
     const primary = footer.primary(item);
     const extras = footer.extras(item);
     const close = footer.close(item);
-    if (close) {
-      close.classList.add('details-action-close');
-      if (primary === 'close') close.classList.add('details-action-primary');
-    }
+    if (close && primary === 'close')
+      close.classList.add('details-action-primary');
     const ordered = footerOrder(named, primary, extras, close);
     for (const cell of ordered.primary)
       cell.classList.add('details-action-primary');
     const holder = el('div');
     for (const cell of ordered.cells) holder.appendChild(cell);
     footer.dedupeRetryButtons(holder);
+    // Wrapped after the dedupe, so a Close it drops leaves no empty section.
+    if (close?.parentElement === holder) holder.append(closeSection(close));
     return Array.from(holder.children) as HTMLElement[];
   }
 
