@@ -15,6 +15,21 @@ import {
 
 type Forges = Parameters<typeof computeRateLimitAlerts>[0];
 
+// The budgets worth waiting on: how long until the soonest of their resets
+// (null when none is still ahead), and when each spent one resets.
+function upcomingResets(forges: Forges) {
+  let soonest: number | null = null;
+  const spent: number[] = [];
+  for (const limit of (forges ?? []).flatMap((f) => f.rateLimits ?? [])) {
+    const exhausted = isRateLimited(limit);
+    if (!exhausted && !isRunningLow(limit)) continue;
+    if (exhausted) spent.push(Date.parse(limit.resetsAt));
+    const wait = msUntilReset(limit.resetsAt);
+    if (wait !== null && (soonest === null || wait < soonest)) soonest = wait;
+  }
+  return { soonest, spent };
+}
+
 export function createRateLimitReset(deps: {
   forges: () => Forges;
   lockStates: () => Record<string, ActionState>[];
@@ -31,18 +46,7 @@ export function createRateLimitReset(deps: {
 
   function schedule() {
     stop();
-    let soonest: number | null = null;
-    const spent: number[] = [];
-    for (const f of deps.forges() ?? []) {
-      for (const limit of f.rateLimits ?? []) {
-        const exhausted = isRateLimited(limit);
-        if (!exhausted && !isRunningLow(limit)) continue;
-        if (exhausted) spent.push(Date.parse(limit.resetsAt));
-        const wait = msUntilReset(limit.resetsAt);
-        if (wait !== null && (soonest === null || wait < soonest))
-          soonest = wait;
-      }
-    }
+    const { soonest, spent } = upcomingResets(deps.forges());
     if (soonest === null) return;
     timer = setTimeout(() => {
       if (spent.some((at) => at <= Date.now())) onReset();
