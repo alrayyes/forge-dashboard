@@ -6,8 +6,8 @@ import { test } from './server-fixture';
 
 // #3377 gave the filter pills a pressed mark that forced colors keep. The other
 // aria-pressed buttons still say "pressed" by colour or box-shadow alone, which
-// forced colors drops: the auto-merge and refs segments, Pause live
-// updates and the advisories severity filters. Each needs a border width, an
+// forced colors drops: the auto-merge and refs segments and the
+// advisories severity filters. Each needs a border width, an
 // outline or a weight. The Settings show-token buttons and the
 // rebase-bots toggle already swap their text, so they need nothing here.
 // https://github.com/alrayyes/forge-dashboard/issues/3388
@@ -194,7 +194,7 @@ for (const width of [390, 1280]) {
     }) => {
       await page.emulateMedia({ forcedColors: 'active' });
       const controls = await c.open(page, width);
-      // Pause is a single button: it is compared with itself, pressed and not.
+      // A single button is compared with itself, pressed and not.
       const single = (await controls.count()) === 1;
       const pressedSel = page.locator('[aria-pressed="true"]');
       const openSel = page.locator('[aria-pressed="false"]');

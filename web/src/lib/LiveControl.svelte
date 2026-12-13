@@ -1,17 +1,15 @@
 <script lang="ts">
-  // The one live control for a list card header (#3699): status dot and word,
-  // the time of the snapshot shown, Pause or Resume, and a refresh icon. The
-  // page owns what pausing and refreshing do; this draws them. The ids stay
-  // because the dashboard wires the two buttons itself.
+  // The one live control for a list card header (#3699): the status word, the
+  // time of the snapshot shown, the Live updates switch (#6137) and a refresh
+  // icon. The page owns what pausing and refreshing do; this draws them.
   import { onMount } from "svelte";
   import { FRESH, isNotUpdating, type Freshness } from "#lib/freshness.js";
   import {
-    isHeld,
     liveStatus,
-    pauseLabel,
     updatedText,
     type CausedForges,
   } from "#lib/live-control.js";
+  import Switch from "#lib/ui/Switch.svelte";
 
   let {
     paused,
@@ -67,10 +65,8 @@
   });
 
   const updated = $derived(updatedText(updatedAt, now));
-  const pause = $derived(pauseLabel(paused));
   const stale = $derived(isNotUpdating(freshness, now, seenSince));
   const status = $derived(liveStatus(paused, forges, stale));
-  const held = $derived(isHeld(paused, forges, stale));
 
   // Said once on each change, and not at all on a page that never stopped.
   let announced = $state("");
@@ -88,31 +84,22 @@
   });
 </script>
 
-<div
-  class="live-control"
-  class:paused
-  class:held
-  role="group"
-  aria-label="Live updates"
->
+<div class="live-control" role="group" aria-label="Live updates">
   <span class="live-text">
-    <span class="live-status">
-      <span class="live-dot" aria-hidden="true"></span>{status}
-    </span>
+    <span class="live-status">{status}</span>
     {#if updated}<span class="live-updated">{updated}</span>{/if}
     {#if kept}<span class="live-kept" data-testid="live-kept">
         last snapshot, may be out of date
       </span>{/if}
   </span>
-  <button
-    type="button"
-    class="live-pause"
+  <Switch
+    class="live-switch"
     id="pause-updates-button"
-    aria-label={pause.name}
-    onclick={onpause}
-  >
-    {pause.text}
-  </button>
+    label=""
+    aria-label="Live updates"
+    checked={!paused}
+    onpress={() => onpause()}
+  />
   <button
     type="button"
     class="live-refresh"

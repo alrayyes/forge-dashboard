@@ -2179,7 +2179,7 @@ select.col-filter {
 }
 
 /* The one live control in a list card header (#3699): status, the time of
-   the snapshot on screen, Pause or Resume, and refresh, in one bordered group
+   the snapshot on screen, the updates switch and refresh, in one bordered group
    that leads the card's right-hand controls. */
 .live-control {
   display: inline-flex;
@@ -2211,23 +2211,8 @@ select.col-filter {
   max-width: max-content;
 }
 .live-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-weight: 600;
   color: var(--ink);
-}
-.live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ok, #157347);
-}
-.live-control.paused .live-dot,
-.live-control.held .live-dot {
-  /* Amber as in the Stitch paused screen. --warning clears 3:1 against the
-     card in both themes; the status word carries the meaning, not the dot. */
-  background: var(--warning);
 }
 .live-updated,
 .live-kept {
@@ -2243,6 +2228,21 @@ select.col-filter {
   background: transparent;
   color: var(--ink);
   cursor: pointer;
+}
+/* The thumb's side says on or off (#6137), so the button has no words. */
+.live-control .live-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+}
+/* The two buttons abut: the group's gap would sit beside the switch only, and
+   push it off the centre of its segment. */
+.live-control button + button {
+  margin-left: -10px;
+}
+.live-control .live-switch:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .live-control .live-refresh {
   display: inline-flex;
@@ -2263,13 +2263,6 @@ select.col-filter {
 .live-control .live-refresh[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
-}
-@media (forced-colors: active) {
-  .live-control.paused .live-dot,
-  .live-control.held .live-dot {
-    background: GrayText;
-    border: 1px solid GrayText;
-  }
 }
 
 .forge-badge {
@@ -5213,8 +5206,8 @@ button.pipeline-check-link:disabled {
 }
 
 /* A short, wide window (a phone held sideways) is mostly chrome. Fold it up so
-   the first list row shows (#3406): Pause live
-   updates sits beside the filter bar, search and the quick filters share a
+   the first list row shows (#3406): the live
+   control sits beside the filter bar, search and the quick filters share a
    line, and the header and filter bar scroll away with the page. Keyed to
    height, so a short desktop window gets the same treatment. */
 @media (max-height: 440px) and (orientation: landscape) {
@@ -5617,7 +5610,7 @@ footer a[aria-current="page"] {
       .error-brand,
       .error-links a,
       .theme-toggle,
-      .live-pause,
+      .live-switch,
       .live-refresh,
       .segment button,
       .clear-filters,
@@ -5646,7 +5639,7 @@ footer a[aria-current="page"] {
     body
     :is(
       .theme-toggle,
-      .live-pause,
+      .live-switch,
       .live-refresh,
       .token-toggle,
       .token-copy-button,
