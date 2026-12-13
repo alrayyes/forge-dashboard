@@ -56,6 +56,17 @@ function isPressed(selector: string): boolean {
   return false;
 }
 
+// Where the parenthesis that closes the selector opens, or -1 if none does.
+function openingParen(selector: string): number {
+  let depth = 0;
+  for (let i = selector.length - 1; i >= 0; i--) {
+    if (selector[i] === ')') depth++;
+    else if (selector[i] === '(' && --depth === 0) return i;
+  }
+
+  return -1;
+}
+
 // A pseudo-element in any case, optionally followed by pseudo-classes. The
 // pseudo-classes are peeled off the end one at a time, so an argument may
 // nest parentheses to any depth (`:not(:is(.a))`).
@@ -63,15 +74,7 @@ function endsInPseudoElement(selector: string): boolean {
   let rest = selector;
   for (;;) {
     if (rest.endsWith(')')) {
-      let depth = 0;
-      let open = -1;
-      for (let i = rest.length - 1; i >= 0; i--) {
-        if (rest[i] === ')') depth++;
-        else if (rest[i] === '(' && --depth === 0) {
-          open = i;
-          break;
-        }
-      }
+      const open = openingParen(rest);
       if (open < 0) return false;
       rest = rest.slice(0, open);
     }
@@ -82,6 +85,9 @@ function endsInPseudoElement(selector: string): boolean {
 
   return /::?(before|after)$/i.test(rest);
 }
+
+// How much each bracket changes the nesting depth.
+const nesting: Record<string, number> = { '(': 1, '[': 1, ')': -1, ']': -1 };
 
 // Split a selector list on its top-level commas, so a comma inside :is(),
 // :where(), :not() or an attribute value stays in one selector.
@@ -96,13 +102,11 @@ function splitSelectors(list: string): string[] {
       if (ch === quote) quote = '';
     } else if (ch === '"' || ch === "'") {
       quote = ch;
-    } else if (ch === '(' || ch === '[') {
-      depth++;
-    } else if (ch === ')' || ch === ']') {
-      depth--;
     } else if (ch === ',' && depth === 0) {
       parts.push(list.slice(start, i));
       start = i + 1;
+    } else {
+      depth += nesting[ch] ?? 0;
     }
   }
   parts.push(list.slice(start));

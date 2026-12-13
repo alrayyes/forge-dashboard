@@ -101,6 +101,33 @@ function ratio(a: string, b: string): number {
 const declared = (body: string, prop: string) =>
   body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+?)\\s*(?:;|$)`))?.[1];
 
+// The Out of date chip brings its own colours, all of them, and keeps opaque.
+function behindProblems(body: string): string[] {
+  const problems = ['color', 'background', 'border-color']
+    .filter((prop) => !declared(body, prop))
+    .map((prop) => `.attr-chip.behind sets no ${prop}`);
+  if (declared(body, 'opacity'))
+    problems.push('.attr-chip.behind sets opacity');
+  return problems;
+}
+
+// The label dot is a decoration, aria-hidden and never text: its colour is the
+// forge's own, and the chip's ink and fill stay as measured here. The Merged
+// chip's pair is measured in merged-pill-contrast.test.ts.
+const measuredElsewhere = (selector: string) =>
+  (/::before\s*$/.test(selector) && /--label-dot/.test(selector)) ||
+  selector === '.attr-chip.merged-pill';
+
+// What one rule besides .attr-chip itself changes without being measured.
+function ruleProblems(selector: string, body: string): string[] {
+  if (!/\.attr-chip\b/.test(selector) || selector === '.attr-chip') return [];
+  if (measuredElsewhere(selector)) return [];
+  if (selector === '.attr-chip.behind') return behindProblems(body);
+  return ['color', 'background', 'opacity', 'border-color']
+    .filter((prop) => declared(body, prop))
+    .map((prop) => `${selector} sets ${prop}`);
+}
+
 // The chip's own declarations, found from the stylesheet. Anything that could
 // change what is measured without being measured is a problem.
 function chipProblems(source: string): string[] {
@@ -110,28 +137,8 @@ function chipProblems(source: string): string[] {
   if (declared(own, 'background') !== 'transparent')
     problems.push('.attr-chip draws a fill');
   for (const m of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selectors = m[1].replace(/\/\*[\s\S]*?\*\//g, '');
-    if (!/\.attr-chip\b/.test(selectors) || selectors.trim() === '.attr-chip')
-      continue;
-    // The label dot is a decoration, aria-hidden and never text: its colour is
-    // the forge's own, and the chip's ink and fill stay as measured here.
-    if (/::before\s*$/.test(selectors.trim()) && /--label-dot/.test(selectors))
-      continue;
-    // The Merged chip's pair is measured in merged-pill-contrast.test.ts.
-    if (selectors.trim() === '.attr-chip.merged-pill') continue;
-    if (selectors.trim() === '.attr-chip.behind') {
-      for (const prop of ['color', 'background', 'border-color']) {
-        if (!declared(m[2], prop))
-          problems.push(`.attr-chip.behind sets no ${prop}`);
-      }
-      if (declared(m[2], 'opacity'))
-        problems.push('.attr-chip.behind sets opacity');
-      continue;
-    }
-    for (const prop of ['color', 'background', 'opacity', 'border-color']) {
-      if (declared(m[2], prop))
-        problems.push(`${selectors.trim()} sets ${prop}`);
-    }
+    const selector = m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+    problems.push(...ruleProblems(selector, m[2]));
   }
   return problems;
 }
@@ -202,5 +209,34 @@ describe('on a synthetic stylesheet', () => {
       '.attr-chip draws a fill',
     ]);
     expect(() => chipProblems('.nothing { }')).toThrow();
+  });
+
+  test('the Out of date chip sets all three colours and no opacity', () => {
+    const behind = '.attr-chip.behind { color: #000; opacity: 0.5; }';
+    expect(chipProblems(sheet('#000', behind))).toEqual([
+      '.attr-chip.behind sets no background',
+      '.attr-chip.behind sets no border-color',
+      '.attr-chip.behind sets opacity',
+    ]);
+  });
+
+  test('the label dot and the Merged chip are measured elsewhere', () => {
+    const extra = [
+      '.attr-chip[style*="--label-dot"]::before { background: red; }',
+      '.attr-chip.merged-pill { color: red; }',
+    ].join('\n');
+    expect(chipProblems(sheet('#000', extra))).toEqual([]);
+  });
+
+  test('a ::before without the label dot colour is flagged', () => {
+    expect(
+      chipProblems(sheet('#000', '.attr-chip::before { opacity: 0.5; }')),
+    ).toEqual(['.attr-chip::before sets opacity']);
+  });
+
+  test('a chip with no colour of its own is flagged', () => {
+    expect(chipProblems('.attr-chip { background: transparent; }')).toEqual([
+      '.attr-chip sets no color',
+    ]);
   });
 });
