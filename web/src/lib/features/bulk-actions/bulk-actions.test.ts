@@ -39,6 +39,8 @@ function setup(
     limitedAt?: number;
     // What the refusal behind a false answer left on the row.
     code?: string;
+    // What the server says when asked whether a row has a job to restart.
+    probe?: (number: number) => Promise<{ unknown: true }>;
   } = {},
 ) {
   const queuedRows: number[] = [];
@@ -155,9 +157,9 @@ function setup(
       lockReason: () => (forge.locked ? 'rate limited' : undefined),
       finished: () => {},
       queued: () => false,
-      probe: async () => {
+      probe: async (item) => {
         probes++;
-        return { rerunnable: true };
+        return forge.probe?.(item.number) ?? { rerunnable: true };
       },
       ask: async (item) => {
         asked.push(`rerun ${item.number}`);
@@ -278,6 +280,37 @@ describe('bulk actions', () => {
     t.bulk.press('rerun');
     await settle();
     expect(t.probes()).toBe(1);
+  });
+});
+
+describe('the rerun check behind the dialog', () => {
+  test('with nothing failing the dialog stays shut and asks nothing', async () => {
+    const t = setup(['rerun']);
+    t.bulk.setRows([row(1, { failingCi: false })]);
+    t.bulk.press('rerun');
+    await settle();
+    expect(t.probes()).toBe(0);
+    expect(t.confirm.rerun).toBeUndefined();
+  });
+
+  test('closing the dialog stops the check, and the unknown answer is asked again', async () => {
+    let answer = () => {};
+    const t = setup(['rerun'], {
+      probe: () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ unknown: true });
+        }),
+    });
+    t.bulk.setRows([row(1), row(2)]);
+    t.bulk.press('rerun');
+    t.close();
+    answer();
+    await settle();
+    expect(t.probes()).toBe(1);
+    expect(t.confirm.rerun).toBeUndefined();
+    t.bulk.press('rerun');
+    await settle();
+    expect(t.probes()).toBe(2);
   });
 });
 
