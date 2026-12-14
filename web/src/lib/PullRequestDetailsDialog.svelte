@@ -1468,6 +1468,8 @@
       max-height: 100dvh;
       border-radius: 0;
       border: none;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
     }
     /* The sheet is always as tall as the screen, so nothing can jump: no
        room to hold, and no overflow while the skeleton shows. */

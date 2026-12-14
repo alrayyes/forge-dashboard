@@ -96,7 +96,7 @@
   :global(.rate-limit-banner):where(*) {
     /* Stays in view while the list scrolls, on a phone too (#1199). */
     position: sticky;
-    top: 0;
+    top: env(safe-area-inset-top, 0px);
     z-index: 5;
     background: var(--critical-bg);
     border: 1px solid var(--critical);
