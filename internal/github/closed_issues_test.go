@@ -80,7 +80,7 @@ func TestReadClosedIssues_MapsAnIssueWithItsOwnTimes(t *testing.T) {
 	assert.Equal(t, time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC), got[0].ClosedAt)
 }
 
-func TestReadClosedIssues_KeepsWhenTheIssueWasOpened(t *testing.T) {
+func TestReadClosedIssues_ReadsCreatedAtFromTheIssue(t *testing.T) {
 	t.Parallel()
 
 	var queries []graphqlRequestBody
@@ -93,7 +93,7 @@ func TestReadClosedIssues_KeepsWhenTheIssueWasOpened(t *testing.T) {
 	assert.Equal(t, time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC), got[0].CreatedAt)
 }
 
-func TestReadClosedIssues_NamesTheRepositoryAndForge(t *testing.T) {
+func TestReadClosedIssues_NamesTheRepository(t *testing.T) {
 	t.Parallel()
 
 	var queries []graphqlRequestBody
@@ -101,9 +101,40 @@ func TestReadClosedIssues_NamesTheRepositoryAndForge(t *testing.T) {
 		return pageIssues(closedPage(false, closedNode(5, "COMPLETED", "2026-12-03T10:00:00Z")))
 	}, &queries)
 
-	got := readClosed(t, srv, "alrayyes/a")
+	assert.Equal(t, "alrayyes/a", readClosed(t, srv, "alrayyes/a")[0].Repo)
+}
 
-	assert.Equal(t, "github alrayyes/a", string(got[0].Forge)+" "+got[0].Repo)
+func TestReadClosedIssues_KeepsTheAuthor(t *testing.T) {
+	t.Parallel()
+
+	var queries []graphqlRequestBody
+	srv := closedServer(t, func(string, int) any {
+		return pageIssues(closedPage(false, closedNode(5, "COMPLETED", "2026-12-03T10:00:00Z")))
+	}, &queries)
+
+	assert.Equal(t, "demo-a", readClosed(t, srv, "alrayyes/a")[0].Author)
+}
+
+func TestReadClosedIssues_KeepsTheAuthorsAvatar(t *testing.T) {
+	t.Parallel()
+
+	var queries []graphqlRequestBody
+	srv := closedServer(t, func(string, int) any {
+		return pageIssues(closedPage(false, closedNode(5, "COMPLETED", "2026-12-03T10:00:00Z")))
+	}, &queries)
+
+	assert.Equal(t, "https://avatars.example.com/u/1", readClosed(t, srv, "alrayyes/a")[0].AuthorAvatarURL)
+}
+
+func TestReadClosedIssues_KeepsTheLabels(t *testing.T) {
+	t.Parallel()
+
+	var queries []graphqlRequestBody
+	srv := closedServer(t, func(string, int) any {
+		return pageIssues(closedPage(false, closedNode(5, "COMPLETED", "2026-12-03T10:00:00Z")))
+	}, &queries)
+
+	assert.Equal(t, []dashboard.Label{{Name: "bug", Color: "d73a4a"}}, readClosed(t, srv, "alrayyes/a")[0].Labels)
 }
 
 func TestReadClosedIssues_AnIssueClosedAsNotPlannedSaysSo(t *testing.T) {
@@ -239,4 +270,20 @@ func TestReadClosedIssues_ARepositoryGitHubCannotFindDoesNotFailTheRest(t *testi
 	t.Cleanup(srv.Close)
 
 	assert.Len(t, readClosed(t, srv, "alrayyes/gone", "alrayyes/b"), 1)
+}
+
+func TestReadClosedIssues_ARepositoryThatFailedForAnotherReasonFailsTheRead(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{
+			"data":   map[string]any{"r0": nil},
+			"errors": []map[string]any{{"type": "RESOURCE_LIMITS_EXCEEDED", "path": []string{"r0"}, "message": "too many nodes"}},
+		})
+	}))
+	t.Cleanup(srv.Close)
+
+	_, err := github.NewClient("test-token", "", srv.URL).ReadClosedIssues(t.Context(), []string{"alrayyes/a"}, closedSince)
+
+	assert.Error(t, err)
 }

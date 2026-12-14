@@ -49,7 +49,10 @@ type closedRepo struct {
 // closed since then, following every page. An issue's last update is never
 // before its close, so nothing that closed since is missed. A batch of
 // appRepoBatchSize repositories shares one request, so a read with nothing new
-// costs one request per batch. A repository GitHub cannot resolve is skipped.
+// costs one request per batch. A repository GitHub cannot find, or will not
+// show, is skipped; any other failure fails the read, so the caller's cursor
+// stays where it was. GitHub can say why an issue closed, so CloseUnknown is
+// never used here.
 func (c *Client) ReadClosedIssues(ctx context.Context, repos []string, since time.Time) ([]dashboard.ClosedIssue, error) {
 	var out []dashboard.ClosedIssue
 	pending := make([]closedRepo, 0, len(repos))
@@ -83,7 +86,7 @@ func (c *Client) readClosedBatch(ctx context.Context, batch []closedRepo, since 
 		aliases[i] = fmt.Sprintf("r%d", i)
 	}
 	var resp map[string]*closedIssuePage
-	failed, err := c.graphqlDoPartial(ctx, query, vars, aliases, &resp)
+	failed, err := c.graphqlDoPartial(withOnlyPermanentPartial(ctx), query, vars, aliases, &resp)
 	if err != nil {
 		return nil, nil, err
 	}
