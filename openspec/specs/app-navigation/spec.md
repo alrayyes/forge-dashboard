@@ -14,8 +14,11 @@ tab bar.
 On a narrow viewport, the signed-in shell SHALL provide a bottom tab bar
 giving one-tap access to Branches, Pull requests, Bots and Releases (each
 only with content), and a More sheet holding Issues (when Releases has the
-bar slot), Insights and Settings, so primary navigation never wraps or crowds
-the header. With no releases, Issues keeps the bar slot Releases would take.
+bar slot), Insights, Help and Settings, so primary navigation never wraps or
+crowds the header. With no releases, Issues keeps the bar slot Releases would
+take. From 820px wide the header carries a help icon beside Settings
+instead. Narrower screens have the footer link, and a phone the More sheet's
+Help row. Every page's footer links to Help beside Disclaimer and Privacy.
 
 #### Scenario: Bottom tab bar shown at mobile width
 
@@ -43,6 +46,15 @@ whichever is showing — SHALL indicate the current page at any time.
 - **THEN** the corresponding navigation control carries the current-page
   indicator (`aria-current="page"` and its visual state), and no other
   control does
+
+#### Scenario: Help is current
+
+- **WHEN** the current page is Help or one of its docs
+- **THEN** from 820px wide the header's help icon is the one header control
+  with the current-page indicator; from 761px to 819px the header has no help
+  icon, so no header control is current and the footer's Help link is the
+  marker; on a phone no bar control is current: More is deliberately not lit,
+  and the Help row in the More sheet and the footer's Help link are the markers
 
 ### Requirement: No admin navigation
 

@@ -104,3 +104,30 @@ test('at 390px the footer of an error page sits at the bottom', async () => {
 
   expect(roomBelow()).toBeLessThanOrEqual(16);
 });
+
+// Help is the footer's fourth page (#6852). It sits with Disclaimer and
+// Privacy on every page, a phone included.
+test('the footer links to Help beside Disclaimer and Privacy', async () => {
+  await draw();
+
+  const links = [...footer().querySelectorAll('a')].map((a) =>
+    a.textContent?.trim(),
+  );
+  expect(links.slice(-3)).toEqual(['Help', 'Disclaimer', 'Privacy']);
+  const help = page.getByRole('link', { name: 'Help', exact: true });
+  await expect.element(help).toBeVisible();
+  expect(help.element().getAttribute('href')).toBe('/help');
+});
+
+// A short word is still a 44px target on a phone, padding and all (#6852).
+test('at 390px the Help link is at least 44px square', async () => {
+  await page.viewport(390, 844);
+  await draw();
+
+  const box = page
+    .getByRole('link', { name: 'Help', exact: true })
+    .element()
+    .getBoundingClientRect();
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+});

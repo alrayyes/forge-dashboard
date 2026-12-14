@@ -838,12 +838,17 @@ phone's tab bar while their total is 0. Branches always shows. A count that
 isn't known yet is not drawn either: until the first snapshot answers, the
 header holds only Branches, Insights, Settings and the page you are on, and
 the tab bar only Branches and More, and the other links come in as their counts
-arrive. On a phone (760px and below) the bar is Branches, PRs, Bots, Issues and
-More; Bots comes and goes with its count. More opens a sheet with Releases (the
-same rule), Insights, Settings and Sign out, last. The More tab shows a red dot
-when Releases has something failing. The menus grow as counts arrive, and a
-count that reaches 0 removes its link. The page you are on keeps its own link
-until you leave it. A snapshot that fails at page load leaves the counts
+arrive. On a phone (760px and below) the bar is Branches, PRs, Bots, Releases
+(Issues when there are none) and More; Bots and Releases come and go with their
+counts. More opens a sheet with Issues (when Releases has the bar slot),
+Insights, Help, Settings and Sign out, last. From 820px wide the header has a
+help icon beside Settings; on narrower screens the footer link covers it, and
+on a phone the More sheet's Help row. Every page's footer links to Help beside
+Disclaimer and Privacy. On Help or one of its docs no control on the phone's
+bar is current: More is deliberately not lit, and the sheet's Help row and the
+footer link mark the page. The menus grow as counts arrive, and a count that
+reaches 0 removes its link. The page you are on keeps its own link until you
+leave it. A snapshot that fails at page load leaves the counts
 unknown until a later read succeeds, which the page makes within the poll
 interval. A failed read after that keeps the last counts, and so does a snapshot
 that carries no `countsByKind`. The links also stay out while the server's first

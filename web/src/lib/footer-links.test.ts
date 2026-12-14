@@ -8,9 +8,10 @@ import { currentFooterLink, FOOTER_PAGES } from './footer-links';
 // https://github.com/alrayyes/forge-dashboard/issues/1679
 
 describe('FOOTER_PAGES', () => {
-  test('names the three footer pages once, in footer order', () => {
+  test('names the footer pages once, in footer order', () => {
     expect(FOOTER_PAGES.map((p) => p.key)).toEqual([
       'changelog',
+      'help',
       'disclaimer',
       'privacy',
     ]);
@@ -18,7 +19,10 @@ describe('FOOTER_PAGES', () => {
 });
 
 describe('currentFooterLink', () => {
-  test('is the changelog, disclaimer or privacy link on its own page', () => {
+  test('is the changelog, help, disclaimer or privacy link on its own page', () => {
+    expect(currentFooterLink('/help')).toBe('help');
+    expect(currentFooterLink('/help.html')).toBe('help');
+    expect(currentFooterLink('/help/some-slug')).toBe('help');
     expect(currentFooterLink('/changelog')).toBe('changelog');
     expect(currentFooterLink('/disclaimer')).toBe('disclaimer');
     expect(currentFooterLink('/privacy')).toBe('privacy');
