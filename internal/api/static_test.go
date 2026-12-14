@@ -213,3 +213,45 @@ func TestStatic_OnlyCanonicalPathsAreServed(t *testing.T) {
 		})
 	}
 }
+
+func TestStatic_ADirectoryKeepsItsTrailingSlash(t *testing.T) {
+	t.Parallel()
+
+	resp := get(api.NewStaticHandler(staticFixture(), false), "/_app/immutable/", "")
+
+	assert.Equal(t, http.StatusOK, resp.Code)
+}
+
+func TestStatic_AFileWithATrailingSlashIs404(t *testing.T) {
+	t.Parallel()
+
+	resp := get(api.NewStaticHandler(staticFixture(), false), hashedJS+"/", "")
+
+	assert.Equal(t, http.StatusNotFound, resp.Code)
+}
+
+func TestStatic_ADoubledSlashIs404(t *testing.T) {
+	t.Parallel()
+
+	resp := get(api.NewStaticHandler(staticFixture(), false), "/_app//immutable/entry/app.4f9a1c.js", "")
+
+	assert.Equal(t, http.StatusNotFound, resp.Code)
+}
+
+func TestStatic_ANonCanonicalPathGetsNoCacheHeader(t *testing.T) {
+	t.Parallel()
+
+	resp := get(api.NewStaticHandler(staticFixture(), false), "/_app//immutable/entry/app.4f9a1c.js", "")
+
+	assert.Empty(t, resp.Header().Get("Cache-Control"))
+}
+
+// http.FileServer redirects /index.html to ./, so the home page has its
+// redirect as a second address but never a second copy.
+func TestStatic_IndexHTMLRedirectsToTheDirectory(t *testing.T) {
+	t.Parallel()
+
+	resp := get(api.NewStaticHandler(staticFixture(), false), "/index.html", "")
+
+	assert.Equal(t, http.StatusMovedPermanently, resp.Code)
+}
