@@ -8,6 +8,8 @@ repo. A repo you ignore for pull requests is left out here and in the badge.
 The pull request list is at `/pull-requests.html`. The page used to live at
 `/main-branches.html`, which now redirects to `/`.
 
+## What a row shows
+
 Each row shows the status top right (on a phone it sits over the name, so a wide
 count capsule never squeezes the name), in the same slot the pull request rows
 use: a running branch is a state (Running, an amber spinner, a still clock under
@@ -88,6 +90,8 @@ and 44 on a phone, because this page has room and the pill is the main control
 on the row. The "No pipeline" note is plain, not a button, since there is no
 pipeline to open.
 
+## Order and paging
+
 The page orders the rows itself, whatever order the server sends them in, and
 the sort select picks how. **Latest commit** is the default. **Status** puts
 failed first, then running, queued, waiting for approval, cancelled, unknown,
@@ -101,6 +105,8 @@ the pager under it. A short list has no pager. A count in the filter bar reads
 chips and the navigation count the whole list, not one page. A filter, a
 search, a sort or a new page size starts over at page 1. The page size is not
 kept. Live job updates go to the rows of the page on screen.
+
+## Filters
 
 The filter bar is laid out like the pull request page's: each group (Status,
 Forge and Advisories) on a row of its own, then a row with **Author** and
@@ -116,6 +122,8 @@ sideways at 320px. The page header does the same: at 400% text on a 320px screen
 the title and the live control wrap rather than push the page sideways. So do
 the other boards' headers.
 
+### Filters on a phone
+
 On a phone (760px and narrower, or a short window held sideways) the three
 groups, Author and Committed are not in the page. A **Filters** button, a 44px
 target, sits above the search box and opens the same Filters sheet the pull
@@ -124,6 +132,8 @@ once, **Show N results** closes it and focus goes back to the button, which
 reads "Filters (2)" while two of them are set. **Clear all** in the sheet does
 what **Clear filters** does. The search box and the Polling only note stay in
 the page. Wider screens keep them inline and draw no button.
+
+### Author and committed
 
 **Author** is the pull request page's control, filtering on who wrote the newest
 commit: tick one or more, and a row matching any of them stays. Each author
@@ -136,6 +146,8 @@ left stays at 0, so it can be cleared.
 or 30 days old. A row with no commit time is in none of them. A range is offered
 only when a row would show under it, and the picked one always stays. With no
 range to offer and none picked, the select is not drawn.
+
+### Pills and counts
 
 The filter groups (Status, Forge and Advisories) are drawn with the shared
 filter pill: 32 pixels high, outlined, the accent tint when pressed, a visible
@@ -168,6 +180,8 @@ focus inside the box. On a phone the button is a 44px target. The filter is
 saved with the other pages' filters, in the shared filter cookie and in the copy
 on the server, so it is still set after a reload and in another browser.
 
+### Advisories filter
+
 An advisories group (**Any**, **Has advisories**, **No advisories** and
 **Unknown**) has its own row under the forge group once a row would show under
 one of its choices. **Has** keeps rows with at least one open advisory and **No**
@@ -177,6 +191,8 @@ is unknown or that no source reads, so unknown is never counted as none. With no
 such row it stays in the group, disabled, and its tooltip says why; while it's
 the choice it stays enabled. Pressing **Clear filters** sets the group back to
 Any, along with the other groups.
+
+## Stale rows
 
 Rows from a forge that can't be read, or whose rate limit is spent, keep their
 last known status, are marked **stale**, and sit under one banner. The page
@@ -438,6 +454,8 @@ in a row fail to open, the page stops retrying and shows what it last read
 until you reload. The stream's copy leaves out the repos ignored for pull
 requests, as the endpoint does.
 
+### The endpoint
+
 `GET /api/v1/main-branches` answers the CI status of every tracked repo's
 default branch, so a broken main shows up without opening each repo. One row per
 repo: its default branch, the status of the pipeline on the newest commit
@@ -516,6 +534,8 @@ cheaply:
   instead of a fold of part of them. A row the stream is watching reads its
   live jobs instead.
 
+### Forges that can't be reached
+
 A forge that can't be reached keeps its last known rows, each marked `stale`
 with the time it was last fetched (hover the chip for the reason, worded as on
 a pull request row; see
@@ -530,11 +550,15 @@ at once, so a rerun that passed turns its row green without the next poll. If
 that read fails, the row keeps its earlier state. A row the webhook did read
 stays when a slower full refresh that began before it finishes.
 
+### Forgejo polling
+
 Forgejo sends no webhook when a finished run is rerun or when its jobs move.
 So the CI poll reads a Forgejo row again while a job on it is running or
 queued, and for ten minutes after its run finished. A row that reads the same
 waits longer before the next read, and once the ten minutes pass the row is
 left to the next full refresh. GitHub rows are left to its check events.
+
+### Watching jobs
 
 The jobs behind one row arrive on the dashboard stream. The pipeline panel
 watches the row and the stream sends `run` events with its jobs. They
@@ -556,6 +580,8 @@ A filter change, **Polling only** included, watches the rows that came in and
 stops watching the ones that left. A row past the seventh keeps the pill its
 `runs` fold to (or the pill from the refresh, for a row with none) until a
 filter brings it into the first seven.
+
+### Re-running and cancelling
 
 `POST /api/v1/main-branches/rerun-checks` with `{forge, fullName}` reruns only
 the failed jobs of the workflow runs on that same commit. On Forgejo the jobs

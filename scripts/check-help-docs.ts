@@ -22,7 +22,6 @@ export const MAX_RUN = 150;
 // headings land; the list is meant to end up empty. #7437
 const NOT_YET_SECTIONED: ReadonlySet<string> = new Set([
   'webhooks.md',
-  'main-branches.md',
   'pull-request-pages.md',
   'pull-request-actions.md',
   'live-updates.md',
