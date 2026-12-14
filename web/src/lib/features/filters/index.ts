@@ -66,6 +66,7 @@ export {
   forgeFilterOffered,
   forgeScope,
   groupChoices,
+  groupingOffered,
   groupOffered,
   milestoneGroupOffered,
   offerAutoMerge,

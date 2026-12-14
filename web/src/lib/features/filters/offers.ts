@@ -397,6 +397,20 @@ export function milestoneGroupOffered(
   return rows.some((r) => r.milestone);
 }
 
+// The saved grouping, while it would make more than one group over these rows,
+// or for milestone while any row is in one. Otherwise the list is flat and the
+// saved choice waits (#4680).
+export function groupingOffered(
+  saved: 'repo' | 'forge' | 'milestone' | '',
+  rows: { forge: string; repo: string; milestone?: unknown }[],
+): 'repo' | 'forge' | 'milestone' | '' {
+  if (saved === 'milestone') return milestoneGroupOffered(rows) ? saved : '';
+  const choices = groupChoices(rows);
+  if (saved === 'repo' && choices.repo) return 'repo';
+  if (saved === 'forge' && choices.forge) return 'forge';
+  return '';
+}
+
 // The grouping select, only while one of its options would split the rows. A
 // saved grouping is kept and applies again once it does.
 export function groupOffered(choices: {

@@ -72,17 +72,12 @@ type State = {
 export function createBoardFactory(page: BoardPage) {
   const { sharedState, dashboard } = page;
 
-  // The saved grouping, while it would make more than one group over these
-  // rows, or for milestone while any is in one. Otherwise the list is flat and
-  // the saved choice waits (#4680).
+  // The saved grouping, while it makes sense over these rows (#4680).
   function groupByFor(rows: BoardItem[], isPR: boolean): Grouping | '' {
-    const saved = Filters.groupingFor(sharedState, isPR);
-    if (saved === 'milestone')
-      return Filters.milestoneGroupOffered(rows as IssueItem[]) ? saved : '';
-    const choices = Filters.groupChoices(rows);
-    if (saved === 'repo' && choices.repo) return 'repo';
-    if (saved === 'forge' && choices.forge) return 'forge';
-    return '';
+    return Filters.groupingOffered(
+      Filters.groupingFor(sharedState, isPR),
+      rows,
+    );
   }
 
   // A saved Repository sort over rows from one repo is not on offer, so the
@@ -131,7 +126,7 @@ export function createBoardFactory(page: BoardPage) {
     function groupedParts(items: BoardItem[], groupBy: Grouping): Part[] {
       const groups =
         groupBy === 'milestone'
-          ? listMilestoneGroups(items as IssueItem[])
+          ? listMilestoneGroups(items)
           : listGroups(items, state.items, groupBy, isPR);
       return groups.flatMap((group): Part[] => [
         {

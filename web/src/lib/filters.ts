@@ -112,6 +112,7 @@ export {
   forgeScope,
   groupChoices,
   groupingFor,
+  groupingOffered,
   groupOffered,
   type HeldPick,
   hasTouched,
