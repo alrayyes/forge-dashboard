@@ -1480,7 +1480,7 @@
     function hideActionCells(item: PullRequestItem): HTMLElement[] {
       if (readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)))
         return [];
-      return hideButtons((days) => void doHidePullRequest(item, days));
+      return hideButtons(item, doHidePullRequest);
     }
 
     // Applies whatever is pending (or just re-sorts what's shown) without
@@ -2690,7 +2690,7 @@
         </h1>
         <div class="board-head-controls">
           {@render liveControl()}
-          <HiddenToggle hidden={hiddenPulls} />
+          <HiddenToggle hidden={hiddenPulls} {view} />
           <BulkButtons
             bind:this={bulkButtons}
             {view}

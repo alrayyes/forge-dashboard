@@ -126,7 +126,7 @@ github-token-saved-hint.spec.ts,9.514,6,2,C,,6.3
 header-widths.spec.ts,6.573,11,2,C,,5.4
 hidden-attribute-phone.spec.ts,6.774,1,1,A,,0.0
 hidden-list-rows.spec.ts,16.345,5,3,A,,6.5
-hide-pull-request.spec.ts,18.125,23,7,C,,12.6
+hide-pull-request.spec.ts,18.125,24,7,C,,12.8
 hit-areas.spec.ts,34.388,21,21,A,,0.0
 in-place-dialogs.spec.ts,27.474,21,11,A,,13.1
 inline-feedback.spec.ts,17.726,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),7.4

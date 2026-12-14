@@ -17,10 +17,15 @@ function action(text: string, press: () => void): HTMLElement {
   return button;
 }
 
-export function hideButtons(hide: (days?: number) => void): HTMLElement[] {
+// A Dependabot or Renovate pull request gets none: close it instead (#7345).
+export function hideButtons<T extends { kind?: string }>(
+  item: T,
+  hide: (item: T, days?: number) => unknown,
+): HTMLElement[] {
+  if (item.kind === 'dependency') return [];
   return [
-    action('Hide this pull request', () => hide()),
-    action('Hide for 7 days', () => hide(7)),
+    action('Hide this pull request', () => void hide(item)),
+    action('Hide for 7 days', () => void hide(item, 7)),
   ];
 }
 
