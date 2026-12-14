@@ -27,12 +27,45 @@ type refusalSource struct {
 	stateReads int
 	// blocked is what DependabotCommandsBlockedReason answers.
 	blocked string
+	// author, when set, lists alrayyes/a#1 as that author's pull request, which
+	// bot-rebase needs on the board to know which bot it is talking to.
+	author string
+}
+
+// botAuthorOf is the author a bot endpoint's pull request needs on the board.
+func botAuthorOf(endpoint string) string {
+	switch endpoint {
+	case "dependabot-action":
+		return "dependabot[bot]"
+	case "renovate-rebase":
+		return "renovate[bot]"
+	}
+
+	return ""
+}
+
+// newRefusalServer waits for the pull request to reach the board when the
+// source lists one.
+func newRefusalServer(t *testing.T, forge dashboard.Forge, source *refusalSource) (string, *http.Cookie) {
+	t.Helper()
+	if source.author == "" {
+		return newTestServerWithForgeSource(t, forge, source)
+	}
+
+	return newBotBoardServer(t, forge, source)
 }
 
 func (f *refusalSource) Forge() dashboard.Forge { return f.forge }
 
 func (f *refusalSource) Fetch(_ context.Context) dashboard.Result {
-	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}}
+	if f.author == "" {
+		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}}
+	}
+
+	return dashboard.Result{
+		Health:       dashboard.ForgeHealth{Forge: f.forge, Reachable: true, RepoCount: 1},
+		PullRequests: []dashboard.PullRequest{botPR(f.forge, "alrayyes/a", 1, f.author)},
+	}
 }
 
 func (f *refusalSource) ClosePullRequest(_ context.Context, _, _ string, _ int) error { return f.err }
@@ -69,8 +102,8 @@ var refusableEndpoints = []actionEndpoint{
 	{"close", "/api/v1/pull-requests/close", nil},
 	{"update-branch", "/api/v1/pull-requests/update-branch", nil},
 	{"auto-merge", "/api/v1/pull-requests/auto-merge", nil},
-	{"dependabot-action", "/api/v1/pull-requests/dependabot-action", map[string]any{"action": "rebase"}},
-	{"renovate-rebase", "/api/v1/pull-requests/renovate-rebase", nil},
+	{"dependabot-action", "/api/v1/pull-requests/bot-rebase", map[string]any{"action": "rebase"}},
+	{"renovate-rebase", "/api/v1/pull-requests/bot-rebase", map[string]any{"action": "rebase"}},
 }
 
 func postAction(t *testing.T, srvURL string, cookie *http.Cookie, ep actionEndpoint, forge string) (int, actionErrorBody) {
@@ -144,7 +177,7 @@ func TestPullRequestActions_RefusedOnAMergedOrClosedPR_AnswerTheStaleCode(t *tes
 		t.Run(tc.endpoint+"/"+string(tc.forge)+"/"+tc.code, func(t *testing.T) {
 			t.Parallel()
 
-			source := &refusalSource{forge: tc.forge, err: tc.err, state: tc.state}
+			source := &refusalSource{forge: tc.forge, err: tc.err, state: tc.state, author: botAuthorOf(tc.endpoint)}
 			srvURL, cookie := newTestServerWithForgeSource(t, tc.forge, source)
 
 			status, body := postAction(t, srvURL, cookie, endpointFor(tc.endpoint), string(tc.forge))
@@ -169,8 +202,8 @@ func TestPullRequestActions_PermissionAndRateLimit_KeepTheirStatus(t *testing.T)
 		t.Run(ep.name+"/403", func(t *testing.T) {
 			t.Parallel()
 
-			source := &refusalSource{forge: dashboard.ForgeGitHub, err: mergeRefusal(dashboard.ForgeErrorUnauthorized, "github: PUT x: Resource not accessible by integration")}
-			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+			source := &refusalSource{author: botAuthorOf(ep.name), forge: dashboard.ForgeGitHub, err: mergeRefusal(dashboard.ForgeErrorUnauthorized, "github: PUT x: Resource not accessible by integration")}
+			srvURL, cookie := newRefusalServer(t, dashboard.ForgeGitHub, source)
 
 			status, body := postAction(t, srvURL, cookie, ep, "github")
 
@@ -181,8 +214,8 @@ func TestPullRequestActions_PermissionAndRateLimit_KeepTheirStatus(t *testing.T)
 		t.Run(ep.name+"/429", func(t *testing.T) {
 			t.Parallel()
 
-			source := &refusalSource{forge: dashboard.ForgeGitHub, err: &dashboard.ClientError{Kind: dashboard.ForgeErrorRateLimited, Err: errors.New("github: PUT x: rate limit exceeded"), RateLimit: &dashboard.RateLimit{ResetsAt: reset}}}
-			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+			source := &refusalSource{author: botAuthorOf(ep.name), forge: dashboard.ForgeGitHub, err: &dashboard.ClientError{Kind: dashboard.ForgeErrorRateLimited, Err: errors.New("github: PUT x: rate limit exceeded"), RateLimit: &dashboard.RateLimit{ResetsAt: reset}}}
+			srvURL, cookie := newRefusalServer(t, dashboard.ForgeGitHub, source)
 
 			status, body := postAction(t, srvURL, cookie, ep, "github")
 
@@ -196,11 +229,12 @@ func TestPullRequestActions_PermissionAndRateLimit_KeepTheirStatus(t *testing.T)
 			t.Parallel()
 
 			source := &refusalSource{
+				author:   botAuthorOf(ep.name),
 				forge:    dashboard.ForgeGitHub,
 				err:      mergeRefusal(dashboard.ForgeErrorUnknown, "github: PUT x: Something odd"),
 				stateErr: mergeRefusal(dashboard.ForgeErrorUnreachable, "github: GET x: timeout"),
 			}
-			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+			srvURL, cookie := newRefusalServer(t, dashboard.ForgeGitHub, source)
 
 			status, body := postAction(t, srvURL, cookie, ep, "github")
 
@@ -211,8 +245,8 @@ func TestPullRequestActions_PermissionAndRateLimit_KeepTheirStatus(t *testing.T)
 		t.Run(ep.name+"/open-and-unexplained", func(t *testing.T) {
 			t.Parallel()
 
-			source := &refusalSource{forge: dashboard.ForgeGitHub, err: mergeRefusal(dashboard.ForgeErrorUnknown, "github: PUT x: Something odd")}
-			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+			source := &refusalSource{author: botAuthorOf(ep.name), forge: dashboard.ForgeGitHub, err: mergeRefusal(dashboard.ForgeErrorUnknown, "github: PUT x: Something odd")}
+			srvURL, cookie := newRefusalServer(t, dashboard.ForgeGitHub, source)
 
 			status, body := postAction(t, srvURL, cookie, ep, "github")
 
@@ -274,7 +308,7 @@ func TestPullRequestUpdateBranch_Refusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			source := &refusalSource{forge: tc.forge, err: tc.err, state: tc.state}
+			source := &refusalSource{forge: tc.forge, err: tc.err, state: tc.state, author: botAuthorOf(tc.name)}
 			srvURL, cookie := newTestServerWithForgeSource(t, tc.forge, source)
 
 			status, body := postAction(t, srvURL, cookie, endpointFor("update-branch"), string(tc.forge))
@@ -367,10 +401,11 @@ func TestPullRequestRenovateRebase_MissingLabelOnAnOpenPR_AnswersLabelMissing(t 
 	t.Parallel()
 
 	source := &refusalSource{
-		forge: dashboard.ForgeForgejo,
-		err:   mergeRefusal(dashboard.ForgeErrorNotFound, `forgejo: no label "rebase" on alrayyes/a — create it on the repo first`),
+		forge:  dashboard.ForgeForgejo,
+		author: "renovate[bot]",
+		err:    mergeRefusal(dashboard.ForgeErrorNotFound, `forgejo: no label "rebase" on alrayyes/a — create it on the repo first`),
 	}
-	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
+	srvURL, cookie := newRefusalServer(t, dashboard.ForgeForgejo, source)
 
 	status, body := postAction(t, srvURL, cookie, endpointFor("renovate-rebase"), "forgejo")
 
@@ -382,8 +417,8 @@ func TestPullRequestRenovateRebase_MissingLabelOnAnOpenPR_AnswersLabelMissing(t 
 func TestPullRequestDependabotAction_BlockedAppAnswersDependabotUnavailableWithTheReason(t *testing.T) {
 	t.Parallel()
 
-	source := &refusalSource{forge: dashboard.ForgeGitHub, blocked: "Dependabot ignores GitHub Apps"}
-	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	source := &refusalSource{forge: dashboard.ForgeGitHub, author: "dependabot[bot]", blocked: "Dependabot ignores GitHub Apps"}
+	srvURL, cookie := newRefusalServer(t, dashboard.ForgeGitHub, source)
 
 	status, body := postAction(t, srvURL, cookie, endpointFor("dependabot-action"), "github")
 

@@ -88,7 +88,7 @@ func TestDashboard_BotRequest_DependabotRebase_ShowsOnThePullRequest(t *testing.
 	srv, cookie := botBoardAs(t, "dependabot[bot]", nil)
 	require.Nil(t, botRequestOnBoard(t, srv, cookie), "no request yet")
 
-	resp := postDependabotAction(t, srv.URL, cookie, "github", "alrayyes/a", 5, "recreate")
+	resp := postDependabotAction(t, srv.URL, cookie, "alrayyes/a", 5, "recreate")
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
@@ -106,8 +106,8 @@ func TestDashboard_BotRequest_RenovateRebase_ShowsOnThePullRequest(t *testing.T)
 
 	srv, cookie := botBoardAs(t, "renovate[bot]", nil)
 
-	req, err := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/pull-requests/renovate-rebase",
-		strings.NewReader(`{"forge":"github","fullName":"alrayyes/a","number":5}`))
+	req, err := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/pull-requests/bot-rebase",
+		strings.NewReader(`{"forge":"github","fullName":"alrayyes/a","number":5,"action":"rebase"}`))
 	require.NoError(t, err)
 	req.AddCookie(cookie)
 	req.Header.Set("Content-Type", "application/json")
@@ -127,7 +127,7 @@ func TestDashboard_BotRequest_TriggerRefused_RecordsNothing(t *testing.T) {
 
 	srv, cookie := botBoardAs(t, "dependabot[bot]", errors.New("boom"))
 
-	resp := postDependabotAction(t, srv.URL, cookie, "github", "alrayyes/a", 5, "rebase")
+	resp := postDependabotAction(t, srv.URL, cookie, "alrayyes/a", 5, "rebase")
 	_ = resp.Body.Close()
 	require.NotEqual(t, http.StatusNoContent, resp.StatusCode)
 
@@ -145,11 +145,11 @@ func TestDashboard_BotRequest_DependabotCommandsRefuseEachOther(t *testing.T) {
 
 			srv, cookie := botBoardAs(t, "dependabot[bot]", nil)
 
-			resp := postDependabotAction(t, srv.URL, cookie, "github", "alrayyes/a", 5, tc.first)
+			resp := postDependabotAction(t, srv.URL, cookie, "alrayyes/a", 5, tc.first)
 			_ = resp.Body.Close()
 			require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
-			resp = postDependabotAction(t, srv.URL, cookie, "github", "alrayyes/a", 5, tc.second)
+			resp = postDependabotAction(t, srv.URL, cookie, "alrayyes/a", 5, tc.second)
 			defer func() { _ = resp.Body.Close() }()
 			assert.Equal(t, http.StatusConflict, resp.StatusCode)
 
@@ -176,11 +176,11 @@ func TestDashboard_BotRequest_DependabotRefusalNamesWhetherItIsTheSameCommand(t 
 
 			srv, cookie := botBoardAs(t, "dependabot[bot]", nil)
 
-			resp := postDependabotAction(t, srv.URL, cookie, "github", "alrayyes/a", 5, tc.first)
+			resp := postDependabotAction(t, srv.URL, cookie, "alrayyes/a", 5, tc.first)
 			_ = resp.Body.Close()
 			require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
-			resp = postDependabotAction(t, srv.URL, cookie, "github", "alrayyes/a", 5, tc.second)
+			resp = postDependabotAction(t, srv.URL, cookie, "alrayyes/a", 5, tc.second)
 			defer func() { _ = resp.Body.Close() }()
 			var body struct {
 				Code string `json:"code"`
