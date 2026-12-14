@@ -4379,8 +4379,10 @@ button.bottom-nav-link {
   flex: 1 1 auto;
 }
 .pipeline-paused-note {
+  flex: none;
   margin: 0;
-  padding: 8px 18px 0;
+  padding: 12px 18px 4px;
+  line-height: 1.4;
   color: var(--ink-3);
   font-size: 0.8125rem;
 }
@@ -5862,13 +5864,16 @@ footer a[aria-current="page"] {
 .run-output[hidden] {
   display: none;
 }
-/* Show output, Copy and Open job: one row, pushed to the row's right edge. */
+/* Show output, Copy and Open job: a line of their own at the foot of the
+   row's head, pushed to its right edge. Beside the name they wrapped or not by
+   the name's length, so the toggle moved from row to row (#7434). */
 .run-actions {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: nowrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  margin-left: auto;
 }
 .run-toggle {
   display: inline-flex;
