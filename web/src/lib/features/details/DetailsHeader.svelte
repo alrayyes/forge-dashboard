@@ -10,6 +10,8 @@
   import { titleSegments } from "#lib/title-code.js";
   import { repoUrlOf } from "#lib/repo-url.js";
   import { adopt, STATE_WORDS, type Byline } from "./header.js";
+  import StateMenuPill from "./StateMenu.svelte";
+  import type { StateMenu } from "#lib/issue-dialog-actions.js";
 
   let {
     target,
@@ -20,6 +22,7 @@
     byline,
     brokenFilerAvatar = $bindable(),
     mergedGlyph,
+    stateMenu,
     controls,
     onClose,
   }: {
@@ -38,6 +41,8 @@
     // The filer's avatar failed to load; the dialog clears it on every open.
     brokenFilerAvatar: boolean;
     mergedGlyph: Snippet;
+    // Takes the status chip's place where the state can be changed (#7278).
+    stateMenu?: StateMenu | null;
     // The pull request's own settings, beside its status (#6183).
     controls?: Snippet;
     onClose: () => void;
@@ -99,9 +104,18 @@
     <!-- The status describes the title, so it follows it in the DOM and not
       only on screen (#4405). The filer shares its line when there is room. -->
     <div class="details-meta">
+      {#if stateMenu}
+        <div class="details-status"><StateMenuPill menu={stateMenu} /></div>
+      {/if}
       {#if target.status?.state}
-        <div class="details-status" {@attach adopt(target.status.state)}></div>
-      {:else if stateWord !== null}
+        <!-- Hidden under the menu, never removed: its chips are pruned once
+          they leave the page. -->
+        <div
+          class="details-status"
+          hidden={!!stateMenu}
+          {@attach adopt(target.status.state)}
+        ></div>
+      {:else if !stateMenu && stateWord !== null}
         <div class="details-status">
           <div
             class="details-state"

@@ -150,7 +150,7 @@ test.describe('an issue row opens its dialog', () => {
     expect(url.searchParams.get('number')).toBe('7');
   });
 
-  test('the header says it is open and shows its labels, and the footer links to the forge and offers only the issue actions', async ({
+  test('the header says it is open and shows its labels, and the footer links to the forge and the state pill offers only the issue actions', async ({
     page,
   }) => {
     await mockDashboard(page);
@@ -158,13 +158,20 @@ test.describe('an issue row opens its dialog', () => {
     await page.goto('/issues.html');
     await titleButton(page).click();
 
-    await expect(dialog(page).getByText('Open', { exact: true })).toBeVisible();
+    await expect(dialog(page).locator('#details-state-pill')).toHaveText(
+      /^Open\b/,
+    );
     await expect(dialog(page).locator('.attr-chip.label')).toHaveText('bug');
     const link = dialog(page).getByRole('link', { name: /Open on GitHub/ });
     await expect(link).toHaveAttribute('href', 'https://example.com/issues/7');
     await expect(link).toHaveAttribute('target', '_blank');
-    // An issue has no merge or rebase: it closes, with or without a comment.
-    await expect(dialog(page).locator('.details-actions button')).toHaveText([
+    // An issue has no merge or rebase: it closes, with or without a comment,
+    // from the state pill's menu.
+    await expect(dialog(page).locator('.details-actions button')).toHaveCount(
+      0,
+    );
+    await dialog(page).locator('#details-state-pill').click();
+    await expect(dialog(page).getByRole('menuitem')).toHaveText([
       'Close issue',
       'Close with a comment',
     ]);
@@ -343,24 +350,24 @@ test.describe('an issue row opens its dialog', () => {
       page.evaluate(() =>
         document.querySelector<HTMLElement>('#force-refresh-button')?.click(),
       );
-    const status = dialog(page).getByRole('group', { name: 'Status' });
+    const status = dialog(page).locator('#details-state-pill');
 
     await page.goto('/issues.html');
     await titleButton(page).click();
-    await expect(status).toHaveText('Open');
+    await expect(status).toHaveText(/^Open\b/);
 
     forgeState = 'closed';
     await refresh();
-    await expect(status).toHaveText('Closed');
+    await expect(status).toHaveText(/^Closed\b/);
     await expect(dialog(page)).toBeVisible();
 
     forgeState = 'open';
     await refresh();
-    await expect(status).toHaveText('Open');
+    await expect(status).toHaveText(/^Open\b/);
 
     forgeState = 'closed';
     await refresh();
-    await expect(status).toHaveText('Closed');
+    await expect(status).toHaveText(/^Closed\b/);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();

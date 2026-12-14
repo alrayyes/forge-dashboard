@@ -122,6 +122,8 @@ const prDialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Pull request details/ });
 const issueDialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Issue details/ });
+const statePill = (page: Page) =>
+  issueDialog(page).locator('#details-state-pill');
 // By keyboard: a click leaves the pointer where a pill then renders, and its
 // dwell starts before the test does (#6371).
 const openPullRequest = (page: Page) =>
@@ -242,9 +244,7 @@ test.describe('the pull request dialog', () => {
     await expect(issueDialog(page)).toBeVisible();
     await expect(issueDialog(page)).toContainText('Merged text.');
     await expect(prDialog(page)).toBeHidden();
-    await expect(
-      issueDialog(page).getByRole('button', { name: /^Close issue/ }),
-    ).toHaveCount(0);
+    await expect(statePill(page)).toHaveCount(0);
     expect(await opened).toBe(false);
     expect(page.context().pages()).toHaveLength(1);
     expect(page.url()).toBe(before);
@@ -480,17 +480,13 @@ test.describe('the pull request dialog', () => {
     await page.goto('/pull-requests.html');
     await openPullRequest(page);
     const offered = async () => {
-      await expect(
-        issueDialog(page).getByRole('group', { name: 'Status' }),
-      ).toHaveText('Open');
-      await expect(
-        issueDialog(page).getByRole('button', { name: 'Close issue' }),
-      ).toBeVisible();
-      await expect(
-        issueDialog(page).getByRole('button', {
-          name: 'Close with a comment',
-        }),
-      ).toBeVisible();
+      await expect(statePill(page)).toContainText('Open');
+      await statePill(page).click();
+      await expect(issueDialog(page).getByRole('menuitem')).toHaveText([
+        'Close issue',
+        'Close with a comment',
+      ]);
+      await statePill(page).click();
     };
 
     await prDialog(page)
@@ -520,11 +516,7 @@ test.describe('the pull request dialog', () => {
     // Until a read answers, the item may be closed or a pull request.
     async function expectNothingToActOn(page: Page) {
       await expect(statusChip(page)).toHaveCount(0);
-      await expect(
-        issueDialog(page).getByRole('button', {
-          name: /^(Close issue|Close with a comment|Reopen issue)$/,
-        }),
-      ).toHaveCount(0);
+      await expect(statePill(page)).toHaveCount(0);
     }
 
     async function openWithGoneMention(page: Page) {
@@ -584,9 +576,10 @@ test.describe('the pull request dialog', () => {
         await expectNothingToActOn(page);
         answer();
         await expect(issueDialog(page)).toContainText('Closed text.');
-        await expect(statusChip(page)).toHaveText('Closed');
+        await expect(statePill(page)).toContainText('Closed');
+        await statePill(page).click();
         await expect(
-          issueDialog(page).getByRole('button', { name: 'Reopen issue' }),
+          issueDialog(page).getByRole('menuitem', { name: 'Reopen issue' }),
         ).toBeVisible();
         expect(asked).toBe(1);
         expect(page.context().pages()).toHaveLength(1);
@@ -680,10 +673,7 @@ test.describe('the pull request dialog', () => {
           ]);
           await expectNothingToActOn(page);
           answer();
-          await expect(statusChip(page)).toHaveText('Open');
-          await expect(
-            issueDialog(page).getByRole('button', { name: 'Close issue' }),
-          ).toBeVisible();
+          await expect(statePill(page)).toContainText('Open');
           // A dialog hides before its close handler runs, and that handler
           // discards a read still out. Reopening in between left the next
           // open loading for good (#6780), so wait for the event itself.
