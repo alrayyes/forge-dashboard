@@ -13,6 +13,7 @@
   } from "#lib/forge-copy.js";
   import { forgesManagedBy } from "#lib/forges.js";
   import DisplaySection from "#lib/DisplaySection.svelte";
+  import InstallHelp from "#lib/InstallHelp.svelte";
   import { IntegrationsSection } from "#lib/features/integrations/index.js";
   import SettingsNav from "#lib/SettingsNav.svelte";
   import RepositoriesSection from "#lib/RepositoriesSection.svelte";
@@ -1506,6 +1507,7 @@
     <div class="settings-panels">
       <div class="group" id="display" hidden={group !== "display"}>
         <DisplaySection bind:theme />
+        <InstallHelp />
       </div>
 
       <form id="settings-form" onsubmit={handleSave}>
