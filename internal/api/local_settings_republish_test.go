@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"database/sql"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -73,8 +74,9 @@ func (f republishFixture) post(t *testing.T, path, body string) int {
 }
 
 // openStream opens the dashboard stream, reads its first snapshot and returns
-// a func giving the next whole snapshot.
-func (f republishFixture) openStream(t *testing.T) func() map[string]any {
+// a func that folds the named events that follow into it, the way the page
+// does, until the board satisfies done. It fails when none does in time.
+func (f republishFixture) openStream(t *testing.T) func(done func(map[string]any) bool) map[string]any {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodGet, f.srv.URL+"/api/v1/dashboard/stream", nil)
 	require.NoError(t, err)
@@ -86,30 +88,56 @@ func (f republishFixture) openStream(t *testing.T) func() map[string]any {
 	events := make(chan namedEvent, 32)
 	go streamNamedEvents(bufio.NewReader(resp.Body), events)
 
-	next := func() map[string]any {
+	first := <-events
+	require.Empty(t, first.name, "the whole snapshot comes first")
+	var held map[string]any
+	require.NoError(t, json.Unmarshal([]byte(first.data), &held))
+
+	return func(done func(map[string]any) bool) map[string]any {
 		t.Helper()
 		deadline := time.After(pollBudget)
 		for {
 			select {
 			case ev, ok := <-events:
 				require.True(t, ok, "stream closed")
-				if ev.name != "" {
-					continue
+				require.NotEmpty(t, ev.name, "no whole snapshot follows the first")
+				foldEvent(t, held, ev)
+				if done(held) {
+					return held
 				}
-				var board map[string]any
-				require.NoError(t, json.Unmarshal([]byte(ev.data), &board))
-
-				return board
 			case <-deadline:
-				t.Fatal("no snapshot on the stream")
+				t.Fatal("the stream never brought the change")
 
 				return nil
 			}
 		}
 	}
-	next()
+}
 
-	return next
+// foldEvent applies a subject or board event to the snapshot held, in place.
+func foldEvent(t *testing.T, held map[string]any, ev namedEvent) {
+	t.Helper()
+	var data map[string]any
+	require.NoError(t, json.Unmarshal([]byte(ev.data), &data))
+	switch ev.name {
+	case "board":
+		maps.Copy(held, data)
+	case "subject":
+		list := map[string]string{"pullRequest": "pullRequests", "issue": "issues"}[data["kind"].(string)]
+		rows, _ := held[list].([]any)
+		kept := make([]any, 0, len(rows)+1)
+		for _, r := range rows {
+			row, _ := r.(map[string]any)
+			if row["repo"] == data["repo"] && row["number"] == data["number"] {
+				continue
+			}
+			kept = append(kept, r)
+		}
+		if removed, _ := data["removed"].(bool); !removed {
+			kept = append(kept, data[data["kind"].(string)])
+		}
+		held[list] = kept
+	}
 }
 
 func firstRow(board map[string]any, list string) map[string]any {
@@ -130,26 +158,25 @@ const (
 func TestDashboardStream_SendsALocalSettingChangeAtOnce(t *testing.T) {
 	t.Parallel()
 
-	rows := func(n int) func(*testing.T, map[string]any) {
-		return func(t *testing.T, board map[string]any) {
-			t.Helper()
-			assert.Len(t, board["pullRequests"], n)
+	rows := func(n int) func(map[string]any) bool {
+		return func(board map[string]any) bool {
+			list, _ := board["pullRequests"].([]any)
 			nav, _ := board["navCounts"].(map[string]any)
 			prs, _ := nav["pullRequests"].(map[string]any)
-			assert.InDelta(t, n, prs["total"], 0)
+
+			return len(list) == n && prs["total"] == float64(n)
 		}
 	}
-	repoFlag := func(field string, want bool) func(*testing.T, map[string]any) {
-		return func(t *testing.T, board map[string]any) {
-			t.Helper()
-			assert.Equal(t, want, firstRow(board, "repos")[field])
+	repoFlag := func(field string, want bool) func(map[string]any) bool {
+		return func(board map[string]any) bool {
+			return firstRow(board, "repos")[field] == want
 		}
 	}
-	prAutoUpdate := func(want bool) func(*testing.T, map[string]any) {
-		return func(t *testing.T, board map[string]any) {
-			t.Helper()
+	prAutoUpdate := func(want bool) func(map[string]any) bool {
+		return func(board map[string]any) bool {
 			state, _ := firstRow(board, "pullRequests")["autoUpdate"].(map[string]any)
-			assert.Equal(t, want, state["enabled"])
+
+			return state["enabled"] == want
 		}
 	}
 
@@ -162,7 +189,7 @@ func TestDashboardStream_SendsALocalSettingChangeAtOnce(t *testing.T) {
 	for name, tc := range map[string]struct {
 		before []call
 		change call
-		check  func(*testing.T, map[string]any)
+		check  func(map[string]any) bool
 	}{
 		"hide":                {change: hide, check: rows(0)},
 		"unhide":              {before: []call{hide}, change: call{"/api/v1/pull-requests/unhide", republishPR}, check: rows(1)},
@@ -195,7 +222,7 @@ func TestDashboardStream_SendsALocalSettingChangeAtOnce(t *testing.T) {
 
 			require.Equal(t, http.StatusNoContent, f.post(t, tc.change.path, tc.change.body))
 
-			tc.check(t, next())
+			next(tc.check)
 		})
 	}
 }
@@ -213,8 +240,12 @@ func TestDashboardStream_SendsAnMCPAutoUpdateChangeAtOnce(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, result.IsError)
 
-	state, _ := firstRow(next(), "pullRequests")["autoUpdate"].(map[string]any)
-	assert.Equal(t, true, state["enabled"])
+	board := next(func(b map[string]any) bool {
+		state, _ := firstRow(b, "pullRequests")["autoUpdate"].(map[string]any)
+
+		return state["enabled"] == true
+	})
+	assert.NotNil(t, board)
 }
 
 func TestLocalSettingChange_SendsNothingWhenTheWriteFails(t *testing.T) {

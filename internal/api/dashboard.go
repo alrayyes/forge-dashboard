@@ -1375,8 +1375,8 @@ func handleDashboardStream(deps Deps, watches *checkWatches) http.HandlerFunc {
 // down), ch closes, or a write fails. It returns which of those it was, as the
 // stream event's code.
 //
-// The whole snapshot goes first, so a client that connects or reconnects starts
-// from the full board. After each snapshot come the per-subject events that
+// The whole snapshot goes first, once, so a client that connects or reconnects
+// starts from the full board. After that come only the per-subject events that
 // differ from what this connection was last sent (see subjectFeed).
 func streamSnapshots(ctx context.Context, stopped <-chan struct{}, w http.ResponseWriter, flusher http.Flusher, initial dashboard.Snapshot, ch <-chan dashboard.Snapshot, render func(dashboard.Snapshot) dashboardResponse, checkEvents <-chan []byte, onSnapshot func(dashboard.Snapshot)) string {
 	var feed subjectFeed
@@ -1434,7 +1434,10 @@ func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.S
 	if err != nil {
 		return false
 	}
-	if !writeEvent(w, flusher, "", data) {
+	// The whole snapshot is for a client that has just connected. After it the
+	// stream names what changed, and a snapshot that changed nothing sends
+	// nothing.
+	if !feed.primed && !writeEvent(w, flusher, "", data) {
 		return false
 	}
 	for _, e := range feed.next(resp) {

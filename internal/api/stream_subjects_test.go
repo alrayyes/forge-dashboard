@@ -94,14 +94,22 @@ func TestStreamSnapshots_ADroppedSnapshotDoesNotEndTheStream(t *testing.T) {
 	assert.Contains(t, body, `"title":"c"`)
 }
 
-func TestStreamSnapshots_ARepublishedSnapshotStillRenders(t *testing.T) {
+func TestStreamSnapshots_ARepublishedSnapshotStillSendsItsChange(t *testing.T) {
 	t.Parallel()
 
 	// Same time: Republish sends the current snapshot again for a change that
 	// sits beside it, so an equal time is not stale.
-	body := streamed(t, snapshotAt(2, "same"), snapshotAt(2, "same"))
+	body := streamed(t, snapshotAt(2, "before"), snapshotAt(2, "after"))
 
-	assert.Equal(t, 2, strings.Count(body, "data: {\"generatedAt\""), "the whole snapshot is written again")
+	assert.Contains(t, body, `"title":"after"`)
+}
+
+func TestStreamSnapshots_OnlyTheFirstSnapshotIsWrittenWhole(t *testing.T) {
+	t.Parallel()
+
+	body := streamed(t, snapshotAt(1, "a"), snapshotAt(2, "b"))
+
+	assert.Equal(t, 1, strings.Count(body, "data: {\"generatedAt\""), "a later change is named, never the whole snapshot")
 }
 
 func TestStreamSnapshots_ANewerSnapshotStillSendsItsChange(t *testing.T) {
