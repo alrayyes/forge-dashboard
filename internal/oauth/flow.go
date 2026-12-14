@@ -148,12 +148,16 @@ func (f *Flow) complete(ctx context.Context, state, code string) (*oauth2.Token,
 		return nil, "", "", fmt.Errorf("%w: %s", ErrExchange, redact(err))
 	}
 
-	publicID := ""
-	if a.cfg.ClientSecret == "" {
-		publicID = a.cfg.ClientID
+	return token, a.instance, publicClientID(a.cfg), nil
+}
+
+// publicClientID is cfg's client id when it has no secret, and "" otherwise.
+func publicClientID(cfg oauth2.Config) string {
+	if cfg.ClientSecret != "" {
+		return ""
 	}
 
-	return token, a.instance, publicID, nil
+	return cfg.ClientID
 }
 
 // BeginAs is BeginWith for a client the owner named for this attempt only. It
@@ -250,10 +254,12 @@ func (f *Flow) makeRoomForLogin(client string) int {
 }
 
 // LoginResult is what a finished login attempt carries back: the instance it
-// was begun for (empty on GitHub) and where to send the browser.
+// was begun for (empty on GitHub), where to send the browser, and the public
+// client the attempt used, "" when it used the server's own.
 type LoginResult struct {
 	Instance string
 	Next     string
+	ClientID string
 }
 
 // CompleteLogin is Complete for an attempt started with BeginLogin. browser is
@@ -276,7 +282,7 @@ func (f *Flow) CompleteLogin(ctx context.Context, state, browser, code string) (
 		return nil, LoginResult{}, exchangeFailure(err)
 	}
 
-	return token, LoginResult{Instance: a.instance, Next: a.next}, nil
+	return token, LoginResult{Instance: a.instance, Next: a.next, ClientID: publicClientID(a.cfg)}, nil
 }
 
 // exchangeFailure is ErrExchange, wrapping ErrUnreachable too when the code

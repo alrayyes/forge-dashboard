@@ -244,30 +244,68 @@ func handleGitHubAppCreated(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if _, err := ApplyGitHubApp(ctx, deps); err != nil {
+		applied, err := ApplyGitHubApp(ctx, deps)
+		if err != nil {
 			slog.Error("github app: saved, but applying it failed", "error", err)
-			redirectSignInError(w, r, attempt.to, githubForge, setupErrApplyFailed)
+			redirectAppNotApplied(w, r, attempt.to, applied)
 
 			return
 		}
 
-		redirectAppCreated(w, r, attempt.to, hookSet)
+		redirectAppCreated(w, r, attempt.to, hookSet, applied)
 	}
 }
 
 // redirectAppCreated sends the browser back once the App is saved. A webhook
-// that could not be set is the one thing worth saying: the App works without it.
-func redirectAppCreated(w http.ResponseWriter, r *http.Request, to oauth.ReturnTo, hookSet bool) {
+// that could not be set is worth saying, as the App works without it. So is, on
+// Settings, a grant of the replaced App that GitHub did not confirm revoking.
+func redirectAppCreated(w http.ResponseWriter, r *http.Request, to oauth.ReturnTo, hookSet bool, applied GitHubAppApplied) {
+	query := url.Values{}
+	if !hookSet {
+		query.Set("webhook", webhookNotSet)
+	}
+
+	if to == oauth.ReturnSettings {
+		addRevokeWarning(query, applied)
+		redirectSettings(w, r, query)
+
+		return
+	}
+
 	if hookSet {
 		redirectSignedIn(w, r, to)
 
 		return
 	}
 
-	target := setupPath + "?" + url.Values{"webhook": {webhookNotSet}}.Encode()
-	if to == oauth.ReturnSettings {
-		target = settingsPath + "?" + url.Values{"webhook": {webhookNotSet}}.Encode() + "#" + settingsSection
+	http.Redirect(w, r, setupPath+"?"+query.Encode(), http.StatusSeeOther)
+}
+
+// redirectAppNotApplied sends the browser back when the App is saved and
+// applying it failed. The old sign-in may be gone already, so Settings is still
+// told about its grant.
+func redirectAppNotApplied(w http.ResponseWriter, r *http.Request, to oauth.ReturnTo, applied GitHubAppApplied) {
+	if to != oauth.ReturnSettings {
+		redirectSetupError(w, r, setupErrApplyFailed)
+
+		return
 	}
 
-	http.Redirect(w, r, target, http.StatusSeeOther)
+	setAuthOutcome(r.Context(), setupErrApplyFailed)
+
+	query := url.Values{"error": {setupErrApplyFailed}, "forge": {githubForge}}
+	addRevokeWarning(query, applied)
+	redirectSettings(w, r, query)
+}
+
+// addRevokeWarning says why a removed sign-in's grant may still stand. It adds
+// nothing when no sign-in was removed or GitHub confirmed the revocation.
+func addRevokeWarning(query url.Values, applied GitHubAppApplied) {
+	switch {
+	case !applied.SignInRemoved:
+	case applied.Revoked == nil:
+		query.Set("revoke", "not_tried")
+	case !*applied.Revoked:
+		query.Set("revoke", "not_confirmed")
+	}
 }

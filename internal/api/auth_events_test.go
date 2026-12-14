@@ -291,3 +291,25 @@ func TestAuthEvents_AnInstallationListThatFailsIsRecordedOnceAWindow(t *testing.
 	assert.NotEqual(t, "anonymous", e.Actor)
 	assert.NotContains(t, fmt.Sprintf("%+v", e), "acme-org")
 }
+
+func TestAuthEvents_AnAppCreatedButNotAppliedIsNotRecordedAsDone(t *testing.T) {
+	t.Parallel()
+	sink := &eventSink{}
+	f := newManifestFixture(t, boardOrigin, func(d *api.Deps) {
+		d.ServerEvents = sink
+		d.DisconnectTimeout = time.Nanosecond // the source rebuild fails
+	})
+	state := stateOf(t, f.start(t, `{"webhook":true,"returnTo":"settings"}`).PostURL)
+
+	f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
+
+	require.Eventually(t, func() bool {
+		for _, e := range sink.authEvents("app_manifest") {
+			if e.Code == "apply_failed" {
+				return true
+			}
+		}
+
+		return false
+	}, pollBudget, 10*time.Millisecond, "events: %v", sink.authEvents("app_manifest"))
+}

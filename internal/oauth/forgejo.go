@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -32,15 +34,6 @@ const (
 	accountTimeout = 15 * time.Second
 	maxAccountBody = 1 << 20
 )
-
-// signinExpired is the error for a sign-in token that cannot be used or
-// renewed. It stays an ErrAccount and tells a refresh why it failed.
-func signinExpired() error {
-	return &dashboard.ClientError{
-		Kind: dashboard.ForgeErrorSigninExpired,
-		Err:  fmt.Errorf("%w: no usable token", ErrAccount),
-	}
-}
 
 // ErrAccount means the instance granted a token but would not say whose it is.
 var ErrAccount = errors.New("oauth: could not read the account name")
@@ -108,14 +101,26 @@ type Forgejo struct {
 	// clients holds a public client's id. Nil when only a server-configured
 	// client is in use.
 	clients ClientStore
+	// renewals is set once, before use. Nil records nothing.
+	renewals RenewalRecorder
 
 	// mu guards the fields below, and every write to the store, so a refresh
 	// that was already running can't save its pair after Disconnect deleted it.
-	mu       sync.Mutex
-	gen      int
-	source   *Source
-	saver    *guardedSaver // the source's saver, which knows when a refresh was saved.
-	instance string
+	mu  sync.Mutex
+	gen int
+	// signInPairs counts the pairs a sign-in put under the link (#7159), by
+	// renewing it or by replacing it (#7234). A saver or a bearer made before one
+	// belongs to a retired pair.
+	signInPairs int
+	source      *Source
+	saver       *guardedSaver // the source's saver, which knows when a refresh was saved.
+	instance    string
+	// signIns has a channel for each sign-in that may have retired the pair and
+	// not stored its own yet. It is closed when the sign-in ends.
+	signIns map[chan struct{}]struct{}
+
+	// onSignInWait is set by tests only, to know a renewal is waiting.
+	onSignInWait func()
 }
 
 // NewForgejo builds the connection for an OAuth client registered on the
@@ -173,6 +178,9 @@ func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveL
 	// Read before the state is used up: a disconnect from here on wins.
 	epoch := f.flow.Epoch()
 
+	// From the exchange until the new pair is stored, the old one is refused.
+	defer f.signInStarted()()
+
 	token, instance, clientID, err := f.flow.complete(ctx, state, code)
 	if err != nil {
 		return "", "", err
@@ -199,6 +207,7 @@ func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveL
 	// Only now is an earlier link gone. After a failed save a refresh of its
 	// pair, already under way, still has to be stored: it has spent the old one.
 	f.gen++
+	f.signInPairs++
 	f.source = nil
 
 	return instance, account, nil
@@ -307,38 +316,95 @@ func (f *Forgejo) Bearer(ctx context.Context, instance string) (func() (string, 
 		// address, say it isn't linked: nothing of it is sent there, not the
 		// access token and not, on a refresh, the client secret.
 		if strings.TrimSuffix(linkedTo, "/") != instance {
-			f.source, f.instance = nil, ""
+			// Only a source for an address the link has left is stale. A client
+			// still asking for that address must not drop the current one, or a
+			// second source would spend the same refresh token.
+			if f.instance != strings.TrimSuffix(linkedTo, "/") {
+				f.source, f.instance = nil, ""
+			}
 
 			return nil, false
 		}
 
 		cfg := f.refreshConfig(ctx, instance)
-		saver := &guardedSaver{f: f, gen: f.gen, instance: instance}
+		saver := &guardedSaver{f: f, gen: f.gen, signInPairs: f.signInPairs, instance: instance}
 		f.saver = saver
 		f.source = NewSource(f.ctx, cfg, stored, saver)
 		f.instance = instance
 	}
 
-	source, saver := f.source, f.saver
+	return f.bearerFrom(f.source, f.saver, f.signInPairs, instance), true
+}
 
+// bearerFrom is the bearer Bearer hands out. A client holds it for as long as
+// it lives, so after a sign-in replaced the pair (more than seen of them) it
+// moves to the new one by itself.
+func (f *Forgejo) bearerFrom(source *Source, saver *guardedSaver, seen int, instance string) func() (string, error) {
 	return func() (string, error) {
+		if newer, ok := f.renewedSince(seen, instance); ok {
+			return newer()
+		}
+
 		tok, err := source.Token()
 		if err != nil {
-			return "", err
+			// The sign-in may have landed while this was refreshing.
+			if newer, ok := f.renewedSince(seen, instance); ok {
+				return newer()
+			}
+
+			return "", bearerError(err)
 		}
 
 		saver.backfill(tok.AccessToken)
 
 		return tok.AccessToken, nil
-	}, true
+	}
+}
+
+// renewedSince is a bearer for instance when a sign-in has replaced the pair
+// since there had been seen of those.
+func (f *Forgejo) renewedSince(seen int, instance string) (func() (string, error), bool) {
+	f.mu.Lock()
+	renewed := f.signInPairs != seen
+	f.mu.Unlock()
+
+	if !renewed {
+		return nil, false
+	}
+
+	return f.Bearer(f.ctx, instance)
+}
+
+// signInStarted notes a sign-in that is about to exchange its code, and
+// returns what ends it.
+func (f *Forgejo) signInStarted() (ended func()) {
+	done := make(chan struct{})
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.signIns == nil {
+		f.signIns = map[chan struct{}]struct{}{}
+	}
+
+	f.signIns[done] = struct{}{}
+
+	return func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+
+		delete(f.signIns, done)
+		close(done)
+	}
 }
 
 // guardedSaver saves a refreshed pair only while the connection it was made
 // for is still the current one.
 type guardedSaver struct {
-	f        *Forgejo
-	gen      int
-	instance string
+	f           *Forgejo
+	gen         int
+	signInPairs int
+	instance    string
 	// refreshed is set when a refresh was saved and its account id not yet checked.
 	refreshed atomic.Bool
 }
@@ -347,7 +413,7 @@ func (g *guardedSaver) Save(ctx context.Context, token *oauth2.Token) error {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
-	if g.f.gen != g.gen {
+	if g.replaced() {
 		return errDisconnected
 	}
 
@@ -380,7 +446,44 @@ func (g *guardedSaver) stillCurrent() bool {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
-	return g.f.gen == g.gen
+	return !g.replaced()
+}
+
+// replaced reports whether the pair this saver was made for is no longer the
+// link's. Callers hold f.mu.
+func (g *guardedSaver) replaced() bool {
+	return g.f.gen != g.gen || g.f.signInPairs != g.signInPairs
+}
+
+// superseded reports whether a sign-in put a newer pair under the link this
+// saver was made for, which its bearers move to by themselves.
+func (g *guardedSaver) superseded() bool {
+	g.f.mu.Lock()
+	defer g.f.mu.Unlock()
+
+	return g.f.signInPairs != g.signInPairs
+}
+
+// settle waits for the sign-ins under way now, any of which may be why a
+// refresh was refused (#7226). Ones that start later are not waited for, so a
+// stream of them can't hold a request. The caller holds its source's lock,
+// which a sign-in never takes, and not f.mu.
+func (g *guardedSaver) settle() {
+	g.f.mu.Lock()
+	under := slices.Collect(maps.Keys(g.f.signIns))
+	g.f.mu.Unlock()
+
+	if len(under) > 0 && g.f.onSignInWait != nil {
+		g.f.onSignInWait()
+	}
+
+	for _, done := range under {
+		select {
+		case <-done:
+		case <-g.f.ctx.Done():
+			return
+		}
+	}
 }
 
 // Rejected records that the forge refused the refresh token, while the
@@ -389,7 +492,7 @@ func (g *guardedSaver) Rejected(ctx context.Context) error {
 	g.f.mu.Lock()
 	defer g.f.mu.Unlock()
 
-	if g.f.gen != g.gen {
+	if g.replaced() {
 		return errDisconnected
 	}
 

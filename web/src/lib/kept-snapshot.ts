@@ -10,6 +10,10 @@ export const KEPT_SNAPSHOT_KEY = 'forge-dashboard.kept-snapshot';
 // Bump when the answer's shape changes, so an older tab's copy is not drawn.
 const KEPT_SNAPSHOT_VERSION = 1;
 
+// True from the draw of the kept rows until the server answers. Here rather
+// than in the .svelte.ts module so the filters can read it in a unit test.
+export const keptRows = { painted: false };
+
 export type KeptAnswer = {
   generatedAt: string;
   firstRefreshDone?: boolean;

@@ -181,7 +181,7 @@ test('a Renovate rebase that is already requested has no rebase button and keeps
       allowedActions: [
         { action: 'merge', blocked: behind },
         { action: 'close' },
-        { action: 'cancel_renovate_rebase' },
+        { action: 'cancel_bot_rebase' },
       ],
       // No `action`: the rebase is already requested.
       status: behind,
@@ -359,3 +359,34 @@ test('on a phone the merge-state chip starts at the same place on every card', a
     expect(results.violations).toEqual([]);
   }
 });
+
+// The chip is shorter than the comments button beside it, and was drawn flush
+// with its top, above the CI pill's middle (#7302).
+for (const width of [360, 390]) {
+  test(`on a ${width}px phone the CI pill, Behind chip and comments button share a centre line`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 830 });
+    const row = await open(
+      page,
+      pr({ ci: 'pending', conversationComments: 2 }),
+    );
+    const middle = async (selector: string) => {
+      const box = await row.locator(selector).boundingBox();
+      return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    };
+    await expect(row.locator('.review-pill')).toBeVisible();
+    const ci = await middle('.ci-pill');
+    expect(
+      Math.abs((await middle('.merge-pill.behind')) - ci),
+    ).toBeLessThanOrEqual(1);
+    // At 360px the button has no room beside the chip and takes the next line.
+    if (width === 390) {
+      expect(Math.abs((await middle('.review-pill')) - ci)).toBeLessThanOrEqual(
+        1,
+      );
+    }
+    const hit = await row.locator('.review-pill').boundingBox();
+    expect(hit?.height).toBeGreaterThanOrEqual(44);
+  });
+}

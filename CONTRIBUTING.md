@@ -70,7 +70,8 @@ The pre-push hook runs the quick lint and test jobs in parallel. The Storybook
 axe scan, the component tests and the image build start Chromium or a container
 build, so CI alone runs them. A job has a file filter and runs only when the
 push touches a matching file, so a docs-only push skips the Go tests and Go
-lint, and a push of only images under `docs/design/` runs nothing at all.
+lint, and a push of only images under `docs/design/` runs nothing at all. Neither
+does a push that only deletes remote branches (`scripts/lefthook-rc.sh`).
 `lefthook run pre-push --verbose` lists each skip. The filters are each job's
 inputs, and `scripts/lefthook-globs.test.ts` fails when one drifts. CI still
 runs everything the hook skips, and the CI-only list at the top of
@@ -137,12 +138,17 @@ golangci-lint fmt          # the fixer; `run` stays the check
 ./tests/run-local.sh       # the Playwright suite in one command, see below
 bun run check:tests        # tsc over the tests; Playwright itself never type-checks
 bun run lint:specs         # specs name /api/v1 routes, so no mock silently stops matching
-bun run lint:forges        # no new line in web/src decides from a forge's name
+bun run lint:forges        # web/src names no forge outside the listed exceptions
 bun run lint:dashboard-size # Dashboard.svelte is no longer than at the merge base
 bun run lint:dead          # Knip: unused files, exports and dependencies in web/
 bun run lint:dupes         # jscpd: copy-pasted blocks in web/src
 bun run format:check       # bun run lint:md, lint:api, lint:prose, lint:mechanics too
 ```
+
+The install icons in `internal/api/static/icons` are drawn from
+`internal/api/static/favicon.svg`. After changing it, run
+`./scripts/generate-icons.sh` (needs `rsvg-convert`), compress the results
+without loss and commit them.
 
 ### Formatting
 
@@ -168,7 +174,7 @@ exemptions below it keeps the last word.
   `biome.grandfathered.jsonc`, one block with the rule turned off for them. The
   list may only shrink. Fixing a file means splitting its function until Biome
   stops reporting it, then deleting its line from the list: `bunx biome lint
-  --only=complexity/noExcessiveCognitiveComplexity <file>` shows what is left.
+--only=complexity/noExcessiveCognitiveComplexity <file>` shows what is left.
   Don't add a file, and don't use a `biome-ignore` comment: split the function.
 - `scripts/biome-complexity.test.ts` proves it: a function over the limit is
   reported in a `.ts` and a `.svelte` file, a file on the list is exempt, and every
@@ -675,13 +681,10 @@ skipped without a word.
   that names `plugin`, `lint` or `lint/plugin`. An inline `import { type X }`
   from `data` in `ui` is flagged too, since it leaves the import in the output.
 - Outside connection settings and setup, web code doesn't decide behaviour or
-  wording from a forge's name: the API sends the fact. `bun run lint:forges` is
-  a ratchet over `scripts/forge-names-baseline.json`, which holds how many lines
-  in each file still name a forge or product. A file can't gain one and a new
-  file can't have one. Tests, stories, fixtures, connections, setup, the
-  privacy and disclaimer pages and the changelog's own release links are
-  exempt. When lines go, run
-  `bun scripts/check-forge-names.ts --update` to lower the baseline.
+  wording from a forge's name: the API sends the fact. `bun run lint:forges`
+  fails on `github`, `forgejo`, `gitea`, `GH` or `FJ` anywhere in `web/src`:
+  code, strings, markup and CSS. Comments aren't read. Each exception is a path
+  or a pattern in `scripts/check-forge-names.ts`, with its reason beside it.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the
   count at the merge base with the base branch. It is a ratchet, not a cap: the

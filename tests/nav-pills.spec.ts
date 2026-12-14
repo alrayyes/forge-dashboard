@@ -364,6 +364,7 @@ test.describe('the real server serves what the nav reads (#1315)', () => {
     const checkedCount = {
       total: expect.any(Number),
       running: expect.any(Number),
+      queued: expect.any(Number),
       failed: expect.any(Number),
       passed: expect.any(Number),
       cancelled: expect.any(Number),

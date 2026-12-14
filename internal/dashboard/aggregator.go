@@ -17,6 +17,8 @@ import (
 // was last successfully assembled, even if a refresh is running right now
 // or every source just failed.
 type Aggregator struct {
+	// scheduled follows the merges forges hold.
+	scheduled *ScheduledMergeWatch
 	// work counts the goroutines this Aggregator runs, for Service.Stop.
 	work work
 
@@ -122,6 +124,9 @@ type Aggregator struct {
 	// autoMergeOverrides holds the auto-merge states this app set on a forge,
 	// guarded by botMu like boxOverrides.
 	autoMergeOverrides map[string]autoMergeOverride
+	// conflictOverrides holds, for each conflict a refused action confirmed,
+	// the newest fetch started by then. Guarded by botMu like boxOverrides.
+	conflictOverrides map[string]uint64
 	// updateRequests holds the Update branch requests the forge accepted
 	// (#982), under botMu too and keyed the same way.
 	updateRequests map[string]*updateEntry
@@ -217,6 +222,8 @@ type Aggregator struct {
 	failures RefreshFailureRecorder
 	// hookFailures is nil without WithHookFailureRecorder.
 	hookFailures HookFailureRecorder
+	// automationDecisions keeps a repeated decision from being recorded twice.
+	automationDecisions decisionGuard
 	// hookCheckRepeats is for an Aggregator with no webhook pass to share.
 	hookCheckRepeats *WebhookUpgrades
 	// automationWrites is nil without WithAutomationWriteRecorder.
@@ -332,6 +339,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		botRequests:        make(map[string]*botEntry),
 		boxOverrides:       make(map[string]boxOverride),
 		autoMergeOverrides: make(map[string]autoMergeOverride),
+		conflictOverrides:  make(map[string]uint64),
 		updateRequests:     make(map[string]*updateEntry),
 		now:                time.Now,
 		after:              realAfterFunc,
@@ -344,6 +352,7 @@ func NewAggregator(sources []Source, opts ...AggregatorOption) *Aggregator {
 		writeBudget:        defaultWriteBudget,
 		writeAfter:         realAfterFunc,
 		firstRefreshedCh:   make(chan struct{}),
+		scheduled:          NewScheduledMergeWatch(time.Now, realAfterFunc),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
 		hookCheckRepeats:   NewWebhookUpgrades(0),
@@ -400,6 +409,7 @@ func (a *Aggregator) markRemoved(forge Forge, repo string, number int, merged bo
 	a.board = next
 	a.mu.Unlock()
 
+	a.scheduled.removed(forge, repo, number, merged)
 	a.notify(next.snap)
 	a.forgetAutoUpdateChoice(settledKey(forge, repo, number))
 }
@@ -520,6 +530,7 @@ func (a *Aggregator) notifyCurrent() {
 
 // send puts snap in every subscriber's buffer. The caller holds subsMu.
 func (a *Aggregator) send(snap Snapshot) {
+	a.scheduled.observe(snap, a.Republish)
 	for ch := range a.subs {
 		select {
 		case <-ch:
@@ -797,6 +808,7 @@ func (a *Aggregator) mergeRead(ctx context.Context, forge Forge, seq uint64, rea
 		// the settling and the swap (#976).
 		a.settleBoxOverrides(next.snap.PullRequests, seq, eff.covers, read)
 		a.settleAutoMergeOverrides(next.snap.PullRequests, seq, eff.covers, read)
+		a.settleConflictOverrides(next.snap.PullRequests, seq, eff.covers, read)
 		a.applyBotRequests(next.snap.PullRequests, seq, eff.covers)
 		// A request recorded since applyBotRequests ran lives only in the
 		// registry and on the snapshot this one replaces (#976).

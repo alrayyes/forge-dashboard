@@ -194,7 +194,7 @@ test.describe('the row draws one action (#943)', () => {
             blocked: { code: 'behind', message: 'Behind the base branch' },
           },
           { action: 'close' },
-          { action: 'cancel_renovate_rebase' },
+          { action: 'cancel_bot_rebase' },
         ],
         status: { code: 'behind', message: 'Behind the base branch' },
       }),
@@ -350,8 +350,8 @@ test.describe('the row follows allowedActions (#805)', () => {
         author: 'a-person',
         allowedActions: [
           { action: 'merge' },
-          { action: 'dependabot_rebase' },
-          { action: 'dependabot_recreate' },
+          { action: 'bot_rebase' },
+          { action: 'bot_recreate' },
           { action: 'close' },
         ],
       }),
@@ -393,7 +393,7 @@ test.describe('the row follows allowedActions (#805)', () => {
         author: 'a-person',
         allowedActions: [
           { action: 'merge' },
-          { action: 'renovate_rebase' },
+          { action: 'bot_rebase' },
           { action: 'close' },
         ],
       }),

@@ -15,6 +15,8 @@ const clears = {
   forge: noop,
   advisories: noop,
   query: noop,
+  author: noop,
+  committed: noop,
   polling: noop,
 };
 const say = (set: Partial<MainBranchFilter>, onlyPolling = false) =>
@@ -57,6 +59,13 @@ test('advisories and search have their own reset', () => {
   expect(view.resets[0].reset).toBe('Clear search');
 });
 
+test('the unknown advisories pick is named for what it is', () => {
+  const view = say({ advisories: 'unknown' });
+
+  expect(view.text).toBe('Nothing has unknown advisories.');
+  expect(view.resets[0].reset).toBe('Show any advisories');
+});
+
 test('several picks are all named, each with its reset', () => {
   const view = say({ status: 'failed', query: 'api' }, true);
 
@@ -80,6 +89,8 @@ test('each reset clears only its own filter', () => {
       forge: () => cleared.push('forge'),
       advisories: noop,
       query: noop,
+      author: noop,
+      committed: noop,
       polling: noop,
     },
   );
@@ -87,4 +98,16 @@ test('each reset clears only its own filter', () => {
   causes[1].clear();
 
   expect(cleared).toEqual(['forge']);
+});
+
+test('the author and commit date picks are named, each with its reset', () => {
+  const view = say({ author: 'github:ann', committed: '1440' });
+
+  expect(view.text).toBe(
+    'No branches match these filters: Author ann, Committed < 24 hours.',
+  );
+  expect(view.resets.map((r) => r.reset)).toEqual([
+    'Show all authors',
+    'Show any commit date',
+  ]);
 });

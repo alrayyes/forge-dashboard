@@ -162,10 +162,11 @@ func allowedActions(pr PullRequest, renovateAuthors []string) []ActionAvailabili
 	if pr.AutoMergeEnabled != nil && *pr.AutoMergeEnabled {
 		out = append(out, ActionAvailability{Action: ActionCancelAutoMerge})
 	}
+	// One bot's actions at most: a response doesn't name the bot, so two
+	// rebases would read the same.
 	if answersDependabot(pr.Forge) && isDependabotPR(pr) {
 		out = append(out, dependabotActions(pr)...)
-	}
-	if isRenovatePR(pr, renovateAuthors) {
+	} else if isRenovatePR(pr, renovateAuthors) {
 		out = append(out, renovateRebaseActions(pr)...)
 	}
 	// Failed checks can be rerun on either forge. The list only knows the CI

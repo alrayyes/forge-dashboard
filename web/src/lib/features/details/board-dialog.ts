@@ -1,0 +1,411 @@
+// The details dialog on a row the board lists (#6993, #5182): opening it, its
+// status, footer and buttons as the board's copy of the pull request changes,
+// and the Reopen that undoes a Close. The page hands over what belongs to
+// other features.
+
+import {
+  type ActionRequestError,
+  failureDetails,
+  interpretActionFailure,
+  readActionFailure,
+} from '#lib/action-error.js';
+import type { ActionName } from '#lib/allowed-actions.js';
+import type { Loose } from '#lib/data/api.js';
+import { prKey } from '#lib/data/pull-key.js';
+import { goToSignIn } from '#lib/data/sign-in.js';
+import type { ClosedInDialog, PullRequestItem } from '#lib/data/wire.js';
+import { detailsCache, detailsKey } from '#lib/details-cache.js';
+import { chromeIsCurrent } from '#lib/dialog-chrome.js';
+import type {
+  ActionRef,
+  FailureDetails,
+  FeedbackStore,
+} from '#lib/feedback.js';
+import { footerOrder } from '#lib/footer-order.js';
+import { forgeLabelOf } from '#lib/forges.js';
+import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
+import type {
+  DetailsChrome,
+  DetailsStatus,
+} from '#lib/PullRequestDetailsDialog.svelte';
+import { rateLimitReasonText } from '#lib/rate-limit.js';
+import { buttonEl, el, markPending } from '#lib/ui/dom.js';
+import { closeSection } from './close-section.js';
+import { CLOSED_STATUS, reopenButtonId } from './dialog-values.js';
+import { holdFooterFocus } from './footer-focus.js';
+
+type Cell = (item: PullRequestItem) => HTMLElement | null;
+
+export type BoardDialogPage = {
+  dialog: () => PullRequestDetailsDialog | undefined;
+  // The board's current copy of a pull request, by key.
+  find: (key: string) => PullRequestItem | undefined;
+  // Draws under the dialog's own button ids, not the row's.
+  scoped: <T>(build: () => T) => T;
+  detailsStatus: (item: PullRequestItem) => DetailsStatus;
+  // The header's status chips for a pull request the reader just closed.
+  drawClosedChips: (host: HTMLElement) => void;
+  opened: (item: PullRequestItem, triggerId: string) => void;
+  offersAutoMerge: (item: PullRequestItem) => boolean;
+  chrome: {
+    status: (item: PullRequestItem) => DetailsChrome['status'];
+    option: (item: PullRequestItem) => DetailsChrome['option'];
+    autoMerge: (item: PullRequestItem) => DetailsChrome['autoMerge'];
+    inlineLines: (key: string) => HTMLElement | null;
+    ownFailureLines: (item: PullRequestItem) => HTMLElement[];
+  };
+  footer: {
+    isSettled: (item: PullRequestItem) => boolean;
+    settledBadge: Cell;
+    named: (item: PullRequestItem) => [ActionName, HTMLElement | null][];
+    primary: (item: PullRequestItem) => ActionName | undefined;
+    // Past the named actions: queueing, cancelling a queued one, hiding.
+    extras: (item: PullRequestItem) => HTMLElement[];
+    close: Cell;
+    dedupeRetryButtons: (holder: HTMLElement) => void;
+  };
+  buttons: { settle: (drawn: boolean) => void };
+  reopen: {
+    feedback: FeedbackStore;
+    failAction: (
+      actionKey: string,
+      what: string,
+      reason: string,
+      canRetry: boolean,
+      transient?: boolean,
+      details?: FailureDetails,
+    ) => void;
+    ref: (item: PullRequestItem) => ActionRef;
+    context: (
+      item: PullRequestItem,
+      actionKey: string,
+      action: string,
+    ) => Parameters<typeof failureDetails>[1];
+    rateLimitedReason: (forge: string) => string;
+    restore: (item: PullRequestItem) => void;
+    refresh: () => Promise<unknown>;
+  };
+};
+
+export function createBoardDialog(page: BoardDialogPage) {
+  // The pull request the open dialog shows, by key (#943). Null while it is
+  // closed; the footer follows this pull request's row.
+  let openKey: string | null = null;
+  // The newest snapshot no longer has that pull request (merged, closed,
+  // hidden). The list behind the dialog holds still; the dialog says so.
+  let gone = false;
+  let closedHere: ClosedInDialog | null = null;
+  let lastSig = '';
+  let lastItem: PullRequestItem | undefined;
+  let switched = false;
+
+  // The footer's buttons in order. A pull request found merged or closed
+  // has nothing left to do, as on the row.
+  function footerActionCells(item: PullRequestItem): HTMLElement[] {
+    const footer = page.footer;
+    if (footer.isSettled(item)) {
+      const badge = footer.settledBadge(item);
+      return badge ? [badge] : [];
+    }
+    const named = footer.named(item);
+    const primary = footer.primary(item);
+    const extras = footer.extras(item);
+    const close = footer.close(item);
+    if (close && primary === 'close')
+      close.classList.add('details-action-primary');
+    const ordered = footerOrder(named, primary, extras, close);
+    for (const cell of ordered.primary)
+      cell.classList.add('details-action-primary');
+    const holder = el('div');
+    for (const cell of ordered.cells) holder.appendChild(cell);
+    footer.dedupeRetryButtons(holder);
+    // Wrapped after the dedupe, so a Close it drops leaves no empty section.
+    if (close?.parentElement === holder) holder.append(closeSection(close));
+    return Array.from(holder.children) as HTMLElement[];
+  }
+
+  function dialogChrome(item: PullRequestItem | undefined): DetailsChrome {
+    if (!item) {
+      const note = el(
+        'p',
+        'status-area details-gone',
+        'This pull request is no longer on the board. It may have been merged, closed or hidden.',
+      );
+      return { status: note, feedback: null, option: null, actions: [] };
+    }
+    const lines = page.chrome.inlineLines(prKey(item));
+    const own = page.chrome.ownFailureLines(item);
+    let feedbackNode = lines;
+    if (own.length > 0) {
+      feedbackNode = lines ?? el('div', 'row-feedback');
+      for (const line of own) feedbackNode.appendChild(line);
+    }
+    return {
+      status: page.chrome.status(item),
+      feedback: feedbackNode,
+      option: page.chrome.option(item),
+      autoMerge: page.chrome.autoMerge(item),
+      actions: footerActionCells(item),
+    };
+  }
+
+  // ---- the dialog after a Close: Reopen is the undo ----
+  // Undo beats a confirm step for something reversible, and a status line
+  // in the dialog (not a toast) stays put for as long as the dialog is
+  // open, so a keyboard or screen reader user is never racing a timer. The
+  // forge decides whether the reopen is possible, so the call is made and
+  // a refusal (merged meanwhile, branch gone, no permission) is shown in
+  // words with no Reopen left to press.
+  function closedHeaderState(): HTMLElement {
+    const state = el('div', 'details-state');
+    state.setAttribute('role', 'group');
+    state.setAttribute('aria-label', 'Status');
+    page.drawClosedChips(state);
+    return state;
+  }
+
+  function showClosed(item: PullRequestItem) {
+    const key = prKey(item);
+    closedHere = { key, item, phase: 'closed', reason: '' };
+    page.dialog()?.setHeaderState(closedHeaderState());
+    refresh();
+    document.getElementById(reopenButtonId(key))?.focus();
+  }
+
+  function closedChrome(closed: ClosedInDialog): DetailsChrome {
+    const stuck = closed.phase === 'stuck';
+    const status = el(
+      'p',
+      'status-area details-closed',
+      stuck ? "Closed. It can't be reopened from here." : CLOSED_STATUS,
+    );
+    const lines = page.chrome.inlineLines(closed.key);
+    if (stuck) return { status, feedback: lines, option: null, actions: [] };
+    const button = buttonEl(
+      'row-action reopen details-action-primary',
+      closed.phase === 'reopening' ? 'Reopening…' : 'Reopen pull request',
+    );
+    button.type = 'button';
+    button.id = reopenButtonId(closed.key);
+    markPending(button, closed.phase === 'reopening');
+    button.addEventListener('click', () => {
+      if (closed.phase === 'closed') doReopen(closed);
+    });
+
+    return { status, feedback: lines, option: null, actions: [button] };
+  }
+
+  function doReopen(closed: ClosedInDialog) {
+    const { item, key } = closed;
+    const { feedback, failAction } = page.reopen;
+    closed.phase = 'reopening';
+    detailsCache.delete(
+      detailsKey({
+        forge: item.forge,
+        repo: item.repo,
+        subject: 'pull-request',
+        number: item.number,
+      }),
+    );
+    const fkey = `reopen:${key}`;
+    feedback.start({
+      actionKey: fkey,
+      ref: page.reopen.ref(item),
+      label: 'Reopen',
+      kind: 'reopen',
+      phase: 'working',
+      inline: 'Reopening…',
+      message: 'Reopening…',
+      announce: 'Reopening…',
+      retry: () => {
+        feedback.drop(fkey);
+        closed.phase = 'closed';
+        doReopen(closed);
+      },
+    });
+    refresh();
+
+    fetch('/api/v1/pull-requests/reopen', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        forge: item.forge,
+        fullName: item.repo,
+        number: item.number,
+      } satisfies Loose<'PullRequestActionRequest', { forge: string }>),
+    })
+      .then((res) => {
+        if (res.status === 401) {
+          goToSignIn();
+          throw new Error('session expired');
+        }
+        if (res.status === 204) return null;
+        return readActionFailure(res).then((err) => {
+          throw err;
+        });
+      })
+      .then(() => {
+        feedback.update(fkey, {
+          phase: 'done',
+          message: 'Reopened.',
+          toast: true,
+          announce: 'Reopened.',
+        });
+        // The row returns now, where it stood, and the snapshot after
+        // brings it up to date; the dialog goes back to its normal state
+        // once that is in.
+        page.reopen.restore(item);
+        return page.reopen.refresh();
+      })
+      .then(() => {
+        if (closedHere !== closed) return;
+        closedHere = null;
+        const back = page.find(key) ?? item;
+        const { state } = page.detailsStatus(back);
+        if (state) page.dialog()?.setHeaderState(state);
+        refresh();
+      })
+      .catch((err: ActionRequestError) => {
+        if (closedHere !== closed) return;
+        const outcome = interpretActionFailure(err, (resetsAt) =>
+          resetsAt
+            ? rateLimitReasonText(forgeLabelOf(item.forge), resetsAt)
+            : page.reopen.rateLimitedReason(item.forge),
+        );
+        const details = failureDetails(
+          err,
+          page.reopen.context(item, fkey, 'reopen'),
+        );
+        if (outcome.kind === 'failed') {
+          closed.phase = 'closed';
+          failAction(
+            fkey,
+            'reopen',
+            outcome.reason,
+            true,
+            outcome.transient,
+            details,
+          );
+        } else {
+          closed.phase = 'stuck';
+          const reason =
+            outcome.kind === 'settled'
+              ? "It was merged in the meantime, so it can't be reopened."
+              : outcome.reason;
+          failAction(fkey, 'reopen', reason, false, false, details);
+        }
+        refresh();
+      });
+  }
+
+  // Draws the open dialog's footer area from the board's current copy of
+  // its pull request. Skipped when nothing in it changed, so a poll that
+  // changes another row neither redraws nor moves focus.
+  function refresh() {
+    const dialog = page.dialog();
+    if (openKey === null || !dialog) return;
+    const key = openKey;
+    const item = gone ? undefined : page.find(key);
+    const chrome = page.scoped(() =>
+      closedHere && closedHere.key === key
+        ? closedChrome(closedHere)
+        : dialogChrome(item),
+    );
+    const sig = [
+      chrome.status?.outerHTML,
+      chrome.feedback?.outerHTML,
+      chrome.option?.outerHTML,
+      JSON.stringify(chrome.autoMerge), // drawn by the switch, not markup
+      ...chrome.actions.map((a) => a.outerHTML),
+    ].join('\n');
+    if (chromeIsCurrent({ sig: lastSig, item: lastItem }, { sig, item })) {
+      page.buttons.settle(false);
+      return;
+    }
+    lastSig = sig;
+    lastItem = item;
+    draw(dialog, chrome, item);
+  }
+
+  // Puts the new chrome in, keeping focus on the control it was on.
+  function draw(
+    dialog: PullRequestDetailsDialog,
+    chrome: DetailsChrome,
+    item: PullRequestItem | undefined,
+  ) {
+    const restoreFocus = holdFooterFocus(dialog);
+    // A switch arriving or leaving takes the chip with it.
+    const header =
+      item && !!chrome.autoMerge !== switched && closedHere?.key !== openKey
+        ? page.detailsStatus(item)
+        : null;
+    switched = !!chrome.autoMerge;
+    if (header) dialog.setStatus(header);
+    dialog.setChrome(chrome);
+    page.buttons.settle(true);
+    restoreFocus();
+  }
+
+  // Forgets what was drawn, so the next refresh draws it whole.
+  function redraw() {
+    lastSig = '';
+    lastItem = undefined;
+  }
+
+  // Another kind of dialog is taking over from the board's.
+  function leave() {
+    openKey = null;
+    gone = false;
+    redraw();
+  }
+
+  function open(
+    item: PullRequestItem,
+    triggerId: string,
+    fallbackFocusId = '',
+    atNewestComment = false,
+  ) {
+    openKey = prKey(item);
+    gone = false;
+    redraw();
+    switched = page.offersAutoMerge(item);
+    page.opened(item, triggerId);
+    page
+      .dialog()
+      ?.open(
+        { ...item, status: page.detailsStatus(item) },
+        triggerId,
+        fallbackFocusId,
+        atNewestComment,
+      );
+    refresh();
+  }
+
+  return {
+    open,
+    refresh,
+    redraw,
+    leave,
+    showClosed,
+    key: () => openKey,
+    closedKey: () => closedHere?.key,
+    setGone: (value: boolean) => {
+      gone = value;
+    },
+    // A merged pull request has nothing left to act on or read about, so a
+    // dialog open on it closes (#1927).
+    closeOf: (key: string) => {
+      if (openKey === key) page.dialog()?.close();
+    },
+    // The dialog shut. Returns the pull request it was on, if any.
+    closed: () => {
+      const was = openKey;
+      openKey = null;
+      closedHere = null;
+      return was;
+    },
+  };
+}

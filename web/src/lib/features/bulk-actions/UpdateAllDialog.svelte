@@ -119,7 +119,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
       {`Update ${ticked} ${noun}`}
     </button>
   </div>
-  <p class="update-all-hint">Esc closes this.</p>
+  <p class="update-all-hint keyboard-only">Esc closes this.</p>
 </dialog>
 
 <style>

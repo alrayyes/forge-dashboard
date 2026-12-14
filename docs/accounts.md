@@ -231,7 +231,7 @@ The endpoint offers these tools:
 | `get_version`                     | The running server's release tag.                                          |
 | `get_forge_api_stats`             | The forge request counters and budgets.                                    |
 | `get_webhook_fact_stats`          | How often reads agreed and differed with webhook deliveries.               |
-| `get_server_events`               | What the server did, the newest page first.                                |
+| `get_server_events`               | What the server did, the newest page first, or about one repository.       |
 | `get_settings`                    | Your settings. The webhook token and secret stay out.                      |
 | `set_pull_request_auto_update`    | Turns automatic branch update on or off for one pull request.              |
 | `request_pull_request_bot_rebase` | Asks Dependabot or Renovate to rebase, or Dependabot to recreate.          |
@@ -436,7 +436,9 @@ and puts focus on that input. The page holds no copy of those rules.
   reports `githubOAuthConfigured`, `githubOAuthConnected` and the account's
   `githubLogin`. When GitHub rejects the saved refresh token, it also reports
   `githubOAuthNeedsSignIn: true` until you sign in again; a GitHub that is
-  only unreachable or rate limited doesn't set it. Signing in again replaces
+  only unreachable or rate limited doesn't set it. The board asks you to sign
+  in when the token was rejected, and otherwise says what failed. A
+  `token_refresh` [server event](api.md) records it. Signing in again replaces
   the link without disconnecting first. Disconnect asks GitHub to revoke the
   App's grant, so the access and refresh token stop working at once, then
   removes
@@ -495,10 +497,12 @@ scope(s): [read:user]`, before it was added to the token.
   `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
   `forgejoOAuthConnected`. When the instance rejects the saved refresh token it
   also reports `forgejoOAuthNeedsSignIn: true` until you sign in again; an
-  instance that is only unreachable or failing doesn't set it. Signing in
-  again replaces the link without disconnecting first. Saving settings can't
-  change the instance URL while linked; signing in to another instance moves
-  the link there and
+  instance that is only unreachable or failing doesn't set it. The board asks
+  you to sign in when the token was rejected, and otherwise says what failed.
+  A renewal that fails is recorded as a `token_refresh`
+  [server event](api.md). Signing in again replaces the link without
+  disconnecting first. Saving settings can't change the instance URL while
+  linked; signing in to another instance moves the link there and
   [drops the choices made on the old one](#moving-to-another-forgejo-instance).
   A pasted token saved for a different instance is cleared when you link, since
   it was issued for another host.
@@ -598,10 +602,13 @@ browser holding it can finish that attempt. A forge that isn't on offer answers
 404 `not_available`, and at most 100 sign-ins wait at once, 20 of them from one
 address. The forge sends the browser back to the same callback a connection
 uses, and the state says which it is. A sign-in needs no session. It checks the
-cookie, reads whose account signed in, and saves nothing. When that is the
-account you linked and allowed, a session starts and the browser goes on to the
-page it asked for. Otherwise it lands on the login page with the reason in the
-URL, and no session starts.
+cookie and reads whose account signed in. On GitHub, it saves nothing. On
+Forgejo, when the account and instance are the connected ones, the sign-in's
+token pair replaces the connection's, because Forgejo
+[retires the old refresh token](configuration.md#forgejo-oauth) at every
+sign-in. When that is the account you linked and allowed, a session starts and
+the browser goes on to the page it asked for. Otherwise it lands on the login
+page with the reason in the URL, and no session starts.
 
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each

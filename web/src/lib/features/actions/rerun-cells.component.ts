@@ -124,3 +124,24 @@ test('only a queued phase counts as queued', () => {
   const { cells } = setUp({}, { [prKey(item)]: { phase: 'requesting' } });
   expect(cells.queued(item)).toBe(false);
 });
+
+test('a failed rerun offers the button again', () => {
+  const item = pr();
+  const { cells, page } = setUp({}, { [prKey(item)]: { phase: 'failed' } });
+  const button = cells.cell(item) as HTMLButtonElement;
+  expect(button.textContent).toBe('Rerun failed checks');
+  button.click();
+  expect(page.send).toHaveBeenCalledWith(item, true);
+});
+
+// The page drops a hold that ran out on the next snapshot; until then the
+// entry still reads as queued.
+test('a hold that ran out still says queued until the page drops it', () => {
+  const item = pr();
+  const { cells } = setUp(
+    {},
+    { [prKey(item)]: { phase: 'queued', queuedAt: 0, updatedAt: 't1' } },
+  );
+  expect(cells.queued(item)).toBe(false);
+  expect(cells.cell(item)?.textContent).toBe('Rerun queued');
+});

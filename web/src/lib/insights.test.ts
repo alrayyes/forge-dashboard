@@ -1,6 +1,8 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import { parseAddressFilters } from './features/filters';
 import type { FilterableItem } from './filters';
+import { registerForgeCapabilities } from './forges';
 import {
   AGE_BUCKETS,
   bucketAges,
@@ -9,7 +11,10 @@ import {
   countByCi,
   filteredOutNote,
   filterSummary,
+  linkName,
+  listHref,
   rankByRepo,
+  splitByList,
 } from './insights';
 
 // The Insights page's aggregation rules, with no browser: which age bucket an
@@ -275,5 +280,105 @@ describe('filterSummary', () => {
         label: ['kind:bug'],
       }),
     ).toBe('Author somebody, Label kind:bug');
+  });
+});
+
+// #6197: each count links to the list that shows the same number. Bots and
+// releases have their own pages, so a count is split by list.
+describe('splitByList', () => {
+  test('counts each list, leaving out the empty ones', () => {
+    const lists = splitByList([
+      item({ kind: 'release' }),
+      item({ kind: 'regular' }),
+      item(),
+      item({ kind: 'dependency' }),
+    ]);
+    expect(lists).toEqual([
+      { list: 'pull-requests', count: 2 },
+      { list: 'bots', count: 1 },
+      { list: 'releases', count: 1 },
+    ]);
+    expect(splitByList([])).toEqual([]);
+  });
+});
+
+const NO_SCOPE = {
+  forge: '',
+  repo: [],
+  author: [],
+  label: [],
+  title: '',
+  showDependencyDashboard: false,
+};
+const query = (href: string) => href.slice(href.indexOf('?'));
+
+describe('listHref', () => {
+  test('sets the CI filter and leaves drafts out', () => {
+    expect(listHref('bots', NO_SCOPE, { ci: 'failure' })).toBe(
+      '/bots.html?ci=failing&drafts=no',
+    );
+    expect(listHref('pull-requests', NO_SCOPE, { ci: 'pending' })).toContain(
+      'ci=running',
+    );
+    expect(listHref('releases', NO_SCOPE, { ci: 'none' })).toContain(
+      'ci=no-checks',
+    );
+  });
+
+  test('carries the filters that scope the charts', () => {
+    const scope = {
+      ...NO_SCOPE,
+      forge: 'github',
+      repo: ['github:acme/a', 'github:acme/b'],
+      author: ['github:ann'],
+      label: ['kind/bug'],
+      title: 'a & b',
+    };
+    const read = parseAddressFilters(
+      query(listHref('pull-requests', scope, { ci: 'success' })),
+    );
+    expect(read?.shared).toEqual({
+      forge: 'github',
+      repo: 'github:acme/a\ngithub:acme/b',
+      author: 'github:ann',
+      label: 'kind/bug',
+      title: 'a & b',
+    });
+    expect(read?.pr).toEqual({ ci: 'passing' });
+  });
+
+  test('a repository link replaces the repository picks', () => {
+    const scope = { ...NO_SCOPE, repo: ['github:acme/a', 'github:acme/b'] };
+    const href = listHref('issues', scope, {
+      repo: { forge: 'forgejo', repo: 'me/x' },
+    });
+    expect(href.startsWith('/issues.html?')).toBe(true);
+    expect(new URLSearchParams(query(href)).getAll('repo')).toEqual([
+      'forgejo:me/x',
+    ]);
+    expect(href).toContain('dependency-dashboard=hide');
+    expect(
+      listHref('issues', { ...scope, showDependencyDashboard: true }, {}),
+    ).toContain('dependency-dashboard=show');
+  });
+});
+
+describe('linkName', () => {
+  test.each([
+    [3, 'pull-requests', 'failure', '3 failing pull requests, show them'],
+    [1, 'bots', 'success', '1 passing bot pull request, show it'],
+    [2, 'releases', 'pending', '2 running release pull requests, show them'],
+    [1, 'pull-requests', 'none', '1 pull request with no checks, show it'],
+  ] as const)('%i on %s, %s', (count, list, ci, name) => {
+    expect(linkName(count, list, { ci })).toBe(name);
+  });
+
+  test('names a repository with its forge', () => {
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { label: 'GitHub' } },
+    ]);
+    expect(
+      linkName(2, 'issues', { repo: { forge: 'github', repo: 'acme/a' } }),
+    ).toBe('2 issues in acme/a on GitHub, show them');
   });
 });

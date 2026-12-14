@@ -275,10 +275,7 @@ describe('where a row puts Update branch beside a conflict', () => {
   });
 
   test('a pending rebase keeps its cancel beside the conflict', () => {
-    const cancel = conflicting([
-      act('cancel_renovate_rebase'),
-      act('merge', true),
-    ]);
+    const cancel = conflicting([act('cancel_bot_rebase'), act('merge', true)]);
     expect(conflictWarnsAlone(cancel, false)).toBe(false);
   });
 
@@ -393,7 +390,7 @@ describe('the primary action a row draws a button for', () => {
   test('Rerun failed is not a row button, so it counts as no primary', () => {
     const failing = withActions([
       act('rerun_checks', true),
-      act('cancel_renovate_rebase'),
+      act('cancel_bot_rebase'),
     ]);
     expect(rowPrimaryAction(failing)).toBeUndefined();
     expect(rowPrimaryAction(withActions([act('rerun_checks', true)]))).toBe(
@@ -402,9 +399,15 @@ describe('the primary action a row draws a button for', () => {
   });
 
   test('every other primary is kept', () => {
-    for (const name of ['merge', 'update_branch', 'close', 'renovate_rebase']) {
+    for (const name of ['merge', 'update_branch', 'close']) {
       expect(rowPrimaryAction(withActions([act(name, true)]))).toBe(name);
     }
+  });
+
+  test("a primary bot rebase takes the page's name for it", () => {
+    expect(rowPrimaryAction(withActions([act('bot_rebase', true)]))).toBe(
+      'renovate_rebase',
+    );
   });
 
   test('no primary stays no primary', () => {

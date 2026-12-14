@@ -180,71 +180,99 @@ export function offerForges(
   return { hidden: present.size < 2 && !picked, forges };
 }
 
-// Shows a pill only when clicking it would change the list, or it is the
-// active one, so it can be seen and cleared (#1427, #3669). A forge pill
-// matches the items on that forge, any other pill its own rule. A pill that
-// matches nothing shows nothing, and one that matches every item in its pool
-// shows what no filter shows, so both are hidden. A pill group left with only
-// "All" is hidden whole; "All" itself is never hidden on its own, and a group
-// holding the active pill stays so the pick can be cleared (#3685).
+// What a choice that matches nothing says for itself (#6171).
+export const NO_MATCH_REASON = 'Nothing matches with the other filters';
+
+// A choice that matches nothing is still drawn, disabled, with its reason; the
+// picked one stays enabled so it can be taken off (#6171).
+// A title the button already had is put back when it is offered again.
+function setOffered(button: HTMLElement, offered: boolean): void {
+  (button as HTMLButtonElement).disabled = !offered;
+  if (!offered) {
+    button.dataset.offeredTitle ??= button.title;
+    button.title = NO_MATCH_REASON;
+  } else if (button.dataset.offeredTitle !== undefined) {
+    button.title = button.dataset.offeredTitle;
+    delete button.dataset.offeredTitle;
+  }
+}
+
+// Every pill is drawn, and every group but Forge: only configuration hides a
+// control, so Forge goes when the server has fewer than two forges set up
+// (#6171). A forge pill matches the items on that forge, any other pill its own
+// rule. A pill that matches every item stays enabled.
 // The groups combine (#3734), so each counts the items the other groups leave:
 // `pools` has one list per group, built with that group's own pick left out
 // since choosing a pill replaces it. The forge pool also leaves out the repo,
 // author, label and age picks, which choosing a forge clears. `counts` is the
-// pool each pill counts, which defaults to `pools`: the forge pills are offered
+// pool each pill counts, which defaults to `pools`: the forge pills are enabled
 // over that wider scope but count what the list would show, as every group does.
-// The bar and the
-// Filters sheet each hold a copy of every group; `active` is each group's pick.
+// The bar and the Filters sheet each hold a copy of every group; `active` is
+// each group's pick.
 export function offerPills(
   pills: Iterable<HTMLElement>,
   pools: Record<PillGroup, FilterableItem[]>,
   active: Record<PillGroup, string>,
   counts: Record<PillGroup, FilterableItem[]> = pools,
 ): void {
-  const groups = new Map<HTMLElement, boolean>();
+  const groups = new Map<HTMLElement, { group: PillGroup; choices: number }>();
   for (const button of pills) {
     const pill = button.dataset.pill ?? '';
-    // The group is the labelled element that holds the pills, so hiding it
-    // takes its label too.
-    const parent = (button.closest?.('[data-group]') ??
-      button.parentElement) as HTMLElement | null;
-    if (parent && !groups.has(parent)) groups.set(parent, false);
     if (!pill) continue;
-    const pool =
-      pools[pill === 'all' ? groupOfPill(button) : pillGroupOf(pill)];
-    const count = button.querySelector?.('.filter-pill-count');
-    if (count) {
-      const countPool =
-        counts[pill === 'all' ? groupOfPill(button) : pillGroupOf(pill)];
-      count.textContent = String(pillCount(countPool, pill));
-    }
+    const group = groupOfPill(button, pill);
+    writePillCount(button, counts[group], pill);
+    const holder = holderOfPills(button);
+    const entry = (holder && groups.get(holder)) || { group, choices: 0 };
+    if (holder) groups.set(holder, entry);
     if (pill === 'all') continue;
-    const group = pillGroupOf(pill);
-    const matches = (item: FilterableItem) =>
-      group === 'forge' ? item.forge === pill : matchesQuickFilter(item, pill);
-    button.hidden = !(
+    entry.group = group;
+    entry.choices++;
+    setOffered(
+      button,
       pill === active[group] ||
-      (pool.some(matches) && !pool.every(matches))
+        pools[group].some((item) => matchesPill(item, pill)),
     );
-    if (parent && !button.hidden) groups.set(parent, true);
   }
-  for (const [parent, anyOffered] of groups) parent.hidden = !anyOffered;
+  for (const [holder, { group, choices }] of groups)
+    holder.hidden = group === 'forge' && choices < 2;
 }
 
-// The group an All pill sits in, read from the group element around it.
-function groupOfPill(button: HTMLElement): PillGroup {
+// The group is the labelled element that holds the pills, so hiding it takes
+// its label too.
+function holderOfPills(button: HTMLElement): HTMLElement | null {
+  return (button.closest?.('[data-group]') ??
+    button.parentElement) as HTMLElement | null;
+}
+
+// A pill's group. An All pill has none of its own, so it is read from the
+// group element around it.
+function groupOfPill(button: HTMLElement, pill: string): PillGroup {
+  if (pill !== 'all') return pillGroupOf(pill);
   return (button.closest?.('[data-group]')?.getAttribute('data-group') ??
     'forge') as PillGroup;
+}
+
+function writePillCount(
+  button: HTMLElement,
+  pool: FilterableItem[],
+  pill: string,
+): void {
+  const count = button.querySelector?.('.filter-pill-count');
+  if (count) count.textContent = String(pillCount(pool, pill));
+}
+
+// A forge pill matches the items on that forge, any other pill its own rule.
+function matchesPill(item: FilterableItem, pill: string): boolean {
+  return pillGroupOf(pill) === 'forge'
+    ? item.forge === pill
+    : matchesQuickFilter(item, pill);
 }
 
 // The number on a pill: what choosing it would list out of the pool its group
 // counts. All is the whole pool.
 export function pillCount(pool: FilterableItem[], pill: string): number {
   if (pill === 'all') return pool.length;
-  const group = pillGroupOf(pill);
-  return pool.filter((item) =>
-    group === 'forge' ? item.forge === pill : matchesQuickFilter(item, pill),
-  ).length;
+  return pool.filter((item) => matchesPill(item, pill)).length;
 }
 
 // Which page's refs pick counts: a pull request's `refs` or an issue's
@@ -260,30 +288,24 @@ export function pickGroup(
   return pullsView ? state.pr : state.issue;
 }
 
-// Shows a segmented control's choice only when it would change the list: it
-// backs some of the pool but not all of it (a choice every item has shows what
-// "Any" shows), or it is the one picked so it can be cleared (#3669). The whole
-// segment goes when no choice is offered. "Any" is always there while the
-// segment is. `attr` names the data attribute on its buttons; `counts` says how
-// many of the `total` pool items back each choice.
+// A segmented control is always drawn, and so are its choices: one that no
+// item in the pool backs is disabled unless it is the pick (#6171). `attr`
+// names the data attribute on its buttons; `counts` says how many pool items
+// back each choice.
 function offerSegment(
   groups: Iterable<HTMLElement>,
   attr: string,
   counts: Record<string, number>,
-  total: number,
   picked: string,
 ): void {
   for (const group of groups) {
-    let allHidden = true;
     for (const [value, count] of Object.entries(counts)) {
       const button = group.querySelector<HTMLElement>(
         `[data-${attr}="${value}"]`,
       );
-      if (!button) continue;
-      button.hidden = !(picked === value || (count > 0 && count < total));
-      allHidden &&= button.hidden;
+      if (button) setOffered(button, picked === value || count > 0);
     }
-    group.hidden = allHidden;
+    group.hidden = false;
   }
 }
 
@@ -300,7 +322,6 @@ export function offerAutoMerge(
       on: pool.filter((i) => i.autoMergeEnabled === true).length,
       off: pool.filter((i) => i.autoMergeEnabled === false).length,
     },
-    pool.length,
     picked,
   );
 }
@@ -397,7 +418,6 @@ export function offerRefs(
       yes: pool.filter((i) => matchesRefs(i, isPR, 'yes')).length,
       no: pool.filter((i) => matchesRefs(i, isPR, 'no')).length,
     },
-    pool.length,
     picked,
   );
 }
@@ -450,7 +470,9 @@ export function repoChoices(
 // What the Author filter offers: forge-qualified so one login on two forges
 // (two different people) is two choices, each once with the first avatar seen,
 // listed under the forge's name only when several forges show.
-export function authorChoices(items: FilterableItem[]): PickChoice[] {
+export function authorChoices(
+  items: Pick<FilterableItem, 'forge' | 'author' | 'authorAvatarUrl'>[],
+): PickChoice[] {
   const grouped = new Set(items.map((i) => i.forge)).size > 1;
   const byKey = new Map<string, PickChoice>();
   for (const item of items) {

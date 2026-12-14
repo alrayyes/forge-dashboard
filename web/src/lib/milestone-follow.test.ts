@@ -57,3 +57,16 @@ test('issues of other milestones change nothing', () => {
   follow.follow([issue(1, 3), issue(7, 4)]);
   expect(reads).toBe(0);
 });
+
+test('a pull request that opens or closes for an issue asks for a re-read', () => {
+  let reads = 0;
+  const follow = createMilestoneFollow(() => {
+    reads++;
+  });
+  const pr = { forge: 'f', repo: 'o/api', number: 20 };
+  follow.opened(targets, [issue(1, 3)]);
+  follow.follow([{ ...issue(1, 3), linkedPullRequests: [pr] }]);
+  follow.follow([{ ...issue(1, 3), referencedByPullRequests: [pr] }]);
+  follow.follow([issue(1, 3)]);
+  expect(reads).toBe(3);
+});

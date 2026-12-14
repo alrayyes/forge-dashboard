@@ -1,6 +1,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { ListPager } from './index.js';
 
 // The page buttons under a board's list. They stay as the page changes, so a
@@ -44,6 +45,82 @@ function draw(page: number, pages: number) {
 }
 
 const said = () => document.activeElement?.textContent;
+
+/** A pager whose presses move it, as a board's does. */
+function wired(page: number, pages: number) {
+  const at = new SvelteMap([['page', page]]);
+  const el = document.body.appendChild(document.createElement('div'));
+  mounted.push(
+    mount(ListPager, {
+      target: el,
+      props: {
+        get page() {
+          return at.get('page') ?? 1;
+        },
+        pages,
+        onpage: (to: number) => {
+          at.set('page', to);
+        },
+      },
+    }),
+  );
+  flushSync();
+  const button = (text: string) =>
+    [...el.querySelectorAll('button')].find(
+      (b) => b.textContent === text,
+    ) as HTMLButtonElement;
+  const shown = () => el.querySelector('[aria-current="page"]')?.textContent;
+  const press = async (text?: string) => {
+    if (text) button(text).focus();
+    await userEvent.keyboard('{Enter}');
+    await tick();
+  };
+  return { shown, press };
+}
+
+// The keyboard journeys of #3290: the button pressed keeps focus, and at either
+// end focus lands on the nearest button that remains, never on the body.
+const focused = () => [document.activeElement?.tagName, said()];
+
+test('Enter on Next keeps focus on Next, and Previous steps back', async () => {
+  const { shown, press } = wired(1, 3);
+
+  await press('Next');
+  expect(shown()).toBe('2');
+  expect(focused()).toEqual(['BUTTON', 'Next']);
+
+  await press('Previous');
+  expect(shown()).toBe('1');
+  expect(focused()).toEqual(['BUTTON', 'Next']);
+});
+
+test('Previous keeps focus while earlier pages remain', async () => {
+  const { shown, press } = wired(3, 3);
+
+  await press('Previous');
+
+  expect(shown()).toBe('2');
+  expect(focused()).toEqual(['BUTTON', 'Previous']);
+});
+
+test('Enter on Next up to the last page lands on Previous', async () => {
+  const { shown, press } = wired(1, 3);
+
+  await press('Next');
+  await press();
+
+  expect(shown()).toBe('3');
+  expect(focused()).toEqual(['BUTTON', 'Previous']);
+});
+
+test('a page number keeps focus on that page number', async () => {
+  const { shown, press } = wired(1, 3);
+
+  await press('2');
+
+  expect(shown()).toBe('2');
+  expect(focused()).toEqual(['BUTTON', '2']);
+});
 
 afterEach(() => {
   for (const part of mounted.splice(0)) void unmount(part);

@@ -178,7 +178,10 @@ test('the confirm step is a group of Confirm, Cancel, a hint and the countdown',
   expect(confirm.getAttribute('aria-disabled')).toBeNull();
   expect(cancel.textContent).toBe('Cancel');
   expect((cancel as HTMLButtonElement).type).toBe('button');
-  expect(hint.textContent).toBe('Esc or click away to cancel');
+  expect([...hint.children].map((part) => part.textContent)).toEqual([
+    'Esc or click away to cancel',
+    'Tap elsewhere to cancel',
+  ]);
   expect(line.getAttribute('aria-hidden')).toBe('true');
   expect(line.style.animationDuration).toBe('8000ms');
   expect(line.style.animationDelay).toBe('-2500ms');
@@ -360,4 +363,53 @@ test('goes, and its bar with it, when nothing is offered', () => {
 
   expect(button()).toBeNull();
   expect(find('.row-action-bar')).toBeNull();
+});
+
+test('the confirm step names the method, with the number in its name', () => {
+  const { draw, find } = setup();
+
+  draw(
+    row(1, { mergeAction: { ...confirming(), action: 'Squash and merge' } }),
+  );
+
+  const confirm = find('#merge-confirm-x');
+  expect(confirm.textContent).toBe('Squash and merge');
+  expect(confirm.getAttribute('aria-label')).toBe('Squash and merge #1');
+  expect(confirm.getAttribute('aria-describedby')).toBeNull();
+});
+
+test('an unknown method leaves the confirm step as it was', () => {
+  const { draw, find } = setup();
+
+  draw(row(1, { mergeAction: confirming() }));
+
+  const confirm = find('#merge-confirm-x');
+  expect(confirm.textContent).toBe('Confirm merge?');
+  expect(confirm.getAttribute('aria-label')).toBeNull();
+});
+
+test('a branch that will be deleted is said, and read with the button', () => {
+  const { draw, find } = setup();
+
+  draw(row(1, { mergeAction: { ...confirming(), deletesBranch: true } }));
+
+  const confirm = find('#merge-confirm-x');
+  const note = document.getElementById(
+    confirm.getAttribute('aria-describedby') ?? '',
+  );
+  expect(note?.textContent).toBe('Deletes the branch');
+});
+
+test('a merge on its way drops the method from the button name', async () => {
+  const { draw, find } = setup();
+  draw(
+    row(1, { mergeAction: { ...confirming(), action: 'Squash and merge' } }),
+  );
+  const confirm = find('#merge-confirm-x');
+
+  confirm.click();
+  await tick();
+
+  expect(confirm.textContent).toBe('Merging…');
+  expect(confirm.getAttribute('aria-label')).toBeNull();
 });

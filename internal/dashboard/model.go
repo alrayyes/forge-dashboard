@@ -303,6 +303,9 @@ func DeriveReviewDecision(approvals, changesRequested, requested int) ReviewDeci
 
 // PullRequest matches components.schemas.PullRequest in api/openapi.yaml.
 type PullRequest struct {
+	// Milestone is nil for a pull request in none, and then left out.
+	Milestone *PullRequestMilestone `json:"milestone,omitempty"`
+
 	Forge  Forge  `json:"forge"`
 	Repo   string `json:"repo"`
 	Number int    `json:"number"`
@@ -509,10 +512,29 @@ type PullRequest struct {
 	// unknown (the REST fallback, Forgejo), so clients keep today's
 	// behaviour rather than treating unknown as refused.
 	AutoMergeAllowed *bool `json:"autoMergeAllowed,omitempty"`
+	// MergeMethod is how this app's merge of this pull request will merge it.
+	// Empty (omitted) when unknown, so a client must not guess it.
+	MergeMethod MergeMethod `json:"mergeMethod,omitempty"`
+	// MergeDeletesBranch is whether the head branch goes away when this app's
+	// merge lands, sent without asking for it to be deleted. Nil when unknown.
+	MergeDeletesBranch *bool `json:"mergeDeletesBranch,omitempty"`
 	// Review is nil when the forge couldn't report review state (see
 	// ReviewState), the same omit-when-unknown shape as AutoMergeEnabled.
 	Review *ReviewState `json:"review,omitempty"`
 }
+
+// MergeMethod matches components.schemas.PullRequest's mergeMethod.
+type MergeMethod string
+
+// The ways a forge merges a pull request. Which of them a repo allows, or
+// defaults to, is the forge's own setting.
+const (
+	MergeMethodMerge           MergeMethod = "merge"
+	MergeMethodSquash          MergeMethod = "squash"
+	MergeMethodRebase          MergeMethod = "rebase"
+	MergeMethodRebaseMerge     MergeMethod = "rebase-merge"
+	MergeMethodFastForwardOnly MergeMethod = "fast-forward-only"
+)
 
 // Issue matches components.schemas.Issue in api/openapi.yaml.
 type Issue struct {
@@ -540,6 +562,13 @@ const (
 	MilestoneOpen   MilestoneState = "open"
 	MilestoneClosed MilestoneState = "closed"
 )
+
+// PullRequestMilestone matches components.schemas.PullRequestMilestone: what a
+// row needs to name the milestone and open its dialog (#7198).
+type PullRequestMilestone struct {
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+}
 
 // Milestone matches components.schemas.Milestone in api/openapi.yaml.
 type Milestone struct {
@@ -861,6 +890,10 @@ type ClientError struct {
 	// a body that could not be read. Whether it did what was asked is unknown,
 	// so it is never read as a refusal.
 	UnreadableReply bool
+	// TokenNotRenewed is set when the request was never sent because the
+	// user's token could not be renewed, whatever Kind says about why. Nothing
+	// was asked of the forge, so background work tries again (#7192).
+	TokenNotRenewed bool
 }
 
 // ForgeFailed reports whether the forge answered with a 5xx: its own failure,

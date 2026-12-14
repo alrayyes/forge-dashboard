@@ -156,13 +156,10 @@ test.describe('pull request Renovate rebase button', () => {
   }) => {
     await mockDashboard(page, 'github', makePR());
     let requestBody: unknown;
-    await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
-      (route: Route) => {
-        requestBody = route.request().postDataJSON();
-        return route.fulfill({ status: 204 });
-      },
-    );
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+      requestBody = route.request().postDataJSON();
+      return route.fulfill({ status: 204 });
+    });
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
@@ -175,6 +172,7 @@ test.describe('pull request Renovate rebase button', () => {
         forge: 'github',
         fullName: 'alrayyes/forge-dashboard',
         number: 42,
+        action: 'rebase',
       });
   });
 
@@ -183,7 +181,7 @@ test.describe('pull request Renovate rebase button', () => {
   }) => {
     await mockDashboard(page, 'github', makePR());
     await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
+      '**/api/v1/pull-requests/bot-rebase',
       async (route: Route) => {
         await new Promise((resolve) => setTimeout(resolve, 200));
         return route.fulfill({ status: 204 });
@@ -218,19 +216,17 @@ test.describe('pull request Renovate rebase button', () => {
     page,
   }) => {
     await mockDashboard(page, 'github', makePR());
-    await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
-      (route: Route) =>
-        route.fulfill({
-          status: 409,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            error: 'dashboard: already requested',
-            code: 'already_requested',
-            message:
-              'Renovate already has a rebase request on this pull request.',
-          }),
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'dashboard: already requested',
+          code: 'already_requested',
+          message:
+            'Renovate already has a rebase request on this pull request.',
         }),
+      }),
     );
     await page.goto('/bots.html');
 
@@ -279,19 +275,17 @@ test.describe('pull request Renovate rebase button', () => {
     page,
   }) => {
     await mockDashboard(page, 'github', makePR());
-    await page.route(
-      '**/api/v1/pull-requests/renovate-rebase',
-      (route: Route) =>
-        route.fulfill({
-          status: 429,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            error: 'github: rate limit exceeded',
-            code: 'rate_limited',
-            message:
-              "The forge's API rate limit is reached. Try again once it resets.",
-          }),
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+      route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'github: rate limit exceeded',
+          code: 'rate_limited',
+          message:
+            "The forge's API rate limit is reached. Try again once it resets.",
         }),
+      }),
     );
     await page.goto('/bots.html');
 

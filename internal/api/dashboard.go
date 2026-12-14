@@ -469,6 +469,36 @@ type pullRequestView struct {
 	HiddenUntil *time.Time `json:"hiddenUntil,omitempty"`
 }
 
+// publishActionNames swaps the row's action names for the ones a response
+// gives (#6865). It copies the list, which may be shared.
+func (pr *pullRequestView) publishActionNames() {
+	actions := slices.Clone(pr.AllowedActions)
+	for i := range actions {
+		actions[i].Action = actions[i].Action.Public()
+	}
+	pr.AllowedActions = actions
+	if pr.Status != nil {
+		status := *pr.Status
+		status.Action = status.Action.Public()
+		pr.Status = &status
+	}
+}
+
+// publicQueuedAction is q as a response gives it.
+func publicQueuedAction(q dashboard.QueuedAction) dashboard.QueuedAction {
+	q.Action = q.Action.Public()
+
+	return q
+}
+
+func publicQueuedActions(items []dashboard.QueuedAction) []dashboard.QueuedAction {
+	for i := range items {
+		items[i] = publicQueuedAction(items[i])
+	}
+
+	return items
+}
+
 // queuedActions is the user's queue, never nil: the contract promises an array.
 func (b boardSettings) queuedActions() []dashboard.QueuedAction {
 	if b.queued == nil {
@@ -530,6 +560,10 @@ func (b boardSettings) autoMergeStatus(pr dashboard.PullRequest) *dashboard.Auto
 		failure = &f
 	}
 	status := dashboard.AutoMergeStatusOf(pr, failure)
+	if pr.AutoMergeHeldBy == dashboard.AutoMergeHeldByForge &&
+		b.autoMergeReport.Overdue[settings.AutoMergeKey(string(pr.Forge), pr.Repo, pr.Number)] {
+		status = dashboard.AutoMergeOverdueStatusOf(pr)
+	}
 
 	return &status
 }
@@ -576,7 +610,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	board.webhookOutcome = deps.Service.WebhookOutcome
 	board.forgetClosedHides(ctx, deps.SettingsStore, snap)
 	pullRequests, hiddenDrafts, hiddenPullRequests := board.pullRequestViews(snap.PullRequests, view)
-	filter := loadIssueFilter(ctx, deps.SettingsStore)
+	filter := loadIssueFilter(ctx, deps)
 	issues, openIssues, settingsHidden := board.issueViews(snap.Issues, snap.PullRequests, filter)
 	resolveMentions(pullRequests, issues)
 	resolveTitles(pullRequests, snap.Issues, snap.PullRequests)
@@ -680,46 +714,47 @@ func loadBoardSettings(ctx context.Context, deps Deps) boardSettings {
 	store := deps.SettingsStore
 	deliveries, err := store.WebhookDeliveries(ctx)
 	if err != nil {
-		slog.Warn("could not load webhook deliveries for dashboard response", "error", err)
+		deps.degrade(ctx, "could not load webhook deliveries for dashboard response", degradedWebhookDeliveries, err)
 		deliveries = nil
 	}
 	ignored, err := store.IgnoredRepos(ctx)
 	if err != nil {
-		slog.Warn("could not load ignored repos for dashboard response", "error", err)
+		deps.degrade(ctx, "could not load ignored repos for dashboard response", degradedIgnoredRepos, err)
 		ignored = nil
 	}
 	autoUpdateBranch, err := store.AutoUpdateBranchRepos(ctx)
 	if err != nil {
-		slog.Warn("could not load auto-update-branch repos for dashboard response", "error", err)
+		deps.degrade(ctx, "could not load auto-update-branch repos for dashboard response", degradedAutoUpdateBranchRepos, err)
 		autoUpdateBranch = nil
 	}
 	rebaseBots, err := store.RebaseBotsRepos(ctx)
 	if err != nil {
-		slog.Warn("could not load rebase-bots repos for dashboard response", "error", err)
+		deps.degrade(ctx, "could not load rebase-bots repos for dashboard response", degradedRebaseBotsRepos, err)
 		rebaseBots = nil
 	}
 
 	autoUpdateChoices, err := store.PullRequestAutoUpdates(ctx)
 	if err != nil {
-		slog.Warn("could not load pull request auto-update choices for dashboard response", "error", err)
+		deps.degrade(ctx, "could not load pull request auto-update choices for dashboard response", degradedPullRequestAutoUpdate, err)
 		autoUpdateChoices = nil
 	}
 
 	queued, err := store.QueuedActions(ctx)
 	if err != nil {
-		slog.Warn("could not load queued actions for dashboard response", "error", err)
+		deps.degrade(ctx, "could not load queued actions for dashboard response", degradedQueuedActions, err)
 		queued = nil
 	}
+	queued = publicQueuedActions(queued)
 
 	autoMerge, err := store.AutoMergeIntents(ctx)
 	if err != nil {
-		slog.Warn("could not load auto-merge intents for dashboard response", "error", err)
+		deps.degrade(ctx, "could not load auto-merge intents for dashboard response", degradedAutoMergeIntents, err)
 		autoMerge = nil
 	}
 
 	hidden, err := store.HiddenPullRequests(ctx, time.Now())
 	if err != nil {
-		slog.Warn("could not load hidden pull requests for dashboard response", "error", err)
+		deps.degrade(ctx, "could not load hidden pull requests for dashboard response", degradedHiddenPullRequests, err)
 		hidden = nil
 	}
 
@@ -883,6 +918,8 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 		item.OutOfDate = pr.IsOutOfDate()
 		item.GreenBehindBase = item.countsAsBehind()
 		item.NavBehind, item.NavConflict = item.holdsBehind(), item.holdsConflict()
+		// Last: everything above reads the server's own action names.
+		item.publishActionNames()
 		if isHidden && !hide.Until.IsZero() {
 			until := hide.Until
 			item.HiddenUntil = &until
@@ -1058,18 +1095,18 @@ func (f issueFilter) hides(issue dashboard.Issue, housekeeping bool) bool {
 // loadIssueFilter reads the saved issue settings. A store failure, or a saved
 // pattern that no longer compiles, degrades to showing more, never to failing
 // the response.
-func loadIssueFilter(ctx context.Context, store *settings.Store) issueFilter {
-	creds, err := store.Get(ctx)
+func loadIssueFilter(ctx context.Context, deps Deps) issueFilter {
+	creds, err := deps.SettingsStore.Get(ctx)
 	if err != nil {
 		if !errors.Is(err, settings.ErrNotFound) {
-			slog.Warn("could not load issue settings for dashboard response", "error", err)
+			deps.degrade(ctx, "could not load issue settings for dashboard response", degradedIssueSettings, err)
 		}
 
 		return issueFilter{}
 	}
 	titles, err := dashboard.CompileTitlePatterns(creds.IgnoredTitles)
 	if err != nil {
-		slog.Warn("could not compile ignored title patterns for dashboard response", "error", err)
+		deps.degrade(ctx, "could not compile ignored title patterns for dashboard response", degradedIgnoredTitles, err)
 	}
 
 	return issueFilter{hideHousekeeping: creds.HideDependencyDashboard, titlesSet: len(creds.IgnoredTitles) > 0, titles: titles}

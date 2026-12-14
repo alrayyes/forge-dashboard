@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import {
   actionsFooter,
+  autoMergeSwitch,
   openActionsDialog,
   viaActionsDialog,
 } from './actions-dialog-helper';
@@ -114,9 +115,7 @@ test.describe('pull request Enable auto-merge action', () => {
     const row = page.locator('#pr-rows .row').first();
     await expect(row.getByText('A pull request')).toBeVisible();
     const footer = await expectFooterHoldsOnlyClose(row);
-    await expect(
-      footer.getByRole('button', { name: 'Enable auto-merge' }),
-    ).toHaveCount(0);
+    await expect(autoMergeSwitch(page)).toHaveCount(0);
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -150,9 +149,7 @@ test.describe('pull request Enable auto-merge action', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await viaActionsDialog(row, (footer) =>
-      footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
-    );
+    await viaActionsDialog(row, () => autoMergeSwitch(page).click());
 
     await expect
       .poll(() => requestBody)
@@ -189,9 +186,7 @@ test.describe('pull request Enable auto-merge action', () => {
     const row = page.locator('#pr-rows .row').first();
     await expect(row.getByRole('button', { name: /^#\d+ / })).toBeVisible();
     await expect(row.locator('.attr-chip.auto-merge')).toHaveCount(0);
-    await viaActionsDialog(row, (footer) =>
-      footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
-    );
+    await viaActionsDialog(row, () => autoMergeSwitch(page).click());
 
     await expect(row.locator('.attr-chip.auto-merge')).toBeVisible();
   });
@@ -226,9 +221,7 @@ test.describe('pull request Enable auto-merge action', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await viaActionsDialog(row, (footer) =>
-      footer.getByRole('button', { name: 'Enable auto-merge' }).click(),
-    );
+    await viaActionsDialog(row, () => autoMergeSwitch(page).click());
 
     // The pending state is the switch's (auto-merge-switch-steady.spec.ts),
     // never a chip on the row (#6508).

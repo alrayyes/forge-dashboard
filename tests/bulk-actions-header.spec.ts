@@ -79,7 +79,8 @@ const bots = [
     author: 'dependabot[bot]',
     allowedActions: [
       { action: 'rerun_checks' },
-      { action: 'dependabot_rebase' },
+      { action: 'bot_rebase' },
+      { action: 'bot_recreate' },
     ],
   }),
 ];

@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import './../../.storybook/app-styles.ts';
 import BottomNav from './BottomNav.svelte';
 import { AXE_TAGS, dialogAxe } from './dialog-axe';
@@ -44,12 +44,20 @@ function show(props: Record<string, unknown> = {}) {
   flushSync();
 }
 
-afterEach(() => {
+afterEach(async () => {
+  await emulate([]);
+  document.documentElement.style.removeProperty('font-size');
   for (const p of parts.splice(0)) void unmount(p);
   root.replaceChildren();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-theme');
 });
+
+// The browser's own media settings, which a data-theme attribute can't stand in
+// for. An empty list puts them back.
+async function emulate(features: { name: string; value: string }[]) {
+  await cdp().send('Emulation.setEmulatedMedia', { features });
+}
 
 const bar = () => document.querySelector('nav.bottom-nav') as HTMLElement;
 const tabs = () =>
@@ -293,4 +301,175 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await checker.contrastClean()).toEqual([]);
     });
   }
+}
+
+// All five tabs, on the page More stands for, so the current tab is drawn too.
+// The widths are those of the web font, not the fallback it replaces.
+async function showFive(width: number, counts: Record<string, NavCount>) {
+  await page.viewport(width, 800);
+  show({
+    showBots: true,
+    showReleases: true,
+    isCurrent: (r: string) => r === '/insights',
+    ...counts,
+  });
+  const fonts = await document.fonts.load('500 12px "IBM Plex Sans"');
+  expect(fonts.length).toBeGreaterThan(0);
+  await document.fonts.ready;
+}
+
+// Two- and one-digit numbers above the icons must not widen a tab (#1315).
+const MIXED = {
+  branches: count({ total: 12, failed: 3, passed: 9 }),
+  pulls: count({ total: 27, failed: 5 }),
+  issues: count({ total: 9 }),
+  releases: count({ total: 2 }),
+  bots: count({ total: 14, failed: 1 }),
+};
+
+const ONE = {
+  branches: count({ total: 1 }),
+  pulls: count({ total: 1 }),
+  issues: count({ total: 1 }),
+  releases: count({ total: 1 }),
+  bots: count({ total: 1 }),
+};
+
+type Tab = {
+  text: string;
+  tab: DOMRect;
+  label: DOMRect;
+  clipped: boolean;
+};
+
+function readTab(link: Element): Tab {
+  const label = link.querySelector('.bottom-nav-label') as HTMLElement;
+  return {
+    text: label.textContent?.trim() ?? '',
+    tab: link.getBoundingClientRect(),
+    label: label.getBoundingClientRect(),
+    clipped: label.scrollWidth > label.clientWidth + 1,
+  };
+}
+
+const overlap = (a: DOMRect, c: DOMRect) =>
+  a.left < c.right - 0.5 &&
+  c.left < a.right - 0.5 &&
+  a.top < c.bottom - 0.5 &&
+  c.top < a.bottom - 0.5;
+
+const outside = (r: DOMRect, left: number, right: number) =>
+  r.left < left - 0.5 || r.right > right + 0.5;
+
+// What is wrong with one tab on its own.
+function faults({ text, tab, label, clipped }: Tab): string[] {
+  const vw = document.documentElement.clientWidth;
+  return [
+    (!label.width || !tab.width) && `${text} is not laid out`,
+    outside(tab, 0, vw) && `${text} tab outside`,
+    outside(label, 0, vw) && `${text} outside`,
+    outside(label, tab.left, tab.right) && `${text} spills out of its tab`,
+    clipped && `${text} clipped`,
+  ].filter((f) => typeof f === 'string');
+}
+
+// And what is wrong between a tab and the ones after it.
+function collisions(a: Tab, later: Tab[]): string[] {
+  return later.flatMap((c) =>
+    [
+      overlap(a.tab, c.tab) && `${a.text} tab overlaps ${c.text}`,
+      overlap(a.label, c.label) && `${a.text} overlaps ${c.text}`,
+    ].filter((f) => typeof f === 'string'),
+  );
+}
+
+function measure() {
+  const links = [...bar().querySelectorAll('.bottom-nav-link')].map(readTab);
+  const problems = links.flatMap((a, i) => [
+    ...faults(a),
+    ...collisions(a, links.slice(i + 1)),
+  ]);
+  if (links.length !== 5) problems.push(`${links.length} tabs, expected 5`);
+  return {
+    links,
+    problems,
+    rows: new Set(links.map((l) => Math.round(l.tab.top))).size,
+    minWidth: Math.min(...links.map((l) => l.tab.width)),
+    minHeight: Math.min(...links.map((l) => l.tab.height)),
+  };
+}
+
+// 320px is the WCAG 1.4.10 reflow width (#3288).
+for (const width of [320, 321, 322, 323, 324, 340, 360, 375, 390, 412]) {
+  test(`labels are separate and inside their tabs at ${width}px`, async () => {
+    await showFive(width, MIXED);
+    // Four tabs draw a pill; More draws none, and Releases' is in the sheet.
+    expect(bar().querySelectorAll('.bottom-nav-link .nav-pills')).toHaveLength(
+      4,
+    );
+    const { links, problems, minWidth } = measure();
+    expect(problems).toEqual([]);
+    expect(minWidth).toBeGreaterThanOrEqual(44 - 0.01);
+    for (const [i, a] of links.entries()) {
+      expect(a.label.left).toBeGreaterThanOrEqual(a.tab.left - 0.01);
+      expect(a.label.right).toBeLessThanOrEqual(a.tab.right + 0.01);
+      const next = links[i + 1];
+      if (next)
+        expect(next.label.left - a.label.right).toBeGreaterThanOrEqual(2);
+    }
+  });
+}
+
+// Larger root text (#3830). The label is a size larger over 380px, so the bar
+// needs more room there.
+for (const [pct, width] of [
+  [125, 390],
+  [150, 390],
+  [175, 390],
+  [200, 390],
+  [125, 412],
+  [125, 360],
+] as const) {
+  test(`labels stay apart and inside the viewport at ${pct}% and ${width}px`, async () => {
+    document.documentElement.style.setProperty(
+      'font-size',
+      `${pct}%`,
+      'important',
+    );
+    await showFive(width, ONE);
+    expect(measure().problems).toEqual([]);
+  });
+}
+
+// 384px is 24em at the default size, so a cut-off written "max-width: 24em"
+// wrapped the bar to two rows at 381 to 384px.
+for (const width of [320, 360, 381, 382, 383, 384, 385, 390]) {
+  test(`the bar is one row with 44px hit areas at default text and ${width}px`, async () => {
+    await showFive(width, ONE);
+    const m = measure();
+    expect(m.problems).toEqual([]);
+    expect(m.rows).toBe(1);
+    expect(m.minHeight).toBeGreaterThanOrEqual(44);
+    expect(m.minWidth).toBeGreaterThanOrEqual(44);
+  });
+}
+
+for (const [name, value] of [
+  ['prefers-color-scheme', 'light'],
+  ['prefers-color-scheme', 'dark'],
+  ['forced-colors', 'active'],
+] as const) {
+  test(`axe finds nothing at 125% text and 390px with ${name} ${value}`, async () => {
+    await emulate([{ name, value }]);
+    expect(matchMedia(`(${name}: ${value})`).matches).toBe(true);
+    document.documentElement.style.setProperty(
+      'font-size',
+      '125%',
+      'important',
+    );
+    await showFive(390, ONE);
+    const result = await axe.run(document.body, { runOnly: AXE_TAGS });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    expect(result.passes.map((v) => v.id)).toContain('color-contrast');
+  });
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -181,6 +182,12 @@ type Query struct {
 	MinSeverity Severity
 	// Subjects keeps events about any of them; empty keeps all.
 	Subjects []string
+	// Repo keeps events whose repo attribute is this "owner/repo", whole and
+	// whatever its ASCII case, on any forge; empty keeps all.
+	Repo string
+	// Number keeps, of Repo's events, those naming this pull request or issue;
+	// 0 keeps all.
+	Number int
 	// Before keeps events older than this position, to page back from it.
 	Before *Cursor
 	// Limit is how many to return, at most the store's MaxRead.
@@ -291,12 +298,27 @@ func (q Query) sql(limit int, cutoff int64) (string, []any) {
 		query += " AND subject IN (SELECT value FROM json_each(?))"
 		args = append(args, string(subjects))
 	}
+	if q.Repo != "" {
+		// No index: the scan is in time order and bounded by the row limit.
+		// attrs is '' on an event without any, which json_extract refuses.
+		query += " AND " + attrOf("$.repo") + " = ? COLLATE NOCASE"
+		args = append(args, q.Repo)
+		if q.Number > 0 {
+			query += " AND " + attrOf("$.number") + " = ?"
+			args = append(args, strconv.Itoa(q.Number))
+		}
+	}
 	if q.Before != nil {
 		query += " AND (at_ms, id) < (?, ?)"
 		args = append(args, q.Before.At.UnixMilli(), q.Before.ID)
 	}
 
 	return query + " ORDER BY at_ms DESC, id DESC LIMIT ?", append(args, limit+1)
+}
+
+// attrOf is the SQL for one attribute of a row. path is a constant.
+func attrOf(path string) string {
+	return "(CASE WHEN attrs <> '' THEN json_extract(attrs, '" + path + "') END)"
 }
 
 func scanEvents(rows *sql.Rows) ([]Event, error) {

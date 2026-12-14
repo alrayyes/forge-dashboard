@@ -62,6 +62,10 @@ type RepoRef struct {
 	WebhookNeedsToken bool
 	// DefaultBranch is the repo's default branch, "" when the forge says none.
 	DefaultBranch string
+	// MergeMethod and MergeDeletesBranch are what PullRequest says of the same
+	// name, for a forge whose repo listing already settles them.
+	MergeMethod        MergeMethod
+	MergeDeletesBranch *bool
 }
 
 // ForgeClient is what a forge-specific client (internal/github,
@@ -417,6 +421,7 @@ func (s *GenericSource) fetchRepo(ctx context.Context, repo RepoRef) repoResult 
 		slog.Warn("list pull requests failed", "forge", s.forge, "repo", repo.FullName, "error", err)
 	}
 	closesOnlyOnDefaultBranch(prs, repo.DefaultBranch)
+	stampMergeSettings(prs, repo)
 	// A client may answer a cut read with thin rows and no error, so what ends
 	// after the cut is not an answer. The same goes for the reads below.
 	prsFailed := err != nil || ctx.Err() != nil
@@ -617,12 +622,12 @@ func (s *GenericSource) ReopenPullRequest(ctx context.Context, owner, name strin
 
 // CloseIssue implements IssueCloser at the Source level by delegating to the
 // underlying client, the same shape ClosePullRequest uses.
-func (s *GenericSource) CloseIssue(ctx context.Context, owner, name string, number int) error {
+func (s *GenericSource) CloseIssue(ctx context.Context, owner, name string, number int, reason IssueCloseReason) error {
 	closer, ok := s.client.(IssueCloser)
 	if !ok {
 		return fmt.Errorf("dashboard: %s's client can't close issues: %w", s.forge, errUnsupportedByClient)
 	}
-	if err := closer.CloseIssue(ctx, owner, name, number); err != nil {
+	if err := closer.CloseIssue(ctx, owner, name, number, reason); err != nil {
 		return fmt.Errorf("dashboard: close issue: %w", err)
 	}
 
@@ -942,12 +947,22 @@ func (s *GenericSource) FetchRepo(ctx context.Context, owner, name, fullName str
 	known := s.refs[fullName]
 	s.refsMu.Unlock()
 	closesOnlyOnDefaultBranch(prs, known.DefaultBranch)
+	stampMergeSettings(prs, known)
 	issues, err := s.client.ListOpenIssues(ctx, owner, name, fullName)
 	if err != nil {
 		return nil, nil, fmt.Errorf("dashboard: list open issues: %w", err)
 	}
 
 	return prs, issues, nil
+}
+
+// stampMergeSettings puts what the repo's listing said of a merge on each of
+// its pull requests, costing no call of its own.
+func stampMergeSettings(prs []PullRequest, repo RepoRef) {
+	for i := range prs {
+		prs[i].MergeMethod = cmp.Or(repo.MergeMethod, prs[i].MergeMethod)
+		prs[i].MergeDeletesBranch = cmp.Or(repo.MergeDeletesBranch, prs[i].MergeDeletesBranch)
+	}
 }
 
 // closesOnlyOnDefaultBranch empties ClosesIssues on every pull request not

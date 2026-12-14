@@ -25,7 +25,7 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
     updatedAt: new Date().toISOString(),
     mergeStatus: 'blocked',
     behind: true,
-    allowedActions: [{ action: 'dependabot_rebase' }],
+    allowedActions: [{ action: 'bot_rebase' }, { action: 'bot_recreate' }],
     ...overrides,
   };
 }
@@ -35,9 +35,10 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
 const noToken = (message: string) => ({
   allowedActions: [
     {
-      action: 'dependabot_rebase',
+      action: 'bot_rebase',
       blocked: { code: 'dependabot_unavailable', message },
     },
+    { action: 'bot_recreate' },
   ],
 });
 
@@ -46,7 +47,7 @@ const renovate = (number: number) =>
     forge: 'forgejo',
     repo: 'acme/site',
     author: 'renovate[bot]',
-    allowedActions: [{ action: 'renovate_rebase' }],
+    allowedActions: [{ action: 'bot_rebase' }],
   });
 
 async function open(page: Page, pullRequests: unknown[], forges?: unknown[]) {
@@ -70,24 +71,22 @@ async function open(page: Page, pullRequests: unknown[], forges?: unknown[]) {
       ),
     }),
   );
-  for (const endpoint of ['dependabot-action', 'renovate-rebase']) {
-    await page.route(`**/api/v1/pull-requests/${endpoint}`, (route: Route) => {
-      const body = route.request().postDataJSON();
-      posts.push({ url: route.request().url(), body });
-      if (body.number === 3) {
-        return route.fulfill({
-          status: 409,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            error: 'Not rebasable',
-            code: 'not_mergeable',
-            message: 'The pull request is not rebasable.',
-          }),
-        });
-      }
-      return route.fulfill({ status: 204 });
-    });
-  }
+  await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+    const body = route.request().postDataJSON();
+    posts.push({ url: route.request().url(), body });
+    if (body.number === 3) {
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'Not rebasable',
+          code: 'not_mergeable',
+          message: 'The pull request is not rebasable.',
+        }),
+      });
+    }
+    return route.fulfill({ status: 204 });
+  });
   await page.goto('/bots.html');
   return posts;
 }
@@ -124,9 +123,9 @@ test('Rebase all counts the rows behind and asks each bot to rebase', async ({
   expect(
     posts.map((p) => [p.url.split('/').pop(), p.body.number]).sort(),
   ).toEqual([
-    ['dependabot-action', 1],
-    ['dependabot-action', 2],
-    ['renovate-rebase', 4],
+    ['bot-rebase', 1],
+    ['bot-rebase', 2],
+    ['bot-rebase', 4],
   ]);
   expect(posts.find((p) => p.body.number === 1)?.body.action).toBe('rebase');
   await expect(
@@ -222,13 +221,10 @@ test('Rebase all shows its progress through a run, then goes', async ({
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(
-    '**/api/v1/pull-requests/dependabot-action',
-    async (route) => {
-      await held;
-      await route.fulfill({ status: 204 });
-    },
-  );
+  await page.route('**/api/v1/pull-requests/bot-rebase', async (route) => {
+    await held;
+    await route.fulfill({ status: 204 });
+  });
   await page.getByRole('button', { name: 'Rebase all (2)' }).click();
   await page
     .getByRole('dialog')
@@ -361,7 +357,7 @@ test('the chips count the rows the filters leave, not held CI or waiting request
         forge: 'forgejo',
         repo: 'acme/site',
         author: 'renovate[bot]',
-        allowedActions: [{ action: 'renovate_rebase', primary: true }],
+        allowedActions: [{ action: 'bot_rebase', primary: true }],
       }),
     ],
     [forgeHealth('github'), forgeHealth('forgejo')],
@@ -535,13 +531,10 @@ test('the chips follow a run, one snapshot at a time', async ({ page }) => {
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(
-    '**/api/v1/pull-requests/dependabot-action',
-    async (route) => {
-      await held;
-      await route.fulfill({ status: 204 });
-    },
-  );
+  await page.route('**/api/v1/pull-requests/bot-rebase', async (route) => {
+    await held;
+    await route.fulfill({ status: 204 });
+  });
   await page.getByRole('button', { name: 'Rebase all (2)' }).click();
   await page
     .getByRole('dialog')
@@ -697,7 +690,9 @@ test('initial focus is Cancel whether or not the list overflows', async ({
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, [pr(1), pr(2)]);
   await page.getByRole('button', { name: 'Rebase all (2)' }).click();
-  await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(
+    page.getByRole('button', { name: 'Cancel', exact: true }),
+  ).toBeFocused();
 });
 
 // The tab stop follows the list while the dialog is open (#3402).
@@ -768,12 +763,12 @@ test('focus moves to the All quick filter when the strip hides under it', async 
     .locator('#force-refresh-button')
     .evaluate((el) => (el as HTMLElement).click());
   await expect(page.locator('.rebase-all')).toBeHidden();
-  // Two rows, since the bar is not drawn over one (#3670). The pill group is
-  // drawn over two rows, so focus lands on the All of the first group still
-  // drawn: these rows share a forge and a CI state, so that is Merge.
+  // Two rows, since the bar is not drawn over one (#3670). Every pill group is
+  // drawn (#6171), so focus lands on the All of the first: these rows'
+  // forges are both configured, so that is Forge.
   await expect(
     page.locator(
-      '.filter-bar .quick-pills[data-group="merge"] .quick-pill[data-pill="all"]',
+      '.filter-bar .quick-pills[data-group="forge"] .quick-pill[data-pill="all"]',
     ),
   ).toBeFocused();
 });
@@ -783,13 +778,13 @@ test('focus moves to the All quick filter when the strip hides under it', async 
 for (const { bot, endpoint, action, row } of [
   {
     bot: 'Dependabot',
-    endpoint: 'dependabot-action',
+    endpoint: 'bot-rebase',
     action: 'Dependabot: Rebase',
     row: 1,
   },
   {
     bot: 'Renovate',
-    endpoint: 'renovate-rebase',
+    endpoint: 'bot-rebase',
     action: 'Renovate: Rebase',
     row: 4,
   },
@@ -833,17 +828,15 @@ test('a row is sent once, by the run or by hand', async ({ page }) => {
     answer = resolve;
   });
   // Registered last, so these win over the open() routes.
-  for (const endpoint of ['dependabot-action', 'renovate-rebase']) {
-    await page.route(
-      `**/api/v1/pull-requests/${endpoint}`,
-      async (route: Route) => {
-        const { number } = route.request().postDataJSON();
-        sent.push(number);
-        if (sent.length <= 2) await held;
-        await route.fulfill({ status: 204 });
-      },
-    );
-  }
+  await page.route(
+    '**/api/v1/pull-requests/bot-rebase',
+    async (route: Route) => {
+      const { number } = route.request().postDataJSON();
+      sent.push(number);
+      if (sent.length <= 2) await held;
+      await route.fulfill({ status: 204 });
+    },
+  );
   const row = (n: number) =>
     page.locator('#pr-rows .row', {
       has: page.getByRole('button', { name: new RegExp(`^#${n} `) }),

@@ -27,13 +27,13 @@
 </script>
 
 <script lang="ts">
-  // One milestone's issues, Open above Closed, drawn as the Issues overview's
-  // own rows. A native modal like the advisories dialog: Escape, the close
-  // button and a click on the backdrop close it, and focus goes back to the
-  // chip that opened it. The first read is what the server kept, so the list
-  // shows at once. A complete one the server calls current is final; any other,
-  // such as one built from the board's open issues alone, is replaced by a live
-  // read.
+  // One milestone's issues, In progress above Open above Closed, drawn as the
+  // Issues overview's own rows. A native modal like the advisories dialog:
+  // Escape, the close button and a click on the backdrop close it, and focus
+  // goes back to the chip that opened it. The first read is what the server
+  // kept, so the list shows at once. A complete one the server calls current is
+  // final; any other, such as one built from the board's open issues alone, is
+  // replaced by a live read.
   import { onDestroy, tick } from "svelte";
   import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
@@ -60,6 +60,7 @@
   } from "#lib/milestone-pager.js";
   import {
     groupOf,
+    inProgress,
     MILESTONE_KEY_ATTR,
     milestonePart,
     rowKeyOf,
@@ -68,6 +69,7 @@
   import { createTitleHover } from "#lib/title-hover.js";
 
   const PAGE = 30;
+  type Group = "progress" | "open" | "closed";
 
   let dialog: HTMLDialogElement;
   let target = $state<MilestoneDialogTarget | null>(null);
@@ -84,6 +86,8 @@
   let announcement = $state("");
   let moreButton = $state<HTMLButtonElement>();
   let footerStatus = $state<HTMLElement>();
+  // What the reader folded or opened; a group not in it has its default.
+  let chosen = $state<Partial<Record<Group, boolean>>>({});
   let request = 0;
   let pager: ReturnType<typeof createMilestonePager> | null = null;
 
@@ -124,13 +128,27 @@
       replaceWith((to, id) => to.onOpenLinked(pr, id), own),
   };
 
-  const openItems = $derived(view ? groupOf(view.items, "open") : []);
+  const allOpen = $derived(view ? groupOf(view.items, "open") : []);
+  const progressItems = $derived(allOpen.filter(inProgress));
+  const openItems = $derived(allOpen.filter((item) => !inProgress(item)));
+  // What Open counts, loaded or not.
+  const openLeft = $derived((view?.openCount ?? 0) - progressItems.length);
   const closedItems = $derived(view ? groupOf(view.items, "closed") : []);
   // Null until every reply is the forge's read: the closed ones are unknown.
   const closedKnown = $derived(view?.closedCount != null);
   const closedCount = $derived(view?.closedCount ?? 0);
   const total = $derived(view ? view.openCount + closedCount : 0);
   const due = $derived(view ? dueFacts(view.dueOn, view.state) : null);
+  // As the pipeline dialog folds its passed checks: the closed issues are
+  // folded away while there is open work to read, and only then. The first
+  // read of an opening decides it: a later one must not fold a row away from
+  // under its reader.
+  let nothingOpen = $state(false);
+  const unfolded = $derived({
+    progress: chosen.progress ?? true,
+    open: chosen.open ?? true,
+    closed: chosen.closed ?? nothingOpen,
+  });
   const stale = $derived(Boolean(view?.stale) || refreshFailed);
   const meter = $derived(
     view && closedKnown && total > 0
@@ -178,6 +196,8 @@
     if (dialog.open) return;
     target = next;
     view = null;
+    chosen = {};
+    nothingOpen = false;
     follow.opened(next.targets, latestIssues());
     unfollow = onIssuesLanded((issues) => follow.follow(issues));
     void load(next);
@@ -206,6 +226,7 @@
     if (kept.kind === "signed-out") return goToSignIn();
     if (kept.kind === "ready") {
       view = kept.view;
+      nothingOpen = view.openCount === 0;
       phase = "ready";
       // A kept read is the whole answer only while the server vouches for it.
       // Otherwise, or with the board's open issues alone, the live read follows.
@@ -217,6 +238,7 @@
     refreshing = false;
     if (live.kind === "signed-out") return goToSignIn();
     if (live.kind === "ready") {
+      if (!view) nothingOpen = live.view.openCount === 0;
       view = live.view;
       phase = "ready";
       settled();
@@ -298,13 +320,18 @@
     settled();
   }
 
-  // The first new row in the order they are drawn (Open, then Closed), else
-  // the footer status.
+  // The first new row in the order they are drawn (In progress, Open, then
+  // Closed), else the footer status.
   async function settleFocus(mine: number, added: typeof openItems) {
     await tick();
     await new Promise((resolve) => setTimeout(resolve));
     if (mine !== request) return;
-    const first = added.find((i) => i.state === "open") ?? added[0];
+    const first =
+      (unfolded.progress ? added.find(inProgress) : undefined) ??
+      (unfolded.open
+        ? added.find((i) => i.state === "open" && !inProgress(i))
+        : undefined) ??
+      (unfolded.closed ? added.find((i) => i.state !== "open") : undefined);
     const row = first
       ? dialog.querySelector<HTMLElement>(
           `[${MILESTONE_KEY_ATTR}="${CSS.escape(rowKeyOf(first))}"]`,
@@ -356,6 +383,27 @@
 
   const readAge = $derived(view ? whenWritten(view.readAt) : "");
 </script>
+
+{#snippet heading(group: Group, name: string, count: number | string | null)}
+  <h3 class="ms-group" id="ms-{group}-heading">
+    <button
+      type="button"
+      class="ms-group-toggle"
+      aria-expanded={unfolded[group]}
+      onclick={() => (chosen[group] = !unfolded[group])}
+    >
+      <span aria-hidden="true">{unfolded[group] ? "▾" : "▸"}</span>
+      {name}
+      {#if count === null}
+        <span class="group-count ms-count-pending" aria-hidden="true">
+          &hellip;
+        </span>
+      {:else}
+        <span class="group-count">{count}</span>
+      {/if}
+    </button>
+  </h3>
+{/snippet}
 
 <dialog
   bind:this={dialog}
@@ -504,29 +552,38 @@
     {/if}
     <section
       class="ms-section"
-      aria-labelledby="ms-open-heading"
-      hidden={phase !== "ready" || openItems.length === 0}
+      aria-labelledby="ms-progress-heading"
+      hidden={phase !== "ready" || progressItems.length === 0}
     >
-      <h3 class="ms-group" id="ms-open-heading">
-        Open <span class="group-count">{view?.openCount ?? 0}</span>
-      </h3>
-      <div class="ms-list" {@attach listFor(() => openItems)}></div>
+      {@render heading(
+        "progress",
+        "In progress",
+        `${progressItems.length}${view?.openHasMore ? "+" : ""}`,
+      )}
+      <div
+        class="ms-list"
+        hidden={!unfolded.progress}
+        {@attach listFor(() => progressItems)}
+      ></div>
+    </section>
+    <section
+      class="ms-section"
+      aria-labelledby="ms-open-heading"
+      hidden={phase !== "ready" || openLeft <= 0}
+    >
+      {@render heading("open", "Open", openLeft)}
+      <div
+        class="ms-list"
+        hidden={!unfolded.open}
+        {@attach listFor(() => openItems)}
+      ></div>
     </section>
     <section
       class="ms-section"
       aria-labelledby="ms-closed-heading"
       hidden={phase !== "ready" || (closedKnown && closedItems.length === 0)}
     >
-      <h3 class="ms-group" id="ms-closed-heading">
-        Closed
-        {#if closedKnown}
-          <span class="group-count">{closedCount}</span>
-        {:else}
-          <span class="group-count ms-count-pending" aria-hidden="true">
-            &hellip;
-          </span>
-        {/if}
-      </h3>
+      {@render heading("closed", "Closed", closedKnown ? closedCount : null)}
       <!-- One status for loading, failed and arrived: its text changes, so the
            change is announced once. It is never inside the busy region. -->
       <p class="ms-loading" role="status">
@@ -534,8 +591,12 @@
           issues could not be loaded.{/if}
       </p>
       {#if closedKnown}
-        <div class="ms-list" {@attach listFor(() => closedItems)}></div>
-      {:else if refreshing}
+        <div
+          class="ms-list"
+          hidden={!unfolded.closed}
+          {@attach listFor(() => closedItems)}
+        ></div>
+      {:else if refreshing && unfolded.closed}
         <div class="ms-closed-pending" aria-hidden="true">
           <ListSkeleton rows={2} />
         </div>
@@ -595,13 +656,17 @@
     position: fixed;
     inset: 0;
     margin: auto;
-    width: min(980px, 100vw);
+    box-sizing: border-box;
+    width: min(
+      980px,
+      calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right))
+    );
     max-width: 100vw;
     height: min(86vh, 900px);
     max-height: 100%;
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 0;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
     background: var(--surface);
     color: var(--ink);
     box-shadow: var(--shadow);
@@ -809,9 +874,27 @@
   .ms-list :global(.row:last-child) {
     border-bottom: 0;
   }
+  .ms-list[hidden] {
+    display: none;
+  }
+  .ms-group-toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+  }
   .ms-group {
     margin: 0;
-    padding: 12px 18px 6px;
+    padding: 4px 18px;
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -917,13 +1000,16 @@
   }
   @media (width <= 760px) {
     .ms-footer-actions .ms-btn,
+    .ms-group-toggle,
     .ms-repos a {
       min-height: 44px;
     }
     .ms-dialog {
       inset: auto 0 0 0;
-      margin: 0;
-      width: 100vw;
+      margin: 0 auto;
+      width: calc(
+        100vw - env(safe-area-inset-left) - env(safe-area-inset-right)
+      );
       height: 92vh;
       border-radius: 14px 14px 0 0;
     }

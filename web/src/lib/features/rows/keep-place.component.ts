@@ -91,3 +91,103 @@ test('a draw at the top of the page scrolls nothing', () => {
   keepPlace(() => draw(TITLE));
   expect(scrolledTo).not.toHaveBeenCalled();
 });
+
+// The rows of these keys, each with a title button and a Merge button.
+function drawRows(...keys: string[]) {
+  document.getElementById('pr-rows')!.innerHTML = keys
+    .map(
+      (key) =>
+        `<div class="row" data-pr-key="${key}"><button id="details-trigger-${key}">Title</button><button class="row-action">Merge</button></div>`,
+    )
+    .join('');
+}
+
+test.each([
+  { left: ['a', 'c'], focused: 'details-trigger-c' },
+  { left: ['a'], focused: 'details-trigger-a' },
+  { left: [], focused: 'title-filter' },
+])(
+  'when the row goes and leaves $left, $focused takes the focus',
+  ({ left, focused }) => {
+    document.body.insertAdjacentHTML('beforeend', '<input id="title-filter">');
+    drawRows('a', 'b', ...left.slice(1));
+    control('[data-pr-key="b"] .row-action').focus();
+    keepFocusAcross(() => drawRows(...left));
+    expect(document.activeElement?.id).toBe(focused);
+  },
+);
+
+test('focus on a link is found again in the row', () => {
+  draw(`${TITLE}<a href="#x">Link</a>`);
+  control('a').focus();
+  keepFocusAcross(() => draw(`${TITLE}<a href="#x">Link</a>`));
+  expect(document.activeElement?.id).toBe('details-trigger-a');
+});
+
+test('a hidden button is passed over for the title button', () => {
+  draw(`${TITLE}<button class="row-action">Merge</button>`);
+  control('.row-action').focus();
+  keepFocusAcross(() =>
+    draw(
+      `${TITLE}<span hidden><button class="row-action">Merge</button></span>`,
+    ),
+  );
+  expect(document.activeElement?.id).toBe('details-trigger-a');
+});
+
+test('the same button wins over the one now in its slot', () => {
+  const merge = '<button data-focus-slot="s">Merge</button>';
+  draw(`${TITLE}${merge}`);
+  control('[data-focus-slot]').focus();
+  keepFocusAcross(() =>
+    draw(`${TITLE}<button data-focus-slot="s">Other</button>${merge}`),
+  );
+  expect(document.activeElement?.textContent).toBe('Merge');
+});
+
+const CHIP = '<span class="wait-chip" tabindex="-1">Waiting</span>';
+
+test('a wait chip that had focus gives it to a Renovate rebase button', () => {
+  draw(`${TITLE}${CHIP}`);
+  control('.wait-chip').focus();
+  keepFocusAcross(() =>
+    draw(`${TITLE}<button data-focus-slot="renovate-rebase">Cancel</button>`),
+  );
+  expect(document.activeElement?.textContent).toBe('Cancel');
+});
+
+test('a hidden wait chip does not take the focus', () => {
+  draw(`${TITLE}${CHIP}`);
+  control('.wait-chip').focus();
+  keepFocusAcross(() =>
+    draw(`${TITLE}<span class="wait-chip" tabindex="-1" hidden>Waiting</span>`),
+  );
+  expect(document.activeElement?.id).toBe('details-trigger-a');
+});
+
+test('focus on the Cancel auto-merge control goes on to the chip', () => {
+  draw(
+    `${TITLE}<span data-focus-slot="cancel-auto-merge" tabindex="-1">Cancel</span>`,
+  );
+  control('[data-focus-slot]').focus();
+  keepFocusAcross(() => draw(`${TITLE}${CHIP}`));
+  expect(document.activeElement).toBe(control('.wait-chip'));
+  expect(control('.wait-chip').dataset.focusSlot).toBe('cancel-auto-merge');
+});
+
+test('the reader is held by the next row when the top one goes', () => {
+  const list = control('#pr-rows');
+  const row = (key: string) =>
+    `<div class="row" data-pr-key="${key}" style="height:200px"></div>`;
+  list.innerHTML = ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map(row).join('');
+  document.body.style.minHeight = '4000px';
+  document.body.style.overflowAnchor = 'none';
+  window.scrollTo(0, 300);
+  const before = control('[data-pr-key="d"]').getBoundingClientRect().top;
+  keepPlace(() => {
+    control('[data-pr-key="c"]').remove();
+    list.insertAdjacentHTML('afterbegin', row('a') + row('a2'));
+  });
+  const after = control('[data-pr-key="d"]').getBoundingClientRect().top;
+  expect(Math.abs(after - before)).toBeLessThan(1);
+});

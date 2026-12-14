@@ -418,6 +418,7 @@ func run() error {
 	service.SetRefreshFailureRecorder(refreshFailureEvents{serverEvents})
 	service.SetHookFailureRecorder(hookFailureEvents{serverEvents})
 	service.SetAutomationWriteRecorder(automationWriteEvents{serverEvents})
+	service.SetScheduledMergeRecorder(scheduledMergeEvents{serverEvents})
 	defer service.Stop()
 
 	// One writer for every request-log row (#902). On the way out it flushes
@@ -467,6 +468,8 @@ func run() error {
 	deps.GitHubOAuth = oauth.NewGitHub(ctx,
 		githubApp.ClientID, githubApp.ClientSecret,
 		strings.TrimSuffix(deps.PublicOrigin, "/")+"/api/v1/connections/github/callback", settingsStore)
+	deps.ForgejoOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
+	deps.GitHubOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
 	appRuntime := newGitHubAppRuntime(settingsStore, serverApp, githubApp, deps.GitHubOAuth)
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
@@ -476,7 +479,9 @@ func run() error {
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
 
-	err = listenAndServe(ctx, newServer(addr, deps), &drain)
+	err = serveRecorded(ctx, serverEvents, version, processStart, func(ctx context.Context) error {
+		return listenAndServe(ctx, newServer(addr, deps), &drain)
+	})
 	flushEvents(serverEvents.Done())
 
 	return err

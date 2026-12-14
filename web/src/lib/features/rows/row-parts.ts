@@ -1,4 +1,4 @@
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction, statusAction } from '#lib/allowed-actions.js';
 import { armedRowActions } from '#lib/armed-row-actions.js';
 import { ifMerging } from '#lib/auto-merge-adapter.js';
 import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
@@ -20,22 +20,20 @@ import {
 import type {
   AutoMergeOffer,
   CloseOffer,
+  DependabotCommand,
+  DependabotOffer,
   MergeOffer,
+  RenovateOffer,
   UpdateBranchOffer,
 } from '#lib/offers.js';
 import { rowCloseLock } from '#lib/row-close-lock.js';
 import * as Stacks from '#lib/stacks.js';
 import { onPhone } from '#lib/ui/dom.js';
 import { armedRowChip, type Chip, type MergeWait } from '#lib/wait-chip.js';
-import type {
-  DependabotCommand,
-  DependabotOffer,
-} from './DependabotButton.svelte';
 import type { createRowCells } from './index.js';
 import type { IssuePart } from './issue-list.svelte.js';
 import type { PullRow } from './pull-list.svelte.js';
 import type { QueueOffer } from './QueueButton.svelte';
-import type { RenovateOffer } from './RenovateButton.svelte';
 import type { createRowChips } from './row-chips.js';
 import {
   dedupeRetryButtons,
@@ -191,7 +189,7 @@ export function createRowParts(page: RowPartsPage) {
     pr: PullRequestItem,
     action: 'renovate_rebase' | 'dependabot_rebase',
   ) {
-    return !!status?.fix && pr.status?.action === action;
+    return !!status?.fix && statusAction(pr) === action;
   }
 
   // An armed wait draws no chip, a wait the pill has seen end included: the
@@ -205,6 +203,17 @@ export function createRowParts(page: RowPartsPage) {
     return { armedWait, heldWait, rowWait: heldWait ?? unarmedWait };
   }
 
+  // A merge the forge never ran is the one armed state that offers Merge
+  // again (#7182): the schedule will not fire by itself.
+  function actionWithheld(
+    pr: PullRequestItem,
+    armed: boolean,
+    settledRow: boolean,
+  ) {
+    if (armed) return pr.autoMerge?.code !== 'forge_has_not_merged';
+    return !settledRow && conflictWarnsAlone(pr);
+  }
+
   // The row draws one control: the action the server marked primary, or,
   // while Merge is locked, the greyed Merge with its reason. Every other
   // action is in the details pop-up's footer, built by the same functions
@@ -213,10 +222,9 @@ export function createRowParts(page: RowPartsPage) {
   function controlsOf(pr: PullRequestItem, settledRow: boolean) {
     const mergeAction = settledRow ? mergeActionCell(pr) : mergeOffer(pr);
     const armed = !settledRow && !!findAction(pr, 'cancel_auto_merge');
-    const rowAction =
-      armed || (!settledRow && conflictWarnsAlone(pr))
-        ? null
-        : rowActionCell(pr, settledRow, mergeAction);
+    const rowAction = actionWithheld(pr, armed, settledRow)
+      ? null
+      : rowActionCell(pr, settledRow, mergeAction);
     const isMergeAction = !!rowAction && rowAction === mergeAction;
     const rebase = isMergeAction ? rebaseBesideMerge(pr) : null;
     const merge =
@@ -412,6 +420,7 @@ export function createRowParts(page: RowPartsPage) {
         // attribute cluster (#1563).
         ci: ciPillProps(pr),
         merge: mergeFacts(pr, true),
+        milestoneOpens,
       },
       built: { wait: rowWait, leading, actions, fix },
       drawn: drawnOf(pr),

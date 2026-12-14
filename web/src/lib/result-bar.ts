@@ -4,8 +4,10 @@
 // the polite live region says.
 export type ResultBarParts = { lead: string; number: string; rest: string };
 
-// "pull requests" -> "pull request": every noun a list page passes ends in s.
+// "pull requests" -> "pull request", "repositories" -> "repository": every noun
+// a list page passes ends in s.
 function singular(noun: string): string {
+  if (noun.endsWith('ies')) return `${noun.slice(0, -3)}y`;
   return noun.endsWith('s') ? noun.slice(0, -1) : noun;
 }
 

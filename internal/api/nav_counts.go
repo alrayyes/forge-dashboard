@@ -11,8 +11,11 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 type kindCount struct {
 	Total   int `json:"total"`
 	Running int `json:"running"`
-	Failed  int `json:"failed"`
-	Passed  int `json:"passed"`
+	// Queued counts the pending pull requests whose checks all wait for a
+	// runner, which the pages file apart from the running ones (#7306).
+	Queued int `json:"queued"`
+	Failed int `json:"failed"`
+	Passed int `json:"passed"`
 	// Cancelled counts the pull requests whose only non-passing runs were
 	// cancelled, so they show beside the other states (#3967).
 	Cancelled int `json:"cancelled"`
@@ -70,10 +73,11 @@ func (c countsByKind) byPage() navCounts {
 // leave out the housekeeping ones and what the user's own settings hide
 // (#1630). Show drafts and Show hidden change the list a request gets, not the
 // counts, so a badge doesn't jump when a toggle flips. A pull request is
-// running when its CI is pending, failed when it is failing and passed when it
-// succeeded; one whose only failure is workflow runs held for approval is
-// awaiting approval (#4656). A pull request is cancelled when its only non-passing runs
-// were cancelled (#3967), and one with no checks counts as such (#3241).
+// running when its CI is pending, or queued when nothing of it runs yet,
+// failed when it is failing and passed when it succeeded; one whose only
+// failure is workflow runs held for approval is awaiting approval (#4656). A
+// pull request is cancelled when its only non-passing runs were cancelled
+// (#3967), and one with no checks counts as such (#3241).
 func buildCountsByKind(pullRequests []pullRequestView, openIssues int) countsByKind {
 	var counts countsByKind
 	for _, pr := range pullRequests {
@@ -88,29 +92,38 @@ func buildCountsByKind(pullRequests []pullRequestView, openIssues int) countsByK
 		if pr.holdsConflict() {
 			count.InConflict++
 		}
-		switch pr.CI {
-		case dashboard.CIPending:
-			count.Running++
-		case dashboard.CIFailure:
-			// Held runs read as failing but nothing failed: someone has to
-			// approve them, so they are a part of their own (#1933, #4656). A
-			// job that really failed beside a held run still counts as failed.
-			if dashboard.IsFailingCI(pr.PullRequest) {
-				count.Failed++
-			} else {
-				count.AwaitingApproval++
-			}
-		case dashboard.CISuccess:
-			count.Passed++
-		case dashboard.CICancelled:
-			count.Cancelled++
-		case dashboard.CINone:
-			count.NoChecks++
-		}
+		count.addState(pr)
 	}
 	counts.Issues.Total = openIssues
 
 	return counts
+}
+
+// addState puts a pull request in the one part of the total its CI names.
+func (count *kindCount) addState(pr pullRequestView) {
+	switch pr.CI {
+	case dashboard.CIPending:
+		if dashboard.IsQueuedOnly(pr.PullRequest) {
+			count.Queued++
+		} else {
+			count.Running++
+		}
+	case dashboard.CIFailure:
+		// Held runs read as failing but nothing failed: someone has to
+		// approve them, so they are a part of their own (#1933, #4656). A
+		// job that really failed beside a held run still counts as failed.
+		if dashboard.IsFailingCI(pr.PullRequest) {
+			count.Failed++
+		} else {
+			count.AwaitingApproval++
+		}
+	case dashboard.CISuccess:
+		count.Passed++
+	case dashboard.CICancelled:
+		count.Cancelled++
+	case dashboard.CINone:
+		count.NoChecks++
+	}
 }
 
 // countsAsBehind is the behind chip's rule (#4990): a green dependency pull

@@ -45,13 +45,27 @@ const ISSUES = [
   issue(3, 'No milestone', null),
 ];
 
+// The repository the closed issue's "Closed by" pill points into.
+const TRACKED = {
+  forge: 'github',
+  fullName: 'alrayyes/app',
+  url: 'https://github.com/alrayyes/app',
+  hasWebhook: true,
+  canManageWebhooks: true,
+  ignored: false,
+  ignoredPRs: false,
+  ignoredIssues: false,
+  autoUpdateBranch: false,
+  rebaseBots: false,
+};
+
 async function open(page: Page) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(fullDashboard([], ISSUES)),
+      body: JSON.stringify({ ...fullDashboard([], ISSUES), repos: [TRACKED] }),
     }),
   );
   await page.route('**/api/v1/milestones/**', (route) => {
@@ -180,6 +194,38 @@ test.describe('Issue row milestone chip', () => {
     expect(tabs).toBe(0);
   });
 
+  test('the "Closed by" pill of a tracked repository opens here, and a Ctrl click still goes to the forge (#7205)', async ({
+    page,
+    context,
+  }) => {
+    await context.route('https://github.com/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: 'forge' }),
+    );
+    await open(page);
+    const chip = row(page, 'Long milestone').locator('.milestone-chip');
+    await chip.click();
+    const milestone = page.getByRole('dialog', { name: LONG });
+    await milestone.getByRole('button', { name: /^Closed \d/ }).click();
+    const pill = milestone.getByRole('link', {
+      name: 'Closed by #30, pull request',
+    });
+    const [tab] = await Promise.all([
+      context.waitForEvent('page'),
+      pill.click({ modifiers: ['ControlOrMeta'] }),
+    ]);
+    await tab.close();
+    await expect(milestone).toBeVisible();
+
+    let tabs = 0;
+    context.on('page', () => tabs++);
+    await pill.click();
+    await expect(
+      page.getByRole('dialog', { name: /^(Pull request|Issue) details/ }),
+    ).toBeVisible();
+    await expect(milestone).toBeHidden();
+    expect(tabs).toBe(0);
+  });
+
   for (const width of [390, 768, 1280]) {
     for (const theme of ['light', 'dark'] as const) {
       test(`no violations or overflow at ${width}px in ${theme} mode`, async ({
@@ -194,6 +240,7 @@ test.describe('Issue row milestone chip', () => {
         }
         await chip.click();
         const dialog = page.getByRole('dialog');
+        await dialog.getByRole('button', { name: /^Closed \d/ }).click();
         await expect(
           dialog.getByRole('button', { name: /Login loops/ }),
         ).toBeVisible();

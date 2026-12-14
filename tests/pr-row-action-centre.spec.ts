@@ -327,13 +327,13 @@ const VARIANTS: Variant[] = [
       status: {
         code: 'behind',
         message: 'Behind the base branch',
-        action: 'dependabot_rebase',
+        action: 'bot_rebase',
       },
       allowedActions: [
         BLOCKED('behind'),
         { action: 'close' },
-        { action: 'dependabot_rebase', primary: true },
-        { action: 'dependabot_recreate' },
+        { action: 'bot_rebase', primary: true },
+        { action: 'bot_recreate' },
         { action: 'cancel_auto_merge' },
       ],
     },
@@ -392,8 +392,8 @@ for (const variant of VARIANTS) {
       ).toBeVisible();
     else await expect(dialog).toContainText(variant.inDialog.text);
     await expect(
-      dialog.getByRole('button', { name: 'Cancel auto-merge' }),
-    ).toBeVisible();
+      dialog.getByRole('switch', { name: 'Auto-merge' }),
+    ).toBeChecked();
   });
 }
 

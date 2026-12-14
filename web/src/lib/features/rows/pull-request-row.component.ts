@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -505,6 +506,44 @@ test('a closed issue pill is struck through beside a closed word, an unknown one
   );
 });
 
+// Moved from tests/closed-issue-pill.spec.ts (#5931).
+test.each(['light', 'dark'])(
+  'a row with a closed, an open and an unknown issue pill reads and passes axe, %s',
+  async (theme) => {
+    document.documentElement.setAttribute('data-theme', theme);
+    const { row } = draw({
+      pills: [
+        closingRow('x', item.repo, [
+          { ...closing(20), state: 'closed' },
+          { ...closing(21), state: 'open' },
+        ]),
+        closingRow('y', item.repo, [{ ...closing(22), state: 'unknown' }]),
+      ],
+    });
+    const [closed, ...others] =
+      row.querySelectorAll<HTMLElement>('button.linked-pr');
+
+    expect(closed.textContent).toContain('Closes #20');
+    expect(others.map((pill) => pill.textContent?.trim())).toEqual([
+      'Closes #21',
+      'Closes #22',
+    ]);
+    expect(others.map((pill) => pill.getAttribute('aria-label'))).toEqual([
+      'Closes #21, opens the issue',
+      'Closes #22, opens the issue',
+    ]);
+    for (const pill of others) {
+      expect(pill.querySelector('.linked-pr-struck')).toBeNull();
+      expect(pill.querySelector('.linked-pr-closed')).toBeNull();
+    }
+    const { violations } = await axe.run(row, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    });
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    document.documentElement.removeAttribute('data-theme');
+  },
+);
+
 // In the turn the row is drawn, not a flush later.
 test('the CI pill opens the pipeline at once', () => {
   const { row, pipelines } = draw();
@@ -581,4 +620,20 @@ test('destroy lets go of both lists', () => {
 
   expect(unmount).toHaveBeenCalledTimes(2);
   expect(document.querySelector('.row')).toBeNull();
+});
+
+// #7198: the chip an Issues row has, on a pull request in a milestone.
+test('a pull request in a milestone names it, one in none draws nothing', () => {
+  const opens = { onOpenIssue: vi.fn(), onOpenLinked: vi.fn() };
+  const chip = '.title-cell [id^="milestone-chip-"]';
+
+  const without = draw({ milestoneOpens: opens });
+  expect(without.row.querySelector(chip)).toBeNull();
+  cells.destroy();
+
+  const { row } = draw({
+    item: { ...item, milestone: { number: 3, title: 'v2.0' } },
+    milestoneOpens: opens,
+  });
+  expect(row.querySelector(chip)?.textContent).toContain('v2.0');
 });

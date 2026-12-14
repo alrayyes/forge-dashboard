@@ -40,7 +40,12 @@ async function open(
   {
     rows = pullRequests,
     gate,
-  }: { rows?: unknown[]; gate?: Promise<void> } = {},
+    forges = [forgeHealth('github'), forgeHealth('forgejo')],
+  }: {
+    rows?: unknown[];
+    gate?: Promise<void>;
+    forges?: Record<string, unknown>[];
+  } = {},
 ) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
@@ -53,7 +58,7 @@ async function open(
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          forges,
           pullRequests: rows,
           issues: [],
           openIssueCount: 0,
@@ -73,7 +78,7 @@ const axe = (page: Page) =>
     .analyze();
 
 test.describe('the Forge filter follows the repos in scope (#4273)', () => {
-  test('hides when the repo filter leaves one forge, and comes back when widened', async ({
+  test('stays when the repo filter leaves one forge, with the other disabled (#6171)', async ({
     page,
   }) => {
     await open(page, '/pull-requests.html');
@@ -83,22 +88,21 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
 
     await pickOnly(page, 'repo', 'github:alrayyes/app');
     await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
-    await expect(forgeGroup(page)).toBeHidden();
-    await expect(quickPill(page, 'GitHub')).toBeHidden();
-    await expect(quickPill(page, 'Forgejo')).toBeHidden();
+    await expect(forgeGroup(page)).toBeVisible();
+    await expect(quickPill(page, 'GitHub')).toBeEnabled();
+    await expect(quickPill(page, 'Forgejo')).toBeDisabled();
     expect((await axe(page)).violations).toEqual([]);
 
     // A second repo on the same forge still leaves one forge.
     await togglePicks(page, 'repo', 'github:alrayyes/lib');
-    await expect(forgeGroup(page)).toBeHidden();
+    await expect(quickPill(page, 'Forgejo')).toBeDisabled();
 
-    // A repo on the other forge brings it back.
+    // A repo on the other forge enables it again.
     await togglePicks(page, 'repo', 'forgejo:infra/wiki');
-    await expect(forgeGroup(page)).toBeVisible();
-    await expect(quickPill(page, 'Forgejo')).toBeVisible();
+    await expect(quickPill(page, 'Forgejo')).toBeEnabled();
   });
 
-  test('clears a forge pick that the narrowed repo filter makes redundant', async ({
+  test('keeps a forge pick when the repo filter leaves only that forge (#6171)', async ({
     page,
   }) => {
     await open(page, '/pull-requests.html');
@@ -108,12 +112,11 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
 
     await pickOnly(page, 'repo', 'github:alrayyes/app');
 
-    await expect(forgeGroup(page)).toBeHidden();
     await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
-    // Nothing is left active out of sight: widening shows All, not GitHub.
+    // The pick stays in sight, so widening keeps it.
     await pickOnly(page, 'repo', '');
-    await expect(page.locator('#pr-rows > .row')).toHaveCount(3);
-    await expect(quickPill(page, 'All', 'forge')).toHaveAttribute(
+    await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
+    await expect(quickPill(page, 'GitHub')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -152,7 +155,7 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
     await expect(forgeGroup(page)).toBeVisible();
   });
 
-  test('a single forge never draws the Forge group, before or after the snapshot', async ({
+  test('one configured forge never draws the Forge group, before or after the snapshot', async ({
     page,
   }) => {
     let release: () => void = () => {};
@@ -162,6 +165,7 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
     await open(page, '/pull-requests.html', {
       gate,
       rows: [pr(1, 'github', 'alrayyes/app'), pr(2, 'github', 'alrayyes/lib')],
+      forges: [forgeHealth('github')],
     });
     await expect(forgeGroup(page)).toBeHidden();
     release();

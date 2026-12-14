@@ -51,9 +51,11 @@ type serverEventPage struct {
 
 // serverEventFilter is what a read asks for, as its caller wrote it.
 type serverEventFilter struct {
-	Type        string   `json:"type,omitempty" jsonschema:"request, stream, forge_call, mcp_call, webhook or auth"`
+	Type        string   `json:"type,omitempty" jsonschema:"request, stream, forge_call, mcp_call, webhook, scheduled_merge, automation, system, degraded or auth"`
 	Subject     []string `json:"subject,omitempty" jsonschema:"keep events about any of these"`
 	MinSeverity string   `json:"minSeverity,omitempty" jsonschema:"info, warn or error: that severity or worse"`
+	Repo        string   `json:"repo,omitempty" jsonschema:"keep events naming this repository, as owner/repo: the whole name, in any case, on either forge"`
+	Number      *int     `json:"number,omitempty" jsonschema:"of repo's events, keep those naming this pull request or issue; needs repo"`
 	Since       string   `json:"since,omitempty" jsonschema:"RFC 3339 time"`
 	Until       string   `json:"until,omitempty" jsonschema:"RFC 3339 time"`
 	Limit       *int     `json:"limit,omitempty" jsonschema:"page size, at least 1"`
@@ -64,11 +66,14 @@ var severityNames = []string{"info", "warn", "error"}
 
 // The reasons a read is refused. Each names the parameter, and is safe to show.
 var (
-	errEventType     = errors.New("type: not one of request, stream, forge_call, mcp_call, webhook or auth")
+	errEventType     = errors.New("type: not one of request, stream, forge_call, mcp_call, webhook, scheduled_merge, automation, system, degraded or auth")
 	errEventSeverity = errors.New("minSeverity: not one of info, warn or error")
 	errEventTime     = errors.New("not an RFC 3339 time")
 	errEventLimit    = errors.New("limit: not a number of at least 1")
 	errEventCursor   = errors.New("before: not a cursor from an earlier page")
+	errEventRepo     = errors.New("repo: not an owner/repo name")
+	errEventNumber   = errors.New("number: not a number of at least 1")
+	errEventNoRepo   = errors.New("number: needs repo")
 )
 
 // query checks the filter and turns it into the store's. An error names the
@@ -77,7 +82,8 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 	q := serverevent.Query{Type: serverevent.Type(f.Type), Subjects: f.Subject}
 
 	switch q.Type {
-	case "", serverevent.TypeRequest, serverevent.TypeStream, serverevent.TypeForgeCall, serverevent.TypeMCPCall, serverevent.TypeWebhook, serverevent.TypeAuth:
+	case "", serverevent.TypeRequest, serverevent.TypeStream, serverevent.TypeForgeCall, serverevent.TypeMCPCall, serverevent.TypeWebhook,
+		serverevent.TypeScheduledMerge, serverevent.TypeAutomation, serverevent.TypeSystem, serverevent.TypeDegraded, serverevent.TypeAuth:
 	default:
 		return q, errEventType
 	}
@@ -109,6 +115,9 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 		}
 		q.Limit = *f.Limit
 	}
+	if err := f.named(&q); err != nil {
+		return q, err
+	}
 	if f.Before != "" {
 		cursor, err := decodeEventCursor(f.Before)
 		if err != nil {
@@ -118,6 +127,26 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 	}
 
 	return q, nil
+}
+
+// named checks repo and number, and puts them on q.
+func (f serverEventFilter) named(q *serverevent.Query) error {
+	if f.Repo != "" && !eventRepoName(f.Repo) {
+		return errEventRepo
+	}
+	q.Repo = f.Repo
+	if f.Number == nil {
+		return nil
+	}
+	if *f.Number < 1 {
+		return errEventNumber
+	}
+	if q.Repo == "" {
+		return errEventNoRepo
+	}
+	q.Number = *f.Number
+
+	return nil
 }
 
 func encodeEventCursor(c serverevent.Cursor) string {
@@ -171,7 +200,7 @@ func readServerEvents(ctx context.Context, deps Deps, q serverevent.Query) (serv
 func serverEventFilterFrom(params url.Values) (serverEventFilter, error) {
 	f := serverEventFilter{
 		Type: params.Get("type"), Subject: params["subject"], MinSeverity: params.Get("minSeverity"),
-		Since: params.Get("since"), Until: params.Get("until"), Before: params.Get("before"),
+		Repo: params.Get("repo"), Since: params.Get("since"), Until: params.Get("until"), Before: params.Get("before"),
 	}
 	if raw := params.Get("limit"); raw != "" {
 		// Out of range comes back as the nearest int, which the cap then cuts.
@@ -180,6 +209,13 @@ func serverEventFilterFrom(params url.Values) (serverEventFilter, error) {
 			return f, errEventLimit
 		}
 		f.Limit = &n
+	}
+	if raw := params.Get("number"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			return f, errEventNumber
+		}
+		f.Number = &n
 	}
 
 	return f, nil
@@ -224,11 +260,22 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"restarting, write_failed or closed. An mcp_call names the tool " +
 			"and says done, failed or refused, never an argument or a result. " +
 			"Filter by type, subject, minSeverity, since and until; page " +
-			"back with before=nextBefore. cut says the answer is not all that was asked for. " +
+			"back with before=nextBefore. repo keeps the webhook, forge_call, request, " +
+			"automation and scheduled_merge events naming that repository (owner/repo, " +
+			"the whole name, any case, either forge), and number, with repo, those of " +
+			"one pull request or issue. cut says the answer is not all that was asked for. " +
 			"Read-only, served from this app's own store, and it costs no forge budget. " +
 			"A webhook event is one delivery and what became of it, never its payload, " +
 			"or, with subject hook, a webhook the server couldn't check, create or update, " +
 			"or storage it couldn't use while maintaining hooks. " +
+			"A scheduled_merge event is a change to a merge a forge holds: code " +
+			"scheduled, pushed, cancelled, merged, left (no longer open, including " +
+			"a merge only a refresh saw) or " +
+			"not_merged, a warn for checks passed and no merge after a few minutes. " +
+			"An automation event is what was decided about auto-merge, a queued action " +
+			"or a merge stack: armed, cleared, not done, stopped or not saved. " +
+			"A system event is the server starting or stopping, with its version. A degraded " +
+			"event is a part a dashboard answer went without, never the error's text. " +
 			"An auth event is one step of signing in or setup and its outcome, never a code or token; " +
 			"repeats of a failure are coalesced.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input serverEventFilter) (*mcp.CallToolResult, serverEventPage, error) {

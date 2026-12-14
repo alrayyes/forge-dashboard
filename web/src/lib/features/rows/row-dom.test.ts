@@ -3,7 +3,6 @@ import {
   isBuilt,
   isDependabot,
   isRenovate,
-  lockedRenovate,
   rowKeyOf,
   unlessRetrySaid,
 } from './row-dom.js';
@@ -30,13 +29,6 @@ describe('row controls', () => {
     const offer = { kind: 'locked', reason: 'down', retry: () => {} } as never;
     expect(unlessRetrySaid(offer, [])).toBe(offer);
     expect(unlessRetrySaid(offer, [], [offer])).toBeNull();
-  });
-
-  test('a locked Renovate offer carries the reason', () => {
-    expect(lockedRenovate('Rebase', { reason: 'down' })).toEqual({
-      label: 'Rebase',
-      lock: 'down',
-    });
   });
 
   test('a row is keyed by its pull request or its issue', () => {

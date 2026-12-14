@@ -9,6 +9,7 @@ import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { branchFields } from './nav-counts-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 const pr = {
   forge: 'github',
@@ -566,6 +567,7 @@ test.describe('a check run output in the pipeline dialog', () => {
   });
 
   test('a passed check has no Copy output button', async ({ page }) => {
+    await showEveryCheck(page);
     await setup(page, { status: 200, body: { text: '', truncated: false } });
     const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
     await expect(dialog.getByRole('listitem')).toHaveCount(2);
@@ -1081,6 +1083,33 @@ test.describe('a rerun gives a failed check a new job', () => {
       'SENTINEL',
     );
   });
+});
+
+test.describe('copying by hand on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const width of [390, 1280]) {
+    test(`the status line names no keyboard shortcut at ${width}px`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 844 });
+      await refuseClipboard(page);
+      await setup(page, {
+        status: 200,
+        body: { text: 'line one\n', truncated: false },
+      });
+      const dialog = page.getByRole('dialog', { name: 'Pipeline checks' });
+
+      await dialog.getByRole('button', { name: 'Copy output: build' }).tap();
+
+      const status = dialog.locator('.pipeline-check-copy-status');
+      await expect(status).toContainText('touch and hold it, then choose Copy');
+      await expect(status).not.toContainText(/Ctrl|Cmd/);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations).toEqual([]);
+    });
+  }
 });
 
 test.describe('the copy status line', () => {

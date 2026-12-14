@@ -15,6 +15,7 @@
     warm?: Promise<AdvisoryRead>;
     // The control to give focus back to when the dialog closes.
     opener?: HTMLElement | null;
+    onClose?: () => void;
   };
 </script>
 
@@ -241,6 +242,7 @@
     target = null;
     selected = null;
     done?.opener?.focus();
+    done?.onClose?.();
   }
 
   function outside(event: MouseEvent) {
@@ -648,13 +650,17 @@
     position: fixed;
     inset: 0;
     margin: auto;
-    width: min(760px, 100vw);
+    box-sizing: border-box;
+    width: min(
+      760px,
+      calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right))
+    );
     max-width: 100vw;
     height: min(86vh, 900px);
     max-height: 100%;
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 0;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
     background: var(--surface);
     color: var(--ink);
     box-shadow: var(--shadow);
@@ -1006,8 +1012,10 @@
   @media (width <= 760px) {
     .adv-dialog {
       inset: auto 0 0 0;
-      margin: 0;
-      width: 100vw;
+      margin: 0 auto;
+      width: calc(
+        100vw - env(safe-area-inset-left) - env(safe-area-inset-right)
+      );
       height: 92vh;
       border-radius: 14px 14px 0 0;
     }

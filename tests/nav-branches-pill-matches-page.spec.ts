@@ -56,7 +56,7 @@ const OLDER_NAV = {
   awaitingApproval: 0,
 };
 
-async function open(page: Page) {
+async function open(page: Page, branches: object[] = BRANCHES) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
@@ -97,16 +97,16 @@ async function open(page: Page) {
           cancelled: 0,
           awaitingApproval: 0,
           none: 1,
-          total: BRANCHES.length,
+          total: branches.length,
         },
         forges: [],
-        branches: BRANCHES,
+        branches,
       }),
     }),
   );
   await page.goto('/');
   await expect(page.locator('[data-testid="main-branch-row"]')).toHaveCount(
-    BRANCHES.length,
+    branches.length,
   );
 }
 
@@ -136,5 +136,23 @@ test.describe('the Branches nav pill matches the page chips (#2579)', () => {
     }
     await expect(pill(page).locator('.nav-failed')).toHaveText('2');
     await expect(pill(page).locator('.nav-running')).toHaveText('4');
+  });
+
+  // A branch that only waits for a runner is filed under Queued on the page,
+  // so the pill may not call it running (#7306).
+  test('a queued branch is queued in the pill, not running', async ({
+    page,
+  }) => {
+    await open(page, [
+      ...BRANCHES,
+      { ...row('acme/queued', 'running'), queuedOnly: true },
+    ]);
+
+    await expect(pill(page).locator('.nav-running')).toHaveText('4');
+    await expect(pill(page).locator('.nav-queued')).toHaveText('1');
+    await expect(chip(page, 'Queued')).toHaveText('1');
+    await expect(page.locator('header nav a[href="/"]')).toHaveAccessibleName(
+      /1 queued/,
+    );
   });
 });

@@ -162,6 +162,10 @@ type fakeForgejo struct {
 	// userEntered is closed when the first one arrives.
 	userGate    chan struct{}
 	userEntered chan struct{}
+	// retireOnExchange issues a new pair for every code exchange and retires
+	// the earlier refresh token, as Forgejo does by default.
+	retireOnExchange bool
+	grants           int
 }
 
 func newFakeForgejo(t *testing.T) *fakeForgejo {
@@ -222,6 +226,7 @@ func (f *fakeForgejo) token(w http.ResponseWriter, r *http.Request) {
 
 			return
 		}
+		f.grant()
 	case "refresh_token":
 		if f.refuse != nil {
 			f.refuse(w)
@@ -242,6 +247,16 @@ func (f *fakeForgejo) token(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"access_token": f.access, "refresh_token": f.valid, "token_type": "bearer", "expires_in": 3600,
 	})
+}
+
+// grant is a code exchange on a forge that retires earlier refresh tokens.
+// Callers hold f.mu.
+func (f *fakeForgejo) grant() {
+	if f.retireOnExchange {
+		f.grants++
+		f.valid = "refresh-grant-" + strconv.Itoa(f.grants)
+		f.access = "access-grant-" + strconv.Itoa(f.grants)
+	}
 }
 
 func (f *fakeForgejo) clientOK(form url.Values) bool {

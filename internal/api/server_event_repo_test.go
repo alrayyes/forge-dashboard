@@ -1,0 +1,164 @@
+package api_test
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/serverevent"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func repoEvent(subject, repo, number string) serverevent.Event {
+	e := forgeEvent(subject, serverevent.SeverityInfo)
+	e.Attrs = map[string]string{"forge": "github", "repo": repo}
+	if number != "" {
+		e.Attrs["number"] = number
+	}
+
+	return e
+}
+
+func repoEvents() []serverevent.Event {
+	return []serverevent.Event{
+		repoEvent("merge", "acme/widgets", "7"),
+		repoEvent("close", "acme/widgets", "8"),
+		repoEvent("reopen", "acme/gadgets", "7"),
+		{Type: serverevent.TypeSystem, Subject: "server", Code: "starting"},
+	}
+}
+
+func TestServerEventLog_FiltersByRepositoryAndPullRequest(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t, repoEvents()...)
+
+	for query, want := range map[string][]string{
+		"":                                  {"merge", "close", "reopen", "server"},
+		"?repo=acme/widgets":                {"merge", "close"},
+		"?repo=ACME%2FWidgets":              {"merge", "close"},
+		"?repo=acme/widgets&number=8":       {"close"},
+		"?repo=acme/widgets&type=webhook":   {},
+		"?repo=acme/widgets&subject=close":  {"close"},
+		"?repo=acme/unheard-of&number=7000": {},
+	} {
+		assert.Equal(t, want, readEventLog(t, srv, cookie, query).subjects(), query)
+	}
+}
+
+func TestServerEventLog_RefusesARepositoryOrNumberItCannotUse(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t)
+
+	for _, query := range []string{
+		"?repo=widgets", "?repo=acme/widgets/extra", "?repo=acme/..", "?repo=acme/wid%25",
+		"?number=7", "?repo=acme/widgets&number=0", "?repo=acme/widgets&number=seven",
+	} {
+		_, got := record(t, http.MethodGet, srv+eventLogPath+query, cookie)
+
+		assert.Equal(t, http.StatusBadRequest, got.status, query)
+	}
+}
+
+func TestServerEventLog_TheMCPToolFiltersByRepository(t *testing.T) {
+	t.Parallel()
+	srv, cookie, _ := eventLog(t, repoEvents()...)
+
+	session := connectMCP(t, srv, createAPIToken(t, srv, cookie))
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{
+		Name: "get_server_events", Arguments: map[string]any{"repo": "acme/widgets", "number": 7},
+	})
+
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+	body, _ := plainStructured(t, result).(map[string]any)
+	events, _ := body["events"].([]any)
+	require.Len(t, events, 1)
+	assert.Equal(t, "merge", events[0].(map[string]any)["subject"])
+}
+
+func TestServerEvents_ARequestNamesTheRepositoryItIsAbout(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		method, path, body string
+		signedOut          bool
+		want               map[string]string
+	}{
+		"in the query": {
+			method: http.MethodGet, path: "/api/v1/pull-requests/details?forge=github&fullName=acme/widgets&number=7",
+			want: map[string]string{"forge": "github", "repo": "acme/widgets", "number": "7"},
+		},
+		"in the body": {
+			method: http.MethodPost, path: "/api/v1/pull-requests/merge",
+			body: `{"forge":"forgejo","fullName":"acme/widgets","number":7}`,
+			want: map[string]string{"forge": "forgejo", "repo": "acme/widgets", "number": "7"},
+		},
+		"with no pull request": {
+			method: http.MethodPost, path: "/api/v1/repos/ignore",
+			body: `{"forge":"github","fullName":"acme/widgets","number":7}`,
+			want: map[string]string{"forge": "github", "repo": "acme/widgets"},
+		},
+		"in the path, where the number is a milestone's": {
+			method: http.MethodGet, path: "/api/v1/milestones/github/acme/widgets/3/issues",
+			want: map[string]string{"forge": "github", "repo": "acme/widgets"},
+		},
+		"a name that isn't a repository's": {
+			method: http.MethodGet, path: "/api/v1/pull-requests/details?forge=github&fullName=someone@example.com/x&number=7",
+		},
+		"an unknown forge is left out": {
+			method: http.MethodGet, path: "/api/v1/pull-requests/details?forge=a-secret&fullName=acme/widgets&number=7",
+			want: map[string]string{"repo": "acme/widgets", "number": "7"},
+		},
+		"nobody signed in": {
+			method: http.MethodGet, path: "/api/v1/pull-requests/details?forge=github&fullName=acme/widgets&number=7",
+			signedOut: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv, cookie, store := eventLog(t)
+
+			var body io.Reader
+			if tc.body != "" {
+				body = strings.NewReader(tc.body)
+			}
+			req, err := http.NewRequestWithContext(t.Context(), tc.method, srv+tc.path, body)
+			require.NoError(t, err)
+			req.Header.Set("Content-Type", "application/json")
+			if !tc.signedOut {
+				req.AddCookie(cookie)
+			}
+			resp, err := testClient(t).Do(req)
+			require.NoError(t, err)
+			_ = resp.Body.Close()
+
+			var got []serverevent.Event
+			require.Eventually(t, func() bool {
+				page, err := store.Read(t.Context(), serverevent.Query{Type: serverevent.TypeRequest})
+				got = page.Events
+
+				return err == nil && len(got) == 1
+			}, pollBudget, 10*time.Millisecond)
+			assert.Equal(t, tc.want, got[0].Attrs)
+		})
+	}
+}
+
+func TestServerEvents_AWebhookDeliveryNamesItsPullRequest(t *testing.T) {
+	t.Parallel()
+
+	sink := &eventSink{}
+	srvURL, token, secret, _, _ := deliveryServer(t, sink)
+	const body = `{"action":"synchronize","pull_request":{"number":7},"repository":{"full_name":"acme/widgets",` +
+		`"name":"widgets","owner":{"login":"acme"}}}`
+
+	require.Equal(t, http.StatusNoContent, deliver(t, srvURL, token, secret, body, map[string]string{"X-GitHub-Event": "pull_request"}))
+
+	got := deliveryEvents(t, sink)
+	require.Len(t, got, 1)
+	assert.Equal(t, "7", got[0].Attrs["number"])
+}

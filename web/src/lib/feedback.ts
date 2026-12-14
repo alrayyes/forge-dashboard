@@ -221,6 +221,27 @@ function saveEntries(
   }
 }
 
+// The fields a patch copies onto its entry as they are, when it names them.
+const PATCHED_FIELDS = [
+  'inline',
+  'message',
+  'canRetry',
+  'retryLabel',
+  'commentUrl',
+  'transient',
+  'details',
+] as const;
+
+function applyPatch(entry: ActivityEntry, patch: UpdateInput): void {
+  if (patch.phase) entry.phase = patch.phase;
+  for (const field of PATCHED_FIELDS) {
+    if (patch[field] !== undefined)
+      Object.assign(entry, { [field]: patch[field] });
+  }
+  if (patch.acknowledged !== undefined && entry.bot)
+    entry.bot = { ...entry.bot, acknowledged: patch.acknowledged };
+}
+
 // Finished entries are kept for the life of the tab, at most MAX_ENTRIES,
 // until Clear finished. A request still queued isn't stored: the server
 // carries it on the pull request (updateRequest) and the page rebuilds it.
@@ -333,16 +354,7 @@ export function createFeedbackStore(
     update(actionKey: string, patch: UpdateInput) {
       const entry = find(actionKey);
       if (!entry) return;
-      if (patch.phase) entry.phase = patch.phase;
-      if (patch.inline !== undefined) entry.inline = patch.inline;
-      if (patch.message !== undefined) entry.message = patch.message;
-      if (patch.canRetry !== undefined) entry.canRetry = patch.canRetry;
-      if (patch.retryLabel !== undefined) entry.retryLabel = patch.retryLabel;
-      if (patch.commentUrl !== undefined) entry.commentUrl = patch.commentUrl;
-      if (patch.transient !== undefined) entry.transient = patch.transient;
-      if (patch.details !== undefined) entry.details = patch.details;
-      if (patch.acknowledged !== undefined && entry.bot)
-        entry.bot = { ...entry.bot, acknowledged: patch.acknowledged };
+      applyPatch(entry, patch);
       entry.updatedAt = now();
       // A hushed action only speaks up when it goes wrong.
       const failed = entry.phase === 'failed' || entry.phase === 'expired';

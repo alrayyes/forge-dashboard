@@ -156,10 +156,19 @@ for (const [name, width, height] of [
       test('with no filter on, Filters, the count and the sort share one 44px line', async ({
         page,
       }) => {
+        const parts = [
+          '#filters-button',
+          '#result-count',
+          '.result-sort-wrap',
+        ].map((sel) => bar(page).locator(sel));
+        // boundingBox() doesn't wait: it answers null for a part not yet laid
+        // out, so wait for the loaded bar first (#7235).
+        await expect(bar(page).locator('#result-count')).toHaveText(
+          '4 pull requests',
+        );
+        for (const part of parts) await expect(part).toBeVisible();
         const boxes = await Promise.all(
-          ['#filters-button', '#result-count', '.result-sort-wrap'].map((sel) =>
-            bar(page).locator(sel).boundingBox(),
-          ),
+          parts.map((part) => part.boundingBox()),
         );
         expect(boxes.every(Boolean)).toBe(true);
         const mids = boxes.map((b) => (b?.y ?? -99) + (b?.height ?? 0) / 2);
@@ -173,10 +182,13 @@ for (const [name, width, height] of [
       test('the Filters button leads the same line as the count', async ({
         page,
       }) => {
-        const trigger = await bar(page)
-          .locator('#filters-button')
-          .boundingBox();
-        const count = await bar(page).locator('#result-count').boundingBox();
+        const filters = bar(page).locator('#filters-button');
+        const result = bar(page).locator('#result-count');
+        await expect(result).toHaveText('4 pull requests');
+        await expect(filters).toBeVisible();
+        await expect(result).toBeVisible();
+        const trigger = await filters.boundingBox();
+        const count = await result.boundingBox();
         expect(trigger).not.toBeNull();
         expect(count).not.toBeNull();
         expect(

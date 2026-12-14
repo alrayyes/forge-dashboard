@@ -632,6 +632,7 @@ test.describe('confirm step: screen readers', () => {
     await mergeButton(rowOf(page, 0)).click();
     await expect(hint(rowOf(page, 0))).toHaveText(
       'Esc or click away to cancel',
+      { useInnerText: true },
     );
     await expect(page.locator('#feedback-live')).toHaveText(
       'Confirm merge of #2? Press Confirm or Cancel.',
@@ -644,9 +645,44 @@ test.describe('confirm step: screen readers', () => {
     await (await openClose(rowOf(page, 0))).click();
     await expect(hint(detailsDialog(page))).toHaveText(
       'Esc or click away to cancel',
+      { useInnerText: true },
     );
     // No axe scan here: this is the armed-Close-in-the-open-dialog state that
     // the last test in this file scans, hint included (#1381).
+  });
+
+  test.describe('on a touch screen (#6214)', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    for (const width of [390, 768, 1280]) {
+      test(`an armed Merge says to tap elsewhere and names no key at ${width}px`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width, height: 844 });
+        await mockDashboard(page, [makePR(2)]);
+        await page.goto('/pull-requests.html');
+        // No "/" to press either.
+        await expect(page.locator('.search-hint')).toBeHidden();
+
+        await mergeButton(rowOf(page, 0)).tap();
+        const hint = rowOf(page, 0).locator('.confirm-group .confirm-hint');
+        await expect(hint).toHaveText('Tap elsewhere to cancel', {
+          useInnerText: true,
+        });
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations).toEqual([]);
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth >
+            document.documentElement.clientWidth,
+        );
+        expect(overflow).toBe(false);
+
+        await page.getByRole('heading', { level: 1 }).tap();
+        await expect(hint).toHaveCount(0);
+      });
+    }
   });
 
   test('the hint fits a 390px phone without a horizontal scroll (#767)', async ({
@@ -704,3 +740,47 @@ test.describe('confirm step: screen readers', () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+// The armed Merge says what the press will do (#6186), at each width the page
+// is laid out for.
+for (const width of [390, 768, 1280]) {
+  test(`an armed Merge names its method and the deletion at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    await mockDashboard(page, [
+      makePR(2, {
+        mergeMethod: 'rebase-merge',
+        mergeDeletesBranch: true,
+      }),
+    ]);
+    await page.goto('/pull-requests.html');
+    const row = rowOf(page, 0);
+
+    await mergeButton(row).click();
+
+    const confirm = row.getByRole('button', {
+      name: 'Rebase, then merge commit #2',
+    });
+    await expect(confirm).toBeFocused();
+    await expect(confirm).toHaveText('Rebase, then merge commit');
+    await expect(confirm).toHaveAccessibleDescription('Deletes the branch');
+    for (const part of [confirm, row.getByText('Deletes the branch')]) {
+      const box = await part.boundingBox();
+      expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+}

@@ -38,7 +38,9 @@ Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
 
 ## Create the App from Settings
 
-Use this way when the dashboard has no App yet. It needs `ENCRYPTION_KEY` and
+Use this way when the dashboard has no App yet, or to move off the App from the
+server's configuration (see
+[Use a different app](#use-a-different-app)). It needs `ENCRYPTION_KEY` and
 `RP_ORIGIN` (see [Before you start](#before-you-start)).
 
 A new board with nothing linked sends every page to the setup page (see
@@ -53,9 +55,10 @@ A board that already has a saved token, a username or an installation is never
 sent to the setup page, so Settings opens for it.
 
 1. Open **Settings**, then **Connections**, and find the **GitHub App** part of
-   the GitHub card. If it already names an App, you have one, and this way isn't
-   offered: use **Reset to default** or **Remove saved app** first, or skip to
-   [Connect and install](#connect-and-install).
+   the GitHub card. If it already names an App, you have one. For an App from the
+   server's configuration, choose **Use a different app** first. For an App
+   saved in the board, use **Reset to default** or **Remove saved app** first.
+   Or skip to [Connect and install](#connect-and-install).
 2. In the **Create a GitHub App** form, pick **My account** or **An
    organization** (then type its name). Leave **Instant updates** on only if
    GitHub can reach the board over the internet. It is greyed out, with the
@@ -315,6 +318,33 @@ once the app is saved, and nothing shows them again.
   what it needs and what it has. Optional ones (Workflows, Dependabot alerts)
   are not listed, and nothing is said when the permissions couldn't be checked.
 
+## Use a different app
+
+When the App in effect comes from the server's configuration, the GitHub App
+part of the GitHub card offers **Use a different app**. You can save another App
+in the board without removing the server variables first, so the board keeps
+reading and signing in with the server's App until then.
+
+The board asks first and says what you lose and keep. **Continue** opens the
+form to [create an App](#create-the-app-from-settings) and the form to
+[enter one you already have](#enter-an-app-you-already-have-in-settings).
+**Cancel**, or Escape, closes them and keeps the App in effect.
+
+Once another App is saved, it takes over from the server's App:
+
+- A different App ID removes the GitHub sign-in and installations, so you
+  connect and install again. A saved personal access token and username stay.
+- The same App ID moves the server's App into the board. The sign-in and
+  installations stay.
+
+If GitHub didn't confirm revoking the removed sign-in's access, the GitHub App
+section says so. Revoke it under GitHub's **Settings, Applications, Authorized
+GitHub Apps**.
+
+The server's configuration is not changed, so **Reset to default** brings its
+App back. The button is not offered without `ENCRYPTION_KEY`, or while the board
+holds a saved App it can't read: use **Remove saved app** first.
+
 ## Replace the secret or key
 
 When you've made a new client secret or private key on GitHub for the App you
@@ -534,8 +564,13 @@ yet. An unknown, used or expired state cannot say where it came from, so
 `app_invalid_state` lands on the setup page, not on Settings.
 
 `webhook=not_set` on the way back means the app is saved without its webhook, so
-instant updates are off. Nothing else is affected. No secret passes through the
-page: the manifest holds addresses and permissions only.
+instant updates are off. Nothing else is affected. `revoke=not_confirmed` or
+`revoke=not_tried` on the way back to Settings means the replaced App's sign-in
+was removed, but its access at GitHub may still stand. With `not_confirmed`
+GitHub didn't confirm the revocation, and with `not_tried` the board never tried
+one. The section says to revoke it yourself. The code can come with
+`webhook=not_set` or `apply_failed`. No secret passes through the page: the
+manifest holds addresses and permissions only.
 
 1. `POST /api/v1/connections/github/app/manifest` takes `webhook` (whether the
    App gets a webhook), and optionally `owner` (an organization's login; left

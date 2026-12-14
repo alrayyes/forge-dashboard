@@ -68,4 +68,50 @@ func TestAggregator_RecordConflictConfirmed(t *testing.T) {
 		assert.Nil(t, prs[0].ConflictConfirmed)
 		assert.NotEqual(t, dashboard.MergeConflicting, prs[0].MergeStatus)
 	})
+	// The read got the row before the forge refused, and publishes after.
+	for read, refresh := range map[string]func(*testing.T, *dashboard.Aggregator){
+		"full": func(t *testing.T, agg *dashboard.Aggregator) {
+			t.Helper()
+			agg.Refresh(t.Context())
+		},
+		"scoped": func(t *testing.T, agg *dashboard.Aggregator) {
+			t.Helper()
+			agg.RefreshRepo(t.Context(), dashboard.ForgeGitHub, "o", "r", "o/r")
+		},
+	} {
+		t.Run("a "+read+" read that started before the refusal can't take it back", func(t *testing.T) {
+			t.Parallel()
+			src := newBotSource(unconfirmedConflictPR())
+			agg, _ := botAggregator(t, src)
+			gate, started := make(chan struct{}), make(chan struct{})
+			src.mu.Lock()
+			src.gate, src.started = gate, started
+			src.mu.Unlock()
+			done := make(chan struct{})
+			go func() { refresh(t, agg); close(done) }()
+			<-started
+
+			agg.RecordConflictConfirmed(dashboard.ForgeGitHub, "o/r", 7)
+			close(gate)
+			<-done
+
+			prs := agg.Get().PullRequests
+			require.Len(t, prs, 1)
+			require.NotNil(t, prs[0].ConflictConfirmed)
+			assert.True(t, *prs[0].ConflictConfirmed)
+		})
+	}
+
+	t.Run("a refresh that starts afterwards has the last word", func(t *testing.T) {
+		t.Parallel()
+		agg, _ := botAggregator(t, newBotSource(unconfirmedConflictPR()))
+
+		agg.RecordConflictConfirmed(dashboard.ForgeGitHub, "o/r", 7)
+		agg.Refresh(t.Context())
+
+		prs := agg.Get().PullRequests
+		require.Len(t, prs, 1)
+		require.NotNil(t, prs[0].ConflictConfirmed)
+		assert.False(t, *prs[0].ConflictConfirmed)
+	})
 }

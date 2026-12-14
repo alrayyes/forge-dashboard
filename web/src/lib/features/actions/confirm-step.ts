@@ -4,6 +4,8 @@
 // row's DOM, so a row drawn again comes back still armed. Dependabot's Recreate
 // is armed the same way: it discards edits made to the pull request, so it
 // never fires on one click.
+
+import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from '#lib/cancel-hint.js';
 import {
   CONFIRM_TIMEOUT_MS,
   createConfirmArm,
@@ -14,6 +16,7 @@ import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import * as dismissHandlers from '#lib/dismiss-handlers.js';
 import { buttonEl, el, isPending, modalDialogOpen } from '#lib/ui/dom.js';
+import { mergeActionName } from './merge-offer.js';
 import { type ConfirmKind, splitArmKey } from './row-state.js';
 
 export function createConfirmStep(page: {
@@ -22,6 +25,8 @@ export function createConfirmStep(page: {
   announce: (message: string) => void;
   /** The id prefix of the surface in use: the rows, or the open dialog. */
   scope: () => string;
+  /** Aborted when the page is left. */
+  signal: AbortSignal;
 }) {
   const { states } = page;
 
@@ -42,14 +47,19 @@ export function createConfirmStep(page: {
         ?.focus();
   }
   const confirmArm = createConfirmArm({ onDisarm: onConfirmDisarmed });
+  // A countdown left running would draw onto whatever page comes next.
+  // "dropped" disarms without a render.
+  page.signal.addEventListener('abort', () => confirmArm.disarm('dropped'));
 
   function armConfirm(kind: ConfirmKind, item: PullRequestItem) {
     const key = prKey(item);
     // The head as drawn at this press; a later push must not slip in.
     states[kind][key] = { phase: 'confirming', headSha: item.headSha };
     confirmArm.arm(`${kind}:${key}`);
+    // Merge's button is named after the repo's method, so say that name.
+    const button = (kind === 'merge' && mergeActionName(item)) || 'Confirm';
     page.announce(
-      `Confirm ${kind} of #${item.number}? Press Confirm or Cancel.`,
+      `Confirm ${kind} of #${item.number}? Press ${button} or Cancel.`,
     );
   }
 
@@ -105,7 +115,12 @@ export function createConfirmStep(page: {
 
     // How to back out without finding Cancel (#767). Plain text, not
     // live: the arming announcement stays the only message spoken.
-    wrap.appendChild(el('span', 'confirm-hint', 'Esc or click away to cancel'));
+    const hint = el('span', 'confirm-hint');
+    hint.append(
+      el('span', 'keyboard-only', CANCEL_HINT_KEYBOARD),
+      el('span', 'touch-only', CANCEL_HINT_TOUCH),
+    );
+    wrap.appendChild(hint);
 
     // Decoration for sighted users; the announcement carries the rest.
     // Started part-way through when the row was rebuilt mid-countdown.
@@ -136,14 +151,18 @@ export function createConfirmStep(page: {
 
   // The countdown waits while the pointer is over the group or keyboard
   // focus is in it (confirm-pause.ts).
-  const confirmPause = watchConfirmPause(document, {
-    inArmedGroup,
-    armedGroup,
-    pause: () => confirmArm.pause(),
-    resume: () => confirmArm.resume(),
-  });
+  const confirmPause = watchConfirmPause(
+    document,
+    {
+      inArmedGroup,
+      armedGroup,
+      pause: () => confirmArm.pause(),
+      resume: () => confirmArm.resume(),
+    },
+    page.signal,
+  );
 
-  dismissHandlers.dismissArmedConfirm(document, {
+  const stopDismissing = dismissHandlers.dismissArmedConfirm(document, {
     armedKey: () => confirmArm.armedKey(),
     guardActive: (key) => confirmArm.guardActive(key),
     disarm: (reason, key) => confirmArm.disarm(reason, key),
@@ -153,12 +172,13 @@ export function createConfirmStep(page: {
       setTimeout(fn, 0);
     },
   });
+  page.signal.addEventListener('abort', stopDismissing);
 
   // A row's controls are built anew on every render, so the group is
   // checked against the DOM afterwards: a pull request that left the board
   // (a filter, a page change) takes its armed state with it.
   function dropWithItsRow(rows: HTMLElement) {
-    new MutationObserver(() => {
+    const dropped = new MutationObserver(() => {
       const armKey = confirmArm.armedKey();
       if (!armKey) return;
       const [, key] = splitArmKey(armKey);
@@ -171,7 +191,9 @@ export function createConfirmStep(page: {
         return;
       }
       confirmPause.read();
-    }).observe(rows, { childList: true, subtree: true });
+    });
+    dropped.observe(rows, { childList: true, subtree: true });
+    page.signal.addEventListener('abort', () => dropped.disconnect());
   }
 
   return {

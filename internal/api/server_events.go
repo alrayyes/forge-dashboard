@@ -30,10 +30,14 @@ func withRoutePattern(ctx context.Context) (context.Context, *string) {
 // routePattern wraps the mux so the access log learns which route answered.
 func routePattern(mux http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := copySubjectBody(r)
 		mux.ServeHTTP(w, r)
 
 		if slot, ok := r.Context().Value(routePatternKey{}).(*string); ok {
 			*slot = r.Pattern
+		}
+		if slot, ok := r.Context().Value(requestSubjectKey{}).(*map[string]string); ok {
+			*slot = requestSubject(r, body)
 		}
 	})
 }
@@ -48,6 +52,8 @@ type requestOutcome struct {
 	level    slog.Level
 	// ownEvent says the handler recorded the request as an event of its own.
 	ownEvent bool
+	// subject is the repository the request named, as event attributes.
+	subject map[string]string
 }
 
 type ownEventKey struct{}
@@ -72,7 +78,8 @@ func markOwnEvent(ctx context.Context) {
 const unmatchedRoute = "unmatched"
 
 // recordRequestEvent stores one request. It keeps the route pattern, never
-// the path or query, and never a header, address or body. Routine probes are
+// the path or query, and never a header, address or body; of those it takes
+// only the forge, repository and pull request a signed-in request named. Routine probes are
 // left out unless they failed, as the access log does, and so is a read of
 // the events themselves, which would otherwise record itself into them. A
 // request its handler recorded as an event of its own, as a webhook delivery
@@ -89,9 +96,10 @@ func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutc
 		subject = unmatchedRoute
 	}
 
-	actor := o.username
+	// What a request nobody signed in for names isn't kept.
+	actor, attrs := o.username, o.subject
 	if actor == "" {
-		actor = "anonymous"
+		actor, attrs = "anonymous", nil
 	}
 
 	severity, code := serverevent.SeverityInfo, ""
@@ -107,7 +115,7 @@ func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutc
 	// error here has nowhere to go; the buffer logs its own write failures.
 	_ = events.Record(context.WithoutCancel(ctx), serverevent.Event{
 		Type: serverevent.TypeRequest, Severity: severity, Subject: subject, Method: knownMethod(o.method),
-		Status: o.status, DurationMS: o.duration.Milliseconds(), Code: code, Actor: actor,
+		Status: o.status, DurationMS: o.duration.Milliseconds(), Code: code, Actor: actor, Attrs: attrs,
 	})
 }
 

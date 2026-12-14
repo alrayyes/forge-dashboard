@@ -54,7 +54,8 @@ function noteOf(state: AutoUpdate): string {
   // A switch just turned off keeps the last failure until the next snapshot.
   if (state.failure && state.enabled)
     return `The last update failed: ${state.failure.reason}`;
-  if (state.source === 'pullRequest') return 'Set for this pull request.';
+  if (state.source === 'pullRequest')
+    return `Set for this pull request. ${HERE}`;
   if (state.source === 'autoMerge')
     return `On because auto-merge is set. ${HERE}`;
   return `Follows the repo's setting. ${HERE}`;

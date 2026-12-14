@@ -50,6 +50,11 @@ func newRepublishFixture(t *testing.T) republishFixture {
 	require.Eventually(t, func() bool {
 		return len(service.Get().PullRequests) == 1
 	}, pollBudget, 10*time.Millisecond)
+	// Get shows a pass's rows before the pass sends them to the streams, so
+	// the first one can still be on its way (#7312). This returns once a pass
+	// that started after it has sent, which puts the first one behind us. The
+	// wait above comes first: it means the first pass has started.
+	require.True(t, service.RefreshNow(t.Context()))
 
 	return republishFixture{srv: srv, cookie: cookie, service: service, db: db}
 }
@@ -212,22 +217,6 @@ func TestDashboardStream_SendsAnMCPAutoUpdateChangeAtOnce(t *testing.T) {
 	assert.Equal(t, true, state["enabled"])
 }
 
-// settle drains what a refresh pass still running from the fixture's setup
-// publishes, until the stream has been quiet for a moment. What arrives after
-// that is down to the change under test. It is a bounded settle, not a
-// guarantee: a pass slower than the quiet window on a loaded runner can still
-// leak one snapshot, and a real fix needs a pass-finished signal from the
-// aggregator.
-func settle(heard <-chan dashboard.Snapshot) {
-	for {
-		select {
-		case <-heard:
-		case <-time.After(300 * time.Millisecond):
-			return
-		}
-	}
-}
-
 func TestLocalSettingChange_SendsNothingWhenTheWriteFails(t *testing.T) {
 	t.Parallel()
 
@@ -245,7 +234,6 @@ func TestLocalSettingChange_SendsNothingWhenTheWriteFails(t *testing.T) {
 			heard, unsubscribe, ok := f.service.Subscribe()
 			require.True(t, ok)
 			defer unsubscribe()
-			settle(heard)
 			_, err := f.db.ExecContext(t.Context(), "DROP TABLE "+tc.table) // #nosec G202 -- table names from this test
 			require.NoError(t, err)
 

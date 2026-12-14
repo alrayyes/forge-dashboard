@@ -9,6 +9,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { installFakeStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 // The pipeline panel draws the job lists the server sends on the dashboard
 // stream, and holds the newest while live updates are paused. Whether the
@@ -116,6 +117,7 @@ async function open(
   checks: unknown[],
   count = 2,
 ) {
+  await showEveryCheck(page);
   const state = { checks, status: 200 };
   await stubStream(page);
   await serveChecks(page, () => state.checks);
@@ -296,13 +298,14 @@ test.describe('pipeline panel updates live', () => {
   }) => {
     const state = await open(page, RUNNING, RUN);
     const items = dialog(page).locator('.pipeline-check');
-    await expect(items.nth(1)).toContainText('Running');
+    const testRow = items.filter({ hasText: 'test' });
+    await expect(testRow).toContainText('Running');
 
     state.checks = DONE;
     await update(page, state, PASSED);
 
-    await expect(items.nth(1)).toContainText('Passed');
-    await expect(items.nth(0)).toContainText('build');
+    await expect(testRow).toContainText('Passed');
+    await expect(items.filter({ hasText: 'build' })).toHaveCount(1);
     await expect(items).toHaveCount(2);
     await expect(dialog(page).locator('.pipeline-live-status')).toHaveText(
       'Checks updated: test is now Passed.',
@@ -320,16 +323,16 @@ test.describe('pipeline panel updates live', () => {
     await expect(dialog(page).locator('.pipeline-paused-note')).toHaveText(
       "Couldn't refresh these checks. They may be out of date.",
     );
-    await expect(dialog(page).locator('.pipeline-check').nth(1)).toContainText(
-      'Running',
-    );
+    await expect(
+      dialog(page).locator('.pipeline-check', { hasText: 'test' }),
+    ).toContainText('Running');
 
     state.status = 200;
     await update(page, state, PASSED);
 
-    await expect(dialog(page).locator('.pipeline-check').nth(1)).toContainText(
-      'Passed',
-    );
+    await expect(
+      dialog(page).locator('.pipeline-check', { hasText: 'test' }),
+    ).toContainText('Passed');
     await expect(dialog(page).locator('.pipeline-paused-note')).toBeHidden();
   });
 
@@ -449,12 +452,14 @@ test.describe('pipeline panel updates live', () => {
     const state = await open(page, PASSED, DONE);
     state.checks = RUN;
     await update(page, state, RUNNING);
-    await expect(dialog(page).locator('.pipeline-check').nth(1)).toContainText(
-      'Running',
-    );
+    await expect(
+      dialog(page).locator('.pipeline-check', { hasText: 'test' }),
+    ).toContainText('Running');
   });
 
-  test('the order stays put when a check starts to fail', async ({ page }) => {
+  test('a check that starts to fail moves under Needs attention', async ({
+    page,
+  }) => {
     const state = await open(page, RUNNING, RUN);
     state.checks = [
       {
@@ -476,10 +481,10 @@ test.describe('pipeline panel updates live', () => {
       pr('failure', { passed: 1, running: 0, waiting: 0, failed: 1 }),
     );
     const names = dialog(page).locator('.pipeline-check-name');
-    await expect(dialog(page).locator('.pipeline-check').nth(1)).toContainText(
-      'Failed',
-    );
-    await expect(names).toHaveText(['build', 'test']);
+    await expect(
+      dialog(page).getByRole('group', { name: 'Needs attention (1)' }),
+    ).toContainText('test');
+    await expect(names).toHaveText(['test', 'build']);
   });
 
   test('a blocking failure listed first stays first through a live redraw', async ({
@@ -546,6 +551,7 @@ test.describe('pipeline panel with live updates paused', () => {
   }: {
     page: Page;
   }) => {
+    await showEveryCheck(page);
     await stubStream(page);
     const state = { status: 200, checks: RUN as unknown[] };
     await serveChecks(page, () => state.checks);
@@ -557,9 +563,7 @@ test.describe('pipeline panel with live updates paused', () => {
       }),
     );
     await page.goto('/pull-requests.html');
-    await page
-      .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
-      .click();
+    await page.getByRole('switch', { name: 'Live updates' }).click();
     await page
       .locator('#pr-rows .row')
       .first()
@@ -574,9 +578,9 @@ test.describe('pipeline panel with live updates paused', () => {
     await expect(dialog(page).locator('.pipeline-paused-note')).toHaveText(
       'Live updates are paused. These checks may be out of date.',
     );
-    await expect(dialog(page).locator('.pipeline-check').nth(1)).toContainText(
-      'Running',
-    );
+    await expect(
+      dialog(page).locator('.pipeline-check', { hasText: 'test' }),
+    ).toContainText('Running');
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
@@ -585,7 +589,7 @@ test.describe('pipeline panel with live updates paused', () => {
     // Turning updates back on draws the list that waited. The button sits
     // behind the modal panel, so the click is dispatched.
     await page
-      .getByRole('button', { name: /^(Pause|Resume) live updates$/ })
+      .getByRole('switch', { name: 'Live updates' })
       .dispatchEvent('click');
     await expect(dialog(page).locator('.pipeline-check').nth(1)).toContainText(
       'Passed',

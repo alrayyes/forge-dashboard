@@ -9,10 +9,12 @@ button stays focusable throughout. The details dialog's footer draws it too, in
 a node of its own, from the same offer.
 -->
 <script lang="ts">
+  import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
   import type { MergeOffer } from "#lib/offers.js";
   let { offer }: { offer: MergeOffer } = $props();
 
   const reasonId = $props.id();
+  const deletesId = `${reasonId}-deletes`;
   // The offer last confirmed. Each draw brings a new one.
   let confirmed = $state.raw<MergeOffer | null>(null);
 
@@ -57,15 +59,23 @@ a node of its own, from the same offer.
       class="row-action confirm"
       id={offer.id}
       aria-disabled={confirmed === offer ? "true" : undefined}
+      aria-label={offer.action && confirmed !== offer
+        ? `${offer.action} #${offer.number}`
+        : undefined}
+      aria-describedby={offer.deletesBranch ? deletesId : undefined}
       bind:this={confirmButton}
       onclick={confirm}
-      >{confirmed === offer ? "Merging…" : "Confirm merge?"}</button
+      >{confirmed === offer
+        ? "Merging…"
+        : (offer.action ?? "Confirm merge?")}</button
     ><button
       type="button"
       class="row-action cancel"
       onclick={(event) => offer.cancel(event)}
       >Cancel</button
-    ><span class="confirm-hint">Esc or click away to cancel</span
+    >{#if offer.deletesBranch}<span class="confirm-hint" id={deletesId}
+        >Deletes the branch</span
+      >{/if}<span class="confirm-hint"><span class="keyboard-only">{CANCEL_HINT_KEYBOARD}</span><span class="touch-only">{CANCEL_HINT_TOUCH}</span></span
     ><span
       class="confirm-countdown"
       aria-hidden="true"

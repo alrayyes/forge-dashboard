@@ -306,6 +306,11 @@ paths:
         another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
         localhost.
 
+        A Forgejo sign-in with the connected account, on the connected instance,
+        also replaces the connection's token pair with the one it was given,
+        since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+        nothing.
+
         `next` is the page to open once signed in. It must be a path on this
         site: one `/` first, never `//` or a backslash, no control characters.
         Anything else is 400 `invalid_next`.
@@ -1728,6 +1733,14 @@ paths:
         sets the webhook's address, secret and `content_type: json` on GitHub
         (`PATCH /app/hook/config`). If that fails the app stays saved and
         in effect, and the redirect adds `webhook=not_set`.
+
+        When the new app removed a linked sign-in of another app and GitHub
+        didn't confirm revoking its grant, a `settings` attempt's redirect
+        adds `revoke=not_confirmed` (GitHub refused or couldn't be reached) or
+        `revoke=not_tried` (no app was in use to revoke it as), so the owner
+        can revoke it by hand. It comes with `webhook=not_set` or
+        `error=apply_failed` when those apply too, and is left out when GitHub
+        confirmed or no sign-in was linked.
 
         Where the browser goes was fixed when the attempt started
         (`returnTo`); nothing in this request can change it. A `setup` attempt
@@ -3273,7 +3286,7 @@ paths:
             on the action in the second case, and that case answers with
             `code` `dependabot_unavailable`. A third case: the pull request is on the
             signed-in user's board and its `allowedActions` has no
-            `dependabot_rebase` or `dependabot_recreate` entry (it isn't a
+            `bot_recreate` entry (it isn't a
             Dependabot pull request on GitHub), so this server refuses with
             `not_mergeable` and never asks the forge. Nothing was posted.
           content:
@@ -3368,7 +3381,7 @@ paths:
         "409":
           description: |
             The pull request is on the signed-in user's board and its
-            `allowedActions` has no `renovate_rebase` entry (it isn't a
+            `allowedActions` has no `bot_rebase` entry for Renovate (it isn't a
             Renovate pull request), so this server refuses with
             `not_mergeable` and never asks the forge. Nothing was changed.
             Also `already_requested` when the body's rebase checkbox is
@@ -3409,7 +3422,7 @@ paths:
         nothing else in the body changes), which takes back the rebase
         that ticking it asked for. Renovate looks at the box on its next
         run, so a rebase it has already started is not stopped. The
-        pull request offers it as a `cancel_renovate_rebase` entry in
+        pull request offers it as a `cancel_bot_rebase` entry in
         `allowedActions`, which it does while the box is ticked. A request
         made with the rebase label has no checkbox, so it has no cancel.
 
@@ -3457,7 +3470,7 @@ paths:
         "409":
           description: |
             The pull request is on the signed-in user's board and its
-            `allowedActions` has no `cancel_renovate_rebase` entry, so this
+            `allowedActions` has no `cancel_bot_rebase` entry, so this
             server refuses with `not_mergeable` and never asks the forge.
             Nothing was changed.
           content:
@@ -4163,6 +4176,12 @@ paths:
         before this answers, and the stream says so. A read of the forge that
         began earlier doesn't bring it back.
 
+        `reason` says why the issue closed, on a forge that records one:
+        `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+        this issue's forge does. Without it the forge is asked only to close,
+        and picks its own default. A `reason` sent for a forge that records
+        none is a 400 and nothing is closed.
+
         A refusal is an `ActionError` classified from the forge's own answer:
         `permission`, `rate_limited`, `forge_error`, or `unknown` with a
         plain-words `message`. An issue has no allowed-actions list and no
@@ -4181,13 +4200,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/IssueActionRequest"
+              $ref: "#/components/schemas/IssueCloseRequest"
       responses:
         "204":
           description: Closed.
         "400":
           description: |
-            The request body wasn't valid JSON, `fullName` wasn't "owner/repo", no credentials are saved for that forge, or that forge's client doesn't support closing issues at all.
+            The request body wasn't valid JSON, `fullName` wasn't "owner/repo", `reason` wasn't a value listed or the forge records none, no credentials are saved for that forge, or that forge's client doesn't support closing issues at all.
           content:
             application/json:
               schema:
@@ -4783,8 +4802,8 @@ paths:
         survives a page reload and a server restart.
 
         Only safe, idempotent actions can be queued: `update_branch` and a
-        bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-        `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+        bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+        `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
         bot opened answers 409 `not_mergeable`, and on a bot the forge
         doesn't run 409 `unsupported`. Merge and Close are not
         queueable and answer 400: they would act unattended on a pull
@@ -6069,12 +6088,29 @@ paths:
         limited time and number, so `cut` is true when the answer is not all
         of what was asked for, and `earliest` is the oldest event still kept.
 
+        A `system` event has `server` as its `subject`, and `attrs.version` is
+        the build. Its `code` is `starting`, then `stopped` or `failed` when the
+        server's run ends, with how long it ran as `durationMs`. A process that
+        is killed records no end, so two `starting` events in a row mean that.
+
+        A `degraded` event is a part of a dashboard answer the server went
+        without, and the answer itself still succeeded. Its `subject` is
+        `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
+        `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
+        `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
+        `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+        `invalid` (a saved pattern that no longer compiles). The error's own
+        text is left out. Each `subject` and `code` is recorded once every five
+        minutes at most, and the next one says how many it left out in
+        `attrs.suppressed`.
+
         A `webhook` event with `delivery` as its `subject` is one delivery a
         forge sent, and its `code` says what became of it: `accepted`,
         `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
         `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
         names the forge, the event, the delivery id, the repository of a kept
-        delivery and the request id. The repository is left out when the delivery
+        delivery, its pull request when it has one, and the request id. The
+        repository and pull request are left out when the delivery
         is for a GitHub App installation the account doesn't have. It holds no
         payload, secret or signature. `method` and `status` say how the delivery
         was answered, refused or not: it has no `request` event of its own. A
@@ -6084,8 +6120,8 @@ paths:
         A `webhook` event with `hook` as its `subject` is a repository's webhook
         the server couldn't check during a refresh, or create or bring up to
         date on its own. Its `code` is `unavailable` (the forge was rate
-        limited, unreachable or failing, so the server tries again), `refused`
-        or `failed`. `attrs` names the forge, the repository, the `operation`
+        limited, unreachable or failing, or the linked account's token couldn't
+        be renewed, so the server tries again), `refused` or `failed`. `attrs` names the forge, the repository, the `operation`
         (`check`, `create`, `upgrade` or `rewrite_secret`) and, when the forge
         gave one, the `errorKind`. `status` is set when the forge itself
         failed. It is also the server failing to use its own storage while
@@ -6094,6 +6130,40 @@ paths:
         no forge or repository is named. The error's own text is left out. The
         same failure, with the same `code` and `errorKind`, is recorded once an
         hour at most.
+
+        A `forge_call` event with `token_refresh` as its `subject` is a failure
+        to renew the access token of a linked forge account, at `warn`. Its
+        `code` is the kind of failure (`signin_expired`, `unreachable`,
+        `rate_limited`, `unauthorized` or `unknown`), and the board's health for
+        that forge reports the same kind as its `errorKind`. `attrs` names the
+        `forge` and the `step`:
+        `refresh` (asking the forge for a new token) or `save` (storing the one
+        it gave). When known it also holds `oauthError`, the forge's OAuth error
+        code, `fault` for a request that got no response, and `signInDead`
+        (`true`) when the refresh token was refused and the link now needs a new
+        sign-in. `status` is the token endpoint's. No token, secret or reply
+        text is kept. The same failure is recorded once every five minutes at
+        most.
+
+        An `automation` event is what was decided about an automation, by the
+        server or when you armed, cancelled or queued something, short of a
+        write to a forge (those are `forge_call` events). Its `subject` is
+        `auto_merge`, `queued_action` or `merge_stack` and its `code` what was
+        decided: `armed` or `cleared` (the auto-merge this app holds),
+        `skipped`, `postponed`, `waiting`, `failed` or `refused`, or what the
+        server couldn't save or do: `not_armed`, `not_cleared`, `not_queued`,
+        `not_rescheduled`, `not_recorded`, `not_advanced` or `not_ended`.
+        `attrs` names the forge, the repository, the pull request, a fixed
+        `reason` word and, where there is one, the queued `action` or the
+        merge-stack `job`. No error text is kept. A wait or failure that goes on
+        is recorded once an hour, and one that comes back after clearing up at
+        once.
+
+        A `request` event is one request the server answered, with the route
+        pattern as its `subject`, never the path or query. When somebody signed
+        in asked about a repository, `attrs.repo` names it, with `attrs.forge`
+        and, on a pull request or issue route, `attrs.number`. An MCP call's
+        arguments are never read into an event.
 
         An `auth` event is one step of signing in or setting the server up, with
         the step as its `subject`: `register`, `sign_in`, `sign_out`,
@@ -6112,6 +6182,14 @@ paths:
         out in `attrs.suppressed`. An anonymous request with an `auth` event
         has no `request` event of its own.
 
+        `repo` keeps the events whose `attrs.repo` is that repository: webhook
+        deliveries and hook failures, forge calls, requests, automations and
+        scheduled merges. It has to be the whole `owner/repo`; part of a name
+        matches nothing. ASCII case is ignored, as both forges ignore it in
+        names. A repository of the same name on both forges matches both, and
+        `attrs.forge` tells them apart. `number` narrows that to the events
+        naming one pull request or issue, so it leaves out those that name none.
+
         A successful read of this route is not itself recorded.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
@@ -6121,7 +6199,19 @@ paths:
           schema:
             {
               type: string,
-              enum: [request, stream, forge_call, mcp_call, webhook, auth],
+              enum:
+                [
+                  request,
+                  stream,
+                  forge_call,
+                  mcp_call,
+                  webhook,
+                  scheduled_merge,
+                  automation,
+                  system,
+                  degraded,
+                  auth,
+                ],
             }
         - name: subject
           in: query
@@ -6129,6 +6219,20 @@ paths:
           style: form
           explode: true
           schema: { type: array, items: { type: string } }
+        - name: repo
+          in: query
+          description: Keep the events naming this repository, as `owner/repo`.
+          schema:
+            {
+              type: string,
+              pattern: "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$",
+            }
+        - name: number
+          in: query
+          description: >-
+            Of `repo`'s events, keep those naming this pull request or issue.
+            Refused without `repo`.
+          schema: { type: integer, minimum: 1 }
         - name: minSeverity
           in: query
           description: This severity or worse.
@@ -6390,6 +6494,7 @@ components:
         - retarget
         - image
         - refresh
+        - token_refresh
     ServerEvent:
       type: object
       description: One thing the server did. A field with nothing to say is left out.
@@ -6405,7 +6510,19 @@ components:
         type:
           {
             type: string,
-            enum: [request, stream, forge_call, mcp_call, webhook, auth],
+            enum:
+              [
+                request,
+                stream,
+                forge_call,
+                mcp_call,
+                webhook,
+                scheduled_merge,
+                automation,
+                system,
+                degraded,
+                auth,
+              ],
           }
         severity: { type: string, enum: [info, warn, error] }
         subject:
@@ -6414,8 +6531,18 @@ components:
             What the event was about: a route pattern, for a forge call one of
             ForgeCallSubject, for an MCP call the tool's name, `stream` for a
             live stream, `delivery` for a webhook delivery, `hook` for a
-            webhook the server couldn't check or maintain, or for an `auth`
-            event the step of signing in or setup, such as `sign_in`.
+            webhook the server couldn't check or maintain, `server` for a start
+            or stop, the part of a dashboard answer that was left out, or, for
+            an automation event, `auto_merge`, `queued_action` or `merge_stack`.
+            A `scheduled_merge` event is about `scheduled_merge`: its `code` is
+            `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer
+            open) or `not_merged`, a `warn` recorded once per head when checks
+            passed and the forge still hasn't merged after a few minutes. A
+            merge that only a refresh saw is recorded `left`, since the list of
+            open pull requests doesn't say how one ended. `attrs` name the
+            forge, repo, number, head, mergeStatus and ci.
+            An `auth` event is about the step of signing in or setup, such as
+            `sign_in`.
         method: { type: string }
         status: { type: integer }
         durationMs: { type: integer, format: int64 }
@@ -6754,7 +6881,9 @@ components:
       type: object
       description: |
         The dashboard/Insights filter bar's own saved shape (and the
-        Branches page's status, forge, advisories and search, in a `branches` group) —
+        Branches page's status, forge, advisories, search, author and commit date
+        (`author` and `committed`, the empty string while unset), in a `branches`
+        group) —
         whatever the frontend's `$lib/filters` `loadState`/`saveState` already produce
         client-side (shared forge/repo/label/author/milestone/title/created/
         updated/groupBy, plus the two board-owned extras with no
@@ -7944,6 +8073,12 @@ components:
             `checks_failing`, `conflict`, `stacked`, `permission`,
             `rate_limited`, `not_mergeable`, `behind`). Omitted when the pull request
             is simply waiting for the next refresh to merge it.
+            One code is this field's own, never a refusal:
+            `forge_has_not_merged`, with state `stopped`, is a merge the forge
+            holds (`autoMergeHeldBy: forge`) whose checks passed five minutes
+            ago or more and that still hasn't happened. `message` says why when
+            the server knows. Merge stays in `allowedActions` whenever the
+            forge would take it.
         message:
           type: string
           description: |
@@ -8053,6 +8188,29 @@ components:
           type: integer
           maximum: 2147483647
           description: Matching an Issue.number from GET /api/v1/dashboard.
+
+    IssueCloseRequest:
+      type: object
+      required: [forge, fullName, number]
+      description: Which issue to close, and why.
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: '"owner/repo", matching an Issue.repo from GET /api/v1/dashboard.'
+        number:
+          type: integer
+          maximum: 2147483647
+          description: Matching an Issue.number from GET /api/v1/dashboard.
+        reason:
+          type: string
+          enum: [completed, not_planned]
+          maxLength: 11
+          description: |
+            Why the issue is closing. Optional, and only for an issue whose
+            details say `closeReasonSupported`.
 
     IssueCommentRequest:
       type: object
@@ -9309,6 +9467,7 @@ components:
           commentCount,
           commentsTruncated,
           references,
+          closeReasonSupported,
         ]
       description: What the issue dialog shows.
       properties:
@@ -9349,6 +9508,13 @@ components:
             Whether the forge has the issue open or closed right now. The
             dialog draws its status from this, so an issue closed or reopened
             while the dialog is open shows the change.
+        closeReasonSupported:
+          type: boolean
+          description: |
+            Whether closing this issue can record a `reason` (`completed` or
+            `not_planned`, see `POST /api/v1/issues/close`). False when the
+            forge has no such thing, and always false when `kind` is
+            `pullRequest`.
         pullRequest:
           $ref: "#/components/schemas/IssuePullRequest"
         description:
@@ -9986,8 +10152,8 @@ components:
             request is on the board. `dependabot_unavailable` is listed when a
             "@dependabot" comment sent through the credential would be refused
             (a GitHub App with no personal access token saved), with the same
-            `message` as the block on a pull request's `dependabot_rebase` and
-            `dependabot_recreate`. Each host carries its own, and it reflects
+            `message` as the block on a Dependabot pull request's `bot_rebase`
+            and `bot_recreate`. Each host carries its own, and it reflects
             the credential, not whether the forge answered. Omitted when
             there is none.
         providerStatus:
@@ -10483,6 +10649,18 @@ components:
             What one poll of this budget costs. Sent for the `graphql` budget
             only; a `rest` request is one point and carries none.
 
+    PullRequestMilestone:
+      type: object
+      description: |
+        The milestone a pull request is in: enough to name it on the row and
+        open its dialog. Left out for a pull request in none.
+      required: [number, title]
+      properties:
+        number:
+          type: integer
+        title:
+          type: string
+
     PullRequest:
       type: object
       required:
@@ -10536,6 +10714,8 @@ components:
           autoUpdate,
         ]
       properties:
+        milestone:
+          $ref: "#/components/schemas/PullRequestMilestone"
         forge:
           $ref: "#/components/schemas/Forge"
         repo:
@@ -11006,6 +11186,30 @@ components:
             repository allows auto-merge. Omitted when unknown (the
             unauthenticated REST fallback, and Forgejo), never false in
             that case, so clients keep today's behaviour.
+        mergeMethod:
+          type: string
+          enum: [merge, squash, rebase, rebase-merge, fast-forward-only]
+          description: |
+            How this app's merge (`POST .../merge`) will merge the pull
+            request: the forge's own repository settings, read along with the
+            pull request. On GitHub it is the first allowed of merge commit,
+            squash and rebase, skipping a merge commit where the base branch
+            requires linear history and something else is allowed; on Forgejo
+            it is the repository's default merge style (`rebase-merge` and
+            `fast-forward-only` are Forgejo's only). Omitted when unknown, so
+            a client must not guess it. The merge reads the settings again, so
+            a change made since the last read shows in the merge before it
+            shows here.
+        mergeDeletesBranch:
+          type: boolean
+          description: |
+            Whether the head branch is deleted when this app merges the pull
+            request without `deleteBranch`. On GitHub this is the repository's
+            "automatically delete head branches" setting, false for a fork's
+            branch, the default branch and a branch whose protection forbids
+            deletion. On Forgejo it is false: its API merge deletes a branch
+            only when asked, whatever the repository's default says. Omitted
+            when unknown, so a client must not guess it.
         review:
           $ref: "#/components/schemas/ReviewState"
         allowedActions:
@@ -11305,9 +11509,9 @@ components:
           description: |
             What to run at the reset. `bot_rebase` asks whichever bot opened
             the pull request to rebase it, so the caller doesn't have to know
-            which one that is: the queued item carries that bot's own
-            `dependabot_rebase` or `renovate_rebase`. Merge, Close and the
-            rest answer 400.
+            which one that is. `dependabot_rebase` and `renovate_rebase` are
+            older names for it, still accepted; the queued item answers
+            `bot_rebase` for all three. Merge, Close and the rest answer 400.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -11332,7 +11536,10 @@ components:
           description: Opaque. What DELETE /api/v1/queued-actions/{id} takes.
         action:
           type: string
-          enum: [update_branch, dependabot_rebase, renovate_rebase]
+          enum: [update_branch, bot_rebase]
+          description: |
+            `bot_rebase` is the rebase of whichever bot opened the pull
+            request.
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
@@ -11559,16 +11766,20 @@ components:
             A client should treat a value it doesn't know as an action it
             can't offer, not as an error. Declared with `x-extensible-enum`
             so adding a value is a minor SDK release.
+
+            The bot values don't name the bot. `bot_recreate` is offered only
+            on a Dependabot pull request, and always beside its `bot_rebase`
+            while Dependabot can take a command, so a client that has to say
+            which bot it is reads that entry.
           x-extensible-enum:
             - merge
             - close
             - update_branch
             - auto_merge
             - cancel_auto_merge
-            - dependabot_rebase
-            - dependabot_recreate
-            - renovate_rebase
-            - cancel_renovate_rebase
+            - bot_rebase
+            - bot_recreate
+            - cancel_bot_rebase
             - rerun_checks
             - cancel_run
         primary:
@@ -11583,7 +11794,7 @@ components:
             `close` for an empty pull request; `merge` when Merge is offered
             and not blocked, unless the CI is failing (Merge is then only open
             because the failing checks aren't required, and `rerun_checks`
-            is primary instead); `update_branch`, or `renovate_rebase` or `dependabot_rebase`
+            is primary instead); `update_branch`, or `bot_rebase`
             for a bot pull request, when being behind the base branch is what
             holds Merge back. A bot pull request that is behind also has its
             rebase here whatever else holds Merge back (checks running or
@@ -11593,7 +11804,7 @@ components:
             and the checks aren't running, Merge gives the approval as its
             reason. If the pull request is also behind (and not stacked, a
             draft or empty), `update_branch`, the bot rebases and
-            `dependabot_recreate` are listed blocked with the same code and
+            `bot_recreate` are listed blocked with the same code and
             message and a `next` of their own, so none is primary and a client
             draws each locked with the reason. `rerun_checks` when checks
             are failing and nothing above applies, unless the pull request
@@ -11611,8 +11822,8 @@ components:
             `merge` entry at all: see `status`.
             A request that is already waiting is never listed blocked. While
             Renovate's rebase checkbox in the pull request description is
-            ticked, whether from this app or on the forge, `renovate_rebase`
-            is absent and `cancel_renovate_rebase` is listed instead. A
+            ticked, whether from this app or on the forge, `bot_rebase`
+            is absent and `cancel_bot_rebase` is listed instead. A
             Renovate rebase asked for through this app with no checkbox
             behind it, and a Dependabot rebase or recreate that is pending,
             list neither request nor cancel: Dependabot has no command to
@@ -11628,7 +11839,7 @@ components:
 
                 Two codes say the forge itself would refuse the action, whatever
                 the pull request's state. `dependabot_unavailable` is on
-                `dependabot_rebase` and `dependabot_recreate` when the forge's
+                a Dependabot pull request's `bot_rebase` and `bot_recreate` when the forge's
                 credential can't send Dependabot commands (a GitHub App with no
                 personal access token saved), and `rerun_unsupported` is on
                 `rerun_checks` when the forge has no rerun route (a Forgejo
@@ -11917,6 +12128,7 @@ components:
         [
           total,
           running,
+          queued,
           failed,
           passed,
           cancelled,
@@ -11926,13 +12138,14 @@ components:
           inConflict,
         ]
       description: |
-        The numbers for one group of pull requests. `running`, `failed`,
+        The numbers for one group of pull requests. `running`, `queued`,
+        `failed`,
         `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
         each pull request is in exactly one of them, so they add up to it.
         `behindBase` and `inConflict` are not parts of `total`. They are facts
         about the same pull requests, so a client can mark the group that holds
         one. A draft, a hidden pull request and an empty one (behind only) are
-        counted nowhere. All nine are always present.
+        counted nowhere. All ten are always present.
       properties:
         total:
           type: integer
@@ -11941,7 +12154,15 @@ components:
         running:
           type: integer
           minimum: 0
-          description: How many of them have CI that is still pending.
+          description: |
+            How many of them have CI that is still pending, leaving out the
+            ones counted in `queued`.
+        queued:
+          type: integer
+          minimum: 0
+          description: |
+            How many of them have pending CI whose checks all wait for a
+            runner (`queuedOnly`).
         failed:
           type: integer
           minimum: 0
@@ -12321,6 +12542,12 @@ components:
         sha:
           type: string
           description: The commit id, shortened to seven characters.
+        fullSha:
+          type: string
+          description: The whole commit id. Absent when unknown.
+        url:
+          type: string
+          description: The commit's page on its forge. Absent when unknown.
         subject:
           type: string
           description: The first line of the commit message.

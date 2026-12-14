@@ -108,20 +108,21 @@ function installationsOf(raw: unknown): InstallationView[] {
   return out;
 }
 
+// What the person may do to a saved app, given the server app behind it.
+function removeOf(raw: unknown): AppView['remove'] {
+  const fallback = isObject(raw)
+    ? nameOf(raw.name, '', Number(raw.appId))
+    : null;
+  return {
+    label: fallback ? 'Reset to default' : 'Remove saved app',
+    fallback,
+  };
+}
+
 function appOf(raw: unknown): AppView | null {
   if (!isObject(raw) || typeof raw.appId !== 'number') return null;
   const source: AppSource =
     raw.source === 'saved' || raw.source === 'server' ? raw.source : '';
-  let remove: AppView['remove'] = null;
-  if (source === 'saved') {
-    const fallback = isObject(raw.fallback)
-      ? nameOf(raw.fallback.name, '', Number(raw.fallback.appId))
-      : null;
-    remove = {
-      label: fallback ? 'Reset to default' : 'Remove saved app',
-      fallback,
-    };
-  }
   return {
     name: nameOf(raw.name, raw.slug, raw.appId),
     named: text(raw.name) !== '' || text(raw.slug) !== '',
@@ -131,7 +132,7 @@ function appOf(raw: unknown): AppView | null {
       raw.webhook === 'set' || raw.webhook === 'not_set' ? raw.webhook : '',
     missing: missingOf(raw.missingPermissions),
     installations: installationsOf(raw.installations),
-    remove,
+    remove: source === 'saved' ? removeOf(raw.fallback) : null,
   };
 }
 
@@ -238,6 +239,25 @@ export type RemoveResult =
   | { kind: 'failed'; message: string }
   | { kind: 'signed-out' };
 
+function revocationOf(revoked: unknown): Revocation {
+  if (revoked === true) return 'revoked';
+  return revoked === false ? 'not-revoked' : 'not-tried';
+}
+
+// What a removal or a save answers with, or null when the body is not one.
+function changeOf(
+  body: unknown,
+): { view: CardView; signInRemoved: boolean; revoked: Revocation } | null {
+  if (!isObject(body)) return null;
+  const view = viewOf(body.status);
+  if (!view) return null;
+  return {
+    view,
+    signInRemoved: body.signInRemoved === true,
+    revoked: revocationOf(body.revoked),
+  };
+}
+
 // No timeout of its own, as disconnecting has none: giving up would not stop
 // the server.
 export async function removeGitHubApp(
@@ -254,21 +274,8 @@ export async function removeGitHubApp(
   }
   if (res?.status === 401) return { kind: 'signed-out' };
   if (res?.ok) {
-    const body: unknown = await res.json().catch(() => null);
-    const view = isObject(body) ? viewOf(body.status) : null;
-    if (view && isObject(body)) {
-      return {
-        kind: 'removed',
-        view,
-        signInRemoved: body.signInRemoved === true,
-        revoked:
-          body.revoked === true
-            ? 'revoked'
-            : body.revoked === false
-              ? 'not-revoked'
-              : 'not-tried',
-      };
-    }
+    const change = changeOf(await res.json().catch(() => null));
+    if (change) return { kind: 'removed', ...change };
   }
   const refused =
     res !== null && res.status >= 400 && ![502, 503, 504].includes(res.status);
@@ -282,7 +289,7 @@ export async function removeGitHubApp(
 
 // What became of the sign-in of the app that was replaced or removed, or ''
 // when none was linked.
-function signInSentence(result: {
+export function signInSentence(result: {
   signInRemoved: boolean;
   revoked: Revocation;
 }): string {
@@ -345,6 +352,23 @@ export function removeConfirmation(app: RemoveTarget): Confirmation {
     ],
     confirm: 'Confirm removal',
     busy: 'Removing…',
+  };
+}
+
+// What moving off the server's app loses and keeps (#5341). Only a different
+// App ID ends the sign-in and installations (ApplyGitHubApp), and the server's
+// variables are never touched.
+export function differentAppConfirmation(name: string): Confirmation {
+  return {
+    heading: `Use a different app instead of ${name}?`,
+    paragraphs: [
+      'Nothing changes until the new app is created or saved. Cancelling on the next screen keeps this one.',
+      `Saving an app with a different App ID removes your sign-in and installations for ${name}, so you connect and install again. A saved token and username stay.`,
+      `To move ${name} itself into Settings, enter it on the next screen. The same App ID keeps your sign-in and installations.`,
+      `The server's configuration is not changed, so you can reset to ${name} later. ${name} stays on GitHub.`,
+    ],
+    confirm: 'Continue',
+    busy: 'Continue',
   };
 }
 
@@ -472,23 +496,15 @@ export async function saveGitHubApp(
   }
   if (res?.status === 401) return { kind: 'signed-out' };
   const body: unknown = res ? await res.json().catch(() => null) : null;
-  if (res?.ok && isObject(body)) {
-    const view = viewOf(body.status);
-    if (view) {
-      return {
-        kind: 'saved',
-        view,
-        signInRemoved: body.signInRemoved === true,
-        revoked:
-          body.revoked === true
-            ? 'revoked'
-            : body.revoked === false
-              ? 'not-revoked'
-              : 'not-tried',
-      };
-    }
-  }
-  if (res?.status === 400) {
+  const change = res?.ok ? changeOf(body) : null;
+  if (change) return { kind: 'saved', ...change };
+  return saveFailure(res?.status, body);
+}
+
+// Why a save did not answer with the new state. `status` is undefined when the
+// answer was lost.
+function saveFailure(status: number | undefined, body: unknown): SaveResult {
+  if (status === 400) {
     const message = isObject(body) ? text(body.error) : '';
     return {
       kind: 'invalid',
@@ -498,26 +514,21 @@ export async function saveGitHubApp(
         `The server did not accept these details. ${NOTHING}`,
     };
   }
-  if (res?.status === 409) {
+  if (status === 409) {
     return {
       kind: 'failed',
       applied: false,
       message: `This server has no encryption key, so the app's secrets can't be stored. ${NOTHING}`,
     };
   }
-  if (res?.status === 502) {
+  if (status === 502) {
     return {
       kind: 'failed',
       applied: false,
       message: `GitHub could not be reached, so the app was not checked. ${NOTHING} Try again.`,
     };
   }
-  if (
-    res !== null &&
-    res.status >= 400 &&
-    res.status < 500 &&
-    res.status !== 408
-  ) {
+  if (status !== undefined && status >= 400 && status < 500 && status !== 408) {
     return {
       kind: 'failed',
       applied: false,

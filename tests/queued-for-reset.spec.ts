@@ -258,7 +258,7 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
       makePR({
         author: 'dependabot',
         title: 'Bump foo from 1 to 2',
-        allowedActions: [{ action: 'dependabot_rebase' }],
+        allowedActions: [{ action: 'bot_rebase' }, { action: 'bot_recreate' }],
       }),
     );
     await page.goto('/pull-requests.html');
@@ -267,7 +267,7 @@ test.describe('queue a safe action for the rate limit reset (#756)', () => {
       .getByRole('button', { name: /^Queue rebase for \d/ })
       .click();
     await expect.poll(() => state.posts.length).toBe(1);
-    expect(state.posts[0]).toMatchObject({ action: 'dependabot_rebase' });
+    expect(state.posts[0]).toMatchObject({ action: 'bot_rebase' });
   });
 
   test('it is not offered where the action isn’t: a forge with budget, a pull request that is not behind', async ({

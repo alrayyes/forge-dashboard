@@ -47,15 +47,18 @@ export function createFilterSheet() {
       filterSheetShow.textContent =
         results === 1 ? 'Show 1 result' : `Show ${results} results`;
     if (filterSheetClear) filterSheetClear.disabled = unfiltered;
-    // The button's name changes with the count, but a button isn't
-    // announced for that; the live region says it (#4076).
-    // Written only when it differs: a rewrite of the same text can make
-    // some screen readers say it again.
-    if (filterSheetCount) {
-      const countText = results === 1 ? '1 result' : `${results} results`;
-      if (filterSheetCount.textContent !== countText)
-        filterSheetCount.textContent = countText;
-    }
+    announce(results);
+  }
+
+  // The button's name changes with the count, but a button isn't
+  // announced for that; the live region says it (#4076).
+  // Written only when it differs: a rewrite of the same text can make
+  // some screen readers say it again.
+  function announce(results: number) {
+    if (!filterSheetCount) return;
+    const countText = results === 1 ? '1 result' : `${results} results`;
+    if (filterSheetCount.textContent !== countText)
+      filterSheetCount.textContent = countText;
   }
 
   function open() {

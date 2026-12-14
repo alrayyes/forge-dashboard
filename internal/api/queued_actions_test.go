@@ -157,15 +157,63 @@ func TestQueuedActions_BotRebase_QueuesTheBotsOwnRebase(t *testing.T) {
 	t.Parallel()
 	srv, _, cookie := queueBoard(t, true, time.Now().Add(time.Hour))
 
-	for number, want := range map[int]string{6: "dependabot_rebase", 7: "renovate_rebase"} {
+	for _, number := range []int{6, 7} {
 		resp := doJSON(t, http.MethodPost, srv.URL+"/api/v1/queued-actions", queueBody("bot_rebase", number), cookie)
 		var out map[string]any
 		require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
 		_ = resp.Body.Close()
 
-		require.Equal(t, http.StatusCreated, resp.StatusCode, want)
-		assert.Equal(t, want, out["action"])
+		require.Equal(t, http.StatusCreated, resp.StatusCode, number)
+		assert.Equal(t, "bot_rebase", out["action"], number)
 	}
+}
+
+// A tab still running the previous release sends the old names. They queue the
+// same action, and asking again under the new name is the same request.
+func TestQueuedActions_OldBotRebaseNames_AnswerBotRebaseEverywhere(t *testing.T) {
+	t.Parallel()
+	srv, _, cookie := queueBoard(t, true, time.Now().Add(time.Hour))
+
+	for action, number := range map[string]int{"dependabot_rebase": 6, "renovate_rebase": 7} {
+		for _, step := range []struct {
+			sent   string
+			status int
+		}{{action, http.StatusCreated}, {"bot_rebase", http.StatusOK}} {
+			resp := doJSON(t, http.MethodPost, srv.URL+"/api/v1/queued-actions", queueBody(step.sent, number), cookie)
+			var out map[string]any
+			require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+			_ = resp.Body.Close()
+
+			require.Equal(t, step.status, resp.StatusCode, step.sent)
+			assert.Equal(t, "bot_rebase", out["action"], step.sent)
+		}
+	}
+
+	for _, item := range listQueued(t, srv, cookie) {
+		assert.Equal(t, "bot_rebase", item.(map[string]any)["action"])
+	}
+	board := fetchDashboard(t, srv.URL, cookie)
+	for _, item := range board["queuedActions"].([]any) {
+		assert.Equal(t, "bot_rebase", item.(map[string]any)["action"])
+	}
+}
+
+func TestDashboard_BotActions_DoNotNameTheBot(t *testing.T) {
+	t.Parallel()
+	srv, _, cookie := queueBoard(t, false, time.Time{})
+
+	actions := map[float64][]string{}
+	for _, raw := range fetchDashboard(t, srv.URL, cookie)["pullRequests"].([]any) {
+		pr := raw.(map[string]any)
+		number := pr["number"].(float64)
+		for _, a := range pr["allowedActions"].([]any) {
+			actions[number] = append(actions[number], a.(map[string]any)["action"].(string))
+		}
+	}
+
+	assert.Subset(t, actions[6], []string{"bot_rebase", "bot_recreate"})
+	assert.Contains(t, actions[7], "bot_rebase")
+	assert.NotContains(t, actions[7], "bot_recreate")
 }
 
 func TestQueuedActions_BotRebaseOnAPersonsPullRequest_Answers409(t *testing.T) {

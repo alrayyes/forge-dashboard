@@ -174,6 +174,8 @@ type Client struct {
 	workflowNames workflowNames
 	// upToDate remembers each base branch's up-to-date rule (#3428).
 	upToDate dashboard.UpToDateRuleCache
+	// linearHistory is each base branch's linear-history rule, for MergeMethod.
+	linearHistory dashboard.UpToDateRuleCache
 
 	// headChecks remembers what a head commit's checks said that its counts
 	// can't (#5116, #5167).
@@ -325,14 +327,15 @@ func NewClient(token, username, baseURL string, recorder ...requestlog.Recorder)
 	}
 
 	return &Client{
-		httpClient: httpClient,
-		etag:       etag,
-		baseURL:    baseURL,
-		graphqlURL: baseURL + "/graphql",
-		token:      token,
-		username:   username,
-		restClient: restClient,
-		recorder:   rec,
+		linearHistory: dashboard.UpToDateRuleCache{TTL: linearHistoryTTL},
+		httpClient:    httpClient,
+		etag:          etag,
+		baseURL:       baseURL,
+		graphqlURL:    baseURL + "/graphql",
+		token:         token,
+		username:      username,
+		restClient:    restClient,
+		recorder:      rec,
 
 		renderedBodies: NewRenderedBodyCache(),
 		advisories:     NewAdvisoryCache(),
@@ -418,6 +421,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	}
 
 	return &Client{
+		linearHistory:    dashboard.UpToDateRuleCache{TTL: linearHistoryTTL},
 		httpClient:       httpClient,
 		etag:             etag,
 		baseURL:          baseURL,
@@ -1300,18 +1304,29 @@ func pickMergeMethod(merge, squash, rebase, linearHistory bool) string {
 // admin scope, no rule) reads as not required, so the merge goes ahead
 // with today's precedence rather than being refused here.
 func (c *Client) linearHistoryRequired(ctx context.Context, owner, name, branch string) bool {
+	required, _ := c.readLinearHistory(ctx, owner, name, branch)
+
+	return required
+}
+
+// readLinearHistory is linearHistoryRequired that also says whether a read
+// failed in a way that may pass, so "not required" isn't taken as an answer.
+func (c *Client) readLinearHistory(ctx context.Context, owner, name, branch string) (required, failed bool) {
 	if branch == "" {
-		return false
+		return false, false
 	}
 	path := fmt.Sprintf("/repos/%s/%s/branches/%s/protection", owner, name, branch)
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	prot, resp, err := c.restClient.Repositories.GetBranchProtection(ctx, owner, name, branch)
-	if err == nil {
+	switch {
+	case err == nil:
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 		if prot.RequireLinearHistory != nil && prot.RequireLinearHistory.Enabled {
-			return true
+			return true, false
 		}
-	} else {
+	case errors.Is(err, ghsdk.ErrBranchNotProtected):
+	default:
+		failed = !definitive(err)
 		warnUnreadable(ctx, path, resp, err)
 		slog.Debug("github branch protection unreadable, linear history assumed off", "repo", owner+"/"+name, "branch", branch, "error", err)
 	}
@@ -1320,10 +1335,10 @@ func (c *Client) linearHistoryRequired(ctx context.Context, owner, name, branch 
 	if err != nil {
 		slog.Debug("github rulesets unreadable, linear history assumed off", "repo", owner+"/"+name, "branch", branch, "error", err)
 
-		return false
+		return false, failed || !definitive(err)
 	}
 
-	return len(rules.RequiredLinearHistory) > 0
+	return len(rules.RequiredLinearHistory) > 0, failed
 }
 
 // autoMergeLookupQuery fetches what EnableAutoMerge needs in one
@@ -1693,6 +1708,8 @@ type apiError struct {
 	tooHeavy bool
 	// askedToWait marks a 5xx that carried Retry-After.
 	askedToWait bool
+	// tokenNotRenewed is ClientError's.
+	tokenNotRenewed bool
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -1709,7 +1726,7 @@ func asClientError(err error) error {
 		return nil
 	}
 	if apiErr, ok := errors.AsType[*apiError](err); ok {
-		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID, Fault: apiErr.fault, UnreadableReply: apiErr.unreadable}
+		return &dashboard.ClientError{Kind: apiErr.kind, Err: err, RateLimit: apiErr.rateLimit, UpstreamStatus: apiErr.status, RequestID: apiErr.requestID, Fault: apiErr.fault, UnreadableReply: apiErr.unreadable, TokenNotRenewed: apiErr.tokenNotRenewed}
 	}
 
 	return err
@@ -2264,6 +2281,7 @@ type graphqlEnabledBy struct {
 }
 
 type graphqlPullRequest struct {
+	Milestone *dashboard.PullRequestMilestone `json:"milestone"`
 	// State is only asked for by the batched pending-check query, which looks
 	// pull requests up by number and so may find one that has since closed.
 	State            string        `json:"state"`
@@ -2286,6 +2304,7 @@ type graphqlPullRequest struct {
 	// tickets it mentions (MentionsIssues) and references (RefsIssues). It is never sent on as it is.
 	Body              string                   `json:"body"`
 	IsCrossRepository bool                     `json:"isCrossRepository"`
+	HeadRef           *graphqlHeadRef          `json:"headRef"`
 	AutoMergeRequest  *graphqlAutoMergeRequest `json:"autoMergeRequest"`
 	// ViewerCanEnableAutoMerge is GitHub's own per-viewer answer to
 	// whether enablePullRequestAutoMerge would be accepted (#738). A
@@ -2420,6 +2439,8 @@ type graphqlTotal struct {
 }
 
 type graphqlRepo struct {
+	graphqlMergeSettings
+
 	Name       string `json:"name"`
 	URL        string `json:"url"`
 	IsArchived bool   `json:"isArchived"`
@@ -2538,6 +2559,7 @@ query($cursor: String, $since: DateTime) {
         isFork
         visibility
         viewerPermission
+        mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge
         usesCustomOpenGraphImage
         openGraphImageUrl
         owner {
@@ -2547,6 +2569,10 @@ query($cursor: String, $since: DateTime) {
           nodes {
             number
             title
+            milestone {
+              number
+              title
+            }
             url
             isDraft
             author {
@@ -2560,6 +2586,7 @@ query($cursor: String, $since: DateTime) {
             headRefName
             body
             isCrossRepository
+            headRef { refUpdateRule { allowsDeletions } }
             additions
             deletions
             changedFiles
@@ -2708,12 +2735,17 @@ var reposQuery = fmt.Sprintf(reposQueryTemplate, itemsPerRepo, defaultBranchSele
 // each repo in the first place, and there's no viewerPermission to ask
 // an installation token's "viewer" for (#625).
 const appRepoFieldsTemplate = `
+    mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge
     usesCustomOpenGraphImage
     openGraphImageUrl
     pullRequests(states: OPEN, first: %[1]d, orderBy: {field: CREATED_AT, direction: DESC}) {
       nodes {
         number
         title
+        milestone {
+          number
+          title
+        }
         url
         isDraft
         author {
@@ -2727,6 +2759,7 @@ const appRepoFieldsTemplate = `
         headRefName
         body
         isCrossRepository
+        headRef { refUpdateRule { allowsDeletions } }
         additions
         deletions
         changedFiles
@@ -3242,9 +3275,10 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	slog.Debug("github request", "method", http.MethodPost, "url", c.graphqlURL, "cursor", variables["cursor"])
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, 0, string(dashboard.ForgeErrorUnreachable), nil)
+		failure := noResponse("github: POST /graphql", err)
+		c.recordRequest(ctx, http.MethodPost, c.graphqlURL, 0, string(failure.kind), nil)
 
-		return nil, noResponse("github: POST /graphql", err)
+		return nil, failure
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if rl := rateLimitFromHeaders(resp.Header); rl != nil && rl.Limit > 0 {
@@ -3371,7 +3405,7 @@ func (c *Client) unreachableResult(err error) dashboard.Result {
 		health.RateLimitGraphQL = apiErr.rateLimit
 		health.ErrorKind = apiErr.kind
 		upstreamHealth(&health, apiErr)
-	} else if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok && clientErr.Kind == dashboard.ForgeErrorSigninExpired {
+	} else if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok {
 		health.ErrorKind = clientErr.Kind
 	}
 	mapHealthError(&health)
@@ -3885,6 +3919,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 			c.notePullRequestStatuses(fullName, p)
 			res.PullRequests = append(res.PullRequests, mapPullRequest(fullName, p))
 			res.PullRequests[len(res.PullRequests)-1].AutoMergeByAutomation = c.armedByAutomation(p.AutoMergeRequest)
+			c.annotateMergeFacts(ctx, &res.PullRequests[len(res.PullRequests)-1], r.Owner.Login, r.Name, mergeFactsOf(r.graphqlMergeSettings, r.DefaultBranchRef), p)
 			unreported = appendUnreported(unreported, res.PullRequests, r.Owner.Login, r.Name, p)
 			if ambiguousMergeState(p.MergeStateStatus) {
 				behindChecks = append(behindChecks, behindCheck{
@@ -4186,6 +4221,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		Repo:                     fullName,
 		Number:                   p.Number,
 		Title:                    p.Title,
+		Milestone:                p.Milestone,
 		URL:                      p.URL,
 		Author:                   authorLogin(p.Author),
 		EditedByOthers:           editedByOthers(p),
@@ -4466,6 +4502,14 @@ func withIssueCounts(issues []dashboard.Issue, milestones []*dashboard.Milestone
 	}
 }
 
+func restPullRequestMilestone(m *ghsdk.Milestone) *dashboard.PullRequestMilestone {
+	if m == nil {
+		return nil
+	}
+
+	return &dashboard.PullRequestMilestone{Number: m.GetNumber(), Title: m.GetTitle()}
+}
+
 func restMilestone(m *ghsdk.Milestone) *dashboard.Milestone {
 	if m == nil {
 		return nil
@@ -4494,6 +4538,8 @@ const repoQueryTemplate = `
 query($owner: String!, $name: String!) {
   rateLimit { cost }
   repository(owner: $owner, name: $name) {
+    mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge
+    defaultBranchRef { name }
     pullRequests(states: OPEN, first: %[1]d, orderBy: {field: CREATED_AT, direction: DESC}) {
       pageInfo {
         hasNextPage
@@ -4619,6 +4665,10 @@ query($owner: String!, $name: String!, $after: String) {
 // fetched.
 const pullRequestFields = `        number
         title
+        milestone {
+          number
+          title
+        }
         url
         isDraft
         author {
@@ -4632,6 +4682,7 @@ const pullRequestFields = `        number
         headRefName
         body
         isCrossRepository
+        headRef { refUpdateRule { allowsDeletions } }
         additions
         deletions
         changedFiles
@@ -4721,9 +4772,12 @@ var pullRequestsPageQuery = fmt.Sprintf(pullRequestsPageQueryTemplate, itemsPerR
 
 type repoQueryResponse struct {
 	Repository *struct {
-		PullRequests graphqlPullRequestsPage `json:"pullRequests"`
-		Issues       graphqlIssuesPage       `json:"issues"`
-		Milestones   struct {
+		graphqlMergeSettings
+
+		DefaultBranchRef *graphqlBranchRef       `json:"defaultBranchRef"`
+		PullRequests     graphqlPullRequestsPage `json:"pullRequests"`
+		Issues           graphqlIssuesPage       `json:"issues"`
+		Milestones       struct {
 			Nodes []graphqlMilestone `json:"nodes"`
 		} `json:"milestones"`
 	} `json:"repository"`
@@ -4749,10 +4803,10 @@ type graphqlIssuesPage struct {
 
 // mapPullRequests maps one repo's pull request nodes and settles what the
 // query alone leaves ambiguous (behind, required checks that never reported).
-func (c *Client) mapPullRequests(ctx context.Context, owner, name, fullName string, nodes []graphqlPullRequest) []dashboard.PullRequest {
+func (c *Client) mapPullRequests(ctx context.Context, owner, name, fullName string, merge mergeFacts, nodes []graphqlPullRequest) []dashboard.PullRequest {
 	entries := make([]repoPullRequest, len(nodes))
 	for i, p := range nodes {
-		entries[i] = repoPullRequest{owner: owner, name: name, fullName: fullName, node: p}
+		entries[i] = repoPullRequest{owner: owner, name: name, fullName: fullName, node: p, merge: merge}
 	}
 
 	return c.mapPullRequestsAcross(ctx, entries)
@@ -4762,6 +4816,7 @@ func (c *Client) mapPullRequests(ctx context.Context, owner, name, fullName stri
 type repoPullRequest struct {
 	owner, name, fullName string
 	node                  graphqlPullRequest
+	merge                 mergeFacts
 }
 
 // mapPullRequestsAcross is mapPullRequests for nodes of several repos. The
@@ -4781,6 +4836,7 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 		c.notePullRequestStatuses(e.fullName, p)
 		prs = append(prs, mapPullRequest(e.fullName, p))
 		prs[len(prs)-1].AutoMergeByAutomation = c.armedByAutomation(p.AutoMergeRequest)
+		c.annotateMergeFacts(ctx, &prs[len(prs)-1], e.owner, e.name, e.merge, p)
 		unreported = appendUnreported(unreported, prs, e.owner, e.name, p)
 		if ambiguousMergeState(p.MergeStateStatus) {
 			behindChecks = append(behindChecks, behindCheck{
@@ -4820,7 +4876,7 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 	if err != nil {
 		return nil, nil, err
 	}
-	prs := c.mapPullRequests(ctx, owner, name, fullName, pulls)
+	prs := c.mapPullRequests(ctx, owner, name, fullName, mergeFactsOf(resp.Repository.graphqlMergeSettings, resp.Repository.DefaultBranchRef), pulls)
 	issues := make([]dashboard.Issue, 0, len(resp.Repository.Issues.Nodes))
 	for _, i := range resp.Repository.Issues.Nodes {
 		issues = append(issues, mapIssue(fullName, i))
@@ -4991,9 +5047,10 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 	if repliedInFull(resp, err) {
 		return c.unreadableReply(ctx, method, path, resp, err)
 	}
-	c.recordRequest(ctx, method, path, 0, string(dashboard.ForgeErrorUnreachable), nil)
+	failure := noResponse(fmt.Sprintf("github: %s %s", method, path), err)
+	c.recordRequest(ctx, method, path, 0, string(failure.kind), nil)
 
-	return noResponse(fmt.Sprintf("github: %s %s", method, path), err)
+	return failure
 }
 
 // repliedInFull reports a success reply that arrived whole, so what failed is
@@ -5045,12 +5102,21 @@ func (c *Client) unreadableReply(ctx context.Context, method, path string, resp 
 
 // noResponse is the error of a request that got no response. Its fault is read
 // from err here, before the message flattens it to text (#4977).
+//
+// A request that was never sent because the token could not be had keeps the
+// kind the token's source gave it, so a refused sign-in is not read as the
+// forge being unreachable (#7192).
 func noResponse(request string, err error) *apiError {
-	return &apiError{
+	failure := &apiError{
 		msg:   fmt.Sprintf("%s: %s", request, err),
 		kind:  dashboard.ForgeErrorUnreachable,
 		fault: dashboard.FaultOf(err),
 	}
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok {
+		failure.kind, failure.tokenNotRenewed = clientErr.Kind, clientErr.TokenNotRenewed
+	}
+
+	return failure
 }
 
 // statusCodeOf returns resp's own status code, or 0 for a nil resp — a
@@ -5207,6 +5273,7 @@ func (c *Client) listOpenPullRequestsREST(ctx context.Context, owner, name, repo
 				Repo:                    repo,
 				Number:                  p.GetNumber(),
 				Title:                   p.GetTitle(),
+				Milestone:               restPullRequestMilestone(p.Milestone),
 				URL:                     p.GetHTMLURL(),
 				MentionsIssues:          mentionsIn(p.GetTitle(), p.GetBody(), p.GetHTMLURL(), p.GetNumber(), repo),
 				RefsIssues:              refsIn(p.GetTitle(), p.GetBody(), p.GetHTMLURL(), p.GetNumber(), repo),
@@ -5744,6 +5811,7 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	opts := &ghsdk.ListWorkflowRunsOptions{HeadSHA: sha}
 	opts.PerPage = perPage
+	began := time.Now()
 	runs, resp, err := c.restClient.Actions.ListRepositoryWorkflowRuns(ctx, owner, name, opts)
 	if err != nil {
 		// Through restError so a rate limit is recorded as for any other call.
@@ -5753,13 +5821,13 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 		if !cached || !previous.unknown {
 			slog.Debug("github workflow runs unreadable", "forge", dashboard.ForgeGitHub, "repo", owner+"/"+name, "error", clientErr)
 		}
-		c.requiredChecks.storeUnknownHeld(sha)
+		c.requiredChecks.storeUnknownHeld(sha, began)
 
 		return heldAnswer{unknown: true}
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	held, failed := sortWorkflowRuns(runs.WorkflowRuns)
-	c.requiredChecks.storeRuns(sha, held, failed)
+	c.requiredChecks.storeRuns(sha, held, failed, began)
 
 	return heldAnswer{held: len(held) > 0, checks: held, failed: failed}
 }

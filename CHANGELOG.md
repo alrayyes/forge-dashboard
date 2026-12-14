@@ -1,5 +1,292 @@
 # Changelog
 
+## [17.14.0](https://github.com/alrayyes/forge-dashboard/compare/v17.13.1...v17.14.0) (2026-12-14)
+
+
+### Features
+
+* **web:** keep the installed app clear of a phone's notch ([#7336](https://github.com/alrayyes/forge-dashboard/issues/7336)) ([cfe0e97](https://github.com/alrayyes/forge-dashboard/commit/cfe0e9769ab981450d61ebfdc8aff4cf6406e18d))
+
+
+### Bug Fixes
+
+* **deps:** bump golang from 1.27.4-bookworm to 1.27.5-bookworm in the docker-images group across 1 directory ([#7349](https://github.com/alrayyes/forge-dashboard/issues/7349)) ([cfba092](https://github.com/alrayyes/forge-dashboard/commit/cfba0926ce077a7384b65d41cccad6ba03137e41))
+* **deps:** bump the bun-dependencies group with 14 updates ([#7350](https://github.com/alrayyes/forge-dashboard/issues/7350)) ([5799653](https://github.com/alrayyes/forge-dashboard/commit/57996532f33121b65695b511f51e089cf0015b38))
+* **deps:** bump the go-dependencies group across 1 directory with 4 updates ([#7348](https://github.com/alrayyes/forge-dashboard/issues/7348)) ([28b5a89](https://github.com/alrayyes/forge-dashboard/commit/28b5a89ef84710df9d40c0d03a6b03591cedc4cd))
+
+## [17.13.1](https://github.com/alrayyes/forge-dashboard/compare/v17.13.0...v17.13.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** open tracked item links here on the branches and release history pages ([#7344](https://github.com/alrayyes/forge-dashboard/issues/7344)) ([9182dac](https://github.com/alrayyes/forge-dashboard/commit/9182dac7503e73614a58bb1d44111e15e5a3c935))
+
+## [17.13.0](https://github.com/alrayyes/forge-dashboard/compare/v17.12.0...v17.13.0) (2026-12-13)
+
+
+### Features
+
+* **web:** let the dashboard be installed to a home screen ([#7333](https://github.com/alrayyes/forge-dashboard/issues/7333)) ([6afe6f5](https://github.com/alrayyes/forge-dashboard/commit/6afe6f5dd41d60009d4fc3eb0e3a7b39d3b98ad6))
+
+## [17.12.0](https://github.com/alrayyes/forge-dashboard/compare/v17.11.0...v17.12.0) (2026-12-13)
+
+
+### Features
+
+* **web:** draw every quick filter and disable what matches nothing ([#7335](https://github.com/alrayyes/forge-dashboard/issues/7335)) ([4e5ee1b](https://github.com/alrayyes/forge-dashboard/commit/4e5ee1b60978a4875dd44a57ae9e8d56428c96b8))
+
+## [17.11.0](https://github.com/alrayyes/forge-dashboard/compare/v17.10.0...v17.11.0) (2026-12-13)
+
+
+### Features
+
+* **web:** make Insights counts link to the matching list ([#7322](https://github.com/alrayyes/forge-dashboard/issues/7322)) ([3ba41dd](https://github.com/alrayyes/forge-dashboard/commit/3ba41ddc23c04479da463a500ee471257f8f13b0))
+
+
+### Bug Fixes
+
+* **web:** count queued pull requests and branches apart in the nav pill ([#7324](https://github.com/alrayyes/forge-dashboard/issues/7324)) ([018fb64](https://github.com/alrayyes/forge-dashboard/commit/018fb648159a068ada8e6e96fc3c7eda3934f1cc)), closes [#7306](https://github.com/alrayyes/forge-dashboard/issues/7306)
+
+## [17.10.0](https://github.com/alrayyes/forge-dashboard/compare/v17.9.1...v17.10.0) (2026-12-13)
+
+
+### Features
+
+* **web:** filter Main branches by author and commit date ([#7319](https://github.com/alrayyes/forge-dashboard/issues/7319)) ([0b47a9a](https://github.com/alrayyes/forge-dashboard/commit/0b47a9af98ef41c5f07a8bee238fb3547ebf174a)), closes [#6163](https://github.com/alrayyes/forge-dashboard/issues/6163)
+* **web:** replace the Pause and Resume button with a Live updates switch ([#7323](https://github.com/alrayyes/forge-dashboard/issues/7323)) ([f8598fd](https://github.com/alrayyes/forge-dashboard/commit/f8598fd047d6ba3b9faba9b98c5367eac995d59b))
+
+## [17.9.1](https://github.com/alrayyes/forge-dashboard/compare/v17.9.0...v17.9.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** keep focus near the list when a branch row leaves it ([#7317](https://github.com/alrayyes/forge-dashboard/issues/7317)) ([e5fab61](https://github.com/alrayyes/forge-dashboard/commit/e5fab61c8ec9e7e5b02ef7fc52c3b53b9a2d44ee)), closes [#7309](https://github.com/alrayyes/forge-dashboard/issues/7309)
+
+## [17.9.0](https://github.com/alrayyes/forge-dashboard/compare/v17.8.0...v17.9.0) (2026-12-13)
+
+
+### Features
+
+* **web:** open a commit's issue and PR numbers from Main branches ([#7316](https://github.com/alrayyes/forge-dashboard/issues/7316)) ([150727e](https://github.com/alrayyes/forge-dashboard/commit/150727eb767e05854def64ae60ddb2ca6b87ff25)), closes [#6150](https://github.com/alrayyes/forge-dashboard/issues/6150)
+
+
+### Bug Fixes
+
+* **web:** name no keyboard shortcut in the copy failure on touch devices ([#7318](https://github.com/alrayyes/forge-dashboard/issues/7318)) ([4b362e9](https://github.com/alrayyes/forge-dashboard/commit/4b362e94092d91cf226a40da1feaf66ca8d565fa)), closes [#7315](https://github.com/alrayyes/forge-dashboard/issues/7315)
+
+## [17.8.0](https://github.com/alrayyes/forge-dashboard/compare/v17.7.0...v17.8.0) (2026-12-13)
+
+
+### Features
+
+* **web:** show keyboard hints only where there is a keyboard ([#7314](https://github.com/alrayyes/forge-dashboard/issues/7314)) ([a316d96](https://github.com/alrayyes/forge-dashboard/commit/a316d964fa384665dc6a73b8038db13248fe0cef))
+
+
+### Bug Fixes
+
+* **web:** keep a theme picked while Settings is still loading ([#7311](https://github.com/alrayyes/forge-dashboard/issues/7311)) ([be06422](https://github.com/alrayyes/forge-dashboard/commit/be06422a1d3d4cc34b06e235097ae62bbed13578)), closes [#7289](https://github.com/alrayyes/forge-dashboard/issues/7289)
+
+## [17.7.0](https://github.com/alrayyes/forge-dashboard/compare/v17.6.0...v17.7.0) (2026-12-13)
+
+
+### Features
+
+* **api:** close an issue as completed or as not planned ([#7300](https://github.com/alrayyes/forge-dashboard/issues/7300)) ([5d6b5ac](https://github.com/alrayyes/forge-dashboard/commit/5d6b5ac2ea2d9e956c1c5bf2f51244c4669f1f98))
+* **web:** fold the milestone dialog's sections, Closed by default ([#7299](https://github.com/alrayyes/forge-dashboard/issues/7299)) ([5cf68f2](https://github.com/alrayyes/forge-dashboard/commit/5cf68f293adeb3c1e298d48c71e43a236835217b))
+* **web:** open a list page with filters set from its address ([#7310](https://github.com/alrayyes/forge-dashboard/issues/7310)) ([d215b90](https://github.com/alrayyes/forge-dashboard/commit/d215b90b1815fa06683061385d38770959d3a634)), closes [#6196](https://github.com/alrayyes/forge-dashboard/issues/6196)
+* **web:** paginate and sort Main branches ([#7307](https://github.com/alrayyes/forge-dashboard/issues/7307)) ([23053fb](https://github.com/alrayyes/forge-dashboard/commit/23053fbf2fab373a3e983bb7e5089321c9d60952))
+
+
+### Bug Fixes
+
+* **web:** centre the merge-state chip on the CI pill on a phone ([#7308](https://github.com/alrayyes/forge-dashboard/issues/7308)) ([8dabf10](https://github.com/alrayyes/forge-dashboard/commit/8dabf1052432101d40599e26fb6e77f648947070)), closes [#7302](https://github.com/alrayyes/forge-dashboard/issues/7302)
+* **web:** drop the empty toolbar row under the header ([#7304](https://github.com/alrayyes/forge-dashboard/issues/7304)) ([ce71d63](https://github.com/alrayyes/forge-dashboard/commit/ce71d63cfffb83dd90c432a4348a5f21ebb7ca3c)), closes [#7301](https://github.com/alrayyes/forge-dashboard/issues/7301)
+
+## [17.6.0](https://github.com/alrayyes/forge-dashboard/compare/v17.5.0...v17.6.0) (2026-12-13)
+
+
+### Features
+
+* **web:** make the top navigation numbers and icons larger on desktop ([#7298](https://github.com/alrayyes/forge-dashboard/issues/7298)) ([067cb3b](https://github.com/alrayyes/forge-dashboard/commit/067cb3b41e64927ca4945c48957898727391cb78))
+* **web:** tidy the footer links and keep the footer at the bottom ([#7276](https://github.com/alrayyes/forge-dashboard/issues/7276)) ([002065d](https://github.com/alrayyes/forge-dashboard/commit/002065d20db5a5c56ff4a0c587b5bfd6d2e3eb93)), closes [#6167](https://github.com/alrayyes/forge-dashboard/issues/6167)
+
+
+### Bug Fixes
+
+* **web:** name the merge button in the arming announcement ([#7303](https://github.com/alrayyes/forge-dashboard/issues/7303)) ([30d29a5](https://github.com/alrayyes/forge-dashboard/commit/30d29a5ba95e607e76e27a57d12b1b4dac4172c5))
+* **web:** print "Description" once in the details dialog ([#7295](https://github.com/alrayyes/forge-dashboard/issues/7295)) ([ba4311a](https://github.com/alrayyes/forge-dashboard/commit/ba4311a3418f9b92c01bf6725f54341fe8026538)), closes [#7285](https://github.com/alrayyes/forge-dashboard/issues/7285)
+
+## [17.5.0](https://github.com/alrayyes/forge-dashboard/compare/v17.4.0...v17.5.0) (2026-12-13)
+
+
+### Features
+
+* **web:** say what the second merge click will do ([#7291](https://github.com/alrayyes/forge-dashboard/issues/7291)) ([f57f284](https://github.com/alrayyes/forge-dashboard/commit/f57f284c5f5a2cdc6c06e5dbc6d05cc595285dad)), closes [#6186](https://github.com/alrayyes/forge-dashboard/issues/6186)
+
+## [17.4.0](https://github.com/alrayyes/forge-dashboard/compare/v17.3.0...v17.4.0) (2026-12-13)
+
+
+### Features
+
+* **web:** move Close pull request away from the dialog's dismiss corner ([#7290](https://github.com/alrayyes/forge-dashboard/issues/7290)) ([e1dfdfc](https://github.com/alrayyes/forge-dashboard/commit/e1dfdfc3dd3e37373a32b915741f3c6342e11019)), closes [#6182](https://github.com/alrayyes/forge-dashboard/issues/6182)
+
+## [17.3.0](https://github.com/alrayyes/forge-dashboard/compare/v17.2.0...v17.3.0) (2026-12-13)
+
+
+### Features
+
+* **web:** link and copy a main branch row's commit hash ([#7269](https://github.com/alrayyes/forge-dashboard/issues/7269)) ([6f80cba](https://github.com/alrayyes/forge-dashboard/commit/6f80cba90f96ad6ccec2c1efc9e63e9e48a0ca75))
+* **web:** say Queued on a queued-only pill from the first read ([#7275](https://github.com/alrayyes/forge-dashboard/issues/7275)) ([2f042f6](https://github.com/alrayyes/forge-dashboard/commit/2f042f606406c0334e02104bed789d62e7787bcb)), closes [#6661](https://github.com/alrayyes/forge-dashboard/issues/6661)
+
+
+### Bug Fixes
+
+* **web:** stop what the dashboard started when it is left ([#7272](https://github.com/alrayyes/forge-dashboard/issues/7272)) ([aff1636](https://github.com/alrayyes/forge-dashboard/commit/aff163638f39956baac354f993dc1af56d580387))
+
+## [17.2.0](https://github.com/alrayyes/forge-dashboard/compare/v17.1.0...v17.2.0) (2026-12-13)
+
+
+### Features
+
+* **web:** group pipeline checks by status and hide skipped ones ([#7261](https://github.com/alrayyes/forge-dashboard/issues/7261)) ([3eda8b0](https://github.com/alrayyes/forge-dashboard/commit/3eda8b0d6a4dda5dd01f4690e0f54f0122c5b33d))
+
+## [17.1.0](https://github.com/alrayyes/forge-dashboard/compare/v17.0.2...v17.1.0) (2026-12-13)
+
+
+### Features
+
+* **web:** give the advisories filter an Unknown choice ([#7256](https://github.com/alrayyes/forge-dashboard/issues/7256)) ([04f3065](https://github.com/alrayyes/forge-dashboard/commit/04f3065079b008c1573672056a0d502dbc6ca681))
+
+## [17.0.2](https://github.com/alrayyes/forge-dashboard/compare/v17.0.1...v17.0.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** colour code blocks on slow devices too ([#7247](https://github.com/alrayyes/forge-dashboard/issues/7247)) ([f423519](https://github.com/alrayyes/forge-dashboard/commit/f423519114b486d20a60bfb5ebc88a5ae0af5976)), closes [#7246](https://github.com/alrayyes/forge-dashboard/issues/7246)
+
+## [17.0.1](https://github.com/alrayyes/forge-dashboard/compare/v17.0.0...v17.0.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **oauth:** wait for a sign-in before judging a refused renewal ([#7233](https://github.com/alrayyes/forge-dashboard/issues/7233)) ([f5e41b5](https://github.com/alrayyes/forge-dashboard/commit/f5e41b5ec20d47333757290ffb88edc01a2bd93e))
+
+## [17.0.0](https://github.com/alrayyes/forge-dashboard/compare/v16.78.1...v17.0.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** AllowedAction.action, PullRequestStatus.action, QueuedAction.action and ActionLock.actions now say bot_rebase where they said dependabot_rebase or renovate_rebase, bot_recreate where they said dependabot_recreate, and cancel_bot_rebase where they said cancel_renovate_rebase.
+
+### Features
+
+* **api:** name the bot actions without the bot ([#7222](https://github.com/alrayyes/forge-dashboard/issues/7222)) ([44d31a0](https://github.com/alrayyes/forge-dashboard/commit/44d31a00b6a886f7e7cb487e0b78a7e8814a00ae))
+
+
+### Bug Fixes
+
+* **github-app:** say when creating a different App left the old grant in place ([#7227](https://github.com/alrayyes/forge-dashboard/issues/7227)) ([cc011ab](https://github.com/alrayyes/forge-dashboard/commit/cc011ab730fa81e896750d7a4a6a745a6d035171)), closes [#7210](https://github.com/alrayyes/forge-dashboard/issues/7210)
+* **oauth:** don't report a renewal a sign-in replaced ([#7225](https://github.com/alrayyes/forge-dashboard/issues/7225)) ([8763588](https://github.com/alrayyes/forge-dashboard/commit/8763588b6298241de02cd7ccd1f26f006e0dbaa4))
+* **web:** open forge links to tracked issues and pull requests in the app ([#7220](https://github.com/alrayyes/forge-dashboard/issues/7220)) ([9d9dc39](https://github.com/alrayyes/forge-dashboard/commit/9d9dc399ebcad46623f477d88daaaa886e7fcf90))
+
+## [16.78.1](https://github.com/alrayyes/forge-dashboard/compare/v16.78.0...v16.78.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **web:** offer Merge on a row whose scheduled merge the forge never ran ([#7224](https://github.com/alrayyes/forge-dashboard/issues/7224)) ([c11a5cc](https://github.com/alrayyes/forge-dashboard/commit/c11a5cccf09f60ccf220488c8c600697088a5a3d)), closes [#7182](https://github.com/alrayyes/forge-dashboard/issues/7182)
+
+## [16.78.0](https://github.com/alrayyes/forge-dashboard/compare/v16.77.1...v16.78.0) (2026-12-13)
+
+
+### Features
+
+* **web:** switch auto-merge in the pull request dialog like on a row ([#7211](https://github.com/alrayyes/forge-dashboard/issues/7211)) ([4c7d520](https://github.com/alrayyes/forge-dashboard/commit/4c7d520e90149437432e99fa1c1ff6a7dc2a6a4a)), closes [#6183](https://github.com/alrayyes/forge-dashboard/issues/6183) [#6817](https://github.com/alrayyes/forge-dashboard/issues/6817)
+
+
+### Bug Fixes
+
+* **web:** give the main branches page the unreachable banner ([#7217](https://github.com/alrayyes/forge-dashboard/issues/7217)) ([2e5e42e](https://github.com/alrayyes/forge-dashboard/commit/2e5e42e0156f6f5ba51119f089767594a96a18a5)), closes [#7196](https://github.com/alrayyes/forge-dashboard/issues/7196)
+
+## [16.77.1](https://github.com/alrayyes/forge-dashboard/compare/v16.77.0...v16.77.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **oauth:** ask for a sign-in when a linked read's token is refused ([#7206](https://github.com/alrayyes/forge-dashboard/issues/7206)) ([33f29a4](https://github.com/alrayyes/forge-dashboard/commit/33f29a49432c813a23aee16d193372f27fa6a899))
+
+## [16.77.0](https://github.com/alrayyes/forge-dashboard/compare/v16.76.0...v16.77.0) (2026-12-13)
+
+
+### Features
+
+* **web:** offer Use a different app for the server's GitHub App ([#7209](https://github.com/alrayyes/forge-dashboard/issues/7209)) ([ff879ba](https://github.com/alrayyes/forge-dashboard/commit/ff879bad215beae48d9c017cf014672e4d4628a4))
+
+## [16.76.0](https://github.com/alrayyes/forge-dashboard/compare/v16.75.2...v16.76.0) (2026-12-13)
+
+
+### Features
+
+* show a pull request's milestone on its row ([#7202](https://github.com/alrayyes/forge-dashboard/issues/7202)) ([bb261f0](https://github.com/alrayyes/forge-dashboard/commit/bb261f05dbca1c76094f9012cfedf57bf6c01428)), closes [#7198](https://github.com/alrayyes/forge-dashboard/issues/7198)
+
+
+### Bug Fixes
+
+* **api:** say when a forge hasn't run a scheduled merge ([#7197](https://github.com/alrayyes/forge-dashboard/issues/7197)) ([f0a1ce1](https://github.com/alrayyes/forge-dashboard/commit/f0a1ce15e1b7742832b6f2b9203be4289397ca1b))
+* **auth:** keep the Forgejo connection working after a sign-in ([#7204](https://github.com/alrayyes/forge-dashboard/issues/7204)) ([89f5379](https://github.com/alrayyes/forge-dashboard/commit/89f5379d2cd53c5bfcf4f49796407028dee9fa73))
+
+## [16.75.2](https://github.com/alrayyes/forge-dashboard/compare/v16.75.1...v16.75.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* don't cache a held-runs read that a delivery overtook ([#7201](https://github.com/alrayyes/forge-dashboard/issues/7201)) ([87ad609](https://github.com/alrayyes/forge-dashboard/commit/87ad609b0cb54b17b52616937f08bea7b2b93ca1))
+
+## [16.75.1](https://github.com/alrayyes/forge-dashboard/compare/v16.75.0...v16.75.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **oauth:** ask for a new sign-in only when the forge refused the token ([#7191](https://github.com/alrayyes/forge-dashboard/issues/7191)) ([2ac4acd](https://github.com/alrayyes/forge-dashboard/commit/2ac4acdd45db001f477cad79785f7b1e2564dce1)), closes [#7181](https://github.com/alrayyes/forge-dashboard/issues/7181) [#7186](https://github.com/alrayyes/forge-dashboard/issues/7186)
+
+## [16.75.0](https://github.com/alrayyes/forge-dashboard/compare/v16.74.0...v16.75.0) (2026-12-13)
+
+
+### Features
+
+* **api:** record server restarts and degraded answers as server events ([#7179](https://github.com/alrayyes/forge-dashboard/issues/7179)) ([8e52f80](https://github.com/alrayyes/forge-dashboard/commit/8e52f80c23eee546a0f7c35c1ce93a4bea57609b))
+
+## [16.74.0](https://github.com/alrayyes/forge-dashboard/compare/v16.73.0...v16.74.0) (2026-12-12)
+
+
+### Features
+
+* **server-events:** record automation decisions and skips ([#7185](https://github.com/alrayyes/forge-dashboard/issues/7185)) ([d37405d](https://github.com/alrayyes/forge-dashboard/commit/d37405d7cd6a016d48c1bfee3d6332925af5fadf))
+
+
+### Bug Fixes
+
+* **web:** style Copy error details like the unreachable banner's buttons ([#7190](https://github.com/alrayyes/forge-dashboard/issues/7190)) ([aef5a58](https://github.com/alrayyes/forge-dashboard/commit/aef5a58f9e29fa6b496ff123331f49d04e8de077)), closes [#7183](https://github.com/alrayyes/forge-dashboard/issues/7183)
+
+## [16.73.0](https://github.com/alrayyes/forge-dashboard/compare/v16.72.0...v16.73.0) (2026-12-12)
+
+
+### Features
+
+* **web:** show a milestone's issues with an open pull request in an In progress section ([#7180](https://github.com/alrayyes/forge-dashboard/issues/7180)) ([c3c9f7a](https://github.com/alrayyes/forge-dashboard/commit/c3c9f7a8599daf3d92cbee64ebef45fceb36a3b7)), closes [#7178](https://github.com/alrayyes/forge-dashboard/issues/7178)
+
+## [16.72.0](https://github.com/alrayyes/forge-dashboard/compare/v16.71.0...v16.72.0) (2026-12-12)
+
+
+### Features
+
+* **api:** record webhook check and storage failures as server events ([#7175](https://github.com/alrayyes/forge-dashboard/issues/7175)) ([d7e5c8b](https://github.com/alrayyes/forge-dashboard/commit/d7e5c8b787fdcd54daed5d0edc6bdcfd62959595))
+
+
+### Bug Fixes
+
+* **web:** strike and dim a closed issue's title in the milestone dialog ([#7177](https://github.com/alrayyes/forge-dashboard/issues/7177)) ([cc63597](https://github.com/alrayyes/forge-dashboard/commit/cc635975e8df400c6c87bf47f2bb4ed6c3f35e94)), closes [#7176](https://github.com/alrayyes/forge-dashboard/issues/7176)
+
 ## [16.71.0](https://github.com/alrayyes/forge-dashboard/compare/v16.70.1...v16.71.0) (2026-12-12)
 
 

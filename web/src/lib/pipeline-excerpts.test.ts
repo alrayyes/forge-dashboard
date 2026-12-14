@@ -506,4 +506,46 @@ describe('fillExcerpts', () => {
 
     expect(calls).toBe(1);
   });
+
+  test('fills nothing with an answer that lands after the dialog moved on', async () => {
+    let calls = 0;
+    const got: string[] = [];
+    const fetchImpl = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ text: 'boom' }));
+    }) as unknown as typeof fetch;
+
+    await fillExcerpts(
+      [failed(1)],
+      (_c, t) => got.push(t),
+      fetchImpl,
+      () => calls >= 1,
+    );
+
+    expect(got).toEqual([]);
+  });
+
+  test('a rate limit on a retry stops the other retries and the next round', async () => {
+    let calls = 0;
+    const waits: number[] = [];
+    const fetchImpl = (async () => {
+      calls++;
+      return calls <= 2
+        ? new Response(JSON.stringify({ text: '' }))
+        : new Response('{}', { status: 429 });
+    }) as unknown as typeof fetch;
+
+    await fillExcerpts(
+      [failed(1), failed(2)],
+      () => {},
+      fetchImpl,
+      () => false,
+      async (ms) => {
+        waits.push(ms);
+      },
+    );
+
+    expect(calls).toBe(3);
+    expect(waits).toEqual([EXCERPT_RETRY_DELAY_MS]);
+  });
 });

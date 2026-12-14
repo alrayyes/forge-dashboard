@@ -9,9 +9,16 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/pipeline-live.js";
   import type { Check } from "#lib/pipeline-checks.js";
+  import { forgesNotAsked } from "#lib/service-status.svelte.js";
   import { healthFacts, splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
+  import CommitHash from "#lib/ui/CommitHash.svelte";
+  import { splitRefs } from "#lib/commit-refs.js";
+  import { referenceFromClick } from "#lib/reference-links.js";
+  import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
+  import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
+  import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
   import { createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
@@ -29,13 +36,24 @@
   import AdvisoriesDialog from "#lib/AdvisoriesDialog.svelte";
   import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
+  import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
+  import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import {
     createFilterSheet,
+    DateFilters,
     EmptyResults,
     emptyView,
     FilterSheet,
+    SortSelect,
   } from "#lib/features/filters/index.js";
+  import {
+    AUTHOR_CONFIG,
+    joinLabels,
+    mountPickFilter,
+    parsePick,
+    type PickFilterControl,
+  } from "#lib/label-filter.js";
   import { branchCauses } from "#lib/main-branches-no-match.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
@@ -56,6 +74,12 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
+  import {
+    downForges,
+    UnreachableBanner,
+  } from "#lib/features/forge-health/index.js";
+  import { ListPager, relativeTime } from "#lib/features/rows/index.js";
+  import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
@@ -81,11 +105,17 @@
     isStale,
     mainBranchClaim,
     sortMainBranches,
+    MAIN_SORT_OPTIONS,
+    mainSortFrom,
+    pageOfRows,
+    type MainSort,
     DEFAULT_FILTER,
     duration,
     chipCounts,
     offeredForges,
     offeredStatuses,
+    authorOptions,
+    committedOffered,
     isFiltered,
     filterFromState,
     filterToState,
@@ -177,12 +207,13 @@
       : rowChecks,
   );
 
-  // Sorted by the refresh, then every row with runs is read from them, and each
-  // watched row and the open dialog's row from its live jobs: the row keeps its
+  // Every row with runs is read from them and then sorted, and each watched row
+  // and the open dialog's row is read from its live jobs: the row keeps its
   // place, and the pill, the chips, the filter and the nav pill all count it
   // one way.
+  let sort = $state<MainSort>("commit");
   const refreshed = $derived(
-    withSnapshotRuns(sortMainBranches(data?.branches ?? [])),
+    sortMainBranches(withSnapshotRuns(data?.branches ?? []), sort),
   );
   const branches = $derived(withLiveJobs(refreshed, liveLists));
   // Repos that refresh on a schedule (#4028), from the layout's dashboard read.
@@ -201,13 +232,51 @@
   // so the rows, the chips offered and their counts all start from these.
   const scoped = $derived(scopeToPolling(branches, onlyPolling, pollingKeys));
   const visible = $derived(applyFilter(scoped, filter));
+  // The list is drawn a page at a time (#6162). Any change to what it lists or
+  // to its order starts over at page 1.
+  let pageSize = $state(25);
+  let sizeChosen = $state(false);
+  const listed = $derived(
+    [
+      filter.status,
+      filter.forge,
+      filter.advisories,
+      filter.query,
+      filter.author,
+      filter.committed,
+      onlyPolling,
+      sort,
+      pageSize,
+    ].join("\n"),
+  );
+  let pageNumber = $derived.by(() => {
+    void listed;
+    return 1;
+  });
+  const shown = $derived(pageOfRows(visible, pageNumber, pageSize));
+  // Said after a press on the pager, as on the other lists.
+  let pageNote = $derived.by(() => {
+    void listed;
+    return "";
+  });
+  function setPage(to: number) {
+    pageNumber = to;
+    pageNote = `Page ${to} of ${shown.pages}`;
+  }
   // The rows to watch are chosen from the snapshot's pills, not the live ones: a
   // row whose live pill left the filter would be let go, read the snapshot
-  // again, come back and flap. They are the first rows the page shows, up to
+  // again, come back and flap. They are the first rows of the page shown, up to
   // the stream's cap less the dialog's slot; the rest keep the snapshot's pill.
   const watchedRows = $derived(
     rowsToWatch(
-      applyFilter(scopeToPolling(refreshed, onlyPolling, pollingKeys), filter),
+      pageOfRows(
+        applyFilter(
+          scopeToPolling(refreshed, onlyPolling, pollingKeys),
+          filter,
+        ),
+        pageNumber,
+        pageSize,
+      ).rows,
     ),
   );
   const rowWatcher = createRowWatcher({
@@ -227,6 +296,42 @@
     untrack(() => rowWatcher.set(wanted));
   });
   const chips = $derived(chipCounts(scoped, filter));
+  // The Author pick is the list pages' own control (#6163). With one author
+  // there is nothing to narrow, so it hides unless one is picked.
+  const authors = $derived(authorOptions(scoped, filter));
+  const ages = $derived(committedOffered(scoped, filter));
+  let authorControl = $state.raw<PickFilterControl>();
+  let authorHost = $state.raw<HTMLElement>();
+  function wireAuthors(host: HTMLElement) {
+    const control = mountPickFilter(
+      host,
+      {
+        ...AUTHOR_CONFIG,
+        hint: "Shows branches last committed to by any of the ticked authors.",
+        emptyText: "No authors on these branches.",
+      },
+      (next) => {
+        filter.author = joinLabels(next);
+        save(["author"]);
+      },
+    );
+    authorHost = host;
+    authorControl = control;
+    return () => {
+      control.destroy();
+      authorControl = undefined;
+    };
+  }
+  $effect(() => {
+    if (!authorControl || !authorHost) return;
+    const picked = parsePick(filter.author);
+    authorControl.render(authors, picked);
+    authorHost.hidden = !(
+      picked.length > 0 ||
+      (authors.length > 1 && scoped.length > 1) ||
+      authorHost.contains(document.activeElement)
+    );
+  });
   // A status or forge pill is offered only when clicking it would show
   // something, and the active one stays (#1427).
   const statusOffered = $derived(offeredStatuses(scoped, filter));
@@ -246,7 +351,25 @@
   const staleSplit = $derived(
     splitStaleRows(branches.filter(isStale), data?.forges),
   );
-  const staleRows = $derived(staleSplit.outage);
+  // A forge that is down is the shared banner's to say, as on the other pages
+  // (#7196). The clock makes a new list each second, so the age keeps counting.
+  let clock = $state(Date.now());
+  const layoutRead = $derived(dashboardRead.data);
+  const bannerForges = $derived(
+    forgesNotAsked(firstRefresh.done)
+      ? []
+      : downForges(data?.forges ?? [], {
+          recentlyStarted: layoutRead?.recentlyStarted,
+          readOnly: new Set(),
+          now: clock,
+        }),
+  );
+  // The page's own box is for stale rows the banner does not explain.
+  const staleRows = $derived(
+    staleSplit.outage.filter(
+      (b) => !bannerForges.some((f) => f.forge === b.forge),
+    ),
+  );
   const startingRows = $derived(staleSplit.starting);
   const staleSince = $derived(
     staleRows
@@ -258,6 +381,24 @@
   // all-green states count every branch, whatever the filter (#5540).
   const counts = $derived(countMainBranches(branches));
   const allGreen = $derived(counts.total > 0 && counts.passed === counts.total);
+  // The result count, worded as the other lists' is (#4288). The polite region
+  // says it when it changes, and not for the first one.
+  const resultArgs = $derived([
+    visible.length,
+    counts.total,
+    "repositories",
+    isFiltered(filter) || onlyPolling,
+  ] as const);
+  const result = $derived(resultBarText(...resultArgs));
+  let resultNote = $state("");
+  let lastResult: string | undefined;
+  $effect(() => {
+    if (!data) return;
+    const sentence = resultBarSentence(...resultArgs);
+    if (lastResult !== undefined && lastResult !== sentence)
+      resultNote = sentence;
+    lastResult = sentence;
+  });
   // The pill in the header folds the same rows as the chips below it, and moves
   // with them when the open dialog's jobs do. The write reads the pill's own
   // state, so it is untracked: otherwise it would run again on its own write.
@@ -316,6 +457,34 @@
     },
   });
 
+  // Where focus goes when a refresh takes its row off the screen (#7309).
+  const focusNearList = () =>
+    document.getElementById(drawnFallback(BRANCH_ROW_CANDIDATES))?.focus();
+  // A dialog closed: its opener may have left the list while it was open.
+  const leftList = (opener: Element) => {
+    if (!opener.isConnected) focusNearList();
+  };
+  // The details dialog focuses its opener, or a fallback in the same row, as
+  // it closes. With the whole row gone neither is there, so look afterwards.
+  const afterDetails = () =>
+    queueMicrotask(() => {
+      // Focus may still be on a control of the closed dialog.
+      const at = document.activeElement;
+      if (at === document.body || at?.closest("dialog:not([open])"))
+        focusNearList();
+    });
+  // The same for a control in a row that goes while it has focus. Read before
+  // the rows are redrawn, looked at once they are.
+  $effect.pre(() => {
+    void shown.rows;
+    const held = document.activeElement;
+    if (!held?.closest(".mb-row")) return;
+    void tick().then(() => {
+      if (!held.isConnected && document.activeElement === document.body)
+        focusNearList();
+    });
+  });
+
   function openPipeline(b: MainBranch, opener: HTMLElement) {
     openRow = b;
     // Any other hold goes before the dialog watches; this row's own hold hands
@@ -365,6 +534,7 @@
       warm,
       opener,
       onClose: () => {
+        leftList(opener);
         openRow = null;
         dialogNote = null;
         liveChecks = null;
@@ -374,23 +544,30 @@
     checkWarmer.opened(key);
   }
 
-  // The same dialog the Releases page uses, here fed a published release: it
-  // reads the title and notes by tag when it opens.
-  let releaseDialog = $state<PullRequestDetailsDialog>();
-  const releaseTriggerId = (b: MainBranch) =>
-    `release-trigger-${rowKey(b).replace(/[^A-Za-z0-9_-]/g, "-")}`;
+  // The same dialog the Releases page uses, here fed a published release or an
+  // item a commit subject names: it reads the forge when it opens, not before.
+  let detailsDialog = $state<PullRequestDetailsDialog>();
+  const domRowKey = (b: MainBranch) =>
+    rowKey(b).replace(/[^A-Za-z0-9_-]/g, "-");
+  const releaseTriggerId = (b: MainBranch) => `release-trigger-${domRowKey(b)}`;
+  const repoLinkId = (b: MainBranch) => `repo-link-${domRowKey(b)}`;
 
-  function openRelease(b: MainBranch) {
-    const release = b.latestRelease;
-    const url = release ? httpHref(release.url) : null;
-    if (!release || !url) return;
-    releaseDialog?.setChrome({
+  // No footer and no status of the row's own to draw.
+  function bareDialog() {
+    detailsDialog?.setChrome({
       status: null,
       feedback: null,
       option: null,
       actions: [],
     });
-    releaseDialog?.open(
+  }
+
+  function openRelease(b: MainBranch) {
+    const release = b.latestRelease;
+    const url = release ? httpHref(release.url) : null;
+    if (!release || !url) return;
+    bareDialog();
+    detailsDialog?.open(
       {
         subject: "release",
         forge: b.forge,
@@ -560,7 +737,7 @@
     // cookie is shared, so start from it and change only this page's group.
     if (document.cookie.includes("forge-board-filters="))
       saved = { ...readCookieState(), branches: {} };
-    saved.branches = filterToState(filter);
+    saved.branches = { ...filterToState(filter), sort };
     saveState(saved, freeText ? "title" : undefined);
   }
   function setStatus(status: StatusPill) {
@@ -574,6 +751,14 @@
   function setAdvisories(advisories: AdvisoryFilter) {
     filter.advisories = advisories;
     save(["advisories"]);
+  }
+  function setCommitted(committed: string) {
+    filter.committed = committed;
+    save(["committed"]);
+  }
+  function setSort(event: Event) {
+    sort = mainSortFrom((event.currentTarget as HTMLSelectElement).value);
+    save(["sort"]);
   }
   let searchBox: HTMLInputElement | undefined = $state();
   let searchClear: HTMLButtonElement | undefined = $state();
@@ -612,6 +797,11 @@
             filter.query = "";
             save(["query"], true);
           },
+          author: () => {
+            filter.author = "";
+            save(["author"]);
+          },
+          committed: () => setCommitted(""),
           polling: () => (onlyPolling = false),
         },
         {
@@ -627,7 +817,7 @@
   async function clearFilters() {
     filter = { ...DEFAULT_FILTER };
     onlyPolling = false;
-    save(["status", "forge", "advisories", "query"]);
+    save(["status", "forge", "advisories", "query", "author", "committed"]);
     await tick();
     drawn(
       document.querySelector<HTMLElement>("#filter-controls .filter-pill"),
@@ -648,9 +838,13 @@
   };
   $effect(() => {
     // The search box stays in the page, so only the pills count here.
-    const inSheet = [filter.status, filter.forge, filter.advisories].filter(
-      (pick) => pick !== "all",
-    ).length;
+    const inSheet = [
+      filter.status,
+      filter.forge,
+      filter.advisories,
+      filter.author || "all",
+      filter.committed || "all",
+    ].filter((pick) => pick !== "all").length;
     filterSheet?.render({
       filters: inSheet,
       results: visible.length,
@@ -658,15 +852,65 @@
     });
   });
 
-  function listed(b: MainBranch): string {
+  function failingNames(b: MainBranch): string {
     const names = b.failingJobs.slice(0, 2).join(", ");
     const more = b.failingJobs.length - 2;
     return more > 0 ? `${names} +${more} more` : names;
   }
 
-  function commitText(c: NonNullable<MainBranch["commit"]>): string {
-    return c.author ? `${c.subject} by ${c.author}` : c.subject;
+  // The forge redirects an issue address to the pull request that has the
+  // number, so one address does for both.
+  function itemUrl(b: MainBranch, number: number): string | null {
+    const repo = httpHref(b.url);
+    return repo ? `${repo.replace(/\/$/, "")}/issues/${number}` : null;
   }
+
+  // A plain click opens the item here; a modified or middle one is the
+  // browser's (#6150). A row redrawn while the dialog is open can lose the
+  // number, so focus falls back to the repository link.
+  function openItem(
+    ref: { forge: string; repo: string; number: number },
+    url: string,
+    from: string,
+    fallback?: string,
+  ) {
+    const kind = cachedKind(
+      detailsCache.get(detailsKey({ ...ref, subject: "issue" })),
+    );
+    bareDialog();
+    detailsDialog?.open(
+      {
+        ...ref,
+        subject: "issue",
+        title: referenceTitle(kind, ref.number),
+        url,
+      },
+      from,
+      fallback,
+    );
+  }
+
+  function openReference(event: MouseEvent, b: MainBranch) {
+    const found = referenceFromClick(event);
+    if (!found) return;
+    event.preventDefault();
+    openItem(
+      { forge: b.forge, repo: found.repo, number: found.number },
+      found.url,
+      (found.anchor as HTMLElement).id,
+      repoLinkId(b),
+    );
+  }
+
+  // Any other link to an item of a listed repository opens here too (#7205).
+  onMount(() =>
+    catchItemLinks(
+      () => branches,
+      ({ forge, repo, number, url }: ForgeItem, from) =>
+        openItem({ forge, repo, number }, url, from),
+    ),
+  );
+
   function noRunText(b: MainBranch): string {
     const last = ago(b.commit?.committedAt ?? null);
     return last
@@ -721,6 +965,7 @@
   onMount(() => {
     saved = loadState();
     filter = filterFromState(saved.branches);
+    sort = mainSortFrom(saved.branches?.sort);
     page = currentPage();
     // The cookie painted the page; the server copy is what a second browser
     // sees, and it wins as it does on the other pages (#353).
@@ -728,6 +973,7 @@
       if (page !== currentPage() || !got) return;
       applyServerState(saved, got);
       filter = filterFromState(saved.branches);
+      sort = mainSortFrom(saved.branches?.sort);
       // An edit made while the copy loaded went out on top of the cookie's
       // values; save the merged state so the server keeps the rest too.
       if (hasTouched()) saveState(saved);
@@ -744,12 +990,17 @@
       loading = false;
     }
     load(!heldRows);
-    return followMainBranchPage({
+    const everySecond = setInterval(() => (clock = Date.now()), 1000);
+    const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
       onDown: () => load(),
       onUp: () => load(),
       onStream: connection.hooks.streamDown,
     });
+    return () => {
+      clearInterval(everySecond);
+      unfollow();
+    };
   });
 </script>
 
@@ -817,18 +1068,78 @@
     .mb-controls .clear-filters {
       margin-left: auto;
     }
+    .mb-result {
+      display: flex;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+    /* At 400% text both wrap or shrink, never widen the page. */
+    .mb-result .result-count {
+      min-width: 0;
+      margin: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .mb-sort-wrap {
+      display: inline-flex;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .mb-sort-wrap select.result-sort {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 32px;
+      padding: 0 8px;
+      font-size: 0.75rem;
+    }
+    .mb-pagination {
+      margin-top: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    @media (width <= 760px) {
+      .mb-sort-wrap select.result-sort,
+      .mb-pagination .pagination-size select {
+        min-height: 44px;
+      }
+    }
     /* Each filter group is a row of its own, as the design draws it (#4279). */
     .mb-bar .filter-group {
       flex: 1 1 100%;
     }
+    /* The Author pick and the Committed select share a row, and stack in the
+       phone's Filters sheet (#6163). */
+    .mb-picks {
+      display: flex;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-width: 0;
+    }
+    .mb-bar .mb-picks .label-filter {
+      flex: 0 1 180px;
+    }
+    .mb-bar .mb-picks select {
+      max-width: 180px;
+    }
+    /* Neither is drawn: no empty row, no gap. */
+    .mb-picks:not(:has(> :not([hidden]))) {
+      display: none;
+    }
+    .filter-sheet .mb-picks {
+      flex-direction: column;
+      gap: 12px;
+    }
     .mb-search:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
-    }
-    .mb-left-out {
-      align-self: center;
-      font-size: 0.75rem;
-      color: var(--ink-muted);
     }
     .mb-search {
       flex: 1 1 220px;
@@ -1056,8 +1367,46 @@
       font-variant-numeric: tabular-nums;
       font-size: 0.75rem;
     }
+    /* A commit subject's numbers. Above the repository link's reach, and as
+       big as the commit hash beside them. */
+    .mb-ref {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      box-sizing: border-box;
+      min-width: 24px;
+      min-height: 24px;
+      color: var(--ink);
+      text-decoration: underline;
+    }
+    @media (width <= 760px) {
+      .mb-ref {
+        min-width: 32px;
+        min-height: 32px;
+      }
+      .mb-ref::after {
+        content: "";
+        position: absolute;
+        inset: -6px 0;
+      }
+    }
     .mb-failing {
       color: var(--critical);
+    }
+    /* The commit hash and its Copy button reach 44px on a phone. The top line
+       is made tall enough that the repository link's own reach, which runs
+       down from it, ends above theirs, and the line keeps theirs clear of
+       the time below. */
+    @media (width <= 760px) {
+      .mb-top {
+        min-height: 44px;
+        align-content: flex-start;
+      }
+      .mb-meta {
+        margin-block: 2px;
+      }
     }
     .mb-empty {
       padding: 28px 16px;
@@ -1236,6 +1585,13 @@
         </p>
       </div>
     {/if}
+    <UnreachableBanner
+      down={bannerForges}
+      shared={layoutRead?.sharedFailure}
+      earlier={false}
+      ago={relativeTime}
+      onretry={forceRefresh}
+    />
     {#if staleRows.length > 0}
       <div class="mb-banner" role="status" data-testid="stale-banner">
         <p>
@@ -1322,16 +1678,31 @@
                   </FilterPill>
                 {/if}
               {/each}
-              {#if chips.advisories.unknown > 0}
-                <span class="mb-left-out" data-testid="advisory-filter-unknown">
-                  {chips.advisories.unknown}
-                  {chips.advisories.unknown === 1
-                    ? "branch with unknown advisories is"
-                    : "branches with unknown advisories are"} in neither choice
-                </span>
-              {/if}
+              <!-- Drawn even with nothing to show, so the control stays put
+                (#6171); the title says why it can't be picked. -->
+              <FilterPill
+                status="unknown"
+                pressed={filter.advisories === "unknown"}
+                count={chips.advisories.unknown}
+                disabled={!advisoryOffered.has("unknown")}
+                title={advisoryOffered.has("unknown")
+                  ? undefined
+                  : "No branch matching the other filters has unknown advisories"}
+                onclick={() => setAdvisories("unknown")}
+              >
+                Unknown
+              </FilterPill>
             </FilterGroup>
           {/if}
+          <div class="mb-picks">
+            <div id="mb-author-filter" {@attach wireAuthors}></div>
+            <DateFilters
+              filters={[["committed", "Committed"]]}
+              value={filter.committed}
+              offered={ages}
+              onchange={setCommitted}
+            />
+          </div>
         </div>
         <div class="mb-controls">
           <button
@@ -1349,8 +1720,8 @@
               type="search"
               id="mb-search"
               class="mb-search"
-              aria-label="Search repositories, commits, authors and failing jobs"
-              placeholder="Search repos, authors, jobs"
+              aria-label="Search repos, commit messages, authors, jobs"
+              placeholder="Search repos, commit messages, authors, jobs"
               value={filter.query}
               oninput={setQuery}
               bind:this={searchBox}
@@ -1388,6 +1759,29 @@
             Clear filters
           </button>
         </div>
+        <!-- The count and the sort stay in the bar on a phone too (#6162). -->
+        <div class="mb-result">
+          <p class="result-count">
+            <strong>{result.number}</strong>{result.rest}
+          </p>
+          <label class="mb-sort-wrap">
+            <SortSelect
+              id="mb-sort-select"
+              noun="branches"
+              options={MAIN_SORT_OPTIONS}
+              value={sort}
+              onchange={setSort}
+            />
+          </label>
+          <span
+            class="sr-only"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {resultNote}
+          </span>
+        </div>
       </div>
       <FilterSheet />
 
@@ -1399,7 +1793,7 @@
       />
       {#if visible.length > 0}
         <ul class="mb-list" aria-label="Default branches">
-          {#each visible as b (rowKey(b))}
+          {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
             {@const pill = { status: b.status, counts: b.checks }}
             <li
@@ -1446,6 +1840,7 @@
               <div class="mb-main">
                 <div class="mb-top">
                   <a
+                    id={repoLinkId(b)}
                     class="mb-repo"
                     href={b.url}
                     title={b.fullName}
@@ -1539,6 +1934,7 @@
                             advisories: b.advisories,
                             warm: advisoriesReadInFlight(b),
                             opener: e.currentTarget,
+                            onClose: leftList.bind(null, e.currentTarget),
                           });
                           advisoryWarmer.opened(rowKey(b));
                         }}
@@ -1574,11 +1970,15 @@
                       {b.branch}
                     </span>{" "}{/if}
                   {#if b.commit}<span class="mb-sha">
-                      {b.commit.sha}
-                    </span>{" "}{commitText(b.commit)}{/if}
+                      <CommitHash
+                        short={b.commit.sha}
+                        full={b.commit.fullSha}
+                        url={b.commit.url}
+                      />
+                    </span>{" "}{@render commitLine(b, b.commit)}{/if}
                 </p>
                 {#if b.status === "failed" && b.failingJobs.length > 0}
-                  <p class="mb-failing">Failing: {listed(b)}</p>
+                  <p class="mb-failing">Failing: {failingNames(b)}</p>
                 {/if}
                 {#if b.status === "none"}
                   <p class="mb-none">{noRunText(b)}</p>
@@ -1595,14 +1995,77 @@
           {/each}
         </ul>
       {/if}
+      <!-- A short list needs no pager; a picked size keeps its select, so
+        another can be picked (#3400). -->
+      {#if shown.pages > 1 || (sizeChosen && visible.length > 0)}
+        <div class="pagination mb-pagination">
+          {#if shown.pages > 1}
+            <div class="pagination-pages">
+              <ListPager
+                page={shown.page}
+                pages={shown.pages}
+                onpage={setPage}
+              />
+            </div>
+          {/if}
+          <label class="pagination-size">
+            Per page
+            <select
+              aria-label="Results per page"
+              value={pageSize}
+              onchange={(e) => {
+                pageSize = Number(e.currentTarget.value);
+                sizeChosen = true;
+              }}
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </label>
+        </div>
+      {/if}
+      <span
+        class="sr-only"
+        id="mb-pagination-live"
+        role="status"
+        aria-live="polite"
+      >
+        {pageNote}
+      </span>
     {/if}
   {/if}
 </div>
 
+<!-- The subject, its numbers linked, and the author. No space between the
+  pieces: the subject's own are the only ones. -->
+{#snippet commitLine(b: MainBranch, commit: NonNullable<MainBranch["commit"]>)}
+  {#each splitRefs(commit.subject) as part, i (i)}{@const url = part.number
+      ? itemUrl(b, part.number)
+      : null}{#if url}<a
+        id="commit-ref-{domRowKey(b)}-{i}"
+        class="mb-ref"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="{part.text} in {b.fullName}, open details"
+        data-ref-repo={b.fullName}
+        data-ref-number={part.number}
+        data-ref-url={url}
+        onclick={(e) => openReference(e, b)}
+      >
+        {part.text}
+      </a>{:else}{part.text}{/if}{/each}{commit.author
+    ? ` by ${commit.author}`
+    : ""}
+{/snippet}
+
 <PipelineDialog bind:this={pipeline} />
 <AdvisoriesDialog bind:this={advisories} />
 <PullRequestDetailsDialog
-  bind:this={releaseDialog}
+  bind:this={detailsDialog}
+  onClosed={afterDetails}
   trackedRepo={(forge, repo) =>
     branches.some(
       (b) =>

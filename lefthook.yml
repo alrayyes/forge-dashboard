@@ -16,6 +16,9 @@
 output:
   - failure
 
+# Ends a push that only deletes before any job; the script says why.
+rc: ./scripts/lefthook-rc.sh
+
 # pre-commit judges only what the commit contains: every job takes
 # {staged_files}, and anything that can't (golangci-lint, redocly, spectral,
 # the builds) runs at pre-push and in CI instead. linting.md.
@@ -160,6 +163,7 @@ commit-msg:
 # globs are each job's real inputs, and scripts/lefthook-globs.test.ts pins
 # them to the go:embed targets. A push that
 # only edits this file runs the Go tests, since it can change how they run.
+# A push that only deletes runs nothing (`rc` above).
 pre-push:
   jobs:
     # Everything cheap, together: no job edits a file another one reads.
@@ -402,7 +406,6 @@ pre-push:
             glob:
               - "web/**"
               - "scripts/check-forge-names.ts"
-              - "scripts/forge-names-baseline.json"
             run: bun run lint:forges
 
           - name: dashboard size

@@ -34,6 +34,7 @@ CHANGELOG.md
 # rebuilt fresh (`bun run build:web`) before every `go build`, so nothing
 # here is worth committing. See web/vite.config.ts's own comment for why
 # the build lands in web/build rather than internal/api/static directly.
+/.svelte-kit/
 /web/.svelte-kit/
 /web/build/
 # Types generated from api/openapi.yaml (`bun run --filter web types`).

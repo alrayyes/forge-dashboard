@@ -183,13 +183,10 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
   }) => {
     await mockDashboard(page, 'github', makePR());
     let requestBody: unknown;
-    await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
-      (route: Route) => {
-        requestBody = route.request().postDataJSON();
-        return route.fulfill({ status: 204 });
-      },
-    );
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+      requestBody = route.request().postDataJSON();
+      return route.fulfill({ status: 204 });
+    });
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
@@ -211,13 +208,10 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
   }) => {
     await mockDashboard(page, 'github', makePR());
     let requestBody: unknown;
-    await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
-      (route: Route) => {
-        requestBody = route.request().postDataJSON();
-        return route.fulfill({ status: 204 });
-      },
-    );
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+      requestBody = route.request().postDataJSON();
+      return route.fulfill({ status: 204 });
+    });
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
@@ -234,7 +228,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
   }) => {
     await mockDashboard(page, 'github', makePR());
     await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
+      '**/api/v1/pull-requests/bot-rebase',
       async (route: Route) => {
         await new Promise((resolve) => setTimeout(resolve, 200));
         return route.fulfill({ status: 204 });
@@ -275,7 +269,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
         release = resolve;
       });
       await page.route(
-        '**/api/v1/pull-requests/dependabot-action',
+        '**/api/v1/pull-requests/bot-rebase',
         async (route: Route) => {
           await held;
           await route.fulfill({ status: 204 });
@@ -389,7 +383,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
       page,
     }) => {
       await mockDashboard(page, 'github', makePR());
-      await page.route('**/api/v1/pull-requests/dependabot-action', (route) =>
+      await page.route('**/api/v1/pull-requests/bot-rebase', (route) =>
         route.fulfill({
           status: 409,
           contentType: 'application/json',
@@ -423,7 +417,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
       const message =
         "A Dependabot rebase is already pending on this pull request, so this command can't go out until it finishes.";
       await mockDashboard(page, 'github', makePR());
-      await page.route('**/api/v1/pull-requests/dependabot-action', (route) =>
+      await page.route('**/api/v1/pull-requests/bot-rebase', (route) =>
         route.fulfill({
           status: 409,
           contentType: 'application/json',
@@ -483,9 +477,8 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
           ),
         }),
       );
-      await page.route(
-        '**/api/v1/pull-requests/dependabot-action',
-        (route: Route) => route.fulfill({ status: 204 }),
+      await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+        route.fulfill({ status: 204 }),
       );
       await page.goto('/bots.html');
 
@@ -544,24 +537,21 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     page,
   }) => {
     await mockDashboard(page, 'github', makePR());
-    await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
-      (route: Route) => {
-        const body = route.request().postDataJSON();
-        if (body.action === 'rebase') {
-          return route.fulfill({
-            status: 403,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              error: 'Forbidden',
-              code: 'permission',
-              message: 'Missing permission — check your token in Settings.',
-            }),
-          });
-        }
-        return route.fulfill({ status: 204 });
-      },
-    );
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+      const body = route.request().postDataJSON();
+      if (body.action === 'rebase') {
+        return route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: 'Forbidden',
+            code: 'permission',
+            message: 'Missing permission — check your token in Settings.',
+          }),
+        });
+      }
+      return route.fulfill({ status: 204 });
+    });
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
@@ -618,19 +608,17 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     page,
   }) => {
     await mockDashboard(page, 'github', makePR());
-    await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
-      (route: Route) =>
-        route.fulfill({
-          status: 429,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            error: 'github: rate limit exceeded',
-            code: 'rate_limited',
-            message:
-              "The forge's API rate limit is reached. Try again once it resets.",
-          }),
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
+      route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'github: rate limit exceeded',
+          code: 'rate_limited',
+          message:
+            "The forge's API rate limit is reached. Try again once it resets.",
         }),
+      }),
     );
     await page.goto('/bots.html');
 
@@ -667,8 +655,8 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
               makePR({
                 behind: true,
                 allowedActions: [
-                  { action: 'dependabot_rebase', blocked },
-                  { action: 'dependabot_recreate', blocked },
+                  { action: 'bot_rebase', blocked },
+                  { action: 'bot_recreate', blocked },
                   { action: 'close' },
                 ],
               }),
@@ -679,13 +667,10 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
       }),
     );
     let posted = false;
-    await page.route(
-      '**/api/v1/pull-requests/dependabot-action',
-      (route: Route) => {
-        posted = true;
-        return route.fulfill({ status: 204 });
-      },
-    );
+    await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+      posted = true;
+      return route.fulfill({ status: 204 });
+    });
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
@@ -718,7 +703,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
         editedByOthers: true,
         allowedActions: [
           { action: 'update_branch', primary: true },
-          { action: 'dependabot_recreate' },
+          { action: 'bot_recreate' },
         ],
       }),
     );

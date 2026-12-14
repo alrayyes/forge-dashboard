@@ -39,8 +39,8 @@
   let freshness = $state({ heardAt: 0, downSince: null });
 </script>
 
-<!-- Live: the status word, the age of the snapshot, Pause, and refresh, in
-     that order, as one named group (#3699). -->
+<!-- Live: the status word, the age of the snapshot, the switch and refresh,
+     in that order, as one named group (#3699, #6137). -->
 <Story
   name="Live"
   args={{ paused: false, updatedAt: ago(12), onpause, onrefresh }}
@@ -52,28 +52,30 @@
     const live = control(canvasElement);
     await expect(live.getAttribute("role")).toBe("group");
     await expect(live.getAttribute("aria-label")).toBe("Live updates");
-    await expect(live.classList.contains("paused")).toBe(false);
     await expect(live.querySelector(".live-status")?.textContent).toBe("Live");
-    // The dot is decoration: the word carries the state.
-    await expect(
-      live.querySelector(".live-dot")?.getAttribute("aria-hidden"),
-    ).toBe("true");
+    // The switch shows the state by its position, so there is no dot.
+    await expect(live.querySelector(".live-dot")).toBeNull();
     await expect(live.querySelector(".live-updated")?.textContent).toMatch(
       /^updated \d+s ago$/,
     );
-    // Status, time, Pause, refresh: in that order.
+    // Status, time, switch, refresh: in that order.
     await expect(
       [...live.querySelectorAll(".live-status, .live-updated, button")].map(
-        (c) => c.getAttribute("class")?.split(" ")[0],
+        (c) => c.id || c.getAttribute("class")?.split(" ")[0],
       ),
-    ).toEqual(["live-status", "live-updated", "live-pause", "live-refresh"]);
+    ).toEqual([
+      "live-status",
+      "live-updated",
+      "pause-updates-button",
+      "force-refresh-button",
+    ]);
 
-    const pause = within(live).getByRole("button", {
-      name: "Pause live updates",
-    });
-    await expect(pause.textContent).toBe("Pause");
-    await expect(pause.id).toBe("pause-updates-button");
-    await expect(pause.getAttribute("type")).toBe("button");
+    const toggle = within(live).getByRole("switch", { name: "Live updates" });
+    await expect(toggle.getAttribute("aria-checked")).toBe("true");
+    // The button has no words of its own, so none can swap.
+    await expect(toggle.textContent).toBe("");
+    await expect(toggle.id).toBe("pause-updates-button");
+    await expect(toggle.getAttribute("type")).toBe("button");
     const refresh = within(live).getByRole("button", { name: "Refresh now" });
     await expect(refresh.id).toBe("force-refresh-button");
     await expect(refresh.getAttribute("type")).toBe("button");
@@ -83,35 +85,31 @@
     ).toBe("true");
     await expect(refresh.getAttribute("aria-disabled")).toBeNull();
 
-    await userEvent.click(pause);
+    await userEvent.click(toggle);
     await expect(onpause).toHaveBeenCalledTimes(1);
     await userEvent.click(refresh);
     await expect(onrefresh).toHaveBeenCalledTimes(1);
   }}
 />
 
-<!-- Paused: the word and the button change, the time stays. The accessible
-     name of Resume holds its visible word (WCAG 2.5.3). -->
+<!-- Paused: the word changes and the switch is off, the time stays. The
+     switch keeps its name. -->
 <Story
   name="Paused"
   args={{ paused: true, updatedAt: ago(7200), onpause, onrefresh }}
   play={async ({ canvasElement }) => {
     const live = control(canvasElement);
-    await expect(live.classList.contains("paused")).toBe(true);
     await expect(live.querySelector(".live-status")?.textContent).toBe(
       "Paused",
     );
     await expect(live.querySelector(".live-updated")?.textContent).toBe(
       "updated 2h ago",
     );
-    const resume = within(live).getByRole("button", {
-      name: "Resume live updates",
-    });
-    await expect(resume.textContent).toBe("Resume");
     await expect(
-      within(live).queryByRole("button", { name: /Pause/ }),
-    ).toBeNull();
-    await expect(live.textContent).not.toContain("Live");
+      within(live)
+        .getByRole("switch", { name: "Live updates" })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
   }}
 />
 
@@ -154,27 +152,26 @@
   }}
 />
 
-<!-- The page owns what Pause does and passes it back as `paused`: the word
-     and the button follow, both ways. -->
+<!-- The page owns what a press does and passes it back as `paused`: the word
+     and the switch follow, both ways, by Space. -->
 <Story
   asChild
-  name="Pause and Resume"
+  name="Switched off and on"
   beforeEach={() => {
     paused = false;
   }}
   play={async ({ canvasElement }) => {
     const live = control(canvasElement);
-    await userEvent.click(
-      within(live).getByRole("button", { name: "Pause live updates" }),
-    );
-    await expect(live.querySelector(".live-status")?.textContent).toBe(
-      "Paused",
-    );
-    await userEvent.click(
-      within(live).getByRole("button", { name: "Resume live updates" }),
-    );
-    await expect(live.querySelector(".live-status")?.textContent).toBe("Live");
-    await expect(live.classList.contains("paused")).toBe(false);
+    const toggle = within(live).getByRole("switch", { name: "Live updates" });
+    const word = () => live.querySelector(".live-status")?.textContent;
+    toggle.focus();
+    await userEvent.keyboard(" ");
+    await expect(word()).toBe("Paused");
+    await expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await userEvent.keyboard(" ");
+    await expect(word()).toBe("Live");
+    await expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await expect(document.activeElement).toBe(toggle);
   }}
 >
   <LiveControl
@@ -201,7 +198,6 @@
     await expect(live.querySelector(".live-status")?.textContent?.trim()).toBe(
       "Slow to answer",
     );
-    await expect(live.classList.contains("held")).toBe(true);
     await expectNoViolations(canvasElement, "light");
     await expectNoViolations(canvasElement, "dark");
   }}
@@ -221,14 +217,13 @@
     await expect(live.querySelector(".live-status")?.textContent?.trim()).toBe(
       "Starting up",
     );
-    await expect(live.classList.contains("held")).toBe(true);
     await expectNoViolations(canvasElement, "light");
     await expectNoViolations(canvasElement, "dark");
   }}
 />
 
 <!-- Nothing has arrived for longer than two read intervals (#6135): the word
-     changes, the dot turns amber and one polite line says so. -->
+     changes and one polite line says so. -->
 <Story
   name="Not updating"
   args={{
@@ -243,7 +238,6 @@
     await expect(live.querySelector(".live-status")?.textContent?.trim()).toBe(
       "Not updating",
     );
-    await expect(live.classList.contains("held")).toBe(true);
     await expect(within(canvasElement).getByRole("status").textContent).toBe(
       "Not updating",
     );
@@ -265,7 +259,7 @@
       live.querySelector(".live-status")?.textContent?.trim() ?? "";
     await expect(word()).toBe("Not updating");
     await userEvent.click(
-      within(live).getByRole("button", { name: "Pause live updates" }),
+      within(live).getByRole("switch", { name: "Live updates" }),
     );
     await waitFor(() => expect(word()).toBe("Live"));
     await expect(within(canvasElement).getByRole("status").textContent).toBe(
@@ -273,7 +267,7 @@
     );
   }}
 >
-  <!-- Pause stands in for the next answer from the server. -->
+  <!-- The switch stands in for the next answer from the server. -->
   <LiveControl
     paused={false}
     updatedAt={ago(5)}

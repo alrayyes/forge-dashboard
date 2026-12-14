@@ -260,6 +260,19 @@ func TestQueuedActions_RunAtTheReset(t *testing.T) {
 		assert.NotNil(t, rig.agg.Get().PullRequests[0].BotRequest)
 	})
 
+	// The literal is what rows queued by earlier releases hold.
+	t.Run("a row stored under the old name still runs", func(t *testing.T) {
+		t.Parallel()
+		rig := newQueueRig(t, behindPR(6, "dependabot[bot]"))
+		rig.enqueue(t, dashboard.ActionName("dependabot_rebase"), 6)
+		rig.resetPasses()
+
+		rig.agg.ProcessQueuedActions(t.Context())
+
+		assert.Equal(t, []string{"comment #6 " + dashboard.DependabotRebaseComment}, rig.src.writes())
+		assert.Equal(t, dashboard.QueuedDone, rig.only(t).Status)
+	})
+
 	t.Run("a Renovate rebase adds the user's rebase label", func(t *testing.T) {
 		t.Parallel()
 		rig := newQueueRig(t, behindPR(7, "renovate[bot]"))

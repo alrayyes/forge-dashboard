@@ -16,6 +16,7 @@ import {
   navCountsFor,
 } from './nav-counts-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 import { setTheme } from './theme-helper';
 
 // #1224: one page with the CI status of every tracked repo's default branch,
@@ -489,6 +490,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
   test('the status pill opens the pipeline panel with the run jobs, nothing navigates away, and the open panel has no axe violations in light and dark, desktop and 390px', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await page.setViewportSize({ width: 1280, height: 900 });
     await mock(page, snapshot(MIXED));
     const asked = await mockChecks(page);
@@ -685,6 +687,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
   test('a row with a status but no run URL still opens the panel, without a run link', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mock(
       page,
       snapshot([row('acme/failed-blank', 'failed', { runUrl: '' })]),
@@ -724,6 +727,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
   test('a failed read of the jobs says so, offers Retry and recovers', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mock(page, snapshot(MIXED));
     const { asked } = await serveChecks(page, (_, call) =>
       call === 1 ? { error: 'token cannot read checks' } : JOBS,
@@ -744,6 +748,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
   test('two jobs with the same name and no page both list', async ({
     page,
   }) => {
+    await showEveryCheck(page);
     await mock(page, snapshot(MIXED));
     await mockChecks(page, [
       { name: 'build', status: 'completed', conclusion: 'success', url: '' },
@@ -918,6 +923,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
       /starting up/i,
     );
     await expect(page.locator('[data-testid="stale-banner"]')).toHaveCount(0);
+    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/can't be read/i);
   });
 
@@ -943,6 +949,90 @@ test.describe('Main branches page (#1224, #1279)', () => {
       'stale',
     ]);
     await expect(page.getByRole('button', { name: /re-run/i })).toHaveCount(0);
+  });
+
+  test('a forge that is down gets the banner the other pages use (#7196)', async ({
+    page,
+  }) => {
+    const stale = { staleSince: minutesAgo(11) };
+    let down = true;
+    await mock(page, () =>
+      down
+        ? {
+            ...snapshot([
+              row('acme/a', 'passed', stale),
+              row('infra/c', 'passed', { forge: 'forgejo' }),
+            ]),
+            forges: [
+              forgeHealth('github', { reachable: false, ...stale }),
+              forgeHealth('forgejo'),
+            ],
+          }
+        : snapshot([row('acme/a', 'passed')]),
+    );
+    await page.route('**/api/v1/dashboard/refresh', (route) => {
+      down = false;
+      const now = new Date().toISOString();
+      const none = {
+        total: 0,
+        running: 0,
+        queued: 0,
+        failed: 0,
+        passed: 0,
+        cancelled: 0,
+        noChecks: 0,
+        awaitingApproval: 0,
+        behindBase: 0,
+        inConflict: 0,
+      };
+      const branchPage = { generatedAt: now, forges: [], branches: [] };
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          dashboardBody({
+            generatedAt: now,
+            readIntervalSeconds: 60,
+            forges: [forgeHealth('github'), forgeHealth('forgejo')],
+            pullRequests: [],
+            issues: [],
+            repos: [],
+            hiddenDrafts: 0,
+            hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
+            hiddenDraftsByKind: { regular: 0, dependency: 0, release: 0 },
+            navCounts: {
+              pullRequests: none,
+              issues: { total: 0 },
+              releases: none,
+              bots: none,
+            },
+            countsByKind: {
+              regular: none,
+              dependency: none,
+              release: none,
+              issues: { total: 0 },
+            },
+            mainBranches: branchPage,
+            mainBranchPage: branchPage,
+            autoMerged: [],
+            queuedActions: [],
+            recentlyStarted: false,
+            firstRefreshDone: true,
+            hideDependencyDashboard: false,
+            ignoredTitlesSet: false,
+          }),
+        ),
+      });
+    });
+    await page.goto('/');
+
+    const banner = page.locator('#unreachable-banner');
+    await expect(banner).toContainText('GitHub');
+    await expect(page.locator('[data-testid="stale-banner"]')).toHaveCount(0);
+    await expect(rows(page).locator('.mb-stale')).toHaveText(['stale']);
+
+    await banner.getByRole('button', { name: 'Retry' }).click();
+    await expect(banner).toHaveCount(0);
   });
 
   test('says so when every default branch is passing', async ({ page }) => {
@@ -1260,9 +1350,13 @@ test.describe('Main branches page (#1224, #1279)', () => {
       ),
     ).toBeAttached();
 
-    await expect(pill(page, /^Unknown \d/)).toContainText('1');
+    // The advisories group has an Unknown pill of its own.
+    const unknown = page
+      .getByRole('group', { name: 'Status', exact: true })
+      .getByRole('button', { name: /^Unknown \d/ });
+    await expect(unknown).toContainText('1');
     await expect(pill(page, /^Running \d/)).toContainText('1');
-    await pill(page, /^Unknown \d/).click();
+    await unknown.click();
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText('acme/odd');
 

@@ -201,8 +201,8 @@
       allowedActions: [
         { action: "merge", primary: true },
         { action: "close" },
-        { action: "dependabot_rebase" },
-        { action: "dependabot_recreate" },
+        { action: "bot_rebase" },
+        { action: "bot_recreate" },
       ],
     }),
   };
@@ -396,7 +396,9 @@
     );
     await waitFor(() => {
       const popup = canvasElement.ownerDocument.querySelector("dialog[open]");
-      expect(popup).toHaveTextContent("Auto-merge on");
+      expect(
+        popup?.querySelector('[role="switch"][aria-checked="true"]'),
+      ).toHaveTextContent("Auto-merge");
       expect(popup).toHaveTextContent("Waiting for CI");
     });
   }}

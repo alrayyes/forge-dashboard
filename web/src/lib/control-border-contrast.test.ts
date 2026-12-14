@@ -24,6 +24,14 @@ const settings = readFileSync(
   'utf8',
 );
 
+const integrations = readFileSync(
+  new URL(
+    './features/integrations/IntegrationsSection.svelte',
+    import.meta.url,
+  ),
+  'utf8',
+);
+
 function block(source: string, selector: string): string {
   const start = source.indexOf(selector);
   if (start < 0) throw new Error(`no ${selector} in style.css`);
@@ -120,14 +128,14 @@ describe('--control-border', () => {
     expect(usesToken(branches, '.mb-search')).toBe(true);
   });
 
-  for (const selector of [
-    '.field input',
-    '.entry-form input',
-    '.rename-row input',
-    '#token-form select',
+  for (const [selector, source] of [
+    ['.field input', settings],
+    ['.entry-form input', integrations],
+    ['.rename-row input', integrations],
+    ['#token-form select', integrations],
   ]) {
     test(`${selector} on the Settings page draws its border from the token`, () => {
-      expect(usesToken(settings, selector)).toBe(true);
+      expect(usesToken(source, selector)).toBe(true);
     });
   }
 

@@ -16,6 +16,8 @@ import {
 export type PagerView = Merged & {
   /** More issues wait, in either group. */
   hasMore: boolean;
+  /** More open ones do, so a count of the loaded ones is a lower bound. */
+  openHasMore: boolean;
 };
 
 export type PagerResult =
@@ -64,6 +66,7 @@ export function createMilestonePager(
     items,
     pullRequests,
     hasMore: hasMore(),
+    openHasMore: open.some((cursor) => cursor !== null),
   });
 
   // One read for every repository that has more, `limit` issues each.

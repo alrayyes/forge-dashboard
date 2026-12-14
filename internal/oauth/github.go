@@ -43,6 +43,8 @@ type GitHub struct {
 	flow  *Flow
 	store TokenStore
 	urls  GitHubURLs
+	// renewals is set once, before use. Nil records nothing.
+	renewals RenewalRecorder
 
 	// mu guards the fields below and every write to the store, so a refresh
 	// that was already running can't save its pair after Disconnect.
@@ -328,7 +330,7 @@ func (g *GitHub) Bearer(ctx context.Context) (func() (string, error), bool) {
 
 		tok, err := source.Token()
 		if err != nil {
-			return "", err
+			return "", bearerError(err)
 		}
 
 		saver.backfill(tok.AccessToken)

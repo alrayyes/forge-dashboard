@@ -164,7 +164,11 @@ test.describe('A pull request can have its own automatic branch update', () => {
 
     await expect(box).not.toBeChecked();
     await expect(box).toBeFocused();
-    await expect(dialog.getByText('Set for this pull request.')).toBeVisible();
+    await expect(
+      dialog.getByText(
+        'Set for this pull request. Changing it here applies to this pull request only.',
+      ),
+    ).toBeVisible();
     expect(state.posts).toEqual([
       {
         forge: 'github',
@@ -337,7 +341,11 @@ test.describe('A pull request can have its own automatic branch update', () => {
 
     await box.uncheck();
 
-    await expect(dialog.getByText('Set for this pull request.')).toBeVisible();
+    await expect(
+      dialog.getByText(
+        'Set for this pull request. Changing it here applies to this pull request only.',
+      ),
+    ).toBeVisible();
     await expect(dialog.getByText('Saving…')).toHaveCount(0);
     await expect(dialog.locator('.auto-update-option')).not.toHaveAttribute(
       'aria-busy',
@@ -388,7 +396,11 @@ test.describe('A pull request can have its own automatic branch update', () => {
     });
 
     await box.uncheck();
-    await expect(dialog.getByText('Set for this pull request.')).toBeVisible();
+    await expect(
+      dialog.getByText(
+        'Set for this pull request. Changing it here applies to this pull request only.',
+      ),
+    ).toBeVisible();
     await box.check();
     await expect.poll(() => state.posts.length).toBe(2);
     await expect(dialog.getByText('Saving…')).toHaveCount(0);
@@ -478,7 +490,11 @@ test.describe('A pull request can have its own automatic branch update', () => {
     ).toBeVisible();
     expect(state.posts.map((p) => p.enabled)).toEqual([false, true]);
     await expect(box).not.toBeChecked();
-    await expect(dialog.getByText('Set for this pull request.')).toBeVisible();
+    await expect(
+      dialog.getByText(
+        'Set for this pull request. Changing it here applies to this pull request only.',
+      ),
+    ).toBeVisible();
   });
 
   test('a change refused twice in a row puts the box back each time', async ({

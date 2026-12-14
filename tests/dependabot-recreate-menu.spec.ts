@@ -69,13 +69,10 @@ function mockDashboard(page: Page, pr: Mock, forgeExtra: Mock = {}) {
 
 async function recordPosts(page: Page) {
   const posts: Mock[] = [];
-  await page.route(
-    '**/api/v1/pull-requests/dependabot-action',
-    (route: Route) => {
-      posts.push(route.request().postDataJSON());
-      return route.fulfill({ status: 204 });
-    },
-  );
+  await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
   return posts;
 }
 
@@ -304,8 +301,8 @@ test.describe('Dependabot Recreate beside Rebase on the Bots page row', () => {
       page,
       makePR({
         allowedActions: [
-          { action: 'dependabot_rebase', blocked },
-          { action: 'dependabot_recreate', blocked },
+          { action: 'bot_rebase', blocked },
+          { action: 'bot_recreate', blocked },
           { action: 'close' },
         ],
       }),

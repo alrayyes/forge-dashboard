@@ -12,6 +12,7 @@
     type AppFields,
     appFormProblems,
     type CardView,
+    differentAppConfirmation,
     missingPermissionLines,
     readGitHubApp,
     removeConfirmation,
@@ -24,7 +25,8 @@
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // The GitHub App section of Settings → Connections (#5341): which app the
-  // board uses, removing the one saved in the board, and with none, creating
+  // board uses, removing the one saved in the board, moving off the server's
+  // one, and with none, creating
   // one with GitHub's manifest flow (#5342) or by entering one the owner
   // already has (#5338). It reads and writes its own facts, so the page's Save
   // never touches it, and it reads how GitHub's way back ended. It sits inside
@@ -48,7 +50,10 @@
 
   let view = $state.raw<CardView | null>(null);
   let readFailed = $state(false);
-  let confirming = $state(false);
+  // Which question is open: removing the saved app, or leaving the server's.
+  let confirming = $state<"" | "remove" | "different">("");
+  // GitHubAppCreate is asking the server, or leaving for GitHub.
+  let creating = $state(false);
   let busy = $state(false);
   let error = $state("");
   let done = $state("");
@@ -62,6 +67,7 @@
   let back = $state.raw<AppReturn>({
     message: "",
     webhookNotSet: false,
+    oldSignIn: "",
   });
 
   onMount(async () => {
@@ -94,7 +100,16 @@
   const label = $derived(
     view?.unreadable ? "Remove saved app" : (view?.app?.remove?.label ?? ""),
   );
-  const confirmation = $derived(removeConfirmation(target));
+  // The server's app can't be removed here, only left for another one. An
+  // unreadable saved app is removed first.
+  const movable = $derived(
+    view?.app?.source === "server" && view.canSave && !view.unreadable,
+  );
+  const confirmation = $derived(
+    confirming === "different"
+      ? differentAppConfirmation(view?.app?.name ?? "")
+      : removeConfirmation(target),
+  );
 
   // The form for an app entered by hand. The secrets are write-only: they
   // are cleared once saved and never come back from the server.
@@ -108,12 +123,16 @@
   let fields = $state<AppFields>(empty());
   let fieldErrors = $state<Partial<Record<AppField, string>>>({});
   let saving = $state(false);
-  // The form is open on a saved app: to try its webhook again, or to replace
-  // its client secret or private key with the same App ID.
-  let formFor = $state<"" | "webhook" | "replace">("");
+  // The form is open on an app in effect: to try its webhook again, to replace
+  // its client secret or private key with the same App ID, or, for the
+  // server's app, to save one here instead.
+  let formFor = $state<"" | "webhook" | "replace" | "different">("");
   const retrying = $derived(formFor === "webhook");
   const replacing = $derived(formFor === "replace");
+  const moving = $derived(formFor === "different");
   let replaceButton = $state<HTMLButtonElement>();
+  let differentButton = $state<HTMLButtonElement>();
+  let differentHeading = $state<HTMLElement>();
   let formError = $state("");
   const inputs: Partial<Record<AppField, HTMLElement>> = {};
   const FIELD_ORDER: AppField[] = [
@@ -156,7 +175,12 @@
     fieldErrors = {};
     formError = "";
     await tick();
-    (was === "replace" ? replaceButton : retryButton)?.focus();
+    const opener = {
+      replace: replaceButton,
+      webhook: retryButton,
+      different: differentButton,
+    };
+    if (was) opener[was]?.focus();
   }
 
   const describedby = (name: AppField, hint?: string) =>
@@ -232,24 +256,38 @@
     fieldErrors = rest;
   }
 
-  async function open() {
+  async function open(question: "remove" | "different") {
     error = "";
     done = "";
-    confirming = true;
+    confirming = question;
     armedAt = Date.now();
     await tick();
     confirmButton?.focus();
   }
 
   async function cancel() {
-    confirming = false;
+    const was = confirming;
+    confirming = "";
     await tick();
-    removeButton?.focus();
+    (was === "different" ? differentButton : removeButton)?.focus();
+  }
+
+  // The second half of a double click on the button that opened the question.
+  const tooSoon = () => Date.now() - armedAt < CONFIRM_GUARD_MS;
+
+  async function startDifferent() {
+    if (tooSoon()) return;
+    confirming = "";
+    fields = empty();
+    fieldErrors = {};
+    formError = "";
+    formFor = "different";
+    await tick();
+    differentHeading?.focus();
   }
 
   async function confirm() {
-    // The second half of a double click on the button that opened this.
-    if (Date.now() - armedAt < CONFIRM_GUARD_MS) return;
+    if (tooSoon()) return;
     busy = true;
     onbusy?.(true);
     const result = await removeGitHubApp();
@@ -258,7 +296,7 @@
       return;
     }
     busy = false;
-    confirming = false;
+    confirming = "";
     onbusy?.(false);
     if (result.kind === "failed") {
       error = result.message;
@@ -414,10 +452,14 @@
         <ConnectionButton
           label="Cancel"
           busyLabel="Cancel"
-          name={replacing
-            ? "Cancel: replace secret or key"
-            : "Cancel: try the webhook again"}
-          disabled={saving}
+          name={`Cancel: ${
+            moving
+              ? "use a different app"
+              : replacing
+                ? "replace secret or key"
+                : "try the webhook again"
+          }`}
+          disabled={saving || creating}
           onclick={stopForm}
         />
       {/if}
@@ -425,10 +467,17 @@
   </div>
 {/snippet}
 
+<!-- The replaced app's grant may still stand, whatever the card shows now. -->
+{#snippet oldSignIn()}
+  {#if back.oldSignIn}
+    <p class="note" role="alert">{back.oldSignIn}</p>
+  {/if}
+{/snippet}
+
 <!-- Escape closes the confirmation it is pressed in, not every open one. -->
 <svelte:window
   onkeydown={(e) => {
-    if (e.key !== "Escape" || busy || saving) return;
+    if (e.key !== "Escape" || busy || saving || creating) return;
     if (!scope?.contains(e.target as Node)) return;
     if (confirming) cancel();
     else if (formFor && view?.app) stopForm();
@@ -440,8 +489,12 @@
     <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
 
     {#if back.message}
-      <p class="problem" role="alert">{back.message}</p>
+      <p class="problem" role="alert">
+        {back.message}
+        {#if movable}It is under Use a different app.{/if}
+      </p>
     {/if}
+    {@render oldSignIn()}
     {#if back.webhookNotSet}
       <p class="note">
         The app was created and saved, but GitHub's webhook could not be set, so
@@ -520,13 +573,38 @@
           </ConnectionActions>
         {/if}
       {/if}
-      {#if formFor}
+      {#if moving}
+        <div
+          class="app-form"
+          role="group"
+          aria-labelledby="github-app-different-title"
+        >
+          <h4
+            id="github-app-different-title"
+            tabindex="-1"
+            bind:this={differentHeading}
+          >
+            A different app
+          </h4>
+          <p>
+            The board uses {view.app.name} until another app is created or saved.
+          </p>
+          <GitHubAppCreate
+            publicAddress={view.publicAddress}
+            onbusy={(value) => {
+              creating = value;
+              onbusy?.(value);
+            }}
+          />
+          {@render form()}
+        </div>
+      {:else if formFor}
         {@render form()}
       {/if}
     {/if}
 
     {#if confirming}
-      <div class="confirmation" id="github-app-remove-text">
+      <div class="confirmation" id="github-app-confirm-text">
         <h4>{confirmation.heading}</h4>
         {#each confirmation.paragraphs as paragraph (paragraph)}
           <p>{paragraph}</p>
@@ -534,19 +612,19 @@
       </div>
     {/if}
 
-    {#if removable}
-      <ConnectionActions stacked={confirming}>
+    {#if removable || (movable && !moving)}
+      <ConnectionActions stacked={confirming !== ""}>
         {#if confirming}
           <ConnectionButton
             variant="warning"
             label={confirmation.confirm}
             busyLabel={confirmation.busy}
-            describedby="github-app-remove-text"
+            describedby="github-app-confirm-text"
             {busy}
             keepFocus
             disabled={blocked && !busy}
             bind:element={confirmButton}
-            onclick={confirm}
+            onclick={confirming === "different" ? startDifferent : confirm}
           />
           <ConnectionButton
             label="Cancel"
@@ -554,6 +632,14 @@
             name={`Cancel: ${confirmation.heading}`}
             disabled={busy}
             onclick={cancel}
+          />
+        {:else if movable}
+          <ConnectionButton
+            label="Use a different app"
+            busyLabel="Use a different app"
+            disabled={blocked}
+            bind:element={differentButton}
+            onclick={() => open("different")}
           />
         {:else}
           {#if view.app?.source === "saved" && view.canSave && !formFor}
@@ -570,7 +656,7 @@
             busyLabel={label}
             disabled={blocked}
             bind:element={removeButton}
-            onclick={open}
+            onclick={() => open("remove")}
           />
         {/if}
       </ConnectionActions>
@@ -602,6 +688,7 @@
     {#if back.message}
       <p class="problem" role="alert">{back.message}</p>
     {/if}
+    {@render oldSignIn()}
     {#if view.canSave}
       <p>
         The board reads GitHub through a GitHub App that you own. Create one
@@ -624,6 +711,7 @@
   {#if back.message}
     <p class="problem" role="alert">{back.message}</p>
   {/if}
+  {@render oldSignIn()}
   <p class="github-app read-failed">
     Which GitHub App the board uses could not be read just now. Reload the page
     to try again.
@@ -646,7 +734,8 @@
     font-size: 0.875rem;
     color: var(--ink);
   }
-  h3:focus {
+  h3:focus,
+  h4:focus {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }

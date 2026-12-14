@@ -64,6 +64,8 @@
     // The per-pull-request switch for automatic branch updates, above the
     // footer; null where there is none to show.
     option: HTMLElement | null;
+    // The auto-merge switch, drawn in the header; null where there is none.
+    autoMerge?: DialogAutoMergeOffer | null;
     actions: HTMLElement[];
   };
 </script>
@@ -76,6 +78,8 @@
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
   import RelatedBand from "#lib/RelatedBand.svelte";
+  import { AutoMergeButton } from "#lib/features/rows/index.js";
+  import type { DialogAutoMergeOffer } from "#lib/offers.js";
   import {
     DetailsComments,
     DetailsDescription,
@@ -218,6 +222,7 @@
   let optionHost = $state<HTMLElement>();
   let actionsHost = $state<HTMLElement>();
   let target = $state<DetailsTarget | null>(null);
+  let autoMerge = $state.raw<DialogAutoMergeOffer | null>(null);
   let returnFocusId = "";
   let returnFocusFallbackId = $state("");
   let phase = $state<"loading" | "error" | "ready">("loading");
@@ -466,6 +471,12 @@
   // Replaces what the page built for the footer area. Synchronous: the page
   // finds its new buttons by id straight after.
   export function setChrome(chrome: DetailsChrome) {
+    // A focused switch that is about to go hands focus to the close button.
+    const onSwitch = document.activeElement?.closest(
+      ".details-auto-merge-switch",
+    );
+    autoMerge = chrome.autoMerge ?? null;
+    if (onSwitch && !autoMerge) focusClose();
     statusHost?.replaceChildren(...(chrome.status ? [chrome.status] : []));
     if (statusHost) statusHost.hidden = chrome.status === null;
     feedbackHost?.replaceChildren(
@@ -554,6 +565,7 @@
     landedId = null;
     landOnRetry = false;
     target = item;
+    autoMerge = null;
     returnFocusId = triggerId;
     returnFocusFallbackId = fallbackFocusId;
     brokenAvatars = {};
@@ -1098,6 +1110,21 @@
   onpointerdown={warmReference}
   onfocusin={warmReference}
 >
+  {#snippet autoMergeControl()}
+    {#if autoMerge}
+      <div class="details-auto-merge-switch">
+        <AutoMergeButton
+          offer={autoMerge.note
+            ? { ...autoMerge, describedby: "dialog-auto-merge-note" }
+            : autoMerge}
+        />
+        {#if autoMerge.note}
+          <span id="dialog-auto-merge-note">{autoMerge.note}</span>
+        {/if}
+      </div>
+    {/if}
+  {/snippet}
+
   {#if target}
     <DetailsHeader
       {target}
@@ -1108,6 +1135,7 @@
       {byline}
       bind:brokenFilerAvatar
       {mergedGlyph}
+      controls={autoMerge ? autoMergeControl : undefined}
       onClose={() => dialogEl?.close()}
     />
   {/if}
@@ -1228,6 +1256,7 @@
       <a
         class="details-open-link"
         href={target.url}
+        data-forge-link
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -1367,6 +1396,18 @@
     flex: none;
     padding: 10px 18px 0;
   }
+  .details-auto-merge-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+  }
+
+  .details-auto-merge-switch span[id] {
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+  }
+
   .details-status-block[hidden],
   .details-option[hidden],
   .details-feedback[hidden] {
@@ -1410,7 +1451,7 @@
      footer actions stay reachable by scrolling (#3271). */
   @media (max-height: 500px) {
     .details-body {
-      min-height: 120px;
+      min-height: 150px;
     }
     .details-footer {
       /* Top only: the phone rule below owns the bottom (safe-area inset). */
@@ -1427,6 +1468,8 @@
       max-height: 100dvh;
       border-radius: 0;
       border: none;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
     }
     /* The sheet is always as tall as the screen, so nothing can jump: no
        room to hold, and no overflow while the skeleton shows. */

@@ -11,7 +11,11 @@ type Doc = Pick<Document, 'addEventListener' | 'removeEventListener'>;
 // the split button, or Escape, closes it.
 export function dismissBotMenu(
   doc: Doc,
-  menu: { isOpen: () => boolean; close: (focusToggle: boolean) => void },
+  menu: {
+    isOpen: () => boolean;
+    close: (focusToggle: boolean) => void;
+    signal?: AbortSignal;
+  },
 ): () => void {
   const onClick = (e: MouseEvent) => {
     if (!menu.isOpen()) return;
@@ -26,10 +30,12 @@ export function dismissBotMenu(
   };
   doc.addEventListener('click', onClick);
   doc.addEventListener('keydown', onKeydown);
-  return () => {
+  const stop = () => {
     doc.removeEventListener('click', onClick);
     doc.removeEventListener('keydown', onKeydown);
   };
+  menu.signal?.addEventListener('abort', stop);
+  return stop;
 }
 
 // A click anywhere but the armed group disarms it, and so does Escape.

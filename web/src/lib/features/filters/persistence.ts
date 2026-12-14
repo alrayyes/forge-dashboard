@@ -14,6 +14,7 @@ import {
   unionLabels,
 } from '../../label-filter.js';
 import { requestIdOf } from '../../request-id.js';
+import { parseAddressFilters } from './address.js';
 import { milestoneName, milestoneText } from './milestone-pick.js';
 import { AGE_RANGES, FILTER_NAMES, pickGroup, refsKey } from './offers.js';
 import {
@@ -61,6 +62,46 @@ function cookieSize(state: SharedFilterState, rev: number): number {
 const GROUPS = ['shared', 'pr', 'issue', 'view', 'branches'] as const;
 type CookieGroup = (typeof GROUPS)[number];
 
+const encodedBytes = (v: string | undefined) =>
+  encodeURIComponent(v ?? '').length;
+
+// Takes the last name off whichever pick is largest in encoded bytes and
+// returns what the notice calls it, or null when no pick is left.
+function dropLastPick(copy: SharedFilterState): string | null {
+  let widest: string | null = null;
+  for (const key of PICK_KEYS) {
+    const pick = copy.shared[key];
+    if (typeof pick !== 'string' || !pick) continue;
+    if (
+      widest === null ||
+      encodedBytes(pick) > encodedBytes(copy.shared[widest])
+    )
+      widest = key;
+  }
+  if (widest === null) return null;
+  const parts = (copy.shared[widest] ?? '').split('\n');
+  const last = parts.pop() ?? '';
+  if (parts.length > 0) copy.shared[widest] = parts.join('\n');
+  else delete copy.shared[widest];
+  return widest === 'repo' ? repoName(last) : last;
+}
+
+// Drops the largest saved value of any group and returns what the notice
+// calls it, or null when nothing is saved.
+function dropWidestValue(copy: SharedFilterState): string | null {
+  let biggest: { group: CookieGroup; key: string; size: number } | null = null;
+  for (const group of GROUPS) {
+    for (const [key, value] of Object.entries(copy[group] ?? {})) {
+      const size = encodedBytes(value);
+      if (biggest === null || size > biggest.size)
+        biggest = { group, key, size };
+    }
+  }
+  if (biggest === null) return null;
+  delete copy[biggest.group]?.[biggest.key];
+  return `the ${biggest.key} filter`;
+}
+
 // Cuts the state down to what the cookie can hold, on purpose: the title
 // search first, then the last name of whichever pick is largest in encoded
 // bytes, then, with no pick left, the largest remaining saved value. Returns
@@ -83,38 +124,12 @@ export function fitToCookie(
     cut.push('the title search');
     delete copy.shared.title;
   }
-  const bytes = (v: string | undefined) => encodeURIComponent(v ?? '').length;
   while (cookieSize(copy, rev) > COOKIE_LIMIT) {
-    let widest: string | null = null;
-    for (const key of PICK_KEYS) {
-      const pick = copy.shared[key];
-      if (typeof pick !== 'string' || !pick) continue;
-      if (widest === null || bytes(pick) > bytes(copy.shared[widest]))
-        widest = key;
-    }
-    if (widest !== null) {
-      const parts = (copy.shared[widest] ?? '').split('\n');
-      const last = parts.pop() ?? '';
-      if (parts.length > 0) copy.shared[widest] = parts.join('\n');
-      else delete copy.shared[widest];
-      cut.push(widest === 'repo' ? repoName(last) : last);
-      continue;
-    }
-    // No pick is left: drop the largest saved value of any other group.
-    let biggest: { group: CookieGroup; key: string } | null = null;
-    for (const group of GROUPS) {
-      for (const [key, value] of Object.entries(copy[group] ?? {})) {
-        if (
-          biggest === null ||
-          bytes(value) > bytes(copy[biggest.group]?.[biggest.key])
-        )
-          biggest = { group, key };
-      }
-    }
+    // With no pick left, the largest saved value of any other group goes.
+    const dropped = dropLastPick(copy) ?? dropWidestValue(copy);
     // Safe: a first cut always fills `cut`, so the caller still shows the notice.
-    if (biggest === null) break;
-    delete copy[biggest.group]?.[biggest.key];
-    cut.push(`the ${biggest.key} filter`);
+    if (dropped === null) break;
+    cut.push(dropped);
   }
   return { state: copy, cut };
 }
@@ -190,6 +205,7 @@ export function loadState(): SharedFilterState {
   // page before it is now stale.
   pageGeneration++;
   resetTouched();
+  visit = null;
   droppedPicks.length = 0;
   loadedCookieRev = cookieRev();
   if (loadedCookieRev !== null) knownRev = Math.max(knownRev, loadedCookieRev);
@@ -226,6 +242,132 @@ export function readCookieState(): SharedFilterState {
   dropRetiredKeys(state);
   trimPicks(state);
   return state;
+}
+
+// A page opened with filters in its address shows those alone, and the saved
+// ones stay as they were (#6196): a save puts the saved value back for every
+// filter the person has not changed since. Kept by state object, so a save
+// still waiting when the next page loads does the same.
+type FilterGroups = Pick<SharedFilterState, 'shared' | 'pr' | 'issue' | 'view'>;
+type Visit = {
+  saved: FilterGroups;
+  // "group.key" of each filter the person changed, or every one of them.
+  changed: Set<string>;
+  cleared: boolean;
+  // The address named drafts, the one view choice it can set.
+  drafts: boolean;
+  // Whether the page has any row to offer choices from yet.
+  hasRows?: () => boolean;
+};
+const ADDRESS_GROUPS = ['shared', 'pr', 'issue'] as const;
+const visits = new WeakMap<SharedFilterState, Visit>();
+// The visit of the page being shown, if its address set filters.
+let visit: Visit | null = null;
+
+// Group by is how the list is laid out, not a filter.
+const isFilter = (group: string, key: string) =>
+  !(group === 'shared' && key === 'groupBy');
+
+export function startFilterVisit(
+  state: SharedFilterState,
+  search: string,
+): void {
+  // The cookie has every pick, including ones an earlier page held back.
+  releaseAllHeld();
+  const address = parseAddressFilters(search);
+  if (!address) return;
+  visit = {
+    saved: {
+      shared: { ...state.shared },
+      pr: { ...state.pr },
+      issue: { ...state.issue },
+      view: { ...state.view },
+    },
+    changed: new Set(),
+    cleared: false,
+    drafts: address.view.drafts !== undefined,
+  };
+  visits.set(state, visit);
+  const { groupBy } = state.shared;
+  const defaults = defaultState();
+  for (const group of ADDRESS_GROUPS) {
+    for (const key of Object.keys(state[group])) delete state[group][key];
+    Object.assign(state[group], defaults[group], address[group]);
+  }
+  if (groupBy !== undefined) state.shared.groupBy = groupBy;
+  // The other view choices stay as saved, drafts too unless it is named.
+  Object.assign(state.view, address.view);
+  trimPicks(state);
+}
+
+// Tells the visit how to see whether any row has arrived.
+export function watchRows(state: SharedFilterState, hasRows: () => boolean) {
+  const own = visits.get(state);
+  if (own) own.hasRows = hasRows;
+}
+
+// With no rows, as while the server's first refresh runs, nothing is offered,
+// so a value from the address may well be there once they land (#6196).
+export function waitsForRows(
+  state: SharedFilterState,
+  group: string,
+  key: string,
+): boolean {
+  const hasRows = visits.get(state)?.hasRows;
+  return hasRows?.() === false && fromAddress(state, group, key);
+}
+
+// True for a filter whose shown value came from the address, not the person.
+function fromAddress(
+  state: SharedFilterState,
+  group: string,
+  key: string,
+): boolean {
+  const own = visits.get(state);
+  if (!own || own.changed.has(`${group}.${key}`)) return false;
+  // Clear filters doesn't touch the view group.
+  if (group === 'view') return own.drafts && key === 'drafts';
+  return !own.cleared && group !== 'branches' && isFilter(group, key);
+}
+
+// The address decides what is shown, so a server copy's value for such a
+// filter only updates what stays saved. True if it was taken that way.
+function keepAsSaved(
+  state: SharedFilterState,
+  group: StateGroup,
+  key: string,
+  value: string,
+): boolean {
+  const own = visits.get(state);
+  if (!own || !fromAddress(state, group, key)) return false;
+  own.saved[group][key] = value;
+  return true;
+}
+
+// Puts the saved value back into a copy for every filter the address still
+// decides.
+function restoreSaved(
+  state: SharedFilterState,
+  copy: SharedFilterState,
+): SharedFilterState {
+  const own = visits.get(state);
+  if (!own) return copy;
+  const restored = { ...copy };
+  for (const group of [...ADDRESS_GROUPS, 'view'] as const) {
+    const values = { ...copy[group] };
+    const keys = new Set([
+      ...Object.keys(values),
+      ...Object.keys(own.saved[group]),
+    ]);
+    for (const key of keys) {
+      if (!fromAddress(state, group, key)) continue;
+      const saved = own.saved[group][key];
+      if (saved === undefined) delete values[key];
+      else values[key] = saved;
+    }
+    restored[group] = values;
+  }
+  return restored;
 }
 
 // A saved auto-merge choice is only 'on' or 'off'; anything else is a stale
@@ -364,7 +506,9 @@ export function holdStale(
   key: string,
 ): void {
   const value = state[group][key];
-  if (value) {
+  if (waitsForRows(state, group, key)) return;
+  // A value from the address that the page does not offer is just dropped.
+  if (value && !fromAddress(state, group, key)) {
     releaseHeld(group, key);
     held.push({ group, key, value });
   }
@@ -382,10 +526,10 @@ export function reconcilePick(
   hold: boolean,
 ): boolean {
   const { kept, dropped } = narrowLabels(parsePick(state.shared[key]), offered);
-  if (dropped.length === 0) return false;
+  if (dropped.length === 0 || waitsForRows(state, 'shared', key)) return false;
   const before = heldValue('shared', key) ?? '';
   releaseHeld('shared', key);
-  if (hold)
+  if (hold && !fromAddress(state, 'shared', key))
     held.push({
       group: 'shared',
       key,
@@ -466,6 +610,10 @@ export function heldPickClearLabel(pick: HeldPick): string {
 // What gets saved: the state with every held pick put back where the page
 // cleared it.
 function savedCopy(state: SharedFilterState): SharedFilterState {
+  return restoreSaved(state, withHeld(state));
+}
+
+function withHeld(state: SharedFilterState): SharedFilterState {
   if (held.length === 0) return state;
   const copy: SharedFilterState = {
     shared: { ...state.shared },
@@ -714,6 +862,12 @@ export function saveState(
   putFilterStateToServer(state);
 }
 
+function isEmptyCopy(copy: Partial<SharedFilterState>): boolean {
+  return GROUPS.every(
+    (group) => !copy[group] || Object.keys(copy[group]).length === 0,
+  );
+}
+
 // Fetches the signed-in user's own saved filter state from the server
 // (#353) — a separate, async step from loadState's own synchronous
 // cookie read, called once at page load right after it so the first
@@ -734,15 +888,7 @@ export function loadStateFromServer(): Promise<Partial<SharedFilterState> | null
       // copy, a fresh browser) would send saves it silently discards.
       const copyRev = revOf((parsed as { rev?: unknown }).rev);
       if (copyRev !== null) knownRev = Math.max(knownRev, copyRev);
-      if (
-        (!parsed.shared || Object.keys(parsed.shared).length === 0) &&
-        (!parsed.pr || Object.keys(parsed.pr).length === 0) &&
-        (!parsed.issue || Object.keys(parsed.issue).length === 0) &&
-        (!parsed.view || Object.keys(parsed.view).length === 0) &&
-        (!parsed.branches || Object.keys(parsed.branches).length === 0)
-      ) {
-        return null;
-      }
+      if (isEmptyCopy(parsed)) return null;
       // The cookie holds a newer save than the copy: the copy is what a slow or
       // lost save left behind, so it must not overwrite the cookie. Send the
       // cookie's state so the server catches up. A missing or equal revision on
@@ -787,6 +933,7 @@ export function leavePage(page: number): void {
   if (page !== pageGeneration) return;
   pageGeneration++;
   resetTouched();
+  visit = null;
 }
 
 // Contract: every code path where the user changes a filter, view or sort
@@ -797,10 +944,12 @@ export function leavePage(page: number): void {
 // the shared state, such as one for branches, has to follow the same rule.
 export function touchKey(group: TouchGroup, key: string): void {
   touchedKeys.add(`${group}.${key}`);
+  visit?.changed.add(`${group}.${key}`);
 }
 
 export function touchAll(): void {
   clearedAll = true;
+  if (visit) visit.cleared = true;
 }
 
 export function resetTouched(): void {
@@ -814,6 +963,7 @@ export function resetTouched(): void {
 // unit tests, which share one module between files (#4215). A request already
 // sent is not recalled; it settles on its own and finds the flags clear.
 export function resetModuleState(): void {
+  visit = null;
   knownRev = 0;
   loadedCookieRev = null;
   droppedPicks.length = 0;
@@ -834,6 +984,17 @@ function isTouched(group: TouchGroup, key: string): boolean {
     (clearedAll && CLEARED_GROUPS.includes(group)) ||
     touchedKeys.has(`${group}.${key}`)
   );
+}
+
+// Branches has no held picks: its controls keep the active choice on offer.
+function applyServerBranches(
+  state: SharedFilterState,
+  incoming: SharedFilterState['branches'],
+): void {
+  if (!incoming || typeof incoming !== 'object') return;
+  state.branches ??= {};
+  for (const [key, value] of Object.entries(incoming))
+    if (!isTouched('branches', key)) state.branches[key] = value;
 }
 
 // Merges got (a real server response from loadStateFromServer, already
@@ -858,20 +1019,12 @@ export function applyServerState(
       // with what is held, so it stays cleared here. A different value is
       // another device's newer choice and wins.
       if (heldValue(group, key) === value) continue;
+      if (keepAsSaved(state, group, key, value)) continue;
       releaseHeld(group, key);
       state[group][key] = value;
     }
   }
-  // Branches has no held picks: its controls keep the active choice on offer.
-  {
-    const incoming = got.branches;
-    if (incoming && typeof incoming === 'object') {
-      state.branches ??= {};
-      const into = state.branches;
-      for (const [key, value] of Object.entries(incoming))
-        if (!isTouched('branches', key)) into[key] = value;
-    }
-  }
+  applyServerBranches(state, got.branches);
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropNonStringTitleRule(state);

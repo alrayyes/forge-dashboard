@@ -20,7 +20,7 @@ func TestIssueState_CloseAndReopenGoThroughTheIssueEditEndpoint(t *testing.T) {
 		state string
 		call  func(c *forgejo.Client) error
 	}{
-		{"close", "closed", func(c *forgejo.Client) error { return c.CloseIssue(t.Context(), "alrayyes", "a", 7) }},
+		{"close", "closed", func(c *forgejo.Client) error { return c.CloseIssue(t.Context(), "alrayyes", "a", 7, "") }},
 		{"reopen", "open", func(c *forgejo.Client) error { return c.ReopenIssue(t.Context(), "alrayyes", "a", 7) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -79,7 +79,7 @@ func TestIssueActions_TokenWithoutWriteScope_ClassifiesAsUnauthorized(t *testing
 	client := forgejo.NewClient(srv.URL, "test-token", "")
 
 	for name, err := range map[string]error{
-		"close":   client.CloseIssue(t.Context(), "alrayyes", "a", 7),
+		"close":   client.CloseIssue(t.Context(), "alrayyes", "a", 7, ""),
 		"reopen":  client.ReopenIssue(t.Context(), "alrayyes", "a", 7),
 		"comment": client.CommentIssue(t.Context(), "alrayyes", "a", 7, "hi"),
 	} {

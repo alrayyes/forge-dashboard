@@ -367,6 +367,28 @@ test("the sign-in's code is left to the sign-in beside a saved app", async () =>
   await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
 });
 
+test('a created app that could not revoke the old grant says so', async () => {
+  history.replaceState(null, '', '?revoke=not_confirmed');
+  answer(none({ app: server }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/did not confirm it revoked.*GitHub settings/))
+    .toBeVisible();
+  await expect.element(screen.getByRole('alert')).toBeVisible();
+});
+
+test('it still says so when the board shows no app', async () => {
+  history.replaceState(null, '', '?revoke=not_confirmed');
+  answer(none());
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/did not confirm it revoked/))
+    .toBeVisible();
+  await expect.element(screen.getByRole('alert')).toBeVisible();
+});
+
 test('a created app whose webhook could not be set says so', async () => {
   history.replaceState(null, '', '?webhook=not_set&forge=github');
   answer(none({ app: server }));

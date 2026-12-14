@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { openActionsDialog } from './actions-dialog-helper';
+import { autoMergeSwitch, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -197,6 +197,8 @@ test.describe('the dialog footer offers every action of the row (every type)', (
   // [action, button, endpoint, extra PR fields, steps before the request]
   const cases: {
     action: string;
+    // Listed beside it, where the server never lists the action alone.
+    also?: string;
     button: string;
     path: string;
     pr?: Record<string, unknown>;
@@ -222,32 +224,23 @@ test.describe('the dialog footer offers every action of the row (every type)', (
       pr: { behind: true },
     },
     {
-      action: 'auto_merge',
-      button: 'Enable auto-merge',
-      path: '/api/v1/pull-requests/auto-merge',
-    },
-    {
-      action: 'cancel_auto_merge',
-      button: 'Cancel auto-merge',
-      path: '/api/v1/pull-requests/auto-merge/cancel',
-    },
-    {
-      action: 'dependabot_rebase',
+      action: 'bot_rebase',
+      also: 'bot_recreate',
       button: 'Dependabot: Rebase',
-      path: '/api/v1/pull-requests/dependabot-action',
+      path: '/api/v1/pull-requests/bot-rebase',
       body: { action: 'rebase' },
     },
     {
-      action: 'dependabot_recreate',
+      action: 'bot_recreate',
       button: 'Dependabot: Recreate',
-      path: '/api/v1/pull-requests/dependabot-action',
+      path: '/api/v1/pull-requests/bot-rebase',
       body: { action: 'recreate' },
       confirm: 'Confirm recreate?',
     },
     {
-      action: 'renovate_rebase',
+      action: 'bot_rebase',
       button: 'Renovate: Rebase',
-      path: '/api/v1/pull-requests/renovate-rebase',
+      path: '/api/v1/pull-requests/bot-rebase',
     },
     {
       action: 'rerun_checks',
@@ -264,7 +257,10 @@ test.describe('the dialog footer offers every action of the row (every type)', (
       const state = await start(page, [
         makePR({
           ...c.pr,
-          allowedActions: [{ action: c.action }],
+          allowedActions: [
+            { action: c.action },
+            ...(c.also ? [{ action: c.also }] : []),
+          ],
         }),
       ]);
       const dialog = await openActionsDialog(row(page));
@@ -291,7 +287,59 @@ test.describe('the dialog footer offers every action of the row (every type)', (
       });
     });
   }
+
+  for (const [action, path, checked] of [
+    ['auto_merge', '/api/v1/pull-requests/auto-merge', false],
+    ['cancel_auto_merge', '/api/v1/pull-requests/auto-merge/cancel', true],
+  ] as const) {
+    test(`${action}: the header's switch sends the row's request`, async ({
+      page,
+    }) => {
+      const state = await start(page, [
+        makePR({
+          autoMergeEnabled: checked,
+          allowedActions: [{ action }],
+        }),
+      ]);
+      await openActionsDialog(row(page));
+      const toggle = autoMergeSwitch(page);
+      await expect(toggle).toBeChecked({ checked });
+
+      await toggle.click();
+
+      await expect.poll(() => state.posted.length).toBe(1);
+      expect(state.posted[0].url).toBe(path);
+      expect(state.posted[0].body).toMatchObject({
+        forge: 'github',
+        fullName: 'alrayyes/forge-dashboard',
+        number: 42,
+      });
+    });
+  }
 });
+
+// #6183: the switch in the header is a full target, fits, and passes axe.
+for (const width of [390, 1280]) {
+  test(`the dialog's auto-merge switch at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await start(page, [makePR({ allowedActions: [{ action: 'auto_merge' }] })]);
+    await openActionsDialog(row(page));
+    const toggle = autoMergeSwitch(page);
+    await expect(toggle).not.toBeChecked();
+
+    const box = await toggle.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: `test-results/switch-${width}.png` });
+  });
+}
 
 test.describe('the footer order', () => {
   const offered: Entry[] = [
@@ -301,7 +349,7 @@ test.describe('the footer order', () => {
     { action: 'merge', primary: true },
   ];
 
-  test('the primary action comes first and Close last, on the right', async ({
+  test('the primary action comes first and Close last, below the rest', async ({
     page,
   }) => {
     await start(page, [makePR({ behind: true, allowedActions: offered })]);
@@ -309,14 +357,16 @@ test.describe('the footer order', () => {
     const list = await names(footerButtons(dialog));
     expect(list[0]).toBe('Merge');
     expect(list[list.length - 1]).toBe('Close pull request');
-    expect(list).toEqual(
-      expect.arrayContaining(['Update branch', 'Enable auto-merge']),
-    );
+    expect(list).toContain('Update branch');
+    await expect(autoMergeSwitch(page)).toBeVisible();
 
+    // Away from the corner a dialog's own Close is looked for (#6182).
     const boxes = await footerButtons(dialog).evaluateAll((els) =>
-      els.map((e) => e.getBoundingClientRect().right),
+      els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect),
     );
-    expect(boxes[boxes.length - 1]).toBe(Math.max(...boxes));
+    const close = boxes.pop() as DOMRect;
+    expect(close.top).toBeGreaterThan(Math.max(...boxes.map((b) => b.bottom)));
+    expect(close.right).toBeLessThan(Math.max(...boxes.map((b) => b.right)));
   });
 
   test('"Open on GitHub" stays in the footer', async ({ page }) => {
@@ -465,6 +515,37 @@ test.describe('confirming Close in the footer', () => {
       .getByRole('button', { name: 'Confirm close pull request?' })
       .click();
     await expect.poll(() => state.posted.length).toBe(1);
+  });
+
+  // #6183: the switch leaving the header must not redraw the closed state.
+  test('a closed pull request reads Closed with the switch gone', async ({
+    page,
+  }) => {
+    await start(page, [
+      makePR({
+        allowedActions: [{ action: 'auto_merge' }, { action: 'close' }],
+      }),
+    ]);
+    const dialog = await openActionsDialog(row(page));
+    await footer(dialog)
+      .getByRole('button', { name: 'Close pull request' })
+      .click();
+    await footer(dialog)
+      .getByRole('button', { name: 'Confirm close pull request?' })
+      .click();
+    await expect(autoMergeSwitch(page)).toHaveCount(0);
+    await expect(dialog.locator('.details-state')).toContainText('Closed');
+  });
+
+  test('focus moves to the dialog’s close button when the focused switch goes', async ({
+    page,
+  }) => {
+    await start(page, [makePR({ allowedActions: [{ action: 'auto_merge' }] })]);
+    const dialog = await openActionsDialog(row(page));
+    await autoMergeSwitch(page).focus();
+    await push(page, [makePR({ allowedActions: [] })]);
+    await expect(autoMergeSwitch(page)).toHaveCount(0);
+    await expect(dialog.locator('.details-close')).toBeFocused();
   });
 
   test('Merge has the same confirm step', async ({ page }) => {
@@ -1000,9 +1081,7 @@ test.describe('the footer across rebuilds', () => {
       }),
     ]);
     const dialog = await openActionsDialog(row(page));
-    const auto = footer(dialog).getByRole('button', {
-      name: 'Enable auto-merge',
-    });
+    const auto = autoMergeSwitch(page);
     await auto.focus();
     await push(page, [
       makePR({

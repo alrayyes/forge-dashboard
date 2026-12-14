@@ -408,9 +408,9 @@ func (a *Aggregator) beginUpdate(pr PullRequest) bool {
 // the pull request or its base changes, and a missing permission doesn't
 // appear between two refreshes. reason, when set, replaces the general words.
 func (a *Aggregator) failedUpdate(pr PullRequest, err error, reason string) {
-	kind := ForgeErrorUnknown
+	kind, sent := ForgeErrorUnknown, true
 	if clientErr, ok := errors.AsType[*ClientError](err); ok {
-		kind = clientErr.Kind
+		kind, sent = clientErr.Kind, !clientErr.TokenNotRenewed
 	}
 
 	key := dependabotPRKey(pr)
@@ -420,7 +420,7 @@ func (a *Aggregator) failedUpdate(pr PullRequest, err error, reason string) {
 	if !ok {
 		return
 	}
-	if kind == ForgeErrorConflict || kind == ForgeErrorUnauthorized {
+	if sent && (kind == ForgeErrorConflict || kind == ForgeErrorUnauthorized) {
 		attempt.wait = refusedUpdateWait
 	}
 	now := time.Now()
@@ -434,8 +434,10 @@ func updateFailureReason(kind ForgeErrorKind) string {
 	switch kind { //nolint:exhaustive // every other kind is the same "didn't work" to the reader
 	case ForgeErrorConflict:
 		return "The forge refused to update the branch, usually because it conflicts with its base."
-	case ForgeErrorUnauthorized, ForgeErrorSigninExpired:
+	case ForgeErrorUnauthorized:
 		return "The connection to the forge isn't allowed to update this branch."
+	case ForgeErrorSigninExpired:
+		return HumanizeForgeError(kind)
 	case ForgeErrorRateLimited:
 		return "The forge's rate limit stopped the update."
 	default:

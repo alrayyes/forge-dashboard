@@ -3,7 +3,11 @@ package oauth
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
+
+	"github.com/alrayyes/forge-dashboard/internal/settings"
+	"golang.org/x/oauth2"
 )
 
 // ErrNotConfigured is what BeginLogin answers when the server has no client to
@@ -92,17 +96,82 @@ func (g *GitHub) FinishLogin(ctx context.Context, state, browser, code string) (
 	return LoginIdentity{AccountID: who.ID, Next: res.Next}, nil
 }
 
-// FinishLogin is GitHub.FinishLogin for the Forgejo instance the attempt named.
+// FinishLogin is GitHub.FinishLogin for the Forgejo instance the attempt named,
+// with one difference: Forgejo retires the earlier refresh token at every code
+// exchange, so when the account is the linked one its new pair becomes the
+// link's (#7159). Any other account leaves the link as it was.
 func (f *Forgejo) FinishLogin(ctx context.Context, state, browser, code string) (LoginIdentity, error) {
+	// Read before the exchange: a connect or a disconnect from here on wins.
+	f.mu.Lock()
+	since := f.gen
+	f.mu.Unlock()
+
+	// From the exchange until the new pair is stored, the old one is refused.
+	defer f.signInStarted()()
+
 	token, res, err := f.flow.CompleteLogin(ctx, state, browser, code)
 	if err != nil {
 		return LoginIdentity{}, err
 	}
+
+	// The old pair is already retired, so a browser that goes away now must not
+	// stop the new one being kept.
+	ctx = context.WithoutCancel(ctx)
 
 	who, err := readAccount(ctx, res.Instance, token.AccessToken)
 	if err != nil {
 		return LoginIdentity{}, err
 	}
 
+	f.renewLink(ctx, since, res, who.ID, token)
+
 	return LoginIdentity{Instance: res.Instance, AccountID: who.ID, Next: res.Next}, nil
+}
+
+// renewLink stores token as the link's pair when the link is for the same
+// account on the same instance, through the same client. It creates no link and
+// never fails the sign-in: a pair it could not store leaves the old one, which
+// the next refresh marks as needing a new sign-in.
+func (f *Forgejo) renewLink(ctx context.Context, since int, res LoginResult, accountID int64, token *oauth2.Token) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.gen != since {
+		return
+	}
+
+	linkedTo, linkedID, err := f.store.LinkedAccount(ctx, forgejoForge)
+	if errors.Is(err, settings.ErrNotFound) {
+		return
+	}
+
+	if err != nil {
+		slog.Warn("oauth: could not read the link to renew at sign-in", "error", err)
+
+		return
+	}
+
+	if linkedID == 0 || linkedID != accountID || strings.TrimSuffix(linkedTo, "/") != strings.TrimSuffix(res.Instance, "/") {
+		return
+	}
+
+	clientID, err := f.storedClientID(ctx)
+	if err != nil {
+		slog.Warn("oauth: could not read the link to renew at sign-in", "error", err)
+
+		return
+	}
+
+	if clientID != res.ClientID {
+		return
+	}
+
+	if err := f.store.SaveOAuthToken(ctx, forgejoForge, linkedTo, token); err != nil {
+		slog.Warn("oauth: could not store the pair from the sign-in", "error", err)
+
+		return
+	}
+
+	f.signInPairs++
+	f.source = nil
 }

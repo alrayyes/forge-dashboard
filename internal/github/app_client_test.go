@@ -997,3 +997,26 @@ func TestAppClient_PullRequestStateRefused_DoesNotNameTheWebhooksPermission(t *t
 		})
 	}
 }
+
+func TestAppClient_Fetch_AFailedTokenRenewalKeepsItsKind(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []dashboard.ForgeErrorKind{
+		dashboard.ForgeErrorUnreachable, dashboard.ForgeErrorRateLimited, dashboard.ForgeErrorUnauthorized,
+	} {
+		t.Run(string(kind), func(t *testing.T) {
+			t.Parallel()
+
+			srv, _, _ := appInstallationTestServer(t)
+			client, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
+			require.NoError(t, err)
+			client.SetVisibleRepos(func(context.Context) (map[string]struct{}, error) {
+				return nil, &dashboard.ClientError{Kind: kind, Err: errors.New("no usable token")}
+			})
+
+			result := client.Fetch(t.Context())
+
+			assert.Equal(t, kind, result.Health.ErrorKind)
+		})
+	}
+}

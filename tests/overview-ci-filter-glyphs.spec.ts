@@ -394,7 +394,7 @@ async function expectAxeClean(page: Page) {
   }
 }
 
-test('a state with no pull request is not offered, and its glyph is not either', async ({
+test('a state with no pull request is disabled and keeps its glyph (#6171)', async ({
   page,
 }) => {
   await open(page);
@@ -421,8 +421,8 @@ test('a state with no pull request is not offered, and its glyph is not either',
   await expect(
     group.getByRole('button', { name: /^Failing( \d+)?$/ }),
   ).toBeVisible();
-  await expect(group.locator('[data-pill="no-checks"]')).toBeHidden();
-  await expect(group.locator('svg[data-glyph="slash"]')).toBeHidden();
+  await expect(group.locator('[data-pill="no-checks"]')).toBeDisabled();
+  await expect(group.locator('svg[data-glyph="slash"]')).toBeVisible();
 });
 
 test('every CI filter pill ships with aria-pressed, before any script runs', async ({
@@ -512,13 +512,13 @@ test('the Cancelled pill works in the phone sheet too', async ({ page }) => {
   await expect(page.locator('#pr-rows > .row:visible')).toHaveCount(2);
 });
 
-test('with nothing cancelled the pill is not offered', async ({ page }) => {
+test('with nothing cancelled the pill is disabled', async ({ page }) => {
   await open(page, 'light', 1280, [pr(1, 'success'), pr(2, 'failure')]);
   await expect(
     page
       .locator('.filter-bar .quick-pills[data-group="ci"]')
       .locator('[data-pill="cancelled"]'),
-  ).toBeHidden();
+  ).toBeDisabled();
 });
 
 // Queued (server `queuedOnly`) and Running split the pending rows: a row with

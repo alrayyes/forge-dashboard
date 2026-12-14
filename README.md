@@ -44,14 +44,17 @@ The pages:
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.
-- **Pipeline checks**. A pull request's checks with state, time, failure
-  excerpt, a Copy log button for the whole log of a failed or timed-out check,
-  each run's output with a Copy button, and Rerun failed checks or Cancel run
-  behind a confirm step, from its CI pill.
+- **Pipeline checks**. A pull request's checks grouped by status, those
+  needing attention first, skipped ones hidden until asked for and passed ones
+  folded while the run isn't done. Each has its time, failure excerpt, a Copy
+  log button for the whole log of a failed or timed-out check and each run's
+  output with a Copy button. Rerun failed checks, or Cancel run behind a confirm
+  step. It opens from a row's CI pill.
 - **Issues**. Open issues across both forges. Close one from its dialog,
   commenting if you like.
-- **Milestone details**. A milestone's issues, open and closed, with its
-  progress, opened from an issue's milestone chip.
+- **Milestone details**. A milestone's progress and issues: those with an open
+  pull request first, then the other open ones, then the closed. Opened from the
+  milestone chip on an issue or pull request row.
 - **Releases**. Release pull requests waiting to ship.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
@@ -87,6 +90,17 @@ opens it larger in a viewer over the dialog, with a Close button, Escape, and a
 link to open the original in a new tab; a tall image is capped in height in the
 text, with a "View larger" button under it that opens the same viewer, and holds
 its space with a placeholder while it loads.
+
+## Install it on a phone or desktop
+
+Forge Board can sit on a home screen or in an app launcher, with its own icon
+and no browser bar. In Chrome, choose the install option in the address bar or
+menu. On an iPhone, choose Share, then Add to Home Screen, in Safari. The
+installed iOS app keeps its own sign-in, so you sign in there once even if
+Safari already has a session.
+
+There is no offline mode and no service worker: a cached page would show stale
+pull request state, so the app needs the server to be reachable.
 
 ## Requirements
 

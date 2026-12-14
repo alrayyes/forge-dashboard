@@ -12,6 +12,7 @@ test('a pull request without checks raises noChecks, not a number that is missin
   expect(counts.pullRequests).toEqual({
     total: 2,
     running: 0,
+    queued: 0,
     failed: 1,
     passed: 0,
     cancelled: 0,
@@ -43,6 +44,7 @@ test('a pull request behind its base raises behindBase beside its CI part (#4656
   expect(counts.bots).toEqual({
     total: 1,
     running: 0,
+    queued: 0,
     failed: 0,
     passed: 1,
     cancelled: 0,
@@ -102,6 +104,7 @@ test('a cancelled pull request raises cancelled and sits in its own part (#3967)
   expect(counts.pullRequests).toEqual({
     total: 2,
     running: 0,
+    queued: 0,
     failed: 1,
     passed: 0,
     cancelled: 1,

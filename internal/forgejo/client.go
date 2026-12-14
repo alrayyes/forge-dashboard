@@ -630,11 +630,23 @@ func (c *Client) forgejoError(ctx context.Context, method, path string, resp *gi
 	return clientErr
 }
 
+// noResponseKind is the kind of a request that got no response. One never sent
+// because the token could not be had keeps the kind the token's source gave
+// it, so a refused sign-in is not read as the forge being unreachable (#7192),
+// and says so.
+func noResponseKind(err error) (dashboard.ForgeErrorKind, bool) {
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok {
+		return clientErr.Kind, clientErr.TokenNotRenewed
+	}
+
+	return dashboard.ForgeErrorUnreachable, false
+}
+
 // classifyForgejoError is forgejoError without the request log entry, and the
 // status code it would log.
 func classifyForgejoError(method, path string, resp *gitea.Response, err error) (*dashboard.ClientError, int) {
 	msg := err.Error()
-	kind := dashboard.ForgeErrorUnreachable
+	kind, tokenNotRenewed := noResponseKind(err)
 	statusCode := 0
 	upstreamStatus := 0
 	var rateLimit *dashboard.RateLimit
@@ -674,7 +686,7 @@ func classifyForgejoError(method, path string, resp *gitea.Response, err error) 
 		wrapped = fmt.Errorf("forgejo: unreadable reply to %s %s: %w", method, path, err)
 	}
 
-	clientErr := &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus, UnreadableReply: unreadable}
+	clientErr := &dashboard.ClientError{Kind: kind, Err: wrapped, RateLimit: rateLimit, UpstreamStatus: upstreamStatus, UnreadableReply: unreadable, TokenNotRenewed: tokenNotRenewed}
 	if resp == nil || cutOff {
 		clientErr.Fault = fault
 	}
@@ -1072,6 +1084,18 @@ func (c *Client) ListRepos(ctx context.Context) ([]dashboard.RepoRef, error) {
 	}
 }
 
+// mergeMethod names the merge style MergePullRequest will send for a repo, and
+// nothing for a style this build doesn't know or a repo that reports none.
+func mergeMethod(style gitea.MergeStyle) dashboard.MergeMethod {
+	switch method := dashboard.MergeMethod(style); method {
+	case dashboard.MergeMethodMerge, dashboard.MergeMethodSquash, dashboard.MergeMethodRebase,
+		dashboard.MergeMethodRebaseMerge, dashboard.MergeMethodFastForwardOnly:
+		return method
+	default:
+		return ""
+	}
+}
+
 func repoRef(r *gitea.Repository) dashboard.RepoRef {
 	owner := ""
 	if r.Owner != nil {
@@ -1094,6 +1118,11 @@ func repoRef(r *gitea.Repository) dashboard.RepoRef {
 		// one says nothing about the user's role: don't blame it.
 		WebhookLockedByConnection: r.Permissions == nil,
 		DefaultBranch:             r.DefaultBranch,
+		MergeMethod:               mergeMethod(r.DefaultMergeStyle),
+		// MergePullRequest doesn't send delete_branch_after_merge, and
+		// Forgejo's API merge deletes the branch only when that is sent. The
+		// repo's default_delete_branch_after_merge only prefills its web form.
+		MergeDeletesBranch: new(false),
 	}
 }
 
@@ -1445,12 +1474,12 @@ func (c *Client) toPullRequest(ctx context.Context, owner, name, repo string, p 
 	}
 
 	verdict := c.mergeStatus(owner, name, p)
-
 	row := dashboard.PullRequest{
 		Forge:                   dashboard.ForgeForgejo,
 		Repo:                    repo,
 		Number:                  int(p.Index),
 		Title:                   p.Title,
+		Milestone:               toPullRequestMilestone(p.Milestone),
 		URL:                     p.HTMLURL,
 		Author:                  posterLogin(p.Poster),
 		AuthorAvatarURL:         posterAvatarURL(p.Poster),
@@ -1675,6 +1704,15 @@ func (c *Client) closedIssues(ctx context.Context, owner, name string, m *dashbo
 	c.milestoneClosed.Store(key, closedIssueCount{raw: raw, issues: total})
 
 	return total
+}
+
+// toPullRequestMilestone numbers a milestone by its id, as toMilestone does.
+func toPullRequestMilestone(m *gitea.Milestone) *dashboard.PullRequestMilestone {
+	if m == nil {
+		return nil
+	}
+
+	return &dashboard.PullRequestMilestone{Number: int(m.ID), Title: m.Title}
 }
 
 // toMilestone maps an issue's milestone. Forgejo sends no address for one, so

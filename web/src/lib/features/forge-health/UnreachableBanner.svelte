@@ -179,7 +179,7 @@
      in the warning colour since nothing is wrong with the account. */
   :global(.unreachable-banner):where(*) {
     position: sticky;
-    top: 0;
+    top: env(safe-area-inset-top, 0px);
     z-index: 5;
     background: var(--warning-bg);
     border: 1px solid var(--warning);
@@ -216,7 +216,9 @@
     margin-top: 4px;
   }
 
-  :global(.unreachable-banner-retry):where(*) {
+  /* No :where(*) on the button: it would scope the rule to this component,
+     and Copy error details is drawn by a child (#7183). */
+  :global(.unreachable-banner-retry) {
     min-height: 44px;
     padding: 0 16px;
     font-family: inherit;
@@ -291,7 +293,7 @@
     :global(.unreachable-banner-text):where(*) {
       flex: 0 0 auto;
     }
-    :global(.unreachable-banner-row .unreachable-banner-retry):where(*) {
+    :global(.unreachable-banner-row .unreachable-banner-retry) {
       justify-content: center;
       text-align: center;
     }

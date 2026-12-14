@@ -20,6 +20,7 @@
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { referenceFromClick } from "#lib/reference-links.js";
+  import { catchItemLinks } from "#lib/in-app-links.js";
 
   // One entry per release in CHANGELOG.md, written to /changelog.json at
   // build time by scripts/changelog-json.ts (#813). This page makes no
@@ -126,6 +127,14 @@
     const anchor = found.anchor as HTMLElement;
     if (!anchor.id) anchor.id = `release-ref-${++anchorCount}`;
     event.preventDefault();
+    openItem(ref, found.url, anchor.id);
+  }
+
+  function openItem(
+    ref: { forge: string; repo: string; number: number },
+    url: string,
+    from: string,
+  ) {
     dialog?.open(
       {
         ...ref,
@@ -136,10 +145,57 @@
           ),
           ref.number,
         ),
-        url: found.url,
+        url,
       },
-      anchor.id,
+      from,
     );
+  }
+
+  // Any other link to an item of the project's repository opens here (#7205).
+  const projectRepo = () =>
+    project
+      ? [
+          {
+            forge: project.forge,
+            fullName: new URL(project.repoUrl).pathname.slice(1),
+            url: project.repoUrl,
+          },
+        ]
+      : [];
+  onMount(() =>
+    catchItemLinks(projectRepo, ({ forge, repo, number, url }, from) =>
+      openItem({ forge, repo, number }, url, from),
+    ),
+  );
+
+  function isProject(forge: string, repo: string): boolean {
+    return (
+      forge === project?.forge &&
+      !!project.repoUrl.toLowerCase().endsWith(`/${repo.toLowerCase()}`)
+    );
+  }
+
+  // A reference in the pop-up's own text swaps it for that item (#7205). Only
+  // this project's: anything else is followed to the forge.
+  function followReference(
+    ref: { forge: string; repo: string; number: number },
+    triggerId: string,
+  ): boolean {
+    if (!project || !isProject(ref.forge, ref.repo)) return false;
+    void dialog?.close().then(() =>
+      dialog?.open(
+        {
+          forge: ref.forge,
+          repo: ref.repo,
+          number: ref.number,
+          subject: "issue",
+          title: referenceTitle(undefined, ref.number),
+          url: `${project?.repoUrl}/issues/${ref.number}`,
+        },
+        triggerId,
+      ),
+    );
+    return true;
   }
 
   // The plain-text fallback, stripped once per release.
@@ -352,4 +408,8 @@
   </p>
 </div>
 
-<PullRequestDetailsDialog bind:this={dialog} />
+<PullRequestDetailsDialog
+  bind:this={dialog}
+  onReference={followReference}
+  trackedRepo={(forge, repo) => isProject(forge, repo)}
+/>

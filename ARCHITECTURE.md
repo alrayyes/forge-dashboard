@@ -405,6 +405,12 @@ One Go binary serves all of it. `web/` builds to static files that
   `list-controls.ts` (`drawListControls`) shows or hides them over the rows in
   view and hands focus on from one that hides. The rest of the bar's controls
   are still the page's.
+- **A link to an issue or pull request of a tracked repository opens here.**
+  `in-app-links.ts` is the one rule, applied to every plain click nothing else
+  handled; `popup-links.ts` opens the item on the list pages, and the Main
+  branches and release history pages wire it themselves with `catchItemLinks`.
+  The link keeps its forge address, so a middle or modified click still goes
+  there. A link that means to leave says so with `data-forge-link`.
 - **The dialog that shows an item's details** is
   `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
   `web/src/lib/features/details/`. The image viewer is the first out:
@@ -423,6 +429,26 @@ One Go binary serves all of it. `web/` builds to static files that
   first) and the avatars that failed to load. They share `DetailsSection`
   (heading and spacing), `DetailsMarkdown` (the rendered text and its styles)
   and `DetailsReactions` (the thumbs pills).
+  Opening an item from an address, a pill or a link is `following.ts`
+  (`createFollowing`), which the dashboard page wires to its dialog, board and
+  search. The Related band of a pull request's dialog is `pull-related.ts`,
+  and `following.ts` hands it out. The CI pill of a linked pull request comes
+  from `features/rows/row-chips.ts`, the rules a row's own pill follows.
+  What a row waits on, and the timer that turns an unknown merge status into a
+  late one, is `features/rows/row-waits.ts`.
+- **What holds a list update back** while the reader types, scrolls, hovers or
+  has a dialog open is `web/src/lib/board-holds.ts`.
+- **How the board gets its snapshots** is `web/src/lib/board-reads.ts`
+  (`createBoardReads`): it makes the feed below, applies what arrives, runs the
+  forced refreshes and holds the drafts toggle.
+- **The dialog on a board row** is
+  `web/src/lib/features/details/board-dialog.ts` (`createBoardDialog`): it
+  opens it, redraws its footer as the pull request changes and offers Reopen
+  after a Close. The page hands it the buttons other features draw.
+- **Leaving the page** aborts the dashboard's `leaving` signal. Whatever
+  listens on the document, the window or `document.fonts`, watches the DOM or
+  holds a timer stops on it. `tests/dashboard-teardown.spec.ts` visits each
+  view three times and counts what is left.
 - **The dashboard page's data** lives under `web/src/lib/data/`.
   `dashboard-feed.ts` does the reading: the first read, the poll at the pace the
   server advises, and the stream. Each answer goes to one handler,
@@ -451,6 +477,10 @@ One Go binary serves all of it. `web/` builds to static files that
   of the details dialog is `footer.ts`: the two Hide buttons, and for a hidden
   pull request its Restore. The page hands it the count, the read that follows a
   hide, the open details dialog and how to open a pull request from the list.
+- **Settings' Integrations group** is `web/src/lib/features/integrations/`:
+  the Passkeys and API tokens cards with their requests and styles
+  (`IntegrationsSection.svelte`) and the passkey ceremony's base64url handling
+  (`webauthn.ts`). The page only shows or hides it.
 - **The dashboard's rows** are moving to `web/src/lib/features/rows/`. The
   contents of an issue row are one component, and so are a pull request row's.
   Each list is one keyed list, `IssueList.svelte` and `PullList.svelte`: the
@@ -524,6 +554,8 @@ One Go binary serves all of it. `web/` builds to static files that
   the app, seals and saves it, and applies it as above. A webhook asked for
   on a public address gets the board's own secret afterwards, signed as the
   app; if that step fails the app stays and the redirect says `webhook=not_set`.
+  A return to Settings also says `revoke=not_confirmed` or `not_tried` when a
+  removed sign-in's grant may still stand.
   Settings shows it in `GitHubAppCard.svelte`
   (`web/src/lib/features/connections/`), which `GitHubConnection.svelte`
   mounts above the sign-in. It reads that status itself and removes a saved
@@ -541,13 +573,16 @@ One Go binary serves all of it. `web/` builds to static files that
 
 ### Server events
 
-`internal/serverevent` keeps a small, bounded log of what the server did, so
-the owner can read what happened around a slow or refused moment. The access
-log middleware records each request as one event: the route pattern (never the
-path or query), the method (anything unusual folds into `OTHER`), status,
-duration and the signed-in account or `anonymous`. No header, address, token or
-body is stored. Successful page and static-file loads and the health probes are
-left out; a failed one is kept.
+`internal/serverevent` keeps a small, bounded log of what the server did, so the
+owner can read what happened around a slow or refused moment. The access log
+middleware records each request as one event: the route pattern (never the path
+or query), the method (anything unusual folds into `OTHER`), status, duration
+and the signed-in account or `anonymous`. No header, address, token or body is
+stored. Of what a signed-in request named, the event keeps the forge, the
+repository (only a value shaped like `owner/repo`) and, on a pull request or
+issue route, the number. They are read from the query, the path or the first 64
+KiB of the body, and never from an MCP call. Successful page and static-file
+loads and the health probes are left out; a failed one is kept.
 
 Events go through a buffer with one writer, so recording never waits on the
 database. When the buffer is full an event is dropped and counted. Rows older
@@ -568,6 +603,11 @@ back a page at a time, the newest page first. A page's cursor holds time and row
 id, so events sharing a millisecond are neither missed nor repeated. A
 successful read over HTTP records no request event of its own.
 
+Both take `repo`, to keep the events naming one repository, and `number` to
+narrow those to one pull request or issue. The name is matched whole, ignoring
+ASCII case, on either forge. There is no index for it: the store reads the
+attributes while it scans in time order, and the row limit bounds that scan.
+
 A live dashboard stream is two events: `opened`, then why it ended
 (`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was
 open. Both carry the signed-in account and the stream's request id, and nothing
@@ -575,6 +615,16 @@ of what was sent. The request's own event still follows when the stream ends.
 
 The buffer outlives the shutdown signal and writes what is left once the server
 has stopped, so what open streams and last requests record is kept.
+
+The server records its own start and end as `system` events with the build
+version, so a restart is on record. A process that is killed records no end.
+
+A dashboard answer still succeeds when one of the things it adds from the store
+can't be read: hidden or ignored items, queued actions, auto-merge intents and
+so on. Each of those is a `degraded` event naming the part and `failed`,
+`timeout` or `invalid`, never the error's text. Every page load and live update
+reads them again, so each part and outcome is recorded once every five minutes,
+and the next event counts what was left out.
 
 A write the server makes to a pull request with nobody clicking is an event
 too: auto-merge, auto-update, a queued action and a merge-stack job. It names
@@ -584,6 +634,44 @@ server stopping is not recorded; one that times out is recorded as `failed`,
 though the forge may have done it. A failure repeated on every refresh, and the
 Renovate label added again while a pull request stays behind, are recorded once
 an hour; a success in between lets the next failure through.
+
+A merge a forge holds is followed from one published board to the next, with no
+call to the forge. A `scheduled_merge` event records that it was seen scheduled,
+pushed to, cancelled or merged, or that the pull request left the board without
+saying which, as a merge only a refresh saw does. When checks have passed and
+the forge still hasn't merged five minutes later, one `warn` event records the
+head, the merge status and the check state, and the row's auto-merge status says
+so. Nothing is repeated while nothing changes. The waits are held in memory, so
+a restart starts them again.
+
+A token of a linked account that can't be renewed is a `forge_call` event with
+`token_refresh` as its subject, and a line in the server log with a redacted
+reason. It names the forge, the step (asking for a new pair or storing it), the
+status and OAuth error code, and whether the link was marked as needing a
+sign-in. A refused or missing refresh token reads as `signin_expired`, which
+makes the board ask for a sign-in, and a forge that can't be reached reads as
+unreachable. The token's source hands the kind to the request it stops, so the
+Forgejo client, the linked-user GitHub client and the installation reads all
+report the same. The same failure is logged and kept once every five minutes,
+since every request that wants the token tries again. A refresh that fails
+after a sign-in stored a newer pair is neither logged nor kept: the request goes
+on with the new one. Forgejo retires the old pair before a sign-in has stored
+the new one, so a refresh that fails while a sign-in is under way waits for it
+to end before it is judged.
+
+A request stopped this way also carries `TokenNotRenewed` on its
+`ClientError`, whatever the kind. Nothing was asked of the forge, so auto-merge,
+merge stacks, automatic branch updates and webhook upkeep go by that and try
+again rather than record a refusal.
+
+What is decided about automation without writing to a forge is recorded as
+`automation`, whether the server decided it or a request to arm, cancel or queue
+did, so "why didn't it merge?" has an answer: the app-held auto-merge being
+armed or cleared and why, a queued action skipped, postponed or given up, and a
+merge stack that stopped or waits out its forge. A change the server couldn't
+save is one as well. It holds fixed words only. A wait or a failure that the
+refresh or a retry would repeat is recorded once an hour, and at once when it
+comes back after clearing up.
 
 Each webhook delivery is an event too, so a stale board can be traced to what
 the forge sent: accepted, ignored or refused, and why. It keeps the method and
@@ -917,10 +1005,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   installation. [Rate limits](docs/rate-limits.md#reading-the-stats) says how
   to read them.
 - **Modules taken out of `Dashboard.svelte`.**
-  `web/src/lib/page-subscriptions.ts` holds two: the drafts choice
-  that arrives late (`syncDraftsPreference`) and the redraw on a time zone
-  change (`redrawOnTimezoneChange`). Each takes the page's functions as
-  arguments. `web/src/lib/title-search-shortcut.ts` holds the "/" key that
+  `web/src/lib/page-subscriptions.ts` holds two: the redraw on a time zone
+  change (`redrawOnTimezoneChange`) and the once-a-second tick
+  (`everySecond`). Each takes the page's functions as arguments.
+  `web/src/lib/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
   `web/src/lib/dismiss-handlers.ts` holds what closes things when the person
@@ -947,7 +1035,7 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   flight, and the click that sends nothing while it is. The page passes the
   cancel state (`queuedCancels`) and the function that sends the cancel.
   `web/src/lib/features/actions/auto-update.ts` is a pull request's automatic
-  branch update (`createAutoUpdate`): the checkbox in the dialog and the write
+  branch update (`createAutoUpdate`): the switch in the dialog and the write
   behind it, where the last click wins, and the accepted choice drawn over
   reads that predate it. The page passes its lists and what redraws them.
   `web/src/lib/features/actions/auto-merge-choice.ts` does the same for an
@@ -957,15 +1045,19 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   (`createAutoMergeRequests`): the state each holds while it runs, its feedback
   line, and what follows an answer or one that never arrived. The page passes the
   state maps it walks for locks and holds, and the refusal line.
-  `web/src/lib/features/actions/auto-merge-cells.ts` draws the two footer buttons
-  (`createAutoMergeCells`): Enable auto-merge, which a lock or a read-only forge
-  turns into a locked button or hides, and Cancel auto-merge with its busy label
-  and focus slot. The page passes the state maps, the lock and the two requests.
+  `web/src/lib/features/actions/auto-merge-offers.ts` decides what the row's and
+  the Auto-merge switch in the dialog offers (`createAutoMergeOffers`): on or off,
+  busy, the reason it is unavailable and what a press asks for.
+  `web/src/lib/features/actions/rerun-run.ts` (`createRerunRun`) owns the
+  rerun itself: its state from request to queued or failed, and the failure
+  lines for a rerun, a Hide and an automatic-update change.
   `web/src/lib/features/actions/rerun-cells.ts` draws the Rerun failed checks
   button (`createRerunCells`): the busy and queued labels, the lock or hidden
   state of a read-only forge, and whether a rerun the forge accepted is still
-  held. The page passes the rerun state map, the hold length, the lock and the
-  request.
+  held. `rerun-run.ts` passes it the state map, the hold length, the lock and
+  the request.
+  `web/src/lib/features/actions/status-fix.ts` (`createStatusFix`) says which
+  action a status block offers to clear it and draws that button.
   `web/src/lib/features/actions/queue-offers.ts` builds the offer to queue a
   safe action for the rate limit reset (`createQueueOffers`): when a row gets
   one, its label, the request that queues it, `forResets` (a bulk run's held
@@ -988,6 +1080,16 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   branch (`createUpdateBranch`): what the row and the dialog offer, the request
   a press sends and what follows its answer. The page passes the state map, the
   lock, the refusal line and what redraws and re-reads the board.
+  `web/src/lib/features/actions/dependabot.ts` is a pull request's Dependabot
+  commands (`createDependabot`): what the row and the dialog draw of `Rebase` and
+  Recreate, the request a press sends, and the menu of the row. The page registers
+  the menu's dismiss handlers.
+  `web/src/lib/features/actions/renovate.ts` asks Renovate to rebase, and cancels
+  that (`createRenovate`): what the row and the dialog offer, and what a press
+  sends.
+  `web/src/lib/features/actions/server-requests.ts` follows those requests and
+  Update branch against each snapshot (`createServerRequests`), and
+  `queued-announcer.ts` says once how a queued action ended.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and

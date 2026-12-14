@@ -41,10 +41,11 @@ folded away until you open it.
 The footer of the pop-up has every action a pull request offers, so it can be
 acted on from it. The row itself draws only the main one. The footer lists the
 main action first (the one the server marks primary), then the others, with
-**Close pull request** last, on the right. Close pull request is an outlined red
-button with a pull-request-closed icon, so it doesn't pass for the pop-up's own
-close, which is the X at the top right. Closing can't be undone from the
-dashboard, and the two-step confirm still guards it. The buttons have the same
+**Close pull request** last. It sits in its own **Close without merging** section
+under a divider, on the left, so it isn't where you'd reach to dismiss the
+pop-up. It's an outlined red button with a pull-request-closed icon, so it
+doesn't pass for the pop-up's own close, which is the X at the top right. The
+two-step confirm guards it. The buttons have the same
 states on the row and in the footer: locked with the reason, queued, in flight
 and the two-step confirm for Merge and Close. A locked button stays on screen,
 greyed, with the reason printed as text beside it or in the status block under
@@ -234,11 +235,12 @@ as the title search, so it is remembered with the other filters and **Clear
 filters** empties it.
 
 Once the box holds text, a **Clear title filter** button appears inside it, in
-place of the `/` hint. It and Escape (with focus inside the box) empty the box and
-reset the title filter alone: the other filters stay as they are, and focus
-stays in the box. Escape on an empty box does nothing. The Insights title box
-has the same button and Escape, and so does the search box on Main branches
-(button label **Clear search**, see [Main branches](main-branches.md)).
+place of the `/` hint (shown with a mouse). It and Escape (with focus inside the
+box) empty the box and reset the title filter alone: the other filters stay as
+they are, and focus stays in the box. Escape on an empty box does nothing. The
+Insights title box has the same button and Escape, and so does the search box on
+Main branches (button label **Clear search**, see [Main
+branches](main-branches.md)).
 
 ## The result bar
 
@@ -602,77 +604,75 @@ The pills ahead of the list are four labelled groups, **Forge** (GitHub,
 Forgejo), **CI** (Failing, Running, Passing, Cancelled, No checks), **Merge**
 (Conflicting, Out of date) and **Review** (Ready, Needs review, Review
 requested). Each group is single choice with its own **All**, and the groups
-combine: Forgejo with Failing shows the failing Forgejo pull requests. Each pill
-is the same 32px outlined pill the Main branches filters use, tinted with the
-accent when pressed, and carries a count: the pull requests choosing it would
-list, with the other groups' picks applied and its own group's left out, so
-**All** is what the other groups leave. On a phone each pill keeps its 32px
+combine: Forgejo with Failing shows the failing Forgejo pull requests. Each
+pill is the same 32px outlined pill the Main branches filters use, tinted with
+the accent when pressed, and carries a count: the pull requests choosing it
+would list, with the other groups' picks applied and its own group's left out,
+so **All** is what the other groups leave. On a phone each pill keeps its 32px
 drawing inside a 44px tap area. In the phone Filters sheet the same pills sit
 above the Repository, Author and Label dropdowns, each with its name written
-above it, and the footer button reads **Show N results**. A chip
-removes one value, and **Clear filters** resets every group. A pill is offered
-only when it would show something and not when it matches every pull request. A
-single pill saved before the groups existed (`pr.quick`) is ignored, and the
-next save leaves it out. The pills are the only CI filter: the board header has
-no separate CI status dropdown, on this page, Releases, and Bots. When the
-filters leave no row, on this page, Releases, Bots and Issues, the list says
-what is set and never changes a pick itself. A pill that is the only filter
-reads as an answer ("Nothing is failing."), and a pick whose last row has left
-stays picked. With more set the message names each (`No pull requests match
-these filters: CI Failing, Title "build".`), and each has its own button: **Show
-all CI states** (or forges, merge states, review states) puts only that group
-back to **All** and moves focus to that group's **All** pill, or to the Filters
-button on a phone, where the pills are in the sheet; **Clear title search**
-empties the box; any other filter's button, such as the one for a repository filter,
+above it, and the footer button reads **Show N results**. A chip removes one
+value, and **Clear filters** resets every group. Every pill is drawn, whatever
+the rows hold. One that matches nothing with the other filters is disabled,
+keeps its count and says why, and the active one stays enabled. The Forge group
+is left out only when one forge is configured. A single pill saved before the
+groups existed (`pr.quick`) is ignored, and the next save leaves it out. The
+pills are the only CI filter: the board header has no separate CI status
+dropdown, on this page, Releases, and Bots. When the filters leave no row, on
+this page, Releases, Bots and Issues, the list says what is set and never
+changes a pick itself. A pill that is the only filter reads as an answer
+("Nothing is failing."), and a pick whose last row has left stays picked. With
+more set the message names each (`No pull requests match these filters: CI
+Failing, Title "build".`), and each has its own button: **Show all CI states**
+(or forges, merge states, review states) puts only that group back to **All**
+and moves focus to that group's **All** pill, or to the Filters button on a
+phone, where the pills are in the sheet; **Clear title search** empties the
+box; any other filter's button, such as the one for a repository filter,
 removes that one. On Issues the page's own rules count too: **Hide Dependency
 Dashboard** is named with **Show dependency dashboards**, and a hidden-title
 pattern with **Clear hidden-title pattern**. A rule your settings apply has no
 control on the page, so its button is **Open Settings**. A rule that hides no
 issue is not named. The other filters stay. When a refresh empties the list, a
-status region says so once and focus does not move. The message goes when a
-row matches again. The
-**Queued** pill shows the pull requests whose `queuedOnly` is true: every
-unfinished check waits for a runner and none has started. **Running** leaves
-those out, so a pull request with one check running and one queued is under
-Running only, and a row from a server that sends no `queuedOnly` stays under
-Running. The Insights CI status chart has a matching Queued bar, so its bars
-still add up to the number of open pull requests. The
-**Cancelled** pill shows the pull requests whose row reads Cancelled, the ones
-whose only non-passing runs were cancelled. A pull request doesn't read Passing
-while its row counts a cancelled job.
-The **No checks** pill shows the pull requests that have no CI
-configured. A CI status saved from when the dropdown existed is ignored, and the
-next save leaves it out. The **Out of date** pill, on this page and on Bots,
-keeps the pull requests whose base branch has moved on, the same `outOfDate`
-answer the server sends for the row's Out of date badge, though a row with a
-live Update branch button (a bot row keeps the badge beside it) or a confirmed
-conflict leaves the badge out. An empty
-pull request is left out. The choice is saved like the other pills. Next to
-them an **Auto-merge** control has Any, On,
-and Off. On shows only pull requests that have auto-merge armed, Off only those
-without. It combines with the pill groups, so Failing with Auto-merge On finds
-armed pull requests whose checks have since failed. In the phone Filters sheet
-its choices are 44px targets at their own width, and a pressed choice keeps its
-size when high-contrast mode swaps the fill for a border.
+status region says so once and focus does not move. The message goes when a row
+matches again. The **Queued** pill shows the pull requests whose `queuedOnly`
+is true: every unfinished check waits for a runner and none has started.
+**Running** leaves those out, so a pull request with one check running and one
+queued is under Running only, and a row from a server that sends no
+`queuedOnly` stays under Running. A run held for approval counts as Running,
+not Failing. The Insights CI status chart draws both pills the same way and has
+a matching Queued bar, so its bars still add up to the number of open pull
+requests. The **Cancelled** pill shows the pull requests whose row reads
+Cancelled, the ones whose only non-passing runs were cancelled. A pull request
+doesn't read Passing while its row counts a cancelled job. The **No checks**
+pill shows the pull requests that have no CI configured. A CI status saved from
+when the dropdown existed is ignored, and the next save leaves it out. The
+**Out of date** pill, on this page and on Bots, keeps the pull requests whose
+base branch has moved on, the same `outOfDate` answer the server sends for the
+row's Out of date badge, though a row with a live Update branch button (a bot
+row keeps the badge beside it) or a confirmed conflict leaves the badge out. An
+empty pull request is left out. The choice is saved like the other pills. Next
+to them an **Auto-merge** control has Any, On, and Off. On shows only pull
+requests that have auto-merge armed, Off only those without. It combines with
+the pill groups, so Failing with Auto-merge On finds armed pull requests whose
+checks have since failed. In the phone Filters sheet its choices are 44px
+targets at their own width, and a pressed choice keeps its size when
+high-contrast mode swaps the fill for a border.
 
-A **Refs issue** control beside it has Any, **Has issue**, and **No issue** (the
-full wording, "References an issue" and "References no issue", is each button's
-name and tooltip, and the active-filter chip's text). **Has issue** keeps the
-pull requests that close or reference at least one ticket (the ones with a
-"Closes" or a "Refs" pill), since a close is the strong form of a ref, and **No
-issue** the rest. There is no separate closing control. Like Auto-merge it is
-saved with your other filters, comes back after a reload, is emptied by **Clear
-filters**, and offers a choice only while it would change the list: one every
-row has shows what Any shows, and one no row has shows nothing, so a control
-with no choice left is hidden in both the bar and the Filters sheet. A choice
-that is the active pick stays so it can be cleared. The same goes for Auto-merge
-and the pill groups; a pill group left with only All is hidden, and All is never
-hidden on its own. On a phone it is in the Filters sheet with 44px choices. The
-pick is shared with the Bots and Releases pages, which filter by it too, so a
-pick made here can leave those lists empty; the control shows it there, and Any
-or **Clear filters** brings the rows back. A pick that is not yes or no is
-dropped on load, and so is a closing choice saved before the two controls were
-merged.
+A **Refs issue** control beside it has Any, **Has issue**, and **No issue**
+(the full wording, "References an issue" and "References no issue", is each
+button's name and tooltip, and the active-filter chip's text). **Has issue**
+keeps the pull requests that close or reference at least one ticket (the ones
+with a "Closes" or a "Refs" pill), since a close is the strong form of a ref,
+and **No issue** the rest. There is no separate closing control. Like
+Auto-merge it is saved with your other filters, comes back after a reload, is
+emptied by **Clear filters**, and draws every choice: one no row has is
+disabled and says why, unless it is the active pick, which stays enabled so it
+can be cleared. The same goes for Auto-merge and the pill groups. On a phone it
+is in the Filters sheet with 44px choices. The pick is shared with the Bots and
+Releases pages, which filter by it too, so a pick made here can leave those
+lists empty; the control shows it there, and Any or **Clear filters** brings
+the rows back. A pick that is not yes or no is dropped on load, and so is a
+closing choice saved before the two controls were merged.
 
 ## Bots
 

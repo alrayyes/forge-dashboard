@@ -59,7 +59,7 @@ func resolveQueuedActionsFor(ctx context.Context, deps Deps) ([]dashboard.Queued
 		return nil, errCouldNotLoadQueuedActions
 	}
 
-	return items, nil
+	return publicQueuedActions(items), nil
 }
 
 // handleQueuedActionsCreate implements POST /api/v1/queued-actions (#756). It
@@ -102,18 +102,22 @@ func handleQueuedActionsCreate(deps Deps) http.HandlerFunc {
 		})
 		if err != nil {
 			slog.Error("could not queue action", "error", err)
+			recordAutomationDecision(r.Context(), deps, dashboard.AutomationDecision{
+				By: dashboard.AutomationQueuedAction, Outcome: dashboard.DecisionNotQueued, Reason: "store_failed",
+				Forge: pr.Forge, Repo: req.FullName, Number: req.Number, Action: req.Action,
+			})
 			writeJSON(w, http.StatusInternalServerError, errorBody("could not queue the action"))
 
 			return
 		}
 		if !created {
-			writeJSON(w, http.StatusOK, item)
+			writeJSON(w, http.StatusOK, publicQueuedAction(item))
 
 			return
 		}
 
 		deps.Service.QueuedActionsChanged()
-		writeJSON(w, http.StatusCreated, item)
+		writeJSON(w, http.StatusCreated, publicQueuedAction(item))
 	}
 }
 

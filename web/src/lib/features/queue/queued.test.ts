@@ -22,9 +22,9 @@ describe('actions queued for a rate limit reset', () => {
   test('only a usable action on a pull request that is behind', () => {
     const offered = [
       { action: 'update_branch', blocked: { code: 'x' } },
-      { action: 'renovate_rebase' },
+      { action: 'bot_rebase' },
     ];
-    expect(queueableAction(row(true, offered))).toBe('renovate_rebase');
+    expect(queueableAction(row(true, offered))).toBe('bot_rebase');
     expect(queueableAction(row(false, offered))).toBeNull();
     expect(queueableAction(row(true, [{ action: 'merge' }]))).toBeNull();
   });
@@ -34,6 +34,12 @@ describe('actions queued for a rate limit reset', () => {
       row(true, [{ action: 'update_branch', blocked: { code } }]);
     expect(queueableAction(blocked('rate_limited'))).toBe('update_branch');
     expect(queueableAction(blocked('conflict'))).toBeNull();
+  });
+
+  test('a queued bot rebase reads without naming the bot', () => {
+    expect(
+      queuedText({ ...queued('queued'), action: 'bot_rebase' }),
+    ).toStartWith('Bot rebase queued for ');
   });
 
   test('what each status says', () => {

@@ -179,3 +179,112 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(results.violations).toEqual([]);
   });
 }
+
+// Larger numbers and icons from 1024px, so they read at a glance (#6134). The
+// sizes are CSS on the assembled header, and change at a viewport width.
+// https://github.com/alrayyes/forge-dashboard/issues/6134
+const sizes = (page: Page) =>
+  page.evaluate(() => {
+    const all = (selector: string) => [...document.querySelectorAll(selector)];
+    const size = (e: Element) => {
+      const { width, height } = e.getBoundingClientRect();
+      return { width: Math.round(width), height: Math.round(height) };
+    };
+    const unique = <T>(values: T[]) =>
+      [...new Set(values.map((v) => JSON.stringify(v)))].map(
+        (v) => JSON.parse(v) as T,
+      );
+
+    return {
+      linkHeights: unique(
+        all('.app-nav .theme-toggle, #logout-button').map(
+          (e) => size(e).height,
+        ),
+      ),
+      iconOnly: unique(
+        all('.app-nav .theme-toggle:not(:has(.nav-pills)), #logout-button').map(
+          size,
+        ),
+      ),
+      icons: unique(
+        all('.app-nav .theme-toggle > svg, #logout-button > svg').map(size),
+      ),
+      pillHeights: unique(
+        all('.app-nav .nav-pills').map((e) => size(e).height),
+      ),
+      numbers: unique(
+        all('.app-nav .nav-pills').map((e) => getComputedStyle(e).fontSize),
+      ),
+      glyphs: unique(
+        // The still clock stands in for the spinner only under reduced motion,
+        // and the spinner's box grows as it turns.
+        all('.app-nav .nav-pills svg:not(.glyph-clock, .glyph-spin)').map(size),
+      ),
+    };
+  });
+
+for (const width of [1024, 1280]) {
+  test(`at ${width}px the navigation is drawn larger`, async ({ page }) => {
+    await open(page, width);
+
+    expect(await sizes(page)).toEqual({
+      linkHeights: [36],
+      iconOnly: [{ width: 36, height: 36 }],
+      icons: [{ width: 18, height: 18 }],
+      pillHeights: [24],
+      numbers: ['13px'],
+      glyphs: [{ width: 13, height: 13 }],
+    });
+    const brand = await box(page, 'header .brand');
+    const nav = await box(page, '.app-nav');
+    const signOut = await box(page, '#logout-button');
+    // Still one row with the brand, three digit counts and all.
+    const centre = (b: typeof nav) => b.y + b.height / 2;
+    expect(Math.abs(centre(brand) - centre(nav))).toBeLessThan(2);
+    expect(Math.abs(centre(signOut) - centre(nav))).toBeLessThan(2);
+    expect(nav.x + nav.width).toBeLessThanOrEqual(width);
+    expect(signOut.x + signOut.width).toBeLessThanOrEqual(width);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+}
+
+for (const width of [820, 1023]) {
+  test(`at ${width}px the navigation keeps its size`, async ({ page }) => {
+    await open(page, width);
+
+    expect(await sizes(page)).toEqual({
+      linkHeights: [30],
+      iconOnly: [{ width: 30, height: 30 }],
+      icons: [{ width: 16, height: 16 }],
+      pillHeights: [20],
+      numbers: ['11px'],
+      glyphs: [{ width: 11, height: 11 }],
+    });
+  });
+}
+
+test('at 1024px with 200% text the larger header does not scroll sideways', async ({
+  page,
+}) => {
+  await open(page, 1024);
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+
+  const nav = await box(page, '.app-nav');
+  expect(nav.x + nav.width).toBeLessThanOrEqual(1024);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the larger header has no axe violations, ${scheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page, 1280);
+
+    const results = await new AxeBuilder({ page })
+      .include('header')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations).toEqual([]);
+  });
+}

@@ -6,6 +6,7 @@ import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { showEveryCheck } from './show-every-check';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -21,6 +22,7 @@ const STATES = [
 ];
 
 async function open(page: Page) {
+  await showEveryCheck(page);
   const now = new Date().toISOString();
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>

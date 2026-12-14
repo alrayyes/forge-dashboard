@@ -6,6 +6,12 @@ import type { CheckCounts } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
 import type { Retyped, Schema } from './data/api.js';
+import {
+  AGE_RANGES,
+  authorChoices,
+  minutesAgo,
+} from './features/filters/index.js';
+import { authorParts } from './features/rows/index.js';
 import type { ForgeHealthEntry } from './forge-lock';
 import {
   advisoryFactsOf,
@@ -16,6 +22,12 @@ import {
   ownOf,
   setOwn,
 } from './forges';
+import {
+  joinLabels,
+  type PickChoice,
+  parsePick,
+  repoName,
+} from './label-filter';
 import type { NavCount } from './nav-counts.svelte';
 import type { Check } from './pipeline-checks';
 import { rowClaim } from './row-claim';
@@ -122,13 +134,13 @@ export function statusCount(counts: MainBranchCounts, key: StatusPill): number {
 }
 
 // The Branches nav pill's numbers from the page's own counts, so the pill and
-// the chips are one tally however their two reads fall. The pill has no Queued
-// part, so a queued row stays in its running number.
+// the chips are one tally however their two reads fall.
 export function branchNavCount(counts: MainBranchCounts): NavCount {
   return {
     total: counts.total,
     failed: counts.failed,
-    running: counts.running + counts.queued,
+    running: counts.running,
+    queued: counts.queued,
     passed: counts.passed,
     cancelled: counts.cancelled,
     none: counts.none,
@@ -157,24 +169,85 @@ export function mainBranchClaim(
   });
 }
 
-// The rows newest default-branch commit first, whatever their status. A row
-// with no readable commit time goes after every dated one. Ties and undated
-// rows go by full name, then forge. The server sends rows unordered; this is
-// the one place the page orders them. Returns a new array.
-export function sortMainBranches(rows: readonly MainBranch[]): MainBranch[] {
-  const committed = (b: MainBranch): number | null => {
-    const t = Date.parse(b.commit?.committedAt ?? '');
-    return Number.isNaN(t) ? null : t;
+// What the list can be ordered by (#6162).
+export type MainSort = 'commit' | 'status' | 'repo';
+
+export const MAIN_SORT_OPTIONS: readonly { value: MainSort; label: string }[] =
+  [
+    { value: 'commit', label: 'Sorted by Latest commit' },
+    { value: 'status', label: 'Sorted by Status' },
+    { value: 'repo', label: 'Sorted by Repository' },
+  ];
+
+// A saved sort, or the default for none and for one this page does not know.
+export const mainSortFrom = (saved: string | undefined): MainSort =>
+  MAIN_SORT_OPTIONS.find((o) => o.value === saved)?.value ?? 'commit';
+
+// Worst first, then what is under way or waiting, then what is over.
+const STATUS_ORDER: readonly (MainBranchStatus | 'queued')[] = [
+  'failed',
+  'running',
+  'queued',
+  'awaiting_approval',
+  'cancelled',
+  'unknown',
+  'passed',
+  'none',
+];
+
+// A status the page does not know sorts with having no pipeline, as it counts.
+const statusRank = (b: MainBranch): number => {
+  const rank = STATUS_ORDER.indexOf(filedStatus(b));
+  return rank < 0 ? STATUS_ORDER.length - 1 : rank;
+};
+
+const committed = (b: MainBranch): number | null => {
+  const t = Date.parse(b.commit?.committedAt ?? '');
+  return Number.isNaN(t) ? null : t;
+};
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+// Newest commit first. A row with no readable commit time goes after every
+// dated one. Ties and undated rows go by full name, then forge.
+function byCommit(a: MainBranch, b: MainBranch): number {
+  const ta = committed(a);
+  const tb = committed(b);
+  if (ta !== null && tb === null) return -1;
+  if (ta === null && tb !== null) return 1;
+  if (ta !== null && tb !== null && ta !== tb) return tb - ta;
+  return compare(a.fullName, b.fullName) || compare(a.forge, b.forge);
+}
+
+const byName = (a: MainBranch, b: MainBranch) =>
+  compare(a.fullName.toLowerCase(), b.fullName.toLowerCase()) ||
+  compare(a.forge, b.forge);
+
+const ORDERS: Record<MainSort, (a: MainBranch, b: MainBranch) => number> = {
+  commit: byCommit,
+  status: (a, b) => statusRank(a) - statusRank(b) || byCommit(a, b),
+  repo: byName,
+};
+
+// The rows in the order asked for, latest commit first by default. The server
+// sends rows unordered; this is the one place the page orders them. Returns a
+// new array.
+export function sortMainBranches(
+  rows: readonly MainBranch[],
+  by: MainSort = 'commit',
+): MainBranch[] {
+  return rows.toSorted(ORDERS[by]);
+}
+
+// One page of the rows. A page past the end is the last one, and no rows at all
+// is still one page.
+export function pageOfRows<T>(rows: readonly T[], page: number, size: number) {
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const shown = Math.min(page, pages);
+  return {
+    page: shown,
+    pages,
+    rows: rows.slice((shown - 1) * size, shown * size),
   };
-  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  return rows.toSorted((a, b) => {
-    const ta = committed(a);
-    const tb = committed(b);
-    if (ta !== null && tb === null) return -1;
-    if (ta === null && tb !== null) return 1;
-    if (ta !== null && tb !== null && ta !== tb) return tb - ta;
-    return compare(a.fullName, b.fullName) || compare(a.forge, b.forge);
-  });
 }
 
 export type MainBranches = Omit<Schema<'MainBranches'>, 'forges' | 'branches'> &
@@ -203,16 +276,19 @@ export function supersedes(
 export type StatusPill = 'all' | MainBranchStatus | 'queued';
 export type ForgeFilter = string;
 
-// Any row, only rows with open advisories, or only rows known to have none.
-// A row whose answer is unknown, or that has none, is under neither of the
-// last two: unknown is no answer and never zero.
-export type AdvisoryFilter = 'all' | 'has' | 'none';
+// Any row, only rows with open advisories, only rows known to have none, or
+// only rows with no answer. Unknown is its own choice and never zero.
+export type AdvisoryFilter = 'all' | 'has' | 'none' | 'unknown';
 
 export type MainBranchFilter = {
   status: StatusPill;
   forge: ForgeFilter;
   advisories: AdvisoryFilter;
   query: string;
+  // The picked authors, forge-qualified, one per line (label-filter.ts), and
+  // the most minutes since the newest commit. Empty is any (#6163).
+  author: string;
+  committed: string;
 };
 
 export const DEFAULT_FILTER: MainBranchFilter = {
@@ -220,6 +296,8 @@ export const DEFAULT_FILTER: MainBranchFilter = {
   forge: 'all',
   advisories: 'all',
   query: '',
+  author: '',
+  committed: '',
 };
 
 export const STATUS_LABEL: Record<MainBranchStatus, string> = {
@@ -380,7 +458,68 @@ export function isFiltered(filter: MainBranchFilter): boolean {
     filter.status !== 'all' ||
     filter.forge !== 'all' ||
     filter.advisories !== 'all' ||
-    filter.query !== ''
+    filter.query !== '' ||
+    filter.author !== '' ||
+    filter.committed !== ''
+  );
+}
+
+// The newest commit's author as a pick saves it.
+const authorKey = (b: MainBranch) =>
+  `${b.forge}:${b.commit?.author ?? ''}`.toLowerCase();
+
+// A row with no commit time is in no range.
+const committedWithin = (b: MainBranch, minutes: string) =>
+  minutesAgo(b.commit?.committedAt ?? '') <= Number(minutes);
+
+// Whether the newest commit is by a picked author and young enough. No pick and
+// no range keep everything.
+const matchesCommit = (b: MainBranch, authors: string[], minutes: string) =>
+  (authors.length === 0 || authors.includes(authorKey(b))) &&
+  (minutes === '' || committedWithin(b, minutes));
+
+// The authors the pick offers, each counted over the rows the other filters
+// keep. A picked one stays at zero, so it can be unticked.
+export function authorOptions(
+  branches: MainBranch[],
+  filter: MainBranchFilter,
+): PickChoice[] {
+  const rows = applyFilter(branches, { ...filter, author: '' });
+  const counts = new Map<string, number>();
+  for (const b of rows)
+    counts.set(authorKey(b), (counts.get(authorKey(b)) ?? 0) + 1);
+  const picked = parsePick(filter.author);
+  const listed = [
+    ...rows.map((b) => ({ forge: b.forge, author: b.commit?.author ?? '' })),
+    ...picked
+      .filter((key) => !counts.has(key))
+      .map((key) => ({
+        forge: key.slice(0, key.indexOf(':')),
+        author: repoName(key),
+      })),
+  ];
+  return authorChoices(listed).map((choice) => {
+    const { name, bot } = authorParts(choice.text);
+    return {
+      ...choice,
+      text: name,
+      detail: String(counts.get(choice.value) ?? 0),
+      tag: bot ? 'bot' : undefined,
+    };
+  });
+}
+
+// The commit ages worth offering (#1427): those some row is in, given the
+// other filters, plus the picked one.
+export function committedOffered(
+  branches: MainBranch[],
+  filter: MainBranchFilter,
+): Set<string> {
+  const rows = applyFilter(branches, { ...filter, committed: '' });
+  return new Set(
+    AGE_RANGES.map((r) => r.value).filter(
+      (v) => v === filter.committed || rows.some((b) => committedWithin(b, v)),
+    ),
   );
 }
 
@@ -391,7 +530,9 @@ export function applyFilter(
   filter: MainBranchFilter,
 ): MainBranch[] {
   const query = filter.query.trim().toLowerCase();
+  const authors = parsePick(filter.author);
   return branches.filter((b) => {
+    if (!matchesCommit(b, authors, filter.committed)) return false;
     if (filter.status !== 'all' && filedStatus(b) !== filter.status)
       return false;
     if (filter.forge !== 'all' && b.forge !== filter.forge) return false;
@@ -413,19 +554,19 @@ export function applyFilter(
   });
 }
 
-// Which advisory choice a row falls under, or null when its answer is
-// unknown or absent: no source reading a repo says nothing about it either.
-function advisoryChoice(b: MainBranch): 'has' | 'none' | null {
-  if (b.advisories?.state !== 'known') return null;
+// Which advisory choice a row falls under. An absent answer is unknown too: no
+// source reading a repo says nothing about it.
+function advisoryChoice(b: MainBranch): Exclude<AdvisoryFilter, 'all'> {
+  if (b.advisories?.state !== 'known') return 'unknown';
   if (b.advisories.count > 0) return 'has';
   // A zero over part of the lock files is not a clean bill.
-  return b.advisories.partial ? null : 'none';
+  return b.advisories.partial ? 'unknown' : 'none';
 }
 
-// How many rows each choice holds, and how many are under neither.
+// How many rows each choice holds.
 export function advisoryCounts(branches: readonly MainBranch[]) {
   const counts = { has: 0, none: 0, unknown: 0 };
-  for (const b of branches) counts[advisoryChoice(b) ?? 'unknown']++;
+  for (const b of branches) counts[advisoryChoice(b)]++;
   return counts;
 }
 
@@ -437,8 +578,7 @@ export function offeredAdvisories(
 ): Set<AdvisoryFilter> {
   const offered = new Set<AdvisoryFilter>(['all', filter.advisories]);
   for (const b of applyFilter(branches, { ...filter, advisories: 'all' })) {
-    const choice = advisoryChoice(b);
-    if (choice) offered.add(choice);
+    offered.add(advisoryChoice(b));
   }
   return offered;
 }
@@ -534,7 +674,7 @@ export const MAIN_BRANCH_STATUSES = [
   'unknown',
   'none',
 ];
-const ADVISORY_CHOICES = ['all', 'has', 'none'];
+const ADVISORY_CHOICES = ['all', 'has', 'none', 'unknown'];
 
 export function filterFromState(
   saved: Record<string, string> | undefined,
@@ -551,7 +691,15 @@ export function filterFromState(
     : 'all';
   const query =
     typeof saved?.query === 'string' ? saved.query.slice(0, 200) : '';
-  return { status, forge, advisories, query };
+  // Held to the limits the pick control holds them to.
+  const author =
+    typeof saved?.author === 'string'
+      ? joinLabels(parsePick(saved.author))
+      : '';
+  const committed = AGE_RANGES.some((r) => r.value === saved?.committed)
+    ? (saved?.committed as string)
+    : '';
+  return { status, forge, advisories, query, author, committed };
 }
 
 // A link (a release, an advisories page) is shown only for an http(s) url, so
@@ -575,6 +723,10 @@ export function filterToState(
     forge: filter.forge,
     advisories: filter.advisories,
     query: filter.query,
+    // Written while empty too: a browser takes only the keys the server copy
+    // has, so a cleared pick has to be in it.
+    author: filter.author,
+    committed: filter.committed,
   };
 }
 

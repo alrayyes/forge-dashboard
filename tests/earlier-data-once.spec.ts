@@ -171,7 +171,8 @@ for (const width of [390, 1280]) {
       author: 'dependabot',
       allowedActions: [
         { action: 'merge', blocked: STALE },
-        { action: 'dependabot_rebase', blocked: STALE },
+        { action: 'bot_rebase', blocked: STALE },
+        { action: 'bot_recreate' },
       ],
     });
     // The second host of the kind still answers, so the buttons stay drawn.
@@ -240,7 +241,7 @@ for (const [name, down] of [
     page,
   }) => {
     await openStreamed(page, { forges: [down()], prs: [stale(1), stale(2)] });
-    await page.getByRole('button', { name: 'Pause live updates' }).click();
+    await page.getByRole('switch', { name: 'Live updates' }).click();
 
     await push(page, { forges: [up()], prs: [pr(1), pr(2)] });
 

@@ -191,6 +191,146 @@ test.describe('settings page', () => {
       }).toPass();
     });
 
+    // #7289: the page is prerendered, so the control shows before its handler
+    // is attached. The app's scripts are held to make that window certain.
+    test('a choice made before the page has wired up the control applies', async ({
+      page,
+    }) => {
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route('**/_app/immutable/**/*.js', async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto('/settings.html#display', { waitUntil: 'commit' });
+      await page.click('.theme-segmented label:has-text("Dark")');
+      release();
+
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      await expect(
+        page.locator('.theme-segmented input[value="dark"]'),
+      ).toBeChecked();
+      await expect(async () => {
+        const res = await page.request.get('/api/v1/settings/theme');
+        expect((await res.json()).theme).toBe('dark');
+      }).toPass();
+    });
+
+    // #7289: the same window with a theme already saved. The reads made on
+    // load answer with that old theme, after the pick has been saved.
+    for (const { saved, label, value } of [
+      { saved: 'dark', label: 'Light', value: 'light' },
+      { saved: 'light', label: 'Dark', value: 'dark' },
+      { saved: 'dark', label: 'System', value: '' },
+    ]) {
+      test(`with ${saved} saved, ${label} picked before the page is wired up applies`, async ({
+        page,
+        context,
+        baseURL,
+      }) => {
+        await page.request.put('/api/v1/settings/theme', {
+          data: { theme: saved },
+        });
+        await context.addCookies([
+          { name: 'forge-board-theme', value: saved, url: baseURL },
+        ]);
+        let release: () => void = () => {};
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route('**/_app/immutable/**/*.js', async (route) => {
+          await held;
+          await route.continue();
+        });
+        let answerReads: () => void = () => {};
+        const saveAnswered = new Promise<void>((resolve) => {
+          answerReads = resolve;
+        });
+        const puts: unknown[] = [];
+        page.on('request', (req) => {
+          if (req.method() === 'PUT') puts.push(req.postDataJSON());
+        });
+        page.on('response', (res) => {
+          if (res.request().method() === 'PUT') answerReads();
+        });
+        for (const url of ['**/api/v1/settings/theme', '**/api/v1/settings']) {
+          await page.route(url, async (route) => {
+            if (route.request().method() !== 'GET') return route.continue();
+            const response = await route.fetch();
+            const body = await response.json();
+            await saveAnswered;
+            await route.fulfill({
+              response,
+              json: { ...body, theme: saved },
+            });
+          });
+        }
+        await page.goto('/settings.html#display', { waitUntil: 'commit' });
+        await page.click(`.theme-segmented label:has-text("${label}")`);
+        const settingsRead = page.waitForResponse(
+          (res) => new URL(res.url()).pathname === '/api/v1/settings',
+        );
+        release();
+        await settingsRead;
+        // The settings answer has been applied once its fields are on.
+        await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
+
+        await expect(
+          page.locator(`.theme-segmented input[value="${value}"]`),
+        ).toBeChecked();
+        await expect
+          .poll(() => page.locator('html').getAttribute('data-theme'))
+          .toBe(value || null);
+        const res = await page.request.get('/api/v1/settings/theme');
+        expect((await res.json()).theme).toBe(value);
+        expect(puts).toEqual([{ theme: value }]);
+      });
+    }
+
+    // #7289: the reads made on load answer with what was saved before the
+    // pick, and can arrive after the pick has been saved.
+    test('a load still in flight does not undo a choice made during it', async ({
+      page,
+    }) => {
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let read = 0;
+      let answered = 0;
+      for (const url of ['**/api/v1/settings/theme', '**/api/v1/settings']) {
+        await page.route(url, async (route) => {
+          if (route.request().method() !== 'GET') return route.continue();
+          const response = await route.fetch();
+          read++;
+          await held;
+          await route.fulfill({ response });
+          answered++;
+        });
+      }
+      await page.goto('/settings.html#display');
+      await expect.poll(() => read).toBeGreaterThanOrEqual(2);
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes('/api/v1/settings/theme') &&
+            res.request().method() === 'PUT',
+        ),
+        page.click('.theme-segmented label:has-text("Dark")'),
+      ]);
+      release();
+      await expect.poll(() => answered === read).toBe(true);
+      // The settings answer has been applied once its fields are on.
+      await expect(page.locator('#renovate-rebase-label')).toBeEnabled();
+
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      await expect(
+        page.locator('.theme-segmented input[value="dark"]'),
+      ).toBeChecked();
+    });
+
     test('switching back to Light removes the dark attribute', async ({
       page,
     }) => {

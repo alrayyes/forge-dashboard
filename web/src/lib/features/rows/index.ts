@@ -17,17 +17,13 @@ import type TitleAndLabels from './TitleAndLabels.svelte';
 export type {
   AutoMergeOffer,
   CloseOffer,
+  DependabotOffer,
   MergeOffer,
+  RenovateOffer,
   UpdateBranchOffer,
 } from '#lib/offers.js';
-export {
-  type Dated,
-  datedBy,
-} from './activity.js';
-export type {
-  DependabotCommand,
-  DependabotOffer,
-} from './DependabotButton.svelte';
+export { default as AutoMergeButton } from './AutoMergeButton.svelte';
+export { authorParts, type Dated, datedBy } from './activity.js';
 export { createDialogHeader } from './dialog-header.js';
 export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
@@ -37,7 +33,6 @@ export type {
   PullPart,
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
-export type { RenovateOffer } from './RenovateButton.svelte';
 export { whenWritten } from './review-pill-tip.js';
 export { createRowChips } from './row-chips.js';
 export {
@@ -46,6 +41,8 @@ export {
   rowFields,
 } from './row-fields.js';
 export { createRowParts } from './row-parts.js';
+export { holderNote } from './row-values.js';
+export { createRowWaits } from './row-waits.js';
 
 type Props = ComponentProps<typeof AuthorAndTimes>;
 type TitleProps = ComponentProps<typeof TitleAndLabels>;
@@ -125,27 +122,21 @@ export { createRevealRow } from './reveal-row.js';
 export {
   dedupeRetryButtons,
   focusWaitChip,
-  lockedRenovate,
   oneLineList,
 } from './row-dom.js';
 export {
-  armedSaysCiWait,
-  autoMergeCiWaitIsStale,
   CI_LABELS,
   CI_SLOT_GLYPHS,
-  ciWaitIsStale,
   conflictWarnsAlone,
   earlierWhyId,
   mergePhaseIsBusy,
   mergePhaseIsSettled,
-  mergeWaitKind,
   onePage,
   rebaseBesideMergeWanted,
   relativeTime,
   rowPrimaryAction,
   SEGMENTED_CI,
   snapshotWaitsOnCi,
-  stoppedCiReason,
   unconfirmedConflict,
   updateBranchBesidePrimary,
 } from './row-values.js';

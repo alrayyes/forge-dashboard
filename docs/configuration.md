@@ -228,6 +228,9 @@ instance refuses a refresh token and reports it as `forgejoOAuthNeedsSignIn`
 (see [Accounts](accounts.md)); a refresh that fails because the instance is
 down or busy doesn't count, and neither does a refusal of the dashboard's own
 client id or secret (`invalid_client`), which signing in again doesn't fix.
+A failed renewal is logged with a redacted reason and kept as a
+`token_refresh` server event, on GitHub and Forgejo alike. A repeat of the same
+failure within five minutes is left out of both.
 
 **Signing in again** replaces the link without disconnecting first: start the
 same flow while an account is linked. The old link stays saved until the new
@@ -237,10 +240,13 @@ refresh token as soon as it issues a new one. So if a sign-in fails after you
 approved it on the consent page, the old link may work only until its access
 token expires. Sign in again.
 
-Signing in to the dashboard with Forgejo exchanges a code too, so on a default
-Forgejo it retires the link's refresh token in the same way. Once the
-access token expires, the link reports `forgejoOAuthNeedsSignIn`. Connect the
-account again from [Settings, Connections](accounts.md#connecting-from-settings).
+Signing in to the dashboard with Forgejo exchanges a code too, so it retires
+the link's refresh token in the same way. So when the account and instance are
+the connected ones, the dashboard stores the new pair as the connection's, and
+`forgejoOAuthNeedsSignIn` is cleared. Any other account leaves the connection as
+it was. If the dashboard can't read whose pair it got, or can't save it, the old
+refresh token is already retired: once the access token expires, the link
+reports `forgejoOAuthNeedsSignIn`. Signing in again fixes it.
 
 While an account is linked, saving settings can't change the Forgejo instance
 URL: the token belongs to that instance and is never sent anywhere else. To

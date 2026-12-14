@@ -179,7 +179,7 @@
   {@render opener(PULL_REQUEST)}
 </Story>
 
-<!-- Every check passed; required ones come under Required. -->
+<!-- Every check passed, so Passed is open and required ones are tagged. -->
 <Story
   asChild
   name="All passing"
@@ -404,6 +404,7 @@
   play={async ({ canvasElement }) => {
     await listed(canvasElement);
     const dialog = within(dialogEl());
+    await userEvent.click(dialog.getByRole("button", { name: "Passed (1)" }));
     await expect(
       dialog.getByRole("button", { name: "Show output: done-job" }),
     ).toBeVisible();
@@ -518,6 +519,7 @@
   play={async ({ canvasElement }) => {
     await listed(canvasElement);
     const dialog = within(dialogEl());
+    await userEvent.click(dialog.getByRole("button", { name: "Passed (1)" }));
     const names = [
       linkName("Open on GitHub", "queued-job"),
       linkName("Open job on GitHub", "done-job"),
