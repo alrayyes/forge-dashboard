@@ -93,3 +93,20 @@ func TestClosedIssues_WhileAForgeIsFirstReadTheAnswerSaysFilling(t *testing.T) {
 
 	assert.Contains(t, string(got.body), `"filling":true`)
 }
+
+func TestContract_AClosedIssueWithNoLabelsMatchesTheSpec(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	var l dashboard.ClosedIssues
+	l.Record(dashboard.ClosedIssue{
+		Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 5, Title: "t", URL: "https://example.test/5",
+		Author: "ryan", CreatedAt: now.Add(-3 * time.Hour), ClosedAt: now.Add(-time.Hour), CloseReason: dashboard.CloseCompleted,
+	})
+	srvURL, cookie := closedIssuesServer(t, &l)
+
+	req, got := record(t, http.MethodGet, srvURL+"/api/v1/issues/closed", cookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
+}

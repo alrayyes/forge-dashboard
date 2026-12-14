@@ -57,13 +57,17 @@ type ClosedIssues struct {
 }
 
 // Record keeps issues, replacing one already held only when the new close is
-// not older. An issue already past the window is not kept.
+// not older. Nothing is dropped here: Prune and List drop what aged out. An
+// issue with no labels is kept with an empty list, so it never reads as null.
 func (c *ClosedIssues) Record(issues ...ClosedIssue) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	c.init()
 	for _, issue := range issues {
+		if issue.Labels == nil {
+			issue.Labels = []Label{}
+		}
 		key := closedKey{issue.Forge, issue.Repo, issue.Number}
 		if held, ok := c.items[key]; ok && held.ClosedAt.After(issue.ClosedAt) {
 			continue
@@ -147,20 +151,33 @@ func later(a, b time.Time) time.Time {
 	return b
 }
 
+// Prune drops the issues that closed before the window ending at now, so a
+// ledger nobody lists does not grow without bound.
+func (c *ClosedIssues) Prune(now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.prune(now)
+}
+
+func (c *ClosedIssues) prune(now time.Time) {
+	edge := now.Add(-ClosedIssueWindow)
+	for key, issue := range c.items {
+		if issue.ClosedAt.Before(edge) {
+			delete(c.items, key)
+		}
+	}
+}
+
 // List is every issue closed inside the window ending at now, the newest close
 // first. Issues that aged out are dropped for good.
 func (c *ClosedIssues) List(now time.Time) []ClosedIssue {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	edge := now.Add(-ClosedIssueWindow)
+	c.prune(now)
 	out := make([]ClosedIssue, 0, len(c.items))
-	for key, issue := range c.items {
-		if issue.ClosedAt.Before(edge) {
-			delete(c.items, key)
-
-			continue
-		}
+	for _, issue := range c.items {
 		out = append(out, issue)
 	}
 	slices.SortFunc(out, func(a, b ClosedIssue) int { return b.ClosedAt.Compare(a.ClosedAt) })

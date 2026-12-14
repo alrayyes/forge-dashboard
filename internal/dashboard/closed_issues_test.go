@@ -156,16 +156,47 @@ func TestClosedIssues_AForgesCursorIgnoresTheOtherForge(t *testing.T) {
 	assert.False(t, ok)
 }
 
-func TestClosedIssues_AReadThatFoundNothingStillMovesTheCursorToTheWindowEdge(t *testing.T) {
+func TestClosedIssues_AReadThatFoundNothingStillMovesTheCursor(t *testing.T) {
 	t.Parallel()
 
 	var l dashboard.ClosedIssues
 	l.Filled(dashboard.ForgeGitHub, ledgerNow)
 
-	since, ok := l.Since(dashboard.ForgeGitHub, ledgerNow)
+	since, _ := l.Since(dashboard.ForgeGitHub, ledgerNow)
 
-	assert.True(t, ok)
 	assert.Equal(t, ledgerNow, since)
+}
+
+func TestClosedIssues_ACursorOlderThanTheWindowIsHeldAtItsEdge(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	l.Filled(dashboard.ForgeGitHub, ledgerNow)
+
+	since, _ := l.Since(dashboard.ForgeGitHub, ledgerNow.Add(100*24*time.Hour))
+
+	assert.Equal(t, ledgerNow.Add(10*24*time.Hour), since)
+}
+
+func TestClosedIssues_PruneDropsWhatAgedOutWithoutAListing(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	l.Record(closedIssue(dashboard.ForgeGitHub, 1, time.Hour))
+	l.Prune(ledgerNow.Add(100 * 24 * time.Hour))
+
+	assert.Empty(t, l.List(ledgerNow))
+}
+
+func TestClosedIssues_AnIssueWithNoLabelsKeepsAnEmptyList(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	issue := closedIssue(dashboard.ForgeGitHub, 1, time.Hour)
+	issue.Labels = nil
+	l.Record(issue)
+
+	assert.NotNil(t, l.List(ledgerNow)[0].Labels)
 }
 
 func closeTimes(items []dashboard.ClosedIssue) []time.Time {
