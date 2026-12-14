@@ -136,10 +136,9 @@ test.describe('hiding one pull request (#841)', () => {
   }) => {
     const server = standIn(page, {}, [
       makePR(2, { author: 'dependabot[bot]', kind: 'dependency' }),
-      makePR(1),
     ]);
     await server.install();
-    await page.goto('/pull-requests.html');
+    await page.goto('/bots.html');
     await expect(rows(page).first()).toBeVisible();
     const footer = await footerOf(page, 'Pull request 2');
 

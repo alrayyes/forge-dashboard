@@ -112,7 +112,7 @@ fixed-action-slots.spec.ts,,4,4,A,,0.0
 focus-ring-consistent.spec.ts,4.106,1,1,A,,0.0
 focusout-closers.spec.ts,4.339,4,4,A,,0.0
 fonts.spec.ts,0.231,1,1,A,,0.0
-footer-consistency.spec.ts,8.952,6,4,A,,3.0
+footer-consistency.spec.ts,8.952,6,4,A,web/src/lib/features/hidden-pulls/footer.test.ts,3.0
 forced-colors-current-page.spec.ts,4.144,2,2,A,,0.0
 forced-colors-pressed-pills.spec.ts,2.471,2,2,A,,0.0
 forced-colors-pressed-toggles.spec.ts,2.007,1,1,A,,0.0
