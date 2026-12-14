@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.10.1](https://github.com/alrayyes/forge-dashboard/compare/v18.10.0...v18.10.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **web:** give the auto-merge switch its own column before the buttons ([#7418](https://github.com/alrayyes/forge-dashboard/issues/7418)) ([812b029](https://github.com/alrayyes/forge-dashboard/commit/812b0293e37412957decafabc5ff943537a681a8))
+
 ## [18.10.0](https://github.com/alrayyes/forge-dashboard/compare/v18.9.0...v18.10.0) (2026-12-14)
 
 
