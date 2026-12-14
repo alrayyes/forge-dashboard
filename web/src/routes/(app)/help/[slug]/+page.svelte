@@ -22,8 +22,7 @@
       <Pager previous={data.previous} next={data.next} />
     {/snippet}
     <div use:highlightCode>
-      <!-- eslint-disable-next-line svelte/no-at-html-tags -- the repo's own
-           docs, through the renderer that allow-lists HTML -->
+      <!-- nosemgrep: svelte-at-html -- renderDoc() output of this repo's own docs, read at build time: the shared markdown-it renderer with raw HTML narrowed to an allow-list, plus fixed table wrappers, never forge or user text -->
       {@html data.html}
     </div>
   </TextPage>
