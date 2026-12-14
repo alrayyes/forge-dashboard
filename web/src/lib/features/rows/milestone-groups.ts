@@ -142,8 +142,8 @@ export function listMilestoneGroups<T extends MilestoneRow>(
   groups.sort(
     (a, b) =>
       a.rank - b.rank ||
-      a.earliest.localeCompare(b.earliest) ||
-      a.group.name.localeCompare(b.group.name),
+      a.earliest.slice(0, 10).localeCompare(b.earliest.slice(0, 10)) ||
+      a.group.name.localeCompare(b.group.name, 'en'),
   );
   return groups.map((g) => g.group);
 }

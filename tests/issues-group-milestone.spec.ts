@@ -5,7 +5,7 @@ import { test } from './server-fixture';
 
 // Group by milestone on the Issues page. How rows are grouped, summed and
 // ordered, and what a heading says, are unit and component tests; this checks
-// the page around them: the order on screen, the saved pick next to the Pull
+// the page around them: the saved pick next to the Pull
 // requests page's own, Clear filters, and the headings at three widths and in
 // both themes.
 

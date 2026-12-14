@@ -148,6 +148,15 @@ describe('listMilestoneGroups', () => {
     ).toBe(false);
   });
 
+  test('orders two groups due the same day by name, however the day is written', () => {
+    const order = groups([
+      row(1, ms({ title: 'Beta', dueOn: '2026-03-12' })),
+      row(2, ms({ title: 'Alpha', number: 2, dueOn: '2026-03-12T00:00:00Z' })),
+    ]).map((g) => g.name);
+
+    expect(order).toEqual(['Alpha', 'Beta']);
+  });
+
   test('orders overdue first, then by due date, then undated, then none', () => {
     const titled = (title: string, dueOn: string | null) =>
       ms({ title, dueOn, number: title.length });

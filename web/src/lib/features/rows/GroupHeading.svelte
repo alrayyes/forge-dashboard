@@ -1,8 +1,8 @@
 <!--
 @component
 A group's heading in a list grouped by repository, forge or milestone, and the
-note that follows it. A real heading, so a group is announced as structure. It has no
-<style>: its look is global. No whitespace sits between the heading's parts,
+note that follows it. A real heading, so a group is announced as structure. It
+has no <style>: its look is global. No whitespace sits between the heading's parts,
 which the stylesheet alone spaces.
 -->
 <script lang="ts">
