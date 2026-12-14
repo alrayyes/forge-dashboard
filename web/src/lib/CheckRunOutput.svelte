@@ -362,6 +362,14 @@
     }
   }
 
+  // Asks the forge for the log again from the error line itself (#7434).
+  function retryRead() {
+    shown = false;
+    void toggle();
+    // The button leaves with the message; the toggle stays.
+    toggleButton?.focus();
+  }
+
   function copy() {
     return flow.copy(() =>
       Promise.resolve(
@@ -631,6 +639,16 @@
       <p class="run-output-error">
         {message}
         {#if linkable}{@render jobLink("Open job on " + forgeName)}{/if}
+        {#if url}
+          <button
+            type="button"
+            class="run-retry"
+            aria-label="Try again: {name}"
+            onclick={retryRead}
+          >
+            Try again
+          </button>
+        {/if}
       </p>
     {:else if phase === "ready"}
       {#if truncated}
