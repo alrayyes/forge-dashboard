@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.2.0](https://github.com/alrayyes/forge-dashboard/compare/v18.1.0...v18.2.0) (2026-12-14)
+
+
+### Features
+
+* don't offer hiding on Dependabot and Renovate pull requests ([#7376](https://github.com/alrayyes/forge-dashboard/issues/7376)) ([962d282](https://github.com/alrayyes/forge-dashboard/commit/962d28299f0062bf4e99b71cdf161cd83d63fb23))
+
 ## [18.1.0](https://github.com/alrayyes/forge-dashboard/compare/v18.0.0...v18.1.0) (2026-12-14)
 
 
