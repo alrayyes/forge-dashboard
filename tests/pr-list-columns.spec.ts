@@ -514,9 +514,10 @@ for (const width of [1280]) {
 }
 
 // Row heights of these rows before the change, in the order of ROWS. Under
-// 1191px of list width and on a phone no row may grow. The one Activity cell
-// (the author over one dated line, in place of three cells) is two lines tall,
-// so the rows that held a single line there (a row with no action, and a
+// 1191px of list width and on a phone no row may grow, except where a row
+// gained a control (the conflict row's Resolve link, below). The one Activity
+// cell (the author over one dated line, in place of three cells) is two lines
+// tall, so the rows that held a single line there (a row with no action, and a
 // phone's meta line) are 8px taller than before; the others are unchanged.
 // At 820px the long pill's row is the exception: its pill ran past the
 // status track and now wraps inside it (#5118).
@@ -536,7 +537,9 @@ const HEIGHTS = {
 };
 
 for (const [width, before] of Object.entries(HEIGHTS)) {
-  test(`rows are no taller than before at ${width}px`, async ({ page }) => {
+  test(`rows are no taller than before bar a new control at ${width}px`, async ({
+    page,
+  }) => {
     await open(page, Number(width));
     await expect
       .poll(async () =>

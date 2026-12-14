@@ -405,8 +405,7 @@ test('on a phone Resolve makes a 59px tier and is a 44px target', async () => {
   const style = getComputedStyle(bar as Element);
 
   expect(link.getBoundingClientRect().height).toBe(44);
-  expect(bar?.getBoundingClientRect().height).toBe(
-    44 + Number.parseFloat(style.paddingTop) + 1,
-  );
+  expect(Number.parseFloat(style.paddingTop)).toBe(10);
+  expect(bar?.getBoundingClientRect().height).toBe(44 + 10 + 1);
   expect(Number.parseFloat(style.marginTop)).toBe(4);
 });
