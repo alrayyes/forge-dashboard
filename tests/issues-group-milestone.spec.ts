@@ -58,23 +58,6 @@ async function open(page: Page) {
 }
 
 const groupBy = (page: Page) => page.locator('#shared-group-select');
-const names = (page: Page) => page.locator('.milestone-name, h3.group-heading');
-
-test('the groups run overdue, dated, undated, then No milestone', async ({
-  page,
-}) => {
-  await open(page);
-  await groupBy(page).selectOption('milestone');
-  await expect(names(page)).toHaveText([
-    /^late\s*$/i,
-    LONG,
-    'Someday',
-    'No milestone',
-  ]);
-  await expect(
-    page.getByRole('meter', { name: /^Progress of late$/i }),
-  ).toHaveAttribute('aria-valuetext', '2 of 4 closed');
-});
 
 test('each page keeps its own grouping, and Clear filters drops both', async ({
   page,

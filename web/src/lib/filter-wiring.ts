@@ -51,6 +51,9 @@ export function setDrafts(state: SharedFilterState, on: boolean): void {
   touchKey('view', 'drafts');
 }
 
+// Milestone grouping is for issues only and lives in its own key, so choosing
+// it leaves the shared grouping as it was. Choosing anything else on the issues
+// page clears the milestone one, and the shared value then applies again.
 export function setGroupBy(
   state: SharedFilterState,
   value: string,

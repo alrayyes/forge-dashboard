@@ -70,8 +70,13 @@ function factsOf(
       seen.set(`${r.forge}:${r.repo}#${r.milestone.number}`, r.milestone);
   }
   const milestones = [...seen.values()];
+  // A due date is a day: the same day written with and without a time is one.
+  const day = (d: string) => d.slice(0, 10);
   const dates = milestones.map((m) => m.dueOn ?? null);
-  const earliest = dates.filter((d) => d !== null).sort()[0] ?? null;
+  const earliest =
+    dates
+      .filter((d) => d !== null)
+      .sort((a, b) => day(a).localeCompare(day(b)))[0] ?? null;
   const closedState =
     milestones.length > 0 && milestones.every((m) => m.state === 'closed');
   let closed = 0;
@@ -88,7 +93,7 @@ function factsOf(
       closed,
       total: open + closed,
       due: dueFacts(earliest, closedState ? 'closed' : 'open', now),
-      datesDiffer: new Set(dates).size > 1,
+      datesDiffer: new Set(dates.map((d) => d && day(d))).size > 1,
       closedState,
     },
   };
@@ -115,11 +120,17 @@ export function listMilestoneGroups<T extends MilestoneRow>(
   }
   const groups = [...byKey].map(([key, rows]) => {
     const { facts, earliest } = factsOf(key, rows, now);
+    // The same title in another case is one group, so the name is the first of
+    // them in English order, not whichever row came first.
+    const name =
+      rows
+        .flatMap((r) => (r.milestone ? [r.milestone.title] : []))
+        .sort((a, b) => a.localeCompare(b, 'en'))[0] ?? 'No milestone';
     return {
       earliest: earliest ?? '',
       rank: rank(facts, earliest),
       group: {
-        name: rows[0].milestone?.title ?? 'No milestone',
+        name,
         forge: rows[0].forge,
         repo: rows[0].repo,
         count: rows.length,

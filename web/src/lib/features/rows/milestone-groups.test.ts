@@ -57,6 +57,13 @@ describe('listMilestoneGroups', () => {
     expect(group.milestone.repos).toEqual(['acme/app', 'acme/web']);
   });
 
+  test('names a group the same whichever row comes first', () => {
+    const a = row(1, ms({ title: 'v2.0' }));
+    const b = row(2, ms({ title: 'V2.0', number: 4 }), 'acme/web');
+
+    expect(groups([b, a])[0].name).toBe(groups([a, b])[0].name);
+  });
+
   test('sums progress once for each milestone, not once for each row', () => {
     const app = ms({ openCount: 5, closedCount: 3 });
     const web = ms({ number: 4, openCount: 6, closedCount: 6 });
@@ -91,6 +98,24 @@ describe('listMilestoneGroups', () => {
         row(2, ms({ number: 2 }), 'acme/web'),
       ]).datesDiffer,
     ).toBe(true);
+  });
+
+  test('does not say dates differ when one is the same day written with a time', () => {
+    const f = facts([
+      row(1, ms({ dueOn: '2026-03-12' })),
+      row(2, ms({ number: 2, dueOn: '2026-03-12T00:00:00Z' }), 'acme/web'),
+    ]);
+
+    expect(f.datesDiffer).toBe(false);
+  });
+
+  test('takes the earlier day when the two are written differently', () => {
+    const f = facts([
+      row(1, ms({ dueOn: '2026-03-14T00:00:00Z' })),
+      row(2, ms({ number: 2, dueOn: '2026-03-12' }), 'acme/web'),
+    ]);
+
+    expect(f.due?.text).toBe('Due Mar 12');
   });
 
   test('does not say dates differ when they agree', () => {
