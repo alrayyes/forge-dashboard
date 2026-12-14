@@ -7,20 +7,27 @@
 <script lang="ts">
   import type { HiddenPulls } from "./hidden-pulls.svelte.js";
 
-  let { hidden }: { hidden: HiddenPulls } = $props();
+  let {
+    hidden,
+    view,
+  }: { hidden: HiddenPulls; view: "pulls" | "issues" | "releases" | "bots" } =
+    $props();
 </script>
 
-<button
-  type="button"
-  class="hidden-prs-toggle"
-  id="hidden-prs-toggle"
-  aria-pressed={hidden.open}
-  aria-controls="hidden-prs-panel"
-  hidden={hidden.count === 0}
-  onclick={() => hidden.setOpen(!hidden.open)}
->
-  Show hidden ({hidden.count})
-</button>
+<!-- The Bots view holds only pull requests that can't be hidden (#7345). -->
+{#if view !== "bots"}
+  <button
+    type="button"
+    class="hidden-prs-toggle"
+    id="hidden-prs-toggle"
+    aria-pressed={hidden.open}
+    aria-controls="hidden-prs-panel"
+    hidden={hidden.count === 0}
+    onclick={() => hidden.setOpen(!hidden.open)}
+  >
+    Show hidden ({hidden.count})
+  </button>
+{/if}
 
 <style>
   :global(.hidden-prs-toggle):where(*) {

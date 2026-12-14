@@ -30,7 +30,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function draw(answers: { status?: number; hidden?: HiddenPull[] } = {}) {
+function draw(
+  answers: { status?: number; hidden?: HiddenPull[] } = {},
+  view: 'pulls' | 'bots' = 'pulls',
+) {
   const posts: { url: string; body: unknown }[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
@@ -50,7 +53,10 @@ function draw(answers: { status?: number; hidden?: HiddenPull[] } = {}) {
   state.connect(refresh);
   for (const component of [HiddenToggle, HiddenPanel])
     mounted.push(
-      mount(component, { target: document.body, props: { hidden: state } }),
+      mount(component, {
+        target: document.body,
+        props: { hidden: state, view },
+      }),
     );
   flushSync();
   const byId = (id: string) => document.getElementById(id) as HTMLElement;
@@ -59,6 +65,7 @@ function draw(answers: { status?: number; hidden?: HiddenPull[] } = {}) {
     posts,
     refresh,
     toggle: () => byId('hidden-prs-toggle'),
+    toggleExists: () => document.getElementById('hidden-prs-toggle') !== null,
     panel: () => byId('hidden-prs-panel'),
     status: () => byId('hide-status'),
     items: () => [...document.querySelectorAll('#hidden-prs-list .row')],
@@ -435,4 +442,11 @@ test('an open list is read again when the tab is shown, a closed one is not', as
   page.toggle().click();
   document.dispatchEvent(new Event('visibilitychange'));
   expect(reads()).toBe(2);
+});
+
+// A Dependabot or Renovate pull request can't be hidden, so the Bots view
+// has nothing to show (#7345).
+test('the Bots view has no Show hidden toggle', () => {
+  const { toggleExists } = draw({}, 'bots');
+  expect(toggleExists()).toBe(false);
 });
