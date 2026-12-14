@@ -53,4 +53,10 @@ describe('filtersAreDefault', () => {
     expect(filtersAreDefault(issue, page(true))).toBe(true);
     expect(filtersAreDefault(issue, page(false))).toBe(false);
   });
+
+  test('grouping by milestone counts on the Issues page alone', () => {
+    const grouped = state({ view: { issueGroup: 'milestone' } });
+    expect(filtersAreDefault(grouped, page(false))).toBe(false);
+    expect(filtersAreDefault(grouped, page(true))).toBe(true);
+  });
 });

@@ -31,6 +31,7 @@ bot-row-rebase.spec.ts,10.014,8,2,C,,7.5
 bots-page.spec.ts,10.643,9,4,C,,5.9
 bottom-nav-focus-order.spec.ts,0.97,3,3,A,,0.0
 bottom-nav-focus-padding.spec.ts,2.718,1,1,A,,0.0
+bottom-nav-footer.spec.ts,,1,0,C,,0.0
 bottom-nav-tap.spec.ts,31.551,5,2,C,,18.9
 branch-pill-dialog-agree.spec.ts,3.501,4,2,A,,1.8
 branch-pipeline-panel-live.spec.ts,11.051,13,7,A,,5.1
@@ -124,6 +125,7 @@ forge-odd-ids.spec.ts,2.186,6,0,C,,2.2
 forgejo-auto-merge.spec.ts,9.265,16,5,C,,6.4
 github-token-saved-hint.spec.ts,9.514,6,2,C,,6.3
 header-widths.spec.ts,6.573,11,2,C,,5.4
+help.spec.ts,,6,5,A,,0.0
 hidden-attribute-phone.spec.ts,6.774,1,1,A,,0.0
 hidden-list-rows.spec.ts,16.345,5,3,A,,6.5
 hide-pull-request.spec.ts,18.125,24,7,C,,12.8
@@ -137,7 +139,7 @@ insights-webhooks-read-failure.spec.ts,1.527,4,1,C,web/src/lib/insights.test.ts;
 insights.spec.ts,10.882,30,9,C,web/src/lib/insights.test.ts,7.6
 install-app.spec.ts,,3,1,C,,0.0
 issue-author-avatar.spec.ts,6.181,10,6,A,,2.5
-issue-close.spec.ts,17.076,15,6,C,,10.2
+issue-close.spec.ts,17.076,20,10,A,,8.5
 issue-dialog-closing-pr.spec.ts,9.938,11,8,A,,2.7
 issue-dialog-live.spec.ts,13.979,24,12,A,,7.0
 issue-dialog-refresh-subject.spec.ts,16.03,3,3,A,,0.0
@@ -147,6 +149,7 @@ issue-milestone-chip.spec.ts,7.187,9,7,A,,1.6
 issue-rows-live.spec.ts,1.598,2,1,A,,0.8
 issue-settings-effect.spec.ts,12.053,16,2,C,web/src/lib/issue-settings.test.ts,10.5
 issues-dialog-close-focus.spec.ts,12.868,11,9,A,,2.3
+issues-group-milestone.spec.ts,,2,1,A,,0.0
 issues-milestone-filter.spec.ts,6.0,4,2,A,,3.0
 issues-number-filter.spec.ts,5.004,8,2,C,,3.8
 issues-page.spec.ts,10.889,8,2,C,,8.2

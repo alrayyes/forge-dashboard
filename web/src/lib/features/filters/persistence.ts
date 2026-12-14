@@ -1051,6 +1051,7 @@ export function filtersAreDefault(
     !state.pr.merge &&
     !state.pr.review &&
     !state.pr.autoMerge &&
+    (page.pullsView || !state.view.issueGroup) &&
     !pickGroup(state, page.pullsView)[refsKey(page.pullsView)] &&
     // A saved pick this page does not offer is still a filter (#1620).
     heldPicks().length === 0 &&

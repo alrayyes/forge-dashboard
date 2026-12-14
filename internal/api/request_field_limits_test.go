@@ -50,7 +50,7 @@ func TestRequestSchemas_EveryFieldCarriesABound(t *testing.T) {
 		"SettingsRequest", "ThemeRequest",
 		"TimezoneRequest", "APITokenCreateRequest", "WebhookEnsureRequest",
 		"RepoIgnoreRequest", "PullRequestActionRequest",
-		"PullRequestDependabotActionRequest",
+		"PullRequestBotRebaseRequest",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -112,7 +112,7 @@ func TestRequestFields_AStringOverItsBoundIsRefusedWithAFieldError(t *testing.T)
 		"auto update repo": {http.MethodPost, "/api/v1/repos/auto-update-branch/enable", `{"forge":"github","fullName":"` + repo() + `/x"}`, "fullName", true},
 		"rebase bots repo": {http.MethodPost, "/api/v1/repos/rebase-bots/enable", `{"forge":"github","fullName":"` + repo() + `/x"}`, "fullName", true},
 		"merge repo":       {http.MethodPost, "/api/v1/pull-requests/merge", `{"forge":"github","fullName":"` + repo() + `/x","number":1}`, "fullName", true},
-		"dependabot repo":  {http.MethodPost, "/api/v1/pull-requests/dependabot-action", `{"forge":"github","fullName":"` + repo() + `/x","number":1,"action":"rebase"}`, "fullName", true},
+		"dependabot repo":  {http.MethodPost, "/api/v1/pull-requests/bot-rebase", `{"forge":"github","fullName":"` + repo() + `/x","number":1,"action":"rebase"}`, "fullName", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

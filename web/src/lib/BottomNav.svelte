@@ -74,6 +74,23 @@
     following = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
     sheet?.close();
   }
+  // The page reserves the bar's height in --bottom-nav-h. Counts that wrap onto
+  // two rows make the bar taller than the stylesheet's one row, so it follows
+  // the row as drawn, plus the top border (#7359). The measure includes any
+  // text growth, so --text-grow is zeroed with it. Hidden on wide screens, the
+  // row measures nothing and the stylesheet's values stand.
+  let rowHeight = $state(0);
+  $effect(() => {
+    if (!rowHeight) return;
+    const root = document.documentElement.style;
+    root.setProperty("--bottom-nav-h", `${rowHeight + 1}px`);
+    root.setProperty("--text-grow", "0px");
+    return () => {
+      root.removeProperty("--bottom-nav-h");
+      root.removeProperty("--text-grow");
+    };
+  });
+
   // A phone sheet has no place on a wider screen: close it if the window grows
   // past the phone layout (a rotation, a resize).
   $effect(() => {
@@ -95,7 +112,7 @@
 </script>
 
 <nav class="bottom-nav" aria-label="Mobile navigation">
-  <div class="bottom-nav-row">
+  <div class="bottom-nav-row" bind:offsetHeight={rowHeight}>
     <a
       class="bottom-nav-link"
       href="/"

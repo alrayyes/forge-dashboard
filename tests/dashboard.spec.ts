@@ -3537,7 +3537,8 @@ test.describe('repo group headers: host and sync status (#679)', () => {
     page,
   }) => {
     const select = page.getByRole('combobox', { name: 'Group rows by' });
-    await expect(select.locator('option')).toHaveText([
+    // The milestone option is in the page, hidden outside Issues (#6248).
+    await expect(select.locator('option:not([hidden])')).toHaveText([
       'Flat list',
       'Group by repository',
       'Group by forge',

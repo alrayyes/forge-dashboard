@@ -433,10 +433,8 @@ test.describe('what the dialog keeps and drops', () => {
     await row.click();
     await expect(issueDialog).toContainText('Old body.');
     broken = true;
-    await issueDialog.getByRole('button', { name: 'Close issue' }).click();
-    await issueDialog
-      .getByRole('button', { name: 'Confirm close issue?' })
-      .click();
+    await issueDialog.locator('#details-state-pill').click();
+    await issueDialog.getByRole('menuitem', { name: 'Close issue' }).click();
     await expect(issueDialog).toContainText('Closed');
     await page.keyboard.press('Escape');
 
@@ -497,10 +495,8 @@ test.describe('what the dialog keeps and drops', () => {
       .click();
     const issueDialog = page.getByRole('dialog', { name: /^Issue details/ });
     await expect(issueDialog).toContainText('Old body.');
-    await issueDialog.getByRole('button', { name: 'Close issue' }).click();
-    await issueDialog
-      .getByRole('button', { name: 'Confirm close issue?' })
-      .click();
+    await issueDialog.locator('#details-state-pill').click();
+    await issueDialog.getByRole('menuitem', { name: 'Close issue' }).click();
     await expect(issueDialog).toContainText('New body.');
     await expect(issueDialog).not.toContainText('Details updated.');
   });

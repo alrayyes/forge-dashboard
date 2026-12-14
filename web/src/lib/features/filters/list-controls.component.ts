@@ -48,10 +48,12 @@ function draw(
   visibleRows: { forge: string; repo: string }[],
   saved = { sort: '', group: '' },
   focusFilterBar: (from: Element) => void = () => {},
+  pulls = false,
 ) {
   drawListControls(document, {
     rows: visibleRows.length,
     visibleRows,
+    pulls,
     saved,
     focusFilterBar,
   });
@@ -160,6 +162,43 @@ test('a saved grouping that is not on offer shows as the default', () => {
 
   expect(select('pr-sort-select').value).toBe('');
   expect(select('shared-group-select').value).toBe('');
+});
+
+const IN_MILESTONE = { ...first(), milestone: { title: 'v2.0' } };
+
+test('the Issues page offers grouping by milestone, last', () => {
+  bar();
+  draw([...MANY, IN_MILESTONE], { sort: '', group: 'milestone' });
+
+  expect(offered('shared-group-select')).toEqual([
+    '',
+    'repo',
+    'forge',
+    'milestone',
+  ]);
+  expect(select('shared-group-select').value).toBe('milestone');
+});
+
+test('one repository with a milestone still offers Group', () => {
+  bar();
+  draw([IN_MILESTONE, first()]);
+
+  expect(select('shared-group-select').hidden).toBe(false);
+  expect(offered('shared-group-select')).toEqual(['', 'milestone']);
+});
+
+test('the Pull requests page does not offer grouping by milestone', () => {
+  bar('pull requests');
+  draw([...MANY, IN_MILESTONE], undefined, undefined, true);
+
+  expect(offered('shared-group-select')).toEqual(['', 'repo', 'forge']);
+});
+
+test('no milestone on screen offers no milestone grouping', () => {
+  bar();
+  draw(MANY);
+
+  expect(offered('shared-group-select')).not.toContain('milestone');
 });
 
 for (const name of ['pr-sort-select', 'shared-group-select']) {
