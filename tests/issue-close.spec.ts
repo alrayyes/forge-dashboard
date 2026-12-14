@@ -220,6 +220,36 @@ test('Escape closes the menu without closing the dialog', async ({ page }) => {
   expect(state.posted).toEqual([]);
 });
 
+test('the pill opens on an arrow key and the arrows, Home and End move through the items', async ({
+  page,
+}) => {
+  const { dialog } = await start(page);
+  const items = dialog.getByRole('menuitem');
+  await pill(dialog).focus();
+  await page.keyboard.press('ArrowDown');
+
+  await expect(dialog.getByRole('menu')).toBeVisible();
+  await expect(items.first()).toBeFocused();
+
+  await page.keyboard.press('End');
+  await expect(items.last()).toBeFocused();
+
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
+
+  await page.keyboard.press('ArrowUp');
+  await expect(items.last()).toBeFocused();
+});
+
+test('a second press on the pill closes the menu', async ({ page }) => {
+  const { dialog } = await start(page);
+  await pill(dialog).click();
+  await expect(dialog.getByRole('menu')).toBeVisible();
+  await pill(dialog).click();
+
+  await expect(dialog.getByRole('menu')).toHaveCount(0);
+});
+
 test('Undo posts the reopen and the pill says Open again', async ({ page }) => {
   const { dialog, state } = await start(page);
   await choose(dialog, 'Close issue');
@@ -448,6 +478,13 @@ test('the pill and Undo are 44px on a phone, and nothing runs off the side', asy
     expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   await tall(pill(dialog));
+  await pill(dialog).click();
+  for (const item of await dialog.getByRole('menuitem').all()) {
+    await tall(item);
+    const box = await item.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  }
+  await page.keyboard.press('Escape');
   await choose(dialog, 'Close issue');
   await tall(snackbar(dialog).getByRole('button', { name: 'Undo' }));
   expect(
@@ -517,6 +554,13 @@ test(`has no axe violations in the footer, the comment field and the closed stat
         await dialog.getByRole('button', { name: 'Comment and close' }).click();
 
         await expect(snackbar(dialog)).toBeVisible();
+
+        await expectNoViolations(page);
+
+        await pill(dialog).click();
+        await expect(
+          dialog.getByRole('menuitem', { name: 'Reopen issue' }),
+        ).toBeVisible();
 
         await expectNoViolations(page);
       });

@@ -26,8 +26,24 @@
     pill?.focus();
   }
 
+  // Safari does not focus a button on click, so pressing the pill while the
+  // menu is open takes focus out of it first (relatedTarget null) and the
+  // menu closes before the click lands. The click would then open it again.
+  // What the press found is read before that.
+  let wasOpen = false;
+
   function onKeydown(event: KeyboardEvent) {
-    if (!open) return;
+    if (!open) {
+      // The menu-button pattern: the arrows open it from the pill.
+      if (
+        event.target === pill &&
+        (event.key === "ArrowDown" || event.key === "ArrowUp")
+      ) {
+        event.preventDefault();
+        void show();
+      }
+      return;
+    }
     // Kept from the dialog, which would close on the same press.
     if (event.key === "Escape") {
       event.preventDefault();
@@ -35,10 +51,15 @@
       close();
       return;
     }
+    const all = items();
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      all[event.key === "Home" ? 0 : all.length - 1]?.focus();
+      return;
+    }
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const all = items();
     const at = all.indexOf(document.activeElement as HTMLElement);
     all[(at + step + all.length) % all.length]?.focus();
   }
@@ -63,7 +84,15 @@
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls={open ? listId : undefined}
-    onclick={() => (open ? close() : void show())}
+    onpointerdown={() => (wasOpen = open)}
+    onpointerleave={() => (wasOpen = false)}
+    onclick={() => {
+      // A keyboard click has no pointerdown before it.
+      const was = wasOpen || open;
+      wasOpen = false;
+      if (was) close();
+      else void show();
+    }}
   >
     {menu.label}<span class="sr-only">, change state</span>
     <span aria-hidden="true">&#9662;</span>
@@ -102,7 +131,7 @@
     font: inherit;
     font-size: 0.6875rem;
     font-weight: 500;
-    border: 1px solid var(--control-border);
+    border: 1px solid var(--border-strong);
     border-radius: 6px;
     background: transparent;
     color: var(--ink-2);
