@@ -6,9 +6,8 @@ import { test } from './server-fixture';
 
 // The column stayed 1220px on a wide monitor, so a pull request title was cut
 // to about 25 characters beside 2000px of empty margin. Above about 1356px the
-// column grows with the viewport (90vw) up to 1800px, and the extra width goes
-// to the 1fr title track. The cap is 1800px so a 3440px screen keeps a line
-// length a row can be scanned across.
+// column grows with the viewport (90vw) up to 1400px, so a status stays near
+// its name on a wide screen (#6144).
 // https://github.com/alrayyes/forge-dashboard/issues/4540
 
 const TITLE = 'feat(api): add a retry budget to the webhook delivery queue';
@@ -88,9 +87,9 @@ test('the column and the title grow above 1400px, to a cap', async ({
     expect(seen[width].scroll).toBeLessThanOrEqual(seen[width].client);
   }
   expect(seen[1920].wrap).toBeGreaterThan(1220);
-  expect(seen[1920].wrap).toBe(Math.round(1920 * 0.9 * 100) / 100);
-  expect(seen[2560].wrap).toBe(1800);
-  expect(seen[3440].wrap).toBe(1800);
+  expect(seen[1920].wrap).toBe(1400);
+  expect(seen[2560].wrap).toBe(1400);
+  expect(seen[3440].wrap).toBe(1400);
 });
 
 test('a 50 to 70 character title shows in full at 1920px', async ({ page }) => {
