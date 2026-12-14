@@ -388,6 +388,13 @@
     ]);
     try {
       await userEvent.click(retry);
+      // The button leaves with the message: focus goes to the toggle, not the
+      // page.
+      await expect(
+        within(canvasElement).getByRole("button", {
+          name: /(Hide|Show) output: test \/ go/,
+        }),
+      ).toHaveFocus();
       await waitFor(() =>
         expect(canvasElement.querySelector(".run-output-text")).not.toBeNull(),
       );

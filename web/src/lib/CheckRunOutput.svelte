@@ -366,6 +366,8 @@
   function retryRead() {
     shown = false;
     void toggle();
+    // The button leaves with the message; the toggle stays.
+    toggleButton?.focus();
   }
 
   function copy() {
