@@ -183,6 +183,19 @@ export function conflictWarnsAlone(
   );
 }
 
+// The Resolve link takes the right-hand slot where the conflict's warning
+// stands alone (#5886). A bot's conflict stays warning only until the owner
+// decides otherwise, so a pull request that lists a bot's rebase has none.
+export function resolveOnForge(
+  item: PullRequestItem,
+  mergeBusy: boolean,
+): boolean {
+  if (!conflictWarnsAlone(item, mergeBusy)) return false;
+  return !(
+    findAction(item, 'dependabot_rebase') || findAction(item, 'renovate_rebase')
+  );
+}
+
 // A behind pull request the server lists Update branch for, with no
 // conflict to fix first and no Merge in flight.
 export function updateBranchUsable(

@@ -18,6 +18,7 @@ import {
   mergeWaitKind,
   rebaseBesideMergeWanted,
   relativeTime,
+  resolveOnForge,
   rowPrimaryAction,
   snapshotWaitsOnCi,
   stoppedCiReason,
@@ -283,6 +284,27 @@ describe('where a row puts Update branch beside a conflict', () => {
     expect(conflictWarnsAlone(conflicting([act('merge', true)]), true)).toBe(
       false,
     );
+  });
+
+  test('a person-authored conflict is resolved on the forge (#5886)', () => {
+    expect(resolveOnForge(conflicting([act('merge', true)]), false)).toBe(true);
+    expect(resolveOnForge(conflicting([]), false)).toBe(true);
+  });
+
+  test('no Resolve link where the warning does not stand alone', () => {
+    expect(resolveOnForge(conflicting([act('close', true)]), false)).toBe(
+      false,
+    );
+    expect(resolveOnForge(conflicting([act('merge', true)]), true)).toBe(false);
+    expect(resolveOnForge(pr({ mergeStatus: 'clean' }), false)).toBe(false);
+    const doubted = conflicting([], { conflictConfirmed: false });
+    expect(resolveOnForge(doubted, false)).toBe(false);
+  });
+
+  test('a bot conflict stays warning only (open owner question)', () => {
+    for (const bot of ['dependabot_rebase', 'renovate_rebase']) {
+      expect(resolveOnForge(conflicting([act(bot)]), false)).toBe(false);
+    }
   });
 
   test('no conflict shown, nothing to warn alone', () => {

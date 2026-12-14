@@ -312,3 +312,100 @@ test("on a phone the action bar is the card's last tier", async () => {
   expect(style.display).toBe('flex');
   expect(style.borderTopWidth).toBe('1px');
 });
+
+// A confirmed conflict has one way out, on the forge (#5886): the row's
+// primary slot is a link to the pull request, named for the forge.
+test('a conflict row draws Resolve as its one solid link', () => {
+  const { bar } = draw({ resolve: true });
+  const link = bar?.querySelector('a') as HTMLAnchorElement;
+
+  expect(bar?.children).toHaveLength(1);
+  expect(link.textContent).toBe('Resolve ↗');
+  expect(link.getAttribute('aria-label')).toBe(
+    'Resolve on GitHub (opens the pull request in a new tab)',
+  );
+  // The name starts with the visible word (label in name).
+  expect(link.getAttribute('aria-label')?.startsWith('Resolve')).toBe(true);
+  expect(link.href).toBe(item.url);
+  expect(link.target).toBe('_blank');
+  expect(link.rel).toBe('noopener noreferrer');
+  expect(link.classList.contains('row-action')).toBe(true);
+  expect(link.classList.contains('row-action-outlined')).toBe(false);
+});
+
+test('Resolve names the forge in its accessible name', () => {
+  const { bar } = draw({
+    resolve: true,
+    item: { ...item, forge: 'forgejo' },
+  });
+  const link = bar?.querySelector('a') as HTMLAnchorElement;
+
+  expect(link.getAttribute('aria-label')).toBe(
+    'Resolve on Forgejo (opens the pull request in a new tab)',
+  );
+});
+
+test('Resolve takes the last place, after Update branch and Merge', () => {
+  const press = () => {};
+  const { bar } = draw({
+    resolve: true,
+    update: { kind: 'open', press },
+    mergeAction: { kind: 'open', id: 'merge-arm-x', press },
+  });
+  const order = [...(bar?.children ?? [])].map((c) =>
+    c.classList.contains('row-action-resolve')
+      ? 'resolve'
+      : c.classList.contains('row-action-update')
+        ? 'update'
+        : 'merge',
+  );
+
+  expect(order.at(-1)).toBe('resolve');
+  expect(order).toContain('update');
+  expect(order).toContain('merge');
+});
+
+test('draws no Resolve link unless the row asks for it', () => {
+  const { bar } = draw();
+  expect(bar).toBeNull();
+});
+
+// The action slot's floor is 93px and the track 132px (style.css), so the
+// link has to fit it for the longest forge name too, at each width.
+for (const forge of ['github', 'forgejo']) {
+  for (const width of [390, 768, 1190]) {
+    test(`Resolve for ${forge} fits the slot at ${width}px`, async () => {
+      await page.viewport(width, 800);
+      const { cell, bar } = draw({
+        resolve: true,
+        item: { ...item, forge },
+      });
+      const link = bar?.querySelector('a') as HTMLElement;
+      const box = link.getBoundingClientRect();
+      const cellBox = cell.getBoundingClientRect();
+
+      expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth + 1);
+      expect(box.width).toBeLessThanOrEqual(132);
+      expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+      expect(box.right).toBeLessThanOrEqual(cellBox.right + 1);
+      expect(box.width).toBeLessThan(cellBox.width);
+      expect(getComputedStyle(link).textDecorationLine).toBe('none');
+    });
+  }
+}
+
+// On a phone the link is the card's action tier and nothing more: a 44px
+// target after the divider (4px margin, 10px padding, 1px border), the
+// 59px every action row's bar takes (#5886). A taller link would grow the
+// conflict row past that.
+test('on a phone Resolve makes a 59px tier and is a 44px target', async () => {
+  await page.viewport(390, 800);
+  const { bar } = draw({ resolve: true });
+  const link = bar?.querySelector('a') as HTMLElement;
+  const style = getComputedStyle(bar as Element);
+
+  expect(link.getBoundingClientRect().height).toBe(44);
+  expect(Number.parseFloat(style.paddingTop)).toBe(10);
+  expect(bar?.getBoundingClientRect().height).toBe(44 + 10 + 1);
+  expect(Number.parseFloat(style.marginTop)).toBe(4);
+});

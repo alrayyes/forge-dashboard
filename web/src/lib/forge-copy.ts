@@ -16,6 +16,20 @@ export function approveLinkCopy(forge: string): {
   return { text, ariaLabel: `${text} (opens the checks page in a new tab)` };
 }
 
+// The link out of a conflict, which only the forge's own page can resolve.
+export function resolveLinkCopy(forge: string): {
+  text: string;
+  ariaLabel: string;
+} {
+  // The visible word is short so it fits the action slot with any forge's
+  // name; the name is in the accessible name, which starts with the visible
+  // word (WCAG 2.5.3).
+  return {
+    text: 'Resolve',
+    ariaLabel: `Resolve on ${name(forge)} (opens the pull request in a new tab)`,
+  };
+}
+
 // The words around a merge the forge itself holds.
 export function scheduledOnCopy(forge: string) {
   const n = name(forge);
