@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -212,10 +213,11 @@ func FillClosedIssues(ctx context.Context, l *ClosedIssues, r ClosedIssueReader,
 
 	issues, err := r.ReadClosedIssues(ctx, repos, since)
 	if err != nil {
-		return err
+		return fmt.Errorf("read closed issues from %s: %w", forge, err)
 	}
 	l.Record(issues...)
 	l.Filled(forge, now)
+	l.Prune(now)
 
 	return nil
 }

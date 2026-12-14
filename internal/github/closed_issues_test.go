@@ -208,7 +208,7 @@ func TestReadClosedIssues_TheNextPageAsksFromTheCursorTheLastGave(t *testing.T) 
 
 	readClosed(t, srv, "alrayyes/a")
 
-	assert.Contains(t, queries[1].Query, `after: "Y3Vyc29y"`)
+	assert.Equal(t, "Y3Vyc29y", queries[1].Variables["after0"])
 }
 
 func TestReadClosedIssues_OnlyARepositoryWithMoreIsAskedAgain(t *testing.T) {
