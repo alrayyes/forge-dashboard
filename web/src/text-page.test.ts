@@ -76,11 +76,22 @@ describe('the pages on the text page', () => {
     expect(pages.length).toBeGreaterThanOrEqual(2);
   });
 
+  // Help's pages are the repo's docs, which carry no date of their own.
+  test.each(pages.filter((f) => !f.includes('/help/')))(
+    '%s passes a date',
+    (file) => {
+      expect(readFileSync(file, 'utf8')).toMatch(/updated="\d{4}-\d{2}-\d{2}"/);
+    },
+  );
+
+  test('include Help', () => {
+    expect(pages.filter((f) => f.includes('/help/')).length).toBe(2);
+  });
+
   test.each(pages.map((f) => [f.replace(/^.*routes\//, ''), f]))(
-    '%s passes a date and sets no style of its own',
+    '%s sets no style of its own',
     (_name, file) => {
       const source = readFileSync(file, 'utf8');
-      expect(source).toMatch(/updated="\d{4}-\d{2}-\d{2}"/);
       expect(source).not.toMatch(/<style|\sstyle\s*=|\bstyle:/);
       expect(source).not.toMatch(
         /\b(font|text-align|line-height|[a-z-]*width|[a-z-]*size)\s*:/,
@@ -91,7 +102,7 @@ describe('the pages on the text page', () => {
 
 describe('the shell', () => {
   test('shows Last updated under the h1', () => {
-    expect(shell).toMatch(/<h1>[\s\S]*<\/h1>[\s\S]*Last updated <time/);
+    expect(shell).toMatch(/<h1[^>]*>[\s\S]*<\/h1>[\s\S]*Last updated <time/);
   });
 
   test('wraps a long word instead of overflowing a narrow screen', () => {
