@@ -881,7 +881,11 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 		if b.ignored[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)].PRs {
 			continue
 		}
+		kind := dashboard.KindOf(pr, b.renovateAuthors)
 		hide, isHidden := b.hidden[settings.AutoMergeKey(string(pr.Forge), pr.Repo, pr.Number)]
+		// A dependency pull request can't be hidden (#7345): a hide kept from
+		// before, or from before its author was known, is not honoured.
+		isHidden = isHidden && kind != dashboard.KindDependency
 		if isHidden {
 			hiddenPullRequests++
 			if !view.includeHidden {
@@ -889,7 +893,7 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 			}
 		}
 		if pr.Draft && !view.includeDrafts && !isHidden {
-			hiddenDrafts.add(dashboard.KindOf(pr, b.renovateAuthors))
+			hiddenDrafts.add(kind)
 
 			continue
 		}

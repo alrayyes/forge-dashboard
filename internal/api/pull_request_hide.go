@@ -62,6 +62,9 @@ func handlePullRequestHide(deps Deps) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		if refuseDependencyHide(r.Context(), w, deps, req) {
+			return
+		}
 		var until time.Time
 		if req.Days != nil {
 			if *req.Days < 1 || *req.Days > maxHideDays {
@@ -81,6 +84,31 @@ func handlePullRequestHide(deps Deps) http.HandlerFunc {
 		deps.Service.Republish()
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// refuseDependencyHide answers 409 and reports true when req names a
+// Dependabot or Renovate pull request (#7345). Closing is how both bots are told
+// not to offer an update again, so hiding one would only leave it open and out
+// of sight. A pull request the dashboard doesn't hold can't be told apart, so
+// it is not refused: the board ignores a hide on one that turns out to be a
+// dependency pull request.
+func refuseDependencyHide(ctx context.Context, w http.ResponseWriter, deps Deps, req pullRequestHideRequest) bool {
+	pr, found := deps.Service.FindPullRequest(dashboard.Forge(req.Forge), req.FullName, req.Number)
+	if !found {
+		return false
+	}
+	authors, err := deps.SettingsStore.RenovateAuthors(ctx)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, errorBody("could not save"))
+
+		return true
+	}
+	if dashboard.KindOf(pr, authors) != dashboard.KindDependency {
+		return false
+	}
+	writeJSON(w, http.StatusConflict, errorBody("a Dependabot or Renovate pull request can't be hidden; close it instead"))
+
+	return true
 }
 
 // handlePullRequestUnhide implements POST /api/v1/pull-requests/unhide, the
