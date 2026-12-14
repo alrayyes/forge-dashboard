@@ -1712,7 +1712,7 @@ func toPullRequestMilestone(m *gitea.Milestone) *dashboard.PullRequestMilestone 
 		return nil
 	}
 
-	return &dashboard.PullRequestMilestone{Number: int(m.ID), Title: m.Title}
+	return &dashboard.PullRequestMilestone{Number: int(m.ID), Title: m.Title, OpenCount: &m.OpenIssues, ClosedCount: &m.ClosedIssues}
 }
 
 // toMilestone maps an issue's milestone. Forgejo sends no address for one, so

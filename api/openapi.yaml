@@ -10379,6 +10379,16 @@ components:
           type: integer
         title:
           type: string
+        openCount:
+          type: integer
+          description: |
+            Open issues in the milestone, pull requests left out, as on
+            Milestone. Absent while the count isn't known.
+        closedCount:
+          type: integer
+          description: |
+            Closed issues in the milestone, pull requests left out. Absent
+            while the count isn't known.
 
     PullRequest:
       type: object
