@@ -463,9 +463,23 @@ func TestPullRequestHide_RefusesARenovatePullRequestFromTheConfiguredAuthors(t *
 	src.setAuthor(1, "mend-bot")
 	status, pbody := putSettings(t, srvURL, `{"githubToken":"sekrit-token","renovateAuthors":["mend-bot"]}`, cookie)
 	require.Equal(t, http.StatusOK, status, "%v", pbody)
-	t.Logf("renovateAuthors saved: %v", pbody["renovateAuthors"])
 	require.Eventually(t, func() bool { return hideStatus(t, srvURL, cookie, 1) == http.StatusConflict },
 		pollBudget, 10*time.Millisecond, "a pull request by a configured Renovate author is refused")
+}
+
+func TestPullRequestHide_ANumberTheServerDoesNotHoldIsStillA204(t *testing.T) {
+	t.Parallel()
+	srvURL, cookie, _ := newHideServerWith(t, map[int]bool{1: true})
+
+	assert.Equal(t, http.StatusNoContent, hideStatus(t, srvURL, cookie, 99))
+}
+
+func TestPullRequestHide_StoresARegularPullRequest(t *testing.T) {
+	t.Parallel()
+	srvURL, cookie, _ := newHideServerWith(t, map[int]bool{1: true})
+	hideStatus(t, srvURL, cookie, 2)
+
+	assert.Equal(t, 1, hiddenCount(t, srvURL, cookie))
 }
 
 func TestPullRequestHide_ARefusalSaysWhyAndIsJSON(t *testing.T) {
