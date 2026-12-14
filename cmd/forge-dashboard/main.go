@@ -172,6 +172,12 @@ const defaultCIPollInterval = 1 * time.Minute
 // as 1ms would drain it.
 const minCIPollInterval = 10 * time.Second
 
+// closedIssuesPollInterval is how often the issues closed in the last 90 days
+// are read again. A read costs one request per 20 repos and asks only for what
+// changed since the last one, so a quarter of an hour is cheap and keeps the
+// list fresh enough for a page that shows days, not minutes.
+const closedIssuesPollInterval = 15 * time.Minute
+
 // resolveCIPollInterval is resolveRefreshInterval's counterpart for
 // CI_POLL_INTERVAL. An empty, unparseable or negative value falls back to the
 // default. "0s" is a real zero, not an error: it turns the poll off
@@ -410,7 +416,9 @@ func run() error {
 		return err
 	}
 
+	closedIssues := &dashboard.ClosedIssues{}
 	service := newService(settingsStore, refreshInterval, ciPollInterval)
+	service.SetClosedIssues(closedIssues, closedIssuesPollInterval)
 	service.SetWebhookMinInterval(webhookMinInterval)
 	// One marker for the API and the background merges, so they see each other.
 	merges := &dashboard.MergesInFlight{}
@@ -448,7 +456,7 @@ func run() error {
 		Database:       schemaPinger{db: db},
 		Dashboard:      service,
 		APIStats:       apistats.New(),
-		ClosedIssues:   &dashboard.ClosedIssues{},
+		ClosedIssues:   closedIssues,
 		AppContext:     ctx,
 		StartedAt:      processStart,
 		// Whether avatars on Gravatar and Libravatar are left alone.
