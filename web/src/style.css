@@ -1639,12 +1639,14 @@ section.board:has(
     /* #7406: the Auto-merge switch has its own fixed column before the button
        column, so it has the same x with no button, one or several. The button
        column is the 93px slot above and the 4px gap, and the switch is 94px:
-       a row with a switch puts 193px in the track (Update branch, the widest
-       single label, is 95px beside it), and the cell's narrower gap adds 4px
-       to the floor. A list with no switch keeps the 8.5rem floor. */
+       a row with a switch puts 188px in the track, as the armed row with
+       Update branch always did, and the cell's narrower gap adds 4px to the
+       floor. A list with no switch keeps the 8.5rem floor, so a switch
+       arriving in such a list widens this track by 56px (the title gives it
+       up). */
     .row:not(.issue-row)
       .status-cell:has(> .row-action-bar > .row-action-toggle)::after {
-      width: 197px;
+      width: 192px;
     }
     /* Alone on its line, or above a wider control that wraps under it, the
        switch leaves the button column empty to its right. Beside a plain
