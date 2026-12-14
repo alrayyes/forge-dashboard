@@ -106,33 +106,31 @@ request closes, references and mentions.
 
 ## Closing an issue from its pop-up
 
-The footer offers **Close issue** and **Close with a comment**. There is no
-merge or rebase on an issue.
+Closing lives in the menu on the **Open** pill at the top of the pop-up, so it
+takes no room in the footer. There is no merge or rebase on an issue.
 
 An issue the board doesn't list, opened from a "Closes", "Refs" or "Mentions"
 pill or a `#12` in a description, may already be closed or may be a pull
-request. Its pop-up shows no status and neither button until the forge
-has answered, and none at all if the forge can't be read.
+request. Its pop-up shows no status and offers no close until the forge has
+answered, and none at all if the forge can't be read.
 
-- **Close issue** asks you to confirm. **Confirm close issue?** closes it;
-  **Cancel** or Escape drops the step.
-- **Close with a comment** opens a **Comment** field. **Comment and close**
-  posts the comment, then closes the issue. A blank comment is not sent.
-  Escape closes the field and keeps the pop-up open.
+- **Close issue** closes it at once, with no confirm step. A message at the
+  bottom offers **Undo** and stays until you dismiss it.
+- **Close with a comment** opens a **Comment** field in the footer. **Comment
+  and close** posts the comment, then closes the issue. A blank comment is not
+  sent. Escape closes the field and keeps the pop-up open.
 
-On GitHub a close can also record why, `completed` or `not_planned`, sent as
-`reason` to `POST /api/v1/issues/close`. Forgejo records no reason, so each
-issue's details say `closeReasonSupported` and nothing has to check the forge.
-The pop-up doesn't offer the choice yet and sends no reason, which leaves the
-forge its default.
+On GitHub a close also records why, so the menu offers **Close as completed**
+and **Close as not planned** instead of **Close issue**. Forgejo records no
+reason, so each issue's details say `closeReasonSupported` and nothing has to
+check the forge. The choice is sent as `reason` to `POST /api/v1/issues/close`.
 
-A close works the way it does on a pull request. The pop-up stays open, the
-badge turns to Closed, and focus moves to **Reopen issue**, which is the undo:
-there is no timer. The issue leaves the list and the counts as soon as the
-forge accepts the close, and a read that began earlier doesn't bring it back.
-Reopening puts the badge back to Open. After a reopen or a comment the
+The pop-up stays open after a close and the pill turns to **Closed**, whose
+menu holds **Reopen issue**. The issue leaves the list and the counts as soon as
+the forge accepts the close, and a read that began earlier doesn't bring it
+back. Reopening puts the pill back to Open. After a reopen or a comment the
 dashboard reads that repository again, so the list follows without waiting for
-a webhook.
+a webhook. If the forge refuses a reopen, a message says why.
 
 Because the comment and the close are two requests to the forge, one can work
 while the other fails. The pop-up then says which: "Your comment was posted.

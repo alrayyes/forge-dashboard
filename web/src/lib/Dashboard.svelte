@@ -366,7 +366,7 @@
   let detailsClosed: () => void = () => {};
   // Draws an issue dialog's header status once its details say whether the
   // forge has the issue closed. Set once the board exists below.
-  let issueStateShown: (closed: boolean) => void = () => {};
+  let issueStateShown: (closed: boolean, reasons: boolean) => void = () => {};
   // The dialog opened as an issue found a pull request (#4188): the issue's
   // own actions and state go. Set once the board exists below.
   let pullRequestFound: () => void = () => {};
@@ -2828,7 +2828,7 @@
   bind:this={detailsDialog}
   onEscape={() => escapeDetails()}
   onClosed={() => detailsClosed()}
-  onIssueState={(closed) => issueStateShown(closed)}
+  onIssueState={(closed, reasons) => issueStateShown(closed, reasons)}
   onPullRequestFound={() => pullRequestFound()}
   onReferences={(references) => issueReferencesRead(references)}
   onFoundReferences={(item, references) =>

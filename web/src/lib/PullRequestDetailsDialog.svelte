@@ -66,6 +66,8 @@
     option: HTMLElement | null;
     // The auto-merge switch, drawn in the header; null where there is none.
     autoMerge?: DialogAutoMergeOffer | null;
+    // Makes the header's state pill a menu; only the issue dialog has one.
+    stateMenu?: StateMenu | null;
     actions: HTMLElement[];
   };
 </script>
@@ -80,6 +82,7 @@
   import RelatedBand from "#lib/RelatedBand.svelte";
   import { AutoMergeButton } from "#lib/features/rows/index.js";
   import type { DialogAutoMergeOffer } from "#lib/offers.js";
+  import type { StateMenu } from "#lib/issue-dialog-actions.js";
   import {
     DetailsComments,
     DetailsDescription,
@@ -88,7 +91,7 @@
     imageOpener,
     STATE_WORDS,
   } from "#lib/features/details/index.js";
-  import { onDestroy, tick } from "svelte";
+  import { flushSync, onDestroy, tick } from "svelte";
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import { forgeLabelOf } from "#lib/forges.js";
@@ -150,6 +153,8 @@
       {
         // Only an issue's details say it: open or closed in the forge right now.
         state?: "open" | "closed";
+        // Whether the forge records why an issue was closed.
+        closeReasonSupported?: boolean;
         // Only the issues endpoint says it: a forge shares one number space, so
         // what was asked for as an issue can be a pull request (#4188).
         kind?: "issue" | "pullRequest";
@@ -178,7 +183,7 @@
     onEscape?: () => boolean;
     onClosed?: () => void;
     // An issue's details arrived: whether the forge has it closed.
-    onIssueState?: (closed: boolean) => void;
+    onIssueState?: (closed: boolean, closeReasonSupported: boolean) => void;
     // What was opened as an issue turned out to be a pull request (#4188), and
     // the dialog now shows it as one. The page drops the issue's own state.
     onPullRequestFound?: () => void;
@@ -223,6 +228,7 @@
   let actionsHost = $state<HTMLElement>();
   let target = $state<DetailsTarget | null>(null);
   let autoMerge = $state.raw<DialogAutoMergeOffer | null>(null);
+  let stateMenu = $state.raw<StateMenu | null>(null);
   let returnFocusId = "";
   let returnFocusFallbackId = $state("");
   let phase = $state<"loading" | "error" | "ready">("loading");
@@ -483,6 +489,9 @@
       ...(chrome.feedback ? [chrome.feedback] : []),
     );
     if (feedbackHost) feedbackHost.hidden = chrome.feedback === null;
+    // Drawn at once, so the caller can focus the pill straight after.
+    const menu = chrome.stateMenu ?? null;
+    if (menu !== stateMenu) flushSync(() => (stateMenu = menu));
     optionHost?.replaceChildren(...(chrome.option ? [chrome.option] : []));
     if (optionHost) optionHost.hidden = chrome.option === null;
     actionsHost?.replaceChildren(...chrome.actions);
@@ -663,7 +672,11 @@
 
   function showIssueState(item: DetailsTarget, shown: Details) {
     if (item.subject !== "issue") return;
-    if (shown.state) onIssueState?.(shown.state === "closed");
+    if (shown.state)
+      onIssueState?.(
+        shown.state === "closed",
+        shown.closeReasonSupported ?? false,
+      );
     onReferences?.(shown.references ?? []);
   }
 
@@ -1135,6 +1148,7 @@
       {byline}
       bind:brokenFilerAvatar
       {mergedGlyph}
+      {stateMenu}
       controls={autoMerge ? autoMergeControl : undefined}
       onClose={() => dialogEl?.close()}
     />

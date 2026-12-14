@@ -31,6 +31,7 @@ bot-row-rebase.spec.ts,10.014,8,2,C,,7.5
 bots-page.spec.ts,10.643,9,4,C,,5.9
 bottom-nav-focus-order.spec.ts,0.97,3,3,A,,0.0
 bottom-nav-focus-padding.spec.ts,2.718,1,1,A,,0.0
+bottom-nav-footer.spec.ts,,1,0,C,,0.0
 bottom-nav-tap.spec.ts,31.551,6,2,C,,21.0
 branch-pill-dialog-agree.spec.ts,3.501,4,2,A,,1.8
 branch-pipeline-panel-live.spec.ts,11.051,13,7,A,,5.1
@@ -138,7 +139,7 @@ insights-webhooks-read-failure.spec.ts,1.527,4,1,C,web/src/lib/insights.test.ts;
 insights.spec.ts,10.882,30,9,C,web/src/lib/insights.test.ts,7.6
 install-app.spec.ts,,3,1,C,,0.0
 issue-author-avatar.spec.ts,6.181,10,6,A,,2.5
-issue-close.spec.ts,17.076,15,6,C,,10.2
+issue-close.spec.ts,17.076,20,10,A,,8.5
 issue-dialog-closing-pr.spec.ts,9.938,11,8,A,,2.7
 issue-dialog-live.spec.ts,13.979,24,12,A,,7.0
 issue-dialog-refresh-subject.spec.ts,16.03,3,3,A,,0.0

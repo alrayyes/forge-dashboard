@@ -1,5 +1,32 @@
 # Changelog
 
+## [17.18.0](https://github.com/alrayyes/forge-dashboard/compare/v17.17.1...v17.18.0) (2026-12-14)
+
+
+### Features
+
+* **web:** close and reopen an issue from the state pill's menu ([#7365](https://github.com/alrayyes/forge-dashboard/issues/7365)) ([7389571](https://github.com/alrayyes/forge-dashboard/commit/738957109c39396a47ecf7bead83c66471ab9be6))
+
+## [17.17.1](https://github.com/alrayyes/forge-dashboard/compare/v17.17.0...v17.17.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **web:** keep the footer above the phone's bottom bar when counts wrap ([#7378](https://github.com/alrayyes/forge-dashboard/issues/7378)) ([fdd4346](https://github.com/alrayyes/forge-dashboard/commit/fdd4346d46712c6f225c95caa76fb7adba492f88))
+
+## [17.17.0](https://github.com/alrayyes/forge-dashboard/compare/v17.16.1...v17.17.0) (2026-12-14)
+
+
+### Features
+
+* **help:** show the end-user docs in the dashboard ([#7353](https://github.com/alrayyes/forge-dashboard/issues/7353)) ([d5bf948](https://github.com/alrayyes/forge-dashboard/commit/d5bf948118b8a66e60b0c8c9ef0fc355deb67bd5))
+* **web:** group Issues by milestone ([#7354](https://github.com/alrayyes/forge-dashboard/issues/7354)) ([7bfea9d](https://github.com/alrayyes/forge-dashboard/commit/7bfea9de830bc424887e18f44f39502590996a3c)), closes [#6248](https://github.com/alrayyes/forge-dashboard/issues/6248)
+
+
+### Bug Fixes
+
+* **api:** serve static files only from canonical paths ([#7364](https://github.com/alrayyes/forge-dashboard/issues/7364)) ([3f8d230](https://github.com/alrayyes/forge-dashboard/commit/3f8d230fbdd442a238a3e100a05e12a3f88407de)), closes [#7370](https://github.com/alrayyes/forge-dashboard/issues/7370)
+
 ## [17.16.1](https://github.com/alrayyes/forge-dashboard/compare/v17.16.0...v17.16.1) (2026-12-14)
 
 

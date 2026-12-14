@@ -7,11 +7,8 @@
   import { reserveButtons } from "#lib/reserve-buttons.js";
   import { exceptTyped } from "#lib/except-typed.js";
   import { installationIdPayload } from "#lib/installation-id.js";
-  import {
-    appHeldAutoMergeCopy,
-    settingsDescription,
-  } from "#lib/forge-copy.js";
-  import { forgesManagedBy } from "#lib/forges.js";
+  import { settingsDescription } from "#lib/forge-copy.js";
+  import AppHeldAutoMergeSection from "#lib/AppHeldAutoMergeSection.svelte";
   import DisplaySection from "#lib/DisplaySection.svelte";
   import InstallHelp from "#lib/InstallHelp.svelte";
   import { IntegrationsSection } from "#lib/features/integrations/index.js";
@@ -2178,19 +2175,7 @@
         id="group-behaviour-more"
         hidden={group !== "behaviour"}
       >
-        <!-- Capabilities arrive with the first read, after first paint. -->
-        {#each (dashboardRead.data, forgesManagedBy("app")) as forge (forge)}
-          {@const copy = appHeldAutoMergeCopy(forge)}
-          <div class="card" id="{forge}-auto-merge">
-            <h2>{copy.heading}</h2>
-            <p class="field-hint">{copy.intro}</p>
-            <ul class="field-hint">
-              {#each copy.items as item (item)}
-                <li>{item}</li>
-              {/each}
-            </ul>
-          </div>
-        {/each}
+        <AppHeldAutoMergeSection />
       </div>
 
       <div class="group" id="integrations" hidden={group !== "integrations"}>

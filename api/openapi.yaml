@@ -1355,13 +1355,17 @@ paths:
         ID is stored as an installation only when it is in the connected
         user's own `GET /user/installations`, read with the linked account's
         token. Otherwise nothing is stored, and neither is it when GitHub is
-        disconnected while it is being checked. Redirects to `/setup`, with
-        `?error=<code>` when nothing was stored, also when the install was
-        started from Settings: this redirect carries no `state` that
-        `returnTo` could be held with. An owner who may not install
+        disconnected while it is being checked. This redirect carries no
+        `state` that `returnTo` could be held with, so the board decides where
+        it ends. A board that has finished setup, with an installation saved or
+        Forgejo linked, redirects to `/settings.html#connections`, with
+        `?error=<code>&forge=github` when nothing was stored. A board still in
+        first-time setup redirects to `/setup`, with `?error=<code>` when
+        nothing was stored. An owner who may not install
         the App sends a request to the organisation's owners instead, and
         GitHub then sends the browser here with `setup_action=request` and no
-        `installation_id`: that redirects to `/setup?install=requested`.
+        `installation_id`: that redirects to `?install=requested` on whichever
+        of the two pages applies.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -1379,7 +1383,7 @@ paths:
           }
       responses:
         "303":
-          description: Stored, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
+          description: Stored, or not. Redirects to Settings or the setup page, as described above. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
           description: An API token was presented without a session cookie, and it is not valid.
           content:
@@ -3193,286 +3197,6 @@ paths:
             bot's own rebase. Otherwise the forge rejected the update
             because the branches can't be merged cleanly: a real conflict
             updating would need to resolve by hand.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "429":
-          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "500":
-          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "502":
-          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-
-  /api/v1/pull-requests/dependabot-action:
-    post:
-      operationId: postPullRequestDependabotAction
-      summary: Post one of Dependabot's own documented PR-comment commands on a pull request, on the signed-in user's behalf
-      description: |
-        Posts exactly `@dependabot rebase` or `@dependabot recreate` as a
-        comment on the named pull request — Dependabot's own documented
-        comment-command interface, not a generic "post any comment"
-        endpoint; `action` is validated server-side to one of the two
-        values below and nothing else is ever sent. GitHub only —
-        Dependabot doesn't run on Forgejo.
-
-        When the forge refuses, the server re-reads the pull request and
-        answers an `ActionError` (see Merge): `already_merged` or
-        `already_closed` when the row was stale, otherwise a `code` and a
-        plain-words `message` safe to show a person.
-        A connected App with no personal token saved is `permission`, with
-        the reason in `message`; nothing is posted.
-      tags: [pull-requests]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PullRequestDependabotActionRequest"
-      responses:
-        "204":
-          description: |
-            Comment posted. The request is recorded as `botRequest` on the
-            pull request in the next snapshot.
-        "400":
-          description: |
-            The request body wasn't valid JSON, `action` wasn't "rebase"
-            or "recreate", `fullName` wasn't "owner/repo", no credentials
-            are saved for that forge, or that forge's client doesn't
-            support commenting on pull requests at all.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover commenting, or it isn't allowed to comment on that repo.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "409":
-          description: |
-            Either the forge rejected the comment because of the pull
-            request's current state, or Dependabot would refuse it:
-            the connected GitHub credential is an App with no personal
-            access token saved and no usable linked GitHub account, and
-            Dependabot ignores App accounts. The
-            error text is the `message` of the `dependabot_unavailable` block
-            on the action in the second case, and that case answers with
-            `code` `dependabot_unavailable`. A third case: the pull request is on the
-            signed-in user's board and its `allowedActions` has no
-            `bot_recreate` entry (it isn't a
-            Dependabot pull request on GitHub), so this server refuses with
-            `not_mergeable` and never asks the forge. Nothing was posted.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "429":
-          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "500":
-          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "502":
-          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-
-  /api/v1/pull-requests/renovate-rebase:
-    post:
-      operationId: postPullRequestRenovateRebase
-      summary: Trigger Renovate's own rebase/retry on a pull request, on the signed-in user's behalf
-      description: |
-        Ticks the `rebase-check` checkbox in the named pull request's
-        body (`- [ ] <!-- rebase-check -->...` becomes `- [x] ...`, and
-        nothing else in the body changes) — Renovate's own documented
-        rebase/retry trigger, which every Renovate pull request carries
-        and which needs no setup. Renovate doesn't read comments as
-        commands. When the body has no such checkbox, falls back to
-        adding the signed-in user's own configured Renovate rebase label
-        (Settings' "Renovate rebase label" field, defaulting to
-        Renovate's own `rebase` if left blank). Works on both GitHub
-        and Forgejo, unlike the Dependabot actions, since Renovate runs
-        on both.
-
-        A checkbox that is already ticked is not edited again: the
-        answer is a 409 `ActionError` with `code: already_requested`.
-
-        When the forge refuses, the server re-reads the pull request and
-        answers an `ActionError` (see Merge): `already_merged` or
-        `already_closed` when the row was stale, otherwise a `code` and a
-        plain-words `message` safe to show a person.
-      tags: [pull-requests]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PullRequestActionRequest"
-      responses:
-        "204":
-          description: |
-            Checkbox ticked, or label added when the body had no checkbox.
-            The request is recorded as `botRequest` on the pull request in
-            the next snapshot.
-        "400":
-          description: |
-            The request body wasn't valid JSON, `fullName` wasn't
-            "owner/repo", no credentials are saved for that forge, or
-            that forge's client doesn't support labeling pull requests
-            at all.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: The forge rejected the request as unauthorized — the saved token's scope doesn't cover labeling, or it isn't allowed to label on that repo.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "404":
-          description: The forge reported the repo or pull request doesn't exist, or (Forgejo only) the configured label doesn't exist on that repo — Forgejo's labels API takes an existing label's ID, not an arbitrary name, so it has to already be there.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "409":
-          description: |
-            The pull request is on the signed-in user's board and its
-            `allowedActions` has no `bot_rebase` entry for Renovate (it isn't a
-            Renovate pull request), so this server refuses with
-            `not_mergeable` and never asks the forge. Nothing was changed.
-            Also `already_requested` when the body's rebase checkbox is
-            already ticked: the rebase is queued, and nothing was changed.
-            A client that follows `allowedActions` never meets it, since a
-            rebase that is already requested is not offered; it can be
-            withdrawn with `POST /api/v1/pull-requests/renovate-rebase/cancel`.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "429":
-          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "500":
-          description: The server couldn't read or write its own settings, or its database. Where the action calls a forge, that call may already have gone through (Forgejo's cancel removes the forge-side schedule before it clears the stored intent), so reload before retrying. `error` says which.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "502":
-          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-
-  /api/v1/pull-requests/renovate-rebase/cancel:
-    post:
-      operationId: cancelPullRequestRenovateRebase
-      summary: Withdraw a requested Renovate rebase on a pull request, on the signed-in user's behalf
-      description: |
-        Unticks the `rebase-check` checkbox in the named pull request's
-        body (`- [x] <!-- rebase-check -->...` becomes `- [ ] ...`, and
-        nothing else in the body changes), which takes back the rebase
-        that ticking it asked for. Renovate looks at the box on its next
-        run, so a rebase it has already started is not stopped. The
-        pull request offers it as a `cancel_bot_rebase` entry in
-        `allowedActions`, which it does while the box is ticked. A request
-        made with the rebase label has no checkbox, so it has no cancel.
-
-        Cancelling is idempotent: a box that is already unticked is left
-        alone and the answer is still 204. The pending `botRequest` of that
-        rebase, if this app recorded one, is dropped from the next snapshot.
-      tags: [pull-requests]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PullRequestActionRequest"
-      responses:
-        "204":
-          description: The box is unticked.
-        "400":
-          description: |
-            The request body wasn't valid JSON, `fullName` wasn't
-            "owner/repo", no credentials are saved for that forge, or that
-            forge's client can't edit a pull request description.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: The forge rejected the request as unauthorized; the saved token can't edit this pull request.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "404":
-          description: The forge reported the repo or pull request doesn't exist.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActionError"
-        "409":
-          description: |
-            The pull request is on the signed-in user's board and its
-            `allowedActions` has no `cancel_bot_rebase` entry, so this
-            server refuses with `not_mergeable` and never asks the forge.
-            Nothing was changed.
           content:
             application/json:
               schema:
@@ -8247,27 +7971,6 @@ components:
           minimum: 1
           maximum: 365
           description: Hide for this many days, then show it again on its own.
-
-    PullRequestDependabotActionRequest:
-      type: object
-      required: [forge, fullName, number, action]
-      description: Which pull request to act on, and which of Dependabot's own comment commands to send.
-      properties:
-        forge:
-          $ref: "#/components/schemas/Forge"
-        fullName:
-          type: string
-          maxLength: 255
-          description: '"owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.'
-        number:
-          type: integer
-          maximum: 2147483647
-          description: Matching a PullRequest.number from GET /api/v1/dashboard.
-        action:
-          type: string
-          maxLength: 8
-          enum: [rebase, recreate]
-          description: Which Dependabot comment command to post — "@dependabot rebase" or "@dependabot recreate".
 
     PullRequestBotRebaseRequest:
       type: object
