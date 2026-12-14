@@ -627,6 +627,22 @@
     });
   }
 
+  // A refresh that fails keeps the rows already on screen, and says so.
+  // With no rows on screen the read-failure alert below already says it.
+  function noteLoadFailure(err: unknown, asked: boolean, initial: boolean) {
+    if (asked && data && !initial) refreshError = refreshFailureText(err);
+    if (initial || !data) {
+      failure = dashboardReadFailureMessage(
+        err instanceof Error ? err : new Error(String(err)),
+        false,
+      );
+    }
+  }
+
+  function refreshFailureText(err: unknown): string {
+    return `Could not refresh: ${err instanceof Error ? err.message : String(err)}`;
+  }
+
   // The one read of GET /api/v1/main-branches: the first draw, and the fallback
   // when the stream is down. Every update after that comes from the stream.
   async function load(initial = false, asked = false) {
@@ -641,17 +657,7 @@
       if (!res.ok) throw new BackendStatusError(res.status);
       apply((await res.json()) as MainBranches, asked);
     } catch (err) {
-      // A refresh that fails keeps the rows already on screen, and says so.
-      // With no rows on screen the read-failure alert below already says it.
-      if (asked && data && !initial) {
-        refreshError = `Could not refresh: ${err instanceof Error ? err.message : String(err)}`;
-      }
-      if (initial || !data) {
-        failure = dashboardReadFailureMessage(
-          err instanceof Error ? err : new Error(String(err)),
-          false,
-        );
-      }
+      noteLoadFailure(err, asked, initial);
       redrawOpenControl();
     } finally {
       loading = false;
@@ -688,7 +694,7 @@
       forcing = false;
       // With no rows the read-failure alert already says it.
       if (data) {
-        refreshError = `Could not refresh: ${err instanceof Error ? err.message : String(err)}`;
+        refreshError = refreshFailureText(err);
       }
       refreshing = false;
     }
