@@ -106,6 +106,7 @@ const singleUserSpecs = [
   '**/status-block-height.spec.ts',
   '**/bottom-nav-focus-order.spec.ts',
   '**/bottom-nav-focus-padding.spec.ts',
+  '**/bottom-nav-footer.spec.ts',
   '**/bottom-nav-tap.spec.ts',
   '**/polling-only.spec.ts',
   '**/settings-repositories.spec.ts',
