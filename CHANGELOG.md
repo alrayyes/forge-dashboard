@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.7.0](https://github.com/alrayyes/forge-dashboard/compare/v18.6.0...v18.7.0) (2026-12-14)
+
+
+### Features
+
+* **api:** keep a pull request milestone's counts through the batched check refresh ([#7415](https://github.com/alrayyes/forge-dashboard/issues/7415)) ([583c22c](https://github.com/alrayyes/forge-dashboard/commit/583c22c8c6f502f1bcb0d47214d40439581096b4))
+
 ## [18.6.0](https://github.com/alrayyes/forge-dashboard/compare/v18.5.0...v18.6.0) (2026-12-14)
 
 
