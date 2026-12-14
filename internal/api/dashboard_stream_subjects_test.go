@@ -58,7 +58,7 @@ func streamNamedEvents(r *bufio.Reader, out chan<- namedEvent) {
 	}
 }
 
-func TestDashboardStream_SendsTheWholeSnapshotFirstThenOneMessagePerChangedSubject(t *testing.T) {
+func TestDashboardStream_SendsTheWholeSnapshotOnlyFirstThenOneMessagePerChangedSubject(t *testing.T) {
 	t.Parallel()
 
 	calls := &atomic.Int64{}
@@ -108,9 +108,8 @@ func TestDashboardStream_SendsTheWholeSnapshotFirstThenOneMessagePerChangedSubje
 	require.NoError(t, err)
 	_ = hookResp.Body.Close()
 
-	whole := next()
-	assert.Empty(t, whole.name, "the whole snapshot stays, for default-message listeners")
-
+	// No whole snapshot follows the first: the next thing on the stream is the
+	// changed subject.
 	subject := next()
 	require.Equal(t, "subject", subject.name)
 	var got struct {

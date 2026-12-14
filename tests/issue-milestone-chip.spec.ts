@@ -16,7 +16,13 @@ import { test } from './server-fixture';
 const LONG =
   'A milestone with a very long name that cannot fit on one line of a phone';
 
-function issue(number: number, title: string, milestone: string | null) {
+function issue(
+  number: number,
+  title: string,
+  milestone: string | null,
+  counts = { openCount: 1, closedCount: 0 },
+  labels: { name: string; color: string }[] = [],
+) {
   return {
     forge: 'github',
     repo: 'alrayyes/app',
@@ -29,20 +35,31 @@ function issue(number: number, title: string, milestone: string | null) {
       title: milestone,
       state: 'open',
       dueOn: null,
-      openCount: 1,
-      closedCount: 0,
+      ...counts,
       complete: true,
       url: 'https://github.com/alrayyes/app/milestone/1',
     },
+    labels,
     createdAt: new Date().toISOString(),
     updatedAt: new Date(Date.now() - (100 - number) * 1000).toISOString(),
   };
 }
 
+const LABELS = [
+  { name: 'bug', color: 'd73a4a' },
+  { name: 'enhancement', color: 'a2eeef' },
+  { name: 'needs design', color: 'cfd3d7' },
+];
+
 const ISSUES = [
   issue(1, 'Short milestone', 'v2.0'),
   issue(2, 'Long milestone', LONG),
   issue(3, 'No milestone', null),
+  // The same row twice, but for the counts: the second draws a fill and a count.
+  issue(4, 'Same row plain', LONG, { openCount: 0, closedCount: 0 }, LABELS),
+  issue(5, 'Same row count', LONG, { openCount: 5, closedCount: 3 }, LABELS),
+  // Last, since the last row has no rule under it and is shorter.
+  issue(6, 'Last row', null),
 ];
 
 // The repository the closed issue's "Closed by" pill points into.
@@ -137,9 +154,14 @@ test.describe('Issue row milestone chip', () => {
   }) => {
     await open(page);
     const chip = row(page, 'Long milestone').locator('.milestone-chip');
-    await expect(chip).toHaveAccessibleName(`Milestone: ${LONG}`);
+    await expect(chip).toHaveAccessibleName(
+      `Milestone: ${LONG}, 0 of 1 issue closed`,
+    );
     await expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
-    const name = chip.locator('.milestone-name');
+    await expect(
+      chip.locator('xpath=..').locator('.milestone-count'),
+    ).toHaveText('0/1');
+    const name = chip.locator('.milestone-chip-name').first();
     expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
       true,
     );
@@ -227,6 +249,34 @@ test.describe('Issue row milestone chip', () => {
   });
 
   for (const width of [390, 768, 1280]) {
+    test(`the progress makes no row taller or wider at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      const plain = row(page, 'Same row plain');
+      const counted = row(page, 'Same row count');
+      await expect(counted.locator('.milestone-count')).toHaveText('3/8');
+      await expect(plain.locator('.milestone-count')).toHaveCount(0);
+
+      const height = async (r: typeof plain) => (await r.boundingBox())?.height;
+      expect(await height(counted)).toBe(await height(plain));
+      expect(
+        await page
+          .locator('#issue-rows')
+          .evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+    });
+  }
+
+  for (const width of [390, 768, 1280]) {
     for (const theme of ['light', 'dark'] as const) {
       test(`no violations or overflow at ${width}px in ${theme} mode`, async ({
         page,
@@ -269,7 +319,9 @@ test.describe('Issue row milestone chip', () => {
     await title.click();
     const popUp = page.getByRole('dialog', { name: /^Issue details/ });
     const chip = popUp.locator('.milestone-chip');
-    await expect(chip).toHaveAccessibleName(`Milestone: ${LONG}`);
+    await expect(chip).toHaveAccessibleName(
+      `Milestone: ${LONG}, 0 of 1 issue closed`,
+    );
     await chip.click();
     const milestone = page.getByRole('dialog', { name: LONG });
     await expect(milestone).toBeVisible();

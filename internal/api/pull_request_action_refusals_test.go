@@ -178,7 +178,7 @@ func TestPullRequestActions_RefusedOnAMergedOrClosedPR_AnswerTheStaleCode(t *tes
 			t.Parallel()
 
 			source := &refusalSource{forge: tc.forge, err: tc.err, state: tc.state, author: botAuthorOf(tc.endpoint)}
-			srvURL, cookie := newTestServerWithForgeSource(t, tc.forge, source)
+			srvURL, cookie := newRefusalServer(t, tc.forge, source)
 
 			status, body := postAction(t, srvURL, cookie, endpointFor(tc.endpoint), string(tc.forge))
 

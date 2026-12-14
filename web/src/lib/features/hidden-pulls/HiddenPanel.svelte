@@ -166,9 +166,12 @@
     display: none;
   }
 
+  /* These two nodes are made with createElement, so Svelte never gives them its
+     scoping class: a plain :global() rule, not :global():where(*), which
+     compiles to :where(.svelte-xxx) and matches nothing (#7403). */
   /* The marker is text in a quiet outline, so it never rests on colour
      alone. */
-  :global(.hidden-marker):where(*) {
+  :global(.hidden-marker) {
     display: inline-block;
     padding: 0 6px;
     border: 1px solid var(--border-strong);
@@ -180,7 +183,7 @@
 
   /* The comes-back note is plain text under the title, in the row's quiet
      ink. */
-  :global(.hidden-note):where(*) {
+  :global(.hidden-note) {
     margin: 2px 0 0;
     color: var(--ink-2);
     font-size: 0.75rem;
