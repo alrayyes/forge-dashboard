@@ -266,8 +266,9 @@ dependency pull request offers the button on Bots and not on Releases.
 
 Each connection to the live stream starts with the whole snapshot, the same
 data `GET /api/v1/dashboard` answers, so a reconnect always begins from the full
-board. After every snapshot, the stream also names what changed, so a client
-can redraw only that:
+board. That is the only whole snapshot the connection sends. After it, the
+stream names what changed, so a client redraws only that, and a refresh that
+changed no subject sends no event:
 
 - A `subject` event for each pull request, issue or main branch that is new,
   changed or gone. It carries that subject's data in the shape the dashboard
@@ -351,14 +352,15 @@ were ever dated earlier, a client would see no event for it and the page would
 keep the earlier state until the next snapshot dated at or after the newest one
 sent. To make those comparisons, each connection keeps one serialised copy of
 the snapshot it last sent, so the memory the stream uses grows with the number
-of open connections. The default message stays, so a client that only listens
-for it keeps working.
+of open connections. Earlier versions also sent the whole snapshot after every
+change as a default message. They no longer do, so a client that only listens
+for default messages must follow the named events instead.
 
 The page applies these events to the snapshot it holds: a `subject` event
 replaces, adds or drops that one pull request, issue or main branch, and a
 `board` event replaces the facts that belong to no subject. Rows the event
-doesn't name stay as they are. Once a connection has sent its first named
-event, the page stops drawing from that connection's whole snapshots. The poll
+doesn't name stay as they are. The whole snapshot
+a connection opens with replaces what the page holds. The poll
 still reads the whole snapshot on its schedule and puts right anything an event
 missed.
 

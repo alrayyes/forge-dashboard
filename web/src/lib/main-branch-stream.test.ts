@@ -12,6 +12,14 @@ class FakeSource implements StreamSource {
   onerror: (() => void) | null = null;
   readyState = 0;
   closed = false;
+  private named = new Map<string, ((event: { data: string }) => void)[]>();
+  addEventListener(name: string, fn: (event: { data: string }) => void) {
+    this.named.set(name, [...(this.named.get(name) ?? []), fn]);
+  }
+  emit(name: string, data: unknown) {
+    for (const fn of this.named.get(name) ?? [])
+      fn({ data: JSON.stringify(data) });
+  }
   close() {
     this.closed = true;
     this.readyState = 2;
@@ -87,6 +95,62 @@ describe('followMainBranchPage', () => {
     const h = harness();
     h.sources[0].send({ mainBranches: PAGE, pullRequests: [] });
     expect(h.pages).toEqual([PAGE as unknown as MainBranches]);
+  });
+
+  test('a changed main branch event changes that row of the page', () => {
+    const h = harness();
+    const row = (branch: string, ci: string) => ({
+      forge: 'github',
+      fullName: 'a/b',
+      branch,
+      ci,
+    });
+    h.sources[0].send({
+      mainBranches: { ...PAGE, branches: [row('main', 'passing')] },
+    });
+    h.sources[0].emit('subject', {
+      kind: 'mainBranch',
+      forge: 'github',
+      repo: 'a/b',
+      branch: 'main',
+      removed: false,
+      mainBranch: row('main', 'failing'),
+    });
+    expect(h.pages.at(-1)?.branches).toEqual([row('main', 'failing')] as never);
+  });
+
+  test('a removed main branch event drops that row', () => {
+    const h = harness();
+    h.sources[0].send({
+      mainBranches: {
+        ...PAGE,
+        branches: [{ forge: 'github', fullName: 'a/b', branch: 'main' }],
+      },
+    });
+    h.sources[0].emit('subject', {
+      kind: 'mainBranch',
+      forge: 'github',
+      repo: 'a/b',
+      branch: 'main',
+      removed: true,
+    });
+    expect(h.pages.at(-1)?.branches).toEqual([]);
+  });
+
+  test('a board event brings the forges and the time of the page', () => {
+    const h = harness();
+    h.sources[0].send({ mainBranches: PAGE });
+    h.sources[0].emit('board', { generatedAt: 'later', forges: [{ id: 'f' }] });
+    expect(h.pages.at(-1)).toMatchObject({
+      generatedAt: 'later',
+      forges: [{ id: 'f' }],
+    });
+  });
+
+  test('an event that comes before any snapshot is left for the snapshot', () => {
+    const h = harness();
+    h.sources[0].emit('board', { generatedAt: 'later', forges: [] });
+    expect(h.pages).toEqual([]);
   });
 
   test('ignores a message without the page, and one that is not JSON', () => {

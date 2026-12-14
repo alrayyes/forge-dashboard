@@ -90,10 +90,11 @@ func TestDashboardStream_PushesASnapshotWhenAWebhookTriggersARefresh(t *testing.
 	// countingSource reports how many fetches it has done as RepoCount, which
 	// tells the first refresh's snapshot apart from the webhook's.
 	stream := bufio.NewReader(streamResp.Body)
-	awaitFetch := func(n int) {
+	// The first answer is the whole snapshot; each later one is a board event.
+	awaitFetch := func(n int, next func() string) {
 		for {
 			var snap servedBoard
-			require.NoError(t, json.Unmarshal([]byte(awaitSnapshot(t, stream)), &snap))
+			require.NoError(t, json.Unmarshal([]byte(next()), &snap))
 			if len(snap.Forges) == 1 && snap.Forges[0].RepoCount >= n {
 				assert.Equal(t, dashboard.ForgeGitHub, snap.Forges[0].Forge)
 
@@ -101,7 +102,7 @@ func TestDashboardStream_PushesASnapshotWhenAWebhookTriggersARefresh(t *testing.
 			}
 		}
 	}
-	awaitFetch(1)
+	awaitFetch(1, func() string { return awaitSnapshot(t, stream) })
 
 	body := []byte(`{"action":"opened"}`)
 	webhookReq, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+webhookToken, strings.NewReader(string(body)))
@@ -112,7 +113,7 @@ func TestDashboardStream_PushesASnapshotWhenAWebhookTriggersARefresh(t *testing.
 	defer func() { _ = webhookResp.Body.Close() }()
 	require.Equal(t, http.StatusNoContent, webhookResp.StatusCode)
 
-	awaitFetch(2)
+	awaitFetch(2, func() string { return awaitNamed(t, stream, "board") })
 }
 
 func TestDashboardStream_ClosesWhenTheClientDisconnects(t *testing.T) {
@@ -131,6 +132,48 @@ func TestDashboardStream_ClosesWhenTheClientDisconnects(t *testing.T) {
 	// panic the handler's goroutine — there's nothing further to observe
 	// black-box, since the handler's own cleanup happens server-side.
 	assert.NoError(t, resp.Body.Close())
+}
+
+// awaitNamed reads the stream up to the end of its next event named name,
+// returns its data, and fails if that takes longer than pollBudget.
+func awaitNamed(t *testing.T, r *bufio.Reader, name string) string {
+	t.Helper()
+
+	got := make(chan error, 1)
+	var data strings.Builder
+	go func() {
+		var event string
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				got <- err
+
+				return
+			}
+			line = strings.TrimRight(line, "\r\n")
+			switch {
+			case line == "" && event == name:
+				got <- nil
+
+				return
+			case line == "":
+				event = ""
+				data.Reset()
+			case strings.HasPrefix(line, "event: "):
+				event = strings.TrimPrefix(line, "event: ")
+			case strings.HasPrefix(line, "data: "):
+				data.WriteString(strings.TrimPrefix(line, "data: "))
+			}
+		}
+	}()
+	select {
+	case err := <-got:
+		require.NoError(t, err, "the stream ended before the awaited event")
+	case <-time.After(pollBudget):
+		t.Fatalf("the stream sent no %s event", name)
+	}
+
+	return data.String()
 }
 
 // awaitSnapshot reads the stream up to the end of its next snapshot, the one
@@ -211,7 +254,7 @@ func TestDashboardStream_EndsWhenTheDrainStopsStreams(t *testing.T) {
 	}
 
 	stream := open()
-	// A second snapshot, from a refresh made after the first one arrived, shows
+	// A board event, from a refresh made after the first one arrived, shows
 	// the stream stays open until the drain stops it.
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 	payload := `{"action":"opened"}`
@@ -222,7 +265,7 @@ func TestDashboardStream_EndsWhenTheDrainStopsStreams(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, hookResp.Body.Close())
 	require.Equal(t, http.StatusNoContent, hookResp.StatusCode)
-	awaitSnapshot(t, stream)
+	awaitNamed(t, stream, "board")
 	before := ended(stream)
 
 	drain.StopStreams()
