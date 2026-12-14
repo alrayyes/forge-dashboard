@@ -5,17 +5,18 @@ import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/6740
 
-// The bar's own tabs with no releases; Insights and Settings live in the More
-// sheet, and Releases takes the Issues slot only when there are some (#7380).
+// The bar's own tabs. The fixture has a release, so Releases holds the slot
+// Issues has without one (#7380); Issues, Insights and Settings are in the More
+// sheet.
 const TABS = [
   ['Branches', '/'],
   ['PRs', '/pull-requests'],
   ['Bots', '/bots'],
-  ['Issues', '/issues'],
+  ['Releases', '/releases'],
 ] as const;
 const FROM = [
   ...TABS.map(([, p]) => p),
-  '/releases',
+  '/issues',
   '/insights',
   '/settings',
 ] as const;
@@ -108,6 +109,20 @@ test.describe('bottom nav taps (#6740)', () => {
     expect(misses).toEqual([]);
   });
 
+  test('Issues opens from the More sheet on the first tap', async ({
+    page,
+  }) => {
+    await withCounts(page);
+    await page.goto('/insights.html');
+    await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
+    await page.getByRole('button', { name: /^More/ }).tap();
+    await page.locator('.more-sheet a[href="/issues.html"]').tap();
+    await page.waitForURL((u) => path(u.href) === '/issues', {
+      timeout: 3000,
+    });
+    await expect(page.getByText('An issue')).toBeVisible();
+  });
+
   test('a tapped tab keeps its box while :hover sticks', async ({ page }) => {
     await withCounts(page);
     await page.goto('/insights.html');
@@ -137,18 +152,18 @@ test.describe('bottom nav taps (#6740)', () => {
     // The next page's code never answers, as on a stalled connection.
     const stalled = () => {};
     await page.route('**/_app/immutable/**', stalled);
-    const tab = page.locator('.bottom-nav-link:has-text("Issues")');
+    const tab = page.locator('.bottom-nav-link:has-text("Releases")');
     await tab.tap();
     // The tap shows at once, before the page arrives.
     await expect(tab).toHaveAttribute('aria-busy', 'true');
     await expect(page).toHaveURL(/insights/);
     // The connection recovers; the fallback is a full load of the page.
     await page.unroute('**/_app/immutable/**', stalled);
-    await page.waitForURL((u) => path(u.href) === '/issues', {
+    await page.waitForURL((u) => path(u.href) === '/releases', {
       timeout: 8000,
       waitUntil: 'load',
     });
-    await expect(page.getByText('An issue')).toBeVisible();
+    await expect(page.getByText('Release 1.2.0')).toBeVisible();
   });
 
   test('a move the Settings page cancels leaves no tab lit and no reload', async ({
@@ -161,7 +176,7 @@ test.describe('bottom nav taps (#6740)', () => {
     let loads = 0;
     page.on('load', () => loads++);
     page.once('dialog', (dialog) => void dialog.dismiss());
-    const tab = page.locator('.bottom-nav-link:has-text("Issues")');
+    const tab = page.locator('.bottom-nav-link:has-text("Releases")');
     await tab.tap();
     await expect(page.locator('#github-username')).toHaveValue(
       'typed-not-saved',
@@ -187,7 +202,7 @@ test.describe('bottom nav taps (#6740)', () => {
       // The state a stalled tap leaves for four seconds, held still for axe.
       await page.evaluate(() =>
         document
-          .querySelector('.bottom-nav-link[href="/issues.html"]')
+          .querySelector('.bottom-nav-link[href="/releases.html"]')
           ?.setAttribute('aria-busy', 'true'),
       );
       const results = await new AxeBuilder({ page })

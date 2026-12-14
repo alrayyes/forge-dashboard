@@ -52,6 +52,55 @@ const pathOf = (label: string) => {
 
 const NO_SESSION_PAGES = ['/disclaimer.html', '/privacy.html'];
 
+// With something on every page, so no link is left out (#1228): a regular
+// pull request, a release, a bot's and an issue.
+async function serveEveryPage(page: Page) {
+  const pr = (number: number, kind: string) => ({
+    forge: 'github',
+    repo: 'alrayyes/forge-dashboard',
+    number,
+    title: `Pull request ${number}`,
+    url: `https://example.com/${number}`,
+    author: 'claude',
+    draft: false,
+    ci: 'success',
+    labels: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    mergeStatus: 'mergeable',
+    kind,
+  });
+  await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
+  await page.route('**/api/v1/dashboard*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        dashboardBody({
+          generatedAt: new Date().toISOString(),
+          forges: [forgeHealth('github')],
+          pullRequests: [
+            pr(1, 'regular'),
+            pr(2, 'release'),
+            pr(3, 'dependency'),
+          ],
+          issues: [],
+          openIssueCount: 1,
+          // With counts, every name opens with its numbers (#1944), so the
+          // checks below must not lean on the name starting with the page.
+          ...countFields({
+            pullRequests: { total: 15, failed: 2, passed: 10, running: 3 },
+            issues: { total: 1 },
+            releases: { total: 1, failed: 0, passed: 1 },
+            bots: { total: 1, failed: 0, passed: 1 },
+          }),
+          ...branchFields(mainBranchPageFor(12, 3)),
+        }),
+      ),
+    }),
+  );
+}
+
 test.describe('persistent top nav', () => {
   for (const { path, label } of NAV_PAGES) {
     test(`on ${path}, every nav icon is present and ${label} is marked current`, async ({
@@ -72,55 +121,6 @@ test.describe('persistent top nav', () => {
         );
       }
     });
-  }
-
-  // With something on every page, so no link is left out (#1228): a regular
-  // pull request, a release, a bot's and an issue.
-  async function serveEveryPage(page: Page) {
-    const pr = (number: number, kind: string) => ({
-      forge: 'github',
-      repo: 'alrayyes/forge-dashboard',
-      number,
-      title: `Pull request ${number}`,
-      url: `https://example.com/${number}`,
-      author: 'claude',
-      draft: false,
-      ci: 'success',
-      labels: [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      mergeStatus: 'mergeable',
-      kind,
-    });
-    await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
-    await page.route('**/api/v1/dashboard*', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          dashboardBody({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [
-              pr(1, 'regular'),
-              pr(2, 'release'),
-              pr(3, 'dependency'),
-            ],
-            issues: [],
-            openIssueCount: 1,
-            // With counts, every name opens with its numbers (#1944), so the
-            // checks below must not lean on the name starting with the page.
-            ...countFields({
-              pullRequests: { total: 15, failed: 2, passed: 10, running: 3 },
-              issues: { total: 1 },
-              releases: { total: 1, failed: 0, passed: 1 },
-              bots: { total: 1, failed: 0, passed: 1 },
-            }),
-            ...branchFields(mainBranchPageFor(12, 3)),
-          }),
-        ),
-      }),
-    );
   }
 
   // The order the user asked for (#1321): Branches, Pull requests, Releases,
@@ -254,6 +254,10 @@ test.describe('mobile bottom tab bar', () => {
   // Insights and Settings live in the More sheet, and More is the current tab
   // on their pages (#7380).
   const IN_BAR = ['Branches', 'Pull requests', 'Bots', 'Releases'];
+  test.beforeEach(async ({ page }) => {
+    // A release in the data puts Releases on the bar, so Issues is in the sheet.
+    await serveEveryPage(page);
+  });
   for (const { path, label, tab } of NAV_PAGES) {
     test(`on ${path} at mobile width, the bar shows its tabs and only ${label} is current`, async ({
       page,
