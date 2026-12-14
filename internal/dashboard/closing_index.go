@@ -37,7 +37,7 @@ func (pr PullRequest) MentionedPlainly() []IssueRef {
 	return pr.withoutClosed(pr.MentionsIssues, pr.RefsIssues)
 }
 
-// RefsOnly lists the references pr makes with Refs, Related to or See, less
+// RefsOnly lists the references pr makes with Refs, Related to, See or Part of, less
 // what ClosesIssues holds: one ticket is a closes link or a refs link on a
 // pull request, never both. Never nil.
 func (pr PullRequest) RefsOnly() []IssueRef {
