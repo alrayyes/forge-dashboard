@@ -56,6 +56,8 @@ type ClosedIssues struct {
 	items   map[closedKey]ClosedIssue
 	cursor  map[Forge]time.Time
 	filling map[Forge]bool
+	// read is the repositories whose whole window was read, by forge.
+	read map[Forge]map[string]bool
 }
 
 // Record keeps issues, replacing one already held only when the new close is
@@ -117,6 +119,53 @@ func (c *ClosedIssues) init() {
 		c.items = map[closedKey]ClosedIssue{}
 		c.cursor = map[Forge]time.Time{}
 		c.filling = map[Forge]bool{}
+		c.read = map[Forge]map[string]bool{}
+	}
+}
+
+// Unread is the repos of a forge whose whole window has not been read yet: a
+// repo added after the first fill, or one whose first read failed.
+func (c *ClosedIssues) Unread(forge Forge, repos []string) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.init()
+	var out []string
+	for _, r := range repos {
+		if !c.read[forge][r] {
+			out = append(out, r)
+		}
+	}
+
+	return out
+}
+
+// MarkRead notes that the whole window of each repo was read.
+func (c *ClosedIssues) MarkRead(forge Forge, repos []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.init()
+	if c.read[forge] == nil {
+		c.read[forge] = map[string]bool{}
+	}
+	for _, r := range repos {
+		c.read[forge][r] = true
+	}
+}
+
+// DropReopened drops each held issue that is open now and was updated after
+// it closed: the update is the reopening, or later. An open issue last updated
+// before the close is a snapshot older than the close, so the close stays.
+func (c *ClosedIssues) DropReopened(open []Issue) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	for _, o := range open {
+		key := closedKey{o.Forge, o.Repo, o.Number}
+		if held, ok := c.items[key]; ok && o.UpdatedAt.After(held.ClosedAt) {
+			delete(c.items, key)
+		}
 	}
 }
 
@@ -200,24 +249,59 @@ type ClosedIssueReader interface {
 	ReadClosedIssues(ctx context.Context, repos []string, since time.Time) ([]ClosedIssue, error)
 }
 
-// FillClosedIssues reads one forge's closed issues into l: the whole window the
-// first time, then only what changed since the last read. A failed read leaves
-// the cursor where it was, so the next one asks for the same span again.
+// FillClosedIssues reads one forge's closed issues into l. A repo whose window
+// was never read, the first fill or one added since, is read whole. The others
+// are read only for what changed since the last read. A failed read leaves the
+// cursor and the repo unmarked, so the next one asks for the same span again.
 func FillClosedIssues(ctx context.Context, l *ClosedIssues, r ClosedIssueReader, forge Forge, repos []string, now time.Time) error {
-	since := now.Add(-ClosedIssueWindow)
+	fresh := l.Unread(forge, repos)
 	if at, ok := l.Since(forge, now); ok {
-		since = at.Add(-ClosedIssueOverlap)
-	} else {
-		l.Filling(forge)
+		if known := without(repos, fresh); len(known) > 0 {
+			if err := readInto(ctx, l, r, forge, known, at.Add(-ClosedIssueOverlap)); err != nil {
+				return err
+			}
+		}
 	}
+	if len(fresh) > 0 || !l.hasCursor(forge) {
+		l.Filling(forge)
+		if err := readInto(ctx, l, r, forge, fresh, now.Add(-ClosedIssueWindow)); err != nil {
+			return err
+		}
+		l.MarkRead(forge, fresh)
+	}
+	l.Filled(forge, now)
+	l.Prune(now)
 
+	return nil
+}
+
+func readInto(ctx context.Context, l *ClosedIssues, r ClosedIssueReader, forge Forge, repos []string, since time.Time) error {
 	issues, err := r.ReadClosedIssues(ctx, repos, since)
 	if err != nil {
 		return fmt.Errorf("read closed issues from %s: %w", forge, err)
 	}
 	l.Record(issues...)
-	l.Filled(forge, now)
-	l.Prune(now)
 
 	return nil
+}
+
+func (c *ClosedIssues) hasCursor(forge Forge) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	_, ok := c.cursor[forge]
+
+	return ok
+}
+
+// without is repos without the ones in drop.
+func without(repos, drop []string) []string {
+	var out []string
+	for _, r := range repos {
+		if !slices.Contains(drop, r) {
+			out = append(out, r)
+		}
+	}
+
+	return out
 }

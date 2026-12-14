@@ -3,6 +3,7 @@ package dashboard_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,8 +42,9 @@ func TestFillClosedIssues_TheSecondReadDoesNotAskForTheWholeWindowAgain(t *testi
 
 	var l dashboard.ClosedIssues
 	r := &fakeClosedReader{}
-	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, nil, ledgerNow))
-	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, nil, ledgerNow.Add(5*time.Minute)))
+	repos := []string{"alrayyes/a"}
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow))
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow.Add(5*time.Minute)))
 
 	assert.Equal(t, ledgerNow.Add(-dashboard.ClosedIssueOverlap), r.since[1])
 }
@@ -109,4 +111,168 @@ func TestFillClosedIssues_TheReaderIsToldWhichRepositories(t *testing.T) {
 	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, []string{"alrayyes/a", "alrayyes/b"}, ledgerNow))
 
 	assert.Equal(t, []string{"alrayyes/a", "alrayyes/b"}, r.repos[0])
+}
+
+func fillTwice(t *testing.T, first, second []string) *fakeClosedReader {
+	t.Helper()
+
+	var l dashboard.ClosedIssues
+	r := &fakeClosedReader{}
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, first, ledgerNow))
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, second, ledgerNow.Add(5*time.Minute)))
+
+	return r
+}
+
+func TestFillClosedIssues_ARepoAddedLaterIsReadFromTheWindowsStart(t *testing.T) {
+	t.Parallel()
+
+	r := fillTwice(t, []string{"alrayyes/a"}, []string{"alrayyes/a", "alrayyes/b"})
+
+	assert.Equal(t, ledgerNow.Add(5*time.Minute).Add(-dashboard.ClosedIssueWindow), r.since[len(r.since)-1])
+}
+
+func TestFillClosedIssues_ARepoAddedLaterIsReadOnItsOwn(t *testing.T) {
+	t.Parallel()
+
+	r := fillTwice(t, []string{"alrayyes/a"}, []string{"alrayyes/a", "alrayyes/b"})
+
+	assert.Equal(t, []string{"alrayyes/b"}, r.repos[len(r.repos)-1])
+}
+
+func TestFillClosedIssues_ARepoAlreadyReadIsNotReadFromTheWindowsStartAgain(t *testing.T) {
+	t.Parallel()
+
+	r := fillTwice(t, []string{"alrayyes/a"}, []string{"alrayyes/a", "alrayyes/b"})
+
+	assert.Equal(t, []string{"alrayyes/a"}, r.repos[1])
+}
+
+func TestFillClosedIssues_ARepoWhoseFirstReadFailedIsReadFromTheWindowsStartNextTime(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	r := &fakeClosedReader{err: errors.New("down")}
+	require.Error(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, []string{"alrayyes/a"}, ledgerNow))
+	r.err = nil
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, []string{"alrayyes/a"}, ledgerNow.Add(time.Minute)))
+
+	assert.Equal(t, ledgerNow.Add(time.Minute).Add(-dashboard.ClosedIssueWindow), r.since[1])
+}
+
+func openIssue(number int, updatedAgo time.Duration) dashboard.Issue {
+	return dashboard.Issue{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: number, UpdatedAt: ledgerNow.Add(-updatedAgo)}
+}
+
+func TestClosedIssues_DropReopened_AnIssueOpenAndUpdatedSinceItsCloseLeaves(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	l.Record(closedIssue(dashboard.ForgeGitHub, 3, 48*time.Hour))
+
+	l.DropReopened([]dashboard.Issue{openIssue(3, 24*time.Hour)})
+
+	assert.Empty(t, l.List(ledgerNow))
+}
+
+func TestClosedIssues_DropReopened_AnOpenIssueNotUpdatedSinceItsCloseStays(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	l.Record(closedIssue(dashboard.ForgeGitHub, 3, 24*time.Hour))
+
+	l.DropReopened([]dashboard.Issue{openIssue(3, 48*time.Hour)})
+
+	assert.Equal(t, []int{3}, closedNumbers(l.List(ledgerNow)))
+}
+
+func TestClosedIssues_DropReopened_AnIssueNotOpenStays(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	l.Record(closedIssue(dashboard.ForgeGitHub, 3, 48*time.Hour))
+
+	l.DropReopened([]dashboard.Issue{openIssue(9, time.Hour)})
+
+	assert.Equal(t, []int{3}, closedNumbers(l.List(ledgerNow)))
+}
+
+// failsFor reads fine except for the repos it names.
+type failsFor struct {
+	fakeClosedReader
+
+	bad string
+}
+
+func (f *failsFor) ReadClosedIssues(ctx context.Context, repos []string, since time.Time) ([]dashboard.ClosedIssue, error) {
+	if slices.Contains(repos, f.bad) {
+		f.since = append(f.since, since)
+		f.repos = append(f.repos, repos)
+
+		return nil, errors.New("down")
+	}
+
+	return f.fakeClosedReader.ReadClosedIssues(ctx, repos, since)
+}
+
+func failedNewRepoFill(t *testing.T) *dashboard.ClosedIssues {
+	t.Helper()
+
+	var l dashboard.ClosedIssues
+	r := &failsFor{bad: "alrayyes/b"}
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, []string{"alrayyes/a"}, ledgerNow))
+	require.Error(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, []string{"alrayyes/a", "alrayyes/b"}, ledgerNow.Add(5*time.Minute)))
+
+	return &l
+}
+
+func TestFillClosedIssues_AFailedNewRepoReadLeavesTheCursorWhereItWas(t *testing.T) {
+	t.Parallel()
+
+	l := failedNewRepoFill(t)
+
+	since, _ := l.Since(dashboard.ForgeGitHub, ledgerNow.Add(5*time.Minute))
+	assert.Equal(t, ledgerNow, since)
+}
+
+func TestFillClosedIssues_AFailedNewRepoIsStillUnread(t *testing.T) {
+	t.Parallel()
+
+	l := failedNewRepoFill(t)
+
+	assert.Equal(t, []string{"alrayyes/b"}, l.Unread(dashboard.ForgeGitHub, []string{"alrayyes/a", "alrayyes/b"}))
+}
+
+func TestFillClosedIssues_NoKnownRepoMeansNoReadForThem(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	r := &fakeClosedReader{}
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, []string{"alrayyes/a"}, ledgerNow))
+	l.Filled(dashboard.ForgeGitHub, ledgerNow)
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, []string{"alrayyes/z"}, ledgerNow.Add(time.Minute)))
+
+	assert.Len(t, r.repos, 2)
+}
+
+func TestClosedIssues_MarkRead_ARepoMarkedIsNoLongerUnread(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	l.MarkRead(dashboard.ForgeGitHub, []string{"alrayyes/a"})
+
+	assert.Equal(t, []string{"alrayyes/b"}, l.Unread(dashboard.ForgeGitHub, []string{"alrayyes/a", "alrayyes/b"}))
+}
+
+func TestClosedIssues_DropReopened_TheSameNumberInAnotherRepoStays(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	l.Record(closedIssue(dashboard.ForgeGitHub, 3, 48*time.Hour))
+	other := openIssue(3, time.Hour)
+	other.Repo = "alrayyes/other"
+
+	l.DropReopened([]dashboard.Issue{other})
+
+	assert.Equal(t, []int{3}, closedNumbers(l.List(ledgerNow)))
 }
