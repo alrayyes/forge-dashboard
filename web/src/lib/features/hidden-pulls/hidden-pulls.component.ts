@@ -460,3 +460,35 @@ test('a lone hidden row from one forge still shows its forge', async () => {
   await vi.waitFor(() => expect(page.items()).toHaveLength(1));
   expect(page.items()[0]?.querySelector('.forge-badge')).not.toBeNull();
 });
+
+// #7403: the note and marker are made with createElement, so a style that
+// waits for Svelte's scoping class never reaches them.
+for (const theme of ['light', 'dark']) {
+  test(`in the ${theme} theme the hidden note and marker are drawn as designed`, async () => {
+    document.documentElement.dataset.theme = theme;
+    const page = draw({ hidden: [pr] });
+    page.state.sync(1);
+    page.toggle().click();
+    await vi.waitFor(() => expect(page.items()).toHaveLength(1));
+    const row = page.items()[0] as Element;
+    const note = row.querySelector('.hidden-note') as HTMLElement;
+    const marker = row.querySelector('.hidden-marker') as HTMLElement;
+    const ink2 = getComputedStyle(document.documentElement)
+      .getPropertyValue('--ink-2')
+      .trim();
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = ink2;
+    const quiet = getComputedStyle(probe).color;
+    probe.remove();
+    expect(getComputedStyle(note).fontSize).toBe('12px');
+    expect(getComputedStyle(note).color).toBe(quiet);
+    expect(getComputedStyle(marker).borderTopWidth).toBe('1px');
+    expect(getComputedStyle(marker).borderTopStyle).toBe('solid');
+
+    const result = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(result.violations).toEqual([]);
+    delete document.documentElement.dataset.theme;
+  });
+}
