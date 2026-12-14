@@ -34,6 +34,10 @@ type Deps struct {
 	// nothing and serves an empty list.
 	APIStats *apistats.Counters
 
+	// ClosedIssues is the issues closed in the last 90 days, which the polls
+	// fill (#7419). Nil serves an empty list.
+	ClosedIssues *dashboard.ClosedIssues
+
 	// Version is the release tag this binary was built from ("dev" for a
 	// build outside the release pipeline) — see cmd/forge-dashboard's own
 	// version var for how it's set.
@@ -448,6 +452,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/issues/close", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueClose(deps))))
 	mux.Handle("POST /api/v1/issues/reopen", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueReopen(deps))))
 	mux.Handle("POST /api/v1/issues/comment", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueComment(deps))))
+	mux.Handle("GET /api/v1/issues/closed", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleClosedIssues(deps))))
 	mux.Handle("GET /api/v1/issues/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleIssueDetails(deps))))
 
 	// Not session-authenticated like everything above — the path's token
