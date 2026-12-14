@@ -401,7 +401,7 @@ export function milestoneGroupOffered(
 // or for milestone while any row is in one. Otherwise the list is flat and the
 // saved choice waits (#4680).
 export function groupingOffered(
-  saved: 'repo' | 'forge' | 'milestone' | '',
+  saved: string,
   rows: { forge: string; repo: string; milestone?: unknown }[],
 ): 'repo' | 'forge' | 'milestone' | '' {
   if (saved === 'milestone') return milestoneGroupOffered(rows) ? saved : '';
