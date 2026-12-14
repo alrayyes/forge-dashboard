@@ -3,7 +3,7 @@
 // aria-current="page" instead of dropping it (WCAG 2.2 3.2.3 Consistent
 // Navigation).
 // https://github.com/alrayyes/forge-dashboard/issues/1679
-export type FooterPageKey = 'changelog' | 'disclaimer' | 'privacy';
+export type FooterPageKey = 'changelog' | 'help' | 'disclaimer' | 'privacy';
 
 export const FOOTER_PAGES: readonly {
   key: FooterPageKey;
@@ -11,6 +11,7 @@ export const FOOTER_PAGES: readonly {
   href: string;
 }[] = [
   { key: 'changelog', route: '/changelog', href: '/changelog.html' },
+  { key: 'help', route: '/help', href: '/help' },
   { key: 'disclaimer', route: '/disclaimer', href: '/disclaimer.html' },
   { key: 'privacy', route: '/privacy', href: '/privacy.html' },
 ];
@@ -18,6 +19,10 @@ export const FOOTER_PAGES: readonly {
 // Tolerant of both the bare SvelteKit route and today's ".html"
 // hard-navigation target.
 export function currentFooterLink(path: string): FooterPageKey | null {
-  const hit = FOOTER_PAGES.find((p) => path === p.route || path === p.href);
+  // A Help doc is still Help.
+  if (path.startsWith('/help/')) return 'help';
+  const hit = FOOTER_PAGES.find(
+    (p) => path === p.route || path === p.href || path === `${p.route}.html`,
+  );
   return hit ? hit.key : null;
 }

@@ -334,10 +334,11 @@ present, and each entry carries the `pageUrl` that opens it.
 ## Tickets a pull request references
 
 A pull request that works on a ticket without closing it says so with a keyword
-in its title or description: `Refs #12`, `Ref #12`, `Related to #12` or
-`See #12` (case does not matter, a colon after the keyword is fine, and
-`owner/repo#12` names another repo). Several may follow one keyword, as in
-`Refs #3, #4 and #5`. The server reads both forges the same way and lists what
+in its title or description: `Refs #12`, `Ref #12`, `Related to #12`,
+`See #12` or `Part of #12` (case does not matter, a colon after the keyword
+is fine, and `owner/repo#12` names another repo). Several may follow one
+keyword, as in `Refs #3, #4 and #5`. The server reads both forges the same
+way and lists what
 it finds in `GET /api/v1/dashboard` as `refsIssues`, always present. Code, HTML
 comments, and link text are skipped, as for mentions, and a ticket the pull
 request also closes appears only under closing.

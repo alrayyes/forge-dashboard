@@ -72,6 +72,13 @@
       </a>{/if}
   </span>{" "}<span class="footer-pair">
     &#183;&nbsp;<a
+      href={hrefs.help}
+      aria-current={current === "help" ? "page" : undefined}
+    >
+      Help
+    </a>
+  </span>{" "}<span class="footer-pair">
+    &#183;&nbsp;<a
       href={hrefs.disclaimer}
       aria-current={current === "disclaimer" ? "page" : undefined}
     >

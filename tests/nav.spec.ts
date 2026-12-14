@@ -146,7 +146,8 @@ test.describe('persistent top nav', () => {
       .locator('.app-nav a[aria-label]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
 
-    expect(hrefs).toEqual(MENU_ORDER.map(pathOf));
+    // Help (#6852) is the last icon, after Settings.
+    expect(hrefs).toEqual([...MENU_ORDER.map(pathOf), '/help']);
   });
 
   test('the phone tab bar keeps that order, and More holds the rest (#1321, #6170)', async ({
@@ -176,7 +177,12 @@ test.describe('persistent top nav', () => {
     const sheet = await page
       .locator('dialog.more-sheet a')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
-    expect(sheet).toEqual(['/issues.html', '/insights.html', '/settings.html']);
+    expect(sheet).toEqual([
+      '/issues.html',
+      '/insights.html',
+      '/help',
+      '/settings.html',
+    ]);
   });
 
   // The Webhooks page is gone (#4029). Its menu item goes with it, and a saved

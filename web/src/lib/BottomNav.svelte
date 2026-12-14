@@ -1,13 +1,14 @@
 <script lang="ts">
   import type { NavCount } from "#lib/nav-counts.svelte.js";
   import { tabLabel } from "#lib/nav-labels.js";
+  import HelpIcon from "#lib/HelpIcon.svelte";
   import NavPills from "#lib/NavPills.svelte";
 
   // The phone's bottom bar (#6170): Branches, PRs, Bots, Releases and More.
   // Bots and Releases are there only with content, as the header's links are;
   // with no releases Issues keeps the slot (#7380). More opens a modal sheet
-  // with Issues (when Releases has the slot), Insights, Settings and Sign out
-  // last. Help joins the sheet with its page (#6852).
+  // with Issues (when Releases has the slot), Insights, Help (#6852), Settings
+  // and Sign out last.
   let {
     branches,
     pulls,
@@ -20,6 +21,7 @@
     showReleases,
     showBots,
     isCurrent,
+    helpCurrent,
     isOpening,
     onsignout,
   }: {
@@ -34,6 +36,8 @@
     showReleases: boolean;
     showBots: boolean;
     isCurrent: (route: string) => boolean;
+    // On /help or one of its docs: the Help row is current, More is not.
+    helpCurrent: boolean;
     isOpening: (route: string) => boolean;
     onsignout: () => void;
   } = $props();
@@ -104,6 +108,7 @@
   const sheetOpening = $derived(
     (issuesInSheet && isOpening("/issues")) ||
       isOpening("/insights") ||
+      isOpening("/help") ||
       isOpening("/settings"),
   );
   // The scrim is the dialog itself: a tap that lands on it, not on a row.
@@ -366,6 +371,18 @@
           <path d="M3 3v18h18" /><path d="M18.7 8 13 13.7l-3-3L4 16.7" />
         </svg>
         <span class="more-word">Insights</span>
+      </a>
+    </li>
+    <li>
+      <a
+        class="more-row"
+        href="/help"
+        aria-current={helpCurrent ? "page" : undefined}
+        aria-busy={isOpening("/help") || undefined}
+        onclick={follow}
+      >
+        <HelpIcon size={18} />
+        <span class="more-word">Help</span>
       </a>
     </li>
     <li>

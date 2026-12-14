@@ -11,10 +11,10 @@ import { test } from './server-fixture';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 const GITHUB = 'GitHub (opens in a new tab)';
-const EXPECTED = [GITHUB, 'v1.2.3', 'Disclaimer', 'Privacy'] as const;
+const EXPECTED = [GITHUB, 'v1.2.3', 'Help', 'Disclaimer', 'Privacy'] as const;
 // A signed-out visitor is never told the version (#4427), so the footer has
 // no version link to show.
-const EXPECTED_SIGNED_OUT = [GITHUB, 'Disclaimer', 'Privacy'] as const;
+const EXPECTED_SIGNED_OUT = [GITHUB, 'Help', 'Disclaimer', 'Privacy'] as const;
 
 // Which footer link is current at each path; absent means none.
 const SIGNED_IN: Record<string, string | undefined> = {
@@ -26,11 +26,14 @@ const SIGNED_IN: Record<string, string | undefined> = {
   '/bots.html': undefined,
   '/settings.html': undefined,
   '/changelog.html': 'v1.2.3',
+  '/help': 'Help',
   '/disclaimer.html': 'Disclaimer',
   '/privacy.html': 'Privacy',
 };
 const SIGNED_OUT: Record<string, string | undefined> = {
   '/login.html': undefined,
+  // Help is read without a session, like Disclaimer and Privacy.
+  '/help': 'Help',
   '/disclaimer.html': 'Disclaimer',
   '/privacy.html': 'Privacy',
 };
@@ -155,7 +158,7 @@ test.describe('the footer is the same on every page', () => {
             (el as HTMLElement).innerText.replace(/\u00a0/g, ' ').trim(),
           );
         expect(text).toMatch(
-          /^GitHub\s+\(opens in a new tab\)\s+· Disclaimer\s+· Privacy$/,
+          /^GitHub\s+\(opens in a new tab\)\s+· Help\s+· Disclaimer\s+· Privacy$/,
         );
         await expect(page.locator('footer a[aria-current]')).toHaveCount(0);
       });
@@ -177,7 +180,7 @@ test.describe('the footer is the same on every page', () => {
           '/privacy.html',
         ]) {
           await page.goto(path);
-          await expect(page.locator('footer a')).toHaveCount(4);
+          await expect(page.locator('footer a')).toHaveCount(5);
           const layout = await page.locator('footer').evaluate((el) => {
             const box = el.getBoundingClientRect();
             const origin = box.left;
