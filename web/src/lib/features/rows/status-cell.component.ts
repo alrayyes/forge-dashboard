@@ -393,3 +393,20 @@ for (const forge of ['github', 'forgejo']) {
     });
   }
 }
+
+// On a phone the link is the card's action tier and nothing more: a 44px
+// target after the divider (4px margin, 10px padding, 1px border), the
+// 59px every action row's bar takes (#5886). A taller link would grow the
+// conflict row past that.
+test('on a phone Resolve makes a 59px tier and is a 44px target', async () => {
+  await page.viewport(390, 800);
+  const { bar } = draw({ resolve: true });
+  const link = bar?.querySelector('a') as HTMLElement;
+  const style = getComputedStyle(bar as Element);
+
+  expect(link.getBoundingClientRect().height).toBe(44);
+  expect(bar?.getBoundingClientRect().height).toBe(
+    44 + Number.parseFloat(style.paddingTop) + 1,
+  );
+  expect(Number.parseFloat(style.marginTop)).toBe(4);
+});

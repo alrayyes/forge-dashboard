@@ -524,12 +524,15 @@ for (const width of [1280]) {
 // Behind chip takes the room the two buttons shared.
 // Up to 1024px a row is 28px taller again: the repository sits on a line of
 // its own above the title (#6210).
+// On a phone the confirmed conflict row (the 8th) is 59px taller: it gained
+// the Resolve link (#5886), which sits in the card's action tier like every
+// other row's button (4px margin, 10px padding, 1px divider, 44px target).
 const HEIGHTS = {
   1190: [85, 78, 85, 85, 85, 85, 85, 127, 62, 84],
   1024: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
   861: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
   820: [113, 106, 113, 114, 113, 113, 149, 172.5, 77, 112],
-  390: [233, 218, 233, 233, 233, 257, 233, 221, 168, 299],
+  390: [233, 218, 233, 233, 233, 257, 233, 280, 168, 299],
 };
 
 for (const [width, before] of Object.entries(HEIGHTS)) {
