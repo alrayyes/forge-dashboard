@@ -22,7 +22,7 @@
       <Pager previous={data.previous} next={data.next} />
     {/snippet}
     <div use:highlightCode>
-      <!-- nosemgrep: svelte-at-html -- renderDoc() output of this repo's own docs, read at build time: the shared markdown-it renderer with raw HTML narrowed to an allow-list, plus fixed table wrappers, never forge or user text -->
+      <!-- nosemgrep: svelte-at-html -- renderDoc() output of this repo's own docs, read at build time. The shared markdown-it renderer lets only a narrow set of HTML through and shows the rest as text, and docs.test.ts feeds it hostile input. The only markup added is fixed table wrappers, never forge or user text -->
       {@html data.html}
     </div>
   </TextPage>

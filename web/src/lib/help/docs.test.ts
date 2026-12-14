@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { anchorsOf } from '../../../../scripts/check-doc-links.ts';
-import { docsIndex, resolveDocLink } from './docs';
+import { docsIndex, renderDoc, resolveDocLink } from './docs';
 import { USER_DOCS } from './docs-list';
 
 const sources = Object.fromEntries(
@@ -15,6 +15,30 @@ const sources = Object.fromEntries(
     ),
   ]),
 );
+
+// The page puts renderDoc's output in with {@html}, so what a doc can smuggle
+// through the renderer is what the page can run.
+describe('renderDoc with hostile input', () => {
+  const hostile = [
+    '# Title',
+    '',
+    '<script>alert(1)</script>',
+    '',
+    'Text <img src=x onerror=alert(1)> and <iframe src="https://example.com"></iframe>',
+    '',
+    '[click](javascript:alert(1)) and [data](data:text/html,<b>x</b>)',
+    '',
+    '<a href="javascript:alert(1)" onclick="alert(1)">raw</a>',
+  ].join('\n');
+
+  test('lets no script, handler, frame or script address through', async () => {
+    const { html } = await renderDoc(hostile);
+    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/<iframe/i);
+    expect(html).not.toMatch(/<[^>]*\son\w+\s*=/i);
+    expect(html).not.toMatch(/href="(javascript|data):/i);
+  });
+});
 
 // The shape search (#6855) builds on.
 describe('the docs list', () => {

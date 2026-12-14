@@ -110,7 +110,7 @@ test.describe('help', { tag: '@smoke' }, () => {
       }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width, height: 844 });
-        for (const path of ['/help', '/help/accounts']) {
+        for (const path of ['/help', '/help/accounts', '/help/webhooks']) {
           await page.goto(path);
           await expect(page.locator('.legal-header h1')).toBeVisible();
           expect(await violations(page)).toEqual([]);
