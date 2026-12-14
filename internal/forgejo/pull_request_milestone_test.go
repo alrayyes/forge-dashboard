@@ -39,6 +39,7 @@ func TestListOpenPullRequests_CarriesTheMilestone(t *testing.T) {
 		byNumber[p.Number] = p.Milestone
 	}
 	require.NotNil(t, byNumber[12])
+	assert.Equal(t, 3, byNumber[12].Number)
 	assert.Equal(t, "v2.0", byNumber[12].Title)
 	assert.Nil(t, byNumber[11])
 }
