@@ -4120,6 +4120,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
 
+  /api/v1/issues/closed:
+    get:
+      operationId: listClosedIssues
+      x-mcp-excluded: "Not offered to MCP clients yet: the Insights page is its only reader."
+      summary: List the issues closed in the last 90 days
+      description: |
+        Every issue the dashboard has read that closed within `windowDays`
+        days, from every connected forge, newest close first. Each item keeps
+        its own `createdAt` and `closedAt`, so a reader can work out the time
+        to close, or count closes on a given day, without another request.
+        The page filters the list itself by forge, repository, title, author
+        and label, with the fields each item carries.
+
+        The list is kept by the server and grows by reading only what closed
+        since the last read, so this request never reads a forge. An issue
+        that closed again after a reopen carries its latest close. An issue
+        that is open again is gone from the list until it closes once more.
+        Anything that closed more than `windowDays` days ago is dropped.
+
+        `closeReason` says why an issue closed. GitHub reports `completed` or
+        `not_planned`. Forgejo has no such state, so its issues carry
+        `unknown`: the forge can't say, and the server doesn't guess. A reader
+        that counts issues closed as not planned leaves `unknown` out and says
+        so.
+
+        `filling` is true while a forge's first read of the window is still
+        running, so a list that looks short is not mistaken for a quiet period.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The closed issues kept so far.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClosedIssues"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues:
     get:
       operationId: getMilestoneIssues
@@ -9656,6 +9698,77 @@ components:
         "unknown" covers both a forge that hasn't determined this yet and
         this service being unable to determine it.
 
+    ClosedIssues:
+      type: object
+      required: [windowDays, filling, items]
+      properties:
+        windowDays:
+          type: integer
+          description: How many days back closed issues are kept.
+          examples: [90]
+        filling:
+          type: boolean
+          description: |
+            True while a forge's first read of the window has not finished, so
+            `items` may be missing issues that closed inside it.
+        items:
+          type: array
+          description: Newest close first.
+          items:
+            $ref: "#/components/schemas/ClosedIssue"
+    ClosedIssue:
+      type: object
+      required:
+        [
+          forge,
+          repo,
+          number,
+          title,
+          url,
+          author,
+          authorAvatarUrl,
+          labels,
+          createdAt,
+          closedAt,
+          closeReason,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        repo:
+          type: string
+          description: The repository as "owner/name".
+        number:
+          type: integer
+        title:
+          type: string
+          description: Untrusted text from the forge.
+        url:
+          type: string
+        author:
+          type: string
+        authorAvatarUrl:
+          type: string
+          description: Empty where the forge supplies none.
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Label"
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          description: |
+            When the issue closed. For one reopened and closed again, its
+            latest close.
+        closeReason:
+          type: string
+          enum: [completed, not_planned, unknown]
+          description: |
+            `unknown` is a forge that can't say why an issue closed (Forgejo),
+            not a guess.
     Label:
       type: object
       required: [name, color]
@@ -10379,6 +10492,16 @@ components:
           type: integer
         title:
           type: string
+        openCount:
+          type: integer
+          description: |
+            Open issues in the milestone, pull requests left out, as on
+            Milestone. Absent while the count isn't known.
+        closedCount:
+          type: integer
+          description: |
+            Closed issues in the milestone, pull requests left out. Absent
+            while the count isn't known.
 
     PullRequest:
       type: object

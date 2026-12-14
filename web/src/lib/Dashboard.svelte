@@ -297,8 +297,8 @@
     actionRef,
     detailsContext,
     readOnlyBecauseRateLimited,
+    rebaseRequestedIn,
     retryRefresh,
-    waiting,
   } from "#lib/features/actions/index.js";
   import {
     createFollowing,
@@ -1456,16 +1456,12 @@
     // A fix the row already asked for, so its own chip says it: a bot rebase
     // or an Update branch. The behind message and the fix button leave the
     // row, the chip is the one sign (#4022, #4532).
+    const rebaseRequested = rebaseRequestedIn(
+      dependabotActionState,
+      renovateRebaseState,
+    );
     function fixRequested(item: PullRequestItem): boolean {
       return anyFixRequested(rebaseRequested(item), updateRequested(item));
-    }
-
-    function rebaseRequested(item: PullRequestItem): boolean {
-      return (
-        waiting(
-          dependabotActionState[dependabotActionKey(prKey(item), "rebase")],
-        ) || waiting(renovateRebaseState[prKey(item)])
-      );
     }
 
     // ---- the header's bulk actions: each row goes through its own action ----

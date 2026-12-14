@@ -1,5 +1,38 @@
 # Changelog
 
+## [18.8.0](https://github.com/alrayyes/forge-dashboard/compare/v18.7.0...v18.8.0) (2026-12-14)
+
+
+### Features
+
+* **api:** keep the issues closed in the last 90 days and serve them ([#7427](https://github.com/alrayyes/forge-dashboard/issues/7427)) ([a473313](https://github.com/alrayyes/forge-dashboard/commit/a473313e518a89278923c93d2c733eeedddfb444))
+
+## [18.7.0](https://github.com/alrayyes/forge-dashboard/compare/v18.6.0...v18.7.0) (2026-12-14)
+
+
+### Features
+
+* **api:** keep a pull request milestone's counts through the batched check refresh ([#7415](https://github.com/alrayyes/forge-dashboard/issues/7415)) ([583c22c](https://github.com/alrayyes/forge-dashboard/commit/583c22c8c6f502f1bcb0d47214d40439581096b4))
+
+## [18.6.0](https://github.com/alrayyes/forge-dashboard/compare/v18.5.0...v18.6.0) (2026-12-14)
+
+
+### Features
+
+* **api:** carry the issue counts on a pull request's milestone ([#7413](https://github.com/alrayyes/forge-dashboard/issues/7413)) ([d3b3b2a](https://github.com/alrayyes/forge-dashboard/commit/d3b3b2acd7cee4785c7a63552abceae01cf1791a))
+
+## [18.5.0](https://github.com/alrayyes/forge-dashboard/compare/v18.4.0...v18.5.0) (2026-12-14)
+
+
+### Features
+
+* **web:** show a milestone's progress in its pill ([#7404](https://github.com/alrayyes/forge-dashboard/issues/7404)) ([8abfd83](https://github.com/alrayyes/forge-dashboard/commit/8abfd83a6fa3010d0c3d8f3910dee5bab16836fb))
+
+
+### Bug Fixes
+
+* **web:** name the forge on hidden rows and style the hidden note ([#7411](https://github.com/alrayyes/forge-dashboard/issues/7411)) ([66115f1](https://github.com/alrayyes/forge-dashboard/commit/66115f1a40589ee31f9f244284da33f85c6626f7))
+
 ## [18.4.0](https://github.com/alrayyes/forge-dashboard/compare/v18.3.1...v18.4.0) (2026-12-14)
 
 

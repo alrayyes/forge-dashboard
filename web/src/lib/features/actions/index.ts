@@ -24,7 +24,7 @@ export {
   actionRef,
   detailsContext,
   readOnlyBecauseRateLimited,
-  waiting,
+  rebaseRequestedIn,
 } from './row-state.js';
 export { createRowWaitChips } from './row-wait-chips.js';
 export { createServerRequests } from './server-requests.js';
