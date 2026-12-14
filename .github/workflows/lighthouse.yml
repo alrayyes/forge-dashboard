@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     container:
-      image: ghcr.io/alrayyes/ci-playwright:1.65.2@sha256:357c76f9c947edd4425a6c0c92eb9abc2d7f2a6b0b76091c3aa5f4500634056b
+      image: ghcr.io/alrayyes/ci-playwright:1.66.0@sha256:0d4b8b5734db045c71f169a51f4587332d127a02bfe1b38d524f96d334784cf8
       options: --ipc=host --init
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
