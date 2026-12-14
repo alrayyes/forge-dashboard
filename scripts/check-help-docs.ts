@@ -2,7 +2,8 @@
 // docs/ needs a decision: USER_DOCS (shipped) or NOT_IN_HELP (not), both in
 // web/src/lib/help/docs-list.ts. Also fails on an image in a shipped doc,
 // which Help can't show yet, and on a link to a .md file Help doesn't ship,
-// which would show as plain text (#7438). Run by `bun run lint:help`, lefthook and ci.yml;
+// which would show as plain text (#7438). Reference-style links and raw
+// <a href> are not checked. Run by `bun run lint:help`, lefthook and ci.yml;
 // its test is check-help-docs.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
