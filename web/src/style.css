@@ -5738,6 +5738,7 @@ footer a[aria-current="page"] {
       .btn-remove,
       .segment button,
       .release-head h2 a,
+      footer a,
       label:not(.task):has(> input[type="radio"])
     ) {
     min-width: var(--tap);

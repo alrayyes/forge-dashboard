@@ -138,7 +138,7 @@ test.describe('disclaimer and privacy pages', { tag: '@smoke' }, () => {
             (el as HTMLElement).innerText.replace(/\u00a0/g, ' '),
           ),
       )
-      .toContain('dev build · Disclaimer · Privacy');
+      .toContain('dev build · Help · Disclaimer · Privacy');
   });
 
   // The owner decided (#1679) that the footer keeps the link to the page

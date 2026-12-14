@@ -37,6 +37,7 @@
       expect(names(el)).toEqual([
         "GitHub (opens in a new tab)",
         "v9.2.9",
+        "Help",
         "Disclaimer",
         "Privacy",
       ]),
@@ -67,7 +68,7 @@
     await released(canvasElement);
     // Same items, same order, on every page (#1679); none current here.
     await expect(current(canvasElement)).toEqual([]);
-    const [github, version, disclaimer, privacy] = links(canvasElement);
+    const [github, version, help, disclaimer, privacy] = links(canvasElement);
     await expect(github.getAttribute("href")).toBe(
       "https://github.com/alrayyes/forge-dashboard",
     );
@@ -78,6 +79,7 @@
       "true",
     );
     await expect(version.getAttribute("href")).toBe("/changelog.html");
+    await expect(help.getAttribute("href")).toBe("/help");
     await expect(disclaimer.getAttribute("href")).toBe("/disclaimer.html");
     await expect(privacy.getAttribute("href")).toBe("/privacy.html");
     await expect(canvasElement.textContent).not.toContain("Read-only mirror");
@@ -98,11 +100,12 @@
     );
     await expect(names(canvasElement)).toEqual([
       "GitHub (opens in a new tab)",
+      "Help",
       "Disclaimer",
       "Privacy",
     ]);
     await expect(text(canvasElement)).toMatch(
-      /^GitHub\s+\(opens in a new tab\)\s+· dev build\s+· Disclaimer\s+· Privacy$/,
+      /^GitHub\s+\(opens in a new tab\)\s+· dev build\s+· Help\s+· Disclaimer\s+· Privacy$/,
     );
     await expect(current(canvasElement)).toEqual([]);
   }}
@@ -123,11 +126,12 @@
     );
     await expect(names(canvasElement)).toEqual([
       "GitHub (opens in a new tab)",
+      "Help",
       "Disclaimer",
       "Privacy",
     ]);
     await expect(text(canvasElement)).toMatch(
-      /^GitHub\s+\(opens in a new tab\)\s+· dev build\s+· Disclaimer\s+· Privacy$/,
+      /^GitHub\s+\(opens in a new tab\)\s+· dev build\s+· Help\s+· Disclaimer\s+· Privacy$/,
     );
     await expect(current(canvasElement).map((a) => a.textContent)).toEqual([
       "Disclaimer",
