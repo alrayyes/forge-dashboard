@@ -150,7 +150,27 @@ test('an issue in a milestone draws a chip named for it, after the labels', () =
 
   expect(chip?.getAttribute('aria-label')).toBe('Milestone: v2.0');
   expect(chip?.textContent?.trim()).toBe('v2.0');
-  expect(chip?.previousElementSibling?.classList[0]).toBe('label-chip');
+  expect(chip?.parentElement?.previousElementSibling?.classList[0]).toBe(
+    'label-chip',
+  );
+});
+
+test("an issue's milestone counts fill the chip and show beside it", () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      milestone: { ...milestone, openCount: 5, closedCount: 3 },
+    },
+  });
+  const chip = row.querySelector<HTMLElement>('.milestone-chip');
+
+  expect(chip?.getAttribute('aria-label')).toBe(
+    'Milestone: v2.0, 3 of 8 issues closed',
+  );
+  expect(chip?.style.getPropertyValue('--fill')).toBe('37.5%');
+  expect(row.querySelector('.milestone-count')?.textContent?.trim()).toBe(
+    '3/8',
+  );
 });
 
 test('an issue in no milestone draws no chip', () => {

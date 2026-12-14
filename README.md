@@ -55,7 +55,8 @@ The pages:
   date, overdue first.
 - **Milestone details**. A milestone's progress and issues: those with an open
   pull request first, then the other open ones, then the closed. Opened from the
-  milestone chip on an issue or pull request row.
+  milestone chip on an issue or pull request row. On an issue the chip fills
+  green to the share of closed issues, with the count beside it.
 - **Releases**. Release pull requests waiting to ship.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
