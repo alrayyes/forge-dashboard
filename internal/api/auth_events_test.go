@@ -58,18 +58,47 @@ func authStatus(t *testing.T, method, address, body string, cookie *http.Cookie)
 	return resp.StatusCode
 }
 
-func TestAuthEvents_ARegistrationIsRecordedWithTheAccount(t *testing.T) {
-	t.Parallel()
+func registrationEvent(t *testing.T) serverevent.Event {
+	t.Helper()
 	_, sink, _, _ := authEventServer(t)
 
-	e := waitAuth(t, sink, "register", 1)[0]
+	return waitAuth(t, sink, "register", 1)[0]
+}
 
-	assert.Equal(t, "done", e.Code)
-	assert.Equal(t, serverevent.SeverityInfo, e.Severity)
-	assert.Equal(t, "passkey", e.Attrs["provider"])
-	assert.NotEmpty(t, e.Attrs["request_id"])
-	assert.Equal(t, http.StatusOK, e.Status)
-	assert.NotEqual(t, "anonymous", e.Actor)
+func TestAuthEvents_ARegistrationIsRecordedAsDone(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "done", registrationEvent(t).Code)
+}
+
+func TestAuthEvents_ARegistrationIsInfoSeverity(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, serverevent.SeverityInfo, registrationEvent(t).Severity)
+}
+
+func TestAuthEvents_ARegistrationNamesThePasskeyProvider(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "passkey", registrationEvent(t).Attrs["provider"])
+}
+
+func TestAuthEvents_ARegistrationCarriesTheRequestID(t *testing.T) {
+	t.Parallel()
+
+	assert.NotEmpty(t, registrationEvent(t).Attrs["request_id"])
+}
+
+func TestAuthEvents_ARegistrationRecordsTheStatus(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, http.StatusOK, registrationEvent(t).Status)
+}
+
+func TestAuthEvents_ARegistrationIsNotAnonymous(t *testing.T) {
+	t.Parallel()
+
+	assert.NotEqual(t, "anonymous", registrationEvent(t).Actor)
 }
 
 func TestAuthEvents_ARegistrationOnAClosedServerIsRecordedAsRefused(t *testing.T) {
@@ -270,9 +299,12 @@ func TestAuthEvents_SavingAGitHubAppThatIsRefusedIsRecordedWithoutItsSecrets(t *
 
 func TestAuthEvents_TheReadFiltersToThem(t *testing.T) {
 	t.Parallel()
-	srv, _, _, cookie := authEventServer(t)
+	srv, cookie, _ := eventLog(t,
+		forgeEvent("github", serverevent.SeverityInfo),
+		serverevent.Event{Type: serverevent.TypeAuth, Severity: serverevent.SeverityInfo, Subject: "register", Code: "done"},
+	)
 
-	assert.Equal(t, http.StatusOK, authStatus(t, http.MethodGet, srv+"/api/v1/server-events?type=auth", "", cookie))
+	assert.Equal(t, []string{"register"}, readEventLog(t, srv, cookie, "?type=auth").subjects())
 }
 
 func TestAuthEvents_AnInstallationListThatFailsIsRecordedOnceAWindow(t *testing.T) {
@@ -292,8 +324,8 @@ func TestAuthEvents_AnInstallationListThatFailsIsRecordedOnceAWindow(t *testing.
 	assert.NotContains(t, fmt.Sprintf("%+v", e), "acme-org")
 }
 
-func TestAuthEvents_AnAppCreatedButNotAppliedIsNotRecordedAsDone(t *testing.T) {
-	t.Parallel()
+func appCreatedButNotApplied(t *testing.T) *eventSink {
+	t.Helper()
 	sink := &eventSink{}
 	f := newManifestFixture(t, boardOrigin, func(d *api.Deps) {
 		d.ServerEvents = sink
@@ -303,13 +335,19 @@ func TestAuthEvents_AnAppCreatedButNotAppliedIsNotRecordedAsDone(t *testing.T) {
 
 	f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
 
-	require.Eventually(t, func() bool {
-		for _, e := range sink.authEvents("app_manifest") {
-			if e.Code == "apply_failed" {
-				return true
-			}
-		}
+	return sink
+}
 
-		return false
-	}, pollBudget, 10*time.Millisecond, "events: %v", sink.authEvents("app_manifest"))
+func TestAuthEvents_AnAppCreatedButNotAppliedIsRecordedAsApplyFailed(t *testing.T) {
+	t.Parallel()
+	sink := appCreatedButNotApplied(t)
+
+	require.Eventually(t, func() bool { return len(sink.authEvents("app_manifest")) > 0 },
+		pollBudget, 10*time.Millisecond, "events: %v", sink.events())
+	codes := []string{}
+	for _, e := range sink.authEvents("app_manifest") {
+		codes = append(codes, e.Code)
+	}
+
+	assert.Equal(t, []string{"apply_failed"}, codes)
 }

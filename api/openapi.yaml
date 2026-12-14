@@ -6171,8 +6171,8 @@ paths:
         `passkey_remove`, `token_create`, `token_revoke`, `connect`,
         `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
         is `done`, `refused`, `rate_limited`, `error`, `requested`,
-        `list_failed`, `client_failed` or the code a failed sign-in or setup
-        sends the browser. `attrs` names the provider and, where the step
+        `list_failed`, `client_failed` or a failed sign-in or setup's
+        `SetupErrorCode`, such as `apply_failed`. `attrs` names the provider and, where the step
         answered a request, its `request_id`, which can be the caller's own
         `X-Request-Id`. `actor` is the account or `anonymous`, and absent when
         no one took the step. It holds no code, state, token, credential id or
