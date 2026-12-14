@@ -315,15 +315,17 @@ test("on a phone the action bar is the card's last tier", async () => {
 
 // A confirmed conflict has one way out, on the forge (#5886): the row's
 // primary slot is a link to the pull request, named for the forge.
-test('a conflict row draws Resolve on the forge as its one solid link', () => {
+test('a conflict row draws Resolve as its one solid link', () => {
   const { bar } = draw({ resolve: true });
   const link = bar?.querySelector('a') as HTMLAnchorElement;
 
   expect(bar?.children).toHaveLength(1);
-  expect(link.textContent).toBe('Resolve on GitHub ↗');
+  expect(link.textContent).toBe('Resolve ↗');
   expect(link.getAttribute('aria-label')).toBe(
     'Resolve on GitHub (opens the pull request in a new tab)',
   );
+  // The name starts with the visible word (label in name).
+  expect(link.getAttribute('aria-label')?.startsWith('Resolve')).toBe(true);
   expect(link.href).toBe(item.url);
   expect(link.target).toBe('_blank');
   expect(link.rel).toBe('noopener noreferrer');
@@ -331,9 +333,36 @@ test('a conflict row draws Resolve on the forge as its one solid link', () => {
   expect(link.classList.contains('row-action-outlined')).toBe(false);
 });
 
-test('Resolve takes the last, right-hand place in the bar', () => {
-  const { bar } = draw({ resolve: true, update: null, close: null });
-  expect(bar?.lastElementChild?.tagName).toBe('A');
+test('Resolve names the forge in its accessible name', () => {
+  const { bar } = draw({
+    resolve: true,
+    item: { ...item, forge: 'forgejo' },
+  });
+  const link = bar?.querySelector('a') as HTMLAnchorElement;
+
+  expect(link.getAttribute('aria-label')).toBe(
+    'Resolve on Forgejo (opens the pull request in a new tab)',
+  );
+});
+
+test('Resolve takes the last place, after Update branch and Merge', () => {
+  const press = () => {};
+  const { bar } = draw({
+    resolve: true,
+    update: { kind: 'open', press },
+    mergeAction: { kind: 'open', id: 'merge-arm-x', press },
+  });
+  const order = [...(bar?.children ?? [])].map((c) =>
+    c.classList.contains('row-action-resolve')
+      ? 'resolve'
+      : c.classList.contains('row-action-update')
+        ? 'update'
+        : 'merge',
+  );
+
+  expect(order.at(-1)).toBe('resolve');
+  expect(order).toContain('update');
+  expect(order).toContain('merge');
 });
 
 test('draws no Resolve link unless the row asks for it', () => {
@@ -341,16 +370,26 @@ test('draws no Resolve link unless the row asks for it', () => {
   expect(bar).toBeNull();
 });
 
-for (const width of [390, 768, 1190]) {
-  test(`Resolve fits its width at ${width}px and is as wide as its label`, async () => {
-    await page.viewport(width, 800);
-    const { cell, bar } = draw({ resolve: true });
-    const link = bar?.querySelector('a') as HTMLElement;
-    const box = link.getBoundingClientRect();
+// The action slot's floor is 93px and the track 132px (style.css), so the
+// link has to fit it for the longest forge name too, at each width.
+for (const forge of ['github', 'forgejo']) {
+  for (const width of [390, 768, 1190]) {
+    test(`Resolve for ${forge} fits the slot at ${width}px`, async () => {
+      await page.viewport(width, 800);
+      const { cell, bar } = draw({
+        resolve: true,
+        item: { ...item, forge },
+      });
+      const link = bar?.querySelector('a') as HTMLElement;
+      const box = link.getBoundingClientRect();
+      const cellBox = cell.getBoundingClientRect();
 
-    expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth + 1);
-    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-    expect(box.width).toBeLessThan(cell.getBoundingClientRect().width);
-    expect(getComputedStyle(link).textDecorationLine).toBe('none');
-  });
+      expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth + 1);
+      expect(box.width).toBeLessThanOrEqual(132);
+      expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+      expect(box.right).toBeLessThanOrEqual(cellBox.right + 1);
+      expect(box.width).toBeLessThan(cellBox.width);
+      expect(getComputedStyle(link).textDecorationLine).toBe('none');
+    });
+  }
 }

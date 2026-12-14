@@ -211,7 +211,7 @@ test('a conflict row carries the Resolve link to the status cell (#5886)', () =>
   const { row } = draw({ resolve: true });
   const link = row.querySelector('.row-action-bar > a.row-action-resolve');
 
-  expect(link?.textContent).toBe('Resolve on GitHub ↗');
+  expect(link?.textContent).toBe('Resolve ↗');
   expect(link?.getAttribute('href')).toBe(item.url);
   cells.destroy();
   document.body.replaceChildren();

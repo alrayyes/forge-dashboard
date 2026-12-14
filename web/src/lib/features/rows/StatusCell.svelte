@@ -189,7 +189,7 @@ values.
           target="_blank"
           rel="noopener noreferrer"
           aria-label={resolveLink.ariaLabel}
-        >{resolveLink.text}</a>{/if}</div>{/if}{#if closeLock}<span
+        >{resolveLink.text}<span aria-hidden="true">{" ↗"}</span></a>{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
     >
       <span class="row-action-note-reason">Close locked</span

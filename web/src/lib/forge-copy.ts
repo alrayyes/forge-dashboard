@@ -21,10 +21,12 @@ export function resolveLinkCopy(forge: string): {
   text: string;
   ariaLabel: string;
 } {
-  const label = `Resolve on ${name(forge)}`;
+  // The visible word is short so it fits the action slot with any forge's
+  // name; the name is in the accessible name, which starts with the visible
+  // word (WCAG 2.5.3).
   return {
-    text: `${label} ↗`,
-    ariaLabel: `${label} (opens the pull request in a new tab)`,
+    text: 'Resolve',
+    ariaLabel: `Resolve on ${name(forge)} (opens the pull request in a new tab)`,
   };
 }
 

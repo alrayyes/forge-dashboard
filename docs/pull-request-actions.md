@@ -113,13 +113,13 @@ the full line, so Update branch sits under it. From 1191px of list width the
 note, like the pills, starts at the left of its slot, and the Close-locked cue
 starts at the CI pill; a narrower list right-aligns them with the button, and a
 phone card left-aligns them. A confirmed conflict (the forge says conflicting
-and, on Forgejo, a refusal named it) draws its warning alone: no locked Merge,
-no locked Update branch and no Behind chip, since none of them unlocks
-anything the warning doesn't name. Its one button is a link,
-`Resolve on <forge> ↗`, in the right-hand slot: the pull request's page, where
-the forge's own tools resolve a conflict. It opens in a new tab and is the row's
-one solid. A bot's pull request keeps the warning alone. A behind bot pull
-request whose rebase was
+and, on Forgejo, a refusal named it) draws its warning and one button: no locked
+Merge, no locked Update branch and no Behind chip, since none of them unlocks
+anything the warning doesn't name. The button is a link, `Resolve ↗`, in the
+right-hand slot. It opens the pull request's page in a new tab, where the
+forge's own tools resolve a conflict, and is the row's one solid. Its name is
+`Resolve on <forge>`, so the visible word fits the slot with any forge. A bot's
+pull request keeps the warning alone. A behind bot pull request whose rebase was
 just requested shows its waiting chip and no Behind chip, since the request
 already does what it asks for. When the request times out ("No reply from
 Dependabot yet") the chip comes back.
@@ -225,10 +225,11 @@ placeholder. Where an armed pull request is behind and Update branch or a bot's
 rebase is listed, the row draws that button, outlined, right of the switch,
 whatever auto-merge waits for, and beside a `Merging` chip or the `Stopped` chip
 too. A blocked one is locked with its reason. Dependabot's is the rebase alone,
-with no Recreate menu. A confirmed conflict (its warning stands alone) and an
-action already queued are the exceptions. The longer explanation of a chip is
-its tooltip, which opens on hover and on keyboard focus and is the chip's
-accessible description, so a keyboard, a touch screen and a screen reader all
+with no Recreate menu. A confirmed conflict (its warning and its Resolve link
+stand alone) and an action already queued are the exceptions. The longer
+explanation of a chip is its tooltip, which opens on hover and on keyboard focus
+and is the chip's accessible description, so a keyboard, a touch screen and a
+screen reader all
 get it. A waiting row whose chip is its only extra, with no button and no
 merge-state or comment pill, is no taller than a normal one. On a list 1191px
 wide or more, a row with a button or such a pill beside the chip puts the chip
