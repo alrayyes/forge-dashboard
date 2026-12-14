@@ -15,7 +15,7 @@ func (a *Aggregator) PollClosedIssues(ctx context.Context, ledger *ClosedIssues)
 	repos := a.Get().Repos
 	for _, src := range a.sources {
 		reader, ok := src.(ClosedIssueReader)
-		if !ok {
+		if !ok || !readsClosedIssues(src) {
 			continue
 		}
 		forge := src.Forge()
@@ -63,4 +63,12 @@ func (a *Aggregator) RunClosedIssues(ctx context.Context, ledger *ClosedIssues, 
 			a.PollClosedIssues(ctx, ledger)
 		}
 	}
+}
+
+// readsClosedIssues is false for a source that has the method but whose client
+// lacks the capability. A source that doesn't say is taken at its word.
+func readsClosedIssues(src Source) bool {
+	s, ok := src.(interface{ ReadsClosedIssues() bool })
+
+	return !ok || s.ReadsClosedIssues()
 }
