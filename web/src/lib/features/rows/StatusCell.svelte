@@ -14,7 +14,7 @@ values.
 -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";
-  import { approveLinkCopy } from "#lib/forge-copy.js";
+  import { approveLinkCopy, resolveLinkCopy } from "#lib/forge-copy.js";
   import type { AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import AttrChips from "#lib/ui/AttrChips.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
@@ -63,6 +63,9 @@ values.
     dependabotFix: DependabotOffer | null;
     /** The bar's Update branch, last in it. */
     update: UpdateBranchOffer | null;
+    /** A confirmed conflict: the bar's only control is a link to resolve it
+     * on the forge, in the right-hand slot (#5886). */
+    resolve?: boolean;
     /** The attribute tier's chips (#1563); the cluster is drawn without any. */
     chips: AttrChipModel[];
     /** What the pull request is waiting on or blocked by; null for nothing. */
@@ -96,6 +99,7 @@ values.
     dependabot,
     dependabotFix,
     update,
+    resolve = false,
     chips,
     status,
     closeLock,
@@ -126,6 +130,9 @@ values.
   );
   // A bot's rebase gives up its fill beside a live Merge (#6851).
   const botOutlined = $derived(mergeIsSolid(mergeAction));
+  const resolveLink = $derived(
+    resolve ? { ...resolveLinkCopy(item.forge), href: item.url } : null,
+  );
   const commented = $derived(commentCount(review.item) > 0);
 
   // A link out to the checks page, where GitHub's own button approves the
@@ -171,12 +178,18 @@ values.
         next={status.next}
         fix={status.fix}
         button={renovateFix || dependabotFix ? fixButton : undefined}
-      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || mergeAction || close || renovate || dependabot || update}<div
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || mergeAction || close || renovate || dependabot || update || resolveLink}<div
       class="row-action-bar"
     >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction && !mergeLast}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} outlined={botOutlined} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} outlined={botOutlined} />{/if}{#if update}<UpdateBranchButton
           offer={update}
           outlined={updateOutlined}
-        />{/if}{#if mergeAction && mergeLast}<MergeButton offer={mergeAction} />{/if}</div>{/if}{#if closeLock}<span
+        />{/if}{#if mergeAction && mergeLast}<MergeButton offer={mergeAction} />{/if}{#if resolveLink}<a
+          class="row-action row-action-resolve"
+          href={resolveLink.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={resolveLink.ariaLabel}
+        >{resolveLink.text}<span aria-hidden="true">{" ↗"}</span></a>{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
     >
       <span class="row-action-note-reason">Close locked</span

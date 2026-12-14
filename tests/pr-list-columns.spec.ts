@@ -514,9 +514,10 @@ for (const width of [1280]) {
 }
 
 // Row heights of these rows before the change, in the order of ROWS. Under
-// 1191px of list width and on a phone no row may grow. The one Activity cell
-// (the author over one dated line, in place of three cells) is two lines tall,
-// so the rows that held a single line there (a row with no action, and a
+// 1191px of list width and on a phone no row may grow, except where a row
+// gained a control (the conflict row's Resolve link, below). The one Activity
+// cell (the author over one dated line, in place of three cells) is two lines
+// tall, so the rows that held a single line there (a row with no action, and a
 // phone's meta line) are 8px taller than before; the others are unchanged.
 // At 820px the long pill's row is the exception: its pill ran past the
 // status track and now wraps inside it (#5118).
@@ -524,16 +525,21 @@ for (const width of [1280]) {
 // Behind chip takes the room the two buttons shared.
 // Up to 1024px a row is 28px taller again: the repository sits on a line of
 // its own above the title (#6210).
+// On a phone the confirmed conflict row (the 8th) is 59px taller: it gained
+// the Resolve link (#5886), which sits in the card's action tier like every
+// other row's button (4px margin, 10px padding, 1px divider, 44px target).
 const HEIGHTS = {
   1190: [85, 78, 85, 85, 85, 85, 85, 127, 62, 84],
   1024: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
   861: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
   820: [113, 106, 113, 114, 113, 113, 149, 172.5, 77, 112],
-  390: [233, 218, 233, 233, 233, 257, 233, 221, 168, 299],
+  390: [233, 218, 233, 233, 233, 257, 233, 280, 168, 299],
 };
 
 for (const [width, before] of Object.entries(HEIGHTS)) {
-  test(`rows are no taller than before at ${width}px`, async ({ page }) => {
+  test(`rows are no taller than before bar a new control at ${width}px`, async ({
+    page,
+  }) => {
     await open(page, Number(width));
     await expect
       .poll(async () =>
