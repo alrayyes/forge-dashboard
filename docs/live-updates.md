@@ -1,5 +1,7 @@
 # Live updates and filters
 
+## Polling and pushes
+
 The board polls on the schedule in `readIntervalSeconds` (30 seconds today, set
 by the server, or 2 until your first refresh has finished) and takes pushes
 over a live stream, but
@@ -56,9 +58,13 @@ The **Sort** control offers Last activity (the default, the server's order:
 most recently updated first, whether or not a pull request is ready to merge),
 Created, and Repository. Sort is saved with your other filters.
 
+## Your own changes
+
 Hiding or showing a pull request, ignoring or restoring a repository, and
 changing an auto-update or rebase switch (from the board, the API or MCP) go out
 on every open stream as soon as they are saved.
+
+## Rows the page watches
 
 The pull requests page also watches the rows you can see, in the order it
 draws them, so their CI pills fold from the live jobs without a dialog open.
@@ -89,6 +95,8 @@ count, so a failed run reads as Failed without a spinner. A rerun is a new
 attempt, so its queued jobs still wait. The quick
 filters and the auto-merge status still read the refresh.
 
+## Menu counts and live readings
+
 The menu pills count a row's live reading too. A pull request whose live jobs,
 from a watched row or the open pipeline panel, say something else about CI than
 the last snapshot did moves from one number to the other at once, on the menu
@@ -99,6 +107,8 @@ it once, and a row that is let go of, or a page you leave, goes back to the
 snapshot's numbers. A draft or a hidden pull request is in no number, so it
 moves none. The pills don't wait for a paused or held board to redraw its rows,
 as they don't for a snapshot.
+
+## The pipeline panel
 
 The pipeline panel is one dialog on the pull request, bot, and Main branches
 pages, so what follows holds on all three. It follows its row. While it is open,
@@ -126,6 +136,8 @@ missing there. A Forgejo run held back with no jobs yet arrives with nothing
 but its status. A held GitHub run has no run event of its own, so it carries no
 run facts.
 
+## Webhook facts checked against reads
+
 A GitHub check delivery is also kept, in memory and for a day at most, as a
 forge-neutral fact about that check, and set against the next read of the same
 pull request's checks (the panel's, or the MCP tool's). Where the read describes
@@ -144,6 +156,8 @@ sides state can differ. `url`, `jobId`, `startedAt` and `completedAt` belong to
 one attempt, so they are compared only for an attempt both sides name and
 agree on. `workflow`, `runName` and `runNumber` are the run's, so they are
 always compared, as are `status` and `conclusion`. None of this is on the API.
+
+### The ledger of workflow runs
 
 A GitHub `workflow_run` delivery is also kept in a ledger of runs, per commit
 and run id, in memory and for a day at most. It holds the run's state and
@@ -182,6 +196,8 @@ compared with a read, respectively, have agreed twenty times with none
 differing. The counts, CI state and merge state stay as read until it
 arrives, and the flag ends with it or five minutes after the first delivery.
 
+### Releases, alerts and branch protection
+
 A release, a removed release or a Dependabot alert that states its tag or
 severity sets the same flag on the repository's main branch row, and a branch
 protection rule that names one branch sets it on the pull requests based on it.
@@ -198,6 +214,8 @@ again. The row's CI pill takes the same cue as a pull request's, and loses it
 when a later message leaves the flag out. A row with no pipeline has no pill and
 shows nothing.
 
+### Reruns and cancels
+
 A rerun or cancel done through the app needs no delivery and no comparisons.
 A rerun sets the flag on its pull request and reads it again. A cancel names a
 run, not a row, so it does that for every pull request of the repository that
@@ -205,6 +223,8 @@ shows checks running or waiting, and reads the default branch when that does;
 with none of either, it reads the repository. A reopen reads the repository,
 which lists the pull request again. These reads are paced and held for the rate
 limit like a delivery's, and a refused action reads nothing.
+
+### Saved counts and the stats endpoint
 
 The comparison counts are saved in the database, so a restart keeps them, and so
 does a settings save that leaves the connection as it was. They belong to the
@@ -218,6 +238,8 @@ forge and kind, how many agreed, how many differed and which fields differed,
 for the connections in use. `since` is when the oldest of those counts began. A
 kind never compared has no row.
 
+## The rechecking cue on a CI pill
+
 The row's CI pill keeps its word, count and fill while the flag is set, draws a
 dashed track and a small refresh mark, and adds "The checks are being read
 again." to its accessible name. The page reads the flag in one place,
@@ -225,6 +247,8 @@ again." to its accessible name. The page reads the flag in one place,
 note, and anything else, including a missing flag, adds nothing. The cue never
 says the checks passed or failed, and when the next message leaves the flag
 out, it goes without a reload.
+
+## Why a queued job waits
 
 A queued Forgejo job also carries `waitingFor`, the reason it has not started:
 `jobs` when it needs earlier jobs (Forgejo's `blocked`) and `runner` when it is
@@ -252,6 +276,8 @@ checks may be out of date."; turning updates back on draws the held list.
 A redraw keeps keyboard focus on the same check's link or log, even
 when checks before it came or went; if that check is gone, focus moves to the
 close button.
+
+## Draft pull requests
 
 Draft pull requests are left out by default. The **Show drafts** toggle in the
 filter bar, off to start with, brings them back, marked "Draft", and its muted
@@ -583,6 +609,8 @@ these lines:
   long that earlier fetch has been going. Both forges showing this together
   points at a slow host, not at the forges.
 
+### Reading it without the log
+
 You can read the same without the log. A forge whose last refresh failed or
 missed carries `failure` on the dashboard response: its `path` (`error`,
 `deadline` or `skipped`), `at`, how many in a row (`consecutive`) and
@@ -605,6 +633,8 @@ one line each under the forge's name, with the error kind, the older-data
 lines and the shared signals. All of it passes through the same scrub as the
 sentence, so no address, host name, token or email is copied.
 
+### How much of the forge is old
+
 While `staleSince` is set the health also says how much of the forge is old.
 `staleSince` is the oldest data on show, so on its own it dates all of it.
 `staleRepoCount` is how many repositories still show an earlier answer (those
@@ -626,6 +656,8 @@ instead, so there is no `staleSince` and no count. The unreachable banner says,
 per forge, how many repositories show older data and when the freshest read was,
 and leaves out whichever fact is absent.
 
+### An unknown failure with a fresh read
+
 A forge whose `errorKind` is `unknown` and whose `freshestReadAt` is later than
 `staleSince` isn't called unreachable. The banner says its last full refresh
 failed, and gives both the time of the last complete read and of the freshest
@@ -633,6 +665,8 @@ one. The forge's health chip, where it has one, and what a screen reader hears
 say "full refresh failed" too. With nothing read since, or with a known error
 kind, they still say the forge is unreachable. The forge's controls stay off
 either way.
+
+### When every forge fails
 
 When every forge has a `failure` and they were recorded within three minutes of
 each other, the dashboard response also carries `sharedFailure`, so a page can
@@ -649,6 +683,8 @@ this side rather than at the forges, lists the signals under **Details**, and,
 with more than one forge down, heads with "did not answer this server" instead
 of "are unreachable".
 Without it, or when it is false, the banner says nothing extra.
+
+### Held deadline passes
 
 A deadline pass is held, not shown at once: the forge keeps its last good rows
 and health until `ForgeFailureThreshold` (3) passes in a row have missed, as
@@ -669,6 +705,8 @@ one repository doesn't, so the wording can stay until the next full pass. Only
 the third miss in a row shows the unreachable banner, and that health has no
 cause.
 
+### The age while a forge is slow
+
 While the cause is `slow`, the health also carries `rowsReadAt`: about when the
 held rows were read. Pull requests, Bots, Issues and Releases show it beside the
 chips as "Slow to answer, showing data from 3m ago", and the age counts on while
@@ -681,6 +719,8 @@ webhooks made every repository current after a failed full refresh or a restart,
 it's the time of the last of those, so rows refreshed before it are older.
 Webhooks can also refresh single repositories later, so some rows can be newer.
 The age on an unreachable forge's rows is worked out the same way.
+
+### The age after a restart
 
 After a restart the age is whichever is newer of two times: the newest fetch
 time among the saved rows, and the time of the forge's last full read. That time
@@ -725,6 +765,8 @@ includes a reply cut off while it was being read). Those
 keep the last good rows for the first two passes in a row and show only on the
 third. `dns`, `refused` and `tls`, and any failure with no fault, still show at
 once.
+
+### What holding a failure costs
 
 Holding a no-response failure has a cost. At the default `REFRESH_INTERVAL` of
 20 minutes, a real outage that shows as `timeout`, `reset` or `resources` first

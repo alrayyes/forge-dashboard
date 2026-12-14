@@ -24,7 +24,6 @@ const NOT_YET_SECTIONED: ReadonlySet<string> = new Set([
   'webhooks.md',
   'pull-request-pages.md',
   'pull-request-actions.md',
-  'live-updates.md',
   'rate-limits.md',
 ]);
 
