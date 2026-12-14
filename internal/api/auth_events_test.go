@@ -101,55 +101,136 @@ func TestAuthEvents_ARegistrationIsNotAnonymous(t *testing.T) {
 	assert.NotEqual(t, "anonymous", registrationEvent(t).Actor)
 }
 
-func TestAuthEvents_ARegistrationOnAClosedServerIsRecordedAsRefused(t *testing.T) {
-	t.Parallel()
-	srv, sink, _, _ := authEventServer(t)
+// leakedFrom names which of the secrets appear anywhere in what was recorded.
+func leakedFrom(recorded any, secrets ...string) []string {
+	everything := fmt.Sprintf("%+v", recorded)
+	var found []string
+	for _, secret := range secrets {
+		if strings.Contains(everything, secret) {
+			found = append(found, secret)
+		}
+	}
 
-	require.Equal(t, http.StatusForbidden, authStatus(t, http.MethodPost, srv+"/api/v1/auth/register/begin", "", nil))
-
-	e := waitAuth(t, sink, "register", 2)[1]
-	assert.Equal(t, "refused", e.Code)
-	assert.Equal(t, serverevent.SeverityWarn, e.Severity)
-	assert.Equal(t, "anonymous", e.Actor)
+	return found
 }
 
-func TestAuthEvents_AServerFailureIsAnError(t *testing.T) {
+func closedRegistrationEvent(t *testing.T) serverevent.Event {
+	t.Helper()
+	srv, sink, _, _ := authEventServer(t)
+	require.Equal(t, http.StatusForbidden, authStatus(t, http.MethodPost, srv+"/api/v1/auth/register/begin", "", nil))
+
+	return waitAuth(t, sink, "register", 2)[1]
+}
+
+func TestAuthEvents_ARegistrationOnAClosedServerIsRecordedAsRefused(t *testing.T) {
 	t.Parallel()
+
+	assert.Equal(t, "refused", closedRegistrationEvent(t).Code)
+}
+
+func TestAuthEvents_ARegistrationOnAClosedServerIsWarnSeverity(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, serverevent.SeverityWarn, closedRegistrationEvent(t).Severity)
+}
+
+func TestAuthEvents_ARegistrationOnAClosedServerIsAnonymous(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "anonymous", closedRegistrationEvent(t).Actor)
+}
+
+func serverFailureEvent(t *testing.T) serverevent.Event {
+	t.Helper()
 	sink := &eventSink{}
 	srv, _, _, _, db, _ := newTestServerWithDatabase(t, noSources, false, 0, func(d *api.Deps) {
 		d.ServerEvents = sink
 	})
 	require.NoError(t, db.Close())
-
 	require.Equal(t, http.StatusInternalServerError,
 		authStatus(t, http.MethodPost, srv.URL+"/api/v1/auth/register/begin", "", nil))
 
-	e := waitAuth(t, sink, "register", 1)[0]
-	assert.Equal(t, "error", e.Code)
-	assert.Equal(t, serverevent.SeverityError, e.Severity)
+	return waitAuth(t, sink, "register", 1)[0]
 }
 
-func TestAuthEvents_AFloodOfFailedSignInsIsOneEventAWindow(t *testing.T) {
+func TestAuthEvents_AServerFailureIsRecordedAsAnError(t *testing.T) {
 	t.Parallel()
+
+	assert.Equal(t, "error", serverFailureEvent(t).Code)
+}
+
+func TestAuthEvents_AServerFailureIsErrorSeverity(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, serverevent.SeverityError, serverFailureEvent(t).Severity)
+}
+
+// floodOfFailedSignIns makes twenty failed sign-ins in one window and returns
+// the sink, the clock and a way to make one more.
+func floodOfFailedSignIns(t *testing.T) (*eventSink, *testClock, func()) {
+	t.Helper()
 	srv, sink, clock, _ := authEventServer(t)
 	attempt := func() {
 		require.Equal(t, http.StatusBadRequest,
 			authStatus(t, http.MethodPost, srv+"/api/v1/auth/login/finish", `{"id":"made-up-credential"}`, nil))
 	}
-
 	for range 20 {
 		attempt()
 	}
+	waitAuth(t, sink, "sign_in", 1)
 
-	first := waitAuth(t, sink, "sign_in", 1)[0]
-	assert.Equal(t, "refused", first.Code)
-	assert.Equal(t, serverevent.SeverityWarn, first.Severity)
-	assert.Equal(t, "anonymous", first.Actor)
+	return sink, clock, attempt
+}
+
+func TestAuthEvents_AFloodOfFailedSignInsIsOneEventAWindow(t *testing.T) {
+	t.Parallel()
+	sink, _, _ := floodOfFailedSignIns(t)
+
+	assert.Len(t, sink.authEvents("sign_in"), 1)
+}
+
+func TestAuthEvents_AFailedSignInIsRecordedAsRefused(t *testing.T) {
+	t.Parallel()
+	sink, _, _ := floodOfFailedSignIns(t)
+
+	assert.Equal(t, "refused", sink.authEvents("sign_in")[0].Code)
+}
+
+func TestAuthEvents_AFailedSignInIsWarnSeverity(t *testing.T) {
+	t.Parallel()
+	sink, _, _ := floodOfFailedSignIns(t)
+
+	assert.Equal(t, serverevent.SeverityWarn, sink.authEvents("sign_in")[0].Severity)
+}
+
+func TestAuthEvents_AFailedSignInIsAnonymous(t *testing.T) {
+	t.Parallel()
+	sink, _, _ := floodOfFailedSignIns(t)
+
+	assert.Equal(t, "anonymous", sink.authEvents("sign_in")[0].Actor)
+}
+
+func TestAuthEvents_TheAuthEventStandsForTheRequest(t *testing.T) {
+	t.Parallel()
+	sink, _, _ := floodOfFailedSignIns(t)
+	var subjects []string
 	for _, e := range sink.events() {
-		assert.NotEqual(t, "POST /api/v1/auth/login/finish", e.Subject, "the auth event stands for the request")
+		subjects = append(subjects, e.Subject)
 	}
-	assert.NotContains(t, fmt.Sprintf("%+v", sink.events()), "made-up-credential")
 
+	assert.NotContains(t, subjects, "POST /api/v1/auth/login/finish")
+}
+
+func TestAuthEvents_AFailedSignInKeepsNoCredential(t *testing.T) {
+	t.Parallel()
+	sink, _, _ := floodOfFailedSignIns(t)
+
+	assert.Empty(t, leakedFrom(sink.events(), "made-up-credential"))
+}
+
+func TestAuthEvents_TheNextWindowCountsWhatWasSuppressed(t *testing.T) {
+	t.Parallel()
+	sink, clock, attempt := floodOfFailedSignIns(t)
 	clock.advance(5 * time.Minute)
 	attempt()
 
@@ -186,115 +267,244 @@ func madeUpSession(name string) *http.Cookie {
 	return &http.Cookie{Name: name, Value: "made-up-session", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode}
 }
 
-func TestAuthEvents_SigningOutIsRecordedOnlyWhenASessionEnded(t *testing.T) {
-	t.Parallel()
+// signedOut ends a session with a cookie, after two sign-outs that ended none.
+func signedOut(t *testing.T) (*eventSink, *http.Cookie) {
+	t.Helper()
 	srv, sink, _, cookie := authEventServer(t)
-
 	require.Equal(t, http.StatusNoContent, authStatus(t, http.MethodPost, srv+"/api/v1/auth/logout", "", nil))
 	require.Equal(t, http.StatusNoContent,
 		authStatus(t, http.MethodPost, srv+"/api/v1/auth/logout", "", madeUpSession(cookie.Name)))
 	require.Equal(t, http.StatusNoContent, authStatus(t, http.MethodPost, srv+"/api/v1/auth/logout", "", cookie))
+	waitAuth(t, sink, "sign_out", 1)
 
-	e := waitAuth(t, sink, "sign_out", 1)[0]
-	assert.Equal(t, "done", e.Code)
-	assert.NotEqual(t, "anonymous", e.Actor)
-	assert.NotContains(t, fmt.Sprintf("%+v", sink.events()), cookie.Value)
+	return sink, cookie
 }
 
-func TestAuthEvents_CreatingAndRevokingATokenIsRecordedWithoutTheToken(t *testing.T) {
+func TestAuthEvents_SigningOutIsRecordedOnlyWhenASessionEnded(t *testing.T) {
 	t.Parallel()
+	sink, _ := signedOut(t)
+
+	assert.Len(t, sink.authEvents("sign_out"), 1)
+}
+
+func TestAuthEvents_SigningOutIsRecordedAsDone(t *testing.T) {
+	t.Parallel()
+	sink, _ := signedOut(t)
+
+	assert.Equal(t, "done", sink.authEvents("sign_out")[0].Code)
+}
+
+func TestAuthEvents_SigningOutIsNotAnonymous(t *testing.T) {
+	t.Parallel()
+	sink, _ := signedOut(t)
+
+	assert.NotEqual(t, "anonymous", sink.authEvents("sign_out")[0].Actor)
+}
+
+func TestAuthEvents_SigningOutKeepsNoSessionCookie(t *testing.T) {
+	t.Parallel()
+	sink, cookie := signedOut(t)
+
+	assert.Empty(t, leakedFrom(sink.events(), cookie.Value))
+}
+
+// tokenCreatedAndRevoked creates a token and revokes it.
+func tokenCreatedAndRevoked(t *testing.T) (*eventSink, []string) {
+	t.Helper()
 	srv, sink, _, cookie := authEventServer(t)
 	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
-
 	resp := doJSON(t, http.MethodPost, srv+"/api/v1/tokens", `{"label":"private-label","expiresAt":"`+expires+`"}`, cookie)
 	var made struct{ ID, Token string }
 	require.NoError(t, readJSON(resp, &made))
 	_ = resp.Body.Close()
 	require.NotEmpty(t, made.Token)
 	require.Equal(t, http.StatusNoContent, authStatus(t, http.MethodDelete, srv+"/api/v1/tokens/"+made.ID, "", cookie))
+	waitAuth(t, sink, "token_create", 1)
+	waitAuth(t, sink, "token_revoke", 1)
 
-	assert.Equal(t, "done", waitAuth(t, sink, "token_create", 1)[0].Code)
-	assert.Equal(t, "done", waitAuth(t, sink, "token_revoke", 1)[0].Code)
-	everything := fmt.Sprintf("%+v", sink.events())
-	for _, secret := range []string{made.Token, made.ID, "private-label", cookie.Value} {
-		assert.NotContains(t, everything, secret)
-	}
+	return sink, []string{made.Token, made.ID, "private-label", cookie.Value}
 }
 
-func TestAuthEvents_RemovingTheLastPasskeyIsRecordedAsRefused(t *testing.T) {
+func TestAuthEvents_CreatingATokenIsRecordedAsDone(t *testing.T) {
 	t.Parallel()
+	sink, _ := tokenCreatedAndRevoked(t)
+
+	assert.Equal(t, "done", sink.authEvents("token_create")[0].Code)
+}
+
+func TestAuthEvents_RevokingATokenIsRecordedAsDone(t *testing.T) {
+	t.Parallel()
+	sink, _ := tokenCreatedAndRevoked(t)
+
+	assert.Equal(t, "done", sink.authEvents("token_revoke")[0].Code)
+}
+
+func TestAuthEvents_CreatingAndRevokingATokenKeepsNoneOfIt(t *testing.T) {
+	t.Parallel()
+	sink, secrets := tokenCreatedAndRevoked(t)
+
+	assert.Empty(t, leakedFrom(sink.events(), secrets...))
+}
+
+// lastPasskeyRemoval tries to remove the only passkey and returns its event
+// and id.
+func lastPasskeyRemoval(t *testing.T) (serverevent.Event, string) {
+	t.Helper()
 	srv, sink, _, cookie := authEventServer(t)
 	resp := doJSON(t, http.MethodGet, srv+"/api/v1/auth/credentials", "", cookie)
 	var creds []struct{ ID string }
 	require.NoError(t, readJSON(resp, &creds))
 	_ = resp.Body.Close()
 	require.Len(t, creds, 1)
-
 	require.Equal(t, http.StatusBadRequest, authStatus(t, http.MethodDelete, srv+"/api/v1/auth/credentials/"+creds[0].ID, "", cookie))
 
-	e := waitAuth(t, sink, "passkey_remove", 1)[0]
-	assert.Equal(t, "refused", e.Code)
-	assert.NotEqual(t, "anonymous", e.Actor)
-	assert.NotContains(t, fmt.Sprintf("%+v", e), creds[0].ID)
+	return waitAuth(t, sink, "passkey_remove", 1)[0], creds[0].ID
 }
 
-func TestAuthEvents_AForgeSignInIsRecordedByProviderAndOutcome(t *testing.T) {
+func TestAuthEvents_RemovingTheLastPasskeyIsRecordedAsRefused(t *testing.T) {
 	t.Parallel()
+	e, _ := lastPasskeyRemoval(t)
+
+	assert.Equal(t, "refused", e.Code)
+}
+
+func TestAuthEvents_RemovingTheLastPasskeyIsNotAnonymous(t *testing.T) {
+	t.Parallel()
+	e, _ := lastPasskeyRemoval(t)
+
+	assert.NotEqual(t, "anonymous", e.Actor)
+}
+
+func TestAuthEvents_RemovingTheLastPasskeyKeepsItsID(t *testing.T) {
+	t.Parallel()
+	e, id := lastPasskeyRemoval(t)
+
+	assert.Empty(t, leakedFrom(e, id))
+}
+
+// forgeSignIns connects GitHub, signs in once and has one sign-in refused.
+func forgeSignIns(t *testing.T) (*eventSink, []string) {
+	t.Helper()
 	sink := &eventSink{}
 	c := newGHConnFixture(t, true, func(d *api.Deps) { d.ServerEvents = sink })
 	c.connect(t)
 	optIn(t, c.store, "github")
-
-	assert.Equal(t, "done", waitAuth(t, sink, "connect", 1)[0].Code)
-
+	waitAuth(t, sink, "connect", 1)
 	flow := beginGitHubLogin(t, c, `{}`)
 	require.Equal(t, http.StatusSeeOther, flow.finish(t).StatusCode)
-
-	done := waitAuth(t, sink, "forge_sign_in", 1)[0]
-	assert.Equal(t, "done", done.Code)
-	assert.Equal(t, "github", done.Attrs["provider"])
-	assert.NotEqual(t, "anonymous", done.Actor)
-
+	waitAuth(t, sink, "forge_sign_in", 1)
 	refused := beginGitHubLogin(t, c, `{}`)
 	refused.returnFromGitHub(t, "error=attacker-words&state="+url.QueryEscape(refused.state), refused.browser)
+	waitAuth(t, sink, "forge_sign_in", 2)
 
-	e := waitAuth(t, sink, "forge_sign_in", 2)[1]
-	assert.Equal(t, "access_denied", e.Code)
-	assert.Equal(t, serverevent.SeverityWarn, e.Severity)
-	assert.Equal(t, "anonymous", e.Actor)
-	everything := fmt.Sprintf("%+v", sink.events())
-	for _, secret := range []string{"attacker-words", flow.state, refused.state, "good-code", refused.browser.Value} {
-		assert.NotContains(t, everything, secret)
-	}
+	return sink, []string{"attacker-words", flow.state, refused.state, "good-code", refused.browser.Value}
+}
+
+func TestAuthEvents_ConnectingAForgeIsRecordedAsDone(t *testing.T) {
+	t.Parallel()
+	sink, _ := forgeSignIns(t)
+
+	assert.Equal(t, "done", sink.authEvents("connect")[0].Code)
+}
+
+func TestAuthEvents_AForgeSignInIsRecordedAsDone(t *testing.T) {
+	t.Parallel()
+	sink, _ := forgeSignIns(t)
+
+	assert.Equal(t, "done", sink.authEvents("forge_sign_in")[0].Code)
+}
+
+func TestAuthEvents_AForgeSignInNamesTheProvider(t *testing.T) {
+	t.Parallel()
+	sink, _ := forgeSignIns(t)
+
+	assert.Equal(t, "github", sink.authEvents("forge_sign_in")[0].Attrs["provider"])
+}
+
+func TestAuthEvents_AForgeSignInIsNotAnonymous(t *testing.T) {
+	t.Parallel()
+	sink, _ := forgeSignIns(t)
+
+	assert.NotEqual(t, "anonymous", sink.authEvents("forge_sign_in")[0].Actor)
+}
+
+func TestAuthEvents_ARefusedForgeSignInIsRecordedAsAccessDenied(t *testing.T) {
+	t.Parallel()
+	sink, _ := forgeSignIns(t)
+
+	assert.Equal(t, "access_denied", sink.authEvents("forge_sign_in")[1].Code)
+}
+
+func TestAuthEvents_ARefusedForgeSignInIsWarnSeverity(t *testing.T) {
+	t.Parallel()
+	sink, _ := forgeSignIns(t)
+
+	assert.Equal(t, serverevent.SeverityWarn, sink.authEvents("forge_sign_in")[1].Severity)
+}
+
+func TestAuthEvents_ARefusedForgeSignInIsAnonymous(t *testing.T) {
+	t.Parallel()
+	sink, _ := forgeSignIns(t)
+
+	assert.Equal(t, "anonymous", sink.authEvents("forge_sign_in")[1].Actor)
+}
+
+func TestAuthEvents_ForgeSignInsKeepNoStateCodeOrCookie(t *testing.T) {
+	t.Parallel()
+	sink, secrets := forgeSignIns(t)
+
+	assert.Empty(t, leakedFrom(sink.events(), secrets...))
+}
+
+func madeUpForgeBegin(t *testing.T) *eventSink {
+	t.Helper()
+	srv, sink, _, _ := authEventServer(t)
+	require.Equal(t, http.StatusNotFound,
+		authStatus(t, http.MethodPost, srv+"/api/v1/auth/oauth/attacker-forge/begin", "{}", nil))
+	waitAuth(t, sink, "forge_sign_in_begin", 1)
+
+	return sink
+}
+
+func TestAuthEvents_BeginningASignInWithAMadeUpForgeIsRefused(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "refused", madeUpForgeBegin(t).authEvents("forge_sign_in_begin")[0].Code)
+}
+
+func TestAuthEvents_BeginningASignInWithAMadeUpForgeNamesItUnknown(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "unknown", madeUpForgeBegin(t).authEvents("forge_sign_in_begin")[0].Attrs["provider"])
 }
 
 func TestAuthEvents_BeginningASignInWithAMadeUpForgeKeepsNoneOfIt(t *testing.T) {
 	t.Parallel()
-	srv, sink, _, _ := authEventServer(t)
 
-	require.Equal(t, http.StatusNotFound,
-		authStatus(t, http.MethodPost, srv+"/api/v1/auth/oauth/attacker-forge/begin", "{}", nil))
-
-	e := waitAuth(t, sink, "forge_sign_in_begin", 1)[0]
-	assert.Equal(t, "refused", e.Code)
-	assert.Equal(t, "unknown", e.Attrs["provider"])
-	assert.NotContains(t, strings.ToLower(fmt.Sprintf("%+v", sink.events())), "attacker-forge")
+	assert.Empty(t, leakedFrom(strings.ToLower(fmt.Sprintf("%+v", madeUpForgeBegin(t).events())), "attacker-forge"))
 }
 
-func TestAuthEvents_SavingAGitHubAppThatIsRefusedIsRecordedWithoutItsSecrets(t *testing.T) {
-	t.Parallel()
+func refusedAppSave(t *testing.T) *eventSink {
+	t.Helper()
 	srv, sink, _, cookie := authEventServer(t)
-
 	status := authStatus(t, http.MethodPut, srv+"/api/v1/connections/github/app",
 		`{"appId":1,"clientId":"Iv1.made","clientSecret":"MADE-CLIENT-SECRET","privateKey":"MADE-PRIVATE-KEY"}`, cookie)
 	require.GreaterOrEqual(t, status, http.StatusBadRequest)
+	waitAuth(t, sink, "app_save", 1)
 
-	e := waitAuth(t, sink, "app_save", 1)[0]
-	assert.Contains(t, []string{"refused", "error"}, e.Code)
-	everything := fmt.Sprintf("%+v", sink.events())
-	for _, secret := range []string{"Iv1.made", "MADE-CLIENT-SECRET", "MADE-PRIVATE-KEY"} {
-		assert.NotContains(t, everything, secret)
-	}
+	return sink
+}
+
+func TestAuthEvents_SavingAGitHubAppThatFailsIsRecordedAsAnError(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "error", refusedAppSave(t).authEvents("app_save")[0].Code)
+}
+
+func TestAuthEvents_SavingAGitHubAppThatIsRefusedKeepsNoneOfItsSecrets(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, leakedFrom(refusedAppSave(t).events(), "Iv1.made", "MADE-CLIENT-SECRET", "MADE-PRIVATE-KEY"))
 }
 
 func TestAuthEvents_TheReadFiltersToThem(t *testing.T) {
@@ -307,6 +517,19 @@ func TestAuthEvents_TheReadFiltersToThem(t *testing.T) {
 	assert.Equal(t, []string{"register"}, readEventLog(t, srv, cookie, "?type=auth").subjects())
 }
 
+func failedInstallationList(t *testing.T) serverevent.Event {
+	t.Helper()
+	sink := &eventSink{}
+	c := newGHConnFixture(t, true, func(d *api.Deps) { d.ServerEvents = sink })
+	c.gh.lists(0, ghInstallation(200, "acme-org"))
+	c.signIn(t, "setup")
+	c.gh.lists(http.StatusForbidden)
+	c.setupInstallations(t)
+	c.setupInstallations(t)
+
+	return waitAuth(t, sink, "installations", 1)[0]
+}
+
 func TestAuthEvents_AnInstallationListThatFailsIsRecordedOnceAWindow(t *testing.T) {
 	t.Parallel()
 	sink := &eventSink{}
@@ -314,14 +537,29 @@ func TestAuthEvents_AnInstallationListThatFailsIsRecordedOnceAWindow(t *testing.
 	c.gh.lists(0, ghInstallation(200, "acme-org"))
 	c.signIn(t, "setup")
 	c.gh.lists(http.StatusForbidden)
-
 	c.setupInstallations(t)
 	c.setupInstallations(t)
+	waitAuth(t, sink, "installations", 1)
 
-	e := waitAuth(t, sink, "installations", 1)[0]
-	assert.Equal(t, "list_failed", e.Code)
-	assert.NotEqual(t, "anonymous", e.Actor)
-	assert.NotContains(t, fmt.Sprintf("%+v", e), "acme-org")
+	assert.Len(t, sink.authEvents("installations"), 1)
+}
+
+func TestAuthEvents_AnInstallationListThatFailsIsRecordedAsListFailed(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "list_failed", failedInstallationList(t).Code)
+}
+
+func TestAuthEvents_AnInstallationListThatFailsIsNotAnonymous(t *testing.T) {
+	t.Parallel()
+
+	assert.NotEqual(t, "anonymous", failedInstallationList(t).Actor)
+}
+
+func TestAuthEvents_AnInstallationListThatFailsKeepsNoAccountName(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, leakedFrom(failedInstallationList(t), "acme-org"))
 }
 
 func appCreatedButNotApplied(t *testing.T) *eventSink {
