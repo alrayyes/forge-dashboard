@@ -1,11 +1,17 @@
 // The Main branches page follows the dashboard stream like the other pages:
-// each message carries the page's rows as `mainBranches`, and the page keeps
-// no poll of its own (#2884). GET /api/v1/main-branches is the one fallback read,
-// asked for when the stream is down and again when it comes back, since the
-// server sends nothing on connect and a change in the gap would stay unseen.
+// the whole snapshot on connect carries the page's rows as `mainBranches`, and
+// `subject` and `board` events change them after that. The page keeps no poll
+// of its own (#2884). GET /api/v1/main-branches is the one fallback read,
+// asked for when the stream is down and again when it comes back, since a
+// change in the gap would stay unseen.
 
 import { checkFeed, type FeedSource } from './check-feed';
 import type { Retyped } from './data/api.js';
+import {
+  applySubjectEvent,
+  type StreamSnapshot,
+  type SubjectEvent,
+} from './data/subject-events.js';
 import type { MainBranches } from './main-branches';
 
 // The part of an EventSource this needs, so a test can stand in for it.
@@ -15,6 +21,10 @@ export type StreamSource = {
   onerror: (() => void) | null;
   readyState: number;
   close(): void;
+  addEventListener(
+    name: string,
+    listener: (event: { data: string }) => void,
+  ): void;
 };
 
 const CLOSED = 2;
@@ -68,6 +78,60 @@ function scheduleTimeout(fn: () => void, ms: number): () => void {
   return () => clearTimeout(timer);
 }
 
+// Hands onPage the page the stream describes: the whole snapshot sent on
+// connect, then each `subject` or `board` event folded into it.
+function holdPages(source: StreamSource, onPage: (page: MainBranches) => void) {
+  // The whole snapshot comes on connect and reconnect; after it, a `subject`
+  // event changes one row and a `board` event the forges and the time.
+  let held: MainBranches | undefined;
+  const hold = (page: MainBranches) => {
+    held = page;
+    onPage(page);
+  };
+  source.onmessage = (event) => {
+    try {
+      const message: Retyped<
+        'Dashboard',
+        { mainBranches?: MainBranches }
+      > | null = JSON.parse(event.data);
+      if (message?.mainBranches) hold(message.mainBranches);
+    } catch {
+      // A malformed event is not worth surfacing; the next one replaces it.
+    }
+  };
+  const follow =
+    (change: (page: MainBranches, data: never) => MainBranches) =>
+    (event: { data: string }) => {
+      if (!held) return;
+      try {
+        const data = JSON.parse(event.data);
+        if (data === null || typeof data !== 'object') return;
+        const page = change(held, data as never);
+        if (page !== held) hold(page);
+      } catch {
+        // As above.
+      }
+    };
+  source.addEventListener(
+    'subject',
+    follow((page, data: SubjectEvent) => {
+      const base = { generatedAt: page.generatedAt, mainBranches: page };
+      const done = applySubjectEvent(base as unknown as StreamSnapshot, data);
+      return done === (base as unknown)
+        ? page
+        : (done.mainBranches as unknown as MainBranches);
+    }),
+  );
+  source.addEventListener(
+    'board',
+    follow((page, data: { generatedAt: string; forges: unknown }) => ({
+      ...page,
+      generatedAt: data.generatedAt,
+      forges: data.forges as MainBranches['forges'],
+    })),
+  );
+}
+
 // Opens the stream and hands each page to onPage. A stream that closed (the
 // server answers 404 until it runs a refresh for the user, and EventSource
 // never retries a non-200) is opened again after a wait that doubles, from 2s,
@@ -106,17 +170,7 @@ export function followMainBranchPage({
       if (wasDown) onUp();
       wasDown = false;
     };
-    next.onmessage = (event) => {
-      try {
-        const message: Retyped<
-          'Dashboard',
-          { mainBranches?: MainBranches }
-        > | null = JSON.parse(event.data);
-        if (message?.mainBranches) onPage(message.mainBranches);
-      } catch {
-        // A malformed event is not worth surfacing; the next one replaces it.
-      }
-    };
+    holdPages(next, onPage);
     next.onerror = () => {
       // Not closed means the browser is retrying on its own. It reopens the
       // same stream, so the gap still needs a catch-up read on open.
