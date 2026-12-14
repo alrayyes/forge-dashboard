@@ -203,6 +203,11 @@ function measure(page: Page): Promise<Row[]> {
       const rowBox = r.getBoundingClientRect();
       const lefts: Record<string, number> = {};
       for (const [name, selector] of Object.entries(cells)) {
+        // A confirmed conflict's Resolve link (#5886) is its own width, not a
+        // slot button's: it is pinned by status-cell.component.ts, so the
+        // column alignment is read from the rows that draw a slot button.
+        if (name === 'action' && r.querySelector('.row-action-resolve'))
+          continue;
         const e = r.querySelector(selector);
         const box = e?.getBoundingClientRect();
         if (box && box.width > 0) lefts[name] = box.left;

@@ -43,7 +43,7 @@ import {
   unlessRetrySaid,
 } from './row-dom.js';
 import type { RowFields } from './row-fields.js';
-import { conflictShown, earlierWhyId } from './row-values.js';
+import { conflictShown, earlierWhyId, resolveOnForge } from './row-values.js';
 
 type Chips = ReturnType<typeof createRowChips>;
 type Item = PullRequestItem;
@@ -416,6 +416,8 @@ export function createRowParts(page: RowPartsPage) {
         dependabot,
         dependabotFix: dependabotFixes ? dependabotOffer(pr) : null,
         update,
+        // A confirmed conflict's one way out is the forge's own page (#5886).
+        resolve: !settledRow && !armed && resolveOnForge(pr, mergeBusy(pr)),
         // The CI slot (state and outcome, fixed size) sits beside the
         // attribute cluster (#1563).
         ci: ciPillProps(pr),

@@ -312,3 +312,45 @@ test("on a phone the action bar is the card's last tier", async () => {
   expect(style.display).toBe('flex');
   expect(style.borderTopWidth).toBe('1px');
 });
+
+// A confirmed conflict has one way out, on the forge (#5886): the row's
+// primary slot is a link to the pull request, named for the forge.
+test('a conflict row draws Resolve on the forge as its one solid link', () => {
+  const { bar } = draw({ resolve: true });
+  const link = bar?.querySelector('a') as HTMLAnchorElement;
+
+  expect(bar?.children).toHaveLength(1);
+  expect(link.textContent).toBe('Resolve on GitHub ↗');
+  expect(link.getAttribute('aria-label')).toBe(
+    'Resolve on GitHub (opens the pull request in a new tab)',
+  );
+  expect(link.href).toBe(item.url);
+  expect(link.target).toBe('_blank');
+  expect(link.rel).toBe('noopener noreferrer');
+  expect(link.classList.contains('row-action')).toBe(true);
+  expect(link.classList.contains('row-action-outlined')).toBe(false);
+});
+
+test('Resolve takes the last, right-hand place in the bar', () => {
+  const { bar } = draw({ resolve: true, update: null, close: null });
+  expect(bar?.lastElementChild?.tagName).toBe('A');
+});
+
+test('draws no Resolve link unless the row asks for it', () => {
+  const { bar } = draw();
+  expect(bar).toBeNull();
+});
+
+for (const width of [390, 768, 1190]) {
+  test(`Resolve fits its width at ${width}px and is as wide as its label`, async () => {
+    await page.viewport(width, 800);
+    const { cell, bar } = draw({ resolve: true });
+    const link = bar?.querySelector('a') as HTMLElement;
+    const box = link.getBoundingClientRect();
+
+    expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth + 1);
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box.width).toBeLessThan(cell.getBoundingClientRect().width);
+    expect(getComputedStyle(link).textDecorationLine).toBe('none');
+  });
+}

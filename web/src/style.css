@@ -2693,6 +2693,9 @@ select.col-filter {
   background: var(--accent);
   color: var(--accent-ink);
 }
+.row-action-resolve {
+  text-decoration: none;
+}
 .row-action:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

@@ -16,6 +16,18 @@ export function approveLinkCopy(forge: string): {
   return { text, ariaLabel: `${text} (opens the checks page in a new tab)` };
 }
 
+// The link out of a conflict, which only the forge's own page can resolve.
+export function resolveLinkCopy(forge: string): {
+  text: string;
+  ariaLabel: string;
+} {
+  const label = `Resolve on ${name(forge)}`;
+  return {
+    text: `${label} ↗`,
+    ariaLabel: `${label} (opens the pull request in a new tab)`,
+  };
+}
+
 // The words around a merge the forge itself holds.
 export function scheduledOnCopy(forge: string) {
   const n = name(forge);

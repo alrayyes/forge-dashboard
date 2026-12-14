@@ -115,7 +115,11 @@ starts at the CI pill; a narrower list right-aligns them with the button, and a
 phone card left-aligns them. A confirmed conflict (the forge says conflicting
 and, on Forgejo, a refusal named it) draws its warning alone: no locked Merge,
 no locked Update branch and no Behind chip, since none of them unlocks
-anything the warning doesn't name. A behind bot pull request whose rebase was
+anything the warning doesn't name. Its one button is a link,
+`Resolve on <forge> ↗`, in the right-hand slot: the pull request's page, where
+the forge's own tools resolve a conflict. It opens in a new tab and is the row's
+one solid. A bot's pull request keeps the warning alone. A behind bot pull
+request whose rebase was
 just requested shows its waiting chip and no Behind chip, since the request
 already does what it asks for. When the request times out ("No reply from
 Dependabot yet") the chip comes back.

@@ -1,12 +1,13 @@
 import axe from 'axe-core';
 import { mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import CiPill from '#lib/ui/CiPill.svelte';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
+import { teachShippedForges } from '../../forges-fixture';
 import { createRowCells, type DrawnRow, type PullPart } from './index.js';
 
 vi.mock('svelte', async (original) => {
@@ -180,6 +181,8 @@ const placed = (row: HTMLElement) =>
     ]),
   );
 
+beforeEach(teachShippedForges);
+
 afterEach(() => {
   cells.destroy();
   document.body.replaceChildren();
@@ -202,6 +205,17 @@ test('the behind note follows the Update branch the row draws (#6194)', () => {
     cells.destroy();
     document.body.replaceChildren();
   }
+});
+
+test('a conflict row carries the Resolve link to the status cell (#5886)', () => {
+  const { row } = draw({ resolve: true });
+  const link = row.querySelector('.row-action-bar > a.row-action-resolve');
+
+  expect(link?.textContent).toBe('Resolve on GitHub ↗');
+  expect(link?.getAttribute('href')).toBe(item.url);
+  cells.destroy();
+  document.body.replaceChildren();
+  expect(draw({}).row.querySelector('a.row-action-resolve')).toBeNull();
 });
 
 test('draws the whole row into its element at once, with no text between', () => {
