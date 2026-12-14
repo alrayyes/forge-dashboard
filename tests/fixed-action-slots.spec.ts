@@ -62,6 +62,7 @@ const ROWS = [
   }),
   pr(3, { title: 'Behind, not required', behind: true }),
   pr(4, { title: 'Running', ci: 'pending' }),
+  pr(8, { title: 'Pending, behind', ci: 'pending', behind: true }),
   pr(6, {
     title: 'Armed, behind',
     behind: true,
@@ -104,6 +105,7 @@ type Box = {
   width: number;
   top: number;
   bottom: number;
+  isSwitch: boolean;
 };
 
 // The bar's controls, left to right, as boxes relative to the page.
@@ -122,6 +124,7 @@ async function controls(page: Page, index: number): Promise<Box[]> {
         width: b.width,
         top: b.top,
         bottom: b.bottom,
+        isSwitch: el.getAttribute('role') === 'switch',
       };
     });
   }, index);
@@ -135,7 +138,11 @@ for (const width of [1280, 390] as const) {
     await open(page, '/pull-requests.html', ROWS.map(served));
     const all = [];
     for (let i = 0; i < ROWS.length; i++) all.push(await controls(page, i));
-    const primaries = all.map((boxes) => boxes.at(-1) as Box);
+    // A row whose only control is the switch has no primary: the switch has
+    // its own column (#7406).
+    const primaries = all
+      .filter((boxes) => !boxes.at(-1)?.isSwitch)
+      .map((boxes) => boxes.at(-1) as Box);
     for (const p of primaries) {
       expect(Math.abs(p.right - primaries[0].right)).toBeLessThanOrEqual(
         TOLERANCE,
@@ -238,5 +245,130 @@ for (const scheme of SCHEMES) {
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
     }
+  });
+}
+
+// The Auto-merge switch has its own fixed column before the button column
+// (#7406), so it is at the same x on a row with no button, one, or several.
+// Our own design call: the sources for fixed action columns cover buttons, not
+// state controls. The button column's floor is 8.5rem, the widest row's width.
+// https://github.com/alrayyes/forge-dashboard/issues/7406
+async function switchesAndRows(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('#pr-rows > .row')].map(
+      (row) => {
+        const bar = row.querySelector('.row-action-bar');
+        const sw = bar?.querySelector<HTMLElement>('[role="switch"]');
+        const b = sw?.getBoundingClientRect();
+        const buttons = bar
+          ? [...bar.querySelectorAll('button')].filter((x) => x !== sw).length
+          : 0;
+        return {
+          title: row.querySelector('.title-text')?.textContent?.trim() ?? '',
+          left: b?.left ?? null,
+          // How far the switch is from the bar's right edge: the button
+          // column's 93px and the 4px gap sit between them.
+          fromEdge:
+            b && bar ? bar.getBoundingClientRect().right - b.right : null,
+          buttons,
+          height: row.getBoundingClientRect().height,
+        };
+      },
+    ),
+  );
+}
+
+// Beside Update branch or Merge the switch has the same x as alone, to the
+// sub-pixel: the slot is 93px whatever the font, and the 97px it sat from the
+// edge when alone and the 193px of a row with a button moved by 100px before.
+const SWITCH_TOLERANCE = 1;
+// The 93px primary slot and the 4px gap.
+const BUTTON_COLUMN = 97;
+
+test('the Auto-merge switch has the same x with none and one button at 1280px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, '/pull-requests.html', ROWS.map(served));
+  const rows = (await switchesAndRows(page)).filter((r) => r.left !== null);
+  // The fixture must hold both shapes, or the test proves nothing.
+  expect(new Set(rows.map((r) => r.buttons))).toEqual(new Set([0, 1]));
+  for (const r of rows)
+    expect(
+      Math.abs((r.left as number) - (rows[0].left as number)),
+      `${r.title} (${r.buttons} buttons)`,
+    ).toBeLessThanOrEqual(SWITCH_TOLERANCE);
+  for (const r of rows)
+    expect(r.fromEdge, r.title).toBeGreaterThanOrEqual(BUTTON_COLUMN - 1);
+});
+
+// A bot's row offers the split rebase button and a Merge beside the switch, so
+// the bar wraps: the switch is on the first line, the buttons under it.
+test('the Auto-merge switch has the same x with none and several buttons at 1280px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const bot = { author: 'dependabot[bot]' };
+  await open(page, '/bots.html', [
+    served(pr(21, { ...bot, title: 'Bot running', ci: 'pending' })),
+    served(
+      pr(22, {
+        ...bot,
+        title: 'Bot running, behind',
+        ci: 'pending',
+        behind: true,
+      }),
+    ),
+  ]);
+  const rows = await switchesAndRows(page);
+  expect(rows.map((r) => r.buttons > 1)).toEqual([false, true]);
+  expect(
+    Math.abs((rows[1].left as number) - (rows[0].left as number)),
+  ).toBeLessThanOrEqual(SWITCH_TOLERANCE);
+  // Not at the right edge: that is the button column's.
+  for (const r of rows)
+    expect(r.fromEdge, r.title).toBeGreaterThanOrEqual(BUTTON_COLUMN - 1);
+});
+
+// The switch's column is for lists where a switch has a button beside it. In
+// a list where none does, a lone switch keeps its old place at the right edge,
+// so a switch arriving there moves no column (#7406's second criterion holds
+// only for lists that already have a switch beside a button).
+test('a lone switch arriving in a list with none beside a button moves no column at 1280px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tracks = () =>
+    page
+      .locator('#pr-rows')
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+  await open(page, '/pull-requests.html', [served(ROWS[0])]);
+  const without = await tracks();
+  await open(page, '/pull-requests.html', [served(ROWS[0]), served(ROWS[3])]);
+  const lone = (await switchesAndRows(page)).find((r) => r.left !== null);
+  expect(lone?.fromEdge as number).toBeLessThan(BUTTON_COLUMN / 2);
+  expect(await tracks()).toBe(without);
+});
+
+for (const width of [768, 390] as const) {
+  test(`a row with no button does not overflow or grow at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, '/pull-requests.html', ROWS.map(served));
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    const rows = await switchesAndRows(page);
+    const none = rows.filter((r) => r.left !== null && r.buttons === 0);
+    expect(none.length).toBeGreaterThan(0);
+    // A row with no button is no taller than one with a button.
+    const tallest = Math.max(
+      ...rows.filter((r) => r.buttons > 0).map((r) => r.height),
+    );
+    for (const r of none) expect(r.height).toBeLessThanOrEqual(tallest + 1);
   });
 }

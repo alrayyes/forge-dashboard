@@ -1636,6 +1636,43 @@ section.board:has(
       grid-row: 1;
       width: 8.5rem;
     }
+    /* #7406: in a list where a switch has a button beside it, the switch has
+       its own fixed column before the button column, so it has the same x
+       with no button, one or several. The button column is the 93px slot above
+       and the 4px gap, and the switch is 94px: such a list puts 188px in the
+       track, as the armed row with Update branch always did, and the cell's
+       narrower gap adds 4px to the floor. A list where no switch has a button
+       beside it keeps the 8.5rem floor and the switch's old place, so a
+       switch or a wait chip arriving in it moves no column and no row. The
+       gate is the list's own rows at render time. */
+    :is(#pr-rows, .hidden-rows):has(.row-action-bar > .row-action-toggle ~ *)
+      .row:not(.issue-row)
+      .status-cell:has(> .row-action-bar > .row-action-toggle)::after {
+      width: 192px;
+    }
+    /* Alone on its line, or above a wider control that wraps under it, the
+       switch leaves the button column empty to its right. Beside a plain
+       button it is already in the right place. */
+    :is(#pr-rows, .hidden-rows):has(.row-action-bar > .row-action-toggle ~ *)
+      .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-toggle:not(:has(+ .row-action:last-child)) {
+      margin-inline-end: 97px;
+    }
+    /* Update branch is the one label that can outgrow the 93px slot (95px in
+       our font, 97px in a wider one), and the switch sits to its left, so its
+       x would follow the font. Tighter side padding keeps the label inside
+       the slot with room to spare, whatever the font, so the slot is exactly
+       93px and the switch has the same x as one with no button. */
+    :is(#pr-rows, .hidden-rows):has(.row-action-bar > .row-action-toggle ~ *)
+      .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-toggle
+      + .row-action:last-child {
+      padding-inline: 1px;
+    }
     /* Sentences wrap inside the three tracks and never widen them. */
     .row:not(.issue-row) .status-cell > .auto-merge-status,
     .row:not(.issue-row) .status-cell > .row-lock-cue {
@@ -1741,7 +1778,9 @@ section.board:has(
     /* #5064: a chip with a detail ("Still waiting, Over 2 min", 173px) is
        wider than the 288px slot leaves beside the CI pill, and would wrap to
        a line of its own. The toggle is 90px in a 148px track, so it sits at
-       the track's end and the chip's slot reaches over the spare width. */
+       the track's end and the chip's slot reaches over the spare width. In a
+       list with the switch's own column (#7406) it is 97px further left, so
+       the slot's padding is 97px more. */
     .row:not(.issue-row)
       .status-cell-armed:has(> .wait-slot:not(:empty)):has(
         > .row-action-bar > .row-action-enable:only-child
@@ -1754,6 +1793,14 @@ section.board:has(
       > .row-action-bar {
         justify-content: flex-end;
       }
+    }
+    :is(#pr-rows, .hidden-rows):has(.row-action-bar > .row-action-toggle ~ *)
+      .row:not(.issue-row)
+      .status-cell-armed:has(> .wait-slot:not(:empty)):has(
+        > .row-action-bar > .row-action-enable:only-child
+      )
+      > .wait-slot {
+      padding-right: calc(8rem + 97px);
     }
     /* #5064: Enable auto-merge and a second button (Update branch, a bot's
        rebase) do not fit the action track side by side. They stack, and the
