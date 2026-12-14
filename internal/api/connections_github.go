@@ -228,8 +228,10 @@ func handleGitHubInstalled(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
+		landing := landingAfterInstall(r, deps)
+
 		if !deps.GitHubOAuth.Configured() {
-			redirectSetupError(w, r, setupErrNotConnected)
+			landing.fail(w, r, setupErrNotConnected)
 
 			return
 		}
@@ -237,15 +239,14 @@ func handleGitHubInstalled(deps Deps) http.HandlerFunc {
 		// An owner who may not install the App asks the organisation's owners
 		// to. GitHub still sends the browser back, with no installation yet.
 		if r.URL.Query().Get("installation_id") == "" && r.URL.Query().Get("setup_action") == "request" {
-			setAuthOutcome(r.Context(), authRequested)
-			http.Redirect(w, r, setupPath+"?install=requested", http.StatusSeeOther)
+			landing.requested(w, r)
 
 			return
 		}
 
 		id, err := strconv.ParseInt(r.URL.Query().Get("installation_id"), 10, 64)
 		if err != nil || id <= 0 || id > maxInstallationID {
-			redirectSetupError(w, r, setupErrInstallationUnverified)
+			landing.fail(w, r, setupErrInstallationUnverified)
 
 			return
 		}
@@ -255,43 +256,43 @@ func handleGitHubInstalled(deps Deps) http.HandlerFunc {
 
 		listed, err := deps.GitHubOAuth.UserInstallations(r.Context())
 		if err != nil {
-			redirectGitHubInstalledError(w, r, err)
+			redirectGitHubInstalledError(w, r, landing, err)
 
 			return
 		}
 
 		login, found := installationLogin(listed, id)
 		if !found {
-			redirectSetupError(w, r, setupErrInstallationUnverified)
+			landing.fail(w, r, setupErrInstallationUnverified)
 
 			return
 		}
 
-		saveVerifiedInstallation(w, r, deps, epoch, settings.Installation{ID: id, AccountLogin: login})
+		saveVerifiedInstallation(w, r, deps, landing, epoch, settings.Installation{ID: id, AccountLogin: login})
 	}
 }
 
-// saveVerifiedInstallation stores in and sends the browser back to setup,
+// saveVerifiedInstallation stores in and sends the browser back,
 // unless there has been a disconnect since epoch.
-func saveVerifiedInstallation(w http.ResponseWriter, r *http.Request, deps Deps, epoch uint64, in settings.Installation) {
+func saveVerifiedInstallation(w http.ResponseWriter, r *http.Request, deps Deps, landing installLanding, epoch uint64, in settings.Installation) {
 	err := deps.GitHubOAuth.UnlessDisconnected(epoch, func() error {
 		return deps.SettingsStore.SaveInstallation(r.Context(), in)
 	})
 	if errors.Is(err, oauth.ErrNotConnected) {
-		redirectSetupError(w, r, setupErrNotConnected)
+		landing.fail(w, r, setupErrNotConnected)
 
 		return
 	}
 	if err != nil {
 		slog.Warn("github app: could not save the installation")
-		redirectSetupError(w, r, setupErrSaveFailed)
+		landing.fail(w, r, setupErrSaveFailed)
 
 		return
 	}
 
 	// The installation is saved and nothing else will rebuild: the browser leaving mustn't stop it.
 	_ = rebuildSources(context.WithoutCancel(r.Context()), deps)
-	http.Redirect(w, r, setupPath, http.StatusSeeOther)
+	landing.done(w, r)
 }
 
 func installationLogin(listed []oauth.UserInstallation, id int64) (string, bool) {
@@ -304,13 +305,13 @@ func installationLogin(listed []oauth.UserInstallation, id int64) (string, bool)
 	return "", false
 }
 
-func redirectGitHubInstalledError(w http.ResponseWriter, r *http.Request, err error) {
+func redirectGitHubInstalledError(w http.ResponseWriter, r *http.Request, landing installLanding, err error) {
 	if errors.Is(err, oauth.ErrNotConnected) {
-		redirectSetupError(w, r, setupErrNotConnected)
+		landing.fail(w, r, setupErrNotConnected)
 
 		return
 	}
 
 	slog.Warn("github app: could not list the user's installations")
-	redirectSetupError(w, r, setupErrInstallationsUnavailable)
+	landing.fail(w, r, setupErrInstallationsUnavailable)
 }

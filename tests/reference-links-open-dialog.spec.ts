@@ -318,6 +318,7 @@ test.describe('references open the dialog (#3744)', () => {
     await expect(dialog).toContainText('text of stranger/elsewhere');
     for (const name of WRITE_ACTIONS)
       await expect(dialog.getByRole('button', { name })).toHaveCount(0);
+    await expect(dialog.locator('#details-state-pill')).toHaveCount(0);
     await expect(dialog.getByRole('textbox')).toHaveCount(0);
   }
 

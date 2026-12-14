@@ -12,4 +12,6 @@
   <option value="">Flat list</option>
   <option value="repo">Group by repository</option>
   <option value="forge">Group by forge</option>
+  <!-- The Issues page's alone; `drawListControls` offers it. -->
+  <option value="milestone" hidden disabled>Group by milestone</option>
 </select>

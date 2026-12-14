@@ -51,7 +51,8 @@ The pages:
   output with a Copy button. Rerun failed checks, or Cancel run behind a confirm
   step. It opens from a row's CI pill.
 - **Issues**. Open issues across both forges. Close one from its dialog,
-  commenting if you like.
+  commenting if you like. Group by milestone for each one's progress and due
+  date, overdue first.
 - **Milestone details**. A milestone's progress and issues: those with an open
   pull request first, then the other open ones, then the closed. Opened from the
   milestone chip on an issue or pull request row.
@@ -186,6 +187,11 @@ checked. GitHub repos are not affected: they read Dependabot alerts from GitHub.
 See [Main branches](docs/main-branches.md#osv-advisories).
 
 ## Documentation
+
+The app shows the pages for people who use it at `/help`, signed in or not. They
+are the files below that
+[`docs-list.ts`](web/src/lib/help/docs-list.ts) names, built into the binary, so
+nothing is fetched from GitHub. The footer and menu don't link to it yet.
 
 - [Pull request actions](docs/pull-request-actions.md): what a row offers, and
   why a blocked action is blocked.

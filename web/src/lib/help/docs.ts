@@ -1,0 +1,140 @@
+// Help's docs: each listed Markdown file as a page, and as the record search
+// (#6855) indexes. Both come from one parse, so a heading's id is the same in
+// the index and on the page.
+import { createRenderer, unlink } from '../markdown.ts';
+import { USER_DOCS } from './docs-list.ts';
+
+export interface DocHeading {
+  /** The anchor GitHub gives the heading, so the docs' own links work. */
+  id: string;
+  level: number;
+  text: string;
+}
+
+export interface HelpDoc {
+  slug: string;
+  title: string;
+  description: string;
+  headings: DocHeading[];
+  /** The page's words with no markup, for search. */
+  text: string;
+}
+
+export interface RenderedDoc {
+  html: string;
+  /** The anchor of the file's own `# Title`, which the page's h1 carries. */
+  titleId: string | null;
+  headings: DocHeading[];
+  text: string;
+}
+
+type Renderer = Awaited<ReturnType<typeof createRenderer>>;
+type Token = ReturnType<Renderer['parse']>[number];
+
+const WEB = /^(https?:|mailto:)/i;
+const DOC_LINK = /^(?:\.\/)?([a-z0-9-]+)\.md(#.*)?$/;
+
+// Where a link written in a doc goes from inside Help, or null when it names
+// something Help doesn't ship, which is then shown as plain text.
+export function resolveDocLink(href: string): string | null {
+  if (WEB.test(href) || href.startsWith('#')) return href;
+  const [, slug, anchor = ''] = DOC_LINK.exec(href) ?? [];
+  return USER_DOCS.some((d) => d.slug === slug)
+    ? `/help/${slug}${anchor}`
+    : null;
+}
+
+const plain = (inline: Token): string =>
+  (inline.children ?? [])
+    .map((t) => (t.type === 'softbreak' ? ' ' : t.content))
+    .join('');
+
+// GitHub's anchor rule, on a heading's words once the markup is gone.
+const anchor = (text: string): string =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, '')
+    .replace(/ /g, '-');
+
+function helpRenderer(md: Renderer): Renderer {
+  // A doc's "running.md" is a file name, not a web address in Moldova.
+  md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
+  const web = md.renderer.rules.link_open;
+  md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+    const href = String(tokens[idx].attrGet('href') ?? '');
+    if (web && WEB.test(href)) return web(tokens, idx, options, env, self);
+    const to = resolveDocLink(href);
+    if (to === null) unlink(tokens, idx);
+    else tokens[idx].attrSet('href', to);
+    return self.renderToken(tokens, idx, options);
+  };
+  // A wide table scrolls in its own box, which a keyboard must be able to
+  // focus.
+  let tables = 0;
+  md.core.ruler.push('help-tables', () => {
+    tables = 0;
+  });
+  md.renderer.rules.table_open = () =>
+    `<div class="doc-scroll" role="region" tabindex="0" aria-label="Table ${++tables}"><table>`;
+  md.renderer.rules.table_close = () => '</table></div>';
+  md.renderer.rules.blockquote_open = (tokens, idx, options, _env, self) => {
+    tokens[idx].attrSet('class', 'callout');
+    return self.renderToken(tokens, idx, options);
+  };
+  return md;
+}
+
+let renderer: Promise<Renderer> | null = null;
+
+export async function renderDoc(markdown: string): Promise<RenderedDoc> {
+  renderer ??= createRenderer().then(helpRenderer);
+  const md = await renderer;
+  const env = {};
+  const tokens = md.parse(markdown, env);
+  const seen = new Map<string, number>();
+  const headings: DocHeading[] = [];
+  const words: string[] = [];
+  let titleId: string | null = null;
+  let body = tokens;
+  for (const [i, token] of tokens.entries()) {
+    if (token.type === 'inline') words.push(plain(token));
+    if (token.type === 'fence' || token.type === 'code_block') {
+      words.push(token.content);
+    }
+    if (token.type !== 'heading_open') continue;
+    const text = plain(tokens[i + 1]);
+    const base = anchor(text);
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    const id = n === 0 ? base : `${base}-${n}`;
+    const level = Number(token.tag.slice(1));
+    // The page draws the title itself, from the docs list.
+    if (i === 0 && level === 1) {
+      titleId = id;
+      body = tokens.slice(3);
+      continue;
+    }
+    token.attrSet('id', id);
+    headings.push({ id, level, text });
+  }
+  return {
+    html: md.renderer.render(body, md.options, env),
+    titleId,
+    headings,
+    text: words.join(' ').replace(/\s+/g, ' ').trim(),
+  };
+}
+
+// The record per doc, in the list's order, for the docs whose source is given.
+export async function docsIndex(
+  sources: Record<string, string>,
+): Promise<HelpDoc[]> {
+  const listed = USER_DOCS.filter((d) => d.slug in sources);
+  return Promise.all(
+    listed.map(async (doc) => {
+      const { headings, text } = await renderDoc(sources[doc.slug]);
+      return { ...doc, headings, text };
+    }),
+  );
+}

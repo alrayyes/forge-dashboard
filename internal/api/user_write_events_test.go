@@ -16,12 +16,48 @@ import (
 // it left.
 func userWrite(t *testing.T, source dashboard.Source, path, body string) []serverevent.Event {
 	t.Helper()
+
+	return userWriteOnBoard(t, source, false, "", nil, path, body)
+}
+
+// userWriteOnBoard is userWrite for a source that lists a bot's pull request.
+// bot-rebase reads the bot from the board, so it waits for the pull request to
+// arrive. A cancel needs a request to cancel: prelude is posted first (its
+// events are dropped) and between runs after it.
+func userWriteOnBoard(t *testing.T, source dashboard.Source, board bool, prelude string, between func(), path, body string) []serverevent.Event {
+	t.Helper()
 	sink := &eventSink{}
-	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, func(d *api.Deps) { d.ServerEvents = sink })
+	mod := func(d *api.Deps) { d.ServerEvents = sink }
+	var srvURL string
+	var cookie *http.Cookie
+	if board {
+		srvURL, cookie = newBotBoardServer(t, dashboard.ForgeGitHub, source, mod)
+	} else {
+		srvURL, cookie = newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, mod)
+	}
+	before := 0
+	if prelude != "" {
+		resp := doJSON(t, http.MethodPost, srvURL+prelude, writeTargetRebase, cookie)
+		_ = resp.Body.Close()
+		before = len(forgeCallEvents(sink))
+	}
+	if between != nil {
+		between()
+	}
 	resp := doJSON(t, http.MethodPost, srvURL+path, body, cookie)
 	_ = resp.Body.Close()
 
-	return forgeCallEvents(sink)
+	return forgeCallEvents(sink)[before:]
+}
+
+const writeTargetRebase = `{"forge":"github","fullName":"alrayyes/a","number":5,"action":"rebase"}`
+
+const botRebaseURL = "/api/v1/pull-requests/bot-rebase"
+
+func renovateOnBoard(source *fakeBodyEditorSource) *fakeBodyEditorSource {
+	source.prs = []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/a", 5, "renovate[bot]")}
+
+	return source
 }
 
 const writeTarget = `{"forge":"github","fullName":"alrayyes/a","number":5}`
@@ -33,7 +69,7 @@ func TestUserWrites_ADependabotCommandNamesTheCommand(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()
 
-			calls := userWrite(t, &fakeCommenterSource{forge: dashboard.ForgeGitHub}, "/api/v1/pull-requests/dependabot-action",
+			calls := userWriteOnBoard(t, &fakeCommenterSource{forge: dashboard.ForgeGitHub, prs: []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/a", 5, "dependabot[bot]")}}, true, "", nil, botRebaseURL,
 				`{"forge":"github","fullName":"alrayyes/a","number":5,"action":"`+command+`"}`)
 
 			require.Len(t, calls, 1)
@@ -46,8 +82,8 @@ func TestUserWrites_ADependabotCommandNamesTheCommand(t *testing.T) {
 func TestUserWrites_AFailedDependabotCommandIsRecordedAsFailed(t *testing.T) {
 	t.Parallel()
 
-	calls := userWrite(t, &fakeCommenterSource{forge: dashboard.ForgeGitHub, commentErr: errors.New("no")},
-		"/api/v1/pull-requests/dependabot-action", `{"forge":"github","fullName":"alrayyes/a","number":5,"action":"rebase"}`)
+	calls := userWriteOnBoard(t, &fakeCommenterSource{forge: dashboard.ForgeGitHub, commentErr: errors.New("no"), prs: []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/a", 5, "dependabot[bot]")}},
+		true, "", nil, botRebaseURL, `{"forge":"github","fullName":"alrayyes/a","number":5,"action":"rebase"}`)
 
 	require.Len(t, calls, 1)
 	assert.Equal(t, "failed", calls[0].Code)
@@ -56,7 +92,7 @@ func TestUserWrites_AFailedDependabotCommandIsRecordedAsFailed(t *testing.T) {
 func TestUserWrites_ARenovateRebaseIsRecorded(t *testing.T) {
 	t.Parallel()
 
-	calls := userWrite(t, newBodyEditorSource(dashboard.ForgeGitHub, untickedBody), "/api/v1/pull-requests/renovate-rebase", writeTarget)
+	calls := userWriteOnBoard(t, renovateOnBoard(newBodyEditorSource(dashboard.ForgeGitHub, untickedBody)), true, "", nil, botRebaseURL, writeTargetRebase)
 
 	require.Len(t, calls, 1)
 	assert.Equal(t, "renovate_rebase", calls[0].Subject)
@@ -65,7 +101,7 @@ func TestUserWrites_ARenovateRebaseIsRecorded(t *testing.T) {
 func TestUserWrites_ARenovateRebaseAlreadyRequestedRecordsNothing(t *testing.T) {
 	t.Parallel()
 
-	calls := userWrite(t, newBodyEditorSource(dashboard.ForgeGitHub, tickedBody), "/api/v1/pull-requests/renovate-rebase", writeTarget)
+	calls := userWriteOnBoard(t, renovateOnBoard(newBodyEditorSource(dashboard.ForgeGitHub, tickedBody)), true, "", nil, botRebaseURL, writeTargetRebase)
 
 	assert.Empty(t, calls)
 }
@@ -73,7 +109,7 @@ func TestUserWrites_ARenovateRebaseAlreadyRequestedRecordsNothing(t *testing.T) 
 func TestUserWrites_ACancelledRenovateRebaseIsRecorded(t *testing.T) {
 	t.Parallel()
 
-	calls := userWrite(t, newBodyEditorSource(dashboard.ForgeGitHub, tickedBody), "/api/v1/pull-requests/renovate-rebase/cancel", writeTarget)
+	calls := userWriteOnBoard(t, renovateOnBoard(newBodyEditorSource(dashboard.ForgeGitHub, untickedBody)), true, botRebaseURL, nil, botRebaseURL+"/cancel", writeTarget)
 
 	require.Len(t, calls, 1)
 	assert.Equal(t, "cancel_renovate_rebase", calls[0].Subject)
@@ -82,7 +118,8 @@ func TestUserWrites_ACancelledRenovateRebaseIsRecorded(t *testing.T) {
 func TestUserWrites_ACancelThatFindsTheBoxClearRecordsNothing(t *testing.T) {
 	t.Parallel()
 
-	calls := userWrite(t, newBodyEditorSource(dashboard.ForgeGitHub, untickedBody), "/api/v1/pull-requests/renovate-rebase/cancel", writeTarget)
+	source := renovateOnBoard(newBodyEditorSource(dashboard.ForgeGitHub, untickedBody))
+	calls := userWriteOnBoard(t, source, true, botRebaseURL, func() { source.body = untickedBody }, botRebaseURL+"/cancel", writeTarget)
 
 	assert.Empty(t, calls)
 }
@@ -101,17 +138,20 @@ func TestUserWrites_ADefaultBranchRerunIsRecordedWithNoNumber(t *testing.T) {
 func TestUserWrites_ARenovateRebaseThatNeverReachedTheForgeRecordsNothing(t *testing.T) {
 	t.Parallel()
 
-	for name, path := range map[string]string{
-		"rebase": "/api/v1/pull-requests/renovate-rebase",
-		"cancel": "/api/v1/pull-requests/renovate-rebase/cancel",
+	for name, tc := range map[string]struct{ prelude, path, body string }{
+		"rebase": {"", botRebaseURL, writeTargetRebase},
+		"cancel": {botRebaseURL, botRebaseURL + "/cancel", writeTarget},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			source := newBodyEditorSource(dashboard.ForgeGitHub, tickedBody)
-			source.readErr = errors.New("the body could not be read")
+			source := renovateOnBoard(newBodyEditorSource(dashboard.ForgeGitHub, untickedBody))
+			fail := func() { source.readErr = errors.New("the body could not be read") }
+			if tc.prelude == "" {
+				fail()
+			}
 
-			assert.Empty(t, userWrite(t, source, path, writeTarget))
+			assert.Empty(t, userWriteOnBoard(t, source, true, tc.prelude, fail, tc.path, tc.body))
 		})
 	}
 }
@@ -119,10 +159,10 @@ func TestUserWrites_ARenovateRebaseThatNeverReachedTheForgeRecordsNothing(t *tes
 func TestUserWrites_ARenovateRebaseTheForgeRefusedIsRecordedAsFailed(t *testing.T) {
 	t.Parallel()
 
-	source := newBodyEditorSource(dashboard.ForgeGitHub, untickedBody)
+	source := renovateOnBoard(newBodyEditorSource(dashboard.ForgeGitHub, untickedBody))
 	source.writeErr = errors.New("no")
 
-	calls := userWrite(t, source, "/api/v1/pull-requests/renovate-rebase", writeTarget)
+	calls := userWriteOnBoard(t, source, true, "", nil, botRebaseURL, writeTargetRebase)
 
 	require.Len(t, calls, 1)
 	assert.Equal(t, "failed", calls[0].Code)

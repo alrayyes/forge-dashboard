@@ -19,9 +19,9 @@ var dependabotCommentBodies = map[string]string{
 	"recreate": dashboard.DependabotRecreateComment,
 }
 
-// pullRequestDependabotActionRequest matches
-// components.schemas.PullRequestDependabotActionRequest.
-type pullRequestDependabotActionRequest struct {
+// pullRequestBotRebaseRequest matches
+// components.schemas.PullRequestBotRebaseRequest.
+type pullRequestBotRebaseRequest struct {
 	Forge    string `json:"forge"`
 	FullName string `json:"fullName"`
 	Number   int    `json:"number"`
@@ -47,7 +47,7 @@ type dependabotTarget struct {
 // and answers 400 itself when it can't. The action is checked before
 // the repo name, which is the order this endpoint always had.
 func readDependabotTarget(w http.ResponseWriter, r *http.Request) (dependabotTarget, bool) {
-	var req pullRequestDependabotActionRequest
+	var req pullRequestBotRebaseRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorBody("invalid request body"))
 
@@ -84,22 +84,6 @@ func readDependabotTarget(w http.ResponseWriter, r *http.Request) (dependabotTar
 		action:  req.Action,
 		comment: comment,
 	}, true
-}
-
-// handlePullRequestDependabotAction posts one of Dependabot's own
-// documented PR-comment commands on the named pull request —
-// dashboard.PullRequestCommenter posts the comment; this handler owns
-// picking which exact text goes out. Follows the same shape
-// handlePullRequestUpdateBranch already established.
-func handlePullRequestDependabotAction(deps Deps) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		t, ok := readDependabotTarget(w, r)
-		if !ok {
-			return
-		}
-
-		runDependabotAction(w, r, deps, t)
-	}
 }
 
 // runDependabotAction sends the command t names, once its target is read.

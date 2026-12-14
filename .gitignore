@@ -58,6 +58,8 @@ CHANGELOG.md
 /internal/api/static/insights.html
 /internal/api/static/issues.html
 /internal/api/static/index.html
+/internal/api/static/help.html
+/internal/api/static/help/
 /internal/api/static/pull-requests.html
 /internal/api/static/_app/
 /internal/api/static/style.css

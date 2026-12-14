@@ -235,16 +235,25 @@ test.describe('Out of date badge and quick filter', () => {
     await expect(rows(page)).toHaveCount(2);
   });
 
-  test('the pill is not offered when nothing is behind', async ({ page }) => {
+  test('the pill is drawn but disabled when nothing is behind', async ({
+    page,
+  }) => {
     await mockDashboard(page, [
       makePR(2),
       makePR(3, { empty: true, behind: true }),
     ]);
     await page.goto('/pull-requests.html');
-    await expect(pill(page, 'Out of date')).toBeHidden();
-    // Left with only All, the group has nothing to offer and is hidden whole
-    // (#3669).
-    await expect(pill(page, 'All', 'merge')).toBeHidden();
+    // Wait for the mocked rows: before them the bar has nothing drawn yet, and
+    // a check made then passes for the wrong reason (#7374).
+    await expect(rows(page)).toHaveCount(2);
+    // A choice that matches nothing stays drawn, disabled, with its reason
+    // (#6171); All is still there to go back to.
+    await expect(pill(page, 'Out of date')).toBeDisabled();
+    await expect(pill(page, 'Out of date')).toHaveAttribute(
+      'title',
+      'Nothing matches with the other filters',
+    );
+    await expect(pill(page, 'All', 'merge')).toBeEnabled();
   });
 
   test('has no axe-core violations in both themes with the badge and the pill active', async ({

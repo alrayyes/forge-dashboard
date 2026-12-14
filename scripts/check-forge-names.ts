@@ -56,6 +56,10 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     why: 'prose about the products',
   },
   {
+    file: /^web\/src\/lib\/help\/docs-list\.ts$/,
+    why: "Help's titles and descriptions, prose about the products",
+  },
+  {
     file: /^web\/src\/lib\/Footer\.svelte$/,
     allow: /\bgithub-link\b|<\/svg>GitHub\b/g,
     why: "the footer's link to this project",

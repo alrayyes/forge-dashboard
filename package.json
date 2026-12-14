@@ -16,6 +16,7 @@
     "lint:dead": "knip --workspace web",
     "lint:dupes": "jscpd",
     "lint:forges": "bun scripts/check-forge-names.ts",
+    "lint:help": "bun scripts/check-help-docs.ts",
     "lint:js": "biome check",
     "lint:links": "bun scripts/check-doc-links.ts",
     "lint:md": "markdownlint-cli2",
