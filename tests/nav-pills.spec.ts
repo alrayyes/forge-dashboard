@@ -436,7 +436,9 @@ test.describe('nav counts on a phone (#1315)', () => {
     await expect(tab(page, '/pull-requests.html')).toHaveAccessibleName(
       '27 5 PRs, 5 failing',
     );
-    await expect(tab(page, '/issues.html')).toHaveAccessibleName('9 Issues');
+    await expect(tab(page, '/releases.html')).toHaveAccessibleName(
+      '2 Releases',
+    );
     await expect(tab(page, '/bots.html')).toHaveAccessibleName(
       '14 1 Bots, 1 failing',
     );

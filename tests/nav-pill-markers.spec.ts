@@ -103,13 +103,8 @@ for (const size of SIZES) {
     }) => {
       await open(page, size);
       const nav = size.width > 760 ? '.app-nav' : '.bottom-nav';
-      // On a phone the Releases row sits in the More sheet, which opens first.
-      if (size.width <= 760)
-        await page.getByRole('button', { name: /^More/ }).click();
       for (const [href, kinds] of Object.entries(MARKERS)) {
-        const where =
-          size.width <= 760 && href === '/releases.html' ? '.more-sheet' : nav;
-        const markers = page.locator(`${where} a[href="${href}"] .nav-marker`);
+        const markers = page.locator(`${nav} a[href="${href}"] .nav-marker`);
         await expect(markers).toHaveCount(kinds.length);
         for (const [i, kind] of kinds.entries()) {
           await expect(markers.nth(i)).toHaveClass(

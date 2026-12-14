@@ -156,7 +156,7 @@ test.describe('persistent top nav', () => {
     await page.setViewportSize(MOBILE_VIEWPORT);
     await page.goto('/settings.html');
     await expect(
-      page.locator('.bottom-nav a[href="/issues.html"]'),
+      page.locator('.bottom-nav a[href="/releases.html"]'),
     ).toBeVisible();
 
     const hrefs = await page
@@ -168,7 +168,7 @@ test.describe('persistent top nav', () => {
       '/',
       '/pull-requests.html',
       '/bots.html',
-      '/issues.html',
+      '/releases.html',
       null,
     ]);
 
@@ -176,11 +176,7 @@ test.describe('persistent top nav', () => {
     const sheet = await page
       .locator('dialog.more-sheet a')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
-    expect(sheet).toEqual([
-      '/releases.html',
-      '/insights.html',
-      '/settings.html',
-    ]);
+    expect(sheet).toEqual(['/issues.html', '/insights.html', '/settings.html']);
   });
 
   // The Webhooks page is gone (#4029). Its menu item goes with it, and a saved
@@ -254,9 +250,10 @@ test.describe('persistent top nav', () => {
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
 test.describe('mobile bottom tab bar', () => {
-  // Branches, PRs, Bots and Issues are tabs; Releases, Insights and Settings
-  // live in the More sheet, and More is the current tab on their pages.
-  const IN_BAR = ['Branches', 'Pull requests', 'Bots', 'Issues'];
+  // With releases (as here), Branches, PRs, Bots and Releases are tabs; Issues,
+  // Insights and Settings live in the More sheet, and More is the current tab
+  // on their pages (#7380).
+  const IN_BAR = ['Branches', 'Pull requests', 'Bots', 'Releases'];
   for (const { path, label, tab } of NAV_PAGES) {
     test(`on ${path} at mobile width, the bar shows its tabs and only ${label} is current`, async ({
       page,

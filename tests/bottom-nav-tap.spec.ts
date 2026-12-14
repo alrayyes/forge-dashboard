@@ -5,7 +5,8 @@ import { test } from './server-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/6740
 
-// The bar's own tabs; Releases, Insights and Settings live in the More sheet.
+// The bar's own tabs with no releases; Insights and Settings live in the More
+// sheet, and Releases takes the Issues slot only when there are some (#7380).
 const TABS = [
   ['Branches', '/'],
   ['PRs', '/pull-requests'],

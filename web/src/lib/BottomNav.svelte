@@ -3,10 +3,11 @@
   import { tabLabel } from "#lib/nav-labels.js";
   import NavPills from "#lib/NavPills.svelte";
 
-  // The phone's bottom bar (#6170): Branches, PRs, Bots, Issues and More. Bots
-  // is there only when it has content, as the header's link is. More opens a
-  // modal sheet with Releases (also only with content), Insights, Settings and
-  // Sign out last. Help joins the sheet with its page (#6852).
+  // The phone's bottom bar (#6170): Branches, PRs, Bots, Releases and More.
+  // Bots and Releases are there only with content, as the header's links are;
+  // with no releases Issues keeps the slot (#7380). More opens a modal sheet
+  // with Issues (when Releases has the slot), Insights, Settings and Sign out
+  // last. Help joins the sheet with its page (#6852).
   let {
     branches,
     pulls,
@@ -41,19 +42,17 @@
   let trigger = $state<HTMLButtonElement>();
   let open = $state(false);
 
+  // Releases takes the Issues slot when it has content; Issues then moves into
+  // the sheet. The sheet's pages have no failure state of their own, so More
+  // carries no dot or count: the tabs on the bar carry theirs.
+  const releasesOnBar = $derived(showReleases);
+  const issuesOnBar = $derived(showIssues && !showReleases);
+  const issuesInSheet = $derived(showIssues && showReleases);
   // The pages the sheet holds: More is the tab for them.
   const inSheet = $derived(
-    isCurrent("/releases") || isCurrent("/insights") || isCurrent("/settings"),
-  );
-  // Only a failure inside the sheet lights the dot. The tabs on the bar carry
-  // their own counts.
-  const releasesFailing = $derived(
-    showReleases && releases ? releases.failed : 0,
-  );
-  const moreLabel = $derived(
-    releasesFailing > 0
-      ? `More, ${releasesFailing} failing in Releases`
-      : "More",
+    (issuesInSheet && isCurrent("/issues")) ||
+      isCurrent("/insights") ||
+      isCurrent("/settings"),
   );
 
   function openSheet() {
@@ -86,7 +85,9 @@
   });
   // The row being opened is not on the bar, so More shows the busy state.
   const sheetOpening = $derived(
-    isOpening("/releases") || isOpening("/insights") || isOpening("/settings"),
+    (issuesInSheet && isOpening("/issues")) ||
+      isOpening("/insights") ||
+      isOpening("/settings"),
   );
   // The scrim is the dialog itself: a tap that lands on it, not on a row.
   function scrim(e: MouseEvent) {
@@ -182,7 +183,33 @@
         <span class="bottom-nav-label">Bots</span>
       </a>
     {/if}
-    {#if showIssues}
+    {#if releasesOnBar}
+      <a
+        class="bottom-nav-link"
+        href="/releases.html"
+        aria-label={tabLabel("Releases", releases)}
+        aria-current={isCurrent("/releases") ? "page" : undefined}
+        aria-busy={isOpening("/releases") || undefined}
+      >
+        <NavPills {pending} count={releases} stacked />
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
+          /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+        </svg>
+        <span class="bottom-nav-label">Releases</span>
+      </a>
+    {/if}
+    {#if issuesOnBar}
       <a
         class="bottom-nav-link"
         href="/issues.html"
@@ -210,16 +237,13 @@
       bind:this={trigger}
       class="bottom-nav-link"
       type="button"
-      aria-label={moreLabel}
+      aria-label="More"
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-current={inSheet ? "page" : undefined}
       aria-busy={sheetOpening || undefined}
       onclick={openSheet}
     >
-      {#if releasesFailing > 0}
-        <span class="more-dot" aria-hidden="true"></span>
-      {/if}
       <svg
         width="16"
         height="16"
@@ -275,17 +299,17 @@
     </button>
   </div>
   <ul class="more-list">
-    {#if showReleases}
+    {#if issuesInSheet}
       <li>
         <a
           class="more-row"
-          href="/releases.html"
-          aria-label={tabLabel("Releases", releases)}
-          aria-current={isCurrent("/releases") ? "page" : undefined}
-          aria-busy={isOpening("/releases") || undefined}
+          href="/issues.html"
+          aria-label={tabLabel("Issues", issues)}
+          aria-current={isCurrent("/issues") ? "page" : undefined}
+          aria-busy={isOpening("/issues") || undefined}
           onclick={follow}
         >
-          <NavPills {pending} count={releases} />
+          <NavPills {pending} count={issues} />
           <svg
             width="18"
             height="18"
@@ -297,11 +321,9 @@
             stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path
-              d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
-            /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+            <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="1" />
           </svg>
-          <span class="more-word">Releases</span>
+          <span class="more-word">Issues</span>
         </a>
       </li>
     {/if}
