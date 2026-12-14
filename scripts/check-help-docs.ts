@@ -35,6 +35,8 @@ function filesUnder(dir: string, prefix = ''): string[] {
 // line it starts on and its length. A `#` line inside a code fence isn't one.
 function longRun(text: string): { start: number; length: number } | null {
   const lines = text.split('\n');
+  // A file's closing newline leaves an empty last element, not a line.
+  if (lines.at(-1) === '') lines.pop();
   let start = 1;
   let fence = false;
   const run = (end: number) => ({ start, length: end - start + 1 });

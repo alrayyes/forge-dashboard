@@ -72,6 +72,29 @@ describe('check-help-docs', () => {
       ]);
     });
 
+    test('allows a final run of exactly 150 lines, and fails at 151', () => {
+      const ok = repo({ ...good, 'docs/a.md': `# A\n${prose(149)}` });
+      expect(checkHelpDocs(ok, lists)).toEqual([]);
+      const long = repo({ ...good, 'docs/a.md': `# A\n${prose(150)}` });
+      expect(checkHelpDocs(long, lists)).toEqual([
+        'docs/a.md runs 151 lines from line 1 without a heading (limit 150)',
+      ]);
+    });
+
+    test('allows a run of exactly 150 lines before a heading, and fails at 151', () => {
+      const ok = repo({ ...good, 'docs/a.md': `# A\n${prose(149)}\n## B` });
+      expect(checkHelpDocs(ok, lists)).toEqual([]);
+      const long = repo({ ...good, 'docs/a.md': `# A\n${prose(150)}\n## B` });
+      expect(checkHelpDocs(long, lists)).toEqual([
+        'docs/a.md runs 151 lines from line 1 without a heading (limit 150)',
+      ]);
+    });
+
+    test('does not count the newline that ends a file as a line', () => {
+      const root = repo({ ...good, 'docs/a.md': `# A\n${prose(149)}\n` });
+      expect(checkHelpDocs(root, lists)).toEqual([]);
+    });
+
     test('passes when a heading breaks the run', () => {
       const body = `# A\n${prose(100)}\n## B\n${prose(100)}`;
       const root = repo({ ...good, 'docs/a.md': body });
