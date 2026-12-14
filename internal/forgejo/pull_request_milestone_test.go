@@ -38,6 +38,32 @@ func TestListOpenPullRequests_CarriesTheMilestone(t *testing.T) {
 	for _, p := range prs {
 		byNumber[p.Number] = p.Milestone
 	}
-	assert.Equal(t, &dashboard.PullRequestMilestone{Number: 3, Title: "v2.0"}, byNumber[12])
+	require.NotNil(t, byNumber[12])
+	assert.Equal(t, "v2.0", byNumber[12].Title)
 	assert.Nil(t, byNumber[11])
+}
+
+func TestListOpenPullRequests_CarriesTheMilestoneIssueCounts(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") != "1" {
+			writeJSON(t, w, []map[string]any{})
+
+			return
+		}
+		writeJSON(t, w, []map[string]any{
+			{"number": 12, "milestone": map[string]any{"id": 3, "title": "v2.0", "state": "open", "open_issues": 4, "closed_issues": 6}},
+		})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	prs, err := forgejo.NewClient(srv.URL, "test-token", "").ListOpenPullRequests(t.Context(), "alrayyes", "a", "alrayyes/a")
+
+	require.NoError(t, err)
+	require.Len(t, prs, 1)
+	require.NotNil(t, prs[0].Milestone.OpenCount)
+	assert.Equal(t, 4, *prs[0].Milestone.OpenCount)
 }

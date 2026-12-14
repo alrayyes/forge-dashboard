@@ -568,6 +568,10 @@ const (
 type PullRequestMilestone struct {
 	Number int    `json:"number"`
 	Title  string `json:"title"`
+	// OpenCount and ClosedCount are issues only, as on Milestone, and are left
+	// out (not zero) while the milestone's counts aren't known.
+	OpenCount   *int `json:"openCount,omitempty"`
+	ClosedCount *int `json:"closedCount,omitempty"`
 }
 
 // Milestone matches components.schemas.Milestone in api/openapi.yaml.
