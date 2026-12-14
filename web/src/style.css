@@ -759,6 +759,15 @@ header,
   }
 }
 
+/* Three digit counts fill the header's one row at 768px with nothing to
+   spare, so the help icon waits for 820px. Below that every footer links to
+   Help, and a phone has it in the More sheet (#6852). */
+@media (width < 820px) {
+  .app-nav .help-link {
+    display: none;
+  }
+}
+
 /* A wide screen is read from further off, so the numbers and icons grow
    (#6134). The pill's height follows its text once that outgrows 24px, so
    large text is not cut off. */

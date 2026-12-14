@@ -146,7 +146,8 @@ test.describe('persistent top nav', () => {
       .locator('.app-nav a[aria-label]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
 
-    expect(hrefs).toEqual(MENU_ORDER.map(pathOf));
+    // Help (#6852) is the last icon, after Settings.
+    expect(hrefs).toEqual([...MENU_ORDER.map(pathOf), '/help']);
   });
 
   test('the phone tab bar keeps that order, and More holds the rest (#1321, #6170)', async ({

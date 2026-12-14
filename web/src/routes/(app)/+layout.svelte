@@ -27,6 +27,8 @@
     seedNavCounts,
     setNavCounts,
   } from "#lib/nav-counts.svelte.js";
+  import { currentFooterLink } from "#lib/footer-links.js";
+  import HeaderHelpLink from "#lib/HeaderHelpLink.svelte";
   import { navLinkShown } from "#lib/nav-link-shown.js";
   import type { ServerCounts } from "#lib/nav-counts.svelte.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
@@ -106,12 +108,12 @@
   // currentPath directly: no child-to-parent signaling needed.
   const PUBLIC_ROUTES = ["/disclaimer", "/privacy"];
 
+  // Help and its docs: the header icon and the More sheet's row are current
+  // on both, and the page needs no session.
+  const onHelp = $derived(currentFooterLink(currentPath) === "help");
+
   function isPublicRoute(): boolean {
-    return (
-      PUBLIC_ROUTES.some((route) => isCurrentRoute(route)) ||
-      isCurrentRoute("/help") ||
-      currentPath.startsWith("/help/")
-    );
+    return PUBLIC_ROUTES.some((route) => isCurrentRoute(route)) || onHelp;
   }
 
   // Whether the session check has found a session: null until it answers. A
@@ -699,6 +701,7 @@
               />
             </svg>
           </a>
+          <HeaderHelpLink current={onHelp} />
         </nav>
         <button
           class="theme-toggle"
