@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.17.1](https://github.com/alrayyes/forge-dashboard/compare/v17.17.0...v17.17.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **web:** keep the footer above the phone's bottom bar when counts wrap ([#7378](https://github.com/alrayyes/forge-dashboard/issues/7378)) ([fdd4346](https://github.com/alrayyes/forge-dashboard/commit/fdd4346d46712c6f225c95caa76fb7adba492f88))
+
 ## [17.17.0](https://github.com/alrayyes/forge-dashboard/compare/v17.16.1...v17.17.0) (2026-12-14)
 
 
