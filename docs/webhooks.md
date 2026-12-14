@@ -321,6 +321,8 @@ which is read from that payload only. A delivery that names no repo (the
 initial "ping", most concretely) falls back to a full refresh instead, so every
 event type still results in _something_ refreshing either way.
 
+## Linking another Forgejo instance
+
 The token and secret stay the same when you link another Forgejo instance, so a
 hook still set up on the old one would pass the check. Such a delivery is
 answered and then ignored, so it records nothing, settles no pull request and
@@ -332,6 +334,8 @@ container name, or plain HTTP behind a proxy), so a delivery matching either is
 kept. A delivery for a repository the board doesn't list yet is kept as well,
 because nothing proves where it came from. To cut the old hooks off for good,
 delete them on the old instance.
+
+## What a push does
 
 A single push sends several deliveries within a moment: the push itself, the
 pull request update, and a check suite for each CI system. Refreshing the repo
@@ -357,6 +361,8 @@ is running is not lost; it causes exactly one more refresh when the running one
 finishes. A delivery with no repository (the "ping") falls back to a full
 refresh straight away.
 
+## The rechecking cue
+
 A push to a pull request's head branch also draws that pull request's CI pill
 with the quiet "being rechecked" cue until the fetch lands, once the dashboard
 has seen pushes compared with a pull request's head agree twenty times for that
@@ -370,6 +376,8 @@ The pull requests that target the pushed branch get the same cue on a count of
 their own: the push is compared with their base commit, and after twenty pushes
 agreed with none differing for that forge, a push marks them too, forks
 included. It counts once per push, in the same way.
+
+## Pull requests and issues that change state
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
 once the next complete read of the repository has finished, compared with it: a
@@ -388,6 +396,8 @@ should list it again. Only that repository's issue listing has to have
 succeeded, so a failed pull request or branch read doesn't hold the comparison
 back. As with pull requests, the comparison shows and changes nothing; the issue
 leaves the board through the hold described further down.
+
+## Repository visibility and archiving
 
 GitHub's `publicized` and `privatized` deliveries of a repository are remembered
 the same way, naming the visibility the action says (a body saying `internal`
@@ -420,6 +430,8 @@ answers, nor does one that lacks the repository because a GitHub App
 installation failed. A later `unarchived` delivery forgets the archive and is not
 compared itself.
 
+## Edited titles
+
 An edit that changes the title of a pull request or an issue is remembered the
 same way, on GitHub and on Forgejo: the `edited` delivery names the new title
 and the subject's update time, and a delivery that doesn't change the title, or
@@ -432,6 +444,8 @@ that no longer lists the row (it was closed) or gives it no title says nothing
 to compare, and a read that failed to list the pull requests or the issues
 leaves that kind waiting. Agreements and differences are counted per forge under
 their own kind for pull requests and for issues.
+
+## When a delivery is trusted
 
 Until twenty of a forge's comparisons of one kind have agreed and none
 differed, the title still comes from the next read. After that the delivery
@@ -451,6 +465,8 @@ draft or pre-release, or an older release while a newer one is the latest,
 agrees with any read, so it is not compared. A tag made again afterwards counts
 as a difference. The comparison only adds to the record of how often a delivery
 and a read agree, and the row still comes from the read.
+
+## Targeted fetches
 
 A delivery that names one pull request, or the default branch, fetches only that:
 the pull request through the same batched request the CI-status poll uses, and the
@@ -473,6 +489,8 @@ A check delivery for a commit that no row holds fetches nothing. The dashboard
 keeps the result and applies it when a later read shows which pull request or
 branch the commit belongs to, so the delivery doesn't cost a repository
 refresh.
+
+## What a targeted fetch costs
 
 A targeted fetch costs what it spends, like any other webhook fetch. A
 repository whose targeted fetches are costly waits longer before the next one,

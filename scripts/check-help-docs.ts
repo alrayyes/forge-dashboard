@@ -21,7 +21,6 @@ export const MAX_RUN = 150;
 // Docs not yet split into sections, by file name. Each is removed as its
 // headings land; the list is meant to end up empty. #7437
 const NOT_YET_SECTIONED: ReadonlySet<string> = new Set([
-  'webhooks.md',
   'pull-request-pages.md',
   'pull-request-actions.md',
   'rate-limits.md',
