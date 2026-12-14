@@ -60,6 +60,36 @@ describe('check-help-docs', () => {
     ]);
   });
 
+  // Help's outline lists headings, so a long run without one hides the topic
+  // from it and gives it no anchor. #7437
+  describe('headings', () => {
+    const prose = (n: number) => Array(n).fill('words').join('\n');
+
+    test('fails on a listed doc with a run over 150 lines without a heading', () => {
+      const root = repo({ ...good, 'docs/a.md': `# A\n${prose(151)}` });
+      expect(checkHelpDocs(root, lists)).toEqual([
+        'docs/a.md runs 152 lines from line 1 without a heading (limit 150)',
+      ]);
+    });
+
+    test('passes when a heading breaks the run', () => {
+      const body = `# A\n${prose(100)}\n## B\n${prose(100)}`;
+      const root = repo({ ...good, 'docs/a.md': body });
+      expect(checkHelpDocs(root, lists)).toEqual([]);
+    });
+
+    test('ignores a # line inside a code fence', () => {
+      const body = `# A\n${prose(100)}\n\`\`\`sh\n## not a heading\n\`\`\`\n${prose(100)}`;
+      const root = repo({ ...good, 'docs/a.md': body });
+      expect(checkHelpDocs(root, lists)).toHaveLength(1);
+    });
+
+    test('does not check a doc that is not shipped', () => {
+      const root = repo({ ...good, 'docs/dev.md': prose(400) });
+      expect(checkHelpDocs(root, lists)).toEqual([]);
+    });
+  });
+
   test('passes on this repository', () => {
     expect(checkHelpDocs(path.join(import.meta.dir, '..'))).toEqual([]);
   });
