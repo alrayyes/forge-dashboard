@@ -3,17 +3,17 @@ package dashboard
 import "regexp"
 
 // refKeywordBefore matches the end of the text before a reference when a
-// reference keyword leads up to it: Refs, Ref, Related to or See, an optional
-// colon, then any references already listed after it ("Refs #3, #4 and #5").
+// reference keyword leads up to it: Refs, Ref, Related to, See or Part of, an
+// optional colon, then any references already listed after it ("Refs #3, #4 and #5").
 // It is anchored to the line, so a keyword on the line above doesn't count.
 var refKeywordBefore = regexp.MustCompile(
-	`(?i)(?:^|[^\pL\pN_])(?:refs?|related to|see)(?:[ \t]*:)?[ \t]*` +
+	`(?i)(?:^|[^\pL\pN_])(?:refs?|related to|see|part of)(?:[ \t]*:)?[ \t]*` +
 		`(?:(?:[0-9A-Za-z._-]+/[0-9A-Za-z._-]+)?(?:#|GH-)[0-9]+[ \t]*(?:,[ \t]*and|,|;|&|and)?[ \t]*)*$`)
 
 // ReferencedIssueRefs lists the issues a pull request's title and body
-// reference with Refs, Ref, Related to or See ("Refs #12", "See owner/repo#3"),
-// the way people mark work on a ticket that stays open. Several may follow one
-// keyword ("Refs #3, #4 and #5"). It reads the text like MentionedIssueRefs
+// reference with Refs, Ref, Related to, See or Part of ("Refs #12",
+// "Part of owner/repo#3"), the way people mark work on a ticket that stays
+// open. Several may follow one keyword ("Refs #3, #4 and #5"). It reads the text like MentionedIssueRefs
 // does, so code, comments and link text count for nothing and a reference to
 // the pull request itself is left out. A ticket the pull request also closes
 // is taken off later (PullRequest.RefsOnly). Never nil.
