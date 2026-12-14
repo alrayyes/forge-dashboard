@@ -24,6 +24,7 @@ import {
   settledChip,
   settlesOnRow,
   stalledAnnouncement,
+  type WaitKind,
   waitChip,
 } from './wait-chip';
 
@@ -78,6 +79,26 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
+// What Show row says about what the page did to reach the row, or '' when it
+// did nothing worth saying.
+export function revealNotice(outcome: {
+  cleared: string[];
+  page: number | null;
+}): string {
+  const said: string[] = [];
+  if (outcome.cleared.length > 0)
+    said.push(
+      `Cleared the ${outcome.cleared.join(' and ')} filter${outcome.cleared.length > 1 ? 's' : ''} to show it.`,
+    );
+  if (outcome.page !== null) said.push(`Moved to page ${outcome.page}.`);
+  return said.join(' ');
+}
+
+// A failure or a timeout: the phases that read as a line below the row.
+function isLineFailure(entry: ActivityEntry): boolean {
+  return entry.phase === 'failed' || entry.phase === 'expired';
+}
+
 type ToastTimer = {
   remaining: number;
   startedAt: number;
@@ -120,15 +141,8 @@ export function mountFeedbackUI(
       );
       return;
     }
-    if (outcome?.kind === 'ready') {
-      const said: string[] = [];
-      if (outcome.cleared.length > 0)
-        said.push(
-          `Cleared the ${outcome.cleared.join(' and ')} filter${outcome.cleared.length > 1 ? 's' : ''} to show it.`,
-        );
-      if (outcome.page !== null) said.push(`Moved to page ${outcome.page}.`);
-      if (said.length > 0) announce(`${refText(ref)}: ${said.join(' ')}`);
-    }
+    const said = outcome?.kind === 'ready' ? revealNotice(outcome) : '';
+    if (said) announce(`${refText(ref)}: ${said}`);
     row.scrollIntoView({
       block: 'center',
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
@@ -237,31 +251,42 @@ export function mountFeedbackUI(
   // when it stops being one, so a later stall is said again.
   const stalledSaid = new Set<number>();
 
+  // Settled has run its course: the chip goes without a word. True when it
+  // was cleared.
+  function clearSettled(entry: ActivityEntry, kind: WaitKind): boolean {
+    if (!settlesOnRow(kind) || entry.inlineCleared || chipFor(entry))
+      return false;
+    store.clearInline(entry.id);
+    return true;
+  }
+
+  function noteStall(
+    entry: ActivityEntry,
+    kind: WaitKind,
+    stalledNow: Set<number>,
+  ) {
+    if (chipFor(entry)?.state !== 'stalled') return;
+    stalledNow.add(entry.id);
+    if (stalledSaid.has(entry.id)) return;
+    stalledSaid.add(entry.id);
+    store.announce(
+      `${refText(entry.ref)}: ${stalledAnnouncement(kind, entry.bot?.bot)}`,
+    );
+  }
+
+  // True when it cleared a settled chip.
+  function tickWait(entry: ActivityEntry, stalledNow: Set<number>): boolean {
+    if (!entry.kind) return false;
+    if (entry.phase === 'done') return clearSettled(entry, entry.kind);
+    noteStall(entry, entry.kind, stalledNow);
+    return false;
+  }
+
   function tickWaits() {
     const stalledNow = new Set<number>();
     let cleared = false;
-    for (const entry of store.entries()) {
-      if (!entry.kind) continue;
-      if (entry.phase === 'done') {
-        // Settled has run its course: the chip goes without a word.
-        if (
-          settlesOnRow(entry.kind) &&
-          !entry.inlineCleared &&
-          !chipFor(entry)
-        ) {
-          store.clearInline(entry.id);
-          cleared = true;
-        }
-        continue;
-      }
-      if (chipFor(entry)?.state !== 'stalled') continue;
-      stalledNow.add(entry.id);
-      if (stalledSaid.has(entry.id)) continue;
-      stalledSaid.add(entry.id);
-      store.announce(
-        `${refText(entry.ref)}: ${stalledAnnouncement(entry.kind, entry.bot?.bot)}`,
-      );
-    }
+    for (const entry of store.entries())
+      cleared = tickWait(entry, stalledNow) || cleared;
     for (const id of Array.from(stalledSaid))
       if (!stalledNow.has(id)) stalledSaid.delete(id);
     // A chip's state depends on the clock, so the rows are looked at again.
@@ -315,10 +340,7 @@ export function mountFeedbackUI(
   function inlineEntries(key: string): ActivityEntry[] {
     return store
       .entriesFor(key)
-      .filter(
-        (e) =>
-          (e.phase === 'failed' || e.phase === 'expired') && !e.inlineCleared,
-      );
+      .filter((e) => isLineFailure(e) && !e.inlineCleared);
   }
 
   // ---- transient failure lines (#1206) ----
@@ -409,72 +431,73 @@ export function mountFeedbackUI(
     return `${lines}#${chip}`;
   }
 
+  // The failure is dismissed, so its toast goes with it.
+  function dismissFailure(actionKey: string, line: HTMLElement) {
+    const row = line.closest<HTMLElement>('.row');
+    for (const t of store.visibleToasts())
+      if (t.actionKey === actionKey) store.dismissToast(t.id);
+    store.drop(actionKey);
+    // The line is gone with its button: keep focus on the row.
+    if (row?.isConnected) row.focus({ preventScroll: true });
+  }
+
+  function retryControls(entry: ActivityEntry): HTMLElement[] {
+    if (!entry.canRetry || !entry.retry) return [];
+    const verb = entry.retryLabel ?? 'Retry';
+    const retry = button(
+      'row-action row-feedback-retry',
+      verb,
+      `${verb} for ${refText(entry.ref)}`,
+    );
+    const run = entry.retry;
+    retry.addEventListener('click', () => run());
+    if (!entry.commentUrl) return [retry];
+    const open = node(
+      'a',
+      'row-action row-feedback-open',
+      'Open comment',
+    ) as HTMLAnchorElement;
+    open.href = entry.commentUrl;
+    open.target = '_blank';
+    open.rel = 'noopener noreferrer';
+    open.setAttribute(
+      'aria-label',
+      `Open comment for ${refText(entry.ref)}, opens in a new tab`,
+    );
+    return [retry, open];
+  }
+
+  function dismissButton(entry: ActivityEntry, line: HTMLElement) {
+    const dismiss = button(
+      'row-action row-feedback-dismiss',
+      'Dismiss',
+      `Dismiss failure for ${refText(entry.ref)}`,
+    );
+    const actionKey = entry.actionKey;
+    dismiss.addEventListener('click', () => dismissFailure(actionKey, line));
+    return dismiss;
+  }
+
+  function buildInlineLine(entry: ActivityEntry): HTMLElement {
+    const line = node('div', 'row-feedback-line');
+    line.dataset.phase = entry.phase;
+    line.appendChild(node('span', 'row-feedback-text', lineText(entry)));
+    // Inline entries are failures and timeouts only.
+    for (const control of retryControls(entry)) line.appendChild(control);
+    if (entry.details)
+      line.appendChild(
+        copyButton(entry.details, 'row-action row-feedback-copy'),
+      );
+    line.appendChild(dismissButton(entry, line));
+    watchFailureLine(entry, line);
+    return line;
+  }
+
   function buildInline(key: string): HTMLElement | null {
     const entries = inlineEntries(key);
     if (entries.length === 0) return null;
     const wrap = node('div', 'row-feedback');
-    for (const entry of entries) {
-      const line = node('div', 'row-feedback-line');
-      line.dataset.phase = entry.phase;
-      line.appendChild(node('span', 'row-feedback-text', lineText(entry)));
-      if (
-        (entry.phase === 'failed' || entry.phase === 'expired') &&
-        entry.canRetry &&
-        entry.retry
-      ) {
-        const verb = entry.retryLabel ?? 'Retry';
-        const retry = button(
-          'row-action row-feedback-retry',
-          verb,
-          `${verb} for ${refText(entry.ref)}`,
-        );
-        const run = entry.retry;
-        retry.addEventListener('click', () => run());
-        line.appendChild(retry);
-        if (entry.commentUrl) {
-          const open = node(
-            'a',
-            'row-action row-feedback-open',
-            'Open comment',
-          ) as HTMLAnchorElement;
-          open.href = entry.commentUrl;
-          open.target = '_blank';
-          open.rel = 'noopener noreferrer';
-          open.setAttribute(
-            'aria-label',
-            `Open comment for ${refText(entry.ref)}, opens in a new tab`,
-          );
-          line.appendChild(open);
-        }
-      }
-      if (
-        entry.details &&
-        (entry.phase === 'failed' || entry.phase === 'expired')
-      )
-        line.appendChild(
-          copyButton(entry.details, 'row-action row-feedback-copy'),
-        );
-      if (entry.phase === 'failed' || entry.phase === 'expired') {
-        const dismiss = button(
-          'row-action row-feedback-dismiss',
-          'Dismiss',
-          `Dismiss failure for ${refText(entry.ref)}`,
-        );
-        const actionKey = entry.actionKey;
-        dismiss.addEventListener('click', () => {
-          const row = line.closest<HTMLElement>('.row');
-          // The failure is dismissed, so its toast goes with it.
-          for (const t of store.visibleToasts())
-            if (t.actionKey === actionKey) store.dismissToast(t.id);
-          store.drop(actionKey);
-          // The line is gone with its button: keep focus on the row.
-          if (row?.isConnected) row.focus({ preventScroll: true });
-        });
-        line.appendChild(dismiss);
-      }
-      watchFailureLine(entry, line);
-      wrap.appendChild(line);
-    }
+    for (const entry of entries) wrap.appendChild(buildInlineLine(entry));
     return wrap;
   }
 
@@ -517,6 +540,13 @@ export function mountFeedbackUI(
       held &&
       (document.activeElement as HTMLElement).dataset.focusSlot ===
         'cancel-auto-merge';
+    const wait = swapChips(slot, key);
+    if (held) restoreChipFocus(row, slot, key, !!wait, cancelling);
+  }
+
+  // Draws the action's chip in the slot, parking the row's own while it
+  // stands in; returns the wait it drew, if any.
+  function swapChips(slot: HTMLElement, key: string) {
     slot
       .querySelectorAll(':scope > .wait-chip[data-source="feedback"]')
       .forEach((chip) => {
@@ -539,22 +569,38 @@ export function mountFeedbackUI(
       parked.set(slot, own);
       slot.appendChild(drawChip(wait.entry, wait.chip));
     }
+    return wait;
+  }
+
+  function restoreChipFocus(
+    row: HTMLElement,
+    slot: HTMLElement,
+    key: string,
+    waiting: boolean,
+    cancelling: boolean,
+  ) {
     // A request that went through leaves the returning chips stale until the
     // refreshed board replaces them, so focus skips them for the row's title
     // button (#4729). A failed one restores them and their focus.
     // A plain armed wait draws no chip of its own (#5886), so there may be
     // nothing returning: the request's outcome decides, not the chips.
-    const succeeded = !wait && store.entriesFor(key)[0]?.phase === 'done';
-    if (held && succeeded) {
-      const title = row.querySelector<HTMLElement>(
-        "button[id^='details-trigger-']",
-      );
-      if (title) {
-        title.focus({ preventScroll: true });
-        return;
-      }
+    const succeeded = !waiting && store.entriesFor(key)[0]?.phase === 'done';
+    const title = succeeded
+      ? row.querySelector<HTMLElement>("button[id^='details-trigger-']")
+      : null;
+    if (title) {
+      title.focus({ preventScroll: true });
+      return;
     }
-    if (!held || slot.contains(document.activeElement)) return;
+    if (!slot.contains(document.activeElement))
+      refocusSlot(row, slot, cancelling);
+  }
+
+  function refocusSlot(
+    row: HTMLElement,
+    slot: HTMLElement,
+    cancelling: boolean,
+  ) {
     const next =
       (cancelling
         ? null
@@ -619,32 +665,37 @@ export function mountFeedbackUI(
     const owned = Array.from(
       foot.querySelectorAll<HTMLElement>('[data-row-action]'),
     );
-    if (wanted && owned.length === 0) {
-      if (toast.retry) {
-        const run = toast.retry;
-        const retry = button('feedback-link', 'Retry');
-        retry.dataset.rowAction = 'retry';
-        retry.addEventListener('click', () => {
-          store.dismissToast(toast.id);
-          run();
-        });
-        foot.appendChild(retry);
-      }
-      if (toast.details) {
-        const copy = copyButton(toast.details, 'feedback-link');
-        copy.dataset.rowAction = 'copy';
-        foot.appendChild(copy);
-      }
-    } else if (!wanted) {
-      for (const el of owned) {
-        // Focus on a removed button would fall to <body>: Show row is the
-        // toast's own next stop.
-        if (el.contains(document.activeElement))
-          foot.querySelector<HTMLElement>('button')?.focus();
-        el.remove();
-      }
-    }
+    if (wanted && owned.length === 0) addToastActions(foot, toast);
+    else if (!wanted) removeToastActions(foot, owned);
     foot.hidden = foot.childNodes.length === 0;
+  }
+
+  function addToastActions(foot: HTMLElement, toast: Toast) {
+    if (toast.retry) {
+      const run = toast.retry;
+      const retry = button('feedback-link', 'Retry');
+      retry.dataset.rowAction = 'retry';
+      retry.addEventListener('click', () => {
+        store.dismissToast(toast.id);
+        run();
+      });
+      foot.appendChild(retry);
+    }
+    if (toast.details) {
+      const copy = copyButton(toast.details, 'feedback-link');
+      copy.dataset.rowAction = 'copy';
+      foot.appendChild(copy);
+    }
+  }
+
+  function removeToastActions(foot: HTMLElement, owned: HTMLElement[]) {
+    for (const el of owned) {
+      // Focus on a removed button would fall to <body>: Show row is the
+      // toast's own next stop.
+      if (el.contains(document.activeElement))
+        foot.querySelector<HTMLElement>('button')?.focus();
+      el.remove();
+    }
   }
 
   function buildToast(toast: Toast): HTMLElement {
@@ -719,18 +770,14 @@ export function mountFeedbackUI(
     let moving = false;
     let leaving = false;
 
-    function release(dismiss: boolean) {
-      const timer = timers.get(id);
-      if (timer) timer.dragging = false;
-      start = null;
-      moving = false;
-      if (!dismiss) {
-        if (!prefersReducedMotion())
-          item.style.transition = 'transform 150ms ease-out';
-        item.style.transform = '';
-        startTimer(id);
-        return;
-      }
+    function snapBack() {
+      if (!prefersReducedMotion())
+        item.style.transition = 'transform 150ms ease-out';
+      item.style.transform = '';
+      startTimer(id);
+    }
+
+    function flingAway() {
       if (prefersReducedMotion()) {
         store.dismissToast(id);
         return;
@@ -739,6 +786,15 @@ export function mountFeedbackUI(
       item.style.transition = 'transform 150ms ease-in';
       item.style.transform = `translateX(${dx < 0 ? '-' : ''}120%)`;
       window.setTimeout(() => store.dismissToast(id), 160);
+    }
+
+    function release(dismiss: boolean) {
+      const timer = timers.get(id);
+      if (timer) timer.dragging = false;
+      start = null;
+      moving = false;
+      if (dismiss) flingAway();
+      else snapBack();
     }
 
     item.addEventListener('pointerdown', (e) => {
@@ -775,10 +831,7 @@ export function mountFeedbackUI(
     });
   }
 
-  function renderToasts() {
-    if (!toastList) return;
-    const visible = store.visibleToasts();
-    const keep = new Set(visible.map((t) => t.id));
+  function dropGoneToasts(keep: Set<number>) {
     for (const [id, el] of Array.from(toastNodes)) {
       if (keep.has(id)) continue;
       // Focus on a dismissed toast would fall to <body>; hand it to the
@@ -791,6 +844,22 @@ export function mountFeedbackUI(
       if (timer?.handle != null) window.clearTimeout(timer.handle);
       timers.delete(id);
     }
+  }
+
+  // A later state of the same action (#6185): new words, full time again.
+  function refreshToastMessage(el: HTMLElement, toast: Toast) {
+    const words = el.querySelector('.feedback-toast-message');
+    if (!words || words.textContent === toast.message) return;
+    words.textContent = toast.message;
+    pauseTimer(toast.id);
+    const timer = timers.get(toast.id);
+    if (timer) timer.remaining = TOAST_LIFETIME_MS;
+  }
+
+  function renderToasts() {
+    if (!toastList) return;
+    const visible = store.visibleToasts();
+    dropGoneToasts(new Set(visible.map((t) => t.id)));
     // Newest first, in the DOM too, so reading order matches what's seen.
     let previous: Element | null = null;
     for (const toast of visible) {
@@ -800,14 +869,7 @@ export function mountFeedbackUI(
         toastNodes.set(toast.id, el);
       }
       syncToastActions(el, toast);
-      // A later state of the same action (#6185): new words, full time again.
-      const words = el.querySelector('.feedback-toast-message');
-      if (words && words.textContent !== toast.message) {
-        words.textContent = toast.message;
-        pauseTimer(toast.id);
-        const timer = timers.get(toast.id);
-        if (timer) timer.remaining = TOAST_LIFETIME_MS;
-      }
+      refreshToastMessage(el, toast);
       const expected: ChildNode | null = previous
         ? previous.nextSibling
         : toastList.firstChild;
