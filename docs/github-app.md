@@ -21,7 +21,7 @@ Pick the way that fits you:
 You need:
 
 - The dashboard running over HTTPS at its real address, with `RP_ORIGIN` set to
-  that address and `RP_ID` to its domain. See [Configuration](configuration.md).
+  that address and `RP_ID` to its domain.
 - A passkey registered on the dashboard. See [Accounts](accounts.md).
 - A GitHub account that owns the repositories you want to see, or is an owner of
   their organization.
@@ -31,7 +31,7 @@ You need:
   way stores the App's secrets encrypted with it. Without one, Settings says
   "This board can't keep an app's secrets, because it has no encryption key, so
   it can't create or save a GitHub App. Set one in the server's configuration,
-  then reload this page." See [Configuration](configuration.md).
+  then reload this page."
 
 Throughout this page, `<origin>` means your `RP_ORIGIN`, such as
 `https://dash.example.com`, with no trailing slash.
@@ -214,7 +214,7 @@ slug, or by its App ID when the server variables give no slug.
 The first two turn the App on. The client ID and secret turn on **Connect
 GitHub**, and you need both. The slug adds a link for installing the App to
 the setup page. Without it, you install from the App's own settings page. The
-full list is in [Configuration](configuration.md).
+full list is in the server's configuration.
 
 The dashboard checks the private key at startup, so a bad key stops the start
 instead of failing on your first save. See [Errors](#errors).
@@ -293,8 +293,8 @@ itself, subscribed to the events it needs, so don't subscribe the App to them or
 each change arrives twice. It shows you neither a URL nor a secret for the
 App's webhook, so you can't point one at the dashboard by hand. The cost is that
 the dashboard isn't told when someone removes or suspends an installation on
-GitHub. See [Keeping the list current](configuration.md#github-account-sign-in)
-for what that looks like and how to clear it.
+GitHub. Such an installation stays in the list and fails to read (see
+[Errors](#errors)).
 
 An App created from the board can have its webhook set up for you: see
 [Creating the App from the board](#creating-the-app-from-the-board).
@@ -464,7 +464,7 @@ board works.
 | "Not Found (the acme installation may be missing a permission)"                                                                                                                                    | The installation's permissions couldn't be read. Check them on that installation's page.                                                                                               |
 | "GitHub won't let this app update a branch that changes workflow files."                                                                                                                           | Give the App the Workflows permission, or update the branch by hand.                                                                                                                   |
 | "Polling only: the forge cannot reach this dashboard."                                                                                                                                             | Fix `RP_ORIGIN`. See [What needs a public address](#what-needs-a-public-address).                                                                                                      |
-| An installation stays in the list but fails to read                                                                                                                                                | It was removed or suspended on GitHub. See [Keeping the list current](configuration.md#github-account-sign-in).                                                                        |
+| An installation stays in the list but fails to read                                                                                                                                                | It was removed or suspended on GitHub.                                                                                                                                                 |
 
 ## Reference
 
@@ -669,7 +669,7 @@ same path (**Remove saved app** in the GitHub card) and save it again.
   every action. The token stays saved.
 - If the installation's client can't be built, for example because the private
   key is unreadable, the dashboard falls back to the linked account, then to the
-  saved token. See [Installations](configuration.md#github-account-sign-in).
+  saved token.
 - With no installation, the linked GitHub account's user token wins over a saved
   personal access token.
 - Comments are the one exception. With a token saved, every comment goes out as

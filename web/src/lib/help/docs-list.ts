@@ -89,7 +89,6 @@ export const NOT_IN_HELP: readonly string[] = [
 // Links from a shipped doc to a doc Help doesn't ship, which render as plain
 // text. Temporary (#7438): each is reworded or dropped, then removed here.
 export const ALLOWED_DEAD_LINKS: readonly string[] = [
-  'github-app.md -> configuration.md',
   'webhooks.md -> configuration.md',
   'rate-limits.md -> configuration.md',
 ];
