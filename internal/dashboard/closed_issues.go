@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"time"
@@ -183,4 +184,38 @@ func (c *ClosedIssues) List(now time.Time) []ClosedIssue {
 	slices.SortFunc(out, func(a, b ClosedIssue) int { return b.ClosedAt.Compare(a.ClosedAt) })
 
 	return out
+}
+
+// ClosedIssueOverlap is how far before the last read the next one starts, so
+// a clock a little apart from the forge's, or an issue that closed while the
+// last read ran, is not missed. An issue read twice is only replaced.
+const ClosedIssueOverlap = time.Minute
+
+// ClosedIssueReader is implemented by a Source that can read the issues closed
+// since a time, across the named repositories ("owner/name"). The read
+// follows every page. Anything changed since the time may come back, closed
+// or not, so the reader keeps only the closed ones.
+type ClosedIssueReader interface {
+	ReadClosedIssues(ctx context.Context, repos []string, since time.Time) ([]ClosedIssue, error)
+}
+
+// FillClosedIssues reads one forge's closed issues into l: the whole window the
+// first time, then only what changed since the last read. A failed read leaves
+// the cursor where it was, so the next one asks for the same span again.
+func FillClosedIssues(ctx context.Context, l *ClosedIssues, r ClosedIssueReader, forge Forge, repos []string, now time.Time) error {
+	since := now.Add(-ClosedIssueWindow)
+	if at, ok := l.Since(forge, now); ok {
+		since = at.Add(-ClosedIssueOverlap)
+	} else {
+		l.Filling(forge)
+	}
+
+	issues, err := r.ReadClosedIssues(ctx, repos, since)
+	if err != nil {
+		return err
+	}
+	l.Record(issues...)
+	l.Filled(forge, now)
+
+	return nil
 }
