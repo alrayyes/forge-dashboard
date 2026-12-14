@@ -85,7 +85,12 @@
     aria-expanded={open}
     aria-controls={open ? listId : undefined}
     onpointerdown={() => (wasOpen = open)}
-    onpointerleave={() => (wasOpen = false)}
+    onpointerleave={(event) => {
+      // A touch press fires leave before its click, so only a mouse drag-off
+      // forgets what the press found.
+      if (event.pointerType === "mouse") wasOpen = false;
+    }}
+    onpointercancel={() => (wasOpen = false)}
     onclick={() => {
       // A keyboard click has no pointerdown before it.
       const was = wasOpen || open;
