@@ -11,6 +11,7 @@
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ClosedTag from "./ClosedTag.svelte";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
+  import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";
@@ -40,12 +41,8 @@
     item: RepoProps["item"] &
       TitleProps["item"] &
       TimesProps["item"] & {
-        milestone?: {
-          number: number;
-          title: string;
-          openCount?: number;
-          closedCount?: number | null;
-        } | null;
+        milestone?:
+          ({ number: number; title: string } & MilestoneCounts) | null;
       };
     logoUrl: RepoProps["logoUrl"];
     /** What the list leaves out of the row (#5857). */

@@ -10,6 +10,7 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
 <script lang="ts">
   import { openMilestone } from "#lib/milestone-dialog.js";
   import type { MilestoneDialogTarget } from "#lib/MilestoneDialog.svelte";
+  import type { MilestoneCounts } from "./milestone-counts.js";
 
   let {
     title,
@@ -35,11 +36,7 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
      * is open. Absent on the page's own rows.
      */
     leave?: (then: (back: string) => void) => void;
-    /** The milestone's issues, pull requests not counted. Absent where the
-     * row's data holds none: the chip then draws no fill. */
-    openCount?: number;
-    closedCount?: number | null;
-  } = $props();
+  } & MilestoneCounts = $props();
 
   const total = $derived(
     openCount === undefined || closedCount == null
@@ -75,37 +72,18 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
   }
 </script>
 
-<span class="milestone-pill">
-  <button
+<!-- No whitespace between the nodes: the button's text is the name, once.
+     Prettier would add some, and an ignore comment covers one node. -->
+<!-- prettier-ignore -->
+<span class="milestone-pill"><button
     type="button"
-    class={["milestone-chip", filled && "filled", started && "started"]}
+    class={["milestone-chip", filled && "filled"]}
     {id}
     style:--fill={fill}
     aria-label={name}
     aria-haspopup="dialog"
     onclick={open}
-  >
-    <svg
-      viewBox="0 0 16 16"
-      class="milestone-flag"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
-    </svg><span class="milestone-chip-name">{title}</span>{#if filled}<span
-        class="milestone-clip"
-        aria-hidden="true"
-      >
-        <span class="milestone-fill"></span>
-      </span><span class="milestone-over" aria-hidden="true">
-        <svg viewBox="0 0 16 16" class="milestone-flag" focusable="false">
-          <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
-        </svg><span class="milestone-chip-name" data-name={title}></span>
-      </span>{/if}
-  </button>{#if count}<span class="milestone-count" aria-hidden="true">
-      {count}
-    </span>{/if}
-</span>
+  ><svg viewBox="0 0 16 16" class="milestone-flag" aria-hidden="true" focusable="false"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" /></svg><span class="milestone-chip-name">{title}</span>{#if filled}<span class="milestone-clip" aria-hidden="true"><span class="milestone-fill"></span></span><span class="milestone-over" aria-hidden="true"><svg viewBox="0 0 16 16" class="milestone-flag" focusable="false"><path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" /></svg><span class="milestone-chip-name" data-name={title}></span></span>{/if}</button>{#if count}<span class="milestone-count" aria-hidden="true">{count}</span>{/if}</span>
 
 <style>
   /* Above the title's stretched-link overlay, like the label chips. At least
@@ -174,6 +152,11 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
      read: the name is the button's own, once. */
   :global(.milestone-over .milestone-chip-name::after) {
     content: attr(data-name);
+  }
+  /* The underline of a hovered pill: the copy is out of flow, so it takes none
+     from the button and draws its own. */
+  :global(.milestone-chip:hover .milestone-over) {
+    text-decoration: underline;
   }
   :global(.milestone-over) {
     position: absolute;

@@ -1,5 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import MilestoneChip from './MilestoneChip.svelte';
 
@@ -34,6 +35,43 @@ test('the fill is the share of closed issues', async () => {
   const chip = chipOf(await pill({ openCount: 5, closedCount: 3 }));
   expect(chip.style.getPropertyValue('--fill')).toBe('37.5%');
   expect(chip.classList.contains('filled')).toBe(true);
+});
+
+test('all closed fills the whole pill', async () => {
+  const p = await pill({ openCount: 0, closedCount: 3 });
+  expect(chipOf(p).style.getPropertyValue('--fill')).toBe('100%');
+  expect(countOf(p)).toBeNull();
+});
+
+test('an odd ratio fills to its exact share', async () => {
+  const chip = chipOf(await pill({ openCount: 2, closedCount: 1 }));
+  const share = Number.parseFloat(chip.style.getPropertyValue('--fill'));
+  expect(share).toBeCloseTo(100 / 3, 5);
+});
+
+test('the copy over the fill and the bar are hidden from assistive tech', async () => {
+  const chip = chipOf(await pill({ openCount: 5, closedCount: 3 }));
+  const over = chip.querySelector('.milestone-over');
+  expect(over?.getAttribute('aria-hidden')).toBe('true');
+  expect(
+    chip.querySelector('.milestone-clip')?.getAttribute('aria-hidden'),
+  ).toBe('true');
+});
+
+test('the button holds the name once, with no whitespace between nodes', async () => {
+  const p = await pill({ openCount: 5, closedCount: 3 });
+  expect(chipOf(p).textContent).toBe('v2.0');
+  expect(p.textContent).toBe('v2.03/8');
+  const plain = await pill({ id: 'p' });
+  expect(chipOf(plain).textContent).toBe('v2.0');
+});
+
+test('hovering underlines the name on the fill too', async () => {
+  const chip = chipOf(await pill({ openCount: 5, closedCount: 3 }));
+  const over = chip.querySelector('.milestone-over') as HTMLElement;
+  await userEvent.hover(chip);
+  expect(css(over, 'text-decoration-line')).toBe('underline');
+  expect(css(chip, 'text-decoration-line')).toBe('underline');
 });
 
 test('a milestone with no issues has no fill and no count', async () => {
