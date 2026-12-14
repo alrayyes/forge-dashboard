@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Request, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
@@ -470,6 +470,15 @@ test.describe('empty pages leave the navigation (#1228)', () => {
       // Answered reads, not requests sent: a request that is still waiting on
       // the mock has not seen any state yet.
       let answered = 0;
+      let inFlight = 0;
+      page.on('request', (request) => {
+        if (/\/api\/v1\/dashboard(\?.*)?$/.test(request.url())) inFlight++;
+      });
+      const ended = (request: Request) => {
+        if (/\/api\/v1\/dashboard(\?.*)?$/.test(request.url())) inFlight--;
+      };
+      page.on('requestfinished', ended);
+      page.on('requestfailed', ended);
       page.on('response', (response) => {
         if (/\/api\/v1\/dashboard(\?.*)?$/.test(response.url())) answered++;
       });
@@ -497,11 +506,13 @@ test.describe('empty pages leave the navigation (#1228)', () => {
       state.pullRequests = [makePR(1)];
       // At most two intervals, one at a time: a runFor that lands before the
       // timer is armed moves the clock past it for good, but a poll much slower
-      // than 30 s must still fail here, so the steps are capped.
+      // than 30 s must still fail here, so the steps are capped. A step only
+      // runs once the last read is answered: a runFor over a read in flight
+      // fires the page's 20 s abort guard and cancels it (#4362).
       let steps = 0;
       await expect
         .poll(async () => {
-          if (steps < 2) {
+          if (steps < 2 && inFlight === 0) {
             steps++;
             await page.clock.runFor(31_000);
           }
