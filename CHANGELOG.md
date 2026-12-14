@@ -1,5 +1,19 @@
 # Changelog
 
+## [17.16.1](https://github.com/alrayyes/forge-dashboard/compare/v17.16.0...v17.16.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **web:** draw the queued hourglass in the nav counts, not a black dot ([#7372](https://github.com/alrayyes/forge-dashboard/issues/7372)) ([570fd7e](https://github.com/alrayyes/forge-dashboard/commit/570fd7e608e2fd0ddbb48905e094fe136772cdcb))
+
+## [17.16.0](https://github.com/alrayyes/forge-dashboard/compare/v17.15.0...v17.16.0) (2026-12-14)
+
+
+### Features
+
+* **web:** cap the page content at 1400px on wide screens ([#7293](https://github.com/alrayyes/forge-dashboard/issues/7293)) ([cd7a01a](https://github.com/alrayyes/forge-dashboard/commit/cd7a01a34ea4d6c79611c353895535b222b40487))
+
 ## [17.15.0](https://github.com/alrayyes/forge-dashboard/compare/v17.14.0...v17.15.0) (2026-12-14)
 
 
