@@ -1,5 +1,16 @@
 # Changelog
 
+## [18.0.0](https://github.com/alrayyes/forge-dashboard/compare/v17.18.0...v18.0.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** remove the bot-named rebase operations ([#7367](https://github.com/alrayyes/forge-dashboard/issues/7367))
+
+### Code Refactoring
+
+* **api:** remove the bot-named rebase operations ([#7367](https://github.com/alrayyes/forge-dashboard/issues/7367)) ([50b0eba](https://github.com/alrayyes/forge-dashboard/commit/50b0ebaccc50c9886dbbb5012debcb5542be5b90))
+
 ## [17.18.0](https://github.com/alrayyes/forge-dashboard/compare/v17.17.1...v17.18.0) (2026-12-14)
 
 
