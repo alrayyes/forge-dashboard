@@ -18,29 +18,29 @@
     "types": "openapi-typescript ../api/openapi.yaml -o src/lib/data/api-schema.d.ts"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "5.3.0",
-    "@fontsource/ibm-plex-sans": "5.3.0",
-    "@sveltejs/kit": "3.5.0",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@sveltejs/kit": "3.5.2",
     "markdown-it": "15.0.3",
     "markdown-it-emoji": "3.1.0",
     "shiki": "4.6.1",
     "svelte": "5.60.2"
   },
   "devDependencies": {
-    "@storybook/addon-vitest": "11.0.2",
-    "@storybook/sveltekit": "11.0.2",
+    "@storybook/addon-vitest": "11.0.4",
+    "@storybook/sveltekit": "11.0.4",
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/bun": "1.4.5",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vitest/browser-playwright": "5.1.2",
     "axe-core": "4.14.1",
     "lightningcss": "1.33.0",
     "openapi-typescript": "7.13.0",
-    "storybook": "11.0.2",
+    "storybook": "11.0.4",
     "svelte-check": "4.7.9",
     "typescript": "6.0.3",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vitest": "5.1.2",
     "vitest-browser-svelte": "3.1.0"
   }
