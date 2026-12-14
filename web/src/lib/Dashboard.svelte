@@ -227,6 +227,7 @@
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
+  import { createIdScope } from "#lib/id-scope.js";
   import { createRowClaims } from "#lib/row-claims.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
@@ -255,12 +256,7 @@
     type ClosedInDialog,
     type Board,
   } from "#lib/data/wire.js";
-  import {
-    prKey,
-    domSafeId,
-    sameAddress,
-    DIALOG_ID_SCOPE,
-  } from "#lib/data/pull-key.js";
+  import { prKey, domSafeId, sameAddress } from "#lib/data/pull-key.js";
   import { createPopupLinks } from "#lib/popup-links.js";
   import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
   import {
@@ -451,19 +447,13 @@
   // state" for the same principle applied to a goroutine instead of a
   // browser tab.
   function initDashboard() {
+    const ids = createIdScope({ dialogOpen: () => boardDialog.key() !== null });
     // The dialog on a row the board lists. Everything it needs is read when
     // it is used: much of it is made further down.
     const boardDialog = createBoardDialog({
       dialog: () => detailsDialog,
       find: (key) => prBoard.find(key) as PullRequestItem | undefined,
-      scoped: (build) => {
-        idScope = DIALOG_ID_SCOPE;
-        try {
-          return build();
-        } finally {
-          idScope = "";
-        }
-      },
+      scoped: (build) => ids.scoped(build),
       detailsStatus: (item) => detailsStatus(item),
       drawClosedChips: (host) =>
         headerParts.drawChips(host, [{ label: "Closed" }]),
@@ -649,7 +639,7 @@
       },
     });
     const locks = createActionLocks({
-      idScope: () => idScope,
+      idScope: () => ids.current(),
       updatingLock: () => (updating.on ? UPDATING_LOCK : null),
       forges: () => dashboard.forges,
       failureShown: (actionKey) =>
@@ -699,7 +689,7 @@
     } = createRowChips({
       pipelineLive: () => rowFolds.live(),
       rowFolds: () => rowFolds.folds,
-      idScope: () => idScope,
+      idScope: () => ids.current(),
       stateClaim: (item) => stateClaim(item),
       openPipelineDialog: (item) => pullChecks.open(item),
       proactiveActionLockReason: (item) =>
@@ -714,7 +704,7 @@
       ciWaitIsStale: (item) => waits.ciWaitIsStale(item),
       armedSaysCiWait: (item) => waits.armedSaysCiWait(item),
       mergeWaitOf: (item) => waits.mergeWaitOf(item),
-      statusAreaId: (item) => statusAreaId(item),
+      statusAreaId: (item) => ids.statusAreaId(item),
     });
 
     const { stateClaim, claimed } = createRowClaims({
@@ -729,7 +719,7 @@
       if (item.status?.code !== "conflict") return undefined;
       return unconfirmedConflict(item)
         ? conflictReasonId(item)
-        : statusAreaId(item);
+        : ids.statusAreaId(item);
     }
 
     function conflictWarnsAlone(item: PullRequestItem): boolean {
@@ -739,7 +729,7 @@
     const waits = createRowWaits({
       ciModel,
       isSettled: (pr) => isSettled(pr),
-      idScope: () => idScope,
+      idScope: () => ids.current(),
       mergePhase: (pr) => mergeState[prKey(pr)]?.phase,
       proactiveActionLockReason: (pr) => locks.proactiveActionLockReason(pr),
       hiddenByRateLimit: readOnlyBecauseRateLimited,
@@ -750,15 +740,11 @@
     });
     const { autoMergeCiWaitIsStale, rowWaitOf, mergeWaitOf } = waits;
 
-    function waitChipTipId(pr: PullRequestItem): string {
-      return `${idScope}wait-chip-tip-${domSafeId(prKey(pr))}`;
-    }
-
     const rowWaitChips = createRowWaitChips({
       autoMergeCiWaitIsStale,
       isSettled,
       cancelOpen: (pr) => cancelOpen(pr),
-      tipId: waitChipTipId,
+      tipId: ids.waitChipTipId,
       rowWaitOf,
       enableOffered: (pr) => rowEnableOffer(pr) !== null,
     });
@@ -780,14 +766,7 @@
       statusModel,
       // Built in the dialog's scope, so the ids are the ones the footer's
       // buttons are described by (#4531).
-      inDialogScope: <T,>(build: () => T): T => {
-        idScope = DIALOG_ID_SCOPE;
-        try {
-          return build();
-        } finally {
-          idScope = "";
-        }
-      },
+      inDialogScope: <T,>(build: () => T): T => ids.scoped(build),
       isSettled: (item) => isSettled(item),
       claimed: (pill, item) => claimed(pill, item),
       armedChipOf: (item) => armedChipOf(item),
@@ -938,15 +917,6 @@
     // re-clickable button and undo the whole point of locking it.
     const mergeState = locks.lockableMap();
 
-    let idScope = "";
-
-    // The prefix to look a button up by when nothing is being built: the
-    // dialog's while it is open (it is modal, so it is where the user is),
-    // the row's otherwise.
-    function activeScope(): string {
-      return boardDialog.key() !== null ? DIALOG_ID_SCOPE : "";
-    }
-
     leaving.signal.addEventListener("abort", () => feedbackUI.destroy());
     const stopLocks = feedback.subscribe(() => {
       if (locks.releaseDismissedPermissionLocks()) renderPRBoard();
@@ -982,7 +952,7 @@
         armConfirm("merge", (prBoard.find(key) as PullRequestItem) ?? item);
         renderPRBoard();
         document
-          .getElementById(`${activeScope()}merge-confirm-${domSafeId(key)}`)
+          .getElementById(`${ids.active()}merge-confirm-${domSafeId(key)}`)
           ?.focus();
       },
       redraw: () => renderPRBoard(),
@@ -993,15 +963,8 @@
       applySnapshot: reads.apply,
     });
 
-    // The one place on a row that says what the pull request is waiting on or
-    // blocked by (#1375). Text and an icon, never colour alone. A locked Merge
-    // is described by it, so it is read without hovering.
-    function statusAreaId(item: PullRequestItem): string {
-      return `${idScope}status-area-${domSafeId(prKey(item))}`;
-    }
-
     const statusFix = createStatusFix({
-      scope: () => idScope,
+      scope: () => ids.current(),
       isSettled: (item) => isSettled(item),
       dependabotOffer: (item) => dependabotOffer(item),
       dependabotButton: (item) => dependabotActionButton(item, "rebase"),
@@ -1012,7 +975,7 @@
     // What Merge is on a row and in the dialog's footer, in features/actions.
     const { offer: mergeOffer, cell: mergeActionCell } = createMergeOffer({
       states: mergeState,
-      scope: () => idScope,
+      scope: () => ids.current(),
       proactiveLock: (item) => locks.proactiveActionLockReason(item),
       retryLockedAction: () => locks.retryLockedAction(),
       updateRequested: (item) => updateRequested(item),
@@ -1024,11 +987,11 @@
       ciWaitIsStale: (item) => waits.ciWaitIsStale(item),
       waitsOnCi: snapshotWaitsOnCi,
       armedSaysCiWait: (item) => waits.armedSaysCiWait(item),
-      waitChipTipId,
+      waitChipTipId: ids.waitChipTipId,
       unconfirmedConflict,
       conflictReasonId,
       earlierWhyId,
-      statusAreaId,
+      statusAreaId: ids.statusAreaId,
       elapsedMs: () => confirmArm.elapsedMs(),
       tooSoonClick: (armKey, event) => tooSoonClick(armKey, event),
       disarm: (armKey) => confirmArm.disarm("confirmed", armKey),
@@ -1103,7 +1066,7 @@
       states: { merge: mergeState, close: closeState, recreate: recreateState },
       render: () => renderPRBoard(),
       announce: (message) => feedback.announce(message),
-      scope: () => activeScope(),
+      scope: () => ids.active(),
     });
 
     // Rows are built anew on every render, so the armed group is checked against
@@ -1128,7 +1091,7 @@
         renderPRBoard();
         document
           .getElementById(
-            `${activeScope()}close-confirm-${domSafeId(prKey(item))}`,
+            `${ids.active()}close-confirm-${domSafeId(prKey(item))}`,
           )
           ?.focus();
       },
@@ -1155,7 +1118,7 @@
       stepShown: closeStepShown,
     } = createCloseOffer({
       states: closeState,
-      scope: () => idScope,
+      scope: () => ids.current(),
       proactiveLock: (item) => locks.proactiveActionLockReason(item),
       retryLockedAction: () => locks.retryLockedAction(),
       arm: (item) => {
@@ -1226,8 +1189,8 @@
       focusWaitChip,
       refusal: renderActionRefusal,
       proactiveLock: (item) => locks.proactiveActionLockReason(item),
-      scope: () => idScope,
-      statusAreaId: (item) => statusAreaId(item),
+      scope: () => ids.current(),
+      statusAreaId: (item) => ids.statusAreaId(item),
       earlierWhyId,
       armConfirm: (kind, item) => armConfirm(kind, item),
       confirmArm: () => confirmArm,
@@ -1288,7 +1251,7 @@
         renovate: (item) => doRenovateRebase(item),
         updateBranch: (item) => doUpdateBranch(item, buttonEl("row-action")),
       },
-      inDialog: () => idScope !== "",
+      inDialog: () => ids.current() !== "",
       lockedButton: (label, reason) => locks.lockedActionButton(label, reason),
     });
 
@@ -1424,7 +1387,7 @@
       redraw: () => redrawAccepted(),
       announce: (message) => feedback.announce(message),
       isSettled: (item) => isSettled(item),
-      scope: () => idScope,
+      scope: () => ids.current(),
     });
 
     function redrawAccepted() {
