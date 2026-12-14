@@ -651,3 +651,36 @@ test('a pull request in a milestone names it, one in none draws nothing', () => 
   });
   expect(row.querySelector(chip)?.textContent).toContain('v2.0');
 });
+
+// #7360: the chip's progress fill, once the pull request's milestone carries
+// the counts. The chip's own axe runs in both themes (MilestoneChip.component).
+test("a pull request's milestone counts fill the chip and show beside it", () => {
+  const { row } = draw({
+    item: {
+      ...item,
+      milestone: { number: 3, title: 'v2.0', openCount: 5, closedCount: 3 },
+    },
+    milestoneOpens: { onOpenIssue: vi.fn(), onOpenLinked: vi.fn() },
+  });
+  const chip = row.querySelector<HTMLElement>('.milestone-chip');
+
+  expect(chip?.getAttribute('aria-label')).toBe(
+    'Milestone: v2.0, 3 of 8 issues closed',
+  );
+  expect(chip?.style.getPropertyValue('--fill')).toBe('37.5%');
+  expect(row.querySelector('.milestone-count')?.textContent?.trim()).toBe(
+    '3/8',
+  );
+});
+
+test('a pull request milestone without counts draws no fill, not an empty one', () => {
+  const { row } = draw({
+    item: { ...item, milestone: { number: 3, title: 'v2.0' } },
+    milestoneOpens: { onOpenIssue: vi.fn(), onOpenLinked: vi.fn() },
+  });
+  const chip = row.querySelector<HTMLElement>('.milestone-chip');
+
+  expect(chip?.getAttribute('aria-label')).toBe('Milestone: v2.0');
+  expect(chip?.style.getPropertyValue('--fill')).toBe('');
+  expect(row.querySelector('.milestone-count')).toBeNull();
+});

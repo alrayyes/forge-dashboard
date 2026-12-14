@@ -12,6 +12,7 @@
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
+  import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
   import StackLines from "./StackLines.svelte";
@@ -65,7 +66,8 @@
         TimesProps["item"] &
         ReleaseProps["item"] &
         StatusProps["item"] & {
-          milestone?: { number: number; title: string } | null;
+          milestone?:
+            ({ number: number; title: string } & MilestoneCounts) | null;
         };
       /** What the milestone dialog asks of the page. A row without it draws
        * no milestone chip. */
@@ -101,6 +103,8 @@
       {titleHover}
     />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
+        openCount={item.milestone.openCount}
+        closedCount={item.milestone.closedCount}
         id="milestone-chip-{domSafeId(rowKey)}"
         targets={[
           {
