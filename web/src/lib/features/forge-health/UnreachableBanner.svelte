@@ -179,7 +179,7 @@
      in the warning colour since nothing is wrong with the account. */
   :global(.unreachable-banner):where(*) {
     position: sticky;
-    top: 0;
+    top: env(safe-area-inset-top, 0px);
     z-index: 5;
     background: var(--warning-bg);
     border: 1px solid var(--warning);
