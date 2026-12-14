@@ -18,12 +18,6 @@ export interface Lists {
 // The longest run of lines a shipped doc may have without a heading.
 export const MAX_RUN = 150;
 
-// Docs not yet split into sections, by file name. Each is removed as its
-// headings land; the list is meant to end up empty. #7437
-const NOT_YET_SECTIONED: ReadonlySet<string> = new Set([
-  'pull-request-actions.md',
-]);
-
 const LISTS: Lists = {
   listed: USER_DOCS.map((d) => d.slug),
   excluded: NOT_IN_HELP,
@@ -76,9 +70,7 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
     } else if (/!\[|<img\b/i.test(readFileSync(full, 'utf8'))) {
       findings.push(`docs/${file} has an image, which Help cannot show yet`);
     } else {
-      const long = NOT_YET_SECTIONED.has(file)
-        ? null
-        : longRun(readFileSync(full, 'utf8'));
+      const long = longRun(readFileSync(full, 'utf8'));
       if (long) {
         findings.push(
           `docs/${file} runs ${long.length} lines from line ${long.start} ` +
