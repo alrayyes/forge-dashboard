@@ -138,6 +138,19 @@ export function listedInstallations(
   return gh.installations.map((i) => i.id);
 }
 
+// Whether the notice that GitHub could not list installations is over: a read
+// lists them, all saved. Any other failure stays.
+export function installationsFailureOver(
+  gh: Pick<SetupGitHub, 'installations' | 'installationsUnavailable'>,
+  failure: string,
+): boolean {
+  return (
+    !gh.installationsUnavailable &&
+    gh.installations.every((i) => i.saved) &&
+    failure === setupErrorMessage('installations_unavailable')
+  );
+}
+
 // Whether an install request is still waiting on an owner. The redirect names no
 // account, so the one sign of an approval is an installation the board can read
 // that was not listed before.

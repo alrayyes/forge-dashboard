@@ -18,6 +18,7 @@
     forgejoAppsUrl,
     forgejoView,
     githubView,
+    installationsFailureOver,
     installRows,
     listedInstallations,
     parseSetupQuery,
@@ -93,12 +94,7 @@
         listedBefore = listedInstallations(listedBefore, read.github);
         loadFailed = false;
         // That one failure is over once a read lists them, all saved.
-        if (
-          !read.github.installationsUnavailable &&
-          read.github.installations.every((i) => i.saved) &&
-          failure === setupErrorMessage("installations_unavailable")
-        )
-          failure = "";
+        if (installationsFailureOver(read.github, failure)) failure = "";
         if (!instanceUrl) instanceUrl = read.forgejo.instanceUrl;
       } else {
         loadFailed = true;

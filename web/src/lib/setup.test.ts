@@ -6,6 +6,7 @@ import {
   forgejoAppsUrl,
   forgejoView,
   githubView,
+  installationsFailureOver,
   installRows,
   isLinked,
   listedInstallations,
@@ -436,5 +437,34 @@ describe('forgejoAppsUrl', () => {
     expect(forgejoAppsUrl('')).toBe('');
     expect(forgejoAppsUrl('git.example.com')).toBe('');
     expect(forgejoAppsUrl('javascript:alert(1)')).toBe('');
+  });
+});
+
+describe('the installations outage notice clearing (#6830)', () => {
+  const saved = { id: 1, accountLogin: 'a', saved: true, suspended: false };
+  const unsaved = { ...saved, id: 2, saved: false };
+  const outage = setupErrorMessage('installations_unavailable');
+
+  test('clears once a read lists installations, all saved', () => {
+    const gh = withGitHub({ installations: [saved] }).github;
+    expect(installationsFailureOver(gh, outage)).toBe(true);
+  });
+
+  test('stays while GitHub still could not list them', () => {
+    const gh = withGitHub({
+      installations: [saved],
+      installationsUnavailable: true,
+    }).github;
+    expect(installationsFailureOver(gh, outage)).toBe(false);
+  });
+
+  test('stays while an installation is not saved', () => {
+    const gh = withGitHub({ installations: [saved, unsaved] }).github;
+    expect(installationsFailureOver(gh, outage)).toBe(false);
+  });
+
+  test('leaves any other failure alone', () => {
+    const gh = withGitHub({ installations: [saved] }).github;
+    expect(installationsFailureOver(gh, UNKNOWN_ERROR_MESSAGE)).toBe(false);
   });
 });
