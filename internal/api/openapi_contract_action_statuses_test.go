@@ -93,7 +93,7 @@ func TestContract_PullRequestActionStatusesMatchTheHandlers(t *testing.T) {
 		"/api/v1/pull-requests/dependabot-action":      refusing,
 		"/api/v1/pull-requests/renovate-rebase":        refusing,
 		"/api/v1/pull-requests/renovate-rebase/cancel": refusing,
-		"/api/v1/pull-requests/hide":                   local,
+		"/api/v1/pull-requests/hide":                   {"400", "401", "409", "500"},
 		"/api/v1/pull-requests/unhide":                 local,
 		"/api/v1/pull-requests/auto-update":            {"400", "401", "404", "500"},
 		"/api/v1/repos/auto-update-branch/enable":      local,
