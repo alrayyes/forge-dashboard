@@ -230,7 +230,9 @@ instead of failing on your first save. See [Errors](#errors).
 3. Install the App. On the setup page, choose **Install on GitHub (opens in a
    new tab)**. Under **Settings, Connections**, choose **Install the app**. Pick
    the account and repositories. GitHub sends your browser back to the
-   dashboard, which saves the installation.
+   dashboard, which saves the installation. A board that already has an
+   installation or a Forgejo link lands on **Settings, Connections**. A new board
+   lands on the setup page.
 
 You should now see the installation as a row, then your repositories. If the App
 was already installed on your account before you signed in, signing in saves the

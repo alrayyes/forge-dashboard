@@ -217,3 +217,77 @@ func TestGitHubInstalled_WithoutAnOAuthClient_SaysNotConnected(t *testing.T) {
 	assert.Equal(t, "not_connected", setupErrorOf(t, resp))
 	assert.Empty(t, c.installationRows(t))
 }
+
+const settingsConnections = "/settings.html#connections"
+
+// finishedBoard is a connected board that has an installation saved already,
+// so GitHub's next return to the Setup URL is a change, not first-time setup.
+func finishedBoard(t *testing.T) *ghConnFixture {
+	t.Helper()
+
+	c := newGHConnFixture(t, true)
+	c.connect(t)
+	first := c.installed(t, "installation_id=100&setup_action=install")
+	_ = first.Body.Close()
+
+	return c
+}
+
+func TestGitHubInstalled_ABoardWithAnInstallation_ReturnsToSettingsAfterAChange(t *testing.T) {
+	t.Parallel()
+
+	c := finishedBoard(t)
+
+	resp := c.installed(t, "installation_id=100&setup_action=update")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, settingsConnections, resp.Header.Get("Location"))
+}
+
+func TestGitHubInstalled_ABoardWithAnInstallation_ReturnsToSettingsAfterAnotherInstall(t *testing.T) {
+	t.Parallel()
+
+	c := finishedBoard(t)
+
+	resp := c.installed(t, "installation_id=200&setup_action=install")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, settingsConnections, resp.Header.Get("Location"))
+	assert.Equal(t, []int64{100, 200}, c.installationRows(t))
+}
+
+func TestGitHubInstalled_ABoardLinkedToForgejo_ReturnsToSettingsAfterItsFirstInstall(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.connect(t)
+	_, err := c.db.ExecContext(t.Context(), `INSERT INTO oauth_tokens (forge, token, updated_at) VALUES ('forgejo', 'x', CURRENT_TIMESTAMP)`)
+	require.NoError(t, err)
+
+	resp := c.installed(t, "installation_id=200&setup_action=install")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, settingsConnections, resp.Header.Get("Location"))
+}
+
+func TestGitHubInstalled_ABoardWithAnInstallation_ShowsAPendingApprovalOnSettings(t *testing.T) {
+	t.Parallel()
+
+	c := finishedBoard(t)
+
+	resp := c.installed(t, "setup_action=request")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, "/settings.html?install=requested#connections", resp.Header.Get("Location"))
+}
+
+func TestGitHubInstalled_ABoardWithAnInstallation_ShowsAnErrorOnSettings(t *testing.T) {
+	t.Parallel()
+
+	c := finishedBoard(t)
+
+	resp := c.installed(t, "installation_id=999&setup_action=install")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, "/settings.html?error=installation_unverified&forge=github#connections", resp.Header.Get("Location"))
+}

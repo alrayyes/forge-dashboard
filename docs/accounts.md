@@ -287,8 +287,11 @@ GitHub installation whether GitHub has it suspended. When GitHub can't be asked,
 it lists the saved installations as the server last stored them. Which step is
 current and whether Continue is open are worked out in the browser. A sign-in
 started here lands back on `/setup`, with `?error=<code>` after a failure. The
-App's Setup URL lands here too, with `?install=requested` after an installation
-request.
+App's Setup URL lands here too while the board is still in first-time setup,
+with `?install=requested` after an installation request. A board that has
+finished setup, meaning it has an installation saved or Forgejo linked, lands on
+Settings instead, so installing the App or changing its repositories on GitHub
+never walks you through setup again.
 
 A sign-in can also be started to end on the Settings page: send
 `"returnTo": "settings"` when starting it
