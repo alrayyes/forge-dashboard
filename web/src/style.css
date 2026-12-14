@@ -5938,6 +5938,22 @@ footer a[aria-current="page"] {
   opacity: 0.6;
   cursor: progress;
 }
+.run-retry {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--accent);
+  cursor: pointer;
+}
+.run-retry:hover,
+.run-retry:focus-visible {
+  text-decoration: underline;
+}
 .run-output-status {
   margin: 4px 0 0;
   min-height: 1em;

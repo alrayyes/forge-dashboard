@@ -363,6 +363,41 @@
   }}
 />
 
+<!-- A forge that did not answer can be asked again from the message itself,
+     without closing the panel and opening it again (#7434). -->
+<Story
+  name="Failed read, try again"
+  beforeEach={() =>
+    mockFetch([
+      { match: /\/api\/v1\/checks\/log/, status: 502, body: { error: "bad" } },
+    ])}
+  play={async ({ canvasElement }) => {
+    const error = await errorOf(canvasElement);
+    await expect(error).toHaveTextContent("didn't answer (502)");
+    const retry = within(error).getByRole("button", {
+      name: "Try again: test / go",
+    });
+    await expect(retry.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      44,
+    );
+    const restore = mockFetch([
+      {
+        match: /\/api\/v1\/checks\/log/,
+        body: { text: LOG, truncated: false },
+      },
+    ]);
+    try {
+      await userEvent.click(retry);
+      await waitFor(() =>
+        expect(canvasElement.querySelector(".run-output-text")).not.toBeNull(),
+      );
+      await expect(canvasElement.querySelector(".run-output-error")).toBeNull();
+    } finally {
+      restore();
+    }
+  }}
+/>
+
 <!-- The forge is limiting requests: the sentence stays and there is no job
      link, since the job is fine and waiting is the answer. -->
 <Story
