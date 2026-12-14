@@ -24,7 +24,7 @@ export function createRowActionCell(page: {
   mergeBusy: (pr: PullRequestItem) => boolean;
   isSettled: (pr: PullRequestItem) => boolean;
   /** The action the status block already draws a button for. */
-  statusFix: (pr: PullRequestItem) => ActionName | string | null;
+  statusFix: (pr: PullRequestItem) => ActionName | null;
   dependabotOffer: Offer<DependabotOffer>;
   renovateRebase: Offer<RenovateOffer>;
   cancelRenovateRebase: Offer<RenovateOffer>;

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { ActionName } from '#lib/allowed-actions.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type { DependabotOffer, RenovateOffer } from '#lib/offers.js';
 import { createRowActionCell } from './row-action-cell.js';
@@ -20,7 +21,7 @@ const pull = (allowedActions: Action[], over: object = {}) =>
   }) as unknown as PullRequestItem;
 
 function cells({
-  fix = null as string | null,
+  fix = null as ActionName | null,
   busy = false,
   settled = false,
   closeShown = false,
@@ -90,4 +91,44 @@ test('a rebase stays beside Merge on a behind pull request', () => {
   );
   expect(cells().beside(pr)).toBe(CANCEL);
   expect(cells({ busy: true }).beside(pr)).toBeNull();
+});
+
+test('a primary bot rebase is left to the status block that draws it', () => {
+  const renovate = {} as RenovateOffer;
+  const pr = pull([{ action: 'bot_rebase', primary: true }], {
+    author: 'renovate[bot]',
+  });
+  expect(cells({ renovate }).action(pr, false, MERGE)).toBe(renovate);
+  expect(
+    cells({ renovate, fix: 'renovate_rebase' }).action(pr, false, MERGE),
+  ).toBeNull();
+
+  const dependabot = pull([
+    { action: 'bot_rebase', primary: true },
+    { action: 'bot_recreate' },
+  ]);
+  expect(cells().action(dependabot, false, MERGE)).toBe(BOT);
+  expect(
+    cells({ fix: 'dependabot_rebase' }).action(dependabot, false, MERGE),
+  ).toBeNull();
+});
+
+test('Update branch is drawn beside a Merge, and not over a conflict', () => {
+  const behind = pull(
+    [{ action: 'merge', primary: true }, { action: 'update_branch' }],
+    { behind: true },
+  );
+  expect(cells().updateBranch(behind)).not.toBeNull();
+  const conflicted = pull([{ action: 'update_branch', primary: true }], {
+    mergeStatus: 'conflicting',
+  });
+  expect(cells().updateBranch(conflicted)).toBeNull();
+});
+
+test('beside Merge: a Renovate request wins, then the cancel', () => {
+  const renovate = {} as RenovateOffer;
+  const pr = pull([{ action: 'merge', primary: true }], { behind: true });
+  expect(cells({ renovate }).beside(pr)).toBe(renovate);
+  expect(cells().beside(pr)).toBe(CANCEL);
+  expect(cells({ settled: true }).beside(pr)).toBeNull();
 });
