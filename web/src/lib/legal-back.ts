@@ -56,7 +56,7 @@ export function rememberedOrigin(input: {
   const app = appPageHref(previous, origin);
   if (app) return app;
   const path = previous ? pathOf(previous, origin) : null;
-  if (path && LEGAL.includes(path) && stored)
+  if (path && (LEGAL.includes(path) || /^\/help(\/|$)/.test(path)) && stored)
     return appPageHref(stored, origin);
   return null;
 }
