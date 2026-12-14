@@ -178,3 +178,38 @@ func TestStatic_ServerWiring(t *testing.T) {
 	defer func() { _ = apiResp.Body.Close() }()
 	assert.Empty(t, apiResp.Header.Get("Content-Encoding"))
 }
+
+// A file has one address, its canonical path.
+func TestStatic_OnlyCanonicalPathsAreServed(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t)
+	client := testClient(t)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+	for path, want := range map[string]int{
+		"/style.css":               http.StatusOK,
+		"/login.html":              http.StatusOK,
+		"/favicon.svg":             http.StatusOK,
+		"/_app/version.json":       http.StatusOK,
+		"/%2Fstyle.css":            http.StatusNotFound,
+		"/x/..%2fstyle.css":        http.StatusNotFound,
+		"/x/%2e%2e/style.css":      http.StatusNotFound,
+		"/x%2f%2e%2e%2flogin.html": http.StatusNotFound,
+		"/.%2frobots.txt":          http.StatusNotFound,
+		"/style.css%2f":            http.StatusNotFound,
+	} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+
+			resp, err := client.Get(srv.URL + path) //nolint:noctx // test against a local server
+			require.NoError(t, err)
+			defer func() { _ = resp.Body.Close() }()
+
+			assert.Equal(t, want, resp.StatusCode)
+			if want == http.StatusNotFound {
+				assert.Empty(t, resp.Header.Get("ETag"))
+			}
+		})
+	}
+}

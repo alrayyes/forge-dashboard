@@ -76,7 +76,39 @@ func newStaticHandler(fsys fs.FS, private bool) http.Handler {
 		revalidate = cacheRevalidatePrivate
 	}
 
-	return compress(withCacheHeaders(fsys, revalidate, withNotFoundPage(fsys, http.FileServerFS(fsys))))
+	files := withCacheHeaders(fsys, revalidate, withNotFoundPage(fsys, http.FileServerFS(fsys)))
+
+	return compress(withCanonicalPath(fsys, files))
+}
+
+// withCanonicalPath serves a file only from its canonical path, with a trailing
+// slash allowed on a directory. Anything else is a 404, decided before the
+// cache headers are set.
+func withCanonicalPath(fsys fs.FS, next http.Handler) http.Handler {
+	notFound := withNotFoundPage(fsys, http.NotFoundHandler())
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isCanonicalPath(fsys, r.URL.Path) {
+			notFound.ServeHTTP(w, r)
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isCanonicalPath(fsys fs.FS, urlPath string) bool {
+	clean := path.Clean(urlPath)
+	if urlPath == clean {
+		return true
+	}
+	if urlPath != clean+"/" {
+		return false
+	}
+	info, err := fs.Stat(fsys, strings.TrimPrefix(clean, "/"))
+
+	return err == nil && info.IsDir()
 }
 
 // withCacheHeaders sets Cache-Control and a weak ETag for files that exist.
