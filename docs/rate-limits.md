@@ -575,6 +575,8 @@ A request that misses in memory reads the database before it goes out, so a
 restart doesn't lose the ETags. The database copy is keyed the same way as the
 memory one, with no user in it.
 
+### Forgejo and conditional requests
+
 Forgejo, as probed, doesn't take part. The Forgejo instance we tested
 (16.0.6, built on Gitea 1.22) sends no `ETag` and no `Last-Modified` header on
 its JSON endpoints (pull requests, issues, commit statuses, Actions runs,
@@ -618,6 +620,8 @@ A run that finished with no jobs is read again for five minutes on the
 default-branch pill, in case the forge is still catching up, then kept empty
 too.
 
+### Calls by source file
+
 Each row below is one source file with its number of REST `GET` call sites. A
 test reads this table and fails when a file's count differs from the source, so
 a new read can't skip the question of whether it can be conditional.
@@ -658,6 +662,8 @@ a new read can't skip the question of whether it can be conditional.
 | `internal/forgejo/stack_member.go`          | 1   | One pull request. The checks read is the one a refresh makes, and whether auto-merge is on is `scheduled_merge.go`'s timeline read, made only when the board doesn't know                                                                                                                                                                                     | No, Forgejo sends no ETag                    |
 | `internal/forgejo/up_to_date_rule.go`       | 1   | The repository's branch protections, for the up-to-date rule, once per branch while a pull request is behind                                                                                                                                                                                                                                                  | No, Forgejo sends no ETag                    |
 | `internal/forgejo/pending_checks.go`        | 1   | The repository's branch protections, for the required checks nothing has reported, once per branch every five minutes, only for a pull request whose statuses all passed                                                                                                                                                                                      | No, Forgejo sends no ETag                    |
+
+### Reads that are not conditional
 
 Creating a GitHub App from GitHub's manifest flow makes two calls that are not
 reads and so are not in the table: the exchange of the temporary code
@@ -718,6 +724,8 @@ waiting, blocked, unknown or cancelled run that wasn't replaced are then listed
 to see the same, so a click looks into at most the 50 runs of that page, each
 list at most 20 pages long. Each run it reruns has its jobs listed and its
 failed ones posted as above.
+
+### Forgejo job lists and times
 
 A Forgejo job list names no times, so a checks list, of a pull request or in a
 default branch's dialog, also reads each finished job that has an attempt, for

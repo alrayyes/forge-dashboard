@@ -3,6 +3,8 @@
 For what each block means, in plain words, see
 [How Merge is held back](how-merge-is-held-back.md).
 
+## Where the actions come from
+
 Which actions a row offers, and why a blocked one is blocked, come from the
 server: each pull request in `GET /api/v1/dashboard` carries a list named
 `allowedActions`, and the page renders what is listed without any rules of its
@@ -14,6 +16,8 @@ The bot actions are named `bot_rebase`, `bot_recreate` and `cancel_bot_rebase`,
 whichever bot opened the pull request. Only Dependabot has a recreate, and it
 is listed beside its rebase, so that entry tells a client which bot it is.
 
+## Merging a known commit
+
 An API client can pin a merge to the commit it looked at, by sending the pull
 request's `headSha` as `expectedHeadSha` to `POST /api/v1/pull-requests/merge`.
 If someone pushed since, nothing is merged and the answer is 409 with the code
@@ -24,6 +28,8 @@ read, and tries again later if a push beats it.
 The page's Merge button sends the head the row showed when you pressed it. If the
 branch has moved since, the failure line says so, nothing is merged and the page
 refreshes the board, so you can look and merge again.
+
+## The Merge confirm step
 
 The first press on Merge arms a confirm step. Its button says what the second
 press will do, by the repository's method: `Create merge commit`, `Squash and
@@ -50,6 +56,8 @@ reaches the merge. The branch goes where "automatically delete head branches" is
 on, unless it is a fork's, the default branch or protected from deletion. On
 Forgejo the method is the repository's default merge style, and this app's merge
 keeps the branch unless it is asked to delete it.
+
+## The primary action
 
 One entry in `allowedActions` can carry `primary: true`, the action the row and
 the phone card draw as the main button. The server picks it, so no client does.
@@ -97,6 +105,8 @@ next one. At some sizes in between (390px at 125% text, 430px at 125% to 150%,
 moves down. The switch is the full width whenever it has a line to itself. A
 stopped auto-merge draws no wait chip there, and its switch takes the line after
 the divider.
+
+## What a row draws
 
 The row draws one button: the primary action, or, while Merge is locked, the
 greyed Merge with its reason. A pull request with neither draws none, so a
@@ -161,6 +171,8 @@ something else too (checks running, say) draws its rebase on the row. Every
 other action is in the pop-up's footer, one click away, and there is no "More
 actions" menu.
 
+## Why Merge is blocked
+
 When runs wait for someone to approve them, that is the reason Merge gives,
 ahead of being behind the base branch, whatever the merge state the forge
 reports (blocked, or not yet known) and for any author. A single held run is
@@ -176,6 +188,8 @@ stacked, draft or empty pull request keeps what it had, and so does one that is
 not behind. A conflicting pull request is never in this state, so its rebase
 stays. Once the runs are approved, the pull request is an ordinary behind one
 and Update branch is primary again.
+
+## The status line
 
 Each pull request also carries `status`: the one reason it is waiting on
 something or can't be merged (a check still running, a conflict, a draft, a
@@ -275,6 +289,8 @@ forge instead. An armed row follows the pill the same way, whatever its status
 says, when the last refresh read CI as pending: it draws no chip, and the
 refresh words are on the switch and in the pop-up.
 
+## Debugging a stuck row
+
 To find out why a row is stuck, set `LOG_LEVEL=debug`. The server then logs one
 `merge status held` line when a pull request enters Status unknown, Checking
 for conflicts or Waiting for CI, again when the forge's raw values change, once
@@ -286,6 +302,8 @@ line comes with the next refresh or webhook update, not on a timer. The same
 facts are on `GET /api/v1/pull-requests/merge-state` and the
 `get_pull_request_merge_state` MCP tool, so an agent can read them without log
 access.
+
+## Behind the base branch
 
 When the status is "Behind the base branch", it also carries `action`: the
 action that clears it (Update branch or the Dependabot or Renovate rebase). It
@@ -299,9 +317,13 @@ the pop-up). Once Renovate has taken the request and is rebasing, the cancel
 goes too: clearing the box then withdraws nothing, so the row keeps only the
 waiting chip.
 
+## Status block layout
+
 On a list from 761px to 1190px wide the status block takes only the height of
 its words and the fix button's 30px target, with 4px of padding above and
 below. The phone card and the one-line row keep their own spacing.
+
+## Actions in the pop-up
 
 The details pop-up (see Pull request pages) draws the same actions in its
 footer, built by the same code as the row's buttons so the two cannot disagree.
@@ -316,6 +338,8 @@ so the row and the pop-up never repeat one. One more difference: a stopped
 auto-merge has no text line of its own any more (it is the `Stopped` chip
 below), so a phone card draws the status block like a wide row does. The pop-up
 keeps its own.
+
+## Stacked pull requests
 
 A pull request stacked on another open one shows a chip with only its place, such
 as `Stack 2 of 3`. The dependency is said once, in the note on the child, which
@@ -346,6 +370,8 @@ keeps that in memory only, from merges it saw, so after a restart, or when
 nothing is known to have merged, both are absent and a client says how many are
 open. Neither is ever sent alone.
 
+## Check counts that are incomplete
+
 On Forgejo, while a run that is still going has jobs the counts leave out (it
 has none yet, or no status points at it), the server sets `checksIncomplete` on
 the pull request. The CI pill on the row, the pop-up header and the Bots page
@@ -366,6 +392,8 @@ appear. Only Forgejo flags it, with `checksIncomplete`; GitHub's is always
 false. So the UI shows a count, such as "12 of 44 checks done", and never a
 percentage or a progress bar.
 
+## Runs held for approval
+
 A pull request whose workflow runs are held until someone approves them (the
 server's `runAwaitingApproval` is `waiting`) doesn't read "Failed". The CI pill
 says "Waiting for workflow approval" and still opens the pipeline panel. An "Approve
@@ -383,6 +411,8 @@ Failed number in the menu pill follow one answer from the server, `failingCi`,
 which leaves these pull requests out when held runs are the only failure:
 nothing failed, someone has to approve.
 
+## Checks waiting for a runner
+
 A pull request whose checks all wait for a runner, with none running and none
 run yet (skipped ones aside), carries
 `queuedOnly: true` beside `ci`, which still says `pending`. A default branch
@@ -390,6 +420,8 @@ carries the same fact beside its `status`, which still says `running`. It is
 false when any check runs, when a run is held for approval, and when the forge
 doesn't say which waiting checks are queued. It comes from the counts the
 server already holds, so it costs no forge request.
+
+## Runs that fail to start
 
 On GitHub, a workflow run that ends in `startup_failure` creates no jobs, so
 GitHub lists no check for it. The pipeline panel lists it anyway as a failed
@@ -417,6 +449,8 @@ A job that really failed beside a held run still counts as failed. With
 auto-merge armed, the status line says it is waiting for workflow approval, not
 that a check failed.
 
+## Links in the pipeline panel
+
 Every link in the pipeline panel that leaves the dashboard opens a new tab and
 ends in an external-link icon. Every job row, whatever its status, opens its
 page from the same trailing icon button, after the Copy button when there is
@@ -442,6 +476,8 @@ no run (a commit status, another service's check) and no run has a failed
 check, the button is "Open failed check page" and opens that check's page. It
 reads the same where a failed branch's address is a listed failed status's own
 page. A held workflow reads "Approve on" followed by the forge's name.
+
+## The tiers of a row
 
 A pull request row draws what it shows as three tiers. A **state**
 (`Running`) and the **outcome** it leads to (`Failed` or `Passed`) share one
@@ -475,6 +511,8 @@ and heavier text, so a stale pull request stands out. It is readable in both
 themes
 (4.5:1 for the words, 3:1 for the outline).
 
+## The behind-the-base chip
+
 Next to Out of date in the Merge group, the Bots page draws a chip that reads
 `N behind the base branch` (the count first). It lists only the green bot pull
 requests that are behind with something left to merge. The server owns that
@@ -488,6 +526,8 @@ The chip and Out of date are one choice, like the other pills in a group:
 pressing one lets go of the other. Pressing the chip again clears it, it turns
 amber while pressed. When no pull request qualifies it reads 0 and is disabled,
 like any other pill.
+
+## Blocked and conflict chips
 
 Blocked stays a merge pill, since it says what the merge needs. A confirmed
 conflict on a row is the red "Conflict" chip beside the CI pill and no boxed
@@ -583,6 +623,8 @@ after the pills. The note is plain text with no hover or press state. A card
 with no waiting chip keeps no room for one, so it ends at the action; a chip
 arriving grows it once, downwards.
 
+## What a row may claim
+
 What a row may claim while its forge can't be asked is decided in one place,
 `rowClaim` in `web/src/lib/row-claim.ts`, mirrored by `ClaimOf` in
 `internal/dashboard/row_claim.go` where the server decides. It reads the forge's
@@ -620,6 +662,8 @@ webhook upgrade, the reserve, the repository list in Settings, the snapshot
 cache, and which forges the aggregator asks) are not row claims and read the
 health directly.
 
+## Rows from an unreachable forge
+
 A pull request row whose status the server sends as `forge_unreachable` (on
 Pull requests, Releases and Bots) doesn't print that sentence. It carries the
 marker **Earlier data** beside its other chips, and the page says the sentence
@@ -649,6 +693,8 @@ doesn't print that sentence either, since the banner says it. **Queue** for the
 reset is still offered on a pull request that is behind, even while Update branch
 or the bot rebase is listed blocked as `rate_limited`.
 
+## Locking controls by forge
+
 The page locks controls by each forge's `actionLock`, not by `reachable`. From a
 server that doesn't send it, an unreachable forge locks everything, unless it
 was refused for the rate limit and reports its budgets.
@@ -659,6 +705,8 @@ earlier data by the server. The forge stays unreachable, so nothing queued or
 armed runs on it, and any other kind of failure locks the repository too. The
 page doesn't lock a row whose actions the server lists none of as
 `forge_unreachable`, though `actionLock` still says `all` for the forge.
+
+## Four limits
 
 Four limits to know:
 
@@ -675,6 +723,8 @@ Four limits to know:
   parser doesn't list it.
 - Update branch entries that auto-update would hide stay listed, blocked, since
   the rule runs after that choice.
+
+## When Merge is clickable
 
 Merge is clickable when the forge reports the merge is actually possible, and
 it's the row's button when it is the primary action. Otherwise it stays on the
@@ -741,12 +791,16 @@ is re-read too: if the pull request turns out to be merged or closed, that is
 what the row says, not "check your token". Only a rate limit skips the re-read,
 since it would be limited as well.
 
+## Permission refusals
+
 A permission refusal shows the server's own sentence when it sent one, so the
 row names what is missing: updating a branch that changes workflow files needs
 the GitHub App's Workflows permission, and the row says "GitHub won't let this
 app update a branch that changes workflow files. The app needs the Workflows
 permission, or update the branch by hand." Only a refusal with no message falls
 back to "Missing permission — check your token in Settings."
+
+## Closing an issue
 
 An issue's pop-up closes the same way, with a confirm step, a Closed header and
 Reopen as the undo, and adds a comment that posts before the close. See
@@ -760,6 +814,8 @@ that the conflict check is in progress, the toast says "Still checking for
 conflicts. Try again in a moment." and the pull request is not called
 conflicting. A missing review or
 check is named when the refusal's own text names it.
+
+## What shows after an action
 
 Turning auto-merge on or off shows on the row and in the pop-up as soon as the
 server accepts it. The page does not read the board again after the answer. A
@@ -777,6 +833,8 @@ Enable auto-merge can say the repo doesn't allow it or that the pull request is
 already ready to merge, and Renovate `rebase` can say the label is missing on the
 repo.
 
+## Closing a pull request that is already closed
+
 On Forgejo, Close on a pull request that is already closed is not refused.
 Forgejo treats it as done and answers success, so the dashboard shows no
 "already closed" message: the pull request is closed, which is what was asked.
@@ -785,6 +843,8 @@ is refused on both, and the server classifies it as `already_merged` or
 `already_closed` from the re-read. The
 `already_merged` answer also carries `mergedBy` and `mergedAt` when the forge
 reports them. The board doesn't show them yet.
+
+## When Retry is offered
 
 A locked action offers Retry only when waiting might fix it, such as a 502. When
 a forge's API budget is spent, the forge goes read-only: the controls that need
@@ -806,12 +866,16 @@ time, with a polite "Rate limit reset, actions available again" toast. While the
 forge is read-only the server stops refreshing it until the reset, so the rows
 are the last ones it saw. The live control's updated time shows how old they are.
 
+## Hosts of one forge kind
+
 A row names its forge kind, not the host. With several hosts of one kind,
 the controls are held back only when every one of them is unreachable or out
 of budget, and the Dependabot commands only when every one of them can't
 send them. With one host down and another healthy the controls still draw,
 and clicking a row from the down host fails with the forge's own answer. The
 queue button is not offered while any host of the kind is unreachable.
+
+## A forge that can't be reached
 
 A forge that can't be reached gets the same treatment. Its controls are not
 drawn either, and no row carries a Retry or a pointer to a status line. One
@@ -842,6 +906,8 @@ be read, or reports nothing on those components, the banner is as it was, and
 the failure is logged once. The API carries the facts as `providerStatus` on
 the forge's health (`indicator`, `components` and `incidents`).
 
+## A forge that answers but fails
+
 A forge that answers but fails is not unreachable. If GitHub replies 502, 503 or
 504 (a gateway timeout on a heavy query, say), the banner reads "GitHub returned
 504 Gateway Timeout. Showing data from 14:32, `3h ago`. Retrying
@@ -859,6 +925,8 @@ handshake failed, still shows as unreachable at once. When the forge answers
 again the controls return without a reload, with a polite "GitHub is reachable
 again, actions available" toast, and the banner clears. A row's own reason for
 Merge (stacked, waiting for CI) shows whenever its forge can be reached.
+
+## A missing token permission
 
 A missing token permission locks that action on that pull request, with no Retry
 either, and the reason points to Settings. Other pull requests and other actions
@@ -919,6 +987,8 @@ page follows how much of each budget is left (see [Rate
 limits](rate-limits.md#what-the-dashboard-shows)). The server sends the numbers
 and the page grades them against its own clock.
 
+## Queueing an action for the rate limit
+
 While a forge is rate limited, you can queue Update branch, `Dependabot: Rebase`
 or `Renovate: Rebase` to run when its budget comes back, instead of returning to
 click again. `POST /api/v1/queued-actions` stores the choice on the server,
@@ -954,6 +1024,8 @@ refusal is recorded with the same `code` and `message` the button would have
 shown. It runs with your own saved credentials for that forge and no one else's,
 and does nothing if you have removed them.
 
+### Merge and Close can't be queued
+
 Merge and Close can't be queued, and the API answers 400. They would act
 unattended on a pull request whose checks or commits may have changed in the
 meantime. To merge once the limit lifts, arm the forge's own auto-merge instead.
@@ -972,10 +1044,14 @@ the page is open, a polite toast says whether it was done, skipped with the
 reason ("Already merged") or failed. No queue button is offered for Merge or
 Close, for a pull request that isn't behind, or while the forge has budget left.
 
+## Old data in the header
+
 A forge that fails a refresh keeps showing its last good pull requests and
 issues, and the header says so next to it: "Showing data from 3m ago". The
 time comes from the server's `staleSince`, which is gone again after the next
 good refresh.
+
+## Auto-merge
 
 On a GitHub pull request that isn't already auto-merging, the pop-up's
 `Auto-merge` switch is off; turning it on arms the forge's own native auto-merge
@@ -995,6 +1071,8 @@ point. The switch only shows when GitHub itself accepts the request
 (`viewerCanEnableAutoMerge`): a stacked pull request whose base branch has no
 protection rule has nothing to wait for, so GitHub refuses it and the switch
 stays hidden. When GitHub's answer isn't known, the switch shows as usual.
+
+### Auto-merge on Forgejo
 
 On Forgejo this app does the merge itself. Turning the switch on stores your
 intent for that pull request and sends nothing to Forgejo. The pull request then
@@ -1025,6 +1103,8 @@ records each attempt by repo and number. Closing or merging the pull request
 elsewhere removes the intent, once Forgejo confirms it. A token that can push
 but not merge only finds out at the merge itself.
 
+### Auto-merge with failing CI
+
 A pull request whose CI is failing never offers Merge, whether auto-merge was
 armed or not and whatever else holds it back: a draft, a conflict or a branch
 that is behind with failing CI draws no Merge either. The row, the phone card
@@ -1039,6 +1119,8 @@ failing" on an unarmed row, and the server's "Blocked, CI is failing" on a row
 whose auto-merge stopped. The pop-up has them too. Other
 rows drop a blocked Merge too (a conflict, a branch that is behind, a waiting
 chip, an armed row), so failing CI is one of several cases, not the only one.
+
+### A merge scheduled in Forgejo
 
 A merge scheduled in Forgejo's own web UI ("Merge when checks succeed") shows
 as auto-merging too, with its switch turned on. Forgejo's pull request JSON
@@ -1055,6 +1137,8 @@ the refresh. Cancel auto-merge also calls Forgejo's
 cancel endpoint (`DELETE /repos/{owner}/{repo}/pulls/{n}/merge`), and treats
 "nothing scheduled" (404 or 409) as done.
 
+### A scheduled merge that fails
+
 A forge can fail to run a scheduled merge: it gets one try, and a try that
 fails can drop the schedule without telling the timeline. When the forge holds
 the merge, checks have passed and it still hasn't merged five minutes later,
@@ -1062,6 +1146,8 @@ the pull request's `autoMerge` says `stopped` with code `forge_has_not_merged`,
 and why when the server knows. Merge stays offered whenever the forge would
 take it, and the row draws it beside the `Auto-merge` switch, the only time
 it does while armed. A push starts the wait again.
+
+### Who holds the auto-merge
 
 Each pull request that is auto-merging also carries `autoMergeHeldBy`, so a
 client can word it right: `dashboard` when this app holds the intent and merges
@@ -1081,9 +1167,13 @@ fact as `autoMergeManager`: `app`, `forge` or `unknown`. `unknown` is sent for a
 forge this build doesn't know, and isn't a no. The older boolean
 `autoMergeHeldByApp` is gone from the API.
 
+### The note under a Forgejo repo
+
 Under a Forgejo repo's heading, when pull requests are grouped, a note says that
 Forge Dashboard handles auto-merge there, not Forgejo, and links to the "Forgejo
 auto-merge" card in Settings, which explains it in plain words.
+
+## Where results show
 
 Merge, close, auto-merge, Update branch, and the Dependabot and Renovate actions
 all report on the row you acted on, not in a banner at the top of the page. A
@@ -1112,6 +1202,8 @@ in a box to select. Retry shows only for a failure that can pass by itself, such
 as the forge not answering. The line clears when you dismiss it, when you start
 another action on the row, or when a refresh shows the pull request gone.
 
+## Toasts
+
 A toast appears bottom-right when something completes or fails: up to three at a
 time, the newest on top, with the `owner/repo#N`, a one-line message, "Show row"
 (scrolls to the row and focuses it; if a filter hides the row it clears just
@@ -1130,6 +1222,8 @@ until a refresh shows it landed or the wait runs out. One polite live region
 announces each event once and never reads out the countdown, and with reduced
 motion on, toasts appear without animation. The banner at the top is left for
 global conditions such as a rate limit or an unreachable forge.
+
+## The waiting chip
 
 The waiting chip is how a row says "something is happening, hold on". It is one
 chip in a slot in the row's action area. The slot takes room only while a chip
@@ -1192,6 +1286,8 @@ Pressing the switch on a merge Forgejo holds cancels the merge scheduled on
 Forgejo, and its hover text (`title`) says so. On GitHub, pressing it turns
 GitHub's own auto-merge off with `disablePullRequestAutoMerge`.
 
+### The chip on a desktop
+
 On a desktop the chip is a compact status, not a banner. It is as wide as its
 icon, its bold label, its lighter line and its button if it has them, 30px
 tall, up to the room it has. An armed chip has only the icon and the word. On
@@ -1206,6 +1302,8 @@ empty, at any width. On a list narrower than the one-line row (761px to 1190px
 of list width) the status cell stacks, so a waiting chip takes a line of its
 own at the cell's right edge, 30px tall.
 
+### The chip on a phone card
+
 On a phone card the slot reserves nothing. With no chip the slot is not drawn,
 so the card is no taller than its content and the divider sits within 16px of
 the pill line, with no band under the action either. A chip takes its own room,
@@ -1218,6 +1316,8 @@ position, the change is announced once by the live region, and with reduced
 motion on there is no animation (the card has none to turn off). Clearing the
 chip shrinks the card the same way. `tests/phone-row-status-gap.spec.ts`
 measures all of it.
+
+## Auto-merge wording
 
 The server's auto-merge sentences never name a forge. Where one would, it says
 "the forge" and the page swaps in the forge's capability label (GitHub,
@@ -1242,6 +1342,8 @@ when classic branch protection (read with admin rights on the repo) or a ruleset
 required status checks rule asks for it, and false when either could be read and
 none does. It is unknown only when neither could be read.
 
+## Empty pull requests
+
 When a pull request goes empty, because its branch
 landed on the base some other way, the app cancels an armed auto-merge on it
 (GitHub's with the same mutation, Forgejo's by dropping its intent) and the
@@ -1257,6 +1359,8 @@ carry every state, not colour. On a phone the chip fills the card's width
 without widening it, and its button is 44px high. The chip's wording lives in
 one place, `web/src/lib/wait-chip.ts`. A failure or a timeout is not a wait and
 stays a text line with Retry and Dismiss.
+
+## Update branch and bot rebases
 
 Update branch, `Dependabot: Rebase` and `Renovate: Rebase` only ask the forge or
 a bot to act, and the result shows up on a later refresh. On a row, Update
@@ -1286,6 +1390,8 @@ updated"), the `expired` phase ends it with a timed-out line, an error toast
 and Retry, and a record the page never clicked (a reload mid-wait) starts the
 row with the chip.
 
+### Dependabot and edited branches
+
 Dependabot refuses to rebase a branch that holds a commit it didn't write, such
 as a bot refreshing a lock file on it, and answers "can't rebase it". The server
 reads the head branch's commit authors and sets `editedByOthers` on such a pull
@@ -1294,6 +1400,8 @@ rebase out, and auto-update calls the forge's branch update rather than posting
 the comment. Recreate stays because it is the way to discard the foreign
 commits. A branch of more than 20 commits counts as edited, and the
 unauthenticated REST fallback can't tell, so there it is always false.
+
+### Waiting on the bot
 
 A bot `rebase` waits on the bot, not on the dashboard. The request button
 goes (a Renovate request leaves its cancel, a Dependabot one nothing), and the
@@ -1312,6 +1420,8 @@ chip reads `Settled`, then goes, and a toast says it finished. When the server
 marks it `expired` (ten minutes with no sign of the bot), the row says it timed
 out, with an error toast, and a Retry.
 
+### One request at a time
+
 Once a rebase is requested, the pull request offers no second request. While
 Renovate's rebase checkbox is ticked, a rebase is already waiting for Renovate,
 so the server lists `cancel_bot_rebase` instead of `bot_rebase`, and
@@ -1329,12 +1439,16 @@ Renovate is still consuming, and clearing it would withdraw the wrong request.
 A box found already ticked, by a click or by a queued request that was skipped,
 is shown as ticked and offers the cancel only while Renovate isn't rebasing.
 
+### Requests with no way back
+
 Two requests have no way back, so they list neither action and the wait chip is
 all the row shows: a Renovate rebase asked for with the `rebase` label (there is
 no box to clear), and any pending Dependabot command. A Dependabot `rebase` and
 `recreate` are both left out of the list while either waits, which also stops
 one from being sent over the other. A request that timed out is no longer
 pending, so the commands come back.
+
+### How Dependabot answers
 
 Dependabot tells you it got a command by reacting to the comment with a
 thumbs-up, and it can then take several minutes to push. The server looks for
@@ -1349,6 +1463,8 @@ push. Looking up the reaction needs no extra permission, and if GitHub can't
 answer, the chip stays on "Dependabot" and shows no error. Renovate and
 `Dependabot: Recreate` have no such signal and read as before.
 
+### The `botRequest` fields
+
 The server's `botRequest` has these fields: the bot, the action, a phase
 (`queued`, `rebasing` or `expired`), when it was asked, `expiresAt` (when the
 server stops waiting in that phase) and, for a Dependabot `rebase`,
@@ -1358,6 +1474,8 @@ head, or a pull request that was behind and isn't, means the bot pushed. An
 expired request goes after an hour. The record is in memory per account, so a
 server restart forgets it and a browser reload doesn't. The page shows the
 request as queued the moment you click, until the next snapshot says otherwise.
+
+### Queued Dependabot requests
 
 A queued Dependabot request names itself: `Rebase requested` or `Recreate
 requested` on the chip. While either command is pending the server lists
@@ -1375,6 +1493,8 @@ request. If another tab already sent the same command, the server answers 409
 with the `already_requested` code and the page shows the command as requested,
 not as a failure. Both commands come back once the bot has acted or the request
 has expired.
+
+## Bot actions beside Update branch
 
 A Dependabot or Renovate pull request lists Update branch beside the bot's own
 `Rebase` action (below), which stays the primary one. A pull request counts as Renovate's
@@ -1396,12 +1516,16 @@ request can therefore fall behind with nothing else to catch it up. When
 release-please does regenerate it, it force-pushes the branch, so the merge
 commit Update branch adds is overwritten rather than conflicting.
 
+### Dependabot commands
+
 A Dependabot-authored pull request on GitHub instead gets its own pair of
 buttons — `Dependabot: Rebase` and `Dependabot: Recreate` — that trigger
 Dependabot's own [comment commands](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/managing-pull-requests-for-dependency-updates#managing-dependabot-pull-requests-with-comment-commands)
 (`@dependabot rebase` / `@dependabot recreate`) instead of you switching to
 the forge to type them yourself. GitHub only — Dependabot doesn't run on
 Forgejo.
+
+### Dependabot on the Bots page
 
 On a Bots page row, `Dependabot: Rebase` is the main button and a chevron
 beside it, named `More Dependabot actions`, opens a menu with `Dependabot:
@@ -1414,6 +1538,8 @@ all cancel it. The pop-up lists `Dependabot: Rebase` and `Dependabot: Recreate`
 as separate buttons, and Recreate asks first there too. The menu opens under
 the button, so a row on a phone doesn't grow sideways.
 
+### Who Dependabot listens to
+
 Dependabot only honours these commands from a user with push access, and
 it ignores GitHub App accounts whatever permissions the App holds.
 So when you've connected a GitHub App, the commands go out as you: with your
@@ -1423,6 +1549,8 @@ and the buttons work. With an App, no saved token and no usable linked account,
 both buttons are locked with a reason that names both ways to unlock them, and
 the background pass below skips Dependabot pull requests, rather than posting
 comments Dependabot would only refuse.
+
+## Updating a branch without a click
 
 A repo with a behind pull request can also be brought up to date without a
 click at all, by enabling auto-update-branch for it in Settings. The Update branch
@@ -1448,6 +1576,8 @@ missing permission, isn't tried again until the pull request changes or an
 hour passes, and any other failure waits five minutes, so a stuck pull request
 costs one request, not one per refresh.
 
+### The pass budget
+
 The pass has a budget of its own. A refresh waits 30 seconds for the update and
 auto-merge calls that follow it, then moves on and cancels the call still in
 flight, so a forge that hangs on them can't hold the board at old rows. The
@@ -1464,6 +1594,8 @@ HTTP client does. A client that ignores its context keeps the single slot past
 the budget, so the queued writes start late and from a snapshot that could
 already be stale. The next refresh still publishes, since it doesn't wait for
 the slot.
+
+### Updates that auto-merge turns on
 
 Auto-merge turns the update on by itself where it is the only way forward: the
 pull request is behind, its base branch requires an up-to-date branch, and
@@ -1485,6 +1617,8 @@ permission refusal, and where that's the cause, `reason` says so in the same
 words as the Update branch button. Granting the permission doesn't retry at
 once: press Update branch, or wait for `retryAt`.
 
+### Limiting rebases to bot pull requests
+
 A repo can also rebase only its bot pull requests. Switch on rebase bots for
 it in Settings, Repositories, beside Auto-update, and the background pass
 sends a behind Dependabot or Renovate pull request its own rebase, the same
@@ -1499,6 +1633,8 @@ reports it. With a GitHub App installation, no saved personal access token
 and no usable linked GitHub account, the switch is locked, for the same reason
 the Dependabot buttons are. The lock covers the whole switch, so Renovate pull
 requests wait too.
+
+### A choice for one pull request
 
 Each pull request can also have its own say, whatever its repo does. Every
 pull request in `GET /api/v1/dashboard` carries its own state under
@@ -1541,6 +1677,8 @@ endpoint does, answers the same refusals, and writes only this app's own
 setting, so it sends nothing to a forge. Read the effective value and its
 source back from `autoUpdate` on the pull request in `get_dashboard`.
 
+### The pop-up switch
+
 In the details pop-up this is the switch "Update this branch
 automatically", just before the buttons: the same switch the rows draw for
 Auto-merge, with a track and thumb that say on or off and a name that never
@@ -1552,6 +1690,8 @@ its own. On a draft or a release-please pull request the switch is greyed but
 still reachable by keyboard, and the line under it gives the reason. A row
 carries a small "Auto-update on" or "Auto-update off" marker only where the
 choice is the pull request's own.
+
+## Renovate rebase
 
 A Renovate-authored pull request, on either forge, gets a `Renovate:
 Rebase` button that ticks the `rebase-check` checkbox in the pull request's
@@ -1566,6 +1706,8 @@ that label has to already exist on the repo (its labels API takes an
 existing label's ID, not an arbitrary name); the button reports that plainly
 instead of silently doing nothing if it doesn't.
 
+## The CI pill and its panel
+
 On a pull request with any CI reported, the CI pill is a button that opens
 a panel listing every individual job/check against its head commit —
 status, name, and a link to that job's own page on the forge — instead of
@@ -1578,6 +1720,8 @@ is listed once; where the two disagree, both are listed. A commit with no check
 run or Actions job lists its statuses alone. If GitHub's statuses can't be read
 for a commit with check runs, the panel still lists those runs, with any
 statuses it had read before the failure.
+
+### Progress while running
 
 While a pipeline is running, the pill also says how far it is: the word
 Running, then a count for each state that has any, in the order passed, running,
@@ -1609,6 +1753,8 @@ running pull request run (any `pull_request` event) leaves the running push run
 out so no job counts twice, and a commit with no pending check makes no extra
 call. Runs are matched to the commit ignoring the case of its SHA.
 
+### Cancelled
+
 A pull request whose only trouble is a cancelled job reads Cancelled: the same
 word and grey pill a main branch uses, and the word the pipeline panel gives the
 job. Nothing broke, so it is not Failed. On GitHub, whose combined state calls a
@@ -1626,6 +1772,8 @@ counts stay, as on a Running pill (a Passed or Failed pill on a pull request row
 keeps its word). Its accessible name reads `Cancelled 4 9: 4 passed, 9
 cancelled out of 13 checks.`, where the total is every check the pill counts.
 The branch pill stays the word alone; the count is in `checks.cancelled`.
+
+### Cancelled runs that a later run replaced
 
 On GitHub, a cancelled run that a later run replaced doesn't count at all. Two
 events a few seconds apart can start one workflow twice, and a concurrency group
@@ -1656,6 +1804,8 @@ it is Failed, and beside passed jobs alone it is Cancelled, counting how many of
 them passed and how many were cancelled. Close the panel and the row goes back
 to what the server sent.
 
+### Pill size
+
 The CI pill is one fixed-size pill, the same width and height in every state, so
 a refresh never moves its neighbours. It shows a word and, while a run goes, one
 count. The pill fills from the left as checks finish: "Running 12/44" is filled
@@ -1673,10 +1823,14 @@ reader still hears one button. The same pill is on the Bots page, the issue
 rows and Main branches. A tap anywhere on a pill that has checks opens the
 pipeline panel.
 
+### Skipped checks
+
 A skipped check is never said to have passed or run. Four skipped among 44 read
 "40 checks passed, 4 skipped" on a pass and "4 of 40 checks failed, 4 skipped"
 on a finished failure. While a run goes, "12 of 40 checks done" leaves them out
 of both numbers: a skipped check never runs.
+
+### Branch protection
 
 Where branch protection also holds the merge, the row's status line says
 "Blocked, the only run was cancelled" beside the Cancelled pill, because the
@@ -1709,10 +1863,14 @@ GitHub stops blocking it. The next refresh asks again, so the pill follows
 GitHub as soon as the merge state changes. A pull request with no check at all
 is never guessed at, since a repository may have no CI.
 
+### Right after a push
+
 Just after a push, a response from GitHub can briefly show the new head beside
 the finished checks of the previous commit. The server reads the id of the
 commit the checks belong to, and when it isn't the head of the pull request the
 pill stays pending until they agree.
+
+## Failed check output
 
 A check that failed or timed out, and has an excerpt or a job to read, also
 has a `Copy output` button under it. A cancelled check doesn't. The button copies
@@ -1742,6 +1900,8 @@ step` line stays. While the output is loading or failed to load, the excerpt
 and its button stay, and a failure says so beside a link to the job. A check
 with no job shows its excerpt in the same view, with no toggle.
 
+### Opening output again
+
 Opening the output of a job that finished more than 30 seconds ago a second time
 costs no forge request: the server keeps its log in memory (up to 32 MB, the
 least recently opened going first), named by the job and its finish time, and by
@@ -1751,6 +1911,8 @@ each time (`Cache-Control: no-store`). The finish time is the page's own word,
 since the server has no per-job record to check it against. A made-up time for a
 running job keeps its partial log under that key only, which no other open
 uses.
+
+### Output controls
 
 A row's controls sit in one row at its right edge: the text `Show output` or
 `Hide output` with a chevron, then `Copy` and `Open job` as 44-pixel icon buttons.
@@ -1790,6 +1952,8 @@ a change in the dialog is still there in the panel. The log is the only scroll
 area in the dialog, except on a screen under 480px tall (a phone on its side,
 text at 400%), where the dialog scrolls as one.
 
+### Failed GitHub jobs
+
 On GitHub, each failed Actions job also carries how long it ran, the step that
 failed and an excerpt: up to 20 lines of its log as plain text, with
 timestamps and colour codes removed, capped at 2,000 characters. The lines lead
@@ -1800,6 +1964,8 @@ error line ends where the clean-up starts. Only the last
 cost up to three extra requests per failed job (at most five jobs), made only
 when the panel opens. A check that isn't an Actions job, or a log the token
 can't read or that has expired, shows without them, and keeps its link.
+
+### Failed Forgejo jobs
 
 On Forgejo, a failed job carries the same kind of excerpt, but no failed step.
 A finished job's start and finish come from its steps, which the list reads one
@@ -1835,6 +2001,8 @@ without an excerpt. A Forgejo too old to serve job logs answers those reads
 with a bare 404 that carries none of its own error body; the request log
 records that as an error rather than as a pruned log, so the gap stays visible
 there. The API stats page counts requests only and doesn't show outcomes.
+
+## Rerun failed checks
 
 A pull request whose CI is failing also offers `Rerun failed checks` at the top
 of that panel on both GitHub and Forgejo. It reruns only the failed jobs of each
@@ -1883,6 +2051,8 @@ rerun and is skipped; a pull request with nothing left to rerun answers "no
 failed job to rerun" (`POST /api/v1/pull-requests/rerun-checks`, listed as
 `rerun_checks` in `allowedActions`).
 
+### Forgejo versions
+
 Forgejo added the rerun routes in version 17. Versions 7 to 16 have none,
 so on those the dashboard reads the instance's version in the background on its
 first refresh and draws no button: the button in the details dialog is
@@ -1903,6 +2073,8 @@ a version: "The forge couldn't find that run, job, or pull request. It may not
 support rerunning checks from here, or the token can't see this repository." On
 a default branch, where no pull request is looked up, the sentence reads "run or
 job". A block that has gone stale is lifted if the read fails, not kept.
+
+### Partial restarts
 
 Forgejo restarts one job per request, so a refusal can come after earlier jobs
 already went. The panel then says which: for example "Restarted build. Did not
@@ -1925,6 +2097,8 @@ advice stays: "The forge didn't answer. Try again in a moment. Restarted build.
 Did not restart test." A refusal of the first job says nothing of the kind,
 because nothing restarted.
 
+### Blocked reruns
+
 `rerun_checks` still appears in `allowedActions` for a blocked
 Forgejo, listed blocked with the code `rerun_unsupported` and the sentence as
 its `message`. A click answers 409 with the same
@@ -1936,6 +2110,8 @@ The page reads that block from the row's own `rerun_checks` entry, and no longer
 from forge health. A code it doesn't know, or `forge_unreachable`, is not this
 block. The Main branches page has no actions on its rows, so it learns of the
 block from the 409: the refusal's sentence shows and the button goes.
+
+### Dependabot commands that are blocked
 
 The same holds for the Dependabot commands. On a GitHub App with no saved
 personal token, a Dependabot pull request's `bot_rebase` and `bot_recreate` are
@@ -1953,6 +2129,8 @@ doesn't know, so a newer server never locks a switch by surprise.
 A click on a blocked host answers 409 with the same code. Like the
 rerun block, the board's block holds only when every host of the kind is
 blocked.
+
+### Cancelling a run
 
 While a pull request has a check running or waiting, even beside one that
 already failed, the same panel offers `Cancel run: <workflow>` for each workflow
@@ -2000,6 +2178,8 @@ check costs up to four. A failed lookup leaves the run's name and number empty
 and the list intact, and the run id still lets the panel offer the cancel. The
 panel doesn't claim a run has finished or stopped until it sees the run's own
 jobs finish.
+
+## Groups in the pipeline panel
 
 The panel groups checks by status, in this order: `Needs attention`,
 `Running`, `Queued`, `Passed`, `Cancelled`, `Skipped`. A group with no check
