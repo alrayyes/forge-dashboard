@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.15.0](https://github.com/alrayyes/forge-dashboard/compare/v17.14.0...v17.15.0) (2026-12-14)
+
+
+### Features
+
+* **web:** say in Settings how to install the app ([#7337](https://github.com/alrayyes/forge-dashboard/issues/7337)) ([f14803c](https://github.com/alrayyes/forge-dashboard/commit/f14803cf27a7193c8c042379fa189e35dab25d78))
+
 ## [17.14.0](https://github.com/alrayyes/forge-dashboard/compare/v17.13.1...v17.14.0) (2026-12-14)
 
 
