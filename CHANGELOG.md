@@ -1,5 +1,17 @@
 # Changelog
 
+## [18.5.0](https://github.com/alrayyes/forge-dashboard/compare/v18.4.0...v18.5.0) (2026-12-14)
+
+
+### Features
+
+* **web:** show a milestone's progress in its pill ([#7404](https://github.com/alrayyes/forge-dashboard/issues/7404)) ([8abfd83](https://github.com/alrayyes/forge-dashboard/commit/8abfd83a6fa3010d0c3d8f3910dee5bab16836fb))
+
+
+### Bug Fixes
+
+* **web:** name the forge on hidden rows and style the hidden note ([#7411](https://github.com/alrayyes/forge-dashboard/issues/7411)) ([66115f1](https://github.com/alrayyes/forge-dashboard/commit/66115f1a40589ee31f9f244284da33f85c6626f7))
+
 ## [18.4.0](https://github.com/alrayyes/forge-dashboard/compare/v18.3.1...v18.4.0) (2026-12-14)
 
 
