@@ -178,6 +178,7 @@ const singleUserSpecs = [
   '**/issue-milestone-chip.spec.ts',
   '**/pull-milestone-chip.spec.ts',
   '**/issues-milestone-filter.spec.ts',
+  '**/issues-group-milestone.spec.ts',
   '**/pr-author-avatar.spec.ts',
   '**/repo-logo.spec.ts',
   '**/repo-author-multi-select.spec.ts',
