@@ -24,17 +24,26 @@ func TestReferencedIssueRefs_PartOfIsAReference(t *testing.T) {
 	t.Parallel()
 
 	for _, text := range []string{"Part of #12", "part of: #12", "(Part of #12)", "Part of #3, #12"} {
-		got := referenced(dashboard.ForgeGitHub, "", text)
-		assert.Contains(t, issueNumbers(got), 12, text)
+		t.Run(text, func(t *testing.T) {
+			t.Parallel()
+
+			got := referenced(dashboard.ForgeGitHub, "", text)
+
+			assert.Contains(t, issueNumbers(got), 12)
+		})
 	}
 }
 
-func TestReferencedIssueRefs_ApartOfIsNotAReference(t *testing.T) {
+func TestReferencedIssueRefs_PartOfInsideAWordIsNotAReference(t *testing.T) {
 	t.Parallel()
 
-	got := referenced(dashboard.ForgeGitHub, "", "Rapart of #12\nDepart of #13")
+	for _, text := range []string{"Rapart of #12", "Depart of #13"} {
+		t.Run(text, func(t *testing.T) {
+			t.Parallel()
 
-	assert.Empty(t, got)
+			assert.Empty(t, referenced(dashboard.ForgeGitHub, "", text))
+		})
+	}
 }
 
 func TestReferencedIssueRefs_ABareMentionIsNotAReference(t *testing.T) {

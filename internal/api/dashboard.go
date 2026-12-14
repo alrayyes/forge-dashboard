@@ -203,7 +203,7 @@ type issueView struct {
 	// issue without closing it.
 	MentionedByPullRequests []linkedPullRequest `json:"mentionedByPullRequests"`
 	// ReferencedByPullRequests are the open pull requests that reference this
-	// issue (Refs, Related to, See) without closing it.
+	// issue (Refs, Related to, See, Part of) without closing it.
 	ReferencedByPullRequests []linkedPullRequest `json:"referencedByPullRequests"`
 }
 
@@ -332,7 +332,7 @@ func mentionedIssues(pr dashboard.PullRequest) []mentionedIssue {
 	return withRelation(pr, pr.MentionedPlainly(), relationMentions)
 }
 
-// referencedIssues lists what pr references with Refs, Related to or See,
+// referencedIssues lists what pr references with Refs, Related to, See or Part of,
 // less whatever it closes. Never nil.
 func referencedIssues(pr dashboard.PullRequest) []mentionedIssue {
 	return withRelation(pr, pr.RefsOnly(), relationRefs)
