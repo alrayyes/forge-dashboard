@@ -1355,13 +1355,17 @@ paths:
         ID is stored as an installation only when it is in the connected
         user's own `GET /user/installations`, read with the linked account's
         token. Otherwise nothing is stored, and neither is it when GitHub is
-        disconnected while it is being checked. Redirects to `/setup`, with
-        `?error=<code>` when nothing was stored, also when the install was
-        started from Settings: this redirect carries no `state` that
-        `returnTo` could be held with. An owner who may not install
+        disconnected while it is being checked. This redirect carries no
+        `state` that `returnTo` could be held with, so the board decides where
+        it ends. A board that has finished setup, with an installation saved or
+        Forgejo linked, redirects to `/settings.html#connections`, with
+        `?error=<code>&forge=github` when nothing was stored. A board still in
+        first-time setup redirects to `/setup`, with `?error=<code>` when
+        nothing was stored. An owner who may not install
         the App sends a request to the organisation's owners instead, and
         GitHub then sends the browser here with `setup_action=request` and no
-        `installation_id`: that redirects to `/setup?install=requested`.
+        `installation_id`: that redirects to `?install=requested` on whichever
+        of the two pages applies.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -1379,7 +1383,7 @@ paths:
           }
       responses:
         "303":
-          description: Stored, or not. Redirects to `/setup`, with `?error=<code>` when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
+          description: Stored, or not. Redirects to Settings or the setup page, as described above. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
           description: An API token was presented without a session cookie, and it is not valid.
           content:
