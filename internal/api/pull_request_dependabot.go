@@ -19,9 +19,9 @@ var dependabotCommentBodies = map[string]string{
 	"recreate": dashboard.DependabotRecreateComment,
 }
 
-// pullRequestDependabotActionRequest matches
+// pullRequestBotRebaseRequest matches
 // components.schemas.PullRequestBotRebaseRequest.
-type pullRequestDependabotActionRequest struct {
+type pullRequestBotRebaseRequest struct {
 	Forge    string `json:"forge"`
 	FullName string `json:"fullName"`
 	Number   int    `json:"number"`
@@ -47,7 +47,7 @@ type dependabotTarget struct {
 // and answers 400 itself when it can't. The action is checked before
 // the repo name, which is the order this endpoint always had.
 func readDependabotTarget(w http.ResponseWriter, r *http.Request) (dependabotTarget, bool) {
-	var req pullRequestDependabotActionRequest
+	var req pullRequestBotRebaseRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorBody("invalid request body"))
 

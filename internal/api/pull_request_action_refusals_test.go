@@ -35,9 +35,9 @@ type refusalSource struct {
 // botAuthorOf is the author a bot endpoint's pull request needs on the board.
 func botAuthorOf(endpoint string) string {
 	switch endpoint {
-	case "dependabot-action":
+	case "dependabot":
 		return "dependabot[bot]"
-	case "renovate-rebase":
+	case "renovate":
 		return "renovate[bot]"
 	}
 
@@ -102,8 +102,8 @@ var refusableEndpoints = []actionEndpoint{
 	{"close", "/api/v1/pull-requests/close", nil},
 	{"update-branch", "/api/v1/pull-requests/update-branch", nil},
 	{"auto-merge", "/api/v1/pull-requests/auto-merge", nil},
-	{"dependabot-action", "/api/v1/pull-requests/bot-rebase", map[string]any{"action": "rebase"}},
-	{"renovate-rebase", "/api/v1/pull-requests/bot-rebase", map[string]any{"action": "rebase"}},
+	{"dependabot", "/api/v1/pull-requests/bot-rebase", map[string]any{"action": "rebase"}},
+	{"renovate", "/api/v1/pull-requests/bot-rebase", map[string]any{"action": "rebase"}},
 }
 
 func postAction(t *testing.T, srvURL string, cookie *http.Cookie, ep actionEndpoint, forge string) (int, actionErrorBody) {
@@ -168,10 +168,10 @@ func TestPullRequestActions_RefusedOnAMergedOrClosedPR_AnswerTheStaleCode(t *tes
 		{"update-branch", dashboard.ForgeForgejo, validation, dashboard.PullRequestState{Closed: true}, "already_closed"},
 		{"auto-merge", dashboard.ForgeGitHub, validation, dashboard.PullRequestState{Merged: true, Closed: true}, "already_merged"},
 		{"auto-merge", dashboard.ForgeGitHub, validation, dashboard.PullRequestState{Closed: true}, "already_closed"},
-		{"dependabot-action", dashboard.ForgeGitHub, validation, dashboard.PullRequestState{Merged: true, Closed: true}, "already_merged"},
-		{"dependabot-action", dashboard.ForgeGitHub, validation, dashboard.PullRequestState{Closed: true}, "already_closed"},
-		{"renovate-rebase", dashboard.ForgeForgejo, validation, dashboard.PullRequestState{Merged: true, Closed: true}, "already_merged"},
-		{"renovate-rebase", dashboard.ForgeGitHub, validation, dashboard.PullRequestState{Closed: true}, "already_closed"},
+		{"dependabot", dashboard.ForgeGitHub, validation, dashboard.PullRequestState{Merged: true, Closed: true}, "already_merged"},
+		{"dependabot", dashboard.ForgeGitHub, validation, dashboard.PullRequestState{Closed: true}, "already_closed"},
+		{"renovate", dashboard.ForgeForgejo, validation, dashboard.PullRequestState{Merged: true, Closed: true}, "already_merged"},
+		{"renovate", dashboard.ForgeGitHub, validation, dashboard.PullRequestState{Closed: true}, "already_closed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.endpoint+"/"+string(tc.forge)+"/"+tc.code, func(t *testing.T) {
@@ -407,20 +407,20 @@ func TestPullRequestRenovateRebase_MissingLabelOnAnOpenPR_AnswersLabelMissing(t 
 	}
 	srvURL, cookie := newRefusalServer(t, dashboard.ForgeForgejo, source)
 
-	status, body := postAction(t, srvURL, cookie, endpointFor("renovate-rebase"), "forgejo")
+	status, body := postAction(t, srvURL, cookie, endpointFor("renovate"), "forgejo")
 
 	assert.Equal(t, http.StatusNotFound, status)
 	assert.Equal(t, "label_missing", body.Code)
 	assert.Contains(t, body.Message, "rebase")
 }
 
-func TestPullRequestDependabotAction_BlockedAppAnswersDependabotUnavailableWithTheReason(t *testing.T) {
+func TestPullRequestBotRebase_Dependabot_BlockedAppAnswersDependabotUnavailableWithTheReason(t *testing.T) {
 	t.Parallel()
 
 	source := &refusalSource{forge: dashboard.ForgeGitHub, author: "dependabot[bot]", blocked: "Dependabot ignores GitHub Apps"}
 	srvURL, cookie := newRefusalServer(t, dashboard.ForgeGitHub, source)
 
-	status, body := postAction(t, srvURL, cookie, endpointFor("dependabot-action"), "github")
+	status, body := postAction(t, srvURL, cookie, endpointFor("dependabot"), "github")
 
 	assert.Equal(t, http.StatusConflict, status)
 	assert.Equal(t, "dependabot_unavailable", body.Code)

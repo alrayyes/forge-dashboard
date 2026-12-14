@@ -33,8 +33,8 @@ func TestContract_PullRequestActionRefusalsAreDocumented(t *testing.T) {
 		endpointFor("update-branch"),
 		endpointFor("auto-merge"),
 		{"auto-merge-cancel", "/api/v1/pull-requests/auto-merge/cancel", nil},
-		endpointFor("dependabot-action"),
-		endpointFor("renovate-rebase"),
+		endpointFor("dependabot"),
+		endpointFor("renovate"),
 	}
 	refusals := map[string]error{
 		"permission":  mergeRefusal(dashboard.ForgeErrorUnauthorized, "github: PUT x: Resource not accessible"),

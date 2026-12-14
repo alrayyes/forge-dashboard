@@ -36,7 +36,7 @@ func (f *fakeCommenterSource) CommentPullRequest(_ context.Context, owner, name 
 	return f.commentErr
 }
 
-func postDependabotAction(t *testing.T, srvURL string, sessionCookie *http.Cookie, fullName string, number int, action string) *http.Response {
+func postBotRebaseAsDependabot(t *testing.T, srvURL string, sessionCookie *http.Cookie, fullName string, number int, action string) *http.Response {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{"forge": "github", "fullName": fullName, "number": number, "action": action})
 	require.NoError(t, err)
@@ -50,13 +50,13 @@ func postDependabotAction(t *testing.T, srvURL string, sessionCookie *http.Cooki
 	return resp
 }
 
-func TestPullRequestDependabotAction_Rebase_PostsExactCommentText(t *testing.T) {
+func TestPullRequestBotRebase_Dependabot_Rebase_PostsExactCommentText(t *testing.T) {
 	t.Parallel()
 
 	source := &fakeCommenterSource{forge: dashboard.ForgeGitHub, prs: []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 42, "dependabot[bot]")}}
 	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
 
-	resp := postDependabotAction(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 42, "rebase")
+	resp := postBotRebaseAsDependabot(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 42, "rebase")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
@@ -66,33 +66,33 @@ func TestPullRequestDependabotAction_Rebase_PostsExactCommentText(t *testing.T) 
 	assert.Equal(t, "@dependabot rebase", source.lastBody)
 }
 
-func TestPullRequestDependabotAction_Recreate_PostsExactCommentText(t *testing.T) {
+func TestPullRequestBotRebase_Dependabot_Recreate_PostsExactCommentText(t *testing.T) {
 	t.Parallel()
 
 	source := &fakeCommenterSource{forge: dashboard.ForgeGitHub, prs: []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 1, "dependabot[bot]")}}
 	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
 
-	resp := postDependabotAction(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 1, "recreate")
+	resp := postBotRebaseAsDependabot(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 1, "recreate")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
 	assert.Equal(t, "@dependabot recreate", source.lastBody)
 }
 
-func TestPullRequestDependabotAction_UnknownAction_Returns400AndPostsNothing(t *testing.T) {
+func TestPullRequestBotRebase_Dependabot_UnknownAction_Returns400AndPostsNothing(t *testing.T) {
 	t.Parallel()
 
 	source := &fakeCommenterSource{forge: dashboard.ForgeGitHub}
 	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	resp := postDependabotAction(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 1, "close")
+	resp := postBotRebaseAsDependabot(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 1, "close")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	assert.Empty(t, source.lastBody)
 }
 
-func TestPullRequestDependabotAction_CommentFails_ClassifiesByError(t *testing.T) {
+func TestPullRequestBotRebase_Dependabot_CommentFails_ClassifiesByError(t *testing.T) {
 	t.Parallel()
 
 	source := &fakeCommenterSource{
@@ -105,25 +105,25 @@ func TestPullRequestDependabotAction_CommentFails_ClassifiesByError(t *testing.T
 	}
 	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
 
-	resp := postDependabotAction(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 1, "rebase")
+	resp := postBotRebaseAsDependabot(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 1, "rebase")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 }
 
-func TestPullRequestDependabotAction_MalformedFullName_Returns400(t *testing.T) {
+func TestPullRequestBotRebase_Dependabot_MalformedFullName_Returns400(t *testing.T) {
 	t.Parallel()
 
 	source := &fakeCommenterSource{forge: dashboard.ForgeGitHub}
 	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
 
-	resp := postDependabotAction(t, srvURL, sessionCookie, "not-owner-slash-repo", 1, "rebase")
+	resp := postBotRebaseAsDependabot(t, srvURL, sessionCookie, "not-owner-slash-repo", 1, "rebase")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }
 
-func TestPullRequestDependabotAction_Unauthenticated_Returns401(t *testing.T) {
+func TestPullRequestBotRebase_Dependabot_Unauthenticated_Returns401(t *testing.T) {
 	t.Parallel()
 
 	source := &fakeCommenterSource{forge: dashboard.ForgeGitHub}
@@ -146,13 +146,13 @@ func (*blockedCommenterSource) DependabotCommandsBlockedReason() string {
 	return "Dependabot ignores GitHub Apps"
 }
 
-func TestPullRequestDependabotAction_CommandsBlocked_Returns409WithReasonAndPostsNothing(t *testing.T) {
+func TestPullRequestBotRebase_Dependabot_CommandsBlocked_Returns409WithReasonAndPostsNothing(t *testing.T) {
 	t.Parallel()
 
 	source := &blockedCommenterSource{fakeCommenterSource{forge: dashboard.ForgeGitHub, prs: []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 1, "dependabot[bot]")}}}
 	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
 
-	resp := postDependabotAction(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 1, "rebase")
+	resp := postBotRebaseAsDependabot(t, srvURL, sessionCookie, "alrayyes/tempus-fugit", 1, "rebase")
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusConflict, resp.StatusCode)

@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -44,7 +45,7 @@ func TestBotNamedEndpoints_AreNotServed(t *testing.T) {
 
 			_, got := postActionRecorded(t, srvURL, cookie, actionEndpoint{name: path, path: path}, "github")
 
-			assert.Contains(t, []int{404, 405}, got.status)
+			assert.Equal(t, http.StatusNotFound, got.status)
 		})
 	}
 }
