@@ -1,5 +1,7 @@
 // The one entry to the connections feature: signing in to a forge, from the
 // setup page and from Settings → Connections (#3951).
+
+export { default as ConnectionsSection } from './ConnectionsSection.svelte';
 export { type Disconnected, follow, recheck } from './disconnect.js';
 export { default as ForgejoAppGuide } from './ForgejoAppGuide.svelte';
 export { default as ForgejoConnection } from './ForgejoConnection.svelte';
