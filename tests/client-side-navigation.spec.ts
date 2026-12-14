@@ -143,9 +143,9 @@ test.describe('client-side navigation', () => {
       'aria-current',
       'page',
     );
-    // Releases lives in the More sheet, which stays in the page.
+    // Releases has the fourth tab on the phone bar (#7380).
     await expect(
-      page.locator('.more-sheet a[href="/releases.html"]'),
+      page.locator('.bottom-nav a[href="/releases.html"]'),
     ).toHaveAttribute('aria-current', 'page');
   });
 

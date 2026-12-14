@@ -67,9 +67,11 @@ async function open(page: Page, width: number) {
   );
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/settings.html');
-  // The counts are in whichever navigation this width shows.
+  // The counts are in whichever navigation this width shows. The phone bar has
+  // Releases (22) in the slot Issues (309) has in the header (#7380).
+  const total = width <= 760 ? /^22$/ : /^309$/;
   await expect(
-    page.locator('.nav-total').filter({ hasText: '309', visible: true }),
+    page.locator('.nav-total').filter({ hasText: total, visible: true }),
   ).toHaveCount(1);
 }
 

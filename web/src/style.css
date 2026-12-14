@@ -4160,32 +4160,13 @@ footer a.mono:focus-visible {
 }
 
 /* ---- the More tab and its sheet (#6170) ----
-   The tab is a button that looks like its neighbours. The dot is a red mark on
-   the icon for a failure inside the sheet; the tab's name says it in words. */
+   The tab is a button that looks like its neighbours. */
 button.bottom-nav-link {
   position: relative;
   border: 0;
   background: transparent;
   font: inherit;
   cursor: pointer;
-}
-.more-dot {
-  position: absolute;
-  top: 8px;
-  left: calc(50% + 4px);
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--critical);
-  border: 2px solid var(--surface);
-  box-sizing: content-box;
-}
-@media (forced-colors: active) {
-  .more-dot {
-    forced-color-adjust: none;
-    background: Mark;
-    border-color: Canvas;
-  }
 }
 
 /* A modal <dialog> pinned to the bottom edge, like the filter sheet: the
