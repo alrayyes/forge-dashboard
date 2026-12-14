@@ -97,7 +97,8 @@ Forge Board can sit on a home screen or in an app launcher, with its own icon
 and no browser bar. In Chrome, choose the install option in the address bar or
 menu. On an iPhone, choose Share, then Add to Home Screen, in Safari. The
 installed iOS app keeps its own sign-in, so you sign in there once even if
-Safari already has a session.
+Safari already has a session. Settings, under Display, shows the steps for
+your browser, with an Install button where the browser offers one.
 
 There is no offline mode and no service worker: a cached page would show stale
 pull request state, so the app needs the server to be reachable.

@@ -8,6 +8,8 @@
   import { syncThemeFromServer } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
   import Footer from "#lib/Footer.svelte";
+  // Listens from the first page load, not only once Settings is open.
+  import "#lib/install-prompt.svelte.js";
   import { forgetInstall } from "#lib/features/connections/index.js";
   import { boardNeedsSetup } from "#lib/setup-gate.js";
   import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
