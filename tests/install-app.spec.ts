@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './server-fixture';
 
 // The head tags a phone reads to install the app, as the built binary serves
@@ -53,4 +54,31 @@ test('a picked theme colours the status bar before the app starts', async ({
   await expect(
     page.locator('meta[name="theme-color"][media*="light"]'),
   ).toHaveAttribute('content', '#0b0f14');
+});
+
+test('Settings offers to install once the browser says it can', async ({
+  page,
+}) => {
+  await page.goto('/settings.html');
+  const card = page.locator('#install-help');
+  await expect(card).toBeVisible();
+
+  // Stands in for Chrome's own event, which a test browser never fires.
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    Object.assign(event, {
+      prompt: async () => {
+        document.body.dataset.prompted = 'yes';
+      },
+    });
+    window.dispatchEvent(event);
+  });
+  const results = await new AxeBuilder({ page })
+    .include('#install-help')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
+  await card.getByRole('button', { name: 'Install app' }).click();
+
+  await expect(page.locator('body')).toHaveAttribute('data-prompted', 'yes');
 });
