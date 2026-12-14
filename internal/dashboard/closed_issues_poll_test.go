@@ -2,8 +2,10 @@ package dashboard_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -129,4 +131,60 @@ func TestService_SetClosedIssues_ReadsOnceAtStartWithoutWaitingForTheInterval(t 
 	go agg.RunClosedIssues(ctx, &ledger, time.Hour)
 
 	assert.Eventually(t, func() bool { return len(ledger.List(time.Now())) == 1 }, time.Second, 5*time.Millisecond)
+}
+
+// failsOnce is a closed-reading source whose first read fails.
+type failsOnce struct {
+	*closedReadingSource
+
+	mu    sync.Mutex
+	tried bool
+}
+
+func (s *failsOnce) ReadClosedIssues(ctx context.Context, repos []string, since time.Time) ([]dashboard.ClosedIssue, error) {
+	s.mu.Lock()
+	first := !s.tried
+	s.tried = true
+	s.mu.Unlock()
+	if first {
+		return nil, errReadFailed
+	}
+
+	return s.closedReadingSource.ReadClosedIssues(ctx, repos, since)
+}
+
+var errReadFailed = errors.New("the forge is down")
+
+func TestAggregator_RunClosedIssues_AFailedFirstReadIsRetriedLongBeforeTheInterval(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		_, src := newClosedReadingAggregator(t)
+		flaky := &failsOnce{closedReadingSource: src}
+		agg := dashboard.NewAggregator([]dashboard.Source{flaky})
+		agg.Refresh(t.Context())
+		var ledger dashboard.ClosedIssues
+		ctx, cancel := context.WithCancel(t.Context())
+		go agg.RunClosedIssues(ctx, &ledger, time.Hour)
+
+		time.Sleep(5 * time.Minute)
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+
+		assert.Len(t, ledger.List(time.Now()), 1)
+	})
+}
+
+func TestAggregator_PollClosedIssues_AnIssueOpenAgainSinceItsCloseIsNotKept(t *testing.T) {
+	t.Parallel()
+
+	agg, src := newClosedReadingAggregator(t)
+	src.result.Issues = []dashboard.Issue{{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 4, UpdatedAt: time.Now()}}
+	agg.Refresh(t.Context())
+	var ledger dashboard.ClosedIssues
+
+	agg.PollClosedIssues(t.Context(), &ledger)
+
+	assert.Empty(t, ledger.List(time.Now()))
 }
