@@ -3085,6 +3085,43 @@ func (e graphqlErrorEntry) alias() string {
 	return alias
 }
 
+// isBranchFailure reports whether the error belongs to one requested branch,
+// so the read goes on without it, rather than failing the whole request.
+func (e graphqlErrorEntry) isBranchFailure(ctx context.Context, partial map[string]struct{}, header http.Header) bool {
+	if _, requested := partial[e.alias()]; !requested || e.throttled(header) {
+		return false
+	}
+
+	return !onlyPermanentPartial(ctx) || e.permanent()
+}
+
+// permanent reports whether the error is GitHub saying the thing is not there
+// or not reachable for this caller, which it says the same way every time.
+func (e graphqlErrorEntry) permanent() bool {
+	switch graphqlErrorKind(cmp.Or(e.Type, e.Extensions.Type)) {
+	case dashboard.ForgeErrorNotFound, dashboard.ForgeErrorUnauthorized:
+		return true
+	default:
+		return false
+	}
+}
+
+type onlyPermanentKey struct{}
+
+// withOnlyPermanentPartial makes an aliased read treat a branch's error as that
+// branch's alone only when it is a permanent one (not found, not allowed). Any
+// other error fails the whole request, for a caller that cannot go on with a
+// branch missing from the answer.
+func withOnlyPermanentPartial(ctx context.Context) context.Context {
+	return context.WithValue(ctx, onlyPermanentKey{}, true)
+}
+
+func onlyPermanentPartial(ctx context.Context) bool {
+	on, _ := ctx.Value(onlyPermanentKey{}).(bool)
+
+	return on
+}
+
 // throttled reports whether the error is GitHub limiting the caller. That is
 // the whole request failing however deep its path points, so it is never
 // treated as one branch's failure.
@@ -3299,7 +3336,7 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 	c.countGraphQLCost(ctx, envelope.Data)
 	failed := make(map[string]struct{})
 	for _, entry := range envelope.Errors {
-		if _, requested := partial[entry.alias()]; !requested || entry.throttled(resp.Header) {
+		if !entry.isBranchFailure(ctx, partial, resp.Header) {
 			return nil, c.graphqlQueryError(ctx, resp, entry)
 		}
 		failed[entry.alias()] = struct{}{}

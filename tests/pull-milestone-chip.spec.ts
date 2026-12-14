@@ -7,7 +7,15 @@ import { test } from './server-fixture';
 // A pull request row in a milestone shows the chip an Issues row has, on the
 // Pull requests and Bots pages, and it opens the same dialog (#7198).
 
-function pull(number: number, title: string, author: string, inIt: boolean) {
+type Counts = { openCount: number; closedCount: number };
+
+function pull(
+  number: number,
+  title: string,
+  author: string,
+  inIt: boolean,
+  counts?: Counts,
+) {
   return {
     forge: 'github',
     repo: 'alrayyes/app',
@@ -21,15 +29,15 @@ function pull(number: number, title: string, author: string, inIt: boolean) {
     labels: [],
     mergeStatus: 'mergeable',
     behind: false,
-    ...(inIt && { milestone: { number: 1, title: 'v2.0' } }),
+    ...(inIt && { milestone: { number: 1, title: 'v2.0', ...counts } }),
     createdAt: new Date().toISOString(),
     updatedAt: new Date(Date.now() - (100 - number) * 1000).toISOString(),
   };
 }
 
-async function open(page: Page, path: string, author: string) {
+async function open(page: Page, path: string, author: string, counts?: Counts) {
   const pulls = [
-    pull(1, 'In a milestone', author, true),
+    pull(1, 'In a milestone', author, true, counts),
     pull(2, 'In none', author, false),
   ];
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
@@ -102,4 +110,26 @@ for (const { name, path, author } of [
       await expect(page.getByRole('dialog', { name: 'v2.0' })).toBeVisible();
     });
   }
+}
+
+// The fill and the count beside it must not change the row's height (#7360).
+for (const width of [390, 768, 1280]) {
+  test(`Pull requests at ${width}px: the milestone counts leave the row height as it was`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const path = '/pull-requests.html';
+    await open(page, path, 'claude');
+    const before = (await row(page, 'In a milestone').boundingBox())?.height;
+
+    await open(page, path, 'claude', { openCount: 5, closedCount: 3 });
+    const chip = row(page, 'In a milestone').getByRole('button', {
+      name: 'Milestone: v2.0, 3 of 8 issues closed',
+    });
+    await expect(chip).toBeVisible();
+    expect((await row(page, 'In a milestone').boundingBox())?.height).toBe(
+      before,
+    );
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
 }

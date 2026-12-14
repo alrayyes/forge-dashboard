@@ -33,10 +33,6 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
   { file: /^web\/src\/routes\/setup\//, why: 'setup' },
   { file: /^web\/src\/lib\/setup(-gate)?\.ts$/, why: 'setup' },
   {
-    file: /^web\/src\/routes\/\(app\)\/settings\/\+page\.svelte$/,
-    why: 'the state and save of the connection fields; narrow this once they move into the Connections section (#6997)',
-  },
-  {
     file: /^web\/src\/lib\/settings-groups\.ts$/,
     allow: /'(github|forgejo)-(token|url)'/g,
     why: 'ids of the connection fields in Settings',

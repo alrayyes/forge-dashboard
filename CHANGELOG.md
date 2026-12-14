@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.9.0](https://github.com/alrayyes/forge-dashboard/compare/v18.8.0...v18.9.0) (2026-12-14)
+
+
+### Features
+
+* **github:** read the issues closed since the last read ([#7432](https://github.com/alrayyes/forge-dashboard/issues/7432)) ([cae65db](https://github.com/alrayyes/forge-dashboard/commit/cae65dbeb10b3ba1ae90f94eb4245d2be2167176))
+* **web:** fill the milestone pill on pull request rows ([#7426](https://github.com/alrayyes/forge-dashboard/issues/7426)) ([26d114f](https://github.com/alrayyes/forge-dashboard/commit/26d114f79ae6e8f7d0ae120dbb3033e8478e9336))
+
 ## [18.8.0](https://github.com/alrayyes/forge-dashboard/compare/v18.7.0...v18.8.0) (2026-12-14)
 
 
