@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.10.2](https://github.com/alrayyes/forge-dashboard/compare/v18.10.1...v18.10.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **web:** keep a check's actions in one place in the pipeline dialog ([#7442](https://github.com/alrayyes/forge-dashboard/issues/7442)) ([c200ca2](https://github.com/alrayyes/forge-dashboard/commit/c200ca2abae4d5f9546c2fa8a291de152afa2e51))
+
 ## [18.10.1](https://github.com/alrayyes/forge-dashboard/compare/v18.10.0...v18.10.1) (2026-12-14)
 
 
