@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -187,4 +188,64 @@ func TestAggregator_PollClosedIssues_AnIssueOpenAgainSinceItsCloseIsNotKept(t *t
 	agg.PollClosedIssues(t.Context(), &ledger)
 
 	assert.Empty(t, ledger.List(time.Now()))
+}
+
+// alwaysFails is a closed-reading source whose every read fails and is counted.
+type alwaysFails struct {
+	*closedReadingSource
+
+	calls atomic.Int32
+}
+
+func (s *alwaysFails) ReadClosedIssues(context.Context, []string, time.Time) ([]dashboard.ClosedIssue, error) {
+	s.calls.Add(1)
+
+	return nil, errReadFailed
+}
+
+func TestAggregator_RunClosedIssues_TheRetryWaitGrowsWhileTheForgeKeepsFailing(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		_, base := newClosedReadingAggregator(t)
+		dead := &alwaysFails{closedReadingSource: base}
+		agg := dashboard.NewAggregator([]dashboard.Source{dead})
+		agg.Refresh(t.Context())
+		var ledger dashboard.ClosedIssues
+		ctx, cancel := context.WithCancel(t.Context())
+		go agg.RunClosedIssues(ctx, &ledger, time.Hour)
+
+		time.Sleep(10 * time.Minute)
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+
+		assert.EqualValues(t, 4, dead.calls.Load())
+	})
+}
+
+func TestAggregator_PollClosedIssues_ReportsSettledWhenEveryForgeWasRead(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := newClosedReadingAggregator(t)
+
+	assert.True(t, agg.PollClosedIssues(t.Context(), &dashboard.ClosedIssues{}))
+}
+
+func TestAggregator_PollClosedIssues_ReportsUnsettledWhenAReadFailed(t *testing.T) {
+	t.Parallel()
+
+	_, base := newClosedReadingAggregator(t)
+	agg := dashboard.NewAggregator([]dashboard.Source{&alwaysFails{closedReadingSource: base}})
+	agg.Refresh(t.Context())
+
+	assert.False(t, agg.PollClosedIssues(t.Context(), &dashboard.ClosedIssues{}))
+}
+
+func TestAggregator_PollClosedIssues_ReportsUnsettledWhenNoRepoIsKnownYet(t *testing.T) {
+	t.Parallel()
+
+	agg := dashboard.NewAggregator([]dashboard.Source{&closedReadingSource{fakeSource: &fakeSource{}}})
+
+	assert.False(t, agg.PollClosedIssues(t.Context(), &dashboard.ClosedIssues{}))
 }

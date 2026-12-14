@@ -56,15 +56,21 @@ const closedIssuesFirstRefreshWait = 2 * time.Minute
 // RunClosedIssues reads once as soon as the first refresh has landed, so a
 // start or a rebuild doesn't leave the ledger empty for a whole interval, then
 // runs PollClosedIssues every interval until ctx is cancelled, and starts no
-// poll after that. A poll that didn't settle runs again after a minute, if
-// that is sooner. Meant to run in its own goroutine beside Run.
+// poll after that. A poll that didn't settle runs again after a minute, and
+// each one that fails in a row waits twice as long, up to the interval, so a
+// dead forge isn't asked every minute. Meant to run in its own goroutine beside
+// Run.
 func (a *Aggregator) RunClosedIssues(ctx context.Context, ledger *ClosedIssues, interval time.Duration) {
 	a.WaitFirstRefresh(ctx, closedIssuesFirstRefreshWait)
 
+	retry := closedIssuesRetryAfter
 	for ctx.Err() == nil {
 		wait := interval
-		if !a.PollClosedIssues(ctx, ledger) {
-			wait = min(interval, closedIssuesRetryAfter)
+		if a.PollClosedIssues(ctx, ledger) {
+			retry = closedIssuesRetryAfter
+		} else {
+			wait = min(interval, retry)
+			retry *= 2
 		}
 		select {
 		case <-ctx.Done():

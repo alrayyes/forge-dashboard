@@ -256,9 +256,10 @@ type ClosedIssueReader interface {
 func FillClosedIssues(ctx context.Context, l *ClosedIssues, r ClosedIssueReader, forge Forge, repos []string, now time.Time) error {
 	fresh := l.Unread(forge, repos)
 	if at, ok := l.Since(forge, now); ok {
-		known := slicesDelete(repos, fresh)
-		if err := readInto(ctx, l, r, forge, known, at.Add(-ClosedIssueOverlap)); err != nil {
-			return err
+		if known := without(repos, fresh); len(known) > 0 {
+			if err := readInto(ctx, l, r, forge, known, at.Add(-ClosedIssueOverlap)); err != nil {
+				return err
+			}
 		}
 	}
 	if len(fresh) > 0 || !l.hasCursor(forge) {
@@ -293,8 +294,8 @@ func (c *ClosedIssues) hasCursor(forge Forge) bool {
 	return ok
 }
 
-// slicesDelete is repos without the ones in drop.
-func slicesDelete(repos, drop []string) []string {
+// without is repos without the ones in drop.
+func without(repos, drop []string) []string {
 	var out []string
 	for _, r := range repos {
 		if !slices.Contains(drop, r) {
