@@ -1,5 +1,33 @@
 # Changelog
 
+## [17.16.0](https://github.com/alrayyes/forge-dashboard/compare/v17.15.0...v17.16.0) (2026-12-14)
+
+
+### Features
+
+* **web:** cap the page content at 1400px on wide screens ([#7293](https://github.com/alrayyes/forge-dashboard/issues/7293)) ([cd7a01a](https://github.com/alrayyes/forge-dashboard/commit/cd7a01a34ea4d6c79611c353895535b222b40487))
+
+## [17.15.0](https://github.com/alrayyes/forge-dashboard/compare/v17.14.0...v17.15.0) (2026-12-14)
+
+
+### Features
+
+* **web:** say in Settings how to install the app ([#7337](https://github.com/alrayyes/forge-dashboard/issues/7337)) ([f14803c](https://github.com/alrayyes/forge-dashboard/commit/f14803cf27a7193c8c042379fa189e35dab25d78))
+
+## [17.14.0](https://github.com/alrayyes/forge-dashboard/compare/v17.13.1...v17.14.0) (2026-12-14)
+
+
+### Features
+
+* **web:** keep the installed app clear of a phone's notch ([#7336](https://github.com/alrayyes/forge-dashboard/issues/7336)) ([cfe0e97](https://github.com/alrayyes/forge-dashboard/commit/cfe0e9769ab981450d61ebfdc8aff4cf6406e18d))
+
+
+### Bug Fixes
+
+* **deps:** bump golang from 1.27.4-bookworm to 1.27.5-bookworm in the docker-images group across 1 directory ([#7349](https://github.com/alrayyes/forge-dashboard/issues/7349)) ([cfba092](https://github.com/alrayyes/forge-dashboard/commit/cfba0926ce077a7384b65d41cccad6ba03137e41))
+* **deps:** bump the bun-dependencies group with 14 updates ([#7350](https://github.com/alrayyes/forge-dashboard/issues/7350)) ([5799653](https://github.com/alrayyes/forge-dashboard/commit/57996532f33121b65695b511f51e089cf0015b38))
+* **deps:** bump the go-dependencies group across 1 directory with 4 updates ([#7348](https://github.com/alrayyes/forge-dashboard/issues/7348)) ([28b5a89](https://github.com/alrayyes/forge-dashboard/commit/28b5a89ef84710df9d40c0d03a6b03591cedc4cd))
+
 ## [17.13.1](https://github.com/alrayyes/forge-dashboard/compare/v17.13.0...v17.13.1) (2026-12-13)
 
 

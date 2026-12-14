@@ -135,7 +135,7 @@ insights-hide-title-regex.spec.ts,0.365,1,0,C,web/src/lib/insights.test.ts,0.4
 insights-webhooks-pending.spec.ts,4.643,6,3,A,web/src/lib/insights.test.ts,2.3
 insights-webhooks-read-failure.spec.ts,1.527,4,1,C,web/src/lib/insights.test.ts;ReadFailureAlert.stories.svelte (proven),1.1
 insights.spec.ts,10.882,30,9,C,web/src/lib/insights.test.ts,7.6
-install-app.spec.ts,,2,0,C,,0.0
+install-app.spec.ts,,3,1,C,,0.0
 issue-author-avatar.spec.ts,6.181,10,6,A,,2.5
 issue-close.spec.ts,17.076,15,6,C,,10.2
 issue-dialog-closing-pr.spec.ts,9.938,11,8,A,,2.7
@@ -316,6 +316,7 @@ row-layout-fractional-width.spec.ts,2.398,3,2,A,,0.8
 row-opens-dialog.spec.ts,8.963,14,9,A,,3.2
 row-rerun-primary.spec.ts,1.363,4,0,C,,1.4
 row-status-grammar.spec.ts,11.6,10,8,A,,2.3
+safe-areas.spec.ts,,3,3,A,,0.0
 search-box-clear.spec.ts,15.89,6,5,A,,2.6
 search-single-row.spec.ts,21.498,8,4,A,,10.7
 segment-single-choice.spec.ts,31.083,16,12,A,,7.8

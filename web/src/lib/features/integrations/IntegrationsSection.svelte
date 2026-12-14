@@ -708,9 +708,10 @@
       Steps for other clients and the list of tools are in the
       <a
         href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/accounts.md#use-with-an-ai-client"
+        target="_blank"
         rel="noopener noreferrer"
       >
-        accounts docs
+        accounts docs<span class="sr-only"> (opens in a new tab)</span>
       </a>.
     </p>
   </fieldset>

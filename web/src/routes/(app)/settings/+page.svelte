@@ -13,6 +13,7 @@
   } from "#lib/forge-copy.js";
   import { forgesManagedBy } from "#lib/forges.js";
   import DisplaySection from "#lib/DisplaySection.svelte";
+  import InstallHelp from "#lib/InstallHelp.svelte";
   import { IntegrationsSection } from "#lib/features/integrations/index.js";
   import SettingsNav from "#lib/SettingsNav.svelte";
   import RepositoriesSection from "#lib/RepositoriesSection.svelte";
@@ -1506,6 +1507,7 @@
     <div class="settings-panels">
       <div class="group" id="display" hidden={group !== "display"}>
         <DisplaySection bind:theme />
+        <InstallHelp />
       </div>
 
       <form id="settings-form" onsubmit={handleSave}>
@@ -1690,9 +1692,12 @@
                   while this is set. The App needs the permissions listed on the
                   <a
                     href="https://github.com/alrayyes/forge-dashboard/blob/main/docs/github-app.md"
+                    target="_blank"
                     rel="noopener noreferrer"
                   >
-                    GitHub App setup page
+                    GitHub App setup page<span class="sr-only">
+                      (opens in a new tab)
+                    </span>
                   </a>; accept the change on the installation if you added any
                   later.
                 {/if}
