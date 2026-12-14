@@ -137,7 +137,7 @@ const linkOf = (name: string) =>
   row(name).querySelector('.run-actions a.run-icon-btn') as HTMLElement;
 
 for (const scheme of ['light', 'dark'] as const) {
-  for (const width of [360, 390, 768]) {
+  for (const width of [360, 390, 768, 1280]) {
     test(`Show output, and the job link, sit in one place on every row at ${width}px (${scheme}) (#7434)`, async () => {
       await open(() => ({ checks: ROWS }), { width, scheme });
       // The failed row also carries a Blocking badge, which may wrap the head
