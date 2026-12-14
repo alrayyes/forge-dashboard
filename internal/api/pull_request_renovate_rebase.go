@@ -7,23 +7,6 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
 
-// handlePullRequestRenovateRebase adds the signed-in user's own configured
-// Renovate rebase label (settings.Credentials.RenovateRebaseLabelOrDefault
-// — genuinely per-repo configurable on Renovate's own side, but this app
-// only knows the one label a user saved) to the named pull request —
-// Renovate's own rebase/retry trigger, on both forges. Follows the same
-// shape handlePullRequestUpdateBranch already established.
-func handlePullRequestRenovateRebase(deps Deps) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		t, ok := readActionTarget(w, r)
-		if !ok {
-			return
-		}
-
-		runRenovateRebase(w, r, deps, t)
-	}
-}
-
 // runRenovateRebase asks Renovate to rebase t's pull request, once its target
 // is read.
 func runRenovateRebase(w http.ResponseWriter, r *http.Request, deps Deps, t actionTarget) {
@@ -60,20 +43,6 @@ func runRenovateRebase(w http.ResponseWriter, r *http.Request, deps Deps, t acti
 	}
 
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// handlePullRequestRenovateRebaseCancel withdraws a Renovate rebase asked for
-// through the description's rebase box, by clearing the box. Only offered while
-// the box is ticked; a request made with the label has no way back.
-func handlePullRequestRenovateRebaseCancel(deps Deps) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		t, ok := readActionTarget(w, r)
-		if !ok {
-			return
-		}
-
-		runRenovateRebaseCancel(w, r, deps, t)
-	}
 }
 
 // runRenovateRebaseCancel unticks the rebase box on t's pull request, once its

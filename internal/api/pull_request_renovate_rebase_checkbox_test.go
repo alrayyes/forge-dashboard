@@ -44,6 +44,7 @@ func (f *fakeBodyEditorSource) PullRequestBody(_ context.Context, _, _ string, _
 func (f *fakeBodyEditorSource) SetPullRequestBody(_ context.Context, _, _ string, _ int, body string) error {
 	f.writeCalls++
 	f.written = body
+	f.body = body
 
 	return f.writeErr
 }
@@ -61,7 +62,8 @@ func TestPullRequestRenovateRebase_TicksTheCheckboxOnEachForge(t *testing.T) {
 			t.Parallel()
 
 			source := newBodyEditorSource(forge, untickedBody)
-			srvURL, sessionCookie := newTestServerWithForgeSource(t, forge, source)
+			source.prs = []dashboard.PullRequest{botPR(forge, "alrayyes/tempus-fugit", 3, "renovate[bot]")}
+			srvURL, sessionCookie := newBotBoardServer(t, forge, source)
 
 			resp := postRenovateRebase(t, srvURL, sessionCookie, string(forge), "alrayyes/tempus-fugit", 3)
 			defer func() { _ = resp.Body.Close() }()
@@ -77,7 +79,8 @@ func TestPullRequestRenovateRebase_AlreadyTicked_IsAlreadyRequested(t *testing.T
 	t.Parallel()
 
 	source := newBodyEditorSource(dashboard.ForgeGitHub, tickedBody)
-	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	source.prs = []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 3, "renovate[bot]")}
+	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
 
 	resp := postRenovateRebase(t, srvURL, sessionCookie, "github", "alrayyes/tempus-fugit", 3)
 	defer func() { _ = resp.Body.Close() }()
@@ -94,7 +97,8 @@ func TestPullRequestRenovateRebase_NoCheckbox_FallsBackToTheLabel(t *testing.T) 
 	t.Parallel()
 
 	source := newBodyEditorSource(dashboard.ForgeForgejo, "no checkbox here")
-	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
+	source.prs = []dashboard.PullRequest{botPR(dashboard.ForgeForgejo, "alrayyes/tempus-fugit", 3, "renovate[bot]")}
+	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeForgejo, source)
 
 	resp := postRenovateRebase(t, srvURL, sessionCookie, "forgejo", "alrayyes/tempus-fugit", 3)
 	defer func() { _ = resp.Body.Close() }()
@@ -108,7 +112,7 @@ func postRenovateRebaseCancel(t *testing.T, srvURL string, sessionCookie *http.C
 	t.Helper()
 	body, err := json.Marshal(map[string]any{"forge": forge, "fullName": fullName, "number": number})
 	require.NoError(t, err)
-	req, err := http.NewRequest(http.MethodPost, srvURL+"/api/v1/pull-requests/renovate-rebase/cancel", strings.NewReader(string(body)))
+	req, err := http.NewRequest(http.MethodPost, srvURL+"/api/v1/pull-requests/bot-rebase/cancel", strings.NewReader(string(body)))
 	require.NoError(t, err)
 	req.AddCookie(sessionCookie)
 	req.Header.Set("Content-Type", "application/json")
@@ -118,6 +122,8 @@ func postRenovateRebaseCancel(t *testing.T, srvURL string, sessionCookie *http.C
 	return resp
 }
 
+// A cancel needs a request to cancel, so each test asks first: the rebase
+// ticks the box and puts the request on the board.
 func TestPullRequestRenovateRebaseCancel_UnticksTheCheckboxOnEachForge(t *testing.T) {
 	t.Parallel()
 
@@ -125,10 +131,14 @@ func TestPullRequestRenovateRebaseCancel_UnticksTheCheckboxOnEachForge(t *testin
 		t.Run(string(forge), func(t *testing.T) {
 			t.Parallel()
 
-			source := newBodyEditorSource(forge, tickedBody)
-			srvURL, sessionCookie := newTestServerWithForgeSource(t, forge, source)
+			source := newBodyEditorSource(forge, untickedBody)
+			source.prs = []dashboard.PullRequest{botPR(forge, "alrayyes/tempus-fugit", 3, "renovate[bot]")}
+			srvURL, sessionCookie := newBotBoardServer(t, forge, source)
+			resp := postRenovateRebase(t, srvURL, sessionCookie, string(forge), "alrayyes/tempus-fugit", 3)
+			_ = resp.Body.Close()
+			require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
-			resp := postRenovateRebaseCancel(t, srvURL, sessionCookie, string(forge), "alrayyes/tempus-fugit", 3)
+			resp = postRenovateRebaseCancel(t, srvURL, sessionCookie, string(forge), "alrayyes/tempus-fugit", 3)
 			defer func() { _ = resp.Body.Close() }()
 
 			assert.Equal(t, http.StatusNoContent, resp.StatusCode)
@@ -141,11 +151,17 @@ func TestPullRequestRenovateRebaseCancel_AnUntickedBoxIsLeftAlone(t *testing.T) 
 	t.Parallel()
 
 	source := newBodyEditorSource(dashboard.ForgeGitHub, untickedBody)
-	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	source.prs = []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 3, "renovate[bot]")}
+	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
+	resp := postRenovateRebase(t, srvURL, sessionCookie, "github", "alrayyes/tempus-fugit", 3)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	source.body = untickedBody // someone unticked it on the forge
+	writes := source.writeCalls
 
-	resp := postRenovateRebaseCancel(t, srvURL, sessionCookie, "github", "alrayyes/tempus-fugit", 3)
+	resp = postRenovateRebaseCancel(t, srvURL, sessionCookie, "github", "alrayyes/tempus-fugit", 3)
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNoContent, resp.StatusCode)
-	assert.Zero(t, source.writeCalls)
+	assert.Equal(t, writes, source.writeCalls)
 }

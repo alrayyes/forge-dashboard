@@ -17,6 +17,7 @@ import (
 // forgejo.Client both have.
 type fakeLabelerSource struct {
 	forge      dashboard.Forge
+	prs        []dashboard.PullRequest
 	labelErr   error
 	lastOwner  string
 	lastName   string
@@ -27,7 +28,7 @@ type fakeLabelerSource struct {
 func (f *fakeLabelerSource) Forge() dashboard.Forge { return f.forge }
 
 func (f *fakeLabelerSource) Fetch(_ context.Context) dashboard.Result {
-	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}}
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true, RepoCount: len(f.prs)}, PullRequests: f.prs}
 }
 
 func (f *fakeLabelerSource) AddLabel(_ context.Context, owner, name string, number int, label string) error {
@@ -38,9 +39,9 @@ func (f *fakeLabelerSource) AddLabel(_ context.Context, owner, name string, numb
 
 func postRenovateRebase(t *testing.T, srvURL string, sessionCookie *http.Cookie, forge, fullName string, number int) *http.Response {
 	t.Helper()
-	body, err := json.Marshal(map[string]any{"forge": forge, "fullName": fullName, "number": number})
+	body, err := json.Marshal(map[string]any{"forge": forge, "fullName": fullName, "number": number, "action": "rebase"})
 	require.NoError(t, err)
-	req, err := http.NewRequest(http.MethodPost, srvURL+"/api/v1/pull-requests/renovate-rebase", strings.NewReader(string(body)))
+	req, err := http.NewRequest(http.MethodPost, srvURL+"/api/v1/pull-requests/bot-rebase", strings.NewReader(string(body)))
 	require.NoError(t, err)
 	req.AddCookie(sessionCookie)
 	req.Header.Set("Content-Type", "application/json")
@@ -67,7 +68,8 @@ func TestPullRequestRenovateRebase_UsesDefaultLabelWhenNoneConfigured(t *testing
 	t.Parallel()
 
 	source := &fakeLabelerSource{forge: dashboard.ForgeGitHub}
-	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	source.prs = []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 42, "renovate[bot]")}
+	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
 
 	resp := postRenovateRebase(t, srvURL, sessionCookie, "github", "alrayyes/tempus-fugit", 42)
 	defer func() { _ = resp.Body.Close() }()
@@ -83,7 +85,8 @@ func TestPullRequestRenovateRebase_UsesTheConfiguredLabel(t *testing.T) {
 	t.Parallel()
 
 	source := &fakeLabelerSource{forge: dashboard.ForgeGitHub}
-	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	source.prs = []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 1, "renovate[bot]")}
+	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
 	putRenovateRebaseLabel(t, srvURL, sessionCookie, "retry")
 
 	resp := postRenovateRebase(t, srvURL, sessionCookie, "github", "alrayyes/tempus-fugit", 1)
@@ -97,7 +100,8 @@ func TestPullRequestRenovateRebase_ForgejoDispatchesToTheForgejoSource(t *testin
 	t.Parallel()
 
 	source := &fakeLabelerSource{forge: dashboard.ForgeForgejo}
-	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
+	source.prs = []dashboard.PullRequest{botPR(dashboard.ForgeForgejo, "alrayyes/tempus-fugit", 7, "renovate[bot]")}
+	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeForgejo, source)
 
 	resp := postRenovateRebase(t, srvURL, sessionCookie, "forgejo", "alrayyes/tempus-fugit", 7)
 	defer func() { _ = resp.Body.Close() }()
@@ -117,24 +121,13 @@ func TestPullRequestRenovateRebase_LabelingFails_ClassifiesByError(t *testing.T)
 			Err:  assert.AnError,
 		},
 	}
-	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	source.prs = []dashboard.PullRequest{botPR(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 1, "renovate[bot]")}
+	srvURL, sessionCookie := newBotBoardServer(t, dashboard.ForgeGitHub, source)
 
 	resp := postRenovateRebase(t, srvURL, sessionCookie, "github", "alrayyes/tempus-fugit", 1)
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
-}
-
-func TestPullRequestRenovateRebase_ForgeWithNoSupport_Returns400(t *testing.T) {
-	t.Parallel()
-
-	source := &fakeSourceWithoutBranchUpdateSupport{forge: dashboard.ForgeGitHub}
-	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
-
-	resp := postRenovateRebase(t, srvURL, sessionCookie, "github", "alrayyes/tempus-fugit", 1)
-	defer func() { _ = resp.Body.Close() }()
-
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }
 
 func TestPullRequestRenovateRebase_MalformedFullName_Returns400(t *testing.T) {
@@ -157,7 +150,7 @@ func TestPullRequestRenovateRebase_Unauthenticated_Returns401(t *testing.T) {
 
 	body, err := json.Marshal(map[string]any{"forge": "github", "fullName": "alrayyes/a", "number": 1})
 	require.NoError(t, err)
-	resp, err := testClient(t).Post(srvURL+"/api/v1/pull-requests/renovate-rebase", "application/json", strings.NewReader(string(body)))
+	resp, err := testClient(t).Post(srvURL+"/api/v1/pull-requests/bot-rebase", "application/json", strings.NewReader(string(body)))
 	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 
