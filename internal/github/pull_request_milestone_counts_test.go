@@ -63,6 +63,17 @@ func TestFetch_PullRequestMilestoneLeavesTheCountsOutWhenTheRepositoryReadHasNon
 	assert.Nil(t, got.open)
 }
 
+func TestFetch_PullRequestMilestoneTakesNoCountsFromAnotherMilestone(t *testing.T) {
+	t.Parallel()
+
+	other := countedMilestone()
+	other["number"] = 8
+
+	got := fetchedPullRequestMilestone(t, []map[string]any{other})
+
+	assert.Nil(t, got.open)
+}
+
 func TestFetchRepo_PullRequestMilestoneCarriesTheIssueOnlyOpenCount(t *testing.T) {
 	t.Parallel()
 

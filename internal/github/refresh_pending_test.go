@@ -73,7 +73,12 @@ func pendingServerWithState(t *testing.T, mergeState string, closedAt, brokenAt 
 					"autoMergeRequest": nil,
 					"labels":           map[string]any{"nodes": []map[string]any{}},
 					"createdAt":        "2026-09-01T00:00:00Z", "updatedAt": "2026-09-02T00:00:00Z",
-					"commits": map[string]any{"nodes": []map[string]any{}},
+					"commits":   map[string]any{"nodes": []map[string]any{}},
+					"milestone": map[string]any{"number": 3, "title": "v2.0"},
+					"milestoneIssues": map[string]any{
+						"openIssues":   map[string]any{"totalCount": 2},
+						"closedIssues": map[string]any{"totalCount": 3},
+					},
 				}}
 			}
 		}
@@ -231,4 +236,32 @@ func TestRefreshPending_NoRefsSendsNothing(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Zero(t, requests.Load())
+}
+
+func TestRefreshPending_APullRequestKeepsItsMilestonesOpenIssueCount(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := pendingServer(t, nil, nil)
+	c := github.NewClient("test-token", "", srv.URL)
+
+	res, err := c.RefreshPending(t.Context(), pendingRefs(1))
+
+	require.NoError(t, err)
+	require.Len(t, res.Pulls, 1)
+	require.NotNil(t, res.Pulls[0].Milestone.OpenCount)
+	assert.Equal(t, 2, *res.Pulls[0].Milestone.OpenCount)
+}
+
+func TestRefreshPending_APullRequestKeepsItsMilestonesClosedIssueCount(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := pendingServer(t, nil, nil)
+	c := github.NewClient("test-token", "", srv.URL)
+
+	res, err := c.RefreshPending(t.Context(), pendingRefs(1))
+
+	require.NoError(t, err)
+	require.Len(t, res.Pulls, 1)
+	require.NotNil(t, res.Pulls[0].Milestone.ClosedCount)
+	assert.Equal(t, 3, *res.Pulls[0].Milestone.ClosedCount)
 }
