@@ -165,6 +165,7 @@
     datedBy,
     ListPager,
     createFooterButtons,
+    createRowActionCell,
     createRowChips,
     createRowParts,
     createBoardDraw,
@@ -173,12 +174,8 @@
     type Drawn,
     createDialogHeader,
     holderNote,
-    type DependabotOffer,
-    type MergeOffer,
     type QueueOffer,
-    type RenovateOffer,
     type RowFields,
-    type UpdateBranchOffer,
     relativeTime,
     onePage,
     unconfirmedConflict,
@@ -191,10 +188,7 @@
     snapshotWaitsOnCi,
     mergePhaseIsBusy,
     mergePhaseIsSettled,
-    rebaseBesideMergeWanted,
-    rowPrimaryAction,
     conflictWarnsAlone as rowConflictWarnsAlone,
-    updateBranchBesidePrimary as rowUpdateBranchBesidePrimary,
   } from "#lib/features/rows/index.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -955,82 +949,21 @@
     let pullFields: RowFields = ALL_FIELDS;
     let issueFields: RowFields = ALL_FIELDS;
 
-    // The one control a row draws beside its status. A settled row keeps the
-    // merged or closed badge. Otherwise it is the server's primary action
-    // (the same one the footer lists first), or, with no primary and Merge
-    // locked, the greyed Merge with its reason. With neither, the row has no
-    // action; the rest are in the pop-up. Rerun failed counts as no primary
-    // (rowPrimaryAction). Update branch is in the action column (#6481).
-    function rowActionCell(
-      pr: PullRequestItem,
-      settledRow: boolean,
-      mergeAction: HTMLElement | MergeOffer | null,
-    ): HTMLElement | MergeOffer | RenovateOffer | DependabotOffer | null {
-      if (settledRow) return mergeAction;
-      const primary = rowPrimaryAction(pr);
-      const fix = statusFix.name(pr);
-      switch (primary) {
-        case "merge":
-          return mergeAction;
-        case "dependabot_rebase":
-          return fix === "dependabot_rebase" ? null : dependabotOffer(pr);
-        case "renovate_rebase":
-          return fix === "renovate_rebase" ? null : rowRenovateRebase(pr);
-        case "close":
-          // The row draws a Close that is not yet asked, or refused, itself.
-          return closeStepShown(pr) ? closeActionCell(pr) : null;
-        case undefined:
-          // A Renovate rebase already requested through its box offers the
-          // cancel and no request. Otherwise a locked Merge reads as the
-          // row's only button.
-          if (findAction(pr, "cancel_renovate_rebase"))
-            return cancelRenovateRebaseOffer(pr);
-          // A Rebase locked by runs held for approval keeps its place, so the
-          // row still says what it is waiting on.
-          if (findAction(pr, "dependabot_rebase")?.blocked)
-            return fix === "dependabot_rebase" ? null : dependabotOffer(pr);
-          if (findAction(pr, "merge")?.blocked) return mergeAction;
-          return null;
-        default:
-          return null;
-      }
-    }
-
-    // The bar's Update branch. It is the row's one control where the server
-    // marks it primary. A behind pull request whose row button is something
-    // else (Merge, or nothing) still draws the one the server lists, so the
-    // row offers the cure instead of an Out of date chip and a gap (#3691).
-    function rowUpdateBranch(pr: PullRequestItem): UpdateBranchOffer | null {
-      const primary = primaryAction(pr)?.action === "update_branch";
-      const drawn = primary
-        ? !conflictWarnsAlone(pr)
-        : updateBranchBesidePrimary(pr);
-      return drawn ? rowUpdateBranchOffer(pr) : null;
-    }
-
-    function updateBranchBesidePrimary(pr: PullRequestItem): boolean {
-      return rowUpdateBranchBesidePrimary(pr, mergeBusy(pr));
-    }
-
     function mergeBusy(pr: PullRequestItem): boolean {
       return mergePhaseIsBusy(mergeState[prKey(pr)]?.phase);
     }
 
-    // A behind bot pull request the forge still calls mergeable has Merge as
-    // its primary action, so the rebase would be left to the pop-up. It stays
-    // in the row beside Merge, locked with its reason while one is already
-    // waiting, so the row says what the pull request is waiting on.
-    function rebaseBesideMerge(
-      pr: PullRequestItem,
-    ): HTMLElement | RenovateOffer | DependabotOffer | null {
-      const busy = { mergeBusy: mergeBusy(pr), settled: isSettled(pr) };
-      if (!rebaseBesideMergeWanted(pr, busy)) return null;
-      return (
-        rowRenovateRebase(pr) ??
-        cancelRenovateRebaseOffer(pr) ??
-        (findAction(pr, "dependabot_rebase") ? dependabotOffer(pr) : null)
-      );
-    }
+    const rowCell = createRowActionCell({
+      mergeBusy,
+      isSettled: (pr) => isSettled(pr),
+      statusFix: (pr) => statusFix.name(pr),
+      dependabotOffer: (pr) => dependabotOffer(pr),
+      renovateRebase: (pr) => rowRenovateRebase(pr),
+      cancelRenovateRebase: (pr) => cancelRenovateRebaseOffer(pr),
+      closeStepShown: (pr) => closeStepShown(pr),
+      closeCell: (pr) => closeActionCell(pr),
+      updateBranchOffer: (pr) => rowUpdateBranchOffer(pr),
+    });
 
     // ---- pull request merge action ----
     // mergeState persists per-PR merge-button UI state across renders —
@@ -1738,8 +1671,8 @@
       queuedWaitChip,
       unarmedWaitChip,
       conflictWarnsAlone,
-      rowActionCell,
-      rebaseBesideMerge,
+      rowActionCell: rowCell.action,
+      rebaseBesideMerge: rowCell.beside,
       rowCancelOffer,
       rowEnableOffer,
       rowWaitOf,
@@ -1747,7 +1680,7 @@
       dependabotCommand,
       dependabotOffer,
       mergeBusy,
-      rowUpdateBranch,
+      rowUpdateBranch: rowCell.updateBranch,
       rowUpdateBranchOffer,
       rowCloseOffer,
       queueOffer,

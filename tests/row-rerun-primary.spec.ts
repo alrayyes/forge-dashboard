@@ -9,8 +9,8 @@ import { test } from './server-fixture';
 // Merge, locked or not.
 //
 // No lower layer catches this. rowPrimaryAction has a unit test, but the bug
-// was the wiring: rowActionCell in Dashboard.svelte reading the raw primary
-// and falling to its default. Only a rendered row shows which control it
+// was the wiring: the row's action cell (features/rows/row-action-cell.ts)
+// reading the raw primary and falling to its default. Only a rendered row shows which control it
 // drew, and the generated allowed-actions fixture has no row that combines
 // Cancel rebase with a Rerun primary, so each case states its own actions.
 
