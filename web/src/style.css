@@ -633,6 +633,11 @@ header,
 .nav-queued svg {
   width: 11px;
   height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 /* Cancelled (#3958): nothing broke, so the neutral ink, like the cancelled
    pill on a row. The stop glyph carries it, not the colour. */

@@ -248,3 +248,23 @@
     { stacked: true },
   )}
 </Story>
+
+<!-- Pull requests only waiting for a runner get the hourglass (#7324). The
+     glyph must be an outline in the queued ink: left without the check-glyph
+     styling it takes the default black fill and reads as a dot (#7371). -->
+<Story
+  asChild
+  name="Queued"
+  play={async ({ canvasElement }) => {
+    const pill = canvasElement.querySelector(".nav-pills") as HTMLElement;
+    await expect(pill.querySelector(".nav-queued")?.textContent?.trim()).toBe(
+      "2",
+    );
+    const glyph = pill.querySelector(".nav-queued svg") as SVGElement;
+    const style = getComputedStyle(glyph);
+    await expect(style.fill).toBe("none");
+    await expect(style.stroke).not.toBe("none");
+  }}
+>
+  {@render inLink({ total: 5, failed: 0, running: 1, passed: 2, queued: 2 })}
+</Story>
