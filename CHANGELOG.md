@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.3.1](https://github.com/alrayyes/forge-dashboard/compare/v18.3.0...v18.3.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* read "Part of #N" as a reference to the ticket ([#7397](https://github.com/alrayyes/forge-dashboard/issues/7397)) ([c0cbb22](https://github.com/alrayyes/forge-dashboard/commit/c0cbb2282c42a478031269ffbad1a09b84fcdf48)), closes [#7394](https://github.com/alrayyes/forge-dashboard/issues/7394)
+
 ## [18.3.0](https://github.com/alrayyes/forge-dashboard/compare/v18.2.0...v18.3.0) (2026-12-14)
 
 
