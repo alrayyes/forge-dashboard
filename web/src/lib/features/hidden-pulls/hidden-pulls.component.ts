@@ -450,3 +450,13 @@ test('the Bots view has no Show hidden toggle', () => {
   const { toggleExists } = draw({}, 'bots');
   expect(toggleExists()).toBe(false);
 });
+
+// #7403: a hidden row always names its forge, even when the hidden ones all
+// come from one forge and the board shows two.
+test('a lone hidden row from one forge still shows its forge', async () => {
+  const page = draw({ hidden: [pr] });
+  page.state.sync(1);
+  page.toggle().click();
+  await vi.waitFor(() => expect(page.items()).toHaveLength(1));
+  expect(page.items()[0]?.querySelector('.forge-badge')).not.toBeNull();
+});
