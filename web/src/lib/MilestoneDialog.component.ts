@@ -237,6 +237,89 @@ test('an open row keeps its pipeline pill, a closed one says Closed in words wit
   expect(closedRow.textContent).toContain('closed 3d ago');
 });
 
+// A pull request that only references the issue ("Part of #N") still means
+// the issue is being worked on, and its pipeline shows on the linked row.
+const referencing = (ci: string, checks: object, current = true) =>
+  reply({
+    current,
+    openCount: 1,
+    closedCount: 0,
+    items: [
+      fullMilestoneIssue({
+        number: 5,
+        title: 'Slice one of the rewrite',
+        linked: [{ key: `${FORGE}:o/api#30`, relation: 'references' }],
+      }),
+    ],
+    pullRequests: {
+      [`${FORGE}:o/api#30`]: fullLinkedPullRequest({
+        number: 30,
+        repo: 'o/api',
+        ci,
+        checks: {
+          passed: 0,
+          running: 0,
+          waiting: 0,
+          failed: 0,
+          skipped: 0,
+          unknown: 0,
+          ...checks,
+        },
+      }),
+    },
+  });
+
+const rowOf = (dialog: HTMLElement, n: number) =>
+  dialog.querySelector(`[data-milestone-issue-key$="#${n}"]`) as HTMLElement;
+
+test('an issue whose pull request references it with a running pipeline is In progress, with the running pill on that row', async () => {
+  serve({
+    kept: referencing('pending', { running: 1, passed: 2 }),
+    live: referencing('pending', { running: 1, passed: 2 }),
+  });
+  const { dialog } = await openIt();
+
+  await expect
+    .element(page.getByRole('heading', { name: 'In progress 1' }))
+    .toBeVisible();
+  const under = (id: string) =>
+    [
+      ...(dialog
+        .querySelector(`#${id}`)
+        ?.parentElement?.querySelectorAll('[data-milestone-issue-key]') ?? []),
+    ].map((row) => row.getAttribute('data-milestone-issue-key')?.slice(-2));
+  expect(under('ms-progress-heading')).toEqual(['#5']);
+  expect(under('ms-open-heading')).toEqual([]);
+
+  const pill = rowOf(dialog, 5).querySelector('.ci-pill') as HTMLElement;
+  expect(pill).not.toBeNull();
+  expect(pill.classList.contains('pending')).toBe(true);
+  expect(pill.textContent).toContain('Running');
+});
+
+test('the running pill on a referencing pull request turns into its result when the live read lands, with no reload', async () => {
+  serve(
+    {
+      kept: referencing('pending', { running: 1, passed: 2 }, false),
+      live: referencing('success', { passed: 3 }),
+    },
+    true,
+  );
+  const { dialog } = await openIt();
+  await expect
+    .element(page.getByRole('heading', { name: 'In progress 1' }))
+    .toBeVisible();
+  expect(rowOf(dialog, 5).querySelector('.ci-pill.pending')).not.toBeNull();
+
+  release();
+  await expect
+    .poll(() => rowOf(dialog, 5).querySelector('.ci-pill.success'))
+    .not.toBeNull();
+  const pill = rowOf(dialog, 5).querySelector('.ci-pill') as HTMLElement;
+  expect(pill.classList.contains('pending')).toBe(false);
+  expect(pill.textContent).toContain('Passed');
+});
+
 test('issues with a pull request are in a first section, and none draws no section', async () => {
   serve({ kept: reply(), live: reply() });
   const { dialog } = await openIt();
