@@ -61,6 +61,14 @@ while IFS= read -r path; do
     docs/api/*)
       api=true prose=true
       ;;
+    docs/*/*)
+      prose=true
+      ;;
+    # The web build reads the docs Help ships (web/src/lib/help/docs-list.ts),
+    # so a docs page is an input to it and to the browser run (#6852).
+    docs/*.md)
+      web=true prose=true
+      ;;
     docs/* | styles/* | .vale.ini | .github/vale/Dockerfile | .github/ltex/Dockerfile | .ltex.json | .markdownlint* | .prettierrc.json | *.md)
       prose=true
       ;;

@@ -651,8 +651,8 @@ skipped without a word.
   state, also used directly by `web/src/routes/login`), theme
   sync), and every page under it gets that chrome, including the
   dashboard
-  (`web/src/routes/(app)/+page.svelte`) and the three pages that stay
-  reachable without a session (`releases`, `disclaimer`, `privacy`, a
+  (`web/src/routes/(app)/+page.svelte`) and the pages that stay
+  reachable without a session (`disclaimer`, `privacy` and `help`, a
   route check in the layout rather than living outside the group). The
   dashboard is the one page with header-adjacent content nothing else
   needs (forge health, the refresh
@@ -663,6 +663,11 @@ skipped without a word.
   a session exists. Settings
   (`web/src/routes/(app)/settings`) is where the signed-in owner sets
   their tokens and theme. There is no admin page.
+- Help (`/help`) is built from the files in `docs/` that
+  `web/src/lib/help/docs-list.ts` names, read at build time. Every other file
+  under `docs/` is excluded there too, and `bun run lint:help` fails on a new
+  one that is on neither list. A link from one of these docs to a page Help
+  doesn't ship shows as plain text, and Help can't show images yet.
 - `web/src/lib` is moving into layers, and code in them imports only downward:
   routes, then `features/<name>`, then `data` or `ui`. A feature has one entry
   file, `index.ts`, which every importer uses, and imports no other feature and

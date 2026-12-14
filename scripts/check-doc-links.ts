@@ -86,7 +86,7 @@ export function slug(heading: string): string {
     .replaceAll(keep, '_');
 }
 
-function anchorsOf(markdown: string): Set<string> {
+export function anchorsOf(markdown: string): Set<string> {
   const seen = new Map<string, number>();
   const anchors = new Set<string>();
   const text = stripFences(markdown);

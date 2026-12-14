@@ -33,6 +33,13 @@ describe('rememberedOrigin', () => {
       ).toBe('/bots.html');
   });
 
+  test('keeps the first page across Help', () => {
+    for (const previous of [`${ORIGIN}/help`, `${ORIGIN}/help/webhooks`])
+      expect(
+        rememberedOrigin({ previous, stored: '/bots.html', origin: ORIGIN }),
+      ).toBe('/bots.html');
+  });
+
   test.each([
     ['another origin', 'https://evil.example/issues.html'],
     ['a page the app has no link for', `${ORIGIN}/nope.html`],
