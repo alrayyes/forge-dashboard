@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.11.1](https://github.com/alrayyes/forge-dashboard/compare/v18.11.0...v18.11.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* retry a failed first closed-issues fill, read repos added later, drop reopened issues ([#7448](https://github.com/alrayyes/forge-dashboard/issues/7448)) ([a25d0c6](https://github.com/alrayyes/forge-dashboard/commit/a25d0c68e12695a5a716374492e989582680256a)), closes [#7419](https://github.com/alrayyes/forge-dashboard/issues/7419)
+
 ## [18.11.0](https://github.com/alrayyes/forge-dashboard/compare/v18.10.2...v18.11.0) (2026-12-14)
 
 
