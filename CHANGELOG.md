@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.3.0](https://github.com/alrayyes/forge-dashboard/compare/v18.2.0...v18.3.0) (2026-12-14)
+
+
+### Features
+
+* **api:** record sign-in and setup steps as server events ([#7172](https://github.com/alrayyes/forge-dashboard/issues/7172)) ([d004cd3](https://github.com/alrayyes/forge-dashboard/commit/d004cd3dd903c236060c28ece87283cc20dcdcdf))
+* **web:** give a confirmed conflict row a Resolve on the forge link ([#7387](https://github.com/alrayyes/forge-dashboard/issues/7387)) ([4557892](https://github.com/alrayyes/forge-dashboard/commit/4557892db551c817ac7746d54755f8e9a014e866))
+
 ## [18.2.0](https://github.com/alrayyes/forge-dashboard/compare/v18.1.0...v18.2.0) (2026-12-14)
 
 
