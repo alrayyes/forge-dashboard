@@ -23,7 +23,6 @@ export const MAX_RUN = 150;
 const NOT_YET_SECTIONED: ReadonlySet<string> = new Set([
   'pull-request-pages.md',
   'pull-request-actions.md',
-  'rate-limits.md',
 ]);
 
 const LISTS: Lists = {
