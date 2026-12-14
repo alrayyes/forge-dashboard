@@ -15,6 +15,7 @@ import {
 } from './filter-wiring';
 import {
   applyServerState,
+  groupingFor,
   heldPicks,
   holdStale,
   releaseAllHeld,
@@ -128,7 +129,7 @@ describe('the view and layout controls', () => {
 
   test('the grouping wins over a saved copy', () => {
     const s = state();
-    setGroupBy(s, 'repo');
+    setGroupBy(s, 'repo', false);
     applyServerState(s, { shared: { groupBy: 'forge' } });
     expect(s.shared.groupBy).toBe('repo');
   });
@@ -240,5 +241,49 @@ describe('resetFilters', () => {
     resetFilters(s, settings);
     expect(s.issue.hideDependencyDashboard).toBe('1');
     expect(s.issue.hideTitleRegex).toBeUndefined();
+  });
+});
+
+// Grouping by milestone is the Issues page's alone (#6248): the two pages
+// share one grouping, so it is saved beside it, never over it.
+describe('setGroupBy by milestone', () => {
+  test('leaves the grouping the Pull requests page saved as it was', () => {
+    const s = state({ shared: { groupBy: 'repo' } });
+    setGroupBy(s, 'milestone', false);
+    expect(groupingFor(s, false)).toBe('milestone');
+    expect(groupingFor(s, true)).toBe('repo');
+  });
+
+  test('is kept while the Pull requests page picks its own', () => {
+    const s = state();
+    setGroupBy(s, 'milestone', false);
+    setGroupBy(s, 'forge', true);
+    expect(groupingFor(s, false)).toBe('milestone');
+    expect(groupingFor(s, true)).toBe('forge');
+  });
+
+  test('gives way to another grouping picked on the Issues page', () => {
+    const s = state();
+    setGroupBy(s, 'milestone', false);
+    setGroupBy(s, 'repo', false);
+    expect(groupingFor(s, false)).toBe('repo');
+    expect(groupingFor(s, true)).toBe('repo');
+  });
+
+  test('wins over a saved copy', () => {
+    const s = state();
+    setGroupBy(s, 'milestone', false);
+    applyServerState(s, { view: { issueGroup: '' } });
+    expect(groupingFor(s, false)).toBe('milestone');
+  });
+
+  test('is cleared by Clear filters, like the other groupings', () => {
+    const s = state();
+    setGroupBy(s, 'milestone', false);
+    resetFilters(s, {
+      hideDependencyDashboard: false,
+      ignoreTitles: false,
+    });
+    expect(groupingFor(s, false)).toBe('');
   });
 });

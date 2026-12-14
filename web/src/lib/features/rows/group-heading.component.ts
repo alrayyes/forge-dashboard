@@ -185,3 +185,79 @@ test('a heading leaves the forge badge off when one forge is in the rows', () =>
     'group-count',
   ]);
 });
+
+const milestone = (over: object = {}): Heading => ({
+  group: {
+    forge: 'github',
+    repo: 'a/app',
+    name: 'Version two of the whole thing',
+    count: 4,
+    milestone: {
+      key: 'version two of the whole thing',
+      repos: ['a/app', 'a/web'],
+      closed: 9,
+      total: 20,
+      due: { text: 'Overdue by 3 days', overdue: true },
+      datesDiffer: true,
+      closedState: true,
+      ...over,
+    },
+  },
+  by: 'milestone',
+  info: undefined,
+  pulls: false,
+});
+
+const text = (el: Element | null) =>
+  el?.textContent?.replace(/\s+/g, ' ').trim();
+
+test('a milestone heading says name, state, repositories, count and date', () => {
+  const { list } = draw(milestone());
+
+  const heading = list.querySelector('.milestone-heading') as HTMLElement;
+  expect(text(heading.querySelector('h2'))).toBe(
+    'Version two of the whole thing Closed',
+  );
+  expect(text(heading.querySelector('.milestone-meta'))).toBe(
+    '2 repositories: a/app, a/web · 4 shown',
+  );
+  const due = heading.querySelector('.milestone-due.overdue') as Element;
+  expect(text(due)).toBe('Overdue by 3 days · dates differ');
+  expect(due.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+});
+
+test('a milestone heading draws its progress as a named meter', () => {
+  const { list } = draw(milestone());
+
+  const meter = list.querySelector('[role="meter"]') as HTMLElement;
+  expect(meter.getAttribute('aria-label')).toBe(
+    'Progress of Version two of the whole thing',
+  );
+  expect(meter.getAttribute('aria-valuenow')).toBe('9');
+  expect(meter.getAttribute('aria-valuemax')).toBe('20');
+  expect(meter.getAttribute('aria-valuetext')).toBe('9 of 20 closed');
+  expect(text(list.querySelector('.milestone-progress'))).toBe(
+    '9 of 20 closed',
+  );
+});
+
+test('an open milestone in one repository with no date says neither', () => {
+  const { list } = draw(
+    milestone({
+      repos: ['a/app'],
+      due: null,
+      datesDiffer: false,
+      closedState: false,
+    }),
+  );
+
+  expect(text(list.querySelector('h2'))).toBe('Version two of the whole thing');
+  expect(text(list.querySelector('.milestone-meta'))).toBe('a/app · 4 shown');
+  expect(list.querySelector('.milestone-due')).toBeNull();
+});
+
+test('a group with no known progress draws no meter', () => {
+  const { list } = draw(milestone({ total: 0, closed: 0, due: null }));
+
+  expect(list.querySelector('[role="meter"]')).toBeNull();
+});

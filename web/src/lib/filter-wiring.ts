@@ -51,7 +51,20 @@ export function setDrafts(state: SharedFilterState, on: boolean): void {
   touchKey('view', 'drafts');
 }
 
-export function setGroupBy(state: SharedFilterState, value: string): void {
+// Milestone grouping is for issues only and lives in its own key, so choosing
+// it leaves the shared grouping as it was. Choosing anything else on the issues
+// page clears the milestone one, and the shared value then applies again.
+export function setGroupBy(
+  state: SharedFilterState,
+  value: string,
+  pulls: boolean,
+): void {
+  const milestone = value === 'milestone';
+  if (!pulls && (milestone || state.view.issueGroup)) {
+    state.view.issueGroup = milestone ? value : '';
+    touchKey('view', 'issueGroup');
+  }
+  if (milestone) return;
   state.shared.groupBy = value;
   touchKey('shared', 'groupBy');
 }
@@ -116,6 +129,7 @@ export function resetFilters(
     : '1';
   if (settings.ignoreTitles && keptRegex)
     state.issue.hideTitleRegex = keptRegex;
+  if (state.view.issueGroup) state.view.issueGroup = '';
   releaseAllHeld();
   touchAll();
 }

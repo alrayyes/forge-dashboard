@@ -1104,6 +1104,72 @@ section.board:has(
 .group-heading:first-child {
   border-top: none;
 }
+/* A milestone's heading (#6248): lines rather than one row of chips, so a
+   long name wraps. */
+.milestone-heading {
+  display: block;
+  text-transform: none;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.milestone-name {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+.milestone-closed {
+  display: inline-block;
+  font-size: 0.6875rem;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--ink-2);
+  vertical-align: middle;
+}
+.milestone-meta,
+.milestone-due {
+  margin: 4px 0 0;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.milestone-due {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.milestone-due svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.milestone-due.overdue {
+  color: var(--critical);
+}
+.milestone-progress {
+  margin-top: 6px;
+  max-width: 420px;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.milestone-meter {
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--control-border);
+  overflow: hidden;
+}
+.milestone-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
 .group-name {
   font-family: "IBM Plex Mono", monospace;
   text-transform: none;

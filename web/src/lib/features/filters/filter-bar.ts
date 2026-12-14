@@ -5,7 +5,7 @@ import { drawListControls } from './list-controls.js';
 import type { PoolKey } from './matching.js';
 import { offerFilterBar, searchOffered } from './offers.js';
 import { filtersAreDefault as stateIsDefault } from './persistence.js';
-import type { SharedFilterState } from './shared-filter-state.js';
+import { groupingFor, type SharedFilterState } from './shared-filter-state.js';
 
 export type FilterBarPage = {
   sharedState: SharedFilterState;
@@ -19,7 +19,7 @@ export type FilterBarPage = {
   rowsOnScreen: () => number;
   titlePool: (excluding: PoolKey) => unknown[];
   visibleCount: () => number;
-  visibleRows: () => { forge: string; repo: string }[];
+  visibleRows: () => { forge: string; repo: string; milestone?: unknown }[];
   // What the count line counts: "pull request" or "issue".
   subject: () => Parameters<typeof resultBarText>[2];
   draftsButton: HTMLElement | null;
@@ -48,9 +48,10 @@ export function createFilterBar(page: FilterBarPage) {
     drawListControls(document, {
       rows: page.visibleCount(),
       visibleRows: page.visibleRows(),
+      pulls: page.pulls(),
       saved: {
         sort: sharedState.view.sort || '',
-        group: sharedState.shared.groupBy || '',
+        group: groupingFor(sharedState, page.pulls()),
       },
       focusFilterBar,
     });
