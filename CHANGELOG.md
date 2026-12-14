@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.6.0](https://github.com/alrayyes/forge-dashboard/compare/v18.5.0...v18.6.0) (2026-12-14)
+
+
+### Features
+
+* **api:** carry the issue counts on a pull request's milestone ([#7413](https://github.com/alrayyes/forge-dashboard/issues/7413)) ([d3b3b2a](https://github.com/alrayyes/forge-dashboard/commit/d3b3b2acd7cee4785c7a63552abceae01cf1791a))
+
 ## [18.5.0](https://github.com/alrayyes/forge-dashboard/compare/v18.4.0...v18.5.0) (2026-12-14)
 
 
