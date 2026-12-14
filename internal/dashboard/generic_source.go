@@ -1100,3 +1100,22 @@ func (s *GenericSource) ReadStackMemberArmed(ctx context.Context, owner, name st
 
 	return r.ReadStackMemberArmed(ctx, owner, name, number) //nolint:wrapcheck // see AddLabel
 }
+
+// ReadsClosedIssues says whether the client can read closed issues. The method
+// below is there for every GenericSource, so this is how a poll tells one that
+// can from one that can't.
+func (s *GenericSource) ReadsClosedIssues() bool {
+	_, ok := s.client.(ClosedIssueReader)
+
+	return ok
+}
+
+// ReadClosedIssues implements ClosedIssueReader for a client that does.
+func (s *GenericSource) ReadClosedIssues(ctx context.Context, repos []string, since time.Time) ([]ClosedIssue, error) {
+	r, ok := s.client.(ClosedIssueReader)
+	if !ok {
+		return nil, fmt.Errorf("read closed issues from %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.ReadClosedIssues(ctx, repos, since) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
