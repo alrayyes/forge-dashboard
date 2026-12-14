@@ -230,15 +230,42 @@ instead of failing on your first save. See [Errors](#errors).
 3. Install the App. On the setup page, choose **Install on GitHub (opens in a
    new tab)**. Under **Settings, Connections**, choose **Install the app**. Pick
    the account and repositories. GitHub sends your browser back to the
-   dashboard, which saves the installation.
+   dashboard, which saves the installation. If your organization isn't offered,
+   see [Install on an organization](#install-on-an-organization).
 
 You should now see the installation as a row, then your repositories. If the App
 was already installed on your account before you signed in, signing in saves the
 installation, and the card offers **Add or change repositories on GitHub**
 instead.
 
-An organization may need an owner to approve the installation. The page then
-says the installation is waiting. Press **Check again** after the owner approves.
+### Install on an organization
+
+An App created from Settings is private, so GitHub offers only the account that
+owns it, and your organizations are missing from the install page. To install it
+on them too:
+
+1. On GitHub, open the App's settings. For an App on your own account, go to
+   your **Settings, Developer settings, GitHub Apps**. For an App owned by an
+   organization, go to that organization's **Settings, Developer settings,
+   GitHub Apps**. Choose **Edit** next to the App.
+2. Choose **Advanced**, then **Make public** and confirm.
+3. Back on the dashboard, open **Settings, Connections** and use the link
+   **Add or change repositories on GitHub**. If the App isn't installed
+   anywhere yet, the link is **Install the app**. Then pick the organization.
+
+A public App can be installed by anyone who finds it, on their own account. That
+gives them nothing on your board: the dashboard saves an installation only when
+it's in the list of the account you connected, so a stranger's never reaches it.
+GitHub doesn't let you make the App private again while other accounts have it
+installed ([GitHub's docs on making an App public or
+private](https://docs.github.com/en/apps/maintaining-github-apps/making-a-github-app-public-or-private)).
+If only one organization needs the board, you can instead choose **An
+organization** when you create the App. A private App made that way installs
+only on that organization.
+
+If you're a member of the organization but not an owner, an owner may need to
+approve the installation. The page then says the installation is waiting. Press
+**Check again** after the owner approves.
 
 ## Enter an installation by hand
 
