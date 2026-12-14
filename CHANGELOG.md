@@ -1,5 +1,19 @@
 # Changelog
 
+## [17.16.0](https://github.com/alrayyes/forge-dashboard/compare/v17.15.0...v17.16.0) (2026-12-14)
+
+
+### Features
+
+* **web:** cap the page content at 1400px on wide screens ([#7293](https://github.com/alrayyes/forge-dashboard/issues/7293)) ([cd7a01a](https://github.com/alrayyes/forge-dashboard/commit/cd7a01a34ea4d6c79611c353895535b222b40487))
+
+## [17.15.0](https://github.com/alrayyes/forge-dashboard/compare/v17.14.0...v17.15.0) (2026-12-14)
+
+
+### Features
+
+* **web:** say in Settings how to install the app ([#7337](https://github.com/alrayyes/forge-dashboard/issues/7337)) ([f14803c](https://github.com/alrayyes/forge-dashboard/commit/f14803cf27a7193c8c042379fa189e35dab25d78))
+
 ## [17.14.0](https://github.com/alrayyes/forge-dashboard/compare/v17.13.1...v17.14.0) (2026-12-14)
 
 
