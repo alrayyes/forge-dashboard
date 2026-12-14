@@ -6,17 +6,16 @@ import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// The issue dialog closes its issue, with or without a comment, the way the
-// pull request dialog closes a pull request: a confirm step, the dialog stays
-// open, the status pill switches to Closed and Reopen is the undo. A comment
-// posts first and the close second, so a half that failed is named and only
-// that half is offered again. Mocks /api/v1/dashboard, the details endpoint and
-// the three issue action endpoints only, so it needs no second user.
+// The issue dialog closes its issue from the menu of its state pill, with or
+// without a comment (#7278). A close asks for no confirmation: a snackbar
+// offers Undo and stays until dismissed. A comment posts first and the close
+// second, so a half that failed is named and only that half is offered again.
+// Mocks /api/v1/dashboard, the details endpoint and the three issue action
+// endpoints only, so it needs no second user.
 //
-// Confirm over a bare click, and a status line over a toast:
-// https://developer.gnome.org/hig/patterns/feedback/dialogs.html
-// https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/
-// https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/status_role
+// Undo over a confirm step, and a menu button for the state:
+// https://www.nngroup.com/articles/confirmation-dialog/
+// https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/
 
 const NOW = new Date().toISOString();
 
@@ -46,7 +45,10 @@ type Posted = { path: string; body: Record<string, unknown> };
 async function start(
   page: Page,
   answers: Partial<Record<'close' | 'reopen' | 'comment', Answer[]>> = {},
-  { reachable = true }: { reachable?: boolean } = {},
+  {
+    reachable = true,
+    reasons = false,
+  }: { reachable?: boolean; reasons?: boolean } = {},
 ) {
   const state = { closed: false as boolean, posted: [] as Posted[] };
   const queue = {
@@ -78,6 +80,7 @@ async function start(
       body: JSON.stringify(
         issueDetailsBody({
           state: state.closed ? 'closed' : 'open',
+          closeReasonSupported: reasons,
           description: {
             text: 'It jumps back to the top.',
             format: 'markdown',
@@ -139,39 +142,61 @@ async function expectNoViolations(page: Page) {
 const footer = (dialog: ReturnType<Page['locator']>) =>
   dialog.locator('.details-footer');
 
-test('the footer offers Close and Close with a comment, beside the link to the forge', async ({
+const pill = (dialog: ReturnType<Page['locator']>) =>
+  dialog.locator('#details-state-pill');
+
+const snackbar = (dialog: ReturnType<Page['locator']>) =>
+  dialog.locator('.issue-snackbar');
+
+async function choose(dialog: ReturnType<Page['locator']>, name: string) {
+  await pill(dialog).click();
+  await dialog.getByRole('menuitem', { name, exact: true }).click();
+}
+
+test('the Open pill offers Close and Close with a comment, and the footer only the link to the forge', async ({
   page,
 }) => {
   const { dialog } = await start(page);
 
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Close issue', exact: true }),
-  ).toBeVisible();
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Close with a comment' }),
-  ).toBeVisible();
+  await expect(footer(dialog).getByRole('button')).toHaveCount(0);
   await expect(
     footer(dialog).getByRole('link', { name: /Open on GitHub/ }),
   ).toBeVisible();
+  await pill(dialog).click();
+  await expect(dialog.getByRole('menuitem')).toHaveText([
+    'Close issue',
+    'Close with a comment',
+  ]);
+  await expect(dialog.getByRole('menuitem').first()).toBeFocused();
 });
 
-test('Close asks to confirm, then closes and leaves the dialog open on Closed with Reopen focused', async ({
+test('where the forge records why, the menu offers both reasons and sends the one chosen', async ({
+  page,
+}) => {
+  const { dialog, state } = await start(page, {}, { reasons: true });
+  await pill(dialog).click();
+  await expect(dialog.getByRole('menuitem')).toHaveText([
+    'Close as completed',
+    'Close as not planned',
+    'Close with a comment',
+  ]);
+  await dialog.getByRole('menuitem', { name: 'Close as not planned' }).click();
+
+  await expect(pill(dialog)).toContainText('Closed');
+  expect(state.posted[0].body.reason).toBe('not_planned');
+});
+
+test('Close closes at once, leaves the dialog open on Closed and focuses Undo', async ({
   page,
 }) => {
   const { dialog, state } = await start(page);
-  await footer(dialog).getByRole('button', { name: 'Close issue' }).click();
-  expect(state.posted).toEqual([]);
-  await footer(dialog)
-    .getByRole('button', { name: 'Confirm close issue?' })
-    .click();
+  await choose(dialog, 'Close issue');
 
-  const reopen = footer(dialog).getByRole('button', { name: 'Reopen issue' });
-  await expect(reopen).toBeFocused();
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator('.details-state')).toContainText('Closed');
-  await expect(dialog.locator('.details-closed')).toHaveText(
-    'Closed. Reopen it if that was a mistake.',
-  );
+  await expect(
+    snackbar(dialog).getByRole('button', { name: 'Undo' }),
+  ).toBeFocused();
+  await expect(snackbar(dialog)).toContainText('Closed #7');
+  await expect(pill(dialog)).toContainText('Closed');
   expect(state.posted).toEqual([
     {
       path: 'close',
@@ -182,43 +207,40 @@ test('Close asks to confirm, then closes and leaves the dialog open on Closed wi
       },
     },
   ]);
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Close issue' }),
-  ).toHaveCount(0);
 });
 
-test('Escape drops an unconfirmed Close without closing the dialog', async ({
-  page,
-}) => {
+test('Escape closes the menu without closing the dialog', async ({ page }) => {
   const { dialog, state } = await start(page);
-  await footer(dialog).getByRole('button', { name: 'Close issue' }).click();
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Confirm close issue?' }),
-  ).toBeVisible();
-
+  await pill(dialog).click();
   await page.keyboard.press('Escape');
 
   await expect(dialog).toBeVisible();
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Close issue' }),
-  ).toBeFocused();
+  await expect(dialog.getByRole('menu')).toHaveCount(0);
+  await expect(pill(dialog)).toBeFocused();
   expect(state.posted).toEqual([]);
 });
 
-test('Reopen is the undo: it posts the reopen and the header says Open again', async ({
+test('Undo posts the reopen and the pill says Open again', async ({ page }) => {
+  const { dialog, state } = await start(page);
+  await choose(dialog, 'Close issue');
+  await snackbar(dialog).getByRole('button', { name: 'Undo' }).click();
+
+  await expect(pill(dialog)).toContainText('Open');
+  await expect(snackbar(dialog)).toHaveCount(0);
+  expect(state.posted.map((p) => p.path)).toEqual(['close', 'reopen']);
+});
+
+test('the snackbar stays until dismissed, and the Closed pill still offers Reopen', async ({
   page,
 }) => {
   const { dialog, state } = await start(page);
-  await footer(dialog).getByRole('button', { name: 'Close issue' }).click();
-  await footer(dialog)
-    .getByRole('button', { name: 'Confirm close issue?' })
-    .click();
-  await footer(dialog).getByRole('button', { name: 'Reopen issue' }).click();
+  await choose(dialog, 'Close issue');
+  await snackbar(dialog).getByRole('button', { name: 'Dismiss' }).click();
 
-  await expect(dialog.locator('.details-state')).toContainText('Open');
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Close issue' }),
-  ).toBeVisible();
+  await expect(snackbar(dialog)).toHaveCount(0);
+  await expect(pill(dialog)).toBeFocused();
+  await choose(dialog, 'Reopen issue');
+  await expect(pill(dialog)).toContainText('Open');
   expect(state.posted.map((p) => p.path)).toEqual(['close', 'reopen']);
 });
 
@@ -226,18 +248,16 @@ test('Close with a comment posts the comment, then closes', async ({
   page,
 }) => {
   const { dialog, state } = await start(page);
-  await footer(dialog)
-    .getByRole('button', { name: 'Close with a comment' })
-    .click();
+  await choose(dialog, 'Close with a comment');
   const field = dialog.getByRole('textbox', { name: 'Comment' });
   await expect(field).toBeFocused();
   await field.fill('Fixed in the last release.');
   await dialog.getByRole('button', { name: 'Comment and close' }).click();
 
   await expect(
-    footer(dialog).getByRole('button', { name: 'Reopen issue' }),
+    snackbar(dialog).getByRole('button', { name: 'Undo' }),
   ).toBeFocused();
-  await expect(dialog.locator('.details-state')).toContainText('Closed');
+  await expect(pill(dialog)).toContainText('Closed');
   expect(state.posted).toEqual([
     {
       path: 'comment',
@@ -261,9 +281,7 @@ test('Close with a comment posts the comment, then closes', async ({
 
 test('a blank comment cannot be sent', async ({ page }) => {
   const { dialog, state } = await start(page);
-  await footer(dialog)
-    .getByRole('button', { name: 'Close with a comment' })
-    .click();
+  await choose(dialog, 'Close with a comment');
   await dialog.getByRole('textbox', { name: 'Comment' }).fill('   ');
   await dialog.getByRole('button', { name: 'Comment and close' }).click();
 
@@ -277,9 +295,7 @@ test('Escape in the comment field closes the field, not the dialog', async ({
   page,
 }) => {
   const { dialog } = await start(page);
-  await footer(dialog)
-    .getByRole('button', { name: 'Close with a comment' })
-    .click();
+  await choose(dialog, 'Close with a comment');
   await page.keyboard.press('Escape');
 
   await expect(dialog).toBeVisible();
@@ -297,9 +313,7 @@ test('a comment that posted but a close that failed says which half happened and
       },
     ],
   });
-  await footer(dialog)
-    .getByRole('button', { name: 'Close with a comment' })
-    .click();
+  await choose(dialog, 'Close with a comment');
   await dialog.getByRole('textbox', { name: 'Comment' }).fill('Done.');
   await dialog.getByRole('button', { name: 'Comment and close' }).click();
 
@@ -313,9 +327,7 @@ test('a comment that posted but a close that failed says which half happened and
   ).toHaveCount(0);
   await retry.click();
 
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Reopen issue' }),
-  ).toBeVisible();
+  await expect(pill(dialog)).toContainText('Closed');
   expect(state.posted.map((p) => p.path)).toEqual([
     'comment',
     'close',
@@ -334,9 +346,7 @@ test('a comment that failed posts nothing and retries the comment', async ({
       },
     ],
   });
-  await footer(dialog)
-    .getByRole('button', { name: 'Close with a comment' })
-    .click();
+  await choose(dialog, 'Close with a comment');
   await dialog.getByRole('textbox', { name: 'Comment' }).fill('Done.');
   await dialog.getByRole('button', { name: 'Comment and close' }).click();
 
@@ -345,9 +355,7 @@ test('a comment that failed posts nothing and retries the comment', async ({
   );
   await footer(dialog).getByRole('button', { name: 'Retry comment' }).click();
 
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Reopen issue' }),
-  ).toBeVisible();
+  await expect(pill(dialog)).toContainText('Closed');
   expect(state.posted.map((p) => p.path)).toEqual([
     'comment',
     'comment',
@@ -355,7 +363,7 @@ test('a comment that failed posts nothing and retries the comment', async ({
   ]);
 });
 
-test('a refused permission locks the buttons and prints the reason', async ({
+test('a refused permission takes the menu away and prints the reason', async ({
   page,
 }) => {
   const reason =
@@ -368,21 +376,14 @@ test('a refused permission locks the buttons and prints the reason', async ({
       },
     ],
   });
-  await footer(dialog).getByRole('button', { name: 'Close issue' }).click();
-  await footer(dialog)
-    .getByRole('button', { name: 'Confirm close issue?' })
-    .click();
+  await choose(dialog, 'Close issue');
 
-  const locked = footer(dialog).getByRole('button', { name: 'Close issue' });
-  await expect(locked).toHaveAttribute('aria-disabled', 'true');
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Close with a comment' }),
-  ).toHaveAttribute('aria-disabled', 'true');
   await expect(footer(dialog)).toContainText(reason);
-  await expect(locked).toHaveAccessibleDescription(reason);
+  await expect(pill(dialog)).toHaveCount(0);
+  await expect(dialog.locator('.details-state')).toContainText('Open');
 });
 
-test('a spent rate limit locks the buttons with the reset time', async ({
+test('a spent rate limit takes the menu away and gives the reset time', async ({
   page,
 }) => {
   const { dialog } = await start(page, {
@@ -397,33 +398,23 @@ test('a spent rate limit locks the buttons with the reset time', async ({
       },
     ],
   });
-  await footer(dialog).getByRole('button', { name: 'Close issue' }).click();
-  await footer(dialog)
-    .getByRole('button', { name: 'Confirm close issue?' })
-    .click();
+  await choose(dialog, 'Close issue');
 
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Close issue' }),
-  ).toHaveAttribute('aria-disabled', 'true');
   await expect(footer(dialog)).toContainText('rate limit');
+  await expect(pill(dialog)).toHaveCount(0);
 });
 
-test('an unreachable forge locks the buttons before any request, with the reason', async ({
+test('an unreachable forge offers no menu, with the reason', async ({
   page,
 }) => {
   const { dialog, state } = await start(page, {}, { reachable: false });
 
-  const close = footer(dialog).getByRole('button', { name: 'Close issue' });
-  await expect(close).toHaveAttribute('aria-disabled', 'true');
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Close with a comment' }),
-  ).toHaveAttribute('aria-disabled', 'true');
   await expect(footer(dialog)).toContainText("can't be reached");
-  await close.click({ force: true });
+  await expect(pill(dialog)).toHaveCount(0);
   expect(state.posted).toEqual([]);
 });
 
-test('a refused Reopen says why, keeps the Closed state and offers Reopen again', async ({
+test('a refused Undo says why in the snackbar and the menu still offers Reopen', async ({
   page,
 }) => {
   const { dialog, state } = await start(page, {
@@ -434,23 +425,34 @@ test('a refused Reopen says why, keeps the Closed state and offers Reopen again'
       },
     ],
   });
-  await footer(dialog).getByRole('button', { name: 'Close issue' }).click();
-  await footer(dialog)
-    .getByRole('button', { name: 'Confirm close issue?' })
-    .click();
-  await footer(dialog).getByRole('button', { name: 'Reopen issue' }).click();
+  await choose(dialog, 'Close issue');
+  await snackbar(dialog).getByRole('button', { name: 'Undo' }).click();
 
-  await expect(dialog.locator('.details-feedback')).toContainText(
-    "Couldn't reopen the issue.",
-  );
-  await expect(dialog.locator('.details-state')).toContainText('Closed');
-  await footer(dialog).getByRole('button', { name: 'Reopen issue' }).click();
-  await expect(dialog.locator('.details-state')).toContainText('Open');
+  await expect(snackbar(dialog)).toContainText("Couldn't reopen #7: ");
+  await expect(pill(dialog)).toContainText('Closed');
+  await choose(dialog, 'Reopen issue');
+  await expect(pill(dialog)).toContainText('Open');
   expect(state.posted.map((p) => p.path)).toEqual([
     'close',
     'reopen',
     'reopen',
   ]);
+});
+
+test('the pill and Undo are 44px on a phone, and nothing runs off the side', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { dialog } = await start(page);
+  const tall = async (target: ReturnType<Page['locator']>) =>
+    expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+
+  await tall(pill(dialog));
+  await choose(dialog, 'Close issue');
+  await tall(snackbar(dialog).getByRole('button', { name: 'Undo' }));
+  expect(
+    await dialog.evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBeLessThanOrEqual(0);
 });
 
 test('a comment dropped after a half-done close is not reused for the next one', async ({
@@ -464,9 +466,7 @@ test('a comment dropped after a half-done close is not reused for the next one',
       },
     ],
   });
-  await footer(dialog)
-    .getByRole('button', { name: 'Close with a comment' })
-    .click();
+  await choose(dialog, 'Close with a comment');
   await dialog.getByRole('textbox', { name: 'Comment' }).fill('First.');
   await dialog.getByRole('button', { name: 'Comment and close' }).click();
   await expect(
@@ -474,15 +474,11 @@ test('a comment dropped after a half-done close is not reused for the next one',
   ).toBeVisible();
 
   await page.keyboard.press('Escape');
-  await footer(dialog)
-    .getByRole('button', { name: 'Close with a comment' })
-    .click();
+  await choose(dialog, 'Close with a comment');
   await dialog.getByRole('textbox', { name: 'Comment' }).fill('Second.');
   await dialog.getByRole('button', { name: 'Comment and close' }).click();
 
-  await expect(
-    footer(dialog).getByRole('button', { name: 'Reopen issue' }),
-  ).toBeVisible();
+  await expect(pill(dialog)).toContainText('Closed');
   expect(
     state.posted.filter((p) => p.path === 'comment').map((p) => p.body.body),
   ).toEqual(['First.', 'Second.']);
@@ -502,8 +498,12 @@ test(`has no axe violations in the footer, the comment field and the closed stat
 
         await expectNoViolations(page);
 
-        await footer(dialog)
-          .getByRole('button', { name: 'Close with a comment' })
+        await pill(dialog).click();
+
+        await expectNoViolations(page);
+
+        await dialog
+          .getByRole('menuitem', { name: 'Close with a comment' })
           .click();
 
         await expect(
@@ -516,7 +516,7 @@ test(`has no axe violations in the footer, the comment field and the closed stat
 
         await dialog.getByRole('button', { name: 'Comment and close' }).click();
 
-        await expect(dialog.locator('.details-closed')).toBeVisible();
+        await expect(snackbar(dialog)).toBeVisible();
 
         await expectNoViolations(page);
       });

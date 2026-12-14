@@ -6717,3 +6717,43 @@ footer a[aria-current="page"] {
     color: inherit;
   }
 }
+
+/* ---- the issue dialog's "Closed #N — Undo" (#7278) ----
+   Drawn in the footer: a toast on the page is inert behind a modal dialog. */
+.issue-snackbar {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+.issue-snackbar.error {
+  border-color: var(--critical);
+}
+.issue-snackbar-words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.issue-snackbar button {
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (width <= 760px) {
+  .issue-snackbar button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
