@@ -33,6 +33,8 @@ type hideSource struct {
 	repoReads int
 	// dependency is the numbers Dependabot opened.
 	dependency map[int]bool
+	// authors overrides who opened a pull request.
+	authors map[int]string
 }
 
 func (s *hideSource) FetchRepo(context.Context, string, string, string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
@@ -61,13 +63,24 @@ func (s *hideSource) set(reachable bool, numbers ...int) {
 
 // becomeDependency makes a pull request Dependabot's, as a hide made before
 // the pull request's author was known would find it.
-func (s *hideSource) becomeDependency(n int) {
+func (s *hideSource) becomeDependency(n int) { s.setDependency(n, true) }
+
+func (s *hideSource) setDependency(n int, is bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.dependency == nil {
 		s.dependency = map[int]bool{}
 	}
-	s.dependency[n] = true
+	s.dependency[n] = is
+}
+
+func (s *hideSource) setAuthor(n int, author string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.authors == nil {
+		s.authors = map[int]string{}
+	}
+	s.authors[n] = author
 }
 
 func (s *hideSource) sawOutage() bool {
@@ -90,6 +103,9 @@ func (s *hideSource) Fetch(_ context.Context) dashboard.Result {
 		author := "someone"
 		if s.dependency[n] {
 			author = "dependabot[bot]"
+		}
+		if a, ok := s.authors[n]; ok {
+			author = a
 		}
 		prs = append(prs, dashboard.PullRequest{
 			Forge: dashboard.ForgeGitHub, Repo: hideRepo, Number: n, Author: author,
@@ -425,4 +441,40 @@ func TestPullRequestHide_AHideKeptBeforeTheChangeIsNotCountedOnADependencyPullRe
 
 	require.Eventually(t, func() bool { return hiddenCount(t, srvURL, cookie) == 0 },
 		pollBudget, 10*time.Millisecond, "it isn't counted as hidden")
+}
+
+func TestPullRequestHide_AHideOnADependencyPullRequestIsDeletedNotJustIgnored(t *testing.T) {
+	t.Parallel()
+	srvURL, cookie, src := newHideServer(t)
+	hide(t, srvURL, cookie, nil)
+	src.becomeDependency(1)
+	require.Eventually(t, func() bool { return len(boardNumbers(t, srvURL, cookie, "")) == 2 },
+		pollBudget, 10*time.Millisecond, "the board lists it again")
+	src.setDependency(1, false)
+
+	require.Eventually(t, func() bool { return len(boardNumbers(t, srvURL, cookie, "")) == 2 },
+		pollBudget, 10*time.Millisecond)
+	assert.Equal(t, 0, hiddenCount(t, srvURL, cookie), "the old hide didn't come back")
+}
+
+func TestPullRequestHide_RefusesARenovatePullRequestFromTheConfiguredAuthors(t *testing.T) {
+	t.Parallel()
+	srvURL, cookie, src := newHideServer(t)
+	src.setAuthor(1, "mend-bot")
+	status, pbody := putSettings(t, srvURL, `{"githubToken":"sekrit-token","renovateAuthors":["mend-bot"]}`, cookie)
+	require.Equal(t, http.StatusOK, status, "%v", pbody)
+	t.Logf("renovateAuthors saved: %v", pbody["renovateAuthors"])
+	require.Eventually(t, func() bool { return hideStatus(t, srvURL, cookie, 1) == http.StatusConflict },
+		pollBudget, 10*time.Millisecond, "a pull request by a configured Renovate author is refused")
+}
+
+func TestPullRequestHide_ARefusalSaysWhyAndIsJSON(t *testing.T) {
+	t.Parallel()
+	srvURL, cookie, _ := newHideServerWith(t, map[int]bool{1: true})
+	resp := postHide(t, srvURL, cookie, "/api/v1/pull-requests/hide", map[string]any{"forge": "github", "fullName": hideRepo, "number": 1})
+	defer func() { _ = resp.Body.Close() }()
+	var body map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+
+	assert.Contains(t, body["error"], "can't be hidden")
 }

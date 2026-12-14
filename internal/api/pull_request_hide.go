@@ -99,7 +99,7 @@ func refuseDependencyHide(ctx context.Context, w http.ResponseWriter, deps Deps,
 	}
 	authors, err := deps.SettingsStore.RenovateAuthors(ctx)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errorBody("could not save"))
+		writeJSON(w, http.StatusInternalServerError, errorBody("could not read the Renovate authors"))
 
 		return true
 	}

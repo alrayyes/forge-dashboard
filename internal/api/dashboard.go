@@ -934,8 +934,23 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 	return out, hiddenDrafts, hiddenPullRequests
 }
 
+// dependencyPullRequests names the open Dependabot and Renovate pull requests
+// of snap by their hide key.
+func (b boardSettings) dependencyPullRequests(snap dashboard.Snapshot) map[string]struct{} {
+	out := map[string]struct{}{}
+	for _, pr := range snap.PullRequests {
+		if dashboard.KindOf(pr, b.renovateAuthors) == dashboard.KindDependency {
+			out[settings.AutoMergeKey(string(pr.Forge), pr.Repo, pr.Number)] = struct{}{}
+		}
+	}
+
+	return out
+}
+
 // forgetClosedHides deletes the hides of pull requests that are no longer open
-// (#841), so the list can't grow without end, and drops them from b. A pull
+// (#841), so the list can't grow without end, and drops them from b. It also
+// deletes the hide of a dependency pull request (#7345), which can't be hidden:
+// left stored, the refresh would go on holding its facts. A pull
 // request counts as closed only when its forge answered and its repo is still
 // tracked: an outage returns no pull requests, and that isn't a close. A
 // failure to delete is logged and leaves the record for the next snapshot.
@@ -945,9 +960,11 @@ func (b *boardSettings) forgetClosedHides(ctx context.Context, store *settings.S
 	}
 	index := indexSnapshot(snap)
 
+	dependency := b.dependencyPullRequests(snap)
 	var gone []settings.HiddenPullRequest
 	for _, h := range b.hidden {
-		if index.closed(h.Forge, h.Repo, h.Number) {
+		_, isDependency := dependency[settings.AutoMergeKey(h.Forge, h.Repo, h.Number)]
+		if isDependency || index.closed(h.Forge, h.Repo, h.Number) {
 			gone = append(gone, h)
 		}
 	}
