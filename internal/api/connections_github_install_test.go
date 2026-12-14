@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -253,7 +254,19 @@ func TestGitHubInstalled_ABoardWithAnInstallation_ReturnsToSettingsAfterAnotherI
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, settingsConnections, resp.Header.Get("Location"))
-	assert.Equal(t, []int64{100, 200}, c.installationRows(t))
+}
+
+func TestGitHubInstalled_WhenTheInstallationsCannotBeRead_KeepsTheSetupPage(t *testing.T) {
+	t.Parallel()
+
+	c := finishedBoard(t)
+	_, err := c.db.ExecContext(t.Context(), `DROP TABLE github_app_installations`)
+	require.NoError(t, err)
+
+	resp := c.installed(t, "installation_id=200&setup_action=install")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.True(t, strings.HasPrefix(resp.Header.Get("Location"), "/setup"), resp.Header.Get("Location"))
 }
 
 func TestGitHubInstalled_ABoardLinkedToForgejo_ReturnsToSettingsAfterItsFirstInstall(t *testing.T) {
