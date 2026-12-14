@@ -85,8 +85,3 @@ export const NOT_IN_HELP: readonly string[] = [
   'running.md',
   'storybook.md',
 ];
-
-// Links from a shipped doc to a doc Help doesn't ship, which render as plain
-// text. Temporary (#7438): each is reworded or dropped, then removed here.
-export const ALLOWED_DEAD_LINKS: readonly string[] = [
-];

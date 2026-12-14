@@ -75,7 +75,8 @@ describe('check-help-docs', () => {
   test('passes on a link to a shipped doc, a web page or an anchor', () => {
     const root = repo({
       ...good,
-      'docs/a.md': '[me](a.md#top) [it](./a.md) [web](https://x.test/y.md) [h](#z)',
+      'docs/a.md':
+        '[me](a.md#top) [it](./a.md) [web](https://x.test/y.md) [h](#z)',
     });
     expect(checkHelpDocs(root, lists)).toEqual([]);
   });
@@ -86,13 +87,6 @@ describe('check-help-docs', () => {
       'docs/a.md': '`[x](dev.md)`\n\n```md\n[x](dev.md)\n```\n',
     });
     expect(checkHelpDocs(root, lists)).toEqual([]);
-  });
-
-  test('passes on a link that is allowed by name', () => {
-    const root = repo({ ...good, 'docs/a.md': '[Dev](dev.md)' });
-    expect(
-      checkHelpDocs(root, { ...lists, allowedLinks: ['a.md -> dev.md'] }),
-    ).toEqual([]);
   });
 
   test('passes on this repository', () => {
