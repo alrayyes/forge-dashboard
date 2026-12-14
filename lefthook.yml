@@ -183,7 +183,9 @@ pre-push:
               - "cmd/**"
               - "internal/**"
               - "api/openapi.yaml"
-              - "docs/rate-limits.md"
+              # Help builds every listed doc into the app (#6852), and the Go
+              # server tests serve those built pages, so a doc change can fail them.
+              - "docs/*.md"
               - "tests/generated/**"
               - "scripts/go-docker.sh"
               - "scripts/hook-docker.sh"
@@ -298,6 +300,16 @@ pre-push:
               - "docs/e2e-audit/**"
               - "LICENSE"
             run: bun run lint:links
+
+          # Help ships the listed docs, so a new one under docs/ needs a
+          # decision; the script's header has the rules.
+          - name: help docs
+            glob:
+              - "docs/*.md"
+              - "docs/**/*.md"
+              - "scripts/check-help-docs.ts"
+              - "web/src/lib/help/docs-list.ts"
+            run: bun run lint:help
 
           # Reads only: pre-commit already sorted what was staged, so this fails
           # only if that got bypassed.
