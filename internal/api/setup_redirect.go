@@ -32,6 +32,7 @@ const (
 // redirectSetupError sends the browser back to the setup page with a code.
 // The code is one of a fixed list: nothing the forge said is passed on.
 func redirectSetupError(w http.ResponseWriter, r *http.Request, code string) {
+	setAuthOutcome(r.Context(), code)
 	http.Redirect(w, r, setupPath+"?"+url.Values{"error": {code}}.Encode(), http.StatusSeeOther)
 }
 

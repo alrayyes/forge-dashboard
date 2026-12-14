@@ -39,6 +39,7 @@ func (l installLanding) done(w http.ResponseWriter, r *http.Request) {
 
 // requested is the return of an owner who asked the organisation's owners.
 func (l installLanding) requested(w http.ResponseWriter, r *http.Request) {
+	setAuthOutcome(r.Context(), authRequested)
 	l.redirect(w, r, url.Values{"install": {installRequested}})
 }
 
@@ -51,6 +52,7 @@ func (l installLanding) fail(w http.ResponseWriter, r *http.Request, code string
 		return
 	}
 
+	setAuthOutcome(r.Context(), code)
 	redirectSettings(w, r, url.Values{"error": {code}, "forge": {"github"}})
 }
 

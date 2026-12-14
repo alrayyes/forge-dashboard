@@ -94,6 +94,7 @@ func lastWayIn(ctx context.Context, deps Deps, forge string) bool {
 	registered, err := deps.AuthService.HasAnyRegisteredUser(ctx)
 	if err != nil {
 		slog.Warn("sign-in guard: reading the registered passkeys failed", "err", err)
+		recordAuthFailure(ctx, deps, stepSignInGuard, forge, authError)
 
 		return false
 	}

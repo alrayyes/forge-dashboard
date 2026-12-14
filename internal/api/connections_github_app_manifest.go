@@ -291,6 +291,8 @@ func redirectAppNotApplied(w http.ResponseWriter, r *http.Request, to oauth.Retu
 		return
 	}
 
+	setAuthOutcome(r.Context(), setupErrApplyFailed)
+
 	query := url.Values{"error": {setupErrApplyFailed}, "forge": {githubForge}}
 	addRevokeWarning(query, applied)
 	redirectSettings(w, r, query)

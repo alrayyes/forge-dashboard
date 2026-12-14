@@ -256,3 +256,8 @@ func TestAuthRateLimit_ScannerBeginningLogins_CannotEvictTheOwnersCeremony(t *te
 	body := virtualwebauthn.CreateAssertionResponse(rp, authenticator, cred, *owners)
 	assert.Equal(t, http.StatusOK, finishLogin(t, srv, body))
 }
+
+// limiterFor is a sign-in limiter on a clock a test moves.
+func limiterFor(burst int, every time.Duration, clock *testClock) *ratelimit.Limiter {
+	return ratelimit.New(burst, every, clock.Now)
+}

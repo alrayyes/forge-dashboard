@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -303,4 +304,20 @@ func TestGitHubInstalled_ABoardWithAnInstallation_ShowsAnErrorOnSettings(t *test
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, "/settings.html?error=installation_unverified&forge=github#connections", resp.Header.Get("Location"))
+}
+
+func TestGitHubInstalled_AFailedInstallBackOnSettings_IsRecordedUnderItsErrorCode(t *testing.T) {
+	t.Parallel()
+
+	sink := &eventSink{}
+	c := newGHConnFixture(t, true, func(d *api.Deps) { d.ServerEvents = sink })
+	c.connect(t)
+	first := c.installed(t, "installation_id=100&setup_action=install")
+	_ = first.Body.Close()
+	resp := c.installed(t, "installation_id=999&setup_action=install")
+	_ = resp.Body.Close()
+
+	events := waitAuth(t, sink, "installations", 2)
+
+	assert.Equal(t, "installation_unverified", events[1].Code)
 }
