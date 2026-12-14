@@ -60,6 +60,41 @@ describe('check-help-docs', () => {
     ]);
   });
 
+  // An unshipped doc renders as plain text, so the link points nowhere (#7438).
+  test('fails on a link to a doc Help does not ship', () => {
+    const root = repo({
+      ...good,
+      'docs/a.md': 'See [Dev](dev.md#x) and [the design](../ARCHITECTURE.md).',
+    });
+    expect(checkHelpDocs(root, lists)).toEqual([
+      'docs/a.md links to dev.md, which Help does not ship: reword the sentence or drop the link',
+      'docs/a.md links to ../ARCHITECTURE.md, which Help does not ship: reword the sentence or drop the link',
+    ]);
+  });
+
+  test('passes on a link to a shipped doc, a web page or an anchor', () => {
+    const root = repo({
+      ...good,
+      'docs/a.md': '[me](a.md#top) [it](./a.md) [web](https://x.test/y.md) [h](#z)',
+    });
+    expect(checkHelpDocs(root, lists)).toEqual([]);
+  });
+
+  test('ignores a link written inside a code fence or inline code', () => {
+    const root = repo({
+      ...good,
+      'docs/a.md': '`[x](dev.md)`\n\n```md\n[x](dev.md)\n```\n',
+    });
+    expect(checkHelpDocs(root, lists)).toEqual([]);
+  });
+
+  test('passes on a link that is allowed by name', () => {
+    const root = repo({ ...good, 'docs/a.md': '[Dev](dev.md)' });
+    expect(
+      checkHelpDocs(root, { ...lists, allowedLinks: ['a.md -> dev.md'] }),
+    ).toEqual([]);
+  });
+
   test('passes on this repository', () => {
     expect(checkHelpDocs(path.join(import.meta.dir, '..'))).toEqual([]);
   });
