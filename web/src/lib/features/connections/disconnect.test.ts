@@ -259,6 +259,83 @@ describe('two forges', () => {
     forgejo: ['forgejoUsername', 'forgejoUrl'],
   } as const;
 
+  // The server's copy, the form, and what the page last knew, with the
+  // disconnects that finish late.
+  function world() {
+    const w = {
+      held: { ...linked } as typeof linked,
+      known: { ...linked },
+      doubted: new Set<Name>(),
+      late: [] as [number, Name][],
+      form: {
+        githubUsername: linked.githubUsername,
+        githubAppInstallationId: String(linked.githubAppInstallationId),
+        forgejoUsername: linked.forgejoUsername,
+        forgejoUrl: linked.forgejoUrl,
+      } as Record<string, unknown>,
+    };
+    const remove = (forge: Name) => {
+      const empty = Object.fromEntries(
+        Object.entries(gone[forge]).filter(([key]) => key.startsWith(forge)),
+      );
+      w.held = { ...w.held, ...empty };
+    };
+    const take = (after: typeof linked, removed?: Name) => {
+      const taken = follow(w.known, after, w.doubted, removed);
+      w.known = after;
+      Object.assign(w.form, taken.fields);
+      for (const forge of taken.gone) w.doubted.delete(forge);
+    };
+    const finish = (at: number) => {
+      for (const [when, forge] of w.late) if (when === at) remove(forge);
+    };
+    const answerDelete = (answer: Answer, url: string) => {
+      if (answer === 'refused') return status(500);
+      if (answer === 'lost') throw new TypeError('network');
+      remove(url.endsWith('github') ? 'github' : 'forgejo');
+      return noContent();
+    };
+    const fetcher = (answer: Answer) => async (url: string, i?: RequestInit) =>
+      i?.method === 'DELETE'
+        ? answerDelete(answer, url)
+        : Response.json(w.held);
+    return { w, take, finish, fetcher };
+  }
+
+  async function disconnectAll(
+    ctx: ReturnType<typeof world>,
+    order: Name[],
+    answers: Answer[],
+    finishes: number[],
+  ) {
+    const { w, take, finish, fetcher } = ctx;
+    for (const [turn, forge] of order.entries()) {
+      if (turn === 1) finish(0);
+      const answer = answers[turn] as Answer;
+      if (answer === 'lost') w.late.push([finishes[turn] as number, forge]);
+      const result = await disconnect(forge, w.known, fetcher(answer));
+      settle(ctx, forge, result);
+    }
+  }
+
+  function settle(
+    ctx: ReturnType<typeof world>,
+    forge: Name,
+    result: Awaited<ReturnType<typeof disconnect>>,
+  ) {
+    if (result.kind === 'signed-out') throw new Error('signed out');
+    const removed = result.kind === 'removed';
+    if (removed) ctx.w.doubted.delete(forge);
+    else ctx.w.doubted.add(forge);
+    if (result.settings) ctx.take(result.settings, removed ? forge : undefined);
+  }
+
+  function expectNoRemovedValue(ctx: ReturnType<typeof world>, order: Name[]) {
+    for (const name of order)
+      for (const key of keys[name])
+        if (!ctx.w.held[key]) expect(ctx.w.form[key] || '').toBe('');
+  }
+
   async function play(
     order: Name[],
     answers: Answer[],
@@ -266,64 +343,23 @@ describe('two forges', () => {
     // first Save, or before the second.
     finishes: number[],
   ) {
-    let held: typeof linked = { ...linked };
-    const remove = (forge: Name) => {
-      const empty = Object.fromEntries(
-        Object.entries(gone[forge]).filter(([key]) => key.startsWith(forge)),
-      );
-      held = { ...held, ...empty };
-    };
-    const form: Record<string, unknown> = {
-      githubUsername: linked.githubUsername,
-      githubAppInstallationId: String(linked.githubAppInstallationId),
-      forgejoUsername: linked.forgejoUsername,
-      forgejoUrl: linked.forgejoUrl,
-    };
-    let known = { ...linked };
-    const doubted = new Set<Name>();
-    const take = (after: typeof linked, removed?: Name) => {
-      const taken = follow(known, after, doubted, removed);
-      known = after;
-      Object.assign(form, taken.fields);
-      for (const forge of taken.gone) doubted.delete(forge);
-    };
-    const late: [number, Name][] = [];
-    const finish = (at: number) => {
-      for (const [when, forge] of late) if (when === at) remove(forge);
-    };
-    const fetcher =
-      (answer: Answer) => async (url: string, i?: RequestInit) => {
-        if (i?.method !== 'DELETE') return Response.json(held);
-        if (answer === 'refused') return status(500);
-        if (answer === 'lost') throw new TypeError('network');
-        remove(url.endsWith('github') ? 'github' : 'forgejo');
-        return noContent();
-      };
-
-    for (const [turn, forge] of order.entries()) {
-      if (turn === 1) finish(0);
-      const answer = answers[turn] as Answer;
-      if (answer === 'lost') late.push([finishes[turn] as number, forge]);
-      const result = await disconnect(forge, known, fetcher(answer));
-      if (result.kind === 'signed-out') throw new Error('signed out');
-      if (result.kind === 'removed') doubted.delete(forge);
-      else doubted.add(forge);
-      if (result.settings)
-        take(result.settings, result.kind === 'removed' ? forge : undefined);
-    }
+    const ctx = world();
+    await disconnectAll(ctx, order, answers, finishes);
 
     let sent = 0;
     for (const at of [1, 2, 3]) {
-      finish(at);
-      const now = await recheck(doubted, known, fetcher('done'));
+      ctx.finish(at);
+      const now = await recheck(
+        ctx.w.doubted,
+        ctx.w.known,
+        ctx.fetcher('done'),
+      );
       if (now.kind === 'changed') {
-        take(now.settings as typeof linked);
+        ctx.take(now.settings as typeof linked);
         continue;
       }
       sent += 1;
-      for (const name of order)
-        for (const key of keys[name])
-          if (!held[key]) expect(form[key] || '').toBe('');
+      expectNoRemovedValue(ctx, order);
     }
     expect(sent).toBeGreaterThan(0);
   }
