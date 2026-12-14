@@ -8,6 +8,7 @@ import type {
   ServerBotRequest,
   ServerUpdateRequest,
 } from '#lib/data/wire.js';
+import { dependabotActionKey } from '#lib/dependabot-action.js';
 import type { ActionRef, BotRequest } from '#lib/feedback.js';
 import { scheduledOnCopy } from '#lib/forge-copy.js';
 import type { LockInfo } from '#lib/lock-info.js';
@@ -138,3 +139,14 @@ export function cancelAutoMergeLabel(
 
 export const waiting = (entry: ActionState | undefined) =>
   entry?.phase === 'queued' || entry?.phase === 'rebasing';
+
+// Whether a row's bot rebase has been asked for and not yet been seen: a
+// Dependabot or a Renovate one. Moved out of the dashboard's script (#6994).
+export function rebaseRequestedIn(
+  dependabot: Record<string, ActionState | undefined>,
+  renovate: Record<string, ActionState | undefined>,
+): (item: PullRequestItem) => boolean {
+  return (item) =>
+    waiting(dependabot[dependabotActionKey(prKey(item), 'rebase')]) ||
+    waiting(renovate[prKey(item)]);
+}

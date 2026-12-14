@@ -11,6 +11,7 @@ import {
   lockOf,
   queuedBotLabel,
   readOnlyBecauseRateLimited,
+  rebaseRequestedIn,
   retryFor,
   splitArmKey,
   waiting,
@@ -111,5 +112,30 @@ describe('what a row action says about itself', () => {
     expect(waiting({ phase: 'rebasing' })).toBe(true);
     expect(waiting({ phase: 'idle' })).toBe(false);
     expect(waiting(undefined)).toBe(false);
+  });
+});
+
+describe('rebaseRequestedIn', () => {
+  const key = 'github:o/r#3';
+  const ask = (
+    dependabot: Record<string, { phase: string }>,
+    renovate: Record<string, { phase: string }>,
+  ) => rebaseRequestedIn(dependabot as never, renovate as never)(item);
+
+  test('is true while a Dependabot rebase is queued or running', () => {
+    expect(ask({ [`${key}:rebase`]: { phase: 'queued' } }, {})).toBe(true);
+    expect(ask({ [`${key}:rebase`]: { phase: 'rebasing' } }, {})).toBe(true);
+  });
+
+  test('is true while a Renovate rebase is queued or running', () => {
+    expect(ask({}, { [key]: { phase: 'queued' } })).toBe(true);
+    expect(ask({}, { [key]: { phase: 'rebasing' } })).toBe(true);
+  });
+
+  test('is false once done, for another row, or for another action', () => {
+    expect(ask({ [`${key}:rebase`]: { phase: 'done' } }, {})).toBe(false);
+    expect(ask({ [`${key}:recreate`]: { phase: 'queued' } }, {})).toBe(false);
+    expect(ask({}, { 'github:o/r#9': { phase: 'queued' } })).toBe(false);
+    expect(ask({}, {})).toBe(false);
   });
 });
