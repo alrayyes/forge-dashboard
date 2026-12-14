@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.11.0](https://github.com/alrayyes/forge-dashboard/compare/v18.10.2...v18.11.0) (2026-12-14)
+
+
+### Features
+
+* read Forgejo closed issues on the schedule ([#7444](https://github.com/alrayyes/forge-dashboard/issues/7444)) ([c1c1920](https://github.com/alrayyes/forge-dashboard/commit/c1c1920284f7fec2dd3fdb10c6b537f6fe2ced1c))
+
 ## [18.10.2](https://github.com/alrayyes/forge-dashboard/compare/v18.10.1...v18.10.2) (2026-12-14)
 
 
