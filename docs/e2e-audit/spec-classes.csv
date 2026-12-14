@@ -109,7 +109,7 @@ filter-stale-forge-pick.spec.ts,2.73,6,0,C,,2.7
 first-login-setup.spec.ts,38.029,32,10,C,,26.1
 first-refresh-first-paint.spec.ts,14.002,15,2,C,web/src/lib/first-refresh.test.ts,12.1
 first-refresh-loading.spec.ts,23.023,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),11.5
-fixed-action-slots.spec.ts,,4,4,A,,0.0
+fixed-action-slots.spec.ts,,8,8,A,,0.0
 focus-ring-consistent.spec.ts,4.106,1,1,A,,0.0
 focusout-closers.spec.ts,4.339,4,4,A,,0.0
 fonts.spec.ts,0.231,1,1,A,,0.0

@@ -1636,6 +1636,25 @@ section.board:has(
       grid-row: 1;
       width: 8.5rem;
     }
+    /* #7406: the Auto-merge switch has its own fixed column before the button
+       column, so it has the same x with no button, one or several. The button
+       column is the 93px slot above and the 4px gap, and the switch is 94px:
+       a row with a switch puts 193px in the track (Update branch, the widest
+       single label, is 95px beside it), and the cell's narrower gap adds 4px
+       to the floor. A list with no switch keeps the 8.5rem floor. */
+    .row:not(.issue-row)
+      .status-cell:has(> .row-action-bar > .row-action-toggle)::after {
+      width: 197px;
+    }
+    /* Alone on its line, or above a wider control that wraps under it, the
+       switch leaves the button column empty to its right. Beside a plain
+       button it is already in the right place. */
+    .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-toggle:not(:has(+ .row-action:last-child)) {
+      margin-inline-end: 97px;
+    }
     /* Sentences wrap inside the three tracks and never widen them. */
     .row:not(.issue-row) .status-cell > .auto-merge-status,
     .row:not(.issue-row) .status-cell > .row-lock-cue {
@@ -1741,14 +1760,16 @@ section.board:has(
     /* #5064: a chip with a detail ("Still waiting, Over 2 min", 173px) is
        wider than the 288px slot leaves beside the CI pill, and would wrap to
        a line of its own. The toggle is 90px in a 148px track, so it sits at
-       the track's end and the chip's slot reaches over the spare width. */
+       the track's end and the chip's slot reaches over the spare width. The
+       switch's own column (#7406) is 97px further left, so the slot's padding
+       is 97px more. */
     .row:not(.issue-row)
       .status-cell-armed:has(> .wait-slot:not(:empty)):has(
         > .row-action-bar > .row-action-enable:only-child
       ) {
       > .wait-slot {
         grid-column: 1 / 4;
-        padding-right: 8rem;
+        padding-right: calc(8rem + 97px);
         box-sizing: border-box;
       }
       > .row-action-bar {
