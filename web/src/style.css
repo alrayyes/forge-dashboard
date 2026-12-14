@@ -1660,6 +1660,19 @@ section.board:has(
       > .row-action-toggle:not(:has(+ .row-action:last-child)) {
       margin-inline-end: 97px;
     }
+    /* Update branch is the one label that can outgrow the 93px slot (95px in
+       our font, 97px in a wider one), and the switch sits to its left, so its
+       x would follow the font. Tighter side padding keeps the label inside
+       the slot with room to spare, whatever the font, so the slot is exactly
+       93px and the switch has the same x as one with no button. */
+    :is(#pr-rows, .hidden-rows):has(.row-action-bar > .row-action-toggle ~ *)
+      .row:not(.issue-row)
+      .status-cell
+      > .row-action-bar
+      > .row-action-toggle
+      + .row-action:last-child {
+      padding-inline: 1px;
+    }
     /* Sentences wrap inside the three tracks and never widen them. */
     .row:not(.issue-row) .status-cell > .auto-merge-status,
     .row:not(.issue-row) .status-cell > .row-lock-cue {

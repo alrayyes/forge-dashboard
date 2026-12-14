@@ -278,10 +278,10 @@ async function switchesAndRows(page: Page) {
   );
 }
 
-// The switch is beside Update branch (95px) or Merge (93px), so its x may
-// differ by that much between rows; the 97px it sat from the edge when alone
-// and the 193px of a row with a button are what moved by 100px before.
-const SWITCH_TOLERANCE = 3;
+// Beside Update branch or Merge the switch has the same x as alone, to the
+// sub-pixel: the slot is 93px whatever the font, and the 97px it sat from the
+// edge when alone and the 193px of a row with a button moved by 100px before.
+const SWITCH_TOLERANCE = 1;
 // The 93px primary slot and the 4px gap.
 const BUTTON_COLUMN = 97;
 
