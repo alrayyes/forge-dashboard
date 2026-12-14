@@ -85,7 +85,7 @@ forge's `code` nor its `state` is put in the address.
   no email or SMS channel here to build a self-service recovery flow on, so
   the operator runs `forge-dashboard reset-passkeys`, which clears the
   owner's passkeys and reopens registration. Settings and the webhook token
-  are kept. See [Lost your only passkey](running.md#lost-your-only-passkey).
+  are kept.
 - **`RP_ID`** / **`RP_ORIGIN`** configure the WebAuthn relying party.
   They default to `localhost` / `http://localhost:8080` for a local run;
   a real deployment **must** set both to its real domain, or every
@@ -118,8 +118,8 @@ The limit is on the address, not the account: sign-in names no user, and a
 limit per account would let a stranger lock the owner out. The address is the
 connection's own. Behind a reverse proxy that is the proxy, so the service reads
 the client from the proxy's `X-Forwarded-For` instead, from the right end,
-skipping every address listed in `TRUSTED_PROXIES` (see
-[Configuration](configuration.md)). It believes that header only from those
+skipping every address listed in `TRUSTED_PROXIES`, a server setting.
+It believes that header only from those
 proxies, and only the entries they wrote. An IPv6 client counts by its /64.
 
 The proxy must forward the client's address in `X-Forwarded-For`. Most do by
@@ -240,7 +240,7 @@ The endpoint offers these tools:
 Three tools write. `set_pull_request_auto_update` changes only this app's own
 setting. The two bot rebase tools write to the forge, and take the same checks
 and refusal codes as the buttons do. Several of the reads spend forge request
-budget; [Architecture](../ARCHITECTURE.md#design) has the cost of each.
+budget.
 
 ## First-login setup
 
@@ -257,7 +257,7 @@ always there, even when the page cannot load its details.
   installation was started there. The notice is temporary, so a reload drops it.
   Use **Check again** after any step done on GitHub: it saves an installation
   approved since. The installation link needs `GITHUB_APP_SLUG`
-  ([configuration](configuration.md)).
+  set on the server.
 - **Forgejo**: register an OAuth app on your own Forgejo (Settings,
   Applications), leave **Confidential client** off, set the redirect URI
   the page shows, then paste the instance address and the app's Client ID. The
@@ -309,7 +309,7 @@ expired or already used sign-in ends on `/setup?error=<code>`.
 and signs you in from there. You don't need the setup page for it.
 
 - **GitHub**: **Connect GitHub** takes you to GitHub and back. It needs the
-  deployment's [GitHub App sign-in](configuration.md#github-account-sign-in);
+  deployment's GitHub App sign-in, set up by the operator;
   without it the card says so. If you're signed in and the App isn't installed,
   the card links to **Install the app**; once it is, to **Add or change
   repositories on GitHub**. Both open in the same tab. GitHub always comes back
@@ -327,7 +327,7 @@ and signs you in from there. You don't need the setup page for it.
   suspended reads **Suspended when last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
   register there, as on the setup page, then **Connect Forgejo**. Where the
-  deployment has its [own Forgejo client](configuration.md#forgejo-oauth), the
+  deployment has its own Forgejo client, the
   Client ID can stay empty. While an account is connected the **Instance URL**
   field is read-only: disconnect to use a different instance.
 - **Sign in again**: a connected card offers it, and you needn't disconnect
@@ -429,19 +429,18 @@ and puts focus on that input. The page holds no copy of those rules.
   a GitHub App configured, a field next to the token lets you connect
   an installation instead — its own independent rate-limit budget
   rather than your account's shared one. Setup is in
-  [Set up a GitHub App](github-app.md), the reference is
-  [GitHub App support](configuration.md#github-app-support), and
+  [Set up a GitHub App](github-app.md), and
   [Rate limits](rate-limits.md) explains the budgets.
 - **Linked account** (operator opt-in): if this deployment has the GitHub
-  App's OAuth client configured, you can link your GitHub account
-  ([setup](configuration.md#github-account-sign-in)). The user token renews
+  App's OAuth client configured, you can link your GitHub account.
+  The user token renews
   itself and is stored encrypted. It is never in `GET /api/v1/settings`, which
   reports `githubOAuthConfigured`, `githubOAuthConnected` and the account's
   `githubLogin`. When GitHub rejects the saved refresh token, it also reports
   `githubOAuthNeedsSignIn: true` until you sign in again; a GitHub that is
   only unreachable or rate limited doesn't set it. The board asks you to sign
   in when the token was rejected, and otherwise says what failed. A
-  `token_refresh` [server event](api.md) records it. Signing in again replaces
+  `token_refresh` server event records it. Signing in again replaces
   the link without disconnecting first. Disconnect asks GitHub to revoke the
   App's grant, so the access and refresh token stop working at once, then
   removes
@@ -472,12 +471,12 @@ and puts focus on that input. The page holds no copy of those rules.
   Signing in, or a setup read once GitHub no longer lists it as suspended,
   lifts the suspension, and so does GitHub's `unsuspend` webhook. Installation
   webhooks, where they
-  [reach the dashboard](configuration.md#github-account-sign-in), keep the rows
+  reach the dashboard, keep the rows
   current: an installation removed on GitHub drops its row, and a suspended one
   is skipped until the suspension is lifted.
   A new installation is added from the webhook only when GitHub lists it for
   the linked account, so only installations the owner made or allowed reach the
-  board (see [configuration.md](configuration.md)).
+  board.
 
 ### Forgejo
 
@@ -489,8 +488,8 @@ and puts focus on that input. The page holds no copy of those rules.
   real instance, `403 token does not have at least one of required
 scope(s): [read:user]`, before it was added to the token.
 - **Linked account** (operator opt-in): if this deployment has a Forgejo
-  OAuth client configured, you can link your account instead of pasting a token
-  ([setup](configuration.md#forgejo-oauth)). The access token renews itself and
+  OAuth client configured, you can link your account instead of pasting a token.
+  The access token renews itself and
   wins over a pasted token while the account is linked. Disconnect removes
   [everything saved for Forgejo](#disconnecting). Forgejo has no token
   revocation endpoint, so Disconnect only deletes the dashboard's copy: the
@@ -503,7 +502,7 @@ scope(s): [read:user]`, before it was added to the token.
   instance that is only unreachable or failing doesn't set it. The board asks
   you to sign in when the token was rejected, and otherwise says what failed.
   A renewal that fails is recorded as a `token_refresh`
-  [server event](api.md). Signing in again replaces the link without
+  server event. Signing in again replaces the link without
   disconnecting first. Saving settings can't change the instance URL while
   linked; signing in to another instance moves the link there and
   [drops the choices made on the old one](#moving-to-another-forgejo-instance).
@@ -608,7 +607,7 @@ uses, and the state says which it is. A sign-in needs no session. It checks the
 cookie and reads whose account signed in. On GitHub, it saves nothing. On
 Forgejo, when the account and instance are the connected ones, the sign-in's
 token pair replaces the connection's, because Forgejo
-[retires the old refresh token](configuration.md#forgejo-oauth) at every
+retires the old refresh token at every
 sign-in. When that is the account you linked and allowed, a session starts and
 the browser goes on to the page it asked for. Otherwise it lands on the login
 page with the reason in the URL, and no session starts.
