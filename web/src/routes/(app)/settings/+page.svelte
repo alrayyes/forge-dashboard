@@ -11,6 +11,7 @@
   import AppHeldAutoMergeSection from "#lib/AppHeldAutoMergeSection.svelte";
   import DisplaySection from "#lib/DisplaySection.svelte";
   import InstallHelp from "#lib/InstallHelp.svelte";
+  import IssuesSection from "#lib/IssuesSection.svelte";
   import PullRequestBehaviorSection from "#lib/PullRequestBehaviorSection.svelte";
   import { IntegrationsSection } from "#lib/features/integrations/index.js";
   import SettingsNav from "#lib/SettingsNav.svelte";
@@ -22,14 +23,11 @@
   } from "#lib/settings-groups.js";
   import {
     addIgnoredTitle,
-    ignoredCountLabel,
     countsArePending,
     countsHaveAnswer,
     ignoredCountsFrom,
     nextCountRetry,
     issueSettingsFrom,
-    MAX_IGNORED_TITLES,
-    MAX_PATTERN_LENGTH,
   } from "#lib/issue-settings.js";
   import type { Loose, Schema } from "#lib/data/api.js";
   import {
@@ -53,7 +51,6 @@
     readSetupFacts,
   } from "#lib/setup.js";
   import { boardNeedsSetup } from "#lib/setup-gate.js";
-  import { tokenizeRegex } from "#lib/regex-tokens.js";
   import {
     skippedAvatarHosts,
     skippedAvatarLead,
@@ -1986,140 +1983,25 @@
             onkeydown={onLabelKeydown}
           />
 
-          <div class="card" id="issue-settings">
-            <h2>Issues</h2>
-            <p class="field-hint">
-              These apply to every issue list and total: the Issues page,
-              Insights and the count in the navigation. Each change is saved as
-              soon as you make it.
-            </p>
-            <p class="field-hint" id="pill-style-hint">
-              Pull request pills on an issue say how it is linked. A pill that
-              starts with closes means the pull request closes the issue when it
-              merges. One that starts with refs only references the issue and
-              does not close it. The pop-up's Related band says which in the
-              row's label.
-            </p>
-            <label class="check-row">
-              <input
-                type="checkbox"
-                name="hideDependencyDashboard"
-                checked={hideDependencyDashboard}
-                disabled={!settingsLoaded}
-                onchange={(e) => {
-                  issueSettingsTouched = true;
-                  hideDependencyDashboard = e.currentTarget.checked;
-                  saveBehaviour("hideDependencyDashboard");
-                }}
-              />
-              Hide the Dependency Dashboard issue
-            </label>
-
-            <h3 id="ignored-titles-heading">Ignored issue titles</h3>
-            <p class="field-hint" id="ignored-titles-hint">
-              An issue whose title matches any of these patterns is left out. A
-              pattern matches anywhere in the title and ignores case, so
-              <code>^Weekly report</code> ignores every title that starts with
-              those words. The server checks the patterns with its own syntax
-              (RE2), which has no lookahead and no backreferences. Up to {MAX_IGNORED_TITLES}
-              patterns of {MAX_PATTERN_LENGTH}
-              characters each. The filter box on the Issues page uses a different
-              engine.
-            </p>
-            <ul
-              class="entry-list"
-              id="ignored-titles"
-              aria-labelledby="ignored-titles-heading"
-            >
-              {#each ignoredTitles as pattern, i (pattern)}
-                {@const countText =
-                  ignoredCounts === null
-                    ? ""
-                    : ignoredCountLabel(
-                        ignoredCounts.get(pattern),
-                        savedTitles.has(pattern),
-                        countingPending,
-                      )}
-                <li>
-                  <span class="pattern-text">
-                    <code>
-                      {#each tokenizeRegex(pattern) as token}<span
-                          class={`rx-${token.kind}`}
-                        >
-                          {token.text}
-                        </span>{/each}
-                    </code>
-                    {#if countText}
-                      <span class="pattern-count" id={`ignored-count-${i}`}>
-                        {countText}
-                      </span>
-                    {/if}
-                  </span>
-                  <button
-                    class="btn-remove"
-                    type="button"
-                    disabled={!settingsLoaded}
-                    aria-label={`Remove ${pattern}`}
-                    aria-describedby={countText
-                      ? `ignored-count-${i}`
-                      : undefined}
-                    onclick={() => removeIgnoredPattern(pattern)}
-                  >
-                    Remove
-                  </button>
-                </li>
-              {/each}
-            </ul>
-            <p
-              class="empty-state"
-              id="ignored-titles-empty"
-              hidden={ignoredTitles.length > 0}
-            >
-              No titles are ignored. Add a pattern to leave matching issues out.
-            </p>
-            <div class="field" id="ignored-pattern-field">
-              <label for="ignored-pattern">Pattern</label>
-              <div class="pattern-row">
-                <input
-                  id="ignored-pattern"
-                  name="ignoredTitles"
-                  type="text"
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder="^Weekly report"
-                  aria-invalid={ignoredError ? "true" : undefined}
-                  aria-describedby={ignoredError
-                    ? "ignored-titles-hint ignored-titles-error"
-                    : "ignored-titles-hint"}
-                  bind:value={ignoredPattern}
-                  onkeydown={onIgnoredPatternKeydown}
-                />
-                <button
-                  type="button"
-                  class="btn"
-                  disabled={!settingsLoaded}
-                  onclick={addIgnoredPattern}
-                >
-                  Add
-                </button>
-              </div>
-              <p
-                class="pattern-error"
-                id="ignored-titles-error"
-                hidden={!ignoredError}
-              >
-                {ignoredError}
-              </p>
-            </div>
-            <p
-              class={`status${issuesNote.kind ? ` ${issuesNote.kind}` : ""}`}
-              id="issues-status"
-              role="status"
-              aria-live="polite"
-            >
-              {issuesNote.text}
-            </p>
-          </div>
+          <IssuesSection
+            checked={hideDependencyDashboard}
+            titles={ignoredTitles}
+            counts={ignoredCounts}
+            saved={savedTitles}
+            pending={countingPending}
+            bind:draft={ignoredPattern}
+            error={ignoredError}
+            note={issuesNote}
+            disabled={!settingsLoaded}
+            onhidechange={(checked) => {
+              issueSettingsTouched = true;
+              hideDependencyDashboard = checked;
+              saveBehaviour("hideDependencyDashboard");
+            }}
+            onadd={addIgnoredPattern}
+            onremove={removeIgnoredPattern}
+            onpatternkeydown={onIgnoredPatternKeydown}
+          />
         </div>
 
         <SignInCheck
