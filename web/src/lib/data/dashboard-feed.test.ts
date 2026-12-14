@@ -395,12 +395,12 @@ describe('the stream', () => {
       removed: true,
     });
     expect(h.applied[3][0]).toEqual({ n: 2, pullRequests: [] });
-    // Once the connection names its changes, its whole snapshots no longer
-    // redraw the page.
+    // The server sends a whole snapshot only on connect and reconnect, so one
+    // that follows named events is a reconnect by the browser, and applies.
     source.onmessage?.({
       data: JSON.stringify({ n: 3, pullRequests: [pr(9)] }),
     });
-    expect(h.applied).toHaveLength(4);
+    expect(h.applied[4][0]).toEqual({ n: 3, pullRequests: [pr(9)] });
   });
 
   test('a board event replaces the facts and keeps the rows', async () => {
@@ -454,7 +454,7 @@ describe('the stream', () => {
     h.sources[0].fail();
     await h.advance(2000);
     h.sources[1].onmessage?.({ data: '{"n":3}' });
-    expect(h.applied.map((a) => a[0].n)).toEqual([1, 2, 3]);
+    expect(h.applied.map((a) => a[0].n)).toEqual([1, 2, 9, 3]);
     expect(h.sources[1].listeners.size).toBe(3);
   });
 

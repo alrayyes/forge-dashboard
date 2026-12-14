@@ -337,13 +337,10 @@ export function createDashboardFeed<S>(
       }, streamRetryMs);
       streamRetryMs = Math.min(streamRetryMs * 2, STREAM_RETRY_MAX_MS);
     };
-    // Until this connection has sent a named event, its whole snapshots are
-    // applied as before, so a server that sends none keeps working. From the
-    // first event on, the page follows the events and leaves the whole
-    // snapshots alone; the poll still reads one as a check.
-    let named = false;
+    // The server sends a whole snapshot on connect and on reconnect only, and
+    // names every change after it. So each whole snapshot is applied, including
+    // the one a browser's own reconnect brings.
     source.onmessage = (event) => {
-      if (named) return;
       try {
         deliver(JSON.parse(event.data));
       } catch {
@@ -364,7 +361,6 @@ export function createDashboardFeed<S>(
     const follow =
       (change: (snapshot: StreamSnapshot, data: never) => StreamSnapshot) =>
       (event: MessageEvent) => {
-        named = true;
         if (current === undefined) return;
         try {
           const data = JSON.parse(event.data);
