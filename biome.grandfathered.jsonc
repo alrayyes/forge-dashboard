@@ -28,7 +28,6 @@
 				"web/src/lib/Dashboard.svelte",
 				"web/src/lib/RepositoriesSection.svelte",
 				"web/src/lib/feedback-ui.ts",
-				"web/src/lib/label-filter.ts",
 				"web/src/routes/(app)/+page.svelte",
 				"web/src/routes/(app)/settings/+page.svelte",
 				"web/src/routes/setup/+page.svelte"
