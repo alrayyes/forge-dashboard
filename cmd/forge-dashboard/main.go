@@ -448,6 +448,7 @@ func run() error {
 		Database:       schemaPinger{db: db},
 		Dashboard:      service,
 		APIStats:       apistats.New(),
+		ClosedIssues:   &dashboard.ClosedIssues{},
 		AppContext:     ctx,
 		StartedAt:      processStart,
 		// Whether avatars on Gravatar and Libravatar are left alone.
