@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.4.0](https://github.com/alrayyes/forge-dashboard/compare/v18.3.1...v18.4.0) (2026-12-14)
+
+
+### Features
+
+* **api:** send the whole snapshot only on connect ([#7405](https://github.com/alrayyes/forge-dashboard/issues/7405)) ([50fe976](https://github.com/alrayyes/forge-dashboard/commit/50fe976244fa6226eee0327026b2fcc79621e4e3))
+* **web:** link to the Help page from the footer and the desktop header ([#7385](https://github.com/alrayyes/forge-dashboard/issues/7385)) ([2e507fb](https://github.com/alrayyes/forge-dashboard/commit/2e507fb1aa3edd7ac1d5ed51860d70322a4f463f))
+
 ## [18.3.1](https://github.com/alrayyes/forge-dashboard/compare/v18.3.0...v18.3.1) (2026-12-14)
 
 
