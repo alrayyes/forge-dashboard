@@ -47,10 +47,10 @@ one that fails at the start leaves the issue with none; the rest of the thread
 still shows. A read the caller cancels is an error. The timeline can't tell a
 `Refs` from a plain mention, so the server reads each referring item's own
 description (not the issue's comments) the way it reads an open pull request's:
-a closing keyword the forge confirms is "Closed by", `Refs`, `Related to` or
-`See` on the issue is "Referenced by", and the rest are under "Mentioned by". A
-merged or closed pull request is grouped by the same rule as an open one. An
-issue nothing refers to has no band. Commits that mention the issue are not
+a closing keyword the forge confirms is "Closed by", `Refs`, `Related to`, `See`
+or `Part of` on the issue is "Referenced by", and the rest are under "Mentioned
+by". A merged or closed pull request is grouped by the same rule as an open one.
+An issue nothing refers to has no band. Commits that mention the issue are not
 listed.
 
 The same list also holds what the item's own title and description refer to
@@ -59,8 +59,9 @@ the server reads the text the way it reads a pull request's (`Refs #12`, `#12`,
 `owner/repo#12`, a link to an item on the forge) and looks each item up for its
 title and state: one more GraphQL request on GitHub, one request per item on
 Forgejo. Each carries a `relation`: `closes` (a pull request's closing keyword;
-the base branch is not checked here), `refs` for `Refs`, `Related to` or `See`,
-and `mentions` for the rest. An item that can't be read is left out. If the
+the base branch is not checked here), `refs` for `Refs`, `Related to`, `See`
+or `Part of`, and `mentions` for the rest. An item that can't be read is left
+out. If the
 lookup itself fails, the outgoing entries are left out and the thread still
 loads.
 
@@ -452,10 +453,11 @@ number and with the same entries as `linkedPullRequests`. A pull request is
 under one relation to an issue, the strongest it has: closes, then references,
 then mentions. One that closes the issue is only in `linkedPullRequests`, even
 if it also says `Refs #12` or links `#12`. One that references it with `Refs`,
-`Related to` or `See` is only in `referencedByPullRequests`, even if it also
-links `#12` in plain text. One whose `Closes` doesn't close, because it aims
-at a branch other than the default, is listed here, as is one that only links
-the issue. Merged and closed pull requests follow the same order: the pop-up reads
+`Related to`, `See` or `Part of` is only in `referencedByPullRequests`, even
+if it also links `#12` in plain text. One whose `Closes` doesn't close,
+because it aims at a branch other than the default, is listed here, as is one
+that only links the issue. Merged and closed pull requests follow the same
+order: the pop-up reads
 the pull request's own description when it draws the band, so the same text
 lands in the same group whether the pull request is open or merged. The
 server works this out from the pull requests it already holds, so it costs the
