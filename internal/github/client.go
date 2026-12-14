@@ -3918,6 +3918,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		for _, p := range r.PullRequests.Nodes {
 			c.notePullRequestStatuses(fullName, p)
 			res.PullRequests = append(res.PullRequests, mapPullRequest(fullName, p))
+			withPullRequestCounts(&res.PullRequests[len(res.PullRequests)-1], mapMilestones(r.Milestones.Nodes))
 			res.PullRequests[len(res.PullRequests)-1].AutoMergeByAutomation = c.armedByAutomation(p.AutoMergeRequest)
 			c.annotateMergeFacts(ctx, &res.PullRequests[len(res.PullRequests)-1], r.Owner.Login, r.Name, mergeFactsOf(r.graphqlMergeSettings, r.DefaultBranchRef), p)
 			unreported = appendUnreported(unreported, res.PullRequests, r.Owner.Login, r.Name, p)
@@ -4502,6 +4503,31 @@ func withIssueCounts(issues []dashboard.Issue, milestones []*dashboard.Milestone
 	}
 }
 
+// withPullRequestsCounts joins every pull request of one repository read.
+func withPullRequestsCounts(prs []dashboard.PullRequest, milestones []*dashboard.Milestone) {
+	for i := range prs {
+		withPullRequestCounts(&prs[i], milestones)
+	}
+}
+
+// withPullRequestCounts gives a pull request's milestone the issue-only counts
+// of the repository's own milestone read beside it. A milestone that read
+// doesn't hold leaves the counts out.
+func withPullRequestCounts(pr *dashboard.PullRequest, milestones []*dashboard.Milestone) {
+	if pr.Milestone == nil {
+		return
+	}
+	for _, m := range milestones {
+		if m.Number == pr.Milestone.Number {
+			counted := *pr.Milestone
+			counted.OpenCount, counted.ClosedCount = &m.OpenCount, &m.ClosedCount
+			pr.Milestone = &counted
+
+			return
+		}
+	}
+}
+
 func restPullRequestMilestone(m *ghsdk.Milestone) *dashboard.PullRequestMilestone {
 	if m == nil {
 		return nil
@@ -4877,6 +4903,7 @@ func (c *Client) FetchRepo(ctx context.Context, owner, name, fullName string) ([
 		return nil, nil, err
 	}
 	prs := c.mapPullRequests(ctx, owner, name, fullName, mergeFactsOf(resp.Repository.graphqlMergeSettings, resp.Repository.DefaultBranchRef), pulls)
+	withPullRequestsCounts(prs, mapMilestones(resp.Repository.Milestones.Nodes))
 	issues := make([]dashboard.Issue, 0, len(resp.Repository.Issues.Nodes))
 	for _, i := range resp.Repository.Issues.Nodes {
 		issues = append(issues, mapIssue(fullName, i))
