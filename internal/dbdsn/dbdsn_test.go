@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestFor_AppendsTheBusyTimeoutAndWALOptions(t *testing.T) {
+func TestFor_AppendsTheBusyTimeoutWALAndTxLockOptions(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, "/data/forge-dashboard.db?_busy_timeout=30000&_journal_mode=WAL", dbdsn.For("/data/forge-dashboard.db"))
+	assert.Equal(t, "/data/forge-dashboard.db?_busy_timeout=30000&_journal_mode=WAL&_txlock=immediate", dbdsn.For("/data/forge-dashboard.db"))
 }
