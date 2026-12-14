@@ -289,6 +289,194 @@ function styleChip(name: HTMLElement, choice: PickChoice) {
   name.style.cssText = labelChipStyle(color) ?? '';
 }
 
+// One box per choice, whatever its case.
+function dedupeChoices(offered: PickChoice[]): PickChoice[] {
+  const seen = new Set<string>();
+  return offered.filter((o) => {
+    const key = labelKey(o.value);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// The checkbox that holds focus inside the options, if any.
+function focusedBox(options: HTMLElement): HTMLInputElement | null {
+  const active = document.activeElement;
+  return active instanceof HTMLInputElement && options.contains(active)
+    ? active
+    : null;
+}
+
+function indexRows(options: HTMLElement): Map<string, HTMLElement> {
+  const rows = new Map<string, HTMLElement>();
+  for (const row of Array.from(
+    options.querySelectorAll<HTMLElement>('.label-filter-option'),
+  )) {
+    rows.set(row.dataset.label ?? '', row);
+  }
+  return rows;
+}
+
+// Put `child` as the next child of `parent` after `prev`.
+function placeAfter(
+  parent: HTMLElement,
+  child: HTMLElement,
+  prev: Element | null,
+): HTMLElement {
+  const wanted: Node | null = prev
+    ? prev.nextElementSibling
+    : parent.firstElementChild;
+  if (wanted !== child) parent.insertBefore(child, wanted);
+  return child;
+}
+
+// The box a named group's rows sit in, made on first use. A named group, so a
+// reader hears which forge a repo is under.
+function groupBoxFor(
+  boxes: Map<string, HTMLElement>,
+  group: string,
+  nextHeadingId: () => string,
+): HTMLElement {
+  let box = boxes.get(group);
+  if (!box) {
+    box = node('div', 'pick-group');
+    box.setAttribute('role', 'group');
+    const heading = node('span', 'pick-group-heading', group);
+    heading.id = nextHeadingId();
+    box.setAttribute('aria-labelledby', heading.id);
+    box.append(heading);
+    boxes.set(group, box);
+  }
+  return box;
+}
+
+function buildRow(
+  choice: PickChoice,
+  key: string,
+  sig: string,
+  look: string,
+  imageSrc: PickFilterConfig['imageSrc'],
+): HTMLElement {
+  const row = node('label', 'label-filter-option');
+  row.dataset.label = key;
+  row.dataset.sig = sig;
+  const box = node('input');
+  box.type = 'checkbox';
+  box.value = key;
+  row.append(box);
+  const image = pickImageNode(choice, imageSrc);
+  if (image) row.append(image);
+  const name = node('span', 'pick-name', choice.text);
+  styleChip(name, choice);
+  row.dataset.look = look;
+  row.append(name);
+  if (choice.tag) row.append(node('span', 'pick-tag', choice.tag));
+  return row;
+}
+
+// A row whose picture changes swaps only the picture, so the checkbox keeps
+// keyboard focus; otherwise the row is left alone.
+function refreshRow(
+  row: HTMLElement,
+  choice: PickChoice,
+  sig: string,
+  look: string,
+  imageSrc: PickFilterConfig['imageSrc'],
+) {
+  if (row.dataset.sig !== sig) {
+    row.querySelector('.pick-image')?.remove();
+    const image = pickImageNode(choice, imageSrc);
+    if (image) row.querySelector('input')?.after(image);
+    row.dataset.sig = sig;
+  }
+  if (row.dataset.look !== look) {
+    row.dataset.look = look;
+    const name = row.querySelector<HTMLElement>('.pick-name');
+    if (name) styleChip(name, choice);
+  }
+}
+
+function syncDetail(row: HTMLElement, detailText: string | undefined) {
+  const detail = row.querySelector('.pick-detail');
+  if (detailText && !detail)
+    row.append(node('span', 'pick-detail', detailText));
+  else if (!detailText) detail?.remove();
+  else if (detail && detail.textContent !== detailText)
+    detail.textContent = detailText;
+}
+
+function syncRow(
+  rows: Map<string, HTMLElement>,
+  choice: PickChoice,
+  picked: string[],
+  imageSrc: PickFilterConfig['imageSrc'],
+): HTMLElement {
+  const key = labelKey(choice.value);
+  const sig = `${choice.imageKind ?? ''}|${choice.imageUrl ?? ''}`;
+  const look = choice.chip ? `chip|${choice.chip.color ?? ''}` : '';
+  const existing = rows.get(key);
+  if (existing) refreshRow(existing, choice, sig, look, imageSrc);
+  const row = existing ?? buildRow(choice, key, sig, look, imageSrc);
+  rows.delete(key);
+  syncDetail(row, choice.detail);
+  const text = row.querySelector('.pick-name');
+  if (text && text.textContent !== choice.text) text.textContent = choice.text;
+  const box = row.querySelector('input');
+  if (box) {
+    box.checked = picked.includes(key);
+    // At the most, only a ticked box can still be changed.
+    box.disabled = !box.checked && !toggleLabel(picked, key).includes(key);
+  }
+  return row;
+}
+
+// Put every choice's row in place, under its group's box when it has one, and
+// say which groups were used.
+function layOut(
+  options: HTMLElement,
+  choices: PickChoice[],
+  rows: Map<string, HTMLElement>,
+  picked: string[],
+  imageSrc: PickFilterConfig['imageSrc'],
+  groupBoxes: Map<string, HTMLElement>,
+  nextHeadingId: () => string,
+): Set<string> {
+  let topPrev: Element | null = null;
+  const used = new Set<string>();
+  const inGroup = new Map<string, Element | null>();
+  for (const choice of choices) {
+    let parent: HTMLElement = options;
+    let prev: Element | null = topPrev;
+    if (choice.group) {
+      const box = groupBoxFor(groupBoxes, choice.group, nextHeadingId);
+      if (!used.has(choice.group)) {
+        used.add(choice.group);
+        topPrev = placeAfter(options, box, topPrev);
+        inGroup.set(choice.group, box.querySelector('.pick-group-heading'));
+      }
+      parent = box;
+      prev = inGroup.get(choice.group) ?? null;
+    }
+    const placed = placeAfter(
+      parent,
+      syncRow(rows, choice, picked, imageSrc),
+      prev,
+    );
+    if (choice.group) inGroup.set(choice.group, placed);
+    else topPrev = placed;
+  }
+  return used;
+}
+
+// The hint under the legend, with a note when the cap is near.
+function hintFor(hint: string, picked: string[], options: HTMLElement): string {
+  if (picked.length >= MAX_LABELS) return `${hint} Up to ${MAX_LABELS}.`;
+  if (options.querySelector('input:disabled:not(:checked)'))
+    return `${hint} No room for more.`;
+  return hint;
+}
+
 // A group of checkboxes behind a disclosure button, not a native
 // <select multiple> or an ARIA listbox: those have tested poorly with screen
 // readers and on phones for years, while checkboxes in a fieldset are plain
@@ -418,124 +606,41 @@ export function mountPickFilter(
     }, 50);
   }
 
+  function restoreFocus(focused: HTMLInputElement, focusedName: string) {
+    if (document.activeElement === focused && !focused.disabled) return;
+    // The same box when it is still offered; otherwise the button, so focus
+    // stays inside the open panel's control rather than dropping to the page.
+    // A box disabled by the 20-pick cap counts as gone: it cannot take focus.
+    // It is handed on at once, while it still holds focus: the browser blurs
+    // it at its next style update, after which no redraw can tell.
+    if (focused.isConnected && !focused.disabled)
+      focused.focus({ preventScroll: true });
+    else {
+      button.focus({ preventScroll: true });
+      say(`${focusedName || focused.value} is no longer offered`);
+    }
+  }
+
   function render(offered: PickChoice[], picked: string[]) {
-    // One box per choice, whatever its case.
-    const seen = new Set<string>();
-    offeredNow = offered.filter((o) => {
-      const key = labelKey(o.value);
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    offeredNow = dedupeChoices(offered);
     pickedNow = picked;
 
     // Moving a row to another parent (the repos group under their forge once a
     // second forge shows up) or removing it blurs the box inside. Note which
     // box the reader is on so focus can go back after the redraw.
-    const active = document.activeElement;
-    const focused =
-      active instanceof HTMLInputElement && options.contains(active)
-        ? active
-        : null;
+    const focused = focusedBox(options);
     const focusedName = focused?.closest('label')?.textContent?.trim() ?? '';
 
-    const rows = new Map<string, HTMLElement>();
-    for (const row of Array.from(
-      options.querySelectorAll<HTMLElement>('.label-filter-option'),
-    )) {
-      rows.set(row.dataset.label ?? '', row);
-    }
-    // Put `child` as the next child of `parent` after `prev`.
-    const placeAfter = (
-      parent: HTMLElement,
-      child: HTMLElement,
-      prev: Element | null,
-    ): HTMLElement => {
-      const wanted: Node | null = prev
-        ? prev.nextElementSibling
-        : parent.firstElementChild;
-      if (wanted !== child) parent.insertBefore(child, wanted);
-      return child;
-    };
-    let topPrev: Element | null = null;
-    const used = new Set<string>();
-    const inGroup = new Map<string, Element | null>();
-    for (const choice of offeredNow) {
-      let parent: HTMLElement = options;
-      let prev: Element | null = topPrev;
-      if (choice.group) {
-        let box = groupBoxes.get(choice.group);
-        if (!box) {
-          // A named group, so a reader hears which forge a repo is under.
-          box = node('div', 'pick-group');
-          box.setAttribute('role', 'group');
-          const heading = node('span', 'pick-group-heading', choice.group);
-          heading.id = `${groupId}-${++groupCount}`;
-          box.setAttribute('aria-labelledby', heading.id);
-          box.append(heading);
-          groupBoxes.set(choice.group, box);
-        }
-        if (!used.has(choice.group)) {
-          used.add(choice.group);
-          topPrev = placeAfter(options, box, topPrev);
-          inGroup.set(choice.group, box.querySelector('.pick-group-heading'));
-        }
-        parent = box;
-        prev = inGroup.get(choice.group) ?? null;
-      }
-      const key = labelKey(choice.value);
-      const sig = `${choice.imageKind ?? ''}|${choice.imageUrl ?? ''}`;
-      const look = choice.chip ? `chip|${choice.chip.color ?? ''}` : '';
-      let row = rows.get(key) as HTMLLabelElement | undefined;
-      // A row whose picture changes swaps only the picture, so the checkbox
-      // keeps keyboard focus; otherwise the row is left alone.
-      if (row && row.dataset.sig !== sig) {
-        row.querySelector('.pick-image')?.remove();
-        const image = pickImageNode(choice, cfg.imageSrc);
-        if (image) row.querySelector('input')?.after(image);
-        row.dataset.sig = sig;
-      }
-      if (row && row.dataset.look !== look) {
-        row.dataset.look = look;
-        const name = row.querySelector<HTMLElement>('.pick-name');
-        if (name) styleChip(name, choice);
-      }
-      if (!row) {
-        row = node('label', 'label-filter-option');
-        row.dataset.label = key;
-        row.dataset.sig = sig;
-        const box = node('input');
-        box.type = 'checkbox';
-        box.value = key;
-        row.append(box);
-        const image = pickImageNode(choice, cfg.imageSrc);
-        if (image) row.append(image);
-        const name = node('span', 'pick-name', choice.text);
-        styleChip(name, choice);
-        row.dataset.look = look;
-        row.append(name);
-        if (choice.tag) row.append(node('span', 'pick-tag', choice.tag));
-      }
-      rows.delete(key);
-      const detail = row.querySelector('.pick-detail');
-      if (choice.detail && !detail)
-        row.append(node('span', 'pick-detail', choice.detail));
-      else if (!choice.detail) detail?.remove();
-      else if (detail && detail.textContent !== choice.detail)
-        detail.textContent = choice.detail;
-      const text = row.querySelector('.pick-name');
-      if (text && text.textContent !== choice.text)
-        text.textContent = choice.text;
-      const box = row.querySelector('input');
-      if (box) {
-        box.checked = picked.includes(key);
-        // At the most, only a ticked box can still be changed.
-        box.disabled = !box.checked && !toggleLabel(picked, key).includes(key);
-      }
-      const placed = placeAfter(parent, row, prev);
-      if (choice.group) inGroup.set(choice.group, placed);
-      else topPrev = placed;
-    }
+    const rows = indexRows(options);
+    const used = layOut(
+      options,
+      offeredNow,
+      rows,
+      picked,
+      cfg.imageSrc,
+      groupBoxes,
+      () => `${groupId}-${++groupCount}`,
+    );
     for (const [name, box] of Array.from(groupBoxes)) {
       if (!used.has(name)) {
         box.remove();
@@ -544,28 +649,11 @@ export function mountPickFilter(
     }
     for (const row of rows.values()) row.remove();
 
-    if (focused && (document.activeElement !== focused || focused.disabled)) {
-      // The same box when it is still offered; otherwise the button, so focus
-      // stays inside the open panel's control rather than dropping to the page.
-      // A box disabled by the 20-pick cap counts as gone: it cannot take focus.
-      // It is handed on at once, while it still holds focus: the browser blurs
-      // it at its next style update, after which no redraw can tell.
-      if (focused.isConnected && !focused.disabled)
-        focused.focus({ preventScroll: true });
-      else {
-        button.focus({ preventScroll: true });
-        say(`${focusedName || focused.value} is no longer offered`);
-      }
-    }
+    if (focused) restoreFocus(focused, focusedName);
 
     empty.hidden = offeredNow.length > 0;
     clear.disabled = picked.length === 0;
-    const full =
-      picked.length >= MAX_LABELS
-        ? `${cfg.hint} Up to ${MAX_LABELS}.`
-        : options.querySelector('input:disabled:not(:checked)')
-          ? `${cfg.hint} No room for more.`
-          : cfg.hint;
+    const full = hintFor(cfg.hint, picked, options);
     if (hint.textContent !== full) hint.textContent = full;
     const summary = pickSummary(picked, offeredNow, cfg.words, cfg.unoffered);
     if (button.textContent !== summary) button.textContent = summary;
