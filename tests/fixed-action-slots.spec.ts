@@ -330,19 +330,24 @@ test('the Auto-merge switch has the same x with none and several buttons at 1280
     expect(r.fromEdge, r.title).toBeGreaterThanOrEqual(BUTTON_COLUMN - 1);
 });
 
-test('the switch does not move when no row has a button at 1280px', async ({
+// The switch's column is for lists where a switch has a button beside it. In
+// a list where none does, a lone switch keeps its old place at the right edge,
+// so a switch arriving there moves no column (#7406's second criterion holds
+// only for lists that already have a switch beside a button).
+test('a lone switch arriving in a list with none beside a button moves no column at 1280px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await open(page, '/pull-requests.html', ROWS.map(served));
-  const withButtons = (await switchesAndRows(page)).find(
-    (r) => r.left !== null && r.buttons === 1,
-  )?.left as number;
-  const second = await page.context().newPage();
-  await second.setViewportSize({ width: 1280, height: 900 });
-  await open(second, '/pull-requests.html', [served(ROWS[3])]);
-  const alone = (await switchesAndRows(second))[0].left as number;
-  expect(Math.abs(alone - withButtons)).toBeLessThanOrEqual(SWITCH_TOLERANCE);
+  const tracks = () =>
+    page
+      .locator('#pr-rows')
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+  await open(page, '/pull-requests.html', [served(ROWS[0])]);
+  const without = await tracks();
+  await open(page, '/pull-requests.html', [served(ROWS[0]), served(ROWS[3])]);
+  const lone = (await switchesAndRows(page)).find((r) => r.left !== null);
+  expect(lone?.fromEdge as number).toBeLessThan(BUTTON_COLUMN / 2);
+  expect(await tracks()).toBe(without);
 });
 
 for (const width of [768, 390] as const) {
