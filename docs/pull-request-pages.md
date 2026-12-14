@@ -39,6 +39,8 @@ pop-up shows the release notes in place of the description. A Dependabot or
 Renovate pull request opens the same pop-up, with its long generated description
 folded away until you open it.
 
+### Actions in the footer
+
 The footer of the pop-up has every action a pull request offers, so it can be
 acted on from it. The row itself draws only the main one. The footer lists the
 main action first (the one the server marks primary), then the others, with
@@ -64,6 +66,8 @@ the link to the forge. Merging from the pop-up closes it. On a phone the pop-up
 is a full-height sheet whose footer stays at the bottom, with 44 pixel buttons
 that wrap.
 
+### Opening from the address
+
 A pull request's pop-up can also open from the address. A page that lists
 pull requests opens it when the address ends in `?pr=` followed by
 `forge/owner/name/number`, as the links on the
@@ -76,6 +80,8 @@ this way leaves you on the page, with keyboard focus on that pull request's
 title in the list. If your filters leave the row out, or it was opened read
 only, focus goes to the Filters button on a phone, or the title filter box
 elsewhere, since the box would open its suggestion list on a phone.
+
+### Loading the details
 
 The pop-up loads when it opens, from `GET /api/v1/pull-requests/details`, and
 never as part of the dashboard snapshot, so a forge's budget isn't spent on
@@ -109,6 +115,8 @@ are display only. When the details can't load, it says so in plain words with
 **Try again**. If the forge's request budget is spent, it also says when that
 resets. A limit with no known reset time shows the forge's own message instead.
 
+### The description text
+
 The text is Markdown and the server doesn't sanitise it, so the page renders
 it with [markdown-it](https://github.com/markdown-it/markdown-it). Only a short
 list of HTML tags, such as `details`, `a` and `img`, is drawn; any other tag
@@ -133,6 +141,8 @@ over 50,000 characters. Colours are never the only carrier: forced colours
 shows plain text. The grammars ([Shiki](https://shiki.style/)) load one at a
 time, only when a block needs one.
 
+### Links in the header
+
 The header's repository name links to the repository on the forge. The number
 is plain text: the pop-up is already that item's, and the Open on button in its
 footer is the way to the forge. In the description, release notes and
@@ -150,6 +160,8 @@ for an item the forge can't read (missing, no access, a rate limit), just
 follows the link to the forge. A middle or modified click always does. Its
 accessible name says it opens on the forge. Code, a word like `abc#12`
 and text already inside a link stay as written.
+
+### The comment pill
 
 The comment pill on a row opens the pull request's pop-up, not the forge, at
 the newest comment it lists: that comment is scrolled into view without
