@@ -9,10 +9,10 @@ import type { NavCount } from './nav-counts.svelte.js';
 
 // The phone bar has Branches, PRs, Bots, Releases (Issues when there are none)
 // and More. More opens a modal sheet with Issues (when Releases has the bar
-// slot), Insights, Settings and Sign out, Sign out last (#6170, #7380).
-// Help joins the sheet with its page (#6852). A browser test is the lowest
-// layer: the dialog's focus trap, Escape, focus return and the 44px targets
-// are the browser's and the cascade's, which bun test cannot run.
+// slot), Insights, Help, Settings and Sign out, Sign out last (#6170, #7380).
+// A browser test is the lowest layer: the dialog's focus trap, Escape, focus
+// return and the 44px targets are the browser's and the cascade's, which bun
+// test cannot run.
 
 const count = (over: Partial<NavCount> = {}): NavCount =>
   ({ total: 4, failed: 0, ...over }) as NavCount;
@@ -35,6 +35,7 @@ function show(props: Record<string, unknown> = {}) {
     showReleases: false,
     showBots: false,
     isCurrent: () => false,
+    helpCurrent: false,
     isOpening: () => false,
     onsignout: () => {},
   };
@@ -94,12 +95,13 @@ test('with releases, Releases takes the Issues slot on the bar (#7380)', () => {
   expect(bar().querySelector('a[href="/issues.html"]')).toBeNull();
 });
 
-test('with releases, the sheet lists Issues first, then Insights, Settings, Sign out', () => {
+test('with releases, the sheet lists Issues first, then Insights, Help, Settings, Sign out', () => {
   show({ showReleases: true, releases: count() });
   more().click();
   expect(rows()).toEqual([
     expect.stringContaining('Issues'),
     'Insights',
+    'Help',
     'Settings',
     'Sign out',
   ]);
@@ -110,7 +112,7 @@ test('without releases, Issues is on the bar and the sheet has no Releases row (
   show();
   more().click();
   expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
-  expect(rows()).toEqual(['Insights', 'Settings', 'Sign out']);
+  expect(rows()).toEqual(['Insights', 'Help', 'Settings', 'Sign out']);
 });
 
 test('the Releases tab shows its count and failing state, and is current on /releases', () => {
@@ -498,3 +500,19 @@ for (const [name, value] of [
     expect(result.passes.map((v) => v.id)).toContain('color-contrast');
   });
 }
+
+test('the Help row is current when told so, without lighting More (#6852)', () => {
+  show({ helpCurrent: true });
+  more().click();
+  const help = sheet().querySelector('a[href="/help"]');
+  expect(help?.getAttribute('aria-current')).toBe('page');
+  expect(more().getAttribute('aria-current')).toBeNull();
+});
+
+test('the Help row is not current elsewhere, and opening it shows More busy', () => {
+  show({ isOpening: (r: string) => r === '/help' });
+  more().click();
+  const help = sheet().querySelector('a[href="/help"]');
+  expect(help?.getAttribute('aria-current')).toBeNull();
+  expect(more().getAttribute('aria-busy')).toBe('true');
+});

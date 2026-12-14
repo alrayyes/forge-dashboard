@@ -177,7 +177,12 @@ test.describe('persistent top nav', () => {
     const sheet = await page
       .locator('dialog.more-sheet a')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
-    expect(sheet).toEqual(['/issues.html', '/insights.html', '/settings.html']);
+    expect(sheet).toEqual([
+      '/issues.html',
+      '/insights.html',
+      '/help',
+      '/settings.html',
+    ]);
   });
 
   // The Webhooks page is gone (#4029). Its menu item goes with it, and a saved

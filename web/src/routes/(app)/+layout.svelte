@@ -783,6 +783,7 @@
     {showReleases}
     {showBots}
     isCurrent={isCurrentRoute}
+    helpCurrent={onHelp}
     {isOpening}
     onsignout={signOut}
   />
