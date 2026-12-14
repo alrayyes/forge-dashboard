@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.8.0](https://github.com/alrayyes/forge-dashboard/compare/v18.7.0...v18.8.0) (2026-12-14)
+
+
+### Features
+
+* **api:** keep the issues closed in the last 90 days and serve them ([#7427](https://github.com/alrayyes/forge-dashboard/issues/7427)) ([a473313](https://github.com/alrayyes/forge-dashboard/commit/a473313e518a89278923c93d2c733eeedddfb444))
+
 ## [18.7.0](https://github.com/alrayyes/forge-dashboard/compare/v18.6.0...v18.7.0) (2026-12-14)
 
 
