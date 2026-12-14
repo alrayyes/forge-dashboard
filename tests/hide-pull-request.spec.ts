@@ -131,6 +131,20 @@ async function footerOf(page: Page, title: string) {
 }
 
 test.describe('hiding one pull request (#841)', () => {
+  test('a Dependabot pull request has no Hide buttons in its dialog (#7345)', async ({
+    page,
+  }) => {
+    const server = standIn(page, {}, [
+      makePR(2, { author: 'dependabot[bot]', kind: 'dependency' }),
+    ]);
+    await server.install();
+    await page.goto('/bots.html');
+    await expect(rows(page).first()).toBeVisible();
+    const footer = await footerOf(page, 'Pull request 2');
+
+    await expect(footer.getByRole('button', { name: /^Hide/ })).toHaveCount(0);
+  });
+
   test('the dialog footer offers Hide this pull request and Hide for 7 days', async ({
     page,
   }) => {
