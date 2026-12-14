@@ -34,7 +34,7 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
   { file: /^web\/src\/lib\/setup(-gate)?\.ts$/, why: 'setup' },
   {
     file: /^web\/src\/routes\/\(app\)\/settings\/\+page\.svelte$/,
-    why: 'the connection cards; narrow this once Settings is split by section (task 5.4)',
+    why: 'the state and save of the connection fields; narrow this once they move into the Connections section (#6997)',
   },
   {
     file: /^web\/src\/lib\/settings-groups\.ts$/,
