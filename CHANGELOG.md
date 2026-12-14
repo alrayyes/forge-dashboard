@@ -1,5 +1,12 @@
 # Changelog
 
+## [17.18.0](https://github.com/alrayyes/forge-dashboard/compare/v17.17.1...v17.18.0) (2026-12-14)
+
+
+### Features
+
+* **web:** close and reopen an issue from the state pill's menu ([#7365](https://github.com/alrayyes/forge-dashboard/issues/7365)) ([7389571](https://github.com/alrayyes/forge-dashboard/commit/738957109c39396a47ecf7bead83c66471ab9be6))
+
 ## [17.17.1](https://github.com/alrayyes/forge-dashboard/compare/v17.17.0...v17.17.1) (2026-12-14)
 
 
