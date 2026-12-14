@@ -53,6 +53,10 @@ type Service struct {
 	// Aggregator this Service builds before that point, or ever, if
 	// it's never called, skips the CI-poll fallback (#177) entirely.
 	ciPollInterval time.Duration
+	// closedIssues is the ledger the poll below fills, nil until
+	// SetClosedIssues is called, and closedIssuesInterval how often.
+	closedIssues         *ClosedIssues
+	closedIssuesInterval time.Duration
 	// activity is nil until SetActivity is called; every Aggregator built
 	// before that, or ever, if it's never called, refreshes on its schedule
 	// whether or not anyone is using the dashboard.
@@ -293,6 +297,16 @@ func (s *Service) RefreshInterval() time.Duration {
 	return s.refreshInterval
 }
 
+// SetClosedIssues makes every Aggregator this Service builds from now on read
+// the issues closed in the last 90 days into ledger, every interval. A nil
+// ledger or a zero interval leaves the read off. Call before the first Ensure
+// that should carry it.
+func (s *Service) SetClosedIssues(ledger *ClosedIssues, interval time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closedIssues, s.closedIssuesInterval = ledger, interval
+}
+
 // SetCIPollInterval turns on the CI-status poll fallback (#177) for
 // every Aggregator this Service builds from here on — a setter rather
 // than a NewService parameter, the same reason
@@ -480,9 +494,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 		s.firstStarted = s.now()
 	}
 	agg.work.run(func() { agg.Run(runCtx, s.refreshInterval) })
-	if s.ciPollInterval > 0 {
-		agg.work.run(func() { agg.RunCIPoll(runCtx, s.ciPollInterval) })
-	}
+	s.startPollsLocked(runCtx, agg)
 	if s.queuedActionStore != nil {
 		agg.EnableQueuedActions(scopeQueuedActions(s.queuedActionStore, sources))
 		agg.work.run(func() { agg.RunQueuedActions(runCtx) })
@@ -490,6 +502,17 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.mergeStackStore != nil {
 		agg.EnableMergeStacks(scopeMergeStacks(s.mergeStackStore, sources))
 		agg.work.run(func() { agg.RunMergeStacks(runCtx) })
+	}
+}
+
+// startPollsLocked starts the polls that run beside the refresh, for those that
+// were set. The caller holds s.mu.
+func (s *Service) startPollsLocked(runCtx context.Context, agg *Aggregator) {
+	if s.ciPollInterval > 0 {
+		agg.work.run(func() { agg.RunCIPoll(runCtx, s.ciPollInterval) })
+	}
+	if s.closedIssues != nil && s.closedIssuesInterval > 0 {
+		agg.work.run(func() { agg.RunClosedIssues(runCtx, s.closedIssues, s.closedIssuesInterval) })
 	}
 }
 
