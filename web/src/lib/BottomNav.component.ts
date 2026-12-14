@@ -7,8 +7,9 @@ import BottomNav from './BottomNav.svelte';
 import { AXE_TAGS, dialogAxe } from './dialog-axe';
 import type { NavCount } from './nav-counts.svelte.js';
 
-// The phone bar has Branches, PRs, Bots, Issues and More. More opens a modal
-// sheet with Releases, Insights, Settings and Sign out, Sign out last (#6170).
+// The phone bar has Branches, PRs, Bots, Releases (Issues when there are none)
+// and More. More opens a modal sheet with Issues (when Releases has the bar
+// slot), Insights, Settings and Sign out, Sign out last (#6170, #7380).
 // Help joins the sheet with its page (#6852). A browser test is the lowest
 // layer: the dialog's focus trap, Escape, focus return and the 44px targets
 // are the browser's and the cascade's, which bun test cannot run.
@@ -77,40 +78,55 @@ test('the bar has Branches, PRs, Issues and More, and Bots when it has content',
   expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
 });
 
-test('Bots joins the bar between PRs and Issues, Releases never does', () => {
-  show({ showBots: true, bots: count(), showReleases: true });
+test('Bots joins the bar between PRs and the fourth slot, with Issues there when no releases', () => {
+  show({ showBots: true, bots: count() });
   expect(tabs()).toEqual(['Branches', 'PRs', 'Bots', 'Issues', 'More']);
 });
 
-test('the sheet lists Insights, Settings and Sign out last, and Releases first when it has content', async () => {
+test('with releases, Releases takes the Issues slot on the bar (#7380)', () => {
+  show({
+    showBots: true,
+    bots: count(),
+    showReleases: true,
+    releases: count(),
+  });
+  expect(tabs()).toEqual(['Branches', 'PRs', 'Bots', 'Releases', 'More']);
+  expect(bar().querySelector('a[href="/issues.html"]')).toBeNull();
+});
+
+test('with releases, the sheet lists Issues first, then Insights, Settings, Sign out', () => {
+  show({ showReleases: true, releases: count() });
+  more().click();
+  expect(rows()).toEqual([
+    expect.stringContaining('Issues'),
+    'Insights',
+    'Settings',
+    'Sign out',
+  ]);
+  expect(sheet().querySelector('a[href="/releases.html"]')).toBeNull();
+});
+
+test('without releases, Issues is on the bar and the sheet has no Releases row (#7380)', () => {
   show();
   more().click();
-  expect(sheet().open).toBe(true);
+  expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
   expect(rows()).toEqual(['Insights', 'Settings', 'Sign out']);
 });
 
-test('Releases is the first row when it has content, with its counts in the name', () => {
-  show({ showReleases: true, releases: count({ total: 3, failed: 2 }) });
-  more().click();
-  expect(rows()[0]).toContain('Releases');
-  expect(rows().at(-1)).toBe('Sign out');
-  const link = sheet().querySelector('a[href="/releases.html"]');
-  expect(link?.getAttribute('aria-label')).toContain('3 2 Releases');
+test('the Releases tab shows its count and failing state, and is current on /releases', () => {
+  show({
+    showReleases: true,
+    releases: count({ total: 3, failed: 2 }),
+    isCurrent: (r: string) => r === '/releases',
+  });
+  const link = bar().querySelector('a[href="/releases.html"]');
   expect(link?.getAttribute('aria-label')).toContain('2 failing');
+  expect(link?.getAttribute('aria-current')).toBe('page');
+  expect(more().getAttribute('aria-current')).toBeNull();
 });
 
-test('More shows a red dot only when something inside fails', () => {
-  show({ showReleases: true, releases: count({ total: 3, failed: 0 }) });
-  expect(bar().querySelector('.more-dot')).toBeNull();
-  expect(more().getAttribute('aria-label')).toBe('More');
-  for (const p of parts.splice(0)) void unmount(p);
+test('a Releases failure never lights More, which only holds pages without a failure state', () => {
   show({ showReleases: true, releases: count({ total: 3, failed: 2 }) });
-  expect(bar().querySelector('.more-dot')).not.toBeNull();
-  expect(more().getAttribute('aria-label')).toBe('More, 2 failing in Releases');
-});
-
-test('a Releases failure with the row hidden lights nothing', () => {
-  show({ showReleases: false, releases: count({ total: 3, failed: 2 }) });
   expect(bar().querySelector('.more-dot')).toBeNull();
   expect(more().getAttribute('aria-label')).toBe('More');
 });
@@ -118,6 +134,15 @@ test('a Releases failure with the row hidden lights nothing', () => {
 test('a failure on a tab in the bar never lights the More dot', () => {
   show({ pulls: count({ failed: 3 }), branches: count({ failed: 1 }) });
   expect(bar().querySelector('.more-dot')).toBeNull();
+});
+
+test('More is current for Issues when Releases holds the bar slot', () => {
+  show({
+    showReleases: true,
+    releases: count(),
+    isCurrent: (r: string) => r === '/issues',
+  });
+  expect(more().getAttribute('aria-current')).toBe('page');
 });
 
 test('More is the current page when the page is inside the sheet', () => {
@@ -403,7 +428,7 @@ function measure() {
 for (const width of [320, 321, 322, 323, 324, 340, 360, 375, 390, 412]) {
   test(`labels are separate and inside their tabs at ${width}px`, async () => {
     await showFive(width, MIXED);
-    // Four tabs draw a pill; More draws none, and Releases' is in the sheet.
+    // Four tabs draw a pill; More draws none, and Issues' is in the sheet.
     expect(bar().querySelectorAll('.bottom-nav-link .nav-pills')).toHaveLength(
       4,
     );

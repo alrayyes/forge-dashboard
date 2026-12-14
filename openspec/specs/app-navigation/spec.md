@@ -12,17 +12,24 @@ tab bar.
 ### Requirement: Mobile bottom tab bar
 
 On a narrow viewport, the signed-in shell SHALL provide a bottom tab bar
-giving one-tap access to Branches, Pull requests, Insights, Webhooks, and
-Settings, so
-primary navigation never wraps or crowds the header.
+giving one-tap access to Branches, Pull requests, Bots and Releases (each
+only with content), and a More sheet holding Issues (when Releases has the
+bar slot), Insights and Settings, so primary navigation never wraps or crowds
+the header. With no releases, Issues keeps the bar slot Releases would take.
 
 #### Scenario: Bottom tab bar shown at mobile width
 
 - **WHEN** a signed-in user views any `(app)` page at a viewport narrow
   enough to trigger the mobile layout
-- **THEN** a bottom tab bar with Branches, Pull requests, Insights, Webhooks, and
-  Settings tabs is visible, and the header no longer wraps its nav links onto a
-  second line
+- **THEN** a bottom tab bar with Branches, Pull requests, Bots, Releases and
+  More is visible (Issues in place of Releases when there are none), and the
+  header no longer wraps its nav links onto a second line
+
+#### Scenario: Releases takes the Issues slot
+
+- **WHEN** the account has releases
+- **THEN** the bar shows Releases and More, the More sheet lists Issues, and
+  the bar never has more than five tabs
 
 ### Requirement: Current page indication
 

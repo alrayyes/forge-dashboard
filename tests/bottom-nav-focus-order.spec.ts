@@ -70,7 +70,7 @@ test.describe('bottom nav focus order', () => {
     await page.goto('/issues.html');
     // The walk counts what is drawn, so wait for everything the data brings
     // (#7137): the tabs with a count, and the issue page's own two filters.
-    // The bar itself is up before the response, with Branches, Issues and More.
+    // The bar itself is up before the response, with Branches and More.
     await expect(page.locator('.bottom-nav-link')).toHaveCount(5);
     await expect(
       page.locator('#issue-hide-dependency-dashboard'),
