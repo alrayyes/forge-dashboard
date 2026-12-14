@@ -254,8 +254,9 @@ on them too:
    anywhere yet, the link is **Install the app**. Then pick the organization.
 
 A public App can be installed by anyone who finds it, on their own account. That
-gives them nothing on your board: the dashboard saves an installation only when
-it's in the list of the account you connected, so a stranger's never reaches it.
+gives them nothing on your board: an installation that comes back through GitHub
+is saved only when it's in the list of the account you connected, so a
+stranger's never reaches it.
 GitHub doesn't let you make the App private again while other accounts have it
 installed ([GitHub's docs on making an App public or
 private](https://docs.github.com/en/apps/maintaining-github-apps/making-a-github-app-public-or-private)).
