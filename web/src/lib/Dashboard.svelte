@@ -227,19 +227,13 @@
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
-  import { type RowClaim, rowClaim } from "#lib/row-claim.js";
+  import { createRowClaims } from "#lib/row-claims.js";
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
   import { dependabotActionKey } from "#lib/dependabot-action.js";
   import { settleCancelled } from "#lib/cancelled-bot-rebase.js";
-  import {
-    type RowFacts,
-    carriedOverLock,
-    rerunBlockedLock,
-    isReadRow,
-    restBudgetOf,
-  } from "#lib/forge-lock.js";
+  import { rerunBlockedLock, restBudgetOf } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
   import type { Loose } from "#lib/data/api.js";
 
@@ -723,40 +717,10 @@
       statusAreaId: (item) => statusAreaId(item),
     });
 
-    // What a row may claim about the facts its forge reported (behind, checks,
-    // merge state, auto-merge): the one rule a row's actions ask, given the
-    // forge's health, never its name (#3994).
-    function stateClaim(item: RowFacts): RowClaim {
-      const earlier = carriedOverLock(dashboard.forges, item.forge, {
-        readRow: isReadRow(item),
-      });
-      return rowClaim({
-        kind: "state",
-        lock: earlier?.lock ?? null,
-        since: earlier?.staleSince
-          ? relativeTime(earlier.staleSince)
-          : undefined,
-      });
-    }
-
-    // A pill that reports a forge's fact, marked as an earlier answer while the
-    // forge can't be asked: the reason as its tooltip and as text for a screen
-    // reader, since a tooltip is not announced.
-    // One with a name of its own gets the words in that name.
-    function claimed<T extends HTMLElement>(
-      pill: T,
-      item: { forge: string },
-    ): T {
-      const claim = stateClaim(item);
-      if (claim.state !== "carried_over") return pill;
-      pill.dataset.claim = claim.state;
-      const { earlier } = claim;
-      pill.title = pill.title ? `${pill.title}. ${earlier}` : earlier;
-      const name = pill.getAttribute("aria-label");
-      if (name) pill.setAttribute("aria-label", `${name} ${earlier}`);
-      else pill.appendChild(el("span", "sr-only", ` ${earlier}`));
-      return pill;
-    }
+    const { stateClaim, claimed } = createRowClaims({
+      forges: () => dashboard.forges,
+      ago: relativeTime,
+    });
 
     // The id of the printed words that say why a conflict locks a button: the
     // unconfirmed pill's reason, or the status block's. Undefined when the
