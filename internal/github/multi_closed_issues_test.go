@@ -58,6 +58,8 @@ func twoClosedMembers(t *testing.T) (*github.Multi, *closedMember) {
 }
 
 func TestMulti_ReadClosedIssues_JoinsWhatEachInstallationRead(t *testing.T) {
+	t.Parallel()
+
 	m, _ := twoClosedMembers(t)
 
 	got, err := m.ReadClosedIssues(t.Context(), []string{"acme/a", "other/b"}, time.Now())
@@ -67,6 +69,8 @@ func TestMulti_ReadClosedIssues_JoinsWhatEachInstallationRead(t *testing.T) {
 }
 
 func TestMulti_ReadClosedIssues_AsksAnInstallationOnlyAboutItsOwnRepos(t *testing.T) {
+	t.Parallel()
+
 	m, a := twoClosedMembers(t)
 
 	_, err := m.ReadClosedIssues(t.Context(), []string{"acme/a", "other/b"}, time.Now())
@@ -76,6 +80,8 @@ func TestMulti_ReadClosedIssues_AsksAnInstallationOnlyAboutItsOwnRepos(t *testin
 }
 
 func TestMulti_ReadClosedIssues_AnInstallationThatCannotReadFailsTheRead(t *testing.T) {
+	t.Parallel()
+
 	m := github.NewMulti([]github.Member{{ID: 1, Source: fakeInstallation{answered("acme/a", 1)}}})
 	m.Fetch(t.Context())
 

@@ -34,10 +34,21 @@ func (a *Aggregator) PollClosedIssues(ctx context.Context, ledger *ClosedIssues)
 	}
 }
 
-// RunClosedIssues runs PollClosedIssues on a fixed interval until ctx is
-// cancelled, and starts no poll after that. Meant to run in its own goroutine
-// beside Run.
+// closedIssuesFirstRefreshWait is how long the first read waits for the first
+// refresh, which is where the repositories come from.
+const closedIssuesFirstRefreshWait = 2 * time.Minute
+
+// RunClosedIssues reads once as soon as the first refresh has landed, so a
+// start or a rebuild doesn't leave the ledger empty for a whole interval, then
+// runs PollClosedIssues on a fixed interval until ctx is cancelled, and starts
+// no poll after that. Meant to run in its own goroutine beside Run.
 func (a *Aggregator) RunClosedIssues(ctx context.Context, ledger *ClosedIssues, interval time.Duration) {
+	a.WaitFirstRefresh(ctx, closedIssuesFirstRefreshWait)
+	if ctx.Err() != nil {
+		return
+	}
+	a.PollClosedIssues(ctx, ledger)
+
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 

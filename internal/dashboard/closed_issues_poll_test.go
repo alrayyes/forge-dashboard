@@ -117,3 +117,16 @@ func TestService_SetClosedIssues_ThenEnsure_PollsTheSources(t *testing.T) {
 
 	assert.Eventually(t, func() bool { return len(ledger.List(time.Now())) == 1 }, time.Second, 5*time.Millisecond)
 }
+
+func TestService_SetClosedIssues_ReadsOnceAtStartWithoutWaitingForTheInterval(t *testing.T) {
+	t.Parallel()
+
+	agg, _ := newClosedReadingAggregator(t)
+	var ledger dashboard.ClosedIssues
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+
+	go agg.RunClosedIssues(ctx, &ledger, time.Hour)
+
+	assert.Eventually(t, func() bool { return len(ledger.List(time.Now())) == 1 }, time.Second, 5*time.Millisecond)
+}
