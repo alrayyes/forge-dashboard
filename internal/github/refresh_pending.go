@@ -42,7 +42,34 @@ type pendingAnswer struct {
 	graphqlMergeSettings
 
 	DefaultBranchRef *graphqlBranchRef   `json:"defaultBranchRef"`
-	PullRequest      *graphqlPullRequest `json:"pullRequest"`
+	PullRequest      *pendingPullRequest `json:"pullRequest"`
+}
+
+// pendingPullRequest is a pull request plus its milestone's issue-only counts.
+// The pending read has no repository milestone list to join them from, so it
+// asks the pull request's own milestone for them.
+type pendingPullRequest struct {
+	graphqlPullRequest
+
+	MilestoneIssues *struct {
+		Open   struct{ TotalCount int } `json:"openIssues"`
+		Closed struct{ TotalCount int } `json:"closedIssues"`
+	} `json:"milestoneIssues"`
+}
+
+// counted is the pull request with its milestone's counts set, when it has a
+// milestone that answered them.
+func (p *pendingPullRequest) counted() graphqlPullRequest {
+	node := p.graphqlPullRequest
+	if node.Milestone == nil || p.MilestoneIssues == nil {
+		return node
+	}
+	milestone := *node.Milestone
+	open, closed := p.MilestoneIssues.Open.TotalCount, p.MilestoneIssues.Closed.TotalCount
+	milestone.OpenCount, milestone.ClosedCount = &open, &closed
+	node.Milestone = &milestone
+
+	return node
 }
 
 func (c *Client) refreshPendingChunk(ctx context.Context, refs []dashboard.PullRequestRef, result *dashboard.PendingResult) error {
@@ -72,7 +99,7 @@ func (c *Client) refreshPendingChunk(ctx context.Context, refs []dashboard.PullR
 			continue
 		}
 		open = append(open, repoPullRequest{
-			owner: ref.Owner, name: ref.Name, fullName: ref.FullName, node: *answer.PullRequest,
+			owner: ref.Owner, name: ref.Name, fullName: ref.FullName, node: answer.PullRequest.counted(),
 			merge: mergeFactsOf(answer.graphqlMergeSettings, answer.DefaultBranchRef),
 		})
 	}
@@ -98,7 +125,7 @@ func buildPendingQuery(refs []dashboard.PullRequestRef) (string, map[string]any)
 	}
 	query.WriteString(") {\n  rateLimit {\n    cost\n  }\n")
 	for i := range refs {
-		fmt.Fprintf(&query, "  pr%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {\n    mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge\n    defaultBranchRef { name }\n    pullRequest(number: $number%[1]d) {\n      state\n%[2]s\n    }\n  }\n", i, pullRequestFields)
+		fmt.Fprintf(&query, "  pr%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {\n    mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed deleteBranchOnMerge\n    defaultBranchRef { name }\n    pullRequest(number: $number%[1]d) {\n      state\n%[2]s\n      milestoneIssues: milestone {\n        openIssues: issues(states: OPEN, first: 1) { totalCount }\n        closedIssues: issues(states: CLOSED, first: 1) { totalCount }\n      }\n    }\n  }\n", i, pullRequestFields)
 	}
 	query.WriteString("}")
 
