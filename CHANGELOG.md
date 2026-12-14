@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.10.0](https://github.com/alrayyes/forge-dashboard/compare/v18.9.0...v18.10.0) (2026-12-14)
+
+
+### Features
+
+* read closed issues every 15 minutes for GitHub ([#7435](https://github.com/alrayyes/forge-dashboard/issues/7435)) ([5f48d76](https://github.com/alrayyes/forge-dashboard/commit/5f48d76c4f010de2d7bef84d15010522a6e360a4))
+
 ## [18.9.0](https://github.com/alrayyes/forge-dashboard/compare/v18.8.0...v18.9.0) (2026-12-14)
 
 
