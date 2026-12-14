@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.1.0](https://github.com/alrayyes/forge-dashboard/compare/v18.0.0...v18.1.0) (2026-12-14)
+
+
+### Features
+
+* **web:** put Releases on the phone bottom bar, Issues in More ([#7381](https://github.com/alrayyes/forge-dashboard/issues/7381)) ([d7fad54](https://github.com/alrayyes/forge-dashboard/commit/d7fad54619320e4a5e0163ef1df165bb04a87fb4))
+
 ## [18.0.0](https://github.com/alrayyes/forge-dashboard/compare/v17.18.0...v18.0.0) (2026-12-14)
 
 
