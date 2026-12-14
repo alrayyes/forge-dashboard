@@ -114,6 +114,7 @@ func startSession(w http.ResponseWriter, r *http.Request, deps Deps, u *auth.Use
 		return
 	}
 	auth.SetSessionCookie(w, token, auth.IsHTTPS(r))
+	setAuthActor(r.Context(), u.Username)
 
 	// Start the Aggregator from whatever was last saved in Settings if the
 	// process hasn't yet. It normally started at boot, and a settings save
@@ -127,7 +128,12 @@ func startSession(w http.ResponseWriter, r *http.Request, deps Deps, u *auth.Use
 func handleLogout(store *auth.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if token, ok := auth.SessionToken(r); ok {
-			_ = store.DeleteSession(r.Context(), token)
+			// Only a session that was still live is a sign-out worth an event.
+			u, liveErr := store.UserForSession(r.Context(), token)
+			if err := store.DeleteSession(r.Context(), token); err == nil && liveErr == nil {
+				setAuthActor(r.Context(), u.Username)
+				setAuthOutcome(r.Context(), authDone)
+			}
 		}
 		auth.ClearSessionCookie(w, auth.IsHTTPS(r))
 		w.WriteHeader(http.StatusNoContent)

@@ -174,6 +174,10 @@ type Deps struct {
 	// app names expire by.
 	// Only tests set it.
 	ManifestNow func() time.Time
+	// AuthEventsNow is the clock repeated auth events are coalesced by. Nil
+	// means time.Now.
+	AuthEventsNow func() time.Time
+	authEvents    *authEvents
 
 	// GitHubAppConfigured is whether this deployment has a GitHub App set
 	// up at all (#620) — server-wide GITHUB_APP_ID/
@@ -332,6 +336,7 @@ func NewMux(deps Deps) http.Handler {
 	if deps.MergesInFlight == nil {
 		deps.MergesInFlight = &dashboard.MergesInFlight{}
 	}
+	deps.authEvents = newAuthEvents(deps.ServerEvents, deps.AuthEventsNow)
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.appNames = newAppNames(deps.ManifestNow)
 	deps.appPermissionOutage = newPermissionOutage(deps.ManifestNow)
@@ -345,12 +350,12 @@ func NewMux(deps Deps) http.Handler {
 
 	mux.HandleFunc("GET /api/v1/auth/registration-status", handleRegistrationStatus(deps.AuthService))
 	mux.HandleFunc("GET /api/v1/auth/methods", handleAuthMethods(deps))
-	mux.Handle("POST /api/v1/auth/register/begin", limitAuthAttempts(deps, handleRegisterBegin(deps.AuthService)))
-	mux.Handle("POST /api/v1/auth/register/finish", limitAuthAttempts(deps, handleRegisterFinish(deps)))
-	mux.Handle("POST /api/v1/auth/login/begin", limitAuthAttempts(deps, handleLoginBegin(deps.AuthService)))
-	mux.Handle("POST /api/v1/auth/login/finish", limitAuthAttempts(deps, handleLoginFinish(deps)))
-	mux.Handle("POST /api/v1/auth/oauth/{forge}/begin", limitAuthAttempts(deps, handleAuthOAuthBegin(deps)))
-	mux.HandleFunc("POST /api/v1/auth/logout", handleLogout(deps.AuthStore))
+	mux.Handle("POST /api/v1/auth/register/begin", deps.authStep(stepRegister, fixedProvider(providerPasskey), quietSuccess, limitAuthAttempts(deps, handleRegisterBegin(deps.AuthService))))
+	mux.Handle("POST /api/v1/auth/register/finish", deps.authStep(stepRegister, fixedProvider(providerPasskey), recordSuccess, limitAuthAttempts(deps, handleRegisterFinish(deps))))
+	mux.Handle("POST /api/v1/auth/login/begin", deps.authStep(stepSignIn, fixedProvider(providerPasskey), quietSuccess, limitAuthAttempts(deps, handleLoginBegin(deps.AuthService))))
+	mux.Handle("POST /api/v1/auth/login/finish", deps.authStep(stepSignIn, fixedProvider(providerPasskey), recordSuccess, limitAuthAttempts(deps, handleLoginFinish(deps))))
+	mux.Handle("POST /api/v1/auth/oauth/{forge}/begin", deps.authStep(stepForgeSignInBegin, forgeOfPath, quietSuccess, limitAuthAttempts(deps, handleAuthOAuthBegin(deps))))
+	mux.Handle("POST /api/v1/auth/logout", deps.authStep(stepSignOut, fixedProvider(providerPasskey), quietSuccess, handleLogout(deps.AuthStore)))
 	mux.Handle("GET /api/v1/auth/session", auth.RequireAuth(deps.AuthStore)(handleGetSession(deps.AuthStore)))
 
 	mux.Handle("GET /api/v1/dashboard", auth.RequireAuth(deps.AuthStore)(handleDashboard(deps)))
@@ -380,17 +385,17 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/settings", auth.RequireAuth(deps.AuthStore)(handleSettingsGet(deps)))
 	mux.Handle("POST /api/v1/connections/forgejo", auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/forgejo", auth.RequirePasskeySession(deps.AuthStore)(handleForgejoConnectionDelete(deps)))
-	mux.Handle("GET /api/v1/connections/forgejo/callback", loginOrConnect(deps, forgejoForge, orSignInAgain(deps.AuthStore, forgejoReturn(deps), auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionCallback(deps)))))
+	mux.Handle("GET /api/v1/connections/forgejo/callback", loginOrConnect(deps, forgejoForge, orSignInAgain(deps.AuthStore, forgejoReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(forgejoForge), recordSuccess, handleForgejoConnectionCallback(deps))))))
 	mux.Handle("POST /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequirePasskeySession(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
-	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionCallback(deps)))))
+	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(githubForge), recordSuccess, handleGitHubConnectionCallback(deps))))))
 	mux.Handle("PUT /api/v1/connections/{forge}/sign-in", auth.RequireSession(deps.AuthStore)(handleConnectionSignIn(deps)))
 	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
-	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppSave(deps)))
-	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppDelete(deps)))
+	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppSave, fixedProvider(githubForge), recordSuccess, handleGitHubAppSave(deps))))
+	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppRemove, fixedProvider(githubForge), recordSuccess, handleGitHubAppDelete(deps))))
 	mux.Handle("POST /api/v1/connections/github/app/manifest", auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps)))
-	mux.Handle("GET /api/v1/connections/github/app/created", orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(handleGitHubAppCreated(deps))))
-	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, toSetup, auth.RequireAuth(deps.AuthStore)(handleGitHubInstalled(deps))))
+	mux.Handle("GET /api/v1/connections/github/app/created", orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppManifest, fixedProvider(githubForge), recordSuccess, handleGitHubAppCreated(deps)))))
+	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, toSetup, auth.RequireAuth(deps.AuthStore)(deps.authStep(stepInstallations, fixedProvider(githubForge), recordSuccess, handleGitHubInstalled(deps)))))
 	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))
 	mux.Handle("POST /api/v1/setup/forgejo-instance", auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance()))
 	mux.Handle("GET /api/v1/settings/summary", auth.RequireAuth(deps.AuthStore)(handleSettingsSummaryGet(deps)))
@@ -404,12 +409,12 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("PUT /api/v1/settings/filter-state", auth.RequireSession(deps.AuthStore)(handleFilterStatePut(deps.SettingsStore)))
 	mux.Handle("GET /api/v1/auth/credentials", auth.RequireAuth(deps.AuthStore)(handleCredentialsGet(deps.AuthStore)))
 	mux.Handle("POST /api/v1/auth/credentials/begin", auth.RequirePasskeySession(deps.AuthStore)(handleCredentialsAddBegin(deps.AuthService)))
-	mux.Handle("POST /api/v1/auth/credentials/finish", auth.RequirePasskeySession(deps.AuthStore)(handleCredentialsAddFinish(deps)))
+	mux.Handle("POST /api/v1/auth/credentials/finish", auth.RequirePasskeySession(deps.AuthStore)(deps.authStep(stepPasskeyAdd, fixedProvider(providerPasskey), recordSuccess, handleCredentialsAddFinish(deps))))
 	mux.Handle("PATCH /api/v1/auth/credentials/{id}", auth.RequireAuth(deps.AuthStore)(handleCredentialsRename(deps.AuthStore)))
-	mux.Handle("DELETE /api/v1/auth/credentials/{id}", auth.RequireAuth(deps.AuthStore)(handleCredentialsDelete(deps.AuthStore)))
+	mux.Handle("DELETE /api/v1/auth/credentials/{id}", auth.RequireAuth(deps.AuthStore)(deps.authStep(stepPasskeyRemove, fixedProvider(providerPasskey), recordSuccess, handleCredentialsDelete(deps.AuthStore))))
 	mux.Handle("GET /api/v1/tokens", auth.RequireAuth(deps.AuthStore)(handleTokensGet(deps.AuthStore)))
-	mux.Handle("POST /api/v1/tokens", auth.RequireAuth(deps.AuthStore)(handleTokensPost(deps.AuthStore)))
-	mux.Handle("DELETE /api/v1/tokens/{id}", auth.RequireAuth(deps.AuthStore)(handleTokensDelete(deps.AuthStore)))
+	mux.Handle("POST /api/v1/tokens", auth.RequireAuth(deps.AuthStore)(deps.authStep(stepTokenCreate, fixedProvider(providerToken), recordSuccess, handleTokensPost(deps.AuthStore))))
+	mux.Handle("DELETE /api/v1/tokens/{id}", auth.RequireAuth(deps.AuthStore)(deps.authStep(stepTokenRevoke, fixedProvider(providerToken), recordSuccess, handleTokensDelete(deps.AuthStore))))
 	mux.Handle("POST /api/v1/repos/ignore", auth.RequireAuth(deps.AuthStore)(handleRepoIgnore(deps)))
 	mux.Handle("POST /api/v1/repos/unignore", auth.RequireAuth(deps.AuthStore)(handleRepoUnignore(deps)))
 	mux.Handle("POST /api/v1/repos/auto-update-branch/enable", auth.RequireAuth(deps.AuthStore)(handleAutoUpdateBranchEnable(deps)))

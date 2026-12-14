@@ -51,7 +51,7 @@ type serverEventPage struct {
 
 // serverEventFilter is what a read asks for, as its caller wrote it.
 type serverEventFilter struct {
-	Type        string   `json:"type,omitempty" jsonschema:"request, stream, forge_call, mcp_call, webhook, scheduled_merge, automation, system or degraded"`
+	Type        string   `json:"type,omitempty" jsonschema:"request, stream, forge_call, mcp_call, webhook, scheduled_merge, automation, system, degraded or auth"`
 	Subject     []string `json:"subject,omitempty" jsonschema:"keep events about any of these"`
 	MinSeverity string   `json:"minSeverity,omitempty" jsonschema:"info, warn or error: that severity or worse"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"keep events naming this repository, as owner/repo: the whole name, in any case, on either forge"`
@@ -66,7 +66,7 @@ var severityNames = []string{"info", "warn", "error"}
 
 // The reasons a read is refused. Each names the parameter, and is safe to show.
 var (
-	errEventType     = errors.New("type: not one of request, stream, forge_call, mcp_call, webhook, scheduled_merge, automation, system or degraded")
+	errEventType     = errors.New("type: not one of request, stream, forge_call, mcp_call, webhook, scheduled_merge, automation, system, degraded or auth")
 	errEventSeverity = errors.New("minSeverity: not one of info, warn or error")
 	errEventTime     = errors.New("not an RFC 3339 time")
 	errEventLimit    = errors.New("limit: not a number of at least 1")
@@ -83,7 +83,7 @@ func (f serverEventFilter) query() (serverevent.Query, error) {
 
 	switch q.Type {
 	case "", serverevent.TypeRequest, serverevent.TypeStream, serverevent.TypeForgeCall, serverevent.TypeMCPCall, serverevent.TypeWebhook,
-		serverevent.TypeScheduledMerge, serverevent.TypeAutomation, serverevent.TypeSystem, serverevent.TypeDegraded:
+		serverevent.TypeScheduledMerge, serverevent.TypeAutomation, serverevent.TypeSystem, serverevent.TypeDegraded, serverevent.TypeAuth:
 	default:
 		return q, errEventType
 	}
@@ -275,7 +275,9 @@ func addServerEventsTool(server *mcp.Server, deps Deps) {
 			"An automation event is what was decided about auto-merge, a queued action " +
 			"or a merge stack: armed, cleared, not done, stopped or not saved. " +
 			"A system event is the server starting or stopping, with its version. A degraded " +
-			"event is a part a dashboard answer went without, never the error's text.",
+			"event is a part a dashboard answer went without, never the error's text. " +
+			"An auth event is one step of signing in or setup and its outcome, never a code or token; " +
+			"repeats of a failure are coalesced.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input serverEventFilter) (*mcp.CallToolResult, serverEventPage, error) {
 		q, err := input.query()
 		if err != nil {

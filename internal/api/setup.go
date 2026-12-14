@@ -234,6 +234,7 @@ func setupGitHub(ctx context.Context, deps Deps, snap dashboard.Snapshot) (Setup
 		// With none saved the Connections page says the App is not installed,
 		// so the reason GitHub's list failed is the only lead.
 		slog.Warn("setup: could not list the user's installations", "error", listErr, "saved", len(stored))
+		recordAuthFailure(ctx, deps, stepInstallations, githubForge, authListFailed)
 
 		gh.Installations = savedSetupInstallations(stored)
 	} else {

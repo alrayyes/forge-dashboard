@@ -698,6 +698,15 @@ outcome and kind of error, is recorded once an hour, however often it is tried,
 and a success in between lets the next one through. A call cut off by the
 server stopping, or by the deadline of a refresh, is not recorded.
 
+Signing in and setting up are events too (`auth`): the step, its outcome and the
+provider, with the account (or `anonymous`) and the request id where the step
+has them. A 5xx answer is recorded as `error`, any other failure as `warn`. No
+code, state, token, credential id or address is kept. The request id can be the
+caller's own `X-Request-Id`, kept as for any request. Everything but a success
+is recorded once every five minutes for each step, provider and outcome, and the
+next event counts what was left out. An anonymous request that left one of these
+events gets no `request` event.
+
 The same middleware tags each request with a request id, sends it back in the
 `X-Request-Id` header on every answer, errors included, and repeats it as
 `request_id` on the request's log line. A caller's own id is kept only when it

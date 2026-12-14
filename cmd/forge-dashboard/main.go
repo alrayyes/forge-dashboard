@@ -474,7 +474,7 @@ func run() error {
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
-	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth)
+	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
@@ -694,6 +694,7 @@ func buildAppSource(c settings.Credentials, ids []int64, appID int64, key []byte
 		client, err := github.NewAppClient(appID, id, key, baseURL, recorder)
 		if err != nil {
 			slog.Error("github app installation client failed", "installationId", id, "error", err)
+			shared.clientFailures.record(ctx)
 
 			continue
 		}
@@ -751,6 +752,9 @@ type githubShared struct {
 	ownBot string
 	// appInUse is whether a GitHub App is configured at all.
 	appInUse bool
+	// clientFailures records an installation client that cannot be built. Nil
+	// records nothing.
+	clientFailures *appClientFailures
 }
 
 func (g githubShared) apply(client *github.Client) {
@@ -814,6 +818,8 @@ type githubCacheSet struct {
 	// ownBot reads the slug of the App in use now and whether one is; nil means
 	// no App.
 	ownBot func() (slug string, appInUse bool)
+	// clientFailures is given to every build, so it coalesces across them.
+	clientFailures *appClientFailures
 
 	mu     sync.Mutex
 	caches *githubCaches
@@ -889,7 +895,7 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 		gc := cacheSet.forApp(githubAppID)
 		ownBot, appInUse := cacheSet.ownBotNow()
 
-		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible, routes: gc.routes, ownBot: ownBot, appInUse: appInUse}); src != nil {
+		if src := buildGitHubSource(c, githubAppID, githubAppPrivateKey, githubAPIBaseURL, recorder, stats, githubShared{bodies: gc.bodies, advisories: gc.advisories, heads: gc.heads, statuses: gc.statuses, status: status, linked: linkedGitHub, visible: gc.visible, routes: gc.routes, ownBot: ownBot, appInUse: appInUse, clientFailures: cacheSet.clientFailures}); src != nil {
 			sources = append(sources, src)
 		}
 

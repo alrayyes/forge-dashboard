@@ -34,6 +34,8 @@ const (
 	TypeSystem Type = "system"
 	// TypeDegraded is a part an answer had to go without.
 	TypeDegraded Type = "degraded"
+	// TypeAuth is a step of signing in or of setting the server up.
+	TypeAuth Type = "auth"
 )
 
 // Severity ranks an event so a read can ask for "warn or worse".
@@ -118,7 +120,7 @@ var ErrType = errors.New("serverevent: unknown event type")
 
 func (t Type) valid() bool {
 	switch t {
-	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook, TypeScheduledMerge, TypeAutomation, TypeSystem, TypeDegraded:
+	case TypeRequest, TypeStream, TypeForgeCall, TypeMCPCall, TypeWebhook, TypeScheduledMerge, TypeAutomation, TypeSystem, TypeDegraded, TypeAuth:
 		return true
 	}
 
