@@ -2,7 +2,6 @@
   import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
-  import Disclosure from "#lib/Disclosure.svelte";
   import { allowLeaving, decideLeave } from "#lib/settings-leave.js";
   import { exceptTyped } from "#lib/except-typed.js";
   import { installationIdPayload } from "#lib/installation-id.js";
@@ -44,17 +43,10 @@
     FORGE_NAMES,
     type SignInReturn,
   } from "#lib/features/connections/index.js";
-  import {
-    awaitsApproval,
-    listedInstallations,
-    readSetupFacts,
-  } from "#lib/setup.js";
+  import { listedInstallations, readSetupFacts } from "#lib/setup.js";
   import { boardNeedsSetup } from "#lib/setup-gate.js";
   import { tokenizeRegex } from "#lib/regex-tokens.js";
-  import {
-    skippedAvatarHosts,
-    skippedAvatarLead,
-  } from "#lib/avatar-skipped.js";
+  import { skippedAvatarHosts } from "#lib/avatar-skipped.js";
   import {
     getThemeCookie,
     isThemeSavePending,
