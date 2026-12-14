@@ -223,7 +223,7 @@ each repo without a hook says the forge can't reach this dashboard. Fix
 ## Polling only
 
 A repo with no confirmed webhook still updates, but on a schedule (see
-`REFRESH_INTERVAL` in [Configuration](configuration.md)) instead of the moment
+`REFRESH_INTERVAL` in the server's configuration) instead of the moment
 something happens. Settings, Repositories and Branches say so with an amber
 notice, "N repos refresh on a schedule instead of instantly", and a "Show only
 these" button that narrows the list to those repos. The notice is not drawn when
@@ -350,7 +350,7 @@ refresh then reads everything that arrived meanwhile. A push's check runs send
 deliveries over tens of seconds, and refreshing for each would multiply the
 load on a forge that may already be struggling. After a rerun, a check change
 can therefore show up to 30 seconds late. Set `WEBHOOK_MIN_INTERVAL` (a Go
-duration such as `10s`; see [Configuration](configuration.md)) to change that
+duration such as `10s`) to change that
 interval. `WEBHOOK_MIN_INTERVAL=0s` turns it off, so only the 2-second quiet
 window and the 5-second cap apply, at the price of a refresh per burst of
 deliveries. Two repos are held back independently of
@@ -613,7 +613,7 @@ tried again on a later refresh.
   of a pull request**: Forgejo has no commit status webhook event, so there's
   nothing to add to the hook. While the pull request's CI is pending, failed or
   cancelled, the dashboard looks for it itself. It starts every
-  `CI_POLL_INTERVAL` ([Configuration](configuration.md)) and backs off while
+  `CI_POLL_INTERVAL` and backs off while
   nothing changes: up to 15 minutes for pending CI, and up to 5 for failed or
   cancelled CI, which it only checks while someone's using the dashboard. A new
   status on a pull request that's already green waits for the next refresh.

@@ -1,8 +1,10 @@
 // Help ships the end-user docs inside the app (#6852), so every file under
 // docs/ needs a decision: USER_DOCS (shipped) or NOT_IN_HELP (not), both in
 // web/src/lib/help/docs-list.ts. Also fails on an image in a shipped doc,
-// which Help can't show yet, and a shipped doc with a run of more than
-// MAX_RUN lines under no heading, since Help's outline lists headings (#7437).
+// which Help can't show yet, a link to a .md file Help doesn't ship (it would
+// show as plain text, #7438; reference-style links and raw <a href> are not
+// checked), and a shipped doc with a run of more than MAX_RUN lines under no
+// heading, since Help's outline lists headings (#7437).
 // Run by `bun run lint:help`, lefthook and ci.yml;
 // its test is check-help-docs.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -22,6 +24,20 @@ const LISTS: Lists = {
   listed: USER_DOCS.map((d) => d.slug),
   excluded: NOT_IN_HELP,
 };
+
+// Links to a .md file, without code fences and inline code, which are text.
+function mdLinkTargets(body: string): string[] {
+  const text = body
+    .replace(/^( *)(```|~~~)[\s\S]*?^\1\2.*$/gm, '')
+    .replace(/`[^`\n]*`/g, '');
+  const out: string[] = [];
+  for (const m of text.matchAll(/\]\(\s*<?([^)\s>]+)/g)) {
+    const href = m[1].split('#')[0];
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(href) && href.endsWith('.md'))
+      out.push(href);
+  }
+  return out;
+}
 
 function filesUnder(dir: string, prefix = ''): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -69,16 +85,29 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
     const full = path.join(docs, file);
     if (!existsSync(full)) {
       findings.push(`docs/${file} is listed but missing`);
-    } else if (/!\[|<img\b/i.test(readFileSync(full, 'utf8'))) {
+      continue;
+    }
+    const body = readFileSync(full, 'utf8');
+    if (/!\[|<img\b/i.test(body)) {
       findings.push(`docs/${file} has an image, which Help cannot show yet`);
     } else {
-      const long = longRun(readFileSync(full, 'utf8'));
+      const long = longRun(body);
       if (long) {
         findings.push(
           `docs/${file} runs ${long.length} lines from line ${long.start} ` +
             `without a heading (limit ${MAX_RUN})`,
         );
       }
+    }
+    for (const href of new Set(mdLinkTargets(body))) {
+      const target = path
+        .normalize(path.join(path.dirname(file), href))
+        .replaceAll(path.sep, '/');
+      if (listed.has(target)) continue;
+      findings.push(
+        `docs/${file} links to ${href}, which Help does not ship: ` +
+          'reword the sentence or drop the link',
+      );
     }
   }
   for (const entry of lists.excluded) {
