@@ -40,7 +40,12 @@
     item: RepoProps["item"] &
       TitleProps["item"] &
       TimesProps["item"] & {
-        milestone?: { number: number; title: string } | null;
+        milestone?: {
+          number: number;
+          title: string;
+          openCount?: number;
+          closedCount?: number | null;
+        } | null;
       };
     logoUrl: RepoProps["logoUrl"];
     /** What the list leaves out of the row (#5857). */
@@ -80,6 +85,8 @@
       {titleHover}
     />{#if closed}<ClosedTag />{/if}{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
+        openCount={item.milestone.openCount}
+        closedCount={item.milestone.closedCount}
         id="milestone-chip-{domSafeId(rowKey)}"
         targets={[
           {

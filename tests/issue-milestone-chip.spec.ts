@@ -137,9 +137,14 @@ test.describe('Issue row milestone chip', () => {
   }) => {
     await open(page);
     const chip = row(page, 'Long milestone').locator('.milestone-chip');
-    await expect(chip).toHaveAccessibleName(`Milestone: ${LONG}`);
+    await expect(chip).toHaveAccessibleName(
+      `Milestone: ${LONG}, 0 of 1 issue closed`,
+    );
     await expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
-    const name = chip.locator('.milestone-name');
+    await expect(
+      chip.locator('xpath=..').locator('.milestone-count'),
+    ).toHaveText('0/1');
+    const name = chip.locator('.milestone-chip-name').first();
     expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
       true,
     );
@@ -269,7 +274,9 @@ test.describe('Issue row milestone chip', () => {
     await title.click();
     const popUp = page.getByRole('dialog', { name: /^Issue details/ });
     const chip = popUp.locator('.milestone-chip');
-    await expect(chip).toHaveAccessibleName(`Milestone: ${LONG}`);
+    await expect(chip).toHaveAccessibleName(
+      `Milestone: ${LONG}, 0 of 1 issue closed`,
+    );
     await chip.click();
     const milestone = page.getByRole('dialog', { name: LONG });
     await expect(milestone).toBeVisible();

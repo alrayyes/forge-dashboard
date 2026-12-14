@@ -21,6 +21,8 @@ export function popUpMilestone(
   if (!item.milestone) return null;
   return {
     title: item.milestone.title,
+    openCount: item.milestone.openCount,
+    closedCount: item.milestone.closedCount,
     id: `dialog-milestone-chip-${domSafeId(prKey(item))}`,
     targets: [
       { forge: item.forge, repo: item.repo, number: item.milestone.number },

@@ -3,7 +3,9 @@
 The milestone of an issue, as a dashed chip with a flag, apart from the solid
 label chips. The name is cut with an ellipsis; a click, a tap or Enter opens
 the milestone's dialog and does not open the issue. The accessible name always
-has the whole of it. No whitespace between nodes: the row's cells expect none.
+has the whole of it. With counts, the chip fills from the left to the share of
+the milestone's issues that are closed, drawn the way the CI pill draws its
+fill (#7360). No whitespace between nodes: the row's cells expect none.
 -->
 <script lang="ts">
   import { openMilestone } from "#lib/milestone-dialog.js";
@@ -16,6 +18,8 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
     onOpenIssue,
     onOpenLinked,
     leave,
+    openCount,
+    closedCount,
   }: {
     title: string;
     /** Stable across redraws, so focus can return to this chip. */
@@ -31,7 +35,29 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
      * is open. Absent on the page's own rows.
      */
     leave?: (then: (back: string) => void) => void;
+    /** The milestone's issues, pull requests not counted. Absent where the
+     * row's data holds none: the chip then draws no fill. */
+    openCount?: number;
+    closedCount?: number | null;
   } = $props();
+
+  const total = $derived(
+    openCount === undefined || closedCount == null
+      ? 0
+      : openCount + closedCount,
+  );
+  const done = $derived(closedCount ?? 0);
+  /** At least one issue is closed: the pill fills and its outline turns green. */
+  const filled = $derived(total > 0 && done > 0);
+  const started = $derived(total > 0);
+  const fill = $derived(filled ? `${(done / total) * 100}%` : undefined);
+  /** Beside the pill; none for no issues, and none once all are closed. */
+  const count = $derived(started && done < total ? `${done}/${total}` : "");
+  const name = $derived(
+    started
+      ? `Milestone: ${title}, ${done} of ${total} ${total === 1 ? "issue" : "issues"} closed`
+      : `Milestone: ${title}`,
+  );
 
   function open(event: MouseEvent & { currentTarget: HTMLElement }) {
     const opener = event.currentTarget;
@@ -49,23 +75,37 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
   }
 </script>
 
-<button
-  type="button"
-  class="milestone-chip"
-  {id}
-  aria-label="Milestone: {title}"
-  aria-haspopup="dialog"
-  onclick={open}
->
-  <svg
-    viewBox="0 0 16 16"
-    class="milestone-flag"
-    aria-hidden="true"
-    focusable="false"
+<span class="milestone-pill">
+  <button
+    type="button"
+    class={["milestone-chip", filled && "filled", started && "started"]}
+    {id}
+    style:--fill={fill}
+    aria-label={name}
+    aria-haspopup="dialog"
+    onclick={open}
   >
-    <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
-  </svg><span class="milestone-name">{title}</span>
-</button>
+    <svg
+      viewBox="0 0 16 16"
+      class="milestone-flag"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
+    </svg><span class="milestone-chip-name">{title}</span>{#if filled}<span
+        class="milestone-clip"
+        aria-hidden="true"
+      >
+        <span class="milestone-fill"></span>
+      </span><span class="milestone-over" aria-hidden="true">
+        <svg viewBox="0 0 16 16" class="milestone-flag" focusable="false">
+          <path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5" />
+        </svg><span class="milestone-chip-name" data-name={title}></span>
+      </span>{/if}
+  </button>{#if count}<span class="milestone-count" aria-hidden="true">
+      {count}
+    </span>{/if}
+</span>
 
 <style>
   /* Above the title's stretched-link overlay, like the label chips. At least
@@ -103,7 +143,7 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  :global(.milestone-name):where(*) {
+  :global(.milestone-chip-name):where(*) {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -111,8 +151,70 @@ has the whole of it. No whitespace between nodes: the row's cells expect none.
   }
   /* In a pop-up's attribute cluster, which is never narrower than its widest
      chip, a share of the cluster is no cap at all: a fixed one cuts the name. */
-  :global(.attr-cluster > .milestone-chip) {
+  :global(.attr-cluster > .milestone-pill > .milestone-chip) {
     max-width: 200px;
+  }
+  /* The fill (#7360), drawn as the CI pill's is: a bar from the left, and the
+     same label again over it, clipped to the bar, in the ink for the fill. The
+     copy sits on the chip's padding box, so its name breaks where the first
+     does and the chip keeps its size. */
+  :global(.milestone-clip) {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+  :global(.milestone-fill) {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--fill, 0%);
+    background: var(--good);
+  }
+  /* The copy's name is drawn by the style, so it is no text to copy, search or
+     read: the name is the button's own, once. */
+  :global(.milestone-over .milestone-chip-name::after) {
+    content: attr(data-name);
+  }
+  :global(.milestone-over) {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    color: var(--ci-ink-on-fill);
+    clip-path: inset(0 calc(100% - var(--fill, 0%)) 0 0);
+  }
+  /* The pill's outline stays dashed in every state, which marks it as a
+     milestone. It turns green once an issue is closed, and the part the fill
+     has not reached is sunken. */
+  :global(.milestone-chip.filled):where(*) {
+    border-color: var(--good);
+    background: var(--surface-sunken);
+  }
+  /* The progress beside the pill, like the CI pill's count. */
+  :global(.milestone-count) {
+    flex: none;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+  }
+  :global(.milestone-pill) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.milestone-fill) {
+      transition: width 0.4s ease;
+    }
+    :global(.milestone-over) {
+      transition: clip-path 0.4s ease;
+    }
   }
   @media (max-width: 600px) {
     :global(.milestone-chip):where(*) {
