@@ -213,7 +213,7 @@ for (const size of [
 }
 
 // Criterion 4 of #3404: the issue details dialog shares the component.
-test('320x500 issue dialog: scrolled to the end, both actions are on screen', async ({
+test('320x500 issue dialog: the state pill is on screen and the footer holds no buttons', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 500 });
@@ -275,18 +275,21 @@ test('320x500 issue dialog: scrolled to the end, both actions are on screen', as
   await page.locator('#issue-rows .row').getByRole('button').first().click();
   const dialog = page.getByRole('dialog', { name: /^Issue details/ });
   await expect(dialog.locator('.details-body .markdown').first()).toBeVisible();
+  // The close and reopen actions moved into the state pill's menu (#7278), so
+  // the footer holds no buttons and takes no room on a short screen.
+  await expect(dialog.locator('.details-actions button')).toHaveCount(0);
   await dialog.evaluate((d) => {
-    d.scrollTop = d.scrollHeight;
+    d.scrollTop = 0;
   });
-  const buttons = dialog.locator('.details-actions button');
-  expect(await buttons.count()).toBe(2);
-  for (const button of await buttons.all()) {
-    await expect
-      .poll(async () => {
-        const box = await button.boundingBox();
-        if (!box) return 'missing';
-        return { y: box.y >= 0, bottom: box.y + box.height <= 501 };
-      })
-      .toEqual({ y: true, bottom: true });
-  }
+  await expect
+    .poll(async () => {
+      const box = await dialog.locator('.state-menu-pill').boundingBox();
+      if (!box) return 'missing';
+      return {
+        y: box.y >= 0,
+        bottom: box.y + box.height <= 501,
+        tall: box.height >= 44,
+      };
+    })
+    .toEqual({ y: true, bottom: true, tall: true });
 });

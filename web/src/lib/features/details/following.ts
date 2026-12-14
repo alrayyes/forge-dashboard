@@ -223,7 +223,7 @@ export function createFollowing(page: Following) {
       });
   }
 
-  // The footer's Close, Close with a comment and Reopen.
+  // Close, Close with a comment and Reopen, in the state pill's menu.
   const issueActions = createIssueActions({
     render: (chrome) => page.dialog()?.setChrome(chrome),
     showClosed: (closed) =>
@@ -541,7 +541,8 @@ export function createFollowing(page: Following) {
     note.hidden = false;
   }
 
-  function stateShown(closed: boolean) {
+  function stateShown(closed: boolean, closeReasonSupported = false) {
+    issueActions.closeReasons(closeReasonSupported);
     if (issueActions.forgeState(closed))
       page.dialog()?.setHeaderState(issueStateElement(closed));
   }
