@@ -7,7 +7,11 @@
 <script lang="ts">
   import type { HiddenPulls } from "./hidden-pulls.svelte.js";
 
-  let { hidden, view }: { hidden: HiddenPulls; view?: string } = $props();
+  let {
+    hidden,
+    view,
+  }: { hidden: HiddenPulls; view: "pulls" | "issues" | "releases" | "bots" } =
+    $props();
 </script>
 
 <!-- The Bots view holds only pull requests that can't be hidden (#7345). -->

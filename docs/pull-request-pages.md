@@ -692,7 +692,9 @@ open the page says there is nothing to review.
 A pull request you can't or won't act on yet can be hidden. The footer of the
 pop-up has **Hide this pull request** and **Hide for 7 days**. Hiding from the
 pop-up closes it, so the
-status message and its **Undo** below are within reach. A failed hide shows as a
+status message and its **Undo** below are within reach.
+A Dependabot or Renovate pull request has no Hide buttons, and the Bots view
+has no **Show hidden**: close those instead. A failed hide shows as a
 line in the pop-up instead. It leaves the list, the quick-filter counts and
 Insights at once, with no confirm step, since it is reversible. Nothing is sent
 to the forge.
