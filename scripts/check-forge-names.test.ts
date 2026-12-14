@@ -138,7 +138,6 @@ test('the exceptions are paths or patterns, each with its reason', () => {
     'web/src/lib/features/connections/x.ts',
     'web/src/routes/setup/+page.svelte',
     'web/src/lib/setup.ts',
-    'web/src/routes/(app)/settings/+page.svelte',
     'web/src/routes/(app)/privacy/+page.svelte',
     'web/src/lib/forges.test.ts',
     'web/src/lib/a.component.ts',
@@ -149,6 +148,10 @@ test('the exceptions are paths or patterns, each with its reason', () => {
     expect(linesOf(file, names)).toEqual([]);
   }
   expect(linesOf('web/src/lib/wait-chip.ts', names)).toEqual([1]);
+  // The page's own code no longer names a forge: that moved into the section.
+  expect(linesOf('web/src/routes/(app)/settings/+page.svelte', names)).toEqual([
+    1,
+  ]);
 });
 
 test("the project's own links pass, and no other link does", () => {

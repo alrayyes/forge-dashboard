@@ -2,9 +2,7 @@
   import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
-  import { allowLeaving, decideLeave } from "#lib/settings-leave.js";
-  import { exceptTyped } from "#lib/except-typed.js";
-  import { installationIdPayload } from "#lib/installation-id.js";
+  import { decideLeave } from "#lib/settings-leave.js";
   import { settingsDescription } from "#lib/forge-copy.js";
   import AppHeldAutoMergeSection from "#lib/AppHeldAutoMergeSection.svelte";
   import DisplaySection from "#lib/DisplaySection.svelte";
@@ -27,23 +25,12 @@
     nextCountRetry,
     issueSettingsFrom,
   } from "#lib/issue-settings.js";
-  import type { Loose, Schema } from "#lib/data/api.js";
+  import type { Schema } from "#lib/data/api.js";
   import {
+    ConnectionsForm,
     ConnectionsSection,
-    type Disconnected,
-    parseSignInReturn,
-    SignInCheck,
-    warnForgejoChoices,
-    recheck,
-    rememberRevokeUnconfirmed,
-    follow,
-    type Forge,
-    FORGE_NAMES,
-    type SignInReturn,
+    FIELD_LABELS,
   } from "#lib/features/connections/index.js";
-  import { listedInstallations, readSetupFacts } from "#lib/setup.js";
-  import { boardNeedsSetup } from "#lib/setup-gate.js";
-  import { skippedAvatarHosts } from "#lib/avatar-skipped.js";
   import {
     getThemeCookie,
     isThemeSavePending,
@@ -55,221 +42,11 @@
 
   type SettingsResponse = Schema<"SettingsResponse">;
 
-  // ---- credentials/settings form ----
-  let githubToken = $state("");
-  let githubTokenShown = $state(false);
-  let githubUsername = $state("");
-  let githubTokenSet = $state(false);
-  let githubAppInstallationId = $state("");
-  // The saved ID that field's value came from: the one installation a Save may
-  // remove. Not always savedSettings', since typing can outlast an answer.
-  let shownInstallationId = 0;
-  let githubAppConfigured = $state(false);
-
-  let forgejoUrl = $state("");
-  let forgejoToken = $state("");
-  let forgejoTokenShown = $state(false);
-  let forgejoUsername = $state("");
-  let forgejoTokenSet = $state(false);
-  let skippedAvatarHostList = $state<string[]>([]);
-
-  // ---- Connections: signing in to each forge (#3951) ----
-  // The saved settings as the server last sent them, and the setup facts
-  // (accounts, installations, the redirect URI) the cards also need.
-  let savedSettings = $state.raw<SettingsResponse | null>(null);
-  let setupFacts = $state.raw<Schema<"SetupResponse"> | null>(null);
-  let setupFactsFailed = $state(false);
-  let listedBefore = $state.raw<readonly number[] | null>(null);
-  // What a sign-in came back with.
-  let signInReturn = $state.raw<SignInReturn>({
-    forge: "github",
-    message: "",
-    installRequested: false,
-    installationsUnreadable: false,
+  // ---- Connections: the values, the save and the sign-ins live in the form ----
+  const connections = new ConnectionsForm({
+    loaded: () => settingsLoaded,
+    reveal: (target) => revealGroup(target),
   });
-
-  // A setup read can save installations (#5315), and a Save sends back what the
-  // form holds, so the settings are read again after one.
-  async function loadSetupFacts() {
-    await readSetup();
-    await followSetup();
-  }
-
-  // Settled by the first settings read, which sets what counts as saved.
-  let firstReadDone = () => {};
-  const firstRead = new Promise<void>((done) => {
-    firstReadDone = done;
-  });
-
-  async function followSetup() {
-    await firstRead;
-    const before = savedSettings;
-    try {
-      const res = await fetch("/api/v1/settings", {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(15_000),
-      });
-      const after: SettingsResponse | null = res.ok ? await res.json() : null;
-      if (typeof after?.githubTokenSet !== "boolean") return;
-      // A Save or a disconnect since then knows better than this answer.
-      if (saving || disconnecting || savedSettings !== before) return;
-      // This answers no Save, so what the last one refused still stands.
-      const refused = fieldErrors;
-      followServer(after);
-      fieldErrors = refused;
-    } catch {
-      // The form keeps what it last heard.
-    }
-  }
-
-  // The failure stays up until a read succeeds, so the button that retries
-  // it is not taken away mid-press.
-  async function readSetup() {
-    try {
-      const res = await fetch("/api/v1/setup", {
-        headers: { Accept: "application/json" },
-      });
-      const read = res.ok ? readSetupFacts(await res.json()) : null;
-      if (read) {
-        setupFacts = read;
-        listedBefore = listedInstallations(listedBefore, read.github);
-      }
-      setupFactsFailed = !read;
-    } catch {
-      setupFactsFailed = true;
-    }
-  }
-
-  // Saving another Forgejo instance deletes its choices (#5364). The question
-  // is asked on the read taken at that moment, not the one from page load.
-  let instanceCheck = $state<SignInCheck>();
-  const instanceWarnings = $derived(
-    warnForgejoChoices(setupFacts?.forgejo.choices, forgejoUrl),
-  );
-  async function mayChangeInstance(): Promise<boolean> {
-    await readSetup();
-    await tick();
-    return (await instanceCheck?.ask()) ?? true;
-  }
-
-  // One write at a time: a Save, or one forge's disconnect. Either could put
-  // back what the other removes.
-  let disconnecting = $state<Forge | null>(null);
-  // Typed in the Forgejo sign-in fields, so a GitHub sign-in would lose it.
-  let typedForgejo = $state(false);
-  // A disconnect that seemed to fail may have happened since, so a Save reads
-  // the server again first.
-  const doubted = new Set<Forge>();
-  // Kept here, not on the card: whichever forge is disconnected last carries
-  // it to the setup page.
-  let githubRevokeUnconfirmed = false;
-  // Found out at a Save rather than from the card's own disconnect.
-  let revokeFoundLater = $state(false);
-
-  // The form has to follow the server: a field left as it was would put the
-  // value back on the next Save. Edits to anything else stay unsaved. Every
-  // answer from the server comes through here, whatever asked for it. A
-  // Save's own answer passes what it `sent`.
-  function followServer(
-    after: SettingsResponse,
-    removed?: Forge,
-    sent?: ReturnType<typeof connectionFields>,
-  ) {
-    const taken = follow(savedSettings, after, doubted, removed);
-    // A Save also settles the installation ID, and empties the tokens: they
-    // never come back, and the "Configured" badge says they took.
-    const answered = sent
-      ? {
-          ...taken.fields,
-          githubToken: "",
-          forgejoToken: "",
-          githubAppInstallationId: after.githubAppInstallationId
-            ? String(after.githubAppInstallationId)
-            : "",
-        }
-      : taken.fields;
-    // The form stays open while a Save runs, so what was typed since stays.
-    const fields = sent
-      ? exceptTyped(answered, sent, connectionFields())
-      : answered;
-    savedSettings = after;
-    githubToken = fields.githubToken ?? githubToken;
-    githubUsername = fields.githubUsername ?? githubUsername;
-    githubAppInstallationId =
-      fields.githubAppInstallationId ?? githubAppInstallationId;
-    if (fields.githubAppInstallationId !== undefined)
-      shownInstallationId = after.githubAppInstallationId;
-    // Typed over while this Save ran, so over what it sent.
-    else if (sent)
-      shownInstallationId = Number(sent.githubAppInstallationId) || 0;
-    forgejoToken = fields.forgejoToken ?? forgejoToken;
-    forgejoUsername = fields.forgejoUsername ?? forgejoUsername;
-    forgejoUrl = fields.forgejoUrl ?? forgejoUrl;
-    githubTokenSet = after.githubTokenSet;
-    githubAppConfigured = after.githubAppConfigured;
-    forgejoTokenSet = after.forgejoTokenSet;
-    skippedAvatarHostList = skippedAvatarHosts(after);
-    // Saved is what the server holds, whether or not the form took it.
-    rememberSaved(answered);
-    for (const forge of taken.gone) doubted.delete(forge);
-    if (taken.revokeUnconfirmed) {
-      githubRevokeUnconfirmed = true;
-      revokeFoundLater = true;
-    }
-    fieldErrors = behaviourErrors();
-  }
-
-  async function afterDisconnect(forge: Forge, result: Disconnected) {
-    const removed = result.kind === "removed";
-    if (removed) doubted.delete(forge);
-    else doubted.add(forge);
-    const after = result.settings as SettingsResponse | null;
-    if (after) followServer(after, removed ? forge : undefined);
-    // The card gets its facts now. The form is followed once every setup read,
-    // the gate's included, has had its chance to save. Not awaited: the card
-    // moves focus when this returns.
-    const read = readSetup();
-    if (removed) {
-      githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
-      const at = {
-        pathname: window.location.pathname,
-        search: window.location.search,
-      };
-      // Without storage the warning would be lost on the way, so stay here.
-      if (
-        (await boardNeedsSetup(fetch, at)) &&
-        (!githubRevokeUnconfirmed || rememberRevokeUnconfirmed())
-      ) {
-        allowLeaving();
-        window.location.href = "/setup";
-        return;
-      }
-    }
-    void read.then(followSetup);
-  }
-
-  // Whether the form still matches the server where a disconnect is in doubt.
-  // When not, it says why and nothing is saved.
-  async function readBeforeSaving(): Promise<boolean> {
-    if (!doubted.size || !savedSettings) return true;
-    const now = await recheck(doubted, savedSettings);
-    if (now.kind === "unchanged") return true;
-    if (now.kind === "signed-out") {
-      goToSignIn();
-      return false;
-    }
-    statusKind = "error";
-    if (now.kind === "unread") {
-      status =
-        "Could not check what is still saved, so nothing was saved. Try again.";
-      return false;
-    }
-    followServer(now.settings as SettingsResponse);
-    loadSetupFacts();
-    const changed = now.forges.map((forge) => FORGE_NAMES[forge]);
-    status = `What is saved for ${changed.join(" and ")} changed on the server, so nothing was saved. Check the fields, then save.`;
-    return false;
-  }
 
   let botRebaseLabel = $state("");
 
@@ -286,31 +63,10 @@
   let savedTitles = $state<Set<string>>(new Set());
   let ignoredPattern = $state("");
   let ignoredError = $state("");
-  // The server's refusal of a Connections or Behaviour field, keyed by the
-  // API's field name and worded with the label the person sees.
-  let fieldErrors = $state<Record<string, string>>({});
-  // A Connections save speaks only for Connections, so a Behaviour field's
-  // error, still showing, is kept.
-  function behaviourErrors() {
-    const kept: Record<string, string> = {};
-    for (const [field, group] of Object.entries(FIELD_GROUPS))
-      if (group === "behaviour" && fieldErrors[field])
-        kept[field] = fieldErrors[field];
-    return kept;
-  }
-  // What each field's label says, for wording its error. The server names
-  // fields by their API name ("forgejoUrl must be..."), which nobody sees.
-  const FIELD_LABELS: Record<string, string> = {
-    githubToken: "Personal access token",
-    githubUsername: "GitHub username",
-    githubAppInstallationId: "GitHub App installation ID",
-    forgejoUrl: "Instance URL",
-    forgejoToken: "Forgejo API token",
-    forgejoUsername: "Forgejo username",
-    botRebaseLabel: "Renovate rebase label",
-  };
   function describedBy(field: string, base: string): string {
-    return fieldErrors[field] ? `${base}-hint ${base}-error` : `${base}-hint`;
+    return connections.fieldErrors[field]
+      ? `${base}-hint ${base}-error`
+      : `${base}-hint`;
   }
   // Set once the person edits either, so the load landing late never
   // clobbers an edit in flight.
@@ -412,10 +168,6 @@
     addIgnoredPattern();
   }
 
-  let saving = $state(false);
-  let status = $state("");
-  let statusKind = $state<"" | "error" | "ok">("");
-
   // ---- Behaviour saves as it changes (#6206) ----
   // Each change sends only its own field: the server keeps the rest (#6205).
   // One note beside the rebase label and one under the Issues card say how it
@@ -491,7 +243,7 @@
         if (countsArePending(issues.ignoredTitles, ignoredCounts))
           startCounting();
       }
-      fieldErrors = { ...fieldErrors, [field]: "" };
+      connections.fieldErrors = { ...connections.fieldErrors, [field]: "" };
       setNote({ text: "Saved.", kind: "ok" });
     } catch (e) {
       const err = e as Error & { field?: string };
@@ -503,7 +255,10 @@
       if (isLabel) {
         // Typed text stays so it can be fixed; the server named the field.
         labelSent = savedLabel;
-        fieldErrors = { ...fieldErrors, botRebaseLabel: message };
+        connections.fieldErrors = {
+          ...connections.fieldErrors,
+          botRebaseLabel: message,
+        };
       } else if (field === "hideDependencyDashboard") {
         hideDependencyDashboard = savedHideDependencyDashboard;
       } else {
@@ -546,142 +301,10 @@
   // Taken before hydration applies a choice made ahead of it.
   const picksAtStart = themePickCount();
 
-  async function handleSave(e: SubmitEvent) {
-    e.preventDefault();
-    // Enter in a field can submit while the button is disabled.
-    if (!settingsLoaded || saving) return;
-    if (disconnecting) {
-      status = "Wait for the disconnect to finish, then save.";
-      statusKind = "error";
-      return;
-    }
-
-    // A Save made from the bar takes the focused button away when it ends, so
-    // the answer is then where focus goes. One made with Enter in a field
-    // leaves focus in it.
-    const fromBar =
-      document
-        .getElementById("connections-save-bar")
-        ?.contains(document.activeElement) ?? false;
-
-    if (!(await mayChangeInstance())) return;
-
-    // What is valid is the server's call, not the page's: it merges the save
-    // with what is stored, checks it, and names the field it refused
-    // (`field`), which gets focus below (#810). This only sends what was
-    // typed. Only Connections is saved here; Behaviour saves as it changes.
-
-    saving = true;
-    status = "Saving…";
-    statusKind = "";
-    if (!(await readBeforeSaving())) {
-      saving = false;
-      return;
-    }
-
-    // What a Save counts as saved is what it sent, not what the fields show
-    // when the answer arrives.
-    const sent = { fields: connectionFields() };
-    const body = {
-      githubToken,
-      githubUsername: githubUsername.trim(),
-      githubAppInstallationId: installationIdPayload(githubAppInstallationId),
-      previousGithubAppInstallationId: shownInstallationId,
-      forgejoUrl: forgejoUrl.trim(),
-      forgejoToken,
-      forgejoUsername: forgejoUsername.trim(),
-    } satisfies Loose<
-      "SettingsRequest",
-      // Text that doesn't read as a number is sent for the server to refuse.
-      { githubAppInstallationId?: number | string }
-    >;
-    fieldErrors = behaviourErrors();
-
-    fetch("/api/v1/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify(body),
-    })
-      .then((res) => {
-        if (res.status === 401) {
-          goToSignIn();
-          return null;
-        }
-        return res.json().then((data) => {
-          if (!res.ok) {
-            // `field` names the input the server refused.
-            const failure = data as Schema<"Error">;
-            const refused = new Error(failure.error || "save failed") as Error &
-              Pick<Schema<"Error">, "field">;
-            refused.field = failure.field;
-            throw refused;
-          }
-          return data as SettingsResponse;
-        });
-      })
-      .then((data) => {
-        if (!data) return;
-        // The sent values. What the server answered differently is laid
-        // over them by followServer.
-        savedSnapshots = snapshotsOf(sent.fields);
-        followServer(data, undefined, sent.fields);
-        status = "Saved.";
-        statusKind = "ok";
-        if (fromBar)
-          void tick().then(() =>
-            document.getElementById("connections-status")?.focus(),
-          );
-      })
-      .catch((err: Error & { field?: string }) => {
-        status = err.message || "Could not save settings.";
-        statusKind = "error";
-        const label = err.field ? FIELD_LABELS[err.field] : undefined;
-        if (err.field && label) {
-          status = status.replaceAll(err.field, label);
-          fieldErrors = { ...behaviourErrors(), [err.field]: status };
-        }
-        // Its inputs are named for the API's own field names. The field may
-        // sit in a group that isn't showing: open it first, so the focus
-        // lands and the error is on screen.
-        const refusedField = err.field;
-        if (refusedField) {
-          const refusedGroup = FIELD_GROUPS[refusedField];
-          void (refusedGroup ? revealGroup(refusedGroup) : tick()).then(() => {
-            const el =
-              document.querySelector<HTMLElement>(
-                `[name="${CSS.escape(refusedField)}"]`,
-              ) ??
-              (refusedField === "ignoredTitles"
-                ? document.getElementById("ignored-pattern")
-                : null);
-            el?.focus();
-          });
-        }
-      })
-      .finally(() => {
-        saving = false;
-      });
-  }
-
   // The open group lives in the URL hash. Every group's cards stay in the
   // page (hidden, so out of the reading order) and unsaved edits survive a
   // switch.
   let group = $state<SettingsGroupId>(DEFAULT_GROUP);
-
-  // Which group each saved field lives in, so a refused save can open the
-  // group of the field it names before focusing it.
-  const FIELD_GROUPS: Record<string, SettingsGroupId> = {
-    githubToken: "connections",
-    githubUsername: "connections",
-    githubAppInstallationId: "connections",
-    forgejoUrl: "connections",
-    forgejoToken: "connections",
-    forgejoUsername: "connections",
-    botRebaseLabel: "behaviour",
-    hideDependencyDashboard: "behaviour",
-    ignoredTitles: "behaviour",
-  };
 
   // Opens a group without adding a history entry: the page moved the user,
   // the user didn't choose to navigate, so Back shouldn't step through it.
@@ -693,111 +316,19 @@
     await tick();
   }
 
-  // Remember what Connections held at the last load or save, to tell an edit
-  // from what is saved. Behaviour saves as it changes, so it has no snapshot.
-  function connectionFields() {
-    return {
-      githubToken,
-      githubUsername,
-      githubAppInstallationId,
-      forgejoUrl,
-      forgejoToken,
-      forgejoUsername,
-    };
-  }
-  // Counts only these fields as saved, so another edit still reads as one.
-  function rememberSaved(fields: Partial<ReturnType<typeof connectionFields>>) {
-    savedSnapshots = {
-      ...savedSnapshots,
-      connections: JSON.stringify({
-        ...JSON.parse(savedSnapshots.connections || "{}"),
-        ...fields,
-      }),
-    };
-  }
-  // One shape for every snapshot, since they are compared as text.
-  function snapshotsOf(connections: ReturnType<typeof connectionFields>) {
-    return { connections: JSON.stringify(connections) };
-  }
-  // What the server holds, not what the fields show: something typed while
-  // the answer was on its way is still unsaved.
-  function loadedSnapshots(data: SettingsResponse) {
-    return snapshotsOf({
-      githubToken: "",
-      githubUsername: data.githubUsername || "",
-      githubAppInstallationId: data.githubAppInstallationId
-        ? String(data.githubAppInstallationId)
-        : "",
-      forgejoUrl: data.forgejoUrl || "",
-      forgejoToken: "",
-      forgejoUsername: data.forgejoUsername || "",
-    });
-  }
-  let savedSnapshots = $state.raw({ connections: "" });
-  // The Connections fields that differ from what is saved, by the name the
-  // person sees, in page order. The Save bar shows while there are any.
-  const changedKeys = $derived.by(() => {
-    const saved = JSON.parse(savedSnapshots.connections || "{}") as Record<
-      string,
-      string
-    >;
-    const now = connectionFields() as Record<string, string>;
-    return Object.keys(now).filter(
-      (field) => now[field] !== (saved[field] ?? ""),
-    );
-  });
-  // On a phone the bar is held above the bottom nav, so Tab must scroll a
-  // field in clear of it too: style.css adds its height to the page's scroll
-  // padding while it is shown (WCAG 2.2 SC 2.4.11, #6206).
-  let connectionsActionsHeight = $state(0);
-  $effect(() => {
-    if (!changedConnections.length) return;
-    const root = document.documentElement;
-    root.style.setProperty("--save-bar-h", `${connectionsActionsHeight}px`);
-    return () => root.style.removeProperty("--save-bar-h");
-  });
-  const changedConnections = $derived(
-    changedKeys.map((field) => FIELD_LABELS[field] ?? field),
-  );
-  // Puts Connections back as it was saved. Nothing is sent.
-  async function discardConnections() {
-    // The bar goes with the edit, and the button that had focus with it, so
-    // focus goes to the first field that was changed (WCAG 2.4.3).
-    const first = changedKeys[0];
-    const saved = JSON.parse(savedSnapshots.connections || "{}") as ReturnType<
-      typeof connectionFields
-    >;
-    githubToken = saved.githubToken ?? "";
-    githubUsername = saved.githubUsername ?? "";
-    githubAppInstallationId = saved.githubAppInstallationId ?? "";
-    forgejoUrl = saved.forgejoUrl ?? "";
-    forgejoToken = saved.forgejoToken ?? "";
-    forgejoUsername = saved.forgejoUsername ?? "";
-    fieldErrors = behaviourErrors();
-    status = "";
-    statusKind = "";
-    await tick();
-    if (first)
-      document
-        .querySelector<HTMLElement>(`[name="${CSS.escape(first)}"]`)
-        ?.focus();
-  }
   // The groups a sign-in would discard: it leaves the page. In Behaviour only
   // what is typed and not yet saved counts: a pattern not added, a label not
   // yet left.
   const unsavedGroups = $derived.by(() => {
     const groups: string[] = [];
-    if (
-      snapshotsOf(connectionFields()).connections !== savedSnapshots.connections
-    )
-      groups.push("Connections");
+    if (connections.unsaved) groups.push("Connections");
     if (ignoredPattern.trim() || botRebaseLabel.trim() !== labelSent)
       groups.push("Behaviour");
     return groups;
   });
 
   const unsavedIds = $derived<SettingsGroupId[]>([
-    ...(changedConnections.length ? (["connections"] as const) : []),
+    ...(connections.changed.length ? (["connections"] as const) : []),
     ...(ignoredPattern.trim() || botRebaseLabel.trim() !== labelSent
       ? (["behaviour"] as const)
       : []),
@@ -865,20 +396,7 @@
   onMount(() => {
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
-    // Read once, then dropped, so a reload doesn't repeat an old failure.
-    signInReturn = parseSignInReturn(window.location.search);
-    if (
-      signInReturn.message ||
-      signInReturn.installRequested ||
-      signInReturn.installationsUnreadable
-    ) {
-      history.replaceState(
-        history.state,
-        "",
-        window.location.pathname + window.location.hash,
-      );
-    }
-    loadSetupFacts();
+    connections.start();
     loadTimezone();
     // After tick, which lets a choice made before hydration apply first.
     tick().then(() => {
@@ -900,26 +418,7 @@
       .then((data: SettingsResponse | null) => {
         if (!data) return;
         settingsLoaded = true;
-        savedSettings = data;
-        // Guarded, not a blind overwrite: onMount fires after hydration,
-        // later relative to page load than a vanilla page's synchronous
-        // bottom <script> — this fetch can resolve after a fast typist
-        // has already started filling in a field. Only populate a field
-        // still at its untouched "" default, so a real edit in flight
-        // never gets silently clobbered by the initial load landing late.
-        if (!githubUsername) githubUsername = data.githubUsername || "";
-        if (!githubAppInstallationId) {
-          githubAppInstallationId = data.githubAppInstallationId
-            ? String(data.githubAppInstallationId)
-            : "";
-          shownInstallationId = data.githubAppInstallationId;
-        }
-        if (!forgejoUrl) forgejoUrl = data.forgejoUrl || "";
-        if (!forgejoUsername) forgejoUsername = data.forgejoUsername || "";
-        githubTokenSet = data.githubTokenSet;
-        githubAppConfigured = data.githubAppConfigured;
-        forgejoTokenSet = data.forgejoTokenSet;
-        skippedAvatarHostList = skippedAvatarHosts(data);
+        connections.load(data);
         savedLabel = data.botRebaseLabel || "";
         if (!botRebaseLabel) {
           botRebaseLabel = savedLabel;
@@ -934,8 +433,6 @@
           ignoredCounts = ignoredCountsFrom(data);
           savedTitles = new Set(issueSettings.ignoredTitles);
         }
-        savedSnapshots = loadedSnapshots(data);
-        firstReadDone();
         // Just the control's own displayed value — (app)/+layout.svelte's
         // syncThemeFromServer already applies the theme itself and syncs
         // the cookie on every page, this one included. Skipped while a
@@ -949,8 +446,7 @@
         }
       })
       .catch(() => {
-        status = SETTINGS_NOT_LOADED;
-        statusKind = "error";
+        connections.notLoaded(SETTINGS_NOT_LOADED);
         labelNote = { text: SETTINGS_NOT_LOADED, kind: "error" };
         issuesNote = { text: SETTINGS_NOT_LOADED, kind: "error" };
       });
@@ -1481,78 +977,19 @@
         <InstallHelp />
       </div>
 
-      <form id="settings-form" onsubmit={handleSave}>
+      <form id="settings-form" onsubmit={(e) => connections.save(e)}>
         <div class="group" id="connections" hidden={group !== "connections"}>
           <ConnectionsSection
-            bind:githubToken
-            bind:githubTokenShown
-            bind:githubUsername
-            bind:githubAppInstallationId
-            bind:forgejoUrl
-            bind:forgejoToken
-            bind:forgejoTokenShown
-            bind:forgejoUsername
-            {savedSettings}
-            {setupFacts}
-            {setupFactsFailed}
-            {signInReturn}
-            {listedBefore}
-            {githubTokenSet}
-            {githubAppConfigured}
-            {forgejoTokenSet}
-            {skippedAvatarHostList}
-            {fieldErrors}
-            {saving}
-            {disconnecting}
-            {revokeFoundLater}
+            form={connections}
+            {settingsLoaded}
             {unsavedGroups}
-            {typedForgejo}
-            onretry={loadSetupFacts}
-            onpending={(pending) => (typedForgejo = pending)}
-            ondisconnecting={(forge) => (disconnecting = forge)}
-            ondisconnected={afterDisconnect}
           />
-          <div class="actions" bind:offsetHeight={connectionsActionsHeight}>
-            {#if changedConnections.length}
-              <div class="save-bar" id="connections-save-bar">
-                <p class="save-bar-text">
-                  Unsaved changes: {changedConnections.join(", ")}
-                </p>
-                <button
-                  type="submit"
-                  class="btn btn-primary"
-                  id="save-connections-button"
-                  disabled={saving || !settingsLoaded}
-                >
-                  Save
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-secondary"
-                  id="discard-connections-button"
-                  disabled={saving}
-                  onclick={discardConnections}
-                >
-                  Discard
-                </button>
-              </div>
-            {/if}
-            <p
-              class={`status${statusKind ? ` ${statusKind}` : ""}`}
-              id="connections-status"
-              tabindex="-1"
-              role="status"
-              aria-live="polite"
-            >
-              {status}
-            </p>
-          </div>
         </div>
 
         <div class="group" id="behaviour" hidden={group !== "behaviour"}>
           <PullRequestBehaviorSection
             bind:label={botRebaseLabel}
-            error={fieldErrors.botRebaseLabel}
+            error={connections.fieldErrors.botRebaseLabel}
             note={labelNote}
             disabled={!settingsLoaded}
             describedby={describedBy("botRebaseLabel", "renovate-rebase-label")}
@@ -1580,14 +1017,6 @@
             onpatternkeydown={onIgnoredPatternKeydown}
           />
         </div>
-
-        <SignInCheck
-          bind:this={instanceCheck}
-          forge="forgejo"
-          warnings={instanceWarnings}
-          continueLabel="Save and delete the choices"
-          cancelName="Cancel saving"
-        />
       </form>
 
       <div
