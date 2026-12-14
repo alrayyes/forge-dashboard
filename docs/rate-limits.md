@@ -45,7 +45,7 @@ refresh tries again.
 - **A shared credential.** A personal access token acts as your GitHub
   account, so its budget is the account's. Anything else acting as that account
   spends the same budget: your own use of `gh`, other tools, scripts, CI. A
-  [linked GitHub account](configuration.md#github-account-sign-in) is the same:
+  linked GitHub account is the same:
   its user token reads from your budget when no installation exists, and the
   list of repos you can read, one request a minute per installation, comes from
   it too.
@@ -66,7 +66,7 @@ refresh tries again.
   are kept as well. Until the first refresh succeeds the page shows the saved
   snapshot marked stale.
 - **Refreshing often.** Each full refresh spends budget. `REFRESH_INTERVAL` sets
-  how often it runs (see [Configuration](configuration.md)). While every tracked
+  how often it runs (a server setting). While every tracked
   repo has a healthy webhook the wait is four times that, up to 2 hours, so 80
   minutes at the default of 20. It is `REFRESH_INTERVAL` again when no webhook
   path is configured, no repos are tracked yet, a repo has no hook or its hook
@@ -128,7 +128,7 @@ GitHub account and spend its budget, because Dependabot ignores commands from
 an App. An installation is still the
 better choice when a token is shared, because the polling, the largest cost, no
 longer draws on the shared budget.
-Setup is in [GitHub App support](configuration.md#github-app-support).
+Setup is in [Set up a GitHub App](github-app.md).
 
 Without a token the dashboard reads a username's public repositories over REST,
 one request after another, and GitHub limits those requests per address instead
