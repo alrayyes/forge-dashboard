@@ -11,6 +11,7 @@
   import AppHeldAutoMergeSection from "#lib/AppHeldAutoMergeSection.svelte";
   import DisplaySection from "#lib/DisplaySection.svelte";
   import InstallHelp from "#lib/InstallHelp.svelte";
+  import PullRequestBehaviorSection from "#lib/PullRequestBehaviorSection.svelte";
   import { IntegrationsSection } from "#lib/features/integrations/index.js";
   import SettingsNav from "#lib/SettingsNav.svelte";
   import RepositoriesSection from "#lib/RepositoriesSection.svelte";
@@ -1975,55 +1976,15 @@
         </div>
 
         <div class="group" id="behaviour" hidden={group !== "behaviour"}>
-          <div class="card">
-            <h2>Pull request behavior</h2>
-            <p class="field-hint">
-              release-please, Dependabot, and Renovate already keep their own
-              pull requests current on their own schedule, so "Update branch"
-              never shows on a PR any of them opened — Dependabot and Renovate
-              get their own dedicated rebase actions instead.
-            </p>
-            <div class="field" id="renovate-rebase-label-field">
-              <label for="renovate-rebase-label">Renovate rebase label</label>
-              <input
-                id="renovate-rebase-label"
-                name="botRebaseLabel"
-                type="text"
-                autocomplete="off"
-                placeholder="rebase"
-                aria-invalid={fieldErrors.botRebaseLabel ? "true" : undefined}
-                aria-describedby={describedBy(
-                  "botRebaseLabel",
-                  "renovate-rebase-label",
-                )}
-                disabled={!settingsLoaded}
-                bind:value={botRebaseLabel}
-                onblur={saveLabel}
-                onkeydown={onLabelKeydown}
-              />
-              <p
-                class="pattern-error"
-                id="renovate-rebase-label-error"
-                hidden={!fieldErrors.botRebaseLabel}
-              >
-                {fieldErrors.botRebaseLabel}
-              </p>
-              <p
-                class={`status${labelNote.kind ? ` ${labelNote.kind}` : ""}`}
-                id="renovate-rebase-label-status"
-                role="status"
-                aria-live="polite"
-              >
-                {labelNote.text}
-              </p>
-              <p class="field-hint" id="renovate-rebase-label-hint">
-                Only used when a Renovate pull request's body has no rebase
-                checkbox, so the button falls back to this label (Renovate's own
-                <code>rebaseLabel</code> config option — genuinely per-repo configurable).
-                Leave blank to use Renovate's own default, "rebase".
-              </p>
-            </div>
-          </div>
+          <PullRequestBehaviorSection
+            bind:label={botRebaseLabel}
+            error={fieldErrors.botRebaseLabel}
+            note={labelNote}
+            disabled={!settingsLoaded}
+            describedby={describedBy("botRebaseLabel", "renovate-rebase-label")}
+            onsave={saveLabel}
+            onkeydown={onLabelKeydown}
+          />
 
           <div class="card" id="issue-settings">
             <h2>Issues</h2>
