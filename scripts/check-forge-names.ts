@@ -61,6 +61,10 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     why: "the footer's link to this project",
   },
   {
+    file: /^web\/src\/lib\/ForgeMark\.svelte$/,
+    why: "drawings keyed by the brandMark slug the API sends, never by a forge's id or name (#5698)",
+  },
+  {
     allow: /https:\/\/github\.com\/alrayyes\/forge-dashboard\b/g,
     why: "this project's own docs, licence and releases, not a tracked forge",
   },
