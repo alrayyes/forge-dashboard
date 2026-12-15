@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.20.0](https://github.com/alrayyes/forge-dashboard/compare/v18.19.0...v18.20.0) (2026-12-15)
+
+
+### Features
+
+* **web:** show the forge's mark on the details and wide log links ([#7502](https://github.com/alrayyes/forge-dashboard/issues/7502)) ([aeeb16a](https://github.com/alrayyes/forge-dashboard/commit/aeeb16a60d471c47ecbac9cdab0e130c0c373223))
+
 ## [18.19.0](https://github.com/alrayyes/forge-dashboard/compare/v18.18.1...v18.19.0) (2026-12-15)
 
 
