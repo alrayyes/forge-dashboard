@@ -299,6 +299,7 @@
     createFollowing,
     CLOSED_STATUS,
     createBoardDialog,
+    createBoardFooterCells,
     reopenButtonId,
     type ReadOnlyPull,
     noOutgoing,
@@ -443,6 +444,25 @@
   // browser tab.
   function initDashboard() {
     const ids = createIdScope({ dialogOpen: () => boardDialog.key() !== null });
+    // Which cells the dialog's footer holds; each is made further down.
+    const footerCells = createBoardFooterCells({
+      merge: (item) => {
+        const mergeNow = mergeOffer(item);
+        return mergeNow ? footerButtons.merge(mergeNow) : null;
+      },
+      updateBranch: (item) => updateBranchActionCell(item),
+      dependabotRebase: (item) => statusFix.dependabotCell(item),
+      hasAction: (item, action) => !!findAction(item, action),
+      dependabotRecreate: (item) => dependabotActionButton(item, "recreate"),
+      renovateRebase: (item) => renovateRebaseActionCell(item),
+      cancelRenovateRebase: (item) => cancelRenovateRebaseCell(item),
+      rerun: (item) => reruns.cell(item),
+      queueCell: (item) => queueActionCell(item),
+      liveQueued: (queued) => queuedCancel.live(queued),
+      cancelQueued: (item, q, text) => queuedCancelButton(item, q, text),
+      verbs: QUEUE_VERBS,
+      hideCells: (item) => hideActionCells(item),
+    });
     // The dialog on a row the board lists. Everything it needs is read when
     // it is used: much of it is made further down.
     const boardDialog = createBoardDialog({
@@ -467,42 +487,9 @@
       footer: {
         isSettled: (item) => isSettled(item),
         settledBadge: (item) => mergeActionCell(item),
-        named: (item) => {
-          const mergeNow = mergeOffer(item);
-          return [
-            ["merge", mergeNow ? footerButtons.merge(mergeNow) : null],
-            ["update_branch", updateBranchActionCell(item)],
-            ["dependabot_rebase", statusFix.dependabotCell(item)],
-            [
-              "dependabot_recreate",
-              findAction(item, "dependabot_recreate")
-                ? dependabotActionButton(item, "recreate")
-                : null,
-            ],
-            ["renovate_rebase", renovateRebaseActionCell(item)],
-            ["cancel_renovate_rebase", cancelRenovateRebaseCell(item)],
-            ["rerun_checks", reruns.cell(item)],
-          ];
-        },
+        named: (item) => footerCells.named(item),
         primary: (item) => primaryAction(item)?.action,
-        extras: (item) => {
-          const extras: HTMLElement[] = [];
-          const queueCell = queueActionCell(item);
-          if (queueCell) extras.push(queueCell);
-          // An armed row's chip holds no Cancel for a queued action (#4971),
-          // so the footer does.
-          const q = queuedCancel.live(item.queued);
-          if (q && findAction(item, "cancel_auto_merge"))
-            extras.push(
-              queuedCancelButton(
-                item,
-                q,
-                `Cancel queued ${QUEUE_VERBS[q.action]}`,
-              ),
-            );
-          extras.push(...hideActionCells(item));
-          return extras;
-        },
+        extras: (item) => footerCells.extras(item),
         close: (item) => closeActionCell(item),
         dedupeRetryButtons: (holder) => dedupeRetryButtons(holder),
       },
