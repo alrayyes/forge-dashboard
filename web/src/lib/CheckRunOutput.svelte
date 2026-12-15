@@ -11,6 +11,7 @@
   // opens at its first error, or at its end with none (#6160).
   import { onDestroy, tick, type Snippet } from "svelte";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { type Check, checkState } from "#lib/pipeline-checks.js";
   import { CopyFlow, selectCopy } from "#lib/copy-flow.svelte.js";
   import { UPDATING_MESSAGE } from "#lib/features/forge-health/index.js";
@@ -606,7 +607,9 @@
       title="Open job on {forgeName}"
       aria-label={checkLinkLabel(`Open job on ${forgeName}`, name)}
     >
-      <ExternalLinkIcon />
+      <ForgeMark forge={repo?.forge} size={16} alone>
+        <ExternalLinkIcon />
+      </ForgeMark>
     </a>
   </div>
 {/if}
@@ -777,7 +780,8 @@
         rel="noopener"
         aria-label={checkLinkLabel(`Open run on ${forgeName}`, name)}
       >
-        Open run on {forgeName}<ExternalLinkIcon />
+        <ForgeMark forge={repo?.forge} />Open run on {forgeName}<ExternalLinkIcon
+        />
       </a>
     </div>
   {/if}

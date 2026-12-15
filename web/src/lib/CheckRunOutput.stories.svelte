@@ -3,6 +3,7 @@
   import { expect, userEvent, waitFor, within } from "storybook/test";
   import { mockFetch } from "../../.storybook/mock-fetch";
   import CheckRunOutput from "./CheckRunOutput.svelte";
+  import { registerForgeCapabilities, resetForgeCapabilities } from "./forges";
 
   const { Story } = defineMeta({
     title: "CheckRunOutput",
@@ -566,6 +567,55 @@
     await expect(
       canvas.getByRole("button", { name: "Open full log: test / go" }),
     ).toHaveFocus();
+  }}
+/>
+
+<!-- The icon-only job link is the forge's mark itself, in place of the generic
+     external-link icon, and keeps its name (#5198). -->
+<Story
+  name="Job link is the forge mark"
+  beforeEach={() => {
+    registerForgeCapabilities([
+      { forge: "github", capabilities: { brandMark: "github" } },
+    ]);
+    return resetForgeCapabilities;
+  }}
+  play={async ({ canvasElement }) => {
+    const link = within(canvasElement).getByRole("link", {
+      name: /^Open job on GitHub/,
+    });
+    await expect(link.querySelector("svg.forge-mark")).not.toBeNull();
+  }}
+/>
+
+<!-- The wide dialog's run link carries the forge's mark, hidden from a screen
+     reader, so its name stays "Open run on GitHub" (#5198). -->
+<Story
+  name="Wide run link carries the forge mark"
+  args={{ run: { status: "completed", conclusion: "failure" } }}
+  beforeEach={() => {
+    registerForgeCapabilities([
+      { forge: "github", capabilities: { brandMark: "github" } },
+    ]);
+    const restore = mockFetch([
+      {
+        match: /\/api\/v1\/checks\/log/,
+        body: { text: LONG_FAILURE, truncated: false },
+      },
+    ]);
+    return () => {
+      resetForgeCapabilities();
+      restore();
+    };
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Open full log: test / go" }),
+    );
+    const wide = await canvas.findByRole("dialog", { name: "Log: test / go" });
+    const link = within(wide).getByRole("link", { name: /Open run on GitHub/ });
+    await expect(link.querySelector("svg.forge-mark")).not.toBeNull();
   }}
 />
 
