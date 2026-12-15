@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.12.0](https://github.com/alrayyes/forge-dashboard/compare/v18.11.1...v18.12.0) (2026-12-15)
+
+
+### Features
+
+* **web:** name every audit log subject in words, with a group and an icon ([#7450](https://github.com/alrayyes/forge-dashboard/issues/7450)) ([ca2ee95](https://github.com/alrayyes/forge-dashboard/commit/ca2ee956cdb6e429465f851e91fc3e8c7a2c591d))
+
 ## [18.11.1](https://github.com/alrayyes/forge-dashboard/compare/v18.11.0...v18.11.1) (2026-12-14)
 
 
