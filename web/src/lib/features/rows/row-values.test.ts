@@ -13,8 +13,7 @@ import {
   earlierWhyId,
   holderNote,
   liveUpdateBranch,
-  mergePhaseIsBusy,
-  mergePhaseIsSettled,
+  mergePhaseReaders,
   mergeWaitKind,
   rebaseBesideMergeWanted,
   relativeTime,
@@ -256,10 +255,14 @@ describe('where a row puts Update branch beside a conflict', () => {
     pr({ mergeStatus: 'conflicting', allowedActions: actions, ...over });
 
   test('a merge is busy while it confirms or runs', () => {
-    expect(mergePhaseIsBusy('confirming')).toBe(true);
-    expect(mergePhaseIsBusy('merging')).toBe(true);
-    expect(mergePhaseIsBusy('locked')).toBe(false);
-    expect(mergePhaseIsBusy(undefined)).toBe(false);
+    const at = (phase?: string) =>
+      mergePhaseReaders({ 'forgejo:o/r#1': { phase } }).mergeBusy(
+        pr({ forge: 'forgejo', repo: 'o/r', number: 1 }),
+      );
+    expect(at('confirming')).toBe(true);
+    expect(at('merging')).toBe(true);
+    expect(at('locked')).toBe(false);
+    expect(at(undefined)).toBe(false);
   });
 
   test('a conflict warns alone over Merge, Update branch or no button', () => {
@@ -367,10 +370,29 @@ describe('the rebase beside Merge', () => {
     pr({ behind: true, allowedActions: [act('merge', true)], ...over });
 
   test('a row is settled once merged or closed', () => {
-    expect(mergePhaseIsSettled('merged')).toBe(true);
-    expect(mergePhaseIsSettled('closed')).toBe(true);
-    expect(mergePhaseIsSettled('merging')).toBe(false);
-    expect(mergePhaseIsSettled(undefined)).toBe(false);
+    const at = (phase?: string) =>
+      mergePhaseReaders({ 'forgejo:o/r#1': { phase } }).isSettled(
+        pr({ forge: 'forgejo', repo: 'o/r', number: 1 }),
+      );
+    expect(at('merged')).toBe(true);
+    expect(at('closed')).toBe(true);
+    expect(at('merging')).toBe(false);
+    expect(at(undefined)).toBe(false);
+  });
+
+  test('a pull request with no merge state is neither busy nor settled', () => {
+    const readers = mergePhaseReaders({});
+    const item = pr({ forge: 'forgejo', repo: 'o/r', number: 1 });
+    expect(readers.mergeBusy(item)).toBe(false);
+    expect(readers.isSettled(item)).toBe(false);
+  });
+
+  test('the readers see a state added after they were made', () => {
+    const states: Record<string, { phase?: string }> = {};
+    const readers = mergePhaseReaders(states);
+    const item = pr({ forge: 'forgejo', repo: 'o/r', number: 1 });
+    states['forgejo:o/r#1'] = { phase: 'merged' };
+    expect(readers.isSettled(item)).toBe(true);
   });
 
   test('wanted on a behind pull request whose primary is Merge', () => {
