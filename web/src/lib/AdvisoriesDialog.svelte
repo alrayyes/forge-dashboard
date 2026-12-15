@@ -28,6 +28,7 @@
   import { tick } from "svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { highlightCode } from "#lib/highlight-dom.js";
@@ -528,7 +529,7 @@
     rel="noopener noreferrer"
     aria-label="Open on {words.linkName} (opens in a new tab)"
   >
-    Open on {words.linkName}
+    <ForgeMark forge={target?.forge} />Open on {words.linkName}
   </a>
 {/snippet}
 

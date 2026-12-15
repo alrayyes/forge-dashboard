@@ -5,6 +5,7 @@ import AdvisoriesDialog, {
   type AdvisoriesTarget,
 } from './AdvisoriesDialog.svelte';
 import { dialogAxe } from './dialog-axe';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 
 // What the advisories dialog looks like: its controls carry the standard
 // button border, the severity pills are the shared 32px pill, a long package
@@ -98,6 +99,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  resetForgeCapabilities();
   axeFor.reset();
   window.fetch = realFetch;
   document.querySelector('dialog')?.close();
@@ -364,3 +366,27 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+// The forge's logo beside "Open on …" (#5198).
+const openLink = () => byTestId('advisory-open-on-forge');
+
+async function openDetail() {
+  await open(BODIES.severities, 'light', { width: 1280 });
+  await userEvent.click(page.getByTestId('advisory-row').first());
+  await expect.element(page.getByTestId('advisory-detail')).toBeVisible();
+}
+
+test('Open on the forge carries the forge mark', async () => {
+  registerForgeCapabilities([
+    { forge: 'alpha', capabilities: { brandMark: 'forgejo' } },
+  ]);
+  await openDetail();
+  expect(
+    openLink().querySelector('svg.forge-mark')?.getAttribute('data-mark'),
+  ).toBe('forgejo');
+});
+
+test('Open on a forge with no mark is as it was', async () => {
+  await openDetail();
+  expect(openLink().querySelector('svg.forge-mark')).toBeNull();
+});
