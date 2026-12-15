@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.15.2](https://github.com/alrayyes/forge-dashboard/compare/v18.15.1...v18.15.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** add the time to the copied load failure ([#7474](https://github.com/alrayyes/forge-dashboard/issues/7474)) ([8b2923b](https://github.com/alrayyes/forge-dashboard/commit/8b2923bacc317411676e3d3d465baacbd906c788))
+
 ## [18.15.1](https://github.com/alrayyes/forge-dashboard/compare/v18.15.0...v18.15.1) (2026-12-15)
 
 
