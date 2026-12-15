@@ -373,10 +373,10 @@ spread so open tabs don't retry together, and a `Retry-After` is a floor on it.
 After about 30 s, or for any other error, the usual error and Try again show.
 Only reads retry: an action that fails is never sent twice. One shared helper
 carries the policy; the pull request details dialog, a check's Show output
-panel and the advisories dialog use it so far. The panel and the advisories
-dialog wait on the same line they use for Loading. The checks list itself
-arrives over the stream and the kept copy is a quick optional read, so neither
-retries this way.
+panel and the security alerts dialog use it so far. The panel and that dialog
+wait on the same line they use for Loading. The checks list itself arrives
+over the stream and the kept copy is a quick optional read, so neither retries
+this way.
 
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now

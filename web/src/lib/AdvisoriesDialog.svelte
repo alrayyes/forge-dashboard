@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { UPDATING_MESSAGE } from "#lib/features/forge-health";
+  import { UPDATING_MESSAGE } from "#lib/features/forge-health/index.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // What the Branches page hands the dialog to open it.
