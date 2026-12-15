@@ -760,8 +760,8 @@ header,
 }
 
 /* Three digit counts fill the header's one row at 768px with nothing to
-   spare, so the help and audit log icons wait for 820px. Below that every footer links to
-   Help, and a phone has it in the More sheet (#6852). */
+   spare, so the help and audit log icons wait for 820px. Below that every
+   footer links to Help, and a phone has it in the More sheet (#6852). */
 @media (width < 820px) {
   .app-nav .help-link,
   .app-nav .audit-link {
