@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.16.0](https://github.com/alrayyes/forge-dashboard/compare/v18.15.3...v18.16.0) (2026-12-15)
+
+
+### Features
+
+* **web:** a Closed per day card on Insights, after Time to close ([#7487](https://github.com/alrayyes/forge-dashboard/issues/7487)) ([7d333ba](https://github.com/alrayyes/forge-dashboard/commit/7d333ba770131ca67a3b058a77c50b4dd876b56d))
+
 ## [18.15.3](https://github.com/alrayyes/forge-dashboard/compare/v18.15.2...v18.15.3) (2026-12-15)
 
 
