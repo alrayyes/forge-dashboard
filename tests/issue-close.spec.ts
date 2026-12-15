@@ -512,52 +512,54 @@ test('a comment dropped after a half-done close is not reused for the next one',
   ).toEqual(['First.', 'Second.']);
 });
 
-test(`has no axe violations in the footer, the comment field and the closed state in light and dark at every width`, async ({
-  page,
-}) => {
-  for (const scheme of ['light', 'dark'] as const) {
-    for (const width of [1280, 390]) {
-      await test.step(`${scheme} ${width}px`, async () => {
-        await page.setViewportSize({ width, height: 800 });
+// One test per theme and width, not one test for all four: the journey is about
+// 20 axe scans, and four of them in one test spend the 30 s budget together, so
+// on a slow shard the last (dark 390 px) times out wherever it happens to be
+// (#7452). Each now has the whole budget to itself.
+for (const scheme of ['light', 'dark'] as const) {
+  for (const width of [1280, 390]) {
+    test(`has no axe violations in the footer, the comment field and the closed state in ${scheme} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
 
-        await page.emulateMedia({ colorScheme: scheme });
+      await page.emulateMedia({ colorScheme: scheme });
 
-        const { dialog } = await start(page);
+      const { dialog } = await start(page);
 
-        await expectNoViolations(page);
+      await expectNoViolations(page);
 
-        await pill(dialog).click();
+      await pill(dialog).click();
 
-        await expectNoViolations(page);
+      await expectNoViolations(page);
 
-        await dialog
-          .getByRole('menuitem', { name: 'Close with a comment' })
-          .click();
+      await dialog
+        .getByRole('menuitem', { name: 'Close with a comment' })
+        .click();
 
-        await expect(
-          dialog.getByRole('textbox', { name: 'Comment' }),
-        ).toBeVisible();
+      await expect(
+        dialog.getByRole('textbox', { name: 'Comment' }),
+      ).toBeVisible();
 
-        await expectNoViolations(page);
+      await expectNoViolations(page);
 
-        await dialog.getByRole('textbox', { name: 'Comment' }).fill('Done.');
+      await dialog.getByRole('textbox', { name: 'Comment' }).fill('Done.');
 
-        await dialog.getByRole('button', { name: 'Comment and close' }).click();
+      await dialog.getByRole('button', { name: 'Comment and close' }).click();
 
-        await expect(snackbar(dialog)).toBeVisible();
+      await expect(snackbar(dialog)).toBeVisible();
 
-        await expectNoViolations(page);
+      await expectNoViolations(page);
 
-        await pill(dialog).click();
-        await expect(
-          dialog.getByRole('menuitem', { name: 'Reopen issue' }),
-        ).toBeVisible();
+      await pill(dialog).click();
+      await expect(
+        dialog.getByRole('menuitem', { name: 'Reopen issue' }),
+      ).toBeVisible();
 
-        await expectNoViolations(page);
-      });
-    }
+      await expectNoViolations(page);
+    });
   }
-});
+}
 
 test('the axe helper moves on from an animation that is paused or never finishes', async ({
   page,
