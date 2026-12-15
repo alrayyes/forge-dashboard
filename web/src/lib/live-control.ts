@@ -11,18 +11,24 @@ import {
 // snapshot on screen, the Live updates switch, and refresh. The time is the
 // snapshot's own generatedAt, so a refresh that fails leaves it where it was.
 
-export function updatedText(iso: string | null, nowMs: number): string {
+// How long ago a moment was, as "5m ago", or '' when there is no moment to say.
+export function agoText(iso: string | null, nowMs: number): string {
   if (!hasTimestamp(iso)) return '';
   const seconds = Math.max(
     0,
     Math.round((nowMs - Date.parse(iso ?? '')) / 1000),
   );
-  if (seconds < 60) return `updated ${seconds}s ago`;
+  if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `updated ${minutes}m ago`;
+  if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `updated ${hours}h ago`;
-  return `updated ${Math.round(hours / 24)}d ago`;
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+export function updatedText(iso: string | null, nowMs: number): string {
+  const ago = agoText(iso, nowMs);
+  return ago ? `updated ${ago}` : '';
 }
 
 // The forges' health as far as this control reads it.
@@ -36,6 +42,8 @@ export type CausedForges = readonly {
   startupGap?: boolean;
   // A spent budget makes the forge read-only without making it unreachable.
   rateLimits?: readonly RateLimitBudget[];
+  // The last complete read before the outage, when the server says.
+  staleSince?: string;
 }[];
 
 // What a fault says about a forge, worst first (#6350): what stops the person
