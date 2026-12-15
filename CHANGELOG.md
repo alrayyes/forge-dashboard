@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.15.3](https://github.com/alrayyes/forge-dashboard/compare/v18.15.2...v18.15.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** show the audit log in the timezone saved in Settings ([#7475](https://github.com/alrayyes/forge-dashboard/issues/7475)) ([c4ee386](https://github.com/alrayyes/forge-dashboard/commit/c4ee3869ec7ffbf62d5314c2cb2f90059e6adb4f))
+
 ## [18.15.2](https://github.com/alrayyes/forge-dashboard/compare/v18.15.1...v18.15.2) (2026-12-15)
 
 
