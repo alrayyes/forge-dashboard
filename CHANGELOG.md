@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.14.0](https://github.com/alrayyes/forge-dashboard/compare/v18.13.0...v18.14.0) (2026-12-15)
+
+
+### Features
+
+* **web:** let the audit log read a custom date range ([#7467](https://github.com/alrayyes/forge-dashboard/issues/7467)) ([009f883](https://github.com/alrayyes/forge-dashboard/commit/009f883e0994a593601aab474c735a534ca8f505))
+
 ## [18.13.0](https://github.com/alrayyes/forge-dashboard/compare/v18.12.0...v18.13.0) (2026-12-15)
 
 
