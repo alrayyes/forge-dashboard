@@ -42,6 +42,22 @@ export function forgeItemAt(
   return null;
 }
 
+/**
+ * A link whose address is already a page of the dashboard (a pill's `pageUrl`):
+ * a plain click is handed to `follow` and the browser does not follow it, any
+ * other click is left alone so the link still opens in a new tab.
+ */
+export function onPlainClick(
+  link: HTMLAnchorElement,
+  follow: (event: MouseEvent) => void,
+): void {
+  link.addEventListener('click', (event) => {
+    if (!isPlainClick(event)) return;
+    event.preventDefault();
+    follow(event);
+  });
+}
+
 /** Opens a clicked forge link here. `open` answers false when it cannot. */
 export function followInApp(
   event: MouseEvent,
