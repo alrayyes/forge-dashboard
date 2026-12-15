@@ -7,6 +7,7 @@ import {
   dayGroups,
   rangeInstant,
 } from './audit-log-query';
+import { dayHeading } from './audit-log-view';
 
 const now = new Date('2026-12-15T12:00:00.000Z');
 const base: AuditFilters = {
@@ -140,5 +141,33 @@ describe('dayGroups', () => {
       'Europe/Amsterdam',
     );
     expect(groups[0]?.day).toBe('2026-12-15');
+  });
+
+  // Amsterdam's clocks went back at 01:00 UTC on 2026-10-25, so that day has
+  // 25 hours. Rows either side of the change and of local midnight must land
+  // under the right day, with the right Today and Yesterday (#7473).
+  test('rows either side of a clock change and local midnight get the right day', () => {
+    const zone = 'Europe/Amsterdam';
+    const today = new Date('2026-10-26T10:00:00Z');
+    const groups = dayGroups(
+      [
+        at('2026-10-24T21:59:00Z', 1), // 23:59 CEST, 24 Oct
+        at('2026-10-25T00:30:00Z', 2), // 02:30 CEST, before the change
+        at('2026-10-25T01:30:00Z', 3), // 02:30 CET, after it
+        at('2026-10-25T23:30:00Z', 4), // 00:30 CET, 26 Oct
+      ],
+      zone,
+    );
+    expect(
+      groups.map((g) => [
+        g.day,
+        dayHeading(g.day, today, zone).lead,
+        g.events.map((e) => e.id),
+      ]),
+    ).toEqual([
+      ['2026-10-26', 'Today', [4]],
+      ['2026-10-25', 'Yesterday', [3, 2]],
+      ['2026-10-24', '', [1]],
+    ]);
   });
 });
