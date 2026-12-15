@@ -129,7 +129,6 @@
     firstRefreshLoading,
     firstRefreshPending,
   } from "#lib/first-refresh.js";
-  import { dashboardReadFailureMessage } from "#lib/dashboard-read-error.js";
   import {
     firstRefresh,
     setFirstRefresh,
@@ -143,6 +142,7 @@
     HealthBanners,
     RateLimitBanner,
     UnreachableBanner,
+    createReadFailed,
     createUpdatingBanner,
     UPDATING_LOCK,
   } from "#lib/features/forge-health/index.js";
@@ -574,18 +574,12 @@
       showError: (message) => showError(message),
       feed: {
         hasForges: () => dashboard.forges.length > 0,
-        readFailed: (err, timedOut, retry) => {
-          // No answer means no flag: show the real state, not a skeleton that
-          // would never end.
-          settleFirstRefresh();
-          // No answer, or a gateway's, is what a restart looks like: say it is
-          // updating, not that the backend could not be reached. Any other
-          // answer is a real error.
-          const step = updating.readFailed(err, timedOut, retry);
-          void checkServiceStatus();
-          if (step.restart && !step.gaveUp) return;
-          showError(dashboardReadFailureMessage(err, timedOut), retry);
-        },
+        readFailed: createReadFailed({
+          settleFirstRefresh,
+          checkServiceStatus,
+          updating: () => updating,
+          showError: (message, retry) => showError(message, retry),
+        }),
         restarting: (on) => updating.restarting(on),
         sessionExpired: goToSignIn,
         ...connection.hooks,
