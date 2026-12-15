@@ -162,10 +162,10 @@ export function formatSpan(ms: number | null): string {
 }
 
 // What the card is of, following the pill. Where the forge can't report why an
-// issue closed, it says those are counted, not that they were left out.
+// issue closed, it says those are counted, so a not-planned close still shows.
 export function closeHint(days: number, reasonUnknown: boolean): string {
   const base = `How long issues closed in the last ${days} days had been open. Leaves out issues closed as not planned.`;
   return reasonUnknown
-    ? `${base} A forge that can't say why an issue closed is counted in full.`
+    ? `${base} Where a forge can't say why an issue closed, those closes are counted, so a not-planned close there still shows.`
     : base;
 }

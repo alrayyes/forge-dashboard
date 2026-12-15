@@ -21,7 +21,7 @@
     issues,
     filling,
     windowDays,
-    narrowed,
+    unfiltered,
     period = $bindable(),
     now,
     showSkeleton,
@@ -33,14 +33,21 @@
     // The server is still reading the window for the first time.
     filling: boolean;
     windowDays: number;
-    // The filters, not a quiet period, left the card nothing to count.
-    narrowed: boolean;
+    // Every closed issue read, before the page's filters. With `issues` it
+    // tells a quiet period from filters that hid what the window held.
+    unfiltered: ClosedIssue[];
     period: ClosePeriod;
     now: number;
     showSkeleton: boolean;
   } = $props();
 
   const result = $derived(timeToClose(issues, period, now, effectiveZone()));
+  // The filters, not a quiet period, left the card nothing to count: judged on
+  // the chosen window only, not the whole 90 days.
+  const narrowed = $derived(
+    result.total === 0 &&
+      timeToClose(unfiltered, period, now, effectiveZone()).total > 0,
+  );
 </script>
 
 <div

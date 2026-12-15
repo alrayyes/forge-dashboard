@@ -1387,7 +1387,7 @@
     issues={closedItems}
     filling={closedRead.filling}
     windowDays={closedRead.windowDays}
-    narrowed={closedItems.length < closedRead.items.length}
+    unfiltered={closedRead.items}
     bind:period={closePeriod}
     {now}
     {showSkeleton}

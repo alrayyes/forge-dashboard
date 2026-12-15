@@ -220,7 +220,7 @@ describe('closeHint', () => {
 
   test('says a close with no reason is counted, when there is one', () => {
     expect(closeHint(90, true)).toBe(
-      "How long issues closed in the last 90 days had been open. Leaves out issues closed as not planned. A forge that can't say why an issue closed is counted in full.",
+      "How long issues closed in the last 90 days had been open. Leaves out issues closed as not planned. Where a forge can't say why an issue closed, those closes are counted, so a not-planned close there still shows.",
     );
   });
 });

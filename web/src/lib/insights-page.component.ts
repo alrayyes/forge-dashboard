@@ -484,7 +484,9 @@ test('Time to close leaves out not planned and says a forge without a reason is 
   expect(timeCard().textContent).toContain(
     'Leaves out issues closed as not planned.',
   );
-  expect(timeCard().textContent).toContain("can't say why an issue closed");
+  expect(timeCard().textContent).toContain(
+    "Where a forge can't say why an issue closed, those closes are counted, so a not-planned close there still shows.",
+  );
 });
 
 test('Time to close follows the page filters', async () => {
@@ -596,4 +598,50 @@ test('Time to close says Data unavailable while the dashboard read has failed, l
   await expect
     .poll(() => timeCard().querySelector('.empty-state')?.textContent?.trim())
     .toBe('Data unavailable');
+});
+
+test('Time to close says plainly that a quiet window is quiet when no filter hid anything in it', async () => {
+  await open({
+    closed: {
+      items: [
+        closedIssue(3, 24 * 60, { title: 'Fix the parser' }),
+        closedIssue(3, 24 * 60),
+        closedIssue(3, 24 * 60),
+        closedIssue(3, 24 * 60),
+        closedIssue(3, 24 * 60),
+      ],
+    },
+  });
+  await page.getByRole('button', { name: '90 days', exact: true }).click();
+  await expect.poll(() => figures().Closed).toBe('5');
+
+  await page.getByRole('button', { name: '7 days', exact: true }).click();
+  await page.getByLabelText('Filter by title').fill('parser');
+  await expect
+    .poll(() => timeCard().querySelector('.empty-state')?.textContent?.trim())
+    .toBe('No issues closed in the last 7 days.');
+  await page.getByLabelText('Filter by title').fill('');
+});
+
+test('Time to close follows the author filter', async () => {
+  await open({
+    issues: [
+      pull('foundry', 1, { author: 'Alice' }),
+      pull('foundry', 2, { author: 'Bob' }),
+    ],
+    closed: {
+      items: [
+        closedIssue(3, 1, { author: 'Alice' }),
+        closedIssue(3, 1, { author: 'Bob' }),
+        closedIssue(3, 1, { author: 'Bob' }),
+      ],
+    },
+  });
+  await expect.poll(() => figures().Closed).toBe('3');
+
+  const button = document.getElementById('shared-author-filter-button');
+  button?.click();
+  await page.getByRole('checkbox', { name: 'Alice', exact: true }).click();
+  button?.click();
+  await expect.poll(() => figures().Closed).toBe('1');
 });
