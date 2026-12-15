@@ -4,7 +4,7 @@ import type { PullRequestItem } from '#lib/data/wire.js';
 import {
   behindChipFacts,
   dropsBehindMerge,
-  fixRequested,
+  fixRequestedIn,
   showsBehindChip,
   showsBehindPill,
   showsBehindStatus,
@@ -77,14 +77,29 @@ describe('showsBehindStatus', () => {
   });
 });
 
-describe('fixRequested', () => {
+describe('fixRequestedIn', () => {
   test('a bot rebase or an Update branch request counts', () => {
-    expect(fixRequested(true, false)).toBe(true);
-    expect(fixRequested(false, true)).toBe(true);
+    expect(
+      fixRequestedIn(
+        () => true,
+        () => false,
+      )({} as PullRequestItem),
+    ).toBe(true);
+    expect(
+      fixRequestedIn(
+        () => false,
+        () => true,
+      )({} as PullRequestItem),
+    ).toBe(true);
   });
 
   test('neither request is no request', () => {
-    expect(fixRequested(false, false)).toBe(false);
+    expect(
+      fixRequestedIn(
+        () => false,
+        () => false,
+      )({} as PullRequestItem),
+    ).toBe(false);
   });
 });
 
