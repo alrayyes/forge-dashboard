@@ -152,8 +152,10 @@ describe('dayGroups', () => {
     const groups = dayGroups(
       [
         at('2026-10-24T21:59:00Z', 1), // 23:59 CEST, 24 Oct
+        at('2026-10-24T22:30:00Z', 5), // 00:30 CEST on the 25th (+1 says the 24th)
         at('2026-10-25T00:30:00Z', 2), // 02:30 CEST, before the change
         at('2026-10-25T01:30:00Z', 3), // 02:30 CET, after it
+        at('2026-10-25T22:30:00Z', 6), // 23:30 CET on the 25th (+2 says the 26th)
         at('2026-10-25T23:30:00Z', 4), // 00:30 CET, 26 Oct
       ],
       zone,
@@ -166,7 +168,7 @@ describe('dayGroups', () => {
       ]),
     ).toEqual([
       ['2026-10-26', 'Today', [4]],
-      ['2026-10-25', 'Yesterday', [3, 2]],
+      ['2026-10-25', 'Yesterday', [6, 3, 2, 5]],
       ['2026-10-24', '', [1]],
     ]);
   });

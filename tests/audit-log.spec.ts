@@ -262,6 +262,7 @@ test.describe('the audit log (#7472)', () => {
         .then((res) => expect(res.ok()).toBe(true));
     };
     await save('Pacific/Auckland');
+    await expect(page.getByLabel('Time zone')).toHaveValue('Pacific/Auckland');
     try {
       await serve(page, [forgeCall(1, { at: '2026-12-01T23:30:15.000Z' })]);
       await open(page);
