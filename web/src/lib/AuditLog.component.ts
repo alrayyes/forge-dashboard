@@ -543,3 +543,16 @@ test('a custom range in the address is read in the saved timezone', async () => 
     .toBe('2026-11-30T19:00:00.000Z');
   expect(paramOf(urls.at(-1), 'until')).toBe('2026-12-01T20:30:00.000Z');
 });
+
+test('with no timezone saved the caption and header never name one', async () => {
+  setTimezoneSetting('');
+  serve({ events: [event(1)], cut: false });
+  render(AuditLog);
+  await expect.element(page.getByText('Done')).toBeVisible();
+  expect(document.querySelector('caption')?.textContent?.trim()).toBe(
+    'Times in your timezone, newest first.',
+  );
+  expect(document.body.textContent).toMatch(
+    /1 shown · newest first · times in your timezone \(UTC[+-]\d\d:\d\d\)/,
+  );
+});
