@@ -121,6 +121,7 @@
             {/if}
           </p>
         {/if}
+        {#if row.off}<p class="live-details-note">{row.off}</p>{/if}
         {#if row.why}
           <details class="live-details-why">
             <summary>Why?</summary>

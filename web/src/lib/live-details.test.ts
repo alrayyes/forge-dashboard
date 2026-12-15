@@ -161,10 +161,48 @@ describe('detailsOf, a spent budget (#6350)', () => {
     expect(detailsOf(spentForge(), NOW).stillWorks.length).toBeGreaterThan(0);
   });
 
-  test('says none of it for a forge that is not spent', () => {
+  test('says no why for a forge that is not spent', () => {
     const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
     expect(d.why).toBeNull();
+  });
+
+  test('lists nothing that still works for a forge that is not spent', () => {
+    const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
     expect(d.stillWorks).toEqual([]);
+  });
+
+  test('says why for a spent budget beside a rejected token', () => {
+    const f = {
+      ...spentForge(),
+      reachable: false,
+      errorKind: 'unauthorized',
+    };
+    expect(detailsOf(f, NOW).why).not.toBeNull();
+  });
+
+  test('says which actions a spent REST budget turns off', () => {
+    expect(detailsOf(spentForge(), NOW).off).toContain('Merge, Update branch');
+  });
+
+  test('says which action a spent GraphQL budget turns off', () => {
+    const f = {
+      forge: 'github',
+      rateLimits: [{ ...budget(0), name: 'graphql' as const }],
+    };
+    expect(detailsOf(f, NOW).off).toContain('Enable auto-merge is unavailable');
+  });
+
+  test('says read-only when both budgets are spent', () => {
+    const f = {
+      forge: 'github',
+      rateLimits: [budget(0), { ...budget(0), name: 'graphql' as const }],
+    };
+    expect(detailsOf(f, NOW).off).toContain('Read-only');
+  });
+
+  test('says nothing is off when no budget is spent', () => {
+    const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
+    expect(d.off).toBeNull();
   });
 });
 

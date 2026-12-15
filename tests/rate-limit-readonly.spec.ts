@@ -298,6 +298,9 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(status).toContainText(
       /GraphQL: 0 of 5,000 points left, resets/,
     );
+    await expect(status).toContainText(
+      'Enable auto-merge is unavailable until the GraphQL budget resets',
+    );
     await page.keyboard.press('Escape');
 
     const row = page.locator('#pr-rows .row').first();
@@ -325,6 +328,9 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     // Auto-merge isn't the primary action, so it is in the pop-up's footer.
     const status = await openForgeStatus(page);
     await expect(status).toContainText(/REST: 0 of 5,000 left, resets/);
+    await expect(status).toContainText(
+      'Merge, Update branch, rebase and Close are unavailable',
+    );
     await page.keyboard.press('Escape');
 
     const row = page.locator('#pr-rows .row').first();

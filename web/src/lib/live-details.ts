@@ -9,6 +9,7 @@ import {
   budgetLabel,
   budgetLeftText,
   budgetResetText,
+  isRateLimited,
   rateLimitWhy,
 } from './rate-limit.js';
 
@@ -34,12 +35,26 @@ export type ForgeDetails = {
   // What a spent budget is, so it isn't taken for a fault in the dashboard
   // (#735), and what still works while it is spent (#755).
   why: { text: string } | null;
+  // Which actions a spent budget turns off, or null when none is spent.
+  off: string | null;
   stillWorks: string[];
   // A Retry is offered only where trying again can help: not for a spent
   // budget, which comes back at its reset, and not for a rejected token or a
   // wrong URL, which only a change in settings fixes.
   retry: boolean;
 };
+
+// Which actions need which budget follows proactiveActionLockReason: Merge,
+// Update branch, Close and the bot commands are REST calls, auto-merge is
+// GraphQL.
+function offText(rest: boolean, graphql: boolean): string | null {
+  if (rest && graphql) return 'Read-only until the budgets reset.';
+  if (rest)
+    return 'Merge, Update branch, rebase and Close are unavailable until the REST budget resets. Enable auto-merge still works.';
+  if (graphql)
+    return 'Enable auto-merge is unavailable until the GraphQL budget resets; everything else works.';
+  return null;
+}
 
 const NEEDS_SETTINGS = new Set(['unauthorized', 'not_found', 'signin_expired']);
 
@@ -51,9 +66,16 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
   );
   const spent = words === 'budget spent';
   const forge = f.forge ?? '';
-  const docsUrl = spent
-    ? ((f.rateLimits ?? []).find((b) => b.helpUrl)?.helpUrl ?? '')
-    : '';
+  // A spent budget is told whatever else is wrong with the forge.
+  const spentBudgets = (f.rateLimits ?? []).filter((b) =>
+    isRateLimited(b, now),
+  );
+  const limited = spentBudgets.length > 0;
+  const docsUrl = spentBudgets.find((b) => b.helpUrl)?.helpUrl ?? '';
+  const off = offText(
+    spentBudgets.some((b) => b.name === 'rest'),
+    spentBudgets.some((b) => b.name === 'graphql'),
+  );
   const ago = words === null ? '' : agoText(f.staleSince ?? null, now);
   const age = ago ? `Showing data from ${ago}` : null;
   // The status page explains an outage. A spent budget or a setting the
@@ -69,8 +91,9 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
     docsUrl,
     age,
     budgets,
-    why: spent ? { text } : null,
-    stillWorks: spent ? STILL_WORKS : [],
+    why: limited ? { text } : null,
+    off,
+    stillWorks: limited ? STILL_WORKS : [],
     retry: outage,
   };
 }

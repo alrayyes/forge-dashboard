@@ -66,6 +66,9 @@
     await expect(
       within(dialog).queryByRole("button", { name: "Retry github" }),
     ).toBe(null);
+    await expect(
+      within(dialog).getByText(/Merge, Update branch, rebase and Close/),
+    ).toBeTruthy();
     // The cause and what still works, as the rate limit banner said them.
     await userEvent.click(within(dialog).getByText("Why?"));
     await expect(
