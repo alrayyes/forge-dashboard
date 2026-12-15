@@ -146,8 +146,11 @@ test.describe('persistent top nav', () => {
       .locator('.app-nav a[aria-label]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
 
-    // Help (#6852) is the last icon, after Settings.
-    expect(hrefs).toEqual([...MENU_ORDER.map(pathOf), '/help']);
+    // The audit log sits between Insights and Settings; Help (#6852) is the
+    // last icon, after Settings.
+    const order = MENU_ORDER.map(pathOf);
+    order.splice(order.indexOf('/settings.html'), 0, '/audit-log.html');
+    expect(hrefs).toEqual([...order, '/help']);
   });
 
   test('the phone tab bar keeps that order, and More holds the rest (#1321, #6170)', async ({
@@ -180,6 +183,7 @@ test.describe('persistent top nav', () => {
     expect(sheet).toEqual([
       '/issues.html',
       '/insights.html',
+      '/audit-log.html',
       '/help',
       '/settings.html',
     ]);
