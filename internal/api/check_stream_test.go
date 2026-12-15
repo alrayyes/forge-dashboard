@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -506,4 +507,15 @@ func TestCheckStream_WatchRequiresASession(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+// A watch for a stream the server already dropped is routine: the page opens
+// a new one and sends its watch again, so the refusal is not a warning (#7504).
+func TestCheckStream_UnknownStreamIsNotLoggedAsAWarning(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelInfo)
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+
+	feed.watch(t, strings.Replace(watchPR, watchedStreamID, "ffffffff-5d2a-4e7b-9c3d-2a6f8e1b7c40", 1))
+
+	assert.NotContains(t, logs.String(), "level=WARN")
 }
