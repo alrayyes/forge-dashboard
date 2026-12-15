@@ -164,7 +164,7 @@ export function createRowChips(page: RowChipsPage) {
     return {
       model,
       earlier: page.stateClaim(item).earlier,
-      id: `pipeline-trigger-${domSafeId(prKey(item))}`,
+      id: `${page.idScope()}pipeline-trigger-${domSafeId(prKey(item))}`,
       onopen: open ? () => page.openPipelineDialog(item) : undefined,
     };
   }

@@ -120,7 +120,7 @@ test('nothing kept (404) loads as it always did', async () => {
 test('a failed live read leaves the kept copy with the out-of-date note', async () => {
   serve(
     () => json(200, details('The kept description')),
-    () => json(502, { error: 'forge unreachable' }),
+    () => json(500, { error: 'forge unreachable' }),
   );
   await openDialog();
 
@@ -154,7 +154,7 @@ test('a kept answer that comes after a failed live read does not replace the err
       await h.gate;
       return json(200, details('The kept description'));
     },
-    () => json(502, { error: 'forge unreachable' }),
+    () => json(500, { error: 'forge unreachable' }),
   );
   await openDialog();
   await expect.element(page.getByText('Try again')).toBeVisible();
@@ -283,4 +283,104 @@ test('a reload after a current kept copy makes exactly one live read', async () 
   await expect.element(page.getByText('The live description')).toBeVisible();
   expect(liveReads().length).toBe(1);
   expect(requests.filter((r) => r.includes('cached=true')).length).toBe(1);
+});
+
+// #7471: a live read that fails the way a restart does retries by itself and
+// says Updating, with no error and no Retry, then shows the details.
+test('a 503 on the live read says Updating, then shows the details when a retry works', async () => {
+  let live = 0;
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () =>
+      ++live === 1
+        ? json(503, { error: 'restarting' })
+        : json(200, details('The retried description')),
+  );
+  await openDialog();
+
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+  expect(page.getByText(/Could not load/).elements().length).toBe(0);
+  expect(page.getByText('Try again').elements().length).toBe(0);
+
+  await expect.element(page.getByText('The retried description')).toBeVisible();
+  expect(page.getByText('Updating. Back in a moment.').elements().length).toBe(
+    0,
+  );
+});
+
+test('a 500 is not retried and shows the error with Try again', async () => {
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () => json(500, { error: 'boom' }),
+  );
+  await openDialog();
+
+  await expect
+    .element(page.getByText(/Could not load the details/))
+    .toBeVisible();
+  await expect.element(page.getByText('Try again')).toBeVisible();
+  expect(requests.filter((r) => !r.includes('cached=true')).length).toBe(1);
+});
+
+test('an answer that cannot be read says so in plain words, not retried', async () => {
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () => new Response('<html>not json</html>', { status: 200 }),
+  );
+  await openDialog();
+
+  await expect
+    .element(
+      page.getByText(
+        'Could not load the details. Check your connection and try again.',
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText('Try again')).toBeVisible();
+  expect(requests.filter((r) => !r.includes('cached=true')).length).toBe(1);
+});
+
+// #7471: opening another item or closing the dialog ends the old read's
+// retries, and the old loop does not clear the newer read's Updating note.
+const OTHER: ItemTarget = { ...TARGET, number: 8, title: 'feat: another' };
+const detailsReads = (n: number) =>
+  requests.filter(
+    (r) => !r.includes('cached=true') && r.includes(`number=${n}`),
+  ).length;
+
+test('a newer open stops the first one retrying and keeps its own Updating note', async () => {
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () => json(503, { error: 'restarting' }),
+  );
+  const screen = await openDialog();
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+  screen.component.open(OTHER, 'none');
+  await new Promise((r) => setTimeout(r, 3500));
+
+  expect(detailsReads(7)).toBe(1);
+  expect(detailsReads(8)).toBeGreaterThan(1);
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+});
+
+test('closing the dialog stops the retries', async () => {
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () => json(503, { error: 'restarting' }),
+  );
+  const screen = await openDialog();
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+  await screen.component.close();
+  const after = detailsReads(7);
+  await new Promise((r) => setTimeout(r, 3500));
+
+  expect(detailsReads(7)).toBe(after);
 });

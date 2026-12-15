@@ -48,6 +48,16 @@ export const test = base.extend({
     await context.addInitScript(
       `(${installAllowedActionsStandIn.toString()})(${JSON.stringify(allowedActionsFixture)}, ${outputFor.toString()})`,
     );
+    // The Related section starts closed (#5230). Specs that read its pills
+    // start with it open, unless a test has set the choice itself.
+    await context.addInitScript(() => {
+      try {
+        if (localStorage.getItem('related-band-open') === null)
+          localStorage.setItem('related-band-open', 'true');
+      } catch {
+        // No storage, nothing to set.
+      }
+    });
     await context.route(
       (url) => url.pathname === '/api/v1/setup',
       async (route) => {

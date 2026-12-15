@@ -5,7 +5,7 @@ import {
   type AuditFilters,
   auditQuery,
   dayGroups,
-  outcomeOf,
+  rangeInstant,
 } from './audit-log-query';
 
 const now = new Date('2026-12-15T12:00:00.000Z');
@@ -32,12 +32,6 @@ describe('auditQuery', () => {
   test('API requests ask for requests only', () => {
     expect(auditQuery({ ...base, show: 'requests' }, now).get('type')).toBe(
       'request',
-    );
-  });
-
-  test('everything asks for no type at all', () => {
-    expect(auditQuery({ ...base, show: 'everything' }, now).has('type')).toBe(
-      false,
     );
   });
 
@@ -94,15 +88,21 @@ describe('auditQuery', () => {
       {
         ...base,
         when: 'custom',
-        since: '2026-12-01T00:00:00.000Z',
-        until: '2026-12-02T00:00:00.000Z',
+        from: '2026-12-01T08:00',
+        to: '2026-12-02T09:30',
       },
       now,
     );
     expect([q.get('since'), q.get('until')]).toEqual([
-      '2026-12-01T00:00:00.000Z',
-      '2026-12-02T00:00:00.000Z',
+      rangeInstant('2026-12-01T08:00'),
+      rangeInstant('2026-12-02T09:30'),
     ]);
+  });
+
+  test('a typed time is read in the zone given, as UTC', () => {
+    expect(rangeInstant('2026-12-01T08:00', 'Pacific/Auckland')).toBe(
+      '2026-11-30T19:00:00.000Z',
+    );
   });
 
   test('an older page passes nextBefore as before', () => {
@@ -113,20 +113,6 @@ describe('auditQuery', () => {
     expect(
       auditQuery({ ...base, outcome: 'errors' }, now).get('minSeverity'),
     ).toBe('warn');
-  });
-});
-
-describe('outcomeOf', () => {
-  test('a forge action that went through reads Done', () => {
-    expect(outcomeOf({ type: 'forge_call', severity: 'info' })).toBe('Done');
-  });
-
-  test('a forge action that did not go through reads Failed', () => {
-    expect(outcomeOf({ type: 'forge_call', severity: 'warn' })).toBe('Failed');
-  });
-
-  test('an API request shows its severity as a word', () => {
-    expect(outcomeOf({ type: 'request', severity: 'error' })).toBe('Error');
   });
 });
 

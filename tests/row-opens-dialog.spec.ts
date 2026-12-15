@@ -203,7 +203,7 @@ test.describe('a pull request row opens its dialog', () => {
 test.describe('a row whose details cannot load', () => {
   test('still opens the dialog, with its own error state', async ({ page }) => {
     await mockDashboard(page, [makePR(42)]);
-    await mockDetails(page, 502, { error: 'forge unreachable' });
+    await mockDetails(page, 500, { error: 'forge unreachable' });
     await page.goto('/pull-requests.html');
     await titleButton(page).click();
     await expect(dialog(page)).toBeVisible();

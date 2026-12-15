@@ -132,3 +132,16 @@ test('beside Merge: a Renovate request wins, then the cancel', () => {
   expect(cells().beside(pr)).toBe(CANCEL);
   expect(cells({ settled: true }).beside(pr)).toBeNull();
 });
+
+test('a conflict warns alone where Merge is primary and not in flight', () => {
+  const conflicting = pull([{ action: 'merge', primary: true }], {
+    mergeStatus: 'conflicting',
+  });
+  expect(cells().conflictWarnsAlone(conflicting)).toBe(true);
+  expect(cells({ busy: true }).conflictWarnsAlone(conflicting)).toBe(false);
+});
+
+test('a conflict does not warn alone on a pull request that has none', () => {
+  const clean = pull([{ action: 'merge', primary: true }]);
+  expect(cells().conflictWarnsAlone(clean)).toBe(false);
+});

@@ -1,5 +1,7 @@
 import { subjectsInGroup } from './audit-event-label';
 import type { components } from './data/api-schema';
+import { effectiveZone } from './time.svelte';
+import { zonedInstant } from './zoned-instant';
 
 // What the audit log page asks the server for, and how it reads the answer.
 // Pure, so the page's behaviour is tested without a browser.
@@ -7,13 +9,21 @@ import type { components } from './data/api-schema';
 type ServerEvent = components['schemas']['ServerEvent'];
 
 export interface AuditFilters {
-  show: 'actions' | 'requests' | 'everything';
+  show: 'actions' | 'requests';
   // Names of the action groups; none means any.
   groups: string[];
   outcome: 'any' | 'warnings' | 'errors';
   when: '1h' | '24h' | '7d' | 'custom';
-  since?: string;
-  until?: string;
+  // The local times a custom range was typed as. The instants they mean are
+  // worked out in one place, `rangeInstant`, so the address, a reload and the
+  // inputs all read the same range.
+  from?: string;
+  to?: string;
+}
+
+/** The instant a typed `YYYY-MM-DDTHH:mm` means in the Settings zone (#7473). */
+export function rangeInstant(local: string, zone = effectiveZone()): string {
+  return zonedInstant(local, zone).toISOString();
 }
 
 const hour = 3_600_000;
@@ -38,25 +48,18 @@ export function auditQuery(
   before?: string,
 ): URLSearchParams {
   const q = new URLSearchParams();
-  if (f.show === 'actions') q.set('type', 'forge_call');
-  if (f.show === 'requests') q.set('type', 'request');
+  q.set('type', f.show === 'actions' ? 'forge_call' : 'request');
   for (const s of actionSubjects(f)) q.append('subject', s);
   const severity = minSeverity(f);
   if (severity) q.set('minSeverity', severity);
   if (f.when === 'custom') {
-    if (f.since) q.set('since', f.since);
-    if (f.until) q.set('until', f.until);
+    if (f.from) q.set('since', rangeInstant(f.from));
+    if (f.to) q.set('until', rangeInstant(f.to));
   } else {
     q.set('since', new Date(now.getTime() - windows[f.when]).toISOString());
   }
   if (before) q.set('before', before);
   return q;
-}
-
-/** What a row's Outcome column says. */
-export function outcomeOf(e: Pick<ServerEvent, 'type' | 'severity'>): string {
-  if (e.type === 'forge_call') return e.severity === 'info' ? 'Done' : 'Failed';
-  return { info: 'Info', warn: 'Warning', error: 'Error' }[e.severity];
 }
 
 /** Events newest first, under one heading per calendar day in `zone`. */

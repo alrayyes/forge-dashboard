@@ -9,6 +9,7 @@ armed-behind-status.spec.ts,24.138,10,3,C,,16.9
 armed-row-large-text.spec.ts,4.666,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,32.455,13,10,A,,7.5
 armed-wait-reason.spec.ts,6.869,4,1,C,,5.2
+audit-log.spec.ts,15.0,10,2,C,web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,12.0
 auth-single-user.spec.ts,13.109,16,3,C,,10.7
 auth.spec.ts,1.695,2,2,A,,0.0
 author-choices-per-forge.spec.ts,4.186,5,1,C,,3.3
@@ -246,10 +247,11 @@ pr-details-dependabot-description.spec.ts,5.843,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,22.227,5,5,A,,0.0
 pr-details-dialog.spec.ts,40.309,41,25,A,,15.7
 pr-details-images.spec.ts,23.478,10,10,A,,0.0
+pr-details-restart-retry.spec.ts,8.3,1,1,A,,0.0
 pr-details-short-viewport.spec.ts,4.665,5,5,A,,0.0
 pr-details-title-code.spec.ts,7.701,5,3,A,,3.1
 pr-dialog-actions.spec.ts,26.247,33,17,A,web/src/lib/footer-order.test.ts (proven),12.7
-pr-dialog-header-follows.spec.ts,1.458,2,2,A,,0.0
+pr-dialog-header-follows.spec.ts,1.458,3,3,A,,0.0
 pr-filter-pill.spec.ts,15.389,12,7,A,,6.4
 pr-list-columns.spec.ts,20.938,10,5,A,web/src/lib/features/rows/list-columns.component.ts (proven),10.5
 pr-repo-column-width.spec.ts,62.433,11,4,C,,39.7

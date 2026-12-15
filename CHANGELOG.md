@@ -1,5 +1,27 @@
 # Changelog
 
+## [18.18.0](https://github.com/alrayyes/forge-dashboard/compare/v18.17.1...v18.18.0) (2026-12-15)
+
+
+### Features
+
+* **web:** start the related section closed and remember the choice ([#7492](https://github.com/alrayyes/forge-dashboard/issues/7492)) ([4e8fb6f](https://github.com/alrayyes/forge-dashboard/commit/4e8fb6fc6fcd461015b0012fc8026fc6abd63bd7))
+
+## [18.17.1](https://github.com/alrayyes/forge-dashboard/compare/v18.17.0...v18.17.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** build the audit log to the [#7072](https://github.com/alrayyes/forge-dashboard/issues/7072) mockups ([#7483](https://github.com/alrayyes/forge-dashboard/issues/7483)) ([f99eb28](https://github.com/alrayyes/forge-dashboard/commit/f99eb2840a4397b264da074c5647ac13ccedff6c))
+* **web:** retry a dialog's detail read quietly across a restart ([#7476](https://github.com/alrayyes/forge-dashboard/issues/7476)) ([c5be781](https://github.com/alrayyes/forge-dashboard/commit/c5be781c132d91620f23b2eef45ad4fae0cc9e25))
+
+## [18.17.0](https://github.com/alrayyes/forge-dashboard/compare/v18.16.0...v18.17.0) (2026-12-15)
+
+
+### Features
+
+* **web:** open the checks dialog from the CI pill in a pull request's dialog ([#7485](https://github.com/alrayyes/forge-dashboard/issues/7485)) ([53c25a1](https://github.com/alrayyes/forge-dashboard/commit/53c25a10686922bb250d13c6b21cc22a534e0b57))
+
 ## [18.16.0](https://github.com/alrayyes/forge-dashboard/compare/v18.15.3...v18.16.0) (2026-12-15)
 
 
