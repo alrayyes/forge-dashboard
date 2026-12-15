@@ -1,5 +1,20 @@
 # Changelog
 
+## [18.20.1](https://github.com/alrayyes/forge-dashboard/compare/v18.20.0...v18.20.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** finish the audit log timezone criteria ([#7495](https://github.com/alrayyes/forge-dashboard/issues/7495)) ([d7ef7ff](https://github.com/alrayyes/forge-dashboard/commit/d7ef7ff69aac9565676c59f56c7551b1355dc8d6))
+* **web:** retry the milestone dialog's live read quietly across a restart ([#7499](https://github.com/alrayyes/forge-dashboard/issues/7499)) ([bbaebab](https://github.com/alrayyes/forge-dashboard/commit/bbaebab1d0ffe01e425c1c4231a00519c78066f4))
+
+## [18.20.0](https://github.com/alrayyes/forge-dashboard/compare/v18.19.0...v18.20.0) (2026-12-15)
+
+
+### Features
+
+* **web:** show the forge's mark on the details and wide log links ([#7502](https://github.com/alrayyes/forge-dashboard/issues/7502)) ([aeeb16a](https://github.com/alrayyes/forge-dashboard/commit/aeeb16a60d471c47ecbac9cdab0e130c0c373223))
+
 ## [18.19.0](https://github.com/alrayyes/forge-dashboard/compare/v18.18.1...v18.19.0) (2026-12-15)
 
 

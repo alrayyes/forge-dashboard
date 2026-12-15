@@ -170,7 +170,7 @@
 <Story
   asChild
   name="Error"
-  beforeEach={() => mockFetch([{ match: ANY, status: 502, body: {} }])}
+  beforeEach={() => mockFetch([{ match: ANY, status: 500, body: {} }])}
   play={async ({ canvasElement }) => {
     await opened(canvasElement);
     await waitFor(() =>

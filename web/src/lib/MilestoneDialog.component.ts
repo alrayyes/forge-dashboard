@@ -381,8 +381,57 @@ test('while loading it says so, and the list is busy', async () => {
   expect(dialog.querySelector('[data-testid="list-skeleton"]')).not.toBeNull();
 });
 
+test('a live read that fails the way a restart does retries and says Updating, not an error', async () => {
+  let live = 0;
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('cached=true')) return json({}, 404);
+    live++;
+    if (live === 1) return json({}, 503);
+    const want = url.includes('state=closed') ? 'closed' : 'open';
+    const body: Page = reply();
+    return json({
+      ...body,
+      items: body.items.filter((item) => item.state === want),
+    });
+  }) as typeof fetch;
+  await openIt();
+
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: /Search forgets the filter/ }))
+    .toBeVisible();
+  expect(document.body.textContent).not.toContain('Could not load');
+  expect(document.body.textContent).not.toContain('Updating. Back');
+});
+
+test('closing the page mid-wait stops the retries', async () => {
+  let calls503 = 0;
+  window.fetch = (async () => {
+    calls503++;
+    return json({}, 503);
+  }) as unknown as typeof fetch;
+  const screen = await render(MilestoneDialog);
+  (screen.component as unknown as { open: (t: object) => void }).open({
+    title: 'v2.0',
+    targets: [api],
+    opener: null,
+    openerId: 'chip',
+    ...asked(),
+  });
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+  screen.unmount();
+  const seen = calls503;
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  expect(calls503).toBe(seen);
+});
+
 test('a failed read says so and Retry reads again', async () => {
-  serve({ live: 502 });
+  serve({ live: 500 });
   await openIt();
 
   await expect
@@ -987,7 +1036,7 @@ test('no id is used twice while the dialog is open on an issue the page lists to
 });
 
 test('Retry keeps focus in the dialog body when the read starts again', async () => {
-  serve({ live: 502 });
+  serve({ live: 500 });
   const { dialog } = await openIt();
   await expect
     .element(page.getByRole('button', { name: 'Retry' }))
@@ -1286,7 +1335,7 @@ test('after a partial answer the live read replaces the list, the counts and the
 });
 
 test('a partial answer whose live read fails keeps the open issues and stops saying loading', async () => {
-  serve({ kept: board(), live: 502 });
+  serve({ kept: board(), live: 500 });
   const { dialog } = await openIt();
 
   await expect
@@ -1374,7 +1423,7 @@ test('one status element carries the closed issues from loading to failed or arr
 });
 
 test('one status element goes from loading to the failure message', async () => {
-  serve({ kept: board(), live: 502 }, true);
+  serve({ kept: board(), live: 500 }, true);
   const { dialog } = await openIt();
   const status = () =>
     dialog
