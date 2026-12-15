@@ -9,7 +9,7 @@
   "armed-row-large-text.spec.ts": 4.666,
   "armed-update-branch-one-line.spec.ts": 32.455,
   "armed-wait-reason.spec.ts": 6.869,
-  "audit-log.spec.ts": 15.0,
+  "audit-log.spec.ts": 30.0,
   "auth-single-user.spec.ts": 13.109,
   "auth.spec.ts": 1.695,
   "author-choices-per-forge.spec.ts": 4.186,

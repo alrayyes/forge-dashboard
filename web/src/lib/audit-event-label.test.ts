@@ -118,3 +118,16 @@ describe('auditSubject', () => {
     expect(auditSubject('').label).not.toBe('');
   });
 });
+
+// An Event pill holds one short label that never wraps (#7074), so no known
+// label may run past three words.
+test('every known label is at most three words', () => {
+  for (const subject of Object.keys(every)) {
+    const { label } = auditSubject(subject);
+    expect(label.split(/\s+/).length).toBeLessThanOrEqual(3);
+  }
+});
+
+test('refresh reads Forge refreshed', () => {
+  expect(auditSubject('refresh').label).toBe('Forge refreshed');
+});
