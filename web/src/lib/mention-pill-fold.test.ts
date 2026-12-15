@@ -127,3 +127,33 @@ describe('an item of an untracked repository', () => {
     expect(click(build(false, false).pill)).toBe(false);
   });
 });
+
+describe('a tracked ticket in the Related band', () => {
+  const held: MentionedIssue = { ...gone, tracked: true };
+  const followed: MentionedIssue[] = [];
+  const wired = () => {
+    followed.length = 0;
+    const fold = mentionFold('k', 'alrayyes/app', [held], (x) =>
+      followed.push(x),
+    ) as PillFold;
+    const pill = new FakeLink();
+    fold.pills[0].wire?.(pill as unknown as HTMLAnchorElement);
+    return pill;
+  };
+
+  test('hands a plain click over and keeps the browser off it', () => {
+    expect(click(wired())).toBe(true);
+    expect(followed).toEqual([held]);
+  });
+
+  test.each([
+    { button: 1 },
+    { ctrlKey: true },
+    { metaKey: true },
+    { shiftKey: true },
+    { altKey: true },
+  ])('leaves %o to the browser', (over) => {
+    expect(click(wired(), over)).toBe(false);
+    expect(followed).toEqual([]);
+  });
+});
