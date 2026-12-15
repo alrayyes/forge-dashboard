@@ -82,6 +82,90 @@ const respond = (status: number, body: unknown) =>
       headers: { 'Content-Type': 'application/json' },
     })) as unknown as typeof fetch;
 
+// A clock and sleep that cost nothing, so a retry schedule runs in no time.
+const instant = () => {
+  let t = 0;
+
+  return {
+    now: () => t,
+    random: () => 0,
+    sleep: (ms: number) => {
+      t += ms;
+
+      return Promise.resolve();
+    },
+  };
+};
+const answers = (...codes: number[]) => {
+  let n = 0;
+
+  return (() => {
+    const code = codes[Math.min(n++, codes.length - 1)] ?? 200;
+
+    return Promise.resolve(
+      code === 200
+        ? new Response(JSON.stringify({ text: 'log', truncated: false }))
+        : new Response('{}', { status: code }),
+    );
+  }) as unknown as typeof fetch;
+};
+
+describe('loadRunLog across a restart (#7471)', () => {
+  test('retries a 503 quietly and returns the log that follows', async () => {
+    let waited = 0;
+    const got = await loadRunLog(
+      '/x',
+      'GitHub',
+      answers(503, 503, 200),
+      undefined,
+      { env: instant(), onWaiting: () => waited++ },
+    );
+
+    expect(got).toEqual({ ok: true, text: 'log', truncated: false });
+    expect(waited).toBe(2);
+  });
+
+  test('a 404 is not retried', async () => {
+    let waited = 0;
+    const got = await loadRunLog('/x', 'GitHub', answers(404, 200), undefined, {
+      env: instant(),
+      onWaiting: () => waited++,
+    });
+
+    expect(got.ok).toBe(false);
+    expect(waited).toBe(0);
+  });
+
+  test('gives the usual error once the budget runs out', async () => {
+    const got = await loadRunLog('/x', 'GitHub', answers(503), undefined, {
+      env: instant(),
+    });
+
+    expect(got.ok).toBe(false);
+    if (!got.ok) expect(got.message).toContain('(503)');
+  });
+
+  test('stops retrying when told the panel moved on', async () => {
+    let reads = 0;
+    const counting = (() => {
+      reads++;
+
+      return Promise.resolve(new Response('{}', { status: 503 }));
+    }) as unknown as typeof fetch;
+    let stop = false;
+    const got = await loadRunLog('/x', 'GitHub', counting, undefined, {
+      env: instant(),
+      onWaiting: () => {
+        stop = true;
+      },
+      shouldStop: () => stop,
+    });
+
+    expect(reads).toBe(1);
+    expect(got.ok).toBe(false);
+  });
+});
+
 describe('loadRunLog', () => {
   test('puts no time limit on a read unless asked, so Show output waits as it did', async () => {
     let signal: AbortSignal | null | undefined = null;
