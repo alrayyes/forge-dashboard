@@ -75,6 +75,9 @@ func accessLogMiddleware(service *dashboard.Service, events EventRecorder, next 
 	})
 }
 
+// streamWatchPath is where a page tells its open stream what to watch.
+const streamWatchPath = "/api/v1/dashboard/stream/watch"
+
 // accessLogLevel picks the level a request's own outcome earns: 5xx is a
 // real failure, 4xx is a client-caused rejection worth noticing but not
 // alarming over, everything else is routine. /healthz, /readyz and
@@ -87,6 +90,10 @@ func accessLogLevel(path string, status int) slog.Level {
 	switch {
 	case status >= http.StatusInternalServerError:
 		return slog.LevelError
+	case path == streamWatchPath && status == http.StatusNotFound:
+		// The only 404 this route sends is "no such stream": the server
+		// dropped it and the page is about to open another (#7504).
+		return slog.LevelInfo
 	case status >= http.StatusBadRequest:
 		return slog.LevelWarn
 	case path == "/healthz" || path == "/readyz" || path == "/api/v1/status":
