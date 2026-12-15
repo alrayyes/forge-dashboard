@@ -103,6 +103,20 @@ export function healthFacts<F extends StartingHealth>(
   );
 }
 
+// The forges for the live control: as `healthFacts` words them, each marked
+// when its outage is only the first refresh after a restart still running
+// (`isStartupGap`), so the control reads what the banner reads.
+export function liveFacts<F extends StartingHealth>(data: {
+  forges?: readonly F[];
+  generatedAt?: string | null;
+  recentlyStarted?: boolean;
+}): (F & { startupGap: boolean })[] {
+  return healthFacts(data.forges, data.generatedAt).map((f) => ({
+    ...f,
+    startupGap: isStartupGap(f, data.recentlyStarted),
+  }));
+}
+
 // Whether the forge gets a chip under the header (#3681). A reachable forge
 // with current rows and budget left has nothing to act on, so it draws none;
 // the page's own fresh rows and "updated" time already show it answered.

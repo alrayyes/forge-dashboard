@@ -9,6 +9,7 @@ import {
   isQuietRestart,
   isStartupGap,
   isUnreachable,
+  liveFacts,
   needsChip,
   QUIET_RESTART_MS,
   quietRestart,
@@ -348,5 +349,25 @@ describe('healthFacts', () => {
       const [f] = healthFacts([old], '2026-12-10T22:15:30Z', now);
       expect(healthSentence('GitHub', f)).toBe('GitHub starting up');
     });
+  });
+});
+
+describe('liveFacts', () => {
+  const down = { forge: 'github', reachable: false, errorKind: 'unreachable' };
+
+  test('marks an outage a startup gap while the server has just restarted', () => {
+    const [f] = liveFacts({ forges: [down], recentlyStarted: true });
+    expect(f?.startupGap).toBe(true);
+  });
+
+  test('marks nothing once the restart is old', () => {
+    const [f] = liveFacts({ forges: [down], recentlyStarted: false });
+    expect(f?.startupGap).toBe(false);
+  });
+
+  test('never marks a rejected token', () => {
+    const bad = { ...down, errorKind: 'unauthorized' };
+    const [f] = liveFacts({ forges: [bad], recentlyStarted: true });
+    expect(f?.startupGap).toBe(false);
   });
 });
