@@ -1,0 +1,65 @@
+import type { components } from './data/api-schema';
+
+// How the audit log names an event: one map from the API's subject to a label
+// in words, a group and an icon, so the page never shows an internal code on
+// its own. `ForgeCallSubject` is where the values come from.
+
+type Subject = components['schemas']['ForgeCallSubject'];
+
+type AuditIconName =
+  | 'merge'
+  | 'pull-request'
+  | 'behind'
+  | 'play'
+  | 'bot'
+  | 'server'
+  | 'code'
+  | 'tag';
+
+export interface AuditSubject {
+  label: string;
+  group: string;
+  icon: AuditIconName;
+  // False for a value this build doesn't know: the raw value is the label.
+  known: boolean;
+}
+
+const merging = { group: 'Merging', icon: 'merge' } as const;
+const closing = { group: 'Close and reopen', icon: 'pull-request' } as const;
+const branches = { group: 'Branch updates', icon: 'behind' } as const;
+const runs = { group: 'Checks and runs', icon: 'play' } as const;
+const bots = { group: 'Bot commands', icon: 'bot' } as const;
+const refreshing = { group: 'Refresh and images', icon: 'server' } as const;
+
+const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
+  merge: { label: 'Merged', ...merging },
+  auto_merge: { label: 'Auto-merge turned on', ...merging },
+  cancel_auto_merge: { label: 'Auto-merge turned off', ...merging },
+  close: { label: 'Closed', ...closing },
+  reopen: { label: 'Reopened', ...closing },
+  update_branch: { label: 'Branch updated', ...branches },
+  retarget: { label: 'Base branch changed', ...branches },
+  rerun_checks: { label: 'Checks re-run', ...runs },
+  cancel_run: { label: 'Run cancelled', ...runs },
+  rerun_branch_checks: { label: 'Branch checks re-run', ...runs },
+  dependabot: { label: 'Dependabot command', ...bots },
+  renovate_rebase: { label: 'Renovate rebase requested', ...bots },
+  cancel_renovate_rebase: { label: 'Renovate rebase cancelled', ...bots },
+  refresh: { label: 'Refreshed from the forge', ...refreshing },
+  image: { label: 'Image fetched', ...refreshing },
+  token_refresh: { label: 'Sign-in renewed', ...refreshing },
+};
+
+const isKnown = (subject: string): subject is Subject =>
+  Object.hasOwn(subjects, subject);
+
+/** The label, group and icon for a forge call's subject. */
+export function auditSubject(subject: string): AuditSubject {
+  if (isKnown(subject)) return { ...subjects[subject], known: true };
+  return {
+    label: subject === '' ? 'Unknown event' : subject,
+    group: 'Other',
+    icon: 'tag',
+    known: false,
+  };
+}
