@@ -63,3 +63,15 @@ export function auditSubject(subject: string): AuditSubject {
     known: false,
   };
 }
+
+/** The subjects of one group, as the API spells them. */
+export function subjectsInGroup(group: string): string[] {
+  return Object.entries(subjects)
+    .filter(([, s]) => s.group === group)
+    .map(([subject]) => subject);
+}
+
+/** The groups in the order the Action filter lists them. */
+export const auditGroups: string[] = [
+  ...new Set(Object.values(subjects).map((s) => s.group)),
+];
