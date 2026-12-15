@@ -1,0 +1,174 @@
+import { expect, type Page, type Route } from '@playwright/test';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from './details-body-helper';
+import { fullDashboard } from './server-fields-helper';
+import { test } from './server-fixture';
+
+// Every link to a tracked issue or pull request inside a pop-up is plain-clicked
+// where the pop-up draws it, not where the page puts one: it opens here, not on
+// the forge. tracked-links-open-here.spec.ts adds one invented link to each
+// page, which cannot see a link a component draws itself.
+// https://github.com/alrayyes/forge-dashboard/issues/7205
+
+const REPO = 'alrayyes/forge-dashboard';
+const URL_OF = `https://github.com/${REPO}`;
+const now = new Date().toISOString();
+
+const item = (number: number, path: string, title: string) => ({
+  forge: 'github',
+  repo: REPO,
+  number,
+  title,
+  url: `${URL_OF}/${path}/${number}`,
+  author: 'claude',
+  labels: [],
+  createdAt: now,
+  updatedAt: now,
+});
+const pullRequest = {
+  ...item(42, 'pull', 'Add structured logging'),
+  draft: false,
+  ci: 'success',
+  mergeStatus: 'mergeable',
+  behind: false,
+  kind: 'regular',
+};
+const issue = item(12, 'issues', 'Logging is noisy');
+const other = item(13, 'issues', 'Colours are dim');
+
+const reactions = {
+  thumbsUp: { count: 0, logins: [] },
+  thumbsDown: { count: 0, logins: [] },
+};
+const markdown = (text: string) => ({
+  text,
+  format: 'markdown',
+  truncated: false,
+  edited: false,
+  reactions,
+});
+// The same links in the description and in a comment, in the three forms
+// markdown gives: a labelled link, a bare address and a pull request.
+const WRITTEN = `See [the colours](${other.url}), ${other.url} and [the fix](${URL_OF}/pull/42).`;
+const details = {
+  description: markdown(WRITTEN),
+  comments: [
+    {
+      id: 'c1',
+      author: {
+        login: 'alice',
+        avatarUrl: '',
+        url: 'https://github.com/alice',
+      },
+      createdAt: now,
+      updatedAt: null,
+      edited: false,
+      text: WRITTEN,
+      format: 'markdown',
+      truncated: false,
+      reactions,
+    },
+  ],
+  commentCount: 1,
+  commentsTruncated: false,
+  releaseNotes: null,
+};
+
+async function serve(page: Page) {
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  await page.route('**/api/v1/dashboard*', (route: Route) =>
+    route.fulfill({
+      json: {
+        ...fullDashboard([pullRequest], [issue, other]),
+        repos: [
+          {
+            forge: 'github',
+            fullName: REPO,
+            url: URL_OF,
+            logoUrl: `${URL_OF}.png`,
+            hasWebhook: true,
+            canManageWebhooks: false,
+            ignored: false,
+            ignoredPRs: false,
+            ignoredIssues: false,
+            autoUpdateBranch: false,
+            rebaseBots: false,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
+    route.fulfill({ json: pullRequestDetailsBody(details) }),
+  );
+  await page.route('**/api/v1/issues/details*', (route: Route) =>
+    route.fulfill({ json: issueDetailsBody(details) }),
+  );
+}
+
+const popup = (page: Page) => page.locator('dialog.details-dialog[open]');
+
+// Every link in the open pop-up to a tracked item, as its address says.
+// A link the page rewrites to its own address still carries the forge's.
+// Not the ones that mean to leave (`data-forge-link`).
+const TRACKED = [
+  `a[href^="${URL_OF}/issues/"]`,
+  `a[href^="${URL_OF}/pull/"]`,
+  `a[data-ref-url^="${URL_OF}/"]`,
+]
+  .map((selector) => `${selector}:not([data-forge-link])`)
+  .join(', ');
+
+const OPENERS = [
+  {
+    name: 'the pull request pop-up',
+    path: '/pull-requests.html',
+    open: (page: Page) => page.getByRole('button', { name: /^#42 / }).click(),
+  },
+  {
+    name: 'the issue pop-up',
+    path: '/issues.html',
+    open: (page: Page) => page.getByRole('button', { name: /^#12 / }).click(),
+  },
+];
+
+for (const { name, path, open } of OPENERS) {
+  test.describe(`a link to a tracked item in ${name} opens here (#7205)`, () => {
+    test('every one of them', async ({ page }) => {
+      await serve(page);
+      await page.goto(path);
+      await open(page);
+      await expect(popup(page)).toBeVisible();
+      // Description and comment, three links each.
+      const count = 6;
+      await expect(popup(page).locator(TRACKED)).toHaveCount(count);
+
+      for (let i = 0; i < count; i++) {
+        if (i > 0) {
+          await page.keyboard.press('Escape');
+          await expect(popup(page)).toHaveCount(0);
+          await open(page);
+          await expect(popup(page).locator(TRACKED)).toHaveCount(count);
+        }
+        const link = popup(page).locator(TRACKED).nth(i);
+        const href = await link.getAttribute('href');
+        const number = href?.match(/(\d+)$/)?.[1];
+        // A reload would drop this: the click must not leave the page.
+        await page.evaluate(() => {
+          (window as unknown as { stayed: boolean }).stayed = true;
+        });
+        await link.click();
+        expect(page.context().pages(), `link ${i} (${href})`).toHaveLength(1);
+        await expect(popup(page)).toContainText(`#${number}`);
+        expect(
+          await page.evaluate(
+            () => (window as unknown as { stayed?: boolean }).stayed,
+          ),
+          `link ${i} (${href}) left the page`,
+        ).toBe(true);
+      }
+    });
+  });
+}
