@@ -38,6 +38,10 @@ test('@smoke is every test of an unmocked spec plus the core journeys', () => {
     if (!file.endsWith('.spec.ts')) continue;
     const source = readFileSync(path.join(testsDir, file), 'utf8');
     const unmocked = !mocks.test(source);
+    // A spec that mocks can only hold a smoke test if "@smoke" is in its text
+    // (the rules read it as a literal), so skip parsing the rest. Parsing all
+    // of them took over 5 s in a loaded full run (#7451).
+    if (!unmocked && !source.includes('@smoke')) continue;
     for (const { title, smoke } of specTests(source)) {
       if (unmocked && !smoke) untagged.push(`${file}: ${title}`);
       if (!unmocked && smoke) others.push(`${file}: ${title}`);

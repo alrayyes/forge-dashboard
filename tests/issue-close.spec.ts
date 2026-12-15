@@ -5,6 +5,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { settleAnimations } from './settle-animations-helper';
 
 // The issue dialog closes its issue from the menu of its state pill, with or
 // without a comment (#7278). A close asks for no confirmation: a snackbar
@@ -122,17 +123,7 @@ async function start(
 }
 
 async function expectNoViolations(page: Page) {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation.effect?.getComputedTiming().iterations !== Infinity,
-        )
-        .map((animation) => animation.finished.catch(() => undefined)),
-    ),
-  );
+  await settleAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -566,4 +557,21 @@ test(`has no axe violations in the footer, the comment field and the closed stat
       });
     }
   }
+});
+
+test('the axe helper moves on from an animation that is paused or never finishes', async ({
+  page,
+}) => {
+  test.setTimeout(15_000);
+  await start(page);
+  await page.evaluate(() => {
+    const paused = document.body.animate(
+      { opacity: [1, 0.99] },
+      { duration: 1000 },
+    );
+    paused.pause();
+    document.body.animate({ opacity: [1, 0.99] }, { duration: 1e9 });
+  });
+
+  await expectNoViolations(page);
 });
