@@ -302,13 +302,14 @@
   {@render opener("github")}
 </Story>
 
-<!-- The request failed: an alert and Try again. -->
+<!-- The request failed with something a restart does not cause: an alert and
+     Try again. A 502, 503 or 504 would be waited out instead (#7471). -->
 <Story
   asChild
   name="Request failed"
   beforeEach={() =>
     mockFetch([
-      { match: ROUTE, status: 502, body: { error: "GitHub did not answer." } },
+      { match: ROUTE, status: 500, body: { error: "GitHub did not answer." } },
     ])}
   play={async ({ canvasElement }) => {
     await opened(canvasElement);

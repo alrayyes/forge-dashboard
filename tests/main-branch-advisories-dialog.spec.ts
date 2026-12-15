@@ -295,7 +295,7 @@ test.describe('Branches page advisories dialog', () => {
     await page.route('**/api/v1/main-branches/advisories*', (route) => {
       calls += 1;
       return calls === 1
-        ? json({ error: 'boom' }, 502)(route)
+        ? json({ error: 'boom' }, 500)(route)
         : json(LIST)(route);
     });
     await page.getByTestId('main-branch-advisories').click();

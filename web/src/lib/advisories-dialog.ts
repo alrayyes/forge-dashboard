@@ -1,4 +1,5 @@
 import type { Query, Schema } from './data/api.js';
+import { type RetryOpts, retryRestartRead } from './features/forge-health';
 import {
   advisoryFactsOf,
   advisorySourceLabelOf,
@@ -125,7 +126,7 @@ export async function readAdvisoryList(
   forge: string,
   fullName: string,
   fetcher: Fetcher = (url) => fetch(url),
-  options: { refresh?: boolean } = {},
+  options: { refresh?: boolean; retry?: RetryOpts } = {},
 ): Promise<AdvisoryRead> {
   const query = new URLSearchParams({
     forge,
@@ -137,7 +138,12 @@ export async function readAdvisoryList(
       'true',
     );
   try {
-    const res = await fetcher(`/api/v1/main-branches/advisories?${query}`);
+    const url = `/api/v1/main-branches/advisories?${query}`;
+    // The dialog's own read waits out a restart (#7471); a hover's warm read
+    // does not.
+    const res = options.retry
+      ? await retryRestartRead(() => fetcher(url), options.retry)
+      : await fetcher(url);
     if (res.status === 401) return { kind: 'signed-out' };
     if (!res.ok) {
       let message = `The advisories could not be read (${res.status}).`;

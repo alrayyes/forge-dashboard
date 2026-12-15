@@ -132,6 +132,73 @@ describe('epssText', () => {
   });
 });
 
+// A restart answers 503 for a few seconds; the dialog's read waits it out (#7471).
+describe('readAdvisoryList across a restart', () => {
+  const body: AdvisoryList = { state: 'known', advisories: [item()] };
+  const env = () => {
+    let t = 0;
+    return {
+      now: () => t,
+      random: () => 0,
+      sleep: async (ms: number) => {
+        t += ms;
+      },
+    };
+  };
+  const answers = (...codes: number[]) => {
+    let calls = 0;
+    const fetcher = async () => {
+      const code = codes[Math.min(calls++, codes.length - 1)];
+      return new Response(JSON.stringify(code === 200 ? body : {}), {
+        status: code,
+      });
+    };
+    return { fetcher, calls: () => calls };
+  };
+
+  test('a 503 then a 200 reads the list', async () => {
+    const { fetcher } = answers(503, 200);
+    expect(
+      await readAdvisoryList('github', 'a/b', fetcher, {
+        retry: { env: env() },
+      }),
+    ).toEqual({ kind: 'ready', list: body });
+  });
+
+  test('a 503 that never clears ends in the usual error', async () => {
+    const { fetcher } = answers(503);
+    expect(
+      await readAdvisoryList('github', 'a/b', fetcher, {
+        retry: { env: env() },
+      }),
+    ).toEqual({
+      kind: 'error',
+      message: 'The advisories could not be read (503).',
+    });
+  });
+
+  test('a 500 is read once, not retried', async () => {
+    const { fetcher, calls } = answers(500, 200);
+    await readAdvisoryList('github', 'a/b', fetcher, { retry: { env: env() } });
+    expect(calls()).toBe(1);
+  });
+
+  test('says it is waiting while it waits', async () => {
+    const { fetcher } = answers(503, 200);
+    let waited = 0;
+    await readAdvisoryList('github', 'a/b', fetcher, {
+      retry: { env: env(), onWaiting: () => waited++ },
+    });
+    expect(waited).toBe(1);
+  });
+
+  test('without the retry option a 503 is read once', async () => {
+    const { fetcher, calls } = answers(503, 200);
+    await readAdvisoryList('github', 'a/b', fetcher);
+    expect(calls()).toBe(1);
+  });
+});
+
 describe('readAdvisoryList', () => {
   const ok = (body: AdvisoryList) => async () =>
     new Response(JSON.stringify(body), { status: 200 });
