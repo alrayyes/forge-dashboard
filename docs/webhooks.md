@@ -111,24 +111,21 @@ request or a comment but never to that pull request's checks finishing.
 | A workflow run held for approval, which has no check run                                        | Workflow runs                                      | not tracked                                                                             |
 | An Actions run finishing, including a rerun, so a branch's pill leaves the old result           | covered earlier                                    | Action Run Failure, Action Run Success                                                  |
 
-GitHub splits CI into two separate events because it has two separate
-CI mechanisms with two separate APIs — **Statuses** is the older
-commit-status API (what most third-party CI still posts to), **Check
-runs** is GitHub Actions and any GitHub App-based check. Without either
-one, a pull request whose only checks come from the other mechanism won't
-update its CI colour until the next poll — everything else
-about that pull request still updates live. Forgejo sends no commit status
-event at all
-([its hook event types](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go)),
-so a status from CI outside Actions reaches the dashboard through the CI poll
-while the pull request's CI is pending, failed or cancelled, and otherwise at
-the next refresh. Its own Actions runs send **Action Run Failure** and
-**Action Run Success**, which refresh a branch's pill when a run finishes, a
-rerun included. Forgejo sends them on the final state only, so the pill can
-show the old result until then. A Forgejo that drops these names falls
-back to the next poll. A pull request has no such delivery until its
-rerun ends, so the CI poll looks for one itself (see
-[Rate limits](rate-limits.md#how-the-ci-poll-spends-the-budget)).
+GitHub splits CI into two separate events because it has two separate CI
+mechanisms with two separate APIs — **Statuses** is the older commit-status API
+(what most third-party CI still posts to), **Check runs** is GitHub Actions and
+any GitHub App-based check. Without either one, a pull request whose only checks
+come from the other mechanism won't update its CI colour until the next poll —
+everything else about that pull request still updates live. Forgejo sends no
+commit status event at all, so a status from CI outside Actions reaches the
+dashboard through the CI poll while the pull request's CI is pending, failed or
+cancelled, and otherwise at the next refresh. Its own Actions runs send **Action
+Run Failure** and **Action Run Success**, which refresh a branch's pill when a
+run finishes, a rerun included. Forgejo sends them on the final state only, so
+the pill can show the old result until then. A Forgejo that drops these names
+falls back to the next poll. A pull request has no such delivery until its rerun
+ends, so the CI poll looks for one itself (see [Rate
+limits](rate-limits.md#how-the-ci-poll-spends-the-budget)).
 
 A workflow run GitHub holds for approval creates no check run: one has been seen
 to finish as `action_required` while the rollup held only the check that did run.
@@ -137,15 +134,13 @@ runs** too. Check suites and
 Workflow jobs are left out: check runs already report what they would.
 
 Forgejo has no event for a Dependabot-style advisory or a branch rule. It sends
-[**Release**](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go),
+**Release**,
 which the hook subscribes to, but a Forgejo row shows no release, so the
 delivery is acknowledged and nothing is fetched. A repository event isn't
 added there.
 
-Forgejo has no event for editing a milestone
-([its hook event types](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/webhook/type.go)
-only cover putting an issue in one or taking it out), so an edit there shows at
-the next poll.
+Forgejo has no event for editing a milestone. Its events only cover putting
+an issue in one or taking it out, so an edit there shows at the next poll.
 
 ## Deliveries that fetch nothing
 
@@ -315,8 +310,7 @@ instance whose webhook was set up with the legacy "Gitea" type) — both
 are an HMAC-SHA256 of the raw request body, keyed with the dashboard's secret. Once
 verified, the payload's `repository` field is read to refresh just that
 one repo instead of everything you track. A Forgejo Actions run delivery has no
-such field and names the repo under `run.repository`
-([its payload](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/forgejo/modules/structs/hook.go)),
+such field and names the repo under `run.repository`,
 which is read from that payload only. A delivery that names no repo (the
 initial "ping", most concretely) falls back to a full refresh instead, so every
 event type still results in _something_ refreshing either way.
