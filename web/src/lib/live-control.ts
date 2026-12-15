@@ -27,6 +27,8 @@ export type CausedForges = readonly {
   reachable?: boolean;
   starting?: boolean;
   errorKind?: string;
+  // The outage is the first refresh after a restart still running.
+  startupGap?: boolean;
 }[];
 
 // What a fault says about a forge, worst first (#6350): what stops the person
@@ -45,15 +47,20 @@ function rank(kind: string | undefined): number {
   return i < 0 ? FAULTS.length : i;
 }
 
+type Caused = CausedForges[number];
+
+// As the health helpers read a forge: one silent on `reachable` is reachable.
+function healthOf(f: Caused) {
+  return {
+    reachable: f.reachable ?? true,
+    starting: f.starting,
+    forge: f.forge ?? '',
+    errorKind: f.errorKind,
+  };
+}
+
 // The worst fault across the forges, named, with +N for the others.
-function faultStatus(forges: CausedForges): string | null {
-  const down = forges.filter((f) =>
-    isOutage({
-      reachable: f.reachable ?? true,
-      starting: f.starting,
-      forge: f.forge ?? '',
-    }),
-  );
+function faultStatus(down: Caused[]): string | null {
   if (down.length === 0) return null;
   const worst = down.reduce((a, b) =>
     rank(b.errorKind) < rank(a.errorKind) ? b : a,
@@ -75,8 +82,14 @@ export function liveStatus(
 ): string {
   if (paused) return 'Paused';
   if (notUpdating) return 'Not updating';
-  const fault = faultStatus(forges);
+  // An outage marked as a startup gap is the first refresh still running, so
+  // it reads as a start-up, as the banner words it. A rejected token or a
+  // wrong URL is never marked.
+  const down = forges.filter((f) => isOutage(healthOf(f)));
+  const gap = down.filter((f) => f.startupGap);
+  const fault = faultStatus(down.filter((f) => !gap.includes(f)));
   if (fault) return fault;
+  if (gap.length > 0) return 'Starting up';
   if (forges.some((f) => f.cause === 'starting')) return 'Starting up';
   if (forges.some((f) => f.cause === 'slow')) return 'Slow to answer';
   return 'Live';

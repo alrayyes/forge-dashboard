@@ -233,7 +233,7 @@
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
   import type { Loose } from "#lib/data/api.js";
 
-  import { healthFacts } from "#lib/forge-starting.js";
+  import { liveFacts } from "#lib/forge-starting.js";
   import { renderShownCount } from "#lib/shown-count.js";
   import { onTimezoneChange } from "#lib/time.svelte.js";
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
@@ -2144,7 +2144,7 @@
         feed.followReadInterval(data.readIntervalSeconds);
         registerForgeCapabilities(data.forges);
         refreshForgePills();
-        healthForges = healthFacts(data.forges, data.generatedAt);
+        healthForges = liveFacts(data);
       },
       forgesRead(recovered, data) {
         // A forge that answers again gets its controls back, and one polite
