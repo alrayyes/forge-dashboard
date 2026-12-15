@@ -265,7 +265,7 @@
       <p>No events match.</p>
     {:else}
       <table>
-        <caption>Times in your timezone, newest first.</caption>
+        <caption>Times in {zone}, newest first.</caption>
         <thead>
           <tr>
             <th scope="col">Time</th>

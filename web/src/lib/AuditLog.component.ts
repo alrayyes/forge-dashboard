@@ -374,11 +374,11 @@ test('a row sits under the day it falls on in the saved timezone', async () => {
   expect(document.querySelector('tr.day')?.textContent).toContain('2026-12-02');
 });
 
-test('the note names no timezone the person did not pick', async () => {
+test('the note names the timezone the times are in', async () => {
   lateEvent();
   render(AuditLog);
   await expect.element(page.getByText('Done')).toBeVisible();
   expect(document.querySelector('caption')?.textContent).toBe(
-    'Times in your timezone, newest first.',
+    'Times in Pacific/Auckland, newest first.',
   );
 });
