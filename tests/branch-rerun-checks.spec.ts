@@ -207,7 +207,7 @@ test.describe('main branches rerun failed checks', () => {
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
 
     await expect(dialog.getByRole('status')).toContainText(
-      'The new results show here',
+      'The rerun is queued. This list reads the new attempt shortly and follows it.',
     );
     expect(posted).toEqual({ forge: 'github', fullName: 'acme/auth-service' });
     await expect(
@@ -471,7 +471,7 @@ test.describe('main branches rerun failed checks', () => {
     });
     await dialog.getByRole('button', { name: 'Rerun failed checks' }).click();
     await expect(dialog.getByRole('status')).toContainText(
-      'The new results show here',
+      'The rerun is queued. This list reads the new attempt shortly and follows it.',
     );
 
     forges[0] = forgeHealth('github', { reachable: false });
@@ -479,7 +479,7 @@ test.describe('main branches rerun failed checks', () => {
 
     await expect(dialog.getByRole('button', { name: /rerun/i })).toHaveCount(0);
     await expect(dialog.getByRole('status')).toContainText(
-      'The new results show here',
+      'The rerun is queued. This list reads the new attempt shortly and follows it.',
     );
     await expect(dialog.getByRole('status')).toContainText(
       "This forge can't be reached right now.",

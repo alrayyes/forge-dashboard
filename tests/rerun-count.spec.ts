@@ -226,7 +226,7 @@ test.describe('rerun failed checks says how many it reruns', () => {
       dialog.getByRole('button', { name: 'Rerun queued' }),
     ).toBeVisible();
     await expect(dialog.getByRole('status')).toHaveText(
-      'The rerun is queued. This list reads the new attempt shortly and follows it.',
+      'The new results show here after the next refresh.',
     );
   });
 
