@@ -251,6 +251,7 @@ const singleUserSpecs = [
   '**/settings-control-border.spec.ts',
   '**/focus-ring-consistent.spec.ts',
   '**/placeholder-contrast.spec.ts',
+  '**/audit-log.spec.ts',
   '**/changelog.spec.ts',
   '**/changelog-reference-dialogs.spec.ts',
   '**/ci-pill-actions.spec.ts',
