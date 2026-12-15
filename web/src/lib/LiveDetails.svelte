@@ -12,10 +12,18 @@
     forges = [],
     now = Date.now(),
     onretry,
+    busy = false,
+    fallback,
   }: {
     forges?: CausedForges;
     now?: number;
     onretry?: (forge: string) => void;
+    // A refresh runs or is locked: Retry stays focusable but does nothing,
+    // as the refresh button does.
+    busy?: boolean;
+    // Where focus goes when the opener is gone, as when the fault clears
+    // while the dialog is open.
+    fallback?: () => HTMLElement | null;
   } = $props();
 
   let dialog: HTMLDialogElement;
@@ -34,11 +42,12 @@
   }
 
   function onclose() {
-    opener?.focus();
+    (opener?.isConnected ? opener : (fallback?.() ?? null))?.focus();
     opener = null;
   }
 
-  // A click on the backdrop lands on the dialog itself, not on its content.
+  // A click on the backdrop lands on the dialog itself. The padding is on the
+  // inner body, so a click beside the content doesn't count.
   function scrim(e: MouseEvent) {
     if (e.target === dialog) dialog.close();
   }
@@ -51,48 +60,61 @@
   {onclose}
   onclick={scrim}
 >
-  <div class="live-details-head">
-    <h2 id="live-details-title">Forge status</h2>
-    <button
-      class="live-details-close"
-      type="button"
-      aria-label="Close"
-      onclick={() => dialog.close()}
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
+  <div class="live-details-body">
+    <div class="live-details-head">
+      <h2 id="live-details-title">Forge status</h2>
+      <button
+        class="live-details-close"
+        type="button"
+        aria-label="Close"
+        onclick={() => dialog.close()}
       >
-        <path d="M18 6 6 18M6 6l12 12" />
-      </svg>
-    </button>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    {#if rows.length === 0}
+      <p class="live-details-empty">Every forge is answering.</p>
+    {/if}
+    {#each rows as row (row.forge)}
+      <div
+        class="live-details-forge"
+        role="group"
+        aria-labelledby="live-details-{row.forge}"
+      >
+        <h3 id="live-details-{row.forge}">
+          {forgeLabelOf(row.forge)}{#if row.words}: {row.words}{/if}
+        </h3>
+        {#if row.budgets.length > 0}
+          <ul class="live-details-budgets">
+            {#each row.budgets as line (line)}<li>{line}</li>{/each}
+          </ul>
+        {/if}
+        {#if row.retry && onretry}
+          <button
+            type="button"
+            aria-label="Retry {forgeLabelOf(row.forge)}"
+            aria-disabled={busy ? "true" : undefined}
+            onclick={() => {
+              if (!busy) onretry?.(row.forge);
+            }}
+          >
+            Retry
+          </button>
+        {/if}
+      </div>
+    {/each}
   </div>
-  {#if rows.length === 0}
-    <p class="live-details-empty">Every forge is answering.</p>
-  {/if}
-  {#each rows as row (row.forge)}
-    <section class="live-details-forge" aria-label={forgeLabelOf(row.forge)}>
-      <h3>
-        {forgeLabelOf(row.forge)}{#if row.words}: {row.words}{/if}
-      </h3>
-      {#if row.budgets.length > 0}
-        <ul class="live-details-budgets">
-          {#each row.budgets as line (line)}<li>{line}</li>{/each}
-        </ul>
-      {/if}
-      {#if row.retry && onretry}
-        <button type="button" onclick={() => onretry?.(row.forge)}>
-          Retry
-        </button>
-      {/if}
-    </section>
-  {/each}
 </dialog>
 
 <style>
@@ -100,18 +122,21 @@
     display: none;
   }
   .live-details[open] {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
     box-sizing: border-box;
     width: min(440px, 100vw);
     max-height: 88vh;
     overflow-y: auto;
-    padding: 12px 16px;
+    padding: 0;
     border: 1px solid var(--border-strong);
     border-radius: 12px;
     background: var(--surface);
     color: var(--ink);
+  }
+  .live-details-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px;
   }
   .live-details::backdrop {
     background: rgba(0, 0, 0, 0.45);
@@ -124,9 +149,11 @@
       width: 100%;
       max-width: none;
       margin: 0;
-      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
       border-bottom: 0;
       border-radius: 16px 16px 0 0;
+    }
+    .live-details-body {
+      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     }
   }
   .live-details-head {

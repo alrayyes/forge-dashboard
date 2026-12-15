@@ -12,6 +12,7 @@
 
   const ahead = () => new Date(Date.now() + 3_600_000).toISOString();
   const onretry = fn();
+  const onbusyretry = fn();
 
   // Runs axe over the open dialog in the given theme and fails on any
   // violation. The theme is put back afterwards.
@@ -33,6 +34,7 @@
   let spent: LiveDetails | undefined = $state();
   let down: LiveDetails | undefined = $state();
   let opener: HTMLButtonElement | undefined = $state();
+  let busy: LiveDetails | undefined = $state();
 </script>
 
 <!-- A spent budget comes back by itself at its reset, so there is no Retry. -->
@@ -51,9 +53,9 @@
     await expect(
       within(dialog).getByText(/REST: 0 of 5,000 left/),
     ).toBeTruthy();
-    await expect(within(dialog).queryByRole("button", { name: "Retry" })).toBe(
-      null,
-    );
+    await expect(
+      within(dialog).queryByRole("button", { name: "Retry github" }),
+    ).toBe(null);
     await expectNoViolations(canvasElement, "light");
     await expectNoViolations(canvasElement, "dark");
   }}
@@ -92,7 +94,7 @@
       name: "Forge status",
     });
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Retry" }),
+      within(dialog).getByRole("button", { name: "Retry github" }),
     );
     await expect(onretry).toHaveBeenCalledWith("github");
     await expectNoViolations(canvasElement, "light");
@@ -109,6 +111,37 @@
   <LiveDetails
     bind:this={down}
     {onretry}
+    forges={[{ forge: "github", reachable: false, errorKind: "unreachable" }]}
+  />
+</Story>
+
+<!-- While a refresh runs or is locked, Retry does nothing, as the refresh
+     button does, and a click inside the dialog doesn't close it. -->
+<Story
+  asChild
+  name="Busy"
+  play={async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Open details" }),
+    );
+    const dialog = within(canvasElement).getByRole("dialog", {
+      name: "Forge status",
+    });
+    const retry = within(dialog).getByRole("button", { name: "Retry github" });
+    await expect(retry).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(retry);
+    await expect(onbusyretry).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("heading", { level: 2 }));
+    await expect(dialog).toHaveAttribute("open");
+  }}
+>
+  <button type="button" onclick={(e) => busy?.open(e.currentTarget)}>
+    Open details
+  </button>
+  <LiveDetails
+    bind:this={busy}
+    onretry={onbusyretry}
+    busy
     forges={[{ forge: "github", reachable: false, errorKind: "unreachable" }]}
   />
 </Story>

@@ -32,6 +32,23 @@ describe('detailsOf (#6350)', () => {
     expect(d.retry).toBe(false);
   });
 
+  test('an expired sign-in offers no retry, since only signing in helps', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'signin_expired' },
+      NOW,
+    );
+    expect(d.words).toBe('sign-in expired');
+    expect(d.retry).toBe(false);
+  });
+
+  test('a failing upstream offers a retry', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'upstream_error' },
+      NOW,
+    );
+    expect(d.retry).toBe(true);
+  });
+
   test('names the fault in the status words', () => {
     const d = detailsOf(
       { forge: 'github', reachable: false, errorKind: 'unauthorized' },

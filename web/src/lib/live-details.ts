@@ -16,7 +16,7 @@ export type ForgeDetails = {
   retry: boolean;
 };
 
-const NEEDS_SETTINGS = new Set(['unauthorized', 'not_found']);
+const NEEDS_SETTINGS = new Set(['unauthorized', 'not_found', 'signin_expired']);
 
 export function detailsOf(f: Caused, now: number): ForgeDetails {
   const words = faultWordsOf(f, now);

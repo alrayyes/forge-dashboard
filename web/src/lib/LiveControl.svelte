@@ -151,6 +151,8 @@
   {forges}
   {now}
   onretry={onrefresh ? () => onrefresh?.() : undefined}
+  busy={refreshing || locked}
+  fallback={() => document.getElementById("force-refresh-button")}
 />
 <!-- Always mounted, so it is empty before it speaks (WCAG 4.1.3). -->
 <span class="sr-only" data-testid="live-stale-status" role="status">
