@@ -1,15 +1,21 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import AuditLog from './AuditLog.svelte';
 import { subjectsInGroup } from './audit-event-label';
+import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte';
 
 // The audit log page reading /api/v1/server-events and drawing it (#7072).
 
 const realFetch = window.fetch;
 afterEach(() => {
   window.fetch = realFetch;
+  history.replaceState(history.state, '', location.pathname);
 });
+
+const pill = (group: string, name: string) =>
+  page.getByRole('group', { name: group }).getByRole('button', { name });
+const tab = (name: string) => page.getByRole('tab', { name });
 
 const event = (id: number, over: Record<string, unknown> = {}) => ({
   id,
@@ -75,10 +81,8 @@ test('asks for forge calls by default', async () => {
 test('two selected groups ask for exactly their subjects', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
-  await userEvent.click(page.getByRole('checkbox', { name: 'Merging' }));
-  await userEvent.click(
-    page.getByRole('checkbox', { name: 'Close and reopen' }),
-  );
+  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(pill('Action', 'Close and reopen'));
   await expect
     .poll(() => subjectsOf(urls.at(-1)).toSorted((a, b) => a.localeCompare(b)))
     .toEqual(
@@ -92,61 +96,214 @@ test('two selected groups ask for exactly their subjects', async () => {
 test('Any clears the selected groups', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
-  await userEvent.click(page.getByRole('checkbox', { name: 'Merging' }));
-  await userEvent.click(page.getByRole('checkbox', { name: 'Any' }));
+  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(pill('Action', 'Any'));
   await expect.poll(() => subjectsOf(urls.at(-1))).toEqual([]);
 });
 
 test('the Action filter is hidden for API requests', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
-  await userEvent.selectOptions(
-    page.getByRole('combobox', { name: /^Show/ }),
-    'requests',
-  );
+  await userEvent.click(tab('API requests'));
   await expect
-    .element(page.getByText('Action', { exact: true }))
+    .element(page.getByRole('group', { name: 'Action' }))
     .not.toBeInTheDocument();
 });
 
 test('Errors only is not offered for forge actions', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
-  await expect
-    .element(page.getByRole('option', { name: 'Errors only' }))
-    .not.toBeInTheDocument();
+  await expect.element(pill('Outcome', 'Errors only')).not.toBeInTheDocument();
 });
 
 test('Errors only is offered for API requests', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
-  await userEvent.selectOptions(
-    page.getByRole('combobox', { name: /^Show/ }),
-    'requests',
-  );
-  await expect
-    .element(page.getByRole('option', { name: 'Errors only' }))
-    .toBeInTheDocument();
+  await userEvent.click(tab('API requests'));
+  await expect.element(pill('Outcome', 'Errors only')).toBeInTheDocument();
 });
 
-test('going back to forge actions drops Errors only', async () => {
+test('there is no Everything tab', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
-  await userEvent.selectOptions(
-    page.getByRole('combobox', { name: /^Show/ }),
-    'requests',
-  );
-  await userEvent.selectOptions(
-    page.getByRole('combobox', { name: /^Outcome/ }),
-    'errors',
-  );
-  await userEvent.selectOptions(
-    page.getByRole('combobox', { name: /^Show/ }),
-    'actions',
-  );
+  await expect.element(page.getByRole('tablist')).toBeVisible();
+  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(2);
+});
+
+test('each tab keeps its own filters', async () => {
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await userEvent.click(pill('Outcome', 'Warnings and errors'));
+  await userEvent.click(tab('API requests'));
+  await expect.poll(() => urls.at(-1)).toContain('type=request');
+  expect(paramOf(urls.at(-1), 'minSeverity')).toBeNull();
+  await userEvent.click(pill('Outcome', 'Errors only'));
+  await userEvent.click(tab('Forge actions'));
   await expect
-    .element(page.getByRole('combobox', { name: /^Outcome/ }))
-    .toHaveValue('warnings');
+    .element(pill('Outcome', 'Warnings and errors'))
+    .toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a filter shows in the address and a tab change adds a history entry', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  const before = history.length;
+  await userEvent.click(pill('Outcome', 'Warnings and errors'));
+  expect(location.search).toContain('outcome=warnings');
+  expect(history.length).toBe(before);
+  await userEvent.click(tab('API requests'));
+  expect(location.search).toContain('tab=requests');
+  expect(history.length).toBe(before + 1);
+});
+
+test('Clear filters shows only off the default and resets this tab', async () => {
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect
+    .element(page.getByRole('button', { name: 'Clear filters' }))
+    .not.toBeInTheDocument();
+  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(
+    page.getByRole('button', { name: 'Clear filters' }).first(),
+  );
+  await expect.poll(() => subjectsOf(urls.at(-1))).toEqual([]);
+  await expect
+    .element(page.getByRole('button', { name: 'Clear filters' }))
+    .not.toBeInTheDocument();
+});
+
+test('the empty state offers Clear filters when a filter is on', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await userEvent.click(pill('Outcome', 'Warnings and errors'));
+  await expect.element(page.getByText('No events match.')).toBeVisible();
+  expect(
+    page.getByRole('button', { name: 'Clear filters' }).elements(),
+  ).toHaveLength(2);
+});
+
+test('a tab change in the address is read on load', async () => {
+  history.replaceState(history.state, '', `${location.pathname}?tab=requests`);
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect.poll(() => urls[0]).toContain('type=request');
+  await expect
+    .element(tab('API requests'))
+    .toHaveAttribute('aria-selected', 'true');
+});
+
+test('names the zone and offset in the header line', async () => {
+  serve({ events: [event(1)], cut: false });
+  render(AuditLog);
+  await expect
+    .element(
+      page.getByText(
+        /1 shown · newest first · times in .+ \(UTC[+-]\d\d:\d\d\)/,
+      ),
+    )
+    .toBeVisible();
+});
+
+test('a day group is headed Today with its date', async () => {
+  serve({ events: [event(99)], cut: false });
+  render(AuditLog);
+  await expect.element(page.getByText('Today', { exact: true })).toBeVisible();
+});
+
+test('an API request row shows its method and duration', async () => {
+  history.replaceState(history.state, '', `${location.pathname}?tab=requests`);
+  serve({
+    events: [
+      event(1, {
+        type: 'request',
+        subject: '/api/v1/merge',
+        method: 'POST',
+        status: 409,
+        severity: 'warn',
+        durationMs: 1200,
+      }),
+    ],
+    cut: false,
+  });
+  render(AuditLog);
+  await expect.element(page.getByText('POST', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('1.2 s')).toBeVisible();
+  await expect.element(page.getByText('409 Conflict')).toBeVisible();
+});
+
+test('a target with a tracked repo is a link to the item', async () => {
+  dashboardRead.data = {
+    repos: [
+      {
+        forge: 'github',
+        fullName: 'acme/widgets',
+        url: 'https://github.com/acme/widgets',
+      },
+    ],
+  } as never;
+  serve({
+    events: [
+      event(7, {
+        attrs: {
+          forge: 'github',
+          repo: 'acme/widgets',
+          number: '7',
+          initiator: 'user',
+        },
+      }),
+    ],
+    cut: false,
+  });
+  render(AuditLog);
+  const link = page.getByRole('link', { name: 'acme/widgets#7' });
+  await expect
+    .element(link)
+    .toHaveAttribute('href', 'https://github.com/acme/widgets/issues/7');
+  resetDashboardRead();
+});
+
+test('By says You for the owner and the server otherwise', async () => {
+  serve({
+    events: [
+      event(1, { attrs: { repo: 'acme/widgets', initiator: 'user' } }),
+      event(2, { attrs: { repo: 'acme/widgets' } }),
+    ],
+    cut: false,
+  });
+  await page.viewport(1280, 900);
+  render(AuditLog);
+  await expect.element(page.getByText('server', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('you', { exact: true })).toBeVisible();
+});
+
+test('the live pill counts events newer than the ones shown', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval'] });
+  try {
+    window.fetch = (() => {
+      const n = (window.fetch as unknown as { n?: number }).n ?? 0;
+      void n;
+      return Promise.resolve(new Response('{}'));
+    }) as unknown as typeof fetch;
+    let reads = 0;
+    window.fetch = (() => {
+      reads += 1;
+      const events = reads === 1 ? [event(1)] : [event(1), event(2), event(3)];
+      return Promise.resolve(
+        new Response(JSON.stringify({ events, cut: false }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    }) as unknown as typeof fetch;
+    render(AuditLog);
+    await expect
+      .element(page.getByText('1 shown', { exact: false }))
+      .toBeVisible();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect.element(page.getByText('↑ 2 new events')).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('Load older events reads with nextBefore', async () => {
@@ -202,19 +359,15 @@ test('a failed older read keeps the rows it already drew', async () => {
   expect(rowTexts()).toHaveLength(1);
 });
 
-test('Any is not clickable while no group is picked', async () => {
+test('Any is pressed while no group is picked', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
   await expect
-    .element(page.getByRole('checkbox', { name: 'Any' }))
-    .toBeDisabled();
+    .element(pill('Action', 'Any'))
+    .toHaveAttribute('aria-pressed', 'true');
 });
 
-const pickCustom = () =>
-  userEvent.selectOptions(
-    page.getByRole('combobox', { name: /^When/ }),
-    'custom',
-  );
+const pickCustom = () => userEvent.click(pill('When', 'Custom…'));
 
 const paramOf = (url: string | undefined, name: string) =>
   new URL(url ?? '', 'http://x').searchParams.get(name);
@@ -307,10 +460,7 @@ test('a refused range empties the table', async () => {
 
 test('changing another filter while the range is refused reads nothing', async () => {
   const { urls, reads } = await reverseRange();
-  await userEvent.selectOptions(
-    page.getByRole('combobox', { name: /^Outcome/ }),
-    'warnings',
-  );
+  await userEvent.click(pill('Outcome', 'Warnings and errors'));
   expect(urls).toHaveLength(reads);
 });
 
@@ -324,7 +474,9 @@ test('a refused range marks From and To as invalid', async () => {
 test('says only the newest are shown while cut is true', async () => {
   serve({ events: [event(1)], cut: true });
   render(AuditLog);
-  await expect.element(page.getByText(/only the newest/i)).toBeVisible();
+  await expect
+    .element(page.getByText(/Showing the newest 1 events/i))
+    .toBeVisible();
 });
 
 test('asks to sign in when the server says 401', async () => {

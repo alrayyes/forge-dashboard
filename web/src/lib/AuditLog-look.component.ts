@@ -52,6 +52,7 @@ beforeEach(() => {
 
 afterEach(() => {
   window.fetch = realFetch;
+  history.replaceState(history.state, '', location.pathname);
   document.documentElement.removeAttribute('data-theme');
 });
 
@@ -71,9 +72,10 @@ for (const width of SIZES) {
 
     test(`${at}: axe finds nothing with the custom range open`, async () => {
       await open(width, scheme);
-      await userEvent.selectOptions(
-        page.getByRole('combobox', { name: /^When/ }),
-        'custom',
+      await userEvent.click(
+        page
+          .getByRole('group', { name: 'When' })
+          .getByRole('button', { name: 'Custom…' }),
       );
       await expect.element(page.getByLabelText('From')).toBeVisible();
       expect(await violations()).toEqual([]);
@@ -85,6 +87,17 @@ for (const width of SIZES) {
       expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
     });
   }
+}
+
+for (const scheme of SCHEMES) {
+  test(`axe finds nothing on the API requests tab (${scheme})`, async () => {
+    await open(1280, scheme);
+    await userEvent.click(page.getByRole('tab', { name: 'API requests' }));
+    await expect
+      .element(page.getByRole('tab', { name: 'API requests' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(await violations()).toEqual([]);
+  });
 }
 
 test('at 768px the By column is folded into the Target cell', async () => {
