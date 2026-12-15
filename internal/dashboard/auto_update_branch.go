@@ -445,14 +445,23 @@ func updateFailureReason(kind ForgeErrorKind) string {
 	}
 }
 
-// clearUpdate forgets a successful attempt, so the pull request is treated
-// as new the next time it falls behind. True when it had a failure to drop.
+// clearUpdate drops the failure of a successful attempt, and keeps the attempt
+// itself: the snapshot still says behind until the new head arrives, and a
+// pass that runs in that gap would send a second call that fails because the
+// branch is already up to date (#7521). The attempt goes once the pull
+// request moves, the wait is up, or it stops being behind. True when it had a
+// failure to drop.
 func (a *Aggregator) clearUpdate(pr PullRequest) bool {
 	key := dependabotPRKey(pr)
 	a.autoUpdate.updateMu.Lock()
 	defer a.autoUpdate.updateMu.Unlock()
-	failed := a.autoUpdate.updateAttempts[key].failure != nil
-	delete(a.autoUpdate.updateAttempts, key)
+	attempt, ok := a.autoUpdate.updateAttempts[key]
+	if !ok {
+		return false
+	}
+	failed := attempt.failure != nil
+	attempt.failure = nil
+	a.autoUpdate.updateAttempts[key] = attempt
 
 	return failed
 }

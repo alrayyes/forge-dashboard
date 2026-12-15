@@ -351,9 +351,9 @@ func TestAggregator_AScopedRefreshWriteWaitsForTheRunningPass(t *testing.T) {
 	<-done
 
 	f.src.unblock()
-	// The released call succeeded, so the first pull request is updated again
-	// before the second one is updated and merged.
-	for range 3 {
+	// The released call succeeded, so the first pull request isn't updated
+	// again (#7521); the second one is updated and merged.
+	for range 2 {
 		<-f.src.entered
 	}
 
@@ -373,6 +373,7 @@ func TestAggregator_AQueuedPassCarriesTheRefreshThatQueuedIt(t *testing.T) {
 		f.agg.Refresh(tagged(t.Context(), "full"))
 	}()
 	<-f.src.entered
+	f.src.setPRs(1, 2) // the first one's update succeeded, so only the new one is called
 	require.True(t, f.agg.RefreshRepo(tagged(t.Context(), "scoped"), dashboard.ForgeForgejo, "o", "r", "o/r"))
 	f.timers.Advance(writeBudget)
 	<-done
@@ -395,6 +396,7 @@ func TestAggregator_SnapshotsQueuedBehindAPassWarnOnce(t *testing.T) {
 	f := newWriteFixture(t, false, true, nil, 1)
 	done := f.refreshAsync(t)
 	<-f.src.entered
+	f.src.setPRs(1, 2)
 	for range 3 {
 		require.True(t, f.agg.RefreshRepo(t.Context(), dashboard.ForgeForgejo, "o", "r", "o/r"))
 	}
