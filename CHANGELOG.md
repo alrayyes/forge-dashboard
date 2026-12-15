@@ -1,5 +1,31 @@
 # Changelog
 
+## [18.20.0](https://github.com/alrayyes/forge-dashboard/compare/v18.19.0...v18.20.0) (2026-12-15)
+
+
+### Features
+
+* **web:** show the forge's mark on the details and wide log links ([#7502](https://github.com/alrayyes/forge-dashboard/issues/7502)) ([aeeb16a](https://github.com/alrayyes/forge-dashboard/commit/aeeb16a60d471c47ecbac9cdab0e130c0c373223))
+
+## [18.19.0](https://github.com/alrayyes/forge-dashboard/compare/v18.18.1...v18.19.0) (2026-12-15)
+
+
+### Features
+
+* **web:** show the forge's mark on the checks and advisories links ([#7497](https://github.com/alrayyes/forge-dashboard/issues/7497)) ([51e75f0](https://github.com/alrayyes/forge-dashboard/commit/51e75f06984b42c36862c1f6e219208dc644520c))
+
+
+### Bug Fixes
+
+* **web:** lay the audit log out as cards on a phone ([#7498](https://github.com/alrayyes/forge-dashboard/issues/7498)) ([accfd7a](https://github.com/alrayyes/forge-dashboard/commit/accfd7a823d07fc573a29c38eaad1f68f3ac52e8))
+
+## [18.18.1](https://github.com/alrayyes/forge-dashboard/compare/v18.18.0...v18.18.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** retry a check's output read quietly across a restart ([#7486](https://github.com/alrayyes/forge-dashboard/issues/7486)) ([c790a06](https://github.com/alrayyes/forge-dashboard/commit/c790a064fa89a5ecf96293900c30e29a47bbb74a))
+
 ## [18.18.0](https://github.com/alrayyes/forge-dashboard/compare/v18.17.1...v18.18.0) (2026-12-15)
 
 

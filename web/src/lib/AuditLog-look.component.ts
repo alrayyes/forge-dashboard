@@ -43,7 +43,14 @@ async function open(width: number, scheme: 'light' | 'dark') {
   await page.viewport(width, 900);
   await render(AuditLog);
   await document.fonts.ready;
-  await expect.element(page.getByRole('table')).toBeVisible();
+  // A phone gets cards (#7074), anything wider the table.
+  await expect
+    .element(
+      width <= 760
+        ? page.getByRole('region', { name: 'Events' })
+        : page.getByRole('table'),
+    )
+    .toBeVisible();
 }
 
 beforeEach(() => {
@@ -72,6 +79,9 @@ for (const width of SIZES) {
 
     test(`${at}: axe finds nothing with the custom range open`, async () => {
       await open(width, scheme);
+      if (width <= 760) {
+        await userEvent.click(page.getByRole('button', { name: /^Filters/ }));
+      }
       await userEvent.click(
         page
           .getByRole('group', { name: 'When' })
@@ -112,7 +122,7 @@ test('at 1280px the By column has its own column', async () => {
   expect(getComputedStyle(th).display).not.toBe('none');
 });
 
-test('at 390px the API requests table scrolls inside its card, not the page', async () => {
+test('at 390px the API requests cards fit the page', async () => {
   await open(390, 'light');
   await userEvent.click(page.getByRole('tab', { name: 'API requests' }));
   await expect

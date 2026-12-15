@@ -11,8 +11,10 @@
   // opens at its first error, or at its end with none (#6160).
   import { onDestroy, tick, type Snippet } from "svelte";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { type Check, checkState } from "#lib/pipeline-checks.js";
   import { CopyFlow, selectCopy } from "#lib/copy-flow.svelte.js";
+  import { UPDATING_MESSAGE } from "#lib/features/forge-health/index.js";
   import {
     checkLinkLabel,
     copyLinesLabel,
@@ -151,6 +153,8 @@
   onDestroy(() => {
     clearTimeout(lineTimer);
     flow.destroy();
+    // Ends a log read still retrying.
+    ask++;
     onloaded?.(false);
   });
   let panel = $state<HTMLDivElement>();
@@ -330,7 +334,14 @@
     phase = "loading";
     onloaded?.(false);
     flow.status = "Loading output";
-    const got = await loadRunLog(url, forgeName);
+    // A restart's 502/503/504 is waited out and said as Updating, not shown
+    // as an error (#7471). A newer toggle or a close ends the old retries.
+    const got = await loadRunLog(url, forgeName, undefined, undefined, {
+      shouldStop: () => mine !== ask,
+      onWaiting: () => {
+        if (mine === ask) flow.status = UPDATING_MESSAGE;
+      },
+    });
     if (mine !== ask) return;
     if (got.ok) {
       // The excerpt's Copy button leaves when the text lands. If it had focus,
@@ -596,7 +607,9 @@
       title="Open job on {forgeName}"
       aria-label={checkLinkLabel(`Open job on ${forgeName}`, name)}
     >
-      <ExternalLinkIcon />
+      <ForgeMark forge={repo?.forge} size={16} alone>
+        <ExternalLinkIcon />
+      </ForgeMark>
     </a>
   </div>
 {/if}
@@ -767,7 +780,8 @@
         rel="noopener"
         aria-label={checkLinkLabel(`Open run on ${forgeName}`, name)}
       >
-        Open run on {forgeName}<ExternalLinkIcon />
+        <ForgeMark forge={repo?.forge} />Open run on {forgeName}<ExternalLinkIcon
+        />
       </a>
     </div>
   {/if}

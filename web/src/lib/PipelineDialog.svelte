@@ -79,6 +79,7 @@
   import CopyCheckLog from "#lib/CopyCheckLog.svelte";
   import type { CopyFlow } from "#lib/copy-flow.svelte.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { syncScrollRegion } from "#lib/scroll-region.js";
@@ -1132,7 +1133,9 @@
         rel="noopener noreferrer"
         aria-label="{runLinkLabel} (opens in a new tab)"
       >
-        {runLinkLabel}<ExternalLinkIcon />
+        {#if runLink.kind !== "failed-check"}<ForgeMark
+            forge={target.repo.forge}
+          />{/if}{runLinkLabel}<ExternalLinkIcon />
       </a>
     </div>
   {/if}

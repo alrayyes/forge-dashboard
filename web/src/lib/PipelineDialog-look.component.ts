@@ -3,6 +3,7 @@ import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../.storybook/mock-feed';
 import { dialogAxe } from './dialog-axe';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';
 import type { Check } from './pipeline-checks';
 
@@ -95,6 +96,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  resetForgeCapabilities();
   axeFor.reset();
   restore();
   document.querySelector('dialog')?.close();
@@ -408,3 +410,67 @@ test('forced colors keep the run link a bordered button and pass axe', async () 
   expect(await clean(), 'axe').toEqual([]);
   expect(await contrastClean(), 'contrast').toEqual([]);
 });
+
+// The forge's logo beside the run button (#5198).
+const markIn = (el: Element) => el.querySelector('svg.forge-mark');
+
+test('the run link carries its forge mark', async () => {
+  registerForgeCapabilities([
+    { forge: target.repo.forge, capabilities: { brandMark: 'github' } },
+  ]);
+  await open(DESKTOP, jobs(1));
+  expect(markIn(link())?.getAttribute('data-mark')).toBe('github');
+});
+
+test('the run link keeps its name with the mark in', async () => {
+  registerForgeCapabilities([
+    { forge: target.repo.forge, capabilities: { brandMark: 'forgejo' } },
+  ]);
+  await open(DESKTOP, jobs(1));
+  expect(link().textContent?.trim()).toBe('Open run on Alpha');
+});
+
+test('a forge with no mark leaves the run link as it was', async () => {
+  await open(DESKTOP, jobs(1));
+  expect(markIn(link())).toBeNull();
+});
+
+test('a failed check page, which may be another service, carries no mark', async () => {
+  registerForgeCapabilities([
+    { forge: target.repo.forge, capabilities: { brandMark: 'github' } },
+  ]);
+  await open(DESKTOP, [
+    {
+      name: 'external',
+      status: 'completed',
+      conclusion: 'failure',
+      url: 'https://ci.example/build/1',
+    },
+  ]);
+  const a = dialog().querySelector('.pipeline-dialog-footer a') as Element;
+  expect(markIn(a)).toBeNull();
+});
+
+test('that failed check page is the link the test looked at', async () => {
+  await open(DESKTOP, [
+    {
+      name: 'external',
+      status: 'completed',
+      conclusion: 'failure',
+      url: 'https://ci.example/build/1',
+    },
+  ]);
+  const a = dialog().querySelector('.pipeline-dialog-footer a') as Element;
+  expect(a.textContent).toContain('Open failed check page');
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the run link with its mark passes axe and is readable in ${scheme}`, async () => {
+    registerForgeCapabilities([
+      { forge: target.repo.forge, capabilities: { brandMark: 'github' } },
+    ]);
+    await open(PHONE, jobs(4), scheme);
+    expectReadable(link(), 'run link');
+    expect(await clean(), 'axe').toEqual([]);
+  });
+}
