@@ -121,18 +121,30 @@ async function start(
   return { state, dialog };
 }
 
+// The longest the helper waits for animations to settle. A paused animation,
+// or one that never ends, keeps `finished` pending for good; without a cap the
+// journey hung to the test timeout (#7452). A real transition ends in well
+// under a second, so the cap only ever fires on one that won't.
+const SETTLE_CAP_MS = 2_000;
+
 async function expectNoViolations(page: Page) {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation.effect?.getComputedTiming().iterations !== Infinity,
-        )
-        .map((animation) => animation.finished.catch(() => undefined)),
-    ),
-  );
+  // Let the finite animations finish first: a scan mid-transition reads
+  // blended colours. A looping one never ends, and a paused one doesn't until
+  // someone resumes it, so neither is waited for.
+  await page.evaluate(async (cap) => {
+    const settling = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.playState !== 'paused' &&
+          animation.effect?.getComputedTiming().iterations !== Infinity,
+      )
+      .map((animation) => animation.finished.catch(() => undefined));
+    await Promise.race([
+      Promise.all(settling),
+      new Promise((resolve) => setTimeout(resolve, cap)),
+    ]);
+  }, SETTLE_CAP_MS);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -566,4 +578,21 @@ test(`has no axe violations in the footer, the comment field and the closed stat
       });
     }
   }
+});
+
+test('the axe helper moves on from an animation that is paused or never finishes', async ({
+  page,
+}) => {
+  test.setTimeout(15_000);
+  await start(page);
+  await page.evaluate(() => {
+    const paused = document.body.animate(
+      { opacity: [1, 0.99] },
+      { duration: 1000 },
+    );
+    paused.pause();
+    document.body.animate({ opacity: [1, 0.99] }, { duration: 1e9 });
+  });
+
+  await expectNoViolations(page);
 });
