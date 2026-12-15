@@ -45,7 +45,11 @@ const request = (id: number) => ({
 });
 
 // The server answers each type with its own events and remembers the queries.
-async function serve(page: Page, forge = [forgeCall(1), forgeCall(2)]) {
+async function serve(
+  page: Page,
+  forge = [forgeCall(1), forgeCall(2)],
+  requests = [request(1), request(2)],
+) {
   const asked: URLSearchParams[] = [];
   await page.route('**/api/v1/server-events*', (route: Route) => {
     const q = new URL(route.request().url()).searchParams;
@@ -54,7 +58,7 @@ async function serve(page: Page, forge = [forgeCall(1), forgeCall(2)]) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        events: q.get('type') === 'request' ? [request(1), request(2)] : forge,
+        events: q.get('type') === 'request' ? requests : forge,
         cut: false,
       }),
     });
@@ -344,27 +348,116 @@ test.describe('the audit log on a phone (#7074)', () => {
     await expect(pill.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  test('every tap target is at least 44px', async ({ page }) => {
+  // The longest labels the page can draw, one of each tone.
+  const longest = [
+    forgeCall(1, { subject: 'renovate_rebase' }),
+    forgeCall(2, { subject: 'auto_merge' }),
+    forgeCall(3, { subject: 'retarget', severity: 'warn' }),
+    forgeCall(4, { subject: 'rerun_branch_checks' }),
+    forgeCall(5, { subject: 'update_branch' }),
+    forgeCall(6, { subject: 'merge' }),
+  ];
+  const longRequest = {
+    ...request(1),
+    method: 'DELETE',
+    subject: '/api/v1/repos/settings/webhooks',
+  };
+
+  // Wrapping and cutting are both wrong: each cell is one line, and the label
+  // inside the pill shows whole.
+  async function expectWhole(page: Page) {
+    const bad = await page.evaluate(() => {
+      const out: string[] = [];
+      for (const card of document.querySelectorAll(
+        '[data-testid="audit-card"]',
+      )) {
+        for (const sel of ['.time', '.pill', '.event-pill']) {
+          const el = card.querySelector(sel);
+          if (!el) continue;
+          const style = getComputedStyle(el);
+          const lineHeight = Number.parseFloat(style.lineHeight) || 20;
+          const pad =
+            Number.parseFloat(style.paddingTop) +
+            Number.parseFloat(style.paddingBottom) +
+            Number.parseFloat(style.borderTopWidth) +
+            Number.parseFloat(style.borderBottomWidth);
+          const h = el.getBoundingClientRect().height;
+          if (h > lineHeight + pad + 1) out.push(`${sel} wraps (${h}px)`);
+        }
+        const label = card.querySelector('.event-label');
+        const pill = card.querySelector('.event-pill');
+        if (label && label.scrollWidth > label.clientWidth)
+          out.push(`label cut: ${label.textContent?.trim()}`);
+        if (pill && pill.scrollWidth > pill.clientWidth)
+          out.push(`pill cut: ${pill.textContent?.trim()}`);
+      }
+      return out;
+    });
+    expect(bad).toEqual([]);
+  }
+
+  test('the longest labels stay on one line and are not cut', async ({
+    page,
+  }) => {
+    await serve(page, longest, [longRequest]);
+    await openPhone(page);
+    await expect(cards(page)).toHaveCount(longest.length);
+    await expectWhole(page);
+    const labels = await cards(page).locator('.event-label').allInnerTexts();
+    expect(labels.map((l) => l.trim())).toContain('Renovate rebase requested');
+    await page.getByRole('tab', { name: 'API requests' }).click();
+    await expect(cards(page)).toHaveCount(1);
+    await expectWhole(page);
+    const widths = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.clientWidth,
+    ]);
+    expect(widths[0]).toBeLessThanOrEqual(widths[1]);
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`axe covers every pill tone (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await serve(page, longest);
+      await openPhone(page);
+      await expect(page.locator('.event-pill.ev-accent').first()).toBeVisible();
+      await expect(page.locator('.event-pill.ev-merged').first()).toBeVisible();
+      const results = await new AxeBuilder({ page })
+        .withTags(AXE_TAGS)
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
+
+  test('every tap target is at least 44px, with the sheet open too', async ({
+    page,
+  }) => {
     await serve(page);
     await openPhone(page);
-    const small = await page.evaluate(() =>
-      [
-        ...document.querySelectorAll(
-          'button:not(.sr-only), a[href], [role="tab"]',
-        ),
-      ]
-        .filter((el) => el.getClientRects().length > 0)
-        .map((el) => {
-          const r = el.getBoundingClientRect();
-          return {
-            name: (el.textContent ?? '').trim() || el.tagName,
-            w: r.width,
-            h: r.height,
-          };
-        })
-        .filter((t) => t.w < 43.5 || t.h < 43.5),
-    );
-    expect(small).toEqual([]);
+    const small = () =>
+      page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            'button:not(.sr-only), a[href], [role="tab"]',
+          ),
+        ]
+          .filter((el) => el.getClientRects().length > 0)
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            // A filter pill's hit area reaches 7px past its box (style.css).
+            const extra = el.classList.contains('filter-pill') ? 14 : 0;
+            return {
+              name: (el.textContent ?? '').trim() || el.tagName,
+              w: r.width,
+              h: r.height + extra,
+            };
+          })
+          .filter((t) => t.w < 43.5 || t.h < 43.5),
+      );
+    expect(await small()).toEqual([]);
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await expect(page.getByRole('button', { name: 'Reset' })).toBeVisible();
+    expect(await small()).toEqual([]);
   });
 
   test('closing the filter sheet without Show results changes nothing', async ({

@@ -636,3 +636,36 @@ test('a desktop window has no Filters button', async () => {
     .element(page.getByRole('button', { name: /^Filters/ }))
     .not.toBeInTheDocument();
 });
+
+test('the longest labels fit one line, whole, on a phone', async () => {
+  await page.viewport(390, 844);
+  serve({
+    events: [
+      'renovate_rebase',
+      'auto_merge',
+      'retarget',
+      'rerun_branch_checks',
+      'update_branch',
+    ].map((subject, i) => event(i + 1, { subject })),
+    cut: false,
+  });
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(5);
+  for (const label of document.querySelectorAll('.event-label')) {
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+  }
+  for (const el of document.querySelectorAll('.event-pill, .pill, .time')) {
+    const style = getComputedStyle(el);
+    const pad =
+      Number.parseFloat(style.paddingTop) +
+      Number.parseFloat(style.paddingBottom) +
+      Number.parseFloat(style.borderTopWidth) +
+      Number.parseFloat(style.borderBottomWidth);
+    const line = Number.parseFloat(style.lineHeight) || 20;
+    expect(el.getBoundingClientRect().height).toBeLessThanOrEqual(
+      line + pad + 1,
+    );
+  }
+  const root = document.documentElement;
+  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+});

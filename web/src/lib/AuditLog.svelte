@@ -1103,11 +1103,6 @@
     flex: none;
     color: inherit;
   }
-  .event-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .event-pill.ev-plain {
     color: var(--ink-2);
     background: var(--surface-2, transparent);
