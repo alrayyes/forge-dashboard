@@ -168,6 +168,18 @@ describe('liveStatus names a forge fault (#6350)', () => {
     ).toBe('GitHub: token rejected +2');
   });
 
+  test('an outage marked as a startup gap reads Starting up', () => {
+    const gap = { ...down('github', 'unreachable'), startupGap: true };
+    expect(liveStatus(false, [gap])).toBe('Starting up');
+  });
+
+  test('a startup gap beside a real fault names the real one', () => {
+    const gap = { ...down('forgejo', 'unreachable'), startupGap: true };
+    expect(liveStatus(false, [gap, down('github', 'not_found')])).toBe(
+      'GitHub: wrong URL',
+    );
+  });
+
   test('Paused still wins over a fault', () => {
     expect(liveStatus(true, [down('github', 'unauthorized')])).toBe('Paused');
   });
