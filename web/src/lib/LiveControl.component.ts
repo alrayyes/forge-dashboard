@@ -64,3 +64,63 @@ test('rows drawn from the last snapshot say so, and may be out of date', async (
   await screen.rerender({ kept: false });
   expect(screen.container.querySelector('[data-testid=live-kept]')).toBeNull();
 });
+
+test('a low budget shows an amber chip that goes at its reset time (#6350)', async () => {
+  const screen = await render(LiveControl, {
+    paused: false,
+    updatedAt: null,
+    onpause: () => {},
+    freshness: { heardAt: Date.now(), downSince: null },
+    forges: [
+      {
+        forge: 'github',
+        reachable: true,
+        rateLimits: [
+          {
+            name: 'rest',
+            limit: 5000,
+            remaining: 100,
+            resetsAt: new Date(Date.now() + 30_000).toISOString(),
+          },
+        ],
+      },
+    ],
+  });
+  const chip = () =>
+    screen.container.querySelector('[data-testid=live-low]')?.textContent;
+
+  expect(chip()).toContain('budget low');
+
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(chip()).toBeUndefined();
+});
+
+test('a spent budget past its reset reads Live again without a new snapshot', async () => {
+  const screen = await render(LiveControl, {
+    paused: false,
+    updatedAt: null,
+    onpause: () => {},
+    freshness: { heardAt: Date.now(), downSince: null },
+    forges: [
+      {
+        forge: 'github',
+        reachable: true,
+        rateLimits: [
+          {
+            name: 'rest',
+            limit: 5000,
+            remaining: 0,
+            resetsAt: new Date(Date.now() + 30_000).toISOString(),
+          },
+        ],
+      },
+    ],
+  });
+  const word = () =>
+    screen.container.querySelector('.live-status')?.textContent?.trim();
+
+  expect(word()).toContain('budget spent');
+
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(word()).toBe('Live');
+});

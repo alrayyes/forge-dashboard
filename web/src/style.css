@@ -2373,6 +2373,12 @@ select.col-filter {
 .live-kept {
   color: var(--ink-3);
 }
+.live-low {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-radius: 999px;
+  padding: 0 8px;
+}
 .live-control button {
   font-family: inherit;
   font-size: 0.75rem;
