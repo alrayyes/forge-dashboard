@@ -15,6 +15,7 @@
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
+  import ClosedPerDayCard from "#lib/ClosedPerDayCard.svelte";
   import { readClosedIssues } from "#lib/closed-issues.js";
   import {
     type ClosedIssue,
@@ -1393,8 +1394,18 @@
     {showSkeleton}
   />
 
-  <!-- Whole row until Closed per day (#7421) takes the other half. -->
-  <div class="card">
+  <ClosedPerDayCard
+    read={readFailedEmpty ? "failed" : awaiting ? "loading" : closedRead.state}
+    issues={closedItems}
+    filling={closedRead.filling}
+    windowDays={closedRead.windowDays}
+    unfiltered={closedRead.items}
+    bind:period={closePeriod}
+    {now}
+    {showSkeleton}
+  />
+
+  <div class="card half">
     <h2>API rate limits</h2>
     <p class="hint">
       How much of each forge's API budget is left before a refresh starts
