@@ -105,5 +105,10 @@ export function createRowActionCell(page: {
     );
   }
 
-  return { action, updateBranch, beside };
+  // Whether the conflict's warning stands in for this row's button.
+  function warnsAlone(pr: PullRequestItem): boolean {
+    return conflictWarnsAlone(pr, page.mergeBusy(pr));
+  }
+
+  return { action, updateBranch, beside, conflictWarnsAlone: warnsAlone };
 }
