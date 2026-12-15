@@ -5,4 +5,5 @@
 export { default as BulkButtons } from './BulkButtons.svelte';
 export { default as BulkDialogs } from './BulkDialogs.svelte';
 export { createBulkActions } from './bulk-actions.js';
+export { wireBulkActions } from './bulk-wiring.js';
 export { probeRerunnable } from './rerun-probe.js';
