@@ -28,7 +28,7 @@
   import LiveControl from "./LiveControl.svelte";
   import PullRequestDetailsDialog from "./PullRequestDetailsDialog.svelte";
   import Tabs from "./Tabs.svelte";
-  import { effectiveZone, formatClock } from "./time.svelte";
+  import { effectiveZone, formatClock, timezone } from "./time.svelte";
   import { zonedInstant } from "./zoned-instant";
   import ForgeBadge from "./ui/ForgeBadge.svelte";
   import { forgeLabelOf } from "./forges";
@@ -60,6 +60,12 @@
 
   const zone = $derived(effectiveZone());
   const offset = $derived(utcOffset(zone, now));
+  // The zone the person chose in Settings, by name. With none saved the page
+  // follows the browser's, which they never picked, so it says "your timezone"
+  // and leaves the name out (#7473).
+  const zoneName = $derived(
+    timezone.setting && timezone.setting === zone ? zone : "your timezone",
+  );
 
   const tabs = [
     { id: "actions", label: "Forge actions" },
@@ -508,7 +514,7 @@
             <p class="line">
               <span class="eyebrow">Events</span>
               <span>
-                {events.length} shown · newest first · times in {zone} ({offset})
+                {events.length} shown · newest first · times in {zoneName} ({offset})
               </span>
             </p>
             {#if events.length > 0}
@@ -599,7 +605,7 @@
             >
               <table class:requests={view.tab === "requests"}>
                 <caption class="sr-only">
-                  Times in {zone}, newest first.
+                  Times in {zoneName}, newest first.
                 </caption>
                 <thead>
                   <tr>
