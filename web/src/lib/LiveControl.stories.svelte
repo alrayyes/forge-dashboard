@@ -349,3 +349,29 @@
     await expectNoViolations(canvasElement, "dark");
   }}
 />
+
+<!-- A fault gives the status words something to open: the details dialog, and
+     closing it hands focus back to the status (#6350). -->
+<Story
+  name="Opens details"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", reachable: false, errorKind: "unreachable" }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    const status = within(canvasElement).getByRole("button", {
+      name: "github: not reachable",
+    });
+    await userEvent.click(status);
+    const dialog = within(canvasElement).getByRole("dialog", {
+      name: "Forge status",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(document.activeElement).toBe(status));
+  }}
+/>

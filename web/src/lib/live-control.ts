@@ -54,7 +54,7 @@ function rank(kind: string | undefined): number {
   return i < 0 ? FAULTS.length : i;
 }
 
-type Caused = CausedForges[number];
+export type Caused = CausedForges[number];
 
 // As the health helpers read a forge: one silent on `reachable` is reachable.
 function healthOf(f: Caused) {
@@ -71,6 +71,14 @@ function healthOf(f: Caused) {
 function kindOf(f: Caused, now: number): string | undefined {
   const spent = (f.rateLimits ?? []).some((b) => isRateLimited(b, now));
   return spent ? 'rate_limited' : f.errorKind;
+}
+
+// What one forge's fault is called, or null when it has none.
+export function faultWordsOf(f: Caused, now: number): string | null {
+  const kind = kindOf(f, now);
+  const found = FAULTS.find((x) => x.kind === kind)?.words;
+  if (found) return found;
+  return isOutage(healthOf(f)) ? NOT_REACHABLE : null;
 }
 
 // The worst fault across the forges, named, with +N for the others.
