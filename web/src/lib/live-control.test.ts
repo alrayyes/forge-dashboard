@@ -1,5 +1,6 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges.js';
 import { liveStatus, updatedText } from './live-control.js';
 
 const NOW = Date.parse('2026-11-13T10:00:00Z');
@@ -66,5 +67,75 @@ describe('liveStatus when nothing arrives', () => {
 
   test('lets Paused win', () => {
     expect(liveStatus(true, [], true)).toBe('Paused');
+  });
+});
+
+describe('liveStatus names a forge fault (#6350)', () => {
+  beforeEach(() =>
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { label: 'GitHub' } },
+      { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
+    ]),
+  );
+  afterEach(() => resetForgeCapabilities());
+  const down = (forge: string, errorKind: string) => ({
+    forge,
+    reachable: false,
+    errorKind,
+  });
+
+  test('a rejected token names the forge and says so', () => {
+    expect(liveStatus(false, [down('github', 'unauthorized')])).toBe(
+      'GitHub: token rejected',
+    );
+  });
+
+  test('a wrong URL names the forge and says so', () => {
+    expect(liveStatus(false, [down('forgejo', 'not_found')])).toBe(
+      'Forgejo: wrong URL',
+    );
+  });
+
+  test('a rate limit is never called unreachable', () => {
+    expect(liveStatus(false, [down('github', 'rate_limited')])).toBe(
+      'GitHub: budget spent',
+    );
+  });
+
+  test('a forge that answered with a 5xx is degraded, not unreachable', () => {
+    expect(liveStatus(false, [down('github', 'upstream_error')])).toBe(
+      'GitHub: degraded',
+    );
+  });
+
+  test('a forge nothing reaches says not reachable', () => {
+    expect(liveStatus(false, [down('github', 'unreachable')])).toBe(
+      'GitHub: not reachable',
+    );
+  });
+
+  test('the worst condition wins, with +N for the other forges', () => {
+    expect(
+      liveStatus(false, [
+        down('forgejo', 'unreachable'),
+        down('github', 'unauthorized'),
+      ]),
+    ).toBe('GitHub: token rejected +1');
+  });
+
+  test('a fault outranks a start-up and a slow forge', () => {
+    const starting = { cause: 'starting' as const };
+    expect(liveStatus(false, [starting, down('github', 'unreachable')])).toBe(
+      'GitHub: not reachable',
+    );
+  });
+
+  test('a forge still starting is not a fault', () => {
+    const f = { forge: 'github', reachable: false, starting: true };
+    expect(liveStatus(false, [f])).toBe('Live');
+  });
+
+  test('Paused still wins over a fault', () => {
+    expect(liveStatus(true, [down('github', 'unauthorized')])).toBe('Paused');
   });
 });
