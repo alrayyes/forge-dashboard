@@ -2373,6 +2373,17 @@ select.col-filter {
 .live-kept {
   color: var(--ink-3);
 }
+/* A status with details to open reads as the text it is, with an underline to
+   say it can be pressed (#6350). */
+.live-control .live-status-button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
 .live-low {
   white-space: nowrap;
   color: var(--warning);
