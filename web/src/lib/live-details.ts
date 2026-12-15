@@ -56,6 +56,20 @@ function offText(rest: boolean, graphql: boolean): string | null {
   return null;
 }
 
+function offOf(
+  spentBudgets: readonly { name: string }[],
+  all: readonly { name: string }[],
+): string | null {
+  // A forge that reports no GraphQL budget (Forgejo) has nothing there to
+  // keep working.
+  const noGraphql =
+    spentBudgets.length > 0 && !all.some((b) => b.name === 'graphql');
+  return offText(
+    spentBudgets.some((b) => b.name === 'rest'),
+    spentBudgets.some((b) => b.name === 'graphql') || noGraphql,
+  );
+}
+
 const NEEDS_SETTINGS = new Set(['unauthorized', 'not_found', 'signin_expired']);
 
 export function detailsOf(f: Caused, now: number): ForgeDetails {
@@ -72,10 +86,7 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
   );
   const limited = spentBudgets.length > 0;
   const docsUrl = spentBudgets.find((b) => b.helpUrl)?.helpUrl ?? '';
-  const off = offText(
-    spentBudgets.some((b) => b.name === 'rest'),
-    spentBudgets.some((b) => b.name === 'graphql'),
-  );
+  const off = offOf(spentBudgets, f.rateLimits ?? []);
   const ago = words === null ? '' : agoText(f.staleSince ?? null, now);
   const age = ago ? `Showing data from ${ago}` : null;
   // The status page explains an outage. A spent budget or a setting the

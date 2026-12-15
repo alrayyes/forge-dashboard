@@ -181,7 +181,11 @@ describe('detailsOf, a spent budget (#6350)', () => {
   });
 
   test('says which actions a spent REST budget turns off', () => {
-    expect(detailsOf(spentForge(), NOW).off).toContain('Merge, Update branch');
+    const f = {
+      forge: 'github',
+      rateLimits: [budget(0), { ...budget(100), name: 'graphql' as const }],
+    };
+    expect(detailsOf(f, NOW).off).toContain('Merge, Update branch');
   });
 
   test('says which action a spent GraphQL budget turns off', () => {
@@ -198,6 +202,10 @@ describe('detailsOf, a spent budget (#6350)', () => {
       rateLimits: [budget(0), { ...budget(0), name: 'graphql' as const }],
     };
     expect(detailsOf(f, NOW).off).toContain('Read-only');
+  });
+
+  test('says read-only for a forge with no GraphQL budget and a spent REST one', () => {
+    expect(detailsOf(spentForge(), NOW).off).toContain('Read-only');
   });
 
   test('says nothing is off when no budget is spent', () => {
