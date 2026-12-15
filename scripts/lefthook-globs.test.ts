@@ -219,7 +219,7 @@ test('every file a Go test reads from outside its package is a go test input', (
   const reads = goTestReads();
   // The known ones, so an empty or broken scan cannot pass.
   for (const f of [
-    'docs/rate-limits.md',
+    'docs/rate-limit-measurements.md',
     'api/openapi.yaml',
     'tests/generated/nav-counts.json',
   ])
@@ -239,7 +239,7 @@ const mustMatch: Record<string, string[]> = {
     'api/openapi.yaml',
     'cmd/forge-dashboard/main.go',
     'scripts/go-docker.sh',
-    'docs/rate-limits.md',
+    'docs/rate-limit-measurements.md',
     'tests/generated/behind-status.json',
     'lefthook.yml',
   ],
