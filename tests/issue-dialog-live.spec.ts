@@ -777,7 +777,7 @@ test('a read-only pull request that leaves the board is read again, and a failed
     if (keptRead(route)) return nothingKept(route);
     reads++;
     if (forge.down)
-      return route.fulfill({ status: 502, json: { error: 'down' } });
+      return route.fulfill({ status: 500, json: { error: 'down' } });
     return route.fulfill({ json: detailsOf(world.pullText[10]) });
   });
   await page
