@@ -6,7 +6,10 @@
   // close button, and focus goes back to the control that opened it.
   import { forgeLabelOf } from "#lib/forges.js";
   import { type CausedForges } from "#lib/live-control.js";
-  import { detailsOf } from "#lib/live-details.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
+  import type { Schema } from "#lib/data/api.js";
+  import { detailsOf, sharedNoteOf } from "#lib/live-details.js";
+  import { formatTime } from "#lib/time.svelte.js";
 
   let {
     forges = [],
@@ -14,6 +17,8 @@
     onretry,
     busy = false,
     fallback,
+    shared,
+    onsignin = goToSignIn,
   }: {
     forges?: CausedForges;
     now?: number;
@@ -24,6 +29,10 @@
     // Where focus goes when the opener is gone, as when the fault clears
     // while the dialog is open.
     fallback?: () => HTMLElement | null;
+    // What every forge failing together says about where the fault is.
+    shared?: Schema<"SharedFailure">;
+    // Opens the sign-in page, for a forge whose sign-in has expired.
+    onsignin?: () => void;
   } = $props();
 
   // Ids are per instance, so a second control on a page can't duplicate them.
@@ -33,8 +42,11 @@
 
   const rows = $derived(
     forges
-      .map((f) => detailsOf(f, now))
+      .map((f) => detailsOf(f, now, (iso) => formatTime(iso)))
       .filter((d) => d.words !== null || d.budgets.length > 0),
+  );
+  const sharedNote = $derived(
+    sharedNoteOf(shared, rows.filter((r) => r.words !== null).length),
   );
 
   export function open(from: HTMLElement | null = null) {
@@ -88,6 +100,18 @@
     {#if rows.length === 0}
       <p class="live-details-empty">Every forge is answering.</p>
     {/if}
+    {#if sharedNote && rows.length > 0}
+      <div class="live-details-forge" role="group" aria-label="Shared cause">
+        <p class="live-details-note">{sharedNote.text}</p>
+        {#if sharedNote.signals.length > 0}
+          <ul class="live-details-budgets">
+            {#each sharedNote.signals as signal (signal)}<li>
+                {signal}
+              </li>{/each}
+          </ul>
+        {/if}
+      </div>
+    {/if}
     {#each rows as row, i (i)}
       <div
         class="live-details-forge"
@@ -97,7 +121,11 @@
         <h3 id="live-details-forge-{uid}-{i}">
           {forgeLabelOf(row.forge)}{#if row.words}: {row.words}{/if}
         </h3>
+        {#if row.upstream}<p class="live-details-note">{row.upstream}</p>{/if}
+        {#if row.incident}<p class="live-details-note">{row.incident}</p>{/if}
+        {#if row.next}<p class="live-details-note">{row.next}</p>{/if}
         {#if row.age}<p class="live-details-note">{row.age}.</p>{/if}
+        {#if row.older}<p class="live-details-note">{row.older}</p>{/if}
         {#if row.budgets.length > 0}
           <ul class="live-details-budgets">
             {#each row.budgets as line (line)}<li>{line}</li>{/each}
@@ -135,6 +163,23 @@
               {#each row.stillWorks as text (text)}<li>{text}</li>{/each}
             </ul>
           </details>
+        {/if}
+        {#if row.failure}
+          <details class="live-details-why">
+            <summary>Last failed refresh</summary>
+            <p>{row.failure.what}</p>
+            <dl class="live-details-facts">
+              {#each row.failure.facts as fact (fact.term)}
+                <div>
+                  <dt>{fact.term}:</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              {/each}
+            </dl>
+          </details>
+        {/if}
+        {#if row.signIn}
+          <button type="button" onclick={onsignin}>Sign in</button>
         {/if}
         {#if row.retry && onretry}
           <button
@@ -236,6 +281,21 @@
   .live-details-why ul {
     margin: 4px 0 0;
     padding-left: 18px;
+  }
+  .live-details-facts {
+    margin: 4px 0 0;
+  }
+  .live-details-facts div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .live-details-facts dt {
+    font-weight: 500;
+  }
+  .live-details-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
   .live-details-empty {
     margin: 0;
