@@ -106,6 +106,7 @@
     prefetch: { enter() {}, leave() {} },
   });
   onDestroy(() => {
+    request++;
     unfollow?.();
     cells.destroy();
     titleHover.destroy();

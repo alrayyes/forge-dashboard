@@ -407,6 +407,29 @@ test('a live read that fails the way a restart does retries and says Updating, n
   expect(document.body.textContent).not.toContain('Updating. Back');
 });
 
+test('closing the page mid-wait stops the retries', async () => {
+  let calls503 = 0;
+  window.fetch = (async () => {
+    calls503++;
+    return json({}, 503);
+  }) as typeof fetch;
+  const screen = await render(MilestoneDialog);
+  (screen.component as unknown as { open: (t: object) => void }).open({
+    title: 'v2.0',
+    targets: [api],
+    opener: null,
+    openerId: 'chip',
+    ...asked(),
+  });
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+  screen.unmount();
+  const seen = calls503;
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  expect(calls503).toBe(seen);
+});
+
 test('a failed read says so and Retry reads again', async () => {
   serve({ live: 500 });
   await openIt();
