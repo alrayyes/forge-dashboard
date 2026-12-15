@@ -36,6 +36,7 @@
 
   import { type ComponentProps, onMount, tick } from "svelte";
   import { createBoardReads } from "#lib/board-reads.js";
+  import { createPageTeardown } from "#lib/page-teardown.js";
   import {
     DashboardStore,
     type SnapshotPage,
@@ -507,10 +508,7 @@
       },
     });
 
-    // Set once torn down: the code below finds its elements by id, so what is
-    // still running would draw this view onto the next page (#1259).
-    let destroyed = false;
-    const leaving = new AbortController(); // ends the window listeners
+    const { destroyed, leaving, teardown } = createPageTeardown();
     // holds is made further down, and nothing draws before it is.
     const { keepPlace, keepFocusAcross } = createKeepPlace((y) =>
       holds.pointer.scrolledTo(y),
@@ -530,7 +528,7 @@
       listsPulls: () => !!document.getElementById("pr-rows"),
       pulls: () => prShown.items,
       draw: drawNow,
-      destroyed: () => destroyed,
+      destroyed,
       lockStates: () => locks.stateMaps(),
       redrawRows: () => renderPRBoard(),
       read: () => feed.read(true),
@@ -549,7 +547,7 @@
       banner: () => banners.error,
       setBanner: (banner) => (banners.error = banner),
       redraw: (changed) => {
-        if (destroyed) return;
+        if (destroyed()) return;
         drawNow();
         if (changed) renderPRBoard();
       },
@@ -1492,7 +1490,7 @@
     const rowFolds = createRowFolds({
       find: (key) => prBoard.find(key) as PullRequestItem | undefined,
       held: () =>
-        destroyed ||
+        destroyed() ||
         (view !== "pulls" && view !== "issues") ||
         updatesPaused() ||
         holds.freezes() ||
@@ -1596,7 +1594,7 @@
     Filters.loadStateFromServer().then((got) => {
       // Another page has loaded, or this one is gone: its state and touched
       // keys are not ours any more.
-      if (destroyed || page !== Filters.currentPage()) return;
+      if (destroyed() || page !== Filters.currentPage()) return;
       serverCopyLoaded = true;
       const before = JSON.stringify(sharedState);
       if (got) Filters.applyServerState(sharedState, got);
@@ -2244,27 +2242,26 @@
       renderBoard: renderPRBoard,
     });
 
-    return () => {
-      destroyed = true;
-      following.destroy();
-      stopServiceStatus();
-      leaving.abort();
-      Filters.leavePage(page);
-      titleHover.destroy();
-      rowCells.destroy();
-      footerButtons.destroy();
-      headerParts.destroy();
-      picks.destroy();
-      stopTimezone();
-      stopSlashShortcut();
-      holds.pointer.stop();
-      reads.stop();
-      waits.destroy();
-      stopTick();
-      stopBanners();
-      rowFolds.destroy();
-      hiddenPulls.destroy();
-    };
+    return teardown({
+      beforeAbort: [() => following.destroy(), stopServiceStatus],
+      afterAbort: [
+        () => Filters.leavePage(page),
+        () => titleHover.destroy(),
+        () => rowCells.destroy(),
+        () => footerButtons.destroy(),
+        () => headerParts.destroy(),
+        () => picks.destroy(),
+        stopTimezone,
+        stopSlashShortcut,
+        () => holds.pointer.stop(),
+        () => reads.stop(),
+        () => waits.destroy(),
+        stopTick,
+        stopBanners,
+        () => rowFolds.destroy(),
+        () => hiddenPulls.destroy(),
+      ],
+    });
   }
 </script>
 
