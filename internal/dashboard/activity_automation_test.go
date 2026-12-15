@@ -157,6 +157,13 @@ func TestAggregator_Run_WhileIdle_RestsForABehindPullRequestAlreadyTried(t *test
 type switchableLister struct {
 	mu      sync.Mutex
 	enabled map[string]struct{}
+	choices map[string]bool
+}
+
+func (l *switchableLister) choose(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.choices = map[string]bool{key: true}
 }
 
 func (l *switchableLister) enable(key string) {
@@ -173,7 +180,10 @@ func (l *switchableLister) AutoUpdateBranchRepos(context.Context) (map[string]st
 }
 
 func (l *switchableLister) PullRequestAutoUpdates(context.Context) (map[string]bool, error) {
-	return nil, nil
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.choices, nil
 }
 
 func (l *switchableLister) ForgetPullRequestAutoUpdates(context.Context, []string) error {
@@ -201,7 +211,9 @@ func TestAggregator_Run_WhileIdle_StillRefreshesForAPullRequestSwitchedOnByItsOw
 	t.Parallel()
 
 	src := behindSource()
-	lister := &fakeAutoUpdateBranchLister{overrides: map[string]bool{"github/alrayyes/a#1": true}}
+	// Switched on after the entry refresh: a tried pull request is no reason to
+	// refresh, so the one the tick must act on is one not yet tried (#7521).
+	lister := &switchableLister{}
 	clock := newActivityClock()
 	act := dashboard.NewActivity(15*time.Minute, clock.now)
 	timer := newFakeRunTimer()
@@ -209,6 +221,7 @@ func TestAggregator_Run_WhileIdle_StillRefreshesForAPullRequestSwitchedOnByItsOw
 	agg.EnableAutoUpdateBranch(lister)
 
 	runIdle(t, agg, act, clock, timer)
+	lister.choose("github/alrayyes/a#1")
 
 	timer.tick(t)
 	require.Equal(t, 2, src.callCount(), "the repo is off but this pull request is on, so the idle tick still runs")
