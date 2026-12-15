@@ -398,6 +398,7 @@ const singleUserSpecs = [
   '**/route-teardown.spec.ts',
   '**/hidden-attribute-phone.spec.ts',
   'tracked-links-open-here.spec.ts',
+  'tracked-links-in-dialogs.spec.ts',
   'tracked-links-in-popups.spec.ts',
   'tracked-links-in-related-band.spec.ts',
 ];
