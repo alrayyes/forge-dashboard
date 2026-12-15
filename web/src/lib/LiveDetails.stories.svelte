@@ -72,7 +72,7 @@
       within(dialog).getByText(/not a fault in the dashboard/),
     ).toBeTruthy();
     await expect(
-      within(dialog).getByRole("link", { name: /rate limit rules/ }),
+      within(dialog).getByRole("link", { name: /rate limit docs/ }),
     ).toHaveAttribute("href", "https://docs.example/limits");
     await userEvent.click(within(dialog).getByText("What still works"));
     await expect(within(dialog).getByText(/View pipeline/)).toBeTruthy();
