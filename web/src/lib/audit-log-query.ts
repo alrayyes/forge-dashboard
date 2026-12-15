@@ -7,11 +7,14 @@ import type { components } from './data/api-schema';
 type ServerEvent = components['schemas']['ServerEvent'];
 
 export interface AuditFilters {
-  show: 'actions' | 'requests' | 'everything';
+  show: 'actions' | 'requests';
   // Names of the action groups; none means any.
   groups: string[];
   outcome: 'any' | 'warnings' | 'errors';
   when: '1h' | '24h' | '7d' | 'custom';
+  // The local times a custom range was typed as, and the instants they mean.
+  from?: string;
+  to?: string;
   since?: string;
   until?: string;
 }
@@ -38,8 +41,7 @@ export function auditQuery(
   before?: string,
 ): URLSearchParams {
   const q = new URLSearchParams();
-  if (f.show === 'actions') q.set('type', 'forge_call');
-  if (f.show === 'requests') q.set('type', 'request');
+  q.set('type', f.show === 'actions' ? 'forge_call' : 'request');
   for (const s of actionSubjects(f)) q.append('subject', s);
   const severity = minSeverity(f);
   if (severity) q.set('minSeverity', severity);

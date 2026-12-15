@@ -35,12 +35,6 @@ describe('auditQuery', () => {
     );
   });
 
-  test('everything asks for no type at all', () => {
-    expect(auditQuery({ ...base, show: 'everything' }, now).has('type')).toBe(
-      false,
-    );
-  });
-
   test('two selected groups ask for their subjects as repeated subject parameters', () => {
     const q = auditQuery(
       { ...base, groups: ['Merging', 'Close and reopen'] },
