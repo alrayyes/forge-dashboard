@@ -316,3 +316,36 @@
     await expectNoViolations(canvasElement, "dark");
   }}
 />
+
+<!-- A budget that is running low but not spent: an amber chip names the
+     forge, and the status word stays Live (#6350). -->
+<Story
+  name="Low budget"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      {
+        forge: "github",
+        rateLimits: [
+          {
+            name: "rest",
+            limit: 5000,
+            remaining: 100,
+            resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+          },
+        ],
+      },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    const live = control(canvasElement);
+    await expect(live.querySelector(".live-low")?.textContent?.trim()).toBe(
+      "github: budget low",
+    );
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>

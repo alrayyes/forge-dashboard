@@ -119,6 +119,7 @@ export function liveStatus(
 // The amber chip beside the status while a budget runs low (#6350): the first
 // forge with one still ahead of its reset. Past the reset, or spent, it says
 // nothing, since the status names a spent budget.
+// Names only the first forge running low; the chip is a hint, not a list.
 export function lowBudgetText(
   forges: CausedForges,
   now: number = Date.now(),
