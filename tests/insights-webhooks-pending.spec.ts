@@ -66,9 +66,10 @@ const PAGES = [
     neutral: 'Checking tracked repositories...',
     zeroText: '0 repositories tracked',
     real: { selector: '#insights-tracked', text: '2 repositories tracked' },
-    // Time to close (#7420) adds a card of three rows beside Issue age.
-    skeletons: 6,
-    busyRegions: 5,
+    // Time to close (#7420) adds a card of three rows beside Issue age, and
+    // Closed per day (#7421) one more below it.
+    skeletons: 7,
+    busyRegions: 6,
   },
 ];
 
