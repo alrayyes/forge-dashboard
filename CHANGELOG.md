@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.25.0](https://github.com/alrayyes/forge-dashboard/compare/v18.24.0...v18.25.0) (2026-12-15)
+
+
+### Features
+
+* **web:** open a details dialog from the live status ([#7530](https://github.com/alrayyes/forge-dashboard/issues/7530)) ([83b5453](https://github.com/alrayyes/forge-dashboard/commit/83b5453c05d998454d2e4ef375e9013348a335c4))
+
 ## [18.24.0](https://github.com/alrayyes/forge-dashboard/compare/v18.23.0...v18.24.0) (2026-12-15)
 
 
