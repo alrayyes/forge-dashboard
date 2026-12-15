@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+  import { registerForgeCapabilities } from "./forges.js";
   import LiveDetails from "./LiveDetails.svelte";
 
   const { Story } = defineMeta({
@@ -36,6 +37,14 @@
   let opener: HTMLButtonElement | undefined = $state();
   let busy: LiveDetails | undefined = $state();
   let twin: LiveDetails | undefined = $state();
+  let linked: LiveDetails | undefined = $state();
+  // Only this story's forge has a status page, so no other story shows one.
+  registerForgeCapabilities([
+    {
+      forge: "statusforge",
+      capabilities: { statusPageUrl: "https://status.example.test" },
+    },
+  ]);
 </script>
 
 <!-- A spent budget comes back by itself at its reset, so there is no Retry. -->
@@ -178,6 +187,57 @@
         forge: "github",
         rateLimits: [
           { name: "rest", limit: 5000, remaining: 0, resetsAt: ahead() },
+        ],
+      },
+    ]}
+  />
+</Story>
+
+<!-- What the banners said: where to read the forge's own status, how old the
+     data on screen is, and where the forge explains a spent budget. -->
+<Story
+  asChild
+  name="Links and age"
+  play={async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Open details" }),
+    );
+    const dialog = within(canvasElement).getByRole("dialog", {
+      name: "Forge status",
+    });
+    await expect(
+      within(dialog).getByRole("link", { name: /status page/ }),
+    ).toHaveAttribute("href", "https://status.example.test");
+    await expect(
+      within(dialog).getByRole("link", { name: /rate limit/ }),
+    ).toHaveAttribute("href", "https://docs.example.test/limits");
+    await expect(within(dialog).getByText(/Showing data from/)).toBeTruthy();
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+>
+  <button type="button" onclick={(e) => linked?.open(e.currentTarget)}>
+    Open details
+  </button>
+  <LiveDetails
+    bind:this={linked}
+    forges={[
+      {
+        forge: "statusforge",
+        reachable: false,
+        errorKind: "unreachable",
+        staleSince: new Date(Date.now() - 300_000).toISOString(),
+      },
+      {
+        forge: "gitea",
+        rateLimits: [
+          {
+            name: "rest",
+            limit: 5000,
+            remaining: 0,
+            resetsAt: ahead(),
+            helpUrl: "https://docs.example.test/limits",
+          },
         ],
       },
     ]}
