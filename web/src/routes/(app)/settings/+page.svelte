@@ -37,6 +37,14 @@
     themePickCount,
     type ThemePreference,
   } from "#lib/theme.js";
+  import {
+    behaviourBody,
+    behaviourFailure,
+    behaviourNoteText,
+    behaviourSaveError,
+    type BehaviourError,
+    type BehaviourField,
+  } from "#lib/behaviour-save.js";
   import { loadTimezone } from "#lib/time.svelte.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
@@ -185,27 +193,76 @@
   // Saves run one after another, so the server sees them in the order made.
   let behaviourQueue: Promise<void> = Promise.resolve();
 
-  type BehaviourField =
-    "botRebaseLabel" | "hideDependencyDashboard" | "ignoredTitles";
-
   function saveBehaviour(field: BehaviourField, restore?: string) {
     behaviourQueue = behaviourQueue.then(() =>
       sendBehaviour(field, restore).catch(() => {}),
     );
   }
 
+  // The server took the change: remember what it holds now.
+  function applySaved(
+    field: BehaviourField,
+    answer: SettingsResponse,
+    sentLabel: string,
+  ) {
+    const issues = issueSettingsFrom(answer);
+    if (field === "botRebaseLabel") {
+      savedLabel = answer.botRebaseLabel || "";
+      // Show what was kept (trimmed), unless typing went on meanwhile.
+      if (botRebaseLabel.trim() === sentLabel) botRebaseLabel = savedLabel;
+    } else {
+      savedHideDependencyDashboard = issues.hideDependencyDashboard;
+      savedIgnoredTitles = issues.ignoredTitles;
+    }
+    if (field === "ignoredTitles") {
+      ignoredCounts = ignoredCountsFrom(answer);
+      savedTitles = new Set(issues.ignoredTitles);
+      if (countsArePending(issues.ignoredTitles, ignoredCounts))
+        startCounting();
+    }
+    connections.fieldErrors = { ...connections.fieldErrors, [field]: "" };
+  }
+
+  // The server refused it: take the change back to what it holds.
+  function revertRefused(
+    field: BehaviourField,
+    message: string,
+    restore?: string,
+  ) {
+    if (field === "botRebaseLabel") {
+      // Typed text stays so it can be fixed; the server named the field.
+      labelSent = savedLabel;
+      connections.fieldErrors = {
+        ...connections.fieldErrors,
+        botRebaseLabel: message,
+      };
+    } else if (field === "hideDependencyDashboard") {
+      hideDependencyDashboard = savedHideDependencyDashboard;
+    } else {
+      ignoredTitles = savedIgnoredTitles;
+      // A pattern refused on Add goes back where it was typed.
+      // Unless something else was typed there while it was being saved.
+      if (restore !== undefined && ignoredPattern === "")
+        ignoredPattern = restore;
+      ignoredError = message;
+      void tick().then(() =>
+        document.getElementById("ignored-pattern")?.focus(),
+      );
+    }
+  }
+
   async function sendBehaviour(field: BehaviourField, restore?: string) {
     if (!settingsLoaded) return;
-    const isLabel = field === "botRebaseLabel";
     const setNote = (note: Note) =>
-      isLabel ? (labelNote = note) : (issuesNote = note);
+      field === "botRebaseLabel" ? (labelNote = note) : (issuesNote = note);
     // Read now, not when it was asked for, so a refusal earlier in the queue
     // has already taken its change back.
-    const body = {
-      botRebaseLabel: { botRebaseLabel: botRebaseLabel.trim() },
-      hideDependencyDashboard: { hideDependencyDashboard },
-      ignoredTitles: { ignoredTitles },
-    }[field] satisfies Schema<"SettingsRequest">;
+    const sentLabel = botRebaseLabel.trim();
+    const body = behaviourBody(field, {
+      botRebaseLabel,
+      hideDependencyDashboard,
+      ignoredTitles,
+    });
     setNote({ text: "Saving…", kind: "" });
     if (field === "ignoredTitles") stopCounting();
     try {
@@ -220,60 +277,14 @@
         return;
       }
       const data = await res.json();
-      if (!res.ok) {
-        const failure = data as Schema<"Error">;
-        throw Object.assign(new Error(failure.error || "save failed"), {
-          field: failure.field,
-        });
-      }
-      const answer = data as SettingsResponse;
-      const issues = issueSettingsFrom(answer);
-      if (isLabel) {
-        savedLabel = answer.botRebaseLabel || "";
-        // Show what was kept (trimmed), unless typing went on meanwhile.
-        if (botRebaseLabel.trim() === body.botRebaseLabel)
-          botRebaseLabel = savedLabel;
-      } else {
-        savedHideDependencyDashboard = issues.hideDependencyDashboard;
-        savedIgnoredTitles = issues.ignoredTitles;
-      }
-      if (field === "ignoredTitles") {
-        ignoredCounts = ignoredCountsFrom(answer);
-        savedTitles = new Set(issues.ignoredTitles);
-        if (countsArePending(issues.ignoredTitles, ignoredCounts))
-          startCounting();
-      }
-      connections.fieldErrors = { ...connections.fieldErrors, [field]: "" };
+      if (!res.ok) throw behaviourSaveError(data as Schema<"Error">);
+      applySaved(field, data as SettingsResponse, sentLabel);
       setNote({ text: "Saved.", kind: "ok" });
     } catch (e) {
-      const err = e as Error & { field?: string };
-      const label = err.field ? FIELD_LABELS[err.field] : undefined;
-      const message =
-        err.field && label
-          ? err.message.replaceAll(err.field, label)
-          : err.message || "Could not save settings.";
-      if (isLabel) {
-        // Typed text stays so it can be fixed; the server named the field.
-        labelSent = savedLabel;
-        connections.fieldErrors = {
-          ...connections.fieldErrors,
-          botRebaseLabel: message,
-        };
-      } else if (field === "hideDependencyDashboard") {
-        hideDependencyDashboard = savedHideDependencyDashboard;
-      } else {
-        ignoredTitles = savedIgnoredTitles;
-        // A pattern refused on Add goes back where it was typed.
-        // Unless something else was typed there while it was being saved.
-        if (restore !== undefined && ignoredPattern === "")
-          ignoredPattern = restore;
-        ignoredError = message;
-        void tick().then(() =>
-          document.getElementById("ignored-pattern")?.focus(),
-        );
-      }
+      const message = behaviourFailure(e as BehaviourError, FIELD_LABELS);
+      revertRefused(field, message, restore);
       setNote({
-        text: field === "ignoredTitles" ? "Not saved." : message,
+        text: behaviourNoteText(field, message),
         kind: "error",
       });
     }
