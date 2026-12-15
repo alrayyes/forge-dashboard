@@ -1,0 +1,100 @@
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import AuditLog from './AuditLog.svelte';
+import { AXE_TAGS } from './dialog-axe';
+
+// How the audit log page looks with the app's styles: axe finds nothing, the
+// page doesn't scroll sideways, and the By column folds under 1024px (#7072).
+// Layout and contrast need a real browser; the page's behaviour is tested in
+// AuditLog.component.ts.
+
+const realFetch = window.fetch;
+
+const SIZES = [768, 1280] as const;
+const SCHEMES = ['light', 'dark'] as const;
+
+// Long repo names and actors are what push a table sideways.
+const event = (id: number) => ({
+  id,
+  at: new Date(Date.now() - id * 60_000).toISOString(),
+  type: 'forge_call',
+  severity: id % 4 === 0 ? 'warn' : 'info',
+  subject: id % 2 === 0 ? 'merge' : 'close',
+  actor: 'a-contributor-with-a-rather-long-login-name',
+  attrs: {
+    repo: 'an-organisation-with-a-long-name/a-repository-with-a-long-name',
+    number: String(1000 + id),
+  },
+});
+
+async function open(width: number, scheme: 'light' | 'dark') {
+  document.documentElement.setAttribute('data-theme', scheme);
+  window.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        events: Array.from({ length: 25 }, (_, i) => event(i + 1)),
+        cut: false,
+        nextBefore: 'older',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )) as unknown as typeof fetch;
+  await page.viewport(width, 900);
+  await render(AuditLog);
+  await document.fonts.ready;
+  await expect.element(page.getByRole('table')).toBeVisible();
+}
+
+beforeEach(() => {
+  document.documentElement.setAttribute('data-theme', 'light');
+});
+
+afterEach(() => {
+  window.fetch = realFetch;
+  document.documentElement.removeAttribute('data-theme');
+});
+
+const violations = async () =>
+  (await axe.run(document.body, { runOnly: AXE_TAGS })).violations.map(
+    (v) => `${v.id}: ${v.help}`,
+  );
+
+for (const width of SIZES) {
+  for (const scheme of SCHEMES) {
+    const at = `${width}px, ${scheme}`;
+
+    test(`${at}: axe finds nothing on the page`, async () => {
+      await open(width, scheme);
+      expect(await violations()).toEqual([]);
+    });
+
+    test(`${at}: axe finds nothing with the custom range open`, async () => {
+      await open(width, scheme);
+      await userEvent.selectOptions(
+        page.getByRole('combobox', { name: /^When/ }),
+        'custom',
+      );
+      await expect.element(page.getByLabelText('From')).toBeVisible();
+      expect(await violations()).toEqual([]);
+    });
+
+    test(`${at}: the page does not scroll sideways`, async () => {
+      await open(width, scheme);
+      const root = document.documentElement;
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+    });
+  }
+}
+
+test('at 768px the By column is folded into the Target cell', async () => {
+  await open(768, 'light');
+  const th = document.querySelector('th.by') as HTMLElement;
+  expect(getComputedStyle(th).display).toBe('none');
+});
+
+test('at 1280px the By column has its own column', async () => {
+  await open(1280, 'light');
+  const th = document.querySelector('th.by') as HTMLElement;
+  expect(getComputedStyle(th).display).not.toBe('none');
+});

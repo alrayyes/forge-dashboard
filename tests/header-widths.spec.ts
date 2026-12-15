@@ -109,6 +109,24 @@ for (const width of [768, 820, 900]) {
   });
 }
 
+// The audit log icon waits for 820px, like Help: the header has no room for it
+// at 768px with three digit counts, and the phone reaches the page through the
+// More sheet (#7072). From 761 to 819px the page has no link yet.
+for (const [width, shown] of [
+  [819, false],
+  [820, true],
+] as const) {
+  test(`at ${width}px the audit log icon is ${shown ? 'shown' : 'left out'}`, async ({
+    page,
+  }) => {
+    await open(page, width);
+
+    await expect(page.locator('.app-nav .audit-link')).toBeVisible({
+      visible: shown,
+    });
+  });
+}
+
 // Up to 760px the tab bar carries the navigation (#6170), so the header holds
 // only the mark.
 for (const width of [421, 430, 600, 760]) {
