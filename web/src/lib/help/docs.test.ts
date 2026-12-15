@@ -98,3 +98,60 @@ describe('a link in a doc', () => {
     },
   );
 });
+
+describe('renderDoc links that leave the app', () => {
+  const link = async (md: string): Promise<string> =>
+    (await renderDoc(`# Title\n\n${md}\n`)).html;
+
+  test('a web link opens in a new tab, and says so in sight and in words', async () => {
+    const html = await link('[the forge](https://example.com/docs)');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain(
+      '<span class="sr-only"> (opens in a new tab)</span>',
+    );
+    expect(html).toMatch(
+      /<svg[^>]*class="external-icon"[^>]*aria-hidden="true"/,
+    );
+    // The cue sits inside the link, so it is part of the link's name.
+    expect(html).toMatch(/<a [^>]*>the forge.*<\/a>/s);
+    expect(html.match(/<\/a>/g)).toHaveLength(1);
+    expect(html.indexOf('opens in a new tab')).toBeLessThan(
+      html.indexOf('</a>'),
+    );
+  });
+
+  test('a link to another doc or to an anchor gets no cue', async () => {
+    const html = await link('[a doc](running.md) and [here](#title)');
+    expect(html).not.toContain('opens in a new tab');
+    expect(html).not.toContain('external-icon');
+    expect(html).not.toContain('target=');
+  });
+
+  test('a mail link gets no cue, since it opens no site', async () => {
+    const html = await link('[write](mailto:a@example.com)');
+    // The shared link_open still gives it target="_blank". That predates this
+    // change and is out of its scope.
+    expect(html).toContain('target="_blank"');
+    expect(html).not.toContain('external-icon');
+    expect(html).not.toContain('opens in a new tab');
+  });
+
+  test('forge text rendered elsewhere is unchanged', async () => {
+    const { renderMarkdown } = await import('../markdown.ts');
+    const html = await renderMarkdown('[x](https://example.com)');
+    expect(html).not.toContain('external-icon');
+    expect(html).not.toContain('opens in a new tab');
+  });
+
+  test('draws the same mark as ExternalLinkIcon.svelte', async () => {
+    const icon = readFileSync(
+      join(import.meta.dir, '..', 'ExternalLinkIcon.svelte'),
+      'utf8',
+    );
+    const path = /<path\s+d="([^"]+)"/.exec(icon)?.[1];
+    expect(
+      (await link('[x](https://example.com)')).includes(`d="${path}"`),
+    ).toBe(true);
+  });
+});

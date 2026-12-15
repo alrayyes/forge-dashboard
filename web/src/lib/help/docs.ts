@@ -32,6 +32,7 @@ type Renderer = Awaited<ReturnType<typeof createRenderer>>;
 type Token = ReturnType<Renderer['parse']>[number];
 
 const WEB = /^(https?:|mailto:)/i;
+const SITE = /^https?:/i;
 const DOC_LINK = /^(?:\.\/)?([a-z0-9-]+)\.md(#.*)?$/;
 
 // Where a link written in a doc goes from inside Help, or null when it names
@@ -57,17 +58,42 @@ const anchor = (text: string): string =>
     .replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, '')
     .replace(/ /g, '-');
 
+const NEW_TAB = '<span class="sr-only"> (opens in a new tab)</span>';
+// ExternalLinkIcon.svelte's mark, as markup, since the page sets the doc with
+// {@html}. A test keeps the two paths the same.
+const ICON =
+  '<svg class="external-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5"/></svg>';
+
 function helpRenderer(md: Renderer): Renderer {
   // A doc's "running.md" is a file name, not a web address in Moldova.
   md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
   const web = md.renderer.rules.link_open;
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const href = String(tokens[idx].attrGet('href') ?? '');
-    if (web && WEB.test(href)) return web(tokens, idx, options, env, self);
+    if (web && WEB.test(href)) {
+      if (SITE.test(href))
+        tokens[idx].meta = { ...tokens[idx].meta, site: true };
+      return web(tokens, idx, options, env, self);
+    }
     const to = resolveDocLink(href);
     if (to === null) unlink(tokens, idx);
     else tokens[idx].attrSet('href', to);
     return self.renderToken(tokens, idx, options);
+  };
+  // A link to another site opens in a new tab, so it says so: the mark for
+  // the eye and the words for a screen reader (WCAG G201, H83). The joiner
+  // keeps the mark on the line of the word before it.
+  const close = md.renderer.rules.link_close;
+  md.renderer.rules.link_close = (tokens, idx, options, env, self) => {
+    let open = idx - 1;
+    while (open >= 0 && tokens[open].type !== 'link_open') open--;
+    const note = (tokens[open]?.meta as { site?: boolean } | null)?.site
+      ? `\u2060<span class="doc-new-tab">${NEW_TAB}${ICON}</span>`
+      : '';
+    const end = close
+      ? close(tokens, idx, options, env, self)
+      : self.renderToken(tokens, idx, options);
+    return note + end;
   };
   // A wide table scrolls in its own box, which a keyboard must be able to
   // focus.
