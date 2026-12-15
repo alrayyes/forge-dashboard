@@ -1082,20 +1082,26 @@ test.describe('pull request details dialog', () => {
     await expect(dialog(page).locator('strong')).toHaveText('structured');
   });
 
-  test('a network failure reads as plain words, a server error shows its reason', async ({
+  // A network failure, 502, 503 and 504 read as a restart now and retry for
+  // about 30 s before the error shows (pr-details-restart-retry.spec.ts and
+  // read-retry.test.ts), so a spec that wants the error stubs a plain failure.
+  test('a server error shows its reason, and one with no body says the status', async ({
     page,
   }) => {
     await mockDashboard(page, [makePR()]);
+    let body: string | null = JSON.stringify({ error: 'the forge said no' });
     await page.route('**/api/v1/pull-requests/details*', (route) =>
-      route.abort(),
+      route.fulfill({ status: 500, body: body ?? 'oops' }),
     );
     await page.goto('/pull-requests.html');
     await trigger(page).click();
     await expect(dialog(page).getByRole('alert')).toContainText(
-      'Could not load the details',
+      'Could not load the details: the forge said no',
     );
-    await expect(dialog(page).getByRole('alert')).not.toContainText(
-      'Failed to fetch',
+    body = null;
+    await dialog(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(dialog(page).getByRole('alert')).toContainText(
+      'the server answered 500',
     );
   });
 
@@ -1264,8 +1270,8 @@ test.describe('pull request details dialog', () => {
           };
         })
         .toEqual({ slotBelowTitle: true, attrsBelowSlot: true });
-      // A header badge is not a second pipeline button.
-      await expect(d.getByRole('button', PIPELINE)).toHaveCount(0);
+      // The header's pill is the pipeline button, as the row's is (#5191).
+      await expect(slot.getByRole('button', PIPELINE)).toHaveCount(1);
     });
   }
 
@@ -1287,6 +1293,10 @@ test.describe('pull request details dialog', () => {
     await expect(dialog(page).locator('.details-status .ci-pill')).toHaveText(
       rowText ?? '',
     );
+    // No checks, so nothing to open: it stays a plain badge (#5191).
+    await expect(
+      dialog(page).locator('.details-status').getByRole('button', PIPELINE),
+    ).toHaveCount(0);
   });
 
   test('a mergeable pull request draws no merge pill in the header, like the row', async ({

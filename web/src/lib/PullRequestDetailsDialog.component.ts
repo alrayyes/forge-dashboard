@@ -324,6 +324,24 @@ test('a 500 is not retried and shows the error with Try again', async () => {
   expect(requests.filter((r) => !r.includes('cached=true')).length).toBe(1);
 });
 
+test('an answer that cannot be read says so in plain words, not retried', async () => {
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () => new Response('<html>not json</html>', { status: 200 }),
+  );
+  await openDialog();
+
+  await expect
+    .element(
+      page.getByText(
+        'Could not load the details. Check your connection and try again.',
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText('Try again')).toBeVisible();
+  expect(requests.filter((r) => !r.includes('cached=true')).length).toBe(1);
+});
+
 // #7471: opening another item or closing the dialog ends the old read's
 // retries, and the old loop does not clear the newer read's Updating note.
 const OTHER: ItemTarget = { ...TARGET, number: 8, title: 'feat: another' };

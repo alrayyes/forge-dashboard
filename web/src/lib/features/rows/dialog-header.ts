@@ -45,7 +45,12 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     state.setAttribute('role', 'group');
     state.setAttribute('aria-label', 'Status');
     const slot = el('div', 'ci-slot');
-    page.parts.drawCi(slot, page.ciPillProps(item, false));
+    // The dialog's pill opens the checks too, under its own id so it
+    // doesn't share one with the row behind it (#5191).
+    page.parts.drawCi(
+      slot,
+      page.inDialogScope(() => page.ciPillProps(item, true)),
+    );
     state.appendChild(slot);
     const merge = page.inDialogScope(() => page.mergeFacts(item, false));
     page.parts.drawMerge(state, merge);

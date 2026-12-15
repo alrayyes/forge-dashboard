@@ -188,7 +188,6 @@
     snapshotWaitsOnCi,
     mergePhaseIsBusy,
     mergePhaseIsSettled,
-    conflictWarnsAlone as rowConflictWarnsAlone,
   } from "#lib/features/rows/index.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -712,10 +711,6 @@
       forges: () => dashboard.forges,
       ago: relativeTime,
     });
-
-    function conflictWarnsAlone(item: PullRequestItem): boolean {
-      return rowConflictWarnsAlone(item, mergeBusy(item));
-    }
 
     const waits = createRowWaits({
       ciModel,
@@ -1584,7 +1579,7 @@
       autoMergeWaitChip,
       queuedWaitChip,
       unarmedWaitChip,
-      conflictWarnsAlone,
+      conflictWarnsAlone: rowCell.conflictWarnsAlone,
       rowActionCell: rowCell.action,
       rebaseBesideMerge: rowCell.beside,
       rowCancelOffer,
