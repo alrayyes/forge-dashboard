@@ -106,6 +106,40 @@ describe('detailsOf links and age (#6350)', () => {
     expect(detailsOf(f, NOW).age).toBe('Showing data from 5m ago');
   });
 
+  test('has no age for an unusable stale time', () => {
+    const f = {
+      forge: 'github',
+      reachable: false,
+      errorKind: 'unreachable',
+      staleSince: '0001-01-01T00:00:00Z',
+    };
+    expect(detailsOf(f, NOW).age).toBeNull();
+  });
+
+  test('has no age for a forge that is not at fault', () => {
+    const f = {
+      forge: 'github',
+      staleSince: new Date(NOW - 300_000).toISOString(),
+    };
+    expect(detailsOf(f, NOW).age).toBeNull();
+  });
+
+  test('links no status page for a spent budget', () => {
+    withStatusPage();
+    expect(
+      detailsOf({ forge: 'github', rateLimits: [budget(0)] }, NOW).statusUrl,
+    ).toBe('');
+  });
+
+  test('links no status page for a rejected token', () => {
+    withStatusPage();
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'unauthorized' },
+      NOW,
+    );
+    expect(d.statusUrl).toBe('');
+  });
+
   test('has no age when the server gives no stale time', () => {
     const f = { forge: 'github', reachable: false, errorKind: 'unreachable' };
     expect(detailsOf(f, NOW).age).toBeNull();

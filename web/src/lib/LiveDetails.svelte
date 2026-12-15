@@ -107,12 +107,16 @@
           <p class="live-details-note">
             {#if row.statusUrl}
               <a href={row.statusUrl} target="_blank" rel="noopener noreferrer">
-                {forgeLabelOf(row.forge)} status page
+                {forgeLabelOf(row.forge)} status page<span class="sr-only">
+                  (opens in a new tab)
+                </span>
               </a>
             {/if}
             {#if row.docsUrl}
               <a href={row.docsUrl} target="_blank" rel="noopener noreferrer">
-                {forgeLabelOf(row.forge)} rate limit docs
+                {forgeLabelOf(row.forge)} rate limit docs<span class="sr-only">
+                  (opens in a new tab)
+                </span>
               </a>
             {/if}
           </p>

@@ -1,9 +1,9 @@
 import { statusPageUrlOf } from './forges.js';
 import {
+  agoText,
   type Caused,
   type CausedForges,
   faultWordsOf,
-  updatedText,
 } from './live-control.js';
 import { budgetLabel, budgetLeftText, budgetResetText } from './rate-limit.js';
 
@@ -33,23 +33,24 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
       `${budgetLabel(b.name)}: ${budgetLeftText(b)}, ${budgetResetText(b.resetsAt, now)}`,
   );
   const spent = words === 'budget spent';
-  const retry =
-    words !== null && !spent && !NEEDS_SETTINGS.has(f.errorKind ?? '');
   const forge = f.forge ?? '';
   const docsUrl = spent
     ? ((f.rateLimits ?? []).find((b) => b.helpUrl)?.helpUrl ?? '')
     : '';
-  const age = f.staleSince
-    ? `Showing data from ${updatedText(f.staleSince, now).replace(/^updated /, '')}`
-    : null;
+  const ago = words === null ? '' : agoText(f.staleSince ?? null, now);
+  const age = ago ? `Showing data from ${ago}` : null;
+  // The status page explains an outage. A spent budget or a setting the
+  // person has to change is not one.
+  const outage =
+    words !== null && !spent && !NEEDS_SETTINGS.has(f.errorKind ?? '');
   return {
     forge,
     words,
-    statusUrl: words !== null && !spent ? statusPageUrlOf(forge) : '',
+    statusUrl: outage ? statusPageUrlOf(forge) : '',
     docsUrl,
     age,
     budgets,
-    retry,
+    retry: outage,
   };
 }
 
