@@ -5,6 +5,28 @@
 
   let { band }: { band: RelatedBandData } = $props();
 
+  // Closed until asked for, and the choice is kept in the browser (#5230).
+  // The rows stay drawn while it is closed, only hidden, so a live update
+  // writes them as it always did and moves no focus. Without browser storage
+  // the section starts closed and still works.
+  const KEY = "related-band-open";
+  const stored = () => {
+    try {
+      return localStorage.getItem(KEY) === "true";
+    } catch {
+      return false;
+    }
+  };
+  let open = $state(stored());
+  function toggle() {
+    open = !open;
+    try {
+      localStorage.setItem(KEY, String(open));
+    } catch {
+      // Not kept, still toggled.
+    }
+  }
+
   // A row drawn anew takes its fold toggle with it, and focus on the toggle
   // drops to the page. Before the draw, note which row's toggle had it; after,
   // give it to that row's new toggle, or to the dialog's close button when the
@@ -56,25 +78,36 @@
     aria-labelledby="related-band-title"
     bind:this={section}
   >
-    <div class="related-head">
-      <h3 id="related-band-title" class="related-title">Related</h3>
-      <span class="related-count">{band.count}</span>
-    </div>
-    {#each band.rows as row (row.key)}
-      <div
-        class="related-row"
-        role="group"
-        aria-label={row.label}
-        data-row-key={row.key}
+    <h3 id="related-band-title" class="related-head">
+      <button
+        type="button"
+        class="related-head-button"
+        aria-expanded={open}
+        aria-controls="related-band-rows"
+        onclick={toggle}
       >
-        <span class="related-label">{row.label}</span>
-        <div class="related-pills">
-          <div class="related-host">
-            {#key listed(row.fold)}<RelatedPills fold={row.fold} />{/key}
+        <span class="related-title">Related</span>
+        <span class="related-count">{band.count}</span>
+        <span class="related-chevron" aria-hidden="true"></span>
+      </button>
+    </h3>
+    <div id="related-band-rows" hidden={!open}>
+      {#each band.rows as row (row.key)}
+        <div
+          class="related-row"
+          role="group"
+          aria-label={row.label}
+          data-row-key={row.key}
+        >
+          <span class="related-label">{row.label}</span>
+          <div class="related-pills">
+            <div class="related-host">
+              {#key listed(row.fold)}<RelatedPills fold={row.fold} />{/key}
+            </div>
           </div>
         </div>
-      </div>
-    {/each}
+      {/each}
+    </div>
   </section>
 {/if}
 
@@ -89,10 +122,36 @@
     border-bottom: 1px solid var(--border);
   }
   .related-head {
+    margin: 0;
+    font: inherit;
+  }
+  .related-head-button {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
+    min-height: 44px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .related-head-button[aria-expanded="true"] {
     margin-bottom: 6px;
+  }
+  .related-head-button > .related-chevron {
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    border-right: 1.5px solid var(--ink-2);
+    border-bottom: 1.5px solid var(--ink-2);
+    transform: rotate(45deg) translateY(-0.1em);
+  }
+  .related-head-button[aria-expanded="true"] > .related-chevron {
+    transform: rotate(-135deg);
   }
   .related-title {
     margin: 0;
