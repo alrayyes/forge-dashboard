@@ -349,7 +349,7 @@ One Go binary serves all of it. `web/` builds to static files that
   A forge that is down has no banner: the live status details
   (`LiveDetails.svelte`, worded by `live-details.ts`) carry its cause, the
   incident on its status page, how much is older data, the facts of the last
-  failed refresh, the Sign in button and Retry. `EarlierDataNotice.svelte`
+  failed refresh, the sign-in button and Retry. `EarlierDataNotice.svelte`
   draws the one notice about marked rows for every forge that is down or
   starting, told what by `notice-forges.ts`. `rate-limit-banner.ts` works out
   the alerts for a
