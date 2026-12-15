@@ -26,6 +26,8 @@
     fallback?: () => HTMLElement | null;
   } = $props();
 
+  // Ids are per instance, so a second control on a page can't duplicate them.
+  const uid = $props.id();
   let dialog: HTMLDialogElement;
   let opener: HTMLElement | null = null;
 
@@ -56,13 +58,13 @@
 <dialog
   bind:this={dialog}
   class="live-details"
-  aria-labelledby="live-details-title"
+  aria-labelledby="live-details-title-{uid}"
   {onclose}
   onclick={scrim}
 >
   <div class="live-details-body">
     <div class="live-details-head">
-      <h2 id="live-details-title">Forge status</h2>
+      <h2 id="live-details-title-{uid}">Forge status</h2>
       <button
         class="live-details-close"
         type="button"
@@ -90,15 +92,34 @@
       <div
         class="live-details-forge"
         role="group"
-        aria-labelledby="live-details-forge-{i}"
+        aria-labelledby="live-details-forge-{uid}-{i}"
       >
-        <h3 id="live-details-forge-{i}">
+        <h3 id="live-details-forge-{uid}-{i}">
           {forgeLabelOf(row.forge)}{#if row.words}: {row.words}{/if}
         </h3>
+        {#if row.age}<p class="live-details-note">{row.age}.</p>{/if}
         {#if row.budgets.length > 0}
           <ul class="live-details-budgets">
             {#each row.budgets as line (line)}<li>{line}</li>{/each}
           </ul>
+        {/if}
+        {#if row.statusUrl || row.docsUrl}
+          <p class="live-details-note">
+            {#if row.statusUrl}
+              <a href={row.statusUrl} target="_blank" rel="noopener noreferrer">
+                {forgeLabelOf(row.forge)} status page<span class="sr-only">
+                  (opens in a new tab)
+                </span>
+              </a>
+            {/if}
+            {#if row.docsUrl}
+              <a href={row.docsUrl} target="_blank" rel="noopener noreferrer">
+                {forgeLabelOf(row.forge)} rate limit docs<span class="sr-only">
+                  (opens in a new tab)
+                </span>
+              </a>
+            {/if}
+          </p>
         {/if}
         {#if row.retry && onretry}
           <button
@@ -172,6 +193,14 @@
   .live-details-budgets {
     margin: 4px 0 8px;
     padding-left: 18px;
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+  }
+  .live-details-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 4px 0 8px;
     color: var(--ink-3);
     font-size: 0.8125rem;
   }

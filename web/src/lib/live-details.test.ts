@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges.js';
 import { detailsOf, hasDetails } from './live-details.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
@@ -60,6 +61,88 @@ describe('detailsOf (#6350)', () => {
   test('lists each budget with what is left', () => {
     const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
     expect(d.budgets[0]).toContain('REST: 100 of 5,000 left');
+  });
+});
+
+describe('detailsOf links and age (#6350)', () => {
+  afterEach(resetForgeCapabilities);
+  const withStatusPage = () =>
+    registerForgeCapabilities([
+      {
+        forge: 'github',
+        capabilities: { statusPageUrl: 'https://www.githubstatus.com' },
+      },
+    ]);
+
+  test('links the forge status page for an unreachable forge', () => {
+    withStatusPage();
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'unreachable' },
+      NOW,
+    );
+    expect(d.statusUrl).toBe('https://www.githubstatus.com');
+  });
+
+  test('links no status page for a healthy forge', () => {
+    withStatusPage();
+    expect(
+      detailsOf({ forge: 'github', rateLimits: [budget(9)] }, NOW).statusUrl,
+    ).toBe('');
+  });
+
+  test('links the rate limit docs for a spent budget that carries them', () => {
+    const spent = { ...budget(0), helpUrl: 'https://docs.example/limits' };
+    const d = detailsOf({ forge: 'github', rateLimits: [spent] }, NOW);
+    expect(d.docsUrl).toBe('https://docs.example/limits');
+  });
+
+  test('says when the last complete read was', () => {
+    const f = {
+      forge: 'github',
+      reachable: false,
+      errorKind: 'unreachable',
+      staleSince: new Date(NOW - 5 * 60_000).toISOString(),
+    };
+    expect(detailsOf(f, NOW).age).toBe('Showing data from 5m ago');
+  });
+
+  test('has no age for an unusable stale time', () => {
+    const f = {
+      forge: 'github',
+      reachable: false,
+      errorKind: 'unreachable',
+      staleSince: '0001-01-01T00:00:00Z',
+    };
+    expect(detailsOf(f, NOW).age).toBeNull();
+  });
+
+  test('has no age for a forge that is not at fault', () => {
+    const f = {
+      forge: 'github',
+      staleSince: new Date(NOW - 300_000).toISOString(),
+    };
+    expect(detailsOf(f, NOW).age).toBeNull();
+  });
+
+  test('links no status page for a spent budget', () => {
+    withStatusPage();
+    expect(
+      detailsOf({ forge: 'github', rateLimits: [budget(0)] }, NOW).statusUrl,
+    ).toBe('');
+  });
+
+  test('links no status page for a rejected token', () => {
+    withStatusPage();
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'unauthorized' },
+      NOW,
+    );
+    expect(d.statusUrl).toBe('');
+  });
+
+  test('has no age when the server gives no stale time', () => {
+    const f = { forge: 'github', reachable: false, errorKind: 'unreachable' };
+    expect(detailsOf(f, NOW).age).toBeNull();
   });
 });
 
