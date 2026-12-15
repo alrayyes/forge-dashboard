@@ -10,6 +10,8 @@
     outcomeOf,
   } from "./audit-log-query";
   import { mergeEvents, readAuditPage } from "./audit-log-read";
+  import { effectiveZone, formatClock } from "./time.svelte";
+  import { zonedInstant } from "./zoned-instant";
 
   type ServerEvent = Schema<"ServerEvent">;
 
@@ -27,20 +29,9 @@
   let phase = $state<"loading" | "ready" | "error" | "signed-out">("loading");
   let message = $state("");
 
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const offset = (() => {
-    const m = -new Date().getTimezoneOffset();
-    const sign = m < 0 ? "-" : "+";
-    const abs = Math.abs(m);
-    return `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
-  })();
-  const time = new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  // The zone saved in Settings, like every other page (#7473).
+  const zone = $derived(effectiveZone());
+  const time = (iso: string) => formatClock(iso, zone, true);
 
   // Each read gets a number; an answer to an older one is dropped, so a slow
   // read can't overwrite what a newer filter asked for.
@@ -129,7 +120,7 @@
   // A range that ends before it starts would only ever be empty, so it is
   // refused and nothing is read.
   function changeRange() {
-    if (from && to && new Date(from) >= new Date(to)) {
+    if (from && to && zonedInstant(from, zone) >= zonedInstant(to, zone)) {
       rangeError = "From must come before To.";
       // Drop what the last range showed, and any answer still on its way.
       latest += 1;
@@ -141,8 +132,8 @@
       return;
     }
     rangeError = "";
-    filters.since = from ? new Date(from).toISOString() : undefined;
-    filters.until = to ? new Date(to).toISOString() : undefined;
+    filters.since = from ? zonedInstant(from, zone).toISOString() : undefined;
+    filters.until = to ? zonedInstant(to, zone).toISOString() : undefined;
     reload();
   }
 
@@ -274,7 +265,7 @@
       <p>No events match.</p>
     {:else}
       <table>
-        <caption>Times are {zone} ({offset}), newest first.</caption>
+        <caption>Times in your timezone, newest first.</caption>
         <thead>
           <tr>
             <th scope="col">Time</th>
@@ -290,7 +281,7 @@
             {#each day.events as e (e.id)}
               {@const words = eventWords(e)}
               <tr>
-                <td>{time.format(new Date(e.at))}</td>
+                <td>{time(e.at)}</td>
                 <td>{outcomeOf(e)}</td>
                 <td><AuditIcon name={words.icon} /> {words.label}</td>
                 <td>
