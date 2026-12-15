@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.15.0](https://github.com/alrayyes/forge-dashboard/compare/v18.14.0...v18.15.0) (2026-12-15)
+
+
+### Features
+
+* **web:** a Time to close card on Insights, beside Issue age ([#7458](https://github.com/alrayyes/forge-dashboard/issues/7458)) ([4768c43](https://github.com/alrayyes/forge-dashboard/commit/4768c43e2f5bb3f5bcc6f923d7d22bd14ceb60ee))
+
 ## [18.14.0](https://github.com/alrayyes/forge-dashboard/compare/v18.13.0...v18.14.0) (2026-12-15)
 
 
