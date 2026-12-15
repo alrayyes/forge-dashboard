@@ -71,6 +71,7 @@
     BulkButtons,
     BulkDialogs,
     createBulkActions,
+    wireBulkActions,
     probeRerunnable,
   } from "#lib/features/bulk-actions/index.js";
   import {
@@ -227,9 +228,8 @@
   import { chromeIsCurrent } from "#lib/dialog-chrome.js";
   import { footerOrder } from "#lib/footer-order.js";
   import { createIssueActions } from "#lib/issue-dialog-actions.js";
-  import { dependabotActionKey } from "#lib/dependabot-action.js";
   import { settleCancelled } from "#lib/cancelled-bot-rebase.js";
-  import { rerunBlockedLock, restBudgetOf } from "#lib/forge-lock.js";
+  import { rerunBlockedLock } from "#lib/forge-lock.js";
   import { dialogActionsKey, LockRedraw } from "#lib/lock-redraw.js";
   import type { Loose } from "#lib/data/api.js";
 
@@ -1420,7 +1420,7 @@
     const fixRequested = fixRequestedIn(rebaseRequested, updateRequested);
 
     // ---- the header's bulk actions: each row goes through its own action ----
-    const bulkActions = createBulkActions<PullRequestItem>({
+    const bulkActions = wireBulkActions<PullRequestItem>({
       buttons: () => bulkButtons,
       dialogs: () => bulkDialogs,
       key: prKey,
@@ -1430,23 +1430,20 @@
       quietly: (send) => feedback.quietly(send),
       focusElsewhere: () => focusFilterBar(),
       redraw: () => keepFocusAcross(renderPRBoard),
-      budget: (forge) => restBudgetOf(dashboard.forges, forge),
-      lock: (kind, item) =>
-        kind === "update"
-          ? updateBranchState[prKey(item)]
-          : kind === "rerun"
-            ? reruns.state[prKey(item)]
-            : (renovateRebaseState[prKey(item)] ??
-              dependabotActionState[
-                dependabotActionKey(prKey(item), "rebase")
-              ]),
+      finished: () => renderPRBoard(),
+      forges: () => dashboard.forges,
+      locks: {
+        update: () => updateBranchState,
+        rerun: () => reruns.state,
+        renovate: () => renovateRebaseState,
+        dependabot: () => dependabotActionState,
+      },
       queue: (rows) => queueForResets(rows),
       rebase: {
         requested: rebaseRequested,
-        ask: (item, bot) =>
-          bot === "dependabot"
-            ? doDependabotAction(item, "rebase", buttonEl("row-action"))
-            : doRenovateRebase(item),
+        askDependabot: (item) =>
+          doDependabotAction(item, "rebase", buttonEl("row-action")),
+        askRenovate: (item) => doRenovateRebase(item),
       },
       update: {
         updating: updateRequested,
@@ -1458,13 +1455,11 @@
       rerun: {
         lockReason: (forge, item) =>
           locks.proactiveActionLockReason(item ?? { forge })?.reason,
+        queued: (item) => reruns.queued(item),
         // A rerun still being asked for is as taken as a queued one.
-        queued: (item) =>
-          reruns.state[prKey(item)]?.phase === "requesting" ||
-          reruns.queued(item),
+        requesting: (item) => reruns.state[prKey(item)]?.phase === "requesting",
         probe: probeRerunnable,
         ask: (item) => reruns.send(item, false),
-        finished: () => renderPRBoard(),
       },
     });
     bulk = bulkActions;
