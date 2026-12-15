@@ -1,4 +1,6 @@
+import { statusPageUrlOf } from './forges.js';
 import {
+  agoText,
   type Caused,
   type CausedForges,
   faultWordsOf,
@@ -9,6 +11,12 @@ import { budgetLabel, budgetLeftText, budgetResetText } from './rate-limit.js';
 export type ForgeDetails = {
   forge: string;
   words: string | null;
+  // The forge's own status page, or '' when it has none or nothing is wrong.
+  statusUrl: string;
+  // Where the forge explains its rate limits, for a spent budget.
+  docsUrl: string;
+  // When the data on screen is from, for an outage that kept saved rows.
+  age: string | null;
   budgets: string[];
   // A Retry is offered only where trying again can help: not for a spent
   // budget, which comes back at its reset, and not for a rejected token or a
@@ -25,9 +33,25 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
       `${budgetLabel(b.name)}: ${budgetLeftText(b)}, ${budgetResetText(b.resetsAt, now)}`,
   );
   const spent = words === 'budget spent';
-  const retry =
+  const forge = f.forge ?? '';
+  const docsUrl = spent
+    ? ((f.rateLimits ?? []).find((b) => b.helpUrl)?.helpUrl ?? '')
+    : '';
+  const ago = words === null ? '' : agoText(f.staleSince ?? null, now);
+  const age = ago ? `Showing data from ${ago}` : null;
+  // The status page explains an outage. A spent budget or a setting the
+  // person has to change is not one.
+  const outage =
     words !== null && !spent && !NEEDS_SETTINGS.has(f.errorKind ?? '');
-  return { forge: f.forge ?? '', words, budgets, retry };
+  return {
+    forge,
+    words,
+    statusUrl: outage ? statusPageUrlOf(forge) : '',
+    docsUrl,
+    age,
+    budgets,
+    retry: outage,
+  };
 }
 
 // True when some forge has a fault or a budget to show, so the status has
