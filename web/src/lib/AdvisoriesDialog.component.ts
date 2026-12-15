@@ -518,7 +518,10 @@ test('the list shows once the retried read works', async () => {
     ++reads === 1 ? new Response('', { status: 503 }) : answer(list()),
   );
   await openDialog(DESKTOP, false);
-  await expect.element(page.getByTestId('advisory-row').first()).toBeVisible();
+  // The first retry waits 0.5 to 1 s of real jitter, so the default wait is short.
+  await expect
+    .element(page.getByTestId('advisory-row').first(), { timeout: 5000 })
+    .toBeVisible();
 });
 
 test('a 500 is not retried and shows the error', async () => {
