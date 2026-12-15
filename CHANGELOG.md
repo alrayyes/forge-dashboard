@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.13.0](https://github.com/alrayyes/forge-dashboard/compare/v18.12.0...v18.13.0) (2026-12-15)
+
+
+### Features
+
+* **web:** add the audit log page ([#7459](https://github.com/alrayyes/forge-dashboard/issues/7459)) ([e6c5d01](https://github.com/alrayyes/forge-dashboard/commit/e6c5d016c88ebcc8a88dfd468255dcf4061031b7))
+
 ## [18.12.0](https://github.com/alrayyes/forge-dashboard/compare/v18.11.1...v18.12.0) (2026-12-15)
 
 
