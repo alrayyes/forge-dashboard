@@ -217,10 +217,14 @@ test('a wide screen pairs the charts and spans Filters and Busiest repos', async
     expect(card(left).top, left).toBe(card(right).top);
     expect(card(left).right, left).toBeLessThan(card(right).left);
   }
-  // Until Closed per day lands, API rate limits takes the row below (#7420).
-  expect(card('API rate limits').width).toBe(1400);
-  expect(card('API rate limits').top).toBeGreaterThan(
+  // Closed per day (#7421) takes the left half of the row below, with API
+  // rate limits beside it.
+  expect(card('Closed per day').top).toBeGreaterThan(
     card('Time to close').bottom,
+  );
+  expect(card('Closed per day').top).toBe(card('API rate limits').top);
+  expect(card('Closed per day').right).toBeLessThan(
+    card('API rate limits').left,
   );
   expect(card('Busiest repos').top).toBeGreaterThan(
     card('API rate limits').bottom,
@@ -410,6 +414,10 @@ test.each([390, 768, 1280])(
 // ---- Time to close (#7420) ----
 
 const timeCard = () => document.getElementById('time-to-close') as HTMLElement;
+const timePill = (days: number) =>
+  page
+    .getByRole('group', { name: 'Period', exact: true })
+    .getByRole('button', { name: `${days} days`, exact: true });
 const figures = () =>
   Object.fromEntries(
     [...timeCard().querySelectorAll('.ttc-figures > div')].map((f) => [
@@ -457,8 +465,7 @@ test('Time to close starts on 30 days and the pills change the data and the hint
   });
 
   await expect.poll(() => rows().length).toBe(5);
-  const pill = (days: number) =>
-    page.getByRole('button', { name: `${days} days`, exact: true });
+  const pill = timePill;
   await expect.element(pill(30)).toHaveAttribute('aria-pressed', 'true');
   expect(figures().Closed).toBe('2');
   expect(timeCard().textContent).toContain('closed in the last 30 days');
@@ -612,10 +619,10 @@ test('Time to close says plainly that a quiet window is quiet when no filter hid
       ],
     },
   });
-  await page.getByRole('button', { name: '90 days', exact: true }).click();
+  await timePill(90).click();
   await expect.poll(() => figures().Closed).toBe('5');
 
-  await page.getByRole('button', { name: '7 days', exact: true }).click();
+  await timePill(7).click();
   await page.getByLabelText('Filter by title').fill('parser');
   await expect
     .poll(() => timeCard().querySelector('.empty-state')?.textContent?.trim())
@@ -645,3 +652,200 @@ test('Time to close follows the author filter', async () => {
   button?.click();
   await expect.poll(() => figures().Closed).toBe('1');
 });
+
+// ---- Closed per day (#7421) ----
+
+const dayCard = () => document.getElementById('closed-per-day') as HTMLElement;
+const dayFigures = () =>
+  Object.fromEntries(
+    [...dayCard().querySelectorAll('.cpd-figures > div')].map((f) => [
+      f.querySelector('dt')?.textContent?.trim(),
+      f.querySelector('dd')?.textContent?.trim(),
+    ]),
+  );
+const cols = () => all('#closed-per-day-chart .cpd-col');
+const stepButton = (name: string) =>
+  page.getByRole('button', { name, exact: true });
+const periodPill = (days: number) =>
+  page
+    .getByRole('group', { name: 'Period for closed per day' })
+    .getByRole('button', { name: `${days} days`, exact: true });
+
+test('Closed per day draws a slot for every day, with no bar on a quiet one', async () => {
+  await open({
+    closed: {
+      items: [closedIssue(3, 1), closedIssue(3, 1), closedIssue(3, 24 * 3)],
+    },
+  });
+
+  await expect.poll(() => cols().length).toBe(30);
+  expect(
+    cols().filter((c) => c.querySelector('.cpd-bar')).length,
+  ).toBeLessThanOrEqual(3);
+  expect(
+    cols().filter((c) => c.querySelector('.cpd-bar')).length,
+  ).toBeGreaterThanOrEqual(2);
+  expect(
+    cols().filter((c) => c.dataset.count === '0').length,
+  ).toBeGreaterThanOrEqual(27);
+  // The axis starts at zero.
+  expect(
+    all('#closed-per-day-chart .cpd-axis span').map((s) => s.textContent),
+  ).toEqual(['2', '1', '0']);
+});
+
+test('Closed per day opens on today and the buttons step, disabling at both ends', async () => {
+  await open({
+    closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
+  });
+
+  await expect.poll(() => cols().length).toBe(30);
+  expect(dayFigures()['Typical day']).toBe('0');
+  expect(Object.values(dayFigures())).toContain('2 closed');
+  await expect.element(stepButton('Next day')).toBeDisabled();
+  await expect.element(stepButton('Previous day')).toBeEnabled();
+
+  await stepButton('Previous day').click();
+  expect(Object.values(dayFigures())).toContain('0 closed');
+  await expect.element(stepButton('Next day')).toBeEnabled();
+
+  for (let i = 0; i < 28; i++) await stepButton('Previous day').click();
+  await expect.element(stepButton('Previous day')).toBeDisabled();
+  expect(all('#closed-per-day-chart .cpd-col.selected')[0].dataset.day).toBe(
+    cols()[0].dataset.day,
+  );
+});
+
+test('Closed per day picks the day under the pointer', async () => {
+  await open({ closed: { items: [closedIssue(3, 0.01)] } });
+  await expect.poll(() => cols().length).toBe(30);
+
+  const box = cols()[0].getBoundingClientRect();
+  cols()[0].dispatchEvent(
+    new PointerEvent('pointermove', {
+      bubbles: true,
+      clientX: box.left + box.width / 2,
+      clientY: box.top + 5,
+    }),
+  );
+  await expect
+    .poll(() => all('#closed-per-day-chart .cpd-col.selected')[0].dataset.day)
+    .toBe(cols()[0].dataset.day);
+});
+
+test('one period drives Closed per day and Time to close, and the days add up to Closed', async () => {
+  await open({
+    closed: { items: [closedIssue(3, 24 * 20), closedIssue(3, 24 * 2)] },
+  });
+  await expect.poll(() => cols().length).toBe(30);
+  const sum = () => cols().reduce((n, c) => n + Number(c.dataset.count), 0);
+  expect(sum()).toBe(Number(figures().Closed));
+  expect(sum()).toBe(2);
+
+  await periodPill(7).click();
+  await expect.poll(() => cols().length).toBe(7);
+  expect(figures().Closed).toBe('1');
+  expect(sum()).toBe(1);
+  await expect.element(timePill(7)).toHaveAttribute('aria-pressed', 'true');
+  expect(dayCard().textContent).toContain('closed on each of the last 7 days');
+  // Back on today after the change.
+  await expect.element(stepButton('Next day')).toBeDisabled();
+});
+
+test('Closed per day follows the page filters and leaves out not planned', async () => {
+  await open({
+    closed: {
+      items: [
+        closedIssue(3, 1, { title: 'Fix the parser' }),
+        closedIssue(3, 1, { title: 'Write the docs' }),
+        closedIssue(3, 1, { closeReason: 'not_planned' }),
+      ],
+    },
+  });
+  await expect.poll(() => figures().Closed).toBe('2');
+  await expect.poll(() => cols().length).toBe(30);
+
+  await page.getByLabelText('Filter by title').fill('nothing like it');
+  await expect
+    .poll(() => dayCard().querySelector('.empty-state')?.textContent?.trim())
+    .toBe('No issues closed in the last 30 days match your filters.');
+  await page.getByLabelText('Filter by title').fill('');
+});
+
+test('Closed per day has empty, still filling and failed states like its neighbours', async () => {
+  await open({ closed: { items: [] } });
+  await expect
+    .poll(() => dayCard().querySelector('.empty-state')?.textContent?.trim())
+    .toBe('No issues closed in the last 30 days.');
+});
+
+test('Closed per day says it is still filling', async () => {
+  await open({ closed: { filling: true, items: [] } });
+  await expect
+    .poll(() => dayCard().querySelector('[role="status"]')?.textContent)
+    .toContain('Still filling');
+  expect(dayCard().querySelector('.empty-state')).toBeNull();
+});
+
+test('Closed per day says Data unavailable when the read fails', async () => {
+  await open({ closed: 'fails' });
+  await expect
+    .poll(() => dayCard().querySelector('.empty-state')?.textContent?.trim())
+    .toBe('Data unavailable');
+});
+
+test('a screen reader gets Closed per day as a table, and the bars are hidden', async () => {
+  await open({
+    closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
+  });
+  await expect.poll(() => cols().length).toBe(30);
+
+  expect(
+    document
+      .getElementById('closed-per-day-chart')
+      ?.getAttribute('aria-hidden'),
+  ).toBe('true');
+  const table = document.getElementById('closed-per-day-table');
+  expect(table?.closest('[aria-hidden]')).toBeNull();
+  expect(table?.querySelector('caption')?.textContent).toBe(
+    'Issues closed per day',
+  );
+  const body = [...(table?.querySelectorAll('tbody tr') ?? [])];
+  expect(body.length).toBe(30);
+  expect(body[29].children[1].textContent?.trim()).toBe('2');
+});
+
+test.each([
+  [390, 'light', 7],
+  [390, 'dark', 90],
+  [768, 'light', 30],
+  [768, 'dark', 90],
+  [1100, 'dark', 7],
+  [1280, 'light', 90],
+  [1280, 'dark', 30],
+])(
+  'Closed per day fits and is clean in axe at %ipx in %s with %i days',
+  async (width, theme, days) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await open({
+        width,
+        closed: { items: [closedIssue(3, 0.01), closedIssue(90, 24 * 5)] },
+        issues: [pull('foundry', 2)],
+      });
+      await expect.poll(() => cols().length).toBe(30);
+      await periodPill(days).click();
+      await expect.poll(() => cols().length).toBe(days);
+
+      expect(noOverflow()).toBe(true);
+      const beside = card('Closed per day').top === card('API rate limits').top;
+      expect(beside).toBe(width >= 1100);
+      expect(card('Closed per day').right).toBeLessThanOrEqual(
+        window.innerWidth,
+      );
+      expect(await axeViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
