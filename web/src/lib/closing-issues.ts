@@ -1,8 +1,8 @@
 import type { Schema } from './data/api.js';
 import { isKnownForge } from './forges';
+import { onPlainClick } from './in-app-links.js';
 import { closedCue, stateClause } from './issue-state.js';
 import { hasPillTitle, pillHoverText } from './pill-tip.js';
-import { isPlainClick } from './plain-click.js';
 import { refContent } from './related-band.js';
 import type {
   LinkPillModel,
@@ -197,12 +197,7 @@ export function closingFold(
       wire:
         external || !onFollow
           ? undefined
-          : (link) =>
-              link.addEventListener('click', (event) => {
-                if (!isPlainClick(event)) return;
-                event.preventDefault();
-                onFollow(issue);
-              }),
+          : (link) => onPlainClick(link, () => onFollow(issue)),
       className: closingPillClass(issue),
       name: closingDialogName(issue, prRepo, external),
       title: closingPillTitle(issue),

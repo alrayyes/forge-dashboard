@@ -92,3 +92,42 @@ describe('closingDialogName for an external pill', () => {
     );
   });
 });
+
+describe('a closing pill on a tracked repository in the Related band', () => {
+  const followed: ClosingIssue[] = [];
+  const click = (over: Partial<MouseEvent>) => {
+    let fire: (event: unknown) => void = () => {};
+    const i = issue({ repo: 'alrayyes/app' });
+    const fold = closingFold(
+      'k',
+      'alrayyes/app',
+      [i],
+      (x) => followed.push(x),
+      untracked,
+    ) as PillFold;
+    fold.pills[0].wire?.({
+      addEventListener: (_n: string, fn: (event: unknown) => void) => {
+        fire = fn;
+      },
+    } as unknown as HTMLAnchorElement);
+    let prevented = false;
+    fire({ button: 0, preventDefault: () => (prevented = true), ...over });
+    return { prevented, i };
+  };
+
+  test('hands a plain click over once and keeps the browser off it', () => {
+    followed.length = 0;
+    const { prevented, i } = click({});
+    expect(prevented).toBe(true);
+    expect(followed).toEqual([i]);
+  });
+
+  test.each([{ button: 1 }, { ctrlKey: true }, { shiftKey: true }])(
+    'leaves %o to the browser',
+    (over) => {
+      followed.length = 0;
+      expect(click(over).prevented).toBe(false);
+      expect(followed).toEqual([]);
+    },
+  );
+});
