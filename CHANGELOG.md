@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.26.0](https://github.com/alrayyes/forge-dashboard/compare/v18.25.0...v18.26.0) (2026-12-15)
+
+
+### Features
+
+* **web:** show status link, docs link and data age in the live details ([#7537](https://github.com/alrayyes/forge-dashboard/issues/7537)) ([7fbdf30](https://github.com/alrayyes/forge-dashboard/commit/7fbdf300d2e8ee7f41e64325e549499a94b60b0c))
+
 ## [18.25.0](https://github.com/alrayyes/forge-dashboard/compare/v18.24.0...v18.25.0) (2026-12-15)
 
 
