@@ -577,3 +577,30 @@ test('the axe helper moves on from an animation that is paused or never finishes
   // The one that never ends is named, not just waited out.
   expect(await settleAnimations(page)).toHaveLength(1);
 });
+
+test('the axe helper waits for an animation that the first one sets off', async ({
+  page,
+}) => {
+  test.setTimeout(15_000);
+  await start(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { second?: Animation };
+    const first = document.body.animate(
+      { opacity: [1, 0.99] },
+      { duration: 300 },
+    );
+    first.finished.then(() => {
+      w.second = document.body.animate(
+        { opacity: [1, 0.99] },
+        { duration: 300 },
+      );
+    });
+  });
+
+  expect(await settleAnimations(page)).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { second?: Animation }).second?.playState,
+    ),
+  ).toBe('finished');
+});

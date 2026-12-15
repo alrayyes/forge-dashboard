@@ -28,14 +28,16 @@ export async function settleAnimations(page: Page): Promise<string[]> {
             animation.effect?.getComputedTiming().iterations !== Infinity,
         );
     const describe = (animation: Animation) => {
-      const target = (animation.effect as KeyframeEffect | null)?.target;
+      const effect = animation.effect as KeyframeEffect | null;
+      const target = effect?.target;
+      const pseudo = effect?.pseudoElement ?? '';
       const name =
         (animation as CSSTransition).transitionProperty ??
         (animation as CSSAnimation).animationName ??
         'script';
       const where =
         target instanceof Element
-          ? `${target.tagName.toLowerCase()}${target.id ? `#${target.id}` : ''}`
+          ? `${target.tagName.toLowerCase()}${target.id ? `#${target.id}` : ''}${pseudo}`
           : 'pseudo-element';
       return `${name} on ${where} (${animation.playState})`;
     };
