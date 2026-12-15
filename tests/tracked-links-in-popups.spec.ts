@@ -62,6 +62,8 @@ const TITLES: Record<number, RegExp> = {
   13: /Colours are dim/,
   43: /Tidy the colours|Issue #43/,
 };
+// The notes say it their own way, so a link read from them is the notes' own.
+const NOTES = `Notes: [the colours](${other.url}), ${other.url} and [the fix](${nextPull.url}).`;
 const FORMS = 3;
 const POPUP_TEXTS = 2;
 const details = {
@@ -88,7 +90,11 @@ const details = {
   releaseNotes: null,
 };
 
-async function serve(page: Page) {
+// A release pull request shows its release notes where the description would be.
+async function serve(page: Page, releaseNotes = false) {
+  const served = releaseNotes
+    ? { ...details, releaseNotes: markdown(NOTES) }
+    : details;
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
@@ -113,7 +119,7 @@ async function serve(page: Page) {
     }),
   );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
-    route.fulfill({ json: pullRequestDetailsBody(details) }),
+    route.fulfill({ json: pullRequestDetailsBody(served) }),
   );
   await page.route('**/api/v1/issues/details*', (route: Route) =>
     route.fulfill({ json: issueDetailsBody(details) }),
@@ -135,24 +141,40 @@ const TRACKED = [
 
 const OPENERS = [
   {
+    name: 'the release notes of a pull request pop-up',
+    path: '/pull-requests.html',
+    releaseNotes: true,
+    open: (page: Page) => page.getByRole('button', { name: /^#42 / }).click(),
+  },
+  {
     name: 'the pull request pop-up',
     path: '/pull-requests.html',
+    releaseNotes: false,
     open: (page: Page) => page.getByRole('button', { name: /^#42 / }).click(),
   },
   {
     name: 'the issue pop-up',
     path: '/issues.html',
+    releaseNotes: false,
     open: (page: Page) => page.getByRole('button', { name: /^#12 / }).click(),
   },
 ];
 
-for (const { name, path, open } of OPENERS) {
+for (const { name, path, releaseNotes, open } of OPENERS) {
   test.describe(`a link to a tracked item in ${name} opens here (#7205)`, () => {
     test('every one of them', async ({ page }) => {
-      await serve(page);
+      await serve(page, releaseNotes);
       await page.goto(path);
       await open(page);
       await expect(popup(page)).toBeVisible();
+      // The right branch drew the text: notes replace the description.
+      await expect(
+        popup(page).getByRole('heading', {
+          name: releaseNotes ? 'Release notes' : 'Description',
+          exact: true,
+        }),
+      ).toBeVisible();
+      if (releaseNotes) await expect(popup(page)).toContainText('Notes: ');
       const count = FORMS * POPUP_TEXTS;
       await expect(popup(page).locator(TRACKED)).toHaveCount(count);
 
