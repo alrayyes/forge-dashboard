@@ -273,7 +273,11 @@ describe('detailsOf: what an outage says (#6350)', () => {
       {
         ...down,
         errorKind: 'unreachable',
-        providerStatus: { incidents: ['Degraded API'], components: ['Git'] },
+        providerStatus: {
+          indicator: 'major',
+          incidents: ['Degraded API'],
+          components: ['Git'],
+        },
       },
       NOW,
     );
@@ -287,7 +291,11 @@ describe('detailsOf: what an outage says (#6350)', () => {
       {
         ...down,
         errorKind: 'unreachable',
-        providerStatus: { incidents: [], components: ['Git', 'Actions'] },
+        providerStatus: {
+          indicator: 'major',
+          incidents: [],
+          components: ['Git', 'Actions'],
+        },
       },
       NOW,
     );
@@ -301,7 +309,11 @@ describe('detailsOf: what an outage says (#6350)', () => {
       {
         ...down,
         errorKind: 'unauthorized',
-        providerStatus: { incidents: ['Degraded API'], components: [] },
+        providerStatus: {
+          indicator: 'major',
+          incidents: ['Degraded API'],
+          components: [],
+        },
       },
       NOW,
     );
@@ -351,7 +363,6 @@ describe('detailsOf: what an outage says (#6350)', () => {
           fault: 'dns',
           at: '2026-12-15T11:59:00Z',
           consecutive: 3,
-          lastReadAt: null,
         },
       },
       NOW,

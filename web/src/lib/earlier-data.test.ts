@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  EARLIER_DATA_BANNER_LINE,
   earlierDataNotice,
   earlierForges,
   isEarlierData,
@@ -163,12 +162,6 @@ describe('earlierDataNotice', () => {
       ),
     ).toBe(
       "GitHub isn't answering yet either, and Forgejo is still starting up.",
-    );
-  });
-
-  test("the banner's line does not repeat the forge or the age", () => {
-    expect(EARLIER_DATA_BANNER_LINE).toBe(
-      'Rows marked Earlier data may be an earlier answer, and no action can run on them while this lasts.',
     );
   });
 });

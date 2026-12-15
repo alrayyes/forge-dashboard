@@ -311,14 +311,17 @@
         reachable: false,
         errorKind: "unreachable",
         staleRepoCount: 2,
-        providerStatus: { incidents: ["Degraded API"], components: [] },
+        providerStatus: {
+          indicator: "major",
+          incidents: ["Degraded API"],
+          components: [],
+        },
         failure: {
           path: "error",
           request: "listing",
           fault: "dns",
           at: new Date().toISOString(),
           consecutive: 2,
-          lastReadAt: null,
         },
       },
     ]}

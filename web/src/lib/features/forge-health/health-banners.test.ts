@@ -26,7 +26,6 @@ function setup() {
   const banners = new HealthBanners();
   const draws = createBannerDraws(banners, {
     said: facts.said,
-    firstRefreshDone: () => true,
     listsPulls: () => facts.listsPulls,
     pulls: () => [{ forge: 'github', status: { code: 'forge_unreachable' } }],
     draw: () => {},
@@ -44,40 +43,22 @@ function setup() {
   return { facts, banners, draws, forges };
 }
 
-test('names a forge that is down, and stops once it answers', () => {
+test('names the rows of a forge that is down, and stops once it answers', () => {
   const t = setup();
   t.forges(down);
-  expect(t.banners.down.map((f) => f.forge)).toEqual(['github']);
-  expect(t.banners.earlier).toBe(true);
-  expect(t.banners.notice).toEqual([]);
+  expect(t.banners.notice.map((f) => f.label.toLowerCase())).toEqual([
+    'github',
+  ]);
 
   t.forges(up);
-  expect(t.banners.down).toEqual([]);
-  expect(t.banners.earlier).toBe(false);
+  expect(t.banners.notice).toEqual([]);
 });
 
 test('a view that lists no pull requests says nothing of earlier data', () => {
   const t = setup();
   t.facts.listsPulls = false;
   t.forges(down);
-  expect(t.banners.earlier).toBe(false);
-});
-
-test('a spent rate limit is not named by the unreachable banner', () => {
-  const t = setup();
-  t.forges({
-    ...down,
-    errorKind: 'rate_limited',
-    rateLimits: [
-      {
-        name: 'rest',
-        limit: 5000,
-        remaining: 0,
-        resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
-      },
-    ],
-  });
-  expect(t.banners.down).toEqual([]);
+  expect(t.banners.notice).toEqual([]);
 });
 
 test('the error banner is new each time, and quiet once the page is gone', () => {

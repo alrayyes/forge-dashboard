@@ -130,7 +130,6 @@ for (const width of [390, 1280]) {
     await expect(notice).toHaveText(
       'Forge Board is starting up, so rows marked Earlier data are saved from 10m ago until GitHub answers, and no action can run on them until then.',
     );
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
 
     for (const n of [1, 2]) {
       await expect(row(page, n).locator('.earlier-data')).toContainText(
@@ -144,19 +143,16 @@ for (const width of [390, 1280]) {
     await expectAxeClean(page);
   });
 
-  test(`${width}px: an unreachable forge's banner carries the sentence, with no second notice`, async ({
+  test(`${width}px: an unreachable forge is named by the one notice`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, { forges: [outage()], prs: [stale(1), stale(2)] });
 
-    const banner = page.locator('#unreachable-banner');
-    await expect(banner).toContainText('GitHub is unreachable.');
-    await expect(banner).toContainText(
-      'Rows marked Earlier data may be an earlier answer, and no action can run on them while this lasts.',
+    await expect(page.locator('#earlier-data-notice')).toHaveCount(1);
+    await expect(page.locator('#earlier-data-notice')).toContainText(
+      "GitHub isn't answering yet",
     );
-    await expect(page.locator('.unreachable-banner-earlier')).toHaveCount(1);
-    await expect(page.locator('#earlier-data-notice')).toHaveCount(0);
     await expect(page.locator('#pr-rows .earlier-data')).toHaveCount(2);
     await expectNoOverflow(page);
     await expectAxeClean(page);
@@ -245,7 +241,6 @@ for (const [name, down] of [
 
     await push(page, { forges: [up()], prs: [pr(1), pr(2)] });
 
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     await expect(page.locator('#earlier-data-notice')).toHaveCount(0);
     // The rows themselves are held, as paused rows are.
     await expect(page.locator('#pr-rows .earlier-data')).toHaveCount(2);
@@ -259,7 +254,7 @@ const markedThenNot = [
 
 for (const [name, down, said] of [
   ['starting', starting, '#earlier-data-notice'],
-  ['unreachable', outage, '.unreachable-banner-earlier'],
+  ['unreachable', outage, '#earlier-data-notice'],
 ] as const) {
   test(`filtering and paging leave the sentence of a ${name} forge where it is`, async ({
     page,
@@ -313,9 +308,9 @@ test('a starting forge beside an unreachable one names each once', async ({
     prs: [stale(1), stale(3, { forge: 'forgejo' })],
   });
 
-  await expect(page.locator('.unreachable-banner-earlier')).toHaveCount(1);
-  await expect(page.locator('#earlier-data-notice')).toHaveText(
-    'Forgejo is still starting up too, and its rows are from 10m ago.',
+  await expect(page.locator('#earlier-data-notice')).toHaveCount(1);
+  await expect(page.locator('#earlier-data-notice')).toContainText(
+    "GitHub isn't answering yet, and Forgejo is still starting up",
   );
 });
 

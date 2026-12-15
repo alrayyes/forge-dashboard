@@ -1,6 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import { test } from './server-fixture';
 import { settle } from './settle-helper';
 
@@ -98,10 +98,10 @@ test.describe('live stream start (#1569)', () => {
     });
     await page.goto('/pull-requests.html');
 
-    await expect(page.locator('#unreachable-banner')).toContainText(
-      /Showing data from .*, 3m ago/,
-      { timeout: 15_000 },
-    );
+    await expect(page.locator('.live-status-button')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(await openForgeStatus(page)).toContainText(/3m ago/);
     expect(streamRequests).toBeGreaterThan(1);
     // The mocked 404 is the one request the browser logs; nothing else is.
     expect(

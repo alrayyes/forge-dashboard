@@ -143,7 +143,6 @@ async function expectNoStartingUp(page: Page) {
     /starting up/i,
   );
   await expect(page.locator('#earlier-data-notice')).toHaveCount(0);
-  await expect(page.locator('#unreachable-banner')).toHaveCount(0);
   await expect(page.locator('.live-control .live-status')).toContainText(
     'Live',
   );
@@ -181,8 +180,8 @@ test.describe('a restart with fresh saved rows', () => {
     page,
   }) => {
     await open(page, { forges: [outage(1)], prs: [heldRow(1)] });
-    await expect(page.locator('#unreachable-banner')).toContainText(
-      'GitHub is unreachable',
+    await expect(page.locator('#forge-health-live')).toContainText(
+      'GitHub unreachable',
     );
     await expect(page.locator('#pr-rows .earlier-data')).toHaveCount(1);
   });

@@ -27,6 +27,7 @@
     kept = false,
     shared,
     onsignin,
+    onretry,
   }: {
     paused: boolean;
     updatedAt: string | null;
@@ -49,6 +50,8 @@
     shared?: Schema<"SharedFailure">;
     // Opens the sign-in page; the shared route when absent.
     onsignin?: () => void;
+    // Asks the forges again from the details; the refresh button's when absent.
+    onretry?: () => void;
   } = $props();
 
   let now = $state(Date.now());
@@ -159,7 +162,7 @@
   {now}
   {shared}
   {onsignin}
-  onretry={onrefresh ? () => onrefresh?.() : undefined}
+  onretry={onretry ?? (onrefresh ? () => onrefresh?.() : undefined)}
   busy={refreshing || locked}
   fallback={() => document.getElementById("force-refresh-button")}
 />

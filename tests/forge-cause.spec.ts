@@ -84,7 +84,6 @@ test.describe('forge cause (#4998)', () => {
     await expect(page.locator('#forge-health')).toContainText(
       'GitHub starting up',
     );
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     await expect(page.getByText(/GitHub (is )?unreachable/)).toHaveCount(0);
     await expectAccessible(page);
   });
@@ -106,7 +105,6 @@ test.describe('forge cause (#4998)', () => {
     await expect(page.locator('#forge-health-live')).toContainText(
       'GitHub slow to answer',
     );
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     await expectAccessible(page);
 
     state.forge = good();
@@ -117,7 +115,7 @@ test.describe('forge cause (#4998)', () => {
     await expect(age).toHaveCount(0);
   });
 
-  test('a forge that goes from slow to down shows the unreachable banner', async ({
+  test('a forge that goes from slow to down reads unreachable', async ({
     page,
   }) => {
     const state = { forge: slow() };
@@ -126,8 +124,8 @@ test.describe('forge cause (#4998)', () => {
     await expect(status(page)).toHaveText('Slow to answer');
 
     state.forge = down();
-    await expect(page.locator('#unreachable-banner')).toContainText(
-      'GitHub is unreachable.',
+    await expect(page.locator('#forge-health-live')).toContainText(
+      'GitHub unreachable',
     );
     await expect(page.locator('#forge-health')).not.toContainText(
       'slow to answer',
