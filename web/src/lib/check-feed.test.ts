@@ -625,6 +625,57 @@ describe('watch', () => {
     expect(got).toEqual([{ checks: [] }]);
   });
 
+  // #7504: the server dropped the stream, so every watch queued behind the
+  // refused one would be refused too.
+  describe('a watch refused because the stream is gone', () => {
+    function gone() {
+      const posts: Post[] = [];
+      let answer!: (status: number) => void;
+      let first = true;
+      const feed = createCheckFeed({
+        newId: () => 'stream-0001',
+        post: (body) => {
+          posts.push(JSON.parse(body));
+          if (!first) return Promise.resolve(204);
+          first = false;
+          return new Promise<number>((resolve) => {
+            answer = resolve;
+          });
+        },
+        unauthorized: () => {},
+        timeoutMs: 60000,
+      });
+      const source = new FakeSource();
+      feed.attach(source);
+      source.open();
+      feed.watch(pr, () => {});
+      feed.watch(branch, () => {});
+      void feed.refresh(pr);
+      return { feed, source, posts, refuse: () => answer(404) };
+    }
+
+    test('sends no watch queued behind it', async () => {
+      const { posts, refuse } = gone();
+      await flush();
+      refuse();
+      await flush();
+      expect(posts).toHaveLength(1);
+    });
+
+    test('sends the latest watch once the stream opens again', async () => {
+      const { source, posts, refuse } = gone();
+      await flush();
+      refuse();
+      await flush();
+      source.open();
+      await flush();
+      expect(posts.at(-1)).toEqual({
+        streamId: 'stream-0001',
+        subjects: [pr, branch],
+      });
+    });
+  });
+
   test('sends a signed-out page to the login', async () => {
     const { feed, source, redirects } = harness(401);
     source.open();
