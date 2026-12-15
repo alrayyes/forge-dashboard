@@ -5,6 +5,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { issueDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { settleAnimations } from './settle-animations-helper';
 
 // The issue dialog closes its issue from the menu of its state pill, with or
 // without a comment (#7278). A close asks for no confirmation: a snackbar
@@ -121,30 +122,8 @@ async function start(
   return { state, dialog };
 }
 
-// The longest the helper waits for animations to settle. A paused animation,
-// or one that never ends, keeps `finished` pending for good; without a cap the
-// journey hung to the test timeout (#7452). A real transition ends in well
-// under a second, so the cap only ever fires on one that won't.
-const SETTLE_CAP_MS = 2_000;
-
 async function expectNoViolations(page: Page) {
-  // Let the finite animations finish first: a scan mid-transition reads
-  // blended colours. A looping one never ends, and a paused one doesn't until
-  // someone resumes it, so neither is waited for.
-  await page.evaluate(async (cap) => {
-    const settling = document
-      .getAnimations()
-      .filter(
-        (animation) =>
-          animation.playState !== 'paused' &&
-          animation.effect?.getComputedTiming().iterations !== Infinity,
-      )
-      .map((animation) => animation.finished.catch(() => undefined));
-    await Promise.race([
-      Promise.all(settling),
-      new Promise((resolve) => setTimeout(resolve, cap)),
-    ]);
-  }, SETTLE_CAP_MS);
+  await settleAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
