@@ -56,6 +56,7 @@ CHANGELOG.md
 /internal/api/static/releases.html
 /internal/api/static/login.html
 /internal/api/static/insights.html
+/internal/api/static/audit-log.html
 /internal/api/static/issues.html
 /internal/api/static/index.html
 /internal/api/static/help.html

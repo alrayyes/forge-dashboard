@@ -95,12 +95,13 @@ test('with releases, Releases takes the Issues slot on the bar (#7380)', () => {
   expect(bar().querySelector('a[href="/issues.html"]')).toBeNull();
 });
 
-test('with releases, the sheet lists Issues first, then Insights, Help, Settings, Sign out', () => {
+test('with releases, the sheet lists Issues first, then Insights, Audit log, Help, Settings, Sign out', () => {
   show({ showReleases: true, releases: count() });
   more().click();
   expect(rows()).toEqual([
     expect.stringContaining('Issues'),
     'Insights',
+    'Audit log',
     'Help',
     'Settings',
     'Sign out',
@@ -112,7 +113,13 @@ test('without releases, Issues is on the bar and the sheet has no Releases row (
   show();
   more().click();
   expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
-  expect(rows()).toEqual(['Insights', 'Help', 'Settings', 'Sign out']);
+  expect(rows()).toEqual([
+    'Insights',
+    'Audit log',
+    'Help',
+    'Settings',
+    'Sign out',
+  ]);
 });
 
 test('the Releases tab shows its count and failing state, and is current on /releases', () => {

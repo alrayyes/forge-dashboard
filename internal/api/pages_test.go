@@ -24,6 +24,7 @@ func TestPages_RequireASession(t *testing.T) {
 		"/?q=x":                   "/login.html?next=%2F%3Fq%3Dx",
 		"/issues.html":            "/login.html?next=%2Fissues.html",
 		"/insights.html":          "/login.html?next=%2Finsights.html",
+		"/audit-log.html":         "/login.html?next=%2Faudit-log.html",
 		"/releases.html":          "/login.html?next=%2Freleases.html",
 		"/bots.html":              "/login.html?next=%2Fbots.html",
 		"/pull-requests.html?q=a": "/login.html?next=%2Fpull-requests.html%3Fq%3Da",
