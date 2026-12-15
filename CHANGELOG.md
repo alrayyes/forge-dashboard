@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.20.3](https://github.com/alrayyes/forge-dashboard/compare/v18.20.2...v18.20.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* a stream the server dropped costs one refused watch, logged below warning ([#7507](https://github.com/alrayyes/forge-dashboard/issues/7507)) ([4c50f2a](https://github.com/alrayyes/forge-dashboard/commit/4c50f2adeeeca96a94c0a9015c5b401ba2d5ba78))
+
 ## [18.20.2](https://github.com/alrayyes/forge-dashboard/compare/v18.20.1...v18.20.2) (2026-12-15)
 
 
