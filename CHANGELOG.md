@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.15.1](https://github.com/alrayyes/forge-dashboard/compare/v18.15.0...v18.15.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** read a branch's checks again after an accepted rerun ([#7465](https://github.com/alrayyes/forge-dashboard/issues/7465)) ([dc897dd](https://github.com/alrayyes/forge-dashboard/commit/dc897dd2767e697b9409753b447c7c1ebe1ab387))
+
 ## [18.15.0](https://github.com/alrayyes/forge-dashboard/compare/v18.14.0...v18.15.0) (2026-12-15)
 
 
