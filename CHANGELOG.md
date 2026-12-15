@@ -1,5 +1,17 @@
 # Changelog
 
+## [18.24.0](https://github.com/alrayyes/forge-dashboard/compare/v18.23.0...v18.24.0) (2026-12-15)
+
+
+### Features
+
+* **web:** show a low budget as an amber chip in the live control ([#7525](https://github.com/alrayyes/forge-dashboard/issues/7525)) ([d660475](https://github.com/alrayyes/forge-dashboard/commit/d660475f52b77fa7c11d54dab90caeec04125ded))
+
+
+### Bug Fixes
+
+* **dashboard:** keep a successful automatic update from being sent twice ([#7527](https://github.com/alrayyes/forge-dashboard/issues/7527)) ([c95f44a](https://github.com/alrayyes/forge-dashboard/commit/c95f44a53a88da1b9423523c422ff8ae3235e0cb))
+
 ## [18.23.0](https://github.com/alrayyes/forge-dashboard/compare/v18.22.1...v18.23.0) (2026-12-15)
 
 
