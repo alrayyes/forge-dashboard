@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from './details-body-helper';
+import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // The Audit log page built to the #7072 mockups: two tabs with their own
@@ -61,24 +63,23 @@ async function serve(page: Page, forge = [forgeCall(1), forgeCall(2)]) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [],
-          issues: [],
-          openIssueCount: 0,
-          repos: [
-            {
-              forge: 'github',
-              fullName: TRACKED,
-              url: TRACKED_URL,
-              openPullRequests: 0,
-            },
-          ],
-          hiddenDrafts: 0,
-        }),
-      ),
+      body: JSON.stringify({
+        ...fullDashboard([]),
+        repos: [
+          {
+            forge: 'github',
+            fullName: TRACKED,
+            url: TRACKED_URL,
+            hasWebhook: false,
+            canManageWebhooks: false,
+            ignored: false,
+            ignoredPRs: false,
+            ignoredIssues: false,
+            autoUpdateBranch: false,
+            rebaseBots: false,
+          },
+        ],
+      }),
     }),
   );
   // A followed forge link goes nowhere real.
@@ -92,21 +93,23 @@ async function serve(page: Page, forge = [forgeCall(1), forgeCall(2)]) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        ...pullRequestDetailsBody({
-          description: {
-            text: 'Dummy text',
-            format: 'markdown',
-            truncated: false,
-            edited: false,
-            reactions: {
-              thumbsUp: { count: 0, logins: [] },
-              thumbsDown: { count: 0, logins: [] },
+        ...issueDetailsBody({
+          ...pullRequestDetailsBody({
+            description: {
+              text: 'Dummy text',
+              format: 'markdown',
+              truncated: false,
+              edited: false,
+              reactions: {
+                thumbsUp: { count: 0, logins: [] },
+                thumbsDown: { count: 0, logins: [] },
+              },
             },
-          },
-          comments: [],
-          commentCount: 0,
-          commentsTruncated: false,
-          releaseNotes: null,
+            comments: [],
+            commentCount: 0,
+            commentsTruncated: false,
+            releaseNotes: null,
+          }),
         }),
         state: 'open',
       }),
@@ -140,8 +143,8 @@ test.describe('the audit log (#7472)', () => {
     await open(page);
     const link = page.getByRole('link', { name: `${TRACKED}#1` }).first();
     await expect(link).toHaveAttribute('href', `${TRACKED_URL}/issues/1`);
-    const popup = page.waitForEvent('popup');
-    await link.click({ modifiers: ['Control'] });
+    const popup = page.context().waitForEvent('page');
+    await link.click({ modifiers: ['ControlOrMeta'] });
     await popup;
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
@@ -149,7 +152,7 @@ test.describe('the audit log (#7472)', () => {
   test('a middle click follows the forge link', async ({ page }) => {
     await serve(page);
     await open(page);
-    const popup = page.waitForEvent('popup');
+    const popup = page.context().waitForEvent('page');
     await page
       .getByRole('link', { name: `${TRACKED}#1` })
       .first()
