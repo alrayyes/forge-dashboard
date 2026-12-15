@@ -155,7 +155,7 @@ async function open(
     }
     if (number === '5000')
       return route.fulfill({
-        status: 502,
+        status: 500,
         contentType: 'application/json',
         body: JSON.stringify({ error: 'the forge could not be reached' }),
       });

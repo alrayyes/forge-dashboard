@@ -312,7 +312,7 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
     let failing = true;
     await mockDetails(page, () =>
       failing
-        ? { status: 502, json: { error: 'the forge is unreachable' } }
+        ? { status: 500, json: { error: 'the forge is unreachable' } }
         : { json: details(12) },
     );
     await page.goto('/pull-requests.html');
@@ -658,7 +658,7 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
     let failing = true;
     await mockDetails(page, () =>
       failing
-        ? { status: 502, json: { error: 'the forge is unreachable' } }
+        ? { status: 500, json: { error: 'the forge is unreachable' } }
         : { json: details(12) },
     );
     await page.goto('/pull-requests.html');
@@ -679,7 +679,7 @@ test.describe('the comment pill opens the dialog at the newest comment', () => {
     let failing = false;
     await mockDetails(page, () =>
       failing
-        ? { status: 502, json: { error: 'the forge is unreachable' } }
+        ? { status: 500, json: { error: 'the forge is unreachable' } }
         : { json: details(12) },
     );
     await page.goto('/pull-requests.html');
