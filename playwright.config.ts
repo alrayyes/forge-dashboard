@@ -186,6 +186,7 @@ const singleUserSpecs = [
   '**/author-choices-per-forge.spec.ts',
   '**/pr-details-cache.spec.ts',
   '**/details-kept-current.spec.ts',
+  '**/pr-details-restart-retry.spec.ts',
   '**/pr-details-dialog.spec.ts',
   '**/pr-details-description-scroll.spec.ts',
   '**/pr-details-dependabot-description.spec.ts',

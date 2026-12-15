@@ -246,6 +246,7 @@ pr-details-dependabot-description.spec.ts,5.843,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,22.227,5,5,A,,0.0
 pr-details-dialog.spec.ts,40.309,41,25,A,,15.7
 pr-details-images.spec.ts,23.478,10,10,A,,0.0
+pr-details-restart-retry.spec.ts,8.3,1,1,A,,0.0
 pr-details-short-viewport.spec.ts,4.665,5,5,A,,0.0
 pr-details-title-code.spec.ts,7.701,5,3,A,,3.1
 pr-dialog-actions.spec.ts,26.247,33,17,A,web/src/lib/footer-order.test.ts (proven),12.7

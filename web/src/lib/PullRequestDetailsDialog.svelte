@@ -112,6 +112,8 @@
   import { repoUrlOf } from "#lib/repo-url.js";
   import { lineCommentsNote } from "#lib/line-comments-note.js";
   import { rateLimitResetText } from "#lib/rate-limit.js";
+  import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
+  import { UPDATING_MESSAGE } from "#lib/features/forge-health/updating.js";
   import type { Retyped, Schema } from "#lib/data/api.js";
 
   // An error the server explained, as opposed to a network or chunk failure.
@@ -232,6 +234,8 @@
   let returnFocusId = "";
   let returnFocusFallbackId = $state("");
   let phase = $state<"loading" | "error" | "ready">("loading");
+  // The live read failed like a restart and is being retried (#7471).
+  let updating = $state(false);
   let errorMessage = $state("");
   let details = $state<Details | null>(null);
   // The cache key of a pull request that was opened from a bare number. Only
@@ -827,6 +831,7 @@
     if (!current) return true;
     const mine = ++token;
     const generation = detailsCache.generation();
+    updating = false;
     if (!quiet) {
       phase = "loading";
       details = null;
@@ -861,9 +866,18 @@
       ]);
       clearTimeout(timer);
       if (vouched && mine === token) return true;
-      const res = await fetch(detailsUrlOf(current), {
-        headers: { Accept: "application/json" },
-      });
+      const res = await retryRestartRead(
+        () =>
+          fetch(detailsUrlOf(current), {
+            headers: { Accept: "application/json" },
+          }),
+        {
+          onWaiting: () => {
+            if (mine === token && !quiet && phase !== "ready") updating = true;
+          },
+        },
+      );
+      updating = false;
       if (res.status === 401) {
         goToSignIn();
         return true;
@@ -976,6 +990,7 @@
 
       return false;
     } finally {
+      if (mine === token) updating = false;
       liveDoneFor = mine;
     }
   }
@@ -1177,7 +1192,11 @@
       <div class="details-body-fill">
         {#if phase === "loading"}
           <div class="details-skeleton" role="status">
-            <span class="visually-hidden">Loading details</span>
+            {#if updating}
+              <span class="details-updating">{UPDATING_MESSAGE}</span>
+            {:else}
+              <span class="visually-hidden">Loading details</span>
+            {/if}
             <span class="skeleton-line"></span>
             <span class="skeleton-line short"></span>
             <span class="skeleton-line"></span>
@@ -1366,6 +1385,10 @@
   }
   .skeleton-line.short {
     width: 55%;
+  }
+  .details-updating {
+    color: var(--ink);
+    font-size: 0.8125rem;
   }
   .details-error {
     display: flex;

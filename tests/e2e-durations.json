@@ -239,6 +239,7 @@
   "pr-details-description-scroll.spec.ts": 22.227,
   "pr-details-dialog.spec.ts": 40.309,
   "pr-details-images.spec.ts": 23.478,
+  "pr-details-restart-retry.spec.ts": 8.3,
   "pr-details-short-viewport.spec.ts": 4.665,
   "pr-details-title-code.spec.ts": 7.701,
   "pr-dialog-actions.spec.ts": 26.247,

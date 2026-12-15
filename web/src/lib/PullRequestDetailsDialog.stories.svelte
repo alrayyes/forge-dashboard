@@ -427,7 +427,7 @@
   name="Error"
   beforeEach={() =>
     mockFetch([
-      { match: ROUTE, status: 502, body: { error: "GitHub did not answer." } },
+      { match: ROUTE, status: 500, body: { error: "GitHub did not answer." } },
     ])}
   play={async ({ canvasElement }) => {
     await opened(canvasElement);
