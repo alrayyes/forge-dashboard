@@ -86,13 +86,13 @@
     {#if rows.length === 0}
       <p class="live-details-empty">Every forge is answering.</p>
     {/if}
-    {#each rows as row (row.forge)}
+    {#each rows as row, i (i)}
       <div
         class="live-details-forge"
         role="group"
-        aria-labelledby="live-details-{row.forge}"
+        aria-labelledby="live-details-forge-{i}"
       >
-        <h3 id="live-details-{row.forge}">
+        <h3 id="live-details-forge-{i}">
           {forgeLabelOf(row.forge)}{#if row.words}: {row.words}{/if}
         </h3>
         {#if row.budgets.length > 0}

@@ -35,6 +35,7 @@
   let down: LiveDetails | undefined = $state();
   let opener: HTMLButtonElement | undefined = $state();
   let busy: LiveDetails | undefined = $state();
+  let twin: LiveDetails | undefined = $state();
 </script>
 
 <!-- A spent budget comes back by itself at its reset, so there is no Retry. -->
@@ -143,5 +144,42 @@
     onretry={onbusyretry}
     busy
     forges={[{ forge: "github", reachable: false, errorKind: "unreachable" }]}
+  />
+</Story>
+
+<!-- Two hosts of one kind are two rows, each with its own Retry, and no id
+     is shared between them. -->
+<Story
+  asChild
+  name="Two hosts of one kind"
+  play={async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Open details" }),
+    );
+    const dialog = within(canvasElement).getByRole("dialog", {
+      name: "Forge status",
+    });
+    await expect(within(dialog).getAllByRole("group")).toHaveLength(2);
+    await expect(
+      within(dialog).getAllByRole("button", { name: "Retry github" }),
+    ).toHaveLength(1);
+    await expectNoViolations(canvasElement, "light");
+  }}
+>
+  <button type="button" onclick={(e) => twin?.open(e.currentTarget)}>
+    Open details
+  </button>
+  <LiveDetails
+    bind:this={twin}
+    onretry={fn()}
+    forges={[
+      { forge: "github", reachable: false, errorKind: "unreachable" },
+      {
+        forge: "github",
+        rateLimits: [
+          { name: "rest", limit: 5000, remaining: 0, resetsAt: ahead() },
+        ],
+      },
+    ]}
   />
 </Story>
