@@ -96,6 +96,18 @@ describe('the dialog header', () => {
     expect(h.drawn.scoped).toEqual([true]);
   });
 
+  test('draws the CI pill so it opens the checks dialog, as a row does', () => {
+    const asked: Array<boolean | undefined> = [];
+    const h = header({
+      ciPillProps: (_item, interactive) => {
+        asked.push(interactive);
+        return {} as never;
+      },
+    });
+    h.detailsStatus(pr());
+    expect(asked).toEqual([true]);
+  });
+
   test('says a pull request is out of date and its release version', () => {
     const h = header();
     h.detailsStatus(

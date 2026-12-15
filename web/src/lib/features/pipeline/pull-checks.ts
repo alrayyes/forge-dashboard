@@ -1,7 +1,7 @@
 import { findAction } from '#lib/allowed-actions.js';
 import type { RunFacts } from '#lib/check-feed.js';
 import { copyButton } from '#lib/copy-details.js';
-import { domSafeId, prKey } from '#lib/data/pull-key.js';
+import { DIALOG_ID_SCOPE, domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { rerunBlockedLock } from '#lib/forge-lock.js';
 import { forgeLabelOf } from '#lib/forges.js';
@@ -230,9 +230,13 @@ export function createPullChecks(page: ChecksPage) {
         pipelineRerunLock.reset();
         page.draw();
         if (rowKey) {
-          document
-            .getElementById(`pipeline-trigger-${domSafeId(rowKey)}`)
-            ?.focus();
+          // Opened from the pull request's dialog, focus goes back to the
+          // pill there; otherwise to the row's.
+          const id = `pipeline-trigger-${domSafeId(rowKey)}`;
+          (
+            document.getElementById(`${DIALOG_ID_SCOPE}${id}`) ??
+            document.getElementById(id)
+          )?.focus();
         }
       },
     });

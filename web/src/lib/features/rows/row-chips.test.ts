@@ -51,6 +51,13 @@ describe('the CI pill', () => {
     );
   });
 
+  test('has its own id in the dialog, apart from the row behind it', () => {
+    const c = chips({ idScope: () => 'dialog-' });
+    expect(c.ciPillProps(pr()).id).toBe(
+      'dialog-pipeline-trigger-github-demo-owner-demo-repo-7',
+    );
+  });
+
   test('reads the open dialog list over the snapshot', () => {
     const fold = { ci: 'failure', awaiting: false } as never;
     const c = chips({
