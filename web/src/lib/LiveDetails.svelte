@@ -1,0 +1,160 @@
+<script lang="ts">
+  // The details behind the live status (#6350): for each forge with a fault or a
+  // budget, what it says in words, the budgets, and Retry where trying again can
+  // help. A bottom sheet on a phone and a centred modal on desktop. It is a
+  // native modal <dialog>, so the browser traps focus, closes on Escape and the
+  // close button, and focus goes back to the control that opened it.
+  import { forgeLabelOf } from "#lib/forges.js";
+  import { type CausedForges } from "#lib/live-control.js";
+  import { detailsOf } from "#lib/live-details.js";
+
+  let {
+    forges = [],
+    now = Date.now(),
+    onretry,
+  }: {
+    forges?: CausedForges;
+    now?: number;
+    onretry?: (forge: string) => void;
+  } = $props();
+
+  let dialog: HTMLDialogElement;
+  let opener: HTMLElement | null = null;
+
+  const rows = $derived(
+    forges
+      .map((f) => detailsOf(f, now))
+      .filter((d) => d.words !== null || d.budgets.length > 0),
+  );
+
+  export function open(from: HTMLElement | null = null) {
+    if (dialog.open) return;
+    opener = from;
+    dialog.showModal();
+  }
+
+  function onclose() {
+    opener?.focus();
+    opener = null;
+  }
+
+  // A click on the backdrop lands on the dialog itself, not on its content.
+  function scrim(e: MouseEvent) {
+    if (e.target === dialog) dialog.close();
+  }
+</script>
+
+<dialog
+  bind:this={dialog}
+  class="live-details"
+  aria-labelledby="live-details-title"
+  {onclose}
+  onclick={scrim}
+>
+  <div class="live-details-head">
+    <h2 id="live-details-title">Forge status</h2>
+    <button
+      class="live-details-close"
+      type="button"
+      aria-label="Close"
+      onclick={() => dialog.close()}
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+    </button>
+  </div>
+  {#if rows.length === 0}
+    <p class="live-details-empty">Every forge is answering.</p>
+  {/if}
+  {#each rows as row (row.forge)}
+    <section class="live-details-forge" aria-label={forgeLabelOf(row.forge)}>
+      <h3>
+        {forgeLabelOf(row.forge)}{#if row.words}: {row.words}{/if}
+      </h3>
+      {#if row.budgets.length > 0}
+        <ul class="live-details-budgets">
+          {#each row.budgets as line (line)}<li>{line}</li>{/each}
+        </ul>
+      {/if}
+      {#if row.retry}
+        <button type="button" onclick={() => onretry?.(row.forge)}>
+          Retry
+        </button>
+      {/if}
+    </section>
+  {/each}
+</dialog>
+
+<style>
+  .live-details:not([open]) {
+    display: none;
+  }
+  .live-details[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+    width: min(440px, 100vw);
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 12px 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .live-details::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  /* A phone gets a sheet pinned to the bottom edge, as the More sheet is. */
+  @media (max-width: 640px) {
+    .live-details[open] {
+      position: fixed;
+      inset: auto 0 0 0;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      border-bottom: 0;
+      border-radius: 16px 16px 0 0;
+    }
+  }
+  .live-details-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .live-details-head h2,
+  .live-details-forge h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+  .live-details-forge h3 {
+    font-size: 0.875rem;
+  }
+  .live-details-budgets {
+    margin: 4px 0 8px;
+    padding-left: 18px;
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+  }
+  .live-details-empty {
+    margin: 0;
+    color: var(--ink-3);
+  }
+  @media (forced-colors: active) {
+    .live-details[open] {
+      border: 1px solid CanvasText;
+    }
+  }
+</style>
