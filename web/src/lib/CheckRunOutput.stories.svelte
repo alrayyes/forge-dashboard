@@ -369,11 +369,11 @@
   name="Failed read, try again"
   beforeEach={() =>
     mockFetch([
-      { match: /\/api\/v1\/checks\/log/, status: 502, body: { error: "bad" } },
+      { match: /\/api\/v1\/checks\/log/, status: 500, body: { error: "bad" } },
     ])}
   play={async ({ canvasElement }) => {
     const error = await errorOf(canvasElement);
-    await expect(error).toHaveTextContent("didn't answer (502)");
+    await expect(error).toHaveTextContent("didn't answer (500)");
     const retry = within(error).getByRole("button", {
       name: "Try again: test / go",
     });

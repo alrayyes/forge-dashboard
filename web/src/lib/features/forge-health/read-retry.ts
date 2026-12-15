@@ -82,13 +82,15 @@ async function attemptRead(
   }
 }
 
+export type RetryOpts = {
+  env?: RetryEnv;
+  onWaiting?: () => void;
+  shouldStop?: () => boolean;
+};
+
 export async function retryRestartRead(
   read: () => Promise<Response>,
-  opts: {
-    env?: RetryEnv;
-    onWaiting?: () => void;
-    shouldStop?: () => boolean;
-  } = {},
+  opts: RetryOpts = {},
 ): Promise<Response> {
   const env = opts.env ?? realEnv;
   const started = env.now();

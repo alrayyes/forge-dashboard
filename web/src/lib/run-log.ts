@@ -2,6 +2,7 @@
 // the dialog says how to select text and which fetch to use.
 
 import type { Query, Unchecked } from './data/api.js';
+import { type RetryOpts, retryRestartRead } from './features/forge-health';
 import { type Check, checkState } from './pipeline-checks';
 
 // The kilobytes the server keeps of a long log. GET /api/v1/checks/log cuts
@@ -75,11 +76,19 @@ export async function loadRunLog(
   forgeName: string,
   fetchImpl: typeof fetch = fetch,
   timeoutMs?: number,
+  restart?: RetryOpts,
 ): Promise<LogResult> {
   const signal =
     timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
   try {
-    return await readRunLog(url, forgeName, fetchImpl, signal);
+    // A panel that shows the log retries a read that fails like a restart,
+    // quietly (#7471). A copy passes nothing and reads once.
+    const read = restart
+      ? (u: string, init?: RequestInit) =>
+          retryRestartRead(() => fetchImpl(u, init), restart)
+      : fetchImpl;
+
+    return await readRunLog(url, forgeName, read as typeof fetch, signal);
   } catch (err) {
     const why =
       err instanceof Error && err.name === 'TimeoutError'
