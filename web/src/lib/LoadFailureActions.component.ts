@@ -7,6 +7,7 @@ import LoadFailureActions from './LoadFailureActions.svelte';
 afterEach(() => {
   setAppVersion(undefined);
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const FAILURE = {
@@ -30,6 +31,10 @@ function clipboard(writeText: (text: string) => Promise<void>) {
 
 test('Copy puts the exact text on the clipboard and says so', async () => {
   setAppVersion('16.17.0');
+  // Only the clock is faked, so the time is the moment the failure was shown
+  // and not the later moment Copy is pressed (#7470).
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-15T10:00:00.000Z'));
   const written: string[] = [];
   clipboard(async (text) => {
     written.push(text);
@@ -39,6 +44,7 @@ test('Copy puts the exact text on the clipboard and says so', async () => {
     failure: FAILURE,
   });
 
+  vi.setSystemTime(new Date('2026-12-15T10:05:00.000Z'));
   await screen.getByRole('button', { name: 'Copy error details' }).click();
 
   expect(written).toEqual([
@@ -48,6 +54,7 @@ test('Copy puts the exact text on the clipboard and says so', async () => {
       'Repository: o/r',
       'Branch: main',
       'App version: 16.17.0',
+      'Time: 2026-12-15T10:00:00.000Z',
     ].join('\n'),
   ]);
   await expect

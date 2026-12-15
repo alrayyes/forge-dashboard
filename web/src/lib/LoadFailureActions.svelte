@@ -32,6 +32,10 @@
   // How long the button says Copied before it says Copy again.
   const COPIED_MS = 2000;
 
+  // When the failure was shown. The panel is made when the failure appears, so
+  // a copy minutes later still points at the right log entries (#7470).
+  const shownAt = new Date();
+
   let copied = $state(false);
   let said = $state("");
   // The text, shown to select where the clipboard is refused.
@@ -64,7 +68,11 @@
   };
 
   function copy() {
-    const text = loadFailureText({ ...failure, version: appVersion() });
+    const text = loadFailureText({
+      ...failure,
+      version: appVersion(),
+      at: shownAt,
+    });
     // Cleared first, so a second press is announced again.
     said = "";
     try {
