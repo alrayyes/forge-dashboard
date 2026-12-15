@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -506,4 +507,44 @@ func TestCheckStream_WatchRequiresASession(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+// A watch for a stream the server already dropped is routine: the page opens
+// a new one and sends its watch again, so the refusal is not a warning (#7504).
+func TestCheckStream_UnknownStreamIsNotLoggedAsAWarning(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelInfo)
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+
+	feed.watch(t, strings.Replace(watchPR, watchedStreamID, "ffffffff-5d2a-4e7b-9c3d-2a6f8e1b7c40", 1))
+
+	assert.NotContains(t, logs.String(), "level=WARN")
+}
+
+func TestCheckStream_UnknownStreamIsLoggedAtInfo(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelInfo)
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+
+	feed.watch(t, strings.Replace(watchPR, watchedStreamID, "ffffffff-5d2a-4e7b-9c3d-2a6f8e1b7c40", 1))
+
+	assert.Regexp(t, `level=INFO msg="http request" method=POST path=/api/v1/dashboard/stream/watch status=404`, logs.String())
+}
+
+func TestCheckStream_ABadWatchBodyStaysAWarning(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelInfo)
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+
+	feed.watch(t, "not json")
+
+	assert.Regexp(t, `level=WARN msg="http request" method=POST path=/api/v1/dashboard/stream/watch status=400`, logs.String())
+}
+
+func TestCheckStream_AnotherRoutes404StaysAWarning(t *testing.T) {
+	logs := withCapturedLogs(t, slog.LevelInfo)
+	feed, _ := openCheckFeed(t, &checkFeedSource{})
+
+	resp, err := testClient(t).Get(feed.srvURL + "/api/v1/dashboard/stream/nothing")
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+
+	assert.Regexp(t, `level=WARN msg="http request" method=GET path=/api/v1/dashboard/stream/nothing status=404`, logs.String())
 }

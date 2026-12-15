@@ -625,6 +625,81 @@ describe('watch', () => {
     expect(got).toEqual([{ checks: [] }]);
   });
 
+  // #7504: the server dropped the stream, so every watch queued behind the
+  // refused one would be refused too.
+  describe('a watch refused because the stream is gone', () => {
+    function gone() {
+      const posts: Post[] = [];
+      let answer!: (status: number) => void;
+      let first = true;
+      const feed = createCheckFeed({
+        newId: () => 'stream-0001',
+        post: (body) => {
+          posts.push(JSON.parse(body));
+          if (!first) return Promise.resolve(204);
+          first = false;
+          return new Promise<number>((resolve) => {
+            answer = resolve;
+          });
+        },
+        unauthorized: () => {},
+        timeoutMs: 60000,
+      });
+      const source = new FakeSource();
+      feed.attach(source);
+      source.open();
+      feed.watch(pr, () => {});
+      feed.watch(branch, () => {});
+      void feed.refresh(pr);
+      return { feed, source, posts, refuse: () => answer(404) };
+    }
+
+    test('sends no watch queued behind it', async () => {
+      const { posts, refuse } = gone();
+      await flush();
+      refuse();
+      await flush();
+      expect(posts).toHaveLength(1);
+    });
+
+    test('sends the latest watch once the stream opens again', async () => {
+      const { source, posts, refuse } = gone();
+      await flush();
+      refuse();
+      await flush();
+      source.open();
+      await flush();
+      expect(posts.at(-1)).toEqual({
+        streamId: 'stream-0001',
+        subjects: [pr, branch],
+      });
+    });
+
+    test('keeps sending when the refusal answers after the stream opened again', async () => {
+      const { feed, source, posts, refuse } = gone();
+      await flush();
+      source.open();
+      await flush();
+      refuse();
+      await flush();
+      const before = posts.length;
+      feed.watch({ ...pr, number: 99 }, () => {});
+      await flush();
+      expect(posts.length).toBe(before + 1);
+    });
+
+    test('says a subject watched after it is down when no list follows', async () => {
+      const { feed, source } = harness(404, 20);
+      source.open();
+      feed.watch(pr, () => {});
+      await later(5);
+      const got: CheckFeedMessage[] = [];
+      feed.watch(branch, (m) => got.push(m));
+      await later(40);
+      expect(got).toEqual([DOWN]);
+    });
+  });
+
   test('sends a signed-out page to the login', async () => {
     const { feed, source, redirects } = harness(401);
     source.open();

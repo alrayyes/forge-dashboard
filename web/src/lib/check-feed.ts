@@ -120,6 +120,12 @@ export function createCheckFeed({
   // stream, each with the wait before its listeners are told.
   const overdue = new Map<string, ReturnType<typeof setTimeout>>();
   let open = false;
+  // The server said it has no such stream, so every watch still queued would
+  // be refused too. The stream's next open sends the latest one (#7504).
+  let gone = false;
+  // Counts the times the stream opened, so a refusal of an older post can't
+  // latch on a newer one.
+  let opened = 0;
   let source: FeedSource | null = null;
   // Posts go one at a time, so a stale watch can't land after a newer one.
   let queue: Promise<unknown> = Promise.resolve();
@@ -218,8 +224,34 @@ export function createCheckFeed({
     }
   }
 
+  // One queued watch: skipped if the server already said the stream is gone
+  // (its subjects are still in doubt), else posted and its answer acted on.
+  async function deliver(body: string) {
+    if (gone) {
+      doubt();
+      return;
+    }
+    const since = opened;
+    let status = 0;
+    try {
+      status = await post(body);
+    } catch {
+      // Treated as a refusal below.
+    }
+    if (status === 401) {
+      unauthorized();
+      return;
+    }
+    if (status === 404 && since === opened) gone = true;
+    if (status !== 204) doubt();
+  }
+
   function send(refresh: boolean) {
     if (!open) return;
+    if (gone) {
+      doubt();
+      return;
+    }
     const body = JSON.stringify({
       streamId,
       subjects: [...subjects.values()],
@@ -228,16 +260,7 @@ export function createCheckFeed({
         ? ({ refresh: true } satisfies Partial<Schema<'StreamWatchRequest'>>)
         : {}),
     } satisfies Schema<'StreamWatchRequest'>);
-    queue = queue.then(async () => {
-      let status = 0;
-      try {
-        status = await post(body);
-      } catch {
-        // Treated as a refusal below.
-      }
-      if (status === 401) unauthorized();
-      else if (status !== 204) doubt();
-    });
+    queue = queue.then(() => deliver(body));
   }
 
   return {
@@ -252,12 +275,16 @@ export function createCheckFeed({
     attach(next: FeedSource) {
       source = next;
       open = next.readyState === OPEN;
+      gone = false;
+      opened++;
       if (open && subjects.size > 0) send(false);
       // A new connection starts with the server remembering nothing it sent,
       // so it can't retire a run this page still holds. Start from empty on
       // both sides of a break.
       next.addEventListener('open', () => {
         open = true;
+        gone = false;
+        opened++;
         runs.clear();
         listed.clear();
         failed.clear();
