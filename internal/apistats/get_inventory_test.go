@@ -97,12 +97,12 @@ func isGetSite(dir string, call *ast.CallExpr) bool {
 	return false
 }
 
-// documentedSites reads the inventory table in docs/rate-limits.md: a row
+// documentedSites reads the inventory table in docs/rate-limit-measurements.md: a row
 // whose first cell is a source file in backticks and whose second is the
 // number of GET call sites in it.
 func documentedSites(t *testing.T) map[string]int {
 	t.Helper()
-	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "rate-limits.md"))
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "rate-limit-measurements.md"))
 	require.NoError(t, err)
 
 	row := regexp.MustCompile("(?m)^\\| `(internal/[a-z]+/[a-z_]+\\.go)` +\\| +(\\d+) +\\|")
@@ -116,7 +116,7 @@ func documentedSites(t *testing.T) map[string]int {
 	return counts
 }
 
-// Every REST GET in the two forge clients is listed in docs/rate-limits.md,
+// Every REST GET in the two forge clients is listed in docs/rate-limit-measurements.md,
 // cached or marked why not. A new GET without a row fails here, so nobody
 // adds a read that skips the conditional-request question.
 func TestRESTGetInventory_MatchesTheSource(t *testing.T) {
@@ -129,12 +129,12 @@ func TestRESTGetInventory_MatchesTheSource(t *testing.T) {
 	var drift []string
 	for file, n := range found {
 		if documented[file] != n {
-			drift = append(drift, file+": source has "+strconv.Itoa(n)+", docs/rate-limits.md has "+strconv.Itoa(documented[file]))
+			drift = append(drift, file+": source has "+strconv.Itoa(n)+", docs/rate-limit-measurements.md has "+strconv.Itoa(documented[file]))
 		}
 	}
 	for file := range documented {
 		if _, ok := found[file]; !ok {
-			drift = append(drift, file+": listed in docs/rate-limits.md but has no GET")
+			drift = append(drift, file+": listed in docs/rate-limit-measurements.md but has no GET")
 		}
 	}
 	sort.Strings(drift)

@@ -142,6 +142,59 @@ describe('check-help-docs', () => {
     });
   });
 
+  // Help ships to every user of a public repo, so a shipped doc names no real
+  // account, repository or address of the owner, and links no forge source
+  // pinned to a version, which drifts and 404s. #7439
+  describe('private names and pinned source links', () => {
+    const only = (body: string) => repo({ ...good, 'docs/a.md': body });
+
+    test('fails on a name from the denylist', () => {
+      expect(checkHelpDocs(only('See hush-hush.'), lists)).toEqual([
+        'docs/a.md names "hush-hush", a real name: use example-org/example-repo',
+      ]);
+      expect(
+        checkHelpDocs(only('On forge-dashboard-e2e-fixture.'), lists),
+      ).toEqual([
+        'docs/a.md names "forge-dashboard-e2e-fixture", a real name: use example-org/example-repo',
+      ]);
+    });
+
+    test("fails on an example address in the owner's account", () => {
+      const root = only('Open `?pr=github/alrayyes/other/12`.');
+      expect(checkHelpDocs(root, lists)).toEqual([
+        'docs/a.md has the example address github/alrayyes/, use example-org/example-repo',
+      ]);
+    });
+
+    test('allows a link to the project itself and a generic example', () => {
+      const root = only(
+        '[it](https://github.com/alrayyes/forge-dashboard) `?pr=github/example-org/example-repo/12`',
+      );
+      expect(checkHelpDocs(root, lists)).toEqual([]);
+    });
+
+    test('fails on a forge source link pinned to a version', () => {
+      const root = only(
+        '[types](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/x.go)',
+      );
+      expect(checkHelpDocs(root, lists)).toEqual([
+        'docs/a.md links to forge source pinned to a version (src/branch/v16.0), and a version branch drifts: drop the link',
+      ]);
+    });
+
+    test('allows a link to a fixed tag', () => {
+      const root = only(
+        '[x](https://codeberg.org/forgejo/forgejo/src/tag/v16.0.1/x.go)',
+      );
+      expect(checkHelpDocs(root, lists)).toEqual([]);
+    });
+
+    test('does not check a doc that is not shipped', () => {
+      const root = repo({ ...good, 'docs/dev.md': 'hush-hush' });
+      expect(checkHelpDocs(root, lists)).toEqual([]);
+    });
+  });
+
   test('passes on this repository', () => {
     expect(checkHelpDocs(path.join(import.meta.dir, '..'))).toEqual([]);
   });

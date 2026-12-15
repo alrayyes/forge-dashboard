@@ -41,8 +41,7 @@ registered back when a username was asked for keeps working. `POST
 ceremony, `.../login/begin`/`.../finish` run the login ceremony, and a
 signed session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` whenever the
 request arrived over HTTPS) is what actually gates `/` and
-`/api/v1/dashboard` afterward — see `internal/auth` and `api/openapi.yaml`'s
-`auth` tag.
+`/api/v1/dashboard` afterward.
 
 A signed-out visit to a page, or a session that ends while you're on one, goes
 to the sign-in page with that page's path and query in `?next=`. The card says

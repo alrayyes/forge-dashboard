@@ -81,6 +81,9 @@ export const NOT_IN_HELP: readonly string[] = [
   'deployment.md',
   'e2e-audit.md',
   'error-pages.md',
+  // How the request counts were measured, and the table a Go test keeps in
+  // step with the code: for contributors, and it names no real account.
+  'rate-limit-measurements.md',
   'reports.md',
   'running.md',
   'storybook.md',
