@@ -1,7 +1,9 @@
+import { statusPageUrlOf } from './forges.js';
 import {
   type Caused,
   type CausedForges,
   faultWordsOf,
+  updatedText,
 } from './live-control.js';
 import { budgetLabel, budgetLeftText, budgetResetText } from './rate-limit.js';
 
@@ -9,6 +11,12 @@ import { budgetLabel, budgetLeftText, budgetResetText } from './rate-limit.js';
 export type ForgeDetails = {
   forge: string;
   words: string | null;
+  // The forge's own status page, or '' when it has none or nothing is wrong.
+  statusUrl: string;
+  // Where the forge explains its rate limits, for a spent budget.
+  docsUrl: string;
+  // When the data on screen is from, for an outage that kept saved rows.
+  age: string | null;
   budgets: string[];
   // A Retry is offered only where trying again can help: not for a spent
   // budget, which comes back at its reset, and not for a rejected token or a
@@ -27,7 +35,22 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
   const spent = words === 'budget spent';
   const retry =
     words !== null && !spent && !NEEDS_SETTINGS.has(f.errorKind ?? '');
-  return { forge: f.forge ?? '', words, budgets, retry };
+  const forge = f.forge ?? '';
+  const docsUrl = spent
+    ? ((f.rateLimits ?? []).find((b) => b.helpUrl)?.helpUrl ?? '')
+    : '';
+  const age = f.staleSince
+    ? `Showing data from ${updatedText(f.staleSince, now).replace(/^updated /, '')}`
+    : null;
+  return {
+    forge,
+    words,
+    statusUrl: words !== null && !spent ? statusPageUrlOf(forge) : '',
+    docsUrl,
+    age,
+    budgets,
+    retry,
+  };
 }
 
 // True when some forge has a fault or a budget to show, so the status has

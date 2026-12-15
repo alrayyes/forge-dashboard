@@ -36,6 +36,8 @@ export type CausedForges = readonly {
   startupGap?: boolean;
   // A spent budget makes the forge read-only without making it unreachable.
   rateLimits?: readonly RateLimitBudget[];
+  // The last complete read before the outage, when the server says.
+  staleSince?: string;
 }[];
 
 // What a fault says about a forge, worst first (#6350): what stops the person
