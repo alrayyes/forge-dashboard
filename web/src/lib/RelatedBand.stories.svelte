@@ -15,6 +15,12 @@
   const { Story } = defineMeta({
     title: "RelatedBand",
     component: RelatedBand,
+    // The section starts closed (#5230); these stories read its pills, so
+    // they start with it open.
+    beforeEach: () => {
+      localStorage.setItem("related-band-open", "true");
+      return () => localStorage.removeItem("related-band-open");
+    },
   });
 
   // The band as the dialogs build it: one fold of pills for each row.
