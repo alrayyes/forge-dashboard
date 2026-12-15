@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.18.1](https://github.com/alrayyes/forge-dashboard/compare/v18.18.0...v18.18.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** retry a check's output read quietly across a restart ([#7486](https://github.com/alrayyes/forge-dashboard/issues/7486)) ([c790a06](https://github.com/alrayyes/forge-dashboard/commit/c790a064fa89a5ecf96293900c30e29a47bbb74a))
+
 ## [18.18.0](https://github.com/alrayyes/forge-dashboard/compare/v18.17.1...v18.18.0) (2026-12-15)
 
 
