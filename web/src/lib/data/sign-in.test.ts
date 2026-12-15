@@ -26,6 +26,7 @@ describe('returnPath', () => {
     ['/setup.html', '/setup.html'],
     ['/issues.html', '/issues.html'],
     ['/insights.html', '/insights.html'],
+    ['/audit-log.html', '/audit-log.html'],
     ['/releases.html', '/releases.html'],
     ['/changelog.html', '/changelog.html'],
     ['/bots.html', '/bots.html'],
