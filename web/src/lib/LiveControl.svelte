@@ -6,6 +6,7 @@
   import { FRESH, isNotUpdating, type Freshness } from "#lib/freshness.js";
   import {
     liveStatus,
+    lowBudgetText,
     updatedText,
     type CausedForges,
   } from "#lib/live-control.js";
@@ -66,7 +67,8 @@
 
   const updated = $derived(updatedText(updatedAt, now));
   const stale = $derived(isNotUpdating(freshness, now, seenSince));
-  const status = $derived(liveStatus(paused, forges, stale));
+  const status = $derived(liveStatus(paused, forges, stale, now));
+  const low = $derived(lowBudgetText(forges, now));
 
   // Said once on each change, and not at all on a page that never stopped.
   let announced = $state("");
@@ -87,6 +89,7 @@
 <div class="live-control" role="group" aria-label="Live updates">
   <span class="live-text">
     <span class="live-status">{status}</span>
+    {#if low}<span class="live-low" data-testid="live-low">{low}</span>{/if}
     {#if updated}<span class="live-updated">{updated}</span>{/if}
     {#if kept}<span class="live-kept" data-testid="live-kept">
         last snapshot, may be out of date
