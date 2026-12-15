@@ -192,7 +192,9 @@ See [Main branches](docs/main-branches.md#osv-advisories).
 The app shows the pages for people who use it at `/help`, signed in or not. They
 are the files below that
 [`docs-list.ts`](web/src/lib/help/docs-list.ts) names, built into the binary, so
-nothing is fetched from GitHub. The footer and menu don't link to it yet.
+nothing is fetched from GitHub. A link in them to another site opens in a new
+tab, and says so with an icon and, for a screen reader, "(opens in a new tab)".
+The footer and menu don't link to it yet.
 
 - [Pull request actions](docs/pull-request-actions.md): what a row offers, and
   why a blocked action is blocked.
