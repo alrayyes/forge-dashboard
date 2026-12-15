@@ -6,7 +6,8 @@
 // checked), and a shipped doc with a run of more than MAX_RUN lines under no
 // heading, since Help's outline lists headings (#7437). Also fails on a real
 // name or example address of the owner's accounts and on a forge source link
-// pinned to a version, because the repo is public (#7439).
+// pinned to a version, because the repo is public (#7439), and on a path into
+// the repository's source (#7456).
 // Run by `bun run lint:help`, lefthook and ci.yml;
 // its test is check-help-docs.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -37,6 +38,12 @@ const OWN_ADDRESS = /\b(?:github|forgejo|codeberg)\/alrayyes\//;
 // codeberg.org/forgejo/forgejo/src/branch/v16.0/..., which drifts and 404s.
 // A tag link is fixed, so it is allowed.
 const PINNED_SOURCE = /\/src\/branch\/v\d[\w.-]*\//;
+
+// A path into this repository's source. The lookbehind skips a forge URL and a
+// relative build path (./cmd/...), which are not pointers to a file a reader
+// of Help can open. #7456
+const SOURCE_PATH =
+  /(?<![\w./-])(?:internal\/|cmd\/|web\/src\/|api\/openapi\.yaml)/;
 
 const LISTS: Lists = {
   listed: USER_DOCS.map((d) => d.slug),
@@ -135,6 +142,13 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
       findings.push(
         `docs/${file} links to forge source pinned to a version ` +
           `(${pinned[0].slice(1, -1)}), and a version branch drifts: drop the link`,
+      );
+    }
+    const source = SOURCE_PATH.exec(body);
+    if (source) {
+      findings.push(
+        `docs/${file} names the source path ${source[0]}..., which a reader ` +
+          'of Help cannot open: say what it does instead',
       );
     }
     for (const href of new Set(mdLinkTargets(body))) {

@@ -625,14 +625,13 @@ arriving grows it once, downwards.
 
 ## What a row may claim
 
-What a row may claim while its forge can't be asked is decided in one place,
-`rowClaim` in `web/src/lib/row-claim.ts`, mirrored by `ClaimOf` in
-`internal/dashboard/row_claim.go` where the server decides. It reads the forge's
-health and never its name, so a Forgejo row and a GitHub row get the same words.
-Each claim is one of three: confirmed (the forge answered), carried over (the
-forge can't be asked, so the row is an earlier answer, with since-when and the
-reason; a forge whose first read is still running counts the same, so a pull
-request it hasn't listed yet isn't taken as closed) or unknown (the forge
+What a row may claim while its forge can't be asked is decided by one rule,
+which the page and the server both apply, so they never disagree. It reads the
+forge's health and never its name, so a Forgejo row and a GitHub row get the
+same words. Each claim is one of three: confirmed (the forge answered), carried
+over (the forge can't be asked, so the row is an earlier answer, with since-when
+and the reason; a forge whose first read is still running counts the same, so a
+pull request it hasn't listed yet isn't taken as closed) or unknown (the forge
 answered but hasn't said, which only an unconfirmed conflict is). The same
 answer says whether a control may be drawn: none is while the forge can't be
 asked, and none is while its budget is spent (a spent budget says nothing about
@@ -749,7 +748,7 @@ reasons are: already merged or closed (the row switches to "Merged", a purple
 pill with a merge glyph, or to a plain "Closed", and drops off the list on the
 next snapshot), a conflict, behind the base branch, a check pending or failing,
 branch protection, a missing permission, or a rate limit with its reset time.
-The codes are in `api/openapi.yaml` (`ActionError`). A Merge or Close that
+Each reason has a fixed code (`ActionError` in the API). A Merge or Close that
 succeeds takes the pull request off the board at once, even if the forge goes on
 listing it as open for a few seconds; the server holds it back for up to two
 minutes. Update branch appears when the forge reports it's possible; it doesn't
@@ -1356,8 +1355,8 @@ change is announced once through the polite live region, the ticking age, and th
 refresh countdown are kept out of it, and nothing is announced when the chip
 clears. With reduced motion on, the spinner is a still icon. Icon and words
 carry every state, not colour. On a phone the chip fills the card's width
-without widening it, and its button is 44px high. The chip's wording lives in
-one place, `web/src/lib/wait-chip.ts`. A failure or a timeout is not a wait and
+without widening it, and its button is 44px high. One rule sets the chip's
+wording, so every row says the same. A failure or a timeout is not a wait and
 stays a text line with Retry and Dismiss.
 
 ## Update branch and bot rebases

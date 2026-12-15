@@ -89,6 +89,37 @@ describe('check-help-docs', () => {
     expect(checkHelpDocs(root, lists)).toEqual([]);
   });
 
+  // A reader of Help can't open the repository, so a source path is a dead
+  // end. A forge's own URL and a build command are not repo paths. #7456
+  describe('source paths', () => {
+    const doc = (body: string) =>
+      repo({ ...good, 'docs/a.md': `# A\n${body}` });
+
+    test.each([
+      'see `internal/dashboard/row_claim.go`',
+      'the codes are in `api/openapi.yaml`',
+      'it lives in `web/src/lib/wait-chip.ts`',
+      'run by cmd/forge-dashboard',
+      'the file internal/auth in prose',
+    ])('fails on a repo source path: %s', (body) => {
+      const found = checkHelpDocs(doc(body), lists);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toStartWith('docs/a.md names the source path ');
+    });
+
+    test('passes on a forge URL, a build command and plain words', () => {
+      const body =
+        '[type](https://codeberg.org/forgejo/forgejo/src/tag/v1/modules/type.go)\n' +
+        '`go build ./cmd/forge-dashboard`\nThe internal state, a web source.';
+      expect(checkHelpDocs(doc(body), lists)).toEqual([]);
+    });
+
+    test('does not check a doc that is not shipped', () => {
+      const root = repo({ ...good, 'docs/dev.md': 'see internal/auth/x.go' });
+      expect(checkHelpDocs(root, lists)).toEqual([]);
+    });
+  });
+
   // Help's outline lists headings, so a long run without one hides the topic
   // from it and gives it no anchor. #7437
   describe('headings', () => {
