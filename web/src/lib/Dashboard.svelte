@@ -186,8 +186,7 @@
     createRowWaits,
     focusWaitChip,
     snapshotWaitsOnCi,
-    mergePhaseIsBusy,
-    mergePhaseIsSettled,
+    mergePhaseReaders,
   } from "#lib/features/rows/index.js";
   import { createHeaderParts } from "#lib/ui/drawn-parts.js";
   import { createTitleHover } from "#lib/title-hover.js";
@@ -649,6 +648,16 @@
       showError: (message) => showError(message),
     });
 
+    // ---- pull request merge action ----
+    // mergeState persists per-PR merge-button UI state across renders —
+    // the dashboard polls and pushes fresh snapshots (reads.apply)
+    // that build every row's controls anew, so a lock earned from a real
+    // permission/rate-limit/conflict failure has to live outside the DOM
+    // node itself, or the next poll would silently hand back a
+    // re-clickable button and undo the whole point of locking it.
+    const mergeState = locks.lockableMap();
+    const { mergeBusy, isSettled } = mergePhaseReaders(mergeState);
+
     // ---- formatting ----
     // ---- row rendering ----
     const titleHover = createTitleHover();
@@ -878,10 +887,6 @@
     let pullFields: RowFields = ALL_FIELDS;
     let issueFields: RowFields = ALL_FIELDS;
 
-    function mergeBusy(pr: PullRequestItem): boolean {
-      return mergePhaseIsBusy(mergeState[prKey(pr)]?.phase);
-    }
-
     const rowCell = createRowActionCell({
       mergeBusy,
       isSettled: (pr) => isSettled(pr),
@@ -894,25 +899,12 @@
       updateBranchOffer: (pr) => rowUpdateBranchOffer(pr),
     });
 
-    // ---- pull request merge action ----
-    // mergeState persists per-PR merge-button UI state across renders —
-    // the dashboard polls and pushes fresh snapshots (reads.apply)
-    // that build every row's controls anew, so a lock earned from a real
-    // permission/rate-limit/conflict failure has to live outside the DOM
-    // node itself, or the next poll would silently hand back a
-    // re-clickable button and undo the whole point of locking it.
-    const mergeState = locks.lockableMap();
-
     leaving.signal.addEventListener("abort", () => feedbackUI.destroy());
     const stopLocks = feedback.subscribe(() => {
       if (locks.releaseDismissedPermissionLocks()) renderPRBoard();
       else boardDialog.refresh();
     });
     leaving.signal.addEventListener("abort", stopLocks);
-
-    function isSettled(item: PullRequestItem): boolean {
-      return mergePhaseIsSettled(mergeState[prKey(item)]?.phase);
-    }
 
     const renderActionRefusal = createActionRefusal({
       feedback,
