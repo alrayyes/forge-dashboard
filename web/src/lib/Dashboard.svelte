@@ -1276,7 +1276,9 @@
       offer: (change) => holds.offer(change),
       idle: () => rowFolds.draw(),
       holds: () => holds.issuesHeld(),
-      replaceRows: (items) => replaceIssueRows(items),
+      // Draws just these rows again, each where it stands.
+      replaceRows: (items) =>
+        issueList?.replace(items.map((item) => issuePart(item))),
     });
     const issueShown = issueRows.shown;
 
@@ -1381,23 +1383,6 @@
         readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)),
       doHidePullRequest,
     );
-
-    // Applies whatever is pending (or just re-sorts what's shown) without
-    // rendering; the caller renders once. Called before any user-driven
-    // filter, sort or page change. offer: false when the caller offers the
-    // choices itself, after this.
-    function applyPendingNow(offer = true) {
-      prRows.applyPending(offer);
-    }
-
-    function applyPendingIssuesNow(offer = true) {
-      issueRows.applyPending(offer);
-    }
-
-    // Draws just these rows again, each where it stands.
-    function replaceIssueRows(items: IssueItem[]) {
-      issueList?.replace(items.map((item) => issuePart(item)));
-    }
 
     function reconcileIssues(): boolean {
       return issueRows.reconcile();
@@ -1640,8 +1625,8 @@
       if (sharedControlsRestored && JSON.stringify(sharedState) !== before) {
         // The held list lands first, so the choices and the stale-pick check
         // use it (#1427).
-        applyPendingNow(false);
-        if (view === "issues") applyPendingIssuesNow(false);
+        prRows.applyPending(false);
+        if (view === "issues") issueRows.applyPending(false);
         updateSharedFilterOptions(false, true);
         syncSharedControlsToState();
         renderBoth();
@@ -1820,7 +1805,7 @@
       true,
       "pr",
       sharedState.pr,
-      applyPendingNow,
+      () => prRows.applyPending(),
     );
     const issueBoard = createBoard(
       "issue-rows",
@@ -1829,7 +1814,7 @@
       false,
       "issue",
       sharedState.issue,
-      applyPendingIssuesNow,
+      () => issueRows.applyPending(),
     );
 
     togglePause = () => {
