@@ -161,7 +161,8 @@ test('Load older events reads with nextBefore', async () => {
   await expect.poll(() => urls[1]).toContain('before=tok1');
 });
 
-test('a failed older read keeps the events already shown', async () => {
+// A first page with older events behind it, then a failing read.
+function serveThenFail() {
   let n = 0;
   window.fetch = (() => {
     n += 1;
@@ -181,37 +182,22 @@ test('a failed older read keeps the events already shown', async () => {
           }),
     );
   }) as unknown as typeof fetch;
+}
+
+const loadOlder = () =>
+  userEvent.click(page.getByRole('button', { name: 'Load older events' }));
+
+test('a failed older read says why', async () => {
+  serveThenFail();
   render(AuditLog);
-  await userEvent.click(
-    page.getByRole('button', { name: 'Load older events' }),
-  );
+  await loadOlder();
   await expect.element(page.getByText('try later')).toBeVisible();
 });
 
 test('a failed older read keeps the rows it already drew', async () => {
-  let n = 0;
-  window.fetch = (() => {
-    n += 1;
-    return Promise.resolve(
-      n === 1
-        ? new Response(
-            JSON.stringify({
-              events: [event(5)],
-              cut: false,
-              nextBefore: 'tok1',
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          )
-        : new Response(JSON.stringify({ error: 'try later' }), {
-            status: 500,
-            headers: { 'Content-Type': 'application/json' },
-          }),
-    );
-  }) as unknown as typeof fetch;
+  serveThenFail();
   render(AuditLog);
-  await userEvent.click(
-    page.getByRole('button', { name: 'Load older events' }),
-  );
+  await loadOlder();
   await expect.element(page.getByText('try later')).toBeVisible();
   expect(rowTexts()).toHaveLength(1);
 });
@@ -230,36 +216,109 @@ const pickCustom = () =>
     'custom',
   );
 
-test('Custom offers a From and a To', async () => {
+const paramOf = (url: string | undefined, name: string) =>
+  new URL(url ?? '', 'http://x').searchParams.get(name);
+
+// The instant a local wall time is, built from its parts and the zone's
+// offset, so it doesn't share the page's own string parsing.
+const utc = (y: number, mo: number, d: number, h: number, mi: number) =>
+  new Date(
+    Date.UTC(y, mo - 1, d, h, mi) +
+      new Date(y, mo - 1, d, h, mi).getTimezoneOffset() * 60_000,
+  ).toISOString();
+
+test('Custom offers a From', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
   await pickCustom();
   await expect.element(page.getByLabelText('From')).toBeVisible();
 });
 
-test('a custom range asks for exactly the dates typed', async () => {
+test('Custom offers a To', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await pickCustom();
+  await expect.element(page.getByLabelText('To')).toBeVisible();
+});
+
+test('a custom From is read as the local time typed, in UTC', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
   await pickCustom();
   await userEvent.fill(page.getByLabelText('From'), '2026-12-01T08:00');
-  await userEvent.fill(page.getByLabelText('To'), '2026-12-02T09:30');
   await expect
-    .poll(() =>
-      new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('until'),
-    )
-    .toBe(new Date('2026-12-02T09:30').toISOString());
+    .poll(() => paramOf(urls.at(-1), 'since'))
+    .toBe(utc(2026, 12, 1, 8, 0));
 });
 
-test('a range that ends before it starts is refused and not read', async () => {
+test('a custom To is read as the local time typed, in UTC', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
   await pickCustom();
+  await userEvent.fill(page.getByLabelText('To'), '2026-12-02T09:30');
+  await expect
+    .poll(() => paramOf(urls.at(-1), 'until'))
+    .toBe(utc(2026, 12, 2, 9, 30));
+});
+
+test('a To alone leaves the start open', async () => {
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await pickCustom();
+  await userEvent.fill(page.getByLabelText('To'), '2026-12-02T09:30');
+  await expect.poll(() => paramOf(urls.at(-1), 'until')).not.toBeNull();
+  expect(paramOf(urls.at(-1), 'since')).toBeNull();
+});
+
+test('a From alone leaves the end open', async () => {
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await pickCustom();
+  await userEvent.fill(page.getByLabelText('From'), '2026-12-01T08:00');
+  await expect.poll(() => paramOf(urls.at(-1), 'since')).not.toBeNull();
+  expect(paramOf(urls.at(-1), 'until')).toBeNull();
+});
+
+// A From typed, then a To before it.
+async function reverseRange() {
+  const urls = serve({ events: [event(1)], cut: false });
+  render(AuditLog);
+  await pickCustom();
   await userEvent.fill(page.getByLabelText('From'), '2026-12-03T08:00');
-  await expect.poll(() => urls.length).toBeGreaterThan(1);
   const reads = urls.length;
   await userEvent.fill(page.getByLabelText('To'), '2026-12-02T09:30');
+  return { urls, reads };
+}
+
+test('a range that ends before it starts says so', async () => {
+  await reverseRange();
   await expect.element(page.getByText(/must come before/i)).toBeVisible();
+});
+
+test('a range that ends before it starts is not read', async () => {
+  const { urls, reads } = await reverseRange();
   expect(urls).toHaveLength(reads);
+});
+
+test('a refused range empties the table', async () => {
+  await reverseRange();
+  await expect.element(page.getByText('No events match.')).toBeVisible();
+});
+
+test('changing another filter while the range is refused reads nothing', async () => {
+  const { urls, reads } = await reverseRange();
+  await userEvent.selectOptions(
+    page.getByRole('combobox', { name: /^Outcome/ }),
+    'warnings',
+  );
+  expect(urls).toHaveLength(reads);
+});
+
+test('a refused range marks From and To as invalid', async () => {
+  await reverseRange();
+  await expect
+    .element(page.getByLabelText('To'))
+    .toHaveAttribute('aria-invalid', 'true');
 });
 
 test('says only the newest are shown while cut is true', async () => {

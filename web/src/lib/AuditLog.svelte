@@ -79,6 +79,8 @@
   }
 
   function reload() {
+    // A refused range stays refused until it is fixed; nothing is read for it.
+    if (rangeError) return;
     phase = "loading";
     loadingOlder = false;
     void load(false);
@@ -129,6 +131,13 @@
   function changeRange() {
     if (from && to && new Date(from) >= new Date(to)) {
       rangeError = "From must come before To.";
+      // Drop what the last range showed, and any answer still on its way.
+      latest += 1;
+      events = [];
+      nextBefore = undefined;
+      cut = false;
+      loadingOlder = false;
+      phase = "ready";
       return;
     }
     rangeError = "";
@@ -225,14 +234,26 @@
     {#if filters.when === "custom"}
       <label>
         From
-        <input type="datetime-local" bind:value={from} onchange={changeRange} />
+        <input
+          type="datetime-local"
+          bind:value={from}
+          onchange={changeRange}
+          aria-invalid={rangeError ? "true" : undefined}
+          aria-describedby={rangeError ? "audit-range-error" : undefined}
+        />
       </label>
       <label>
         To
-        <input type="datetime-local" bind:value={to} onchange={changeRange} />
+        <input
+          type="datetime-local"
+          bind:value={to}
+          onchange={changeRange}
+          aria-invalid={rangeError ? "true" : undefined}
+          aria-describedby={rangeError ? "audit-range-error" : undefined}
+        />
       </label>
       {#if rangeError}
-        <p role="alert">{rangeError}</p>
+        <p role="alert" id="audit-range-error">{rangeError}</p>
       {/if}
     {/if}
   </form>
