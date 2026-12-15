@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { followInApp, forgeItemAt } from './in-app-links.js';
+import { followInApp, forgeItemAt, onPlainClick } from './in-app-links.js';
 
 const repos = [
   { forge: 'github', fullName: 'o/api', url: 'https://github.example/o/api' },
@@ -90,5 +90,55 @@ describe('followInApp', () => {
 
   test('leaves the link when the page cannot open it', () => {
     expect(run(click(href), false).prevented).toBe(false);
+  });
+});
+
+// A link of the dashboard's own, whose address is a page here: a plain click
+// is caught once, anything else is left to the browser (#7205).
+describe('onPlainClick', () => {
+  const wired = () => {
+    const caught: unknown[] = [];
+    let fire: (event: unknown) => void = () => {};
+    onPlainClick(
+      {
+        addEventListener: (_name: string, fn: (event: unknown) => void) => {
+          fire = fn;
+        },
+      } as unknown as HTMLAnchorElement,
+      () => caught.push(1),
+    );
+    const click = (over: Partial<MouseEvent> = {}) => {
+      const state = { prevented: 0 };
+      fire({
+        defaultPrevented: false,
+        button: 0,
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        preventDefault: () => state.prevented++,
+        ...over,
+      });
+      return state;
+    };
+    return { caught, click };
+  };
+
+  test('catches a plain click once and stops the browser following it', () => {
+    const { caught, click } = wired();
+    expect(click().prevented).toBe(1);
+    expect(caught).toHaveLength(1);
+  });
+
+  test.each([
+    { button: 1 },
+    { metaKey: true },
+    { ctrlKey: true },
+    { shiftKey: true },
+    { altKey: true },
+  ])('leaves %o to the browser', (over) => {
+    const { caught, click } = wired();
+    expect(click(over).prevented).toBe(0);
+    expect(caught).toHaveLength(0);
   });
 });
