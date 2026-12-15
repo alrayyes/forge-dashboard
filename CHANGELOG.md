@@ -1,5 +1,17 @@
 # Changelog
 
+## [18.19.0](https://github.com/alrayyes/forge-dashboard/compare/v18.18.1...v18.19.0) (2026-12-15)
+
+
+### Features
+
+* **web:** show the forge's mark on the checks and advisories links ([#7497](https://github.com/alrayyes/forge-dashboard/issues/7497)) ([51e75f0](https://github.com/alrayyes/forge-dashboard/commit/51e75f06984b42c36862c1f6e219208dc644520c))
+
+
+### Bug Fixes
+
+* **web:** lay the audit log out as cards on a phone ([#7498](https://github.com/alrayyes/forge-dashboard/issues/7498)) ([accfd7a](https://github.com/alrayyes/forge-dashboard/commit/accfd7a823d07fc573a29c38eaad1f68f3ac52e8))
+
 ## [18.18.1](https://github.com/alrayyes/forge-dashboard/compare/v18.18.0...v18.18.1) (2026-12-15)
 
 
