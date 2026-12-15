@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
 import {
+  dashboardRead,
   resetDashboardRead,
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
@@ -31,11 +32,45 @@ const all = (selector: string) => [
   ...document.querySelectorAll<HTMLElement>(selector),
 ];
 
+// An issue that took `hours` to close, closed `agoHours` ago.
+const closedIssue = (hours: number, agoHours = 1, extra: object = {}) => ({
+  forge: 'foundry',
+  repo: 'somebody/app',
+  number: Math.round(Math.random() * 1e6),
+  title: 'Closed issue',
+  url: 'https://example.test/1',
+  author: 'somebody',
+  authorAvatarUrl: '',
+  labels: [],
+  createdAt: new Date(
+    Date.now() - (agoHours + hours) * 3_600_000,
+  ).toISOString(),
+  closedAt: new Date(Date.now() - agoHours * 3_600_000).toISOString(),
+  closeReason: 'completed',
+  ...extra,
+});
+
+// What `GET /api/v1/issues/closed` answers, or a failure of it.
+const serveClosed = (
+  answer: { items: object[]; filling?: boolean } | 'fails',
+) => {
+  window.fetch = ((input: RequestInfo | URL) =>
+    Promise.resolve(
+      String(input).endsWith('/api/v1/issues/closed')
+        ? answer === 'fails'
+          ? new Response('', { status: 500 })
+          : Response.json({ windowDays: 90, filling: false, ...answer })
+        : new Response('{}', { status: 404 }),
+    )) as unknown as typeof fetch;
+};
+
 async function open({
   pullRequests = [] as object[],
   issues = [] as object[],
   width = 1280,
+  closed = undefined as Parameters<typeof serveClosed>[0] | undefined,
 } = {}) {
+  if (closed) serveClosed(closed);
   await page.viewport(width, 844);
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
@@ -177,12 +212,19 @@ test('a wide screen pairs the charts and spans Filters and Busiest repos', async
   expect(card('Busiest repos').width).toBe(1400);
   for (const [left, right] of [
     ['CI status', 'Pull request age'],
-    ['Issue age', 'API rate limits'],
+    ['Issue age', 'Time to close'],
   ]) {
     expect(card(left).top, left).toBe(card(right).top);
     expect(card(left).right, left).toBeLessThan(card(right).left);
   }
-  expect(card('Busiest repos').top).toBeGreaterThan(card('Issue age').bottom);
+  // Until Closed per day lands, API rate limits takes the row below (#7420).
+  expect(card('API rate limits').width).toBe(1400);
+  expect(card('API rate limits').top).toBeGreaterThan(
+    card('Time to close').bottom,
+  );
+  expect(card('Busiest repos').top).toBeGreaterThan(
+    card('API rate limits').bottom,
+  );
   expect(noOverflow()).toBe(true);
 });
 
@@ -364,3 +406,194 @@ test.each([390, 768, 1280])(
     expect(await axeViolations()).toEqual([]);
   },
 );
+
+// ---- Time to close (#7420) ----
+
+const timeCard = () => document.getElementById('time-to-close') as HTMLElement;
+const figures = () =>
+  Object.fromEntries(
+    [...timeCard().querySelectorAll('.ttc-figures > div')].map((f) => [
+      f.querySelector('dt')?.textContent?.trim(),
+      f.querySelector('dd')?.textContent?.trim(),
+    ]),
+  );
+const rows = () =>
+  all('#time-to-close-chart .age-bar-row').map((row) =>
+    row.textContent?.replace(/\s+/g, ' ').trim(),
+  );
+
+test('Time to close shows the figures and the five ranges with counts and shares', async () => {
+  await open({
+    closed: {
+      items: [
+        closedIssue(2),
+        closedIssue(10),
+        closedIssue(14),
+        closedIssue(48),
+        closedIssue(24 * 5),
+        closedIssue(24 * 40),
+      ],
+    },
+  });
+
+  await expect.poll(() => rows().length).toBe(5);
+  expect(rows()).toEqual([
+    '<1 day 3 50%',
+    '1-3 days 1 17%',
+    '3-7 days 1 17%',
+    '7-30 days 0 0%',
+    '30+ days 1 16%',
+  ]);
+  expect(figures()).toEqual({
+    'Half closed within': '31 hours',
+    '85% closed within': '40 days',
+    Closed: '6',
+  });
+});
+
+test('Time to close starts on 30 days and the pills change the data and the hint', async () => {
+  await open({
+    closed: { items: [closedIssue(3, 24 * 20), closedIssue(3, 24 * 2)] },
+  });
+
+  await expect.poll(() => rows().length).toBe(5);
+  const pill = (days: number) =>
+    page.getByRole('button', { name: `${days} days`, exact: true });
+  await expect.element(pill(30)).toHaveAttribute('aria-pressed', 'true');
+  expect(figures().Closed).toBe('2');
+  expect(timeCard().textContent).toContain('closed in the last 30 days');
+
+  await pill(7).click();
+  await expect.element(pill(7)).toHaveAttribute('aria-pressed', 'true');
+  expect(figures().Closed).toBe('1');
+  expect(timeCard().textContent).toContain('closed in the last 7 days');
+});
+
+test('Time to close leaves out not planned and says a forge without a reason is counted', async () => {
+  await open({
+    closed: {
+      items: [
+        closedIssue(3),
+        closedIssue(3, 1, { closeReason: 'not_planned' }),
+        closedIssue(3, 1, { closeReason: 'unknown' }),
+      ],
+    },
+  });
+
+  await expect.poll(() => figures().Closed).toBe('2');
+  expect(timeCard().textContent).toContain(
+    'Leaves out issues closed as not planned.',
+  );
+  expect(timeCard().textContent).toContain("can't say why an issue closed");
+});
+
+test('Time to close follows the page filters', async () => {
+  await open({
+    closed: {
+      items: [
+        closedIssue(3, 1, { title: 'Fix the parser' }),
+        closedIssue(3, 1, { title: 'Write the docs' }),
+      ],
+    },
+  });
+  await expect.poll(() => figures().Closed).toBe('2');
+
+  await page.getByLabelText('Filter by title').fill('parser');
+  await expect.poll(() => figures().Closed).toBe('1');
+
+  await page.getByLabelText('Filter by title').fill('nothing like it');
+  await expect
+    .poll(() => timeCard().querySelector('.empty-state')?.textContent?.trim())
+    .toBe('No issues closed in the last 30 days match your filters.');
+});
+
+test('Time to close says it is still filling while the server reads the window', async () => {
+  await open({ closed: { filling: true, items: [] } });
+
+  await expect
+    .poll(() => timeCard().querySelector('[role="status"]')?.textContent)
+    .toContain('Still filling');
+  expect(timeCard().querySelector('.empty-state')).toBeNull();
+});
+
+test('Time to close has an empty state and a failed state like its neighbours', async () => {
+  await open({ closed: { items: [] } });
+  await expect
+    .poll(() => timeCard().querySelector('.empty-state')?.textContent?.trim())
+    .toBe('No issues closed in the last 30 days.');
+  expect(document.getElementById('time-to-close-table')).toBeNull();
+});
+
+test('Time to close says when it could not read the closed issues', async () => {
+  await open({ closed: 'fails' });
+  await expect
+    .poll(() => timeCard().querySelector('.empty-state')?.textContent?.trim())
+    .toBe('Data unavailable');
+});
+
+test('a screen reader gets Time to close as a table, and the bars are hidden', async () => {
+  await open({ closed: { items: [closedIssue(3), closedIssue(30)] } });
+
+  await expect.poll(() => rows().length).toBe(5);
+  expect(
+    document.getElementById('time-to-close-chart')?.getAttribute('aria-hidden'),
+  ).toBe('true');
+  const table = document.getElementById('time-to-close-table');
+  expect(table?.closest('[aria-hidden]')).toBeNull();
+  expect(table?.querySelector('caption')?.textContent).toBe(
+    'Closed issue counts by time to close',
+  );
+  expect(
+    [...(table?.querySelectorAll('tbody tr') ?? [])].map((tr) =>
+      [...tr.children].map((td) => td.textContent?.trim()),
+    ),
+  ).toEqual([
+    ['<1 day', '1', '50%'],
+    ['1-3 days', '1', '50%'],
+    ['3-7 days', '0', '0%'],
+    ['7-30 days', '0', '0%'],
+    ['30+ days', '0', '0%'],
+  ]);
+});
+
+test.each([
+  [390, 'light'],
+  [390, 'dark'],
+  [768, 'light'],
+  [1100, 'dark'],
+  [1280, 'light'],
+  [1280, 'dark'],
+])(
+  'Time to close fits and is clean in axe at %ipx in %s',
+  async (width, theme) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await open({
+        width,
+        closed: { filling: true, items: [closedIssue(3), closedIssue(90)] },
+        issues: [pull('foundry', 2)],
+      });
+      await expect.poll(() => rows().length).toBe(5);
+
+      expect(noOverflow()).toBe(true);
+      const beside = card('Issue age').top === card('Time to close').top;
+      expect(beside).toBe(width >= 1100);
+      expect(card('Time to close').right).toBeLessThanOrEqual(
+        window.innerWidth,
+      );
+      expect(await axeViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
+
+test('Time to close says Data unavailable while the dashboard read has failed, like its neighbours', async () => {
+  await page.viewport(1280, 844);
+  dashboardRead.lastError = 'The backend answered with an error (500).';
+  await render(Insights);
+
+  await expect
+    .poll(() => timeCard().querySelector('.empty-state')?.textContent?.trim())
+    .toBe('Data unavailable');
+});

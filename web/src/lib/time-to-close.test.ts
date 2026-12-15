@@ -1,0 +1,226 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import type { Schema } from './data/api.js';
+import {
+  CLOSE_PERIODS,
+  closeHint,
+  DEFAULT_CLOSE_PERIOD,
+  formatSpan,
+  timeToClose,
+  windowStart,
+} from './time-to-close';
+
+// What the Time to close card works out from the closed issues the API gives:
+// the window, the three figures and the five ranges (#7420).
+
+type Closed = Schema<'ClosedIssue'>;
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+const NOW = Date.parse('2026-12-15T12:00:00Z');
+
+// An issue that took `hours` to close, closed `agoHours` before NOW.
+function closed(hours: number, overrides: Partial<Closed> = {}): Closed {
+  const closedAt = NOW - 1 * HOUR;
+  return {
+    forge: 'github',
+    repo: 'alrayyes/app',
+    number: 1,
+    title: 'An issue',
+    url: 'https://example.test/1',
+    author: 'someone',
+    authorAvatarUrl: '',
+    labels: [],
+    createdAt: new Date(closedAt - hours * HOUR).toISOString(),
+    closedAt: new Date(closedAt).toISOString(),
+    closeReason: 'completed',
+    ...overrides,
+  };
+}
+
+const take = (items: Closed[], days = 30, zone = 'UTC') =>
+  timeToClose(items, days, NOW, zone);
+
+describe('periods', () => {
+  test('are 7, 30 and 90 days, with 30 the default', () => {
+    expect([...CLOSE_PERIODS]).toEqual([7, 30, 90]);
+    expect(DEFAULT_CLOSE_PERIOD).toBe(30);
+  });
+});
+
+describe('windowStart', () => {
+  test('is midnight of the first day, today included', () => {
+    expect(new Date(windowStart(NOW, 7, 'UTC')).toISOString()).toBe(
+      '2026-12-09T00:00:00.000Z',
+    );
+  });
+
+  test('one day is today since midnight', () => {
+    expect(new Date(windowStart(NOW, 1, 'UTC')).toISOString()).toBe(
+      '2026-12-15T00:00:00.000Z',
+    );
+  });
+
+  test('cuts at midnight in the viewer zone, not UTC', () => {
+    // 12:00 UTC is 01:00 on the 16th in Auckland (UTC+13 in December).
+    expect(
+      new Date(windowStart(NOW, 1, 'Pacific/Auckland')).toISOString(),
+    ).toBe('2026-12-15T11:00:00.000Z');
+  });
+
+  test('keeps whole days over a clock change', () => {
+    // Europe/Amsterdam moved back on 2026-10-25: that day has 25 hours.
+    const now = Date.parse('2026-10-26T10:00:00Z');
+    expect(
+      new Date(windowStart(now, 2, 'Europe/Amsterdam')).toISOString(),
+    ).toBe('2026-10-24T22:00:00.000Z');
+  });
+});
+
+describe('timeToClose window', () => {
+  test('counts only issues closed since the start of the window', () => {
+    const inside = closed(5, {
+      closedAt: new Date(Date.parse('2026-12-09T00:00:00Z')).toISOString(),
+      createdAt: new Date(Date.parse('2026-12-08T19:00:00Z')).toISOString(),
+    });
+    const outside = closed(5, {
+      closedAt: new Date(Date.parse('2026-12-08T23:59:59Z')).toISOString(),
+      createdAt: new Date(Date.parse('2026-12-08T19:00:00Z')).toISOString(),
+    });
+    expect(take([inside, outside], 7).total).toBe(1);
+  });
+
+  test('leaves out issues closed as not planned, and keeps unknown', () => {
+    const result = take([
+      closed(2, { closeReason: 'completed' }),
+      closed(2, { closeReason: 'not_planned' }),
+      closed(2, { closeReason: 'unknown' }),
+    ]);
+    expect(result.total).toBe(2);
+  });
+
+  test('says when a counted issue has no close reason', () => {
+    expect(take([closed(2, { closeReason: 'unknown' })]).reasonUnknown).toBe(
+      true,
+    );
+    expect(take([closed(2)]).reasonUnknown).toBe(false);
+  });
+});
+
+describe('timeToClose figures', () => {
+  test('nothing closed gives no median and no percentile', () => {
+    const result = take([]);
+    expect(result.total).toBe(0);
+    expect(result.median).toBeNull();
+    expect(result.p85).toBeNull();
+  });
+
+  test('one issue is its own median and 85th percentile', () => {
+    const result = take([closed(10)]);
+    expect(result.median).toBe(10 * HOUR);
+    expect(result.p85).toBe(10 * HOUR);
+  });
+
+  test('an odd count takes the middle time', () => {
+    const result = take([closed(30), closed(1), closed(5)]);
+    expect(result.median).toBe(5 * HOUR);
+  });
+
+  test('an even count takes the mean of the two middle times', () => {
+    const result = take([closed(2), closed(8), closed(4), closed(100)]);
+    expect(result.median).toBe(6 * HOUR);
+  });
+
+  test('the 85th percentile is the nearest rank, so one slow issue is not hidden', () => {
+    // Twenty issues of 1..20 hours: rank ceil(0.85 * 20) = 17.
+    const items = Array.from({ length: 20 }, (_, i) => closed(i + 1));
+    expect(take(items).p85).toBe(17 * HOUR);
+  });
+
+  test('counts an issue that closed before it was created as no time at all', () => {
+    const result = take([closed(-3), closed(4)]);
+    expect(result.total).toBe(2);
+    expect(result.rows[0].count).toBe(2);
+  });
+});
+
+describe('timeToClose ranges', () => {
+  test('use the Issue age ranges and put each issue in one', () => {
+    const items = [
+      closed(23.9),
+      closed(24),
+      closed(71),
+      closed(72),
+      closed(24 * 7 - 1),
+      closed(24 * 7),
+      closed(24 * 30 - 1),
+      closed(24 * 30),
+      closed(24 * 80),
+    ];
+    const result = take(items, 90);
+    expect(result.rows.map((r) => [r.label, r.count])).toEqual([
+      ['<1 day', 1],
+      ['1-3 days', 2],
+      ['3-7 days', 2],
+      ['7-30 days', 2],
+      ['30+ days', 2],
+    ]);
+  });
+
+  test('shares are whole percents that add up to 100', () => {
+    // Thirds: 33.3 each would sum to 99 if rounded one by one.
+    const result = take([closed(1), closed(48), closed(100)]);
+    const shares = result.rows.map((r) => r.share);
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(Math.max(...shares)).toBe(34);
+  });
+
+  test('shares are 0 with nothing closed', () => {
+    expect(take([]).rows.every((r) => r.share === 0 && r.count === 0)).toBe(
+      true,
+    );
+  });
+
+  test('a bar is as long as its count against the biggest count', () => {
+    const result = take([
+      closed(1),
+      closed(1),
+      closed(1),
+      closed(1),
+      closed(48),
+    ]);
+    expect(result.maxCount).toBe(4);
+    expect(result.rows.map((r) => r.count)).toEqual([4, 1, 0, 0, 0]);
+  });
+});
+
+describe('formatSpan', () => {
+  test('hours under two days, days after, singular for one', () => {
+    expect(formatSpan(30 * 60 * 1000)).toBe('Under 1 hour');
+    expect(formatSpan(1 * HOUR)).toBe('1 hour');
+    expect(formatSpan(14 * HOUR)).toBe('14 hours');
+    expect(formatSpan(47 * HOUR)).toBe('47 hours');
+    expect(formatSpan(4 * DAY)).toBe('4 days');
+    expect(formatSpan(2 * DAY)).toBe('2 days');
+    expect(formatSpan(2.5 * DAY)).toBe('3 days');
+  });
+
+  test('says there is nothing to measure for none', () => {
+    expect(formatSpan(null)).toBe('None');
+  });
+});
+
+describe('closeHint', () => {
+  test('names the period and says not planned is left out', () => {
+    expect(closeHint(30, false)).toBe(
+      'How long issues closed in the last 30 days had been open. Leaves out issues closed as not planned.',
+    );
+    expect(closeHint(7, false)).toContain('the last 7 days');
+  });
+
+  test('says a close with no reason is counted, when there is one', () => {
+    expect(closeHint(90, true)).toBe(
+      "How long issues closed in the last 90 days had been open. Leaves out issues closed as not planned. A forge that can't say why an issue closed is counted in full.",
+    );
+  });
+});

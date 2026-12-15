@@ -61,7 +61,8 @@ The pages:
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
-- **Insights**. Charts of CI state and the busiest repos.
+- **Insights**. Charts of CI state, the busiest repos, how long issues take to
+  close and API rate limits.
 - **Settings**. Five groups, one at a time: display, connections, behaviour,
   integrations and security, and repositories (per-repo auto-update, rebase bots
   and ignore).

@@ -1,0 +1,171 @@
+// What the Time to close card works out from the closed issues the API gives
+// (`GET /api/v1/issues/closed`): the window, the three figures and the five
+// ranges. Pure, so it is tested without a browser (time-to-close.test.ts); the
+// card only draws the answers (#7420).
+
+import type { Schema } from './data/api.js';
+import { AGE_BUCKETS, bucketForAge } from './insights.js';
+
+export type ClosedIssue = Schema<'ClosedIssue'>;
+
+// The pills, longest last. The API keeps 90 days (`windowDays`), so 90 is the
+// most it can show.
+export const CLOSE_PERIODS = [7, 30, 90] as const;
+export type ClosePeriod = (typeof CLOSE_PERIODS)[number];
+export const DEFAULT_CLOSE_PERIOD: ClosePeriod = 30;
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+// The calendar date, and the clock, the zone shows at an instant.
+function zoneClock(ms: number, zone: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(ms);
+  const at = (type: string) =>
+    Number(parts.find((p) => p.type === type)?.value);
+  return {
+    year: at('year'),
+    month: at('month'),
+    day: at('day'),
+    // The same clock read as if it were UTC, to subtract the instant from.
+    asUtc: Date.UTC(
+      at('year'),
+      at('month') - 1,
+      at('day'),
+      at('hour'),
+      at('minute'),
+      at('second'),
+    ),
+  };
+}
+
+// How far the zone's clock is ahead of UTC at an instant.
+function zoneOffset(ms: number, zone: string): number {
+  return zoneClock(ms, zone).asUtc - Math.floor(ms / 1000) * 1000;
+}
+
+// Midnight starting the first of `days` whole calendar days in the zone, with
+// today the last of them (#7420). Not `now - days * 24h`: a day with a clock
+// change is not 24 hours long.
+export function windowStart(now: number, days: number, zone: string): number {
+  const { year, month, day } = zoneClock(now, zone);
+  const midnight = Date.UTC(year, month - 1, day - (days - 1));
+  // The offset is read at the guess, then again at the answer, so a clock
+  // change between the two does not leave it an hour out.
+  const guess = midnight - zoneOffset(midnight, zone);
+  return midnight - zoneOffset(guess, zone);
+}
+
+type CloseRow = {
+  key: string;
+  label: string;
+  count: number;
+  // Whole percent of the total. The rows add up to 100, or are all 0.
+  share: number;
+};
+
+export type TimeToClose = {
+  total: number;
+  // Milliseconds; null with nothing closed.
+  median: number | null;
+  p85: number | null;
+  rows: CloseRow[];
+  maxCount: number;
+  // Whether a counted issue is one the forge can't say why it closed.
+  reasonUnknown: boolean;
+};
+
+// The nearest-rank percentile of an ascending list.
+function percentile(sorted: number[], fraction: number): number {
+  return sorted[Math.ceil(fraction * sorted.length) - 1];
+}
+
+function median(sorted: number[]): number {
+  const mid = sorted.length / 2;
+  return sorted.length % 2
+    ? sorted[Math.floor(mid)]
+    : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+// Whole percents by largest remainder, so that they add up to 100 and not 99.
+function shares(counts: number[], total: number): number[] {
+  if (total === 0) return counts.map(() => 0);
+  const exact = counts.map((count) => (count / total) * 100);
+  const result = exact.map(Math.floor);
+  let left = 100 - result.reduce((a, b) => a + b, 0);
+  const byRemainder = exact
+    .map((value, index) => ({ index, rest: value - Math.floor(value) }))
+    .sort((a, b) => b.rest - a.rest || a.index - b.index);
+  for (const { index } of byRemainder) {
+    if (left-- <= 0) break;
+    result[index]++;
+  }
+  return result;
+}
+
+// The issues closed in the last `days` whole days in the zone, minus those
+// closed as not planned. One closed with no reason (a forge that can't say) is
+// counted: the server doesn't guess, so neither does this.
+export function timeToClose(
+  items: ClosedIssue[],
+  days: number,
+  now: number,
+  zone: string,
+): TimeToClose {
+  const start = windowStart(now, days, zone);
+  const counted = items.filter(
+    (item) =>
+      item.closeReason !== 'not_planned' && Date.parse(item.closedAt) >= start,
+  );
+  // A close stamped before its creation is clock skew: no time at all.
+  const times = counted
+    .map((item) =>
+      Math.max(0, Date.parse(item.closedAt) - Date.parse(item.createdAt)),
+    )
+    .sort((a, b) => a - b);
+
+  const counts = AGE_BUCKETS.map(() => 0);
+  for (const time of times)
+    counts[AGE_BUCKETS.findIndex((b) => b.key === bucketForAge(time / HOUR))]++;
+  const percents = shares(counts, times.length);
+
+  return {
+    total: times.length,
+    median: times.length ? median(times) : null,
+    p85: times.length ? percentile(times, 0.85) : null,
+    rows: AGE_BUCKETS.map((bucket, i) => ({
+      key: bucket.key,
+      label: bucket.label,
+      count: counts[i],
+      share: percents[i],
+    })),
+    maxCount: Math.max(...counts),
+    reasonUnknown: counted.some((item) => item.closeReason === 'unknown'),
+  };
+}
+
+// "14 hours" up to two days, "4 days" after, as the figures read.
+export function formatSpan(ms: number | null): string {
+  if (ms === null) return 'None';
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (ms < HOUR) return 'Under 1 hour';
+  if (ms < 2 * DAY) return unit(Math.round(ms / HOUR), 'hour');
+  return unit(Math.round(ms / DAY), 'day');
+}
+
+// What the card is of, following the pill. Where the forge can't report why an
+// issue closed, it says those are counted, not that they were left out.
+export function closeHint(days: number, reasonUnknown: boolean): string {
+  const base = `How long issues closed in the last ${days} days had been open. Leaves out issues closed as not planned.`;
+  return reasonUnknown
+    ? `${base} A forge that can't say why an issue closed is counted in full.`
+    : base;
+}
