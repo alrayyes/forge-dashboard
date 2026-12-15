@@ -412,7 +412,7 @@ test('closing the page mid-wait stops the retries', async () => {
   window.fetch = (async () => {
     calls503++;
     return json({}, 503);
-  }) as typeof fetch;
+  }) as unknown as typeof fetch;
   const screen = await render(MilestoneDialog);
   (screen.component as unknown as { open: (t: object) => void }).open({
     title: 'v2.0',
