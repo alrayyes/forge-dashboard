@@ -123,13 +123,43 @@ func TestAggregator_AutoUpdateBranch_ARefusedUpdateIsNotRetried(t *testing.T) {
 		assert.Equal(t, 2, src.callCount())
 	})
 
-	t.Run("a success is not remembered as a failure", func(t *testing.T) {
+	t.Run("a success is called once while the snapshot still says behind", func(t *testing.T) {
 		t.Parallel()
-		src := &refusingUpdater{behind: true} // err nil: the update worked
+		stamp := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
+		src := &refusingUpdater{behind: true, updatedAt: stamp} // err nil: the update worked
 		agg := newRetryAggregator(src)
 
 		refresh(t, agg, 3)
 
-		assert.Equal(t, 3, src.callCount(), "still behind after a success means something moved it again; ask each time as before")
+		assert.Equal(t, 1, src.callCount(), "the new head hasn't arrived yet (#7521)")
+	})
+
+	t.Run("a success is called once when passes overlap", func(t *testing.T) {
+		t.Parallel()
+		stamp := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
+		src := &refusingUpdater{behind: true, updatedAt: stamp}
+		agg := newRetryAggregator(src)
+
+		var wg sync.WaitGroup
+		for range 4 {
+			wg.Go(func() { agg.Refresh(t.Context()) })
+		}
+		wg.Wait()
+		refresh(t, agg, 1)
+
+		assert.Equal(t, 1, src.callCount())
+	})
+
+	t.Run("a success followed by a pull request that moved is updated again", func(t *testing.T) {
+		t.Parallel()
+		stamp := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
+		src := &refusingUpdater{behind: true, updatedAt: stamp}
+		agg := newRetryAggregator(src)
+		refresh(t, agg, 2)
+
+		src.set(true, stamp.Add(time.Minute))
+		refresh(t, agg, 1)
+
+		assert.Equal(t, 2, src.callCount())
 	})
 }
