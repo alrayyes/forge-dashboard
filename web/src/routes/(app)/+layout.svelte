@@ -679,7 +679,7 @@
             </svg>
           </a>
           <a
-            class="theme-toggle"
+            class="theme-toggle audit-link"
             href="/audit-log.html"
             aria-label="Audit log"
             title="Audit log"
