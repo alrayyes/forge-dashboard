@@ -570,6 +570,24 @@
   }}
 />
 
+<!-- The icon-only job link is the forge's mark itself, in place of the generic
+     external-link icon, and keeps its name (#5198). -->
+<Story
+  name="Job link is the forge mark"
+  beforeEach={() => {
+    registerForgeCapabilities([
+      { forge: "github", capabilities: { brandMark: "github" } },
+    ]);
+    return resetForgeCapabilities;
+  }}
+  play={async ({ canvasElement }) => {
+    const link = within(canvasElement).getByRole("link", {
+      name: /^Open job on GitHub/,
+    });
+    await expect(link.querySelector("svg.forge-mark")).not.toBeNull();
+  }}
+/>
+
 <!-- The wide dialog's run link carries the forge's mark, hidden from a screen
      reader, so its name stays "Open run on GitHub" (#5198). -->
 <Story

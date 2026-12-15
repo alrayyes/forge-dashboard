@@ -607,7 +607,9 @@
       title="Open job on {forgeName}"
       aria-label={checkLinkLabel(`Open job on ${forgeName}`, name)}
     >
-      <ExternalLinkIcon />
+      <ForgeMark forge={repo?.forge} size={16} alone>
+        <ExternalLinkIcon />
+      </ForgeMark>
     </a>
   </div>
 {/if}
