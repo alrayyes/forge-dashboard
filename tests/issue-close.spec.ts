@@ -574,4 +574,6 @@ test('the axe helper moves on from an animation that is paused or never finishes
   });
 
   await expectNoViolations(page);
+  // The one that never ends is named, not just waited out.
+  expect(await settleAnimations(page)).toHaveLength(1);
 });
