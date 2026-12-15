@@ -6,6 +6,7 @@
 // capabilities come from tests/generated/forge-capabilities.json, which a Go
 // test builds from the server's own table and fails on when the table changes
 // and the file isn't regenerated.
+import { expect, type Page } from '@playwright/test';
 import table from './generated/forge-capabilities.json';
 
 export type Forge = keyof typeof table.forges;
@@ -57,3 +58,12 @@ export const forgeHealth = (forge: Forge, over: ForgeHealthOverrides = {}) => {
       }
     : health;
 };
+
+// Opens the details of the live status in the card header and returns the
+// dialog, which says what the rate limit banner used to (#6350).
+export async function openForgeStatus(page: Page) {
+  await page.locator('.live-status-button').click();
+  const dialog = page.getByRole('dialog', { name: 'Forge status' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
 
@@ -761,9 +761,7 @@ test.describe('pull request merge button', () => {
         row.getByRole('button', { name: 'Merge', exact: true }),
       ).toHaveCount(0);
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-      await expect(page.locator('#rate-limit-banner')).toContainText(
-        'GitHub is rate limited. Read-only until',
-      );
+      await expect(await openForgeStatus(page)).toContainText('budget spent');
     });
 
     test('a permission failure on one PR does not lock Merge for a different PR on the same forge (#918)', async ({

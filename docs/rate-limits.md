@@ -174,12 +174,12 @@ of a pass.
 For GitHub, the server reports each budget's numbers and the page grades them
 against its own clock:
 
-| Severity   | Meaning                    | What you see                                                                |
-| ---------- | -------------------------- | --------------------------------------------------------------------------- |
-| `ok`       | At least 20% left.         | Nothing on the overview, and a green gauge on the Insights page.            |
-| `warning`  | Under 20% left.            | The count and reset under the forge pill, and an amber gauge. No banner.    |
-| `low`      | Under 5% left.             | A red gauge, and the banner "Rate limit running low" with the count left.   |
-| `exceeded` | Nothing left, reset ahead. | A red gauge that says "Rate limit exceeded", and a banner with a countdown. |
+| Severity   | Meaning                    | What you see                                                               |
+| ---------- | -------------------------- | -------------------------------------------------------------------------- |
+| `ok`       | At least 20% left.         | Nothing on the overview, and a green gauge on the Insights page.           |
+| `warning`  | Under 20% left.            | The count and reset under the forge pill, and an amber gauge. No banner.   |
+| `low`      | Under 5% left.             | A red gauge, and an amber note in the live status with the count left.     |
+| `exceeded` | Nothing left, reset ahead. | A red gauge that says "Rate limit exceeded", and the live status names it. |
 
 Each gauge on the Insights page reads "N of M left" ("points left" for
 GraphQL), with the time the budget resets, or "within a minute".
@@ -190,11 +190,11 @@ Once the reset time has passed a spent budget stops counting as exceeded, even
 before the next refresh confirms it.
 A `low` row goes away at its reset time too.
 
-GitHub can refuse a read while a budget is low but not at zero. The banner then
-says the rate limit is reached and when it resets, not that the forge is
-unreachable, and no `low` banner repeats it. Once the reset has passed it says the
-limit has reset. With no spent or low budget to show, it makes no claim either
-way and keeps the status page link.
+GitHub can refuse a read while a budget is low but not at zero. The live status
+details then say the rate limit is reached and when it resets, not that the
+forge is unreachable, and no `low` note repeats it. Once the reset has passed
+it says the limit has reset. With no spent or low budget to show, it makes no
+claim either way and keeps the status page link.
 
 A spent budget locks only the actions it blocks. When both the REST and the
 GraphQL budget are spent, the forge goes read-only. When only REST is spent,
@@ -213,10 +213,10 @@ The API says the same: each forge's `actionLock` names the locked actions, the
 reason and the first reset, and a locked pull request action is `blocked` with
 the code `rate_limited`.
 
-The controls that can't work aren't drawn, a **Why?** under the banner explains
-the limit, and **What still works** lists what you can still do. Other forges
-are unaffected. At the reset the page reads the dashboard again, and the
-controls come back with a toast. See
+The controls that can't work aren't drawn, a **Why?** in the live status
+details explains the limit, and **What still works** lists what you can still do.
+Other forges are unaffected. At the reset the page reads the dashboard again,
+and the controls come back with a toast. See
 [Pull request actions](pull-request-actions.md) for the details.
 
 The data stays visible. The dashboard keeps the last pull requests, issues and
@@ -969,5 +969,5 @@ second case costs no request. Forgejo has no such case, so it always reads.
   times less often on its own (80 minutes at the default) while every repo has
   a healthy webhook and every forge's last fetch worked. A repo the forge could
   not fully fetch keeps the shorter wait too. See [Webhooks](webhooks.md).
-- **Wait.** The reset time is in the banner and the header. The page recovers by
-  itself, with no reload.
+- **Wait.** The reset time is in the live status details and the header. The page
+  recovers by itself, with no reload.

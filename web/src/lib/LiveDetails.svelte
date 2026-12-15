@@ -121,6 +121,21 @@
             {/if}
           </p>
         {/if}
+        {#if row.off}<p class="live-details-note">{row.off}</p>{/if}
+        {#if row.why}
+          <details class="live-details-why">
+            <summary>Why?</summary>
+            <p>{row.why.text}</p>
+          </details>
+        {/if}
+        {#if row.stillWorks.length > 0}
+          <details class="live-details-why">
+            <summary>What still works</summary>
+            <ul>
+              {#each row.stillWorks as text (text)}<li>{text}</li>{/each}
+            </ul>
+          </details>
+        {/if}
         {#if row.retry && onretry}
           <button
             type="button"
@@ -203,6 +218,24 @@
     margin: 4px 0 8px;
     color: var(--ink-3);
     font-size: 0.8125rem;
+  }
+  .live-details-why {
+    margin: 0 0 8px;
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+  }
+  .live-details-why summary {
+    cursor: pointer;
+    min-height: 24px;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .live-details-why p {
+    margin: 4px 0;
+  }
+  .live-details-why ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
   }
   .live-details-empty {
     margin: 0;

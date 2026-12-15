@@ -63,7 +63,7 @@ test('a view that lists no pull requests says nothing of earlier data', () => {
   expect(t.banners.earlier).toBe(false);
 });
 
-test('a spent rate limit has its own banner, not the unreachable one', () => {
+test('a spent rate limit is not named by the unreachable banner', () => {
   const t = setup();
   t.forges({
     ...down,
@@ -77,7 +77,6 @@ test('a spent rate limit has its own banner, not the unreachable one', () => {
       },
     ],
   });
-  expect(t.banners.rateLimits.map((a) => a.kind)).toEqual(['readonly']);
   expect(t.banners.down).toEqual([]);
 });
 

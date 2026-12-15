@@ -142,7 +142,6 @@
     ErrorBanner,
     ForgeHealthBar,
     HealthBanners,
-    RateLimitBanner,
     UnreachableBanner,
     createReadFailed,
     createUpdatingBanner,
@@ -2423,7 +2422,6 @@
     besideBanner={banners.earlier}
     ago={relativeTime}
   />
-  <RateLimitBanner alerts={banners.rateLimits} />
   <ErrorBanner error={banners.error} />
   <div
     class="filter-bar"
