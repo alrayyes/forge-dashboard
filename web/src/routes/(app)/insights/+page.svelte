@@ -14,6 +14,13 @@
   import { HeldPicks } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
+  import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
+  import { readClosedIssues } from "#lib/closed-issues.js";
+  import {
+    type ClosedIssue,
+    type ClosePeriod,
+    DEFAULT_CLOSE_PERIOD,
+  } from "#lib/time-to-close.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import {
     releaseHeldPick as releaseHeldPickWiring,
@@ -234,6 +241,51 @@
   }
   const prAgeHistogram = $derived.by(() => bucketAges(prItems));
   const issueAgeHistogram = $derived.by(() => bucketAges(issueItems));
+
+  // Time to close (#7420): the closed issues the server keeps, which the
+  // page's filters narrow by each issue's own fields like the open ones. A
+  // failed read keeps what an earlier one brought.
+  let closedRead = $state<{
+    state: "loading" | "ready" | "failed";
+    items: ClosedIssue[];
+    filling: boolean;
+    windowDays: number;
+  }>({ state: "loading", items: [], filling: false, windowDays: 90 });
+  let closePeriod = $state<ClosePeriod>(DEFAULT_CLOSE_PERIOD);
+  let closedAsked = 0;
+  async function loadClosedIssues() {
+    const asked = ++closedAsked;
+    const answer = await readClosedIssues((url, init) => fetch(url, init));
+    if (asked !== closedAsked) return;
+    if (answer.kind === "signed-out") return goToSignIn();
+    if (answer.kind === "error") {
+      if (closedRead.state !== "ready") closedRead.state = "failed";
+      return;
+    }
+    closedRead = {
+      state: "ready",
+      items: answer.reply.items,
+      filling: answer.reply.filling,
+      windowDays: answer.reply.windowDays,
+    };
+  }
+  // Again with each new answer of the dashboard read, so a close that lands, or
+  // a first fill that finishes, shows without a reload.
+  $effect(() => {
+    if (dashboardRead.state === "pending") return;
+    void dashboardRead.data?.generatedAt;
+    untrack(loadClosedIssues);
+  });
+  const closedItems = $derived(
+    closedRead.items.filter((item) =>
+      Filters.matchesFilters(
+        { ...item, updatedAt: item.closedAt },
+        false,
+        chartFilters(),
+        issueFilters(),
+      ),
+    ),
+  );
 
   // What the charts can show, for the filters' own choices (#1427): the pull
   // requests and issues that every other shared filter lets through, and the
@@ -1330,7 +1382,19 @@
     {/if}
   </div>
 
-  <div class="card half">
+  <TimeToCloseCard
+    read={readFailedEmpty ? "failed" : awaiting ? "loading" : closedRead.state}
+    issues={closedItems}
+    filling={closedRead.filling}
+    windowDays={closedRead.windowDays}
+    unfiltered={closedRead.items}
+    bind:period={closePeriod}
+    {now}
+    {showSkeleton}
+  />
+
+  <!-- Whole row until Closed per day (#7421) takes the other half. -->
+  <div class="card">
     <h2>API rate limits</h2>
     <p class="hint">
       How much of each forge's API budget is left before a refresh starts
