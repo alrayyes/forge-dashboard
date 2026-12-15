@@ -676,6 +676,7 @@
       linkedCi,
       ciPillProps,
       conflictReasonId,
+      conflictReasonOf,
       conflictFacts,
       mergeFacts,
       stoppedFacts,
@@ -711,16 +712,6 @@
       forges: () => dashboard.forges,
       ago: relativeTime,
     });
-
-    // The id of the printed words that say why a conflict locks a button: the
-    // unconfirmed pill's reason, or the status block's. Undefined when the
-    // locked button has to print its own.
-    function conflictReasonOf(item: PullRequestItem): string | undefined {
-      if (item.status?.code !== "conflict") return undefined;
-      return unconfirmedConflict(item)
-        ? conflictReasonId(item)
-        : ids.statusAreaId(item);
-    }
 
     function conflictWarnsAlone(item: PullRequestItem): boolean {
       return rowConflictWarnsAlone(item, mergeBusy(item));
