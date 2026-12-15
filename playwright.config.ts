@@ -396,6 +396,7 @@ const singleUserSpecs = [
   '**/route-teardown.spec.ts',
   '**/hidden-attribute-phone.spec.ts',
   'tracked-links-open-here.spec.ts',
+  'tracked-links-in-popups.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the
