@@ -479,3 +479,50 @@ test('the older-list note outlives the read that follows a failed refresh', asyn
     .poll(() => textOf('advisories-dialog'))
     .toContain("Couldn't refresh");
 });
+
+// #7471: the list read that fails the way a restart does retries by itself and
+// says Updating, with no error and no Try again, then shows the list.
+const DESKTOP = { width: 1280, height: 900 };
+const UPDATING = 'Updating. Back in a moment.';
+
+test('a 503 on the first read says Updating, with no error', async () => {
+  const wait = hold();
+  let reads = 0;
+  serve(() =>
+    ++reads === 1
+      ? new Response(JSON.stringify({ error: 'restarting' }), { status: 503 })
+      : wait.gate.then(() => answer(list())),
+  );
+  await openDialog(DESKTOP, false);
+  await expect.element(page.getByText(UPDATING)).toBeVisible();
+  wait.release();
+});
+
+test('a 503 on the first read shows no Try again while it waits', async () => {
+  const wait = hold();
+  let reads = 0;
+  serve(() =>
+    ++reads === 1
+      ? new Response('', { status: 503 })
+      : wait.gate.then(() => answer(list())),
+  );
+  await openDialog(DESKTOP, false);
+  await expect.element(page.getByText(UPDATING)).toBeVisible();
+  expect(page.getByText('Try again').elements().length).toBe(0);
+  wait.release();
+});
+
+test('the list shows once the retried read works', async () => {
+  let reads = 0;
+  serve(() =>
+    ++reads === 1 ? new Response('', { status: 503 }) : answer(list()),
+  );
+  await openDialog(DESKTOP, false);
+  await expect.element(page.getByTestId('advisory-row').first()).toBeVisible();
+});
+
+test('a 500 is not retried and shows the error', async () => {
+  serve(() => new Response(JSON.stringify({ error: 'boom' }), { status: 500 }));
+  await openDialog(DESKTOP, false);
+  await expect.element(page.getByText(/boom/)).toBeVisible();
+});

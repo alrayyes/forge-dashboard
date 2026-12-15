@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { UPDATING_MESSAGE } from "#lib/features/forge-health";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // What the Branches page hands the dialog to open it.
@@ -59,6 +60,8 @@
   let body: HTMLDivElement | undefined = $state();
   let target = $state<AdvisoriesTarget | null>(null);
   let phase = $state<"loading" | "error" | "ready">("loading");
+  // A read that failed like a restart is waiting to try again (#7471).
+  let updating = $state(false);
   let message = $state("");
   let list = $state<AdvisoryList | null>(null);
   // A refresh is out. The list stays up behind it.
@@ -134,9 +137,20 @@
     const mine = ++request;
     moved = false;
     phase = "loading";
+    updating = false;
+    // The hover's warm read serves the first load as it is; the dialog's own
+    // read waits out a restart (#7471).
     const result = await ((useWarm ? row.warm : undefined) ??
-      readAdvisoryList(row.forge, row.fullName));
+      readAdvisoryList(row.forge, row.fullName, undefined, {
+        retry: {
+          shouldStop: () => mine !== request,
+          onWaiting: () => {
+            if (mine === request) updating = true;
+          },
+        },
+      }));
     if (mine !== request) return;
+    updating = false;
     if (result.kind === "signed-out") {
       goToSignIn();
       return;
@@ -370,7 +384,7 @@
     {#if phase === "loading"}
       {#if cold}
         <p class="adv-status" data-testid="advisories-loading" role="status">
-          Loading advisories&hellip;
+          {updating ? UPDATING_MESSAGE : "Loading advisories\u2026"}
         </p>
       {/if}
     {:else if phase === "error"}
