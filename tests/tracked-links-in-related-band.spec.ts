@@ -41,6 +41,16 @@ const closing = (number: number, relation: 'closes' | 'refs') => ({
   pageUrl: issuePage(number),
   title: `Issue ${number}`,
 });
+const mention = (number: number, repo: string, tracked: boolean) => ({
+  relation: 'mentions',
+  tracked,
+  state: 'open',
+  repo,
+  number,
+  url: `https://github.com/${repo}/issues/${number}`,
+  pageUrl: issuePage(number),
+  title: `Issue ${number}`,
+});
 const linked = (number: number) => ({
   forge: 'github',
   repo: REPO,
@@ -71,21 +81,26 @@ const pull = (number: number, extra: object = {}) => ({
   kind: 'regular',
   ...extra,
 });
-// #42 closes #12 and references #13; #12 is closed by #42 and referenced by #43.
+// #42 closes #12, references #13 and mentions #14 and other/repo#5; #12 is closed by #42 and referenced by #43 and mentioned by #44.
 const pulls = [
   pull(42, {
     closesIssues: [closing(12, 'closes')],
     refsIssues: [closing(13, 'refs')],
+    // A tracked item, and one in a repository the dashboard does not track.
+    mentionsIssues: [mention(14, REPO, true), mention(5, 'other/repo', false)],
   }),
   pull(43),
+  pull(44),
 ];
 const issues = [
   {
     ...item(12, 'issues', 'Issue 12'),
     linkedPullRequests: [linked(42)],
     referencedByPullRequests: [linked(43)],
+    mentionedByPullRequests: [linked(44)],
   },
   item(13, 'issues', 'Issue 13'),
+  item(14, 'issues', 'Issue 14'),
 ];
 
 const noReactions = {
@@ -139,7 +154,10 @@ async function serve(page: Page) {
 }
 
 const popup = (page: Page) => page.locator('dialog.details-dialog[open]');
-const PILLS = '.related-band a[href]:not([data-forge-link])';
+// A pill that is a link to the forge in a new tab (`target="_blank"`) means to
+// leave, and has its own test below.
+const PILLS =
+  '.related-band a[href]:not([data-forge-link]):not([target="_blank"])';
 
 const OPENERS = [
   {
@@ -147,13 +165,13 @@ const OPENERS = [
     path: '/pull-requests.html',
     open: (page: Page) => page.getByRole('button', { name: /^#42 / }).click(),
     // What the heading says once each pill's item shows.
-    titles: [/Issue 12/, /Issue 13/],
+    titles: [/Issue 12/, /Issue 13/, /Issue 14/],
   },
   {
     name: 'the issue pop-up',
     path: '/issues.html',
     open: (page: Page) => page.getByRole('button', { name: /^#12 / }).click(),
-    titles: [/Pull request 42/, /Pull request 43/],
+    titles: [/Pull request 42/, /Pull request 43/, /Pull request 44/],
   },
 ];
 
@@ -179,13 +197,33 @@ for (const { name, path, open, titles } of OPENERS) {
       const onPage = (opened: Page) => tabs.push(opened);
       page.context().on('page', onPage);
       // A reload would drop this: the click must not leave the page.
+      // The pill's own handler takes the click, so the browser does not follow it.
       await page.evaluate(() => {
-        (window as unknown as { stayed: boolean }).stayed = true;
+        const w = window as unknown as { stayed: boolean; taken?: boolean };
+        w.stayed = true;
+        w.taken = undefined;
+        document.addEventListener(
+          'click',
+          (event) => {
+            w.taken = event.defaultPrevented;
+          },
+          { once: true },
+        );
       });
       await link.click();
       await expect(popup(page).locator('.details-title')).toContainText(
         titles[i],
       );
+      expect(
+        new URL(page.url()).pathname,
+        `pill ${i} (${href}) navigated away`,
+      ).toBe(path);
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { taken?: boolean }).taken,
+        ),
+        `pill ${i} (${href}) was left to the browser`,
+      ).toBe(true);
       page.context().off('page', onPage);
       expect(tabs, `pill ${i} (${href}) opened a tab`).toHaveLength(0);
       expect(
@@ -197,3 +235,38 @@ for (const { name, path, open, titles } of OPENERS) {
     }
   });
 }
+
+test('a mention pill for a repository the dashboard does not track goes to the forge in a new tab (#7205)', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.goto('/pull-requests.html');
+  await page.getByRole('button', { name: /^#42 / }).click();
+  const pill = popup(page).locator(
+    `.related-band a[href="https://github.com/other/repo/issues/5"]`,
+  );
+  await expect(pill).toHaveAttribute('target', '_blank');
+  await page.evaluate(() => {
+    (window as unknown as { stayed: boolean }).stayed = true;
+  });
+  // The forge is not reachable from the test, so the tab only has to open.
+  await page
+    .context()
+    .route('https://github.com/**', (route) =>
+      route.fulfill({ body: 'forge' }),
+    );
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    pill.click(),
+  ]);
+  expect(tab.url()).toBe('https://github.com/other/repo/issues/5');
+  // This pop-up stays on the pull request, on this page.
+  await expect(popup(page).locator('.details-title')).toContainText(
+    'Pull request 42',
+  );
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { stayed?: boolean }).stayed,
+    ),
+  ).toBe(true);
+});
