@@ -19,6 +19,13 @@
   import { dependabotBlockedForForge } from "./forge-lock.js";
   import { forgeToneClassOf, forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
+  import {
+    bulkConfirmText,
+    bulkOutcome,
+    bulkProgressText,
+    plural,
+    shortReason,
+  } from "./repo-bulk-copy.js";
   import { planHold, type Room } from "./hold-in-place.js";
   import {
     pollingFilterHolds,
@@ -637,17 +644,6 @@
       rebaseBotsLock,
     ),
   });
-  const SKIP_LIST_MAX = 3;
-  const REASON_MAX = 80;
-  const shortReason = (reason: string) =>
-    Array.from(reason).length > REASON_MAX
-      ? `${Array.from(reason)
-          .slice(0, REASON_MAX - 1)
-          .join("")
-          .trimEnd()}…`
-      : reason;
-  const plural = (n: number, word = "repo") =>
-    `${n} ${word}${n === 1 ? "" : "s"}`;
   // What a bulk button reaches, in the button's own words.
   const reach = (n: number) =>
     filtersClear ? plural(n) : plural(n, "filtered repo");
@@ -666,21 +662,10 @@
     const noun = filtersClear
       ? plural
       : (n: number) => plural(n, "filtered repo");
-    const verb = enabled ? "on" : "off";
-    const done =
-      control === "autoUpdate"
-        ? `Auto-update turned ${verb}`
-        : `Rebase bots ${verb}`;
-    const ok = window.confirm(
-      control === "autoUpdate"
-        ? `Turn ${verb} auto-update for ${noun(targets.length)}?`
-        : `Turn ${verb} rebase bots for ${noun(targets.length)}?`,
-    );
-    if (!ok) return;
-    bulkRunning = `${control}:${verb}`;
-    setStatus(
-      `${control === "autoUpdate" ? `Turning auto-update ${verb}` : `Turning ${verb} rebase bots`} for ${noun(targets.length)}…`,
-    );
+    const count = noun(targets.length);
+    if (!window.confirm(bulkConfirmText(control, enabled, count))) return;
+    bulkRunning = `${control}:${enabled ? "on" : "off"}`;
+    setStatus(bulkProgressText(control, enabled, count));
     const skipped: string[] = [];
     const reasons: string[] = [];
     for (const repo of targets) {
@@ -694,29 +679,15 @@
       }
     }
     bulkRunning = null;
-    const succeeded = targets.length - skipped.length;
-    if (targets.length === 1) {
-      const [repo] = targets;
-      const [failed] = skipped;
-      setStatus(
-        failed
-          ? `Couldn't ${control === "autoUpdate" ? `turn auto-update ${verb}` : `turn ${verb} rebase bots`} for ${repo.fullName}: ${shortReason(reasons[0])}`
-          : `${done} for ${repo.fullName}.`,
-        failed ? "error" : "",
-      );
-      return;
-    }
-    const shown = skipped.slice(0, SKIP_LIST_MAX).join(", ");
-    const more =
-      skipped.length > SKIP_LIST_MAX
-        ? ` and ${skipped.length - SKIP_LIST_MAX} more`
-        : "";
-    setStatus(
-      skipped.length === 0
-        ? `${done} for all ${noun(succeeded)}.`
-        : `${done} for ${succeeded} of ${noun(targets.length)}. ${skipped.length} skipped: ${shown}${more}.`,
-      skipped.length === 0 ? "" : "error",
-    );
+    const { message, kind } = bulkOutcome({
+      control,
+      enabled,
+      targets: targets.map((repo) => repo.fullName),
+      skipped,
+      reasons,
+      noun,
+    });
+    setStatus(message, kind);
   }
 
   const bulkButtons = $derived([
