@@ -172,7 +172,15 @@
   });
   // The branch whose dialog is open, to follow its row from each refresh.
   let openRow: MainBranch | null = null;
-  const rerun = createBranchRerun();
+  const rerun = createBranchRerun({
+    // The forge sends no event for the new attempt, so read the list once.
+    onQueued: (t) =>
+      void checkFeed.refresh({
+        kind: "main_branch",
+        forge: t.forge,
+        fullName: t.fullName,
+      }),
+  });
   const REDRAW_NOTE =
     "The rerun control could not be updated, so it may be out of date. Reload the page if it looks wrong.";
   // The same note inside the open dialog, where a screen reader user is; the
