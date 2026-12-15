@@ -8,11 +8,7 @@ export { default as ErrorBanner } from './ErrorBanner.svelte';
 export { default as ForgeHealthBar } from './ForgeHealthBar.svelte';
 export { createBannerDraws, HealthBanners } from './health-banners.svelte.js';
 export { default as RateLimitBanner } from './RateLimitBanner.svelte';
-export {
-  READ_RETRY_BUDGET_MS,
-  type RetryOpts,
-  retryRestartRead,
-} from './read-retry.js';
+export { type RetryOpts, retryRestartRead } from './read-retry.js';
 export { default as UnreachableBanner } from './UnreachableBanner.svelte';
 export { downForges } from './unreachable-banner.js';
 export { UPDATING_LOCK, UPDATING_MESSAGE } from './updating.js';
