@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import ForgeMark from './ForgeMark.svelte';
@@ -54,4 +55,24 @@ test('the mark is hidden from a screen reader', async () => {
 test('the mark takes the text colour', async () => {
   await render(ForgeMark, { forge: 'github' });
   expect(mark()?.getAttribute('fill')).toBe('currentColor');
+});
+
+test('a forge with no mark shows the fallback it was given', async () => {
+  await render(ForgeMark, {
+    forge: 'plain',
+    children: createRawSnippet(() => ({
+      render: () => '<i data-testid="fallback"></i>',
+    })),
+  });
+  expect(document.querySelector('[data-testid="fallback"]')).not.toBeNull();
+});
+
+test('a forge with a mark hides the fallback', async () => {
+  await render(ForgeMark, {
+    forge: 'github',
+    children: createRawSnippet(() => ({
+      render: () => '<i data-testid="fallback"></i>',
+    })),
+  });
+  expect(document.querySelector('[data-testid="fallback"]')).toBeNull();
 });

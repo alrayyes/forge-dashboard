@@ -79,6 +79,7 @@
   // GET /api/v1/pull-requests/details or GET /api/v1/issues/details, fetched when
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import RelatedBand from "#lib/RelatedBand.svelte";
   import { AutoMergeButton } from "#lib/features/rows/index.js";
   import type { DialogAutoMergeOffer } from "#lib/offers.js";
@@ -1298,7 +1299,9 @@
         target="_blank"
         rel="noopener noreferrer"
       >
-        Open on {forgeLabel}<span class="visually-hidden">
+        <ForgeMark forge={target.forge} />Open on {forgeLabel}<span
+          class="visually-hidden"
+        >
           (opens in a new tab)
         </span>
       </a>

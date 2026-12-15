@@ -450,3 +450,27 @@ test('a failed check page, which may be another service, carries no mark', async
   const a = dialog().querySelector('.pipeline-dialog-footer a') as Element;
   expect(markIn(a)).toBeNull();
 });
+
+test('that failed check page is the link the test looked at', async () => {
+  await open(DESKTOP, [
+    {
+      name: 'external',
+      status: 'completed',
+      conclusion: 'failure',
+      url: 'https://ci.example/build/1',
+    },
+  ]);
+  const a = dialog().querySelector('.pipeline-dialog-footer a') as Element;
+  expect(a.textContent).toContain('Open failed check page');
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the run link with its mark passes axe and is readable in ${scheme}`, async () => {
+    registerForgeCapabilities([
+      { forge: target.repo.forge, capabilities: { brandMark: 'github' } },
+    ]);
+    await open(PHONE, jobs(4), scheme);
+    expectReadable(link(), 'run link');
+    expect(await clean(), 'axe').toEqual([]);
+  });
+}
