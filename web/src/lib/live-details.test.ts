@@ -1,0 +1,47 @@
+import { describe, expect, test } from 'bun:test';
+import { detailsOf } from './live-details.js';
+
+const NOW = Date.parse('2026-12-15T12:00:00Z');
+const ahead = new Date(NOW + 3_600_000).toISOString();
+const budget = (remaining: number) => ({
+  name: 'rest' as const,
+  limit: 5000,
+  remaining,
+  resetsAt: ahead,
+});
+
+describe('detailsOf (#6350)', () => {
+  test('a spent budget offers no retry', () => {
+    const d = detailsOf({ forge: 'github', rateLimits: [budget(0)] }, NOW);
+    expect(d.retry).toBe(false);
+  });
+
+  test('an unreachable forge offers a retry', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'unreachable' },
+      NOW,
+    );
+    expect(d.retry).toBe(true);
+  });
+
+  test('a rejected token offers no retry, since only a new token helps', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'unauthorized' },
+      NOW,
+    );
+    expect(d.retry).toBe(false);
+  });
+
+  test('names the fault in the status words', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'unauthorized' },
+      NOW,
+    );
+    expect(d.words).toBe('token rejected');
+  });
+
+  test('lists each budget with what is left', () => {
+    const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
+    expect(d.budgets[0]).toContain('REST: 100 of 5,000 left');
+  });
+});
