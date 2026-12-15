@@ -46,6 +46,7 @@ const CARDS = [
   'Pull request age',
   'Issue age',
   'Time to close',
+  'Closed per day',
 ];
 
 for (const theme of ['light', 'dark']) {
