@@ -32,9 +32,14 @@
   // How long the button says Copied before it says Copy again.
   const COPIED_MS = 2000;
 
-  // When the failure was shown. The panel is made when the failure appears, so
-  // a copy minutes later still points at the right log entries (#7470).
-  const shownAt = new Date();
+  // When the failure was shown: set as the panel appears and again whenever it
+  // is handed a different failure, so a copy minutes later still points at the
+  // right log entries (#7470).
+  let shownAt = $state(new Date());
+  $effect.pre(() => {
+    void failure;
+    shownAt = new Date();
+  });
 
   let copied = $state(false);
   let said = $state("");
