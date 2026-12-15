@@ -82,11 +82,11 @@ export function showsBehindStatus(
 
 // A fix the row already asked for, so its own chip says it: a bot rebase or an
 // Update branch.
-export function fixRequested(
-  rebaseRequested: boolean,
-  updateRequested: boolean,
-): boolean {
-  return rebaseRequested || updateRequested;
+export function fixRequestedIn(
+  rebaseRequested: (item: PullRequestItem) => boolean,
+  updateRequested: (item: PullRequestItem) => boolean,
+): (item: PullRequestItem) => boolean {
+  return (item) => rebaseRequested(item) || updateRequested(item);
 }
 
 // Whether a row's Update branch has been asked for and not yet been seen.

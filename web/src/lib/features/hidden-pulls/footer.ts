@@ -29,6 +29,16 @@ export function hideButtons<T extends { kind?: string }>(
   ];
 }
 
+// A rate-limited or unreachable forge draws no controls on its rows (one
+// banner says why), and hiding is no exception: the row stays as the
+// read-only list it is until the forge answers.
+export function hideActionCellsIn<T extends { kind?: string }>(
+  readOnly: (item: T) => boolean,
+  hide: (item: T, days?: number) => unknown,
+): (item: T) => HTMLElement[] {
+  return (item) => (readOnly(item) ? [] : hideButtons(item, hide));
+}
+
 export type Footer = {
   status: HTMLElement | null;
   feedback: HTMLElement | null;
