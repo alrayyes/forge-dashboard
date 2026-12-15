@@ -29,7 +29,8 @@ function offsetAt(ms: number, zone: string): number {
 }
 
 // An empty or unreadable value is an invalid Date. A time the clocks skip
-// reads as the same wall time after the change.
+// reads as the same wall time after the change, and a time they repeat reads
+// as the second time through (the later instant).
 export function zonedInstant(local: string, zone: string): Date {
   const m = PARTS.exec(local);
   if (!m) return new Date(Number.NaN);

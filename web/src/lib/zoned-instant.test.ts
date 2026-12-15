@@ -45,8 +45,19 @@ describe('zonedInstant', () => {
     ).toBe('2026-03-29T01:30:00.000Z');
   });
 
-  test('an empty or unreadable value is an invalid date', () => {
+  test('the hour the clocks repeat reads as the second time through', () => {
+    // 02:30 happens twice on 2026-10-25 in Amsterdam, CEST then CET. The
+    // second is the one this module picks.
+    expect(
+      zonedInstant('2026-10-25T02:30', 'Europe/Amsterdam').toISOString(),
+    ).toBe('2026-10-25T01:30:00.000Z');
+  });
+
+  test('an empty value is an invalid date', () => {
     expect(Number.isNaN(zonedInstant('', 'UTC').getTime())).toBe(true);
+  });
+
+  test('an unreadable value is an invalid date', () => {
     expect(Number.isNaN(zonedInstant('soon', 'UTC').getTime())).toBe(true);
   });
 });
