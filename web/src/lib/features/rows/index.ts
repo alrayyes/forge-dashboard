@@ -128,7 +128,6 @@ export {
 export {
   CI_LABELS,
   CI_SLOT_GLYPHS,
-  conflictWarnsAlone,
   earlierWhyId,
   mergePhaseIsBusy,
   mergePhaseIsSettled,
