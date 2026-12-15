@@ -44,10 +44,7 @@
   import PullRequestDetailsDialog, {
     type DetailsChrome,
   } from "#lib/PullRequestDetailsDialog.svelte";
-  import {
-    fixRequested as anyFixRequested,
-    updateRequestedIn,
-  } from "#lib/behind-signals.js";
+  import { fixRequestedIn, updateRequestedIn } from "#lib/behind-signals.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { watchRows } from "#lib/row-fit-watch.js";
   import {
@@ -221,7 +218,7 @@
   import {
     HiddenPanel,
     HiddenPulls,
-    hideButtons,
+    hideActionCellsIn,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
@@ -1379,14 +1376,11 @@
       redraw: redrawAccepted,
     });
 
-    // A rate-limited or unreachable forge draws no controls on its rows (one
-    // banner says why), and hiding is no exception: the row stays as the
-    // read-only list it is until the forge answers.
-    function hideActionCells(item: PullRequestItem): HTMLElement[] {
-      if (readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)))
-        return [];
-      return hideButtons(item, doHidePullRequest);
-    }
+    const hideActionCells = hideActionCellsIn<PullRequestItem>(
+      (item) =>
+        readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)),
+      doHidePullRequest,
+    );
 
     // Applies whatever is pending (or just re-sorts what's shown) without
     // rendering; the caller renders once. Called before any user-driven
@@ -1438,9 +1432,7 @@
       dependabotActionState,
       renovateRebaseState,
     );
-    function fixRequested(item: PullRequestItem): boolean {
-      return anyFixRequested(rebaseRequested(item), updateRequested(item));
-    }
+    const fixRequested = fixRequestedIn(rebaseRequested, updateRequested);
 
     // ---- the header's bulk actions: each row goes through its own action ----
     const bulkActions = createBulkActions<PullRequestItem>({
