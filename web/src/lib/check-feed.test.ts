@@ -674,6 +674,30 @@ describe('watch', () => {
         subjects: [pr, branch],
       });
     });
+
+    test('keeps sending when the refusal answers after the stream opened again', async () => {
+      const { feed, source, posts, refuse } = gone();
+      await flush();
+      source.open();
+      await flush();
+      refuse();
+      await flush();
+      const before = posts.length;
+      feed.watch({ ...pr, number: 99 }, () => {});
+      await flush();
+      expect(posts.length).toBe(before + 1);
+    });
+
+    test('says a subject watched after it is down when no list follows', async () => {
+      const { feed, source } = harness(404, 20);
+      source.open();
+      feed.watch(pr, () => {});
+      await later(5);
+      const got: CheckFeedMessage[] = [];
+      feed.watch(branch, (m) => got.push(m));
+      await later(40);
+      expect(got).toEqual([DOWN]);
+    });
   });
 
   test('sends a signed-out page to the login', async () => {

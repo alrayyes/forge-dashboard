@@ -123,6 +123,9 @@ export function createCheckFeed({
   // The server said it has no such stream, so every watch still queued would
   // be refused too. The stream's next open sends the latest one (#7504).
   let gone = false;
+  // Counts the times the stream opened, so a refusal of an older post can't
+  // latch on a newer one.
+  let opened = 0;
   let source: FeedSource | null = null;
   // Posts go one at a time, so a stale watch can't land after a newer one.
   let queue: Promise<unknown> = Promise.resolve();
@@ -221,10 +224,14 @@ export function createCheckFeed({
     }
   }
 
-  // One queued watch: skipped if the server already said the stream is gone,
-  // else posted and its answer acted on.
+  // One queued watch: skipped if the server already said the stream is gone
+  // (its subjects are still in doubt), else posted and its answer acted on.
   async function deliver(body: string) {
-    if (gone) return;
+    if (gone) {
+      doubt();
+      return;
+    }
+    const since = opened;
     let status = 0;
     try {
       status = await post(body);
@@ -235,12 +242,16 @@ export function createCheckFeed({
       unauthorized();
       return;
     }
-    if (status === 404) gone = true;
+    if (status === 404 && since === opened) gone = true;
     if (status !== 204) doubt();
   }
 
   function send(refresh: boolean) {
-    if (!open || gone) return;
+    if (!open) return;
+    if (gone) {
+      doubt();
+      return;
+    }
     const body = JSON.stringify({
       streamId,
       subjects: [...subjects.values()],
@@ -265,6 +276,7 @@ export function createCheckFeed({
       source = next;
       open = next.readyState === OPEN;
       gone = false;
+      opened++;
       if (open && subjects.size > 0) send(false);
       // A new connection starts with the server remembering nothing it sent,
       // so it can't retire a run this page still holds. Start from empty on
@@ -272,6 +284,7 @@ export function createCheckFeed({
       next.addEventListener('open', () => {
         open = true;
         gone = false;
+        opened++;
         runs.clear();
         listed.clear();
         failed.clear();
