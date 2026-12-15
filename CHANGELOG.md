@@ -1,5 +1,13 @@
 # Changelog
 
+## [18.17.1](https://github.com/alrayyes/forge-dashboard/compare/v18.17.0...v18.17.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** build the audit log to the [#7072](https://github.com/alrayyes/forge-dashboard/issues/7072) mockups ([#7483](https://github.com/alrayyes/forge-dashboard/issues/7483)) ([f99eb28](https://github.com/alrayyes/forge-dashboard/commit/f99eb2840a4397b264da074c5647ac13ccedff6c))
+* **web:** retry a dialog's detail read quietly across a restart ([#7476](https://github.com/alrayyes/forge-dashboard/issues/7476)) ([c5be781](https://github.com/alrayyes/forge-dashboard/commit/c5be781c132d91620f23b2eef45ad4fae0cc9e25))
+
 ## [18.17.0](https://github.com/alrayyes/forge-dashboard/compare/v18.16.0...v18.17.0) (2026-12-15)
 
 
