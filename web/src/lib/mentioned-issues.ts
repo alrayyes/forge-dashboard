@@ -7,6 +7,7 @@
 
 import { issueNumber } from './closing-issues.js';
 import type { Schema } from './data/api.js';
+import { onPlainClick } from './in-app-links.js';
 import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { isPlainClick } from './plain-click.js';
 import { createDwell } from './reference-dwell.js';
@@ -76,12 +77,7 @@ export function mentionFold(
     const number = issueNumber(issue, prRepo);
     const hover = mentionPillTitle(issue);
     const wire = (link: HTMLAnchorElement) => {
-      if (issue.tracked && onFollow)
-        link.addEventListener('click', (event) => {
-          if (!isPlainClick(event)) return;
-          event.preventDefault();
-          onFollow(issue);
-        });
+      if (issue.tracked && onFollow) onPlainClick(link, () => onFollow(issue));
       if (issue.tracked || !untracked) return;
       warmUntracked(link, issue, untracked, repoTracked);
       link.addEventListener('click', (event) => {

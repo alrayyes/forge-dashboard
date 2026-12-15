@@ -6,8 +6,8 @@
 import type { CheckCounts } from './check-counts.js';
 import type { Retyped, Schema } from './data/api.js';
 import { isKnownForge } from './forges';
+import { onPlainClick } from './in-app-links.js';
 import { hasPillTitle, pillHoverText } from './pill-tip.js';
-import { isPlainClick } from './plain-click.js';
 import { type RelatedSide, relationLabel } from './related-band.js';
 import type { CiPillDraw } from './ui/ci-pill-model';
 import type {
@@ -381,12 +381,7 @@ export function linkedFold(
       wire:
         forgeUrl || !onFollow
           ? undefined
-          : (link) =>
-              link.addEventListener('click', (event) => {
-                if (!isPlainClick(event)) return;
-                event.preventDefault();
-                onFollow(pr);
-              }),
+          : (link) => onPlainClick(link, () => onFollow(pr)),
       className: ci ? `${className} with-ci` : className,
       name: linkedDialogName(pr, issueRepo, ci, relation, side, !!forgeUrl),
       title: linkedPillTitle(relation, side, pr.title),
