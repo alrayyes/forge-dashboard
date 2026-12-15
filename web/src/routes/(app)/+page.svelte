@@ -20,7 +20,7 @@
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { ciPillModel, isRechecking } from "#lib/ui/ci-pill-model.js";
-  import { createBranchRerun } from "#lib/branch-rerun.js";
+  import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import { forgeLockReason } from "#lib/forge-lock.js";
   import { formatTime } from "#lib/time.svelte.js";
@@ -173,13 +173,8 @@
   // The branch whose dialog is open, to follow its row from each refresh.
   let openRow: MainBranch | null = null;
   const rerun = createBranchRerun({
-    // The forge sends no event for the new attempt, so read the list once.
-    onQueued: (t) =>
-      void checkFeed.refresh({
-        kind: "main_branch",
-        forge: t.forge,
-        fullName: t.fullName,
-      }),
+    // The forge sends no event for the new attempt, so read the list again, twice.
+    onQueued: (t) => void checkFeed.refresh(branchSubject(t)),
   });
   const REDRAW_NOTE =
     "The rerun control could not be updated, so it may be out of date. Reload the page if it looks wrong.";

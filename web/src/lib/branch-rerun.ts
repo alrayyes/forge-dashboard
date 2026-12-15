@@ -20,6 +20,8 @@ import { msUntilReset } from './rate-limit';
 // How long after the forge accepts a rerun the checks are read again: long
 // enough for it to list the new attempt, short enough to feel prompt.
 const REREAD_MS = 4000;
+// One more read, in case the forge had not listed the new attempt by the first.
+const REREAD_AGAIN_MS = 15000;
 
 // How long a queued rerun is held, so the same rerun can't be queued twice.
 const HOLD_MS = 10 * 60 * 1000;
@@ -139,9 +141,15 @@ function progressText(isHeld: boolean, sending: boolean): string {
   return sending ? 'Queuing the rerun…' : '';
 }
 
+// The checks subject of a branch, for reading its list again.
+export const branchSubject = (t: RerunTarget) => ({
+  kind: 'main_branch' as const,
+  forge: t.forge,
+  fullName: t.fullName,
+});
+
 export type BranchRerunOptions = {
-  // Reads the branch's checks again, once, a few seconds after a rerun was
-  // accepted. No webhook says the forge started the new attempt.
+  // Reads the branch's checks again, twice, after a rerun was accepted. No webhook says the forge started the new attempt.
   onQueued?: (target: RerunTarget) => void;
 };
 
@@ -153,7 +161,7 @@ export function createBranchRerun(options: BranchRerunOptions = {}) {
   const views = new Map<string, Set<{ node: HTMLElement; sync: () => void }>>();
   // One timer per repository, set when a rerun is queued so the control redraws
   // when the hold ends even if nothing else does.
-  const rereads = new Map<string, ReturnType<typeof setTimeout>>();
+  const rereads = new Map<string, ReturnType<typeof setTimeout>[]>();
   const releases = new Map<string, ReturnType<typeof setTimeout>>();
   // One timer per repository while its forge's rate limit holds the control
   // back, so the button returns when the limit lifts even with no poll.
@@ -296,13 +304,12 @@ export function createBranchRerun(options: BranchRerunOptions = {}) {
             queuedAt: Date.now(),
             signature: sig,
           });
-          clearTimeout(rereads.get(key));
+          for (const timer of rereads.get(key) ?? []) clearTimeout(timer);
           rereads.set(
             key,
-            setTimeout(() => {
-              rereads.delete(key);
-              options.onQueued?.(t);
-            }, REREAD_MS),
+            [REREAD_MS, REREAD_AGAIN_MS].map((ms) =>
+              setTimeout(() => options.onQueued?.(t), ms),
+            ),
           );
           clearTimeout(releases.get(key));
           releases.set(

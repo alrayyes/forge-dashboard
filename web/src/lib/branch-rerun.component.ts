@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { createBranchRerun } from './branch-rerun';
+import { branchSubject, createBranchRerun } from './branch-rerun';
 
 // The rerun control's own bookkeeping: several controls for one repository, a
 // control that left the page, and a lock no draw has seen yet. What it looks
@@ -76,7 +76,7 @@ test('a click after an unseen lock sends nothing and draws the lock', () => {
   expect(status.textContent).toBe('Unreachable.');
 });
 
-test('an accepted rerun reads the branch checks again once, shortly after', async () => {
+test('an accepted rerun reads the branch checks at 4 s and again at 15 s, no more', async () => {
   vi.useFakeTimers();
   try {
     stubFetch();
@@ -92,8 +92,14 @@ test('an accepted rerun reads the branch checks again once, shortly after', asyn
     expect(reread).toHaveBeenCalledTimes(1);
     expect(reread).toHaveBeenCalledWith(TARGET);
 
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(9000);
     expect(reread).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reread).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reread).toHaveBeenCalledTimes(2);
   } finally {
     vi.useRealTimers();
   }
@@ -117,4 +123,12 @@ test('a refused rerun reads nothing again', async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('the branch subject names the branch and its repository', () => {
+  expect(branchSubject(TARGET)).toEqual({
+    kind: 'main_branch',
+    forge: 'github',
+    fullName: 'acme/app',
+  });
 });

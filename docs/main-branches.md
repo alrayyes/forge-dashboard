@@ -594,9 +594,9 @@ are read and the failed ones restart too. A blocked or unknown run is handled
 like a waiting one. A run with no failed job isn't touched, nor is one that a
 newer run of its workflow replaced on the row. When one of those job lists
 can't be read, or is cut short, nothing restarts. The call answers 204 when the
-forge has queued the jobs, and the page then reads that branch's checks once more
-after a few seconds, since Forgejo sends no event for the new attempt, so the
-pill follows it. The pipeline panel offers it as
+forge has queued the jobs, and the page then reads that branch's checks again
+after a few seconds, and once more later, since no event arrives for the new
+attempt, so the pill follows it. The pipeline panel offers it as
 `Rerun failed checks` when a job it lists has failed. That includes a job in a
 Forgejo run still going. The row's pill reads Failed there, from its `runs`,
 while the `status` the API sends reads `running` until the run ends, unless
