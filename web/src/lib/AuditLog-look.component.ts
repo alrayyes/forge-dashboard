@@ -12,7 +12,7 @@ import { AXE_TAGS } from './dialog-axe';
 
 const realFetch = window.fetch;
 
-const SIZES = [768, 1280] as const;
+const SIZES = [390, 768, 1280] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
 // Long repo names and actors are what push a table sideways.
@@ -52,6 +52,7 @@ beforeEach(() => {
 
 afterEach(() => {
   window.fetch = realFetch;
+  history.replaceState(history.state, '', location.pathname);
   document.documentElement.removeAttribute('data-theme');
 });
 
@@ -71,9 +72,10 @@ for (const width of SIZES) {
 
     test(`${at}: axe finds nothing with the custom range open`, async () => {
       await open(width, scheme);
-      await userEvent.selectOptions(
-        page.getByRole('combobox', { name: /^When/ }),
-        'custom',
+      await userEvent.click(
+        page
+          .getByRole('group', { name: 'When' })
+          .getByRole('button', { name: 'Custom…' }),
       );
       await expect.element(page.getByLabelText('From')).toBeVisible();
       expect(await violations()).toEqual([]);
@@ -87,6 +89,17 @@ for (const width of SIZES) {
   }
 }
 
+for (const scheme of SCHEMES) {
+  test(`axe finds nothing on the API requests tab (${scheme})`, async () => {
+    await open(1280, scheme);
+    await userEvent.click(page.getByRole('tab', { name: 'API requests' }));
+    await expect
+      .element(page.getByRole('tab', { name: 'API requests' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(await violations()).toEqual([]);
+  });
+}
+
 test('at 768px the By column is folded into the Target cell', async () => {
   await open(768, 'light');
   const th = document.querySelector('th.by') as HTMLElement;
@@ -97,4 +110,15 @@ test('at 1280px the By column has its own column', async () => {
   await open(1280, 'light');
   const th = document.querySelector('th.by') as HTMLElement;
   expect(getComputedStyle(th).display).not.toBe('none');
+});
+
+test('at 390px the API requests table scrolls inside its card, not the page', async () => {
+  await open(390, 'light');
+  await userEvent.click(page.getByRole('tab', { name: 'API requests' }));
+  await expect
+    .element(page.getByRole('tab', { name: 'API requests' }))
+    .toHaveAttribute('aria-selected', 'true');
+  const root = document.documentElement;
+  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  expect(await violations()).toEqual([]);
 });
