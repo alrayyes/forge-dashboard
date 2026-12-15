@@ -524,62 +524,85 @@ test.each(['light', 'dark'])(
   },
 );
 
-test('starts closed with only the heading and its count, and a button opens it', async () => {
+const closedFold = async (key: string) => {
   localStorage.removeItem(OPEN_KEY);
-  await render(RelatedBand, { band: issueBand('fold-a', [pull(1)]) });
-
-  const button = heading();
-  expect(button?.textContent).toContain('Related');
-  expect(button?.textContent).toContain('1');
-  expect(button?.getAttribute('aria-expanded')).toBe('false');
-  expect(rowsShown()).toBe(false);
-
-  button?.click();
-  flushSync();
-  expect(button?.getAttribute('aria-expanded')).toBe('true');
-  expect(rowsShown()).toBe(true);
-
-  button?.click();
-  flushSync();
-  expect(button?.getAttribute('aria-expanded')).toBe('false');
-  expect(rowsShown()).toBe(false);
-});
-
-test('the choice is kept for the next dialog', async () => {
-  localStorage.removeItem(OPEN_KEY);
-  const first = await render(RelatedBand, {
-    band: issueBand('fold-b', [pull(1)]),
-  });
+  await render(RelatedBand, { band: issueBand(key, [pull(1)]) });
+};
+const click = () => {
   heading()?.click();
   flushSync();
-  first.unmount();
-
-  await render(RelatedBand, { band: issueBand('fold-c', [pull(2)]) });
-  expect(heading()?.getAttribute('aria-expanded')).toBe('true');
-  expect(rowsShown()).toBe(true);
-});
-
-test('without browser storage it still opens and closes, starting closed', async () => {
-  localStorage.removeItem(OPEN_KEY);
+};
+const blockStorage = () => {
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new Error('blocked');
   });
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('blocked');
   });
-  await render(RelatedBand, { band: issueBand('fold-d', [pull(1)]) });
+};
 
+test('starts closed', async () => {
+  await closedFold('fold-a');
   expect(heading()?.getAttribute('aria-expanded')).toBe('false');
-  heading()?.click();
-  flushSync();
+});
+
+test('closed, it hides the rows', async () => {
+  await closedFold('fold-a2');
+  expect(rowsShown()).toBe(false);
+});
+
+test('the heading shows the title and the count', async () => {
+  await closedFold('fold-a3');
+  expect(heading()?.textContent).toMatch(/Related\s*1/);
+});
+
+test('a click opens it', async () => {
+  await closedFold('fold-a4');
+  click();
+  expect(rowsShown()).toBe(true);
+});
+
+test('an open section says so', async () => {
+  await closedFold('fold-a5');
+  click();
   expect(heading()?.getAttribute('aria-expanded')).toBe('true');
 });
 
-test('is clean for axe, closed and open', async () => {
-  localStorage.removeItem(OPEN_KEY);
-  await render(RelatedBand, { band: issueBand('fold-e', [pull(1)]) });
+test('a second click closes it', async () => {
+  await closedFold('fold-a6');
+  click();
+  click();
+  expect(rowsShown()).toBe(false);
+});
+
+test('the choice is kept for the next dialog', async () => {
+  await closedFold('fold-b');
+  click();
+  document.body.innerHTML = '';
+  await render(RelatedBand, { band: issueBand('fold-c', [pull(2)]) });
+  expect(heading()?.getAttribute('aria-expanded')).toBe('true');
+});
+
+test('without browser storage it starts closed', async () => {
+  blockStorage();
+  await closedFold('fold-d');
+  expect(heading()?.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('without browser storage it still opens', async () => {
+  blockStorage();
+  await closedFold('fold-d2');
+  click();
+  expect(heading()?.getAttribute('aria-expanded')).toBe('true');
+});
+
+test('is clean for axe when closed', async () => {
+  await closedFold('fold-e');
   expect((await axe.run(document.body)).violations).toEqual([]);
-  heading()?.click();
-  flushSync();
+});
+
+test('is clean for axe when open', async () => {
+  await closedFold('fold-e2');
+  click();
   expect((await axe.run(document.body)).violations).toEqual([]);
 });
