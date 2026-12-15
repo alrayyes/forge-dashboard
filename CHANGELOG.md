@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.20.2](https://github.com/alrayyes/forge-dashboard/compare/v18.20.1...v18.20.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** retry the advisories dialog's list read quietly across a restart ([#7505](https://github.com/alrayyes/forge-dashboard/issues/7505)) ([d364f32](https://github.com/alrayyes/forge-dashboard/commit/d364f3253d2356baf3727c471b5792d4eba199ab))
+
 ## [18.20.1](https://github.com/alrayyes/forge-dashboard/compare/v18.20.0...v18.20.1) (2026-12-15)
 
 
