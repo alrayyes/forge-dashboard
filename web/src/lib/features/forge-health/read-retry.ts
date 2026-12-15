@@ -21,7 +21,7 @@ export const READ_RETRY_BUDGET_MS = 30_000;
 const BASE_MS = 1000;
 const CAP_MS = 8000;
 
-export type RetryEnv = {
+type RetryEnv = {
   now: () => number;
   random: () => number;
   sleep: (ms: number) => Promise<void>;
@@ -55,32 +55,55 @@ function failureIsRestart(err: unknown): boolean {
   return readFailureIsRestart(err, err.name === 'TimeoutError');
 }
 
+// The caller moved on (another item opened, the dialog closed): no read goes
+// out and nothing more is waited for.
+function stopped(): Error {
+  return new DOMException('the read was stopped', 'AbortError');
+}
+
+type Attempt =
+  | { done: Response }
+  | { res?: Response; err?: unknown; floor: number };
+
+// One read: an answer to hand back, or a restart-like failure to wait out.
+// Any other failure is thrown.
+async function attemptRead(
+  read: () => Promise<Response>,
+  now: () => number,
+): Promise<Attempt> {
+  try {
+    const res = await read();
+    if (!readFailureIsRestart(new BackendStatusError(res.status), false))
+      return { done: res };
+    return { res, floor: retryAfterMs(res, now()) };
+  } catch (err) {
+    if (!failureIsRestart(err)) throw err;
+    return { err, floor: 0 };
+  }
+}
+
 export async function retryRestartRead(
   read: () => Promise<Response>,
-  opts: { env?: RetryEnv; onWaiting?: () => void } = {},
+  opts: {
+    env?: RetryEnv;
+    onWaiting?: () => void;
+    shouldStop?: () => boolean;
+  } = {},
 ): Promise<Response> {
   const env = opts.env ?? realEnv;
   const started = env.now();
+  const stop = opts.shouldStop ?? (() => false);
   for (let attempt = 0; ; attempt++) {
-    let floor = 0;
-    try {
-      const res = await read();
-      const restart = readFailureIsRestart(
-        new BackendStatusError(res.status),
-        false,
-      );
-      if (!restart) return res;
-      floor = retryAfterMs(res, env.now());
-      const wait = Math.max(retryWaitMs(attempt, env.random()), floor);
-      if (env.now() - started + wait > READ_RETRY_BUDGET_MS) return res;
-      opts.onWaiting?.();
-      await env.sleep(wait);
-    } catch (err) {
-      if (!failureIsRestart(err)) throw err;
-      const wait = retryWaitMs(attempt, env.random());
-      if (env.now() - started + wait > READ_RETRY_BUDGET_MS) throw err;
-      opts.onWaiting?.();
-      await env.sleep(wait);
+    if (stop()) throw stopped();
+    const got = await attemptRead(read, env.now);
+    if ('done' in got) return got.done;
+    const wait = Math.max(retryWaitMs(attempt, env.random()), got.floor);
+    if (env.now() - started + wait > READ_RETRY_BUDGET_MS) {
+      if (got.res) return got.res;
+      throw got.err;
     }
+    if (stop()) throw stopped();
+    opts.onWaiting?.();
+    await env.sleep(wait);
   }
 }

@@ -132,3 +132,40 @@ test('onWaiting is not called when the first read works', async () => {
   });
   expect(called).toBe(false);
 });
+
+test('a stop check ends the retries before the next read', async () => {
+  const c = clock();
+  let reads = 0;
+  let stop = false;
+  const read = async () => {
+    reads++;
+    stop = true;
+    return status(503);
+  };
+  await expect(
+    retryRestartRead(read, { env: c.env, shouldStop: () => stop }),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(reads).toBe(1);
+});
+
+test('a stop check that turns true while asleep ends the retries after the sleep', async () => {
+  let reads = 0;
+  let stop = false;
+  const env = {
+    now: () => 0,
+    random: () => 0,
+    sleep: async () => {
+      stop = true;
+    },
+  };
+  await expect(
+    retryRestartRead(
+      async () => {
+        reads++;
+        return status(503);
+      },
+      { env, shouldStop: () => stop },
+    ),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(reads).toBe(1);
+});

@@ -323,3 +323,46 @@ test('a 500 is not retried and shows the error with Try again', async () => {
   await expect.element(page.getByText('Try again')).toBeVisible();
   expect(requests.filter((r) => !r.includes('cached=true')).length).toBe(1);
 });
+
+// #7471: opening another item or closing the dialog ends the old read's
+// retries, and the old loop does not clear the newer read's Updating note.
+const OTHER: ItemTarget = { ...TARGET, number: 8, title: 'feat: another' };
+const detailsReads = (n: number) =>
+  requests.filter(
+    (r) => !r.includes('cached=true') && r.includes(`number=${n}`),
+  ).length;
+
+test('a newer open stops the first one retrying and keeps its own Updating note', async () => {
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () => json(503, { error: 'restarting' }),
+  );
+  const screen = await openDialog();
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+  screen.component.open(OTHER, 'none');
+  await new Promise((r) => setTimeout(r, 3500));
+
+  expect(detailsReads(7)).toBe(1);
+  expect(detailsReads(8)).toBeGreaterThan(1);
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+});
+
+test('closing the dialog stops the retries', async () => {
+  serve(
+    () => json(404, { error: 'nothing kept' }),
+    () => json(503, { error: 'restarting' }),
+  );
+  const screen = await openDialog();
+  await expect
+    .element(page.getByText('Updating. Back in a moment.'))
+    .toBeVisible();
+  await screen.component.close();
+  const after = detailsReads(7);
+  await new Promise((r) => setTimeout(r, 3500));
+
+  expect(detailsReads(7)).toBe(after);
+});

@@ -872,12 +872,13 @@
             headers: { Accept: "application/json" },
           }),
         {
+          shouldStop: () => mine !== token,
           onWaiting: () => {
             if (mine === token && !quiet && phase !== "ready") updating = true;
           },
         },
       );
-      updating = false;
+      if (mine === token) updating = false;
       if (res.status === 401) {
         goToSignIn();
         return true;
@@ -1098,7 +1099,11 @@
   const dwell = createDwell<{ forge: string; repo: string; number: number }>(
     (reference) => onWarmReference?.(reference),
   );
-  onDestroy(() => dwell.cancel());
+  onDestroy(() => {
+    dwell.cancel();
+    // Ends any read still retrying.
+    token++;
+  });
 
   function restOnReference(event: Event) {
     const found = referenceAt(event.target);
