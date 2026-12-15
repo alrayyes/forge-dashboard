@@ -129,3 +129,30 @@ test('focus stays on its issue when another is linked before it', async ({
   await expect(dialog.getByLabel(/^Closes: #6/)).toBeVisible();
   await expect(seven).toBeFocused();
 });
+
+// #5191. No lower layer sees the header's pill, the checks dialog stacked over
+// the pull request's dialog and focus coming back across the two at once.
+test('the CI pill in the dialog opens the checks and gets focus back', async ({
+  page,
+}) => {
+  const { dialog } = await openDialog(page);
+  const pill = dialog
+    .getByRole('group', { name: 'Status', exact: true })
+    .getByRole('button')
+    .first();
+  await expect(pill).toContainText('Running');
+  await expect(page.locator('[id^="pipeline-trigger-"]')).toHaveCount(1);
+  await expect(page.locator('[id^="dlg-pipeline-trigger-"]')).toHaveCount(1);
+
+  await pill.focus();
+  await page.keyboard.press('Enter');
+  const checks = page.getByRole('dialog', { name: /checks|pipeline/i });
+  await expect(checks).toBeVisible();
+  await settle(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await expect(checks).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(pill).toBeFocused();
+});
