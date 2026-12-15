@@ -1,7 +1,11 @@
 import { hasTimestamp } from './first-refresh.js';
 import { type ForgeCause, isOutage } from './forge-starting.js';
 import { forgeLabelOf } from './forges.js';
-import { isRateLimited, type RateLimitBudget } from './rate-limit.js';
+import {
+  isRateLimited,
+  isRunningLow,
+  type RateLimitBudget,
+} from './rate-limit.js';
 
 // The one live control in a list card header (#3699): status, the time of the
 // snapshot on screen, the Live updates switch, and refresh. The time is the
@@ -110,4 +114,18 @@ export function liveStatus(
   if (forges.some((f) => f.cause === 'starting')) return 'Starting up';
   if (forges.some((f) => f.cause === 'slow')) return 'Slow to answer';
   return 'Live';
+}
+
+// The amber chip beside the status while a budget runs low (#6350): the first
+// forge with one still ahead of its reset. Past the reset, or spent, it says
+// nothing, since the status names a spent budget.
+// Names only the first forge running low; the chip is a hint, not a list.
+export function lowBudgetText(
+  forges: CausedForges,
+  now: number = Date.now(),
+): string | null {
+  const low = forges.find((f) =>
+    (f.rateLimits ?? []).some((b) => isRunningLow(b, now)),
+  );
+  return low ? `${forgeLabelOf(low.forge ?? '')}: budget low` : null;
 }

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges.js';
-import { liveStatus, updatedText } from './live-control.js';
+import { liveStatus, lowBudgetText, updatedText } from './live-control.js';
 
 const NOW = Date.parse('2026-11-13T10:00:00Z');
 const ago = (s: number) => new Date(NOW - s * 1000).toISOString();
@@ -202,6 +202,18 @@ describe('liveStatus names a forge fault (#6350)', () => {
       expect(liveStatus(false, [spent(later, 40)], false, NOW)).toBe('Live');
     });
 
+    test('is counted once when the forge is also unreachable', () => {
+      const unreachable = { ...spent(later), reachable: false };
+      expect(liveStatus(false, [unreachable], false, NOW)).toBe(
+        'GitHub: budget spent',
+      );
+    });
+
+    test('yields to a startup gap on the same forge', () => {
+      const gap = { ...spent(later), reachable: false, startupGap: true };
+      expect(liveStatus(false, [gap], false, NOW)).toBe('Starting up');
+    });
+
     test('yields to a rejected token on another forge', () => {
       const forges = [spent(later), down('forgejo', 'unauthorized')];
       expect(liveStatus(false, forges, false, NOW)).toBe(
@@ -212,5 +224,37 @@ describe('liveStatus names a forge fault (#6350)', () => {
 
   test('Paused still wins over a fault', () => {
     expect(liveStatus(true, [down('github', 'unauthorized')])).toBe('Paused');
+  });
+});
+
+describe('lowBudgetText (#6350)', () => {
+  beforeEach(() =>
+    registerForgeCapabilities([
+      { forge: 'github', capabilities: { label: 'GitHub' } },
+    ]),
+  );
+  afterEach(() => resetForgeCapabilities());
+  const later = new Date(NOW + 600_000).toISOString();
+  const budget = (remaining: number, resetsAt: string) => [
+    {
+      forge: 'github',
+      rateLimits: [{ name: 'rest' as const, limit: 5000, remaining, resetsAt }],
+    },
+  ];
+
+  test('names the forge while a budget is low and its reset is ahead', () => {
+    expect(lowBudgetText(budget(100, later), NOW)).toBe('GitHub: budget low');
+  });
+
+  test('is gone once the reset has passed', () => {
+    expect(lowBudgetText(budget(100, ago(60)), NOW)).toBeNull();
+  });
+
+  test('is silent while the budget is healthy', () => {
+    expect(lowBudgetText(budget(4000, later), NOW)).toBeNull();
+  });
+
+  test('is silent for a spent budget, which the status names', () => {
+    expect(lowBudgetText(budget(0, later), NOW)).toBeNull();
   });
 });
