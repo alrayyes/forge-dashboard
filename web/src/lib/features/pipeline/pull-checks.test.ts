@@ -47,6 +47,35 @@ function closeAfterOpening() {
   onClose();
 }
 
+describe('opening the checks dialog', () => {
+  test('reads the pull request as it is now, not as the caller drew it', () => {
+    const cancel = { action: 'cancel_run' };
+    const now = { ...item, allowedActions: [cancel] } as never;
+    const stale = { ...item, allowedActions: [] } as never;
+    let cancelAllowed = () => false;
+    const checks = createPullChecks({
+      dialog: () =>
+        ({
+          open: (opts: { cancel: { allowed: () => boolean } }) => {
+            cancelAllowed = opts.cancel.allowed;
+          },
+        }) as never,
+      pulls: () => [now],
+      paused: () => false,
+      draw: () => {},
+      folds: { setLive: () => false } as never,
+      rerunState: {},
+      rerunQueued: () => false,
+      sendRerun: () => {},
+      proactiveLock: () => null,
+      hiddenByRateLimit: () => false,
+      lockedButton: () => ({}) as never,
+    });
+    checks.open(stale);
+    expect(cancelAllowed()).toBe(true);
+  });
+});
+
 describe('closing the checks dialog', () => {
   test('puts focus back on the pill in the pull request dialog it came from', () => {
     present = [key, `dlg-${key}`];

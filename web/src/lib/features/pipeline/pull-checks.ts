@@ -190,7 +190,11 @@ export function createPullChecks(page: ChecksPage) {
       page.draw();
   }
 
-  function open(item: PullRequestItem) {
+  function open(opened: PullRequestItem) {
+    // The pull request dialog's header is drawn once, so its pill hands over
+    // the pull request as it was then. The checks show it as it is now.
+    const key = prKey(opened);
+    const item = page.pulls().find((p) => prKey(p) === key) ?? opened;
     const pipelineDialog = page.dialog();
     if (!pipelineDialog) return;
     pipelineDialogRowKey = prKey(item);
