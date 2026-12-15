@@ -152,13 +152,19 @@ test('each tab keeps its own filters', async () => {
 test('a filter shows in the address and a tab change adds a history entry', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
-  const before = history.length;
-  await userEvent.click(pill('Outcome', 'Warnings and errors'));
-  expect(location.search).toContain('outcome=warnings');
-  expect(history.length).toBe(before);
-  await userEvent.click(tab('API requests'));
-  expect(location.search).toContain('tab=requests');
-  expect(history.length).toBe(before + 1);
+  // Counted by calls: the browser caps history.length at 50, so a long run of
+  // tests in one page can't be told apart by it.
+  const push = vi.spyOn(history, 'pushState');
+  try {
+    await userEvent.click(pill('Outcome', 'Warnings and errors'));
+    expect(location.search).toContain('outcome=warnings');
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.click(tab('API requests'));
+    expect(location.search).toContain('tab=requests');
+    expect(push).toHaveBeenCalledTimes(1);
+  } finally {
+    push.mockRestore();
+  }
 });
 
 test('Clear filters shows only off the default and resets this tab', async () => {
