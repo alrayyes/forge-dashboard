@@ -236,10 +236,6 @@
     margin: 4px 0 0;
     padding-left: 18px;
   }
-  .live-details-why a {
-    color: var(--ink);
-    text-decoration: underline;
-  }
   .live-details-empty {
     margin: 0;
     color: var(--ink-3);
