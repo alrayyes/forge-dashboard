@@ -128,8 +128,11 @@ describe('renderDoc links that leave the app', () => {
     expect(html).not.toContain('target=');
   });
 
-  test('a mail link stays as it was, since it opens no site', async () => {
+  test('a mail link gets no cue, since it opens no site', async () => {
     const html = await link('[write](mailto:a@example.com)');
+    // The shared link_open still gives it target="_blank". That predates this
+    // change and is out of its scope.
+    expect(html).toContain('target="_blank"');
     expect(html).not.toContain('external-icon');
     expect(html).not.toContain('opens in a new tab');
   });

@@ -125,28 +125,32 @@ test.describe('help', { tag: '@smoke' }, () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto('/help/webhooks');
-      const links = page.locator('.legal-body a:has(svg.external-icon)');
-      expect(await links.count()).toBeGreaterThan(0);
-      const strays = await links.evaluateAll((all) =>
-        all.flatMap((a) => {
-          const last = [...a.childNodes].filter((n) => n.nodeType === 3).at(-1);
-          if (!last) return [];
-          const text = document.createRange();
-          text.selectNodeContents(last);
-          const rects = [...text.getClientRects()];
-          const end = rects.at(-1);
-          const icon = a.querySelector('svg')?.getBoundingClientRect();
-          if (!end || !icon) return [];
-          return icon.top < end.top - 2 || icon.bottom > end.bottom + 2
-            ? [a.textContent]
-            : [];
-        }),
-      );
-      expect(strays).toEqual([]);
-      expect(await links.first().locator('.sr-only').textContent()).toBe(
-        ' (opens in a new tab)',
-      );
+      for (const path of ['/help/accounts', '/help/github-app']) {
+        await page.goto(path);
+        const links = page.locator('.legal-body a:has(svg.external-icon)');
+        expect(await links.count()).toBeGreaterThan(0);
+        const strays = await links.evaluateAll((all) =>
+          all.flatMap((a) => {
+            const last = [...a.childNodes]
+              .filter((n) => n.nodeType === 3)
+              .at(-1);
+            if (!last) return [];
+            const text = document.createRange();
+            text.selectNodeContents(last);
+            const rects = [...text.getClientRects()];
+            const end = rects.at(-1);
+            const icon = a.querySelector('svg')?.getBoundingClientRect();
+            if (!end || !icon) return [];
+            return icon.top < end.top - 2 || icon.bottom > end.bottom + 2
+              ? [a.textContent]
+              : [];
+          }),
+        );
+        expect(strays).toEqual([]);
+        expect(await links.first().locator('.sr-only').textContent()).toBe(
+          ' (opens in a new tab)',
+        );
+      }
     });
   }
 
