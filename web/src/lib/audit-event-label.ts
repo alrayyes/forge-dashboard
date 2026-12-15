@@ -6,7 +6,7 @@ import type { components } from './data/api-schema';
 
 type Subject = components['schemas']['ForgeCallSubject'];
 
-export type AuditIconName =
+type AuditIconName =
   | 'merge'
   | 'pull-request'
   | 'behind'
