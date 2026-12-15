@@ -13,6 +13,7 @@ import { issuesLanded } from './data/issues-landed.js';
 import { domSafeId } from './data/pull-key.js';
 import { dialogAxe } from './dialog-axe';
 import { createRowCells } from './features/rows/index.js';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { linkedRow } from './linked-pull-requests.js';
 import MilestoneDialog from './MilestoneDialog.svelte';
 import { rowKeyOf } from './milestone-rows.js';
@@ -132,6 +133,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   window.fetch = realFetch;
+  resetForgeCapabilities();
   for (const id of ['chip', 'title-filter', 'filters-button', 'bar']) {
     document.getElementById(id)?.remove();
   }
@@ -607,18 +609,59 @@ test('a closed milestone says Closed', async () => {
   expect(dialog.querySelector('.ms-state')?.textContent?.trim()).toBe('Closed');
 });
 
-test('one repository: the footer has Open on the forge beside Close, opening the milestone in a new tab', async () => {
+const headerLink = (dialog: HTMLElement) =>
+  dialog.querySelector<HTMLAnchorElement>('.ms-repos a');
+const repoLink = () => page.getByRole('link', { name: /o\/api/ });
+
+test('one repository: the header repository name links to the milestone', async () => {
   serve({ kept: reply() });
   const { dialog } = await openIt();
-  const link = page.getByRole('link', { name: /^Open on / });
-  await expect.element(link).toBeVisible();
-  const el = dialog.querySelector('.ms-footer-actions a') as HTMLAnchorElement;
-  expect(el.getAttribute('href')).toBe(
+  await expect.element(repoLink()).toBeVisible();
+  expect(headerLink(dialog)?.getAttribute('href')).toBe(
     'https://forge.example/o/api/milestone/1',
   );
-  expect(el.target).toBe('_blank');
-  expect(el.rel).toContain('noopener');
-  expect(el.nextElementSibling?.textContent?.trim()).toBe('Close');
+});
+
+test('one repository: the header link opens in a new tab', async () => {
+  serve({ kept: reply() });
+  const { dialog } = await openIt();
+  await expect.element(repoLink()).toBeVisible();
+  expect(headerLink(dialog)?.target).toBe('_blank');
+});
+
+test('one repository: the header link is noopener noreferrer', async () => {
+  serve({ kept: reply() });
+  const { dialog } = await openIt();
+  await expect.element(repoLink()).toBeVisible();
+  expect(headerLink(dialog)?.rel).toBe('noopener noreferrer');
+});
+
+test('one repository: the footer has Close and no Open on button', async () => {
+  serve({ kept: reply() });
+  const { dialog } = await openIt();
+  await expect.element(repoLink()).toBeVisible();
+  expect(dialog.querySelector('.ms-footer-actions a')).toBeNull();
+});
+
+test('one repository: the header link carries the forge mark', async () => {
+  registerForgeCapabilities([
+    { forge: FORGE, capabilities: { brandMark: 'forgejo' } },
+  ]);
+  serve({ kept: reply() });
+  const { dialog } = await openIt();
+  await expect.element(repoLink()).toBeVisible();
+  expect(
+    headerLink(dialog)
+      ?.querySelector('svg.forge-mark')
+      ?.getAttribute('data-mark'),
+  ).toBe('forgejo');
+});
+
+test('one repository: the header link ends in the external-link arrow', async () => {
+  serve({ kept: reply() });
+  const { dialog } = await openIt();
+  await expect.element(repoLink()).toBeVisible();
+  expect(headerLink(dialog)?.querySelector('svg.external-icon')).not.toBeNull();
 });
 
 test('several repositories: no footer button, each repository name links to its milestone', async () => {
@@ -649,6 +692,37 @@ test('several repositories: no footer button, each repository name links to its 
     'https://forge.example/o/web/milestone',
   ]);
   expect(links.every((a) => a.target === '_blank')).toBe(true);
+});
+
+test('several repositories on different forges: each link carries its own forge mark', async () => {
+  registerForgeCapabilities([
+    { forge: FORGE, capabilities: { brandMark: 'forgejo' } },
+    { forge: 'gh', capabilities: { brandMark: 'github' } },
+  ]);
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const isWeb = String(input).includes('/o/web/');
+    return json(
+      reply({
+        repo: isWeb ? 'o/web' : 'o/api',
+        milestone: {
+          number: isWeb ? 2 : 1,
+          title: 'v2.0',
+          state: 'open',
+          dueOn: null,
+          url: `https://forge.example/${isWeb ? 'o/web' : 'o/api'}/milestone`,
+        },
+        items: [],
+      }),
+    );
+  }) as typeof fetch;
+  const { dialog } = await openIt([api, { ...web, forge: 'gh' }]);
+  await expect
+    .element(page.getByRole('link', { name: /o\/web/ }))
+    .toBeVisible();
+  const marks = [...dialog.querySelectorAll('.ms-repos a svg.forge-mark')].map(
+    (svg) => svg.getAttribute('data-mark'),
+  );
+  expect(marks).toEqual(['forgejo', 'github']);
 });
 
 const thisYear = new Date().getFullYear();
