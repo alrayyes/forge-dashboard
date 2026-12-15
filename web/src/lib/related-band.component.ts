@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { flushSync } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { type ClosingIssue, closingFold } from '#lib/closing-issues.js';
 import {
@@ -71,6 +71,22 @@ const issueBand = (
     { closes: list },
     { closes: linkedFold(key, REPO, list, renderCi, onFollow) },
   ) as NonNullable<ReturnType<typeof relatedBandData>>;
+
+// The section starts closed and remembers what was chosen (#5230). Every test
+// below but the ones about that choice reads the pills, so they start open.
+const OPEN_KEY = 'related-band-open';
+beforeEach(() => localStorage.setItem(OPEN_KEY, 'true'));
+afterEach(() => {
+  localStorage.removeItem(OPEN_KEY);
+  vi.restoreAllMocks();
+});
+
+const heading = () =>
+  document.querySelector<HTMLButtonElement>('.related-head button');
+const rowsShown = () =>
+  [...document.querySelectorAll<HTMLElement>('.related-row')].every(
+    (row) => !row.closest('[hidden]'),
+  );
 
 const pills = () => [...document.querySelectorAll<HTMLElement>('.linked-pr')];
 const toggle = () =>
@@ -507,3 +523,63 @@ test.each(['light', 'dark'])(
     document.documentElement.removeAttribute('data-theme');
   },
 );
+
+test('starts closed with only the heading and its count, and a button opens it', async () => {
+  localStorage.removeItem(OPEN_KEY);
+  await render(RelatedBand, { band: issueBand('fold-a', [pull(1)]) });
+
+  const button = heading();
+  expect(button?.textContent).toContain('Related');
+  expect(button?.textContent).toContain('1');
+  expect(button?.getAttribute('aria-expanded')).toBe('false');
+  expect(rowsShown()).toBe(false);
+
+  button?.click();
+  flushSync();
+  expect(button?.getAttribute('aria-expanded')).toBe('true');
+  expect(rowsShown()).toBe(true);
+
+  button?.click();
+  flushSync();
+  expect(button?.getAttribute('aria-expanded')).toBe('false');
+  expect(rowsShown()).toBe(false);
+});
+
+test('the choice is kept for the next dialog', async () => {
+  localStorage.removeItem(OPEN_KEY);
+  const first = await render(RelatedBand, {
+    band: issueBand('fold-b', [pull(1)]),
+  });
+  heading()?.click();
+  flushSync();
+  first.unmount();
+
+  await render(RelatedBand, { band: issueBand('fold-c', [pull(2)]) });
+  expect(heading()?.getAttribute('aria-expanded')).toBe('true');
+  expect(rowsShown()).toBe(true);
+});
+
+test('without browser storage it still opens and closes, starting closed', async () => {
+  localStorage.removeItem(OPEN_KEY);
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
+  await render(RelatedBand, { band: issueBand('fold-d', [pull(1)]) });
+
+  expect(heading()?.getAttribute('aria-expanded')).toBe('false');
+  heading()?.click();
+  flushSync();
+  expect(heading()?.getAttribute('aria-expanded')).toBe('true');
+});
+
+test('is clean for axe, closed and open', async () => {
+  localStorage.removeItem(OPEN_KEY);
+  await render(RelatedBand, { band: issueBand('fold-e', [pull(1)]) });
+  expect((await axe.run(document.body)).violations).toEqual([]);
+  heading()?.click();
+  flushSync();
+  expect((await axe.run(document.body)).violations).toEqual([]);
+});
