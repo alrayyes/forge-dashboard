@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
 
@@ -57,9 +57,9 @@ test.describe('the budget text on the overview (#1433)', () => {
       /^GH GraphQL: 0\/5,000 reqs, resets .+/,
     );
     await expect(page.locator('#forge-health')).not.toContainText('GH REST');
-    // The banner and the pill now describe the same budget.
-    await expect(page.locator('#rate-limit-banner')).toContainText(
-      /GraphQL budget is spent/,
+    // The status details and the pill describe the same budget.
+    await expect(await openForgeStatus(page)).toContainText(
+      /GraphQL: 0 of 5,000 points left/,
     );
   });
 
@@ -105,7 +105,6 @@ test.describe('the budget text on the overview (#1433)', () => {
       graphqlBudget: rateLimit(5000, 4900, inMinutes(12)),
       restBudget: rateLimit(5000, 1000, inMinutes(40)),
     });
-    await expect(page.locator('#rate-limit-banner')).toHaveCount(0);
     await expect(budgets(page)).toHaveCount(0);
     await expect(page.locator('#forge-health .forge-health')).toHaveCount(0);
     await expect(page.locator('#forge-names')).toHaveCount(0);

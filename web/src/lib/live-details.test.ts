@@ -146,6 +146,74 @@ describe('detailsOf links and age (#6350)', () => {
   });
 });
 
+describe('detailsOf, a spent budget (#6350)', () => {
+  const spentForge = (helpUrl?: string) => ({
+    forge: 'github',
+    rateLimits: [{ ...budget(0), ...(helpUrl ? { helpUrl } : {}) }],
+  });
+
+  test("says why the limit is the forge's", () => {
+    const d = detailsOf(spentForge('https://docs.example/limits'), NOW);
+    expect(d.why?.text).toContain('not a fault in the dashboard');
+  });
+
+  test('lists what still works', () => {
+    expect(detailsOf(spentForge(), NOW).stillWorks.length).toBeGreaterThan(0);
+  });
+
+  test('says no why for a forge that is not spent', () => {
+    const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
+    expect(d.why).toBeNull();
+  });
+
+  test('lists nothing that still works for a forge that is not spent', () => {
+    const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
+    expect(d.stillWorks).toEqual([]);
+  });
+
+  test('says why for a spent budget beside a rejected token', () => {
+    const f = {
+      ...spentForge(),
+      reachable: false,
+      errorKind: 'unauthorized',
+    };
+    expect(detailsOf(f, NOW).why).not.toBeNull();
+  });
+
+  test('says which actions a spent REST budget turns off', () => {
+    const f = {
+      forge: 'github',
+      rateLimits: [budget(0), { ...budget(100), name: 'graphql' as const }],
+    };
+    expect(detailsOf(f, NOW).off).toContain('Merge, Update branch');
+  });
+
+  test('says which action a spent GraphQL budget turns off', () => {
+    const f = {
+      forge: 'github',
+      rateLimits: [{ ...budget(0), name: 'graphql' as const }],
+    };
+    expect(detailsOf(f, NOW).off).toContain('Enable auto-merge is unavailable');
+  });
+
+  test('says read-only when both budgets are spent', () => {
+    const f = {
+      forge: 'github',
+      rateLimits: [budget(0), { ...budget(0), name: 'graphql' as const }],
+    };
+    expect(detailsOf(f, NOW).off).toContain('Read-only');
+  });
+
+  test('says read-only for a forge with no GraphQL budget and a spent REST one', () => {
+    expect(detailsOf(spentForge(), NOW).off).toContain('Read-only');
+  });
+
+  test('says nothing is off when no budget is spent', () => {
+    const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
+    expect(d.off).toBeNull();
+  });
+});
+
 describe('hasDetails (#6350)', () => {
   test('is false when every forge is healthy', () => {
     expect(hasDetails([{ forge: 'github' }], NOW)).toBe(false);

@@ -2,21 +2,19 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
 
 // The status banners at the top of a list page (an unreachable forge with stale
-// data, a spent rate limit) stay inside the viewport at 320px and 400% text, so
+// data) stay inside the viewport at 320px and 400% text, so
 // the page never scrolls sideways (#4644, found in review of #4643). The error
 // banner (a failed read) is measured too, for the ticket's third criterion.
 // https://github.com/alrayyes/forge-dashboard/issues/4644
 // https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
 
-type Banner = 'unreachable' | 'rate-limit' | 'error';
+type Banner = 'unreachable' | 'error';
 
 const SELECTOR: Record<Banner, string> = {
   unreachable: '#unreachable-banner',
-  'rate-limit': '#rate-limit-banner',
   error: '#error-banner',
 };
 
@@ -37,18 +35,6 @@ async function open(
       errorKind: 'unreachable',
       error: 'dial tcp: i/o timeout',
       staleSince: minutesAgo(26),
-    },
-    'rate-limit': {
-      restBudget: rateLimit(
-        5000,
-        0,
-        new Date(Date.now() + 20 * 60_000).toISOString(),
-      ),
-      graphqlBudget: rateLimit(
-        5000,
-        0,
-        new Date(Date.now() + 20 * 60_000).toISOString(),
-      ),
     },
     error: {},
   };
@@ -93,7 +79,7 @@ const wide = (page: Page, selector: string) =>
       .map((e) => `${e.tagName}.${e.className}`);
   }, selector);
 
-for (const banner of ['unreachable', 'rate-limit', 'error'] as const) {
+for (const banner of ['unreachable', 'error'] as const) {
   test(`${banner} banner at 320px and 400% text stays inside the viewport`, async ({
     page,
   }) => {
@@ -109,7 +95,7 @@ for (const banner of ['unreachable', 'rate-limit', 'error'] as const) {
   });
 }
 
-for (const banner of ['unreachable', 'rate-limit'] as const) {
+for (const banner of ['unreachable'] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     for (const width of [1280, 390]) {
       test(`${banner} banner has no axe violations at ${width}px in ${scheme}`, async ({

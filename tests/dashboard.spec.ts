@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import {
   clearLabels,
   labelButton,
@@ -184,7 +184,7 @@ test.describe('dashboard page', () => {
   }) => {
     // The per-forge headline + details disclosure above exists so a
     // classified, actionable reason replaces an unfriendly raw string —
-    // but #361's rate-limit-banner already gives rate_limited a more
+    // but #361's rate limit details already give rate_limited a more
     // prominent, more detailed (per-budget, with a countdown) home at
     // the top of the page. Repeating "Rate limit exceeded." and a raw
     // error disclosure here on top of that is noise, not a second
@@ -291,11 +291,10 @@ test.describe('dashboard page', () => {
       '4922/5000 requests',
     );
     await expect(page.locator('.forge-health-ratelimit')).toHaveCount(0);
-    await expect(page.locator('#rate-limit-banner')).toHaveCount(0);
   });
 
-  test.describe('rate-limit-exceeded banner (#361)', () => {
-    test('an exhausted budget shows a prominent banner at the top with a live countdown', async ({
+  test.describe('rate-limit details in the live status (#361)', () => {
+    test('an exhausted budget is named by the live status, with its reset in the details', async ({
       page,
     }) => {
       const resetsAt = new Date(Date.now() + 90 * 1000).toISOString();
@@ -321,26 +320,9 @@ test.describe('dashboard page', () => {
 
       await page.goto('/pull-requests.html');
 
-      const banner = page.locator('#rate-limit-banner');
-      await expect(banner).toBeVisible();
-      await expect(banner).toContainText('GitHub is rate limited');
-      await expect(banner).toContainText(/resets in 1m \d+s/);
-
-      function totalSeconds(text: string | null) {
-        const match = text?.match(/resets in (?:(\d+)m )?(\d+)s/);
-        expect(match).not.toBeNull();
-        return Number(match?.[1] || 0) * 60 + Number(match?.[2]);
-      }
-
-      const firstSeconds = totalSeconds(await banner.textContent());
-
-      // The countdown ticks down on its own, same interval the
-      // "refreshed Xs ago" clock already uses — no need for a fresh
-      // snapshot to land for the displayed time to move.
-      await expect(async () => {
-        const seconds = totalSeconds(await banner.textContent());
-        expect(seconds).toBeLessThan(firstSeconds);
-      }).toPass({ timeout: 3000 });
+      const dialog = await openForgeStatus(page);
+      await expect(dialog).toContainText('budget spent');
+      await expect(dialog).toContainText(/REST: 0 of 5,000 left, resets/);
     });
 
     test('says it once per forge when both REST and GraphQL are out (#755)', async ({
@@ -370,9 +352,9 @@ test.describe('dashboard page', () => {
 
       await page.goto('/pull-requests.html');
 
-      const banner = page.locator('#rate-limit-banner');
-      await expect(banner.locator('.rate-limit-banner-row')).toHaveCount(1);
-      await expect(banner).toContainText('GitHub is rate limited');
+      await expect(
+        (await openForgeStatus(page)).getByRole('heading', { level: 3 }),
+      ).toHaveCount(1);
     });
 
     test('clears once a fresh snapshot reports the budget recovered', async ({
@@ -400,7 +382,7 @@ test.describe('dashboard page', () => {
       );
 
       await page.goto('/pull-requests.html');
-      await expect(page.locator('#rate-limit-banner')).toBeVisible();
+      await expect(page.locator('.live-status')).toContainText('budget spent');
 
       await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
         route.fulfill({
@@ -427,10 +409,12 @@ test.describe('dashboard page', () => {
       );
       await page.click('#force-refresh-button');
 
-      await expect(page.locator('#rate-limit-banner')).toHaveCount(0);
+      await expect(page.locator('.live-status')).not.toContainText(
+        'budget spent',
+      );
     });
 
-    test('a budget under 5% but not yet exhausted shows a distinct "running low" row, not "exceeded"', async ({
+    test('a budget under 5% but not yet exhausted is not called spent', async ({
       page,
     }) => {
       const resetsAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
@@ -456,40 +440,11 @@ test.describe('dashboard page', () => {
 
       await page.goto('/pull-requests.html');
 
-      const banner = page.locator('#rate-limit-banner');
-      await expect(banner).toBeVisible();
-      await expect(banner).toContainText('Rate limit running low');
-      await expect(banner).toContainText('GitHub GraphQL');
-      await expect(banner).toContainText('40 of 5,000 requests left');
-      await expect(banner).toContainText(/resets in \d+m \d+s/);
-      await expect(banner).not.toContainText('Rate limit exceeded');
-    });
-
-    test('a budget at or above 5% shows no row at all', async ({ page }) => {
-      const resetsAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-      await page.route('**/api/v1/dashboard*', (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(
-            dashboardBody({
-              generatedAt: new Date().toISOString(),
-              forges: [
-                forgeHealth('github', {
-                  repoCount: 3,
-                  graphqlBudget: rateLimit(5000, 250, resetsAt),
-                }),
-              ],
-              pullRequests: [],
-              issues: [],
-            }),
-          ),
-        }),
+      const dialog = await openForgeStatus(page);
+      await expect(dialog).toContainText(
+        /GraphQL: 40 of 5,000 points left, resets/,
       );
-
-      await page.goto('/pull-requests.html');
-
-      await expect(page.locator('#rate-limit-banner')).toHaveCount(0);
+      await expect(dialog).not.toContainText('budget spent');
     });
 
     test('an exceeded budget and a low-but-not-exhausted budget both show at once, distinctly', async ({
@@ -519,12 +474,9 @@ test.describe('dashboard page', () => {
 
       await page.goto('/pull-requests.html');
 
-      const banner = page.locator('#rate-limit-banner');
-      await expect(banner.locator('.rate-limit-banner-row')).toHaveCount(2);
-      await expect(banner).toContainText("GitHub's GraphQL budget is spent");
-      await expect(banner).toContainText(
-        'Rate limit running low — GitHub REST',
-      );
+      const dialog = await openForgeStatus(page);
+      await expect(dialog).toContainText(/GraphQL: 0 of 5,000 points left/);
+      await expect(dialog).toContainText(/REST: 40 of 5,000 left/);
     });
   });
 

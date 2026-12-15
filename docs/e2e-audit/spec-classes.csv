@@ -66,7 +66,7 @@ copy-while-toast-open.spec.ts,19.373,7,4,A,,8.3
 csp-img-src.spec.ts,1.279,3,1,C,,0.9
 dashboard-error-banner.spec.ts,1.387,3,1,C,,0.9
 dashboard-teardown.spec.ts,2.807,2,1,A,,1.4
-dashboard.spec.ts,56.439,98,16,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,47.2
+dashboard.spec.ts,56.439,97,16,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,47.1
 dependabot-ack.spec.ts,4.39,6,1,C,web/src/lib/features/actions/dependabot.test.ts,3.7
 dependabot-recreate-menu.spec.ts,8.051,11,5,C,web/src/lib/features/actions/dependabot.test.ts,4.4
 dependabot-stale-actions-layout.spec.ts,4.812,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
@@ -282,9 +282,9 @@ pulls-dialog-close-fallback.spec.ts,2.322,2,2,A,,0.0
 queued-action-feedback.spec.ts,16.978,13,4,C,web/src/lib/features/queue/queued.test.ts,11.8
 queued-for-reset.spec.ts,7.448,13,3,C,web/src/lib/features/queue/queued.test.ts,5.7
 quiet-restart.spec.ts,2.655,4,0,C,,2.7
-rate-limit-actions.spec.ts,2.804,4,1,C,web/src/lib/rate-limit.test.ts,2.1
-rate-limit-readonly.spec.ts,9.127,14,3,C,web/src/lib/rate-limit.test.ts,7.2
-rate-limit-severity.spec.ts,19.66,8,4,A,web/src/lib/rate-limit.test.ts,9.8
+rate-limit-actions.spec.ts,2.804,3,0,C,web/src/lib/rate-limit.test.ts,2.8
+rate-limit-readonly.spec.ts,9.127,13,4,C,web/src/lib/rate-limit.test.ts,6.3
+rate-limit-severity.spec.ts,19.66,4,0,C,web/src/lib/rate-limit.test.ts,19.7
 rebase-requested-behind.spec.ts,16.29,15,5,C,,10.9
 rechecking-pill.spec.ts,6.776,6,5,A,,1.1
 redundant-row-fields.spec.ts,6.963,7,2,C,,5.0

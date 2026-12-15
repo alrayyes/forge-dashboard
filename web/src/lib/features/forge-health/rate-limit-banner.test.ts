@@ -4,9 +4,7 @@ import { teachShippedForges } from '../../forges-fixture';
 
 beforeEach(teachShippedForges);
 
-const { computeRateLimitAlerts, rateLimitNews, rateLimitRows } = await import(
-  './rate-limit-banner'
-);
+const { computeRateLimitAlerts } = await import('./rate-limit-banner');
 const { registerForgeCapabilities, resetForgeCapabilities } = await import(
   '../../forges'
 );
@@ -22,10 +20,8 @@ const budget = (remaining: number, resetsAt = soon) => ({
   resetsAt,
   helpUrl,
 });
-const fmt = { time: (iso: string) => `T(${iso})`, now };
-
 const rows = (...forges: Parameters<typeof computeRateLimitAlerts>[0]) =>
-  rateLimitRows(computeRateLimitAlerts(forges, now), fmt);
+  computeRateLimitAlerts(forges, now);
 
 afterEach(resetForgeCapabilities);
 
@@ -113,115 +109,6 @@ describe('computeRateLimitAlerts', () => {
         band: 'under 5%',
       },
     ]);
-  });
-});
-
-describe('rateLimitRows', () => {
-  test('both budgets spent', () => {
-    const [row] = rows({
-      forge: 'github',
-      rateLimits: [
-        { name: 'rest', ...budget(0) },
-        { name: 'graphql', ...budget(0) },
-      ],
-    });
-    expect(row.low).toBe(false);
-    expect(row.label).toBe(
-      `GitHub is rate limited. Read-only until T(${soon}).`,
-    );
-    expect(row.timer).toBe('resets in 10m 0s');
-    expect(row.why?.summaryLabel).toBe("Why? About GitHub's rate limit");
-    expect(row.why?.text).toStartWith('GitHub gives each token');
-    expect(row.why?.docs?.url).toBe(helpUrl);
-    expect(row.why?.docs?.text).toBe(
-      "GitHub's rate limit rules (opens in a new tab)",
-    );
-  });
-
-  test('only REST spent', () => {
-    const [row] = rows({
-      forge: 'github',
-      rateLimits: [
-        { name: 'rest', ...budget(0) },
-        { name: 'graphql', ...budget(4000) },
-      ],
-    });
-    expect(row.label).toBe(
-      `GitHub's REST budget is spent. Merge, Update branch, rebase and Close are unavailable until T(${soon}). Enable auto-merge still works.`,
-    );
-  });
-
-  test('only GraphQL spent', () => {
-    const [row] = rows({
-      forge: 'github',
-      rateLimits: [
-        { name: 'rest', ...budget(4000) },
-        { name: 'graphql', ...budget(0) },
-      ],
-    });
-    expect(row.label).toBe(
-      `GitHub's GraphQL budget is spent. Enable auto-merge is unavailable until T(${soon}); everything else works.`,
-    );
-  });
-
-  test('running low says the band, counts what is left and offers no Why?', () => {
-    const [row] = rows({
-      forge: 'github',
-      rateLimits: [{ name: 'rest', ...budget(200) }],
-    });
-    expect(row.low).toBe(true);
-    expect(row.label).toBe(
-      `Rate limit running low — GitHub REST, under 5% left, resets at T(${soon})`,
-    );
-    expect(row.timer).toBe(
-      `${(200).toLocaleString()} of ${(5000).toLocaleString()} requests left — resets in 10m 0s`,
-    );
-    expect(row.why).toBeNull();
-  });
-
-  test('the countdown drops the minutes, and then gives up counting', () => {
-    const alerts = computeRateLimitAlerts(
-      [{ forge: 'github', rateLimits: [{ name: 'rest', ...budget(0) }] }],
-      now,
-    );
-    const at = (when: number) =>
-      rateLimitRows(alerts, { ...fmt, now: when })[0].timer;
-    expect(at(Date.parse(soon) - 59_500)).toBe('resets in 59s');
-    expect(at(Date.parse(soon))).toBe('resets any moment');
-  });
-
-  test('a budget with no help link links no rules', () => {
-    registerForgeCapabilities([{ forge: 'gitea' }]);
-    const [row] = rows({
-      forge: 'gitea',
-      rateLimits: [{ name: 'rest', ...budget(0), helpUrl: undefined }],
-    });
-    expect(row.why?.text).toContain('a proxy in front of it does');
-    expect(row.why?.docs).toBeNull();
-  });
-});
-
-describe('rateLimitNews', () => {
-  const news = (remaining: number) =>
-    rateLimitNews(
-      computeRateLimitAlerts(
-        [
-          {
-            forge: 'github',
-            rateLimits: [{ name: 'rest', ...budget(remaining) }],
-          },
-        ],
-        now,
-      ),
-    );
-
-  test('a count that moves inside its band is not news', () => {
-    expect(news(200)).toBe(news(150));
-  });
-
-  test('a new band, and a spent budget, are', () => {
-    expect(news(60)).not.toBe(news(200));
-    expect(news(0)).not.toBe(news(60));
   });
 });
 

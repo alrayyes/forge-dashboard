@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
 
@@ -591,9 +591,7 @@ test.describe('pull request update-branch button', () => {
         row.getByRole('button', { name: 'Update branch', exact: true }),
       ).toHaveCount(0);
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-      await expect(page.locator('#rate-limit-banner')).toContainText(
-        'GitHub is rate limited. Read-only until',
-      );
+      await expect(await openForgeStatus(page)).toContainText('budget spent');
     });
 
     // Merge and Update branch share the same forge-wide permission memory

@@ -1,5 +1,5 @@
-// What the earlier-data notice and the unreachable, rate limit and error
-// banners are told, and when (#6991). HealthBanners holds what the markup
+// What the earlier-data notice and the unreachable and error banners are
+// told, and when (#6991). HealthBanners holds what the markup
 // draws; createBannerDraws fills it from what the page lends it.
 
 import type { ActionState } from '../../data/wire.js';
@@ -28,8 +28,6 @@ export class HealthBanners {
   refused = $state(false);
   // The forges the earlier-data notice names: those the banner doesn't.
   notice = $state.raw<NoticeForge[]>([]);
-  // What the rate limit banner says.
-  rateLimits = $state.raw<RateLimitAlert[]>([]);
   // What the error banner says, if anything.
   error = $state.raw<BannerError | null>(null);
 }
@@ -115,9 +113,6 @@ export function createBannerDraws(
     // After it, whatever it did: a held board draws no rows, and a forge
     // that answers again must stop being named all the same.
     renderEarlierData();
-    // A new list each time, so the countdown counts.
-    banners.rateLimits = [...alerts];
-    page.draw();
   }
 
   // Automatic re-enable at the reset time (#732).
