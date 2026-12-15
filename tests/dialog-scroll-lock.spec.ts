@@ -109,6 +109,7 @@ const expected: Record<string, string[]> = {
     'details-dialog',
     'filter-sheet',
     'image-lightbox',
+    'live-details',
     'more-sheet',
     'pipeline-dialog',
     'rerun-all-dialog',
