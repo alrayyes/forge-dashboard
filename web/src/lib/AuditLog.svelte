@@ -29,6 +29,7 @@
   import PullRequestDetailsDialog from "./PullRequestDetailsDialog.svelte";
   import Tabs from "./Tabs.svelte";
   import { effectiveZone, formatClock } from "./time.svelte";
+  import { zonedInstant } from "./zoned-instant";
   import ForgeBadge from "./ui/ForgeBadge.svelte";
   import { forgeLabelOf } from "./forges";
 
@@ -160,7 +161,7 @@
   // refused and nothing is read.
   function changeRange() {
     const { from, to } = filters;
-    if (from && to && new Date(from) >= new Date(to)) {
+    if (from && to && zonedInstant(from, zone) >= zonedInstant(to, zone)) {
       rangeError = "From must come before To.";
       // Drop what the last range showed, and any answer still on its way.
       latest += 1;
@@ -503,6 +504,9 @@
               tabindex="0"
             >
               <table class:requests={view.tab === "requests"}>
+                <caption class="sr-only">
+                  Times in {zone}, newest first.
+                </caption>
                 <thead>
                   <tr>
                     <th scope="col">Time</th>

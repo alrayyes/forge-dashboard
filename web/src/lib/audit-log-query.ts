@@ -1,5 +1,7 @@
 import { subjectsInGroup } from './audit-event-label';
 import type { components } from './data/api-schema';
+import { effectiveZone } from './time.svelte';
+import { zonedInstant } from './zoned-instant';
 
 // What the audit log page asks the server for, and how it reads the answer.
 // Pure, so the page's behaviour is tested without a browser.
@@ -19,9 +21,9 @@ export interface AuditFilters {
   to?: string;
 }
 
-/** The instant a typed `YYYY-MM-DDTHH:mm` means. The one place to switch to the Settings zone (#7473). */
-export function rangeInstant(local: string): string {
-  return new Date(local).toISOString();
+/** The instant a typed `YYYY-MM-DDTHH:mm` means in the Settings zone (#7473). */
+export function rangeInstant(local: string, zone = effectiveZone()): string {
+  return zonedInstant(local, zone).toISOString();
 }
 
 const hour = 3_600_000;

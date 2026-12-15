@@ -99,6 +99,12 @@ describe('auditQuery', () => {
     ]);
   });
 
+  test('a typed time is read in the zone given, as UTC', () => {
+    expect(rangeInstant('2026-12-01T08:00', 'Pacific/Auckland')).toBe(
+      '2026-11-30T19:00:00.000Z',
+    );
+  });
+
   test('an older page passes nextBefore as before', () => {
     expect(auditQuery(base, now, 'abc').get('before')).toBe('abc');
   });

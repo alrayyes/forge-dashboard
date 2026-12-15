@@ -1,15 +1,20 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import AuditLog from './AuditLog.svelte';
 import { subjectsInGroup } from './audit-event-label';
 import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte';
+import { setTimezoneSetting } from './time.svelte';
 
 // The audit log page reading /api/v1/server-events and drawing it (#7072).
 
 const realFetch = window.fetch;
+// The zone saved in Settings, which every page follows (#7473). The browser's
+// own zone is whatever the runner has, so no test depends on it.
+beforeEach(() => setTimezoneSetting('Pacific/Auckland'));
 afterEach(() => {
   window.fetch = realFetch;
+  setTimezoneSetting('');
   history.replaceState(history.state, '', location.pathname);
 });
 
@@ -372,14 +377,6 @@ const pickCustom = () => userEvent.click(pill('When', 'Custom…'));
 const paramOf = (url: string | undefined, name: string) =>
   new URL(url ?? '', 'http://x').searchParams.get(name);
 
-// The instant a local wall time is, built from its parts and the zone's
-// offset, so it doesn't share the page's own string parsing.
-const utc = (y: number, mo: number, d: number, h: number, mi: number) =>
-  new Date(
-    Date.UTC(y, mo - 1, d, h, mi) +
-      new Date(y, mo - 1, d, h, mi).getTimezoneOffset() * 60_000,
-  ).toISOString();
-
 test('Custom offers a From', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
@@ -394,24 +391,24 @@ test('Custom offers a To', async () => {
   await expect.element(page.getByLabelText('To')).toBeVisible();
 });
 
-test('a custom From is read as the local time typed, in UTC', async () => {
+test('a custom From is read in the saved timezone, as UTC', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
   await pickCustom();
   await userEvent.fill(page.getByLabelText('From'), '2026-12-01T08:00');
   await expect
     .poll(() => paramOf(urls.at(-1), 'since'))
-    .toBe(utc(2026, 12, 1, 8, 0));
+    .toBe('2026-11-30T19:00:00.000Z');
 });
 
-test('a custom To is read as the local time typed, in UTC', async () => {
+test('a custom To is read in the saved timezone, as UTC', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
   await pickCustom();
   await userEvent.fill(page.getByLabelText('To'), '2026-12-02T09:30');
   await expect
     .poll(() => paramOf(urls.at(-1), 'until'))
-    .toBe(utc(2026, 12, 2, 9, 30));
+    .toBe('2026-12-01T20:30:00.000Z');
 });
 
 test('a To alone leaves the start open', async () => {
@@ -505,4 +502,38 @@ test('does not nest a second main inside the layout main', async () => {
   render(AuditLog);
   await expect.element(page.getByText('No events match.')).toBeVisible();
   expect(document.querySelectorAll('main')).toHaveLength(0);
+});
+
+// A row at 23:30 UTC is 12:30 the next day in Auckland (UTC+13 in December).
+test('a row shows its time in the saved timezone', async () => {
+  serve({
+    events: [event(1, { at: '2026-12-01T23:30:15.000Z' })],
+    cut: false,
+  });
+  render(AuditLog);
+  await expect.element(page.getByText('Done')).toBeVisible();
+  expect(rowTexts()[0]).toContain('12:30:15');
+});
+
+test('the table is captioned with the timezone its times are in', async () => {
+  serve({ events: [event(1)], cut: false });
+  render(AuditLog);
+  await expect.element(page.getByText('Done')).toBeVisible();
+  expect(document.querySelector('caption')?.textContent).toBe(
+    'Times in Pacific/Auckland, newest first.',
+  );
+});
+
+test('a custom range in the address is read in the saved timezone', async () => {
+  history.replaceState(
+    null,
+    '',
+    '?when=custom&from=2026-12-01T08:00&to=2026-12-02T09:30',
+  );
+  const urls = serve({ events: [event(1)], cut: false });
+  render(AuditLog);
+  await expect
+    .poll(() => paramOf(urls.at(-1), 'since'))
+    .toBe('2026-11-30T19:00:00.000Z');
+  expect(paramOf(urls.at(-1), 'until')).toBe('2026-12-01T20:30:00.000Z');
 });
