@@ -2,6 +2,22 @@ import { describe, expect, test } from 'bun:test';
 import { loadFailureText } from './load-failure-text';
 
 describe('loadFailureText', () => {
+  test('ends with the time the failure was shown, as a UTC instant (#7470)', () => {
+    expect(
+      loadFailureText({
+        error: 'Not Found',
+        version: '16.17.0',
+        at: new Date('2026-12-15T10:11:12.345Z'),
+      }),
+    ).toBe(
+      [
+        'Not Found',
+        'App version: 16.17.0',
+        'Time: 2026-12-15T10:11:12.345Z',
+      ].join('\n'),
+    );
+  });
+
   test('is plain text with the error, forge, repository, branch and version', () => {
     expect(
       loadFailureText({

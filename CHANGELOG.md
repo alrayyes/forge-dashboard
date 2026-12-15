@@ -1,5 +1,33 @@
 # Changelog
 
+## [18.15.3](https://github.com/alrayyes/forge-dashboard/compare/v18.15.2...v18.15.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** show the audit log in the timezone saved in Settings ([#7475](https://github.com/alrayyes/forge-dashboard/issues/7475)) ([c4ee386](https://github.com/alrayyes/forge-dashboard/commit/c4ee3869ec7ffbf62d5314c2cb2f90059e6adb4f))
+
+## [18.15.2](https://github.com/alrayyes/forge-dashboard/compare/v18.15.1...v18.15.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** add the time to the copied load failure ([#7474](https://github.com/alrayyes/forge-dashboard/issues/7474)) ([8b2923b](https://github.com/alrayyes/forge-dashboard/commit/8b2923bacc317411676e3d3d465baacbd906c788))
+
+## [18.15.1](https://github.com/alrayyes/forge-dashboard/compare/v18.15.0...v18.15.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** read a branch's checks again after an accepted rerun ([#7465](https://github.com/alrayyes/forge-dashboard/issues/7465)) ([dc897dd](https://github.com/alrayyes/forge-dashboard/commit/dc897dd2767e697b9409753b447c7c1ebe1ab387))
+
+## [18.15.0](https://github.com/alrayyes/forge-dashboard/compare/v18.14.0...v18.15.0) (2026-12-15)
+
+
+### Features
+
+* **web:** a Time to close card on Insights, beside Issue age ([#7458](https://github.com/alrayyes/forge-dashboard/issues/7458)) ([4768c43](https://github.com/alrayyes/forge-dashboard/commit/4768c43e2f5bb3f5bcc6f923d7d22bd14ceb60ee))
+
 ## [18.14.0](https://github.com/alrayyes/forge-dashboard/compare/v18.13.0...v18.14.0) (2026-12-15)
 
 

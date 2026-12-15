@@ -109,12 +109,14 @@ test('Copy puts the error and what was asked for on the clipboard', async ({
   const text = await page.evaluate(() => navigator.clipboard.readText());
   const lines = text.split('\n');
   expect(lines[0]).toContain("Couldn't load pipeline checks");
-  expect(lines.slice(1)).toEqual([
+  expect(lines.slice(1, -1)).toEqual([
     'Forge: GitHub',
     'Repository: alrayyes/forge-dashboard',
     'Pull request: #42',
     'App version: 16.17.0',
   ]);
+  // The instant itself is pinned in the unit and component tests (#7470).
+  expect(lines.at(-1)).toMatch(/^Time: \d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
   await expect(
     dialog(page).getByRole('button', { name: 'Copied error details' }),
   ).toHaveText('Copied');

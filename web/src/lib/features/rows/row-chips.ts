@@ -173,6 +173,16 @@ export function createRowChips(page: RowChipsPage) {
     return `${page.idScope()}conflict-reason-${domSafeId(prKey(item))}`;
   }
 
+  // The id of the printed words that say why a conflict locks a button: the
+  // unconfirmed pill's reason, or the status block's. Undefined when the
+  // locked button has to print its own.
+  function conflictReasonOf(item: PullRequestItem): string | undefined {
+    if (item.status?.code !== 'conflict') return undefined;
+    return unconfirmedConflict(item)
+      ? conflictReasonId(item)
+      : page.statusAreaId(item);
+  }
+
   function conflictFacts(item: PullRequestItem): ConflictFacts {
     const facts: ConflictFacts = {
       confirmed: item.conflictConfirmed,
@@ -431,6 +441,7 @@ export function createRowChips(page: RowChipsPage) {
     ciModel,
     ciPillProps,
     conflictReasonId,
+    conflictReasonOf,
     conflictFacts,
     mergeFacts,
     stoppedFacts,

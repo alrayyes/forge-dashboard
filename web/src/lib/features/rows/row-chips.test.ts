@@ -202,3 +202,27 @@ describe('the earlier-data marker', () => {
     expect(marker(chips(), pr())).toBeUndefined();
   });
 });
+
+describe('which words say why a conflict locks a button', () => {
+  const status = { code: 'conflict' };
+  const conflicting = (over: Record<string, unknown> = {}) =>
+    pr({ mergeStatus: 'conflicting', status, ...over });
+
+  test('is the status block when the conflict is confirmed', () => {
+    expect(chips().conflictReasonOf(conflicting())).toBe('status-7');
+  });
+
+  test('is the pill reason when the conflict is unconfirmed', () => {
+    const item = conflicting({ conflictConfirmed: false });
+    expect(chips({ idScope: () => 'a-' }).conflictReasonOf(item)).toBe(
+      'a-conflict-reason-github-demo-owner-demo-repo-7',
+    );
+  });
+
+  test('is nothing when the status is not a conflict', () => {
+    expect(chips().conflictReasonOf(pr({ status: { code: 'ok' } }))).toBe(
+      undefined,
+    );
+    expect(chips().conflictReasonOf(pr())).toBe(undefined);
+  });
+});

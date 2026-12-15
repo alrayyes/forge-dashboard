@@ -1,7 +1,8 @@
 // "Rerun failed checks" in the Main branches pipeline dialog: the branch twin of
 // the pull request board's button, drawn into the dialog's controls slot. The
 // request is one POST naming the repository; the forge queues the failed jobs
-// and the next refresh carries their result.
+// and the page reads the branch's checks again shortly after, since the forge
+// sends no event for the new attempt.
 
 import {
   type ActionRequestError,
@@ -15,6 +16,12 @@ import { goToSignIn } from './data/sign-in.js';
 import type { FailureDetails } from './feedback';
 import { type ForgeLock, lockFromActionError } from './forge-lock';
 import { msUntilReset } from './rate-limit';
+
+// How long after the forge accepts a rerun the checks are read again: long
+// enough for it to list the new attempt, short enough to feel prompt.
+const REREAD_MS = 4000;
+// One more read, in case the forge had not listed the new attempt by the first.
+const REREAD_AGAIN_MS = 15000;
 
 // How long a queued rerun is held, so the same rerun can't be queued twice.
 const HOLD_MS = 10 * 60 * 1000;
@@ -129,11 +136,24 @@ function controlElements() {
 
 // What the status line says about the rerun itself.
 function progressText(isHeld: boolean, sending: boolean): string {
-  if (isHeld) return 'The new results show here after the next refresh.';
+  if (isHeld)
+    return 'The rerun is queued. This list reads the new attempt shortly and follows it.';
   return sending ? 'Queuing the rerun…' : '';
 }
 
-export function createBranchRerun() {
+// The checks subject of a branch, for reading its list again.
+export const branchSubject = (t: RerunTarget) => ({
+  kind: 'main_branch' as const,
+  forge: t.forge,
+  fullName: t.fullName,
+});
+
+export type BranchRerunOptions = {
+  // Reads the branch's checks again, twice, after a rerun was accepted. No webhook says the forge started the new attempt.
+  onQueued?: (target: RerunTarget) => void;
+};
+
+export function createBranchRerun(options: BranchRerunOptions = {}) {
   const states = new Map<string, State>();
   // The controls on screen per repository. The dialog draws its control again
   // when the checks change, so the node a click came from may be gone by the
@@ -141,6 +161,7 @@ export function createBranchRerun() {
   const views = new Map<string, Set<{ node: HTMLElement; sync: () => void }>>();
   // One timer per repository, set when a rerun is queued so the control redraws
   // when the hold ends even if nothing else does.
+  const rereads = new Map<string, ReturnType<typeof setTimeout>[]>();
   const releases = new Map<string, ReturnType<typeof setTimeout>>();
   // One timer per repository while its forge's rate limit holds the control
   // back, so the button returns when the limit lifts even with no poll.
@@ -283,6 +304,13 @@ export function createBranchRerun() {
             queuedAt: Date.now(),
             signature: sig,
           });
+          for (const timer of rereads.get(key) ?? []) clearTimeout(timer);
+          rereads.set(
+            key,
+            [REREAD_MS, REREAD_AGAIN_MS].map((ms) =>
+              setTimeout(() => options.onQueued?.(t), ms),
+            ),
+          );
           clearTimeout(releases.get(key));
           releases.set(
             key,
