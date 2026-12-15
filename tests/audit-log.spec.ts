@@ -240,6 +240,23 @@ test.describe('the audit log (#7472)', () => {
     );
   });
 
+  test('times follow the timezone saved in Settings (#7473)', async ({
+    page,
+  }) => {
+    await serve(page, [forgeCall(1, { at: '2026-12-01T23:30:15.000Z' })]);
+    await page.route('**/api/v1/settings/timezone', (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ timezone: 'Pacific/Auckland' }),
+      }),
+    );
+    await open(page);
+    // 23:30 UTC is 12:30 the next day in Auckland, whatever the browser's zone.
+    await expect(page.getByRole('table')).toContainText('12:30:15');
+    await expect(page.getByRole('table')).toContainText('2026-12-02');
+  });
+
   for (const scheme of ['light', 'dark'] as const) {
     test(`axe finds nothing on either tab (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
