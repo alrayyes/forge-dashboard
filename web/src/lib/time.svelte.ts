@@ -122,6 +122,7 @@ export function formatTime(
 export function formatClock(
   iso: string,
   zone: string = effectiveZone(),
+  seconds = false,
 ): string {
   const date = parse(iso);
   if (!date) return iso;
@@ -129,6 +130,7 @@ export function formatClock(
     timeZone: zone,
     hour: '2-digit',
     minute: '2-digit',
+    ...(seconds ? { second: '2-digit' } : {}),
     hourCycle: 'h23',
   }).format(date);
 }
