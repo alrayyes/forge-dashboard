@@ -37,6 +37,10 @@ const pullRequest = {
 };
 const issue = item(12, 'issues', 'Logging is noisy');
 const other = item(13, 'issues', 'Colours are dim');
+const nextPull = {
+  ...pullRequest,
+  ...item(43, 'pull', 'Tidy the colours'),
+};
 
 const reactions = {
   thumbsUp: { count: 0, logins: [] },
@@ -50,8 +54,16 @@ const markdown = (text: string) => ({
   reactions,
 });
 // The same links in the description and in a comment, in the three forms
-// markdown gives: a labelled link, a bare address and a pull request.
-const WRITTEN = `See [the colours](${other.url}), ${other.url} and [the fix](${URL_OF}/pull/42).`;
+// markdown gives: a labelled link, a bare address and a pull request. None is
+// the item a pop-up opens on (#42, #12), so a click has to change what shows.
+const WRITTEN = `See [the colours](${other.url}), ${other.url} and [the fix](${nextPull.url}).`;
+// What the pop-up's heading says once it shows each item.
+const TITLES: Record<number, RegExp> = {
+  13: /Colours are dim/,
+  43: /Tidy the colours|Issue #43/,
+};
+const FORMS = 3;
+const POPUP_TEXTS = 2;
 const details = {
   description: markdown(WRITTEN),
   comments: [
@@ -81,7 +93,7 @@ async function serve(page: Page) {
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       json: {
-        ...fullDashboard([pullRequest], [issue, other]),
+        ...fullDashboard([pullRequest, nextPull], [issue, other]),
         repos: [
           {
             forge: 'github',
@@ -141,8 +153,7 @@ for (const { name, path, open } of OPENERS) {
       await page.goto(path);
       await open(page);
       await expect(popup(page)).toBeVisible();
-      // Description and comment, three links each.
-      const count = 6;
+      const count = FORMS * POPUP_TEXTS;
       await expect(popup(page).locator(TRACKED)).toHaveCount(count);
 
       for (let i = 0; i < count; i++) {
@@ -155,13 +166,20 @@ for (const { name, path, open } of OPENERS) {
         const link = popup(page).locator(TRACKED).nth(i);
         const href = await link.getAttribute('href');
         const number = href?.match(/(\d+)$/)?.[1];
+        const popups: Page[] = [];
+        const onPage = (opened: Page) => popups.push(opened);
+        page.context().on('page', onPage);
         // A reload would drop this: the click must not leave the page.
         await page.evaluate(() => {
           (window as unknown as { stayed: boolean }).stayed = true;
         });
         await link.click();
-        expect(page.context().pages(), `link ${i} (${href})`).toHaveLength(1);
-        await expect(popup(page)).toContainText(`#${number}`);
+        // The pop-up now shows the item clicked, so a tab would have opened by now.
+        await expect(popup(page).locator('.details-title')).toContainText(
+          TITLES[Number(number)],
+        );
+        page.context().off('page', onPage);
+        expect(popups, `link ${i} (${href}) opened a tab`).toHaveLength(0);
         expect(
           await page.evaluate(
             () => (window as unknown as { stayed?: boolean }).stayed,
