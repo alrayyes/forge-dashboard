@@ -40,7 +40,13 @@ async function serve(page: Page, failing: boolean) {
   return state;
 }
 
-const CARDS = ['CI status', 'Busiest repos', 'Pull request age', 'Issue age'];
+const CARDS = [
+  'CI status',
+  'Busiest repos',
+  'Pull request age',
+  'Issue age',
+  'Time to close',
+];
 
 for (const theme of ['light', 'dark']) {
   test(`Insights chart cards say Data unavailable on a failed read (${theme}, 390px)`, async ({
