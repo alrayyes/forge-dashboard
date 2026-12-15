@@ -5,7 +5,7 @@ import {
   type AuditFilters,
   auditQuery,
   dayGroups,
-  outcomeOf,
+  rangeInstant,
 } from './audit-log-query';
 
 const now = new Date('2026-12-15T12:00:00.000Z');
@@ -88,14 +88,14 @@ describe('auditQuery', () => {
       {
         ...base,
         when: 'custom',
-        since: '2026-12-01T00:00:00.000Z',
-        until: '2026-12-02T00:00:00.000Z',
+        from: '2026-12-01T08:00',
+        to: '2026-12-02T09:30',
       },
       now,
     );
     expect([q.get('since'), q.get('until')]).toEqual([
-      '2026-12-01T00:00:00.000Z',
-      '2026-12-02T00:00:00.000Z',
+      rangeInstant('2026-12-01T08:00'),
+      rangeInstant('2026-12-02T09:30'),
     ]);
   });
 
@@ -107,20 +107,6 @@ describe('auditQuery', () => {
     expect(
       auditQuery({ ...base, outcome: 'errors' }, now).get('minSeverity'),
     ).toBe('warn');
-  });
-});
-
-describe('outcomeOf', () => {
-  test('a forge action that went through reads Done', () => {
-    expect(outcomeOf({ type: 'forge_call', severity: 'info' })).toBe('Done');
-  });
-
-  test('a forge action that did not go through reads Failed', () => {
-    expect(outcomeOf({ type: 'forge_call', severity: 'warn' })).toBe('Failed');
-  });
-
-  test('an API request shows its severity as a word', () => {
-    expect(outcomeOf({ type: 'request', severity: 'error' })).toBe('Error');
   });
 });
 

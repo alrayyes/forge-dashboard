@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import { auditQuery, rangeInstant } from './audit-log-query';
 import {
   auditAddress,
   byOf,
@@ -197,5 +198,18 @@ describe('footerRange', () => {
   });
   test('nothing shown says nothing', () => {
     expect(footerRange([], now, 'UTC')).toBe('');
+  });
+});
+
+describe('a custom range in the address', () => {
+  test('filters the rows after a reload, a direct link or Back', () => {
+    const state = parseAuditAddress(
+      '?when=custom&from=2026-12-01T08:00&to=2026-12-02T09:30',
+    );
+    const q = auditQuery(state.actions, new Date('2026-12-15T12:00:00Z'));
+    expect([q.get('since'), q.get('until')]).toEqual([
+      rangeInstant('2026-12-01T08:00'),
+      rangeInstant('2026-12-02T09:30'),
+    ]);
   });
 });

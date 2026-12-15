@@ -12,7 +12,7 @@ import { AXE_TAGS } from './dialog-axe';
 
 const realFetch = window.fetch;
 
-const SIZES = [768, 1280] as const;
+const SIZES = [390, 768, 1280] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
 // Long repo names and actors are what push a table sideways.
@@ -110,4 +110,15 @@ test('at 1280px the By column has its own column', async () => {
   await open(1280, 'light');
   const th = document.querySelector('th.by') as HTMLElement;
   expect(getComputedStyle(th).display).not.toBe('none');
+});
+
+test('at 390px the API requests table scrolls inside its card, not the page', async () => {
+  await open(390, 'light');
+  await userEvent.click(page.getByRole('tab', { name: 'API requests' }));
+  await expect
+    .element(page.getByRole('tab', { name: 'API requests' }))
+    .toHaveAttribute('aria-selected', 'true');
+  const root = document.documentElement;
+  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  expect(await violations()).toEqual([]);
 });

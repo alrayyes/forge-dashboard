@@ -172,8 +172,6 @@
       return;
     }
     rangeError = "";
-    filters.since = from ? new Date(from).toISOString() : undefined;
-    filters.until = to ? new Date(to).toISOString() : undefined;
     filtersChanged();
   }
 
@@ -497,175 +495,183 @@
               {/if}
             </div>
           {:else}
-            <table class:requests={view.tab === "requests"}>
-              <thead>
-                <tr>
-                  <th scope="col">Time</th>
-                  <th scope="col">Outcome</th>
-                  <th scope="col">Event</th>
-                  {#if view.tab === "actions"}
-                    <th scope="col">Target</th>
-                  {:else}
-                    <th scope="col" class="num">Duration</th>
-                  {/if}
-                  {#if showBy}<th scope="col" class="by">By</th>{/if}
-                  <th scope="col" class="tools">
-                    <span class="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              {#each groups as day (day.day)}
-                {@const heading = dayHeading(day.day, now, zone)}
-                <tbody>
-                  <tr class="day">
-                    <th scope="colgroup" colspan="6">
-                      {#if heading.lead}<strong>{heading.lead}</strong>{/if}
-                      {heading.date}
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div
+              class="table-scroll"
+              role="region"
+              aria-label="Events"
+              tabindex="0"
+            >
+              <table class:requests={view.tab === "requests"}>
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col">Event</th>
+                    {#if view.tab === "actions"}
+                      <th scope="col">Target</th>
+                    {:else}
+                      <th scope="col" class="num">Duration</th>
+                    {/if}
+                    {#if showBy}<th scope="col" class="by">By</th>{/if}
+                    <th scope="col" class="tools">
+                      <span class="sr-only">Actions</span>
                     </th>
                   </tr>
-                  {#each day.events as e (e.id)}
-                    {@const words = eventWords(e)}
-                    {@const outcome = outcomeView(e)}
-                    {@const by = byOf(e)}
-                    {@const target = targetOf(e)}
-                    <tr>
-                      <td class="mono">{formatClock(e.at, zone, true)}</td>
-                      <td>
-                        <span class="pill tone-{outcome.tone}">
-                          <svg
-                            viewBox="0 0 16 16"
-                            width="12"
-                            height="12"
-                            aria-hidden="true"
-                            focusable="false"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          >
-                            {#if outcome.shape === "check"}
-                              <path d="m3 8.5 3.5 3.5L13 4.5" />
-                            {:else if outcome.shape === "triangle"}
-                              <path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3v.2" />
-                            {:else}
-                              <path d="m4 4 8 8M12 4l-8 8" />
-                            {/if}
-                          </svg>
-                          {outcome.label}
-                        </span>
-                      </td>
-                      <td class="event">
-                        <span class="event-name">
-                          <AuditIcon name={words.icon} />
-                          {#if view.tab === "requests" && e.method}
-                            <span class="method">{e.method}</span>
-                          {/if}
-                          <strong class:mono={view.tab === "requests"}>
-                            {words.label}
-                          </strong>
-                        </span>
-                      </td>
-                      {#if view.tab === "actions"}
-                        <td class="target">
-                          {#if target.link}
-                            <a href={target.href}>{target.text}</a>
-                          {:else if target.text}
-                            <span class:muted={!e.attrs?.repo}>
-                              {target.text}
-                            </span>
-                          {/if}
-                          {#if target.forge && e.attrs?.repo}
-                            <ForgeBadge forge={target.forge} />
-                          {/if}
-                          {#if showBy}
-                            <span class="by-inline">
-                              by {by.server
-                                ? "the server"
-                                : by.text.toLowerCase()}
-                            </span>
-                          {/if}
-                        </td>
-                      {:else}
-                        <td class="num mono">{duration(e.durationMs)}</td>
-                      {/if}
-                      {#if showBy}
-                        <td class="by">
-                          {#if by.server}
-                            <span class="server-tag">server</span>
-                          {:else}
-                            {by.text === "You" ? "you" : by.text}
-                          {/if}
-                        </td>
-                      {/if}
-                      <td class="tools">
-                        <button
-                          type="button"
-                          class="icon-btn"
-                          aria-label="Copy event {words.label} at {formatClock(
-                            e.at,
-                            zone,
-                            true,
-                          )}"
-                          onclick={() =>
-                            copyText(JSON.stringify(e, null, 2), e.id)}
-                        >
-                          {#if copied === e.id}
-                            <span class="copied">Copied</span>
-                          {:else}
-                            <svg
-                              viewBox="0 0 16 16"
-                              width="16"
-                              height="16"
-                              aria-hidden="true"
-                              focusable="false"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="1.5"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                            >
-                              <rect
-                                x="5.5"
-                                y="5.5"
-                                width="8"
-                                height="8"
-                                rx="1.5"
-                              />
-                              <path
-                                d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"
-                              />
-                            </svg>
-                          {/if}
-                        </button>
-                        {#if view.tab === "actions" && target.link}
-                          <a
-                            class="icon-btn"
-                            href={target.href}
-                            aria-label="Open {target.text}"
-                          >
-                            <svg
-                              viewBox="0 0 16 16"
-                              width="16"
-                              height="16"
-                              aria-hidden="true"
-                              focusable="false"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="1.5"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                            >
-                              <path d="M3 8h10M9 4l4 4-4 4" />
-                            </svg>
-                          </a>
-                        {/if}
-                      </td>
+                </thead>
+                {#each groups as day (day.day)}
+                  {@const heading = dayHeading(day.day, now, zone)}
+                  <tbody>
+                    <tr class="day">
+                      <th scope="colgroup" colspan="6">
+                        {#if heading.lead}<strong>{heading.lead}</strong>{/if}
+                        {heading.date}
+                      </th>
                     </tr>
-                  {/each}
-                </tbody>
-              {/each}
-            </table>
+                    {#each day.events as e (e.id)}
+                      {@const words = eventWords(e)}
+                      {@const outcome = outcomeView(e)}
+                      {@const by = byOf(e)}
+                      {@const target = targetOf(e)}
+                      <tr>
+                        <td class="mono">{formatClock(e.at, zone, true)}</td>
+                        <td>
+                          <span class="pill tone-{outcome.tone}">
+                            <svg
+                              viewBox="0 0 16 16"
+                              width="12"
+                              height="12"
+                              aria-hidden="true"
+                              focusable="false"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              {#if outcome.shape === "check"}
+                                <path d="m3 8.5 3.5 3.5L13 4.5" />
+                              {:else if outcome.shape === "triangle"}
+                                <path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3v.2" />
+                              {:else}
+                                <path d="m4 4 8 8M12 4l-8 8" />
+                              {/if}
+                            </svg>
+                            {outcome.label}
+                          </span>
+                        </td>
+                        <td class="event">
+                          <span class="event-name">
+                            <AuditIcon name={words.icon} />
+                            {#if view.tab === "requests" && e.method}
+                              <span class="method">{e.method}</span>
+                            {/if}
+                            <strong class:mono={view.tab === "requests"}>
+                              {words.label}
+                            </strong>
+                          </span>
+                        </td>
+                        {#if view.tab === "actions"}
+                          <td class="target">
+                            {#if target.link}
+                              <a href={target.href}>{target.text}</a>
+                            {:else if target.text}
+                              <span class:muted={!e.attrs?.repo}>
+                                {target.text}
+                              </span>
+                            {/if}
+                            {#if target.forge && e.attrs?.repo}
+                              <ForgeBadge forge={target.forge} />
+                            {/if}
+                            {#if showBy}
+                              <span class="by-inline">
+                                by {by.server
+                                  ? "the server"
+                                  : by.text.toLowerCase()}
+                              </span>
+                            {/if}
+                          </td>
+                        {:else}
+                          <td class="num mono">{duration(e.durationMs)}</td>
+                        {/if}
+                        {#if showBy}
+                          <td class="by">
+                            {#if by.server}
+                              <span class="server-tag">server</span>
+                            {:else}
+                              {by.text === "You" ? "you" : by.text}
+                            {/if}
+                          </td>
+                        {/if}
+                        <td class="tools">
+                          <button
+                            type="button"
+                            class="icon-btn"
+                            aria-label="Copy event {words.label} at {formatClock(
+                              e.at,
+                              zone,
+                              true,
+                            )}"
+                            onclick={() =>
+                              copyText(JSON.stringify(e, null, 2), e.id)}
+                          >
+                            {#if copied === e.id}
+                              <span class="copied">Copied</span>
+                            {:else}
+                              <svg
+                                viewBox="0 0 16 16"
+                                width="16"
+                                height="16"
+                                aria-hidden="true"
+                                focusable="false"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
+                                <rect
+                                  x="5.5"
+                                  y="5.5"
+                                  width="8"
+                                  height="8"
+                                  rx="1.5"
+                                />
+                                <path
+                                  d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"
+                                />
+                              </svg>
+                            {/if}
+                          </button>
+                          {#if view.tab === "actions" && target.link}
+                            <a
+                              class="icon-btn"
+                              href={target.href}
+                              aria-label="Open {target.text}"
+                            >
+                              <svg
+                                viewBox="0 0 16 16"
+                                width="16"
+                                height="16"
+                                aria-hidden="true"
+                                focusable="false"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
+                                <path d="M3 8h10M9 4l4 4-4 4" />
+                              </svg>
+                            </a>
+                          {/if}
+                        </td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                {/each}
+              </table>
+            </div>
             <div class="foot">
               <p>{footer}</p>
               {#if olderError}
@@ -810,6 +816,10 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ink-3);
+  }
+  /* Six columns don't fit a phone: the table scrolls inside its card, never the page. */
+  .table-scroll {
+    overflow-x: auto;
   }
   table {
     width: 100%;
