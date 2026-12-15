@@ -1,4 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
+import { settleAnimations } from './settle-animations-helper';
 
 // Pressing a pill must not move it, not even for a moment. A final-width check
 // misses a pill that animates its padding and settles back, so the page records
@@ -47,18 +48,17 @@ export async function widthJumpsWhile(
     for (const p of ps) ro.observe(p, { box: 'border-box' });
   }, baseline);
   await press();
-  await page.evaluate(async () => {
-    const frame = () =>
-      new Promise<void>((r) => requestAnimationFrame(() => r()));
-    await frame();
-    await frame();
-    // Looping animations (a spinner) never finish and are not a press effect.
-    const finite = document
-      .getAnimations()
-      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.all(finite.map((a) => a.finished.catch(() => {})));
-    await frame();
-  });
+  const frame = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => r())),
+        ),
+    );
+  await frame();
+  // Looping animations (a spinner) are not a press effect and are skipped.
+  await settleAnimations(page);
+  await frame();
   return page.evaluate(
     () => (window as unknown as { __jumps: number[][] }).__jumps,
   );
