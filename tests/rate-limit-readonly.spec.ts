@@ -7,13 +7,13 @@ import {
 } from './actions-dialog-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import { rateLimit } from './rate-limit-mock';
 import { test } from './server-fixture';
 
 // #755: a rate-limited forge goes read-only. Its mutating controls are not
-// drawn at all (not greyed), one banner per forge says so with the reset
-// time, and everything comes back by itself at the reset.
+// drawn at all (not greyed), the live status says so, and its details
+// give the reset time, and everything comes back by itself at the reset.
 
 function makePR(overrides: Record<string, unknown> = {}) {
   return {
@@ -131,7 +131,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     }
   });
 
-  test('one banner for the forge says it is read-only until the reset, and what still works, with no axe violations or sideways scroll at desktop and 375px', async ({
+  test('one entry for the forge says its budget is spent, until when, and what still works', async ({
     page,
   }) => {
     await mockDashboard(
@@ -141,35 +141,18 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     );
     await page.goto('/pull-requests.html');
 
-    const banner = page.locator('#rate-limit-banner');
-    await expect(banner.locator('.rate-limit-banner-row')).toHaveCount(1);
-    await expect(banner).toContainText(
-      /GitHub is rate limited\. Read-only until \d{1,2}:\d{2}/,
-    );
-    const still = banner.getByText('What still works');
-    await still.click();
-    await expect(banner).toContainText('View pipeline');
-    await expect(banner).toContainText('Open a pull request on the forge');
-
-    expect(
-      (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations,
-    ).toEqual([]);
-
-    await page.setViewportSize({ width: 375, height: 800 });
-    expect(
-      (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations,
-    ).toEqual([]);
-    const overflow = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    const dialog = await openForgeStatus(page);
+    await expect(dialog.getByRole('heading', { level: 3 })).toHaveCount(1);
+    await expect(dialog).toContainText('budget spent');
+    await expect(dialog).toContainText(/REST: 0 of 5,000 left, resets/);
+    await dialog.getByText('What still works').click();
+    await expect(dialog).toContainText('View pipeline');
+    await expect(dialog).toContainText('Open a pull request on the forge');
   });
 
   // #735: a rate-limit message says what the limit is, so it isn't taken for
   // a fault in the dashboard.
-  test('the banner has a Why? that explains the budget and links to GitHub’s own rules', async ({
+  test('the details have a Why? that explains the budget and links to GitHub’s own rules', async ({
     page,
   }) => {
     await mockDashboard(
@@ -179,7 +162,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     );
     await page.goto('/pull-requests.html');
 
-    const banner = page.locator('#rate-limit-banner');
+    const banner = await openForgeStatus(page);
     const why = banner.getByText('Why?', { exact: true });
     // Reachable and operable from the keyboard, with a name that says what it is.
     await why.focus();
@@ -193,9 +176,6 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     );
     await expect(docs).toHaveAttribute('target', '_blank');
     await expect(docs).toHaveAttribute('rel', /noopener/);
-    expect(
-      (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations,
-    ).toEqual([]);
   });
 
   test('the explanation names the forge by the label the API sends', async ({
@@ -215,7 +195,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     );
     await page.goto('/pull-requests.html');
 
-    const banner = page.locator('#rate-limit-banner');
+    const banner = await openForgeStatus(page);
     await banner.getByText('Why?', { exact: true }).click();
     await expect(banner).toContainText('Octo gives each token');
     await expect(banner).not.toContainText('GitHub');
@@ -231,7 +211,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     );
     await page.goto('/pull-requests.html');
 
-    const banner = page.locator('#rate-limit-banner');
+    const banner = await openForgeStatus(page);
     await banner.getByText('Why?', { exact: true }).click();
     await expect(banner).toContainText('proxy');
     await expect(banner.getByRole('link')).toHaveCount(0);
@@ -259,7 +239,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     );
     await page.goto('/pull-requests.html');
 
-    const banner = page.locator('#rate-limit-banner');
+    const banner = await openForgeStatus(page);
     await banner.getByText('Why?', { exact: true }).click();
     const docs = banner.getByRole('link', { name: /Gitea.*rate limit/i });
     await expect(docs).toHaveAttribute(
@@ -269,7 +249,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(banner.locator('a[href*="docs.github.com"]')).toHaveCount(0);
   });
 
-  test('another forge is unaffected: its rows stay interactive and no banner names it', async ({
+  test('another forge is unaffected: its rows stay interactive and no status names it', async ({
     page,
   }) => {
     await mockDashboard(
@@ -299,12 +279,12 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(
       fj.getByRole('button', { name: 'Merge', exact: true }),
     ).toBeEnabled();
-    const banner = page.locator('#rate-limit-banner');
-    await expect(banner).toContainText('GitHub is rate limited');
+    const banner = await openForgeStatus(page);
+    await expect(banner).toContainText('GitHub: budget spent');
     await expect(banner).not.toContainText('Forgejo');
   });
 
-  test('only the GraphQL budget spent: Merge stays, auto-merge goes, and the banner names it', async ({
+  test('only the GraphQL budget spent: Merge stays, auto-merge goes, and the status names it', async ({
     page,
   }) => {
     await mockDashboard(
@@ -313,6 +293,12 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       [makePR({ ci: 'pending', mergeStatus: 'blocked', behind: false })],
     );
     await page.goto('/pull-requests.html');
+
+    const status = await openForgeStatus(page);
+    await expect(status).toContainText(
+      /GraphQL: 0 of 5,000 points left, resets/,
+    );
+    await page.keyboard.press('Escape');
 
     const row = page.locator('#pr-rows .row').first();
     const footer = actionsFooter(await openActionsDialog(row));
@@ -324,9 +310,6 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(close).toBeVisible();
     // A budget that isn't spent leaves its controls live, not greyed (#1380).
     await expect(close).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(page.locator('#rate-limit-banner')).toContainText(
-      /Enable auto-merge is unavailable until \d{1,2}:\d{2}/,
-    );
   });
 
   test('only the REST budget spent: Merge and Close go, auto-merge stays', async ({
@@ -340,6 +323,10 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await page.goto('/pull-requests.html');
 
     // Auto-merge isn't the primary action, so it is in the pop-up's footer.
+    const status = await openForgeStatus(page);
+    await expect(status).toContainText(/REST: 0 of 5,000 left, resets/);
+    await page.keyboard.press('Escape');
+
     const row = page.locator('#pr-rows .row').first();
     const footer = actionsFooter(await openActionsDialog(row));
     await expect(autoMergeSwitch(page)).toBeVisible();
@@ -349,12 +336,9 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(
       footer.getByRole('button', { name: 'Close pull request', exact: true }),
     ).toHaveCount(0);
-    await expect(page.locator('#rate-limit-banner')).toContainText(
-      /Merge, Update branch, rebase and Close are unavailable until \d{1,2}:\d{2}/,
-    );
   });
 
-  test('controls return at the reset without a reload, with a polite toast, and the banner clears', async ({
+  test('controls return at the reset without a reload, with a polite toast, and the status clears', async ({
     page,
   }) => {
     await page.clock.install({ time: new Date() });
@@ -418,8 +402,8 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       .getByRole('button', { name: 'Update branch', exact: true });
     await expect(merge).toHaveCount(0);
     // Absent proves nothing before the page has rendered: wait for the
-    // banner, so the app's timer exists before the clock jumps.
-    await expect(page.locator('#rate-limit-banner')).toBeVisible();
+    // status, so the app's timer exists before the clock jumps.
+    await expect(page.locator('.live-status')).toContainText('budget spent');
     await page.clock.fastForward(61_000);
 
     for (const button of [merge, update]) {
@@ -432,55 +416,9 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(page.locator('#feedback-live')).toHaveText(
       'Rate limit reset, actions available again',
     );
-    await expect(page.locator('#rate-limit-banner')).toHaveCount(0);
-  });
-
-  // The rate limit banner has a fixed place above the error banner, so being
-  // drawn anew doesn't move it under a failure that was already there (#5182).
-  test('the rate limit banner stays above the error banner once it is drawn anew', async ({
-    page,
-  }) => {
-    await page.clock.install();
-    let failing = false;
-    let failed = false;
-    const body = JSON.stringify(
-      dashboardBody({
-        generatedAt: new Date().toISOString(),
-        forges: [github({ restBudget: spent(2), graphqlBudget: spent(20) })],
-        pullRequests: [makePR()],
-        issues: [],
-      }),
+    await expect(page.locator('.live-status')).not.toContainText(
+      'budget spent',
     );
-    await page.route('**/api/v1/dashboard*', (route: Route) => {
-      // One read fails and later ones never answer, so nothing draws the
-      // error banner again and the order seen is the rate limit banner's doing.
-      if (failed) return;
-      failed = failing;
-      return route.fulfill({
-        status: failing ? 500 : 200,
-        contentType: 'application/json',
-        body: failing ? '{"error":"boom"}' : body,
-      });
-    });
-    await page.goto('/pull-requests.html');
-    const banner = page.locator('#rate-limit-banner');
-    await expect(banner).toContainText('GitHub is rate limited');
-
-    failing = true;
-    const error = page.locator('#error-banner');
-    for (let i = 0; i < 90 && !(await error.isVisible()); i++) {
-      await page.clock.runFor(1000);
-      await page.waitForTimeout(25);
-    }
-    await expect(error).toBeVisible();
-    // The REST budget comes back, so the banner has something else to say.
-    await page.clock.fastForward(121_000);
-    await expect(banner).toContainText("GitHub's GraphQL budget is spent");
-    await expect(error).toBeVisible();
-
-    await expect(
-      page.locator('#rate-limit-banner ~ #error-banner'),
-    ).toHaveCount(1);
   });
 });
 

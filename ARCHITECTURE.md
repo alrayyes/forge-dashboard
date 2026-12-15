@@ -349,9 +349,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `UnreachableBanner.svelte` draws the banner for the forges that are down,
   which `unreachable-banner.ts` picks and words. `EarlierDataNotice.svelte`
   draws the notice about marked rows for a forge that banner doesn't cover, told
-  what by `notice-forges.ts`. `RateLimitBanner.svelte` draws the banner for a
-  spent or low request budget, whose alerts and words are
-  `rate-limit-banner.ts`. `ErrorBanner.svelte` draws the banner for a failed
+  what by `notice-forges.ts`. `rate-limit-banner.ts` works out the alerts for a
+  spent or low request budget, which lock the rows and re-enable them at the
+  reset; the live status details (`live-details.ts`) word them.
+  `ErrorBanner.svelte` draws the banner for a failed
   read or write, told its words and what Retry does (`error-banner.ts`); a
   `calm` message, such as the server's restarting event, draws as a status in
   neutral colours; its element id and button word can be set, so the layout's

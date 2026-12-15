@@ -1,5 +1,7 @@
-// What the rate limit banner says (#361): one row per forge that went read-only
-// (#755), and one per budget that is merely running low.
+// What the rate limits of the forges come to (#361): one alert per forge that
+// went read-only (#755), and one per budget that is merely running low. The
+// page draws none of it: the live status details do (#6350). The alerts still
+// say which forges are read-only and when the first budget comes back.
 
 import { forgeLabelOf } from '../../forges';
 import {
@@ -8,7 +10,6 @@ import {
   isRateLimited,
   isRunningLow,
   type RateLimitBudget,
-  rateLimitWhy,
 } from '../../rate-limit';
 import { remainingBand } from '../../rate-limit-band';
 
@@ -106,92 +107,3 @@ export function computeRateLimitAlerts(
     return [...(readonly ? [readonly] : []), ...lowAlerts(f, now)];
   });
 }
-
-// The part of the alerts that is spoken. A low row's count and the countdown
-// are left out, so they can move without the banner being drawn anew.
-export function rateLimitNews(alerts: readonly RateLimitAlert[]): string {
-  return JSON.stringify(
-    alerts.map((a) =>
-      a.kind === 'readonly'
-        ? [a.label, a.kind, a.rest, a.graphql, a.resetsAt]
-        : [a.label, a.kind, a.resetsAt, a.band],
-    ),
-  );
-}
-
-export type RateLimitRow = {
-  low: boolean;
-  label: string;
-  timer: string;
-  // "Why?" under a read-only row (#735).
-  why: {
-    summaryLabel: string;
-    text: string;
-    docs: { url: string; text: string } | null;
-  } | null;
-};
-
-// Same rounding and format as Insights' own countdown (#361).
-function countdown(resetsAt: string, now: number): string {
-  const msLeft = new Date(resetsAt).getTime() - now;
-  if (msLeft <= 0) return 'resets any moment';
-  const totalSeconds = Math.floor(msLeft / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return minutes > 0
-    ? `resets in ${minutes}m ${seconds}s`
-    : `resets in ${seconds}s`;
-}
-
-// Say what is off, not just that something is. Which actions need which budget
-// follows proactiveActionLockReason: Merge, Update branch, Close and the bot
-// commands are REST calls, auto-merge is GraphQL.
-function label(alert: RateLimitAlert, until: string): string {
-  if (alert.kind === 'low')
-    return `Rate limit running low — ${alert.label}, ${alert.band ? `${alert.band} left, ` : ''}resets at ${until}`;
-  if (alert.rest && alert.graphql)
-    return `${alert.label} is rate limited. Read-only until ${until}.`;
-  if (alert.rest)
-    return `${alert.label}'s REST budget is spent. Merge, Update branch, rebase and Close are unavailable until ${until}. Enable auto-merge still works.`;
-  return `${alert.label}'s GraphQL budget is spent. Enable auto-merge is unavailable until ${until}; everything else works.`;
-}
-
-function why(name: string, helpUrl: string | undefined): RateLimitRow['why'] {
-  const { text, docsUrl } = rateLimitWhy(name, helpUrl);
-  return {
-    summaryLabel: `Why? About ${name}'s rate limit`,
-    text,
-    docs: docsUrl
-      ? {
-          url: docsUrl,
-          text: `${name}'s rate limit rules (opens in a new tab)`,
-        }
-      : null,
-  };
-}
-
-export function rateLimitRows(
-  alerts: readonly RateLimitAlert[],
-  { time, now }: { time: (iso: string) => string; now: number },
-): RateLimitRow[] {
-  return alerts.map((a) => {
-    const left = countdown(a.resetsAt, now);
-    return {
-      low: a.kind === 'low',
-      label: label(a, time(a.resetsAt)),
-      timer:
-        a.kind === 'low'
-          ? `${a.remaining.toLocaleString()} of ${a.limit.toLocaleString()} requests left — ${left}`
-          : left,
-      why: a.kind === 'readonly' ? why(a.label, a.helpUrl) : null,
-    };
-  });
-}
-
-// A closed disclosure under the banner: the reader sees the read-only state
-// first and opens this only if they wonder what is left (#755).
-export const STILL_WORKS = [
-  'View pipeline: the CI pill on a row opens its checks.',
-  'Open a pull request on the forge: the title links straight to it.',
-  'Browsing, search and filters, over the last data the dashboard has. The updated time shows how old it is.',
-];

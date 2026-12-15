@@ -14,7 +14,7 @@ import {
 
 // What a spent budget leaves working, so the read-only rows aren't taken for
 // a broken page (#755).
-export const STILL_WORKS = [
+const STILL_WORKS = [
   'View pipeline: the CI pill on a row opens its checks.',
   'Open a pull request on the forge: the title links straight to it.',
   'Browsing, search and filters, over the last data the dashboard has. The updated time shows how old it is.',

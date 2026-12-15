@@ -41,6 +41,13 @@ instead of the raw error string.
 - **THEN** the dashboard shows a headline stating the rate limit was
   exceeded
 
+#### Scenario: A spent budget has no banner of its own
+
+- **WHEN** a forge's request budget is spent or running low
+- **THEN** no rate limit banner is drawn; the live status names the
+  condition, and its details say when the budget resets, why the forge
+  limits requests, and what still works
+
 #### Scenario: An unrecognized failure
 
 - **WHEN** a forge error doesn't match any of the above kinds

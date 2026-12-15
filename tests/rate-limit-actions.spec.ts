@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
+import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import { test } from './server-fixture';
 import { dismissToasts } from './toast-helper';
 
@@ -89,8 +89,9 @@ test.describe('rate-limited actions (#732)', () => {
     await page.locator('#shared-group-select').selectOption('repo');
 
     await expect(page.locator('#pr-rows .group-rate-limit')).toHaveCount(0);
+    // One status for the forge, not one per group.
     await expect(
-      page.locator('#rate-limit-banner .rate-limit-banner-row'),
+      (await openForgeStatus(page)).getByRole('heading', { level: 3 }),
     ).toHaveCount(1);
   });
 
@@ -151,28 +152,5 @@ test.describe('rate-limited actions (#732)', () => {
     // A merge is never re-sent without its confirm step.
     await row.getByRole('button', { name: 'Confirm merge?' }).click();
     await expect.poll(() => calls).toBe(2);
-  });
-
-  test('the ticking countdown is not announced every second', async ({
-    page,
-  }) => {
-    await page.clock.install({ time: new Date() });
-    await mockDashboard(page, exhausted(10 * 60 * 1000));
-    await page.goto('/pull-requests.html');
-
-    const banner = page.locator('#rate-limit-banner');
-    await expect(banner).toBeVisible();
-    await banner.evaluate((node) => node.setAttribute('data-probe', '1'));
-
-    await page.clock.fastForward(3000);
-
-    // The same node is still on the page, so a screen reader hasn't been
-    // handed a fresh alert, and the changing number is hidden from it.
-    await expect(banner).toHaveAttribute('data-probe', '1');
-    await expect(banner.locator('.rate-limit-banner-timer')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
-    await expect(page.locator('#feedback-live')).toHaveText('');
   });
 });
