@@ -669,3 +669,24 @@ test('the longest labels fit one line, whole, on a phone', async () => {
   const root = document.documentElement;
   expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
 });
+
+test('a long API route is cut inside its card and stays in the title', async () => {
+  await page.viewport(390, 844);
+  history.replaceState(history.state, '', `${location.pathname}?tab=requests`);
+  const route = '/api/v1/repos/{owner}/{repo}/pulls/{index}/merge';
+  serve({
+    events: [event(1, { type: 'request', subject: route, method: 'POST' })],
+    cut: false,
+  });
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(1);
+  const card = document.querySelector('[data-testid="audit-card"]') as Element;
+  const pill = card.querySelector('.event-pill') as HTMLElement;
+  expect(pill.getAttribute('title')).toBe(route);
+  expect(pill.getBoundingClientRect().right).toBeLessThanOrEqual(
+    card.getBoundingClientRect().right,
+  );
+  expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  const root = document.documentElement;
+  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+});

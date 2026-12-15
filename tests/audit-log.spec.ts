@@ -360,7 +360,7 @@ test.describe('the audit log on a phone (#7074)', () => {
   const longRequest = {
     ...request(1),
     method: 'DELETE',
-    subject: '/api/v1/repos/settings/webhooks',
+    subject: '/api/v1/repos/{owner}/{repo}/pulls/{index}/merge',
   };
 
   // Wrapping and cutting are both wrong: each cell is one line, and the label
@@ -405,14 +405,41 @@ test.describe('the audit log on a phone (#7074)', () => {
     await expectWhole(page);
     const labels = await cards(page).locator('.event-label').allInnerTexts();
     expect(labels.map((l) => l.trim())).toContain('Renovate rebase requested');
+    // A long route pattern is cut with an ellipsis, never let out of the card.
     await page.getByRole('tab', { name: 'API requests' }).click();
     await expect(cards(page)).toHaveCount(1);
-    await expectWhole(page);
-    const widths = await page.evaluate(() => [
-      document.documentElement.scrollWidth,
-      document.documentElement.clientWidth,
-    ]);
-    expect(widths[0]).toBeLessThanOrEqual(widths[1]);
+    const fit = await page.evaluate(() => {
+      const card = document.querySelector('[data-testid="audit-card"]');
+      const pill = card?.querySelector('.event-pill');
+      const style = pill ? getComputedStyle(pill) : null;
+      const room =
+        (style ? Number.parseFloat(style.lineHeight) || 20 : 20) +
+        (style
+          ? Number.parseFloat(style.paddingTop) +
+            Number.parseFloat(style.paddingBottom) +
+            Number.parseFloat(style.borderTopWidth) +
+            Number.parseFloat(style.borderBottomWidth)
+          : 0);
+      return {
+        doc: [
+          document.documentElement.scrollWidth,
+          document.documentElement.clientWidth,
+        ],
+        body: [document.body.scrollWidth, document.body.clientWidth],
+        card: [card?.scrollWidth ?? 0, card?.clientWidth ?? 0],
+        pillRight: pill?.getBoundingClientRect().right ?? 0,
+        cardRight: card?.getBoundingClientRect().right ?? 0,
+        pillHeight: pill?.getBoundingClientRect().height ?? 0,
+        room,
+        title: pill?.getAttribute('title'),
+      };
+    });
+    expect(fit.doc[0]).toBeLessThanOrEqual(fit.doc[1]);
+    expect(fit.body[0]).toBeLessThanOrEqual(fit.body[1]);
+    expect(fit.card[0]).toBeLessThanOrEqual(fit.card[1]);
+    expect(fit.pillRight).toBeLessThanOrEqual(fit.cardRight);
+    expect(fit.pillHeight).toBeLessThanOrEqual(fit.room + 1);
+    expect(fit.title).toBe('/api/v1/repos/{owner}/{repo}/pulls/{index}/merge');
   });
 
   for (const scheme of ['light', 'dark'] as const) {

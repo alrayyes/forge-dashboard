@@ -1,19 +1,129 @@
 /// <reference types="bun" />
-import { expect, test } from 'bun:test';
-import {
-  auditGroups,
-  auditSubject,
-  subjectsInGroup,
-} from './audit-event-label';
+import { describe, expect, test } from 'bun:test';
+import { auditSubject } from './audit-event-label';
+import type { components } from './data/api-schema';
 
-// An Event pill holds one short label that never wraps or gets cut (#7074), so
-// no label may run past three words.
+type Subject = components['schemas']['ForgeCallSubject'];
+
+// Every value the API can send, spelled out as keys so that a value added to
+// the contract fails the type check here until it is listed.
+const every: Record<Subject, true> = {
+  merge: true,
+  close: true,
+  reopen: true,
+  update_branch: true,
+  auto_merge: true,
+  cancel_auto_merge: true,
+  dependabot: true,
+  renovate_rebase: true,
+  cancel_renovate_rebase: true,
+  rerun_checks: true,
+  cancel_run: true,
+  rerun_branch_checks: true,
+  retarget: true,
+  image: true,
+  refresh: true,
+  token_refresh: true,
+};
+const subjects = Object.keys(every);
+
+describe('auditSubject', () => {
+  test.each(subjects)('%s has a label that is not its code', (s) => {
+    expect(auditSubject(s).label).not.toBe(s);
+  });
+
+  test.each(subjects)('%s has a label without an underscore', (s) => {
+    expect(auditSubject(s).label).not.toContain('_');
+  });
+
+  test.each(subjects)('%s has a group', (s) => {
+    expect(auditSubject(s).group).not.toBe('');
+  });
+
+  test.each(subjects)('%s has an icon of its own', (s) => {
+    expect(auditSubject(s).icon).not.toBe('tag');
+  });
+
+  test.each([
+    ['merge', 'Merging'],
+    ['auto_merge', 'Merging'],
+    ['close', 'Close and reopen'],
+    ['reopen', 'Close and reopen'],
+    ['update_branch', 'Branch updates'],
+    ['rerun_checks', 'Checks and runs'],
+    ['dependabot', 'Bot commands'],
+    ['refresh', 'Refresh and images'],
+    ['token_refresh', 'Refresh and images'],
+  ])('%s sits in the group %s', (s, group) => {
+    expect(auditSubject(s).group).toBe(group);
+  });
+
+  test.each(subjects)('%s is known', (s) => {
+    expect(auditSubject(s).known).toBe(true);
+  });
+
+  test('merging shares the auto-merge icon across its three subjects', () => {
+    const icons = ['merge', 'auto_merge', 'cancel_auto_merge'].map(
+      (s) => auditSubject(s).icon,
+    );
+    expect(new Set(icons)).toEqual(new Set(['merge']));
+  });
+
+  test('close and reopen share the pull request icon', () => {
+    expect([auditSubject('close').icon, auditSubject('reopen').icon]).toEqual([
+      'pull-request',
+      'pull-request',
+    ]);
+  });
+
+  test('branch updates use the behind icon', () => {
+    expect([
+      auditSubject('update_branch').icon,
+      auditSubject('retarget').icon,
+    ]).toEqual(['behind', 'behind']);
+  });
+
+  test('checks and runs use the play icon', () => {
+    const icons = ['rerun_checks', 'cancel_run', 'rerun_branch_checks'].map(
+      (s) => auditSubject(s).icon,
+    );
+    expect(new Set(icons)).toEqual(new Set(['play']));
+  });
+
+  test('bot commands use the bot icon', () => {
+    const icons = [
+      'dependabot',
+      'renovate_rebase',
+      'cancel_renovate_rebase',
+    ].map((s) => auditSubject(s).icon);
+    expect(new Set(icons)).toEqual(new Set(['bot']));
+  });
+
+  test('refresh and images use the server icon', () => {
+    const icons = ['refresh', 'image', 'token_refresh'].map(
+      (s) => auditSubject(s).icon,
+    );
+    expect(new Set(icons)).toEqual(new Set(['server']));
+  });
+
+  test('a subject the app does not know shows its raw value with a tag icon', () => {
+    expect(auditSubject('brand_new')).toMatchObject({
+      label: 'brand_new',
+      icon: 'tag',
+      known: false,
+    });
+  });
+
+  test('a subject the app does not know is never blank', () => {
+    expect(auditSubject('').label).not.toBe('');
+  });
+});
+
+// An Event pill holds one short label that never wraps (#7074), so no known
+// label may run past three words.
 test('every known label is at most three words', () => {
-  const subjects = auditGroups.flatMap(subjectsInGroup);
-  expect(subjects.length).toBeGreaterThan(10);
-  for (const subject of subjects) {
-    const { label, known } = auditSubject(subject);
-    expect(known).toBe(true);
+  for (const subject of Object.keys(every)) {
+    const { label } = auditSubject(subject);
     expect(label.split(/\s+/).length).toBeLessThanOrEqual(3);
   }
 });

@@ -1099,6 +1099,14 @@
     border-radius: 999px;
     box-sizing: border-box;
   }
+  /* A known label is three words or fewer and shows whole. An API route
+     pattern can be longer than a phone is wide: it is cut here, and the full
+     text is in the pill's title and in the copied event. */
+  .event-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .event-pill :global(.audit-icon) {
     flex: none;
     color: inherit;
