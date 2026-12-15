@@ -80,7 +80,10 @@ rows are reported. Without an observer the first seven stay watched. A row
 that isn't watched keeps the pill from the last refresh.
 When the live stream drops, a watched row reads the refresh again, so it doesn't
 show a pill the stream can no longer vouch for. The row stays watched, and it
-folds live again once the stream is back and lists it. The Main branches page
+folds live again once the stream is back and lists it. A watch the server
+refuses with 404 because it dropped that stream is not sent again, nor are the
+ones queued behind it: the latest watch goes out when the next stream opens,
+and the server logs that refusal as info. The Main branches page
 does the same, except that a row falls back to the pill its snapshot
 `runs` fold to. A run whose job list the forge cut short can't be folded, so
 a row holding one keeps the status the server sent. The Issues page watches

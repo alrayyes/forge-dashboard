@@ -373,7 +373,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle(serverEventsPattern, auth.RequireAuth(deps.AuthStore)(handleServerEvents(deps)))
 	watches := newCheckWatches()
 	mux.Handle("GET /api/v1/dashboard/stream", auth.RequireAuth(deps.AuthStore)(handleDashboardStream(deps, watches)))
-	mux.Handle("POST /api/v1/dashboard/stream/watch", auth.RequireAuth(deps.AuthStore)(handleStreamWatch(watches)))
+	mux.Handle("POST "+streamWatchPath, auth.RequireAuth(deps.AuthStore)(handleStreamWatch(watches)))
 	mux.Handle("POST /api/v1/presence", auth.RequireSession(deps.AuthStore)(handleDashboardPresence(deps)))
 	mux.Handle("POST /api/v1/dashboard/refresh", auth.RequireAuth(deps.AuthStore)(handleDashboardRefresh(deps)))
 	// The Streamable HTTP transport itself routes GET (a standalone SSE

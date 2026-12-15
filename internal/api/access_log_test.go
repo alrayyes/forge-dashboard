@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,14 +23,35 @@ import (
 // buf at the given level, restoring the previous default on cleanup — the
 // same pattern TestWebhookEnsure_EnsureWebhookFails_LogsTheError already
 // uses. Not t.Parallel(): it mutates global state.
-func withCapturedLogs(t *testing.T, level slog.Level) *bytes.Buffer {
+func withCapturedLogs(t *testing.T, level slog.Level) *lockedBuffer {
 	t.Helper()
-	var logs bytes.Buffer
+	logs := &lockedBuffer{}
 	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: level})))
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: level})))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	return &logs
+	return logs
+}
+
+// lockedBuffer is a bytes.Buffer safe to read while a server goroutine, such
+// as an open stream, is still logging into it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.Write(p) //nolint:wrapcheck // a bytes.Buffer write, passed through as io.Writer
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.String()
 }
 
 func TestAccessLog_UnauthenticatedRequest_LogsMethodPathStatusDuration(t *testing.T) {
