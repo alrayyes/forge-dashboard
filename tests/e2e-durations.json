@@ -362,6 +362,7 @@
   "tip-in-viewport.spec.ts": 18.095,
   "title-filter-clear.spec.ts": 21.478,
   "title-hover-text.spec.ts": 6.036,
+  "tracked-links-in-popups.spec.ts": 3,
   "transient-failure-clears.spec.ts": 7.667,
   "unknown-check-pill.spec.ts": 5.733,
   "unreachable-age-tick.spec.ts": 2.95,
