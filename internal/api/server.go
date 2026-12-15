@@ -490,6 +490,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /issues.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /insights.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /insights.js", requireAuthPage(deps.AuthStore, privateFiles))
+	// The audit log: what the server did, from its own record (#7072).
+	mux.Handle("GET /audit-log.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// Release pull requests, with their own actions (#1107). This was the
 	// changelog's address until #1108, which redirected it; the redirect is
 	// gone now that the name means this page.

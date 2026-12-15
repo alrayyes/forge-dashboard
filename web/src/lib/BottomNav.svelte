@@ -56,6 +56,7 @@
   const inSheet = $derived(
     (issuesInSheet && isCurrent("/issues")) ||
       isCurrent("/insights") ||
+      isCurrent("/audit-log") ||
       isCurrent("/settings"),
   );
 
@@ -108,6 +109,7 @@
   const sheetOpening = $derived(
     (issuesInSheet && isOpening("/issues")) ||
       isOpening("/insights") ||
+      isOpening("/audit-log") ||
       isOpening("/help") ||
       isOpening("/settings"),
   );
@@ -371,6 +373,32 @@
           <path d="M3 3v18h18" /><path d="M18.7 8 13 13.7l-3-3L4 16.7" />
         </svg>
         <span class="more-word">Insights</span>
+      </a>
+    </li>
+    <li>
+      <a
+        class="more-row"
+        href="/audit-log.html"
+        aria-current={isCurrent("/audit-log") ? "page" : undefined}
+        aria-busy={isOpening("/audit-log") || undefined}
+        onclick={follow}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M8 6h13M8 12h13M8 18h13" /><path
+            d="M3 6h.01M3 12h.01M3 18h.01"
+          />
+        </svg>
+        <span class="more-word">Audit log</span>
       </a>
     </li>
     <li>
