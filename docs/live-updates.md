@@ -372,7 +372,8 @@ error and no Try again. The wait doubles from 1 s to a cap of 8 s, with random
 spread so open tabs don't retry together, and a `Retry-After` is a floor on it.
 After about 30 s, or for any other error, the usual error and Try again show.
 Only reads retry: an action that fails is never sent twice. One shared helper
-carries the policy; the pull request details dialog uses it so far.
+carries the policy; the pull request details dialog and the milestone dialog
+use it so far.
 
 The events follow the connection's own `includeDrafts` and `includeHidden`: a
 pull request that a filter now leaves out arrives as removed, and one it now
