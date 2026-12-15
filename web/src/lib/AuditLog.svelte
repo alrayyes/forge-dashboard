@@ -42,17 +42,34 @@
     hour12: false,
   });
 
+  // Each read gets a number; an answer to an older one is dropped, so a slow
+  // read can't overwrite what a newer filter asked for.
+  let latest = 0;
+  let loadingOlder = $state(false);
+  let olderError = $state("");
+
   async function load(older: boolean) {
+    const mine = ++latest;
+    if (older) {
+      loadingOlder = true;
+      olderError = "";
+    }
     const read = await readAuditPage(
       auditQuery(filters, new Date(), older ? nextBefore : undefined),
     );
+    if (mine !== latest) return;
+    loadingOlder = false;
     if (read.kind === "signed-out") {
       phase = "signed-out";
       return;
     }
     if (read.kind === "error") {
-      phase = "error";
-      message = read.message;
+      // Older events failing must not throw away the ones already shown.
+      if (older) olderError = read.message;
+      else {
+        phase = "error";
+        message = read.message;
+      }
       return;
     }
     events = older ? mergeEvents(events, read.page.events) : read.page.events;
@@ -63,7 +80,13 @@
 
   function reload() {
     phase = "loading";
+    loadingOlder = false;
     void load(false);
+  }
+
+  function clearGroups() {
+    filters.groups = [];
+    reload();
   }
 
   function toggleGroup(group: string) {
@@ -119,7 +142,7 @@
   });
 </script>
 
-<main class="audit-log">
+<div class="audit-log">
   <h1>Audit log</h1>
 
   <form class="filters" onsubmit={(e) => e.preventDefault()}>
@@ -131,19 +154,29 @@
         <option value="everything">Everything</option>
       </select>
     </label>
-    <fieldset>
-      <legend>Action</legend>
-      {#each auditGroups.filter((g) => g !== "Other") as group (group)}
+    {#if filters.show === "actions"}
+      <fieldset>
+        <legend>Action</legend>
         <label>
           <input
             type="checkbox"
-            checked={filters.groups.includes(group)}
-            onchange={() => toggleGroup(group)}
+            checked={filters.groups.length === 0}
+            onchange={clearGroups}
           />
-          {group}
+          Any
         </label>
-      {/each}
-    </fieldset>
+        {#each auditGroups.filter((g) => g !== "Other") as group (group)}
+          <label>
+            <input
+              type="checkbox"
+              checked={filters.groups.includes(group)}
+              onchange={() => toggleGroup(group)}
+            />
+            {group}
+          </label>
+        {/each}
+      </fieldset>
+    {/if}
     <label>
       Outcome
       <select bind:value={filters.outcome} onchange={reload}>
@@ -185,7 +218,7 @@
             <th scope="col">Outcome</th>
             <th scope="col">Event</th>
             <th scope="col">Target</th>
-            <th scope="col">By</th>
+            <th scope="col" class="by">By</th>
           </tr>
         </thead>
         {#each groups as day (day.day)}
@@ -197,21 +230,34 @@
                 <td>{time.format(new Date(e.at))}</td>
                 <td>{outcomeOf(e)}</td>
                 <td><AuditIcon name={words.icon} /> {words.label}</td>
-                <td>{target(e)}</td>
-                <td>{e.actor ?? ""}</td>
+                <td>
+                  {target(e)}
+                  {#if e.actor}<span class="by-inline">
+                      <span class="sr-only">By</span>
+                      {e.actor}
+                    </span>{/if}
+                </td>
+                <td class="by">{e.actor ?? ""}</td>
               </tr>
             {/each}
           </tbody>
         {/each}
       </table>
+      {#if olderError}
+        <p role="alert">{olderError}</p>
+      {/if}
       {#if nextBefore}
-        <button type="button" onclick={() => load(true)}>
+        <button
+          type="button"
+          disabled={loadingOlder}
+          onclick={() => load(true)}
+        >
           Load older events
         </button>
       {/if}
     {/if}
   {/if}
-</main>
+</div>
 
 <style>
   .audit-log {
@@ -248,5 +294,35 @@
   }
   .note {
     color: var(--ink-3);
+  }
+  select,
+  button,
+  input[type="checkbox"] {
+    min-height: var(--tap, 44px);
+  }
+  input[type="checkbox"] {
+    min-width: 1.25rem;
+  }
+  .by-inline {
+    display: none;
+    color: var(--ink-3);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Under 1024px the By column folds under the target, so five columns don't
+     push the page sideways. */
+  @media (max-width: 1023px) {
+    .by {
+      display: none;
+    }
+    .by-inline {
+      display: block;
+    }
   }
 </style>

@@ -17,6 +17,14 @@ const base: AuditFilters = {
 };
 
 describe('auditQuery', () => {
+  test('action groups only narrow forge actions, not requests', () => {
+    expect(
+      auditQuery({ ...base, show: 'requests', groups: ['Merging'] }, now).has(
+        'subject',
+      ),
+    ).toBe(false);
+  });
+
   test('forge actions ask for forge calls only', () => {
     expect(auditQuery(base, now).get('type')).toBe('forge_call');
   });

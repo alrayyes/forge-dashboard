@@ -26,6 +26,11 @@ function minSeverity(f: AuditFilters): 'warn' | 'error' | undefined {
   return f.outcome === 'errors' && f.show !== 'actions' ? 'error' : 'warn';
 }
 
+// Action groups name forge actions only; on other rows they'd hide everything.
+function actionSubjects(f: AuditFilters): string[] {
+  return f.show === 'actions' ? f.groups.flatMap(subjectsInGroup) : [];
+}
+
 /** The query for one page of events. `before` is an earlier page's nextBefore. */
 export function auditQuery(
   f: AuditFilters,
@@ -35,8 +40,7 @@ export function auditQuery(
   const q = new URLSearchParams();
   if (f.show === 'actions') q.set('type', 'forge_call');
   if (f.show === 'requests') q.set('type', 'request');
-  for (const g of f.groups)
-    for (const s of subjectsInGroup(g)) q.append('subject', s);
+  for (const s of actionSubjects(f)) q.append('subject', s);
   const severity = minSeverity(f);
   if (severity) q.set('minSeverity', severity);
   if (f.when === 'custom') {
