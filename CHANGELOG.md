@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.22.1](https://github.com/alrayyes/forge-dashboard/compare/v18.22.0...v18.22.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** read an outage after a restart as Starting up in the live control ([#7518](https://github.com/alrayyes/forge-dashboard/issues/7518)) ([f903fdc](https://github.com/alrayyes/forge-dashboard/commit/f903fdc864afb93f31d5a08ad788bdfb8d927c7a))
+
 ## [18.22.0](https://github.com/alrayyes/forge-dashboard/compare/v18.21.0...v18.22.0) (2026-12-15)
 
 
