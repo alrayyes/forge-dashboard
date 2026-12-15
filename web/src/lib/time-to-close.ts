@@ -18,7 +18,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 // The calendar date, and the clock, the zone shows at an instant.
-function zoneClock(ms: number, zone: string) {
+export function zoneClock(ms: number, zone: string) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: zone,
     hourCycle: 'h23',
