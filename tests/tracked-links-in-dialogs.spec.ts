@@ -110,46 +110,10 @@ async function serveBoard(page: Page, issues: object[] = []) {
   );
 }
 
-// Plain-clicks the link `index` of `links` after opening the dialog afresh,
-// and says what each click did. A modifier click comes first, since it leaves
-// the dialog as it was.
-async function click(page: Page, links: Locator, index: number) {
-  const link = links.nth(index);
-  await page.evaluate(() => {
+const watchClick = (page: Page) =>
+  page.evaluate(() => {
     const w = window as unknown as { stayed: boolean; taken?: boolean };
     w.stayed = true;
-    w.taken = undefined;
-    document.addEventListener(
-      'click',
-      (event) => {
-        w.taken = event.defaultPrevented;
-      },
-      { once: true, capture: false },
-    );
-  });
-  const opened: Page[] = [];
-  const onPage = (tab: Page) => opened.push(tab);
-  page.context().on('page', onPage);
-  await link.click();
-  // The listener above runs last, on the document: it sees what the rule did.
-  await page.waitForTimeout(300);
-  page.context().off('page', onPage);
-  const state = await page.evaluate(() => {
-    const w = window as unknown as { stayed?: boolean; taken?: boolean };
-    return { stayed: w.stayed === true, prevented: w.taken === true };
-  });
-  for (const tab of opened) await tab.close();
-  return { ...state, tabs: opened.length };
-}
-
-async function modifiedClickIsLeftAlone(
-  page: Page,
-  links: Locator,
-  index: number,
-) {
-  const link = links.nth(index);
-  await page.evaluate(() => {
-    const w = window as unknown as { taken?: boolean };
     w.taken = undefined;
     document.addEventListener(
       'click',
@@ -159,17 +123,57 @@ async function modifiedClickIsLeftAlone(
       { once: true },
     );
   });
-  const opened: Page[] = [];
-  const onPage = (tab: Page) => opened.push(tab);
+const readClick = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { stayed?: boolean; taken?: boolean };
+    return { stayed: w.stayed === true, prevented: w.taken === true };
+  });
+
+// Plain-clicks the link `index` of `links`, with the dialog open, and says
+// what the click did. A link that leaves is waited for as the popup it opens;
+// one handled here, as the item dialog showing, and only then is it checked
+// that no tab came.
+async function click(
+  page: Page,
+  links: Locator,
+  index: number,
+  where: Where,
+  href: string,
+) {
+  const link = links.nth(index);
+  await watchClick(page);
+  const seen: Page[] = [];
+  const onPage = (tab: Page) => seen.push(tab);
   page.context().on('page', onPage);
-  await link.click({ modifiers: ['ControlOrMeta'] });
-  await page.waitForTimeout(300);
-  page.context().off('page', onPage);
-  const prevented = await page.evaluate(
-    () => (window as unknown as { taken?: boolean }).taken,
-  );
-  for (const tab of opened) await tab.close();
-  return prevented === false;
+  try {
+    if (where === BROWSER) {
+      const popup = page.context().waitForEvent('page');
+      await link.click();
+      await (await popup).close();
+    } else {
+      await link.click();
+      await expect(itemDialog(page), `${href} did not open here`).toBeVisible();
+    }
+  } finally {
+    page.context().off('page', onPage);
+  }
+  const state = await readClick(page);
+  const tabs = where === BROWSER ? 1 : seen.length;
+  for (const tab of seen) if (!tab.isClosed()) await tab.close();
+  return { ...state, tabs };
+}
+
+// A Ctrl-click is the browser's own: it opens a tab and nothing takes it.
+async function modifiedClickIsLeftAlone(
+  page: Page,
+  links: Locator,
+  index: number,
+) {
+  await watchClick(page);
+  const popup = page.context().waitForEvent('page');
+  await links.nth(index).click({ modifiers: ['ControlOrMeta'] });
+  await (await popup).close();
+  return !(await readClick(page)).prevented;
 }
 
 const itemDialog = (page: Page) =>
@@ -203,13 +207,12 @@ async function everyLink(
     ).toBe(true);
 
     await open();
-    const result = await click(page, scope(), i);
+    const result = await click(page, scope(), i, expected[href], href);
     expect(new URL(page.url()).pathname, `${href} left the page`).toBe(path);
     expect(result.stayed, `${href} reloaded the page`).toBe(true);
     if (expected[href] === HERE) {
       expect(result.prevented, `${href} was left to the browser`).toBe(true);
       expect(result.tabs, `${href} opened a tab`).toBe(0);
-      await expect(itemDialog(page), `${href} did not open here`).toBeVisible();
     } else {
       expect(result.prevented, `${href} was taken, it leaves`).toBe(false);
       expect(result.tabs, `${href} did not open on its own`).toBe(1);
