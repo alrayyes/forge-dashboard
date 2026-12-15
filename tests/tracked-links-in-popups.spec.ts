@@ -62,6 +62,8 @@ const TITLES: Record<number, RegExp> = {
   13: /Colours are dim/,
   43: /Tidy the colours|Issue #43/,
 };
+// The notes say it their own way, so a link read from them is the notes' own.
+const NOTES = `Notes: [the colours](${other.url}), ${other.url} and [the fix](${nextPull.url}).`;
 const FORMS = 3;
 const POPUP_TEXTS = 2;
 const details = {
@@ -91,7 +93,7 @@ const details = {
 // A release pull request shows its release notes where the description would be.
 async function serve(page: Page, releaseNotes = false) {
   const served = releaseNotes
-    ? { ...details, releaseNotes: markdown(WRITTEN) }
+    ? { ...details, releaseNotes: markdown(NOTES) }
     : details;
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
@@ -165,6 +167,14 @@ for (const { name, path, releaseNotes, open } of OPENERS) {
       await page.goto(path);
       await open(page);
       await expect(popup(page)).toBeVisible();
+      // The right branch drew the text: notes replace the description.
+      await expect(
+        popup(page).getByRole('heading', {
+          name: releaseNotes ? 'Release notes' : 'Description',
+          exact: true,
+        }),
+      ).toBeVisible();
+      if (releaseNotes) await expect(popup(page)).toContainText('Notes: ');
       const count = FORMS * POPUP_TEXTS;
       await expect(popup(page).locator(TRACKED)).toHaveCount(count);
 
