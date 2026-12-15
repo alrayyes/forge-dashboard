@@ -131,8 +131,41 @@ describe('liveStatus names a forge fault (#6350)', () => {
   });
 
   test('a forge still starting is not a fault', () => {
-    const f = { forge: 'github', reachable: false, starting: true };
+    const f = {
+      forge: 'github',
+      reachable: false,
+      starting: true,
+      cause: 'starting' as const,
+    };
+    expect(liveStatus(false, [f])).toBe('Starting up');
+  });
+
+  test('a fault outranks a slow forge', () => {
+    const slow = { cause: 'slow' as const };
+    expect(liveStatus(false, [slow, down('github', 'unreachable')])).toBe(
+      'GitHub: not reachable',
+    );
+  });
+
+  test('Not updating still wins over a fault', () => {
+    expect(liveStatus(false, [down('github', 'unauthorized')], true)).toBe(
+      'Not updating',
+    );
+  });
+
+  test('a forge that says nothing about reachable is not a fault', () => {
+    const f = { forge: 'github', errorKind: 'unauthorized' };
     expect(liveStatus(false, [f])).toBe('Live');
+  });
+
+  test('three forges in trouble read +2', () => {
+    expect(
+      liveStatus(false, [
+        down('github', 'unauthorized'),
+        down('forgejo', 'unreachable'),
+        down('gitea', 'unreachable'),
+      ]),
+    ).toBe('GitHub: token rejected +2');
   });
 
   test('Paused still wins over a fault', () => {
