@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { AuditIcon } from "./audit-event-label";
+  import type { AuditIconName } from "./audit-event-label";
 
   // The 16px grey outline beside an audit log event's text. Decorative: the
   // label next to it already says what happened.
-  let { name }: { name: AuditIcon } = $props();
+  let { name }: { name: AuditIconName } = $props();
 </script>
 
 <svg
@@ -63,7 +63,7 @@
 
 <style>
   .audit-icon {
-    color: var(--muted, currentColor);
+    color: var(--ink-3);
     flex: none;
   }
 </style>

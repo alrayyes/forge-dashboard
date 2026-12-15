@@ -28,16 +28,34 @@ const every: Record<Subject, true> = {
 const subjects = Object.keys(every);
 
 describe('auditSubject', () => {
-  test.each(subjects)('%s has a label in words, not its code', (s) => {
-    const { label } = auditSubject(s);
-    expect(label).not.toBe(s);
-    expect(label).not.toContain('_');
+  test.each(subjects)('%s has a label that is not its code', (s) => {
+    expect(auditSubject(s).label).not.toBe(s);
   });
 
-  test.each(subjects)('%s has a group and an icon', (s) => {
-    const a = auditSubject(s);
-    expect(a.group).not.toBe('');
-    expect(a.icon).not.toBe('tag');
+  test.each(subjects)('%s has a label without an underscore', (s) => {
+    expect(auditSubject(s).label).not.toContain('_');
+  });
+
+  test.each(subjects)('%s has a group', (s) => {
+    expect(auditSubject(s).group).not.toBe('');
+  });
+
+  test.each(subjects)('%s has an icon of its own', (s) => {
+    expect(auditSubject(s).icon).not.toBe('tag');
+  });
+
+  test.each([
+    ['merge', 'Merging'],
+    ['auto_merge', 'Merging'],
+    ['close', 'Close and reopen'],
+    ['reopen', 'Close and reopen'],
+    ['update_branch', 'Branch updates'],
+    ['rerun_checks', 'Checks and runs'],
+    ['dependabot', 'Bot commands'],
+    ['refresh', 'Refresh and images'],
+    ['token_refresh', 'Refresh and images'],
+  ])('%s sits in the group %s', (s, group) => {
+    expect(auditSubject(s).group).toBe(group);
   });
 
   test.each(subjects)('%s is known', (s) => {

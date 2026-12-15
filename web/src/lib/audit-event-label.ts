@@ -6,7 +6,7 @@ import type { components } from './data/api-schema';
 
 type Subject = components['schemas']['ForgeCallSubject'];
 
-export type AuditIcon =
+export type AuditIconName =
   | 'merge'
   | 'pull-request'
   | 'behind'
@@ -19,7 +19,7 @@ export type AuditIcon =
 export interface AuditSubject {
   label: string;
   group: string;
-  icon: AuditIcon;
+  icon: AuditIconName;
   // False for a value this build doesn't know: the raw value is the label.
   known: boolean;
 }
