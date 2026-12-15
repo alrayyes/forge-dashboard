@@ -20,6 +20,9 @@ export type LoadFailure = {
   exact?: string[];
   // The release the page runs, when the footer has learned it.
   version?: string;
+  // When the failure was shown, so a pasted copy lines up with the server's
+  // event log (#7470).
+  at?: Date;
 };
 
 // A forge's own message can quote the address it was reached at: a URL, a host,
@@ -62,5 +65,6 @@ export function loadFailureText(f: LoadFailure): string {
   if (f.pullRequest !== undefined)
     lines.push(`Pull request: #${f.pullRequest}`);
   if (f.version) lines.push(`App version: ${f.version}`);
+  if (f.at) lines.push(`Time: ${f.at.toISOString()}`);
   return lines.join('\n');
 }
