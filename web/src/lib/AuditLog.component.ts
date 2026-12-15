@@ -11,7 +11,11 @@ import { setTimezoneSetting } from './time.svelte';
 const realFetch = window.fetch;
 // The zone saved in Settings, which every page follows (#7473). The browser's
 // own zone is whatever the runner has, so no test depends on it.
-beforeEach(() => setTimezoneSetting('Pacific/Auckland'));
+beforeEach(async () => {
+  // The table layout; the phone tests below narrow it themselves.
+  await page.viewport(1280, 900);
+  setTimezoneSetting('Pacific/Auckland');
+});
 afterEach(() => {
   window.fetch = realFetch;
   setTimezoneSetting('');
@@ -542,4 +546,93 @@ test('a custom range in the address is read in the saved timezone', async () => 
     .poll(() => paramOf(urls.at(-1), 'since'))
     .toBe('2026-11-30T19:00:00.000Z');
   expect(paramOf(urls.at(-1), 'until')).toBe('2026-12-01T20:30:00.000Z');
+});
+
+// ---- the phone (#7074) ----
+
+const cardTexts = () =>
+  [...document.querySelectorAll('[data-testid="audit-card"]')].map(
+    (c) => c.textContent ?? '',
+  );
+const filtersButton = () => page.getByRole('button', { name: /^Filters/ });
+const sheetEl = () =>
+  document.querySelector<HTMLDialogElement>('dialog.filter-sheet');
+
+test('the Event cell is a pill with an aria-hidden icon and a short label', async () => {
+  twoEvents();
+  render(AuditLog);
+  await expect.element(page.getByText('Failed')).toBeVisible();
+  const pills = [...document.querySelectorAll('tbody .event-pill')];
+  expect(pills.map((p) => p.textContent?.trim())).toEqual(['Closed', 'Merged']);
+  for (const p of pills) {
+    expect(p.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(p).whiteSpace).toBe('nowrap');
+  }
+});
+
+test('a phone gets one card per event and no table', async () => {
+  await page.viewport(390, 844);
+  twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  expect(document.querySelector('table')).toBeNull();
+  expect(cardTexts()[0]).toContain('Closed');
+  const card = document.querySelector('[data-testid="audit-card"]');
+  expect(
+    card?.querySelector('.event-pill svg')?.getAttribute('aria-hidden'),
+  ).toBe('true');
+});
+
+test('the phone Filters button counts what is on and the pills wait in the sheet', async () => {
+  await page.viewport(390, 844);
+  twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  expect(document.querySelector('.filter-count')).toBeNull();
+  expect(sheetEl()?.open).toBe(false);
+  await userEvent.click(filtersButton());
+  expect(sheetEl()?.open).toBe(true);
+  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(pill('Outcome', 'Warnings and errors'));
+  await userEvent.click(page.getByRole('button', { name: 'Show results' }));
+  await expect.poll(() => sheetEl()?.open).toBe(false);
+  expect(document.querySelector('.filter-count')?.textContent).toContain('2');
+});
+
+test('closing the sheet without Show results leaves the list unchanged', async () => {
+  await page.viewport(390, 844);
+  const urls = twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  const reads = urls.length;
+  await userEvent.click(filtersButton());
+  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(page.getByRole('button', { name: 'Close filters' }));
+  await expect.poll(() => sheetEl()?.open).toBe(false);
+  expect(urls.length).toBe(reads);
+  expect(document.querySelector('.filter-count')).toBeNull();
+  expect(location.search).toBe('');
+});
+
+test('Show results reads once with the chosen filters', async () => {
+  await page.viewport(390, 844);
+  const urls = twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  const reads = urls.length;
+  await userEvent.click(filtersButton());
+  await userEvent.click(pill('Action', 'Merging'));
+  expect(urls.length).toBe(reads);
+  await userEvent.click(page.getByRole('button', { name: 'Show results' }));
+  await expect.poll(() => urls.length).toBe(reads + 1);
+  expect(subjectsOf(urls.at(-1))).toEqual(subjectsInGroup('Merging'));
+});
+
+test('a desktop window has no Filters button', async () => {
+  twoEvents();
+  render(AuditLog);
+  await expect.element(page.getByText('Failed')).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: /^Filters/ }))
+    .not.toBeInTheDocument();
 });

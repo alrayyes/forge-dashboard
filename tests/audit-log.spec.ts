@@ -176,6 +176,18 @@ test.describe('the audit log (#7472)', () => {
     ).toHaveCount(0);
   });
 
+  test('the Event cell is a pill: icon hidden, short label, one line', async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page);
+    const pill = page.locator('tbody .event-pill').first();
+    await expect(pill).toHaveText('Merged');
+    await expect(pill.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    await expect(pill).toHaveCSS('white-space', 'nowrap');
+  });
+
   test('neither view has an empty By column', async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -273,6 +285,137 @@ test.describe('the audit log (#7472)', () => {
           .analyze();
         expect(results.violations).toEqual([]);
       }
+    });
+  }
+});
+
+test.describe('the audit log on a phone (#7074)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  const cards = (page: Page) => page.getByTestId('audit-card');
+
+  async function openPhone(page: Page, search = '') {
+    await page.goto(`/audit-log.html${search}`);
+    await expect(cards(page).first()).toBeVisible();
+  }
+
+  test('one card per event and nothing scrolls sideways', async ({ page }) => {
+    await serve(page);
+    await openPhone(page);
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(2);
+    const widths = await page.evaluate(() => ({
+      doc: [
+        document.documentElement.scrollWidth,
+        document.documentElement.clientWidth,
+      ],
+      body: [document.body.scrollWidth, document.body.clientWidth],
+    }));
+    expect(widths.doc[0]).toBeLessThanOrEqual(widths.doc[1]);
+    expect(widths.body[0]).toBeLessThanOrEqual(widths.body[1]);
+  });
+
+  test('Time, Outcome and Event stay on one line', async ({ page }) => {
+    await serve(page);
+    await openPhone(page);
+    const card = cards(page).first();
+    for (const cell of [
+      card.locator('.time'),
+      card.locator('.pill'),
+      card.locator('.event-pill'),
+    ]) {
+      const { height, lineHeight, pad } = await cell.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          height: el.getBoundingClientRect().height,
+          lineHeight: Number.parseFloat(style.lineHeight) || 20,
+          pad:
+            Number.parseFloat(style.paddingTop) +
+            Number.parseFloat(style.paddingBottom) +
+            Number.parseFloat(style.borderTopWidth) +
+            Number.parseFloat(style.borderBottomWidth),
+        };
+      });
+      expect(height).toBeLessThanOrEqual(lineHeight + pad + 1);
+    }
+    // The Event pill names the event and hides its icon from assistive tech.
+    const pill = card.locator('.event-pill');
+    await expect(pill).toHaveText('Merged');
+    await expect(pill.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('every tap target is at least 44px', async ({ page }) => {
+    await serve(page);
+    await openPhone(page);
+    const small = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          'button:not(.sr-only), a[href], [role="tab"]',
+        ),
+      ]
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            name: (el.textContent ?? '').trim() || el.tagName,
+            w: r.width,
+            h: r.height,
+          };
+        })
+        .filter((t) => t.w < 43.5 || t.h < 43.5),
+    );
+    expect(small).toEqual([]);
+  });
+
+  test('closing the filter sheet without Show results changes nothing', async ({
+    page,
+  }) => {
+    const asked = await serve(page);
+    await openPhone(page);
+    const reads = asked.length;
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await pill(page, 'Outcome', 'Warnings and errors').click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(asked.length).toBe(reads);
+    await expect(page).not.toHaveURL(/outcome=/);
+    // Applying does.
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await pill(page, 'Outcome', 'Warnings and errors').click();
+    await page.getByRole('button', { name: 'Show results' }).click();
+    await expect(page).toHaveURL(/outcome=warnings/);
+    await expect(page.getByRole('button', { name: /^Filters/ })).toContainText(
+      '1',
+    );
+  });
+
+  test('the event dialog fills the screen', async ({ page }) => {
+    await serve(page);
+    await openPhone(page);
+    await page
+      .getByRole('link', { name: `${TRACKED}#1` })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(389);
+    expect(box?.height).toBeGreaterThanOrEqual(843);
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`axe finds nothing on the cards and the sheet (${scheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await serve(page);
+      await openPhone(page);
+      let results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(results.violations).toEqual([]);
+      await page.getByRole('button', { name: /^Filters/ }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(results.violations).toEqual([]);
     });
   }
 });

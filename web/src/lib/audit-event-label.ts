@@ -45,7 +45,7 @@ const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
   dependabot: { label: 'Dependabot command', ...bots },
   renovate_rebase: { label: 'Renovate rebase requested', ...bots },
   cancel_renovate_rebase: { label: 'Renovate rebase cancelled', ...bots },
-  refresh: { label: 'Refreshed from the forge', ...refreshing },
+  refresh: { label: 'Forge refreshed', ...refreshing },
   image: { label: 'Image fetched', ...refreshing },
   token_refresh: { label: 'Sign-in renewed', ...refreshing },
 };

@@ -7,7 +7,7 @@
     auditSubject,
     subjectsInGroup,
   } from "./audit-event-label";
-  import { auditQuery, dayGroups } from "./audit-log-query";
+  import { type AuditFilters, auditQuery, dayGroups } from "./audit-log-query";
   import {
     type AuditTab,
     auditAddress,
@@ -138,23 +138,90 @@
     reload();
   }
 
-  function toggleGroup(group: string) {
-    filters.groups = filters.groups.includes(group)
-      ? filters.groups.filter((g) => g !== group)
-      : [...filters.groups, group];
-    filtersChanged();
+  // The pills edit `f`: the page's own filters on a wide screen (`live`, each
+  // change reads at once), or the phone sheet's draft, which only "Show
+  // results" applies.
+  function toggleGroup(f: AuditFilters, group: string, live: boolean) {
+    f.groups = f.groups.includes(group)
+      ? f.groups.filter((g) => g !== group)
+      : [...f.groups, group];
+    if (live) filtersChanged();
   }
 
-  function setOutcome(value: "any" | "warnings" | "errors") {
-    filters.outcome = value;
-    filtersChanged();
+  function setGroups(f: AuditFilters, groups: string[], live: boolean) {
+    f.groups = groups;
+    if (live) filtersChanged();
   }
 
-  function setWhen(value: "1h" | "24h" | "7d" | "custom") {
-    filters.when = value;
+  function setOutcome(
+    f: AuditFilters,
+    value: "any" | "warnings" | "errors",
+    live: boolean,
+  ) {
+    f.outcome = value;
+    if (live) filtersChanged();
+  }
+
+  function setWhen(
+    f: AuditFilters,
+    value: "1h" | "24h" | "7d" | "custom",
+    live: boolean,
+  ) {
+    f.when = value;
+    if (!live) {
+      draftError = "";
+      return;
+    }
     rangeError = "";
     if (value === "custom") changeRange();
     else filtersChanged();
+  }
+
+  // ---- the phone sheet ----
+  // Same cut as the shared Filters sheet and the bottom bar: a phone, or a
+  // short window held sideways. The sheet works on a copy, so closing it any
+  // way but "Show results" leaves the list as it was.
+  const PHONE =
+    "(width <= 760px), (max-height: 440px) and (orientation: landscape)";
+  let phone = $state(false);
+  let sheet = $state<HTMLDialogElement>();
+  let filtersButton = $state<HTMLButtonElement>();
+  let draft = $state<AuditFilters>(defaultState().actions);
+  let draftError = $state("");
+
+  const activeCount = $derived(
+    filters.groups.length +
+      (filters.outcome === "any" ? 0 : 1) +
+      (filters.when === "24h" ? 0 : 1),
+  );
+
+  function openSheet() {
+    draft = structuredClone($state.snapshot(filters));
+    draftError = "";
+    sheet?.showModal();
+    filtersButton?.setAttribute("aria-expanded", "true");
+  }
+
+  function showResults() {
+    const { from, to } = draft;
+    if (
+      draft.when === "custom" &&
+      from &&
+      to &&
+      zonedInstant(from, zone) >= zonedInstant(to, zone)
+    ) {
+      draftError = "From must come before To.";
+      return;
+    }
+    view[view.tab] = structuredClone($state.snapshot(draft));
+    rangeError = "";
+    sheet?.close();
+    filtersChanged();
+  }
+
+  function resetDraft() {
+    draft = defaultState()[view.tab];
+    draftError = "";
   }
 
   // A range that ends before it starts would only ever be empty, so it is
@@ -307,7 +374,23 @@
 
   let dialog = $state<PullRequestDetailsDialog>();
 
+  // Draws the Event cell's pill: forge actions take their group's tone.
+  function eventTone(e: ServerEvent): "merged" | "accent" | "plain" {
+    if (e.type !== "forge_call") return "plain";
+    const group = auditSubject(e.subject ?? "").group;
+    if (group === "Merging") return "merged";
+    if (group === "Branch updates") return "accent";
+    return "plain";
+  }
+
   onMount(() => {
+    const phoneMedia = window.matchMedia(PHONE);
+    phone = phoneMedia.matches;
+    const onPhone = () => {
+      phone = phoneMedia.matches;
+      if (!phone && sheet?.open) sheet.close();
+    };
+    phoneMedia.addEventListener("change", onPhone);
     void load(false);
     const timer = setInterval(() => void poll(), 15_000);
     const onVisible = () => {
@@ -336,6 +419,7 @@
         ),
     );
     return () => {
+      phoneMedia.removeEventListener("change", onPhone);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("popstate", onPop);
@@ -363,85 +447,40 @@
 
   <Tabs label="Show" {tabs} selected={view.tab} onselect={selectTab}>
     {#snippet panel()}
-      <form class="card filter-card" onsubmit={(e) => e.preventDefault()}>
-        {#if view.tab === "actions"}
-          <FilterGroup label="Action" id="audit-action">
-            <FilterPill
-              pressed={filters.groups.length === 0}
-              onclick={() => {
-                filters.groups = [];
-                filtersChanged();
-              }}
-            >
-              Any
-            </FilterPill>
-            {#each auditGroups.filter((g) => g !== "Other") as group (group)}
-              <FilterPill
-                pressed={filters.groups.includes(group)}
-                onclick={() => toggleGroup(group)}
-              >
-                <AuditIcon name={groupIcon(group)} />
-                {group}
-              </FilterPill>
-            {/each}
-          </FilterGroup>
-        {/if}
-        <FilterGroup label="Outcome" id="audit-outcome">
-          {#each outcomes as [value, name] (value)}
-            <FilterPill
-              pressed={filters.outcome === value}
-              onclick={() => setOutcome(value)}
-            >
-              {name}
-            </FilterPill>
-          {/each}
-        </FilterGroup>
-        <FilterGroup label="When" id="audit-when">
-          {#each [["1h", "Last hour"], ["24h", "Last 24 hours"], ["7d", "Last 7 days"], ["custom", "Custom…"]] as const as [value, name] (value)}
-            <FilterPill
-              pressed={filters.when === value}
-              onclick={() => setWhen(value)}
-            >
-              {name}
-            </FilterPill>
-          {/each}
-          {#if oldestKept}
-            <span class="oldest">Oldest kept: {oldestKept}</span>
-          {/if}
-        </FilterGroup>
-        {#if filters.when === "custom"}
-          <div class="range">
-            <label>
-              From
-              <input
-                type="datetime-local"
-                bind:value={filters.from}
-                onchange={changeRange}
-                aria-invalid={rangeError ? "true" : undefined}
-                aria-describedby={rangeError ? "audit-range-error" : undefined}
-              />
-            </label>
-            <label>
-              To
-              <input
-                type="datetime-local"
-                bind:value={filters.to}
-                onchange={changeRange}
-                aria-invalid={rangeError ? "true" : undefined}
-                aria-describedby={rangeError ? "audit-range-error" : undefined}
-              />
-            </label>
-            {#if rangeError}
-              <p role="alert" id="audit-range-error">{rangeError}</p>
+      {#if phone}
+        <div class="card filter-card phone-bar">
+          <button
+            type="button"
+            class="filters-button"
+            bind:this={filtersButton}
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            onclick={openSheet}
+          >
+            Filters
+            {#if activeCount > 0}
+              <span class="filter-count">
+                <span class="sr-only">, </span>{activeCount}
+                <span class="sr-only">on</span>
+              </span>
             {/if}
-          </div>
-        {/if}
-        {#if !isDefault(filters)}
-          <button type="button" class="clear-filters" onclick={clearFilters}>
-            Clear filters
           </button>
-        {/if}
-      </form>
+          {#if !isDefault(filters)}
+            <button type="button" class="clear-filters" onclick={clearFilters}>
+              Clear filters
+            </button>
+          {/if}
+        </div>
+      {:else}
+        <form class="card filter-card" onsubmit={(e) => e.preventDefault()}>
+          {@render controls(filters, true)}
+          {#if !isDefault(filters)}
+            <button type="button" class="clear-filters" onclick={clearFilters}>
+              Clear filters
+            </button>
+          {/if}
+        </form>
+      {/if}
 
       {#if cut}
         <p class="note">
@@ -495,6 +534,61 @@
                 </button>
               {/if}
             </div>
+          {:else if phone}
+            <div class="cards" role="region" aria-label="Events">
+              {#each groups as day (day.day)}
+                {@const heading = dayHeading(day.day, now, zone)}
+                <h2 class="day-head">
+                  {#if heading.lead}<strong>{heading.lead}</strong>{/if}
+                  {heading.date}
+                </h2>
+                <ul class="event-list">
+                  {#each day.events as e (e.id)}
+                    {@const words = eventWords(e)}
+                    {@const outcome = outcomeView(e)}
+                    {@const by = byOf(e)}
+                    {@const target = targetOf(e)}
+                    <li class="event-card" data-testid="audit-card">
+                      <div class="card-top">
+                        <span class="mono time">
+                          {formatClock(e.at, zone, true)}
+                        </span>
+                        {@render outcomePill(outcome)}
+                      </div>
+                      <div class="card-event">
+                        {@render eventPill(e, words)}
+                      </div>
+                      {#if view.tab === "actions"}
+                        {#if target.text}
+                          <div class="card-target target">
+                            {@render targetCell(e, target)}
+                          </div>
+                        {/if}
+                      {:else if e.durationMs !== undefined}
+                        <div class="card-by">{duration(e.durationMs)}</div>
+                      {/if}
+                      <div class="card-foot">
+                        {#if showBy}
+                          <span class="card-by">
+                            by
+                            {#if by.server}
+                              <span class="server-tag">server</span>
+                            {:else}
+                              {by.text === "You" ? "you" : by.text}
+                            {/if}
+                          </span>
+                        {/if}
+                        <span class="tools">
+                          {@render copyButton(e, words)}
+                          {@render openLink(target)}
+                        </span>
+                      </div>
+                    </li>
+                  {/each}
+                </ul>
+              {/each}
+            </div>
+            {@render foot()}
           {:else}
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <div
@@ -538,55 +632,14 @@
                       {@const by = byOf(e)}
                       {@const target = targetOf(e)}
                       <tr>
-                        <td class="mono">{formatClock(e.at, zone, true)}</td>
-                        <td>
-                          <span class="pill tone-{outcome.tone}">
-                            <svg
-                              viewBox="0 0 16 16"
-                              width="12"
-                              height="12"
-                              aria-hidden="true"
-                              focusable="false"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                            >
-                              {#if outcome.shape === "check"}
-                                <path d="m3 8.5 3.5 3.5L13 4.5" />
-                              {:else if outcome.shape === "triangle"}
-                                <path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3v.2" />
-                              {:else}
-                                <path d="m4 4 8 8M12 4l-8 8" />
-                              {/if}
-                            </svg>
-                            {outcome.label}
-                          </span>
+                        <td class="mono time">
+                          {formatClock(e.at, zone, true)}
                         </td>
-                        <td class="event">
-                          <span class="event-name">
-                            <AuditIcon name={words.icon} />
-                            {#if view.tab === "requests" && e.method}
-                              <span class="method">{e.method}</span>
-                            {/if}
-                            <strong class:mono={view.tab === "requests"}>
-                              {words.label}
-                            </strong>
-                          </span>
-                        </td>
+                        <td class="outcome">{@render outcomePill(outcome)}</td>
+                        <td class="event">{@render eventPill(e, words)}</td>
                         {#if view.tab === "actions"}
                           <td class="target">
-                            {#if target.link}
-                              <a href={target.href}>{target.text}</a>
-                            {:else if target.text}
-                              <span class:muted={!e.attrs?.repo}>
-                                {target.text}
-                              </span>
-                            {/if}
-                            {#if target.forge && e.attrs?.repo}
-                              <ForgeBadge forge={target.forge} />
-                            {/if}
+                            {@render targetCell(e, target)}
                             {#if showBy}
                               <span class="by-inline">
                                 by {by.server
@@ -608,67 +661,8 @@
                           </td>
                         {/if}
                         <td class="tools">
-                          <button
-                            type="button"
-                            class="icon-btn"
-                            aria-label="Copy event {words.label} at {formatClock(
-                              e.at,
-                              zone,
-                              true,
-                            )}"
-                            onclick={() =>
-                              copyText(JSON.stringify(e, null, 2), e.id)}
-                          >
-                            {#if copied === e.id}
-                              <span class="copied">Copied</span>
-                            {:else}
-                              <svg
-                                viewBox="0 0 16 16"
-                                width="16"
-                                height="16"
-                                aria-hidden="true"
-                                focusable="false"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.5"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                              >
-                                <rect
-                                  x="5.5"
-                                  y="5.5"
-                                  width="8"
-                                  height="8"
-                                  rx="1.5"
-                                />
-                                <path
-                                  d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"
-                                />
-                              </svg>
-                            {/if}
-                          </button>
-                          {#if view.tab === "actions" && target.link}
-                            <a
-                              class="icon-btn"
-                              href={target.href}
-                              aria-label="Open {target.text}"
-                            >
-                              <svg
-                                viewBox="0 0 16 16"
-                                width="16"
-                                height="16"
-                                aria-hidden="true"
-                                focusable="false"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.5"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                              >
-                                <path d="M3 8h10M9 4l4 4-4 4" />
-                              </svg>
-                            </a>
-                          {/if}
+                          {@render copyButton(e, words)}
+                          {@render openLink(target)}
                         </td>
                       </tr>
                     {/each}
@@ -676,22 +670,7 @@
                 {/each}
               </table>
             </div>
-            <div class="foot">
-              <p>{footer}</p>
-              {#if olderError}
-                <p role="alert">{olderError}</p>
-              {/if}
-              {#if nextBefore}
-                <button
-                  type="button"
-                  class="clear-filters"
-                  disabled={loadingOlder}
-                  onclick={() => load(true)}
-                >
-                  Load older events
-                </button>
-              {/if}
-            </div>
+            {@render foot()}
           {/if}
         {/if}
       </div>
@@ -700,6 +679,245 @@
 
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 </div>
+
+{#if phone}
+  <dialog
+    class="filter-sheet"
+    bind:this={sheet}
+    aria-labelledby="audit-sheet-title"
+    onclose={() => {
+      filtersButton?.setAttribute("aria-expanded", "false");
+      filtersButton?.focus();
+    }}
+    onclick={(e) => {
+      // A tap on the backdrop is a tap on the dialog element itself.
+      if (e.target === sheet) sheet?.close();
+    }}
+  >
+    <div class="filter-sheet-head">
+      <h2 id="audit-sheet-title">Filters</h2>
+      <button
+        type="button"
+        class="filter-sheet-close"
+        aria-label="Close filters"
+        onclick={() => sheet?.close()}
+      >
+        &times;
+      </button>
+    </div>
+    <div class="filter-sheet-body">
+      <form class="filter-card sheet-form" onsubmit={(e) => e.preventDefault()}>
+        {@render controls(draft, false)}
+      </form>
+    </div>
+    <div class="filter-sheet-foot">
+      <button type="button" class="filter-sheet-clear" onclick={resetDraft}>
+        Reset
+      </button>
+      <button type="button" class="filter-sheet-show" onclick={showResults}>
+        Show results
+      </button>
+    </div>
+  </dialog>
+{/if}
+
+{#snippet controls(f: AuditFilters, live: boolean)}
+  {@const err = live ? rangeError : draftError}
+  {#if view.tab === "actions"}
+    <FilterGroup label="Action" id="audit-action">
+      <FilterPill
+        pressed={f.groups.length === 0}
+        onclick={() => setGroups(f, [], live)}
+      >
+        Any
+      </FilterPill>
+      {#each auditGroups.filter((g) => g !== "Other") as group (group)}
+        <FilterPill
+          pressed={f.groups.includes(group)}
+          onclick={() => toggleGroup(f, group, live)}
+        >
+          <AuditIcon name={groupIcon(group)} />
+          {group}
+        </FilterPill>
+      {/each}
+    </FilterGroup>
+  {/if}
+  <FilterGroup label="Outcome" id="audit-outcome">
+    {#each outcomes as [value, name] (value)}
+      <FilterPill
+        pressed={f.outcome === value}
+        onclick={() => setOutcome(f, value, live)}
+      >
+        {name}
+      </FilterPill>
+    {/each}
+  </FilterGroup>
+  <FilterGroup label="When" id="audit-when">
+    {#each [["1h", "Last hour"], ["24h", "Last 24 hours"], ["7d", "Last 7 days"], ["custom", "Custom…"]] as const as [value, name] (value)}
+      <FilterPill
+        pressed={f.when === value}
+        onclick={() => setWhen(f, value, live)}
+      >
+        {name}
+      </FilterPill>
+    {/each}
+    {#if oldestKept}
+      <span class="oldest">Oldest kept: {oldestKept}</span>
+    {/if}
+  </FilterGroup>
+  {#if f.when === "custom"}
+    <div class="range">
+      <label>
+        From
+        <input
+          type="datetime-local"
+          bind:value={f.from}
+          onchange={live ? changeRange : undefined}
+          aria-invalid={err ? "true" : undefined}
+          aria-describedby={err ? "audit-range-error" : undefined}
+        />
+      </label>
+      <label>
+        To
+        <input
+          type="datetime-local"
+          bind:value={f.to}
+          onchange={live ? changeRange : undefined}
+          aria-invalid={err ? "true" : undefined}
+          aria-describedby={err ? "audit-range-error" : undefined}
+        />
+      </label>
+      {#if err}
+        <p role="alert" id="audit-range-error">{err}</p>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet outcomePill(outcome: ReturnType<typeof outcomeView>)}
+  <span class="pill tone-{outcome.tone}">
+    <svg
+      viewBox="0 0 16 16"
+      width="12"
+      height="12"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      {#if outcome.shape === "check"}
+        <path d="m3 8.5 3.5 3.5L13 4.5" />
+      {:else if outcome.shape === "triangle"}
+        <path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3v.2" />
+      {:else}
+        <path d="m4 4 8 8M12 4l-8 8" />
+      {/if}
+    </svg>
+    {outcome.label}
+  </span>
+{/snippet}
+
+<!-- One pill per kind of event: a decorative icon and the name, so colour and
+     glyph never carry the meaning alone. -->
+{#snippet eventPill(e: ServerEvent, words: ReturnType<typeof eventWords>)}
+  <span
+    class="event-pill ev-{eventTone(e)}"
+    title={view.tab === "requests" ? words.label : undefined}
+  >
+    <AuditIcon name={words.icon} />
+    {#if view.tab === "requests" && e.method}
+      <span class="method">{e.method}</span>
+    {/if}
+    <span class="event-label" class:mono={view.tab === "requests"}>
+      {words.label}
+    </span>
+  </span>
+{/snippet}
+
+{#snippet targetCell(e: ServerEvent, target: ReturnType<typeof targetOf>)}
+  {#if target.link}
+    <a href={target.href}>{target.text}</a>
+  {:else if target.text}
+    <span class:muted={!e.attrs?.repo}>{target.text}</span>
+  {/if}
+  {#if target.forge && e.attrs?.repo}
+    <ForgeBadge forge={target.forge} />
+  {/if}
+{/snippet}
+
+{#snippet copyButton(e: ServerEvent, words: ReturnType<typeof eventWords>)}
+  <button
+    type="button"
+    class="icon-btn"
+    aria-label="Copy event {words.label} at {formatClock(e.at, zone, true)}"
+    onclick={() => copyText(JSON.stringify(e, null, 2), e.id)}
+  >
+    {#if copied === e.id}
+      <span class="copied">Copied</span>
+    {:else}
+      <svg
+        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+        aria-hidden="true"
+        focusable="false"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+        <path
+          d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"
+        />
+      </svg>
+    {/if}
+  </button>
+{/snippet}
+
+{#snippet openLink(target: ReturnType<typeof targetOf>)}
+  {#if view.tab === "actions" && target.link}
+    <a class="icon-btn" href={target.href} aria-label="Open {target.text}">
+      <svg
+        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+        aria-hidden="true"
+        focusable="false"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M3 8h10M9 4l4 4-4 4" />
+      </svg>
+    </a>
+  {/if}
+{/snippet}
+
+{#snippet foot()}
+  <div class="foot">
+    <p>{footer}</p>
+    {#if olderError}
+      <p role="alert">{olderError}</p>
+    {/if}
+    {#if nextBefore}
+      <button
+        type="button"
+        class="clear-filters"
+        disabled={loadingOlder}
+        onclick={() => load(true)}
+      >
+        Load older events
+      </button>
+    {/if}
+  </div>
+{/snippet}
 
 <PullRequestDetailsDialog
   bind:this={dialog}
@@ -715,7 +933,6 @@
     max-width: 72rem;
     margin: 0 auto;
     padding: 1rem;
-    overflow-wrap: anywhere;
   }
   .audit-head {
     display: flex;
@@ -858,18 +1075,55 @@
     font-family: var(--mono, ui-monospace, monospace);
     font-size: 0.8125rem;
   }
-  .num {
-    text-align: right;
+  /* Time, Outcome and Event never wrap: a column that is short of room makes
+     the table scroll, not these cells break per character. */
+  .time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
-  .event-name {
+  .outcome,
+  .event {
+    white-space: nowrap;
+  }
+  .event-pill {
     display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 6px;
+    max-width: 100%;
+    padding: 2px 10px 2px 8px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-sizing: border-box;
   }
-  .event-name :global(.audit-icon) {
-    color: var(--ink-3);
+  .event-pill :global(.audit-icon) {
     flex: none;
+    color: inherit;
+  }
+  .event-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .event-pill.ev-plain {
+    color: var(--ink-2);
+    background: var(--surface-2, transparent);
+  }
+  .event-pill.ev-merged {
+    color: var(--merged);
+    background: var(--merged-bg);
+    border-color: currentColor;
+  }
+  .event-pill.ev-accent {
+    color: var(--accent-text, var(--accent));
+    background: var(--accent-tint);
+    border-color: currentColor;
+  }
+  .num {
+    text-align: right;
   }
   .method {
     font-family: var(--mono, ui-monospace, monospace);
@@ -879,6 +1133,9 @@
     border: 1px solid var(--control-border);
     border-radius: 4px;
     color: var(--ink-2);
+  }
+  .target {
+    overflow-wrap: break-word;
   }
   .target a {
     color: var(--accent-text, var(--accent));
@@ -968,6 +1225,100 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  .filters-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--tap, 44px);
+    padding: 0 16px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .filter-count {
+    min-width: 1.25rem;
+    padding: 0 6px;
+    font-size: 0.75rem;
+    text-align: center;
+    color: var(--accent-ink);
+    background: var(--accent);
+    border-radius: 999px;
+  }
+  .phone-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .sheet-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  /* A phone shows one card per event, not a table. */
+  .cards {
+    padding-bottom: 0.25rem;
+  }
+  .day-head {
+    margin: 0;
+    padding: 0.75rem 1rem 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .day-head strong {
+    margin-right: 0.4rem;
+    color: var(--ink);
+  }
+  .event-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .event-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .card-event {
+    max-width: 100%;
+  }
+  .card-target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.25rem;
+  }
+  .card-target a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap, 44px);
+  }
+  .card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .card-by {
+    color: var(--ink-3);
+    font-size: 0.8125rem;
   }
   /* Under 1024px the By column folds under the target, so six columns don't
      push the page sideways. */
