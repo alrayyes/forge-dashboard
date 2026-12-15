@@ -162,8 +162,22 @@ export function mergeWaitKind(
 }
 
 // A Merge that is confirming or running holds its place on the row.
-export function mergePhaseIsBusy(phase: string | undefined): boolean {
+function mergePhaseIsBusy(phase: string | undefined): boolean {
   return phase === 'confirming' || phase === 'merging';
+}
+
+// The two reads of a row's merge phase, over the board's per-pull-request
+// merge state. They look the state up on each call, so a lock earned after
+// the readers were made still shows.
+export function mergePhaseReaders(
+  states: Record<string, { phase?: string } | undefined>,
+) {
+  return {
+    mergeBusy: (pr: PullRequestItem): boolean =>
+      mergePhaseIsBusy(states[prKey(pr)]?.phase),
+    isSettled: (pr: PullRequestItem): boolean =>
+      mergePhaseIsSettled(states[prKey(pr)]?.phase),
+  };
 }
 
 // The conflict's warning stands in for the row's button: the primary is
@@ -216,7 +230,7 @@ export function updateBranchBesidePrimary(
 }
 
 // A merged or closed row is settled: it keeps its badge and offers nothing.
-export function mergePhaseIsSettled(phase: string | undefined): boolean {
+function mergePhaseIsSettled(phase: string | undefined): boolean {
   return phase === 'merged' || phase === 'closed';
 }
 
