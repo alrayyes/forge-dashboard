@@ -4,7 +4,9 @@
 // which Help can't show yet, a link to a .md file Help doesn't ship (it would
 // show as plain text, #7438; reference-style links and raw <a href> are not
 // checked), and a shipped doc with a run of more than MAX_RUN lines under no
-// heading, since Help's outline lists headings (#7437).
+// heading, since Help's outline lists headings (#7437). Also fails on a real
+// name or example address of the owner's accounts and on a forge source link
+// pinned to a version, because the repo is public (#7439).
 // Run by `bun run lint:help`, lefthook and ci.yml;
 // its test is check-help-docs.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -19,6 +21,21 @@ export interface Lists {
 
 // The longest run of lines a shipped doc may have without a heading.
 export const MAX_RUN = 150;
+
+// Names that belong to the owner's own accounts and must not appear in a
+// shipped doc. Add one here when a doc leaks another. Examples use
+// example-org/example-repo.
+export const REAL_NAMES: readonly string[] = [
+  'hush-hush',
+  'forge-dashboard-e2e-fixture',
+];
+
+// An address in the form forge/owner/repo/number, with the owner's account.
+const OWN_ADDRESS = /\b(?:github|forgejo|codeberg)\/alrayyes\//;
+
+// A link into a forge's source at a version branch or tag, such as
+// codeberg.org/forgejo/forgejo/src/branch/v16.0/..., which moves and 404s.
+const PINNED_SOURCE = /\/(?:src\/(?:branch|tag)|blob|tree)\/(v\d[\w.-]*)\//;
 
 const LISTS: Lists = {
   listed: USER_DOCS.map((d) => d.slug),
@@ -98,6 +115,26 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
             `without a heading (limit ${MAX_RUN})`,
         );
       }
+    }
+    for (const name of REAL_NAMES) {
+      if (body.includes(name)) {
+        findings.push(
+          `docs/${file} names "${name}", a real name: use example-org/example-repo`,
+        );
+      }
+    }
+    if (OWN_ADDRESS.test(body)) {
+      findings.push(
+        `docs/${file} has the example address ${OWN_ADDRESS.exec(body)?.[0]}, ` +
+          'use example-org/example-repo',
+      );
+    }
+    const pinned = PINNED_SOURCE.exec(body);
+    if (pinned) {
+      findings.push(
+        `docs/${file} links to forge source pinned to a version ` +
+          `(${pinned[0].slice(1, -1).replace(/\/v/, '/v')}): drop the link`,
+      );
     }
     for (const href of new Set(mdLinkTargets(body))) {
       const target = path
