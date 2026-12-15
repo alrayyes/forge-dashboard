@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.21.0](https://github.com/alrayyes/forge-dashboard/compare/v18.20.3...v18.21.0) (2026-12-15)
+
+
+### Features
+
+* **web:** link the milestone's repository to the forge in the header ([#7513](https://github.com/alrayyes/forge-dashboard/issues/7513)) ([79a43c6](https://github.com/alrayyes/forge-dashboard/commit/79a43c68ba41a71859a042f2a0e9552f1a84005e)), closes [#7004](https://github.com/alrayyes/forge-dashboard/issues/7004)
+
 ## [18.20.3](https://github.com/alrayyes/forge-dashboard/compare/v18.20.2...v18.20.3) (2026-12-15)
 
 
