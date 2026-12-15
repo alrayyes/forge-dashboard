@@ -83,6 +83,9 @@ func TestWebhookChange(t *testing.T) {
 		"held run from a fork":   {run("completed", "action_required", "someone/r"), fork},
 		"run in progress":        {run("in_progress", "", "o/r"), change()},
 		"run that passed":        {run("completed", "success", "o/r"), change()},
+		// A held run that is approved shows only as queued check runs, so one
+		// has to drop the answer that said the commit was held (#7099).
+		"queued check run": {`{"action":"created","check_run":{"status":"queued","head_sha":"` + sha + `"},` + repo + `}`, change(fact(dashboard.FactCheck, "", sha))},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -105,7 +108,7 @@ func TestWebhookChange_OtherDeliveries(t *testing.T) {
 		`{"action":"opened","pull_request":{},"repository":{"full_name":"o/r"}}`,
 		`{"action":"somethingnew","pull_request":{"number":1},"repository":{"full_name":"o/r"}}`,
 		`{"action":"somethingnew","issue":{"number":1},"repository":{"full_name":"o/r"}}`,
-		`{"action":"created","check_run":{"head_sha":"aaaaaaa"},"repository":{"full_name":"o/r"}}`,
+		`{"action":"created","check_run":{"head_sha":"not a commit"},"repository":{"full_name":"o/r"}}`,
 		`{"action":"edited","repository":{"full_name":"o/r"}}`,
 		// Other subjects share a repository delivery's action names.
 		`{"action":"deleted","starred_at":null,"sender":{},"repository":{"full_name":"o/r"}}`,

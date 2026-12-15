@@ -58,6 +58,9 @@ type webhookBody struct {
 	} `json:"rule"`
 	Ruleset     *webhookRuleset `json:"repository_ruleset"`
 	WorkflowRun *webhookRun     `json:"workflow_run"`
+	CheckRun    *struct {
+		HeadSHA string `json:"head_sha"`
+	} `json:"check_run"`
 	PullRequest *struct {
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
@@ -91,8 +94,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	}
 	c := dashboard.RepoChange{Forge: dashboard.ForgeGitHub, Repo: p.Repository.FullName, DefaultBranch: p.Repository.DefaultBranch}
 	switch {
-	case p.WorkflowRun != nil:
-		p.WorkflowRun.addTo(&c)
+	case p.addChecks(&c):
 	case p.Release != nil:
 		p.Release.addTo(&c, p.Action)
 	case p.Alert != nil && (p.Alert.Advisory != nil || p.Alert.Vulnerability != nil):
@@ -110,6 +112,23 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	}
 
 	return c, true
+}
+
+// addChecks records what a workflow run or a check run says. A check run
+// names its commit so the answer remembered of that commit's held runs is
+// dropped: approving a held run sends queued check runs and no run delivery
+// (#7099). It reports false for a body that has neither.
+func (p *webhookBody) addChecks(c *dashboard.RepoChange) bool {
+	switch {
+	case p.WorkflowRun != nil:
+		p.WorkflowRun.addTo(c)
+	case p.CheckRun != nil && isCommitSHA(p.CheckRun.HeadSHA):
+		addFact(c, dashboard.FactCheck, "", p.CheckRun.HeadSHA)
+	default:
+		return false
+	}
+
+	return true
 }
 
 // addPush records a push to a branch, and nothing for one to a tag.

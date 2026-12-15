@@ -49,6 +49,10 @@ func TestReadDelivery(t *testing.T) {
 	reopenedIssue.Change = moved(dashboard.FactIssueReopened, 3)
 	run := named("check_run", "completed")
 	run.Class, run.CheckCommit = dashboard.EventClassCheck, sha
+	run.Change = &dashboard.RepoChange{
+		Forge: dashboard.ForgeGitHub, Repo: "o/r",
+		Facts: []dashboard.Fact{{Kind: dashboard.FactCheck, Forge: dashboard.ForgeGitHub, Repo: "o/r", Commit: sha}},
+	}
 	status := named("status", "")
 	status.Class, status.CheckCommit = dashboard.EventClassCheck, sha
 	statusOf := func(commit string) dashboard.Delivery {
