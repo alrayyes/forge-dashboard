@@ -180,6 +180,36 @@ describe('liveStatus names a forge fault (#6350)', () => {
     );
   });
 
+  describe('a spent budget', () => {
+    const spent = (resetsAt: string, remaining = 0) => ({
+      forge: 'github',
+      reachable: true,
+      rateLimits: [{ name: 'rest' as const, limit: 5000, remaining, resetsAt }],
+    });
+    const later = new Date(NOW + 600_000).toISOString();
+
+    test('names the forge while its reset is ahead', () => {
+      expect(liveStatus(false, [spent(later)], false, NOW)).toBe(
+        'GitHub: budget spent',
+      );
+    });
+
+    test('reads Live once the reset has passed', () => {
+      expect(liveStatus(false, [spent(ago(60))], false, NOW)).toBe('Live');
+    });
+
+    test('reads Live while some budget is left', () => {
+      expect(liveStatus(false, [spent(later, 40)], false, NOW)).toBe('Live');
+    });
+
+    test('yields to a rejected token on another forge', () => {
+      const forges = [spent(later), down('forgejo', 'unauthorized')];
+      expect(liveStatus(false, forges, false, NOW)).toBe(
+        'Forgejo: token rejected +1',
+      );
+    });
+  });
+
   test('Paused still wins over a fault', () => {
     expect(liveStatus(true, [down('github', 'unauthorized')])).toBe('Paused');
   });

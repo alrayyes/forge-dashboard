@@ -370,4 +370,20 @@ describe('liveFacts', () => {
     const [f] = liveFacts({ forges: [bad], recentlyStarted: true });
     expect(f?.startupGap).toBe(false);
   });
+
+  test('a quiet restart is read before marking, so it is no gap', () => {
+    const quiet = {
+      forge: 'github',
+      reachable: false,
+      starting: true,
+      errorKind: 'unreachable',
+      staleSince: '2026-12-10T22:15:25Z',
+    };
+    const [f] = liveFacts({
+      forges: [quiet],
+      generatedAt: '2026-12-10T22:15:30Z',
+      recentlyStarted: true,
+    });
+    expect(f?.startupGap).toBe(false);
+  });
 });

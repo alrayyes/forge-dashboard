@@ -1,6 +1,7 @@
 import { hasTimestamp } from './first-refresh.js';
 import { type ForgeCause, isOutage } from './forge-starting.js';
 import { forgeLabelOf } from './forges.js';
+import { isRateLimited, type RateLimitBudget } from './rate-limit.js';
 
 // The one live control in a list card header (#3699): status, the time of the
 // snapshot on screen, the Live updates switch, and refresh. The time is the
@@ -29,6 +30,8 @@ export type CausedForges = readonly {
   errorKind?: string;
   // The outage is the first refresh after a restart still running.
   startupGap?: boolean;
+  // A spent budget makes the forge read-only without making it unreachable.
+  rateLimits?: readonly RateLimitBudget[];
 }[];
 
 // What a fault says about a forge, worst first (#6350): what stops the person
@@ -59,14 +62,21 @@ function healthOf(f: Caused) {
   };
 }
 
+// A forge with a spent budget, its reset still ahead, reads as rate limited
+// even when the server answers.
+function kindOf(f: Caused, now: number): string | undefined {
+  const spent = (f.rateLimits ?? []).some((b) => isRateLimited(b, now));
+  return spent ? 'rate_limited' : f.errorKind;
+}
+
 // The worst fault across the forges, named, with +N for the others.
-function faultStatus(down: Caused[]): string | null {
+function faultStatus(down: Caused[], now: number): string | null {
   if (down.length === 0) return null;
   const worst = down.reduce((a, b) =>
-    rank(b.errorKind) < rank(a.errorKind) ? b : a,
+    rank(kindOf(b, now)) < rank(kindOf(a, now)) ? b : a,
   );
   const words =
-    FAULTS.find((f) => f.kind === worst.errorKind)?.words ?? NOT_REACHABLE;
+    FAULTS.find((f) => f.kind === kindOf(worst, now))?.words ?? NOT_REACHABLE;
   const more = down.length > 1 ? ` +${down.length - 1}` : '';
   return `${forgeLabelOf(worst.forge ?? '')}: ${words}${more}`;
 }
@@ -79,6 +89,7 @@ export function liveStatus(
   paused: boolean,
   forges: CausedForges = [],
   notUpdating = false,
+  now: number = Date.now(),
 ): string {
   if (paused) return 'Paused';
   if (notUpdating) return 'Not updating';
@@ -87,7 +98,13 @@ export function liveStatus(
   // wrong URL is never marked.
   const down = forges.filter((f) => isOutage(healthOf(f)));
   const gap = down.filter((f) => f.startupGap);
-  const fault = faultStatus(down.filter((f) => !gap.includes(f)));
+  const spent = forges.filter(
+    (f) => !down.includes(f) && kindOf(f, now) === 'rate_limited',
+  );
+  const fault = faultStatus(
+    [...down.filter((f) => !gap.includes(f)), ...spent],
+    now,
+  );
   if (fault) return fault;
   if (gap.length > 0) return 'Starting up';
   if (forges.some((f) => f.cause === 'starting')) return 'Starting up';
