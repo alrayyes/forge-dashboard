@@ -254,7 +254,7 @@ test.describe('the audit log (#7472)', () => {
     await open(page);
     // 23:30 UTC is 12:30 the next day in Auckland, whatever the browser's zone.
     await expect(page.getByRole('table')).toContainText('12:30:15');
-    await expect(page.getByRole('table')).toContainText('2026-12-02');
+    await expect(page.getByRole('table')).toContainText('Wed 2 Dec');
   });
 
   for (const scheme of ['light', 'dark'] as const) {
