@@ -374,6 +374,7 @@ timezone.spec.ts,4.728,10,0,C,,4.7
 tip-in-viewport.spec.ts,18.095,4,4,A,,0.0
 title-filter-clear.spec.ts,21.478,7,6,A,,3.1
 title-hover-text.spec.ts,6.036,9,4,C,web/src/lib/title-hover.test.ts,3.4
+tracked-links-in-dialogs.spec.ts,,3,3,A,,0.0
 tracked-links-in-popups.spec.ts,3,1,1,A,,0.0
 tracked-links-in-related-band.spec.ts,3,2,2,A,,0.0
 tracked-links-open-here.spec.ts,,2,0,C,,0.0
