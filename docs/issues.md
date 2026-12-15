@@ -280,11 +280,11 @@ ellipsis at about 240px, and 200px on a phone. A screen reader hears the word
 dialog for the milestone and does not open the issue. Like the pull request
 pills, the chip underlines its text on hover. The dialog shows the
 milestone's name with an Open or Closed pill (once the first read has arrived),
-how many of its issues are closed, its due date and when the list was read. A
-milestone in one repository has an Open on button in the footer, beside Close,
-that opens it on the forge in a new tab. One merged from several repositories
-has no such button: each repository name under the title is a link to its
-milestone instead. A milestone with a description shows it under the
+how many of its issues are closed, its due date and when the list was read. The
+repository name under the title is a link to the milestone on the forge, with
+the forge's mark and an arrow, and it opens in a new tab. One merged from
+several repositories has one such link per repository. A milestone with a
+description shows it under the
 repository line as plain text, never as Markdown or HTML, cut to three lines
 with a Show more button when it is longer. Where the repositories' descriptions
 differ, the first shows, followed by how many more differ. Under the read time

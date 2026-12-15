@@ -47,6 +47,8 @@
     relativeTime,
     whenWritten,
   } from "#lib/features/rows/index.js";
+  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import MilestoneDescription from "#lib/MilestoneDescription.svelte";
   import {
@@ -67,7 +69,6 @@
     milestonePart,
     rowKeyOf,
   } from "#lib/milestone-rows.js";
-  import { forgeLabelOf } from "#lib/forges.js";
   import { createTitleHover } from "#lib/title-hover.js";
 
   const PAGE = 30;
@@ -388,11 +389,19 @@
   const stateWord = $derived(
     view?.state === "closed" ? "Closed" : view?.state === "open" ? "Open" : "",
   );
-  const forgeName = $derived(
-    forgeLabelOf(target?.targets[0]?.forge ?? view?.items[0]?.forge ?? ""),
-  );
-  const ownPage = $derived(view && view.repos.length === 1 ? view.url : null);
-  const repoPages = $derived(view && view.repos.length > 1 ? view.pages : []);
+  // One link per repository to its milestone on the forge, in the header: the
+  // one repository's own page, or each merged repository's.
+  const repoPages = $derived.by(() => {
+    if (!view) return [];
+    const pages =
+      view.repos.length === 1 && view.url
+        ? [{ repo: view.repos[0] ?? "", url: view.url }]
+        : view.pages;
+    return pages.map((p) => ({
+      ...p,
+      forge: target?.targets.find((t) => t.repo === p.repo)?.forge,
+    }));
+  });
 
   const dates = $derived(
     view ? dateFacts(view.createdAt, view.closedAt, view.state) : [],
@@ -464,9 +473,11 @@
           {#each repoPages as repoPage, i (i)}
             <li>
               <a href={repoPage.url} target="_blank" rel="noopener noreferrer">
-                {repoPage.repo}<span class="sr-only">
+                <ForgeMark forge={repoPage.forge} />{repoPage.repo}<span
+                  class="sr-only"
+                >
                   (opens in a new tab)
-                </span>
+                </span><ExternalLinkIcon />
               </a>
             </li>
           {/each}
@@ -650,16 +661,6 @@
         >
           {loadingMore ? "Loading" : "Load more"}
         </button>
-      {/if}
-      {#if ownPage}
-        <a
-          class="ms-btn"
-          href={ownPage}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Open on {forgeName}<span class="sr-only"> (opens in a new tab)</span>
-        </a>
       {/if}
       <button type="button" class="ms-btn" onclick={() => dialog.close()}>
         Close
@@ -1002,9 +1003,6 @@
     font: inherit;
     font-size: 0.8125rem;
     cursor: pointer;
-  }
-  a.ms-btn {
-    text-decoration: none;
   }
   .ms-btn.primary {
     background: var(--accent);
