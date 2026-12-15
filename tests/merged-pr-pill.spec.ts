@@ -161,7 +161,7 @@ async function open(page: Page, unreadable = false) {
       });
     if (unreadable && number === 7)
       return route.fulfill({
-        status: 502,
+        status: 500,
         contentType: 'application/json',
         body: JSON.stringify({ error: 'the forge could not be reached' }),
       });
