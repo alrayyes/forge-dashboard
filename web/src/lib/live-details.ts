@@ -1,4 +1,8 @@
-import { type Caused, faultWordsOf } from './live-control.js';
+import {
+  type Caused,
+  type CausedForges,
+  faultWordsOf,
+} from './live-control.js';
 import { budgetLabel, budgetLeftText, budgetResetText } from './rate-limit.js';
 
 // What the details of the live status say about one forge (#6350).
@@ -24,4 +28,13 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
   const retry =
     words !== null && !spent && !NEEDS_SETTINGS.has(f.errorKind ?? '');
   return { forge: f.forge ?? '', words, budgets, retry };
+}
+
+// True when some forge has a fault or a budget to show, so the status has
+// details to open.
+export function hasDetails(forges: CausedForges, now: number): boolean {
+  return forges.some((f) => {
+    const d = detailsOf(f, now);
+    return d.words !== null || d.budgets.length > 0;
+  });
 }

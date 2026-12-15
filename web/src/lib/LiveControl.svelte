@@ -10,6 +10,8 @@
     updatedText,
     type CausedForges,
   } from "#lib/live-control.js";
+  import LiveDetails from "#lib/LiveDetails.svelte";
+  import { hasDetails } from "#lib/live-details.js";
   import Switch from "#lib/ui/Switch.svelte";
 
   let {
@@ -69,6 +71,9 @@
   const stale = $derived(isNotUpdating(freshness, now, seenSince));
   const status = $derived(liveStatus(paused, forges, stale, now));
   const low = $derived(lowBudgetText(forges, now));
+  // With a fault or a budget to explain, the status opens its details (#6350).
+  const explains = $derived(hasDetails(forges, now));
+  let details: LiveDetails | undefined = $state();
 
   // Said once on each change, and not at all on a page that never stopped.
   let announced = $state("");
@@ -88,7 +93,18 @@
 
 <div class="live-control" role="group" aria-label="Live updates">
   <span class="live-text">
-    <span class="live-status">{status}</span>
+    {#if explains}
+      <button
+        type="button"
+        class="live-status live-status-button"
+        aria-haspopup="dialog"
+        onclick={(e) => details?.open(e.currentTarget)}
+      >
+        {status}
+      </button>
+    {:else}
+      <span class="live-status">{status}</span>
+    {/if}
     {#if low}<span class="live-low" data-testid="live-low">{low}</span>{/if}
     {#if updated}<span class="live-updated">{updated}</span>{/if}
     {#if kept}<span class="live-kept" data-testid="live-kept">
@@ -130,6 +146,12 @@
     </svg>
   </button>
 </div>
+<LiveDetails
+  bind:this={details}
+  {forges}
+  {now}
+  onretry={onrefresh ? () => onrefresh?.() : undefined}
+/>
 <!-- Always mounted, so it is empty before it speaks (WCAG 4.1.3). -->
 <span class="sr-only" data-testid="live-stale-status" role="status">
   {announced}

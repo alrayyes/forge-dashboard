@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { detailsOf } from './live-details.js';
+import { detailsOf, hasDetails } from './live-details.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const ahead = new Date(NOW + 3_600_000).toISOString();
@@ -43,5 +43,26 @@ describe('detailsOf (#6350)', () => {
   test('lists each budget with what is left', () => {
     const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
     expect(d.budgets[0]).toContain('REST: 100 of 5,000 left');
+  });
+});
+
+describe('hasDetails (#6350)', () => {
+  test('is false when every forge is healthy', () => {
+    expect(hasDetails([{ forge: 'github' }], NOW)).toBe(false);
+  });
+
+  test('is true when a forge has a fault', () => {
+    expect(
+      hasDetails(
+        [{ forge: 'github', reachable: false, errorKind: 'unreachable' }],
+        NOW,
+      ),
+    ).toBe(true);
+  });
+
+  test('is true when a forge reports a budget', () => {
+    expect(
+      hasDetails([{ forge: 'github', rateLimits: [budget(4000)] }], NOW),
+    ).toBe(true);
   });
 });

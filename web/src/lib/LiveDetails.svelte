@@ -86,7 +86,7 @@
           {#each row.budgets as line (line)}<li>{line}</li>{/each}
         </ul>
       {/if}
-      {#if row.retry}
+      {#if row.retry && onretry}
         <button type="button" onclick={() => onretry?.(row.forge)}>
           Retry
         </button>
