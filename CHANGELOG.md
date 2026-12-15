@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.22.0](https://github.com/alrayyes/forge-dashboard/compare/v18.21.0...v18.22.0) (2026-12-15)
+
+
+### Features
+
+* **web:** name a forge fault in the live control instead of Live ([#7515](https://github.com/alrayyes/forge-dashboard/issues/7515)) ([6af9ce4](https://github.com/alrayyes/forge-dashboard/commit/6af9ce46066a417e24ffdb443e6420fbe0c76c72))
+
 ## [18.21.0](https://github.com/alrayyes/forge-dashboard/compare/v18.20.3...v18.21.0) (2026-12-15)
 
 
