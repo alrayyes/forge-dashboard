@@ -38,6 +38,8 @@
   import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
+  import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
+  import { UPDATING_MESSAGE } from "#lib/features/forge-health/updating.js";
   import { POPUP_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback, focusFirstDrawn } from "#lib/ui/dom.js";
   import {
@@ -75,6 +77,8 @@
   let target = $state<MilestoneDialogTarget | null>(null);
   let phase = $state<"loading" | "ready" | "error">("loading");
   let message = $state("");
+  // The first live read is waiting out a restart (#7471): say so, not an error.
+  let updating = $state(false);
   let view = $state.raw<PagerView | null>(null);
   // The live read is on its way, or it failed and the list is what was kept.
   let refreshing = $state(false);
@@ -102,6 +106,7 @@
     prefetch: { enter() {}, leave() {} },
   });
   onDestroy(() => {
+    request++;
     unfollow?.();
     cells.destroy();
     titleHover.destroy();
@@ -208,13 +213,24 @@
     const mine = ++request;
     phase = "loading";
     refreshing = false;
+    updating = false;
     refreshFailed = false;
     moreFailed = false;
     loadingMore = false;
     announcement = "";
     changed = false;
     pager = createMilestonePager(
-      (input, init) => fetch(input, init),
+      // Only the live read of a dialog still loading waits out a restart. The
+      // kept copy is a shortcut, so a failure there falls through to it.
+      (input, init) =>
+        phase !== "loading" || input.includes("cached=true")
+          ? fetch(input, init)
+          : retryRestartRead(() => fetch(input, init), {
+              shouldStop: () => mine !== request,
+              onWaiting: () => {
+                if (mine === request && phase === "loading") updating = true;
+              },
+            }),
       next.targets,
       {
         first: PAGE,
@@ -236,6 +252,7 @@
     const live = await pager.first();
     if (mine !== request) return;
     refreshing = false;
+    updating = false;
     if (live.kind === "signed-out") return goToSignIn();
     if (live.kind === "ready") {
       if (!view) nothingOpen = live.view.openCount === 0;
@@ -530,7 +547,7 @@
   <div class="ms-body" aria-busy={phase === "loading"}>
     {#if phase === "loading"}
       <p class="ms-loading" role="status" tabindex="-1" {@attach keepFocus}>
-        Loading issues
+        {updating ? UPDATING_MESSAGE : "Loading issues"}
       </p>
       <ListSkeleton rows={5} />
     {:else if phase === "error"}
