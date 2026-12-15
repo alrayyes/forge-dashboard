@@ -1383,7 +1383,7 @@
   </div>
 
   <TimeToCloseCard
-    read={readFailedEmpty ? "failed" : closedRead.state}
+    read={readFailedEmpty ? "failed" : awaiting ? "loading" : closedRead.state}
     issues={closedItems}
     filling={closedRead.filling}
     windowDays={closedRead.windowDays}
