@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.23.0](https://github.com/alrayyes/forge-dashboard/compare/v18.22.1...v18.23.0) (2026-12-15)
+
+
+### Features
+
+* **web:** name a spent budget in the live control ([#7520](https://github.com/alrayyes/forge-dashboard/issues/7520)) ([f457f78](https://github.com/alrayyes/forge-dashboard/commit/f457f788089962ad2ccbb62a901efb702be06b1f))
+
 ## [18.22.1](https://github.com/alrayyes/forge-dashboard/compare/v18.22.0...v18.22.1) (2026-12-15)
 
 
