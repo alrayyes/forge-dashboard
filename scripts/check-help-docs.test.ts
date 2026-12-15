@@ -178,8 +178,15 @@ describe('check-help-docs', () => {
         '[types](https://codeberg.org/forgejo/forgejo/src/branch/v16.0/x.go)',
       );
       expect(checkHelpDocs(root, lists)).toEqual([
-        'docs/a.md links to forge source pinned to a version (src/branch/v16.0): drop the link',
+        'docs/a.md links to forge source pinned to a version (src/branch/v16.0), and a version branch drifts: drop the link',
       ]);
+    });
+
+    test('allows a link to a fixed tag', () => {
+      const root = only(
+        '[x](https://codeberg.org/forgejo/forgejo/src/tag/v16.0.1/x.go)',
+      );
+      expect(checkHelpDocs(root, lists)).toEqual([]);
     });
 
     test('does not check a doc that is not shipped', () => {

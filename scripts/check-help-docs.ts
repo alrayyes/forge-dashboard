@@ -33,9 +33,10 @@ export const REAL_NAMES: readonly string[] = [
 // An address in the form forge/owner/repo/number, with the owner's account.
 const OWN_ADDRESS = /\b(?:github|forgejo|codeberg)\/alrayyes\//;
 
-// A link into a forge's source at a version branch or tag, such as
-// codeberg.org/forgejo/forgejo/src/branch/v16.0/..., which moves and 404s.
-const PINNED_SOURCE = /\/(?:src\/(?:branch|tag)|blob|tree)\/(v\d[\w.-]*)\//;
+// A link into a forge's source on a version branch, such as
+// codeberg.org/forgejo/forgejo/src/branch/v16.0/..., which drifts and 404s.
+// A tag link is fixed, so it is allowed.
+const PINNED_SOURCE = /\/src\/branch\/v\d[\w.-]*\//;
 
 const LISTS: Lists = {
   listed: USER_DOCS.map((d) => d.slug),
@@ -133,7 +134,7 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
     if (pinned) {
       findings.push(
         `docs/${file} links to forge source pinned to a version ` +
-          `(${pinned[0].slice(1, -1).replace(/\/v/, '/v')}): drop the link`,
+          `(${pinned[0].slice(1, -1)}), and a version branch drifts: drop the link`,
       );
     }
     for (const href of new Set(mdLinkTargets(body))) {

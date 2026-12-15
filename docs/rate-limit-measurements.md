@@ -54,9 +54,9 @@ a new read can't skip the question of whether it can be conditional.
 This is the reference to compare a change against: what each kind of request
 cost before the dashboard was made cheaper. Read it as a fixture baseline rather
 than as a 30 or more repo account. No account of that size was available, so the
-numbers come from the account that owns the project's end-to-end fixture
-repository. That account is not only the fixture, though: the dashboard tracked
-a few dozen repositories for it, with open pull requests in only a few of them.
+numbers come from a small test account. That account is not only the fixture,
+though: the dashboard tracked a few dozen repositories for it, with open pull
+requests in only a few of them.
 
 Measured on 2026-10-21 against GitHub with a personal access token, on a
 freshly started server (version 0.254.0) with an empty database and default
