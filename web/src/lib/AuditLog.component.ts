@@ -186,7 +186,80 @@ test('a failed older read keeps the events already shown', async () => {
     page.getByRole('button', { name: 'Load older events' }),
   );
   await expect.element(page.getByText('try later')).toBeVisible();
+});
+
+test('a failed older read keeps the rows it already drew', async () => {
+  let n = 0;
+  window.fetch = (() => {
+    n += 1;
+    return Promise.resolve(
+      n === 1
+        ? new Response(
+            JSON.stringify({
+              events: [event(5)],
+              cut: false,
+              nextBefore: 'tok1',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        : new Response(JSON.stringify({ error: 'try later' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+    );
+  }) as unknown as typeof fetch;
+  render(AuditLog);
+  await userEvent.click(
+    page.getByRole('button', { name: 'Load older events' }),
+  );
+  await expect.element(page.getByText('try later')).toBeVisible();
   expect(rowTexts()).toHaveLength(1);
+});
+
+test('Any is not clickable while no group is picked', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect
+    .element(page.getByRole('checkbox', { name: 'Any' }))
+    .toBeDisabled();
+});
+
+const pickCustom = () =>
+  userEvent.selectOptions(
+    page.getByRole('combobox', { name: /^When/ }),
+    'custom',
+  );
+
+test('Custom offers a From and a To', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await pickCustom();
+  await expect.element(page.getByLabelText('From')).toBeVisible();
+});
+
+test('a custom range asks for exactly the dates typed', async () => {
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await pickCustom();
+  await userEvent.fill(page.getByLabelText('From'), '2026-12-01T08:00');
+  await userEvent.fill(page.getByLabelText('To'), '2026-12-02T09:30');
+  await expect
+    .poll(() =>
+      new URL(urls.at(-1) ?? '', 'http://x').searchParams.get('until'),
+    )
+    .toBe(new Date('2026-12-02T09:30').toISOString());
+});
+
+test('a range that ends before it starts is refused and not read', async () => {
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await pickCustom();
+  await userEvent.fill(page.getByLabelText('From'), '2026-12-03T08:00');
+  await expect.poll(() => urls.length).toBeGreaterThan(1);
+  const reads = urls.length;
+  await userEvent.fill(page.getByLabelText('To'), '2026-12-02T09:30');
+  await expect.element(page.getByText(/must come before/i)).toBeVisible();
+  expect(urls).toHaveLength(reads);
 });
 
 test('says only the newest are shown while cut is true', async () => {

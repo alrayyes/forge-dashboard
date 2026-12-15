@@ -110,6 +110,33 @@
         ] as const),
   );
 
+  // The From and To the person typed, as the local times the inputs hold.
+  let from = $state("");
+  let to = $state("");
+  let rangeError = $state("");
+
+  function changeWhen() {
+    rangeError = "";
+    if (filters.when !== "custom") {
+      reload();
+      return;
+    }
+    changeRange();
+  }
+
+  // A range that ends before it starts would only ever be empty, so it is
+  // refused and nothing is read.
+  function changeRange() {
+    if (from && to && new Date(from) >= new Date(to)) {
+      rangeError = "From must come before To.";
+      return;
+    }
+    rangeError = "";
+    filters.since = from ? new Date(from).toISOString() : undefined;
+    filters.until = to ? new Date(to).toISOString() : undefined;
+    reload();
+  }
+
   function changeShow() {
     if (filters.show === "actions" && filters.outcome === "errors") {
       filters.outcome = "warnings";
@@ -161,6 +188,7 @@
           <input
             type="checkbox"
             checked={filters.groups.length === 0}
+            disabled={filters.groups.length === 0}
             onchange={clearGroups}
           />
           Any
@@ -187,12 +215,26 @@
     </label>
     <label>
       When
-      <select bind:value={filters.when} onchange={reload}>
+      <select bind:value={filters.when} onchange={changeWhen}>
         <option value="1h">Last hour</option>
         <option value="24h">Last 24 hours</option>
         <option value="7d">Last 7 days</option>
+        <option value="custom">Custom</option>
       </select>
     </label>
+    {#if filters.when === "custom"}
+      <label>
+        From
+        <input type="datetime-local" bind:value={from} onchange={changeRange} />
+      </label>
+      <label>
+        To
+        <input type="datetime-local" bind:value={to} onchange={changeRange} />
+      </label>
+      {#if rangeError}
+        <p role="alert">{rangeError}</p>
+      {/if}
+    {/if}
   </form>
 
   {#if phase === "loading"}
@@ -297,11 +339,15 @@
   }
   select,
   button,
-  input[type="checkbox"] {
+  input[type="datetime-local"],
+  fieldset label {
     min-height: var(--tap, 44px);
   }
-  input[type="checkbox"] {
-    min-width: 1.25rem;
+  /* The tap target is the whole label, so the box itself keeps its size. */
+  fieldset label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
   }
   .by-inline {
     display: none;
