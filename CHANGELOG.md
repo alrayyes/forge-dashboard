@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.17.0](https://github.com/alrayyes/forge-dashboard/compare/v18.16.0...v18.17.0) (2026-12-15)
+
+
+### Features
+
+* **web:** open the checks dialog from the CI pill in a pull request's dialog ([#7485](https://github.com/alrayyes/forge-dashboard/issues/7485)) ([53c25a1](https://github.com/alrayyes/forge-dashboard/commit/53c25a10686922bb250d13c6b21cc22a534e0b57))
+
 ## [18.16.0](https://github.com/alrayyes/forge-dashboard/compare/v18.15.3...v18.16.0) (2026-12-15)
 
 
