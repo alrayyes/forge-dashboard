@@ -1,11 +1,24 @@
-import { statusPageUrlOf } from './forges.js';
+import { forgeLabelOf, statusPageUrlOf } from './forges.js';
 import {
   agoText,
   type Caused,
   type CausedForges,
   faultWordsOf,
 } from './live-control.js';
-import { budgetLabel, budgetLeftText, budgetResetText } from './rate-limit.js';
+import {
+  budgetLabel,
+  budgetLeftText,
+  budgetResetText,
+  rateLimitWhy,
+} from './rate-limit.js';
+
+// What a spent budget leaves working, so the read-only rows aren't taken for
+// a broken page (#755).
+export const STILL_WORKS = [
+  'View pipeline: the CI pill on a row opens its checks.',
+  'Open a pull request on the forge: the title links straight to it.',
+  'Browsing, search and filters, over the last data the dashboard has. The updated time shows how old it is.',
+];
 
 // What the details of the live status say about one forge (#6350).
 export type ForgeDetails = {
@@ -18,6 +31,10 @@ export type ForgeDetails = {
   // When the data on screen is from, for an outage that kept saved rows.
   age: string | null;
   budgets: string[];
+  // What a spent budget is, so it isn't taken for a fault in the dashboard
+  // (#735), and what still works while it is spent (#755).
+  why: { text: string } | null;
+  stillWorks: string[];
   // A Retry is offered only where trying again can help: not for a spent
   // budget, which comes back at its reset, and not for a rejected token or a
   // wrong URL, which only a change in settings fixes.
@@ -43,6 +60,8 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
   // person has to change is not one.
   const outage =
     words !== null && !spent && !NEEDS_SETTINGS.has(f.errorKind ?? '');
+  const helpUrl = (f.rateLimits ?? []).find((b) => b.helpUrl)?.helpUrl;
+  const { text } = rateLimitWhy(forgeLabelOf(forge), helpUrl);
   return {
     forge,
     words,
@@ -50,6 +69,8 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
     docsUrl,
     age,
     budgets,
+    why: spent ? { text } : null,
+    stillWorks: spent ? STILL_WORKS : [],
     retry: outage,
   };
 }

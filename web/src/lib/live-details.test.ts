@@ -146,6 +146,28 @@ describe('detailsOf links and age (#6350)', () => {
   });
 });
 
+describe('detailsOf, a spent budget (#6350)', () => {
+  const spentForge = (helpUrl?: string) => ({
+    forge: 'github',
+    rateLimits: [{ ...budget(0), ...(helpUrl ? { helpUrl } : {}) }],
+  });
+
+  test("says why the limit is the forge's", () => {
+    const d = detailsOf(spentForge('https://docs.example/limits'), NOW);
+    expect(d.why?.text).toContain('not a fault in the dashboard');
+  });
+
+  test('lists what still works', () => {
+    expect(detailsOf(spentForge(), NOW).stillWorks.length).toBeGreaterThan(0);
+  });
+
+  test('says none of it for a forge that is not spent', () => {
+    const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
+    expect(d.why).toBeNull();
+    expect(d.stillWorks).toEqual([]);
+  });
+});
+
 describe('hasDetails (#6350)', () => {
   test('is false when every forge is healthy', () => {
     expect(hasDetails([{ forge: 'github' }], NOW)).toBe(false);

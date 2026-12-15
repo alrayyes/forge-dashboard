@@ -66,6 +66,16 @@
     await expect(
       within(dialog).queryByRole("button", { name: "Retry github" }),
     ).toBe(null);
+    // The cause and what still works, as the rate limit banner said them.
+    await userEvent.click(within(dialog).getByText("Why?"));
+    await expect(
+      within(dialog).getByText(/not a fault in the dashboard/),
+    ).toBeTruthy();
+    await expect(
+      within(dialog).getByRole("link", { name: /rate limit rules/ }),
+    ).toHaveAttribute("href", "https://docs.example/limits");
+    await userEvent.click(within(dialog).getByText("What still works"));
+    await expect(within(dialog).getByText(/View pipeline/)).toBeTruthy();
     await expectNoViolations(canvasElement, "light");
     await expectNoViolations(canvasElement, "dark");
   }}
@@ -83,7 +93,13 @@
       {
         forge: "github",
         rateLimits: [
-          { name: "rest", limit: 5000, remaining: 0, resetsAt: ahead() },
+          {
+            name: "rest",
+            limit: 5000,
+            remaining: 0,
+            resetsAt: ahead(),
+            helpUrl: "https://docs.example/limits",
+          },
         ],
       },
     ]}
@@ -168,7 +184,9 @@
     const dialog = within(canvasElement).getByRole("dialog", {
       name: "Forge status",
     });
-    await expect(within(dialog).getAllByRole("group")).toHaveLength(2);
+    await expect(
+      within(dialog).getAllByRole("heading", { level: 3 }),
+    ).toHaveLength(2);
     await expect(
       within(dialog).getAllByRole("button", { name: "Retry github" }),
     ).toHaveLength(1);
