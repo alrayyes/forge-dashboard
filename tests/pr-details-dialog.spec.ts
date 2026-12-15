@@ -1264,8 +1264,8 @@ test.describe('pull request details dialog', () => {
           };
         })
         .toEqual({ slotBelowTitle: true, attrsBelowSlot: true });
-      // A header badge is not a second pipeline button.
-      await expect(d.getByRole('button', PIPELINE)).toHaveCount(0);
+      // The header's pill is the pipeline button, as the row's is (#5191).
+      await expect(slot.getByRole('button', PIPELINE)).toHaveCount(1);
     });
   }
 
@@ -1287,6 +1287,10 @@ test.describe('pull request details dialog', () => {
     await expect(dialog(page).locator('.details-status .ci-pill')).toHaveText(
       rowText ?? '',
     );
+    // No checks, so nothing to open: it stays a plain badge (#5191).
+    await expect(
+      dialog(page).locator('.details-status').getByRole('button', PIPELINE),
+    ).toHaveCount(0);
   });
 
   test('a mergeable pull request draws no merge pill in the header, like the row', async ({
