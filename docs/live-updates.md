@@ -242,9 +242,9 @@ kind never compared has no row.
 
 The row's CI pill keeps its word, count and fill while the flag is set, draws a
 dashed track and a small refresh mark, and adds "The checks are being read
-again." to its accessible name. The page reads the flag in one place,
-`isRechecking` in `web/src/lib/ui/ci-pill-model.ts`: true adds the cue and the
-note, and anything else, including a missing flag, adds nothing. The cue never
+again." to its accessible name. The page reads the flag in one place:
+true adds the cue and the note, and anything else, including a missing flag,
+adds nothing. The cue never
 says the checks passed or failed, and when the next message leaves the flag
 out, it goes without a reload.
 
