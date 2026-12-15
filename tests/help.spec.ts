@@ -120,6 +120,40 @@ test.describe('help', { tag: '@smoke' }, () => {
     }
   }
 
+  for (const width of [1280, 768, 390]) {
+    test(`keeps a new-tab mark on the line of its link's last word at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      for (const path of ['/help/accounts', '/help/github-app']) {
+        await page.goto(path);
+        const links = page.locator('.legal-body a:has(svg.external-icon)');
+        expect(await links.count()).toBeGreaterThan(0);
+        const strays = await links.evaluateAll((all) =>
+          all.flatMap((a) => {
+            const last = [...a.childNodes]
+              .filter((n) => n.nodeType === 3)
+              .at(-1);
+            if (!last) return [];
+            const text = document.createRange();
+            text.selectNodeContents(last);
+            const rects = [...text.getClientRects()];
+            const end = rects.at(-1);
+            const icon = a.querySelector('svg')?.getBoundingClientRect();
+            if (!end || !icon) return [];
+            return icon.top < end.top - 2 || icon.bottom > end.bottom + 2
+              ? [a.textContent]
+              : [];
+          }),
+        );
+        expect(strays).toEqual([]);
+        expect(await links.first().locator('.sr-only').textContent()).toBe(
+          ' (opens in a new tab)',
+        );
+      }
+    });
+  }
+
   test('keeps "On this page" beside the text when wide, and in a bar under the title on a phone', async ({
     page,
   }) => {
