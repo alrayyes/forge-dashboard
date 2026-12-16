@@ -7,7 +7,12 @@ import { CI_LABELS } from '#lib/features/rows/index.js';
 import { rowState } from '#lib/row-state.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { mergeWaitChip, STILL_WAITING } from '#lib/wait-chip.js';
-import { replacementsFor, resolveSlug, USER_DOCS } from './docs-list';
+import {
+  indexLegacy,
+  replacementsFor,
+  resolveSlug,
+  USER_DOCS,
+} from './docs-list';
 
 // "Why can't I merge this?" names each reason by the words a row shows. The
 // ones the server writes are pinned in internal/dashboard; these are the words
@@ -39,11 +44,15 @@ describe('the Why can’t I merge this page', () => {
     expect(USER_DOCS.find((d) => d.slug === SLUG)?.group).toBe('merge');
   });
 
-  test('replaces the old Pull request actions address', () => {
+  test('is one replacement of the old Pull request actions address', () => {
     expect(
       replacementsFor('pull-request-actions').map((d) => d.slug),
     ).toContain(SLUG);
-    expect(resolveSlug('pull-request-actions')?.kind).toBe('moved');
+  });
+
+  test('leaves the long page open until the other replacements exist', () => {
+    expect(resolveSlug('pull-request-actions')?.kind).toBe('doc');
+    expect(indexLegacy().map((d) => d.slug)).toContain('pull-request-actions');
   });
 
   test('has a heading for the Behind chip, with the base branch named', () => {

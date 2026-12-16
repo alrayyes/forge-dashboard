@@ -51,19 +51,9 @@ test.describe('help', { tag: '@smoke' }, () => {
     );
     await expect(page).toHaveURL(/\/help\/pull-request-actions/);
 
-    // The old address opens the list of its replacements.
-    await page
-      .locator('.legal-body')
-      .getByRole('link', { name: /^Why can't I merge this\?/ })
-      .click();
-    await expect(page).toHaveURL(/\/help\/why-cant-i-merge-this$/);
-    await expect(page.locator('.legal-header h1')).toHaveText(
-      "Why can't I merge this?",
-    );
-    await page.goto('/help/accounts');
     await page.getByRole('link', { name: /^Next:/ }).click();
     await expect(page.locator('.legal-header h1')).toHaveText(
-      'Set up a GitHub App',
+      'How Merge is held back',
     );
     await page
       .getByRole('navigation', { name: 'Breadcrumb' })
