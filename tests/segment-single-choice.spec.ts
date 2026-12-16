@@ -319,7 +319,10 @@ test.describe('Issues: a choice that matches nothing', () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await open(page, '/issues.html', { issues: [issue(1), issue(2)] });
     const sheet = await openSheet(page);
-    await expect(sheet.locator('.refs-group [data-ref="yes"]')).toBeDisabled();
+    await expect(sheet.locator('.refs-group [data-ref="yes"]')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     expect((await axe(page)).violations).toEqual([]);
   });
 
@@ -361,9 +364,9 @@ test.describe('Issues: a choice that matches nothing', () => {
   });
 });
 
-// Narrowing the list can disable the choice that holds focus. Focus must land
-// on a control that still takes it, not on the body.
-test('a choice disabled under focus hands focus on', async ({ page }) => {
+// Narrowing the list dims the choice that holds focus. A dimmed choice is still
+// a control that takes focus, so focus stays where the reader put it (#7363).
+test('a choice dimmed under focus keeps focus', async ({ page }) => {
   await open(page, '/pull-requests.html', {
     prs: [
       pr(1, 'regular', { ci: 'failure' }),
@@ -383,8 +386,8 @@ test('a choice disabled under focus hands focus on', async ({ page }) => {
   await bar('merge', 'conflicting').evaluate((el) =>
     (el as HTMLElement).click(),
   );
-  await expect(bar('ci', 'failing')).toBeDisabled();
-  await expect(bar('forge', 'all')).toBeFocused();
+  await expect(bar('ci', 'failing')).toHaveAttribute('data-no-match', 'true');
+  await expect(bar('ci', 'failing')).toBeFocused();
 });
 
 test('on a phone, the quick pills stay in the sheet', async ({ page }) => {

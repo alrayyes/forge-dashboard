@@ -3207,7 +3207,10 @@ test.describe('quick filter pills and "/" shortcut (#678)', () => {
         ),
       ).toHaveText(names.map((name) => new RegExp(name)));
     // None of these pull requests asks the signed-in user for a review.
-    await expect(pill(page, 'Review requested')).toBeDisabled();
+    await expect(pill(page, 'Review requested')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     // Each group is a labelled group (#3734) with exactly its All active.
     for (const name of ['Forge', 'CI', 'Merge', 'Review'])
       await expect(
