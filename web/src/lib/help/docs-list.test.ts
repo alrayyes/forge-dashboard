@@ -1,0 +1,165 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import {
+  HELP_GROUPS,
+  helpSlugs,
+  indexGroups,
+  indexLegacy,
+  LEGACY_DOCS,
+  OLD_ADDRESSES,
+  replacementsFor,
+  resolveSlug,
+  USER_DOCS,
+  type WrittenDoc,
+} from './docs-list';
+
+const page = (slug: string, group: WrittenDoc['group']): WrittenDoc => ({
+  slug,
+  title: slug,
+  description: `About ${slug}`,
+  group,
+});
+
+describe('the index groups', () => {
+  test('are the four task groups, in order', () => {
+    expect(HELP_GROUPS.map((g) => g.title)).toEqual([
+      'Get connected',
+      'Merge pull requests',
+      'Fix a problem',
+      'Understand the board',
+    ]);
+  });
+
+  test('show a group only when it has a written page', () => {
+    const docs = [page('b', 'merge'), page('c', 'merge'), page('d', 'fix')];
+    expect(
+      indexGroups(docs).map((g) => [g.title, g.docs.map((d) => d.slug)]),
+    ).toEqual([
+      ['Merge pull requests', ['b', 'c']],
+      ['Fix a problem', ['d']],
+    ]);
+  });
+
+  test('show nothing when no page is written', () => {
+    expect(indexGroups([])).toEqual([]);
+  });
+
+  test('hold every written page in a known group', () => {
+    const ids = HELP_GROUPS.map((g) => g.id);
+    for (const d of USER_DOCS) expect(ids).toContain(d.group);
+  });
+});
+
+describe('an old address', () => {
+  const old = { gone: { title: 'Gone', replacedBy: ['a', 'missing', 'b'] } };
+
+  test('lists only the replacements that are written', () => {
+    const written = [page('a', 'merge'), page('b', 'fix')];
+    expect(replacementsFor('gone', written, old).map((d) => d.slug)).toEqual([
+      'a',
+      'b',
+    ]);
+  });
+
+  test('has no replacement page while none is written', () => {
+    expect(replacementsFor('gone', [], old)).toEqual([]);
+    expect(replacementsFor('other', [page('a', 'merge')], old)).toEqual([]);
+  });
+
+  test('is never a page of the new layout or in the index', () => {
+    for (const slug of Object.keys(OLD_ADDRESSES)) {
+      expect(USER_DOCS.map((d) => d.slug)).not.toContain(slug);
+    }
+  });
+
+  test('names the pull request actions replacements', () => {
+    expect(OLD_ADDRESSES['pull-request-actions'].replacedBy).toContain(
+      'why-cant-i-merge-this',
+    );
+  });
+});
+
+describe('the legacy pages', () => {
+  test('are not also pages of the new layout', () => {
+    const written = new Set(USER_DOCS.map((d) => d.slug));
+    for (const d of LEGACY_DOCS) expect(written.has(d.slug)).toBe(false);
+  });
+});
+
+describe('the legacy list in the index', () => {
+  test('leaves out a page that has a replacement list', () => {
+    const legacy = [
+      { slug: 'old', title: 'Old', description: 'x' },
+      { slug: 'kept', title: 'Kept', description: 'y' },
+    ];
+    expect(
+      indexLegacy(legacy, { old: { title: 'Old', replacedBy: ['a'] } }).map(
+        (d) => d.slug,
+      ),
+    ).toEqual(['kept']);
+  });
+});
+
+describe('resolving an address', () => {
+  const written = [page('a', 'merge'), page('b', 'fix')];
+  const legacy = [
+    { slug: 'old', title: 'Old', description: 'x' },
+    { slug: 'long', title: 'Long', description: 'y' },
+  ];
+  const oldAddresses = { old: { title: 'Old', replacedBy: ['a', 'zzz', 'b'] } };
+  const resolve = (slug: string) =>
+    resolveSlug(slug, { written, legacy, old: oldAddresses });
+
+  test('opens a written page with its neighbours in its own list', () => {
+    expect(resolve('b')).toEqual({
+      kind: 'doc',
+      doc: written[1],
+      previous: written[0],
+      next: undefined,
+    });
+  });
+
+  test('opens a legacy page that has no replacement written', () => {
+    expect(resolveSlug('long', { written, legacy, old: oldAddresses })).toEqual(
+      {
+        kind: 'doc',
+        doc: legacy[1],
+        previous: legacy[0],
+        next: undefined,
+      },
+    );
+  });
+
+  test('opens the list of replacements for an old address', () => {
+    expect(resolve('old')).toEqual({
+      kind: 'moved',
+      title: 'Old',
+      replacements: [written[0], written[1]],
+    });
+  });
+
+  test('falls back to the legacy page while no replacement is written', () => {
+    const r = resolveSlug('old', { written: [], legacy, old: oldAddresses });
+    expect(r).toMatchObject({ kind: 'doc', doc: legacy[0] });
+  });
+
+  test('is nothing for an unknown slug, or an old address with no page', () => {
+    expect(resolve('nope')).toBeNull();
+    expect(
+      resolveSlug('gone', {
+        written: [],
+        legacy: [],
+        old: { gone: { title: 'Gone', replacedBy: ['a'] } },
+      }),
+    ).toBeNull();
+  });
+
+  test('lists every address that opens something', () => {
+    expect(helpSlugs({ written, legacy, old: oldAddresses })).toEqual([
+      'a',
+      'b',
+      'old',
+      'long',
+    ]);
+  });
+});

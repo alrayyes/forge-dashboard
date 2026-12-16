@@ -224,11 +224,15 @@ See [Main branches](docs/main-branches.md#osv-advisories).
 
 ## Documentation
 
-The app shows the pages for people who use it at `/help`, signed in or not. They
-are the files below that
-[`docs-list.ts`](web/src/lib/help/docs-list.ts) names, built into the binary, so
-nothing is fetched from GitHub. A link in them to another site opens in a new
-tab, and says so with an icon and, for a screen reader, "(opens in a new tab)".
+The app shows the pages for people who use it at `/help`, signed in or not: an
+index of task groups (Get connected, Merge pull requests, Fix a problem,
+Understand the board), then the full docs on GitHub. The pages are the files
+below that [`docs-list.ts`](web/src/lib/help/docs-list.ts) names, built into
+the binary, so the pages themselves fetch nothing from GitHub. A new page is
+500 words or fewer ([how to add one](CONTRIBUTING.md#add-a-help-page)); the
+longer pages below are being rewritten as short ones. A link in them to another
+site opens in a new tab, and says so with an icon and, for a screen reader,
+"(opens in a new tab)".
 The footer and menu don't link to it yet.
 
 - [Pull request actions](docs/pull-request-actions.md): what a row offers, and

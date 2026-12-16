@@ -1,6 +1,13 @@
 <script lang="ts">
   import DocList from "#lib/help/DocList.svelte";
+  import { indexGroups, indexLegacy } from "#lib/help/docs-list.js";
+  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import TextPage from "#lib/TextPage.svelte";
+
+  // A group shows only once it has a written page, and a page not yet
+  // rewritten sits under "More help" until it is.
+  const groups = indexGroups();
+  const legacy = indexLegacy();
 </script>
 
 <svelte:head>
@@ -9,6 +16,25 @@
 </svelte:head>
 
 <TextPage title="Help">
-  <p>How to set up Forge Board and what it shows you.</p>
-  <DocList />
+  <p>Pick what you want to do.</p>
+  {#each groups as group (group.id)}
+    <h2>{group.title}</h2>
+    <DocList docs={group.docs} />
+  {/each}
+  {#if legacy.length > 0}
+    <h2>{groups.length > 0 ? "More help" : "Pages"}</h2>
+    <DocList docs={legacy} describe />
+  {/if}
+  <p class="full-docs">
+    Looking for more? Read the
+    <a
+      href="https://github.com/alrayyes/forge-dashboard/tree/main/docs"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      full documentation<span class="sr-only">
+        (opens in a new tab)
+      </span><ExternalLinkIcon />
+    </a>.
+  </p>
 </TextPage>

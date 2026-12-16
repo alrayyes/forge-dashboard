@@ -4,8 +4,9 @@ import { test } from './server-fixture';
 
 // Help's pages are prerendered and drawn by the browser: routing without a
 // session, client-side moves, what the network is asked for, anchor scrolling,
-// computed sizes, reflow and axe all need one. The docs list, links, heading
-// ids and server routes are pinned lower, in web/src/lib/help/docs.test.ts and
+// computed sizes, reflow and axe all need one. The index's groups, the old
+// addresses, the docs list, links and heading ids are pinned lower, in
+// web/src/lib/help/docs-list.test.ts and docs.test.ts, and the server routes in
 // internal/api/help_pages_test.go (#6852).
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -62,6 +63,25 @@ test.describe('help', { tag: '@smoke' }, () => {
     expect(elsewhere).toEqual([]);
   });
 
+  test('ends the index with a link to the full docs, in a new tab', async ({
+    page,
+  }) => {
+    await page.goto('/help');
+    const link = page
+      .locator('.legal-body')
+      .getByRole('link', { name: /full documentation/ });
+    await expect(link).toHaveAttribute(
+      'href',
+      /^https:\/\/github\.com\/[^/]+\/forge-dashboard\/tree\/main\/docs$/,
+    );
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link.locator('.sr-only')).toHaveText(' (opens in a new tab)');
+    // It is the last thing in the text, below every page link.
+    const last = await page.locator('.legal-body > :last-child a').count();
+    expect(last).toBe(1);
+    expect(await violations(page)).toEqual([]);
+  });
+
   test('opens at the heading its address names, with code coloured', async ({
     page,
   }) => {
@@ -110,7 +130,12 @@ test.describe('help', { tag: '@smoke' }, () => {
       }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width, height: 844 });
-        for (const path of ['/help', '/help/accounts', '/help/webhooks']) {
+        for (const path of [
+          '/help',
+          '/help/accounts',
+          '/help/webhooks',
+          '/help/pull-request-actions',
+        ]) {
           await page.goto(path);
           await expect(page.locator('.legal-header h1')).toBeVisible();
           expect(await violations(page)).toEqual([]);

@@ -535,6 +535,26 @@ it). Open each one before you trust it: the text should be legible and no real
 name should appear. Stop the server and start a new one with a new database to
 run it again.
 
+## Add a Help page
+
+A Help page answers one task for one reader, in 500 words or fewer.
+
+1. Write `docs/<slug>.md`. Start with `# Title`, then plain sentences. No source
+   paths, no ticket numbers, no images yet.
+2. Add it to `USER_DOCS` in `web/src/lib/help/docs-list.ts` with a `title`, a
+   `description` and its `group`: `connect`, `merge`, `fix` or `understand`. The
+   index shows the page under that group, and shows the group once it has a
+   page.
+3. Run `bun run lint:help`. It fails on a page over 500 words and names it: split
+   the page instead of raising the limit.
+
+When a page replaces a long one, delete the long file, take it out of
+`LEGACY_DOCS` and keep its address in `OLD_ADDRESSES` with the slugs that
+replace it. That address then opens a short page listing those replacements
+that are written, and is not in the index. Until one is written, the long page
+stays in `LEGACY_DOCS`: the word cap skips it, and the index lists it under
+"More help".
+
 ## Which tier a test goes in
 
 Pick the lowest tier that can see the behaviour: `bun test`, then a component
@@ -704,11 +724,14 @@ skipped without a word.
   a session exists. Settings
   (`web/src/routes/(app)/settings`) is where the signed-in owner sets
   their tokens and theme. There is no admin page.
-- Help (`/help`) is built from the files in `docs/` that
-  `web/src/lib/help/docs-list.ts` names, read at build time. Every other file
-  under `docs/` is excluded there too, and `bun run lint:help` fails on a new
-  one that is on neither list. A link from one of these docs to a page Help
-  doesn't ship shows as plain text, and Help can't show images yet.
+- Help (`/help`) is an index of four task groups (Get connected, Merge pull
+  requests, Fix a problem, Understand the board), built from the files in
+  `docs/` that `web/src/lib/help/docs-list.ts` names, read at build time. A
+  group shows only once it has a written page. The index ends with a link to the
+  full docs on GitHub. Every other file under `docs/` is excluded in that list
+  too, and `bun run lint:help` fails on a new one that is on neither list. A
+  link from one of these docs to a page Help doesn't ship shows as plain text,
+  and Help can't show images yet. See "Add a Help page" below.
 - `web/src/lib` is moving into layers, and code in them imports only downward:
   routes, then `features/<name>`, then `data` or `ui`. A feature has one entry
   file, `index.ts`, which every importer uses, and imports no other feature and
