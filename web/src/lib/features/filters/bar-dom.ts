@@ -6,8 +6,8 @@ import * as Filters from './offers.js';
 // filter. Focus lost inside the open Filters sheet stays in it, on the All
 // pill or else the close button, since the bar is behind the modal.
 export function focusFilterBar(from: Element | null = null) {
-  // The first All that is drawn: a group left with only All is hidden
-  // whole, and its All cannot take focus (#3734).
+  // The first All that is drawn: the Forge group is hidden whole when fewer
+  // than two forges are set up, and its All cannot take focus (#3734).
   const visibleAll = (root: string) =>
     [
       ...document.querySelectorAll<HTMLElement>(

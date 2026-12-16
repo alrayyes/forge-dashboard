@@ -162,7 +162,7 @@ test.describe('the behind chip (#4624)', () => {
     await page.goto('/bots.html');
     await expect(rows(page)).toHaveCount(2);
     await expect(chip(page)).toHaveText('0 behind the base branch');
-    await expect(chip(page)).toBeDisabled();
+    await expect(chip(page)).toHaveAttribute('data-no-match', 'true');
   });
 
   for (const scheme of ['light', 'dark'] as const)

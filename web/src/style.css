@@ -4997,6 +4997,26 @@ button.pipeline-check-link:disabled {
   color: var(--ink-3);
   cursor: default;
 }
+/* A choice that matches nothing with the other filters (#7363): dimmed in
+   text and a dashed edge, never in opacity, so the words keep their contrast.
+   It can still be pressed, except a locked one (#7341). */
+.segment button[data-no-match="true"]:not([aria-pressed="true"]) {
+  color: var(--ink-3);
+}
+.filter-pill[data-no-match="true"]:not([aria-pressed="true"]) {
+  color: var(--ink-3);
+  border-style: dashed;
+}
+.filter-pill[data-no-match="true"][aria-disabled="true"] {
+  cursor: not-allowed;
+}
+/* The reason a locked choice gives when it is pressed (#7341). */
+.filter-note {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
 /* Forced colors drops the accent fill of a pressed segment button (#3388).
    Same mark as the quick pills: a 3px system-colour border, padding cut to
    match so nothing moves. */

@@ -192,7 +192,10 @@ test.describe('Conflicts quick filter (#1215)', () => {
     ]);
     await page.goto('/pull-requests.html');
 
-    await expect(pill(page, 'Conflicting')).toBeDisabled();
+    await expect(pill(page, 'Conflicting')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     await expect(pill(page, 'All', 'merge')).toBeEnabled();
   });
 });
