@@ -6,6 +6,7 @@ import {
   armedSaysCiWait,
   autoMergeCiWaitIsStale,
   autoUpdateChip,
+  autoUpdateHasRoom,
   ciWaitIsStale,
   conflictChipText,
   conflictShown,
@@ -24,6 +25,7 @@ import {
   unconfirmedConflict,
   updateBranchBesidePrimary,
   updateBranchUsable,
+  withoutAutoUpdateChip,
 } from './row-values.js';
 
 const pr = (over: Record<string, unknown>) =>
@@ -117,6 +119,39 @@ describe('what a row reads from a pull request', () => {
       label: 'Auto-update on',
     });
     expect(autoUpdateChip(pr({ autoUpdate: { source: 'repo' } }))).toBeNull();
+  });
+
+  test('Auto-update is drawn only where nothing follows it', () => {
+    const room = (over: Record<string, unknown> = {}) =>
+      autoUpdateHasRoom({
+        autoMerge: {},
+        conflictAlone: false,
+        following: [null, null, null],
+        ...over,
+      });
+    expect(room()).toBe(true);
+    expect(room({ autoMerge: null })).toBe(false);
+    expect(room({ conflictAlone: true })).toBe(false);
+    // A Merge beside the Cancel switch (the forge has not merged yet), a
+    // Renovate or Dependabot rebase, Update branch, Close or a built action.
+    expect(room({ following: [{ name: 'merge' }, null] })).toBe(false);
+    expect(room({ following: [null, { name: 'rebase' }] })).toBe(false);
+    expect(room({ following: [[{}], null] })).toBe(false);
+  });
+
+  test('the chip goes where the row draws the Auto-update switch', () => {
+    const own = pr({ autoUpdate: { source: 'pullRequest', enabled: true } });
+    const chips = [
+      { name: 'draft', icon: 'draft', label: 'Draft' } as const,
+      autoUpdateChip(own),
+    ].filter((c) => c !== null);
+    expect(withoutAutoUpdateChip(chips, true).map((c) => c.name)).toEqual([
+      'draft',
+    ]);
+    expect(withoutAutoUpdateChip(chips, false).map((c) => c.name)).toEqual([
+      'draft',
+      'auto-update',
+    ]);
   });
 
   test('why Merge is blocked on a stopped auto-merge with failing checks', () => {

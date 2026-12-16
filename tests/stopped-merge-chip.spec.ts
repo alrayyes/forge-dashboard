@@ -204,6 +204,10 @@ for (const width of [390, 1280]) {
     await expect(
       row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
     ).toBeVisible();
+    // Merge follows the Cancel switch, so there is no second switch (#5886).
+    await expect(
+      row(page).getByRole('switch', { name: 'Auto-update' }),
+    ).toHaveCount(0);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
