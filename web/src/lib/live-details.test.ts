@@ -380,6 +380,38 @@ describe('detailsOf: what an outage says (#6350)', () => {
     );
   });
 
+  test('says all of the repositories when every one shows older data', () => {
+    const d = detailsOf(
+      { ...down, repoCount: 3, staleRepoCount: 3 },
+      NOW,
+      time,
+    );
+    expect(d.older).toBe('All 3 repositories show older data.');
+  });
+
+  test('names the freshest read only when some repositories are current', () => {
+    const d = detailsOf(
+      {
+        ...down,
+        repoCount: 3,
+        staleRepoCount: 3,
+        freshestReadAt: '2026-12-15T11:30:00Z',
+      },
+      NOW,
+      time,
+    );
+    expect(d.older).not.toContain('freshest');
+  });
+
+  test('says the one repository when it is the only one and shows older data', () => {
+    const d = detailsOf(
+      { ...down, repoCount: 1, staleRepoCount: 1 },
+      NOW,
+      time,
+    );
+    expect(d.older).toBe('The repository shows older data.');
+  });
+
   test('lists the facts of the last failed refresh', () => {
     const d = detailsOf(
       {

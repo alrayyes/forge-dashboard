@@ -686,7 +686,8 @@ slow pass (`cause: "slow"`, which has `rowsReadAt`). When only some GitHub
 installations fail, the forge still answers and carries `failedInstallations`
 instead, so there is no `staleSince` and no count. The status details say,
 per forge, how many repositories show older data and when the freshest read was,
-and leaves out whichever fact is absent.
+and leaves out whichever fact is absent. When every repository shows older data,
+they say "All 3 repositories" and name no freshest read, since none is current.
 
 ### An unknown failure with a fresh read
 
