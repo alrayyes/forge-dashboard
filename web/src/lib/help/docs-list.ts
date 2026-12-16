@@ -97,6 +97,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'when-a-forge-cant-be-reached',
+    title: "When a forge can't be reached",
+    description: 'What the board shows while a forge is down, and what to do.',
+    group: 'fix',
+  },
+  {
     slug: 'when-an-action-is-refused',
     title: 'When an action is refused',
     description: 'Why a button locks or stays clickable after a refusal.',
@@ -191,6 +197,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'update-branches-automatically',
       'act-on-many-pull-requests',
       'fix-a-missing-token-permission',
+      'when-a-forge-cant-be-reached',
       'when-an-action-is-refused',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
