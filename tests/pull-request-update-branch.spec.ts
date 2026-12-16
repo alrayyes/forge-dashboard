@@ -591,7 +591,7 @@ test.describe('pull request update-branch button', () => {
         row.getByRole('button', { name: 'Update branch', exact: true }),
       ).toHaveCount(0);
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
-      await expect(await openForgeStatus(page)).toContainText('budget spent');
+      await expect(await openForgeStatus(page)).toContainText('Budget spent');
     });
 
     // Merge and Update branch share the same forge-wide permission memory

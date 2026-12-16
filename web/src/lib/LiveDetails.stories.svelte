@@ -40,6 +40,7 @@
   let linked: LiveDetails | undefined = $state();
   let outage: LiveDetails | undefined = $state();
   let expired: LiveDetails | undefined = $state();
+  let every: LiveDetails | undefined = $state();
   const onsignin = fn();
   // Only this story's forge has a status page, so no other story shows one.
   registerForgeCapabilities([
@@ -62,10 +63,9 @@
     const dialog = within(canvasElement).getByRole("dialog", {
       name: "Forge status",
     });
-    await expect(within(dialog).getByText(/budget spent/)).toBeTruthy();
-    await expect(
-      within(dialog).getByText(/REST: 0 of 5,000 left/),
-    ).toBeTruthy();
+    await expect(within(dialog).getByText("Budget spent")).toBeTruthy();
+    await expect(within(dialog).getByText("0 of 5,000 left")).toBeTruthy();
+    await expect(within(dialog).getByText("Not reported.")).toBeTruthy();
     await expect(
       within(dialog).queryByRole("button", { name: "Retry github" }),
     ).toBe(null);
@@ -96,6 +96,7 @@
   <LiveDetails
     bind:this={spent}
     forges={[
+      { forge: "gitea" },
       {
         forge: "github",
         rateLimits: [
@@ -296,6 +297,13 @@
     await expect(
       within(dialog).getByRole("button", { name: /^Retry/ }).offsetHeight,
     ).toBeGreaterThanOrEqual(44);
+    await expect(
+      within(dialog).getByRole("button", { name: "Copy error details" })
+        .offsetHeight,
+    ).toBeGreaterThanOrEqual(44);
+    await expect(
+      within(dialog).getByRole("button", { name: "Close" }).offsetHeight,
+    ).toBeGreaterThanOrEqual(44);
     await userEvent.click(within(dialog).getByText("Last failed refresh"));
     await expect(within(dialog).getByText("In a row:")).toBeVisible();
     await expectNoViolations(canvasElement, "light");
@@ -328,6 +336,58 @@
           consecutive: 2,
         },
       },
+    ]}
+  />
+</Story>
+
+<!-- Every forge is listed, faults first, each with its state in words. A
+     healthy forge with no budget says so, a held forge says until when, and
+     Copy error details sits only on a forge with a fault. -->
+<Story
+  asChild
+  name="Every forge listed"
+  play={async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Open details" }),
+    );
+    const dialog = within(canvasElement).getByRole("dialog", {
+      name: "Forge status",
+    });
+    const names = within(dialog)
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    await expect(names).toEqual(["forgejo", "github", "gitea"]);
+    await expect(within(dialog).getByText("Not reachable")).toBeVisible();
+    await expect(within(dialog).getAllByText("Answering")).toHaveLength(2);
+    // Only the forge that answers and reports no budget says so; the one that
+    // can't be reached draws no gauge.
+    await expect(within(dialog).getAllByText("Not reported.")).toHaveLength(1);
+    await expect(
+      within(dialog).getByText(/Background refreshes are held until/),
+    ).toBeVisible();
+    await expect(
+      within(dialog).getAllByRole("button", { name: "Copy error details" }),
+    ).toHaveLength(1);
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+>
+  <button type="button" onclick={(e) => every?.open(e.currentTarget)}>
+    Open details
+  </button>
+  <LiveDetails
+    bind:this={every}
+    {onretry}
+    forges={[
+      {
+        forge: "github",
+        refreshHeldUntil: ahead(),
+        rateLimits: [
+          { name: "rest", limit: 5000, remaining: 100, resetsAt: ahead() },
+        ],
+      },
+      { forge: "forgejo", reachable: false, errorKind: "unreachable" },
+      { forge: "gitea" },
     ]}
   />
 </Story>

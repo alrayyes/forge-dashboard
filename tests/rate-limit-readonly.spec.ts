@@ -143,11 +143,32 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
 
     const dialog = await openForgeStatus(page);
     await expect(dialog.getByRole('heading', { level: 3 })).toHaveCount(1);
-    await expect(dialog).toContainText('budget spent');
-    await expect(dialog).toContainText(/REST: 0 of 5,000 left, resets/);
+    await expect(dialog).toContainText('Budget spent');
+    await expect(dialog).toContainText(/REST\s*0 of 5,000 left[\s\S]*resets/);
     await dialog.getByText('What still works').click();
     await expect(dialog).toContainText('View pipeline');
     await expect(dialog).toContainText('Open a pull request on the forge');
+    // 44px close target, and no axe violations at each width and theme.
+    const close = await dialog
+      .getByRole('button', { name: 'Close' })
+      .boundingBox();
+    expect(close?.width).toBeGreaterThanOrEqual(44);
+    expect(close?.height).toBeGreaterThanOrEqual(44);
+    for (const size of [
+      { width: 390, height: 800 },
+      { width: 768, height: 900 },
+      { width: 1280, height: 900 },
+    ]) {
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.setViewportSize(size);
+        await page.emulateMedia({ colorScheme: scheme });
+        const found = await new AxeBuilder({ page })
+          .include('.live-details')
+          .withTags(AXE_TAGS)
+          .analyze();
+        expect(found.violations).toEqual([]);
+      }
+    }
   });
 
   // #735: a rate-limit message says what the limit is, so it isn't taken for
@@ -249,7 +270,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(banner.locator('a[href*="docs.github.com"]')).toHaveCount(0);
   });
 
-  test('another forge is unaffected: its rows stay interactive and no status names it', async ({
+  test('another forge is unaffected: its rows stay interactive and the status says only the GitHub budget is spent', async ({
     page,
   }) => {
     await mockDashboard(
@@ -280,8 +301,12 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
       fj.getByRole('button', { name: 'Merge', exact: true }),
     ).toBeEnabled();
     const banner = await openForgeStatus(page);
-    await expect(banner).toContainText('GitHub: budget spent');
-    await expect(banner).not.toContainText('Forgejo');
+    await expect(banner.getByRole('group', { name: 'GitHub' })).toContainText(
+      'Budget spent',
+    );
+    await expect(banner.getByRole('group', { name: 'Forgejo' })).toContainText(
+      'Answering',
+    );
   });
 
   test('only the GraphQL budget spent: Merge stays, auto-merge goes, and the status names it', async ({
@@ -296,7 +321,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
 
     const status = await openForgeStatus(page);
     await expect(status).toContainText(
-      /GraphQL: 0 of 5,000 points left, resets/,
+      /GraphQL\s*0 of 5,000 points left[\s\S]*resets/,
     );
     await expect(status).toContainText(
       'Enable auto-merge is unavailable until the GraphQL budget resets',
@@ -327,7 +352,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
 
     // Auto-merge isn't the primary action, so it is in the pop-up's footer.
     const status = await openForgeStatus(page);
-    await expect(status).toContainText(/REST: 0 of 5,000 left, resets/);
+    await expect(status).toContainText(/REST\s*0 of 5,000 left[\s\S]*resets/);
     await expect(status).toContainText(
       'Merge, Update branch, rebase and Close are unavailable',
     );
