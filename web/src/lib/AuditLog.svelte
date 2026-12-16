@@ -576,12 +576,7 @@
                       <div class="card-foot">
                         {#if showBy}
                           <span class="card-by">
-                            by
-                            {#if by.server}
-                              <span class="server-tag">server</span>
-                            {:else}
-                              {by.text === "You" ? "you" : by.text}
-                            {/if}
+                            by {@render byPill(by)}
                           </span>
                         {/if}
                         <span class="tools">
@@ -648,7 +643,7 @@
                             {@render targetCell(e, target)}
                             {#if showBy}
                               <span class="by-inline">
-                                by {by.server
+                                by {by.kind === "server"
                                   ? "the server"
                                   : by.text.toLowerCase()}
                               </span>
@@ -659,11 +654,7 @@
                         {/if}
                         {#if showBy}
                           <td class="by">
-                            {#if by.server}
-                              <span class="server-tag">server</span>
-                            {:else}
-                              {by.text === "You" ? "you" : by.text}
-                            {/if}
+                            {@render byPill(by)}
                           </td>
                         {/if}
                         <td class="tools">
@@ -726,6 +717,23 @@
     </div>
   </dialog>
 {/if}
+
+{#snippet byPill(by: ReturnType<typeof byOf>)}
+  {#if by.kind === "account"}
+    {by.text}
+  {:else}
+    <span class="by-pill" data-testid="by-pill">
+      <AuditIcon
+        name={by.kind === "user"
+          ? "user"
+          : by.kind === "automation"
+            ? "bot"
+            : "server"}
+      />
+      {by.text}
+    </span>
+  {/if}
+{/snippet}
 
 {#snippet controls(f: AuditFilters, live: boolean)}
   {@const err = live ? rangeError : draftError}
@@ -1071,7 +1079,7 @@
     padding-top: 1rem;
     font-weight: 400;
     color: var(--ink-2);
-    background: var(--surface-2, transparent);
+    background: var(--surface-sunken);
   }
   .day strong {
     margin-right: 0.4rem;
@@ -1119,7 +1127,7 @@
   }
   .event-pill.ev-plain {
     color: var(--ink-2);
-    background: var(--surface-2, transparent);
+    background: var(--surface-sunken);
   }
   .event-pill.ev-merged {
     color: var(--merged);
@@ -1178,13 +1186,18 @@
     color: var(--critical);
     background: var(--critical-bg);
   }
-  .server-tag {
-    font-family: var(--mono, ui-monospace, monospace);
+  .by-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
     font-size: 0.75rem;
-    padding: 2px 6px;
-    border: 1px solid var(--control-border);
-    border-radius: 4px;
+    font-weight: 600;
     color: var(--ink-2);
+    background: var(--surface-sunken);
+    border: 1px solid var(--control-border);
+    border-radius: 999px;
+    white-space: nowrap;
   }
   .tools {
     white-space: nowrap;

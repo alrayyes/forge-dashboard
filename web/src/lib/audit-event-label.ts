@@ -13,6 +13,7 @@ export type AuditIconName =
   | 'play'
   | 'bot'
   | 'server'
+  | 'user'
   | 'code'
   | 'tag';
 

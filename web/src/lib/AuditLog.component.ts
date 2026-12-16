@@ -277,18 +277,21 @@ test('a target with a tracked repo is a link to the item', async () => {
   resetDashboardRead();
 });
 
-test('By says You for the owner and the server otherwise', async () => {
+test('By is a grey pill: You, Automation or Server', async () => {
   serve({
     events: [
       event(1, { attrs: { repo: 'acme/widgets', initiator: 'user' } }),
-      event(2, { attrs: { repo: 'acme/widgets' } }),
+      event(2, { attrs: { repo: 'acme/widgets', initiator: 'auto_merge' } }),
+      event(3, { attrs: { repo: 'acme/widgets' } }),
     ],
     cut: false,
   });
   await page.viewport(1280, 900);
   render(AuditLog);
-  await expect.element(page.getByText('server', { exact: true })).toBeVisible();
-  await expect.element(page.getByText('you', { exact: true })).toBeVisible();
+  const by = page.getByTestId('by-pill');
+  await expect.element(by.filter({ hasText: 'You' })).toBeVisible();
+  await expect.element(by.filter({ hasText: 'Automation' })).toBeVisible();
+  await expect.element(by.filter({ hasText: 'Server' })).toBeVisible();
 });
 
 test('the filters run Outcome, Event, When', async () => {
