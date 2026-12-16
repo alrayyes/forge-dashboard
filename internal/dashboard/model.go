@@ -763,6 +763,11 @@ type ForgeHealth struct {
 	// the repo count. Worked out from the repos by freshness.
 	StaleRepoCount int        `json:"staleRepoCount,omitempty"`
 	FreshestReadAt *time.Time `json:"freshestReadAt,omitempty"`
+	// RefreshHeldUntil is when background refreshes of this forge stop being
+	// held back at the budget reserve (#6350): the reset of the last budget
+	// holding them. Absent when none is held. Only a held pass sets it, so
+	// the next read of the forge drops it.
+	RefreshHeldUntil *time.Time `json:"refreshHeldUntil,omitempty"`
 	// Failure is how the last refresh that asked or missed this forge failed,
 	// held rows included. Only a full read that answers removes it, so a forge
 	// made current by webhooks keeps it.

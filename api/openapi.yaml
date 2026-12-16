@@ -9880,6 +9880,19 @@ components:
             is not `staleSince`: the forge is still reachable, and nothing is
             locked. A client can say "slow to answer, showing data from 3
             minutes ago".
+        refreshHeldUntil:
+          type: string
+          format: date-time
+          description: |
+            Present while the server holds this forge's background refreshes
+            back to keep what is left of a rate-limit budget for the person at
+            the keyboard: a budget at or under its reserve. It is when the last
+            of the budgets holding them resets, and background refreshes wait
+            until then. A refresh the user asks for still runs. Absent when
+            nothing is held, and while a spent budget is skipped, where
+            `rateLimits[].resetsAt` already says when it comes back. A client
+            must not promise a scheduled refresh before this time, and must not
+            work the reserve out itself.
         staleSince:
           type: string
           format: date-time
