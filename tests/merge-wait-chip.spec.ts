@@ -450,7 +450,7 @@ for (const width of [1280, 1024, 390]) {
     // The phone card stacks the chip by design, so only wide rows apply.
 
     if (width >= 1024) {
-      test('a row with a comment pill and Update branch is no taller than the same row with Merge', async ({
+      test('a row with a comment pill and Update branch is one chip line taller than the same row with Merge', async ({
         page,
       }) => {
         const comments = { reviewComments: 3, unresolvedThreads: 1 };
@@ -492,10 +492,8 @@ for (const width of [1280, 1024, 390]) {
         } else {
           // The open count alone is narrower now (#5892), so the Merge row's
           // pill fits beside its chip where the Update branch row's cannot:
-          // at most the chip's line taller.
-          expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
-            merge + 37,
-          );
+          // exactly the chip's own 37px line taller, no more.
+          expect(await heightOf(page, 'Commented')).toBe(merge + 37);
         }
       });
     }
