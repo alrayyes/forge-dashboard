@@ -95,6 +95,7 @@
     restoreSharedControls,
     createFilterBar,
     createFilterChrome,
+    wireFilterControls,
     createToggles,
   } from "#lib/features/filters/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
@@ -109,13 +110,10 @@
   } from "#lib/check-feed.js";
   import {
     releaseHeldPick,
-    resetFilters,
     setDrafts,
-    setGroupBy,
     setQuickPill,
     setSegment,
     setSharedControl,
-    setSort,
   } from "#lib/filter-wiring.js";
   import * as Filters from "#lib/filters.js";
   import { createBoardHolds } from "#lib/board-holds.js";
@@ -1940,31 +1938,6 @@
     const titleClear = document.getElementById("title-filter-clear");
     if (titleSearch && titleClear) wireClearBox(titleSearch, titleClear);
 
-    const sharedGroupSelect = document.getElementById(
-      "shared-group-select",
-    ) as HTMLSelectElement | null;
-    sharedGroupSelect?.addEventListener("change", () => {
-      setGroupBy(sharedState, sharedGroupSelect.value || "", pullsView);
-      prBoard.resetPage();
-      issueBoard.resetPage();
-      Filters.saveState(sharedState);
-      renderBoth();
-    });
-
-    // #710: the sort control. Applies any pending snapshot too, in the one
-    // render, through prBoard.resetPage's own user-change hook.
-    const sortSelect = document.getElementById(
-      "pr-sort-select",
-    ) as HTMLSelectElement | null;
-    if (sortSelect) sortSelect.value = sharedState.view.sort || "";
-    sortSelect?.addEventListener("change", () => {
-      setSort(sharedState, sortSelect.value);
-      prBoard.resetPage();
-      issueBoard.resetPage();
-      Filters.saveState(sharedState);
-      renderBoth();
-    });
-
     // ---- what is drawn for the filters that are on, in features/filters ----
     const chrome = createFilterChrome({
       sharedState,
@@ -2009,51 +1982,25 @@
       },
     });
 
-    const clearFiltersButton = document.getElementById("clear-filters-button");
-    clearFiltersButton?.addEventListener("click", () => {
-      // The button hides once the filters are default, so a keyboard user
-      // who pressed it would lose focus to the page.
-      const hadFocus = document.activeElement === clearFiltersButton;
-      // Emptied in place: createBoard's own extraState closures captured
-      // these objects at setup time.
-      resetFilters(sharedState, {
+    wireFilterControls({
+      sharedState,
+      pulls: () => pullsView,
+      settings: () => ({
         hideDependencyDashboard: dashboard.settingsHideDependencyDashboard,
         ignoreTitles: dashboard.settingsIgnoreTitles,
-      });
-      toggles.syncQuickPills();
-      syncAutoMerge();
-      syncRefs();
-
-      document
-        .querySelectorAll<HTMLInputElement | HTMLSelectElement>(FILTER_CONTROLS)
-        .forEach((c) => {
-          if (c instanceof HTMLInputElement && c.type === "radio") {
-            c.checked = c.value === "";
-          } else {
-            c.value = "";
-          }
-        });
-      if (sharedGroupSelect) sharedGroupSelect.value = "";
-      const hideDependencyDashboardCheckbox = document.getElementById(
-        "issue-hide-dependency-dashboard",
-      ) as HTMLInputElement | null;
-      if (
-        hideDependencyDashboardCheckbox &&
-        !dashboard.settingsHideDependencyDashboard
-      )
-        hideDependencyDashboardCheckbox.checked = true;
-      const hideTitleRegexInput = document.getElementById(
-        "issue-hide-title-regex",
-      ) as HTMLInputElement | null;
-      if (hideTitleRegexInput && !dashboard.settingsIgnoreTitles)
-        hideTitleRegexInput.value = "";
-
-      updateSharedFilterOptions();
-      prBoard.resetPage();
-      issueBoard.resetPage();
-      Filters.saveState(sharedState);
-      renderBoth();
-      if (hadFocus && clearFiltersButton.hidden) focusFilterBar();
+      }),
+      syncPills: () => {
+        toggles.syncQuickPills();
+        syncAutoMerge();
+        syncRefs();
+      },
+      updateOptions: () => updateSharedFilterOptions(),
+      resetPages: () => {
+        prBoard.resetPage();
+        issueBoard.resetPage();
+      },
+      save: () => Filters.saveState(sharedState),
+      renderBoth,
     });
 
     // The status resource names the phase, so Starting up shows at once.

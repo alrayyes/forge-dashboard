@@ -1,5 +1,26 @@
 # Changelog
 
+## [18.49.4](https://github.com/alrayyes/forge-dashboard/compare/v18.49.3...v18.49.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** tighten the dialog actions menu: 390px edge, double reason read-out, key tests ([#7701](https://github.com/alrayyes/forge-dashboard/issues/7701)) ([e39c4f6](https://github.com/alrayyes/forge-dashboard/commit/e39c4f625504c53a9c9bbb48a5667d7c035b5d13))
+
+## [18.49.3](https://github.com/alrayyes/forge-dashboard/compare/v18.49.2...v18.49.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** hang the check counts 4px under the CI pill, centred on it ([#7690](https://github.com/alrayyes/forge-dashboard/issues/7690)) ([b3c2849](https://github.com/alrayyes/forge-dashboard/commit/b3c28491e04311b5620553efd31e5da7af9c9a33))
+
+## [18.49.2](https://github.com/alrayyes/forge-dashboard/compare/v18.49.1...v18.49.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** read the dialog pill of a fresh merge as Queued before its list arrives ([#7702](https://github.com/alrayyes/forge-dashboard/issues/7702)) ([6412885](https://github.com/alrayyes/forge-dashboard/commit/64128857fdc62b3b202c28f5c314a309b09fdbe2))
+
 ## [18.49.1](https://github.com/alrayyes/forge-dashboard/compare/v18.49.0...v18.49.1) (2026-12-16)
 
 
