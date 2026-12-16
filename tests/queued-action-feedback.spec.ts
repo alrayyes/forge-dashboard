@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import {
+  chooseFromMenu,
   closeActionsDialog,
   openActionsDialog,
+  openMoreActions,
   viaActionsDialog,
 } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -140,6 +142,8 @@ interface Scenario {
   pr: MockPR;
   endpoint: string;
   inDialog: boolean;
+  // The action sits in the dialog's ⋯ menu, not its footer (#7282).
+  inMenu: boolean;
   button: string;
   // What the disabled button reads once clicked: a bot rebase says what
   // was requested (#707). Update branch has none: the row draws the chip
@@ -167,6 +171,7 @@ const scenarios: Scenario[] = [
     pr: makePR({ behind: true }),
     endpoint: '**/api/v1/pull-requests/update-branch',
     inDialog: false,
+    inMenu: false,
     button: 'Update branch',
     queuedLabel: null,
     awaitsRefresh: true,
@@ -181,6 +186,7 @@ const scenarios: Scenario[] = [
     pr: makePR({ author: 'dependabot' }),
     endpoint: '**/api/v1/pull-requests/bot-rebase',
     inDialog: true,
+    inMenu: false,
     button: 'Dependabot: Rebase',
     queuedLabel: 'Rebase requested',
     awaitsRefresh: false,
@@ -195,6 +201,7 @@ const scenarios: Scenario[] = [
     pr: makePR({ author: 'renovate[bot]' }),
     endpoint: '**/api/v1/pull-requests/bot-rebase',
     inDialog: true,
+    inMenu: true,
     button: 'Renovate: Rebase',
     queuedLabel: 'Rebase requested',
     awaitsRefresh: false,
@@ -292,6 +299,23 @@ for (const s of scenarios) {
       };
     }
 
+    // The action's control: a footer button, or an item of the ⋯ menu.
+    async function control(page: Page, row: Locator) {
+      if (!s.inMenu) return row.getByRole('button', { name: s.button });
+      await openMoreActions(page);
+      return page.getByRole('menuitem', { name: s.button });
+    }
+    // What the queued button reads once pressed: in the menu for a bot rebase.
+    async function queuedControl(page: Page, row: Locator, name: string) {
+      if (!s.inMenu) return row.getByRole('button', { name });
+      await openMoreActions(page);
+      return page.getByRole('menuitem', { name });
+    }
+    async function press(page: Page, row: Locator) {
+      if (s.inMenu) return chooseFromMenu(page, s.button);
+      await row.getByRole('button', { name: s.button }).click();
+    }
+
     // Waits until the mock has answered the request (and, for Update branch, the
     // force refresh that follows it), then for the page to draw what that
     // caused: two animation frames. Replaces a fixed sleep (#1378). Not for a
@@ -311,8 +335,7 @@ for (const s of scenarios) {
     }) => {
       const mocks = await prepare(page);
       const { row, hits } = mocks;
-      const button = row.getByRole('button', { name: s.button });
-      await button.click();
+      await press(page, row);
 
       if (s.queuedLabel === null) {
         await expect(chip(page).locator('.wait-chip-label')).toHaveText(
@@ -322,7 +345,7 @@ for (const s of scenarios) {
           0,
         );
       } else {
-        const queued = row.getByRole('button', { name: s.queuedLabel });
+        const queued = await queuedControl(page, row, s.queuedLabel);
         await expect(queued).toBeVisible();
         await expect(queued).toBeDisabled();
       }
@@ -385,7 +408,7 @@ for (const s of scenarios) {
       page,
     }) => {
       const { row } = await prepare(page);
-      await row.getByRole('button', { name: s.button }).click();
+      await press(page, row);
 
       await expect(chip(page).locator('.wait-chip-label')).toHaveText(
         s.waiting,
@@ -403,7 +426,7 @@ for (const s of scenarios) {
         page,
       }) => {
         const { row } = await prepare(page, 204, true);
-        await row.getByRole('button', { name: s.button }).click();
+        await press(page, row);
         await expect(chip(page)).toContainText(COUNTDOWN);
 
         // Derived from the 30s poll cadence, never a hard-coded number.
@@ -425,7 +448,7 @@ for (const s of scenarios) {
         page,
       }) => {
         const { row } = await prepare(page);
-        await row.getByRole('button', { name: s.button }).click();
+        await press(page, row);
 
         const toast = page.locator('#feedback-toasts .feedback-toast').first();
         await expect(toast).toContainText('alrayyes/forge-dashboard#42');
@@ -439,7 +462,7 @@ for (const s of scenarios) {
         page,
       }) => {
         const { row } = await prepare(page, 204, true);
-        await row.getByRole('button', { name: s.button }).click();
+        await press(page, row);
 
         const ticking = chip(page).locator('.feedback-countdown');
         await expect(ticking).toHaveAttribute('aria-hidden', 'true');
@@ -463,7 +486,7 @@ for (const s of scenarios) {
       }) => {
         const mocks = await prepare(page);
         const { row, hits } = mocks;
-        await row.getByRole('button', { name: s.button }).click();
+        await press(page, row);
         // The mock holds the response for 300ms; the handler re-renders the
         // board (and Update branch force-refreshes) once it lands.
         await expect.poll(hits).toBe(1);
@@ -500,7 +523,7 @@ for (const s of scenarios) {
           };
         });
         const { row } = await prepare(page, 204, true);
-        await row.getByRole('button', { name: s.button }).click();
+        await press(page, row);
         const line = chip(page).locator('.wait-chip-label');
         await expect(line).toHaveText(s.waiting);
 
@@ -539,7 +562,7 @@ for (const s of scenarios) {
           Date.now = () => real() + w.__skew;
         });
         const { row } = await prepare(page);
-        await row.getByRole('button', { name: s.button }).click();
+        await press(page, row);
         const line = chip(page);
         await expect(line).toContainText(COUNTDOWN);
 
@@ -556,12 +579,12 @@ for (const s of scenarios) {
       page,
     }) => {
       const { row } = await prepare(page, 502);
-      await row.getByRole('button', { name: s.button }).click();
+      await press(page, row);
       // The request shows as pending before the failure lands: a locked
       // button, or for Update branch on a row, the chip alone (#4532).
       if (s.queuedLabel !== null)
         await expect(
-          row.getByRole('button', { name: s.queuedLabel }),
+          await queuedControl(page, row, s.queuedLabel),
         ).toBeVisible();
       else await expect(chip(page)).toBeVisible();
 
@@ -577,13 +600,13 @@ for (const s of scenarios) {
       await expect(
         row.getByRole('button', { name: s.queuedLabel ?? 'Queued…' }),
       ).toHaveCount(0);
-      await expect(row.getByRole('button', { name: s.button })).toBeEnabled();
+      await expect(await control(page, row)).toBeEnabled();
     });
 
     if (s.full) {
       test('has no axe violations while queued', async ({ page }) => {
         const { row } = await prepare(page);
-        await row.getByRole('button', { name: s.button }).click();
+        await press(page, row);
         await expect(chip(page).locator('.wait-chip-label')).toHaveText(
           s.waiting,
         );
@@ -641,9 +664,7 @@ test.describe('queued state: bot rebases move on once a snapshot shows pickup', 
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await viaActionsDialog(row, (footer) =>
-      footer.getByRole('button', { name: 'Renovate: Rebase' }).click(),
-    );
+    await viaActionsDialog(row, () => chooseFromMenu(page, 'Renovate: Rebase'));
 
     // The request is done, but nothing has refreshed yet. A negative check:
     // wait for the answer, for any stray refresh to reach the mock, and for
@@ -656,8 +677,9 @@ test.describe('queued state: bot rebases move on once a snapshot shows pickup', 
       'Rebase requested',
     );
     const queued = await openActionsDialog(row);
+    await openMoreActions(page);
     await expect(
-      queued.getByRole('button', { name: 'Rebase requested' }),
+      queued.getByRole('menuitem', { name: 'Rebase requested' }),
     ).toBeDisabled();
     await closeActionsDialog(queued);
 
@@ -694,9 +716,7 @@ test.describe('queued state: bot rebases move on once a snapshot shows pickup', 
     await page.goto('/bots.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await viaActionsDialog(row, (footer) =>
-      footer.getByRole('button', { name: 'Renovate: Rebase' }).click(),
-    );
+    await viaActionsDialog(row, () => chooseFromMenu(page, 'Renovate: Rebase'));
     await expect(row.locator('.wait-chip-label')).toHaveText(
       'Rebase requested',
     );
@@ -713,8 +733,9 @@ test.describe('queued state: bot rebases move on once a snapshot shows pickup', 
     const freed = await openActionsDialog(
       page.locator('#pr-rows .row').first(),
     );
+    await openMoreActions(page);
     await expect(
-      freed.getByRole('button', { name: 'Renovate: Rebase' }),
+      freed.getByRole('menuitem', { name: 'Renovate: Rebase' }),
     ).toBeEnabled();
   });
 });

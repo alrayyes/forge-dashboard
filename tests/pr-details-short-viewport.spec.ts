@@ -1,5 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
-import { openActionsDialog } from './actions-dialog-helper';
+import { openActionsDialog, openMoreActions } from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import {
   issueDetailsBody,
@@ -108,7 +108,7 @@ for (const size of [
   { width: 844, height: 390 },
   { width: 320, height: 256 },
 ]) {
-  test(`${size.width}x${size.height}: the body keeps 120px and every footer action is reachable`, async ({
+  test(`${size.width}x${size.height}: the body keeps 120px and every footer and menu action is reachable`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
@@ -121,7 +121,13 @@ for (const size of [
       )
       .toBeGreaterThanOrEqual(120);
 
-    const buttons = dialog.locator('.details-footer').getByRole('button');
+    // Rebase and Hide sit in the ⋯ menu beside Close (#7282), the rest in
+    // the footer: all of them have to stay reachable.
+    await openMoreActions(page);
+    const buttons = dialog
+      .locator('.details-footer')
+      .getByRole('button')
+      .or(page.getByRole('menuitem'));
     expect(await buttons.count()).toBeGreaterThanOrEqual(3);
     for (const button of await buttons.all()) {
       await button.scrollIntoViewIfNeeded();
