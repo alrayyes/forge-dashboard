@@ -4624,11 +4624,6 @@ button.bottom-nav-link {
   width: 14px;
   height: 14px;
   flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .pipeline-check-status.success {
   background: var(--good-bg);
@@ -4643,20 +4638,8 @@ button.bottom-nav-link {
   background: var(--warning-bg);
   color: var(--warning);
 }
-/* Running carries both glyphs: the spinning arc, and a still clock for
-   prefers-reduced-motion. Amber stays Running's colour; Queued is blue. */
-.pipeline-check-status .check-glyph-clock,
-.ci-filter-pill .check-glyph-clock,
-.ci-tally .check-glyph-clock,
-.ci-pill .check-glyph-clock {
-  display: none;
-}
-.pipeline-check-status .check-glyph-arc,
-.ci-filter-pill .check-glyph-arc,
-.ci-tally .check-glyph-arc,
-.ci-pill .check-glyph-arc {
-  animation: check-spin 1.2s linear infinite;
-}
+/* Amber stays Running's colour; Queued is blue. CheckGlyphs.svelte draws the
+   spinning arc and the still clock for prefers-reduced-motion. */
 .pipeline-check-status.queued,
 .pipeline-check-status.not_reported,
 .pipeline-check-status.awaiting_approval {
@@ -4677,20 +4660,6 @@ button.bottom-nav-link {
 @keyframes check-spin {
   to {
     transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pipeline-check-status .check-glyph-arc,
-  .ci-filter-pill .check-glyph-arc,
-  .ci-tally .check-glyph-arc,
-  .ci-pill .check-glyph-arc {
-    display: none;
-  }
-  .pipeline-check-status .check-glyph-clock,
-  .ci-filter-pill .check-glyph-clock,
-  .ci-tally .check-glyph-clock,
-  .ci-pill .check-glyph-clock {
-    display: block;
   }
 }
 .pipeline-check-name {
