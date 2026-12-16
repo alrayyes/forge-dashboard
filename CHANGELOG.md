@@ -1,5 +1,17 @@
 # Changelog
 
+## [18.48.0](https://github.com/alrayyes/forge-dashboard/compare/v18.47.1...v18.48.0) (2026-12-16)
+
+
+### Features
+
+* **web:** move hide and the bot rebase into a menu beside the dialog's close button ([#7669](https://github.com/alrayyes/forge-dashboard/issues/7669)) ([0c595a0](https://github.com/alrayyes/forge-dashboard/commit/0c595a0f3a496cd4880f783daa997cc6bb7748d5))
+
+
+### Bug Fixes
+
+* **web:** drop out-of-range numbers before asking for struck states ([#7692](https://github.com/alrayyes/forge-dashboard/issues/7692)) ([1431fb9](https://github.com/alrayyes/forge-dashboard/commit/1431fb99f358de762e6f47e63bfa52e637d2f7d5))
+
 ## [18.47.1](https://github.com/alrayyes/forge-dashboard/compare/v18.47.0...v18.47.1) (2026-12-16)
 
 
