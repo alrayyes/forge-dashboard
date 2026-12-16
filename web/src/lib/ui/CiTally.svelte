@@ -70,15 +70,17 @@ label. ciPillModel() decides what is counted.
     color: var(--ink-2);
   }
   /* Under the pill the counts take no room: they draw into the row's padding,
-     so the pill stays on the row's line and the row is no taller for them. */
+     so the pill stays on the row's line and the row is no taller for them.
+     They hang 4px clear of it and centre on the slot, which is the pill (#7676). */
   @media (width > 760px) {
     :global(.ci-slot:has(> .ci-tally)) {
       position: relative;
     }
     :global(.ci-tally) {
       position: absolute;
-      top: 100%;
-      left: 0;
+      top: calc(100% + 4px);
+      left: 50%;
+      translate: -50%;
       width: max-content;
       line-height: 12px;
     }

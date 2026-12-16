@@ -969,6 +969,37 @@ describe('a stream that never answers', () => {
     expect(got).toEqual([{ error: 'no answer from the server' }]);
   });
 
+  test('a fresh read still connecting gives up after the first wait', async () => {
+    const { feed } = harness(204, 5000);
+    const done = feed.read(pr);
+    jest.advanceTimersByTime(5000);
+    expect(await done).toEqual({ error: 'no answer from the server' });
+  });
+
+  test('a fresh read on an open stream keeps waiting past the first wait', async () => {
+    // The one-shot read of a subject asks the same silenceWait as a watch, so a
+    // list slow after a merge is not given up on at the first wait (#7670).
+    const { feed, source } = harness(204, 5000);
+    source.open();
+    const got: CheckFeedMessage[] = [];
+    const done = feed.read(pr).then((m) => got.push(m));
+    jest.advanceTimersByTime(14999);
+    await Promise.resolve();
+    expect(got).toEqual([]);
+    jest.advanceTimersByTime(1);
+    await done;
+    expect(got).toEqual([{ error: 'no answer from the server' }]);
+  });
+
+  test('a fresh read on an open stream takes a list that comes late', async () => {
+    const { feed, source } = harness(204, 5000);
+    source.open();
+    const done = feed.read(pr);
+    jest.advanceTimersByTime(10000);
+    source.emit('run', { ...pr, key: 'k', final: true, checks: [] });
+    expect(await done).toEqual({ checks: [] });
+  });
+
   test('a list in time cancels the wait', () => {
     const { feed, source } = harness(204, 5000);
     source.open();
