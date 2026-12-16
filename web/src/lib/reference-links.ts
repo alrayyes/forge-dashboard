@@ -53,3 +53,24 @@ export function referenceFromClick(
   if (!isPlainClick(event)) return null;
   return referenceAt(event.target);
 }
+
+/**
+ * The click glue every dialog host shares (#7541). A plain click on a
+ * reference names its anchor if it has no id yet and `newId` is given, so focus can return to it,
+ * hands the reference to `open` and keeps the browser from following the
+ * link. `open` returning `false` means it did not take the click, so the
+ * link is followed after all.
+ */
+export function onReferenceClick(
+  event: Parameters<typeof referenceFromClick>[0] & {
+    preventDefault: () => void;
+  },
+  open: (found: ClickedReference, from: string) => boolean,
+  newId?: () => string,
+): void {
+  const found = referenceFromClick(event);
+  if (!found) return;
+  const anchor = found.anchor as { id: string };
+  if (!anchor.id && newId) anchor.id = newId();
+  if (open(found, anchor.id) !== false) event.preventDefault();
+}
