@@ -102,6 +102,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Why a button locks or stays clickable after a refusal.',
     group: 'fix',
   },
+  {
+    slug: 'queue-an-update-for-the-rate-limit',
+    title: 'Queue an update for the rate limit',
+    description: 'Run Update branch when the forge budget comes back.',
+    group: 'fix',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -188,6 +194,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'when-an-action-is-refused',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
+      'queue-an-update-for-the-rate-limit',
     ],
   },
 };
