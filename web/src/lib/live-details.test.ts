@@ -62,6 +62,14 @@ describe('detailsOf (#6350)', () => {
     expect(d.words).toBe('token rejected');
   });
 
+  test('a refusal with no budget spent says the dashboard retries', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'rate_limited' },
+      NOW,
+    );
+    expect(d.next).toBe('The dashboard retries on its own.');
+  });
+
   test('lists each budget with what is left', () => {
     const d = detailsOf({ forge: 'github', rateLimits: [budget(100)] }, NOW);
     expect(d.budgets[0]).toContain('REST: 100 of 5,000 left');

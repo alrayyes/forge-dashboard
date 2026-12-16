@@ -86,6 +86,30 @@ describe('earlierDataNotice', () => {
     expect(notice.age?.since).toBe('2026-01-01T09:00:00Z');
   });
 
+  test('names the forge that is not answering beside a refused one', () => {
+    const notice = earlierDataNotice(
+      [{ label: 'GitHub' }, { label: 'Forgejo', refused: true }],
+      ago,
+    );
+    expect(text(notice)).toContain("GitHub isn't answering yet");
+  });
+
+  test('says the refused forge was refused for its rate limit', () => {
+    const notice = earlierDataNotice(
+      [{ label: 'GitHub' }, { label: 'Forgejo', refused: true }],
+      ago,
+    );
+    expect(text(notice)).toContain('rate limit refused');
+  });
+
+  test('does not say no action can run beside a refused forge', () => {
+    const notice = earlierDataNotice(
+      [{ label: 'GitHub' }, { label: 'Forgejo', refused: true }],
+      ago,
+    );
+    expect(text(notice)).not.toContain('no action can run');
+  });
+
   test('is short beside a banner that already carries the sentence', () => {
     const notice = earlierDataNotice(
       [{ label: 'Forgejo', staleSince: '2026-01-01T10:00:00Z' }],

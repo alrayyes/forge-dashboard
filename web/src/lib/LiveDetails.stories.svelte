@@ -293,6 +293,9 @@
     await expect(
       within(dialog).getByText(/This looks like a problem on this side/),
     ).toBeVisible();
+    await expect(
+      within(dialog).getByRole("button", { name: /^Retry/ }).offsetHeight,
+    ).toBeGreaterThanOrEqual(44);
     await userEvent.click(within(dialog).getByText("Last failed refresh"));
     await expect(within(dialog).getByText("In a row:")).toBeVisible();
     await expectNoViolations(canvasElement, "light");
@@ -304,6 +307,7 @@
   </button>
   <LiveDetails
     bind:this={outage}
+    {onretry}
     shared={{ looksLocal: true, signals: ["dns"] }}
     forges={[
       {
@@ -343,6 +347,11 @@
     await expect(
       within(dialog).queryByRole("button", { name: /^Retry/ }),
     ).toBeNull();
+    await expect(
+      within(dialog).getByRole("button", { name: "Sign in" }).offsetHeight,
+    ).toBeGreaterThanOrEqual(44);
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Sign in" }),
     );

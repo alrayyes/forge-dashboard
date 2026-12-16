@@ -126,8 +126,17 @@ const CAUSES: Record<string, string> = {
 
 const isoTime = (iso: string) => new Date(iso).toLocaleTimeString();
 
-function nextOf(f: Caused, label: string, words: string | null) {
-  if (words === null || words === 'budget spent') return null;
+function nextOf(
+  f: Caused,
+  label: string,
+  words: string | null,
+  limited: boolean,
+) {
+  if (words === null) return null;
+  // A budget that is spent has its own account above; a refusal with none
+  // spent has nothing else to say.
+  if (words === 'budget spent')
+    return limited ? null : 'The dashboard retries on its own.';
   if (f.errorKind === 'signin_expired')
     return `Your sign-in with ${label} has expired or was revoked. Sign in again.`;
   if (f.startupGap) return 'Retrying automatically.';
@@ -202,7 +211,13 @@ export function sharedNoteOf(
 // report and the facts the server recorded.
 function outageFacts(
   f: Caused,
-  at: { label: string; words: string | null; spent: boolean; outage: boolean },
+  at: {
+    label: string;
+    words: string | null;
+    spent: boolean;
+    outage: boolean;
+    limited: boolean;
+  },
   time: (iso: string) => string,
 ): Pick<
   ForgeDetails,
@@ -210,7 +225,7 @@ function outageFacts(
 > {
   const faulty = at.words !== null;
   return {
-    next: nextOf(f, at.label, at.words),
+    next: nextOf(f, at.label, at.words, at.limited),
     signIn: f.errorKind === 'signin_expired' && faulty && !at.spent,
     incident: at.outage ? incidentOf(f, at.label) : null,
     upstream:
@@ -265,7 +280,7 @@ export function detailsOf(
     retry: outage,
     ...outageFacts(
       f,
-      { label: forgeLabelOf(forge), words, spent, outage },
+      { label: forgeLabelOf(forge), words, spent, outage, limited },
       time,
     ),
   };

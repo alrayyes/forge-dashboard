@@ -282,6 +282,12 @@
     margin: 4px 0 0;
     padding-left: 18px;
   }
+  /* Sign in and Retry are the actions of the dialog, so they are touch-sized. */
+  .live-details-forge > button {
+    align-self: flex-start;
+    min-height: 44px;
+    min-width: 44px;
+  }
   .live-details-facts {
     margin: 4px 0 0;
   }
