@@ -41,6 +41,7 @@ export {
 export { default as FilterSheet } from './FilterSheet.svelte';
 export { createFilterBar } from './filter-bar.js';
 export { createFilterChrome } from './filter-chrome.js';
+export { wireFilterControls } from './filter-controls.js';
 export { createFilterSheet } from './filter-sheet.js';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';

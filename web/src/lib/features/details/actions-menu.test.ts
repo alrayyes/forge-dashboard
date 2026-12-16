@@ -61,4 +61,19 @@ describe('menuFromCells', () => {
     item?.run();
     expect(log).toEqual(['click']);
   });
+
+  test('pending follows the cell as it changes, not as it was when built', () => {
+    let held = 'false';
+    const button = {
+      id: '',
+      textContent: 'Renovate: Rebase',
+      getAttribute: (n: string) => (n === 'aria-disabled' ? held : null),
+      querySelector: () => null,
+      click: () => {},
+    };
+    const item = menuFromCells([[button as unknown as HTMLElement]])[0]![0]!;
+    expect(item.pending).toBe(false);
+    held = 'true';
+    expect(item.pending).toBe(true);
+  });
 });
