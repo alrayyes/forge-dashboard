@@ -14,7 +14,7 @@
   import CiPill from "#lib/ui/CiPill.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
-  import { referenceFromClick } from "#lib/reference-links.js";
+  import { onReferenceClick } from "#lib/reference-links.js";
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
@@ -879,15 +879,15 @@
   }
 
   function openReference(event: MouseEvent, b: MainBranch) {
-    const found = referenceFromClick(event);
-    if (!found) return;
-    event.preventDefault();
-    openItem(
-      { forge: b.forge, repo: found.repo, number: found.number },
-      found.url,
-      (found.anchor as HTMLElement).id,
-      repoLinkId(b),
-    );
+    onReferenceClick(event, (found, from) => {
+      openItem(
+        { forge: b.forge, repo: found.repo, number: found.number },
+        found.url,
+        from,
+        repoLinkId(b),
+      );
+      return true;
+    });
   }
 
   // Any other link to an item of a listed repository opens here too (#7205).
