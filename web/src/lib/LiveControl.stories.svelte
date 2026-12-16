@@ -3,6 +3,7 @@
   import axe from "axe-core";
   import { expect, fn, userEvent, waitFor, within } from "storybook/test";
   import LiveControl from "./LiveControl.svelte";
+  import { liveStatus } from "./live-control";
 
   const { Story } = defineMeta({
     title: "LiveControl",
@@ -28,6 +29,21 @@
       if (before === null) root.removeAttribute("data-theme");
       else root.setAttribute("data-theme", before);
     }
+  }
+
+  // The status word the control shows must be what liveStatus() says for these
+  // forges (#7528), and it must pass axe in both themes.
+  async function expectFaultWord(
+    el: HTMLElement,
+    forges: Parameters<typeof liveStatus>[1],
+  ) {
+    const word = liveStatus(false, forges);
+    await expect(word).not.toBe("Live");
+    await expect(
+      control(el).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe(word);
+    await expectNoViolations(el, "light");
+    await expectNoViolations(el, "dark");
   }
 
   const onpause = fn();
@@ -373,5 +389,175 @@
       within(dialog).getByRole("button", { name: "Close" }),
     );
     await waitFor(() => expect(document.activeElement).toBe(status));
+  }}
+/>
+
+<!-- One story per fault kind the status names (#7528). -->
+<Story
+  name="Fault: Token rejected"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", errorKind: "unauthorized", reachable: false }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Wrong URL"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", errorKind: "not_found", reachable: false }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Budget spent"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      {
+        forge: "github",
+        rateLimits: [
+          {
+            name: "rest",
+            limit: 5000,
+            remaining: 0,
+            resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+          },
+        ],
+      },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Sign-in expired"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", errorKind: "signin_expired", reachable: false },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Degraded"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", errorKind: "upstream_error", reachable: false },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Not reachable"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", errorKind: "unreachable", reachable: false }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Two faulty forges"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", errorKind: "unauthorized", reachable: false },
+      { forge: "forgejo", errorKind: "unreachable", reachable: false },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expect(liveStatus(false, args.forges)).toMatch(/ \+1$/);
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+
+<!-- The status word and the age text share one baseline, and the switch and
+     refresh stay centred on the control, at desktop and phone width, in both
+     themes (#7553). The word is a button here, the case that sat low. -->
+<Story
+  name="Shares one baseline"
+  args={{
+    paused: false,
+    updatedAt: ago(32),
+    forges: [{ forge: "github", reachable: false, errorKind: "unreachable" }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    const live = control(canvasElement);
+    const status = live.querySelector(".live-status") as HTMLElement;
+    const updated = live.querySelector(".live-updated") as HTMLElement;
+    const sw = live.querySelector(".live-switch") as HTMLElement;
+    const refresh = live.querySelector(".live-refresh") as HTMLElement;
+    // Same font size on both words, so the bottom of a text box is the
+    // baseline's offset from it alike: equal bottoms mean one baseline.
+    const textBottom = (node: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().bottom;
+    };
+    const middle = (node: HTMLElement) => {
+      const box = node.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const root = document.documentElement;
+    const before = root.getAttribute("data-theme");
+    const wrap = canvasElement.style.width;
+    try {
+      for (const theme of ["light", "dark"]) {
+        for (const width of ["1280px", "390px"]) {
+          root.setAttribute("data-theme", theme);
+          canvasElement.style.width = width;
+          const gap = Math.abs(textBottom(status) - textBottom(updated));
+          await expect(gap, `${theme} ${width} baseline gap`).toBeLessThan(1);
+          await expect(
+            Math.abs(middle(sw) - middle(refresh)),
+            `${theme} ${width} switch and refresh centre`,
+          ).toBeLessThan(1);
+          await expect(
+            Math.abs(middle(sw) - middle(live)),
+            `${theme} ${width} switch on the control's centre`,
+          ).toBeLessThan(1);
+        }
+      }
+    } finally {
+      canvasElement.style.width = wrap;
+      if (before === null) root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", before);
+    }
   }}
 />

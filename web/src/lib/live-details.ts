@@ -1,3 +1,4 @@
+import type { Schema } from './data/api.js';
 import { forgeLabelOf, statusPageUrlOf } from './forges.js';
 import {
   agoText,
@@ -21,6 +22,37 @@ const STILL_WORKS = [
   'Browsing, search and filters, over the last data the dashboard has. The updated time shows how old it is.',
 ];
 
+const WHAT: Record<Schema<'ForgeFailure'>['path'], string> = {
+  error: 'The last refresh failed.',
+  deadline: 'The last refresh got no answer in time and was given up.',
+  skipped:
+    'The last refresh was skipped because the one before it was still running. Nothing was asked.',
+};
+
+const ASKED: Record<Schema<'ForgeFailure'>['request'], string> = {
+  listing: 'Which repositories the forge has',
+  querying: 'The repositories themselves',
+  refresh: 'The whole refresh',
+};
+
+// How a request that got no response came to none, said as what was seen, not
+// as why the forge is down.
+const HOW: Record<NonNullable<Schema<'ForgeFailure'>['fault']>, string> = {
+  timeout: 'No answer in time',
+  dns: 'The name did not resolve',
+  refused: 'Nothing was listening',
+  reset: 'The connection was dropped',
+  tls: 'The secure handshake failed',
+  resources: 'This machine ran short of files, memory or ports',
+};
+
+const SIGNAL: Record<Schema<'SharedFailure'>['signals'][number], string> = {
+  deadline: 'A refresh got no answer in time or was not asked',
+  timeout: 'No answer in time',
+  dns: 'The name did not resolve',
+  resources: 'This machine ran short of files, memory or ports',
+};
+
 // What the details of the live status say about one forge (#6350).
 export type ForgeDetails = {
   forge: string;
@@ -42,6 +74,19 @@ export type ForgeDetails = {
   // budget, which comes back at its reset, and not for a rejected token or a
   // wrong URL, which only a change in settings fixes.
   retry: boolean;
+  // What the person can do about it, when the fault says (Settings, or the
+  // dashboard retrying on its own).
+  next: string | null;
+  // The fix the person can make from here: the sign-in has to be redone.
+  signIn: boolean;
+  // The forge's own report of an incident, for an outage.
+  incident: string | null;
+  // What the forge answered, for a server error that is not an outage.
+  upstream: string | null;
+  // How much of the data on screen is older, and the freshest read.
+  older: string | null;
+  // The facts the server recorded about the last failed refresh.
+  failure: { what: string; facts: { term: string; value: string }[] } | null;
 };
 
 // Which actions need which budget follows proactiveActionLockReason: Merge,
@@ -72,7 +117,134 @@ function offOf(
 
 const NEEDS_SETTINGS = new Set(['unauthorized', 'not_found', 'signin_expired']);
 
-export function detailsOf(f: Caused, now: number): ForgeDetails {
+const CAUSES: Record<string, string> = {
+  unauthorized: 'Check the token in Settings.',
+  not_found: 'Check the instance URL in Settings.',
+  unreachable: 'Retrying automatically.',
+  upstream_error: 'Retrying automatically.',
+};
+
+const isoTime = (iso: string) => new Date(iso).toLocaleTimeString();
+
+function nextOf(
+  f: Caused,
+  label: string,
+  words: string | null,
+  limited: boolean,
+) {
+  if (words === null) return null;
+  // A budget that is spent has its own account above; a refusal with none
+  // spent has nothing else to say.
+  if (words === 'budget spent')
+    return limited ? null : 'The dashboard retries on its own.';
+  if (f.errorKind === 'signin_expired')
+    return `Your sign-in with ${label} has expired or was revoked. Sign in again.`;
+  if (f.startupGap) return 'Retrying automatically.';
+  return CAUSES[f.errorKind ?? ''] ?? 'Something went wrong talking to it.';
+}
+
+// The forge's own report, said when it names something this page uses. A
+// restart still waiting for its first answer is not an outage to blame on the
+// forge.
+function incidentOf(f: Caused, label: string): string | null {
+  const incidents = f.providerStatus?.incidents ?? [];
+  const components = f.providerStatus?.components ?? [];
+  if (f.startupGap) return null;
+  if (incidents.length > 0) {
+    const affects =
+      components.length > 0 ? ` Affects: ${components.join(', ')}.` : '';
+    return `${label} reports an incident: ${incidents.join('; ')}.${affects}`;
+  }
+  return components.length > 0
+    ? `${label} reports trouble with: ${components.join(', ')}.`
+    : null;
+}
+
+function olderOf(f: Caused, time: (iso: string) => string): string | null {
+  const parts = [
+    f.staleRepoCount
+      ? `${f.staleRepoCount} ${f.staleRepoCount === 1 ? 'repository shows' : 'repositories show'} older data.`
+      : '',
+    f.freshestReadAt ? `The freshest read was ${time(f.freshestReadAt)}.` : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : null;
+}
+
+function failureOf(f: Caused, time: (iso: string) => string) {
+  const x = f.failure;
+  if (!x) return null;
+  return {
+    what: WHAT[x.path],
+    facts: [
+      { term: 'Asked', value: ASKED[x.request] },
+      ...(x.fault ? [{ term: 'How it failed', value: HOW[x.fault] }] : []),
+      { term: 'Recorded', value: time(x.at) },
+      {
+        term: 'In a row',
+        value: `${x.consecutive} ${x.consecutive === 1 ? 'refresh' : 'refreshes'}`,
+      },
+      {
+        term: 'Rows last read',
+        value: x.lastReadAt ? time(x.lastReadAt) : 'Never',
+      },
+    ],
+  };
+}
+
+// Said once for the whole dialog when the server reports that every forge
+// failing together looks like this side's fault.
+export function sharedNoteOf(
+  shared: Schema<'SharedFailure'> | undefined,
+  forges = 2,
+): { text: string; signals: string[] } | null {
+  if (shared?.looksLocal !== true) return null;
+  return {
+    text:
+      forges === 1
+        ? 'This looks like a problem on this side, not at the forges.'
+        : 'This looks like a problem on this side, not at the forges. They most likely share one cause.',
+    signals: shared.signals.map((s) => SIGNAL[s]),
+  };
+}
+
+// What an outage adds to the row: what to do, the sign-in, the forge's own
+// report and the facts the server recorded.
+function outageFacts(
+  f: Caused,
+  at: {
+    label: string;
+    words: string | null;
+    spent: boolean;
+    outage: boolean;
+    limited: boolean;
+  },
+  time: (iso: string) => string,
+): Pick<
+  ForgeDetails,
+  'next' | 'signIn' | 'incident' | 'upstream' | 'older' | 'failure'
+> {
+  const faulty = at.words !== null;
+  return {
+    next: nextOf(f, at.label, at.words, at.limited),
+    signIn: f.errorKind === 'signin_expired' && faulty && !at.spent,
+    incident: at.outage ? incidentOf(f, at.label) : null,
+    upstream:
+      at.outage &&
+      f.errorKind === 'upstream_error' &&
+      f.upstreamStatus &&
+      f.error
+        ? `${f.error}.`
+        : null,
+    older: faulty ? olderOf(f, time) : null,
+    failure: faulty ? failureOf(f, time) : null,
+  };
+}
+
+export function detailsOf(
+  f: Caused,
+  now: number,
+  time: (iso: string) => string = isoTime,
+): ForgeDetails {
   const words = faultWordsOf(f, now);
   const budgets = (f.rateLimits ?? []).map(
     (b) =>
@@ -106,6 +278,11 @@ export function detailsOf(f: Caused, now: number): ForgeDetails {
     off,
     stillWorks: limited ? STILL_WORKS : [],
     retry: outage,
+    ...outageFacts(
+      f,
+      { label: forgeLabelOf(forge), words, spent, outage, limited },
+      time,
+    ),
   };
 }
 

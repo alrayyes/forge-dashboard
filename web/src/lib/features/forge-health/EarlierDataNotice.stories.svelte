@@ -6,7 +6,7 @@
   const { Story } = defineMeta({
     title: "EarlierDataNotice",
     component: EarlierDataNotice,
-    args: { besideBanner: false, ago: () => "3h ago" },
+    args: { ago: () => "3h ago" },
   });
 
   const since = "2026-01-01T06:28:00Z";
@@ -50,17 +50,6 @@
   play={async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole("status")).toHaveTextContent(
       "Forge Board is starting up, so rows marked Earlier data are saved from 3h ago until GitHub and Forgejo answer, and no action can run on them until then.",
-    );
-  }}
-/>
-
-<!-- The unreachable banner above it already says what the marked rows are. -->
-<Story
-  name="Beside the unreachable banner"
-  args={{ forges: [forgejo], besideBanner: true }}
-  play={async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("status")).toHaveTextContent(
-      "Forgejo isn't answering yet either, and its rows are from 3h ago.",
     );
   }}
 />

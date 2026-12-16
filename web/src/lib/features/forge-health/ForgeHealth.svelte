@@ -2,7 +2,7 @@
   // The toolbar's forge health: a chip while a forge is starting up or rate
   // limited, the note that its rows are old, each budget with a label, and the
   // cause of an outage. A healthy forge draws nothing (#3681) and an outage is
-  // the banner's to say (#3719); the live region speaks both.
+  // the status details' to say (#3719); the live region speaks both.
   import { forgeLabelOf } from "#lib/forges.js";
   import {
     chipClass,
@@ -65,7 +65,7 @@
       .sort((a, b) => budgetLabel(a.name).localeCompare(budgetLabel(b.name)))
       .filter((b) => showsOnOverview(b))
       .map((b) => budgetText(`${shortName(f)} ${budgetLabel(b.name)}`, b));
-  // An unreachable forge is the banner's: no chip, no age line, no cause line.
+  // An unreachable forge is the status details': no chip, no age line, no cause line.
   // One that is rate limited as well has no unreachable banner, so it keeps all
   // three.
   const shown = (f: Forge) => !(isOutage(f) && !limited(f));

@@ -346,10 +346,13 @@ One Go binary serves all of it. `web/` builds to static files that
 - **The toolbar's forge health** is `web/src/lib/features/forge-health/`:
   `ForgeHealthBar.svelte` draws the chips and the one live region that says each
   forge's state, whose words are `health-announcement.ts`.
-  `UnreachableBanner.svelte` draws the banner for the forges that are down,
-  which `unreachable-banner.ts` picks and words. `EarlierDataNotice.svelte`
-  draws the notice about marked rows for a forge that banner doesn't cover, told
-  what by `notice-forges.ts`. `rate-limit-banner.ts` works out the alerts for a
+  A forge that is down has no banner: the live status details
+  (`LiveDetails.svelte`, worded by `live-details.ts`) carry its cause, the
+  incident on its status page, how much is older data, the facts of the last
+  failed refresh, the sign-in button and Retry. `EarlierDataNotice.svelte`
+  draws the one notice about marked rows for every forge that is down or
+  starting, told what by `notice-forges.ts`. `rate-limit-banner.ts` works out
+  the alerts for a
   spent or low request budget, which lock the rows and re-enable them at the
   reset; the live status details (`live-details.ts`) word them.
   `ErrorBanner.svelte` draws the banner for a failed

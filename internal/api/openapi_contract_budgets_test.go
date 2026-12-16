@@ -46,3 +46,18 @@ func TestContract_ForgeApiBudgetRateLimitsIsInTheSpec(t *testing.T) {
 	states = append(states, cost.Properties["state"].Value.Enum...)
 	assert.ElementsMatch(t, []any{string(dashboard.PollCostKnown), string(dashboard.PollCostUnknown)}, states)
 }
+
+// ForgeHealth.refreshHeldUntil says until when background refreshes are held
+// at the reserve (#6350); the spec carries it as an optional date-time.
+func TestContract_ForgeHealthRefreshHeldUntilIsInTheSpec(t *testing.T) {
+	t.Parallel()
+
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	require.NoError(t, err)
+
+	health := doc.Components.Schemas["ForgeHealth"].Value
+	prop := health.Properties["refreshHeldUntil"]
+	require.NotNil(t, prop)
+	assert.Equal(t, "date-time", prop.Value.Format)
+	assert.NotContains(t, health.Required, "refreshHeldUntil")
+}

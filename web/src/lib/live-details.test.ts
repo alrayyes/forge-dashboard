@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges.js';
-import { detailsOf, hasDetails } from './live-details.js';
+import {
+  forgeLabelOf,
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './forges.js';
+import { detailsOf, hasDetails, sharedNoteOf } from './live-details.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const ahead = new Date(NOW + 3_600_000).toISOString();
@@ -56,6 +60,14 @@ describe('detailsOf (#6350)', () => {
       NOW,
     );
     expect(d.words).toBe('token rejected');
+  });
+
+  test('a refusal with no budget spent says the dashboard retries', () => {
+    const d = detailsOf(
+      { forge: 'github', reachable: false, errorKind: 'rate_limited' },
+      NOW,
+    );
+    expect(d.next).toBe('The dashboard retries on its own.');
   });
 
   test('lists each budget with what is left', () => {
@@ -232,5 +244,165 @@ describe('hasDetails (#6350)', () => {
     expect(
       hasDetails([{ forge: 'github', rateLimits: [budget(4000)] }], NOW),
     ).toBe(true);
+  });
+});
+
+describe('detailsOf: what an outage says (#6350)', () => {
+  const down = { forge: 'github', reachable: false };
+  const time = (iso: string) => `at ${iso.slice(11, 16)}`;
+
+  test('says what to do about a rejected token, a wrong URL and a retry', () => {
+    expect(detailsOf({ ...down, errorKind: 'unauthorized' }, NOW).next).toBe(
+      'Check the token in Settings.',
+    );
+    expect(detailsOf({ ...down, errorKind: 'not_found' }, NOW).next).toBe(
+      'Check the instance URL in Settings.',
+    );
+    expect(detailsOf({ ...down, errorKind: 'unreachable' }, NOW).next).toBe(
+      'Retrying automatically.',
+    );
+  });
+
+  test('says nothing to do for a forge with no fault', () => {
+    expect(detailsOf({ forge: 'github' }, NOW).next).toBeNull();
+  });
+
+  test('offers Sign in only for an expired sign-in', () => {
+    expect(
+      detailsOf({ ...down, errorKind: 'signin_expired' }, NOW).signIn,
+    ).toBe(true);
+    expect(detailsOf({ ...down, errorKind: 'unreachable' }, NOW).signIn).toBe(
+      false,
+    );
+  });
+
+  test('repeats the forge incident and what it affects', () => {
+    const d = detailsOf(
+      {
+        ...down,
+        errorKind: 'unreachable',
+        providerStatus: {
+          indicator: 'major',
+          incidents: ['Degraded API'],
+          components: ['Git'],
+        },
+      },
+      NOW,
+    );
+    expect(d.incident).toBe(
+      `${forgeLabelOf('github')} reports an incident: Degraded API. Affects: Git.`,
+    );
+  });
+
+  test('names only the components when there is no incident', () => {
+    const d = detailsOf(
+      {
+        ...down,
+        errorKind: 'unreachable',
+        providerStatus: {
+          indicator: 'major',
+          incidents: [],
+          components: ['Git', 'Actions'],
+        },
+      },
+      NOW,
+    );
+    expect(d.incident).toBe(
+      `${forgeLabelOf('github')} reports trouble with: Git, Actions.`,
+    );
+  });
+
+  test('keeps the incident out of a rejected token', () => {
+    const d = detailsOf(
+      {
+        ...down,
+        errorKind: 'unauthorized',
+        providerStatus: {
+          indicator: 'major',
+          incidents: ['Degraded API'],
+          components: [],
+        },
+      },
+      NOW,
+    );
+    expect(d.incident).toBeNull();
+  });
+
+  test('says what a forge answered for a server error', () => {
+    const d = detailsOf(
+      {
+        ...down,
+        errorKind: 'upstream_error',
+        upstreamStatus: 502,
+        error: 'GitHub answered 502',
+      },
+      NOW,
+    );
+    expect(d.upstream).toBe('GitHub answered 502.');
+  });
+
+  test('counts the repositories that show older data', () => {
+    const d = detailsOf(
+      {
+        ...down,
+        errorKind: 'unreachable',
+        staleRepoCount: 2,
+        freshestReadAt: '2026-12-15T11:30:00Z',
+      },
+      NOW,
+      time,
+    );
+    expect(d.older).toBe(
+      '2 repositories show older data. The freshest read was at 11:30.',
+    );
+    expect(detailsOf({ ...down, staleRepoCount: 1 }, NOW, time).older).toBe(
+      '1 repository shows older data.',
+    );
+  });
+
+  test('lists the facts of the last failed refresh', () => {
+    const d = detailsOf(
+      {
+        ...down,
+        errorKind: 'unreachable',
+        failure: {
+          path: 'deadline',
+          request: 'listing',
+          fault: 'dns',
+          at: '2026-12-15T11:59:00Z',
+          consecutive: 3,
+        },
+      },
+      NOW,
+      time,
+    );
+    expect(d.failure?.what).toBe(
+      'The last refresh got no answer in time and was given up.',
+    );
+    expect(d.failure?.facts).toEqual([
+      { term: 'Asked', value: 'Which repositories the forge has' },
+      { term: 'How it failed', value: 'The name did not resolve' },
+      { term: 'Recorded', value: 'at 11:59' },
+      { term: 'In a row', value: '3 refreshes' },
+      { term: 'Rows last read', value: 'Never' },
+    ]);
+  });
+});
+
+describe('sharedNoteOf (#6350)', () => {
+  test('says nothing unless the fault looks to be on this side', () => {
+    expect(sharedNoteOf(undefined)).toBeNull();
+    expect(sharedNoteOf({ looksLocal: false, signals: [] })).toBeNull();
+  });
+
+  test('says the fault looks local and lists the signals', () => {
+    const n = sharedNoteOf({ looksLocal: true, signals: ['dns', 'timeout'] });
+    expect(n?.text).toBe(
+      'This looks like a problem on this side, not at the forges. They most likely share one cause.',
+    );
+    expect(n?.signals).toEqual([
+      'The name did not resolve',
+      'No answer in time',
+    ]);
   });
 });

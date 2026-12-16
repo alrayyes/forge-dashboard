@@ -19,7 +19,7 @@
   } from "#lib/changelog-references.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { referenceFromClick } from "#lib/reference-links.js";
+  import { onReferenceClick } from "#lib/reference-links.js";
   import { catchItemLinks } from "#lib/in-app-links.js";
 
   // One entry per release in CHANGELOG.md, written to /changelog.json at
@@ -117,17 +117,19 @@
   let anchorCount = 0;
 
   function openReference(event: MouseEvent) {
-    const found = referenceFromClick(event);
-    if (!found || !project) return;
-    const ref = {
-      forge: project.forge,
-      repo: found.repo,
-      number: found.number,
-    };
-    const anchor = found.anchor as HTMLElement;
-    if (!anchor.id) anchor.id = `release-ref-${++anchorCount}`;
-    event.preventDefault();
-    openItem(ref, found.url, anchor.id);
+    onReferenceClick(
+      event,
+      (found, from) => {
+        if (!project) return false;
+        openItem(
+          { forge: project.forge, repo: found.repo, number: found.number },
+          found.url,
+          from,
+        );
+        return true;
+      },
+      () => `release-ref-${++anchorCount}`,
+    );
   }
 
   function openItem(

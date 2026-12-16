@@ -2360,6 +2360,9 @@ select.col-filter {
   display: flex;
   flex: 1 1 9rem;
   flex-wrap: wrap;
+  /* The word's button is taller than the text beside it: line up the text, not
+     the boxes (#7553). */
+  align-items: baseline;
   column-gap: 10px;
   min-width: 0;
   /* Without this, words shorter than the basis push refresh onto a new line. */

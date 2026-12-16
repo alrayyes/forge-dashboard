@@ -203,3 +203,41 @@ func TestFlow_BeginLogin_PastAClientsBound_DropsItsOldestAttempt(t *testing.T) {
 	_, _, err = flow.CompleteLogin(t.Context(), second, secondBrowser, "the-code")
 	assert.NoError(t, err, "only the oldest made room")
 }
+
+func TestFlow_CheckIssuer(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		iss  string
+		want bool
+	}{
+		"none sent":                 {"", true},
+		"the instance":              {"https://git.example.com", true},
+		"the instance with a slash": {"https://git.example.com/", true},
+		"another instance":          {"https://evil.example.com", false},
+		"a prefix of the instance":  {"https://git.example.co", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			forge := newFakeForge(t)
+			flow := newFlow(t, forge, time.Now)
+			state, _ := beginLogin(t, flow, forge)
+
+			assert.Equal(t, tt.want, flow.CheckIssuer(state, tt.iss))
+		})
+	}
+}
+
+func TestFlow_CheckIssuer_OnAnAttemptWithNoInstance_AcceptsAnything(t *testing.T) {
+	t.Parallel()
+
+	forge := newFakeForge(t)
+	flow := newFlow(t, forge, time.Now)
+	raw, _, err := flow.BeginLogin(forgeEndpoint(forge), "", "198.51.100.1", "")
+	require.NoError(t, err)
+	u, err := url.Parse(raw)
+	require.NoError(t, err)
+
+	assert.True(t, flow.CheckIssuer(u.Query().Get("state"), "https://anything.example"))
+}

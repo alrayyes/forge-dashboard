@@ -1,6 +1,6 @@
 <script lang="ts">
   // Said once above the list for the rows marked Earlier data (#5127), for a
-  // forge the unreachable banner doesn't cover, such as one still starting up.
+  // forge that is down or still starting up.
   // The page hands over a new list every second, which is what keeps the
   // relative age counting (#3745). It holds nothing focusable.
   import { earlierDataNotice } from "#lib/earlier-data.js";
@@ -8,23 +8,19 @@
 
   let {
     forges,
-    besideBanner,
     ago,
   }: {
     // The forges to name; none draws nothing.
     forges: NoticeForge[];
-    // Whether the unreachable banner already carries the sentence about marked
-    // rows, so that this only names the other forge.
-    besideBanner: boolean;
     // The age of the rows, as the page words it ("5m ago").
     ago: (iso: string) => string;
   } = $props();
 
   const copy = $derived(
-    forges.length > 0 ? earlierDataNotice(forges, ago, besideBanner) : null,
+    forges.length > 0 ? earlierDataNotice(forges, ago) : null,
   );
   // What it has to say, the counting age apart.
-  const news = $derived(JSON.stringify([forges, besideBanner]));
+  const news = $derived(JSON.stringify(forges));
 </script>
 
 <!-- Drawn anew only when it would say something else, so a screen reader hears
@@ -33,10 +29,7 @@
 {#if copy}
   {#key news}
     <div id="earlier-data-notice" class="earlier-data-notice" role="status">
-      {copy.before}{#if copy.age}<span
-          class="unreachable-banner-age"
-          aria-live="off"
-        >
+      {copy.before}{#if copy.age}<span class="earlier-data-age" aria-live="off">
           {copy.age.text}
         </span>{/if}{copy.after}
     </div>

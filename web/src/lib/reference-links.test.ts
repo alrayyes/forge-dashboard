@@ -1,6 +1,10 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { referenceAt, referenceFromClick } from './reference-links';
+import {
+  onReferenceClick,
+  referenceAt,
+  referenceFromClick,
+} from './reference-links';
 
 // https://github.com/alrayyes/forge-dashboard/issues/3744
 // A click on a rendered reference hands the dialog host the repository and
@@ -75,5 +79,66 @@ describe('referenceAt', () => {
     expect(got?.untracked).toBe(true);
     expect(referenceAt({ closest: () => null })).toBeNull();
     expect(referenceAt(null)).toBeNull();
+  });
+});
+
+// https://github.com/alrayyes/forge-dashboard/issues/7541
+// One handler for every dialog host: a plain click opens the item, names the
+// anchor for focus return and is kept from following the link.
+describe('onReferenceClick', () => {
+  const run = (
+    over: Record<string, unknown> = {},
+    open: (found: unknown, from: string) => boolean = () => true,
+    link: { id: string; dataset: object } = { id: '', dataset: anchor.dataset },
+  ) => {
+    let prevented = 0;
+    const opened: [unknown, string][] = [];
+    const event = click({
+      target: { closest: () => link },
+      preventDefault: () => prevented++,
+      ...over,
+    });
+    onReferenceClick(
+      event as never,
+      (found, from) => {
+        opened.push([found, from]);
+        return open(found, from);
+      },
+      () => 'ref-1',
+    );
+    return { prevented, opened, link };
+  };
+
+  test('opens a plain click, names the anchor and stops the link', () => {
+    const { prevented, opened, link } = run();
+    expect(prevented).toBe(1);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]?.[1]).toBe('ref-1');
+    expect(link.id).toBe('ref-1');
+  });
+
+  test('keeps an id the anchor already has', () => {
+    const { opened } = run({}, undefined, {
+      id: 'mine',
+      dataset: anchor.dataset,
+    });
+    expect(opened[0]?.[1]).toBe('mine');
+  });
+
+  test('leaves modified, middle and handled clicks alone', () => {
+    for (const over of [
+      { ctrlKey: true },
+      { button: 1 },
+      { defaultPrevented: true },
+      { target: { closest: () => null } },
+    ]) {
+      const { prevented, opened } = run(over);
+      expect(prevented).toBe(0);
+      expect(opened).toEqual([]);
+    }
+  });
+
+  test('lets the browser follow when the host declines', () => {
+    expect(run({}, () => false).prevented).toBe(0);
   });
 });
