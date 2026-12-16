@@ -246,7 +246,7 @@ test('draws the whole row into its element at once, with no text between', () =>
     'pill-tip-host',
   ]);
   expect(shape(at(row, '.state-group'))).toEqual(['ci-slot', 'attr-cluster']);
-  expect(shape(at(row, '.ci-slot'))).toEqual(['ci-pill']);
+  expect(shape(at(row, '.ci-slot'))).toEqual(['ci-pill', 'ci-tally']);
   expect(at(row, '.go').textContent).toBe('→');
   const stray = [
     row,

@@ -12,7 +12,7 @@ const singleUserSpecs = [
   '**/signin-expired-banner.spec.ts',
   'phone-refresh-focus.spec.ts',
   '**/activity-cell.spec.ts',
-  '**/ci-pill-popover.spec.ts',
+  '**/ci-counts.spec.ts',
   '**/behind-chip.spec.ts',
   '**/mock-spec-guard.spec.ts',
   '**/first-login-setup.spec.ts',

@@ -452,8 +452,9 @@ describe('foldPullRequest reportsQueued', () => {
   }
 });
 
-// The popover calls only a really queued job queued (#6293).
-describe('the popover of a pill with an unreported check', () => {
+// The counts beside the pill know five states (#6158), so a check nothing has
+// reported is counted as waiting with the queued job.
+describe('the counts of a pill with an unreported check', () => {
   const kinds: [string, Check][] = [
     [
       'marked as not reported',
@@ -463,12 +464,12 @@ describe('the popover of a pill with an unreported check', () => {
   ];
   for (const [name, check] of kinds) {
     for (const [cls, beside, first] of [
-      ['pending', ['queued'], []],
-      ['failure', ['failure', 'queued'], ['1 check failed']],
+      ['pending', ['queued'], ''],
+      ['failure', ['failure', 'queued'], '1 failed, '],
     ] as const) {
-      test(`counts it apart on a ${cls} pill, ${name}`, () => {
+      test(`counts it as waiting on a ${cls} pill, ${name}`, () => {
         const fold = foldPullRequest('unknown', [...jobs(...beside), check]);
-        const { tip } = ciPillModel({
+        const { tally } = ciPillModel({
           cls,
           glyph: 'running',
           word: 'Running',
@@ -476,11 +477,7 @@ describe('the popover of a pill with an unreported check', () => {
           reportsQueued: fold?.reportsQueued,
         });
 
-        expect(tip?.rows.map((row) => row.text)).toEqual([
-          ...first,
-          '1 check queued',
-          '1 check not reported',
-        ]);
+        expect(tally?.label).toBe(`Checks: ${first}2 waiting`);
       });
     }
   }

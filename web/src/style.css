@@ -937,27 +937,24 @@ section.board {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   margin-bottom: 22px;
-  overflow: hidden;
+  /* clip, not hidden: hidden makes the card a scroll container, and the sticky
+     header below would stick to the card instead of the page. */
+  overflow: clip;
+  min-width: 0;
 }
-/* The clip is for the rounded corners, and it also cut off the CI pill's
-   popover where it hangs past the last row (#6341). It is lifted only while a
-   popover is open; min-width stands in for what the clip gave a flex item.
-   A locked button's reason is cut off the same way (#6408). */
-section.board:has(
-  :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
-) {
+/* The clip is for the rounded corners, and it would also cut off a locked
+   button's reason where it hangs past the last row (#6408). It is lifted only
+   while the reason shows; min-width stands in for what the clip gave a flex
+   item. */
+section.board:has(.row-action-locked:is(:hover, :focus-within)) {
   overflow: visible;
   min-width: 0;
 }
 /* The last row keeps the card's corners while the clip is off. */
-section.board:has(
-    :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
-  )
+section.board:has(.row-action-locked:is(:hover, :focus-within))
   :is(#pr-rows, #issue-rows)
   > :last-child,
-section.board:has(
-    :is(.ci-pill[data-tip-open], .row-action-locked:is(:hover, :focus-within))
-  )
+section.board:has(.row-action-locked:is(:hover, :focus-within))
   #pr-rows
   > .stack-group:last-child
   > .stack-member:last-child
@@ -983,6 +980,32 @@ section.board:has(
   color: var(--ink-2);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* The card header stays in view while the list scrolls (#6350). It is
+   released below where it would cover too much of the screen. */
+section.board > .board-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface);
+  /* Opaque and square, so keep the card's top corners where a popover lifts
+     the card's clip. */
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+/* A focused control scrolls into view below the header and not under it
+   (WCAG 2.4.11). */
+html {
+  scroll-padding-top: 6rem;
+}
+/* A short viewport, which is what 400% text leaves, so enlarged text reflows. */
+@media (height <= 480px) {
+  html {
+    scroll-padding-top: 0;
+  }
+  section.board > .board-head {
+    position: static;
+  }
 }
 
 /* The count is a result total: the number is the one thing a person scans for
@@ -1573,6 +1596,12 @@ section.board:has(
       row-gap: 4px;
       align-items: center;
     }
+    /* Lines under the counts (#6158) sit clear of them, in room taken from
+       the row's padding. */
+    .row:not(.issue-row) .status-cell:has(> .state-group .ci-tally) {
+      row-gap: 8px;
+      margin-block: -4px;
+    }
     .row:not(.issue-row) .status-cell > * {
       grid-column: 1 / -1;
     }
@@ -1869,6 +1898,14 @@ section.board:has(
     }
     .row:not(.issue-row) .status-cell .ci-pill {
       min-height: var(--pill-line);
+    }
+    /* The counts hang under the pill (#6158): the next line starts below
+       them, and the cell takes that room back from the row's padding. */
+    .row:not(.issue-row) .status-cell:has(> .state-group .ci-tally) {
+      margin-bottom: -6px;
+    }
+    .row:not(.issue-row) .status-cell > .state-group:has(.ci-tally) {
+      margin-bottom: 6px;
     }
     .row:not(.issue-row) .title {
       display: flex;
@@ -4046,6 +4083,13 @@ footer a.mono:focus-visible {
     flex-flow: row wrap;
     justify-content: flex-start;
   }
+  /* Beside the counts (#6158) less is left of the line: a chip that doesn't
+     fit takes the next one rather than running off the card. */
+  .row:not(.issue-row)
+    .status-cell:has(> .state-group .ci-tally)
+    > .status-flags {
+    min-width: min-content;
+  }
   /* The chip is shorter than the CI pill's 44px line, and sat flush with its
      top. The margin keeps it on that line's middle, also where the comment
      pill wraps under it (#7302). */
@@ -4565,6 +4609,7 @@ button.bottom-nav-link {
 }
 .pipeline-check-status .check-glyph,
 .ci-filter-pill .check-glyph,
+.ci-tally .check-glyph,
 .ci-pill .check-glyph {
   width: 14px;
   height: 14px;
@@ -4592,11 +4637,13 @@ button.bottom-nav-link {
    prefers-reduced-motion. Amber stays Running's colour; Queued is blue. */
 .pipeline-check-status .check-glyph-clock,
 .ci-filter-pill .check-glyph-clock,
+.ci-tally .check-glyph-clock,
 .ci-pill .check-glyph-clock {
   display: none;
 }
 .pipeline-check-status .check-glyph-arc,
 .ci-filter-pill .check-glyph-arc,
+.ci-tally .check-glyph-arc,
 .ci-pill .check-glyph-arc {
   animation: check-spin 1.2s linear infinite;
 }
@@ -4625,11 +4672,13 @@ button.bottom-nav-link {
 @media (prefers-reduced-motion: reduce) {
   .pipeline-check-status .check-glyph-arc,
   .ci-filter-pill .check-glyph-arc,
+  .ci-tally .check-glyph-arc,
   .ci-pill .check-glyph-arc {
     display: none;
   }
   .pipeline-check-status .check-glyph-clock,
   .ci-filter-pill .check-glyph-clock,
+  .ci-tally .check-glyph-clock,
   .ci-pill .check-glyph-clock {
     display: block;
   }
@@ -6457,6 +6506,10 @@ footer a[aria-current="page"] {
 /* A phone or small screen (760px and narrower): the live control and the count share the first
    line and each action is a full-width 44px button below, one per line. */
 @media (width <= 760px) {
+  /* With the stacked buttons showing, the header is far taller than 64px. */
+  section.board > .board-head:has(.bulk-action:not([hidden])) {
+    position: static;
+  }
   .board-head-controls {
     flex: 1 1 100%;
     justify-content: space-between;
