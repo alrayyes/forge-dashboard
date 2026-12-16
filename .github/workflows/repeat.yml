@@ -22,4 +22,4 @@ jobs:
       - name: repeat the spec
         env:
           E2E_BINARY: "${{ github.workspace }}/forge-dashboard"
-        run: bunx playwright test tests/dialog-chain-close-focus.spec.ts --project=single-user --retries=0 --repeat-each=20 --grep "does not hold leaves nothing behind" --reporter=line
+        run: bunx playwright test tests/dialog-chain-close-focus.spec.ts --project=single-user --retries=0 --repeat-each=30 --grep "does not hold leaves nothing behind" --reporter=line

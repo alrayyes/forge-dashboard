@@ -185,8 +185,22 @@ async function expectTitleBoxUntouched(page: Page) {
 // sees the browser's answer, not ours (#4351 review), so wait for no open
 // dialog and then for a turn of the page's event loop.
 async function closeAndSettle(page: Page) {
+  const desc = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('dialog')].map(
+        (d) =>
+          `${d.open ? 'OPEN' : 'closed'}|${d.getAttribute('aria-label') ?? d.getAttribute('aria-labelledby')}|${d.innerText.slice(0, 80).replace(/\n/g, ' / ')}|active=${document.activeElement?.tagName}.${(document.activeElement as HTMLElement)?.className}`,
+      ),
+    );
+  const before = await desc();
   await page.keyboard.press('Escape');
-  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  try {
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  } catch (e) {
+    console.log('DIAG before', JSON.stringify(before));
+    console.log('DIAG after', JSON.stringify(await desc()));
+    throw e;
+  }
   await page.evaluate(
     () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
   );
