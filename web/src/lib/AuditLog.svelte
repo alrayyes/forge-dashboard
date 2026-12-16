@@ -26,6 +26,7 @@
   import FilterPill from "./FilterPill.svelte";
   import { catchItemLinks, type TrackedRepo } from "./in-app-links";
   import LiveControl from "./LiveControl.svelte";
+  import RepoCombobox from "./RepoCombobox.svelte";
   import PullRequestDetailsDialog from "./PullRequestDetailsDialog.svelte";
   import Tabs from "./Tabs.svelte";
   import { effectiveZone, formatClock, timezone } from "./time.svelte";
@@ -173,6 +174,11 @@
     if (live) filtersChanged();
   }
 
+  function setRepo(f: AuditFilters, value: string, live: boolean) {
+    f.repo = value;
+    if (live) filtersChanged();
+  }
+
   function setWhen(
     f: AuditFilters,
     value: "1h" | "24h" | "7d" | "custom",
@@ -203,6 +209,7 @@
   const activeCount = $derived(
     filters.groups.length +
       (filters.outcome === "any" ? 0 : 1) +
+      (filters.repo ? 1 : 0) +
       (filters.show === "actions" && filters.by !== "anyone" ? 1 : 0) +
       (filters.when === "24h" ? 0 : 1),
   );
@@ -290,6 +297,23 @@
       (r) => r?.url && r.fullName,
     ),
   );
+
+  // What Target offers: the tracked repositories and those in the events on
+  // screen, each once whatever its case, and the chosen one even if neither
+  // lists it.
+  const repoOptions = $derived.by(() => {
+    const seen = new Map<string, string>();
+    const add = (name?: string) => {
+      if (name && !seen.has(name.toLowerCase()))
+        seen.set(name.toLowerCase(), name);
+    };
+    for (const r of repos) add(r.fullName);
+    for (const e of events) add(e.attrs?.repo);
+    add(filters.repo);
+    return [...seen.values()].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" }),
+    );
+  });
 
   function targetOf(e: ServerEvent) {
     const repo = e.attrs?.repo;
@@ -779,6 +803,16 @@
       {/each}
     </FilterGroup>
   {/if}
+  <FilterGroup label="Target" id="audit-target" class="target-group">
+    <RepoCombobox
+      id={live ? "audit-target-input" : "audit-target-input-sheet"}
+      labelledby="audit-target-label"
+      options={repoOptions}
+      value={f.repo}
+      inline={!live}
+      onchange={(v) => setRepo(f, v, live)}
+    />
+  </FilterGroup>
   {#if view.tab === "actions"}
     <FilterGroup label="By" id="audit-by">
       {#each bys as [value, name, icon] (value)}

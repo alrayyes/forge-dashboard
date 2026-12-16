@@ -294,7 +294,7 @@ test('By is a grey pill: You, Automation or Server', async () => {
   await expect.element(by.filter({ hasText: 'Server' })).toBeVisible();
 });
 
-test('the filters run Outcome, Event, By, When', async () => {
+test('the filters run Outcome, Event, Target, By, When', async () => {
   serve({
     events: [event(1, { attrs: { repo: 'acme/widgets' } })],
     cut: false,
@@ -304,7 +304,7 @@ test('the filters run Outcome, Event, By, When', async () => {
   const heads = [
     ...document.querySelectorAll('[role="group"] > .filter-group-label'),
   ].map((l) => l.textContent?.trim());
-  expect(heads).toEqual(['Outcome', 'Event', 'By', 'When']);
+  expect(heads).toEqual(['Outcome', 'Event', 'Target', 'By', 'When']);
 });
 
 const initiatorsOf = (url: string | undefined) =>
@@ -779,4 +779,149 @@ test('a long API route is cut inside its card and stays in the title', async () 
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
   const root = document.documentElement;
   expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+});
+
+// ---- the Target filter (#7570) ----
+
+const repoOf = (url: string | undefined) =>
+  new URL(url ?? '', 'http://x').searchParams.get('repo');
+const target = () => page.getByRole('combobox', { name: 'Target' });
+
+function serveTargets() {
+  dashboardRead.data = {
+    repos: [
+      {
+        forge: 'github',
+        fullName: 'acme/docs',
+        url: 'https://github.com/acme/docs',
+      },
+      {
+        forge: 'github',
+        fullName: 'acme/api',
+        url: 'https://github.com/acme/api',
+      },
+    ],
+  } as never;
+  return serve({
+    events: [
+      event(1, { attrs: { repo: 'acme/widgets', number: '1' } }),
+      event(2, { attrs: { repo: 'ACME/Docs', number: '2' } }),
+    ],
+    cut: false,
+  });
+}
+afterEach(() => resetDashboardRead());
+
+test('Target lists tracked repositories and those in the loaded events, once each', async () => {
+  serveTargets();
+  render(AuditLog);
+  await expect
+    .poll(
+      () =>
+        cardTexts().length +
+        document.querySelectorAll('tbody tr:not(.day)').length,
+    )
+    .toBe(2);
+  await userEvent.click(target());
+  const names = () =>
+    [...document.querySelectorAll('[role="option"]')].map((o) =>
+      o.textContent?.trim(),
+    );
+  await expect.poll(names).toEqual(['acme/api', 'acme/docs', 'acme/widgets']);
+});
+
+test('choosing a listed repository sends repo, and the combobox shows it', async () => {
+  const urls = serveTargets();
+  render(AuditLog);
+  await expect.poll(() => urls.length).toBe(1);
+  expect(repoOf(urls[0])).toBeNull();
+  await userEvent.click(target());
+  await userEvent.click(page.getByRole('option', { name: 'acme/docs' }));
+  await expect.poll(() => repoOf(urls.at(-1))).toBe('acme/docs');
+  await expect.element(target()).toHaveValue('acme/docs');
+  expect(location.search).toBe('?repo=acme%2Fdocs');
+});
+
+test('typing narrows the list but a partial name is never sent', async () => {
+  const urls = serveTargets();
+  render(AuditLog);
+  await expect.poll(() => urls.length).toBe(1);
+  await userEvent.click(target());
+  await userEvent.keyboard('wid');
+  const names = () =>
+    [...document.querySelectorAll('[role="option"]')].map((o) =>
+      o.textContent?.trim(),
+    );
+  await expect.poll(names).toEqual(['acme/widgets']);
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(page.getByRole('heading', { name: 'Audit log' }));
+  expect(urls.length).toBe(1);
+  await expect.element(target()).toHaveValue('');
+});
+
+test('the keyboard picks a repository: arrows and Enter', async () => {
+  const urls = serveTargets();
+  render(AuditLog);
+  await expect.poll(() => urls.length).toBe(1);
+  await userEvent.click(target());
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+  await expect.poll(() => repoOf(urls.at(-1))).toBe('acme/docs');
+});
+
+test('Target never offers a #number', async () => {
+  serveTargets();
+  render(AuditLog);
+  await userEvent.click(target());
+  await userEvent.keyboard('#1');
+  expect(document.querySelectorAll('[role="option"]').length).toBe(0);
+});
+
+test('the repository is read from the address, cleared by its x and by Clear filters', async () => {
+  history.replaceState(
+    history.state,
+    '',
+    `${location.pathname}?repo=acme%2Fdocs`,
+  );
+  const urls = serveTargets();
+  render(AuditLog);
+  await expect.element(target()).toHaveValue('acme/docs');
+  expect(repoOf(urls[0])).toBe('acme/docs');
+  await userEvent.click(page.getByRole('button', { name: 'Clear Target' }));
+  await expect.poll(() => repoOf(urls.at(-1))).toBeNull();
+  await userEvent.click(target());
+  await userEvent.click(page.getByRole('option', { name: 'acme/api' }));
+  await expect.poll(() => repoOf(urls.at(-1))).toBe('acme/api');
+  await userEvent.click(
+    page.getByRole('button', { name: 'Clear filters' }).first(),
+  );
+  await expect.element(target()).toHaveValue('');
+  expect(location.search).toBe('');
+});
+
+test('the API requests tab has its own Target, kept as r_repo', async () => {
+  history.replaceState(history.state, '', `${location.pathname}?tab=requests`);
+  const urls = serveTargets();
+  render(AuditLog);
+  await expect.poll(() => urls.length).toBe(1);
+  await userEvent.click(target());
+  await userEvent.click(page.getByRole('option', { name: 'acme/api' }));
+  await expect.poll(() => repoOf(urls.at(-1))).toBe('acme/api');
+  expect(location.search).toBe('?tab=requests&r_repo=acme%2Fapi');
+  await userEvent.click(tab('Forge actions'));
+  await expect.element(target()).toHaveValue('');
+});
+
+test('on a phone the Filters count includes Target and the list sits in the sheet', async () => {
+  await page.viewport(390, 844);
+  serveTargets();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  await userEvent.click(filtersButton());
+  await userEvent.click(target());
+  const list = document.querySelector('[role="listbox"]') as HTMLElement;
+  expect(getComputedStyle(list).position).toBe('static');
+  await userEvent.click(page.getByRole('option', { name: 'acme/docs' }));
+  await userEvent.click(page.getByRole('button', { name: 'Show results' }));
+  await expect.poll(() => sheetEl()?.open).toBe(false);
+  expect(document.querySelector('.filter-count')?.textContent).toContain('1');
 });

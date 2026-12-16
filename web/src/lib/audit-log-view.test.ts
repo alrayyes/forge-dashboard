@@ -47,6 +47,23 @@ describe('the address', () => {
     expect(parseAuditAddress('?by=everyone').actions.by).toBe('anyone');
   });
 
+  test('the repository is kept in the address, r_repo on API requests', () => {
+    const state = defaultState();
+    state.actions.repo = 'acme/docs';
+    state.requests.repo = 'acme/api';
+    expect(auditAddress(state)).toBe('?repo=acme%2Fdocs&r_repo=acme%2Fapi');
+    expect(parseAuditAddress(auditAddress(state))).toEqual(state);
+  });
+
+  test('a repository that is not a whole owner/repo is not read', () => {
+    for (const bad of ['acme', 'acme/', '/docs', 'a b/c', 'a/b/c']) {
+      const q = `?repo=${encodeURIComponent(bad)}&r_repo=${encodeURIComponent(bad)}`;
+      const s = parseAuditAddress(q);
+      expect(s.actions.repo).toBe('');
+      expect(s.requests.repo).toBe('');
+    }
+  });
+
   test('a custom range is kept per tab', () => {
     const state = defaultState();
     state.requests.when = 'custom';
@@ -77,6 +94,7 @@ describe('isDefault', () => {
     expect(isDefault({ ...f, outcome: 'warnings' })).toBe(false);
     expect(isDefault({ ...f, when: '1h' })).toBe(false);
     expect(isDefault({ ...f, by: 'you' })).toBe(false);
+    expect(isDefault({ ...f, repo: 'acme/docs' })).toBe(false);
   });
 });
 

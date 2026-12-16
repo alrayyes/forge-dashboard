@@ -15,6 +15,7 @@ const base: AuditFilters = {
   groups: [],
   outcome: 'any',
   by: 'anyone',
+  repo: '',
   when: '24h',
 };
 
@@ -70,6 +71,18 @@ describe('auditQuery', () => {
         'initiator',
       ),
     ).toBe(false);
+  });
+
+  test('a chosen repository is sent as repo on both tabs', () => {
+    for (const show of ['actions', 'requests'] as const) {
+      expect(
+        auditQuery({ ...base, show, repo: 'acme/docs' }, now).get('repo'),
+      ).toBe('acme/docs');
+    }
+  });
+
+  test('no repository chosen sends no repo', () => {
+    expect(auditQuery(base, now).has('repo')).toBe(false);
   });
 
   test('no group selected asks for no subject', () => {

@@ -573,3 +573,57 @@ test.describe('the audit log on a phone (#7074)', () => {
     });
   }
 });
+
+test.describe('the Target filter (#7570)', () => {
+  const target = (page: Page) => page.getByRole('combobox', { name: 'Target' });
+
+  test('the keyboard picks a repository and the request carries it', async ({
+    page,
+  }) => {
+    const asked = await serve(page);
+    await open(page);
+    await target(page).focus();
+    await page.keyboard.type('wid');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Tab');
+    expect(asked.every((q) => q.get('repo') === null)).toBe(true);
+    await target(page).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => asked.at(-1)?.get('repo')).toBe(TRACKED);
+    await expect(target(page)).toHaveValue(TRACKED);
+    await expect(page).toHaveURL(/repo=/);
+  });
+
+  test('API requests keep their own repository as r_repo', async ({ page }) => {
+    const asked = await serve(page);
+    await open(page, `?tab=requests&r_repo=${encodeURIComponent(TRACKED)}`);
+    await expect(target(page)).toHaveValue(TRACKED);
+    expect(asked[0].get('repo')).toBe(TRACKED);
+  });
+
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const size of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      test(`axe finds nothing with Target open (${scheme}, ${size.width}px)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await page.emulateMedia({ colorScheme: scheme });
+        await serve(page);
+        await page.goto('/audit-log.html');
+        if (size.width < 500) {
+          await page.getByRole('button', { name: /^Filters/ }).click();
+        }
+        await target(page).click();
+        await expect(page.getByRole('option').first()).toBeVisible();
+        const results = await new AxeBuilder({ page })
+          .withTags(AXE_TAGS)
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
+  }
+});
