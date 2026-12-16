@@ -103,7 +103,7 @@
   import {
     type ClickedReference,
     referenceAt,
-    referenceFromClick,
+    onReferenceClick,
   } from "#lib/reference-links.js";
   import {
     detailsCache,
@@ -1072,13 +1072,11 @@
       );
       return;
     }
-    const reference = onReference ? referenceFromClick(event) : null;
-    if (!reference || !target) return;
-    const handled = onReference?.(
-      { ...reference, forge: target.forge },
-      returnFocusId,
-    );
-    if (handled !== false) event.preventDefault();
+    if (!onReference) return;
+    onReferenceClick(event, (reference) => {
+      if (!target) return false;
+      return onReference({ ...reference, forge: target.forge }, returnFocusId);
+    });
   }
 
   // A reference to an untracked repository under the pointer or focus is
