@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.39.1](https://github.com/alrayyes/forge-dashboard/compare/v18.39.0...v18.39.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **dashboard:** keep the repos a first closed-issues read finished ([#7637](https://github.com/alrayyes/forge-dashboard/issues/7637)) ([1beb71b](https://github.com/alrayyes/forge-dashboard/commit/1beb71bf9bdbb5c0ad4896c03ba3642d92767f96))
+
 ## [18.39.0](https://github.com/alrayyes/forge-dashboard/compare/v18.38.0...v18.39.0) (2026-12-16)
 
 
