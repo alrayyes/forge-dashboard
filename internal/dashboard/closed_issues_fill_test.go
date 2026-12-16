@@ -276,3 +276,54 @@ func TestClosedIssues_DropReopened_TheSameNumberInAnotherRepoStays(t *testing.T)
 
 	assert.Equal(t, []int{3}, closedNumbers(l.List(ledgerNow)))
 }
+
+func manyRepos(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "alrayyes/r" + string(rune('a'+i))
+	}
+
+	return out
+}
+
+func lateFailure(t *testing.T) (*dashboard.ClosedIssues, []string) {
+	t.Helper()
+
+	var l dashboard.ClosedIssues
+	repos := manyRepos(25)
+	r := &failsFor{bad: repos[24]}
+	r.issues = []dashboard.ClosedIssue{closedIssue(dashboard.ForgeGitHub, 1, time.Hour)}
+	require.Error(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow))
+
+	return &l, repos
+}
+
+func TestFillClosedIssues_AFailureLateInTheFirstReadKeepsTheReposAlreadyRead(t *testing.T) {
+	t.Parallel()
+
+	l, repos := lateFailure(t)
+
+	assert.Equal(t, repos[20:], l.Unread(dashboard.ForgeGitHub, repos))
+}
+
+func TestFillClosedIssues_AFailureLateInTheFirstReadKeepsTheirIssues(t *testing.T) {
+	t.Parallel()
+
+	l, _ := lateFailure(t)
+
+	assert.Equal(t, []int{1}, closedNumbers(l.List(ledgerNow)))
+}
+
+func TestFillClosedIssues_TheRetryRereadsFinishedReposFromTheFirstTryEvenWhenTheyHadNoCloses(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	repos := manyRepos(25)
+	r := &failsFor{bad: repos[24]}
+	require.Error(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow))
+	r.bad = ""
+	r.since, r.repos = nil, nil
+	require.NoError(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow.Add(5*time.Minute)))
+
+	assert.Equal(t, ledgerNow.Add(-dashboard.ClosedIssueOverlap), r.since[0])
+}
