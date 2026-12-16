@@ -1,7 +1,9 @@
 package github_test
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -191,18 +193,23 @@ func TestRefreshPending_ARateLimitErrorOnAPullRequestAliasFailsTheCall(t *testin
 	require.Error(t, err, "a throttle is the whole request failing, not one pull request")
 }
 
-// failingFromSecondRequest forwards to inner but answers the second request it sees
-// and every one after it with a 502, as an edge that stays down would: one
-// 502 alone is retried (#3160).
-func failingFromSecondRequest(t *testing.T, inner *httptest.Server) *httptest.Server {
+// failingFromRepo forwards to inner but answers every GraphQL request that asks
+// about the named repo, and every one after it for that chunk, with a 502, as an
+// edge that stays down would: one 502 alone is retried (#3160). It picks the
+// request by what it asks, not by how many came before it, because a pull
+// request's follow-up lookups share the server and their number and order vary
+// (#7574).
+func failingFromRepo(t *testing.T, inner *httptest.Server, repo string) *httptest.Server {
 	t.Helper()
 
 	target, err := url.Parse(inner.URL)
 	require.NoError(t, err)
 	proxy := httputil.NewSingleHostReverseProxy(target)
-	var seen atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if seen.Add(1) >= 2 {
+		raw, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		if strings.HasSuffix(r.URL.Path, "/graphql") && bytes.Contains(raw, []byte(`"`+repo+`"`)) {
 			w.WriteHeader(http.StatusBadGateway)
 
 			return
@@ -218,7 +225,7 @@ func TestRefreshPending_ALaterChunkFailingKeepsTheEarlierChunksAnswers(t *testin
 	t.Parallel()
 
 	inner, _ := pendingServer(t, nil, nil)
-	c := github.NewClient("test-token", "", failingFromSecondRequest(t, inner).URL)
+	c := github.NewClient("test-token", "", failingFromRepo(t, inner, "repo25").URL)
 
 	res, err := c.RefreshPending(t.Context(), pendingRefs(60))
 
