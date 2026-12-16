@@ -239,15 +239,17 @@ const closedBy = {
   merged: 'Merged',
 };
 
-test('a closed row says Closed in words, and names the pull request that closed it', () => {
+test('a closed row is struck through, has one state sign (the icon) and names the pull request that closed it', () => {
   const { row } = draw({
     closed: true,
+    state: 'closed',
     closedBy,
     item: { ...item, closedAt: '2026-01-03T00:00:00Z' },
     pills: [],
   } as Partial<Props>);
   expect(row.classList.contains('is-closed')).toBe(true);
-  expect(row.querySelector('.state-tag')?.textContent).toContain('Closed');
+  expect(row.querySelector('.state-tag')).toBeNull();
+  expect(row.querySelectorAll('.state-icon')).toHaveLength(1);
   const pill = row.querySelector('a.linked-pr') as HTMLAnchorElement;
   expect(pill.getAttribute('aria-label')).toBe(
     'Closed by pull request #30, merged',
