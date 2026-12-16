@@ -171,7 +171,7 @@ something else too (checks running, say) draws its rebase on the row. Every
 other action is in the pop-up's footer, one click away, and there is no "More
 actions" menu.
 
-Beside the `Auto-merge` switch a row draws an `Auto-update` switch, to its right
+Beside the `Auto-merge` switch a row draws the `Auto-update` switch, to its right
 on the same line, whenever the pull request has an automatic update setting and
 nothing is behind to update by hand. It is the pop-up's "Update this branch
 automatically", the same setting: a press is saved at once, for this pull
