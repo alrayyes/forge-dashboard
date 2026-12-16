@@ -210,6 +210,37 @@
     min-width: 12ch;
     vertical-align: top;
   }
+  /* A Help picture comes as a light and a dark file. The system theme picks
+     one unless the in-app switch says otherwise, as the rest of the page does. */
+  .legal-body :global(.help-pic) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .legal-body :global(.help-pic-dark) {
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"]))
+      .legal-body
+      :global(.help-pic-light) {
+      display: none;
+    }
+    :global(:root:not([data-theme="light"]))
+      .legal-body
+      :global(.help-pic-dark) {
+      display: block;
+    }
+  }
+  :global(:root[data-theme="dark"]) .legal-body :global(.help-pic-light) {
+    display: none;
+  }
+  :global(:root[data-theme="dark"]) .legal-body :global(.help-pic-dark) {
+    display: block;
+  }
   .legal-body :global(.callout > :last-child) {
     margin-bottom: 0;
   }

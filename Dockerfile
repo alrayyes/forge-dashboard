@@ -17,6 +17,8 @@ COPY scripts/sync-web-build.sh scripts/changelog-json.ts scripts/
 COPY CHANGELOG.md ./
 # The Help pages are built from these; only the listed ones reach the app.
 COPY docs/*.md docs/
+# The pictures the Help pages show ship from the same build.
+COPY docs/pictures/ docs/pictures/
 COPY internal/api/static/ internal/api/static/
 RUN bun run --filter web build && ./scripts/sync-web-build.sh
 
