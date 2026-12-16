@@ -138,6 +138,28 @@ describe('outcomeView', () => {
   });
 });
 
+describe('outcomeView with a severity this build does not know', () => {
+  test.each(['forge_call', 'request'])(
+    'a %s shows the raw value, neutral, with a tag shape',
+    (type) => {
+      const severity = 'fatal' as unknown as 'info';
+      expect(outcomeView({ type, severity })).toEqual({
+        label: 'fatal',
+        tone: 'neutral',
+        shape: 'tag',
+      });
+    },
+  );
+  test('an empty severity is still never blank', () => {
+    const severity = '' as unknown as 'info';
+    expect(outcomeView({ type: 'request', severity })).toEqual({
+      label: 'Unknown',
+      tone: 'neutral',
+      shape: 'tag',
+    });
+  });
+});
+
 describe('byOf', () => {
   test('the owner asking is You', () => {
     expect(byOf({ type: 'forge_call', attrs: { initiator: 'user' } })).toEqual({

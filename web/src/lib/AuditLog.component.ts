@@ -1356,3 +1356,15 @@ test('the sheet Target lists with counts and the left-out line', async () => {
     )
     .toBeVisible();
 });
+
+test('an unknown severity is a neutral pill that keeps a phone row inside the page', async () => {
+  await page.viewport(390, 844);
+  const long = 'x'.repeat(60);
+  serve({ events: [event(1, { severity: long })], cut: false });
+  render(AuditLog);
+  await expect.element(page.getByTitle(long)).toBeVisible();
+  const pillEl = document.querySelector('.pill.tone-neutral') as HTMLElement;
+  expect(pillEl.querySelector('svg path')).not.toBeNull();
+  const root = document.documentElement;
+  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+});
