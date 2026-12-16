@@ -44,7 +44,7 @@ const QUOTES: [string, string, string, string][] = [
   ],
   [
     'the message when a forge answers again',
-    'web/src/lib/Dashboard.svelte',
+    'web/src/lib/data/snapshot-page.ts',
     '${label} is reachable again, actions available',
     '"{forge} is reachable again, actions available"',
   ],
