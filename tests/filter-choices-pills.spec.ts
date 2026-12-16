@@ -121,7 +121,11 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
   test('a pill nothing matches can be picked, and the list says nothing matches (#7363)', async ({
     page,
   }) => {
-    await open(page, '/pull-requests.html', [pr(1, { ci: 'success' })]);
+    // Two rows: the filter bar is hidden over one (#3670).
+    await open(page, '/pull-requests.html', [
+      pr(1, { ci: 'success' }),
+      pr(2, { ci: 'success' }),
+    ]);
     const failing = pill(page, 'Failing');
     await expect(failing).toHaveAttribute('data-no-match', 'true');
     await expect(failing).toHaveAccessibleDescription(
@@ -134,7 +138,7 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
     await expect(failing).not.toHaveAttribute('data-no-match', 'true');
     await expect(page.locator('#pr-rows > .row')).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: /Clear Failing/ }),
+      page.getByRole('button', { name: 'Clear filters' }),
     ).toBeVisible();
   });
 
