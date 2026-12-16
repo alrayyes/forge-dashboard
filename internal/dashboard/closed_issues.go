@@ -106,6 +106,19 @@ func (c *ClosedIssues) Filling(forge Forge) {
 	c.filling[forge] = true
 }
 
+// StartedAt sets the forge's cursor to at when it has none, so a retry after a
+// partial first read asks the repos already read for what changed since the
+// first try began, even if they had no closes to set it from.
+func (c *ClosedIssues) StartedAt(forge Forge, at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.init()
+	if _, ok := c.cursor[forge]; !ok {
+		c.cursor[forge] = at
+	}
+}
+
 // IsFilling reports whether any forge's first read of the window is running.
 func (c *ClosedIssues) IsFilling() bool {
 	c.mu.Lock()
@@ -278,6 +291,7 @@ func FillClosedIssues(ctx context.Context, l *ClosedIssues, r ClosedIssueReader,
 				return err
 			}
 			l.MarkRead(forge, chunk)
+			l.StartedAt(forge, now)
 		}
 	}
 	l.Filled(forge, now)
