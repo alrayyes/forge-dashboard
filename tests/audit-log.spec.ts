@@ -328,6 +328,44 @@ test.describe('the audit log (#7472)', () => {
     );
   });
 
+  test('the arrow opens the event and its target replaces it (#7073)', async ({
+    page,
+  }) => {
+    await serve(page);
+    await open(page);
+    await page
+      .getByRole('button', { name: /^Open event/ })
+      .first()
+      .click();
+    const event = page.getByRole('dialog').first();
+    await expect(event).toBeVisible();
+    await event
+      .getByRole('link', { name: `${TRACKED}#1` })
+      .first()
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(page.locator('dialog.ae-dialog[open]')).toHaveCount(0);
+  });
+
+  for (const size of [1280, 768, 390]) {
+    test(`axe finds nothing in the event dialog (${size}px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: size, height: 900 });
+      await serve(page);
+      await page.goto('/audit-log.html');
+      await page
+        .getByRole('button', { name: /^Open event/ })
+        .first()
+        .click();
+      await expect(page.locator('dialog.ae-dialog[open]')).toBeVisible();
+      const results = await new AxeBuilder({ page })
+        .withTags(AXE_TAGS)
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
+
   for (const scheme of ['light', 'dark'] as const) {
     test(`axe finds nothing on either tab (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });

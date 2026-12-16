@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.49.0](https://github.com/alrayyes/forge-dashboard/compare/v18.48.0...v18.49.0) (2026-12-16)
+
+
+### Features
+
+* **web:** open an audit event with every field and copy it as JSON ([#7677](https://github.com/alrayyes/forge-dashboard/issues/7677)) ([7e99630](https://github.com/alrayyes/forge-dashboard/commit/7e9963071514673b692b9f9e37ec26dc7457c1ce))
+
 ## [18.48.0](https://github.com/alrayyes/forge-dashboard/compare/v18.47.1...v18.48.0) (2026-12-16)
 
 
