@@ -1,0 +1,45 @@
+# Update branches automatically
+
+A pull request that is behind its base branch can be brought up to date
+without a click. Turn this on for a repository, or for one pull request.
+
+## Turn it on for a repository
+
+Open Settings, then Repositories, and switch on **Auto-update** for the
+repository. The **Update branch** button then leaves that repository's rows,
+except to flag a conflict. The **Behind** reason on Merge says whether the
+dashboard or you will update the branch.
+
+Draft pull requests are never updated. A release-please pull request ignores
+the repository's setting: it is updated only if you switched it on yourself.
+
+## Rebase only the bots
+
+Switch on **Rebase bots** beside Auto-update to rebase only bot pull
+requests. A behind Dependabot or Renovate pull request then gets its own
+rebase, the same one its button sends, never a generic update. Human, draft and
+release-please pull requests are left alone. It is off by default.
+
+## Choose for one pull request
+
+In the details pop-up, the switch **Update this branch automatically** sits
+just before the buttons. It shows the value in force, and the line under it
+says whether that is the repository's setting or a choice made for this pull
+request. Changing it saves at once and applies to this pull request only.
+
+**Use the repo's setting** appears while the pull request has a choice of its
+own. A row carries an **Auto-update on** or **Auto-update off** marker only
+where the choice is its own.
+
+## When auto-merge asks for it
+
+If a pull request is behind, its base branch needs an up-to-date branch, and
+auto-merge is on, the dashboard updates it even with Auto-update off. Switching
+Auto-update off for that pull request still wins.
+
+## When an update fails
+
+A refused update is named under the switch with its reason. A conflict or a
+missing permission waits an hour before another try, and anything else waits
+five minutes. A push to the pull request tries again at once. Pressing
+**Update branch** tries again too.

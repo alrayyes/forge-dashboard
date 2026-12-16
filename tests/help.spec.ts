@@ -51,9 +51,11 @@ test.describe('help', { tag: '@smoke' }, () => {
     );
     await expect(page).toHaveURL(/\/help\/pull-request-actions/);
 
+    // A page in a group ends with a link to the next one.
+    await page.goto('/help/why-cant-i-merge-this');
     await page.getByRole('link', { name: /^Next:/ }).click();
     await expect(page.locator('.legal-header h1')).toHaveText(
-      'How Merge is held back',
+      'Merge when checks pass',
     );
     await page
       .getByRole('navigation', { name: 'Breadcrumb' })
