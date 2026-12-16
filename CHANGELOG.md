@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.49.2](https://github.com/alrayyes/forge-dashboard/compare/v18.49.1...v18.49.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** read the dialog pill of a fresh merge as Queued before its list arrives ([#7702](https://github.com/alrayyes/forge-dashboard/issues/7702)) ([6412885](https://github.com/alrayyes/forge-dashboard/commit/64128857fdc62b3b202c28f5c314a309b09fdbe2))
+
 ## [18.49.1](https://github.com/alrayyes/forge-dashboard/compare/v18.49.0...v18.49.1) (2026-12-16)
 
 
