@@ -30,11 +30,20 @@ type conflictTracker struct {
 	// refusal named a conflict. Same key as first, so a new head or base
 	// leaves it behind and prune drops it with the rest (#3308).
 	refused map[string][]string
-	now     func() time.Time
+	// early holds a refusal that arrived before the tracker had seen the pull
+	// request unmergeable, as after a restart. The first key it makes for that
+	// pull request within the window takes it (#6778).
+	early map[string]earlyRefusal
+	now   func() time.Time
+}
+
+type earlyRefusal struct {
+	files []string
+	at    time.Time
 }
 
 func newConflictTracker() *conflictTracker {
-	return &conflictTracker{first: map[string]time.Time{}, refused: map[string][]string{}, now: time.Now}
+	return &conflictTracker{first: map[string]time.Time{}, refused: map[string][]string{}, early: map[string]earlyRefusal{}, now: time.Now}
 }
 
 // conflictVerdict is what a row says about a pull request whose flag is false
@@ -81,6 +90,9 @@ func (t *conflictTracker) status(key string) conflictVerdict {
 	if !ok {
 		t.first[key] = now
 		first = now
+		if verdict, took := t.takeEarly(key, now); took {
+			return verdict
+		}
 	}
 	if now.Sub(first) >= conflictWindow {
 		no := false
@@ -89,6 +101,25 @@ func (t *conflictTracker) status(key string) conflictVerdict {
 	}
 
 	return conflictVerdict{Status: dashboard.MergeChecking}
+}
+
+// takeEarly turns a refusal held for key's pull request into a confirmed
+// verdict, when it came within the window.
+func (t *conflictTracker) takeEarly(key string, now time.Time) (conflictVerdict, bool) {
+	prefix, _, _ := strings.Cut(key, "@")
+	prefix += "@"
+	early, ok := t.early[prefix]
+	if !ok {
+		return conflictVerdict{}, false
+	}
+	delete(t.early, prefix)
+	if now.Sub(early.at) >= conflictWindow {
+		return conflictVerdict{}, false
+	}
+	t.refused[key] = early.files
+	yes := true
+
+	return conflictVerdict{Status: dashboard.MergeConflicting, Confirmed: &yes, Files: early.files}, true
 }
 
 // remember notes that a merge or update of owner/name#number was refused
@@ -101,10 +132,15 @@ func (t *conflictTracker) remember(owner, name string, number int64, files []str
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
+	found := false
 	for key := range t.first {
 		if strings.HasPrefix(key, prefix) {
 			t.refused[key] = files
+			found = true
 		}
+	}
+	if !found {
+		t.early[prefix] = earlyRefusal{files: files, at: t.now()}
 	}
 }
 
