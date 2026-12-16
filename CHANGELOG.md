@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.41.1](https://github.com/alrayyes/forge-dashboard/compare/v18.41.0...v18.41.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** say "All N repositories" when every one shows older data ([#7645](https://github.com/alrayyes/forge-dashboard/issues/7645)) ([54cb321](https://github.com/alrayyes/forge-dashboard/commit/54cb3214f3b16e57a03e234c387e5678556593da))
+
 ## [18.41.0](https://github.com/alrayyes/forge-dashboard/compare/v18.40.0...v18.41.0) (2026-12-16)
 
 

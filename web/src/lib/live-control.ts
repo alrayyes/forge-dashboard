@@ -52,6 +52,7 @@ export type CausedForges = readonly {
   upstreamStatus?: number;
   failure?: Schema<'ForgeFailure'>;
   providerStatus?: Schema<'ProviderStatus'>;
+  repoCount?: number;
   staleRepoCount?: number;
   freshestReadAt?: string;
   // Background refreshes wait until then, to keep a budget for the person.

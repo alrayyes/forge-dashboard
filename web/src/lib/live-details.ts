@@ -168,12 +168,26 @@ function incidentOf(f: Caused, label: string): string | null {
     : null;
 }
 
+// How many repositories show older data. When every one does, the freshest
+// read is no news: none is current, so it names no time (#6350).
+function staleCountOf(f: Caused): string {
+  const stale = f.staleRepoCount;
+  if (!stale) return '';
+  if (stale === f.repoCount) {
+    return stale === 1
+      ? 'The repository shows older data.'
+      : `All ${stale} repositories show older data.`;
+  }
+  return `${stale} ${stale === 1 ? 'repository shows' : 'repositories show'} older data.`;
+}
+
 function olderOf(f: Caused, time: (iso: string) => string): string | null {
+  const everyOne = !!f.staleRepoCount && f.staleRepoCount === f.repoCount;
   const parts = [
-    f.staleRepoCount
-      ? `${f.staleRepoCount} ${f.staleRepoCount === 1 ? 'repository shows' : 'repositories show'} older data.`
+    staleCountOf(f),
+    f.freshestReadAt && !everyOne
+      ? `The freshest read was ${time(f.freshestReadAt)}.`
       : '',
-    f.freshestReadAt ? `The freshest read was ${time(f.freshestReadAt)}.` : '',
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' ') : null;
 }
