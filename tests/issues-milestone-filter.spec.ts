@@ -41,13 +41,17 @@ const ISSUES = [
   issue(4, 'alrayyes/app', null),
 ];
 
-async function open(page: Page, path = '/issues.html') {
+async function open(
+  page: Page,
+  path = '/issues.html',
+  issues: ReturnType<typeof issue>[] = ISSUES,
+) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(fullDashboard([], ISSUES)),
+      body: JSON.stringify(fullDashboard([], issues)),
     }),
   );
   await page.goto(path);
@@ -71,8 +75,8 @@ test('one name in two repos is one choice, and ticking it lists both', async ({
   );
   await expect(rows).toHaveText([
     'No milestone1',
-    'v2.02 repos, 2/4 closed',
-    'v3.0alrayyes/app, 1/2 closed',
+    'v2.02/4, 2 of 4 closed2 repos',
+    'v3.01/2, 1 of 2 closedalrayyes/app',
   ]);
   await page.getByRole('checkbox', { name: /^v2\.0/ }).check();
   await expect(button(page)).toHaveText('v2.0');
@@ -97,16 +101,86 @@ test('the pick is saved, and the Pull requests page does not draw the control', 
   await expect(page.locator('#shared-milestone-filter')).toBeHidden();
 });
 
+const LONG =
+  'Greenhouse sensors and frost warnings for the whole plot, every bed';
+
+test('the option is named with its progress, and the keyboard ticks it', async ({
+  page,
+}) => {
+  await open(page);
+  await button(page).click();
+  const box = page.getByRole('checkbox', { name: /^v3\.0/ });
+  await expect(box).toHaveAccessibleName('v3.0 , 1 of 2 closed alrayyes/app');
+  await box.focus();
+  await page.keyboard.press('Space');
+  await expect(box).toBeChecked();
+  await expect(button(page)).toHaveText('v3.0');
+  await expect(row(page, 3)).toBeVisible();
+  await expect(row(page, 1)).toHaveCount(0);
+  // The pill is a picture of the progress: nothing in it is a stop or a name.
+  const pill = page.locator('#shared-milestone-filter-panel .milestone-pill');
+  await expect(pill.first().locator('button, a, [tabindex]')).toHaveCount(0);
+  await expect(page.locator('.milestone-count').first()).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  );
+});
+
+test('a long name wraps inside the option and the panel does not scroll sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, '/issues.html', [
+    ...ISSUES,
+    issue(5, 'alrayyes/app', { title: LONG, number: 9 }),
+  ]);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.locator('#shared-milestone-filter-button').last().click();
+  const options = page
+    .locator('#shared-milestone-filter-panel .label-filter-options')
+    .last();
+  await expect(options).toBeVisible();
+  const name = options.locator('.milestone-chip-name', { hasText: LONG });
+  const box = await name.boundingBox();
+  const single = await options
+    .locator('.milestone-chip-name', { hasText: 'v3.0' })
+    .boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThan((single?.height ?? 0) * 1.5);
+  const overflow = await options.evaluate(
+    (el) => el.scrollWidth - el.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('forced colors keep the count, so the progress is not only a fill', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await open(page);
+  await button(page).click();
+  const counts = page.locator(
+    '#shared-milestone-filter-panel .milestone-count',
+  );
+  await expect(counts).toHaveText(['2/4', '1/2']);
+  await expect(counts.first()).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
 for (const scheme of ['light', 'dark'] as const) {
-  test(`axe is clean in the bar at 1280px, ${scheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await open(page);
-    await button(page).click();
-    await expect(options(page)).toBeVisible();
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
-  });
+  for (const width of [1280, 768]) {
+    test(`axe is clean in the bar at ${width}px, ${scheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      await button(page).click();
+      await expect(options(page)).toBeVisible();
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
 
   test(`axe is clean in the Filters sheet at 390px, ${scheme}`, async ({
     page,
