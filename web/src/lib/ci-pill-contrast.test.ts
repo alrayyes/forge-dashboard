@@ -20,7 +20,10 @@ const componentCss = (path: string) =>
     /:global\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g,
     '$1',
   );
-const css = read('../style.css') + componentCss('./ui/CiPill.svelte');
+const css =
+  read('../style.css') +
+  componentCss('./ui/CiPill.svelte') +
+  componentCss('./ui/CiTally.svelte');
 
 function block(source: string, selector: string): string {
   const start = source.indexOf(selector);
@@ -251,48 +254,38 @@ describe('CI pill colours on hover', () => {
   });
 });
 
-// The popover's rows (#6099) draw their word and glyph in the dialog's state
-// colours on the popover's own surface, so each kind is measured there: 4.5:1
-// for the word (1.4.3) and 3:1 for the glyph (1.4.11), in both themes.
-const TIP_ROWS = [
-  'passed',
-  'failed',
-  'running',
-  'waiting',
-  'held',
-  'cancelled',
-  'unknown',
-  'skipped',
-];
-const tipPairs = (source: string, theme: Map<string, string>): Pair[] =>
-  TIP_ROWS.map((kind) => {
-    const sel = `.ci-tip-row[data-kind="${kind}"]`;
+// The counts under a pill (#6158) draw their number and glyph in the dialog's
+// state colours on the row, so each kind is measured on the row and on its
+// hover background: 4.5:1 for the number (1.4.3), in both themes.
+const TALLY_KINDS = ['failed', 'running', 'waiting', 'passed', 'skipped'];
+const tallyPairs = (source: string, theme: Map<string, string>): Pair[] =>
+  TALLY_KINDS.flatMap((kind) => {
+    const sel = `.ci-tally-item[data-kind="${kind}"]`;
     const color = prop(source, sel, 'color');
     if (!color) throw new Error(`${sel} sets no colour`);
 
-    return [
-      `the ${kind} row on the popover`,
-      resolve(color, theme),
-      resolve(
-        declared(block(source, '.ci-tip-box {'), 'background') ?? '',
-        theme,
-      ),
-    ];
+    return ['var(--surface)', 'var(--surface-sunken)'].map(
+      (on): Pair => [
+        `the ${kind} count on ${on}`,
+        resolve(color, theme),
+        resolve(on, theme),
+      ],
+    );
   });
 
-describe('CI pill popover row colours', () => {
+describe('CI count colours', () => {
   for (const [name, theme] of themes) {
-    test(`every row reads at 4.5:1 on the popover in the ${name} theme`, () => {
-      expect(below(tipPairs(css, theme), 4.5)).toEqual([]);
+    test(`every count reads at 4.5:1 on a row in the ${name} theme`, () => {
+      expect(below(tallyPairs(css, theme), 4.5)).toEqual([]);
     });
   }
 
-  test('fails when a row colour is unreadable on the popover', () => {
+  test('fails when a count colour is unreadable on the row', () => {
     const bad = css.replace(
-      /(\.ci-tip-row\[data-kind="failed"\] \{\s*color:)[^;]+;/,
+      /(\.ci-tally-item\[data-kind="failed"\] \{\s*color:)[^;]+;/,
       '$1 #ffff00;',
     );
 
-    expect(below(tipPairs(bad, light), 4.5).length).toBeGreaterThan(0);
+    expect(below(tallyPairs(bad, light), 4.5).length).toBeGreaterThan(0);
   });
 });
