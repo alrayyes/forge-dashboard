@@ -29,6 +29,24 @@ describe('the address', () => {
     expect(parseAuditAddress(address)).toEqual(state);
   });
 
+  test('By is kept in the address for forge actions and read back', () => {
+    const state = defaultState();
+    state.actions.by = 'automation';
+    expect(auditAddress(state)).toBe('?by=automation');
+    expect(parseAuditAddress('?by=automation')).toEqual(state);
+    for (const by of ['you', 'server'] as const) {
+      state.actions.by = by;
+      expect(parseAuditAddress(auditAddress(state))).toEqual(state);
+    }
+  });
+
+  test('By is not read for the API requests tab, nor an unknown value', () => {
+    expect(parseAuditAddress('?r_by=you&tab=requests').requests.by).toBe(
+      'anyone',
+    );
+    expect(parseAuditAddress('?by=everyone').actions.by).toBe('anyone');
+  });
+
   test('a custom range is kept per tab', () => {
     const state = defaultState();
     state.requests.when = 'custom';
@@ -58,6 +76,7 @@ describe('isDefault', () => {
     expect(isDefault({ ...f, groups: ['Merging'] })).toBe(false);
     expect(isDefault({ ...f, outcome: 'warnings' })).toBe(false);
     expect(isDefault({ ...f, when: '1h' })).toBe(false);
+    expect(isDefault({ ...f, by: 'you' })).toBe(false);
   });
 });
 

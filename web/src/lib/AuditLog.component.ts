@@ -294,7 +294,7 @@ test('By is a grey pill: You, Automation or Server', async () => {
   await expect.element(by.filter({ hasText: 'Server' })).toBeVisible();
 });
 
-test('the filters run Outcome, Event, When', async () => {
+test('the filters run Outcome, Event, By, When', async () => {
   serve({
     events: [event(1, { attrs: { repo: 'acme/widgets' } })],
     cut: false,
@@ -304,7 +304,68 @@ test('the filters run Outcome, Event, When', async () => {
   const heads = [
     ...document.querySelectorAll('[role="group"] > .filter-group-label'),
   ].map((l) => l.textContent?.trim());
-  expect(heads).toEqual(['Outcome', 'Event', 'When']);
+  expect(heads).toEqual(['Outcome', 'Event', 'By', 'When']);
+});
+
+const initiatorsOf = (url: string | undefined) =>
+  new URL(url ?? '', 'http://x').searchParams.getAll('initiator');
+
+test('By offers Anyone, You, Automation and Server and sends the matching initiators', async () => {
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect
+    .element(pill('By', 'Anyone'))
+    .toHaveAttribute('aria-pressed', 'true');
+  expect(initiatorsOf(urls[0])).toEqual([]);
+  await userEvent.click(pill('By', 'You'));
+  await expect.poll(() => initiatorsOf(urls.at(-1))).toEqual(['user']);
+  await userEvent.click(pill('By', 'Automation'));
+  await expect
+    .poll(() => initiatorsOf(urls.at(-1)))
+    .toEqual([
+      'auto_merge',
+      'auto_update_branch',
+      'queued_action',
+      'merge_stack',
+    ]);
+  await userEvent.click(pill('By', 'Server'));
+  await expect.poll(() => initiatorsOf(urls.at(-1))).toEqual(['none']);
+  expect(location.search).toBe('?by=server');
+});
+
+test('By is read from the address, Clear filters resets it, and the API requests tab has no By row', async () => {
+  history.replaceState(history.state, '', `${location.pathname}?by=you`);
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect
+    .element(pill('By', 'You'))
+    .toHaveAttribute('aria-pressed', 'true');
+  expect(initiatorsOf(urls[0])).toEqual(['user']);
+  await userEvent.click(tab('API requests'));
+  await expect
+    .element(page.getByRole('group', { name: 'By' }))
+    .not.toBeInTheDocument();
+  expect(initiatorsOf(urls.at(-1))).toEqual([]);
+  await userEvent.click(tab('Forge actions'));
+  await userEvent.click(
+    page.getByRole('button', { name: 'Clear filters' }).first(),
+  );
+  await expect
+    .element(pill('By', 'Anyone'))
+    .toHaveAttribute('aria-pressed', 'true');
+  expect(location.search).toBe('');
+});
+
+test('the phone Filters count includes By', async () => {
+  await page.viewport(390, 844);
+  twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  await userEvent.click(filtersButton());
+  await userEvent.click(pill('By', 'Automation'));
+  await userEvent.click(page.getByRole('button', { name: 'Show results' }));
+  await expect.poll(() => sheetEl()?.open).toBe(false);
+  expect(document.querySelector('.filter-count')?.textContent).toContain('1');
 });
 
 test('the live pill counts events newer than the ones shown', async () => {

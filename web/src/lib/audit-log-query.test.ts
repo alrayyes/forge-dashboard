@@ -14,6 +14,7 @@ const base: AuditFilters = {
   show: 'actions',
   groups: [],
   outcome: 'any',
+  by: 'anyone',
   when: '24h',
 };
 
@@ -47,6 +48,28 @@ describe('auditQuery', () => {
         ...subjectsInGroup('Close and reopen'),
       ].toSorted((a, b) => a.localeCompare(b)),
     );
+  });
+
+  test('By maps to the server initiator values', () => {
+    const initiators = (by: AuditFilters['by']) =>
+      auditQuery({ ...base, by }, now).getAll('initiator');
+    expect(initiators('anyone')).toEqual([]);
+    expect(initiators('you')).toEqual(['user']);
+    expect(initiators('automation')).toEqual([
+      'auto_merge',
+      'auto_update_branch',
+      'queued_action',
+      'merge_stack',
+    ]);
+    expect(initiators('server')).toEqual(['none']);
+  });
+
+  test('API requests never send an initiator', () => {
+    expect(
+      auditQuery({ ...base, show: 'requests', by: 'you' }, now).has(
+        'initiator',
+      ),
+    ).toBe(false);
   });
 
   test('no group selected asks for no subject', () => {

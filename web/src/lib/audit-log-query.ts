@@ -13,6 +13,9 @@ export interface AuditFilters {
   // Names of the action groups; none means any.
   groups: string[];
   outcome: 'any' | 'warnings' | 'errors';
+  // Who asked: forge actions only. Automation is the four automation
+  // initiators, Server the events with none (#7571).
+  by: 'anyone' | 'you' | 'automation' | 'server';
   when: '1h' | '24h' | '7d' | 'custom';
   // The local times a custom range was typed as. The instants they mean are
   // worked out in one place, `rangeInstant`, so the address, a reload and the
@@ -41,6 +44,23 @@ function actionSubjects(f: AuditFilters): string[] {
   return f.show === 'actions' ? f.groups.flatMap(subjectsInGroup) : [];
 }
 
+const initiators = {
+  anyone: [],
+  you: ['user'],
+  automation: [
+    'auto_merge',
+    'auto_update_branch',
+    'queued_action',
+    'merge_stack',
+  ],
+  server: ['none'],
+} as const;
+
+// Requests record no initiator, and the server refuses the pair.
+function initiatorValues(f: AuditFilters): readonly string[] {
+  return f.show === 'actions' ? initiators[f.by] : [];
+}
+
 /** The query for one page of events. `before` is an earlier page's nextBefore. */
 export function auditQuery(
   f: AuditFilters,
@@ -50,6 +70,7 @@ export function auditQuery(
   const q = new URLSearchParams();
   q.set('type', f.show === 'actions' ? 'forge_call' : 'request');
   for (const s of actionSubjects(f)) q.append('subject', s);
+  for (const i of initiatorValues(f)) q.append('initiator', i);
   const severity = minSeverity(f);
   if (severity) q.set('minSeverity', severity);
   if (f.when === 'custom') {
