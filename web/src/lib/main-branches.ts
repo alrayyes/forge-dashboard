@@ -369,7 +369,12 @@ export type BranchRead = BranchPill & { failing: string[] };
 export function branchPill(
   row: Pick<
     MainBranch,
-    'status' | 'checks' | 'failingJobs' | 'runs' | 'reportsQueued'
+    | 'status'
+    | 'checks'
+    | 'failingJobs'
+    | 'runs'
+    | 'reportsQueued'
+    | 'queuedOnly'
   >,
   live: readonly Check[] | null,
 ): BranchRead {
@@ -378,7 +383,9 @@ export function branchPill(
       status: row.status,
       counts: row.checks,
       failing: row.failingJobs,
-      reportsQueued: row.reportsQueued,
+      // A held list's word stands; else the server's fact, as the row reads it.
+      reportsQueued:
+        row.reportsQueued ?? (pillReportsQueued(row) ? true : undefined),
     };
 
   const { status, counts, failing, reportsQueued } = foldNewestRuns(
