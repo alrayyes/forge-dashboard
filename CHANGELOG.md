@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.32.0](https://github.com/alrayyes/forge-dashboard/compare/v18.31.0...v18.32.0) (2026-12-16)
+
+
+### Features
+
+* **web:** keep fixed filter choices pressable and say why a choice is locked ([#7559](https://github.com/alrayyes/forge-dashboard/issues/7559)) ([092a8d4](https://github.com/alrayyes/forge-dashboard/commit/092a8d456155852e4358513d6b6d84c4214a5e37))
+
 ## [18.31.0](https://github.com/alrayyes/forge-dashboard/compare/v18.30.0...v18.31.0) (2026-12-16)
 
 
