@@ -7,3 +7,9 @@ anything. In particular:
   the lowest tier that can see the behaviour. The tiers are unit (`bun test`),
   component (Storybook `play` functions and `*.component.ts`) and end to end
   (Playwright).
+
+- **User-facing docs change with the code.** A change to what a person sees
+  or to the steps they take updates the pages shown in Help (`docs/*.md`) and the
+  [README](README.md) in the same commit. A pull request that needs no docs
+  change says so in its description. `bun run lint:help` keeps source paths and
+  ticket numbers out of those pages.
