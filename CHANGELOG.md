@@ -1,5 +1,20 @@
 # Changelog
 
+## [18.29.0](https://github.com/alrayyes/forge-dashboard/compare/v18.28.0...v18.29.0) (2026-12-16)
+
+
+### Features
+
+* **api:** filter server events by initiator ([#7579](https://github.com/alrayyes/forge-dashboard/issues/7579)) ([8642e4c](https://github.com/alrayyes/forge-dashboard/commit/8642e4ce6366e9c89d3a1df018c573d8465e4964))
+* **api:** sign-in on a rejected link starts a session and says to reconnect ([#7550](https://github.com/alrayyes/forge-dashboard/issues/7550)) ([0947816](https://github.com/alrayyes/forge-dashboard/commit/09478164a14dd43b1a0ca7cd19daa39c072dcf78))
+* **web:** audit log filters read Outcome, Event, When and By is a grey pill ([#7582](https://github.com/alrayyes/forge-dashboard/issues/7582)) ([917b7da](https://github.com/alrayyes/forge-dashboard/commit/917b7da7a016b5ad6349488c826e1a298423e3ba))
+
+
+### Bug Fixes
+
+* **web:** a stray vertical scrollbar beside the audit log tabs ([#7580](https://github.com/alrayyes/forge-dashboard/issues/7580)) ([a93f8a0](https://github.com/alrayyes/forge-dashboard/commit/a93f8a00f4e6be1aa718dd97a6bc7cbfd854647a))
+* **web:** put the live status word and the updated-ago text on one baseline ([#7560](https://github.com/alrayyes/forge-dashboard/issues/7560)) ([654863b](https://github.com/alrayyes/forge-dashboard/commit/654863b9f160018e950756ad66a1b82de94a4a8e))
+
 ## [18.28.0](https://github.com/alrayyes/forge-dashboard/compare/v18.27.0...v18.28.0) (2026-12-16)
 
 
