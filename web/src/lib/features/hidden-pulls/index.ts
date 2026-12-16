@@ -8,3 +8,4 @@ export {
   type HiddenPull,
   HiddenPulls,
 } from './hidden-pulls.svelte.js';
+export { hideRow } from './hide-row.js';
