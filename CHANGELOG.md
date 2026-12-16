@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.39.2](https://github.com/alrayyes/forge-dashboard/compare/v18.39.1...v18.39.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **forgejo:** keep a conflict refusal that beats the first listing ([#7638](https://github.com/alrayyes/forge-dashboard/issues/7638)) ([e85db2d](https://github.com/alrayyes/forge-dashboard/commit/e85db2d8791f54f023f3e1a99fb715c7eb3ec0ee))
+
 ## [18.39.1](https://github.com/alrayyes/forge-dashboard/compare/v18.39.0...v18.39.1) (2026-12-16)
 
 
