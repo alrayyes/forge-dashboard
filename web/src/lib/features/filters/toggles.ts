@@ -1,5 +1,6 @@
 // The bar's toggle buttons: the quick filter pills (#678, #3734) and the
 // segmented filters (#1455).
+import { isLocked, showChoiceReason } from './choice-reason.js';
 import type { PillGroup } from './pill-groups.js';
 
 export type TogglesPage = {
@@ -32,6 +33,9 @@ export function createToggles(page: TogglesPage) {
   }
 
   function pressPill(b: HTMLButtonElement) {
+    // A choice that matches nothing and can't be picked says why instead
+    // (#7341).
+    if (isLocked(b)) return showChoiceReason(b);
     const group = b.closest<HTMLElement>('[data-group]')?.dataset
       .group as PillGroup;
     // The behind chip is a switch: pressing it again clears it (#4624).

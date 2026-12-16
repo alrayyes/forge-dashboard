@@ -248,7 +248,10 @@ test.describe('Out of date badge and quick filter', () => {
     await expect(rows(page)).toHaveCount(2);
     // A choice that matches nothing stays drawn, disabled, with its reason
     // (#6171); All is still there to go back to.
-    await expect(pill(page, 'Out of date')).toBeDisabled();
+    await expect(pill(page, 'Out of date')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     await expect(pill(page, 'Out of date')).toHaveAttribute(
       'title',
       'Nothing matches with the other filters',
