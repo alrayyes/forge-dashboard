@@ -48,41 +48,101 @@ func forgejoLoginCallback(t *testing.T, c *connFixture, query string, browser *h
 	return resp
 }
 
+// issuerRun is a Forgejo sign-in whose callback carried iss, with what was
+// there to see before and after it.
+type issuerRun struct {
+	c        *connFixture
+	state    string
+	browser  *http.Cookie
+	resp     *http.Response
+	exchange int // token requests the forge saw before the callback
+}
+
+// signInWithIssuer begins a sign-in and returns from the forge with iss, which
+// is left off when empty. "{instance}" stands for the instance's own address.
+func signInWithIssuer(t *testing.T, iss string) issuerRun {
+	t.Helper()
+
+	c := newConnFixture(t, true)
+	state, browser := forgejoLogin(t, c)
+	run := issuerRun{c: c, state: state, browser: browser, exchange: len(c.forge.received())}
+	run.resp = forgejoLoginCallback(t, c, run.query(iss), browser)
+	_ = run.resp.Body.Close()
+
+	return run
+}
+
+func (r issuerRun) query(iss string) string {
+	q := "code=good-code&state=" + r.state
+	if iss != "" {
+		q += "&iss=" + url.QueryEscape(strings.ReplaceAll(iss, "{instance}", r.c.forge.server.URL))
+	}
+
+	return q
+}
+
+func (r issuerRun) session() *http.Cookie {
+	return cookieNamed(loginBeginResult{cookies: r.resp.Cookies()}, "forge_dashboard_session")
+}
+
 // RFC 9207: a callback's iss, when there is one, must be the instance the
 // sign-in began on. Forgejo sends none today, so none must still work.
-func TestAuthOAuthCallback_ForgejoIssuer(t *testing.T) {
+func TestAuthOAuthCallback_ForgejoNoIssuer_GoesOn(t *testing.T) {
 	t.Parallel()
 
-	for name, tt := range map[string]struct {
-		iss      string
-		wantPath string
-		session  bool
-	}{
-		"no iss, as Forgejo sends today": {"", "/", true},
-		"the instance's own":             {"{instance}", "/", true},
-		"another issuer":                 {"https://evil.example", "/login.html?error=not_linked&forge=forgejo", false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	assert.Equal(t, "/", signInWithIssuer(t, "").resp.Header.Get("Location"))
+}
 
-			c := newConnFixture(t, true)
-			state, browser := forgejoLogin(t, c)
-			query := "code=good-code&state=" + state
-			if tt.iss != "" {
-				iss := strings.ReplaceAll(tt.iss, "{instance}", c.forge.server.URL)
-				query += "&iss=" + url.QueryEscape(iss)
-			}
-			before := len(c.forge.received())
+func TestAuthOAuthCallback_ForgejoNoIssuer_StartsASession(t *testing.T) {
+	t.Parallel()
 
-			resp := forgejoLoginCallback(t, c, query, browser)
-			defer func() { _ = resp.Body.Close() }()
+	assert.NotNil(t, signInWithIssuer(t, "").session())
+}
 
-			assert.Equal(t, tt.wantPath, resp.Header.Get("Location"))
-			assert.Equal(t, tt.session, cookieNamed(loginBeginResult{cookies: resp.Cookies()}, "forge_dashboard_session") != nil)
+func TestAuthOAuthCallback_ForgejoOwnIssuer_GoesOn(t *testing.T) {
+	t.Parallel()
 
-			if !tt.session {
-				assert.Len(t, c.forge.received(), before, "the code was never exchanged")
-			}
-		})
-	}
+	assert.Equal(t, "/", signInWithIssuer(t, "{instance}").resp.Header.Get("Location"))
+}
+
+func TestAuthOAuthCallback_ForgejoOwnIssuerWithASlash_GoesOn(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "/", signInWithIssuer(t, "{instance}/").resp.Header.Get("Location"))
+}
+
+func TestAuthOAuthCallback_ForgejoOtherIssuer_IsNotLinked(t *testing.T) {
+	t.Parallel()
+
+	run := signInWithIssuer(t, "https://evil.example")
+
+	assert.Equal(t, "/login.html?error=not_linked&forge=forgejo", run.resp.Header.Get("Location"))
+}
+
+func TestAuthOAuthCallback_ForgejoOtherIssuer_StartsNoSession(t *testing.T) {
+	t.Parallel()
+
+	assert.Nil(t, signInWithIssuer(t, "https://evil.example").session())
+}
+
+func TestAuthOAuthCallback_ForgejoOtherIssuer_SendsTheForgeNoRequest(t *testing.T) {
+	t.Parallel()
+
+	run := signInWithIssuer(t, "https://evil.example")
+
+	assert.Len(t, run.c.forge.received(), run.exchange)
+}
+
+// The refused attempt is spent: its state is unknown afterwards, so a replay is
+// no sign-in. It reaches the connect callback, which refuses an unknown state
+// as invalid_state (the browser here holds the owner's session, as that needs).
+func TestAuthOAuthCallback_ForgejoOtherIssuer_SpendsTheState(t *testing.T) {
+	t.Parallel()
+
+	run := signInWithIssuer(t, "https://evil.example")
+
+	replay := run.c.callback(t, run.query(""))
+	_ = replay.Body.Close()
+
+	assert.Equal(t, "/setup?error=invalid_state", replay.Header.Get("Location"))
 }

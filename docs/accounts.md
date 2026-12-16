@@ -621,24 +621,30 @@ and lands on the login page as `not_linked`, the same sentence as any other
 mismatch, and no session starts. A callback with no `iss` signs in as before:
 only a value that is there is checked.
 
-What is confirmed about each forge, and what isn't:
+What is confirmed about each forge, and what isn't. **No real callback has
+been captured from either forge.** Everything below comes from documentation
+and source code, so treat it as likely, not proven:
 
-- **Forgejo sends no `iss` on the authorization response.** Its source builds the
-  redirect from `state` and `code` only (`GenerateRedirectURI` in
+- **Forgejo: no `iss` on the authorization response, from the source.** Its
+  redirect is built from `state` and `code` only (`GenerateRedirectURI` in
   `models/auth/oauth2.go`), its discovery document at
   `/.well-known/openid-configuration` doesn't set
   `authorization_response_iss_parameter_supported`, and its docs show a callback
-  of `?code=...&state=...`. Its `issuer` in that document, and in ID tokens, is
-  the instance's address without a trailing slash (for example
-  `https://forgejo.example`), so that is the value the check expects if a
-  version starts sending one. This was read from the source and a public
-  instance's discovery document, not from a callback captured on a running
-  instance.
-- **GitHub sends no `iss` either.** Its documentation describes a callback of
-  `code` and `state` only. GitHub's issuer value is not confirmed, so the check
-  does nothing for a GitHub sign-in: it won't refuse a value it can't compare to
-  anything known. The attempt's state still binds a GitHub callback to the
-  browser and forge that started it.
+  of `?code=...&state=...`. If a version starts sending one, it would most likely
+  match the `issuer` in that document, the instance's address. Whether that has
+  a trailing slash is **unconfirmed**: Gitea and Forgejo build the issuer from
+  the instance's `AppURL` setting, which normally ends in a slash, and the
+  public instance read here showed none. The check accepts both forms.
+- **GitHub: no `iss`, from its documentation.** Its OAuth docs describe a
+  callback of `code` and `state` only. GitHub's issuer value is **unconfirmed**,
+  so the check does nothing for a GitHub sign-in: it won't refuse a value it
+  can't compare to anything known. The attempt's state still binds a GitHub
+  callback to the browser and forge that started it.
+
+To confirm either, start a sign-in with the browser's network panel open (keep
+the log across navigations), and read the query string of the request to
+`/api/v1/connections/{forge}/callback` that the forge redirects to. Look for
+`iss` there. Redact the `code` and `state` before sharing it.
 
 Under the passkey button the login page draws one "Sign in with {forge}" button
 for each forge on that list, below an "or" divider. The server sends each
