@@ -389,7 +389,7 @@ describe('detailsOf: what an outage says (#6350)', () => {
     expect(d.older).toBe('All 3 repositories show older data.');
   });
 
-  test('names the freshest read only when some repositories are current', () => {
+  test('names no freshest read when every repository shows older data', () => {
     const d = detailsOf(
       {
         ...down,
@@ -400,7 +400,23 @@ describe('detailsOf: what an outage says (#6350)', () => {
       NOW,
       time,
     );
-    expect(d.older).not.toContain('freshest');
+    expect(d.older).toBe('All 3 repositories show older data.');
+  });
+
+  test('names the freshest read when only some repositories show older data', () => {
+    const d = detailsOf(
+      {
+        ...down,
+        repoCount: 3,
+        staleRepoCount: 2,
+        freshestReadAt: '2026-12-15T11:30:00Z',
+      },
+      NOW,
+      time,
+    );
+    expect(d.older).toBe(
+      '2 repositories show older data. The freshest read was at 11:30.',
+    );
   });
 
   test('says the one repository when it is the only one and shows older data', () => {
