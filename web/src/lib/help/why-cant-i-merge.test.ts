@@ -50,9 +50,11 @@ describe('the Why can’t I merge this page', () => {
     ).toContain(SLUG);
   });
 
-  test('leaves the long page open until the other replacements exist', () => {
-    expect(resolveSlug('pull-request-actions')?.kind).toBe('doc');
-    expect(indexLegacy().map((d) => d.slug)).toContain('pull-request-actions');
+  test('moves the old address to its replacements once all exist', () => {
+    expect(resolveSlug('pull-request-actions')?.kind).toBe('moved');
+    expect(indexLegacy().map((d) => d.slug)).not.toContain(
+      'pull-request-actions',
+    );
   });
 
   test('has a heading for the Behind chip, with the base branch named', () => {
