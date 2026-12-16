@@ -184,8 +184,32 @@ async function expectTitleBoxUntouched(page: Page) {
 // the dashboard moves focus to its own target. A focus check between the two
 // sees the browser's answer, not ours (#4351 review), so wait for no open
 // dialog and then for a turn of the page's event loop.
+//
+// A pill that holds keyboard focus shows its tip, and the first Escape only
+// hides the tip (WCAG 1.4.13, pill-tip.ts) while the dialog stays open. Whether
+// focus has landed on a pill when the key goes down is a race the page owns,
+// so the press records whether a tip was up when it arrived, and the dialog's
+// own Escape follows only then (#7557).
 async function closeAndSettle(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __tipUp?: boolean };
+    w.__tipUp = false;
+    addEventListener(
+      'keydown',
+      () => {
+        w.__tipUp = !!document.querySelector('dialog[open] [data-tip-shown]');
+      },
+      { capture: true, once: true },
+    );
+  });
   await page.keyboard.press('Escape');
+  const tipUp = await page.evaluate(
+    () => (window as unknown as { __tipUp?: boolean }).__tipUp === true,
+  );
+  if (tipUp) {
+    await expect(page.locator('dialog[open] [data-tip-shown]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  }
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.evaluate(
     () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
