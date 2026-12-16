@@ -9890,9 +9890,11 @@ components:
             of the budgets holding them resets, and background refreshes wait
             until then. A refresh the user asks for still runs. Absent when
             nothing is held, and while a spent budget is skipped, where
-            `rateLimits[].resetsAt` already says when it comes back. A client
-            must not promise a scheduled refresh before this time, and must not
-            work the reserve out itself.
+            `rateLimits[].resetsAt` already says when it comes back. The time
+            may already be in the past by the time a client reads it: a client
+            must not treat a past time as still held. A client must not
+            promise a scheduled refresh before this time while it is ahead, and
+            must not work the reserve out itself.
         staleSince:
           type: string
           format: date-time

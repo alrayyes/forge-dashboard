@@ -496,9 +496,14 @@ func (a *Aggregator) sourceFor(forge Forge) Source {
 	return nil
 }
 
+// healthOf is forge's health in snap, without RefreshHeldUntil: that says
+// what the pass that built snap held, so a health taken from an earlier
+// snapshot must not repeat it. leftAtReserve is the only writer (#6350).
 func healthOf(snap Snapshot, forge Forge) (ForgeHealth, bool) {
 	for _, h := range snap.Forges {
 		if h.Forge == forge {
+			h.RefreshHeldUntil = nil
+
 			return h, true
 		}
 	}

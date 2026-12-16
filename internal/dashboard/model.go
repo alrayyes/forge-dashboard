@@ -765,8 +765,9 @@ type ForgeHealth struct {
 	FreshestReadAt *time.Time `json:"freshestReadAt,omitempty"`
 	// RefreshHeldUntil is when background refreshes of this forge stop being
 	// held back at the budget reserve (#6350): the reset of the last budget
-	// holding them. Absent when none is held. Only a held pass sets it, so
-	// the next read of the forge drops it.
+	// holding them. Absent when none is held. Only leftAtReserve sets it, on the
+	// pass it holds; a health taken from an earlier snapshot never carries it,
+	// and a pass that reads the forge replaces the health without it.
 	RefreshHeldUntil *time.Time `json:"refreshHeldUntil,omitempty"`
 	// Failure is how the last refresh that asked or missed this forge failed,
 	// held rows included. Only a full read that answers removes it, so a forge
