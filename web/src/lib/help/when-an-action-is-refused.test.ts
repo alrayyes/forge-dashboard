@@ -17,6 +17,8 @@ const source = (path: string) => readFileSync(join(root, path), 'utf8');
 
 const ERROR = 'web/src/lib/action-error.ts';
 const REFUSAL = 'internal/dashboard/action_refusal.go';
+const LIMIT = 'web/src/lib/rate-limit.ts';
+const RETRY = 'web/src/lib/features/actions/row-state.ts';
 
 // [what the quote is, the file that says it, the text in that file, the text
 // on the page].
@@ -46,6 +48,30 @@ const QUOTES: [string, string, string, string][] = [
     REFUSAL,
     'Missing permission — check your token in Settings.',
     'it points you at the token in Settings',
+  ],
+  [
+    'the fixed permission sentence',
+    LIMIT,
+    "'Missing permission — check your token in Settings.'",
+    'it points you at the token in Settings',
+  ],
+  [
+    'the rate limit sentence',
+    LIMIT,
+    '`${head} Actions resume at ${formatTime(resetsAt)} (in ${minutesUntil(resetsAt, now)} min).`',
+    'when actions resume, such as `Actions resume at 14:32 (in 12 min).`',
+  ],
+  [
+    'the auto-merge refusal that passes',
+    RETRY,
+    "'checks_pending',",
+    'while a check is still running',
+  ],
+  [
+    'the auto-merge refusal while a merge runs',
+    RETRY,
+    "'not_mergeable',",
+    'while a merge of the same pull request is under way',
   ],
   [
     'the forge error sentence',
