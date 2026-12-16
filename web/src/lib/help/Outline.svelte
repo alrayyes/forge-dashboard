@@ -3,29 +3,32 @@
 
   // "On this page": a list beside the text on a wide screen, and a closed bar
   // under the title below that. Only one of the two is ever displayed.
+  // Nothing is drawn for a page with no headings, so no empty box shows.
   let { headings }: { headings: DocHeading[] } = $props();
   const shown = $derived(headings.filter((h) => h.level <= 3));
 </script>
 
-{#snippet list()}
-  <ul>
-    {#each shown as heading (heading.id)}
-      <li class:sub={heading.level === 3}>
-        <a href="#{heading.id}">{heading.text}</a>
-      </li>
-    {/each}
-  </ul>
-{/snippet}
+{#if shown.length > 0}
+  {#snippet list()}
+    <ul>
+      {#each shown as heading (heading.id)}
+        <li class:sub={heading.level === 3}>
+          <a href="#{heading.id}">{heading.text}</a>
+        </li>
+      {/each}
+    </ul>
+  {/snippet}
 
-<nav class="side" aria-label="On this page">
-  <p class="label">On this page</p>
-  {@render list()}
-</nav>
+  <nav class="side" aria-label="On this page">
+    <p class="label">On this page</p>
+    {@render list()}
+  </nav>
 
-<details class="bar">
-  <summary>On this page</summary>
-  <nav aria-label="On this page">{@render list()}</nav>
-</details>
+  <details class="bar">
+    <summary>On this page</summary>
+    <nav aria-label="On this page">{@render list()}</nav>
+  </details>
+{/if}
 
 <style>
   .label {
