@@ -18,6 +18,7 @@
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
   import {
+    createAskLedger,
     readReferenceStates,
     referenceName,
     referenceStateKey,
@@ -888,7 +889,7 @@
   // request asks for the numbers of the page shown that no earlier request
   // asked for; an answer that does not come leaves them plain.
   let refStates = $state<Record<string, ReferenceStateName>>({});
-  const refAsked = new Set<string>();
+  const refLedger = createAskLedger();
   const refKey = (b: MainBranch, number: number) =>
     referenceStateKey({
       forge: b.forge,
@@ -896,27 +897,44 @@
       number,
     } as ReferenceAsk);
 
+  function askStates(asks: ReferenceAsk[]) {
+    if (asks.length === 0) return;
+    void readReferenceStates(asks).then((got) => {
+      refLedger.record(asks, got);
+      if (got.size > 0)
+        refStates = { ...refStates, ...Object.fromEntries(got) };
+    });
+  }
+
   $effect(() => {
-    const fresh: ReferenceAsk[] = [];
+    const seen: ReferenceAsk[] = [];
     for (const b of shown.rows) {
       if (!b.commit) continue;
       for (const part of splitRefs(b.commit.subject)) {
         if (!part.number || !itemUrl(b, part.number)) continue;
-        const key = refKey(b, part.number);
-        if (refAsked.has(key)) continue;
-        refAsked.add(key);
-        fresh.push({
+        seen.push({
           forge: b.forge,
           repo: b.fullName,
           number: part.number,
         } as ReferenceAsk);
       }
     }
-    if (fresh.length === 0) return;
-    void readReferenceStates(fresh).then((got) => {
-      if (got.size > 0)
-        refStates = { ...refStates, ...Object.fromEntries(got) };
-    });
+    askStates(refLedger.take(seen));
+  });
+
+  // A number that got no answer, or `unknown`, is asked once more after two
+  // minutes and when the tab becomes visible again (#7664).
+  $effect(() => {
+    const again = () => askStates(refLedger.retry());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") again();
+    };
+    const timer = setTimeout(again, 120_000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   });
 
   // A plain click opens the item here; a modified or middle one is the
