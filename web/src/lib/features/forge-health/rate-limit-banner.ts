@@ -79,7 +79,7 @@ function readonlyAlert(f: ForgeReading, now: number): RateLimitAlert | null {
 
 // One row per budget of a forge that is merely running low.
 function lowAlerts(f: ForgeReading, now: number): RateLimitAlert[] {
-  // A read refused for the limit is the unreachable banner's to say, once
+  // A read refused for the limit is the status details' to say, once
   // (#6344).
   if (f.reachable === false && f.errorKind === 'rate_limited') return [];
   const name = forgeLabelOf(f.forge);

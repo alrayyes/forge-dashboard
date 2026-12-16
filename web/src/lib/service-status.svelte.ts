@@ -77,8 +77,3 @@ export function watchServiceStatus(): () => void {
 }
 
 export const servicePhase = () => service.state.phase;
-
-// No forge has been asked yet, so none is down: while the service is starting
-// the banner for the forges stays quiet and the Starting up words speak.
-export const forgesNotAsked = (firstRefreshDone: boolean | undefined) =>
-  firstRefreshPending(firstRefreshDone) || service.state.phase === 'starting';

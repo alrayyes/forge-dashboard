@@ -91,7 +91,7 @@ export function quietRestart<F extends StartingHealth>(
 // The forges as the health bar, the live region and the causes are told them:
 // each marked for a fresh read against the snapshot's own time (#6823), then a
 // quiet restart read as an ordinary forge. One place, so every page words a
-// snapshot the way the banner does.
+// snapshot the way the status details do.
 export function healthFacts<F extends StartingHealth>(
   forges: readonly F[] | undefined,
   generatedAt: string | null | undefined,
@@ -105,7 +105,7 @@ export function healthFacts<F extends StartingHealth>(
 
 // The forges for the live control: as `healthFacts` words them, each marked
 // when its outage is only the first refresh after a restart still running
-// (`isStartupGap`), so the control reads what the banner reads.
+// (`isStartupGap`), so the control reads what the details read.
 export function liveFacts<F extends StartingHealth>(data: {
   forges?: readonly F[];
   generatedAt?: string | null;
@@ -120,8 +120,8 @@ export function liveFacts<F extends StartingHealth>(data: {
 // Whether the forge gets a chip under the header (#3681). A reachable forge
 // with current rows and budget left has nothing to act on, so it draws none;
 // the page's own fresh rows and "updated" time already show it answered.
-// An outage draws none either (#3719): the banner says it once. A forge that
-// is rate limited as well has no unreachable banner, so it keeps its chip.
+// An outage draws none either (#3719): the status details say it once. A forge that
+// is rate limited as well is not called unreachable, so it keeps its chip.
 export function needsChip(h: StartingHealth, rateLimited: boolean): boolean {
   if (h.starting || h.cause === 'slow') return true;
   if (isUnreachable(h)) return rateLimited;
@@ -153,7 +153,7 @@ export function markFreshRead<F extends { freshestReadAt?: string }>(
 // failure the server kinds as unreachable, since the forge has just answered.
 // A failure with no kind, a bad token or instance URL, and an upstream error
 // keep their own wording.
-export function isRefreshOnly(h: {
+function isRefreshOnly(h: {
   errorKind?: string;
   staleSince?: string;
   freshestReadAt?: string;

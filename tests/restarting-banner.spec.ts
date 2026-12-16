@@ -81,7 +81,6 @@ test.describe('the restarting event (#5739)', () => {
     await expect(banner(page)).toHaveText(/Restarting\. Back in a moment\./);
     await expect(banner(page)).toHaveAttribute('role', 'status');
     await expect(banner(page)).not.toContainText(/GitHub|Forgejo|unreachable/);
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
 
     // The server closes the stream; the page opens it again by itself.
     await closeStream(page);
@@ -120,7 +119,6 @@ test.describe('the restarting event (#5739)', () => {
     state.failing = true;
     await expect(banner(page)).toHaveText(/Updating\. Back in a moment\./);
     await expect(banner(page)).not.toContainText(/backend|GitHub|Forgejo/);
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     await expect(merge).toHaveCount(0);
 
     // The server is back: the next poll answers and the words go by themselves.
@@ -169,7 +167,6 @@ test.describe('the restarting event (#5739)', () => {
     };
     await open(page, state);
     await expect(banner(page)).toHaveText(/Updating\. Back in a moment\./);
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     // The banner beside the loading skeleton has nothing for axe to flag.
     const cold = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -179,7 +176,9 @@ test.describe('the restarting event (#5739)', () => {
     // The first refresh finishes: the words go, and the forge is named.
     state.body = { ...state.body, firstRefreshDone: true };
     await expect(banner(page)).toHaveCount(0, { timeout: 10_000 });
-    await expect(page.locator('#unreachable-banner')).toBeVisible();
+    await expect(page.locator('#forge-health-live')).toContainText(
+      /unreachable/,
+    );
   });
 
   test('ignores an event that is not exactly {"restarting":true}', async ({
