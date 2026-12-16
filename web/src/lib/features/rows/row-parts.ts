@@ -45,6 +45,7 @@ import {
 } from './row-dom.js';
 import type { RowFields } from './row-fields.js';
 import {
+  autoUpdateHasRoom,
   conflictShown,
   earlierWhyId,
   resolveOnForge,
@@ -374,6 +375,21 @@ export function createRowParts(page: RowPartsPage) {
     };
   }
 
+  // The row's Auto-update switch, where nothing follows it (#5886).
+  function autoUpdateOf(
+    pr: Item,
+    autoMerge: unknown,
+    following: readonly unknown[],
+  ) {
+    return autoUpdateHasRoom({
+      autoMerge,
+      conflictAlone: conflictWarnsAlone(pr),
+      following,
+    })
+      ? rowAutoUpdateOffer(pr)
+      : null;
+  }
+
   // What the pull request list draws for one pull request.
   function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
     // Found already merged or closed: the badge replaces Merge, and nothing
@@ -404,10 +420,15 @@ export function createRowParts(page: RowPartsPage) {
     const queue = armed ? null : queueOffer(pr);
 
     // Beside Auto-merge, where nothing is behind to update by hand.
-    const autoUpdate =
-      autoMerge && !update && !conflictWarnsAlone(pr)
-        ? rowAutoUpdateOffer(pr)
-        : null;
+    const autoUpdate = autoUpdateOf(pr, autoMerge, [
+      merge,
+      close,
+      renovate,
+      dependabot,
+      update,
+      leading.length ? leading : null,
+      actions.length ? actions : null,
+    ]);
 
     return {
       row: {

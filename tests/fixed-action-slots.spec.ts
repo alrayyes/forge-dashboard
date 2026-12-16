@@ -407,3 +407,43 @@ for (const width of [768, 390] as const) {
     for (const r of none) expect(r.height).toBeLessThanOrEqual(tallest + 1);
   });
 }
+
+// Two-slot rule (#5886): Auto-update is drawn only where nothing follows it.
+// A bot's armed, behind row whose allowed actions hold a rebase but not Update
+// branch draws Cancel and the rebase, no Auto-update, and the switch is where
+// it is beside Update branch.
+for (const author of ['renovate[bot]', 'dependabot[bot]']) {
+  test(`an armed behind ${author} row with a rebase and no Update branch has no Auto-update at 1280px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const raw = pr(51, {
+      author,
+      title: 'Bot armed behind',
+      ci: 'pending',
+      behind: true,
+      autoMergeEnabled: true,
+      mergeStatus: 'blocked',
+    });
+    const row = served(raw);
+    const actions = row.allowedActions as { action: string }[];
+    // The fixture must offer a rebase, or the case proves nothing.
+    expect(actions.some((a) => /rebase/.test(a.action))).toBe(true);
+    const withoutUpdate = {
+      ...row,
+      allowedActions: actions.filter((a) => a.action !== 'update_branch'),
+    };
+    await open(page, '/bots.html', [withoutUpdate]);
+    const bar = page.locator('#pr-rows > .row').first();
+    await expect(bar.getByRole('switch', { name: 'Auto-merge' })).toBeVisible();
+    await expect(bar.getByRole('switch', { name: 'Auto-update' })).toHaveCount(
+      0,
+    );
+    const boxes = await controls(page, 0);
+    // One switch, then the rebase in the primary slot, 4px apart on one
+    // line: Auto-merge sits beside it as it does beside any button.
+    expect(boxes.map((b) => b.isSwitch)).toEqual([true, false]);
+    expect(boxes[1].left - boxes[0].right).toBeCloseTo(4, 0);
+    expect(boxes[1].top).toBe(boxes[0].top);
+  });
+}

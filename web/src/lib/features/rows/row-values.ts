@@ -105,6 +105,21 @@ export function autoUpdateChip(pr: PullRequestItem): AttrChipModel | null {
   return label ? { name: 'auto-update', icon: 'auto-update', label } : null;
 }
 
+// The row's second slot is Auto-update's only when nothing follows it: a
+// Merge, Close, rebase, Update branch or built action takes that slot, and a
+// confirmed conflict's Resolve link stands alone (#5886).
+export function autoUpdateHasRoom(bar: {
+  autoMerge: unknown;
+  conflictAlone: boolean;
+  following: readonly unknown[];
+}): boolean {
+  return (
+    !!bar.autoMerge &&
+    !bar.conflictAlone &&
+    bar.following.every((x) => x === null || x === undefined || x === false)
+  );
+}
+
 // The row's Auto-update switch says the choice, so the chip is dropped where
 // the switch is drawn and kept where it is not (#5886).
 export function withoutAutoUpdateChip(
