@@ -220,6 +220,7 @@
     HiddenPanel,
     HiddenPulls,
     hideActionCellsIn,
+    hideRow,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import { rateLimitReasonText } from "#lib/rate-limit.js";
@@ -1319,18 +1320,14 @@
     );
 
     // ---- hide one pull request (#841) ----
-    async function doHidePullRequest(item: PullRequestItem, days?: number) {
-      const key = prKey(item);
-      const hid = await hiddenPulls.hide(item, days, {
-        holds: () => boardDialog.key() === key,
-        fail: (message) => {
-          reruns.hideFailures[key] = message;
-          feedback.announce(message);
-        },
-        close: () => detailsDialog?.close(),
-      });
-      if (!hid) renderPRBoard();
-    }
+    const doHidePullRequest = hideRow({
+      hidden: hiddenPulls,
+      dialogKey: () => boardDialog.key(),
+      failures: reruns.hideFailures,
+      announce: (message) => feedback.announce(message),
+      close: () => detailsDialog?.close(),
+      redraw: () => renderPRBoard(),
+    });
 
     const autoUpdate = createAutoUpdate({
       failures: reruns.autoUpdateFailures,
