@@ -1,5 +1,14 @@
 # Changelog
 
+## [18.49.1](https://github.com/alrayyes/forge-dashboard/compare/v18.49.0...v18.49.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** paint the check glyph itself so no container can draw it black ([#7684](https://github.com/alrayyes/forge-dashboard/issues/7684)) ([dc7ce78](https://github.com/alrayyes/forge-dashboard/commit/dc7ce782984208f9d311623450a0057d26d9dcab))
+* **web:** say Closed to a screen reader on every closed milestone row ([#7697](https://github.com/alrayyes/forge-dashboard/issues/7697)) ([240dc7f](https://github.com/alrayyes/forge-dashboard/commit/240dc7f3415dfff0c4243148c8d8023fca9b360d))
+* **web:** tighten the pipeline dialog header: one route to the pill, a real Main branches test ([#7698](https://github.com/alrayyes/forge-dashboard/issues/7698)) ([5c7d35b](https://github.com/alrayyes/forge-dashboard/commit/5c7d35bf82a56e9c850b412f96f9ff79117a68fe))
+
 ## [18.49.0](https://github.com/alrayyes/forge-dashboard/compare/v18.48.0...v18.49.0) (2026-12-16)
 
 
