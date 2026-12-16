@@ -339,16 +339,29 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         document.documentElement.clientWidth,
     );
     expect(overflow).toBe(0);
-    const middles = await rows.last().evaluate((row) =>
-      ['.ci-slot', '.approve-link', '.status-flags'].map((selector) => {
-        const b = row.querySelector(selector)!.getBoundingClientRect();
+    const middles = await rows.last().evaluate((row) => {
+      const rect = (selector: string) =>
+        row.querySelector(selector)!.getBoundingClientRect();
+      const mid = (selector: string) => {
+        const b = rect(selector);
         return b.y + b.height / 2;
-      }),
-    );
-    const [ci, approve, flags] = middles;
-    // At 320px the link and the chip take their own line under the CI pill.
-    expect(Math.abs(flags! - approve!)).toBeLessThanOrEqual(1);
-    if (width === 390) expect(Math.abs(approve! - ci!)).toBeLessThanOrEqual(1);
+      };
+      return {
+        ci: mid('.ci-slot'),
+        approve: mid('.approve-link'),
+        flags: mid('.status-flags'),
+        chipRight: rect('.status-flags .merge-pill').right,
+        cellRight: rect('.status-cell').right,
+      };
+    });
+    // The chip never runs past the card (#7578). It shares the Approve
+    // link's line when it fits beside it; else the box takes the next line
+    // under the link, whole, instead of the chip spilling out (#7108).
+    expect(middles.chipRight).toBeLessThanOrEqual(middles.cellRight + 1);
+    if (Math.abs(middles.flags - middles.approve) > 1)
+      expect(middles.flags).toBeGreaterThan(middles.approve);
+    if (width === 390)
+      expect(Math.abs(middles.approve - middles.ci)).toBeLessThanOrEqual(1);
   }
 
   for (const theme of ['light', 'dark'] as const) {
