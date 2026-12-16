@@ -383,6 +383,7 @@ const singleUserSpecs = [
   '**/pulls-dialog-close-fallback.spec.ts',
   '**/popup-focus-fallback-sites.spec.ts',
   '**/repositories-table-reflow.spec.ts',
+  '**/avatar-sizes.spec.ts',
   '**/avatar-placeholder-edge.spec.ts',
   '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
