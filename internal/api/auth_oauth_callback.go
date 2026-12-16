@@ -141,13 +141,26 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 		clearLoginCookie(w)
 		warmUpAggregator(r.Context(), deps)
 
-		next := who.Next
-		if next == "" {
-			next = "/"
-		}
-
-		http.Redirect(w, r, next, http.StatusSeeOther)
+		redirectSignedInLogin(w, r, deps, forge, who.Next)
 	}
+}
+
+// redirectSignedInLogin sends the browser on once the session has started. A
+// link the forge rejected stays dead until the owner signs in again from
+// Settings, so the browser goes there to be told, not to next.
+func redirectSignedInLogin(w http.ResponseWriter, r *http.Request, deps Deps, forge, next string) {
+	if stale, err := deps.SettingsStore.OAuthNeedsSignIn(r.Context(), forge); err == nil && stale {
+		setAuthOutcome(r.Context(), setupErrNeedsReconnect)
+		redirectSettings(w, r, url.Values{"error": {setupErrNeedsReconnect}, "forge": {forge}})
+
+		return
+	}
+
+	if next == "" {
+		next = "/"
+	}
+
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 // checkLoginAccount is "" when who is the account the owner linked and allowed to
