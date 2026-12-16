@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { closeAndSettle } from './close-and-settle-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { installFakeStream, pushStream } from './fake-stream-helper';
@@ -150,18 +151,6 @@ const rowTitle = (page: Page, text: string) =>
   row(page, text).locator('button.title');
 const rowPill = (page: Page, text: string, pill: string) =>
   row(page, text).locator('.linked-pr', { hasText: pill });
-
-// Closing a dialog takes the browser two steps: it drops `open` and hands
-// focus back to what had it before, then it fires `close`, where the dashboard
-// moves focus to its own target. Wait for no open dialog and then for a turn of
-// the page's event loop (#4351 review).
-async function closeAndSettle(page: Page) {
-  await page.keyboard.press('Escape');
-  await expect(page.locator('dialog[open]')).toHaveCount(0);
-  await page.evaluate(
-    () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
-  );
-}
 
 // The control the fallback names: the Filters button on a phone, the Title box
 // elsewhere.
