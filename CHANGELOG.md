@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.42.0](https://github.com/alrayyes/forge-dashboard/compare/v18.41.1...v18.42.0) (2026-12-16)
+
+
+### Features
+
+* **web:** show check counts per status in the row ([#7646](https://github.com/alrayyes/forge-dashboard/issues/7646)) ([1a4f577](https://github.com/alrayyes/forge-dashboard/commit/1a4f577c86ed40d6473245ebf0d5e3e4e71f4709))
+
 ## [18.41.1](https://github.com/alrayyes/forge-dashboard/compare/v18.41.0...v18.41.1) (2026-12-16)
 
 
