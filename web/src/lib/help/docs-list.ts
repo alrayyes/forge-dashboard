@@ -78,6 +78,19 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'read-the-pipeline-panel',
+    title: 'Read the pipeline panel',
+    description: 'What the states mean, failed output, and which run opens.',
+    group: 'understand',
+  },
+  {
+    slug: 'delete-the-source-branch',
+    title: 'Delete the source branch',
+    description:
+      'When a merge through the API deletes the branch, and when not.',
+    group: 'merge',
+  },
+  {
     slug: 'fix-a-missing-token-permission',
     title: 'Fix a missing token permission',
     description: 'What to grant when the forge refuses an action.',
@@ -166,6 +179,8 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'update-branches-automatically',
       'act-on-many-pull-requests',
       'fix-a-missing-token-permission',
+      'read-the-pipeline-panel',
+      'delete-the-source-branch',
     ],
   },
 };
