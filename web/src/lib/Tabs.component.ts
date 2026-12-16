@@ -96,3 +96,13 @@ test('the tabs stay on one line at 390px with no sideways page scroll', async ()
   );
   expect(new Set(tops).size).toBe(1);
 });
+
+test('the tab row has no vertical scrollbar (#7572)', async () => {
+  mount('forge');
+  const list = (await page.getByRole('tablist').element()) as HTMLElement;
+  // overflow-x: auto turns a visible overflow-y into auto, and the tabs' -1px
+  // margin then overflows the list by 1px: a scrollbar the list should not have.
+  expect(getComputedStyle(list).overflowY).toBe('hidden');
+  // No vertical scrollbar gutter takes width from the row.
+  expect(list.offsetWidth - list.clientWidth).toBe(0);
+});
