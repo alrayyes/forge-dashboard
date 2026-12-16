@@ -108,8 +108,7 @@ export function createRowChips(page: RowChipsPage) {
   // Which pipeline the pill speaks of: the watched jobs, else the snapshot's.
   // A branch update starts it over: nothing of the old head's result, and no
   // count until the new head's checks are read.
-  function ciRead(item: PullRequestItem) {
-    const live = liveFold(item);
+  function ciRead(item: PullRequestItem, live: PullRequestFold | null) {
     const read = live ? live.ci : item.ci;
     const reset = read !== 'none' && page.updateRequested(item);
     const awaiting = live
@@ -117,7 +116,6 @@ export function createRowChips(page: RowChipsPage) {
       : parseRunAwaitingApproval(item.runAwaitingApproval) === 'waiting';
 
     return {
-      live,
       reset,
       status: reset ? 'pending' : read,
       awaiting: awaiting && !reset,
@@ -129,12 +127,17 @@ export function createRowChips(page: RowChipsPage) {
   // pipeline that ran says how far it got (#2004, #2074), running, passed or
   // failed alike; the model draws nothing without the server's counts, which
   // leaves the plain pill.
-  function ciModel(item: PullRequestItem) {
+  // `live` is the fold to read; the pipeline dialog's header hands over the one
+  // of the jobs it lists, so it says what the row says.
+  function ciModel(
+    item: PullRequestItem,
+    live: PullRequestFold | null = liveFold(item),
+  ) {
     // The open dialog's jobs, folded, stand in for the snapshot's pill: the
     // row reads what the dialog lists. Null leaves the server's pill.
     // A row the page watches reads its own jobs the same way; the open
     // dialog's list wins for its row.
-    const { live, reset, status, awaiting } = ciRead(item);
+    const { reset, status, awaiting } = ciRead(item, live);
     const model = ciPillModel({
       cls: status,
       glyph: awaiting ? 'awaiting_approval' : (CI_SLOT_GLYPHS[status] ?? ''),
@@ -442,6 +445,9 @@ export function createRowChips(page: RowChipsPage) {
   return {
     linkedCi,
     ciModel,
+    // The pill for a fold the caller holds, as the row would draw it.
+    pillFor: (item: PullRequestItem, fold: PullRequestFold | null) =>
+      ciModel(item, fold).model,
     ciPillProps,
     conflictReasonId,
     conflictReasonOf,

@@ -25,6 +25,9 @@
     branch?: string;
     // Live updates are paused: a new list waits until they are back.
     paused?: () => boolean;
+    // The run's pill for the header, as the board's row draws it from these
+    // checks and the run facts that came with them. Null or absent: no pill.
+    pill?: (checks: Check[], runs: RunFacts[]) => CiPillModel | null;
     // The log excerpts a hover already read, and the reads left of the five.
     warm?: { excerpts: Record<string, string>; reads: ExcerptReads };
     // The control to give focus back to when the dialog closes.
@@ -76,6 +79,8 @@
     type Subject,
   } from "#lib/check-feed.js";
   import CheckRunOutput from "#lib/CheckRunOutput.svelte";
+  import CiPill from "#lib/ui/CiPill.svelte";
+  import type { CiPillModel } from "#lib/ui/ci-pill-model.js";
   import CopyCheckLog from "#lib/CopyCheckLog.svelte";
   import type { CopyFlow } from "#lib/copy-flow.svelte.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
@@ -717,6 +722,8 @@
   const shownGroups = $derived(
     groups.filter((g) => showSkipped || g.id !== "skipped"),
   );
+  // The run's own pill, as its row draws it from these checks, for the header.
+  const headerPill = $derived(target?.pill?.(checks, runFacts) ?? null);
   const passedOpen = $derived(passedChoice ?? !isUnfinished(checks));
   const shared = $derived(sharedNames(checks));
   // The board's own run address or the run the checks name (the failed one,
@@ -1023,6 +1030,12 @@
         Pipeline checks
       </h2>
       <p class="pipeline-dialog-subtitle">{target?.subtitle ?? ""}</p>
+      {#if headerPill && phase === "ready"}
+        <p class="pipeline-dialog-live">
+          <CiPill model={headerPill} />
+          {#if !staleNote}<span>Updates live</span>{/if}
+        </p>
+      {/if}
     </div>
     <button
       type="button"
