@@ -26,6 +26,13 @@ async function answerStates(
   await page.route('**/api/v1/references/states', (route: Route) => {
     const body = route.request().postDataJSON() as { items: Ask[] };
     bodies.push(body);
+    // Like the server: one item out of range refuses the whole request.
+    if (body.items.some((i) => i.number < 1 || i.number > 2147483647))
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'bad item' }),
+      });
     if (status !== 200)
       return route.fulfill({
         status,
@@ -172,6 +179,7 @@ test.describe('Main branches', () => {
     row('example-org/blog', 'fix: typo (#62)'),
     row('example-org/docs', 'chore: tidy (#21)'),
     row('example-org/none', 'chore: no number'),
+    row('example-org/huge', 'fix: odd (#99999999999)'),
   ];
 
   async function open(page: Page) {
@@ -215,6 +223,9 @@ test.describe('Main branches', () => {
 
     expect(bodies).toHaveLength(1);
     expect(bodies[0].items).toHaveLength(3);
+    // #7664: the out-of-range number in another row is never sent, so it
+    // does not blank the rest.
+    expect(bodies[0].items.map((i) => i.number)).not.toContain(99999999999);
     await expect(refIn(page, REPO)).toHaveAccessibleName(
       `#21, merged, in ${REPO}, open details`,
     );
