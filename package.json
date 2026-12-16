@@ -11,6 +11,7 @@
     "check:tests": "tsc -p tsconfig.json",
     "check:web": "bun run --filter web check",
     "format:check": "biome format . && prettier --check \"**/*.svelte\"",
+    "help-pictures": "tsx scripts/help-pictures.ts",
     "lint:api": "redocly lint",
     "lint:api:security": "spectral lint api/openapi.yaml",
     "lint:dashboard-size": "bun scripts/check-dashboard-size.ts",

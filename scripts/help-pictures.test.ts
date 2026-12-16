@@ -1,0 +1,56 @@
+import { describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  defaultSpecFile,
+  loadSpec,
+  SpecValidator,
+} from '../tests/mock-spec/spec-validator';
+import { rowState } from '../web/src/lib/row-state';
+import { dashboardWith, PICTURES } from './help-pictures-facts';
+
+const validator = new SpecValidator(loadSpec(defaultSpecFile()));
+const docs = join(import.meta.dir, '..', 'docs');
+
+describe('the facts behind each Help picture', () => {
+  test.each(PICTURES.map((p) => [p.name, p] as const))(
+    '%s matches the API schema, as the server sends it',
+    (_name, picture) => {
+      const verdict = validator.validate({
+        method: 'GET',
+        path: '/api/v1/dashboard',
+        status: 200,
+        body: dashboardWith(picture.pullRequest),
+        hasBody: true,
+      });
+      expect(verdict).toEqual({ kind: 'ok' });
+    },
+  );
+
+  test.each(PICTURES.map((p) => [p.name, p] as const))(
+    '%s draws the chip the picture is of',
+    (_name, picture) => {
+      const facts = picture.pullRequest as unknown as Parameters<
+        typeof rowState
+      >[0];
+      expect(rowState(facts).chipLabel).toBe(picture.chip);
+    },
+  );
+
+  test('every picture file belongs to a picture in the list', () => {
+    const names = new Set(PICTURES.flatMap((p) => [p.name, `${p.name}-dark`]));
+    for (const file of readdirSync(join(docs, 'pictures'))) {
+      expect(names.has(file.replace(/\.webp$/, ''))).toBe(true);
+    }
+  });
+
+  test('every picture in the list is shown by a doc', () => {
+    const text = readdirSync(docs)
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => readFileSync(join(docs, f), 'utf8'))
+      .join('\n');
+    for (const p of PICTURES) {
+      expect(text).toContain(`](pictures/${p.name}.webp)`);
+    }
+  });
+});

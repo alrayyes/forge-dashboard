@@ -216,4 +216,57 @@ test.describe('help', { tag: '@smoke' }, () => {
       expect(await violations(page)).toEqual([]);
     });
   }
+
+  test.describe('a page with pictures', () => {
+    const alt = 'Behind main label and Update branch button';
+
+    test('shows the light picture, with alt text, and no violations', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.goto('/help/why-cant-i-merge-this');
+      const light = page.getByRole('img', { name: alt });
+      await expect(light).toBeVisible();
+      await expect(light).toHaveAttribute(
+        'src',
+        '/help/pictures/behind-main.webp',
+      );
+      // It decoded, so the server sent a real picture.
+      expect(
+        await light.evaluate((i: HTMLImageElement) => i.naturalWidth),
+      ).toBeGreaterThan(0);
+      expect(await violations(page)).toEqual([]);
+    });
+
+    test('follows the system theme', async ({ page }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.goto('/help/why-cant-i-merge-this');
+      const shown = page.getByRole('img', { name: alt });
+      await expect(shown).toHaveCount(1);
+      await expect(shown).toHaveAttribute(
+        'src',
+        '/help/pictures/behind-main-dark.webp',
+      );
+    });
+
+    test('follows the in-app theme over the system one', async ({ page }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.goto('/help/why-cant-i-merge-this');
+      await page.evaluate(() =>
+        document.documentElement.setAttribute('data-theme', 'light'),
+      );
+      await expect(page.getByRole('img', { name: alt })).toHaveAttribute(
+        'src',
+        '/help/pictures/behind-main.webp',
+      );
+      await page.evaluate(() =>
+        document.documentElement.setAttribute('data-theme', 'dark'),
+      );
+      await page.emulateMedia({ colorScheme: 'light' });
+      await expect(page.getByRole('img', { name: alt })).toHaveAttribute(
+        'src',
+        '/help/pictures/behind-main-dark.webp',
+      );
+    });
+  });
 });
