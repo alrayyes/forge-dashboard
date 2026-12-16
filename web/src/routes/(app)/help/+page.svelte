@@ -16,7 +16,7 @@
 </svelte:head>
 
 <TextPage title="Help">
-  <p>Pick what you want to do.</p>
+  {#if groups.length > 0}<p>Pick what you want to do.</p>{/if}
   {#each groups as group (group.id)}
     <h2>{group.title}</h2>
     <DocList docs={group.docs} />
