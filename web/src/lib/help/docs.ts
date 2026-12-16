@@ -51,7 +51,7 @@ const plain = (inline: Token): string =>
     .join('');
 
 // GitHub's anchor rule, on a heading's words once the markup is gone.
-const anchor = (text: string): string =>
+export const anchor = (text: string): string =>
   text
     .trim()
     .toLowerCase()
