@@ -9970,6 +9970,7 @@ components:
         repo:
           type: string
           description: The repository as "owner/name".
+          minLength: 1
           maxLength: 200
         number:
           type: integer

@@ -2,7 +2,9 @@ package api
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -12,6 +14,9 @@ import (
 
 // maxReferenceStates bounds one request, as the spec's maxItems does.
 const maxReferenceStates = 200
+
+// maxReferenceRepoLen bounds a repo name, as the spec's maxLength does.
+const maxReferenceRepoLen = 200
 
 type referenceStatesRequest struct {
 	Items []referenceRef `json:"items"`
@@ -47,6 +52,12 @@ func handleReferenceStates(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		if !validReferences(req.Items) {
+			writeJSON(w, http.StatusBadRequest, errorBody("every item needs a known forge, a repo of 1 to 200 characters and a number from 1 to 2147483647"))
+
+			return
+		}
+
 		refs := make([]dashboard.Reference, len(req.Items))
 		for i, it := range req.Items {
 			refs[i] = dashboard.Reference{Forge: it.Forge, Repo: it.Repo, Number: it.Number}
@@ -65,6 +76,14 @@ func handleReferenceStates(deps Deps) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"items": items})
 	}
+}
+
+// validReferences holds every item to the limits the spec declares.
+func validReferences(items []referenceRef) bool {
+	return !slices.ContainsFunc(items, func(it referenceRef) bool {
+		return !it.Forge.Valid() || it.Repo == "" || len(it.Repo) > maxReferenceRepoLen ||
+			it.Number < 1 || it.Number > math.MaxInt32
+	})
 }
 
 // keptReferenceState is what the last kept read of an issue's dialog says of

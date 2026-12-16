@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -42,21 +45,36 @@ func TestContract_ReferenceStatesMatchTheSpec(t *testing.T) {
 	validateAgainstSpec(t, req, got)
 }
 
+// referenceItems builds a request body of n identical items.
+func referenceItems(n int) string {
+	var b bytes.Buffer
+	b.WriteString(`{"items":[`)
+	for i := range n {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		b.WriteString(`{"forge":"github","repo":"o/r","number":1}`)
+	}
+	b.WriteString(`]}`)
+
+	return b.String()
+}
+
 func TestContract_ReferenceStatesRefusalsMatchTheSpec(t *testing.T) {
 	t.Parallel()
 
 	srvURL, cookie := closedIssuesServer(t, nil)
-	var tooMany bytes.Buffer
-	tooMany.WriteString(`{"items":[`)
-	for i := 1; i <= 201; i++ {
-		if i > 1 {
-			tooMany.WriteString(",")
-		}
-		tooMany.WriteString(`{"forge":"github","repo":"o/r","number":1}`)
+	bodies := map[string]string{
+		"not json":         `nope`,
+		"over the limit":   referenceItems(201),
+		"number zero":      `{"items":[{"forge":"github","repo":"o/r","number":0}]}`,
+		"number too large": `{"items":[{"forge":"github","repo":"o/r","number":2147483648}]}`,
+		"unknown forge":    `{"items":[{"forge":"gitlab","repo":"o/r","number":1}]}`,
+		"empty repo":       `{"items":[{"forge":"github","repo":"","number":1}]}`,
+		"repo too long":    `{"items":[{"forge":"github","repo":"` + strings.Repeat("a", 201) + `","number":1}]}`,
 	}
-	tooMany.WriteString(`]}`)
 
-	for name, body := range map[string]string{"not json": `nope`, "over the limit": tooMany.String()} {
+	for name, body := range bodies {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -68,27 +86,105 @@ func TestContract_ReferenceStatesRefusalsMatchTheSpec(t *testing.T) {
 	}
 }
 
-func TestReferenceStates_AnswerInTheOrderAskedAndNeverReadAForge(t *testing.T) {
+func TestReferenceStates_AskingForNothingAnswersNothing(t *testing.T) {
 	t.Parallel()
 
+	srvURL, cookie := closedIssuesServer(t, nil)
+
+	_, got := postReferences(t, srvURL, cookie, `{"items":[]}`)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	assert.JSONEq(t, `{"items":[]}`, string(got.body))
+}
+
+func TestReferenceStates_TwoHundredItemsAreAnswered(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := closedIssuesServer(t, nil)
+
+	_, got := postReferences(t, srvURL, cookie, referenceItems(200))
+
+	assert.Equal(t, http.StatusOK, got.status, string(got.body))
+}
+
+// followedRepoServer follows alrayyes/a on GitHub and keeps issue 4 of it in
+// the closed ledger. The source also counts what the board reads from the
+// forge, so a test can see that a request read nothing.
+func followedRepoServer(t *testing.T) (string, *http.Cookie, *fakeMilestoneSource) {
+	t.Helper()
+
+	src := &fakeMilestoneSource{
+		forge: dashboard.ForgeGitHub,
+		repos: []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "alrayyes/a", URL: "https://github.com/alrayyes/a"}},
+	}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, src,
+		func(d *api.Deps) {
+			d.ClosedIssues = ledgerWithOneClose(dashboard.ForgeGitHub, dashboard.CloseCompleted)
+		})
+	require.Eventually(t, func() bool {
+		repos, _ := fetchDashboardWith(t, srvURL, cookie, "")["repos"].([]any)
+
+		return len(repos) == 1
+	}, pollBudget, 10*time.Millisecond)
+
+	return srvURL, cookie, src
+}
+
+func referenceStateOf(t *testing.T, body []byte, i int) string {
+	t.Helper()
+
+	var reply struct {
+		Items []struct {
+			Number int    `json:"number"`
+			State  string `json:"state"`
+		} `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal(body, &reply))
+	require.Greater(t, len(reply.Items), i)
+
+	return reply.Items[i].State + "#" + strconv.Itoa(reply.Items[i].Number)
+}
+
+func TestReferenceStates_ALedgerEntryOfAFollowedRepoIsClosed(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, _ := followedRepoServer(t)
+
+	_, got := postReferences(t, srvURL, cookie, `{"items":[{"forge":"github","repo":"alrayyes/a","number":4}]}`)
+
+	assert.Equal(t, "closed#4", referenceStateOf(t, got.body, 0))
+}
+
+func TestReferenceStates_ALedgerEntryOfAnUnfollowedRepoIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	// This board follows no repository, so nothing can probe one it doesn't.
 	srvURL, cookie := closedIssuesServer(t, ledgerWithOneClose(dashboard.ForgeGitHub, dashboard.CloseCompleted))
 
-	// The test board follows no repository, so even a ledger entry is unknown:
-	// nothing here can be used to probe a repository the app doesn't follow.
+	_, got := postReferences(t, srvURL, cookie, `{"items":[{"forge":"github","repo":"alrayyes/a","number":4}]}`)
+
+	assert.Equal(t, "unknown#4", referenceStateOf(t, got.body, 0))
+}
+
+func TestReferenceStates_AnswerInTheOrderAsked(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, _ := followedRepoServer(t)
+
 	_, got := postReferences(t, srvURL, cookie,
 		`{"items":[{"forge":"github","repo":"x/y","number":9},{"forge":"github","repo":"alrayyes/a","number":4}]}`)
 
+	assert.Equal(t, "unknown#9", referenceStateOf(t, got.body, 0))
+	assert.Equal(t, "closed#4", referenceStateOf(t, got.body, 1))
+}
+
+func TestReferenceStates_NoRequestReachesTheMilestoneReader(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, src := followedRepoServer(t)
+
+	_, got := postReferences(t, srvURL, cookie, `{"items":[{"forge":"github","repo":"alrayyes/a","number":4}]}`)
+
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
-	var reply struct {
-		Items []struct {
-			Repo   string
-			Number int
-			State  string
-		}
-	}
-	require.NoError(t, json.Unmarshal(got.body, &reply))
-	require.Len(t, reply.Items, 2)
-	assert.Equal(t, 9, reply.Items[0].Number)
-	assert.Equal(t, "unknown", reply.Items[0].State)
-	assert.Equal(t, 4, reply.Items[1].Number)
+	assert.Zero(t, src.reads)
 }
