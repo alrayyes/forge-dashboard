@@ -153,7 +153,7 @@ issue-rows-references.spec.ts,,2,1,A,,0.0
 issue-settings-effect.spec.ts,9.169,16,2,C,web/src/lib/issue-settings.test.ts,8.0
 issues-dialog-close-focus.spec.ts,10.94,11,9,A,,2.0
 issues-group-milestone.spec.ts,6.785,2,1,A,,3.4
-issues-milestone-filter.spec.ts,5.351,4,2,A,,2.7
+issues-milestone-filter.spec.ts,8.0,7,5,A,,2.3
 issues-number-filter.spec.ts,4.332,8,2,C,,3.2
 issues-page.spec.ts,10.311,8,2,C,,7.7
 issues-steady.spec.ts,12.09,18,7,C,,7.4
