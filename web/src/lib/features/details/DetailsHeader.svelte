@@ -57,9 +57,7 @@
   <div class="details-heading">
     <p class="details-ref">
       <span class="forge-badge {forgeToneClassOf(target.forge)}">
-        <ForgeMark forge={target.forge}>
-          <span class="dot"></span>
-        </ForgeMark>{forgeLabel}
+        <ForgeMark forge={target.forge} size={14} alone />{forgeLabel}
       </span>
       <!-- The repository is a link to it on the forge, named by its own
         text. A pull request's or issue's number is plain text (#3744): the dialog is already
@@ -231,9 +229,15 @@
     color: var(--ink-2);
     overflow-wrap: anywhere;
   }
-  /* The mark sits in the pill's own gap, so it drops ForgeMark's margin. */
-  .details-ref :global(.forge-mark) {
-    margin-inline-end: 0;
+  /* GitHub's mark takes the ink colour (white in dark, near-black in light);
+     Forgejo's keeps the pill's orange. Forced colours use the system text. */
+  .details-ref :global(.forge-mark[data-mark="github"]) {
+    color: var(--ink);
+  }
+  @media (forced-colors: active) {
+    .details-ref :global(.forge-mark[data-mark]) {
+      color: CanvasText;
+    }
   }
   .details-title {
     margin: 0;

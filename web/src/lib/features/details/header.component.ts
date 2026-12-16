@@ -78,7 +78,7 @@ test('the forge pill swaps its dot for the forge mark and keeps its word', () =>
   expect(pill?.textContent?.trim()).toBe('GitHub');
 });
 
-test('a forge with no mark keeps the dot and its word', () => {
+test('a forge with no mark shows its word alone, with no dot', () => {
   const { el } = draw({
     target: {
       forge: 'nomark',
@@ -89,7 +89,8 @@ test('a forge with no mark keeps the dot and its word', () => {
 
   const pill = el.querySelector('.details-ref .forge-badge');
   expect(pill?.querySelector('svg.forge-mark')).toBeNull();
-  expect(pill?.querySelector('.dot')).not.toBeNull();
+  expect(pill?.querySelector('.dot')).toBeNull();
+  expect(pill?.textContent?.trim()).toBe('nomark');
 });
 
 test('the pill, the repository link and the number share one centre line', () => {

@@ -145,7 +145,7 @@ time, only when a block needs one.
 
 The header starts with a pill naming the forge, led by the forge's own logo,
 and the pill, the repository name and the number sit on one line. A forge with
-no logo keeps a dot in its place. The pill is always drawn, since the pop-up
+no logo shows its name alone. The pill is always drawn, since the pop-up
 shows one item.
 
 The header's repository name links to the repository on the forge. The number

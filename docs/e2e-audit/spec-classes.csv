@@ -247,7 +247,7 @@ pr-auto-update.spec.ts,13.083,12,4,C,,8.7
 pr-details-cache.spec.ts,29.231,13,12,A,,2.2
 pr-details-dependabot-description.spec.ts,5.27,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,15.611,5,5,A,,0.0
-pr-details-dialog.spec.ts,50.254,42,26,A,,19.1
+pr-details-dialog.spec.ts,50.254,43,27,A,,18.7
 pr-details-images.spec.ts,23.088,10,10,A,,0.0
 pr-details-restart-retry.spec.ts,7.237,1,1,A,,0.0
 pr-details-short-viewport.spec.ts,4.572,5,5,A,,0.0

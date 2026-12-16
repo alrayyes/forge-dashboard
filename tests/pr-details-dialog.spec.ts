@@ -415,6 +415,46 @@ test.describe('pull request details dialog', () => {
     }
   });
 
+  // The GitHub mark takes the ink colour, and the system text colour under
+  // forced colours (#6890).
+  test('colours the GitHub mark with the ink, and with CanvasText in forced colours', async ({
+    page,
+  }) => {
+    await mockDashboard(page, [
+      makePR({
+        repo: 'acme/widgets',
+        url: 'https://github.com/acme/widgets/pull/42',
+      }),
+    ]);
+    await mockDetails(page, details());
+    await page.goto('/pull-requests.html');
+    await trigger(page).click();
+
+    const mark = dialog(page).locator(
+      '.details-ref .forge-badge svg.forge-mark',
+    );
+    const ink = await page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--ink)';
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    await expect(mark).toHaveCSS('color', ink);
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    const text = await page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'CanvasText';
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    await expect(mark).toHaveCSS('color', text);
+  });
+
   test('builds the same links from a Forgejo address', async ({ page }) => {
     await mockDashboard(page, [
       makePR({
