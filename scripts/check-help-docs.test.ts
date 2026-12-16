@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { checkHelpDocs } from './check-help-docs.ts';
+import { checkHelpDocs, countWords } from './check-help-docs.ts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -228,6 +228,12 @@ describe('check-help-docs', () => {
 
   // Help's pages are short, so a long one is a page to split.
   describe('the word cap', () => {
+    test('countWords leaves out link addresses and bare marks', () => {
+      expect(
+        countWords('See [the docs](https://example.com/a/b) now. - **'),
+      ).toBe(4);
+    });
+
     const words = (n: number) => `# A\n\n${'word '.repeat(n)}\n`;
     const only = (body: string) => repo({ ...good, 'docs/a.md': body });
 
