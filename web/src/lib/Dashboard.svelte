@@ -490,9 +490,8 @@
       footer: {
         isSettled: (item) => isSettled(item),
         settledBadge: (item) => mergeActionCell(item),
-        named: (item) => footerCells.named(item),
         primary: (item) => primaryAction(item)?.action,
-        extras: (item) => footerCells.extras(item),
+        ...footerCells,
         close: (item) => closeActionCell(item),
         dedupeRetryButtons: (holder) => dedupeRetryButtons(holder),
       },

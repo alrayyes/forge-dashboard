@@ -1,0 +1,91 @@
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, expect, test, vi } from 'vitest';
+import ActionsMenu from './ActionsMenu.svelte';
+import type { ActionsMenu as Groups } from './actions-menu.js';
+
+// The ⋯ menu beside Close (#7282): it opens, moves and closes like the state
+// pill's menu, and focus comes back to the button.
+
+const mounted: ReturnType<typeof mount>[] = [];
+
+function draw(groups: Groups) {
+  const el = document.body.appendChild(document.createElement('div'));
+  mounted.push(mount(ActionsMenu, { target: el, props: { groups } }));
+  flushSync();
+  const button = el.querySelector<HTMLButtonElement>('button')!;
+  const items = () => [
+    ...el.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ];
+  return { el, button, items };
+}
+
+const item = (id: string, label: string, run = vi.fn(), pending = false) => ({
+  id,
+  label,
+  pending,
+  reason: '',
+  run,
+});
+
+afterEach(() => {
+  for (const part of mounted.splice(0)) void unmount(part);
+  document.body.replaceChildren();
+});
+
+test('the button is named, closed, and opens the menu with focus on the first item', async () => {
+  const { button, items, el } = draw([
+    [item('a', 'Request rebase')],
+    [item('b', 'Hide this pull request'), item('c', 'Hide for 7 days')],
+  ]);
+  expect(button.getAttribute('aria-label')).toBe('More actions');
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(items()).toHaveLength(0);
+
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(3));
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  expect(document.activeElement).toBe(items()[0]);
+  expect(el.querySelectorAll('[role="separator"]')).toHaveLength(1);
+});
+
+test('arrows wrap, Escape closes and returns focus to the button', async () => {
+  const { button, items } = draw([[item('a', 'One'), item('b', 'Two')]]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(2));
+  const key = (k: string) =>
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+    );
+  key('ArrowDown');
+  expect(document.activeElement).toBe(items()[1]);
+  key('ArrowDown');
+  expect(document.activeElement).toBe(items()[0]);
+  key('ArrowUp');
+  expect(document.activeElement).toBe(items()[1]);
+  key('Escape');
+  flushSync();
+  expect(items()).toHaveLength(0);
+  expect(document.activeElement).toBe(button);
+});
+
+test('choosing an item runs it, closes and refocuses the button', async () => {
+  const run = vi.fn();
+  const { button, items } = draw([[item('a', 'One', run)]]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(1));
+  items()[0]!.click();
+  flushSync();
+  expect(run).toHaveBeenCalledOnce();
+  expect(items()).toHaveLength(0);
+  expect(document.activeElement).toBe(button);
+});
+
+test('a pending item stays listed and does nothing', async () => {
+  const run = vi.fn();
+  const { button, items } = draw([[item('a', 'Cancelling…', run, true)]]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(1));
+  expect(items()[0]!.getAttribute('aria-disabled')).toBe('true');
+  items()[0]!.click();
+  expect(run).not.toHaveBeenCalled();
+});

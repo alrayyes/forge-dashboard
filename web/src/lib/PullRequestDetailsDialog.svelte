@@ -68,6 +68,8 @@
     autoMerge?: DialogAutoMergeOffer | null;
     // Makes the header's state pill a menu; only the issue dialog has one.
     stateMenu?: StateMenu | null;
+    // The ⋯ menu beside Close: the actions that stay out of the footer.
+    menu?: ActionsMenu;
     actions: HTMLElement[];
   };
 </script>
@@ -84,6 +86,7 @@
   import { AutoMergeButton } from "#lib/features/rows/index.js";
   import type { DialogAutoMergeOffer } from "#lib/offers.js";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
+  import type { ActionsMenu } from "#lib/features/details/actions-menu.js";
   import {
     DetailsComments,
     DetailsDescription,
@@ -232,6 +235,7 @@
   let target = $state<DetailsTarget | null>(null);
   let autoMerge = $state.raw<DialogAutoMergeOffer | null>(null);
   let stateMenu = $state.raw<StateMenu | null>(null);
+  let actionsMenu = $state.raw<ActionsMenu>([]);
   let returnFocusId = "";
   let returnFocusFallbackId = $state("");
   let phase = $state<"loading" | "error" | "ready">("loading");
@@ -497,6 +501,7 @@
     // Drawn at once, so the caller can focus the pill straight after.
     const menu = chrome.stateMenu ?? null;
     if (menu !== stateMenu) flushSync(() => (stateMenu = menu));
+    actionsMenu = chrome.menu ?? [];
     optionHost?.replaceChildren(...(chrome.option ? [chrome.option] : []));
     if (optionHost) optionHost.hidden = chrome.option === null;
     actionsHost?.replaceChildren(...chrome.actions);
@@ -1168,6 +1173,7 @@
       bind:brokenFilerAvatar
       {mergedGlyph}
       {stateMenu}
+      {actionsMenu}
       controls={autoMerge ? autoMergeControl : undefined}
       onClose={() => dialogEl?.close()}
     />
