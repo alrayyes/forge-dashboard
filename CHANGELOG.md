@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.49.3](https://github.com/alrayyes/forge-dashboard/compare/v18.49.2...v18.49.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **web:** hang the check counts 4px under the CI pill, centred on it ([#7690](https://github.com/alrayyes/forge-dashboard/issues/7690)) ([b3c2849](https://github.com/alrayyes/forge-dashboard/commit/b3c28491e04311b5620553efd31e5da7af9c9a33))
+
 ## [18.49.2](https://github.com/alrayyes/forge-dashboard/compare/v18.49.1...v18.49.2) (2026-12-16)
 
 
