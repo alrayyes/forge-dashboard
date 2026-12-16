@@ -105,6 +105,15 @@ export function autoUpdateChip(pr: PullRequestItem): AttrChipModel | null {
   return label ? { name: 'auto-update', icon: 'auto-update', label } : null;
 }
 
+// The row's Auto-update switch says the choice, so the chip is dropped where
+// the switch is drawn and kept where it is not (#5886).
+export function withoutAutoUpdateChip(
+  chips: AttrChipModel[],
+  switchDrawn: boolean,
+): AttrChipModel[] {
+  return switchDrawn ? chips.filter((c) => c.name !== 'auto-update') : chips;
+}
+
 export function stoppedCiReason(pr: PullRequestItem): string | null {
   if (pr.autoMerge?.state !== 'stopped') return null;
   const blocked = findAction(pr, 'merge')?.blocked;

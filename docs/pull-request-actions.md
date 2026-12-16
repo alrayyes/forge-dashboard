@@ -171,17 +171,18 @@ something else too (checks running, say) draws its rebase on the row. Every
 other action is in the pop-up's footer, one click away, and there is no "More
 actions" menu.
 
-Beside the `Auto-merge` switch a row draws the `Auto-update` switch, to its right
-on the same line, whenever the pull request has an automatic update setting and
-nothing is behind to update by hand. It is the pop-up's "Update this branch
-automatically", the same setting: a press is saved at once, for this pull
-request only. Its name never changes and its state
-is `aria-checked`. Where it can't apply it is `aria-disabled`, still in the tab
-order, and its tooltip says why. A row that is behind has Update branch in its
-place, a confirmed conflict has its Resolve link alone, and a row with no
-`Auto-merge` switch, a ready one for instance, has no `Auto-update` either.
-The pop-up keeps the note about what the setting follows and the reset to the
-repository's setting.
+Beside the `Auto-merge` switch a row draws the `Auto-update` switch, to its
+right on the same line, whenever the pull request has an automatic update
+setting and nothing is behind to update by hand. It is the pop-up's "Update this
+branch automatically", the same setting: a press is saved at once, for this pull
+request only. Its name never changes and its state is `aria-checked`, so a row
+that draws the switch has no "Auto-update on" chip beside it; a row that
+doesn't, a ready one, keeps the chip for a choice of its own. Where it can't
+apply it is `aria-disabled`, still in the tab order, and its tooltip says why. A
+row that is behind has Update branch in its place, a confirmed conflict has its
+Resolve link alone, and a row with no `Auto-merge` switch, a ready one for
+instance, has no `Auto-update` either. The pop-up keeps the note about what the
+setting follows and the reset to the repository's setting.
 
 ## Why Merge is blocked
 

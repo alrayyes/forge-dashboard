@@ -44,7 +44,12 @@ import {
   unlessRetrySaid,
 } from './row-dom.js';
 import type { RowFields } from './row-fields.js';
-import { conflictShown, earlierWhyId, resolveOnForge } from './row-values.js';
+import {
+  conflictShown,
+  earlierWhyId,
+  resolveOnForge,
+  withoutAutoUpdateChip,
+} from './row-values.js';
 
 type Chips = ReturnType<typeof createRowChips>;
 type Item = PullRequestItem;
@@ -398,6 +403,12 @@ export function createRowParts(page: RowPartsPage) {
     // An armed row never queues from the row (#4971): that is in the pop-up.
     const queue = armed ? null : queueOffer(pr);
 
+    // Beside Auto-merge, where nothing is behind to update by hand.
+    const autoUpdate =
+      autoMerge && !update && !conflictWarnsAlone(pr)
+        ? rowAutoUpdateOffer(pr)
+        : null;
+
     return {
       row: {
         ...detailsOf(pr),
@@ -409,12 +420,10 @@ export function createRowParts(page: RowPartsPage) {
         // is no taller than a chipless one (#5064).
         armed: armed || rowEnable !== null,
         autoMerge,
-        // Beside Auto-merge, where nothing is behind to update by hand.
-        autoUpdate:
-          autoMerge && !update && !conflictWarnsAlone(pr)
-            ? rowAutoUpdateOffer(pr)
-            : null,
-        chips,
+        autoUpdate,
+        // The switch says it, so the row has no Auto-update chip beside it
+        // (#5886). A row with no switch keeps the chip.
+        chips: withoutAutoUpdateChip(chips, autoUpdate !== null),
         status,
         stack: stackLines(pr),
         closeLock,

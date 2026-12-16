@@ -57,6 +57,13 @@ const ROWS = [
     mergeStatus: 'blocked',
     autoMergeEnabled: true,
   }),
+  pr(6, 'Running own choice', {
+    autoUpdate: { enabled: true, source: 'pullRequest', unavailable: null },
+  }),
+  pr(7, 'Ready own choice', {
+    ci: 'success',
+    autoUpdate: { enabled: true, source: 'pullRequest', unavailable: null },
+  }),
 ];
 
 async function open(page: Page, width: number) {
@@ -78,7 +85,11 @@ async function open(page: Page, width: number) {
 }
 
 const rowOf = (page: Page, title: string) =>
-  page.locator('#pr-rows > .row', { hasText: title }).first();
+  page.locator('#pr-rows > .row', {
+    has: page.locator('.title-text', {
+      hasText: new RegExp(`^(#\\d+\\s*)?${title}$`),
+    }),
+  });
 
 for (const width of WIDTHS) {
   test.describe(`Auto-update switch at ${width}px`, () => {
@@ -99,6 +110,32 @@ for (const width of WIDTHS) {
       expect(Math.abs((b?.y ?? 0) - (a?.y ?? 0))).toBeLessThan(8);
       // Neither is a filled button.
       await expect(row.getByRole('button', { name: 'Merge' })).toHaveCount(0);
+    });
+
+    test('a row never shows the switch and the Auto-update chip together', async ({
+      page,
+    }) => {
+      // The switch says it: no chip beside it.
+      const running = rowOf(page, 'Running own choice');
+      await expect(
+        running.getByRole('switch', { name: 'Auto-update' }),
+      ).toHaveAttribute('aria-checked', 'true');
+      await expect(running.getByText('Auto-update on')).toHaveCount(0);
+      // No switch is drawn on a ready row, so the chip stays.
+      const ready = rowOf(page, 'Ready own choice');
+      await expect(
+        ready.getByRole('switch', { name: 'Auto-update' }),
+      ).toHaveCount(0);
+      await expect(ready.getByText('Auto-update on').first()).toBeVisible();
+      // Over every row: never both.
+      for (let i = 0; i < ROWS.length; i++) {
+        const row = page.locator('#pr-rows > .row').nth(i);
+        const switches = await row
+          .getByRole('switch', { name: 'Auto-update' })
+          .count();
+        const chips = await row.getByText(/^Auto-update (on|off)$/).count();
+        expect(switches > 0 && chips > 0, `row ${i}`).toBe(false);
+      }
     });
 
     test('a ready row and a behind row have none', async ({ page }) => {

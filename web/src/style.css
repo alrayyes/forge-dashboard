@@ -1659,7 +1659,8 @@ section.board:has(
       .status-cell
       > .row-action-bar
       > .row-action-toggle:not(:has(+ .row-action:last-child)):not(
-        .row-action-auto-update
+        .row-action-auto-update,
+        :has(+ .row-action-auto-update)
       ) {
       margin-inline-end: 97px;
     }

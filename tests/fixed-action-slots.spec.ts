@@ -333,23 +333,56 @@ test('the Auto-merge switch has the same x with none and several buttons at 1280
 // A running row has two switches since #5886: Auto-update fills the button
 // slot at the right edge and Auto-merge sits one button column from it, the
 // x it has beside Merge or Update branch. A list with only Merge buttons keeps
-// the 8.5rem floor, so a running row arriving in it widens the action track
-// to the two-column floor once, and every row then shares it.
+// the 132px floor, so a running row arriving in it widens the action track
+// to the two-column floor once (132px to 188px, the same as a list with an
+// armed Update branch row), and every row then shares it. The track is one
+// CSS rule per list, so the running row leaving it, or turning ready, puts
+// back the 132px of the Ready-only list; the first assertion is that list.
+async function actionTrack(page: Page) {
+  const tracks = await page
+    .locator('#pr-rows')
+    .evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+  // The action track is the one before the 22px arrow.
+  return tracks.split(' ').at(-2);
+}
+
 test('Auto-update takes the button slot and Auto-merge sits beside it at 1280px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const tracks = () =>
-    page
-      .locator('#pr-rows')
-      .evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+  // The fixture row is a running one: it has the two switches.
+  expect(ROWS[3].title).toBe('Running');
+  expect(ROWS[3].ci).toBe('pending');
   await open(page, '/pull-requests.html', [served(ROWS[0])]);
-  const without = await tracks();
+  expect(await actionTrack(page)).toBe('132px');
   await open(page, '/pull-requests.html', [served(ROWS[0]), served(ROWS[3])]);
   const running = (await switchesAndRows(page)).find((r) => r.left !== null);
   expect(running?.fromEdge as number).toBeGreaterThanOrEqual(BUTTON_COLUMN - 1);
   expect(running?.buttons).toBe(0);
-  expect(await tracks()).not.toBe(without);
+  expect(await actionTrack(page)).toBe('188px');
+  // The same track as a list whose switch has Update branch beside it.
+  await open(page, '/pull-requests.html', [served(ROWS[5])]);
+  expect(await actionTrack(page)).toBe('188px');
+  // Back to Ready only: the floor comes back.
+  await open(page, '/pull-requests.html', [served(ROWS[0])]);
+  expect(await actionTrack(page)).toBe('132px');
+});
+
+// A Bots page row that is running has the same two switches, at the same x as
+// a pull request's, and no button of its own to push Auto-merge from its place.
+test('a running bot row has Auto-merge and Auto-update at the same x as any row at 1280px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, '/pull-requests.html', [served(ROWS[3])]);
+  const plain = (await controls(page, 0)).map((b) => b.left);
+  await open(page, '/bots.html', [
+    served(pr(21, { author: 'dependabot[bot]', title: 'Bot', ci: 'pending' })),
+  ]);
+  const bot = await controls(page, 0);
+  expect(bot.map((b) => b.isSwitch)).toEqual([true, true]);
+  for (const [i, b] of bot.entries())
+    expect(Math.abs(b.left - plain[i])).toBeLessThanOrEqual(EDGE_TOLERANCE);
 });
 
 for (const width of [768, 390] as const) {

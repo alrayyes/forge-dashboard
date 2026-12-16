@@ -24,6 +24,7 @@ import {
   unconfirmedConflict,
   updateBranchBesidePrimary,
   updateBranchUsable,
+  withoutAutoUpdateChip,
 } from './row-values.js';
 
 const pr = (over: Record<string, unknown>) =>
@@ -117,6 +118,21 @@ describe('what a row reads from a pull request', () => {
       label: 'Auto-update on',
     });
     expect(autoUpdateChip(pr({ autoUpdate: { source: 'repo' } }))).toBeNull();
+  });
+
+  test('the chip goes where the row draws the Auto-update switch', () => {
+    const own = pr({ autoUpdate: { source: 'pullRequest', enabled: true } });
+    const chips = [
+      { name: 'draft', icon: 'draft', label: 'Draft' },
+      autoUpdateChip(own),
+    ].filter((c) => c !== null);
+    expect(withoutAutoUpdateChip(chips, true).map((c) => c.name)).toEqual([
+      'draft',
+    ]);
+    expect(withoutAutoUpdateChip(chips, false).map((c) => c.name)).toEqual([
+      'draft',
+      'auto-update',
+    ]);
   });
 
   test('why Merge is blocked on a stopped auto-merge with failing checks', () => {
