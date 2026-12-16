@@ -135,6 +135,7 @@ test.describe('help', { tag: '@smoke' }, () => {
           '/help/accounts',
           '/help/webhooks',
           '/help/pull-request-actions',
+          '/help/why-cant-i-merge-this',
         ]) {
           await page.goto(path);
           await expect(page.locator('.legal-header h1')).toBeVisible();

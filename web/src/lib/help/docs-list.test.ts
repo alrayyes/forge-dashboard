@@ -99,6 +99,13 @@ describe('the legacy list in the index', () => {
     ).toEqual(['kept']);
   });
 
+  test('keeps a page listed until every replacement is written', () => {
+    const partial = { old: { title: 'Old', replacedBy: ['a', 'b'] } };
+    expect(
+      indexLegacy(legacy, [page('a', 'merge')], partial).map((d) => d.slug),
+    ).toEqual(['old', 'kept']);
+  });
+
   test('keeps an old address listed while no replacement is written', () => {
     expect(indexLegacy(legacy, [], old).map((d) => d.slug)).toEqual([
       'old',
@@ -113,7 +120,7 @@ describe('resolving an address', () => {
     { slug: 'old', title: 'Old', description: 'x' },
     { slug: 'long', title: 'Long', description: 'y' },
   ];
-  const oldAddresses = { old: { title: 'Old', replacedBy: ['a', 'zzz', 'b'] } };
+  const oldAddresses = { old: { title: 'Old', replacedBy: ['a', 'b'] } };
   const resolve = (slug: string) =>
     resolveSlug(slug, { written, legacy, old: oldAddresses });
 
@@ -143,6 +150,14 @@ describe('resolving an address', () => {
       title: 'Old',
       replacements: [written[0], written[1]],
     });
+  });
+
+  test('keeps opening the legacy page until every replacement is written', () => {
+    const partial = {
+      old: { title: 'Old', replacedBy: ['a', 'zzz', 'b'] },
+    };
+    const r = resolveSlug('old', { written, legacy, old: partial });
+    expect(r).toMatchObject({ kind: 'doc', doc: legacy[0] });
   });
 
   test('falls back to the legacy page while no replacement is written', () => {

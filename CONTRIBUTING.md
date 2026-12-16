@@ -548,12 +548,12 @@ A Help page answers one task for one reader, in 500 words or fewer.
 3. Run `bun run lint:help`. It fails on a page over 500 words and names it: split
    the page instead of raising the limit.
 
-When a page replaces a long one, delete the long file, take it out of
-`LEGACY_DOCS` and keep its address in `OLD_ADDRESSES` with the slugs that
-replace it. That address then opens a short page listing those replacements
-that are written, and is not in the index. Until one is written, the long page
-stays in `LEGACY_DOCS`: the word cap skips it, and the index lists it under
-"More help".
+When pages replace a long one, write all of them first. Then delete the long
+file, take it out of `LEGACY_DOCS` and keep its address in `OLD_ADDRESSES` with
+the slugs that replace it. That address then opens a short page listing them,
+and is not in the index. Until every one is written, the long page stays in
+`LEGACY_DOCS`: the word cap skips it, it keeps its address, and the index lists
+it under "More help", so nothing it said goes missing.
 
 ## Which tier a test goes in
 

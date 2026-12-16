@@ -24,12 +24,13 @@ func TestStaticPages_Help(t *testing.T) {
 		status int
 		body   string
 	}{
-		"/help":                      {http.StatusOK, "<title>Help"},
-		"/help/":                     {http.StatusOK, "<title>Help"},
-		"/help/accounts":             {http.StatusOK, "<title>Accounts"},
-		"/help/accounts/":            {http.StatusNotFound, "Page not found"},
-		"/help/pull-request-actions": {http.StatusOK, "<title>Pull request actions"},
-		"/help/no-such-page":         {http.StatusNotFound, "Page not found"},
+		"/help":                       {http.StatusOK, "<title>Help"},
+		"/help/":                      {http.StatusOK, "<title>Help"},
+		"/help/accounts":              {http.StatusOK, "<title>Accounts"},
+		"/help/accounts/":             {http.StatusNotFound, "Page not found"},
+		"/help/pull-request-actions":  {http.StatusOK, "<title>Pull request actions"},
+		"/help/why-cant-i-merge-this": {http.StatusOK, "<title>Why can"},
+		"/help/no-such-page":          {http.StatusNotFound, "Page not found"},
 	} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()

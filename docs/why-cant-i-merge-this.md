@@ -1,0 +1,76 @@
+# Why can't I merge this?
+
+Find the words you see on the pull request's row.
+
+## You need to do something
+
+### Behind main
+
+Main has changes this pull request doesn't have yet. Press **Update branch**. On
+a Renovate or Dependabot pull request, press its rebase button.
+
+If your branch isn't called main, the label shows its name instead.
+
+### Conflict
+
+Both branches changed the same lines. Press **Resolve** to fix it on GitHub or
+Forgejo.
+
+### Conflict not confirmed
+
+Forgejo can't say whether there is a conflict. Press **Update branch** to find
+out. If the row doesn't have that button, open the pull request on Forgejo.
+
+### Blocked, CI is failing
+
+Press **Failed** to see what went wrong. Fix it, or press **Rerun failed
+checks** there to try again.
+
+### Blocked, the only run was cancelled
+
+Open the pull request on GitHub or Forgejo and run the checks again there.
+
+### Approval
+
+GitHub won't run the checks until someone allows it. Press **Approve on
+GitHub**.
+
+### Blocked by the forge
+
+The repository asks for a check or review that isn't there yet. Open the pull
+request on GitHub or Forgejo to see which one.
+
+### Stopped
+
+Auto-merge was on, but GitHub or Forgejo didn't merge it. The reason is beside
+the label. Fix that, or open the pull request there and merge it yourself.
+
+### Stacked on another pull request
+
+Merge the pull request it names first.
+
+### Draft pull request
+
+Mark it ready for review on GitHub or Forgejo.
+
+## Wait for it
+
+### Running
+
+Checks are still going. To merge without waiting around, turn on **Auto-merge**.
+
+### Checking for conflicts
+
+Forgejo is checking again after a change. That usually takes about a minute and
+a half. Then the board refreshes.
+
+### Waiting for the forge
+
+The checks are done, but GitHub or Forgejo hasn't unlocked Merge yet. If it
+stays locked, open the pull request there. It may want a check the board
+doesn't list.
+
+### Status unknown
+
+GitHub or Forgejo hasn't said yet whether it can merge. If this turns into
+**Still waiting**, open the pull request there.
