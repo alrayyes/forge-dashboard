@@ -41,6 +41,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Each reason a row is blocked or waiting, and what to press.',
     group: 'merge',
   },
+  {
+    slug: 'merge-when-checks-pass',
+    title: 'Merge when checks pass',
+    description: 'Turn on Auto-merge, and what it waits for.',
+    group: 'merge',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
