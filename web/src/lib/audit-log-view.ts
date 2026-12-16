@@ -19,6 +19,7 @@ const defaults = (show: AuditTab): AuditFilters => ({
   groups: [],
   outcome: 'any',
   by: 'anyone',
+  repo: '',
   when: '24h',
 });
 
@@ -36,14 +37,21 @@ export function isDefault(f: AuditFilters): boolean {
     f.groups.length === 0 &&
     f.outcome === 'any' &&
     f.by === 'anyone' &&
+    f.repo === '' &&
     f.when === '24h'
   );
 }
 
 const OUTCOMES = ['any', 'warnings', 'errors'] as const;
 const BYS = ['anyone', 'you', 'automation', 'server'] as const;
+// Whole owner/repo only, the shape the server's `repo` filter takes.
+const REPO = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const WHENS = ['1h', '24h', '7d', 'custom'] as const;
 const LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+function wholeRepo(value: string | null): string {
+  return value && REPO.test(value) ? value : '';
+}
 
 // Forge actions use the plain names, requests the same prefixed with `r_`.
 function readTab(q: URLSearchParams, show: AuditTab): AuditFilters {
@@ -55,6 +63,7 @@ function readTab(q: URLSearchParams, show: AuditTab): AuditFilters {
   }
   // Forge actions are never worse than a warning.
   if (show === 'actions' && f.outcome === 'errors') f.outcome = 'warnings';
+  f.repo = wholeRepo(q.get(`${p}repo`));
   const when = q.get(`${p}when`);
   if (WHENS.includes(when as (typeof WHENS)[number])) {
     f.when = when as AuditFilters['when'];
@@ -89,6 +98,7 @@ function writeTab(q: URLSearchParams, f: AuditFilters) {
   const p = f.show === 'actions' ? '' : 'r_';
   if (f.show === 'actions') for (const g of f.groups) q.append('action', g);
   if (f.show === 'actions' && f.by !== 'anyone') q.set('by', f.by);
+  if (f.repo) q.set(`${p}repo`, f.repo);
   if (f.outcome !== 'any') q.set(`${p}outcome`, f.outcome);
   if (f.when !== '24h') q.set(`${p}when`, f.when);
   if (f.when === 'custom') {

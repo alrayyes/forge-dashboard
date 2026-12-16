@@ -16,6 +16,8 @@ export interface AuditFilters {
   // Who asked: forge actions only. Automation is the four automation
   // initiators, Server the events with none (#7571).
   by: 'anyone' | 'you' | 'automation' | 'server';
+  // A whole owner/repo chosen from the list, or '' for any (#7570).
+  repo: string;
   when: '1h' | '24h' | '7d' | 'custom';
   // The local times a custom range was typed as. The instants they mean are
   // worked out in one place, `rangeInstant`, so the address, a reload and the
@@ -71,6 +73,7 @@ export function auditQuery(
   q.set('type', f.show === 'actions' ? 'forge_call' : 'request');
   for (const s of actionSubjects(f)) q.append('subject', s);
   for (const i of initiatorValues(f)) q.append('initiator', i);
+  if (f.repo) q.set('repo', f.repo);
   const severity = minSeverity(f);
   if (severity) q.set('minSeverity', severity);
   if (f.when === 'custom') {
