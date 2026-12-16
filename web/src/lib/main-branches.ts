@@ -31,7 +31,11 @@ import {
 import type { NavCount } from './nav-counts.svelte';
 import type { Check } from './pipeline-checks';
 import { rowClaim } from './row-claim';
-import { type CiPillModel, ciPillModel } from './ui/ci-pill-model';
+import {
+  type CiPillModel,
+  ciPillModel,
+  isRechecking,
+} from './ui/ci-pill-model';
 
 // The response's shapes, from api/openapi.yaml, which describes the fields.
 export type MainBranchStatus = Schema<'MainBranchStatus'>;
@@ -408,6 +412,30 @@ export function branchPillModel(
     rechecking,
   });
 }
+
+type PillRow = Pick<
+  MainBranch,
+  'status' | 'checks' | 'failingJobs' | 'runs' | 'reportsQueued' | 'queuedOnly'
+> & { rechecking?: unknown };
+
+// The pill a Main branches row draws from the snapshot it holds.
+export const branchRowModel = (row: PillRow): CiPillModel | null =>
+  branchPillModel(
+    {
+      status: row.status,
+      counts: row.checks,
+      reportsQueued: pillReportsQueued(row),
+    },
+    isRechecking(row),
+  );
+
+// The pill the pipeline dialog's header draws for a row and the jobs it
+// lists: the row's own marks (a re-read in flight) carry over.
+export const branchDialogModel = (
+  row: PillRow,
+  checks: readonly Check[] | null,
+): CiPillModel | null =>
+  branchPillModel(branchPill(row, checks), isRechecking(row));
 
 // A row's identity on the page: the open dialog says which row its jobs are.
 export const branchKey = (b: Pick<MainBranch, 'forge' | 'fullName'>): string =>
