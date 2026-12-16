@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.31.0](https://github.com/alrayyes/forge-dashboard/compare/v18.30.0...v18.31.0) (2026-12-16)
+
+
+### Features
+
+* **web:** a By filter on the audit log's Forge actions tab ([#7591](https://github.com/alrayyes/forge-dashboard/issues/7591)) ([96d3113](https://github.com/alrayyes/forge-dashboard/commit/96d3113b5c287bb39c39014ef2a6b898d4e37256))
+
 ## [18.30.0](https://github.com/alrayyes/forge-dashboard/compare/v18.29.0...v18.30.0) (2026-12-16)
 
 
