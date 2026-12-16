@@ -150,3 +150,45 @@ test('ArrowDown on the closed button opens the menu on the first item', async ()
   await vi.waitFor(() => expect(items()).toHaveLength(2));
   expect(document.activeElement).toBe(items()[0]);
 });
+
+test('a locked item reads its reason once: as the description, not the name', async () => {
+  const { button, items } = draw([
+    [{ ...item('a', 'Renovate: Rebase', vi.fn(), true), reason: 'Rate limit' }],
+  ]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(1));
+  const reason = items()[0]!.querySelector('.actions-menu-reason')!;
+  // Still drawn for sighted readers, but out of the accessible name.
+  expect(reason.getAttribute('aria-hidden')).toBe('true');
+  expect(
+    document.getElementById(items()[0]!.getAttribute('aria-describedby')!),
+  ).toBe(reason);
+});
+
+test('two items with the same id both draw, each with its own reason', async () => {
+  const dup = (reason: string) => ({
+    ...item('same', 'Same', vi.fn(), true),
+    reason,
+  });
+  const { button, items } = draw([[dup('First')], [dup('Second')]]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(2));
+  const ids = items().map((i) => i.getAttribute('aria-describedby'));
+  expect(new Set(ids).size).toBe(2);
+});
+
+test('a pending flag that turns on while the page is open holds the item at once', async () => {
+  const run = vi.fn();
+  const live = { ...item('a', 'Rebase', run), pending: false };
+  Object.defineProperty(live, 'pending', {
+    get: () => held,
+    configurable: true,
+  });
+  let held = false;
+  const { button, items } = draw([[live]]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(1));
+  held = true;
+  items()[0]!.click();
+  expect(run).not.toHaveBeenCalled();
+});
