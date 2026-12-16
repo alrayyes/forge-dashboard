@@ -1,0 +1,79 @@
+import { afterEach, expect, test } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import RateLimitGauge from './RateLimitGauge.svelte';
+
+// One budget bar, drawn the same on Insights and the Live details (#7573).
+// The Insights specs hold its class names, so these pin them too.
+
+const NOW = Date.parse('2026-01-01T12:00:00Z');
+const AHEAD = '2026-01-01T13:30:00Z';
+
+const budget = (remaining: number, resetsAt = AHEAD) => ({
+  name: 'rest' as const,
+  limit: 5000,
+  remaining,
+  resetsAt,
+});
+
+const gauge = () =>
+  document.querySelector<HTMLElement>('.rate-limit-budget') as HTMLElement;
+const fill = () =>
+  document.querySelector<HTMLElement>('.rate-limit-fill') as HTMLElement;
+
+afterEach(() => document.body.replaceChildren());
+
+test('a healthy budget shows its count, a good fill and its reset', async () => {
+  await render(RateLimitGauge, {
+    kind: 'REST',
+    budget: budget(4000),
+    now: NOW,
+  });
+  expect(gauge().dataset.rateLimitKind).toBe('REST');
+  expect(gauge().classList.contains('rl-exhausted')).toBe(false);
+  expect(gauge().querySelector('.rate-limit-count')?.textContent).toBe(
+    '4,000 of 5,000 left',
+  );
+  expect(fill().classList.contains('rl-good')).toBe(true);
+  expect(fill().style.width).toBe('80%');
+  expect(gauge().querySelector('.rate-limit-reset')?.textContent).toMatch(
+    /^resets at /,
+  );
+});
+
+test('a low budget turns the fill critical without the spent variant', async () => {
+  await render(RateLimitGauge, { kind: 'REST', budget: budget(100), now: NOW });
+  expect(fill().classList.contains('rl-critical')).toBe(true);
+  expect(gauge().classList.contains('rl-exhausted')).toBe(false);
+});
+
+test('a spent budget gets the spent variant and says so', async () => {
+  await render(RateLimitGauge, { kind: 'REST', budget: budget(0), now: NOW });
+  expect(gauge().classList.contains('rl-exhausted')).toBe(true);
+  expect(gauge().querySelector('.rate-limit-reset')?.textContent).toMatch(
+    /^Rate limit exceeded, resets at /,
+  );
+});
+
+test('a budget the forge did not report says so', async () => {
+  await render(RateLimitGauge, { kind: 'GraphQL', budget: undefined });
+  expect(gauge().dataset.rateLimitKind).toBeUndefined();
+  expect(gauge().querySelector('.rate-limit-note')?.textContent).toBe(
+    'Not reported.',
+  );
+  expect(document.querySelector('.rate-limit-bar')).toBeNull();
+});
+
+test('a known poll cost is shown, an unknown one is left out', async () => {
+  await render(RateLimitGauge, {
+    kind: 'GraphQL',
+    budget: {
+      ...budget(4000),
+      name: 'graphql',
+      pollCost: { state: 'known', points: 3 },
+    },
+    now: NOW,
+  });
+  expect(document.querySelector('.rate-limit-cost')?.textContent).toBe(
+    'Last poll cost 3 points',
+  );
+});
