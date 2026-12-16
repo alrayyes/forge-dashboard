@@ -1,15 +1,42 @@
-// The end-user docs Help ships, in the order it lists them. Each slug is a file
-// in docs/. Only docs listed here are built into the app (vite.config.ts), and
-// scripts/check-help-docs.ts fails on a file under docs/ that is neither here
-// nor in NOT_IN_HELP, so a new doc needs a decision. Plain data: the Vite
-// config and the check script read it too. #6852
+// The end-user docs Help ships. Each slug is a file in docs/. Only docs listed
+// here are built into the app (vite.config.ts), and scripts/check-help-docs.ts
+// fails on a file under docs/ that is neither here nor in NOT_IN_HELP, so a new
+// doc needs a decision. Plain data: the Vite config and the check script read
+// it too.
+//
+// Two lists, because the long pages are being rewritten as short ones:
+//   USER_DOCS   short pages grouped by task, the ones the index shows. The
+//               check script fails on one over MAX_WORDS words.
+//   LEGACY_DOCS the long reference pages not yet rewritten. They keep their
+//               address and the index lists them apart, and the word cap
+//               skips them. When a page is rewritten its file leaves this
+//               list and its address goes in OLD_ADDRESSES.
+// To add a page, see "Add a Help page" in CONTRIBUTING.md.
 export interface UserDoc {
   slug: string;
   title: string;
   description: string;
 }
 
-export const USER_DOCS: readonly UserDoc[] = [
+export const HELP_GROUPS = [
+  { id: 'connect', title: 'Get connected' },
+  { id: 'merge', title: 'Merge pull requests' },
+  { id: 'fix', title: 'Fix a problem' },
+  { id: 'understand', title: 'Understand the board' },
+] as const;
+
+export type GroupId = (typeof HELP_GROUPS)[number]['id'];
+
+export interface WrittenDoc extends UserDoc {
+  group: GroupId;
+}
+
+// The longest a page of USER_DOCS may be, in words.
+export const MAX_WORDS = 500;
+
+export const USER_DOCS: readonly WrittenDoc[] = [];
+
+export const LEGACY_DOCS: readonly UserDoc[] = [
   {
     slug: 'accounts',
     title: 'Accounts',
@@ -66,6 +93,117 @@ export const USER_DOCS: readonly UserDoc[] = [
     description: 'The differences between GitHub and Forgejo that you notice.',
   },
 ];
+
+// An address that used to be a long page. While at least one of its
+// replacements is written, /help/<slug> opens a short page that lists them
+// and is not in the index; until then the legacy page still opens, so no
+// address breaks and no link points at an unwritten page.
+export interface OldAddress {
+  /** What the page was called, for its title and breadcrumb. */
+  title: string;
+  /** The slugs that replace it, in the order to list them. */
+  replacedBy: readonly string[];
+}
+
+export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
+  'pull-request-actions': {
+    title: 'Pull request actions',
+    replacedBy: [
+      'why-cant-i-merge-this',
+      'merge-when-checks-pass',
+      'bring-a-branch-up-to-date',
+      'rerun-failed-checks',
+      'merge-stacked-pull-requests',
+    ],
+  },
+};
+
+// Every page Help ships, written ones first.
+export const SHIPPED_DOCS: readonly UserDoc[] = [...USER_DOCS, ...LEGACY_DOCS];
+
+// The groups the index shows: a group with no written page is left out.
+export function indexGroups(
+  docs: readonly WrittenDoc[] = USER_DOCS,
+): { id: GroupId; title: string; docs: WrittenDoc[] }[] {
+  return HELP_GROUPS.map((g) => ({
+    ...g,
+    docs: docs.filter((d) => d.group === g.id),
+  })).filter((g) => g.docs.length > 0);
+}
+
+// The written pages that replace an old address, in the order it names them.
+export function replacementsFor(
+  slug: string,
+  written: readonly WrittenDoc[] = USER_DOCS,
+  old: Readonly<Record<string, OldAddress>> = OLD_ADDRESSES,
+): WrittenDoc[] {
+  return (old[slug]?.replacedBy ?? []).flatMap(
+    (s) => written.find((d) => d.slug === s) ?? [],
+  );
+}
+
+// The legacy pages the index still lists: all but one whose replacements are
+// written, since that address opens their list instead (see resolveSlug).
+export function indexLegacy(
+  legacy: readonly UserDoc[] = LEGACY_DOCS,
+  written: readonly WrittenDoc[] = USER_DOCS,
+  old: Readonly<Record<string, OldAddress>> = OLD_ADDRESSES,
+): UserDoc[] {
+  return legacy.filter(
+    (d) => replacementsFor(d.slug, written, old).length === 0,
+  );
+}
+
+export interface Layout {
+  written: readonly WrittenDoc[];
+  legacy: readonly UserDoc[];
+  old: Readonly<Record<string, OldAddress>>;
+}
+
+const LAYOUT: Layout = {
+  written: USER_DOCS,
+  legacy: LEGACY_DOCS,
+  old: OLD_ADDRESSES,
+};
+
+export type Resolved =
+  | { kind: 'doc'; doc: UserDoc; previous?: UserDoc; next?: UserDoc }
+  | { kind: 'moved'; title: string; replacements: WrittenDoc[] };
+
+// What /help/<slug> opens: a page (with its neighbours in its own list), the
+// list of what replaced an old address, or nothing.
+export function resolveSlug(
+  slug: string,
+  layout: Layout = LAYOUT,
+): Resolved | null {
+  const replacements = replacementsFor(slug, layout.written, layout.old);
+  const old = layout.old[slug];
+  if (old && replacements.length > 0) {
+    return { kind: 'moved', title: old.title, replacements };
+  }
+  for (const list of [layout.written, layout.legacy]) {
+    const at = list.findIndex((d) => d.slug === slug);
+    if (at !== -1) {
+      return {
+        kind: 'doc',
+        doc: list[at],
+        previous: list[at - 1],
+        next: list[at + 1],
+      };
+    }
+  }
+  return null;
+}
+
+// Every slug that opens something, for the build to prerender.
+export function helpSlugs(layout: Layout = LAYOUT): string[] {
+  const all = [
+    ...layout.written.map((d) => d.slug),
+    ...Object.keys(layout.old),
+    ...layout.legacy.map((d) => d.slug),
+  ];
+  return [...new Set(all)].filter((s) => resolveSlug(s, layout) !== null);
+}
 
 // Everything else under docs/: a file, or a directory ending in "/". These are
 // for people who run or work on the dashboard, and none of it is shipped.

@@ -12,7 +12,9 @@ import (
 // Help lives at /help and /help/<doc> and needs no session (#6852). The build
 // writes help.html and help/<doc>.html, so without these routes the file server
 // would answer /help with a listing of the directory. The pages come from the
-// web build, so run `bun run build:web` first or the files are not there.
+// web build, so run `bun run build:web` first or the files are not there. An
+// old address that has a page, or whose replacements are written, still opens
+// something; only an unknown slug is a 404.
 func TestStaticPages_Help(t *testing.T) {
 	t.Parallel()
 
@@ -22,11 +24,12 @@ func TestStaticPages_Help(t *testing.T) {
 		status int
 		body   string
 	}{
-		"/help":              {http.StatusOK, "<title>Help"},
-		"/help/":             {http.StatusOK, "<title>Help"},
-		"/help/accounts":     {http.StatusOK, "<title>Accounts"},
-		"/help/accounts/":    {http.StatusNotFound, "Page not found"},
-		"/help/no-such-page": {http.StatusNotFound, "Page not found"},
+		"/help":                      {http.StatusOK, "<title>Help"},
+		"/help/":                     {http.StatusOK, "<title>Help"},
+		"/help/accounts":             {http.StatusOK, "<title>Accounts"},
+		"/help/accounts/":            {http.StatusNotFound, "Page not found"},
+		"/help/pull-request-actions": {http.StatusOK, "<title>Pull request actions"},
+		"/help/no-such-page":         {http.StatusNotFound, "Page not found"},
 	} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()

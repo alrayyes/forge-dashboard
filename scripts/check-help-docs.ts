@@ -1,6 +1,9 @@
 // Help ships the end-user docs inside the app (#6852), so every file under
-// docs/ needs a decision: USER_DOCS (shipped) or NOT_IN_HELP (not), both in
-// web/src/lib/help/docs-list.ts. Also fails on an image in a shipped doc,
+// docs/ needs a decision: USER_DOCS (short pages in the task groups),
+// LEGACY_DOCS (long pages not yet rewritten) or NOT_IN_HELP (not shipped), all
+// in web/src/lib/help/docs-list.ts. A USER_DOCS page over MAX_WORDS words
+// fails and is named; a legacy page is exempt until it is rewritten. Also
+// fails on an image in a shipped doc,
 // which Help can't show yet, a link to a .md file Help doesn't ship (it would
 // show as plain text, #7438; reference-style links and raw <a href> are not
 // checked), and a shipped doc with a run of more than MAX_RUN lines under no
@@ -13,10 +16,18 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOT_IN_HELP, USER_DOCS } from '../web/src/lib/help/docs-list';
+import {
+  LEGACY_DOCS,
+  MAX_WORDS,
+  NOT_IN_HELP,
+  USER_DOCS,
+} from '../web/src/lib/help/docs-list';
 
 export interface Lists {
+  /** Short pages in the new layout: held to the word cap. */
   listed: readonly string[];
+  /** Long pages not yet rewritten: shipped, but exempt from the word cap. */
+  legacy?: readonly string[];
   excluded: readonly string[];
 }
 
@@ -47,8 +58,17 @@ const SOURCE_PATH =
 
 const LISTS: Lists = {
   listed: USER_DOCS.map((d) => d.slug),
+  legacy: LEGACY_DOCS.map((d) => d.slug),
   excluded: NOT_IN_HELP,
 };
+
+// The words a reader meets: link addresses and markup marks don't count.
+export function countWords(body: string): number {
+  return body
+    .replace(/\]\(\s*<?[^)\s>]*[^)]*\)/g, ']')
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+}
 
 // Links to a .md file, without code fences and inline code, which are text.
 function mdLinkTargets(body: string): string[] {
@@ -93,14 +113,22 @@ function longRun(text: string): { start: number; length: number } | null {
 
 export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
   const docs = path.join(root, 'docs');
-  const listed = new Set(lists.listed.map((slug) => `${slug}.md`));
+  const written = new Set(lists.listed.map((slug) => `${slug}.md`));
+  const listed = new Set([
+    ...written,
+    ...(lists.legacy ?? []).map((slug) => `${slug}.md`),
+  ]);
+  const overlap = (lists.legacy ?? []).filter((s) => written.has(`${s}.md`));
   const excluded = (file: string) =>
     lists.excluded.some((e) =>
       e.endsWith('/') ? file.startsWith(e) : file === e,
     );
   const findings: string[] = [];
   for (const file of filesUnder(docs).sort()) {
-    if (listed.has(file) && excluded(file)) {
+    if (
+      (listed.has(file) && excluded(file)) ||
+      overlap.some((s) => `${s}.md` === file)
+    ) {
       findings.push(`docs/${file} is on both lists`);
     } else if (!listed.has(file) && !excluded(file)) {
       findings.push(`docs/${file} is on neither list`);
@@ -113,6 +141,13 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
       continue;
     }
     const body = readFileSync(full, 'utf8');
+    const count = written.has(file) ? countWords(body) : 0;
+    if (count > MAX_WORDS) {
+      findings.push(
+        `docs/${file} has ${count} words (limit ${MAX_WORDS}): ` +
+          'split it into shorter pages',
+      );
+    }
     if (/!\[|<img\b/i.test(body)) {
       findings.push(`docs/${file} has an image, which Help cannot show yet`);
     } else {
