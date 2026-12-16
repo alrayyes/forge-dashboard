@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.45.0](https://github.com/alrayyes/forge-dashboard/compare/v18.44.0...v18.45.0) (2026-12-16)
+
+
+### Features
+
+* **api:** answer what is already known of many issue and pull request states ([#7654](https://github.com/alrayyes/forge-dashboard/issues/7654)) ([e47503d](https://github.com/alrayyes/forge-dashboard/commit/e47503db841661d01238ff394b64b1ebde501d00))
+
 ## [18.44.0](https://github.com/alrayyes/forge-dashboard/compare/v18.43.0...v18.44.0) (2026-12-16)
 
 
