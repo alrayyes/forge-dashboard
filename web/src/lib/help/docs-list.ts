@@ -34,7 +34,14 @@ export interface WrittenDoc extends UserDoc {
 // The longest a page of USER_DOCS may be, in words.
 export const MAX_WORDS = 500;
 
-export const USER_DOCS: readonly WrittenDoc[] = [];
+export const USER_DOCS: readonly WrittenDoc[] = [
+  {
+    slug: 'why-cant-i-merge-this',
+    title: "Why can't I merge this?",
+    description: 'Each reason a row is blocked or waiting, and what to press.',
+    group: 'merge',
+  },
+];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
   {
@@ -94,10 +101,10 @@ export const LEGACY_DOCS: readonly UserDoc[] = [
   },
 ];
 
-// An address that used to be a long page. While at least one of its
-// replacements is written, /help/<slug> opens a short page that lists them
-// and is not in the index; until then the legacy page still opens, so no
-// address breaks and no link points at an unwritten page.
+// An address that used to be a long page. Once every one of its replacements
+// is written, /help/<slug> opens a short page that lists them and is not in
+// the index; until then the legacy page still opens, so no address breaks, no
+// link points at an unwritten page and nothing the long page said is lost.
 export interface OldAddress {
   /** What the page was called, for its title and breadcrumb. */
   title: string;
@@ -142,16 +149,26 @@ export function replacementsFor(
   );
 }
 
+// Whether every replacement of an old address is written.
+function isReplaced(
+  slug: string,
+  written: readonly WrittenDoc[],
+  old: Readonly<Record<string, OldAddress>>,
+): boolean {
+  const names = old[slug]?.replacedBy ?? [];
+  return (
+    names.length > 0 && names.every((n) => written.some((d) => d.slug === n))
+  );
+}
+
 // The legacy pages the index still lists: all but one whose replacements are
-// written, since that address opens their list instead (see resolveSlug).
+// all written, since that address opens their list instead (see resolveSlug).
 export function indexLegacy(
   legacy: readonly UserDoc[] = LEGACY_DOCS,
   written: readonly WrittenDoc[] = USER_DOCS,
   old: Readonly<Record<string, OldAddress>> = OLD_ADDRESSES,
 ): UserDoc[] {
-  return legacy.filter(
-    (d) => replacementsFor(d.slug, written, old).length === 0,
-  );
+  return legacy.filter((d) => !isReplaced(d.slug, written, old));
 }
 
 export interface Layout {
@@ -176,9 +193,9 @@ export function resolveSlug(
   slug: string,
   layout: Layout = LAYOUT,
 ): Resolved | null {
-  const replacements = replacementsFor(slug, layout.written, layout.old);
   const old = layout.old[slug];
-  if (old && replacements.length > 0) {
+  if (old && isReplaced(slug, layout.written, layout.old)) {
+    const replacements = replacementsFor(slug, layout.written, layout.old);
     return { kind: 'moved', title: old.title, replacements };
   }
   for (const list of [layout.written, layout.legacy]) {
