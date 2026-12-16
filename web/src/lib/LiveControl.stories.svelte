@@ -3,6 +3,7 @@
   import axe from "axe-core";
   import { expect, fn, userEvent, waitFor, within } from "storybook/test";
   import LiveControl from "./LiveControl.svelte";
+  import { liveStatus } from "./live-control";
 
   const { Story } = defineMeta({
     title: "LiveControl",
@@ -28,6 +29,21 @@
       if (before === null) root.removeAttribute("data-theme");
       else root.setAttribute("data-theme", before);
     }
+  }
+
+  // The status word the control shows must be what liveStatus() says for these
+  // forges (#7528), and it must pass axe in both themes.
+  async function expectFaultWord(
+    el: HTMLElement,
+    forges: Parameters<typeof liveStatus>[1],
+  ) {
+    const word = liveStatus(false, forges);
+    await expect(word).not.toBe("Live");
+    await expect(
+      control(el).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe(word);
+    await expectNoViolations(el, "light");
+    await expectNoViolations(el, "dark");
   }
 
   const onpause = fn();
@@ -373,5 +389,118 @@
       within(dialog).getByRole("button", { name: "Close" }),
     );
     await waitFor(() => expect(document.activeElement).toBe(status));
+  }}
+/>
+
+<!-- One story per fault kind the status names (#7528). -->
+<Story
+  name="Fault: Token rejected"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", errorKind: "unauthorized", reachable: false }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Wrong URL"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", errorKind: "not_found", reachable: false }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Budget spent"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      {
+        forge: "github",
+        rateLimits: [
+          {
+            name: "rest",
+            limit: 5000,
+            remaining: 0,
+            resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+          },
+        ],
+      },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Sign-in expired"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", errorKind: "signin_expired", reachable: false },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Degraded"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", errorKind: "upstream_error", reachable: false },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Not reachable"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", errorKind: "unreachable", reachable: false }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expectFaultWord(canvasElement, args.forges);
+  }}
+/>
+<Story
+  name="Fault: Two faulty forges"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", errorKind: "unauthorized", reachable: false },
+      { forge: "forgejo", errorKind: "unreachable", reachable: false },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement, args }) => {
+    await expect(liveStatus(false, args.forges)).toMatch(/ \+1$/);
+    await expectFaultWord(canvasElement, args.forges);
   }}
 />
