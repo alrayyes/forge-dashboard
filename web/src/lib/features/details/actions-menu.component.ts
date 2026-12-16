@@ -89,3 +89,23 @@ test('a pending item stays listed and does nothing', async () => {
   items()[0]!.click();
   expect(run).not.toHaveBeenCalled();
 });
+
+test('a held item is described by its reason, even when its id has spaces', async () => {
+  // A cell with no id of its own falls back to its label, spaces and all.
+  const { button, items } = draw([
+    [
+      {
+        ...item('Renovate: Rebase', 'Renovate: Rebase', vi.fn(), true),
+        reason: 'Rate limit reached',
+      },
+    ],
+  ]);
+  button.click();
+  await vi.waitFor(() => expect(items()).toHaveLength(1));
+
+  const ids = (items()[0]?.getAttribute('aria-describedby') ?? '').split(' ');
+  expect(ids).toHaveLength(1);
+  expect(document.getElementById(ids[0] ?? '')?.textContent?.trim()).toBe(
+    'Rate limit reached',
+  );
+});

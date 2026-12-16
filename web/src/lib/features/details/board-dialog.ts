@@ -325,6 +325,17 @@ export function createBoardDialog(page: BoardDialogPage) {
       chrome.feedback?.outerHTML,
       chrome.option?.outerHTML,
       JSON.stringify(chrome.autoMerge), // drawn by the switch, not markup
+      // The ⋯ menu's items, so a queued or locked one redraws it.
+      JSON.stringify(
+        (chrome.menu ?? []).map((group) =>
+          group.map(({ id, label, pending, reason }) => [
+            id,
+            label,
+            pending,
+            reason,
+          ]),
+        ),
+      ),
       ...chrome.actions.map((a) => a.outerHTML),
     ].join('\n');
     if (chromeIsCurrent({ sig: lastSig, item: lastItem }, { sig, item })) {

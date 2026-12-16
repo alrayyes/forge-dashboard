@@ -12,6 +12,10 @@
   let root = $state<HTMLElement>();
   let button = $state<HTMLButtonElement>();
 
+  // An id is a label when the cell has none, and an id with a space is two
+  // names to aria-describedby.
+  const whyId = (id: string) => `${listId}-${id.replace(/\s+/g, "-")}-why`;
+
   const items = () => [
     ...(root?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
   ];
@@ -132,9 +136,7 @@
             role="menuitem"
             tabindex="-1"
             aria-disabled={item.pending ? "true" : undefined}
-            aria-describedby={item.reason
-              ? `${listId}-${item.id}-why`
-              : undefined}
+            aria-describedby={item.reason ? whyId(item.id) : undefined}
             onclick={() => {
               if (item.pending) return;
               close();
@@ -144,7 +146,7 @@
             {item.label}
             {#if item.reason}<span
                 class="actions-menu-reason"
-                id="{listId}-{item.id}-why"
+                id={whyId(item.id)}
               >
                 {item.reason}
               </span>{/if}
