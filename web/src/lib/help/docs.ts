@@ -2,6 +2,7 @@
 // (#6855) indexes. Both come from one parse, so a heading's id is the same in
 // the index and on the page.
 import { createRenderer, unlink } from '../markdown.ts';
+import { anchor } from './anchor.ts';
 import { SHIPPED_DOCS } from './docs-list.ts';
 
 export interface DocHeading {
@@ -49,14 +50,6 @@ const plain = (inline: Token): string =>
   (inline.children ?? [])
     .map((t) => (t.type === 'softbreak' ? ' ' : t.content))
     .join('');
-
-// GitHub's anchor rule, on a heading's words once the markup is gone.
-const anchor = (text: string): string =>
-  text
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\p{M}_\- ]/gu, '')
-    .replace(/ /g, '-');
 
 const NEW_TAB = '<span class="sr-only"> (opens in a new tab)</span>';
 // ExternalLinkIcon.svelte's mark, as markup, since the page sets the doc with

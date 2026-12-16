@@ -20,6 +20,7 @@ import {
 } from '#lib/earlier-data.js';
 import type { ForgeHealthEntry } from '#lib/forge-lock.js';
 import { isQuietRestart, type StartingHealth } from '#lib/forge-starting.js';
+import { mergeHelpLink } from '#lib/help/merge-help-link.js';
 import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import {
@@ -388,6 +389,8 @@ export function createRowChips(page: RowChipsPage) {
       id: page.statusAreaId(item),
       message: status.message,
       next: status.next,
+      // From the server's reason, never the message (#7576).
+      help: mergeHelpLink(status.reason),
       // The action that clears the warning sits under its words (#1943).
       // The server names it; the row leaves its own copy out. The slot
       // keeps the button's height while the server names an action, so the
