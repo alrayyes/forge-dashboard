@@ -334,6 +334,8 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
       ...base,
       savedSettings: {
         ...connected,
+        // GitHub offers Sign in again only where the server has its OAuth client.
+        githubOAuthConfigured: true,
         [`${forge.toLowerCase()}OAuthNeedsSignIn`]: true,
       } as Schema<'SettingsResponse'>,
       setupFacts,
