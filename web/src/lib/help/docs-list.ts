@@ -65,6 +65,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Spot a stack, and merge its pull requests in order.',
     group: 'merge',
   },
+  {
+    slug: 'update-branches-automatically',
+    title: 'Update branches automatically',
+    description: 'Let the dashboard bring behind branches up to date.',
+    group: 'merge',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -146,8 +152,8 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'rerun-failed-checks',
       'merge-stacked-pull-requests',
       // Not written yet: the long page keeps its address until they are, since
-      // they hold what no short page says yet (automatic updates, bulk
-      // actions, the token grants a rerun needs).
+      // they hold what no short page says yet (bulk actions, the token grants
+      // a rerun needs).
       'update-branches-automatically',
       'act-on-many-pull-requests',
       'fix-a-missing-token-permission',
