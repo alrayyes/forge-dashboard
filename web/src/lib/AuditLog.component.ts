@@ -1274,6 +1274,39 @@ test('a chosen repository the others rule out stays listed and says so', async (
     .toBeVisible();
 });
 
+test('a chosen repository typed in another case is matched, not ruled out', async () => {
+  facetsBody = narrowed();
+  serveTargets();
+  history.replaceState(history.state, '', '?repo=Acme%2FShop');
+  render(AuditLog);
+  await expect.element(target()).toHaveValue('Acme/Shop');
+  await expect.poll(() => facetUrls.length).toBeGreaterThan(0);
+  expect(document.querySelector('.ruled-out')).toBeNull();
+});
+
+test('a chosen When that matches nothing says so instead of 0', async () => {
+  facetsBody = {
+    ...narrowed(),
+    window: [
+      { value: '1h', count: 0 },
+      { value: '24h', count: 10 },
+      { value: '7d', count: 10 },
+    ],
+  };
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  await userEvent.click(pick('When', 'Last hour'));
+  const chosen = pick('When', 'Last hour');
+  await expect.element(chosen).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
+  await expect
+    .poll(() => chosen.element().textContent)
+    .toContain('matches nothing');
+  await expect
+    .poll(() => /\b0\b/.test(chosen.element().textContent ?? ''))
+    .toBe(false);
+});
+
 test('typing the name of a left-out repository says why it is not listed', async () => {
   facetsBody = narrowed();
   serveTargets();

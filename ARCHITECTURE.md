@@ -641,7 +641,8 @@ lists only repositories with events, and ends with how many it left out. A
 chosen value the other filters rule out stays pressed and says so. The phone's
 sheet asks for the counts of its draft, so they follow the pills before "Show
 results". The old counts stay on screen until the new ones arrive, and counts
-that can't be read leave the pills plain.
+that can't be read leave the pills plain. The 15-second poll adds rows without
+asking again, so counts can run a little behind until the next change or refresh.
 
 A live dashboard stream is two events: `opened`, then why it ended
 (`client_gone`, `restarting`, `write_failed` or `closed`) with how long it was

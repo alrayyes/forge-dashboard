@@ -34,7 +34,14 @@
   let active = $state(-1);
   let input = $state<HTMLInputElement>();
 
-  const ruledOut = $derived(!!value && !!counts && !counts[value]);
+  // A repository's name is the same in any case, so find the chosen one that way.
+  const ruledOut = $derived.by(() => {
+    if (!value || !counts) return false;
+    const key = value.toLowerCase();
+    return !Object.entries(counts).some(
+      ([n, c]) => n.toLowerCase() === key && c > 0,
+    );
+  });
   const shown = $derived(typed ? text : value);
   const needle = $derived(typed ? text.trim().toLowerCase() : "");
   const matches = $derived(

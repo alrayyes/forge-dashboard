@@ -927,10 +927,12 @@
         {...tally(
           value === "custom" ? undefined : counts?.when[value],
           f.when === value,
-          f.when === value,
         )}
       >
         {name}
+        {#if value !== "custom" && ruledOut(counts?.when[value], f.when === value)}
+          {@render nothing()}
+        {/if}
       </FilterPill>
     {/each}
     {#if oldestKept}

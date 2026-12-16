@@ -66,7 +66,9 @@ The pages:
 - **Audit log**. What the server did, newest first: the merges, closes, re-runs
   and other actions it took on your forges, and the API requests it served, with
   who asked for each. Filter by action, outcome, target, who asked and time; each
-  choice shows how many events it would keep with the other filters on.
+  choice shows how many events it would keep with the other filters on (new rows
+  arriving on their own don't change the counts until you change a filter or
+  refresh).
 - **Settings**. Five groups, one at a time: display, connections, behaviour,
   integrations and security, and repositories (per-repo auto-update, rebase bots
   and ignore).
