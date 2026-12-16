@@ -176,6 +176,7 @@
     dedupeRetryButtons,
     oneLineList,
     createKeepPlace,
+    wireHoldRelease,
     createRowWaits,
     focusWaitChip,
     snapshotWaitsOnCi,
@@ -1792,35 +1793,13 @@
       else reconcilePRs();
     };
     reads.syncDraftsToggle();
-    // Focus leaving a row (or a dialog closing) lifts the hold. Deferred a
-    // tick so document.activeElement has settled on the new target.
-    document.getElementById("pr-rows")?.addEventListener("focusout", () => {
-      setTimeout(reconcilePRs, 0);
+    wireHoldRelease({
+      view,
+      reconcilePulls: reconcilePRs,
+      reconcileIssues,
+      issuesWaiting: () => issueRows.waiting,
+      signal: leaving.signal,
     });
-    document.getElementById("issue-rows")?.addEventListener("focusout", () => {
-      setTimeout(reconcileIssues, 0);
-    });
-    // Scrolling back to the top lifts the hold, so what was waiting lands
-    // where the reader can see it arrive.
-    if (view === "issues") {
-      let scrollFrame = 0;
-      window.addEventListener(
-        "scroll",
-        () => {
-          if (scrollFrame) return;
-          scrollFrame = requestAnimationFrame(() => {
-            scrollFrame = 0;
-            if (issueRows.waiting) reconcileIssues();
-          });
-        },
-        { passive: true, signal: leaving.signal },
-      );
-    }
-    document
-      .getElementById("pipeline-dialog")
-      ?.addEventListener("close", () => {
-        setTimeout(reconcilePRs, 0);
-      });
 
     // The shared bar's own controls (forge, group-by, repo, title,
     // author, label, created, updated) apply to both boards at once — a
