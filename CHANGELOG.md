@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.28.0](https://github.com/alrayyes/forge-dashboard/compare/v18.27.0...v18.28.0) (2026-12-16)
+
+
+### Features
+
+* **dashboard:** say until when a forge's background refreshes are held ([#7556](https://github.com/alrayyes/forge-dashboard/issues/7556)) ([73edf1d](https://github.com/alrayyes/forge-dashboard/commit/73edf1dc8ced9dd9711d70f4185cc176ad4c26dd))
+
 ## [18.27.0](https://github.com/alrayyes/forge-dashboard/compare/v18.26.0...v18.27.0) (2026-12-16)
 
 
