@@ -10,6 +10,8 @@ would become text there.
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
+  import { forgeLabelOf } from "#lib/forges.js";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
 
   interface Props {
@@ -18,9 +20,18 @@ would become text there.
     titleHover: TitleHover;
     /** Which of the cell's parts the list leaves out (#5857). */
     fields?: Pick<RowFields, "forge" | "repo">;
+    /** Lead with the forge's logo, named by hidden text, not the badge. A
+     * forge with no logo keeps its badge (#5894). */
+    mark?: boolean;
   }
 
-  let { item, logoUrl, titleHover, fields = ALL_FIELDS }: Props = $props();
+  let {
+    item,
+    logoUrl,
+    titleHover,
+    fields = ALL_FIELDS,
+    mark = false,
+  }: Props = $props();
 
   // The repository's own logo, only when the forge has one; a repository
   // without one draws nothing, so the row doesn't shift.
@@ -80,7 +91,13 @@ would become text there.
 
 <!-- The logo is decorative: the name beside it already says which repository. -->
 <div class="repo">
-  {#if fields.forge}<ForgeBadge
+  {#if fields.forge && mark}<span class="forge-mark-cell">
+      <ForgeMark forge={item.forge} size={18} alone>
+        {#snippet children()}<span aria-hidden="true">
+            <ForgeBadge forge={item.forge} />
+          </span>{/snippet}
+      </ForgeMark><span class="sr-only">{forgeLabelOf(item.forge)}</span>
+    </span>{:else if fields.forge}<ForgeBadge
       forge={item.forge}
     />{/if}{#if fields.repo}{#if src && !failed}<img
         class="repo-logo"
@@ -110,6 +127,12 @@ would become text there.
      it. A click on it is passed on to the row's title. A name that fits has
      nothing to show, so it stays under the overlay and leaves the row's whole
      hit area to the title. */
+  :global(.forge-mark-cell):where(*) {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    color: var(--ink);
+  }
   :global(.repo-name[title]):where(*) {
     position: relative;
     z-index: 1;

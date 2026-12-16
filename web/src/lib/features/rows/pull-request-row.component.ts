@@ -190,21 +190,26 @@ afterEach(() => {
 
 const open = { kind: 'open' as const, press: () => {} };
 
-test('the behind note follows the Update branch the row draws (#6194)', () => {
-  const locked = { kind: 'locked' as const, reason: 'No' };
-  const cases: [Partial<Props>, boolean][] = [
-    // No button, as on a read-only forge, whatever the server lists.
-    [{}, false],
-    [{ update: locked }, false],
-    [{ update: open }, true],
-  ];
-  for (const [over, said] of cases) {
+test('a release row says nothing standing about being behind (#5894)', () => {
+  for (const over of [{}, { update: open }]) {
     const { row } = draw(over);
 
-    expect(row.querySelector('p.release-behind-note') !== null).toBe(said);
+    expect(row.querySelector('p.release-behind-note')).toBeNull();
     cells.destroy();
     document.body.replaceChildren();
   }
+});
+
+test('a release row leads with the forge mark, a row of another list with the badge (#5894)', () => {
+  const { row } = draw({});
+  expect(row.querySelector('.repo .forge-mark-cell svg')).not.toBeNull();
+  expect(row.querySelector('.repo .forge-badge')).toBeNull();
+  cells.destroy();
+  document.body.replaceChildren();
+
+  const other = draw({ release: false }).row;
+  expect(other.querySelector('.repo .forge-badge')).not.toBeNull();
+  expect(other.querySelector('.forge-mark-cell')).toBeNull();
 });
 
 test('a conflict row carries the Resolve link to the status cell (#5886)', () => {
@@ -228,7 +233,6 @@ test('draws the whole row into its element at once, with no text between', () =>
     'linked-prs',
     'linked-prs',
     'release-version',
-    'release-behind-note',
   ]);
   expect(shape(at(row, '.row-meta'))).toEqual(['activity', 'status-cell']);
   expect(shape(at(row, '.status-cell'))).toEqual([

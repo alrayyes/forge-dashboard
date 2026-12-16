@@ -298,6 +298,7 @@ refs-pills.spec.ts,4.618,8,6,A,,1.2
 related-band.spec.ts,19.877,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),11.7
 release-pr-behind.spec.ts,0.952,1,1,A,,0.0
 releases-page.spec.ts,3.187,5,1,C,,2.5
+releases-rows.spec.ts,,4,2,A,,0.0
 renovate-rebase-requested.spec.ts,12.021,18,4,C,web/src/lib/features/actions/renovate.test.ts,9.3
 repo-author-multi-select.spec.ts,17.194,24,6,C,,12.9
 repo-logo.spec.ts,8.932,10,3,C,,6.3
