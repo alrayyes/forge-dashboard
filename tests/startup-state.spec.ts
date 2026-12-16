@@ -70,7 +70,6 @@ test.describe('start-up state', () => {
     await expect(page.locator('#forge-health')).not.toContainText(
       'unreachable',
     );
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     await expect(page.locator('#forge-health .unreachable')).toHaveCount(0);
 
     const axe = await new AxeBuilder({ page })
@@ -95,8 +94,8 @@ test.describe('start-up state', () => {
     await expect(page.locator('#forge-health')).not.toContainText(
       'GitHub reachable',
     );
-    await expect(page.locator('#unreachable-banner')).toContainText(
-      'Forgejo is unreachable',
+    await expect(page.locator('#forge-health-live')).toContainText(
+      'Forgejo unreachable',
     );
     await expect(page.locator('#forge-health')).not.toContainText(
       'Forgejo unreachable',
@@ -104,7 +103,9 @@ test.describe('start-up state', () => {
     await expect(page.locator('#forge-health')).not.toContainText(
       'Starting up',
     );
-    await expect(page.locator('#unreachable-banner')).toBeVisible();
+    await expect(page.locator('#forge-health-live')).toContainText(
+      /unreachable/,
+    );
   });
 
   test('the starting dot does not pulse', async ({ page }) => {

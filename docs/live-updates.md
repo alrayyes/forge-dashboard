@@ -498,19 +498,18 @@ rests, and so does the schedule while a pull request armed for merge or a
 behind one waiting for auto-update needs it
 ([Rate limits](rate-limits.md) has the full list).
 
-## The unreachable banner's age
+## The age in the status details
 
-The unreachable banner says how old the rows on screen are ("Showing data from
+The live status details say how old the rows on screen are ("Showing data from
 14:32, 3 hours ago"). For a failed full refresh with newer reads it is the age
 of the last complete read. That age keeps counting once a second without a
 refresh, so you can tell how stale the data is during an outage. With both
 forges down it counts from the oldest data. A screen reader isn't told again as
-it counts: the banner's live region is rewritten only when the banner itself
-changes (a forge, its error, its stale time or the time zone).
+it counts.
 
 A forge whose failure the server kinds as unknown or unreachable, and whose
 freshest read is under a minute older than the snapshot that reports it, is
-worded as a failed full refresh, not as unreachable. The banner says "The last
+worded as a failed full refresh, not as unreachable. The details say "The last
 full refresh of GitHub failed" with the time of the last complete read, and adds
 the freshest read only when it is later. The spoken health line and the chip's
 label say "full refresh failed" too (a forge that is down draws no chip, so the
@@ -524,18 +523,11 @@ unreachable wording, and so do a failure with no kind, a wrong token or instance
 URL, and an upstream error, which says what the forge answered.
 
 A forge whose failure the server kinds as `signin_expired` (the linked
-account's token no longer works) is not down, so the banner heads it "GitHub
-needs you to sign in again." and says the sign-in expired or was revoked. It
-offers a button labelled "Sign in", which opens the sign-in page and brings you
-back to the page you were on. It draws no Retry and no status link for that
-forge, since reading again fails the same way. Beside a forge that is truly
-down, Retry and that forge's status link stay. The copied error details carry
-the line `GitHub error kind: signin_expired`.
-
-At 320px with the text at 400% the banner's sentence and its Status page and
-Retry controls break inside a long word instead of running past the screen, so
-the page doesn't scroll sideways. The rate-limit and read-error banners already
-fit at that size.
+account's token no longer works) is not down, so the
+details say the sign-in expired or was revoked. They offer a button labelled
+"Sign in", which opens the sign-in page and brings you back to the page you were
+on, and no Retry for that forge, since reading again fails the same way. Beside
+a forge that is truly down, Retry stays.
 
 ## When full refreshes fail but webhooks keep landing
 
@@ -598,12 +590,12 @@ The same holds for other rows kept from an earlier read: those of a forge whose
 server error isn't shown yet, and those of a repository or GitHub App
 installation that couldn't be read.
 
-## Troubleshooting a false unreachable banner
+## Troubleshooting a false unreachable status
 
-The banner says a forge is unreachable when its fetch failed with no answer (or
-says only the last full refresh failed, as said earlier), and also when it was silent
-past the three minutes too often. The server log tells the two apart. Look for
-these lines:
+The status details say a forge is unreachable when its fetch failed with no
+answer (or says only the last full refresh failed, as said earlier), and also
+when it was silent past the three minutes too often. The server log tells the
+two apart. Look for these lines:
 
 - `fetch finished` with `outcome=ok` (Debug level) is a fetch that answered, with
   its `duration`. Compare it to the deadline to see how close a healthy forge
@@ -642,14 +634,12 @@ error, never its text, so it holds no address. It's there while the rows are
 still held too, and only a full read that answers removes it. A webhook refresh
 leaves it in place. That means a forge can read as reachable again and still
 carry it. A restart or a change of settings rebuilds the aggregator, which
-clears `failure` and the `consecutive` count. The unreachable banner shows them
-under **Details** for each down forge, in plain words: what kind of refresh it
-was, what it asked, how it failed when that is known, when it was recorded, how
-many in a row and when rows were last read. It says what happened, never why.
-**Copy error details** on the banner puts the same facts on the clipboard,
-one line each under the forge's name, with the error kind, the older-data
-lines and the shared signals. All of it passes through the same scrub as the
-sentence, so no address, host name, token or email is copied.
+clears `failure` and the `consecutive` count. The status details show them
+under **Last failed refresh** for each down forge, in plain words: what kind of
+refresh it was, what it asked, how it failed when that is known, when it was
+recorded, how many in a row and when rows were last read. It says what
+happened, never why. All of it passes through the same scrub as the sentence,
+so no address, host name, token or email is shown.
 
 ### How much of the forge is old
 
@@ -670,7 +660,7 @@ count nor `freshestReadAt`, as there is nothing old to count. A forge that
 isn't stale has neither fact, and neither has one that only holds rows for a
 slow pass (`cause: "slow"`, which has `rowsReadAt`). When only some GitHub
 installations fail, the forge still answers and carries `failedInstallations`
-instead, so there is no `staleSince` and no count. The unreachable banner says,
+instead, so there is no `staleSince` and no count. The status details say,
 per forge, how many repositories show older data and when the freshest read was,
 and leaves out whichever fact is absent.
 
@@ -696,11 +686,9 @@ the dashboard response. `signals` lists what points at this server's side:
 `resources`. `looksLocal` is true only when every forge's failure carries one.
 It says "looks": a shared timeout can still be a network path outside the host.
 Like `fault`, it is read from the classified failure, never from error text.
-When `looksLocal` is true the unreachable banner says the problem looks to be on
-this side rather than at the forges, lists the signals under **Details**, and,
-with more than one forge down, heads with "did not answer this server" instead
-of "are unreachable".
-Without it, or when it is false, the banner says nothing extra.
+When `looksLocal` is true the status details say the problem looks to be on
+this side rather than at the forges and list the signals.
+Without it, or when it is false, they say nothing extra.
 
 ### Held deadline passes
 
@@ -720,7 +708,7 @@ It means the forge hasn't answered yet. A fetch still running clears it when it
 answers. After a miss, the next pass that doesn't miss clears it, even when it
 holds a 5xx or skips the forge to save its rate limit. A webhook that refreshes
 one repository doesn't, so the wording can stay until the next full pass. Only
-the third miss in a row shows the unreachable banner, and that health has no
+the third miss in a row shows the forge as unreachable, and that health has no
 cause.
 
 ### The age while a forge is slow
@@ -803,7 +791,7 @@ is shown as down, a pass that hits its deadline logs one.
 A restarted server starts from the snapshot its last run saved, so the board
 shows those rows at once. Their forge reads as starting up, with a stale time,
 until a fetch from it answers in time; one that fails, or three passes in a row
-with no answer, is shown in the unreachable banner. Saved Forgejo rows come back
+with no answer, is shown as unreachable. Saved Forgejo rows come back
 only for the instance and credential they were read with, so after either changes,
 Forgejo's rows wait for the first read. The rest of this section
 covers a start with nothing saved (for example a first install or a new database).

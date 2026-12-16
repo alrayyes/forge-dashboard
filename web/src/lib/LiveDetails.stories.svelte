@@ -38,6 +38,9 @@
   let busy: LiveDetails | undefined = $state();
   let twin: LiveDetails | undefined = $state();
   let linked: LiveDetails | undefined = $state();
+  let outage: LiveDetails | undefined = $state();
+  let expired: LiveDetails | undefined = $state();
+  const onsignin = fn();
   // Only this story's forge has a status page, so no other story shows one.
   registerForgeCapabilities([
     {
@@ -261,6 +264,109 @@
           },
         ],
       },
+    ]}
+  />
+</Story>
+
+<!-- What the banner for an unreachable forge used to say: the forge's incident,
+     what to do, the older data, the facts of the failed refresh and a note when
+     the fault looks to be on this side. -->
+<Story
+  asChild
+  name="Outage facts"
+  play={async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Open details" }),
+    );
+    const dialog = within(canvasElement).getByRole("dialog", {
+      name: "Forge status",
+    });
+    await expect(
+      within(dialog).getByText(/reports an incident: Degraded API/),
+    ).toBeVisible();
+    await expect(
+      within(dialog).getByText("Retrying automatically."),
+    ).toBeVisible();
+    await expect(
+      within(dialog).getByText(/2 repositories show older data/),
+    ).toBeVisible();
+    await expect(
+      within(dialog).getByText(/This looks like a problem on this side/),
+    ).toBeVisible();
+    await expect(
+      within(dialog).getByRole("button", { name: /^Retry/ }).offsetHeight,
+    ).toBeGreaterThanOrEqual(44);
+    await userEvent.click(within(dialog).getByText("Last failed refresh"));
+    await expect(within(dialog).getByText("In a row:")).toBeVisible();
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+>
+  <button type="button" onclick={(e) => outage?.open(e.currentTarget)}>
+    Open details
+  </button>
+  <LiveDetails
+    bind:this={outage}
+    {onretry}
+    shared={{ looksLocal: true, signals: ["dns"] }}
+    forges={[
+      {
+        forge: "github",
+        reachable: false,
+        errorKind: "unreachable",
+        staleRepoCount: 2,
+        providerStatus: {
+          indicator: "major",
+          incidents: ["Degraded API"],
+          components: [],
+        },
+        failure: {
+          path: "error",
+          request: "listing",
+          fault: "dns",
+          at: new Date().toISOString(),
+          consecutive: 2,
+        },
+      },
+    ]}
+  />
+</Story>
+
+<!-- An expired sign-in is the one fault the person fixes from here: Sign in is
+     offered and Retry is not. -->
+<Story
+  asChild
+  name="Sign-in expired"
+  play={async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Open details" }),
+    );
+    const dialog = within(canvasElement).getByRole("dialog", {
+      name: "Forge status",
+    });
+    await expect(
+      within(dialog).queryByRole("button", { name: /^Retry/ }),
+    ).toBeNull();
+    await expect(
+      within(dialog).getByRole("button", { name: "Sign in" }).offsetHeight,
+    ).toBeGreaterThanOrEqual(44);
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Sign in" }),
+    );
+    await expect(onsignin).toHaveBeenCalled();
+  }}
+>
+  <button type="button" onclick={(e) => expired?.open(e.currentTarget)}>
+    Open details
+  </button>
+  <LiveDetails
+    bind:this={expired}
+    {onsignin}
+    {onretry}
+    forges={[
+      { forge: "github", reachable: false, errorKind: "signin_expired" },
     ]}
   />
 </Story>

@@ -6,7 +6,7 @@ import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { closeStream } from './fake-stream-helper';
 import { createFirstRefreshGate, twoFrames } from './first-refresh-gate-helper';
-import { forgeHealth } from './forge-health-helper';
+import { forgeHealth, openForgeStatus } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import {
   branchFields,
@@ -923,7 +923,6 @@ test.describe('Main branches page (#1224, #1279)', () => {
       /starting up/i,
     );
     await expect(page.locator('[data-testid="stale-banner"]')).toHaveCount(0);
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/can't be read/i);
   });
 
@@ -951,7 +950,7 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(page.getByRole('button', { name: /re-run/i })).toHaveCount(0);
   });
 
-  test('a forge that is down gets the banner the other pages use (#7196)', async ({
+  test('a forge that is down is retried from the status details (#7196)', async ({
     page,
   }) => {
     const stale = { staleSince: minutesAgo(11) };
@@ -1026,13 +1025,13 @@ test.describe('Main branches page (#1224, #1279)', () => {
     });
     await page.goto('/');
 
-    const banner = page.locator('#unreachable-banner');
-    await expect(banner).toContainText('GitHub');
-    await expect(page.locator('[data-testid="stale-banner"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="stale-banner"]')).toHaveCount(1);
     await expect(rows(page).locator('.mb-stale')).toHaveText(['stale']);
 
-    await banner.getByRole('button', { name: 'Retry' }).click();
-    await expect(banner).toHaveCount(0);
+    const dialog = await openForgeStatus(page);
+    await dialog.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.locator('[data-testid="stale-banner"]')).toHaveCount(0);
+    await expect(rows(page).locator('.mb-stale')).toHaveCount(0);
   });
 
   test('says so when every default branch is passing', async ({ page }) => {

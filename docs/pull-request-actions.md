@@ -668,8 +668,7 @@ Pull requests, Releases and Bots) doesn't print that sentence. It carries the
 marker **Earlier data** beside its other chips, and the page says the sentence
 once above the list, naming the forges and the age of the oldest data when
 known. It counts every loaded pull request, so filtering or paging doesn't change
-it. Where the unreachable banner already names a forge, the banner takes the line
-instead, and any other forge gets a short notice of its own after it. After a
+it. The notice names every forge that is down or starting, and after a
 restart, when every forge with saved rows is still starting, the notice says Forge
 Board is starting up and the rows are saved until those forges answer, with no
 forge blamed. "Isn't answering yet" is kept for a forge that was asked and missed,

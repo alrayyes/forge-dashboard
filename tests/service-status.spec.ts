@@ -93,11 +93,12 @@ test.describe('the service is starting', () => {
     await open(page, status);
     await expect(banner(page)).toHaveText(/Starting up\. Back in a moment\./);
     await expect(banner(page)).toHaveAttribute('role', 'status');
-    await expect(page.locator('#unreachable-banner')).toHaveCount(0);
 
     status.phase = 'ready';
     await expect(banner(page)).toHaveCount(0, { timeout: 10_000 });
-    await expect(page.locator('#unreachable-banner')).toBeVisible();
+    await expect(page.locator('#forge-health-live')).toContainText(
+      /unreachable/,
+    );
   });
 
   for (const scheme of ['light', 'dark'] as const) {

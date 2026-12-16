@@ -698,7 +698,7 @@ test.describe('pull request merge button', () => {
   });
 
   test.describe('proactive locking, before any click', () => {
-    test('a mergeable PR on an unreachable forge draws no Merge button, Retry or pointer to a status line, and one banner says why (#1199)', async ({
+    test('a mergeable PR on an unreachable forge draws no Merge button, Retry or pointer to a status line, and the live region says why (#1199)', async ({
       page,
     }) => {
       await mockDashboardCustom(
@@ -715,12 +715,12 @@ test.describe('pull request merge button', () => {
       ).toHaveCount(0);
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
       await expect(row).not.toContainText('See the forge status above.');
-      await expect(page.locator('#unreachable-banner')).toContainText(
-        'GitHub is unreachable',
+      await expect(page.locator('#forge-health-live')).toContainText(
+        'GitHub unreachable',
       );
     });
 
-    test('a behind PR on an unreachable forge draws no action, and the banner holds the one Retry (#516, #609, #1199)', async ({
+    test('a behind PR on an unreachable forge draws no action, and the status details hold the one Retry (#516, #609, #1199)', async ({
       page,
     }) => {
       await mockDashboardCustom(
@@ -733,11 +733,10 @@ test.describe('pull request merge button', () => {
       const row = page.locator('#pr-rows .row').first();
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
       await expect(row.locator('.row-action-reason')).toHaveCount(0);
-      await expect(
-        page
-          .locator('#unreachable-banner')
-          .getByRole('button', { name: 'Retry' }),
-      ).toHaveCount(1);
+      const dialog = await openForgeStatus(page);
+      await expect(dialog.getByRole('button', { name: 'Retry' })).toHaveCount(
+        1,
+      );
     });
 
     test('a mergeable PR on a forge with an exhausted rate-limit budget draws no Merge button (#755)', async ({

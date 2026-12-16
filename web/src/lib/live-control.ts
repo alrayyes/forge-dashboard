@@ -1,3 +1,4 @@
+import type { Schema } from './data/api.js';
 import { hasTimestamp } from './first-refresh.js';
 import { type ForgeCause, isOutage } from './forge-starting.js';
 import { forgeLabelOf } from './forges.js';
@@ -44,6 +45,14 @@ export type CausedForges = readonly {
   rateLimits?: readonly RateLimitBudget[];
   // The last complete read before the outage, when the server says.
   staleSince?: string;
+  // What the details of an outage say (#6350), each absent when the server
+  // doesn't send it.
+  error?: string;
+  upstreamStatus?: number;
+  failure?: Schema<'ForgeFailure'>;
+  providerStatus?: Schema<'ProviderStatus'>;
+  staleRepoCount?: number;
+  freshestReadAt?: string;
 }[];
 
 // What a fault says about a forge, worst first (#6350): what stops the person

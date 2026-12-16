@@ -59,13 +59,6 @@ export function earlierForges(
     });
 }
 
-// The line the unreachable banner adds. The banner already names the forge and
-// the age of the rows, so this says neither.
-export const EARLIER_DATA_BANNER_LINE = `Rows marked ${EARLIER_DATA_LABEL} may be an earlier answer, and no action can run on them while this lasts.`;
-
-// The same where the rows' actions are still open.
-export const EARLIER_DATA_REFUSED_BANNER_LINE = `Rows marked ${EARLIER_DATA_LABEL} may be an earlier answer.`;
-
 // The notice for a forge the banner doesn't cover, such as one still starting
 // up. Cut around the relative age so the page can tick that part alone. Beside
 // a banner that already carries the sentence it only names the other forge.
