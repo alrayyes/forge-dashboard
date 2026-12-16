@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.44.0](https://github.com/alrayyes/forge-dashboard/compare/v18.43.0...v18.44.0) (2026-12-16)
+
+
+### Features
+
+* **web:** show the forge mark in the dialog header's forge pill ([#7652](https://github.com/alrayyes/forge-dashboard/issues/7652)) ([25394ba](https://github.com/alrayyes/forge-dashboard/commit/25394ba9675a1e307d737708d3dd687928b6c7b7))
+
 ## [18.43.0](https://github.com/alrayyes/forge-dashboard/compare/v18.42.0...v18.43.0) (2026-12-16)
 
 
