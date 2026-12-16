@@ -22,6 +22,7 @@ var mcpToolOperations = map[string]string{
 	"get_webhook_fact_stats":       "getWebhookFactStats",
 	"get_settings":                 "getSettingsSummary",
 	"get_server_events":            "listServerEvents",
+	"get_server_event_facets":      "getServerEventFacets",
 
 	"set_pull_request_auto_update": "setPullRequestAutoUpdate",
 

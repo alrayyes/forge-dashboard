@@ -20,6 +20,7 @@ import (
 // EventReader reads back what the server did.
 type EventReader interface {
 	Read(ctx context.Context, q serverevent.Query) (serverevent.Page, error)
+	Facets(ctx context.Context, q serverevent.Query) (serverevent.Facets, error)
 }
 
 // serverEventsPattern is the route, named so the access log can leave its own

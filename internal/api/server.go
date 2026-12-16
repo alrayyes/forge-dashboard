@@ -371,6 +371,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/stats/forge-api", auth.RequireAuth(deps.AuthStore)(handleForgeAPIStats(deps)))
 	mux.Handle("GET /api/v1/stats/webhook-facts", auth.RequireAuth(deps.AuthStore)(handleWebhookFactStats(deps)))
 	mux.Handle(serverEventsPattern, auth.RequireAuth(deps.AuthStore)(handleServerEvents(deps)))
+	mux.Handle(serverEventFacetsPattern, auth.RequireAuth(deps.AuthStore)(handleServerEventFacets(deps)))
 	watches := newCheckWatches()
 	mux.Handle("GET /api/v1/dashboard/stream", auth.RequireAuth(deps.AuthStore)(handleDashboardStream(deps, watches)))
 	mux.Handle("POST "+streamWatchPath, auth.RequireAuth(deps.AuthStore)(handleStreamWatch(watches)))

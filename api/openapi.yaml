@@ -5994,77 +5994,19 @@ paths:
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       parameters:
-        - name: type
-          in: query
-          schema:
-            {
-              type: string,
-              enum:
-                [
-                  request,
-                  stream,
-                  forge_call,
-                  mcp_call,
-                  webhook,
-                  scheduled_merge,
-                  automation,
-                  system,
-                  degraded,
-                  auth,
-                ],
-            }
-        - name: subject
-          in: query
-          description: Repeatable. An event about any of them matches.
-          style: form
-          explode: true
-          schema: { type: array, items: { type: string } }
-        - name: repo
-          in: query
-          description: Keep the events naming this repository, as `owner/repo`.
-          schema:
-            {
-              type: string,
-              pattern: "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$",
-            }
+        - $ref: "#/components/parameters/ServerEventType"
+        - $ref: "#/components/parameters/ServerEventSubject"
+        - $ref: "#/components/parameters/ServerEventRepo"
         - name: number
           in: query
           description: >-
             Of `repo`'s events, keep those naming this pull request or issue.
             Refused without `repo`.
           schema: { type: integer, minimum: 1 }
-        - name: initiator
-          in: query
-          description: >-
-            Repeatable. Keep the events caused by any of them; `none` matches
-            an event with no `attrs.initiator`. Refused with `type=request`.
-          style: form
-          explode: true
-          schema:
-            type: array
-            items:
-              {
-                type: string,
-                enum:
-                  [
-                    user,
-                    auto_merge,
-                    auto_update_branch,
-                    queued_action,
-                    merge_stack,
-                    none,
-                  ],
-              }
-        - name: minSeverity
-          in: query
-          description: This severity or worse.
-          schema: { type: string, enum: [info, warn, error] }
-        - name: since
-          in: query
-          schema: { type: string, format: date-time }
-        - name: until
-          in: query
-          schema: { type: string, format: date-time }
+        - $ref: "#/components/parameters/ServerEventInitiator"
+        - $ref: "#/components/parameters/ServerEventMinSeverity"
+        - $ref: "#/components/parameters/ServerEventSince"
+        - $ref: "#/components/parameters/ServerEventUntil"
         - name: limit
           in: query
           description: How many events a page holds. More than the server's cap is cut to it.
@@ -6080,6 +6022,64 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ServerEventPage"
+        "400":
+          description: A parameter isn't valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/server-events/facets:
+    get:
+      operationId: getServerEventFacets
+      summary: What each filter of the server events would keep
+      description: |
+        For each filter of the events list, the choices that still match what
+        the other filters have chosen, each with how many events it keeps. A
+        filter's own choice is left out of its count, so the person can still
+        switch within it. The counts run over every event the server still
+        keeps, not over a page. `type` always applies, so it names the tab.
+
+        Takes the same parameters as `listServerEvents` and answers a refusal
+        the same way. It ignores `limit`, `before` and `number`.
+
+        `severity` counts each level exactly; a caller who wants "warnings and
+        errors" adds `warn` and `error`. `subject` counts each event subject,
+        and `repo` each repository named by an event, uncapped. `initiator`
+        counts `none` for an event with no `attrs.initiator`. `window` counts
+        the events in the last hour, day and week, whatever `since` and
+        `until` say. A value the request chooses that the other filters rule
+        out is listed with a count of 0, so a choice is never dropped silently.
+        Every list is most events first, then by value, and a value with
+        nothing to count is left out unless it was chosen.
+
+        Each of the five lists is its own query over the retention window, and
+        none stops early as the list's `limit` does. Repository and initiator
+        have no index, so those two scan the window. Ask once per change of a
+        filter, not on every keystroke.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ServerEventType"
+        - $ref: "#/components/parameters/ServerEventSubject"
+        - $ref: "#/components/parameters/ServerEventRepo"
+        - $ref: "#/components/parameters/ServerEventInitiator"
+        - $ref: "#/components/parameters/ServerEventMinSeverity"
+        - $ref: "#/components/parameters/ServerEventSince"
+        - $ref: "#/components/parameters/ServerEventUntil"
+      responses:
+        "200":
+          description: The choices of each filter, with their counts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerEventFacets"
         "400":
           description: A parameter isn't valid.
           content:
@@ -6253,6 +6253,78 @@ components:
       schema:
         type: string
         examples: ["true"]
+    ServerEventType:
+      name: type
+      in: query
+      schema:
+        {
+          type: string,
+          enum:
+            [
+              request,
+              stream,
+              forge_call,
+              mcp_call,
+              webhook,
+              scheduled_merge,
+              automation,
+              system,
+              degraded,
+              auth,
+            ],
+        }
+    ServerEventSubject:
+      name: subject
+      in: query
+      description: Repeatable. An event about any of them matches.
+      style: form
+      explode: true
+      schema: { type: array, items: { type: string } }
+    ServerEventRepo:
+      name: repo
+      in: query
+      description: Keep the events naming this repository, as `owner/repo`.
+      schema:
+        {
+          type: string,
+          pattern: "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$",
+        }
+    ServerEventInitiator:
+      name: initiator
+      in: query
+      description: >-
+        Repeatable. Keep the events caused by any of them; `none` matches
+        an event with no `attrs.initiator`. Refused with `type=request`.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          {
+            type: string,
+            enum:
+              [
+                user,
+                auto_merge,
+                auto_update_branch,
+                queued_action,
+                merge_stack,
+                none,
+              ],
+          }
+    ServerEventMinSeverity:
+      name: minSeverity
+      in: query
+      description: This severity or worse.
+      schema: { type: string, enum: [info, warn, error] }
+    ServerEventSince:
+      name: since
+      in: query
+      schema: { type: string, format: date-time }
+    ServerEventUntil:
+      name: until
+      in: query
+      schema: { type: string, format: date-time }
     PathWebhookToken:
       name: webhookToken
       in: path
@@ -6385,6 +6457,23 @@ components:
         cut: { type: boolean }
         earliest: { type: string, format: date-time }
         nextBefore: { type: string, description: Absent on the last page. }
+    ServerEventFacets:
+      type: object
+      required: [severity, subject, initiator, repo, window]
+      properties:
+        severity: { $ref: "#/components/schemas/FacetCounts" }
+        subject: { $ref: "#/components/schemas/FacetCounts" }
+        initiator: { $ref: "#/components/schemas/FacetCounts" }
+        repo: { $ref: "#/components/schemas/FacetCounts" }
+        window: { $ref: "#/components/schemas/FacetCounts" }
+    FacetCounts:
+      type: array
+      items:
+        type: object
+        required: [value, count]
+        properties:
+          value: { type: string }
+          count: { type: integer, minimum: 0 }
     Health:
       type: object
       required: [status]

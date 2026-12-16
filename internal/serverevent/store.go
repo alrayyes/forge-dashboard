@@ -290,8 +290,21 @@ func (s *Store) earliest(ctx context.Context, cutoff int64) (time.Time, error) {
 // sql is the select for q, newest first, asking for one row past limit so the
 // caller can tell whether more matched.
 func (q Query) sql(limit int, cutoff int64) (string, []any) {
+	where, args := q.where(cutoff)
 	query := `SELECT id, at_ms, type, severity, subject, method, status, duration_ms, code, actor, attrs
-		FROM server_events WHERE severity >= ? AND at_ms >= ?`
+		FROM server_events WHERE ` + where
+	if q.Before != nil {
+		query += " AND (at_ms, id) < (?, ?)"
+		args = append(args, q.Before.At.UnixMilli(), q.Before.ID)
+	}
+
+	return query + " ORDER BY at_ms DESC, id DESC LIMIT ?", append(args, limit+1)
+}
+
+// where is the condition every filter of q adds, without its paging position,
+// so a count and a read agree on what matches.
+func (q Query) where(cutoff int64) (string, []any) {
+	query := "severity >= ? AND at_ms >= ?"
 	args := []any{int(q.MinSeverity), cutoff}
 	if !q.Since.IsZero() {
 		query += " AND at_ms >= ?"
@@ -331,12 +344,8 @@ func (q Query) sql(limit int, cutoff int64) (string, []any) {
 		}
 		query += ")"
 	}
-	if q.Before != nil {
-		query += " AND (at_ms, id) < (?, ?)"
-		args = append(args, q.Before.At.UnixMilli(), q.Before.ID)
-	}
 
-	return query + " ORDER BY at_ms DESC, id DESC LIMIT ?", append(args, limit+1)
+	return query, args
 }
 
 // attrOf is the SQL for one attribute of a row. path is a constant.
