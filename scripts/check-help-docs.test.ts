@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { checkHelpDocs } from './check-help-docs.ts';
+import { checkHelpDocs, countWords } from './check-help-docs.ts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -223,6 +223,65 @@ describe('check-help-docs', () => {
     test('does not check a doc that is not shipped', () => {
       const root = repo({ ...good, 'docs/dev.md': 'hush-hush' });
       expect(checkHelpDocs(root, lists)).toEqual([]);
+    });
+  });
+
+  // Help's pages are short, so a long one is a page to split.
+  describe('the word cap', () => {
+    test('countWords leaves out link addresses and bare marks', () => {
+      expect(
+        countWords('See [the docs](https://example.com/a/b) now. - **'),
+      ).toBe(4);
+    });
+
+    const words = (n: number) => `# A\n\n${'word '.repeat(n)}\n`;
+    const only = (body: string) => repo({ ...good, 'docs/a.md': body });
+
+    test('fails on a page over 500 words, and names it', () => {
+      expect(checkHelpDocs(only(words(501)), lists)).toEqual([
+        'docs/a.md has 502 words (limit 500): split it into shorter pages',
+      ]);
+    });
+
+    test('allows exactly 500 words, the title counted', () => {
+      expect(checkHelpDocs(only(words(499)), lists)).toEqual([]);
+    });
+
+    test('does not count a link address or markup', () => {
+      const body = `# A\n\n${'[word](https://example.com/a/b/c) '.repeat(499)}\n`;
+      expect(checkHelpDocs(only(body), lists)).toEqual([]);
+    });
+
+    test('skips a legacy page, until it is rewritten', () => {
+      const root = only(words(900));
+      expect(
+        checkHelpDocs(root, {
+          listed: [],
+          legacy: ['a'],
+          excluded: lists.excluded,
+        }),
+      ).toEqual([]);
+    });
+
+    test('still holds a legacy page to the other rules', () => {
+      const root = only('# A\n\nSee hush-hush.');
+      expect(
+        checkHelpDocs(root, {
+          listed: [],
+          legacy: ['a'],
+          excluded: lists.excluded,
+        }),
+      ).toHaveLength(1);
+    });
+
+    test('fails on a page on both the written and the legacy list', () => {
+      expect(
+        checkHelpDocs(repo(good), {
+          listed: ['a'],
+          legacy: ['a'],
+          excluded: lists.excluded,
+        }),
+      ).toEqual(['docs/a.md is on both lists']);
     });
   });
 

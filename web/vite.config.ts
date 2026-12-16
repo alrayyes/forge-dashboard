@@ -3,7 +3,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { transform } from 'lightningcss';
 import { defineConfig, type Plugin } from 'vite';
-import { USER_DOCS } from './src/lib/help/docs-list.ts';
+import { SHIPPED_DOCS } from './src/lib/help/docs-list.ts';
 
 // style.css is the app's one global stylesheet, linked from app.html at a
 // fixed URL ahead of every page's own <style> (ten pages inject theirs from
@@ -43,13 +43,13 @@ function helpDocs(): Plugin {
     resolveId: (id) => (id === all || id.startsWith(one) ? `\0${id}` : null),
     load(resolved) {
       if (resolved === `\0${all}`) {
-        const entries = USER_DOCS.map(
+        const entries = SHIPPED_DOCS.map(
           ({ slug }) =>
             `${JSON.stringify(slug)}: () => import('${one}${slug}')`,
         );
         return `export default {${entries.join(',')}};`;
       }
-      const slug = USER_DOCS.find(
+      const slug = SHIPPED_DOCS.find(
         (d) => resolved === `\0${one}${d.slug}`,
       )?.slug;
       if (!slug) return null;

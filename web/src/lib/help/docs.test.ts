@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { anchorsOf } from '../../../../scripts/check-doc-links.ts';
 import { docsIndex, renderDoc, resolveDocLink } from './docs';
-import { USER_DOCS } from './docs-list';
+import { SHIPPED_DOCS } from './docs-list';
 
 const sources = Object.fromEntries(
-  USER_DOCS.map((d) => [
+  SHIPPED_DOCS.map((d) => [
     d.slug,
     readFileSync(
       join(import.meta.dir, '..', '..', '..', '..', 'docs', `${d.slug}.md`),
@@ -61,7 +61,7 @@ describe('the docs list', () => {
 
   test('covers every listed doc, in the listed order', async () => {
     const docs = await docsIndex(sources);
-    expect(docs.map((d) => d.slug)).toEqual(USER_DOCS.map((d) => d.slug));
+    expect(docs.map((d) => d.slug)).toEqual(SHIPPED_DOCS.map((d) => d.slug));
     for (const d of docs) {
       expect(d.title).not.toBe('');
       expect(d.description).not.toBe('');
@@ -70,7 +70,7 @@ describe('the docs list', () => {
   });
 
   // The docs' own anchors are written for GitHub, so Help must agree.
-  test.each(USER_DOCS.map((d) => d.slug))(
+  test.each(SHIPPED_DOCS.map((d) => d.slug))(
     '%s has the heading ids GitHub gives it',
     async (slug) => {
       const [doc] = await docsIndex({ [slug]: sources[slug] });
