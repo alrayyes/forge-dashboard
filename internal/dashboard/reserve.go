@@ -155,11 +155,16 @@ func (a *Aggregator) budgets(snap Snapshot, forge Forge, owner, name string) [2]
 // refresh has read yet is never left alone: there is nothing to show for it.
 func (a *Aggregator) leftAtReserve(earlier Snapshot, forge Forge) (Result, bool) {
 	health, known := healthOf(earlier, forge)
-	if !known || !a.budgetHold(earlier, forge, apistats.KindFull) {
+	if !known {
+		return Result{}, false
+	}
+	until, held := a.holdFor(earlier, forge, "", "", apistats.KindFull)
+	if !held {
 		return Result{}, false
 	}
 	budgets := a.budgets(earlier, forge, "", "")
 	health.RateLimitGraphQL, health.RateLimitREST = budgets[0], budgets[1]
+	health.RefreshHeldUntil = &until
 
 	return carryOver(Result{Health: notSlow(health)}, earlier, forge), true
 }
