@@ -276,3 +276,26 @@ func TestClosedIssues_DropReopened_TheSameNumberInAnotherRepoStays(t *testing.T)
 
 	assert.Equal(t, []int{3}, closedNumbers(l.List(ledgerNow)))
 }
+
+func manyRepos(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "alrayyes/r" + string(rune('a'+i))
+	}
+
+	return out
+}
+
+func TestFillClosedIssues_AFailureLateInTheFirstReadKeepsTheReposAlreadyRead(t *testing.T) {
+	t.Parallel()
+
+	var l dashboard.ClosedIssues
+	repos := manyRepos(25)
+	r := &failsFor{bad: repos[24]}
+	r.issues = []dashboard.ClosedIssue{closedIssue(dashboard.ForgeGitHub, 1, time.Hour)}
+
+	require.Error(t, dashboard.FillClosedIssues(t.Context(), &l, r, dashboard.ForgeGitHub, repos, ledgerNow))
+
+	assert.Equal(t, repos[20:], l.Unread(dashboard.ForgeGitHub, repos))
+	assert.Equal(t, []int{1}, closedNumbers(l.List(ledgerNow)))
+}
