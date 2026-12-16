@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { anchor } from './docs';
+import { anchor } from './anchor';
 import { mergeHelpLink } from './merge-help-link';
 
 const page = readFileSync(
@@ -51,5 +51,18 @@ describe('mergeHelpLink', () => {
 
   test('the label names the reason', () => {
     expect(mergeHelpLink('draft')?.label).toBe('Help: Draft pull request');
+  });
+});
+
+// A row builds this link, so it must not pull in the Markdown renderer that
+// docs.ts loads: the changelog page relies on that renderer being a chunk of
+// its own.
+describe('merge-help-link imports', () => {
+  test('stay clear of the renderer', () => {
+    const source = readFileSync(
+      join(import.meta.dir, 'merge-help-link.ts'),
+      'utf8',
+    );
+    expect(source).not.toMatch(/from '\.\/docs|markdown/);
   });
 });

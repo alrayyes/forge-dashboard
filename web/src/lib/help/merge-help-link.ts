@@ -1,4 +1,4 @@
-import { anchor } from './docs';
+import { anchor } from './anchor.ts';
 
 // The heading of "Why can't I merge this?" for each reason the server names
 // on Merge's block. A reason with no entry has no help to link to: the page
