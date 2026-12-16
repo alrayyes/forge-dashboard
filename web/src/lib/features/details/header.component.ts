@@ -67,6 +67,40 @@ test('words the forge, a repository link, the number and the title', () => {
   );
 });
 
+test('the forge pill swaps its dot for the forge mark and keeps its word', () => {
+  const { el } = draw();
+
+  const pill = el.querySelector('.details-ref .forge-badge');
+  const mark = pill?.querySelector('svg.forge-mark');
+  expect(mark?.getAttribute('data-mark')).toBe('github');
+  expect(mark?.getAttribute('aria-hidden')).toBe('true');
+  expect(pill?.querySelector('.dot')).toBeNull();
+  expect(pill?.textContent?.trim()).toBe('GitHub');
+});
+
+test('a forge with no mark shows its word alone, with no dot', () => {
+  const { el } = draw({
+    target: {
+      forge: 'nomark',
+      repo: 'acme/widgets',
+      url: 'https://example.test/acme/widgets/pull/7',
+    },
+  });
+
+  const pill = el.querySelector('.details-ref .forge-badge');
+  expect(pill?.querySelector('svg.forge-mark')).toBeNull();
+  expect(pill?.querySelector('.dot')).toBeNull();
+  expect(pill?.textContent?.trim()).toBe('nomark');
+});
+
+test('the pill, the repository link and the number share one centre line', () => {
+  const { el } = draw();
+
+  const row = el.querySelector('.details-ref');
+  expect(row && getComputedStyle(row).display).toBe('flex');
+  expect(row && getComputedStyle(row).alignItems).toBe('center');
+});
+
 test('a release links its tag as well as the repository', () => {
   const { el } = draw({
     isRelease: true,

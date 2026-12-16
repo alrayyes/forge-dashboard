@@ -4,6 +4,7 @@
   // dialog hands over what it worked out and closes itself on `onClose`.
   import type { Snippet } from "svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { profileHref } from "#lib/profile-link.js";
   import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
@@ -56,7 +57,7 @@
   <div class="details-heading">
     <p class="details-ref">
       <span class="forge-badge {forgeToneClassOf(target.forge)}">
-        <span class="dot"></span>{forgeLabel}
+        <ForgeMark forge={target.forge} size={14} alone />{forgeLabel}
       </span>
       <!-- The repository is a link to it on the forge, named by its own
         text. A pull request's or issue's number is plain text (#3744): the dialog is already
@@ -227,6 +228,17 @@
     font-size: 0.78125rem;
     color: var(--ink-2);
     overflow-wrap: anywhere;
+  }
+  /* A slate-toned forge's mark takes the ink colour (white in dark,
+     near-black in light); an orange one keeps the pill's orange. Forced colours use the system text. */
+  .details-ref .forge-badge.tone-slate :global(.forge-mark) {
+    color: var(--ink);
+  }
+  @media (forced-colors: active) {
+    .details-ref .forge-badge.tone-slate :global(.forge-mark),
+    .details-ref .forge-badge :global(.forge-mark) {
+      color: CanvasText;
+    }
   }
   .details-title {
     margin: 0;

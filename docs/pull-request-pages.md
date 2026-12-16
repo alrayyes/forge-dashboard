@@ -130,6 +130,11 @@ time, only when a block needs one.
 
 ### Links in the header
 
+The header starts with a pill naming the forge, led by the forge's own logo,
+and the pill, the repository name and the number sit on one line. A forge with
+no logo shows its name alone. The pill is always drawn, since the pop-up
+shows one item.
+
 The header's repository name links to the repository on the forge. The number
 is plain text: the pop-up is already that item's, and the Open on button in its
 footer is the way to the forge. In the description, release notes and

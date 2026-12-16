@@ -1,5 +1,26 @@
 # Changelog
 
+## [18.45.0](https://github.com/alrayyes/forge-dashboard/compare/v18.44.0...v18.45.0) (2026-12-16)
+
+
+### Features
+
+* **api:** answer what is already known of many issue and pull request states ([#7654](https://github.com/alrayyes/forge-dashboard/issues/7654)) ([e47503d](https://github.com/alrayyes/forge-dashboard/commit/e47503db841661d01238ff394b64b1ebde501d00))
+
+## [18.44.0](https://github.com/alrayyes/forge-dashboard/compare/v18.43.0...v18.44.0) (2026-12-16)
+
+
+### Features
+
+* **web:** show the forge mark in the dialog header's forge pill ([#7652](https://github.com/alrayyes/forge-dashboard/issues/7652)) ([25394ba](https://github.com/alrayyes/forge-dashboard/commit/25394ba9675a1e307d737708d3dd687928b6c7b7))
+
+## [18.43.0](https://github.com/alrayyes/forge-dashboard/compare/v18.42.0...v18.43.0) (2026-12-16)
+
+
+### Features
+
+* **web:** keep the list card header in view while the list scrolls ([#7648](https://github.com/alrayyes/forge-dashboard/issues/7648)) ([e26b7f6](https://github.com/alrayyes/forge-dashboard/commit/e26b7f60e99c3412c7eef2e12abc6de566fb628d))
+
 ## [18.42.0](https://github.com/alrayyes/forge-dashboard/compare/v18.41.1...v18.42.0) (2026-12-16)
 
 
