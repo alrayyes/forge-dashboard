@@ -19,10 +19,7 @@ const alone =
   "GitHub isn't answering yet, so rows marked Earlier data may be an earlier answer from 10m ago, and no action can run on them until it does.";
 
 function draw(first: NoticeForge[]) {
-  const held = new SvelteMap<string, unknown>([
-    ['forges', first],
-    ['besideBanner', false],
-  ]);
+  const held = new SvelteMap<string, unknown>([['forges', first]]);
   let age = '10m ago';
   const el = document.body.appendChild(document.createElement('div'));
   mounted.push(
@@ -31,9 +28,6 @@ function draw(first: NoticeForge[]) {
       props: {
         get forges() {
           return held.get('forges') as NoticeForge[];
-        },
-        get besideBanner() {
-          return held.get('besideBanner') as boolean;
         },
         ago: () => age,
       },
@@ -47,10 +41,6 @@ function draw(first: NoticeForge[]) {
     show(forges: NoticeForge[], at = age) {
       age = at;
       held.set('forges', forges);
-      flushSync();
-    },
-    besideBanner(on: boolean) {
-      held.set('besideBanner', on);
       flushSync();
     },
   };
@@ -128,18 +118,6 @@ test('is drawn anew when it has something else to say', () => {
   expect(notice()).not.toBe(first);
   expect(el.childElementCount).toBe(1);
   expect(notice()?.textContent).toMatch(/^GitHub and Forgejo aren't answering/);
-});
-
-test('only names the other forge beside a banner that carries the sentence', () => {
-  const { besideBanner, notice } = draw([github]);
-  const first = notice();
-
-  besideBanner(true);
-
-  expect(notice()?.textContent).toBe(
-    "GitHub isn't answering yet either, and its rows are from 10m ago.",
-  );
-  expect(notice()).not.toBe(first);
 });
 
 test('leaves the focus where it is when it goes', () => {

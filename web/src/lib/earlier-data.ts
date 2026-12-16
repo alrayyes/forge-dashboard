@@ -60,8 +60,7 @@ export function earlierForges(
 }
 
 // The notice for a forge the banner doesn't cover, such as one still starting
-// up. Cut around the relative age so the page can tick that part alone. Beside
-// a banner that already carries the sentence it only names the other forge.
+// up. Cut around the relative age so the page can tick that part alone.
 export function earlierDataNotice(
   forges: readonly {
     label: string;
@@ -70,7 +69,6 @@ export function earlierDataNotice(
     refused?: boolean;
   }[],
   ago: (iso: string) => string,
-  besideBanner = false,
 ): {
   before: string;
   age?: { since: string; text: string };
@@ -96,14 +94,9 @@ export function earlierDataNotice(
     started,
     since,
     one,
-    rows: `${one ? 'its' : 'their'} rows are from `,
   };
   const { before, after } =
-    refused.length > 0
-      ? refusedNotice(c, besideBanner)
-      : besideBanner
-        ? besideNotice(c)
-        : ownNotice(c);
+    refused.length > 0 ? refusedNotice(c) : ownNotice(c);
   return { before, age, after };
 }
 
@@ -121,12 +114,11 @@ type NoticeFacts = {
   started: string;
   since: string | undefined;
   one: boolean;
-  rows: string;
 };
 
 // A forge was refused for its rate limit: its actions are open, so nothing
 // here says that none can run.
-function refusedNotice(c: NoticeFacts, besideBanner: boolean) {
+function refusedNotice(c: NoticeFacts) {
   const says = [
     c.asked.length > 0 ? c.missed : '',
     `${c.refused.map((f) => `${f.label}'s`).join(' and ')} rate limit refused the last read`,
@@ -135,20 +127,7 @@ function refusedNotice(c: NoticeFacts, besideBanner: boolean) {
     .filter(Boolean)
     .join(', and ');
   const marked = `, so rows marked ${EARLIER_DATA_LABEL} may be an earlier answer${c.since ? ' from ' : ''}`;
-  const beside = c.since ? `, and ${c.rows}` : '';
-  return { before: `${says}${besideBanner ? beside : marked}`, after: '.' };
-}
-
-// Beside a banner that already says it: only the other forge is named. A
-// starting forge was not asked, so it is never said to be failing.
-function besideNotice(c: NoticeFacts) {
-  const says =
-    c.asked.length === 0
-      ? `${c.started} too`
-      : c.starting.length === 0
-        ? `${c.missed} either`
-        : `${c.missed} either, and ${c.started}`;
-  return { before: `${says}${c.since ? `, and ${c.rows}` : ''}`, after: '.' };
+  return { before: `${says}${marked}`, after: '.' };
 }
 
 // The notice with no banner: the whole sentence.

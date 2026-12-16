@@ -8,23 +8,19 @@
 
   let {
     forges,
-    besideBanner = false,
     ago,
   }: {
     // The forges to name; none draws nothing.
     forges: NoticeForge[];
-    // Whether another notice already carries the sentence about marked
-    // rows, so that this only names the other forge.
-    besideBanner?: boolean;
     // The age of the rows, as the page words it ("5m ago").
     ago: (iso: string) => string;
   } = $props();
 
   const copy = $derived(
-    forges.length > 0 ? earlierDataNotice(forges, ago, besideBanner) : null,
+    forges.length > 0 ? earlierDataNotice(forges, ago) : null,
   );
   // What it has to say, the counting age apart.
-  const news = $derived(JSON.stringify([forges, besideBanner]));
+  const news = $derived(JSON.stringify(forges));
 </script>
 
 <!-- Drawn anew only when it would say something else, so a screen reader hears
