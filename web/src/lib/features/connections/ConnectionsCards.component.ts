@@ -327,6 +327,33 @@ const setupFacts = {
   },
 } as unknown as Schema<'SetupResponse'>;
 
+for (const forge of ['GitHub', 'Forgejo'] as const) {
+  test(`${forge}: a rejected sign-in says so beside Sign in again`, async () => {
+    answer();
+    await render(ConnectionsCards, {
+      ...base,
+      savedSettings: {
+        ...connected,
+        // GitHub offers Sign in again only where the server has its OAuth client.
+        githubOAuthConfigured: true,
+        [`${forge.toLowerCase()}OAuthNeedsSignIn`]: true,
+      } as Schema<'SettingsResponse'>,
+      setupFacts,
+    });
+    await expect
+      .element(page.getByText(/rejected the saved sign-in/))
+      .toBeVisible();
+    await expect
+      .element(
+        page.getByRole('button', {
+          name: `Sign in again to ${forge}`,
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+  });
+}
+
 function answer(del: Omit<MockRoute, 'match'> = {}) {
   restore = mockFetch([
     { match: /\/api\/v1\/connections\/github\/app$/, hang: true },

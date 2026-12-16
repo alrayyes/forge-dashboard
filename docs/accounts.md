@@ -334,6 +334,11 @@ and signs you in from there. You don't need the setup page for it.
   GitHub App sign-in, as connecting does. On Forgejo it goes to the same
   instance, with the Client ID saved for it or the deployment's own, so there is
   nothing to type.
+- **A sign-in the forge rejected** is named on the card. When GitHub or the
+  Forgejo instance refuses the saved refresh token (revoked, expired or access
+  removed), the card's status line says the forge rejected the saved sign-in
+  and to use **Sign in again**. A forge that is only unreachable or busy doesn't
+  trigger it. A new sign-in clears the line.
 - **A failed sign-in** is named on the card of the forge it was for.
 - A forge that reads with a saved token or App installation says so, and still
   offers the sign-in.
