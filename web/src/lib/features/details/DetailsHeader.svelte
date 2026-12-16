@@ -12,6 +12,8 @@
   import { repoUrlOf } from "#lib/repo-url.js";
   import { adopt, STATE_WORDS, type Byline } from "./header.js";
   import StateMenuPill from "./StateMenu.svelte";
+  import ActionsMenuButton from "./ActionsMenu.svelte";
+  import type { ActionsMenu } from "./actions-menu.js";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
 
   let {
@@ -24,6 +26,7 @@
     brokenFilerAvatar = $bindable(),
     mergedGlyph,
     stateMenu,
+    actionsMenu = [],
     controls,
     onClose,
   }: {
@@ -44,6 +47,8 @@
     mergedGlyph: Snippet;
     // Takes the status chip's place where the state can be changed (#7278).
     stateMenu?: StateMenu | null;
+    // The actions kept out of the footer, behind ⋯ beside Close (#7282).
+    actionsMenu?: ActionsMenu;
     // The pull request's own settings, beside its status (#6183).
     controls?: Snippet;
     onClose: () => void;
@@ -184,29 +189,39 @@
       ></div>
     {/if}
   </div>
-  <button
-    type="button"
-    class="details-close"
-    aria-label="Close details"
-    onclick={onClose}
-  >
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
+  <div class="details-buttons">
+    {#if actionsMenu.length > 0}
+      <ActionsMenuButton groups={actionsMenu} />
+    {/if}
+    <button
+      type="button"
+      class="details-close"
+      aria-label="Close details"
+      onclick={onClose}
     >
-      <path d="M18 6 6 18" /><path d="M6 6l12 12" />
-    </svg>
-  </button>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M18 6 6 18" /><path d="M6 6l12 12" />
+      </svg>
+    </button>
+  </div>
 </div>
 
 <style>
+  .details-buttons {
+    flex: none;
+    display: flex;
+    gap: 8px;
+  }
   .details-header {
     display: flex;
     align-items: flex-start;

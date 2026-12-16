@@ -103,6 +103,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'fix',
   },
   {
+    slug: 'when-an-action-is-refused',
+    title: 'When an action is refused',
+    description: 'Why a button locks or stays clickable after a refusal.',
+    group: 'fix',
+  },
+  {
     slug: 'queue-an-update-for-the-rate-limit',
     title: 'Queue an update for the rate limit',
     description: 'Run Update branch when the forge budget comes back.',
@@ -192,6 +198,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'act-on-many-pull-requests',
       'fix-a-missing-token-permission',
       'when-a-forge-cant-be-reached',
+      'when-an-action-is-refused',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
       'queue-an-update-for-the-rate-limit',

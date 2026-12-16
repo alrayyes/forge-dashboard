@@ -264,3 +264,20 @@ test('adopt replaces what else the node held', () => {
   expect(node.childNodes.length).toBe(1);
   expect(node.firstChild).toBe(content);
 });
+
+test('the ⋯ button sits beside Close only when there are actions for it', () => {
+  const none = draw();
+  expect(none.el.querySelector('#details-actions-button')).toBeNull();
+
+  const some = draw({
+    actionsMenu: [
+      [{ id: 'a', label: 'Hide', pending: false, reason: '', run: vi.fn() }],
+    ],
+  });
+  const more = some.el.querySelector('#details-actions-button');
+  expect(
+    more?.parentElement?.nextElementSibling?.classList.contains(
+      'details-close',
+    ),
+  ).toBe(true);
+});

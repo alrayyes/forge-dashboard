@@ -1436,7 +1436,8 @@ out, with an error toast, and a Retry.
 Once a rebase is requested, the pull request offers no second request. While
 Renovate's rebase checkbox is ticked, a rebase is already waiting for Renovate,
 so the server lists `cancel_bot_rebase` instead of `bot_rebase`, and
-the row and the pop-up draw `Cancel Renovate rebase` and no `Renovate: Rebase`.
+the row draws `Cancel Renovate rebase` and no `Renovate: Rebase`; the pop-up's
+**More actions** menu does the same.
 The cancel clears the checkbox in the pull request description
 (`POST /api/v1/pull-requests/bot-rebase/cancel`). The server reads the box
 from the description in the same list call (no extra request), so it holds

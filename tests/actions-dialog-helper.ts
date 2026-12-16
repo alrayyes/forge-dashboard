@@ -69,3 +69,26 @@ export async function viaActionsDialog(
   await act(actionsFooter(dialog), dialog);
   await closeActionsDialog(dialog);
 }
+
+// The ⋯ menu beside the dialog's Close button (#7282): the bot rebase and
+// Hide live in it, not in the footer.
+export function moreActions(page: Page): Locator {
+  return page
+    .getByRole('dialog', { name: /^Pull request details/ })
+    .getByRole('button', { name: 'More actions' });
+}
+
+// Opens the menu and presses the item.
+export async function chooseFromMenu(page: Page, name: string) {
+  await moreActions(page).click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
+// Opens the ⋯ menu if it is closed, so a run of checks can follow.
+export async function openMoreActions(page: Page) {
+  const button = moreActions(page);
+  // No actions for it, no button: the checks that follow find nothing.
+  if ((await button.count()) === 0) return;
+  if ((await button.getAttribute('aria-expanded')) !== 'true')
+    await button.click();
+}

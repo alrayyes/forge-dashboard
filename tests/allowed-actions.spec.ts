@@ -1,5 +1,9 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import {
+  actionsFooter,
+  openActionsDialog,
+  openMoreActions,
+} from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -398,10 +402,10 @@ test.describe('the row follows allowedActions (#805)', () => {
         ],
       }),
     );
+    await footerOf(listed);
+    await openMoreActions(page);
     await expect(
-      (await footerOf(listed)).getByRole('button', {
-        name: 'Renovate: Rebase',
-      }),
+      page.getByRole('menuitem', { name: 'Renovate: Rebase' }),
     ).toBeVisible();
   });
 

@@ -68,7 +68,8 @@ The pages:
   who asked for each. Filter by action, outcome, target, who asked and time; each
   choice shows how many events it would keep with the other filters on (new rows
   arriving on their own don't change the counts until you change a filter or
-  refresh).
+  refresh). Open an event to see every field it holds and jump to its pull
+  request; copy one event, or all the results with the query that asked, as JSON.
 - **Settings**. Five groups, one at a time: display, connections, behaviour,
   integrations and security, and repositories (per-repo auto-update, rebase bots
   and ignore).

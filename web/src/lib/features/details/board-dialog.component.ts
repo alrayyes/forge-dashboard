@@ -21,7 +21,11 @@ function button(text: string): HTMLElement {
 
 function page() {
   const host = document.createElement('div');
-  const chromes: { actions: string[]; status: string }[] = [];
+  const chromes: {
+    actions: string[];
+    menu: string[][];
+    status: string;
+  }[] = [];
   const state = { listed: true, label: 'Merge', settled: false };
   const dialog = {
     open: vi.fn(),
@@ -31,10 +35,15 @@ function page() {
     focusClose: vi.fn(),
     actionsElement: () => host,
     optionElement: () => undefined,
-    setChrome: (c: { actions: HTMLElement[]; status: HTMLElement | null }) => {
+    setChrome: (c: {
+      actions: HTMLElement[];
+      menu?: { label: string }[][];
+      status: HTMLElement | null;
+    }) => {
       host.replaceChildren(...c.actions);
       chromes.push({
         actions: c.actions.map((a) => String(a.textContent)),
+        menu: (c.menu ?? []).map((g) => g.map((m) => m.label)),
         status: c.status?.textContent ?? '',
       });
     },
@@ -61,6 +70,7 @@ function page() {
       named: () => [['merge', button(state.label)]],
       primary: () => 'merge',
       extras: () => [button('Hide')],
+      menu: () => [] as HTMLElement[][],
       close: () => button('Close'),
       dedupeRetryButtons: () => {},
     },
@@ -91,6 +101,29 @@ test('opening draws the footer for the pull request it was opened on', () => {
     'Hide',
     'Close without mergingClose',
   ]);
+});
+
+test('Renovate: Rebase lands in the menu, not the footer', () => {
+  const { boardDialog, chromes, footer } = page();
+  footer.menu = () => [[button('Renovate: Rebase')], [button('Hide')]];
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.menu).toEqual([['Renovate: Rebase'], ['Hide']]);
+  expect(chromes[0]?.actions).not.toContain('Renovate: Rebase');
+});
+
+test('a menu item that changes redraws the dialog, though the footer did not', () => {
+  const { boardDialog, chromes, footer } = page();
+  let label = 'Renovate: Rebase';
+  footer.menu = () => [[button(label)]];
+  boardDialog.open(item, 'trigger');
+
+  label = 'Rebase requested';
+  boardDialog.refresh();
+
+  expect(chromes).toHaveLength(2);
+  expect(chromes[1]?.menu).toEqual([['Rebase requested']]);
 });
 
 test('Close has a named section of its own, after the other actions', () => {
