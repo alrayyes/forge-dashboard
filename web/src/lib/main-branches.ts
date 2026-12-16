@@ -89,6 +89,15 @@ function filedStatus(
   return b.status === 'running' && b.queuedOnly === true ? 'queued' : b.status;
 }
 
+// Whether a row's pill may say Queued. A folded job list says so itself
+// (reportsQueued); until one is held the server's queuedOnly stands, so a pill
+// the moment after a merge doesn't read Running and then flip to Queued (#7667).
+export function pillReportsQueued(
+  b: Pick<MainBranch, 'reportsQueued' | 'queuedOnly'>,
+): boolean {
+  return b.reportsQueued ?? b.queuedOnly === true;
+}
+
 // The tally of the rows the page holds. The server sends rows and no counts, so
 // the chips and the nav pill both read this one function. A status the page
 // does not know counts as having no pipeline.
