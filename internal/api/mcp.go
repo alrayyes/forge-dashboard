@@ -134,6 +134,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 	addStoreTools(server, deps)
 	addSettingsTool(server, deps)
 	addServerEventsTool(server, deps)
+	addServerEventFacetsTool(server, deps)
 
 	return server
 }

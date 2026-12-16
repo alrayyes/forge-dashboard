@@ -86,7 +86,7 @@ const unmatchedRoute = "unmatched"
 // is, gets none here, whatever answered it: one that never got that far, such
 // as after a panic, still does.
 func recordRequestEvent(ctx context.Context, events EventRecorder, o requestOutcome) {
-	quiet := isPageRoute(o.pattern) || o.pattern == serverEventsPattern
+	quiet := isPageRoute(o.pattern) || o.pattern == serverEventsPattern || o.pattern == serverEventFacetsPattern
 	if events == nil || o.ownEvent || o.level == slog.LevelDebug || (o.status < http.StatusBadRequest && quiet) {
 		return
 	}
