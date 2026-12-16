@@ -270,7 +270,7 @@ test.describe('a rate-limited forge goes read-only (#755)', () => {
     await expect(banner.locator('a[href*="docs.github.com"]')).toHaveCount(0);
   });
 
-  test('another forge is unaffected: its rows stay interactive and the status names only the spent one', async ({
+  test('another forge is unaffected: its rows stay interactive and the status says only the GitHub budget is spent', async ({
     page,
   }) => {
     await mockDashboard(

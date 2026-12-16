@@ -1,8 +1,8 @@
 <script lang="ts">
   // The details behind the live status (#6350): every forge, faults first, with
   // its state in words, its budgets as the Insights gauges draw them, and Retry
-  // and Copy error details where trying again or reporting can help. A bottom sheet on a phone and a centred modal on desktop. It is a
-  // native modal <dialog>, so the browser traps focus, closes on Escape and the
+  // and Copy error details where trying again or reporting can help. A bottom
+  // sheet on a phone and a centred modal on desktop. It is a native modal <dialog>, so the browser traps focus, closes on Escape and the
   // close button, and focus goes back to the control that opened it.
   import { forgeLabelOf } from "#lib/forges.js";
   import { type CausedForges } from "#lib/live-control.js";
@@ -155,11 +155,13 @@
         {#if row.older}<p class="live-details-note">{row.older}</p>{/if}
         {#if row.held}<p class="live-details-note">{row.held}</p>{/if}
         {#if row.off}<p class="live-details-note">{row.off}</p>{/if}
-        <div class="live-details-gauges">
-          {#each row.gauges as g (g.kind)}
-            <RateLimitGauge kind={g.kind} budget={g.budget} {now} />
-          {/each}
-        </div>
+        {#if row.gauges.length > 0}
+          <div class="live-details-gauges">
+            {#each row.gauges as g (g.kind)}
+              <RateLimitGauge kind={g.kind} budget={g.budget} {now} />
+            {/each}
+          </div>
+        {/if}
         {#if row.statusUrl || row.docsUrl}
           <p class="live-details-note">
             {#if row.statusUrl}
@@ -341,6 +343,20 @@
   .live-details-actions :global(button) {
     min-height: 44px;
     min-width: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  /* Copy is the secondary action: outlined, so Retry reads as the primary. */
+  .live-details-actions :global(button.live-details-copy) {
+    border-color: var(--border-strong);
+    background: transparent;
+    color: var(--ink);
   }
   .live-details-head h2,
   .live-details-forge h3 {

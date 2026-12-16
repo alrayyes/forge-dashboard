@@ -356,10 +356,12 @@
     const names = within(dialog)
       .getAllByRole("heading", { level: 3 })
       .map((h) => h.textContent);
-    await expect(names).toEqual(["forgejo", "github"]);
+    await expect(names).toEqual(["forgejo", "github", "gitea"]);
     await expect(within(dialog).getByText("Not reachable")).toBeVisible();
-    await expect(within(dialog).getByText("Answering")).toBeVisible();
-    await expect(within(dialog).getByText("Not reported.")).toBeVisible();
+    await expect(within(dialog).getAllByText("Answering")).toHaveLength(2);
+    // Only the forge that answers and reports no budget says so; the one that
+    // can't be reached draws no gauge.
+    await expect(within(dialog).getAllByText("Not reported.")).toHaveLength(1);
     await expect(
       within(dialog).getByText(/Background refreshes are held until/),
     ).toBeVisible();
@@ -385,6 +387,7 @@
         ],
       },
       { forge: "forgejo", reachable: false, errorKind: "unreachable" },
+      { forge: "gitea" },
     ]}
   />
 </Story>

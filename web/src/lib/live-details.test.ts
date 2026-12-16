@@ -82,6 +82,14 @@ describe('detailsOf (#6350)', () => {
     expect(d.gauges).toEqual([{ kind: 'REST', budget: budget(100) }]);
   });
 
+  test('draws no gauge for an unreachable forge that reports no budget', () => {
+    const d = detailsOf(
+      { forge: 'forgejo', reachable: false, errorKind: 'unreachable' },
+      NOW,
+    );
+    expect(d.gauges).toEqual([]);
+  });
+
   test('hands a forge with no budget one gauge that reports none', () => {
     const d = detailsOf({ forge: 'forgejo' }, NOW);
     expect(d.gauges).toEqual([{ kind: 'API budget', budget: undefined }]);

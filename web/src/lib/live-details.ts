@@ -65,7 +65,7 @@ export type ForgeDetails = {
   // When the data on screen is from, for an outage that kept saved rows.
   age: string | null;
   // One gauge per budget the forge reports, or a single one that says none is
-  // reported.
+  // reported. None for a forge that is not reachable.
   gauges: { kind: string; budget: RateLimitBudget | undefined }[];
   // The state in words and how loudly to say it.
   pill: { label: string; tone: 'ok' | 'warn' | 'bad' };
@@ -248,15 +248,18 @@ function outageFacts(
   };
 }
 
+const NOT_REACHABLE_WORDS = 'not reachable';
 const BUDGETS: RateLimitBudget['name'][] = ['graphql', 'rest'];
 
-function gaugesOf(f: Caused): ForgeDetails['gauges'] {
+function gaugesOf(f: Caused, words: string | null): ForgeDetails['gauges'] {
   const reported = BUDGETS.flatMap((name) => {
     const budget = budgetNamed(f, name);
     return budget ? [{ kind: budgetLabel(name), budget }] : [];
   });
-  return reported.length > 0
-    ? reported
+  if (reported.length > 0) return reported;
+  // A forge that can't be reached has no budget to report, so it draws none.
+  return words === NOT_REACHABLE_WORDS
+    ? []
     : [{ kind: 'API budget', budget: undefined }];
 }
 
@@ -316,7 +319,7 @@ export function detailsOf(
   time: (iso: string) => string = isoTime,
 ): ForgeDetails {
   const words = faultWordsOf(f, now);
-  const gauges = gaugesOf(f);
+  const gauges = gaugesOf(f, words);
   const spent = words === 'budget spent';
   const forge = f.forge ?? '';
   // A spent budget is told whatever else is wrong with the forge.
