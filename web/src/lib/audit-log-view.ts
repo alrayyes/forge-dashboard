@@ -18,6 +18,7 @@ const defaults = (show: AuditTab): AuditFilters => ({
   show,
   groups: [],
   outcome: 'any',
+  by: 'anyone',
   when: '24h',
 });
 
@@ -31,10 +32,16 @@ export function defaultState(): AuditState {
 
 /** True when no filter on this tab differs from its default. */
 export function isDefault(f: AuditFilters): boolean {
-  return f.groups.length === 0 && f.outcome === 'any' && f.when === '24h';
+  return (
+    f.groups.length === 0 &&
+    f.outcome === 'any' &&
+    f.by === 'anyone' &&
+    f.when === '24h'
+  );
 }
 
 const OUTCOMES = ['any', 'warnings', 'errors'] as const;
+const BYS = ['anyone', 'you', 'automation', 'server'] as const;
 const WHENS = ['1h', '24h', '7d', 'custom'] as const;
 const LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
@@ -54,6 +61,10 @@ function readTab(q: URLSearchParams, show: AuditTab): AuditFilters {
   }
   if (show === 'actions') {
     f.groups = q.getAll('action').filter((g) => auditGroups.includes(g));
+    const by = q.get('by');
+    if (BYS.includes(by as (typeof BYS)[number])) {
+      f.by = by as AuditFilters['by'];
+    }
   }
   if (f.when === 'custom') {
     const from = q.get(`${p}from`);
@@ -77,6 +88,7 @@ export function parseAuditAddress(search: string): AuditState {
 function writeTab(q: URLSearchParams, f: AuditFilters) {
   const p = f.show === 'actions' ? '' : 'r_';
   if (f.show === 'actions') for (const g of f.groups) q.append('action', g);
+  if (f.show === 'actions' && f.by !== 'anyone') q.set('by', f.by);
   if (f.outcome !== 'any') q.set(`${p}outcome`, f.outcome);
   if (f.when !== '24h') q.set(`${p}when`, f.when);
   if (f.when === 'custom') {
