@@ -37,7 +37,8 @@ how long ago:
   on its own.
 - For a rejected token it says "Check the token in Settings."
 - For a wrong address it says "Check the instance URL in Settings."
-- For an expired sign-in it says to sign in again, with a **Sign in** button.
+- For an expired sign-in it says to sign in again, and offers the button
+  **Sign in**.
 
 ## Retry and the status page
 

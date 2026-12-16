@@ -96,7 +96,7 @@ const QUOTES: [string, string, string, string][] = [
     'the sign-in button',
     DIALOG,
     '<button type="button" onclick={onsignin}>Sign in</button>',
-    '**Sign in** button',
+    'and offers the button **Sign in**',
   ],
   [
     'the age line',
