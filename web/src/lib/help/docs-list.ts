@@ -109,6 +109,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'fix',
   },
   {
+    slug: 'when-a-bot-rebase-is-waiting',
+    title: 'When a bot rebase is waiting',
+    description: 'What the row shows while Dependabot or Renovate rebases.',
+    group: 'fix',
+  },
+  {
     slug: 'queue-an-update-for-the-rate-limit',
     title: 'Queue an update for the rate limit',
     description: 'Run Update branch when the forge budget comes back.',
@@ -199,6 +205,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'fix-a-missing-token-permission',
       'when-a-forge-cant-be-reached',
       'when-an-action-is-refused',
+      'when-a-bot-rebase-is-waiting',
       'read-the-pipeline-panel',
       'delete-the-source-branch',
       'queue-an-update-for-the-rate-limit',
