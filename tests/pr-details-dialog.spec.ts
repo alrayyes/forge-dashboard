@@ -361,6 +361,60 @@ test.describe('pull request details dialog', () => {
     }
   });
 
+  // The header's forge pill draws the forge's mark beside its word, and the
+  // pill and the repository link share one centre line (#6890).
+  test(`draws the forge mark in the header pill on one centre line at 390px and 1280px, with no axe violations`, async ({
+    page,
+  }) => {
+    for (const width of [390, 1280]) {
+      for (const scheme of ['light', 'dark'] as const) {
+        await test.step(`${width}px ${scheme}`, async () => {
+          await page.setViewportSize({ width, height: 780 });
+          await page.emulateMedia({ colorScheme: scheme });
+          await mockDashboard(page, [
+            makePR({
+              repo: 'acme/widgets',
+              url: 'https://github.com/acme/widgets/pull/42',
+            }),
+          ]);
+          await mockDetails(page, details());
+          await page.goto('/pull-requests.html');
+          await trigger(page).click();
+
+          const header = dialog(page).locator('.details-ref');
+          const pill = header.locator('.forge-badge');
+          await expect(pill).toHaveText('GitHub');
+          await expect(pill.locator('svg.forge-mark')).toHaveAttribute(
+            'aria-hidden',
+            'true',
+          );
+          await expect(pill.locator('.dot')).toHaveCount(0);
+
+          const centre = async (l: typeof pill) => {
+            const b = await l.boundingBox();
+            return (b?.y ?? 0) + (b?.height ?? 0) / 2;
+          };
+          const [p, r] = [
+            await centre(pill),
+            await centre(header.getByRole('link')),
+          ];
+          expect(Math.abs(p - r)).toBeLessThanOrEqual(2);
+
+          await expect
+            .poll(() =>
+              dialog(page).evaluate((el) => el.scrollWidth - el.clientWidth),
+            )
+            .toBe(0);
+
+          const results = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+            .analyze();
+          expect(results.violations).toEqual([]);
+        });
+      }
+    }
+  });
+
   test('builds the same links from a Forgejo address', async ({ page }) => {
     await mockDashboard(page, [
       makePR({
