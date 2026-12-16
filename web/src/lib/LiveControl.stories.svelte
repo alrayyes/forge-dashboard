@@ -504,3 +504,60 @@
     await expectFaultWord(canvasElement, args.forges);
   }}
 />
+
+<!-- The status word and the age text share one baseline, and the switch and
+     refresh stay centred on the control, at desktop and phone width, in both
+     themes (#7553). The word is a button here, the case that sat low. -->
+<Story
+  name="Shares one baseline"
+  args={{
+    paused: false,
+    updatedAt: ago(32),
+    forges: [{ forge: "github", reachable: false, errorKind: "unreachable" }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    const live = control(canvasElement);
+    const status = live.querySelector(".live-status") as HTMLElement;
+    const updated = live.querySelector(".live-updated") as HTMLElement;
+    const sw = live.querySelector(".live-switch") as HTMLElement;
+    const refresh = live.querySelector(".live-refresh") as HTMLElement;
+    // Same font size on both words, so the bottom of a text box is the
+    // baseline's offset from it alike: equal bottoms mean one baseline.
+    const textBottom = (node: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().bottom;
+    };
+    const middle = (node: HTMLElement) => {
+      const box = node.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const root = document.documentElement;
+    const before = root.getAttribute("data-theme");
+    const wrap = canvasElement.style.width;
+    try {
+      for (const theme of ["light", "dark"]) {
+        for (const width of ["1280px", "390px"]) {
+          root.setAttribute("data-theme", theme);
+          canvasElement.style.width = width;
+          const gap = Math.abs(textBottom(status) - textBottom(updated));
+          await expect(gap, `${theme} ${width} baseline gap`).toBeLessThan(1);
+          await expect(
+            Math.abs(middle(sw) - middle(refresh)),
+            `${theme} ${width} switch and refresh centre`,
+          ).toBeLessThan(1);
+          await expect(
+            Math.abs(middle(sw) - middle(live)),
+            `${theme} ${width} switch on the control's centre`,
+          ).toBeLessThan(1);
+        }
+      }
+    } finally {
+      canvasElement.style.width = wrap;
+      if (before === null) root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", before);
+    }
+  }}
+/>
