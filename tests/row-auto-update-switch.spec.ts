@@ -1,0 +1,176 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, type Route } from '@playwright/test';
+import { type Fixture, outputFor } from './allowed-actions-stand-in';
+import allowedActions from './generated/allowed-actions.json';
+import { fullDashboard } from './server-fields-helper';
+import { test } from './server-fixture';
+
+// The row's Auto-update switch (#5886): beside Auto-merge on a row whose CI is
+// running, right of it on the same line, with a fixed name and its state in
+// aria-checked. A behind row has Update branch instead. Dummy data only.
+// https://github.com/alrayyes/forge-dashboard/issues/5886
+
+const WIDTHS = [1280, 390] as const;
+const FOLLOWS_REPO = { enabled: false, source: 'repo', unavailable: null };
+
+function pr(number: number, title: string, over: Record<string, unknown> = {}) {
+  const raw = {
+    forge: 'github',
+    repo: 'example/app',
+    number,
+    title,
+    url: `https://example.com/pull/${number}`,
+    author: 'someone',
+    draft: false,
+    ci: 'pending',
+    labels: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    mergeStatus: 'mergeable',
+    behind: false,
+    autoUpdate: FOLLOWS_REPO,
+    ...over,
+  };
+  const out = outputFor(allowedActions as Fixture, raw);
+  return {
+    ...raw,
+    allowedActions: out.allowedActions,
+    status: out.status,
+    kind: out.kind,
+    outOfDate: out.outOfDate,
+  };
+}
+
+const ROWS = [
+  pr(1, 'Running'),
+  pr(2, 'Running armed', { autoMergeEnabled: true }),
+  pr(3, 'Running unavailable', {
+    autoUpdate: {
+      ...FOLLOWS_REPO,
+      unavailable: { code: 'no_permission', reason: 'Not allowed here.' },
+    },
+  }),
+  pr(4, 'Ready', { ci: 'success' }),
+  pr(5, 'Behind armed', {
+    ci: 'success',
+    behind: true,
+    mergeStatus: 'blocked',
+    autoMergeEnabled: true,
+  }),
+];
+
+async function open(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
+    route.abort(),
+  );
+  await page.route('**/api/v1/dashboard*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        fullDashboard(ROWS as Parameters<typeof fullDashboard>[0]),
+      ),
+    }),
+  );
+  await page.goto('/pull-requests.html');
+  await expect(page.locator('#pr-rows > .row')).toHaveCount(ROWS.length);
+}
+
+const rowOf = (page: Page, title: string) =>
+  page.locator('#pr-rows > .row', { hasText: title }).first();
+
+for (const width of WIDTHS) {
+  test.describe(`Auto-update switch at ${width}px`, () => {
+    test.beforeEach(async ({ page }) => open(page, width));
+
+    test('a running row has it right of Auto-merge on the same line', async ({
+      page,
+    }) => {
+      const row = rowOf(page, 'Running armed');
+      const merge = row.getByRole('switch', { name: 'Auto-merge' });
+      const update = row.getByRole('switch', { name: 'Auto-update' });
+      await expect(update).toHaveAttribute('aria-checked', 'false');
+      const [a, b] = await Promise.all([
+        merge.boundingBox(),
+        update.boundingBox(),
+      ]);
+      expect(b?.x).toBeGreaterThan((a?.x ?? 0) + (a?.width ?? 0) - 1);
+      expect(Math.abs((b?.y ?? 0) - (a?.y ?? 0))).toBeLessThan(8);
+      // Neither is a filled button.
+      await expect(row.getByRole('button', { name: 'Merge' })).toHaveCount(0);
+    });
+
+    test('a ready row and a behind row have none', async ({ page }) => {
+      await expect(
+        rowOf(page, 'Ready').getByRole('switch', { name: 'Auto-update' }),
+      ).toHaveCount(0);
+      const behind = rowOf(page, 'Behind armed');
+      await expect(
+        behind.getByRole('switch', { name: 'Auto-update' }),
+      ).toHaveCount(0);
+      await expect(
+        behind.getByRole('button', { name: 'Update branch' }),
+      ).toBeVisible();
+    });
+
+    test('pressing it saves the choice, keeps its name and focus', async ({
+      page,
+    }) => {
+      const sent: unknown[] = [];
+      await page.route('**/api/v1/pull-requests/auto-update', (route) => {
+        sent.push(route.request().postDataJSON());
+        return route.fulfill({ status: 204 });
+      });
+      const update = rowOf(page, 'Running').getByRole('switch', {
+        name: 'Auto-update',
+      });
+      await update.click();
+      await expect(update).toHaveAttribute('aria-checked', 'true');
+      await expect(update).toHaveAccessibleName('Auto-update');
+      expect(sent).toEqual([
+        {
+          forge: 'github',
+          fullName: 'example/app',
+          number: 1,
+          enabled: true,
+        },
+      ]);
+    });
+
+    test('an unavailable one is inert, still focusable', async ({ page }) => {
+      let posted = false;
+      await page.route('**/api/v1/pull-requests/auto-update', (route) => {
+        posted = true;
+        return route.fulfill({ status: 204 });
+      });
+      const update = rowOf(page, 'Running unavailable').getByRole('switch', {
+        name: 'Auto-update',
+      });
+      await expect(update).toHaveAttribute('aria-disabled', 'true');
+      await update.focus();
+      await expect(update).toBeFocused();
+      await update.click({ force: true });
+      expect(posted).toBe(false);
+    });
+
+    test('nothing overflows the page', async ({ page }) => {
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`axe finds nothing in ${scheme}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        const result = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze();
+        expect(result.violations).toEqual([]);
+      });
+    }
+  });
+}

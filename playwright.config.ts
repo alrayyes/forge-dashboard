@@ -225,6 +225,7 @@ const singleUserSpecs = [
   '**/back-closes-dialog.spec.ts',
   '**/row-status-grammar.spec.ts',
   '**/row-slot-table.spec.ts',
+  '**/row-auto-update-switch.spec.ts',
   '**/stable-rows.spec.ts',
   '**/stale-dashboard-instance.spec.ts',
   '**/stream-after-first-poll.spec.ts',

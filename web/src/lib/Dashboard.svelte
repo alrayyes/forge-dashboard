@@ -1354,7 +1354,6 @@
       lists: () => [dashboard.pulls, ...prRows.copies()],
       redraw: redrawAccepted,
     });
-
     const hideActionCells = hideActionCellsIn<PullRequestItem>(
       (item) =>
         readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)),
@@ -1525,6 +1524,7 @@
       rebaseBesideMerge: rowCell.beside,
       rowCancelOffer,
       rowEnableOffer,
+      rowAutoUpdateOffer: autoUpdate.rowOffer,
       rowWaitOf,
       rowRenovateRebase,
       dependabotCommand,

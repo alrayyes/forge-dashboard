@@ -24,9 +24,15 @@ values.
   import { mergeIsSolid, solidBeside } from "./one-solid.js";
   import ReviewPill from "./ReviewPill.svelte";
   import AutoMergeButton from "./AutoMergeButton.svelte";
+  import AutoUpdateButton from "./AutoUpdateButton.svelte";
   import CloseButton from "./CloseButton.svelte";
   import MergeButton from "./MergeButton.svelte";
-  import type { AutoMergeOffer, CloseOffer, MergeOffer } from "#lib/offers.js";
+  import type {
+    AutoMergeOffer,
+    AutoUpdateOffer,
+    CloseOffer,
+    MergeOffer,
+  } from "#lib/offers.js";
   import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
   import DependabotButton from "./DependabotButton.svelte";
   import type { DependabotOffer, RenovateOffer } from "#lib/offers.js";
@@ -48,6 +54,8 @@ values.
     actions: boolean;
     /** The bar's auto-merge switch, always first in it (#6429). */
     autoMerge: AutoMergeOffer | null;
+    /** The bar's Auto-update switch, right of Auto-merge (#5886). */
+    autoUpdate?: AutoUpdateOffer | null;
     /** The bar's Renovate control. */
     renovate: RenovateOffer | null;
     /** The bar's Merge, where the server makes it the row's one
@@ -92,6 +100,7 @@ values.
     armed,
     actions,
     autoMerge,
+    autoUpdate,
     mergeAction,
     close,
     renovate,
@@ -178,9 +187,9 @@ values.
         next={status.next}
         fix={status.fix}
         button={renovateFix || dependabotFix ? fixButton : undefined}
-      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || mergeAction || close || renovate || dependabot || update || resolveLink}<div
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || autoUpdate || mergeAction || close || renovate || dependabot || update || resolveLink}<div
       class="row-action-bar"
-    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction && !mergeLast}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} outlined={botOutlined} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} outlined={botOutlined} />{/if}{#if update}<UpdateBranchButton
+    >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if autoUpdate}<AutoUpdateButton offer={autoUpdate} />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction && !mergeLast}<MergeButton offer={mergeAction} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} outlined={botOutlined} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} outlined={botOutlined} />{/if}{#if update}<UpdateBranchButton
           offer={update}
           outlined={updateOutlined}
         />{/if}{#if mergeAction && mergeLast}<MergeButton offer={mergeAction} />{/if}{#if resolveLink}<a

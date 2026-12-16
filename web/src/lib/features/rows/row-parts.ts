@@ -19,6 +19,7 @@ import {
 } from '#lib/linked-pull-requests.js';
 import type {
   AutoMergeOffer,
+  AutoUpdateOffer,
   CloseOffer,
   DependabotCommand,
   DependabotOffer,
@@ -94,6 +95,8 @@ export type RowPartsPage = Pick<
     describedby?: string,
   ) => AutoMergeOffer | null;
   rowEnableOffer: (pr: Item) => AutoMergeOffer | null;
+  /** The Auto-update switch, which sits beside Auto-merge (#5886). */
+  rowAutoUpdateOffer: (pr: Item) => AutoUpdateOffer | null;
   rowWaitOf: (pr: Item) => MergeWait | null;
   rowRenovateRebase: (pr: Item) => RenovateOffer | null;
   dependabotCommand: (
@@ -150,6 +153,7 @@ export function createRowParts(page: RowPartsPage) {
     rowCancelOffer,
     rowCells,
     rowCloseOffer,
+    rowAutoUpdateOffer,
     rowEnableOffer,
     rowRenovateRebase,
     rowUpdateBranch,
@@ -381,6 +385,10 @@ export function createRowParts(page: RowPartsPage) {
     const { armedWait, heldWait, rowWait } = waitsOf(pr);
     const rowCancel = cancelOf(pr, armed, armedWait);
     const rowEnable = enableOf(pr, armed, heldWait);
+    const autoMerge = ifMerging(
+      rowCancel ?? rowEnable,
+      page.mergeState[prKey(pr)],
+    );
     const closeLock = settledRow
       ? null
       : rowCloseLock(pr, closeState[prKey(pr)]);
@@ -400,10 +408,12 @@ export function createRowParts(page: RowPartsPage) {
         // chip and one secondary button share the CI pill's line, so the row
         // is no taller than a chipless one (#5064).
         armed: armed || rowEnable !== null,
-        autoMerge: ifMerging(
-          rowCancel ?? rowEnable,
-          page.mergeState[prKey(pr)],
-        ),
+        autoMerge,
+        // Beside Auto-merge, where nothing is behind to update by hand.
+        autoUpdate:
+          autoMerge && !update && !conflictWarnsAlone(pr)
+            ? rowAutoUpdateOffer(pr)
+            : null,
         chips,
         status,
         stack: stackLines(pr),

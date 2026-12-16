@@ -16,6 +16,7 @@ import type TitleAndLabels from './TitleAndLabels.svelte';
 
 export type {
   AutoMergeOffer,
+  AutoUpdateOffer,
   CloseOffer,
   DependabotOffer,
   MergeOffer,
