@@ -41,8 +41,6 @@ export function createBoardFooterCells(page: BoardFooterCellsPage) {
         ? page.dependabotRecreate(item)
         : null,
     ],
-    ['renovate_rebase', page.renovateRebase(item)],
-    ['cancel_renovate_rebase', page.cancelRenovateRebase(item)],
     ['rerun_checks', page.rerun(item)],
   ];
 
@@ -57,9 +55,18 @@ export function createBoardFooterCells(page: BoardFooterCellsPage) {
       cells.push(
         page.cancelQueued(item, q, `Cancel queued ${page.verbs[q.action]}`),
       );
-    cells.push(...page.hideCells(item));
     return cells;
   };
 
-  return { named, extras };
+  // What the ⋯ menu beside Close holds (#7282): the bot rebase, then a
+  // divider, then Hide. A group with nothing in it is left out.
+  const menu = (item: PullRequestItem): HTMLElement[][] => {
+    const rebase = [
+      page.renovateRebase(item),
+      page.cancelRenovateRebase(item),
+    ].filter((cell) => cell !== null);
+    return [rebase, page.hideCells(item)].filter((group) => group.length > 0);
+  };
+
+  return { named, extras, menu };
 }

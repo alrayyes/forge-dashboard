@@ -75,8 +75,8 @@ async function openFooter(row: Locator) {
 // with nothing else to offer. What these tests pin is that the footer holds
 // Close and nothing more.
 async function expectFooterHoldsOnlyClose(row: Locator) {
-  // Close is not alone: every row also offers Hide (#841), so the footer has
-  // the two Hide items and nothing else.
+  // Hide (#841) sits in the ⋯ menu beside Close (#7282), so the footer has
+  // Close and nothing else.
   const footer = await openFooter(row);
   const names = await footer
     .locator('.details-actions')
@@ -87,11 +87,7 @@ async function expectFooterHoldsOnlyClose(row: Locator) {
   // they are not extra actions here.
   const onTheRow = new Set(['Merge', 'Cancel auto-merge']);
   const extras = names.map((n) => n.trim()).filter((n) => !onTheRow.has(n));
-  expect(extras.sort()).toEqual([
-    'Close pull request',
-    'Hide for 7 days',
-    'Hide this pull request',
-  ]);
+  expect(extras.sort()).toEqual(['Close pull request']);
   return footer;
 }
 
@@ -114,7 +110,7 @@ test.describe('pull request Enable auto-merge action', () => {
 
     const row = page.locator('#pr-rows .row').first();
     await expect(row.getByText('A pull request')).toBeVisible();
-    const footer = await expectFooterHoldsOnlyClose(row);
+    await expectFooterHoldsOnlyClose(row);
     await expect(autoMergeSwitch(page)).toHaveCount(0);
 
     const results = await new AxeBuilder({ page })

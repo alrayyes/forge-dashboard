@@ -1,6 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import {
+  actionsFooter,
+  chooseFromMenu,
+  moreActions,
+  openActionsDialog,
+} from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { installFakeStream, pushNamedStream } from './fake-stream-helper';
 import { forgeHealth } from './forge-health-helper';
@@ -145,17 +150,19 @@ test.describe('hiding one pull request (#841)', () => {
     await expect(footer.getByRole('button', { name: /^Hide/ })).toHaveCount(0);
   });
 
-  test('the dialog footer offers Hide this pull request and Hide for 7 days', async ({
+  test('the ⋯ menu beside Close offers Hide this pull request and Hide for 7 days, and the footer none', async ({
     page,
   }) => {
     await open(page);
     const footer = await footerOf(page, 'Pull request 2');
+    await expect(footer.getByRole('button', { name: /^Hide/ })).toHaveCount(0);
 
+    await moreActions(page).click();
     await expect(
-      footer.getByRole('button', { name: 'Hide this pull request' }),
+      page.getByRole('menuitem', { name: 'Hide this pull request' }),
     ).toBeVisible();
     await expect(
-      footer.getByRole('button', { name: 'Hide for 7 days' }),
+      page.getByRole('menuitem', { name: 'Hide for 7 days' }),
     ).toBeVisible();
   });
 
@@ -164,9 +171,7 @@ test.describe('hiding one pull request (#841)', () => {
   }) => {
     const server = await open(page);
     const footer = await footerOf(page, 'Pull request 2');
-    await footer
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(footer.page(), 'Hide this pull request');
 
     await expect(rowOf(page, 'Pull request 2')).toHaveCount(0);
     expect(server.posts).toEqual([
@@ -184,7 +189,7 @@ test.describe('hiding one pull request (#841)', () => {
   test('Hide for 7 days posts days: 7', async ({ page }) => {
     const server = await open(page);
     const footer = await footerOf(page, 'Pull request 2');
-    await footer.getByRole('button', { name: 'Hide for 7 days' }).click();
+    await chooseFromMenu(footer.page(), 'Hide for 7 days');
 
     await expect(rowOf(page, 'Pull request 2')).toHaveCount(0);
     expect(server.posts[0].body.days).toBe(7);
@@ -195,9 +200,7 @@ test.describe('hiding one pull request (#841)', () => {
   }) => {
     await open(page, {}, { fakeClock: true });
     const footer = await footerOf(page, 'Pull request 2');
-    await footer
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(footer.page(), 'Hide this pull request');
 
     const status = page.locator('#hide-status');
     await expect(status).toHaveAttribute('role', 'status');
@@ -231,9 +234,7 @@ test.describe('hiding one pull request (#841)', () => {
         observer.disconnect();
       }).observe(status, { childList: true });
     });
-    await footer
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(footer.page(), 'Hide this pull request');
     const undo = page.locator('#hide-status').getByRole('button', {
       name: 'Undo',
     });
@@ -246,9 +247,7 @@ test.describe('hiding one pull request (#841)', () => {
   test('Undo brings the row back', async ({ page }) => {
     const server = await open(page);
     const footer = await footerOf(page, 'Pull request 2');
-    await footer
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(footer.page(), 'Hide this pull request');
     await expect(rowOf(page, 'Pull request 2')).toHaveCount(0);
 
     await page
@@ -272,9 +271,7 @@ test.describe('hiding one pull request (#841)', () => {
   }) => {
     await open(page);
     const footer = await footerOf(page, 'Pull request 2');
-    await footer
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(footer.page(), 'Hide this pull request');
 
     await expect(page.locator('#hidden-prs-toggle')).toHaveText(
       'Show hidden (1)',
@@ -486,9 +483,7 @@ test.describe('hiding is accessible (#841)', () => {
           (await new AxeBuilder({ page }).withTags(tags).analyze()).violations,
         ).toEqual([]);
 
-        await footer
-          .getByRole('button', { name: 'Hide this pull request' })
-          .click();
+        await chooseFromMenu(footer.page(), 'Hide this pull request');
 
         await page.locator('#hidden-prs-toggle').click();
 
@@ -506,9 +501,7 @@ test.describe('hiding is accessible (#841)', () => {
   }) => {
     await open(page, { 1: { until: null } });
     const footer = await footerOf(page, 'Pull request 2');
-    await footer
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(footer.page(), 'Hide this pull request');
     await page.locator('#hidden-prs-toggle').click();
 
     const targets = [
@@ -540,9 +533,7 @@ test.describe('hiding while the re-read has not answered (#6431)', () => {
     await open(page);
     await holdReread(page);
     const footer = await footerOf(page, 'Pull request 2');
-    await footer
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(footer.page(), 'Hide this pull request');
 
     await expect(rows(page)).toHaveCount(2);
     const undo = page.locator('#hide-status button');
@@ -578,9 +569,7 @@ test.describe('hiding while the re-read has not answered (#6431)', () => {
     await open(page);
     await holdReread(page);
     const footer = await footerOf(page, 'Pull request 2');
-    await footer
-      .getByRole('button', { name: 'Hide this pull request' })
-      .click();
+    await chooseFromMenu(footer.page(), 'Hide this pull request');
     await expect(rows(page)).toHaveCount(2);
 
     await renameThree(page);

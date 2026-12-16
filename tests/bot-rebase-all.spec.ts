@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { viaActionsDialog } from './actions-dialog-helper';
+import {
+  chooseFromMenu,
+  openMoreActions,
+  viaActionsDialog,
+} from './actions-dialog-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
@@ -809,7 +813,12 @@ for (const { bot, endpoint, action, row } of [
 
     await viaActionsDialog(
       page.locator('#pr-rows > .row', { hasText: `Bump dependency ${row}` }),
-      (footer) => footer.getByRole('button', { name: action }).click(),
+      async (footer) => {
+        // The Renovate rebase sits in the ⋯ menu (#7282), Dependabot's in
+        // the footer.
+        if (bot === 'Renovate') await chooseFromMenu(page, action);
+        else await footer.getByRole('button', { name: action }).click();
+      },
     );
     await expect(all).toHaveText('Rebase all (2)');
     release();
@@ -859,14 +868,13 @@ test('a row is sent once, by the run or by hand', async ({ page }) => {
   await expect(
     row(first).getByRole('button', { name: label(), disabled: false }),
   ).toHaveCount(0);
-  await viaActionsDialog(row(first), async (footer) => {
+  await viaActionsDialog(row(first), async () => {
+    await openMoreActions(page);
     await expect(
-      footer.getByRole('button', { name: label(), disabled: false }),
+      page.getByRole('menuitem', { name: label(), disabled: false }),
     ).toHaveCount(0);
   });
-  await viaActionsDialog(row(byHand), (footer) =>
-    footer.getByRole('button', { name: label() }).click(),
-  );
+  await viaActionsDialog(row(byHand), () => chooseFromMenu(page, label()));
   await expect.poll(() => sent.length).toBe(3);
   answer();
 

@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
+import {
+  actionsFooter,
+  moreActions,
+  openActionsDialog,
+} from './actions-dialog-helper';
 import { serveChecks } from './checks-feed-helper';
 import { PIPELINE } from './ci-pill-name-helper';
 import { dashboardBody } from './dashboard-body-helper';
@@ -115,7 +119,9 @@ test.describe('CI pill opens the pipeline (#1139)', () => {
 
   // Every row offers Hide (#841), so Close is no longer alone: it sits in the
   // row's dialog with the two Hide items.
-  test('Close sits in the dialog beside the Hide items', async ({ page }) => {
+  test('Close sits in the dialog footer, with Hide in the ⋯ menu', async ({
+    page,
+  }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockDashboard(
       page,
@@ -124,9 +130,11 @@ test.describe('CI pill opens the pipeline (#1139)', () => {
     await page.goto('/pull-requests.html');
     const row = page.locator('#pr-rows .row').first();
     const footer = actionsFooter(await openActionsDialog(row));
+    await moreActions(page).click();
     await expect(
-      footer.getByRole('button', { name: 'Hide this pull request' }),
+      page.getByRole('menuitem', { name: 'Hide this pull request' }),
     ).toBeVisible();
+    await page.keyboard.press('Escape');
     await footer
       .getByRole('button', { name: 'Close pull request', exact: true })
       .click();
