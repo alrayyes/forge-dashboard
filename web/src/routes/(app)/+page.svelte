@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import {
-    forgeToneClassOf,
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
@@ -13,6 +12,8 @@
   import { healthFacts, splitStaleRows } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
+  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
   import { splitRefs } from "#lib/commit-refs.js";
   import { onReferenceClick } from "#lib/reference-links.js";
@@ -74,7 +75,11 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import { ListPager, relativeTime } from "#lib/features/rows/index.js";
+  import {
+    ListPager,
+    relativeTime,
+    showForgePill,
+  } from "#lib/features/rows/index.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
@@ -231,6 +236,8 @@
   // so the rows, the chips offered and their counts all start from these.
   const scoped = $derived(scopeToPolling(branches, onlyPolling, pollingKeys));
   const visible = $derived(applyFilter(scoped, filter));
+  // The forge's mark, while the rows drawn come from more than one forge.
+  const showMarks = $derived(showForgePill(visible));
   // The list is drawn a page at a time (#6162). Any change to what it lists or
   // to its order starts over at page 1.
   let pageSize = $state(25);
@@ -1211,6 +1218,12 @@
       align-items: center;
       gap: 8px;
     }
+    .mb-forge {
+      display: inline-flex;
+      align-items: center;
+      flex: none;
+      color: var(--ink);
+    }
     .mb-repo {
       font-weight: 600;
       font-size: 0.9375rem;
@@ -1835,6 +1848,21 @@
               </div>
               <div class="mb-main">
                 <div class="mb-top">
+                  {#if showMarks}
+                    <!-- The forge's logo leads the name, as the row's one
+                      forge cue; its name is the hidden text. A forge with no
+                      logo keeps its tag. -->
+                    <span class="mb-forge" data-testid="main-branch-forge-mark">
+                      <ForgeMark
+                        forge={b.forge}
+                        size={18}
+                        alone
+                        label={forgeLabelOf(b.forge)}
+                      >
+                        <ForgeBadge forge={b.forge} />
+                      </ForgeMark>
+                    </span>
+                  {/if}
                   <a
                     id={repoLinkId(b)}
                     class="mb-repo"
@@ -1846,9 +1874,6 @@
                   >
                     {b.fullName}
                   </a>
-                  <span class="forge-badge {forgeToneClassOf(b.forge)}">
-                    <span class="dot"></span>{forgeLabelOf(b.forge)}
-                  </span>
                   {#if pollingKeys.has(rowKey(b))}<span
                       class="mb-chip mb-polling"
                       data-testid="polling-only-chip"

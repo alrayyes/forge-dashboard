@@ -16,7 +16,9 @@ use: a running branch is a state (Running, an amber spinner, a still clock under
 reduced motion) and a finished one an outcome (Failed, Passed or Cancelled),
 with the same glyphs and colours, so a run turns into its result without the row
 moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
-pipeline" note instead. The row also shows the repo, the branch, the short SHA,
+pipeline" note instead. The row also shows the repo, led by its forge's logo
+while the rows come from more than one forge (its name is hidden text for a screen
+reader, and a forge with no logo keeps a name tag), the branch, the short SHA,
 subject and author of the newest commit, how long ago the run finished and how
 long it ran. The short SHA links to the commit on its forge, in a new tab. The
 button beside it, named "Copy full commit hash" and the short SHA, copies the
@@ -34,7 +36,7 @@ like the other lists' dates ("finished 12 min ago", then the run time): the age
 is a `<time>` element holding the exact value, and hovering it or tabbing to it
 shows a tip with the exact commit and finish times, which Escape hides. A GitHub
 repo with a published release also shows its tag (for example `v1.2.3`) as a
-button beside the forge badge. It opens the same details dialog as the Releases
+button beside the repo name. It opens the same details dialog as the Releases
 page, showing the release's title and notes, with an "Open on GitHub" link to
 the release itself. The notes are read when the dialog opens, not with the page.
 Escape or Close puts focus back on the tag. A screen reader hears it as "Latest
