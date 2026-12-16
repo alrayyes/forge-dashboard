@@ -445,9 +445,6 @@ export function createRowChips(page: RowChipsPage) {
   return {
     linkedCi,
     ciModel,
-    // The pill for a fold the caller holds, as the row would draw it.
-    pillFor: (item: PullRequestItem, fold: PullRequestFold | null) =>
-      ciModel(item, fold).model,
     ciPillProps,
     conflictReasonId,
     conflictReasonOf,

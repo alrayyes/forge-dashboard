@@ -29,7 +29,6 @@
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { isRechecking } from "#lib/ui/ci-pill-model.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import { forgeLockReason } from "#lib/forge-lock.js";
@@ -114,7 +113,6 @@
     branchTimes,
     isStale,
     mainBranchClaim,
-    pillReportsQueued,
     sortMainBranches,
     MAIN_SORT_OPTIONS,
     mainSortFrom,
@@ -147,8 +145,8 @@
     type BranchPill,
     countMainBranches,
     STATUS_LABEL,
-    branchPillModel,
-    branchPill,
+    branchDialogModel,
+    branchRowModel,
     type StatusPill,
     type ForgeFilter,
     rowsToWatch,
@@ -518,7 +516,7 @@
       // The header's pill is the row's own, read from the jobs the dialog lists.
       pill: (checks) => {
         const row = latest(b);
-        return branchPillModel(branchPill(row, checks), isRechecking(row));
+        return branchDialogModel(row, checks);
       },
       controls: (failed, checks) => {
         dialogChecks = checks;
@@ -1859,18 +1857,13 @@
         <ul class="mb-list" aria-label="Default branches">
           {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
-            {@const pill = {
-              status: b.status,
-              counts: b.checks,
-              reportsQueued: pillReportsQueued(b),
-            }}
-            {@const model = branchPillModel(pill, isRechecking(b))}
+            {@const model = branchRowModel(b)}
             <li
               class="mb-row"
               data-testid="main-branch-row"
-              data-status={pill.status}
+              data-status={b.status}
             >
-              <div class="ci-slot mb-status" data-status={pill.status}>
+              <div class="ci-slot mb-status" data-status={b.status}>
                 {#if model}
                   <!-- The pull request pages' own pill: a native button that
                        opens the pipeline panel, the visible word leading the
@@ -1890,7 +1883,7 @@
                   <AttrChip
                     name="mb-nopipe"
                     icon="no-pipeline"
-                    label={STATUS_LABEL[pill.status]}
+                    label={STATUS_LABEL[b.status]}
                   />
                 {/if}
               </div>
