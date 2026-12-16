@@ -1,53 +1,66 @@
 <!--
 @component
 The end of a Title cell on the Releases page (#1107): the version being
-released, and why a behind release needs Update branch from a person. That
-note is only there while its row draws a button that can be pressed.
+released, drawn as the Main branches rows draw theirs, a tag and the version
+underlined, a native button. It opens what a click on the title opens, the
+pull request's details. A behind release says so once, in the status cell.
 -->
 <script lang="ts">
+  import AttrIcon from "#lib/ui/AttrIcon.svelte";
   import { releaseVersion } from "#lib/ui/release-version.js";
-  import type { UpdateBranchOffer } from "#lib/offers.js";
 
-  interface Props {
-    item: { title: string; behind?: boolean };
-    /** The Update branch the row draws; null where it draws none. */
-    update: UpdateBranchOffer | null;
-  }
-
-  let { item, update }: Props = $props();
+  let { item }: { item: { title: string } } = $props();
 
   const version = $derived(releaseVersion(item.title));
-  // Said here, not in the markup, where a formatter would wrap it into the
-  // page's text.
-  const behindNote =
-    "Behind the base branch. release-please won't update this pull request until a releasable change lands, so Update branch brings it up to date.";
+
+  // The title is the row's stretched link; its handler opens the dialog.
+  function openRow(event: MouseEvent) {
+    const title = (event.currentTarget as HTMLElement)
+      .closest(".row")
+      ?.querySelector<HTMLElement>(".title");
+    title?.click();
+  }
 </script>
 
-{#if version}<span class="release-version mono">
-    v{version}
-  </span>{/if}{#if item.behind && update?.kind === "open"}<p
-    class="release-behind-note"
+{#if version}<button
+    type="button"
+    class="release-version mono"
+    aria-haspopup="dialog"
+    aria-label="Release v{version}, open details"
+    onclick={openRow}
   >
-    {behindNote}
-  </p>{/if}
+    <AttrIcon name="tag" /><span class="release-version-tag">v{version}</span>
+  </button>{/if}
 
 <style>
   /* :global(...):where(*), as in AuthorAndTimes.svelte. Text, so the version
-     never relies on colour. */
+     never relies on colour. Above the row's stretched link, like its other
+     controls. */
   :global(.release-version):where(*) {
-    font-size: 0.71875rem;
-    font-weight: 600;
-    color: var(--ink-2);
-    background: var(--neutral-bg);
-    border-radius: 4px;
-    padding: 1px 6px;
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     flex: none;
-  }
-
-  :global(.release-behind-note):where(*) {
-    flex-basis: 100%;
-    margin: 2px 0 0;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
     font-size: 0.75rem;
-    color: var(--ink-2);
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  :global(.release-version:focus-visible):where(*) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (width <= 760px) {
+    :global(.release-version):where(*) {
+      min-height: 44px;
+    }
   }
 </style>

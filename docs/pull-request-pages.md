@@ -604,15 +604,17 @@ requests the server marks `kind: release` (release-please's, by its
 when release-please failed before it could label the pull request, as long as
 the pull request is from the same repository and aimed at that base), with the
 same filters, rows, and actions as the main page. The main pull request page
-lists none of them, and doesn't count them. Each row shows the version being
-released next to the title. Merge is offered when the release can merge, or
+lists none of them, and doesn't count them. Each row leads with its forge's
+logo (its name is hidden text for a screen reader, and a forge with no logo keeps
+its name tag) and shows the version being released next to the title, drawn as
+the Main branches rows draw theirs: a tag icon and the version, underlined, as a
+button named "Release v1.2.3, open details". It opens the pull request's details,
+as the title does. Merge is offered when the release can merge, or
 greyed out with the reason when it can't. A release that is behind its base
 branch gets Update branch, and, where its repo has auto-update on and the pull
 request's own switch is off, a line saying it follows its own auto-update
-switch, not the repo's. Its row shows the Update
-branch button, which takes the Out of date badge's place. The line is there only
-while the row's Update branch can be pressed: a release that conflicts, one
-whose button is locked, and one on a read-only forge get none. With no release
+switch, not the repo's. A behind row says so once, with its Behind chip and the
+server's next step; it has no standing paragraph about release-please. With no release
 pull requests open the page says nothing is waiting to ship.
 
 The pills ahead of the list are four labelled groups, **Forge** (GitHub,

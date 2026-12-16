@@ -95,7 +95,7 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<div class="row" data-pr-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
+{#if item}<div class="row" data-pr-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} {fields} mark={release} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
@@ -117,10 +117,7 @@
       />{/if}{#each pills as row (row.expandKey)}{#if row.items.length > 0}<ItemPills
           {row}
           onopen={onOpenLinked}
-        />{/if}{/each}{#if release}<ReleaseDetails
-          {item}
-          {update}
-        />{/if}</div><div
+        />{/if}{/each}{#if release}<ReleaseDetails {item} />{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}
