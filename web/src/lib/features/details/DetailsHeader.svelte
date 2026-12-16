@@ -229,13 +229,14 @@
     color: var(--ink-2);
     overflow-wrap: anywhere;
   }
-  /* GitHub's mark takes the ink colour (white in dark, near-black in light);
-     Forgejo's keeps the pill's orange. Forced colours use the system text. */
-  .details-ref :global(.forge-mark[data-mark="github"]) {
+  /* A slate-toned forge's mark takes the ink colour (white in dark,
+     near-black in light); an orange one keeps the pill's orange. Forced colours use the system text. */
+  .details-ref .forge-badge.tone-slate :global(.forge-mark) {
     color: var(--ink);
   }
   @media (forced-colors: active) {
-    .details-ref :global(.forge-mark[data-mark]) {
+    .details-ref .forge-badge.tone-slate :global(.forge-mark),
+    .details-ref .forge-badge :global(.forge-mark) {
       color: CanvasText;
     }
   }
