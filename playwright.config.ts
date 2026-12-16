@@ -43,6 +43,7 @@ const singleUserSpecs = [
   '**/filter-pill-shared.spec.ts',
   '**/main-branches-clear-filters.spec.ts',
   '**/main-branches-empty-400.spec.ts',
+  '**/main-branches-forge-mark.spec.ts',
   '**/status-banner-400.spec.ts',
   '**/pr-filter-pill.spec.ts',
   '**/overview-ci-filter-glyphs.spec.ts',

@@ -159,9 +159,14 @@ test.describe('a forge named like an inherited key (#4179)', () => {
 
     const rows = page.locator('[data-testid="main-branch-row"]');
     await expect(rows).toHaveCount(2);
-    await expect(page.locator('.forge-badge')).toHaveText(IDS_ANY_ORDER);
-    for (const badge of await page.locator('.forge-badge').all())
-      await expect(badge).toHaveAttribute('class', /^forge-badge\s*$/);
+    // These forges carry a logo, so the row draws it and names the forge in
+    // hidden text (#5893); the text tag is only for a forge with no logo.
+    await expect(page.getByTestId('main-branch-forge-mark')).toHaveText(
+      IDS_ANY_ORDER,
+    );
+    await expect(
+      page.locator('[data-testid="main-branch-row"] .forge-badge'),
+    ).toHaveCount(0);
     await expect(page.locator('.filter-pill[aria-pressed]')).toContainText([
       'constructor',
       '__proto__',
