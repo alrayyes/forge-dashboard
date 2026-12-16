@@ -40,6 +40,8 @@ Some refusals leave the button alone, because trying again may work.
 
 The dashboard shows the server's own sentence only when it reads as a
 sentence. Raw text, such as an address, a path or JSON, never reaches the row.
-In its place you see "The forge refused this action and gave no reason."
-When a gateway answers 502, 503 or 504, you see
-"The forge didn't answer. Try again in a moment."
+In its place you see one of two lines:
+
+- **No reason given.** "The forge refused this action and gave no reason."
+- **A gateway answered 502, 503 or 504.** "The forge didn't answer. Try again
+  in a moment."

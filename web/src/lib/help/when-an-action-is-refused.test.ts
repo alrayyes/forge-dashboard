@@ -103,7 +103,7 @@ describe('the When an action is refused page', () => {
   }
 
   test('says a gateway answer is a 502, 503 or 504', () => {
-    expect(flat).toContain('answers 502, 503 or 504');
+    expect(flat).toContain('answered 502, 503 or 504');
   });
 
   test('the code treats those three as the gateway answer', () => {
