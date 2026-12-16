@@ -140,7 +140,10 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
 
     await expect(pill(page, 'Passing')).toBeEnabled();
     await expect(pill(page, 'Running')).toBeEnabled();
-    await expect(pill(page, 'Failing')).toBeDisabled();
+    await expect(pill(page, 'Failing')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     await expect(am(page, 'on')).toBeEnabled();
     await expect(am(page, 'off')).toBeEnabled();
 
@@ -151,7 +154,7 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     ];
     await page.reload();
     await expect(am(page, 'on')).toBeEnabled();
-    await expect(am(page, 'off')).toBeDisabled();
+    await expect(am(page, 'off')).toHaveAttribute('data-no-match', 'true');
     await expect(am(page, 'off')).toHaveAttribute(
       'title',
       'Nothing matches with the other filters',
@@ -225,8 +228,14 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     current = [pr(1, 'Unknown', 'success'), pr(2, 'Unknown', 'success')];
     await page.reload();
     await page.getByRole('button', { name: /^Filters/ }).click();
-    await expect(sheet.locator('.am-group [data-am="on"]')).toBeDisabled();
-    await expect(sheet.locator('.am-group [data-am="off"]')).toBeDisabled();
+    await expect(sheet.locator('.am-group [data-am="on"]')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
+    await expect(sheet.locator('.am-group [data-am="off"]')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     await expect(sheet.locator('.am-group [data-am="any"]')).toBeEnabled();
   });
 

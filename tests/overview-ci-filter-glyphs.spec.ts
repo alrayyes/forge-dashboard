@@ -421,7 +421,10 @@ test('a state with no pull request is disabled and keeps its glyph (#6171)', asy
   await expect(
     group.getByRole('button', { name: /^Failing( \d+)?$/ }),
   ).toBeVisible();
-  await expect(group.locator('[data-pill="no-checks"]')).toBeDisabled();
+  await expect(group.locator('[data-pill="no-checks"]')).toHaveAttribute(
+    'data-no-match',
+    'true',
+  );
   await expect(group.locator('svg[data-glyph="slash"]')).toBeVisible();
 });
 
@@ -518,7 +521,7 @@ test('with nothing cancelled the pill is disabled', async ({ page }) => {
     page
       .locator('.filter-bar .quick-pills[data-group="ci"]')
       .locator('[data-pill="cancelled"]'),
-  ).toBeDisabled();
+  ).toHaveAttribute('data-no-match', 'true');
 });
 
 // Queued (server `queuedOnly`) and Running split the pending rows: a row with

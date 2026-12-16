@@ -71,6 +71,31 @@
     const { violations } = await axe.run(el);
     await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   }
+
+  // A choice that matches nothing (#7363, #7341): dimmed, reachable by Tab,
+  // described by the reason, and still contrast-clean. The CI choice can be
+  // pressed; the Forge one is locked (aria-disabled).
+  async function expectNoMatch(el: HTMLElement) {
+    const dim = pills(el).filter((b) => b.dataset.noMatch === "true");
+    await expect(dim).toHaveLength(2);
+    for (const b of dim) {
+      await expect(b.matches(":disabled")).toBe(false);
+      await expect(b.tabIndex).toBe(0);
+      const reason = document.getElementById(
+        b.getAttribute("aria-describedby") ?? "",
+      );
+      await expect(reason?.textContent).toBe(
+        "Nothing matches with the other filters",
+      );
+      await expect(getComputedStyle(b).borderStyle).toBe("dashed");
+    }
+    await expect(dim.map((b) => b.getAttribute("aria-disabled"))).toEqual([
+      null,
+      "true",
+    ]);
+    const { violations } = await axe.run(el);
+    await expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  }
 </script>
 
 {#snippet groups()}
@@ -164,4 +189,58 @@
   play={async ({ canvasElement }) => expectBehind(canvasElement)}
 >
   {@render behind()}
+</Story>
+
+{#snippet noMatch()}
+  <div style="display: grid; gap: 10px">
+    <span id="filter-no-match-reason" class="sr-only">
+      Nothing matches with the other filters
+    </span>
+    <FilterGroup label="CI" id="story-nomatch-ci">
+      <FilterPill pressed={true} count={4} onclick={fn()}>All</FilterPill>
+      <FilterPill
+        pressed={false}
+        count={0}
+        status="failed"
+        data-no-match="true"
+        aria-describedby="filter-no-match-reason"
+        title="Nothing matches with the other filters"
+        onclick={fn()}
+      >
+        Failing
+      </FilterPill>
+    </FilterGroup>
+    <FilterGroup label="Forge" id="story-nomatch-forge">
+      <FilterPill pressed={true} count={4} onclick={fn()}>All</FilterPill>
+      <FilterPill
+        pressed={false}
+        count={0}
+        data-no-match="true"
+        aria-disabled="true"
+        aria-describedby="filter-no-match-reason"
+        title="Nothing matches with the other filters"
+        onclick={fn()}
+      >
+        Forgejo
+      </FilterPill>
+    </FilterGroup>
+  </div>
+{/snippet}
+
+<Story
+  asChild
+  name="No match, light"
+  beforeEach={() => theme("light")}
+  play={async ({ canvasElement }) => expectNoMatch(canvasElement)}
+>
+  {@render noMatch()}
+</Story>
+
+<Story
+  asChild
+  name="No match, dark"
+  beforeEach={() => theme("dark")}
+  play={async ({ canvasElement }) => expectNoMatch(canvasElement)}
+>
+  {@render noMatch()}
 </Story>

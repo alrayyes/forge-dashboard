@@ -142,7 +142,10 @@ for (const { name, path, kind } of PAGES) {
     }) => {
       await open(page, path, { prs: [pr(1, kind), pr(2, kind)] });
       const group = page.locator('.filter-bar > .refs-group');
-      await expect(group.locator('[data-ref="yes"]')).toBeDisabled();
+      await expect(group.locator('[data-ref="yes"]')).toHaveAttribute(
+        'data-no-match',
+        'true',
+      );
       await expect(group.locator('[data-ref="no"]')).toBeEnabled();
       expect((await axe(page)).violations).toEqual([]);
     });
@@ -155,7 +158,7 @@ for (const { name, path, kind } of PAGES) {
       const sheet = await openSheet(page);
       await expect(
         sheet.locator('.refs-group [data-ref="yes"]'),
-      ).toBeDisabled();
+      ).toHaveAttribute('data-no-match', 'true');
       expect((await axe(page)).violations).toEqual([]);
     });
 
@@ -206,10 +209,10 @@ for (const { name, path, kind } of PAGES) {
         const empty = flag ? 'off' : 'on';
         await expect(
           sheet.locator(`.am-group [data-am="${empty}"]`),
-        ).toBeDisabled();
+        ).toHaveAttribute('data-no-match', 'true');
         await expect(
           page.locator(`.filter-bar > .am-group [data-am="${empty}"]`),
-        ).toBeDisabled();
+        ).toHaveAttribute('data-no-match', 'true');
         expect((await axe(page)).violations).toEqual([]);
       });
     }
@@ -279,7 +282,7 @@ for (const { name, path, kind } of PAGES) {
       const running = page.locator(
         '.filter-bar .quick-pills [data-pill="running"]',
       );
-      await expect(running).toBeDisabled();
+      await expect(running).toHaveAttribute('data-no-match', 'true');
       expect((await axe(page)).violations).toEqual([]);
 
       await page.unrouteAll({ behavior: 'ignoreErrors' });

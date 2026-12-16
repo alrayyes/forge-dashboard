@@ -618,17 +618,19 @@ test.describe('Issues: has a referencing pull request', () => {
     await expect(prTitles(page)).toHaveCount(4);
   });
 
-  test('a control with one real choice is hidden, and shown once both are backed', async ({
+  test('a choice nothing backs is dimmed but can be pressed, and both are plain once backed (#7363)', async ({
     page,
   }) => {
-    await open(page, '/issues.html', [issue(24, 'Nobody on it')]);
-    await expect(page.locator('.filter-bar > .refs-group')).toBeHidden();
-
-    await page.unrouteAll({ behavior: 'ignoreErrors' });
     await open(page, '/issues.html', [
-      issue(22, 'Referenced', [], [prLink(2)]),
+      issue(24, 'Nobody on it'),
+      issue(25, 'Nor on this'),
     ]);
-    await expect(page.locator('.filter-bar > .refs-group')).toBeHidden();
+    await expect(choice(page, 'yes')).toHaveAttribute('data-no-match', 'true');
+    await expect(choice(page, 'yes')).toBeEnabled();
+    await expect(choice(page, 'no')).not.toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
 
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await open(page, '/issues.html', [
@@ -636,6 +638,10 @@ test.describe('Issues: has a referencing pull request', () => {
       issue(24, 'Nobody on it'),
     ]);
     await expect(choice(page, 'yes')).toBeVisible();
+    await expect(choice(page, 'yes')).not.toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     await expect(choice(page, 'no')).toBeVisible();
   });
 });

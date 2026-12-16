@@ -1045,12 +1045,13 @@ choice; on the issue page, the closing-pull-request choice), so an author with
 nothing in the list on screen isn't offered and picking a choice never leaves
 an empty list. The quick pills, **Auto-merge** and **Refs** stay where they are
 instead: every choice is drawn, one that matches nothing with the other filters
-is disabled and says why, and the picked one stays enabled so it can be taken
-off. Each pill keeps its count, worked out from the same pool, so it moves with
+is dimmed and says why, in its tooltip and to a screen reader, and the picked
+one is never dimmed so it can be taken off. A dimmed choice can still be
+pressed, except a Forge pill, which takes focus and shows the reason when it is
+pressed. Each pill keeps its count, worked out from the same pool, so it moves with
 every filter that changes what the pill would show. The one thing that hides a
 group is configuration: there is no Forge group when only one forge is
-configured. If the choice that has keyboard focus becomes disabled, focus moves
-to another control in the filter bar.
+configured. A choice that dims under keyboard focus keeps it.
 
 Settings, Repositories offers only what would change its list. A choice in the
 Forge, Ignored, Auto-update or `Rebase bots` group is offered only if picking

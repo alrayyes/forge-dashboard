@@ -183,15 +183,44 @@ export function offerForges(
 // What a choice that matches nothing says for itself (#6171).
 export const NO_MATCH_REASON = 'Nothing matches with the other filters';
 
-// A choice that matches nothing is still drawn, disabled, with its reason; the
-// picked one stays enabled so it can be taken off (#6171).
+// The element every dimmed choice points its aria-describedby at, so a screen
+// reader reads the reason when the choice takes focus (#7363, #7341). A title
+// alone never reaches touch or keyboard users.
+export const NO_MATCH_ID = 'filter-no-match-reason';
+
+function reasonElement(doc: Document | undefined): void {
+  if (!doc || doc.getElementById(NO_MATCH_ID)) return;
+  const reason = doc.createElement('span');
+  reason.id = NO_MATCH_ID;
+  reason.className = 'sr-only';
+  reason.textContent = NO_MATCH_REASON;
+  doc.body.append(reason);
+}
+
+// A choice that matches nothing is still drawn, dimmed, with its reason as a
+// hover title and an accessible description; the picked one is not (#6171).
+// It stays pressable, so a status can be picked before its first row arrives
+// (#7363). `locks` is for a choice that must not be pressed, Forge: it keeps
+// focus but says aria-disabled, and a press shows the reason instead (#7341).
 // A title the button already had is put back when it is offered again.
-function setOffered(button: HTMLElement, offered: boolean): void {
-  (button as HTMLButtonElement).disabled = !offered;
+function setOffered(
+  button: HTMLElement,
+  offered: boolean,
+  locks = false,
+): void {
   if (!offered) {
+    button.dataset.noMatch = 'true';
     button.dataset.offeredTitle ??= button.title;
     button.title = NO_MATCH_REASON;
-  } else if (button.dataset.offeredTitle !== undefined) {
+    button.setAttribute('aria-describedby', NO_MATCH_ID);
+    if (locks) button.setAttribute('aria-disabled', 'true');
+    reasonElement(button.ownerDocument);
+    return;
+  }
+  delete button.dataset.noMatch;
+  button.removeAttribute('aria-describedby');
+  button.removeAttribute('aria-disabled');
+  if (button.dataset.offeredTitle !== undefined) {
     button.title = button.dataset.offeredTitle;
     delete button.dataset.offeredTitle;
   }
@@ -231,6 +260,7 @@ export function offerPills(
       button,
       pill === active[group] ||
         pools[group].some((item) => matchesPill(item, pill)),
+      group === 'forge',
     );
   }
   for (const [holder, { group, choices }] of groups)
@@ -289,7 +319,7 @@ export function pickGroup(
 }
 
 // A segmented control is always drawn, and so are its choices: one that no
-// item in the pool backs is disabled unless it is the pick (#6171). `attr`
+// item in the pool backs is dimmed unless it is the pick (#6171, #7363). `attr`
 // names the data attribute on its buttons; `counts` says how many pool items
 // back each choice.
 function offerSegment(

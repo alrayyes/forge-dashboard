@@ -98,18 +98,66 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
     }
     await expect(pill(page, 'GitHub')).toBeEnabled();
     for (const name of [
-      'Forgejo',
       'Conflicting',
       'Out of date',
       'Needs review',
       'Review requested',
     ]) {
-      await expect(pill(page, name)).toBeDisabled();
+      await expect(pill(page, name)).toBeEnabled();
+      await expect(pill(page, name)).toHaveAttribute('data-no-match', 'true');
       await expect(pill(page, name)).toHaveAttribute(
         'title',
         'Nothing matches with the other filters',
       );
     }
+    // Forge can't be picked, so it takes focus and no press.
+    await expect(pill(page, 'Forgejo')).toBeDisabled();
+    await expect(pill(page, 'Forgejo')).toHaveAttribute(
+      'title',
+      'Nothing matches with the other filters',
+    );
+  });
+
+  test('a pill nothing matches can be picked, and the list says nothing matches (#7363)', async ({
+    page,
+  }) => {
+    await open(page, '/pull-requests.html', [pr(1, { ci: 'success' })]);
+    const failing = pill(page, 'Failing');
+    await expect(failing).toHaveAttribute('data-no-match', 'true');
+    await expect(failing).toHaveAccessibleDescription(
+      'Nothing matches with the other filters',
+    );
+
+    await failing.click();
+
+    await expect(failing).toHaveAttribute('aria-pressed', 'true');
+    await expect(failing).not.toHaveAttribute('data-no-match', 'true');
+    await expect(page.locator('#pr-rows > .row')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /Clear Failing/ }),
+    ).toBeVisible();
+  });
+
+  test('a Forge pill nothing matches takes focus, says why, and picks nothing (#7341)', async ({
+    page,
+  }) => {
+    await open(page, '/pull-requests.html', [pr(1), pr(2)]);
+    const forgejo = pill(page, 'Forgejo');
+
+    await page.keyboard.press('Tab');
+    await forgejo.focus();
+    await expect(forgejo).toBeFocused();
+    await expect(forgejo).toHaveAccessibleDescription(
+      'Nothing matches with the other filters',
+    );
+
+    await forgejo.dispatchEvent('click');
+
+    await expect(page.locator('#filter-no-match-note')).toHaveText(
+      'Nothing matches with the other filters',
+    );
+    await expect(forgejo).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
   });
 
   test('the pills follow the other filters', async ({ page }) => {
@@ -122,7 +170,10 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
 
     await pickOnly(page, 'author', 'github:claude');
 
-    await expect(pill(page, 'Failing')).toBeDisabled();
+    await expect(pill(page, 'Failing')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
     await expect(pill(page, 'Ready')).toBeEnabled();
   });
 
@@ -209,7 +260,10 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
     await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
     await pickOnly(page, 'repo', 'forgejo:h/x');
     // The repo pick leaves only the passing Forgejo pull request.
-    await expect(pill(page, 'Failing')).toBeDisabled();
+    await expect(pill(page, 'Failing')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
 
     await togglePicks(page, 'repo', 'forgejo:h/x');
 
@@ -239,7 +293,7 @@ test.describe('quick pills stay put and disable what matches nothing (#6171)', (
               .locator('dialog#filter-sheet')
               .getByRole('button', { name: /^Running/ })
           : pill(page, 'Running');
-      await expect(running).toBeDisabled();
+      await expect(running).toHaveAttribute('data-no-match', 'true');
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

@@ -320,15 +320,15 @@ describe('the No checks quick filter', () => {
       expect(matchesQuickFilter(choiceItem({ ci }), 'no-checks')).toBe(false);
   });
 
-  test('is enabled only while a pull request has no checks, or is picked', () => {
-    const noChecks = { dataset: { pill: 'no-checks' }, disabled: false };
+  test('is dimmed unless a pull request has no checks, or is picked', () => {
+    const noChecks = fakeChoice({ pill: 'no-checks' });
     const offered = (pool: FilterableItem[], active: string) => {
       offerPills(
         [noChecks as unknown as HTMLElement],
         pools([], pool),
         actives(active),
       );
-      return !noChecks.disabled;
+      return !dimmed(noChecks);
     };
     expect(
       offered([choiceItem({ ci: 'none' }), choiceItem({ ci: 'success' })], ''),
@@ -389,15 +389,15 @@ describe('the Cancelled quick filter', () => {
       expect(matchesQuickFilter(item, pill)).toBe(false);
   });
 
-  test('is enabled only while a pull request is cancelled, or is picked', () => {
-    const button = { dataset: { pill: 'cancelled' }, disabled: false };
+  test('is dimmed unless a pull request is cancelled, or is picked', () => {
+    const button = fakeChoice({ pill: 'cancelled' });
     const offered = (pool: FilterableItem[], active: string) => {
       offerPills(
         [button as unknown as HTMLElement],
         pools([], pool),
         actives(active),
       );
-      return !button.disabled;
+      return !dimmed(button);
     };
     expect(
       offered(
@@ -442,8 +442,7 @@ describe('offerPills counts', () => {
   function pillWithCount(pill: string) {
     const count = { textContent: '' };
     const button = {
-      dataset: { pill },
-      disabled: false,
+      ...fakeChoice({ pill }),
       parentElement: { hidden: false, dataset: {} },
       querySelector: () => count,
     };
@@ -465,9 +464,34 @@ describe('offerPills counts', () => {
   });
 });
 
-// Every pill is always drawn (#6171): one that matches nothing is disabled
-// and says why, the picked one stays enabled, and only the server's
-// configuration hides a group.
+// A choice stand-in that keeps the attributes offers.ts writes.
+function fakeChoice(dataset: Record<string, string> = {}) {
+  const attrs: Record<string, string> = {};
+  return {
+    dataset,
+    disabled: false,
+    title: '',
+    attrs,
+    setAttribute: (name: string, value: string) => {
+      attrs[name] = value;
+    },
+    removeAttribute: (name: string) => {
+      delete attrs[name];
+    },
+    getAttribute: (name: string) => attrs[name] ?? null,
+  };
+}
+type FakeChoice = ReturnType<typeof fakeChoice>;
+// A dimmed choice is still pressable; a locked one (aria-disabled) takes focus
+// but no press (#7363, #7341).
+const dimmed = (c: FakeChoice) => c.dataset.noMatch === 'true';
+const locked = (c: FakeChoice) => c.attrs['aria-disabled'] === 'true';
+const describedBy = (c: FakeChoice) => c.attrs['aria-describedby'];
+
+// Every pill is always drawn (#6171): one that matches nothing is dimmed and
+// says why, the picked one is not, and only the server's configuration hides a
+// group. A CI, Merge or Review pill stays pressable (#7363); a Forge pill takes
+// focus but no press (#7341).
 describe('offerPills draws every pill', () => {
   function fakePills(names: string[]) {
     const group = {
@@ -475,9 +499,7 @@ describe('offerPills draws every pill', () => {
       dataset: {} as Record<string, string>,
     };
     const pills = names.map((pill) => ({
-      dataset: { pill },
-      disabled: false,
-      title: '',
+      ...fakeChoice({ pill }),
       parentElement: group,
     }));
     return { group, pills: pills as unknown as HTMLElement[], raw: pills };
@@ -486,41 +508,66 @@ describe('offerPills draws every pill', () => {
   const fj = choiceItem({ forge: 'forgejo', ci: 'success' });
   const running = choiceItem({ ci: 'pending' });
 
-  test('disables a pill that matches nothing and says why', () => {
+  test('dims a pill that matches nothing, says why, and leaves it pressable', () => {
     const { pills, raw, group } = fakePills(['all', 'running']);
     offerPills(pills, pools([], [gh]), actives('all'));
-    expect(raw.map((p) => p.disabled)).toEqual([false, true]);
+    expect(raw.map(dimmed)).toEqual([false, true]);
+    expect(raw.map((p) => p.disabled || locked(p))).toEqual([false, false]);
     expect(raw[1].title).toBe('Nothing matches with the other filters');
+    expect(describedBy(raw[1])).toBe('filter-no-match-reason');
     expect(group.hidden).toBe(false);
 
     offerPills(pills, pools([], [gh, running]), actives('all'));
-    expect(raw[1].disabled).toBe(false);
+    expect(dimmed(raw[1])).toBe(false);
+    expect(describedBy(raw[1])).toBeUndefined();
     expect(raw[1].title).toBe('');
+  });
+
+  test('locks a Forge pill that matches nothing, focusable but not pressable', () => {
+    const { pills, raw } = fakePills(['all', 'github', 'forgejo']);
+    offerPills(pills, pools([fj, fj], [fj, fj]), actives('all'));
+    expect(raw.map(locked)).toEqual([false, true, false]);
+    expect(raw.map((p) => p.disabled)).toEqual([false, false, false]);
+    expect(dimmed(raw[1])).toBe(true);
+    expect(raw[1].title).toBe('Nothing matches with the other filters');
+    expect(describedBy(raw[1])).toBe('filter-no-match-reason');
+
+    offerPills(pills, pools([fj, gh], [fj, gh]), actives('all'));
+    expect(locked(raw[1])).toBe(false);
+    expect(dimmed(raw[1])).toBe(false);
+    expect(describedBy(raw[1])).toBeUndefined();
   });
 
   test('keeps a pill that matches every item enabled', () => {
     const { pills, raw } = fakePills(['all', 'running']);
     offerPills(pills, pools([], [running, running]), actives('all'));
-    expect(raw[1].disabled).toBe(false);
+    expect(dimmed(raw[1])).toBe(false);
   });
 
   test('keeps the picked pill enabled when it matches nothing', () => {
     const { pills, raw } = fakePills(['all', 'running']);
     offerPills(pills, pools([], [gh]), actives('running'));
-    expect(raw[1].disabled).toBe(false);
+    expect(dimmed(raw[1])).toBe(false);
+  });
+
+  test('keeps the picked Forge pill unlocked when it matches nothing', () => {
+    const { pills, raw } = fakePills(['all', 'github', 'forgejo']);
+    offerPills(pills, pools([fj, fj], [fj, fj]), actives('github'));
+    expect(locked(raw[1])).toBe(false);
+    expect(dimmed(raw[1])).toBe(false);
   });
 
   test('keeps a group and its All when the pool is empty', () => {
     const { pills, raw, group } = fakePills(['all', 'running']);
     offerPills(pills, pools([], []), actives('all'));
-    expect(raw.map((p) => p.disabled)).toEqual([false, true]);
+    expect(raw.map(dimmed)).toEqual([false, true]);
     expect(group.hidden).toBe(false);
   });
 
   test('draws the Forge group for two forges, whatever the rows are on', () => {
     const { pills, raw, group } = fakePills(['all', 'github', 'forgejo']);
     offerPills(pills, pools([fj, fj], [fj, fj]), actives('all'));
-    expect(raw.map((p) => p.disabled)).toEqual([false, true, false]);
+    expect(raw.map(locked)).toEqual([false, true, false]);
     expect(group.hidden).toBe(false);
   });
 
@@ -826,15 +873,11 @@ describe('matchesRefs', () => {
 // the pool backs is disabled and says why, unless it is the pick. The wiring is
 // in refs-issues-filter.spec.ts, auto-merge-filter.spec.ts and
 // segment-single-choice.spec.ts.
-type FakeButton = {
-  disabled: boolean;
-  title: string;
-  dataset: Record<string, string>;
-};
+type FakeButton = FakeChoice;
 function fakeSegment(attr: string, names: [string, string]) {
   const buttons: Record<string, FakeButton> = {
-    [names[0]]: { disabled: false, title: '', dataset: {} },
-    [names[1]]: { disabled: false, title: '', dataset: {} },
+    [names[0]]: fakeChoice(),
+    [names[1]]: fakeChoice(),
   };
   const group = {
     hidden: true,
@@ -891,11 +934,16 @@ describe.each([...refsCases, autoMergeCase])(
       ['no items', [], '', [true, true]],
       ['the pick backed by nothing', [second], a, [false, false]],
       ['the pick over an empty pool', [], a, [false, true]],
-    ])('draws both choices with %s', (_name, pool, picked, disabled) => {
+    ])('draws both choices with %s', (_name, pool, picked, none) => {
       const { group, buttons, state } = fakeSegment(attr, names);
       offer([group], pool, isPR, picked);
-      expect([buttons[a].disabled, buttons[b].disabled]).toEqual(disabled);
-      expect(buttons[a].title !== '').toBe(disabled[0] as boolean);
+      expect([dimmed(buttons[a]), dimmed(buttons[b])]).toEqual(none);
+      // Dimmed, not disabled: the choice can still be pressed (#7363).
+      expect(
+        [buttons[a], buttons[b]].map((c) => c.disabled || locked(c)),
+      ).toEqual([false, false]);
+      expect(buttons[a].title !== '').toBe(none[0] as boolean);
+      expect(describedBy(buttons[a]) !== undefined).toBe(none[0] as boolean);
       expect(state.hidden).toBe(false);
     });
   },

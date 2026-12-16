@@ -88,7 +88,7 @@ filter-bar-widths.spec.ts,1.587,1,1,A,,0.0
 filter-choices-board.spec.ts,6.814,5,0,C,,6.8
 filter-choices-edges.spec.ts,1.995,4,2,A,,1.0
 filter-choices-held.spec.ts,4.876,7,7,A,,0.0
-filter-choices-pills.spec.ts,4.939,7,2,C,,3.5
+filter-choices-pills.spec.ts,4.939,9,3,C,,3.3
 filter-choices-static.spec.ts,3.883,9,2,C,,3.0
 filter-control-border.spec.ts,5.067,2,2,A,,0.0
 filter-cookie-trimmed.spec.ts,2.81,3,3,A,,0.0
