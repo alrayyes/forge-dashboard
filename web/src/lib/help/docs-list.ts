@@ -41,6 +41,30 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Each reason a row is blocked or waiting, and what to press.',
     group: 'merge',
   },
+  {
+    slug: 'merge-when-checks-pass',
+    title: 'Merge when checks pass',
+    description: 'Turn on Auto-merge, and what it waits for.',
+    group: 'merge',
+  },
+  {
+    slug: 'bring-a-branch-up-to-date',
+    title: 'Bring a branch up to date',
+    description: 'Update a branch that is behind, or ask a bot to rebase it.',
+    group: 'merge',
+  },
+  {
+    slug: 'rerun-failed-checks',
+    title: 'Rerun failed checks',
+    description: "Start failed jobs again, and what to do when you can't.",
+    group: 'merge',
+  },
+  {
+    slug: 'merge-stacked-pull-requests',
+    title: 'Merge stacked pull requests',
+    description: 'Spot a stack, and merge its pull requests in order.',
+    group: 'merge',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -121,6 +145,12 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'bring-a-branch-up-to-date',
       'rerun-failed-checks',
       'merge-stacked-pull-requests',
+      // Not written yet: the long page keeps its address until they are, since
+      // they hold what no short page says yet (automatic updates, bulk
+      // actions, the token grants a rerun needs).
+      'update-branches-automatically',
+      'act-on-many-pull-requests',
+      'fix-a-missing-token-permission',
     ],
   },
 };
