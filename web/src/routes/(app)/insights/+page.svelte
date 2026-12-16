@@ -48,13 +48,10 @@
   } from "#lib/insights.js";
   import {
     budgetLabel,
-    budgetLeftText,
-    budgetResetText,
     budgetNamed,
-    pollCostText,
     type RateLimitBudget,
-    rateLimitSeverity,
   } from "#lib/rate-limit.js";
+  import RateLimitGauge from "#lib/RateLimitGauge.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // A forge may track REST and GraphQL as two independent budgets (#361). The
@@ -91,18 +88,6 @@
     // Insights has no Milestone control, so a pick saved on Issues is not applied.
     return { ...sharedState.shared, created: "", updated: "", milestone: "" };
   }
-
-  // The gauge colour follows the budget's health, not forge identity —
-  // --tone-slate/--tone-orange don't pass as chart-mark fills (see the CSS
-  // comment on this card's rules). rateLimitSeverity grades each budget
-  // (#2929), the same grade the banner and the lock use; this only picks the
-  // colour for it.
-  const RATE_LIMIT_STATUS_CLASS = {
-    ok: "rl-good",
-    warning: "rl-warning",
-    low: "rl-critical",
-    exceeded: "rl-critical",
-  } as const;
 
   // Ticks so a gauge turns to "resets within a minute", and past exceeded,
   // without a new snapshot.
@@ -944,81 +929,6 @@
         grid-template-columns: 1fr;
       }
     }
-    .rate-limit-budget {
-      border-radius: 8px;
-    }
-    /* Exhausted reads as an alert, not just a colored bar — the same
-       "more prominent than a subtle fill" treatment the dashboard's own
-       red failed pill in the nav gets, borrowed here since a fully drained
-       budget is exactly as actionable as CI failing is. */
-    .rate-limit-budget.rl-exhausted {
-      background: var(--critical-bg);
-      border: 1px solid var(--critical);
-      padding: 8px 10px;
-    }
-    .rate-limit-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .rate-limit-forge {
-      font-size: 0.71875rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--ink-3);
-      font-weight: 500;
-    }
-    .rate-limit-count {
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-size: 0.78125rem;
-      color: var(--ink);
-    }
-    .rate-limit-budget.rl-exhausted .rate-limit-forge,
-    .rate-limit-budget.rl-exhausted .rate-limit-count {
-      color: var(--critical);
-      font-weight: 600;
-    }
-    .rate-limit-bar {
-      height: 16px;
-      border-radius: 8px;
-      background: var(--surface-sunken);
-      overflow: hidden;
-    }
-    .rate-limit-fill {
-      height: 100%;
-      border-radius: 8px;
-      min-width: 2px;
-    }
-    .rate-limit-fill.rl-good {
-      background: var(--good);
-    }
-    .rate-limit-fill.rl-warning {
-      background: var(--warning);
-    }
-    .rate-limit-fill.rl-critical {
-      background: var(--critical);
-    }
-    .rate-limit-reset {
-      font-size: 0.71875rem;
-      color: var(--ink-3);
-      margin: 4px 0 0;
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-    }
-    .rate-limit-budget.rl-exhausted .rate-limit-reset {
-      color: var(--critical);
-    }
-    .rate-limit-cost {
-      font-size: 0.71875rem;
-      color: var(--ink-3);
-      margin: 2px 0 0;
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-    }
-    .rate-limit-note {
-      font-size: 0.78125rem;
-      color: var(--ink-3);
-    }
 
     /* ---- filters — one row above the content it scopes, same as the
        dataviz house rule. .filter-bar and the Forge FilterGroup's pills
@@ -1412,46 +1322,6 @@
       failing. Not every forge reports one.
     </p>
 
-    {#snippet rateLimitBudget(kind: string, rl: RateLimitBudget | undefined)}
-      {#if !rl}
-        <div class="rate-limit-budget">
-          <div class="rate-limit-head">
-            <span class="rate-limit-forge">{kind}</span>
-          </div>
-          <p class="rate-limit-note">Not reported.</p>
-        </div>
-      {:else}
-        {@const pct = rl.limit > 0 ? (rl.remaining / rl.limit) * 100 : 0}
-        {@const severity = rateLimitSeverity(rl, now)}
-        {@const statusClass = RATE_LIMIT_STATUS_CLASS[severity]}
-        {@const exhausted = severity === "exceeded"}
-        <div
-          class={`rate-limit-budget${exhausted ? " rl-exhausted" : ""}`}
-          data-rate-limit-kind={kind}
-        >
-          <div class="rate-limit-head">
-            <span class="rate-limit-forge">{kind}</span>
-            <span class="rate-limit-count">{budgetLeftText(rl)}</span>
-          </div>
-          <div class="rate-limit-bar">
-            <div
-              class={`rate-limit-fill ${statusClass}`}
-              style={`width: ${pct}%`}
-            ></div>
-          </div>
-          <p class="rate-limit-reset">
-            {exhausted ? "Rate limit exceeded, " : ""}{budgetResetText(
-              rl.resetsAt,
-              now,
-            )}
-          </p>
-          {#if pollCostText(rl)}
-            <p class="rate-limit-cost">{pollCostText(rl)}</p>
-          {/if}
-        </div>
-      {/if}
-    {/snippet}
-
     <div id="rate-limit-list">
       {#each lastSnapshot.forges as f, i (`${f.forge}#${i}`)}
         {@const label = forgeLabelOf(f.forge)}
@@ -1459,7 +1329,11 @@
           <h3 class="rate-limit-forge-name">{label}</h3>
           <div class="rate-limit-budgets">
             {#each BUDGET_NAMES as name (name)}
-              {@render rateLimitBudget(budgetLabel(name), budgetNamed(f, name))}
+              <RateLimitGauge
+                kind={budgetLabel(name)}
+                budget={budgetNamed(f, name)}
+                {now}
+              />
             {/each}
           </div>
         </div>
