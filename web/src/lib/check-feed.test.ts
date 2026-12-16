@@ -927,11 +927,43 @@ describe('a stream that never answers', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  test('a watch with no list in time tells the listener', () => {
+  test('a watch still connecting gives up after the first wait', () => {
     const { feed } = harness(204, 5000);
     const got: CheckFeedMessage[] = [];
     feed.watch(pr, (m) => got.push(m));
     jest.advanceTimersByTime(4999);
+    expect(got).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(got).toEqual([{ error: 'no answer from the server' }]);
+  });
+
+  test('a watch on an open stream keeps loading past the first wait', () => {
+    // The server lists a branch only after its forge call, which can run long
+    // right after a merge. Silence on a live stream is not yet a failure (#7670).
+    const { feed, source } = harness(204, 5000);
+    source.open();
+    const got: CheckFeedMessage[] = [];
+    feed.watch(pr, (m) => got.push(m));
+    jest.advanceTimersByTime(5000);
+    expect(got).toEqual([]);
+  });
+
+  test('a list that comes after the first wait still arrives', () => {
+    const { feed, source } = harness(204, 5000);
+    source.open();
+    const got: CheckFeedMessage[] = [];
+    feed.watch(pr, (m) => got.push(m));
+    jest.advanceTimersByTime(10000);
+    source.emit('run', { ...pr, key: 'k', final: true, checks: [] });
+    expect(got).toEqual([{ checks: [] }]);
+  });
+
+  test('a stream that stays silent still ends in an error', () => {
+    const { feed, source } = harness(204, 5000);
+    source.open();
+    const got: CheckFeedMessage[] = [];
+    feed.watch(pr, (m) => got.push(m));
+    jest.advanceTimersByTime(14999);
     expect(got).toEqual([]);
     jest.advanceTimersByTime(1);
     expect(got).toEqual([{ error: 'no answer from the server' }]);
