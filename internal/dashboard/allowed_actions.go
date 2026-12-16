@@ -47,10 +47,30 @@ type Blocked struct {
 	Code    ActionCode `json:"code"`
 	Message string     `json:"message"`
 	Next    string     `json:"next,omitempty"`
+	// Reason is a stable name for why Merge is blocked, for a client that
+	// links to help. Code alone can't: blocked_by_protection covers several
+	// reasons. Unset when the reason has no help to link to.
+	Reason BlockedReason `json:"reason,omitempty"`
 	// Since is when the rows on show were read, set only with
 	// ActionForgeUnreachable and only when the dashboard knows.
 	Since *time.Time `json:"since,omitempty"`
 }
+
+// BlockedReason names why Merge is blocked, more finely than ActionCode.
+type BlockedReason string
+
+// The reasons Merge can be blocked for. Each is a value of Blocked.Reason.
+const (
+	ReasonBlockedByForge      BlockedReason = "blocked_by_forge"
+	ReasonCIFailing           BlockedReason = "ci_failing"
+	ReasonRunCancelled        BlockedReason = "run_cancelled"
+	ReasonApproval            BlockedReason = "approval"
+	ReasonDraft               BlockedReason = "draft"
+	ReasonBehind              BlockedReason = "behind"
+	ReasonConflict            BlockedReason = "conflict"
+	ReasonConflictUnconfirmed BlockedReason = "conflict_unconfirmed"
+	ReasonStacked             BlockedReason = "stacked"
+)
 
 // AllowedActions works out which actions a pull request offers, from the
 // pull request's own fields (#805). It holds what the page used to decide for
@@ -251,7 +271,7 @@ func blockHeadPushes(pr PullRequest, actions []ActionAvailability) {
 const HeadPushBlockedNext = "Approve them on GitHub, then this can run"
 
 func approvalReason() Blocked {
-	return Blocked{Code: ActionBlockedByProtection, Message: "Workflow runs are waiting for approval", Next: "Approve them on GitHub to unlock Merge"}
+	return Blocked{Code: ActionBlockedByProtection, Message: "Workflow runs are waiting for approval", Next: "Approve them on GitHub to unlock Merge", Reason: ReasonApproval}
 }
 
 // markPrimary sets Primary on the one action that is the pull request's main
@@ -416,18 +436,18 @@ func mergeAvailability(pr PullRequest) ActionAvailability {
 		parent := "#" + strconv.Itoa(pr.StackedOn.Number)
 
 		return mergeBlocked(ActionStacked, "Stacked on "+parent+". Merge that one first.",
-			"Merge unlocks once "+parent+" merges and this pull request is retargeted.")
+			"Merge unlocks once "+parent+" merges and this pull request is retargeted.", ReasonStacked)
 	case pr.MergeStatus == MergeConflicting && pr.ConflictConfirmed != nil && !*pr.ConflictConfirmed:
 		// Only the forge's flag, false for a while, says so (#3308).
 		return unconfirmedConflictMerge(pr)
 	case pr.MergeStatus == MergeConflicting:
-		return mergeBlocked(ActionConflict, "Merge conflict", "Resolve it on the forge to unlock Merge")
+		return mergeBlocked(ActionConflict, "Merge conflict", "Resolve it on the forge to unlock Merge", ReasonConflict)
 	case pr.MergeStatus == MergeChecking:
 		// The forge's flag is false while it rechecks after a base push, the
 		// same as for a conflict, so Merge waits without calling it one (#3304).
-		return mergeBlocked(ActionChecksPending, "Checking for conflicts", "")
+		return mergeBlocked(ActionChecksPending, "Checking for conflicts", "", "")
 	case pr.Draft:
-		return mergeBlocked(ActionNotMergeable, "Draft pull request", "")
+		return mergeBlocked(ActionNotMergeable, "Draft pull request", "", ReasonDraft)
 	case pr.MergeStatus == MergeUnstable:
 		// GitHub says it can merge: only checks branch protection doesn't
 		// require are failing or running (#955, #956). Required ones would
@@ -435,7 +455,7 @@ func mergeAvailability(pr PullRequest) ActionAvailability {
 		return ActionAvailability{Action: ActionMerge}
 	case pr.CI == CIPending:
 		// Overrides a forge that says mergeable while checks still run (#385).
-		return mergeBlocked(ActionChecksPending, "Waiting for CI to finish", "")
+		return mergeBlocked(ActionChecksPending, "Waiting for CI to finish", "", "")
 	case heldForApproval(pr):
 		// Held runs report nothing until a maintainer approves them (#1929),
 		// so "CI is failing" would send the user the wrong way. Bringing a
@@ -443,17 +463,17 @@ func mergeAvailability(pr PullRequest) ActionAvailability {
 		// is the reason to give ahead of being behind.
 		r := approvalReason()
 
-		return mergeBlocked(r.Code, r.Message, r.Next)
+		return mergeBlocked(r.Code, r.Message, r.Next, r.Reason)
 	case pr.Behind && pr.MergeStatus != MergeMergeable:
-		return mergeBlocked(ActionBehind, "Behind the base branch", "")
+		return mergeBlocked(ActionBehind, "Behind the base branch", "", ReasonBehind)
 	default:
 		return forgeMergeAvailability(pr)
 	}
 }
 
 // mergeBlocked is Merge listed with the reason it can't be taken yet.
-func mergeBlocked(code ActionCode, message, next string) ActionAvailability {
-	return ActionAvailability{Action: ActionMerge, Blocked: &Blocked{Code: code, Message: message, Next: next}}
+func mergeBlocked(code ActionCode, message, next string, reason BlockedReason) ActionAvailability {
+	return ActionAvailability{Action: ActionMerge, Blocked: &Blocked{Code: code, Message: message, Next: next, Reason: reason}}
 }
 
 // forgeMergeAvailability is the last of Merge's rules: what the forge itself
@@ -462,13 +482,13 @@ func mergeBlocked(code ActionCode, message, next string) ActionAvailability {
 func forgeMergeAvailability(pr PullRequest) ActionAvailability {
 	switch {
 	case pr.MergeStatus == MergeBlocked && pr.CI == CIFailure:
-		return mergeBlocked(ActionChecksFailing, "Blocked, CI is failing", "")
+		return mergeBlocked(ActionChecksFailing, "Blocked, CI is failing", "", ReasonCIFailing)
 	case pr.MergeStatus == MergeBlocked && pr.CI == CICancelled:
-		return mergeBlocked(ActionBlockedByProtection, "Blocked, the only run was cancelled", "Run the checks again to unlock Merge")
+		return mergeBlocked(ActionBlockedByProtection, "Blocked, the only run was cancelled", "Run the checks again to unlock Merge", ReasonRunCancelled)
 	case pr.MergeStatus == MergeBlocked:
-		return mergeBlocked(ActionBlockedByProtection, "Blocked by the forge", "A required check or review is missing")
+		return mergeBlocked(ActionBlockedByProtection, "Blocked by the forge", "A required check or review is missing", ReasonBlockedByForge)
 	case pr.MergeStatus != MergeMergeable:
-		return mergeBlocked(ActionStatusUnknown, "Merge status not known yet", "")
+		return mergeBlocked(ActionStatusUnknown, "Merge status not known yet", "", "")
 	}
 
 	return ActionAvailability{Action: ActionMerge}
@@ -479,10 +499,10 @@ func forgeMergeAvailability(pr PullRequest) ActionAvailability {
 // when the pull request offers it (#3965).
 func unconfirmedConflictMerge(pr PullRequest) ActionAvailability {
 	if _, offered := updateBranchAvailability(pr); offered {
-		return mergeBlocked(ActionConflict, "Conflict not confirmed", "The forge hasn't confirmed it. Update the branch to find out")
+		return mergeBlocked(ActionConflict, "Conflict not confirmed", "The forge hasn't confirmed it. Update the branch to find out", ReasonConflictUnconfirmed)
 	}
 
-	return mergeBlocked(ActionConflict, "Conflict not confirmed", "The forge hasn't confirmed it. Wait for it to finish checking, or open the pull request on the forge")
+	return mergeBlocked(ActionConflict, "Conflict not confirmed", "The forge hasn't confirmed it. Wait for it to finish checking, or open the pull request on the forge", ReasonConflictUnconfirmed)
 }
 
 // updateBranchAvailability: only a pull request that is behind and has
