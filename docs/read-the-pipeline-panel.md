@@ -4,6 +4,10 @@ Press the CI pill on a row to open the pipeline panel. It lists every job and
 check on the head commit, each with its state, its name and a link to its page
 on the forge. It is read fresh each time you open it.
 
+Under the title sits the same pill the row shows, with its done-over-total
+count, and "Updates live". The pill is only a reading: it isn't a button there.
+It follows the checks as they change.
+
 ## What the states mean
 
 A **Skipped** check never ran, so it is never counted as passed. Four skipped

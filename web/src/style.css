@@ -4471,6 +4471,15 @@ button.bottom-nav-link {
   font-family: "IBM Plex Mono", ui-monospace, monospace;
   overflow-wrap: anywhere;
 }
+.pipeline-dialog-live {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 0.78125rem;
+  color: var(--ink-3);
+}
 .pipeline-dialog-close {
   flex: none;
   display: inline-flex;
