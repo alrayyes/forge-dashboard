@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.47.0](https://github.com/alrayyes/forge-dashboard/compare/v18.46.0...v18.47.0) (2026-12-16)
+
+
+### Features
+
+* **web:** give the milestone dialog state icons, a phone sheet and a count at the end of the list ([#7662](https://github.com/alrayyes/forge-dashboard/issues/7662)) ([1637de3](https://github.com/alrayyes/forge-dashboard/commit/1637de3417f627e451f5d780011ddd48207ce8f7))
+
 ## [18.46.0](https://github.com/alrayyes/forge-dashboard/compare/v18.45.1...v18.46.0) (2026-12-16)
 
 
