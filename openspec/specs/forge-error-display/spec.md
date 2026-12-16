@@ -48,6 +48,13 @@ instead of the raw error string.
   condition, and its details say when the budget resets, why the forge
   limits requests, and what still works
 
+#### Scenario: The status stays in view while the list scrolls
+
+- **WHEN** a list card is scrolled
+- **THEN** only the card header stays at the top of the screen, and it
+  is released on a screen 480px tall or less and while the stacked bulk
+  buttons make it tall, so enlarged text still reflows
+
 #### Scenario: An unrecognized failure
 
 - **WHEN** a forge error doesn't match any of the above kinds

@@ -937,7 +937,10 @@ section.board {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   margin-bottom: 22px;
-  overflow: hidden;
+  /* clip, not hidden: hidden makes the card a scroll container, and the sticky
+     header below would stick to the card instead of the page. */
+  overflow: clip;
+  min-width: 0;
 }
 /* The clip is for the rounded corners, and it would also cut off a locked
    button's reason where it hangs past the last row (#6408). It is lifted only
@@ -977,6 +980,32 @@ section.board:has(.row-action-locked:is(:hover, :focus-within))
   color: var(--ink-2);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* The card header stays in view while the list scrolls (#6350). It is
+   released below where it would cover too much of the screen. */
+section.board > .board-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface);
+  /* Opaque and square, so keep the card's top corners where a popover lifts
+     the card's clip. */
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+/* A focused control scrolls into view below the header and not under it
+   (WCAG 2.4.11). */
+html {
+  scroll-padding-top: 6rem;
+}
+/* A short viewport, which is what 400% text leaves, so enlarged text reflows. */
+@media (height <= 480px) {
+  html {
+    scroll-padding-top: 0;
+  }
+  section.board > .board-head {
+    position: static;
+  }
 }
 
 /* The count is a result total: the number is the one thing a person scans for
@@ -6464,6 +6493,10 @@ footer a[aria-current="page"] {
 /* A phone or small screen (760px and narrower): the live control and the count share the first
    line and each action is a full-width 44px button below, one per line. */
 @media (width <= 760px) {
+  /* With the stacked buttons showing, the header is far taller than 64px. */
+  section.board > .board-head:has(.bulk-action:not([hidden])) {
+    position: static;
+  }
   .board-head-controls {
     flex: 1 1 100%;
     justify-content: space-between;

@@ -27,7 +27,11 @@ what changed ("List updated: 1 added, 2 removed"). One live control leads the
 right-hand controls in the header of every list card (Pull requests, Bots,
 Issues, Releases and Main branches): a status word reading "Live", "Paused",
 "Slow to answer", "Starting up" or "Not updating", "12 seconds ago",
-a **Live updates** switch and a refresh button. The switch is your own control:
+a **Live updates** switch and a refresh button. On the Pull requests, Bots,
+Releases and Issues cards the header stays at the top of the screen while the
+list scrolls. It lets go on a phone showing the bulk buttons, where it is tall,
+and on a screen 480px tall or less, so text enlarged to 400% still wraps. The
+switch is your own control:
 turning it off stops every automatic update until you turn it on again, which
 applies what waited (Refresh now still works). The time is the snapshot's own:
 it holds still while paused and moves to the newest one when you switch back
