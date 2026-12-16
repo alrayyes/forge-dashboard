@@ -5,10 +5,9 @@ import { navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #6823: a forge whose freshest read is just before its snapshot is not called
-// unreachable, by the banner or by the live region. Why a browser: the banner
-// reads the store's marked forges while the live region reads what the page
-// builds from the raw snapshot, and no lower layer covers that wiring (the unit
-// tests feed each already marked). The incident's shape: a failed full refresh
+// unreachable by the live region. Why a browser: the live region reads what the
+// page builds from the raw snapshot, and no lower layer covers that wiring (the
+// unit tests feed each already marked). The incident's shape: a failed full refresh
 // kinded unreachable, the complete read equal to the freshest, 20s old.
 
 async function open(page: Page, freshestReadAt: boolean) {
@@ -65,14 +64,9 @@ async function open(page: Page, freshestReadAt: boolean) {
 }
 
 test.describe('a read just before the snapshot (#6823)', () => {
-  test('the banner and the live region both say the full refresh failed', async ({
-    page,
-  }) => {
+  test('the live region says the full refresh failed', async ({ page }) => {
     await open(page, true);
 
-    await expect(page.locator('#unreachable-banner')).toContainText(
-      /^\s*GitHub's last full refresh failed\./,
-    );
     await expect(page.locator('#forge-health-live')).toContainText(
       'GitHub full refresh failed',
     );
@@ -81,12 +75,11 @@ test.describe('a read just before the snapshot (#6823)', () => {
     );
   });
 
-  test('with no read since, both still say unreachable', async ({ page }) => {
+  test('with no read since, the live region still says unreachable', async ({
+    page,
+  }) => {
     await open(page, false);
 
-    await expect(page.locator('#unreachable-banner')).toContainText(
-      /^\s*GitHub is unreachable\./,
-    );
     await expect(page.locator('#forge-health-live')).toContainText(
       'GitHub unreachable',
     );

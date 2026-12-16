@@ -3,6 +3,7 @@
   // time of the snapshot shown, the Live updates switch (#6137) and a refresh
   // icon. The page owns what pausing and refreshing do; this draws them.
   import { onMount } from "svelte";
+  import type { Schema } from "#lib/data/api.js";
   import { FRESH, isNotUpdating, type Freshness } from "#lib/freshness.js";
   import {
     liveStatus,
@@ -24,6 +25,9 @@
     forges = [],
     freshness = FRESH,
     kept = false,
+    shared,
+    onsignin,
+    onretry,
   }: {
     paused: boolean;
     updatedAt: string | null;
@@ -42,6 +46,12 @@
     // The rows are the last snapshot, kept from the page before, until the
     // first answer replaces them.
     kept?: boolean;
+    // What every forge failing together says about where the fault is.
+    shared?: Schema<"SharedFailure">;
+    // Opens the sign-in page; the shared route when absent.
+    onsignin?: () => void;
+    // Asks the forges again from the details; the refresh button's when absent.
+    onretry?: () => void;
   } = $props();
 
   let now = $state(Date.now());
@@ -150,7 +160,9 @@
   bind:this={details}
   {forges}
   {now}
-  onretry={onrefresh ? () => onrefresh?.() : undefined}
+  {shared}
+  {onsignin}
+  onretry={onretry ?? (onrefresh ? () => onrefresh?.() : undefined)}
   busy={refreshing || locked}
   fallback={() => document.getElementById("force-refresh-button")}
 />

@@ -54,9 +54,9 @@
   }}
 />
 
-<!-- The unreachable banner above it already says what the marked rows are. -->
+<!-- Another notice above it already says what the marked rows are. -->
 <Story
-  name="Beside the unreachable banner"
+  name="Beside another notice"
   args={{ forges: [forgejo], besideBanner: true }}
   play={async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole("status")).toHaveTextContent(

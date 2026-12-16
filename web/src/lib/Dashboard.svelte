@@ -142,7 +142,6 @@
     ErrorBanner,
     ForgeHealthBar,
     HealthBanners,
-    UnreachableBanner,
     createReadFailed,
     createUpdatingBanner,
     UPDATING_LOCK,
@@ -239,6 +238,7 @@
   import * as pageSubscriptions from "#lib/page-subscriptions.js";
   import * as titleSearchShortcut from "#lib/title-search-shortcut.js";
   import * as dismissHandlers from "#lib/dismiss-handlers.js";
+  import type { Schema } from "#lib/data/api.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import {
     type QueuedActionItem,
@@ -398,6 +398,7 @@
 
   // The forges the toolbar's health draws and says.
   let healthForges = $state.raw<Forge[]>([]);
+  let sharedFailure = $state.raw<Schema<"SharedFailure"> | undefined>();
   // What the banners above the list say; features/forge-health fills it.
   const banners = new HealthBanners();
   // The saved picks this page does not offer, said under the filter bar.
@@ -515,15 +516,12 @@
     // What the banners are told, and the re-enable at a rate limit's reset.
     const {
       renderEarlierData,
-      renderUnreachableBanner,
-      renderRateLimitBanner,
       rateLimitsRead,
       showError,
       clearError,
       stop: stopBanners,
     } = createBannerDraws(banners, {
       said: dashboard,
-      firstRefreshDone: () => firstRefresh.done,
       listsPulls: () => !!document.getElementById("pr-rows"),
       pulls: () => prShown.items,
       draw: drawNow,
@@ -2063,19 +2061,14 @@
       if (hadFocus && clearFiltersButton.hidden) focusFilterBar();
     });
 
-    // The status resource names the phase, so Starting up shows at once and the
-    // forge banner waits for the forges' first reads.
-    const stopServiceStatus = onServiceStatus(() => {
-      updating.sync();
-      renderUnreachableBanner();
-    });
+    // The status resource names the phase, so Starting up shows at once.
+    const stopServiceStatus = onServiceStatus(() => updating.sync());
 
     const stopTick = pageSubscriptions.everySecond([
       () => feedbackUI.tick(),
       () => refreshResetTexts(document),
-      // Cheap to call unconditionally — it removes and, only if there's
-      // still something exhausted, redraws a handful of rows.
-      renderRateLimitBanner,
+      // The earlier-data notice's age counts.
+      renderEarlierData,
     ]);
 
     // ---- queued actions (#680, #714) ----
@@ -2103,6 +2096,7 @@
         registerForgeCapabilities(data.forges);
         refreshForgePills();
         healthForges = liveFacts(data);
+        sharedFailure = data.sharedFailure;
       },
       forgesRead(recovered, data) {
         // A forge that answers again gets its controls back, and one polite
@@ -2226,7 +2220,7 @@
     const stopTimezone = pageSubscriptions.redrawOnTimezoneChange({
       subscribe: onTimezoneChange,
       generatedAt: () => dashboard.generatedAt,
-      renderBanner: renderRateLimitBanner,
+      renderBanner: renderEarlierData,
       renderBoard: renderPRBoard,
     });
 
@@ -2256,6 +2250,8 @@
 {#snippet liveControl()}
   <LiveControl
     forges={healthForges}
+    shared={sharedFailure}
+    onretry={retryRefresh}
     freshness={connection.freshness}
     paused={livePaused}
     updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
@@ -2409,19 +2405,7 @@
   <div class="dashboard-toolbar">
     <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
-  <UnreachableBanner
-    down={banners.down}
-    shared={banners.shared}
-    earlier={banners.earlier}
-    refused={banners.refused}
-    ago={relativeTime}
-    onretry={retryRefresh}
-  />
-  <EarlierDataNotice
-    forges={banners.notice}
-    besideBanner={banners.earlier}
-    ago={relativeTime}
-  />
+  <EarlierDataNotice forges={banners.notice} ago={relativeTime} />
   <ErrorBanner error={banners.error} />
   <div
     class="filter-bar"

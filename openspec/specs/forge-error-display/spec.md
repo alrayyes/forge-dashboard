@@ -115,7 +115,7 @@ reaches the forge replaces the mark with its real reachability.
   counting deadline and skipped passes together
 - **THEN** the forge is no longer `starting`, its health carries the
   `unreachable` error kind and no cause, the saved rows stay, and the
-  unreachable banner appears
+  live status details say it is unreachable
 
 #### Scenario: A good read after the outage
 
@@ -126,7 +126,7 @@ reaches the forge replaces the mark with its real reachability.
 #### Scenario: A forge that is really down at start-up
 
 - **WHEN** the first refresh reports a forge as failing
-- **THEN** the unreachable banner appears, as for any outage, and no chip is
+- **THEN** the live status details say it is unreachable, as for any outage, and no chip is
   drawn for that forge unless it is also rate limited
 
 #### Scenario: The first refresh finishes
