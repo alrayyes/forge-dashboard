@@ -87,16 +87,23 @@ describe('the legacy pages', () => {
 });
 
 describe('the legacy list in the index', () => {
-  test('leaves out a page that has a replacement list', () => {
-    const legacy = [
-      { slug: 'old', title: 'Old', description: 'x' },
-      { slug: 'kept', title: 'Kept', description: 'y' },
-    ];
+  const legacy = [
+    { slug: 'old', title: 'Old', description: 'x' },
+    { slug: 'kept', title: 'Kept', description: 'y' },
+  ];
+  const old = { old: { title: 'Old', replacedBy: ['a'] } };
+
+  test('leaves out a page once a replacement is written', () => {
     expect(
-      indexLegacy(legacy, { old: { title: 'Old', replacedBy: ['a'] } }).map(
-        (d) => d.slug,
-      ),
+      indexLegacy(legacy, [page('a', 'merge')], old).map((d) => d.slug),
     ).toEqual(['kept']);
+  });
+
+  test('keeps an old address listed while no replacement is written', () => {
+    expect(indexLegacy(legacy, [], old).map((d) => d.slug)).toEqual([
+      'old',
+      'kept',
+    ]);
   });
 });
 

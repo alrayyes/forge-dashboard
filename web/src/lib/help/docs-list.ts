@@ -142,12 +142,16 @@ export function replacementsFor(
   );
 }
 
-// The legacy pages the index still lists: not one with a replacement list.
+// The legacy pages the index still lists: all but one whose replacements are
+// written, since that address opens their list instead (see resolveSlug).
 export function indexLegacy(
   legacy: readonly UserDoc[] = LEGACY_DOCS,
+  written: readonly WrittenDoc[] = USER_DOCS,
   old: Readonly<Record<string, OldAddress>> = OLD_ADDRESSES,
 ): UserDoc[] {
-  return legacy.filter((d) => !(d.slug in old));
+  return legacy.filter(
+    (d) => replacementsFor(d.slug, written, old).length === 0,
+  );
 }
 
 export interface Layout {
