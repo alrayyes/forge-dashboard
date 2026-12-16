@@ -27,6 +27,9 @@ const (
 	setupErrAppCreationFailed        = "app_creation_failed"
 	setupErrAppSaveFailed            = "app_save_failed"
 	setupErrApplyFailed              = "apply_failed"
+	// setupErrNeedsReconnect is no failure: a dashboard sign-in worked, and
+	// Settings is told the stored link needs a new sign-in.
+	setupErrNeedsReconnect = "needs_reconnect"
 )
 
 // redirectSetupError sends the browser back to the setup page with a code.

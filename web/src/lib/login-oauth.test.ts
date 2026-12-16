@@ -25,10 +25,6 @@ describe('signInErrorMessage', () => {
     ],
     ['invalid_state', 'Sign-in timed out. Try again.'],
     ['access_denied', 'Sign-in was cancelled on GitHub.'],
-    [
-      'needs_reconnect',
-      'Reconnect GitHub in Settings from a signed-in device.',
-    ],
     ['no_account', 'Register a passkey first.'],
     [
       'not_available',

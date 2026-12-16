@@ -1098,7 +1098,11 @@ paths:
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
         `account_unreadable`, `forge_unreachable`, `rate_limited` or
         `internal`. `forge_unreachable` means the forge didn't answer, or
-        answered with a server error. A sign-in's
+        answered with a server error. When the account is the linked one but
+        the forge has rejected the link stored for it (a revoked or expired
+        token), the session still starts, and the redirect goes to
+        `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+        instead of `next`, so Settings can say to sign in again. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -1324,7 +1328,11 @@ paths:
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
         `account_unreadable`, `forge_unreachable`, `rate_limited` or
         `internal`. `forge_unreachable` means the forge didn't answer, or
-        answered with a server error. A sign-in's
+        answered with a server error. When the account is the linked one but
+        the forge has rejected the link stored for it (a revoked or expired
+        token), the session still starts, and the redirect goes to
+        `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+        instead of `next`, so Settings can say to sign in again. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -7473,7 +7481,9 @@ components:
         sign-in started there. Nothing was stored, except that a sign-in ending
         in `installations_unavailable` did link the account, and one ending in
         `apply_failed` (from creating the GitHub App) did store the app, which
-        may already be in effect. A client treats a
+        may already be in effect. `needs_reconnect` is no failure: a sign-in to
+        the dashboard worked and a session started, but the forge had rejected
+        the link stored for that account. A client treats a
         value it doesn't know as a generic failure.
       x-extensible-enum:
         - access_denied
@@ -7488,6 +7498,7 @@ components:
         - app_creation_failed
         - app_save_failed
         - apply_failed
+        - needs_reconnect
     SetupInstallation:
       type: object
       required: [id, accountLogin, saved, suspended]
