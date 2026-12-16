@@ -76,7 +76,7 @@ jobs:
       # reduces the palette to 128 colours and strips metadata.
       - name: compress the images
         run: |
-          set -euo pipefail
+          set -eu
           cd screenshots-out
           before=$(du -sk . | cut -f1)
           mogrify -strip -dither None -colors 128 \
@@ -87,7 +87,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
+          set -eu
           # A fresh repository holding only the images, so the branch is one
           # commit with no history. The container's checkout belongs to another
           # user, hence the safe.directory-free fresh init.
