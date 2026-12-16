@@ -71,7 +71,13 @@ function whatRows(e: ServerEvent): FieldRow[] {
   if (e.status !== undefined) out.push(row('Status', outcome, `${e.status}`));
   const result = e.code ? (RESULTS[e.code] ?? outcome) : outcome;
   out.push(row('Result', result, e.code));
-  out.push(row('Severity', SEVERITIES[e.severity], e.severity));
+  out.push(
+    row(
+      'Severity',
+      SEVERITIES[e.severity] || e.severity || 'Unknown',
+      e.severity || undefined,
+    ),
+  );
   return out;
 }
 
@@ -102,7 +108,7 @@ function whoRows(e: ServerEvent): FieldRow[] {
 /** Every stored field of an event, grouped as the dialog draws it. */
 export function eventSections(
   e: ServerEvent,
-  when: { time: string; ago: string },
+  when: { time: string },
 ): Section[] {
   const timeRows = [row('Time', when.time)];
   if (e.durationMs !== undefined)

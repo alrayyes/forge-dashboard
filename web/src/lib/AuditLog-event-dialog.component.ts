@@ -107,3 +107,15 @@ test('copy results holds the query, cut, earliest and each event once', async ()
   expect(out.cut).toBe(true);
   expect(out.events).toEqual([merge]);
 });
+
+test('selecting text in a row does not open the event', async () => {
+  serve();
+  render(AuditLog);
+  const cell = page.getByRole('cell', { name: 'Merged', exact: true });
+  await expect.element(cell).toBeVisible();
+  const el = cell.element();
+  getSelection()?.selectAllChildren(el);
+  // A drag-select ends in a click with the selection still held.
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(document.querySelectorAll('dialog[open]')).toHaveLength(0);
+});

@@ -493,6 +493,8 @@
   function rowOpen(e: ServerEvent, ev: MouseEvent) {
     const el = ev.target as HTMLElement;
     if (el.closest("a, button")) return;
+    // Selecting text in a row is not asking to open it.
+    if (getSelection()?.toString()) return;
     const btn = (ev.currentTarget as HTMLElement).querySelector<HTMLElement>(
       "button[aria-haspopup='dialog']",
     );

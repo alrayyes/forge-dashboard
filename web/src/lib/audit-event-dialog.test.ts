@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { eventSections, resultsJson } from './audit-event-dialog';
 
-const fmt = { time: '2026-12-12 10:14:03 +01:00', ago: '12 min ago' };
+const fmt = { time: '2026-12-12 10:14:03 +01:00' };
 
 const merge = {
   id: 7,
@@ -76,6 +76,21 @@ describe('eventSections', () => {
       value: 'teal',
       code: undefined,
     });
+  });
+});
+
+describe('severity', () => {
+  const severity = (value: string) =>
+    rows({ ...merge, severity: value as never }, 'What').find(
+      (r) => r.label === 'Severity',
+    );
+
+  test('an unknown value is shown raw, never blank', () => {
+    expect(severity('fatal')).toMatchObject({ value: 'fatal', code: 'fatal' });
+  });
+
+  test('an empty value reads Unknown', () => {
+    expect(severity('')?.value).toBe('Unknown');
   });
 });
 

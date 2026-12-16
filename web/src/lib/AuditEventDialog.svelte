@@ -59,9 +59,7 @@
   const outcome = $derived(event ? outcomeView(event) : null);
   const target = $derived(event ? targetOf(event) : null);
   const sections = $derived(
-    event
-      ? eventSections(event, { time: stamp(event.at), ago: ago(event.at) })
-      : [],
+    event ? eventSections(event, { time: stamp(event.at) }) : [],
   );
   const kind = $derived(
     event?.type === "forge_call"
@@ -88,7 +86,32 @@
   {#if event && outcome}
     <div class="ae-header">
       <div class="ae-top">
-        <span class="ae-pill tone-{outcome.tone}">{outcome.label}</span>
+        <span class="ae-pill tone-{outcome.tone}">
+          <svg
+            viewBox="0 0 16 16"
+            width="12"
+            height="12"
+            aria-hidden="true"
+            focusable="false"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            {#if outcome.shape === "check"}
+              <path d="m3 8.5 3.5 3.5L13 4.5" />
+            {:else if outcome.shape === "triangle"}
+              <path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3v.2" />
+            {:else if outcome.shape === "cross"}
+              <path d="m4 4 8 8M12 4l-8 8" />
+            {:else}
+              <!-- An outcome this build doesn't know: the tag shape. -->
+              <path d="M2.5 2.5h5l6 6-5 5-6-6zM5.5 5.5v.1" />
+            {/if}
+          </svg>
+          {outcome.label}
+        </span>
         <span class="ae-kind">{kind}</span>
         <button
           type="button"
@@ -183,6 +206,9 @@
   .ae-footer {
     padding: 0.9rem 1rem;
   }
+  .ae-footer {
+    padding-bottom: calc(0.9rem + env(safe-area-inset-bottom, 0px));
+  }
   .ae-body section {
     border-top: 1px solid var(--border);
   }
@@ -197,6 +223,9 @@
     flex: 1;
   }
   .ae-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     border-radius: 999px;
     padding: 0.1rem 0.6rem;
     font-size: 0.8rem;
@@ -213,6 +242,10 @@
   .ae-pill.tone-bad {
     color: var(--critical);
     background: var(--critical-bg);
+  }
+  .ae-pill.tone-neutral {
+    color: var(--ink-2);
+    background: var(--surface-2, transparent);
   }
   .ae-close {
     min-width: 44px;
