@@ -528,11 +528,13 @@ for (const width of [1280]) {
 // On a phone the confirmed conflict row (the 8th) is 59px taller: it gained
 // the Resolve link (#5886), which sits in the card's action tier like every
 // other row's button (4px margin, 10px padding, 1px divider, 44px target).
+// The long check pill's row is 5px taller where the comment pill sits on a
+// line of its own: the pill is 28px drawn, not 23 (#5892).
 const HEIGHTS = {
-  1190: [85, 78, 85, 85, 85, 85, 85, 127, 62, 84],
-  1024: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
-  861: [113, 106, 113, 113, 113, 113, 113, 155, 77, 112],
-  820: [113, 106, 113, 114, 113, 113, 149, 172.5, 77, 112],
+  1190: [85, 83, 85, 85, 85, 85, 85, 127, 62, 84],
+  1024: [113, 111, 113, 113, 113, 113, 113, 155, 77, 112],
+  861: [113, 111, 113, 113, 113, 113, 113, 155, 77, 112],
+  820: [113, 111, 113, 114, 113, 113, 149, 172.5, 77, 112],
   390: [233, 218, 233, 233, 233, 257, 233, 280, 168, 299],
 };
 

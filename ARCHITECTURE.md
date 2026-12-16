@@ -441,6 +441,9 @@ One Go binary serves all of it. `web/` builds to static files that
   What a row waits on, and the timer that turns an unknown merge status into a
   late one, is `features/rows/row-waits.ts`. Which button a row draws in its
   action column, and beside Merge, is `features/rows/row-action-cell.ts`.
+  The comment pill is `features/rows/ReviewPill.svelte`: it shows the open
+  thread count where the forge reports one and the comment total otherwise,
+  and draws 28px with a 44px target on a phone from a pseudo-element.
 - **What holds a list update back** while the reader types, scrolls, hovers or
   has a dialog open is `web/src/lib/board-holds.ts`.
 - **How the board gets its snapshots** is `web/src/lib/board-reads.ts`
