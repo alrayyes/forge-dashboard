@@ -30,6 +30,15 @@
     }
   }
 
+  const spent = (remaining = 0) => [
+    {
+      name: "rest" as const,
+      limit: 5000,
+      remaining,
+      resetsAt: new Date(Date.now() + 3_600_000).toISOString(),
+    },
+  ];
+
   const onpause = fn();
   const onrefresh = fn();
 </script>
@@ -373,5 +382,170 @@
       within(dialog).getByRole("button", { name: "Close" }),
     );
     await waitFor(() => expect(document.activeElement).toBe(status));
+  }}
+/>
+
+<!-- A rejected token: the worst fault, named with its forge (#6350). -->
+<Story
+  name="Token rejected"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", reachable: false, errorKind: "unauthorized" }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("github: token rejected");
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- A wrong instance URL (#6350). -->
+<Story
+  name="Wrong URL"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", reachable: false, errorKind: "not_found" }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("github: wrong URL");
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- A spent budget names itself although the forge answers (#6350). -->
+<Story
+  name="Budget spent"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", rateLimits: spent() }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("github: budget spent");
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- An expired sign-in (#6350). -->
+<Story
+  name="Sign-in expired"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", reachable: false, errorKind: "signin_expired" },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("github: sign-in expired");
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- The forge answers with an upstream error (#6350). -->
+<Story
+  name="Degraded"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", reachable: false, errorKind: "upstream_error" },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("github: degraded");
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- A forge that does not answer, with no more specific kind (#6350). -->
+<Story
+  name="Not reachable"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", reachable: false }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("github: not reachable");
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- Two faulty forges: the worst one is named and the other is counted. -->
+<Story
+  name="Two faults"
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [
+      { forge: "github", reachable: false, errorKind: "upstream_error" },
+      { forge: "forgejo", reachable: false, errorKind: "unauthorized" },
+    ],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(
+      control(canvasElement).querySelector(".live-status")?.textContent?.trim(),
+    ).toBe("forgejo: token rejected +1");
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
+  }}
+/>
+
+<!-- The details sheet at phone width, open, with no violation (#6350). -->
+<Story
+  name="Details at phone width"
+  globals={{ viewport: { value: "mobile1" } }}
+  args={{
+    paused: false,
+    updatedAt: ago(12),
+    forges: [{ forge: "github", rateLimits: spent() }],
+    onpause,
+    onrefresh,
+  }}
+  play={async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", {
+        name: "github: budget spent",
+      }),
+    );
+    await expect(
+      within(canvasElement).getByRole("dialog", { name: "Forge status" }),
+    ).toBeTruthy();
+    await expectNoViolations(canvasElement, "light");
+    await expectNoViolations(canvasElement, "dark");
   }}
 />
