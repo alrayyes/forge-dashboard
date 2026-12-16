@@ -454,6 +454,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/issues/reopen", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueReopen(deps))))
 	mux.Handle("POST /api/v1/issues/comment", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueComment(deps))))
 	mux.Handle("GET /api/v1/issues/closed", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleClosedIssues(deps))))
+	mux.Handle("POST /api/v1/references/states", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleReferenceStates(deps))))
 	mux.Handle("GET /api/v1/issues/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleIssueDetails(deps))))
 
 	// Not session-authenticated like everything above — the path's token

@@ -4170,6 +4170,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/references/states:
+    post:
+      operationId: getReferenceStates
+      x-mcp-excluded: "Not offered to MCP clients yet: the Release history and Main branches pages are its only readers."
+      summary: Read what the dashboard already knows of the state of many issues and pull requests
+      description: |
+        Answers for each `{forge, repo, number}` asked whether the dashboard
+        already knows the item is `open`, `closed` or `merged`, or does not
+        (`unknown`). A page that lists many numbers, such as the release history
+        or the branches overview, asks once for the lot and strikes through
+        the ones that are done.
+
+        The answer comes only from what the server holds: the open items of
+        the last poll, the issues closed in the last 90 days, and a read of the
+        item the server kept that its webhooks still vouch for (see
+        `GET /api/v1/issues/details`). It never reads a forge, so a long list
+        costs no forge request, and an item it holds nothing about is
+        `unknown`. A reader draws `unknown` as an open item and never as a
+        closed one.
+
+        `merged` is only ever a pull request. A pull request closed without
+        merging is `closed`. The answer lists the items in the order asked,
+        one entry for each, and `unknown` for a repository the dashboard does
+        not follow, so a request can't be used to probe one.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferenceStatesRequest"
+      responses:
+        "200":
+          description: One state for each item asked, in the order asked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceStates"
+        "400":
+          description: The body is not valid, or asks for more than 200 items.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues:
     get:
       operationId: getMilestoneIssues
@@ -9901,6 +9952,54 @@ components:
           description: |
             `unknown` is a forge that can't say why an issue closed (Forgejo),
             not a guess.
+    ReferenceStatesRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/ReferenceRef"
+    ReferenceRef:
+      type: object
+      required: [forge, repo, number]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        repo:
+          type: string
+          description: The repository as "owner/name".
+          maxLength: 200
+        number:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+    ReferenceStates:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: One entry for each item asked, in the order asked.
+          items:
+            $ref: "#/components/schemas/ReferenceState"
+    ReferenceState:
+      type: object
+      required: [forge, repo, number, state]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        repo:
+          type: string
+        number:
+          type: integer
+        state:
+          type: string
+          enum: [open, closed, merged, unknown]
+          description: |
+            `unknown` is an item the server holds nothing current about. It is
+            not a state of the item, and a reader draws it as open.
     Label:
       type: object
       required: [name, color]
