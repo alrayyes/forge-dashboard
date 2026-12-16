@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.38.0](https://github.com/alrayyes/forge-dashboard/compare/v18.37.0...v18.38.0) (2026-12-16)
+
+
+### Features
+
+* **web:** a Help link on blocked pull request rows ([#7626](https://github.com/alrayyes/forge-dashboard/issues/7626)) ([916b118](https://github.com/alrayyes/forge-dashboard/commit/916b1189927135ece88163d7112bb4b6df5071e9))
+
 ## [18.37.0](https://github.com/alrayyes/forge-dashboard/compare/v18.36.0...v18.37.0) (2026-12-16)
 
 
