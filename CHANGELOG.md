@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.30.0](https://github.com/alrayyes/forge-dashboard/compare/v18.29.0...v18.30.0) (2026-12-16)
+
+
+### Features
+
+* **web:** redesign the live status details as forge cards with gauges ([#7590](https://github.com/alrayyes/forge-dashboard/issues/7590)) ([f723044](https://github.com/alrayyes/forge-dashboard/commit/f723044c8f0a72c6bfc484e5dd552acb9955342d))
+
 ## [18.29.0](https://github.com/alrayyes/forge-dashboard/compare/v18.28.0...v18.29.0) (2026-12-16)
 
 
