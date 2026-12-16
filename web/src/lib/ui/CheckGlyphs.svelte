@@ -21,3 +21,34 @@ the state.
     <!-- nosemgrep: svelte-at-html -- body comes only from the static CHECK_GLYPHS constant in ../check-glyphs, never from forge data; state only picks the entry -->
     {@html body}
   </svg>{/each}
+
+<style>
+  /* The glyph carries its own paint (#7672, #7371): an outline in the current
+     colour. Left to a container's rule, any place without one drew the
+     browser's default black fill. :where() keeps specificity at zero, so a
+     container may still set the size or the weight. */
+  :global(:where(.check-glyph)) {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* Running draws two glyphs: the spinning arc, and a still clock for
+     prefers-reduced-motion. Without this a container that misses the rules in
+     style.css drew both, as two dots. */
+  :global(:where(.check-glyph-clock)) {
+    display: none;
+  }
+  :global(:where(.check-glyph-arc)) {
+    animation: check-spin 1.2s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(:where(.check-glyph-arc)) {
+      display: none;
+    }
+    :global(:where(.check-glyph-clock)) {
+      display: block;
+    }
+  }
+</style>
