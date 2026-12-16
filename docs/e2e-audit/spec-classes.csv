@@ -325,6 +325,7 @@ row-status-grammar.spec.ts,7.426,10,8,A,,1.5
 safe-areas.spec.ts,3.481,3,3,A,,0.0
 search-box-clear.spec.ts,19.427,6,5,A,,3.2
 search-single-row.spec.ts,18.43,8,4,A,,9.2
+section-header.spec.ts,,4,3,A,,0.0
 segment-single-choice.spec.ts,34.567,16,12,A,,8.6
 service-status.spec.ts,14.043,9,7,A,web/src/lib/service-status.test.ts,3.1
 settings-connect.spec.ts,35.984,27,10,C,,22.7
