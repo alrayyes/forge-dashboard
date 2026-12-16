@@ -90,7 +90,7 @@ JUnit
 Cobertura
 brotli
 gzip
-rebas(e|ed|es|ing)
+[Rr]ebas(e|ed|es|ing)
 Vitest
 lookahead
 lookbehind

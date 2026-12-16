@@ -47,6 +47,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Turn on Auto-merge, and what it waits for.',
     group: 'merge',
   },
+  {
+    slug: 'bring-a-branch-up-to-date',
+    title: 'Bring a branch up to date',
+    description: 'Update a branch that is behind, or ask a bot to rebase it.',
+    group: 'merge',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
