@@ -1658,7 +1658,9 @@ section.board:has(
       .row:not(.issue-row)
       .status-cell
       > .row-action-bar
-      > .row-action-toggle:not(:has(+ .row-action:last-child)) {
+      > .row-action-toggle:not(:has(+ .row-action:last-child)):not(
+        .row-action-auto-update
+      ) {
       margin-inline-end: 97px;
     }
     /* Update branch is the one label that can outgrow the 93px slot (95px in
@@ -3393,6 +3395,16 @@ select.col-filter {
   padding-inline: 0;
   background: transparent;
   border-color: transparent;
+}
+/* #5886: Auto-update is the second switch and fills the button slot, so the
+   switch beside it has the same x as one beside a 93px button. The label can
+   outgrow the slot by a pixel or two in a wider font; centred, it spills
+   evenly rather than moving the slot. */
+.row-action.row-action-auto-update {
+  inline-size: 93px;
+  min-inline-size: 93px;
+  gap: 2px;
+  flex: none;
 }
 .row-action.row-action-toggle:hover {
   background: color-mix(in srgb, var(--ink) 7%, transparent);

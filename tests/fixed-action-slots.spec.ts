@@ -261,7 +261,7 @@ async function switchesAndRows(page: Page) {
         const sw = bar?.querySelector<HTMLElement>('[role="switch"]');
         const b = sw?.getBoundingClientRect();
         const buttons = bar
-          ? [...bar.querySelectorAll('button')].filter((x) => x !== sw).length
+          ? [...bar.querySelectorAll('button:not([role="switch"])')].length
           : 0;
         return {
           title: row.querySelector('.title-text')?.textContent?.trim() ?? '',
@@ -330,11 +330,12 @@ test('the Auto-merge switch has the same x with none and several buttons at 1280
     expect(r.fromEdge, r.title).toBeGreaterThanOrEqual(BUTTON_COLUMN - 1);
 });
 
-// The switch's column is for lists where a switch has a button beside it. In
-// a list where none does, a lone switch keeps its old place at the right edge,
-// so a switch arriving there moves no column (#7406's second criterion holds
-// only for lists that already have a switch beside a button).
-test('a lone switch arriving in a list with none beside a button moves no column at 1280px', async ({
+// A running row has two switches since #5886: Auto-update fills the button
+// slot at the right edge and Auto-merge sits one button column from it, the
+// x it has beside Merge or Update branch. A list with only Merge buttons keeps
+// the 8.5rem floor, so a running row arriving in it widens the action track
+// to the two-column floor once, and every row then shares it.
+test('Auto-update takes the button slot and Auto-merge sits beside it at 1280px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -345,9 +346,10 @@ test('a lone switch arriving in a list with none beside a button moves no column
   await open(page, '/pull-requests.html', [served(ROWS[0])]);
   const without = await tracks();
   await open(page, '/pull-requests.html', [served(ROWS[0]), served(ROWS[3])]);
-  const lone = (await switchesAndRows(page)).find((r) => r.left !== null);
-  expect(lone?.fromEdge as number).toBeLessThan(BUTTON_COLUMN / 2);
-  expect(await tracks()).toBe(without);
+  const running = (await switchesAndRows(page)).find((r) => r.left !== null);
+  expect(running?.fromEdge as number).toBeGreaterThanOrEqual(BUTTON_COLUMN - 1);
+  expect(running?.buttons).toBe(0);
+  expect(await tracks()).not.toBe(without);
 });
 
 for (const width of [768, 390] as const) {

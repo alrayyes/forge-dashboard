@@ -47,7 +47,7 @@ const ROWS = [
   pr(3, 'Running unavailable', {
     autoUpdate: {
       ...FOLLOWS_REPO,
-      unavailable: { code: 'no_permission', reason: 'Not allowed here.' },
+      unavailable: { code: 'draft', reason: 'Not allowed here.' },
     },
   }),
   pr(4, 'Ready', { ci: 'success' }),
