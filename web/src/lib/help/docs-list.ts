@@ -77,6 +77,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     description: 'Update, rebase or rerun every pull request a page lists.',
     group: 'merge',
   },
+  {
+    slug: 'fix-a-missing-token-permission',
+    title: 'Fix a missing token permission',
+    description: 'What to grant when the forge refuses an action.',
+    group: 'merge',
+  },
 ];
 
 export const LEGACY_DOCS: readonly UserDoc[] = [
@@ -157,9 +163,6 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'bring-a-branch-up-to-date',
       'rerun-failed-checks',
       'merge-stacked-pull-requests',
-      // Not written yet: the long page keeps its address until they are, since
-      // they hold what no short page says yet (the token grants a rerun
-      // needs).
       'update-branches-automatically',
       'act-on-many-pull-requests',
       'fix-a-missing-token-permission',
