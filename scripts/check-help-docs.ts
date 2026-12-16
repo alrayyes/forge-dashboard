@@ -3,8 +3,9 @@
 // LEGACY_DOCS (long pages not yet rewritten) or NOT_IN_HELP (not shipped), all
 // in web/src/lib/help/docs-list.ts. A USER_DOCS page over MAX_WORDS words
 // fails and is named; a legacy page is exempt until it is rewritten. Also
-// fails on an image in a shipped doc,
-// which Help can't show yet, a link to a .md file Help doesn't ship (it would
+// fails on an image in a shipped doc that is not a WebP picture of
+// docs/pictures/ with a dark twin and alt text, on a picture over
+// MAX_PICTURE_BYTES and on one no doc shows (#7564), a link to a .md file Help doesn't ship (it would
 // show as plain text, #7438; reference-style links and raw <a href> are not
 // checked), and a shipped doc with a run of more than MAX_RUN lines under no
 // heading, since Help's outline lists headings (#7437). Also fails on a real
@@ -13,7 +14,7 @@
 // the repository's source (#7456).
 // Run by `bun run lint:help`, lefthook and ci.yml;
 // its test is check-help-docs.test.ts.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -30,6 +31,10 @@ export interface Lists {
   legacy?: readonly string[];
   excluded: readonly string[];
 }
+
+// The most bytes one picture may take. Each stays in git history for good, so
+// a picture is cropped to the part it is about, and compressed, to fit.
+export const MAX_PICTURE_BYTES = 40_000;
 
 // The longest run of lines a shipped doc may have without a heading.
 export const MAX_RUN = 150;
@@ -84,6 +89,69 @@ function mdLinkTargets(body: string): string[] {
   return out;
 }
 
+const PICTURES = 'pictures';
+const IMAGE = /!\[([^\]]*)\]\(\s*<?([^)\s>]+)[^)]*\)|<img\b/gi;
+const PICTURE_PATH = /^pictures\/[a-z0-9]+(?:-[a-z0-9]+)*\.webp$/;
+
+// What a doc's images get wrong, and the pictures it shows. Help ships only a
+// WebP of docs/pictures/, drawn in a light and a dark file (name.webp and
+// name-dark.webp), with alt text.
+function imageFindings(
+  docs: string,
+  file: string,
+  body: string,
+  shown: Set<string>,
+): string[] {
+  const findings: string[] = [];
+  for (const [, alt, src] of body.matchAll(IMAGE)) {
+    if (src === undefined || !PICTURE_PATH.test(src)) {
+      findings.push(
+        `docs/${file} has an image, which Help cannot show: only ` +
+          'pictures/<name>.webp ships',
+      );
+      continue;
+    }
+    shown.add(src);
+    const dark = src.replace(/\.webp$/, '-dark.webp');
+    if (!alt?.trim()) {
+      findings.push(`docs/${file} has a picture with no alt text: ${src}`);
+    }
+    if (![src, dark].every((f) => existsSync(path.join(docs, f)))) {
+      findings.push(
+        `docs/${file} shows ${src} and its dark twin ${dark}, but one is missing`,
+      );
+    }
+  }
+  return findings;
+}
+
+// The folder's own findings: a file that is not a WebP, one over the budget,
+// and a light picture no doc shows (its dark twin goes with it).
+function pictureFolderFindings(docs: string, shown: Set<string>): string[] {
+  const dir = path.join(docs, PICTURES);
+  if (!existsSync(dir)) return [];
+  const findings: string[] = [];
+  for (const name of readdirSync(dir).sort()) {
+    const rel = `${PICTURES}/${name}`;
+    const size = statSync(path.join(dir, name)).size;
+    if (!name.endsWith('.webp')) {
+      findings.push(
+        `docs/${rel} is not a .webp: Help ships only WebP pictures`,
+      );
+    } else if (size > MAX_PICTURE_BYTES) {
+      findings.push(
+        `docs/${rel} is ${size} bytes (limit ${MAX_PICTURE_BYTES}): ` +
+          'crop it tighter or compress it',
+      );
+    }
+    const light = rel.replace(/-dark\.webp$/, '.webp');
+    if (name.endsWith('.webp') && !shown.has(light)) {
+      findings.push(`docs/${light} is shown by no doc: delete it`);
+    }
+  }
+  return [...new Set(findings)];
+}
+
 function filesUnder(dir: string, prefix = ''): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
@@ -124,7 +192,9 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
       e.endsWith('/') ? file.startsWith(e) : file === e,
     );
   const findings: string[] = [];
-  for (const file of filesUnder(docs).sort()) {
+  const shown = new Set<string>();
+  const allFiles = filesUnder(docs).filter((f) => !f.startsWith('pictures/'));
+  for (const file of allFiles.sort()) {
     if (
       (listed.has(file) && excluded(file)) ||
       overlap.some((s) => `${s}.md` === file)
@@ -148,16 +218,13 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
           'split it into shorter pages',
       );
     }
-    if (/!\[|<img\b/i.test(body)) {
-      findings.push(`docs/${file} has an image, which Help cannot show yet`);
-    } else {
-      const long = longRun(body);
-      if (long) {
-        findings.push(
-          `docs/${file} runs ${long.length} lines from line ${long.start} ` +
-            `without a heading (limit ${MAX_RUN})`,
-        );
-      }
+    findings.push(...imageFindings(docs, file, body, shown));
+    const long = longRun(body);
+    if (long) {
+      findings.push(
+        `docs/${file} runs ${long.length} lines from line ${long.start} ` +
+          `without a heading (limit ${MAX_RUN})`,
+      );
     }
     for (const name of REAL_NAMES) {
       if (body.includes(name)) {
@@ -197,6 +264,7 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
       );
     }
   }
+  findings.push(...pictureFolderFindings(docs, shown));
   for (const entry of lists.excluded) {
     if (!existsSync(path.join(docs, entry))) {
       findings.push(`docs/${entry} is excluded but missing`);
