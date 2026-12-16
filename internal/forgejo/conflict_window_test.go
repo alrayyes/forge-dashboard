@@ -417,3 +417,30 @@ func TestConflictMemory_ARefusedUpdateThatNamesNoConflictDoesNotSaySo(t *testing
 	require.True(t, ok)
 	assert.False(t, clientErr.ConflictNamed)
 }
+
+func TestConflictMemory_ARefusalBeforeTheRowWasDrawnIsKept(t *testing.T) {
+	t.Parallel()
+
+	// A restart empties the tracker, so the first refused update can arrive
+	// before any listing has seen the pull request unmergeable (#6778).
+	s := newConflictServer(t)
+	s.refuseWith(http.StatusConflict, `{"message":"merge failed because of conflict"}`)
+	_, err := s.client.UpdateBranch(t.Context(), "o", "r", 7)
+	require.Error(t, err)
+
+	pr := s.pull(t)
+	assert.Equal(t, dashboard.MergeConflicting, pr.MergeStatus)
+	assert.Equal(t, "confirmed", confirmed(pr))
+}
+
+func TestConflictMemory_ARefusalBeforeTheRowWasDrawnExpiresWithTheWindow(t *testing.T) {
+	t.Parallel()
+
+	s := newConflictServer(t)
+	s.refuseWith(http.StatusConflict, `{"message":"merge failed because of conflict"}`)
+	_, err := s.client.UpdateBranch(t.Context(), "o", "r", 7)
+	require.Error(t, err)
+	s.advance(2 * time.Minute)
+
+	assert.Equal(t, dashboard.MergeChecking, s.pull(t).MergeStatus)
+}
