@@ -308,7 +308,7 @@ rerun-count.spec.ts,12.275,9,2,C,web/src/lib/features/pipeline/rerun.test.ts,9.5
 restarting-banner.spec.ts,15.624,7,2,C,,11.2
 result-bar.spec.ts,9.199,10,6,A,web/src/lib/result-bar.test.ts,3.7
 result-count.spec.ts,7.681,9,7,A,,1.7
-review-comments-pill.spec.ts,13.98,15,7,C,,7.5
+review-comments-pill.spec.ts,13.98,16,8,A,,7.0
 review-requested-pill.spec.ts,1.868,2,1,A,,0.9
 revoke-button-phone.spec.ts,3.937,5,3,A,,1.6
 root-font-size.spec.ts,12.005,7,7,A,,0.0

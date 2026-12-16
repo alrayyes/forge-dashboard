@@ -100,15 +100,18 @@ GitHub returns the oldest 30 review threads, so on a pull request with more than
 30 a newer comment in a later thread is missed and the time can read older than
 the truth.
 
-Each row shows that as a pill beside the other status pills: the number of
-comments, review and conversation together, and `7 · 2 open` in amber, with a
-dot, when threads are still unresolved. A pull request with no comments shows
-nothing, and on Forgejo, where `unresolvedThreads` is `null`, the pill shows the
-count with no open state. The pill is a link to the pull request's
-files-and-review view on the forge, or to the pull request itself when it has
-only conversation comments, opened in a new tab. Its accessible name is the full
-sentence, such as "7 review comments, 2 unresolved threads", or "3 comments"
-once a conversation comment is in the count.
+Each row shows that as a pill beside the other status pills. While threads
+are still unresolved it is outlined, with an amber dot and `2 open`: only the
+open count, since that's the part to act on. The total stays in the pill's
+accessible name, in its tip and in the pull request's pop-up. Otherwise, when
+every thread is resolved, the server sent no open count or the forge can't say
+(Forgejo, where `unresolvedThreads` is `null`), the pill has no fill or outline,
+only an icon and the number of comments, review and conversation together.
+A pull request with no comments shows nothing. The pill is a link to the pull
+request's files-and-review view on the forge, or to the pull request itself when
+it has only conversation comments, opened in a new tab. Its accessible name is
+the full sentence, such as "7 review comments, 2 unresolved threads", or "3
+comments" once a conversation comment is in the count.
 Hovering the pill, or focusing it by keyboard, shows a tip with the same
 sentence and, where the server sent `lastCommentAt`, when the newest comment
 was written: "3 comments, 1 open thread. Last comment 2 hours ago." The tip
