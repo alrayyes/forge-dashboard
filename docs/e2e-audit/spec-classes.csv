@@ -9,7 +9,7 @@ armed-behind-status.spec.ts,28.578,10,3,C,,20.0
 armed-row-large-text.spec.ts,4.23,3,3,A,,0.0
 armed-update-branch-one-line.spec.ts,23.626,13,10,A,,5.5
 armed-wait-reason.spec.ts,7.123,4,1,C,,5.3
-audit-log.spec.ts,12.91,29,18,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,4.9
+audit-log.spec.ts,12.91,31,19,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,5.0
 auth-single-user.spec.ts,16.959,16,3,C,,13.8
 auth.spec.ts,1.325,2,2,A,,0.0
 author-choices-per-forge.spec.ts,3.733,5,1,C,,3.0

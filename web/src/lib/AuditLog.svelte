@@ -33,6 +33,8 @@
   import { catchItemLinks, type TrackedRepo } from "./in-app-links";
   import LiveControl from "./LiveControl.svelte";
   import RepoCombobox from "./RepoCombobox.svelte";
+  import AuditEventDialog from "./AuditEventDialog.svelte";
+  import { resultsJson } from "./audit-event-dialog";
   import PullRequestDetailsDialog from "./PullRequestDetailsDialog.svelte";
   import Tabs from "./Tabs.svelte";
   import { effectiveZone, formatClock, timezone } from "./time.svelte";
@@ -452,6 +454,7 @@
       return;
     }
     copied = key;
+    announcement = "Copied";
     setTimeout(() => {
       if (copied === key) copied = null;
     }, 1500);
@@ -483,6 +486,18 @@
   }
 
   let dialog = $state<PullRequestDetailsDialog>();
+  let eventDialog = $state<AuditEventDialog>();
+
+  // A click on a row, away from its own controls, opens the event too. The
+  // arrow button is the keyboard's way in.
+  function rowOpen(e: ServerEvent, ev: MouseEvent) {
+    const el = ev.target as HTMLElement;
+    if (el.closest("a, button")) return;
+    const btn = (ev.currentTarget as HTMLElement).querySelector<HTMLElement>(
+      "button[aria-haspopup='dialog']",
+    );
+    eventDialog?.open(e, btn);
+  }
 
   // Draws the Event cell's pill: forge actions take their group's tone.
   function eventTone(e: ServerEvent): "merged" | "accent" | "plain" {
@@ -627,7 +642,15 @@
               <button
                 type="button"
                 class="clear-filters"
-                onclick={() => copyText(JSON.stringify(events, null, 2), "all")}
+                onclick={() =>
+                  copyText(
+                    resultsJson(
+                      auditQuery(filters, now),
+                      { cut, earliest },
+                      events,
+                    ),
+                    "all",
+                  )}
               >
                 {copied === "all" ? "Copied" : "Copy results as JSON"}
               </button>
@@ -660,7 +683,13 @@
                     {@const outcome = outcomeView(e)}
                     {@const by = byOf(e)}
                     {@const target = targetOf(e)}
-                    <li class="event-card" data-testid="audit-card">
+                    <!-- The arrow button is the keyboard's way in. -->
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                    <li
+                      class="event-card"
+                      data-testid="audit-card"
+                      onclick={(ev) => rowOpen(e, ev)}
+                    >
                       <div class="card-top">
                         <span class="mono time">
                           {formatClock(e.at, zone, true)}
@@ -687,7 +716,7 @@
                         {/if}
                         <span class="tools">
                           {@render copyButton(e, words)}
-                          {@render openLink(target)}
+                          {@render openLink(e, words)}
                         </span>
                       </div>
                     </li>
@@ -738,7 +767,7 @@
                       {@const outcome = outcomeView(e)}
                       {@const by = byOf(e)}
                       {@const target = targetOf(e)}
-                      <tr>
+                      <tr class="event-row" onclick={(ev) => rowOpen(e, ev)}>
                         <td class="mono time">
                           {formatClock(e.at, zone, true)}
                         </td>
@@ -765,7 +794,7 @@
                         {/if}
                         <td class="tools">
                           {@render copyButton(e, words)}
-                          {@render openLink(target)}
+                          {@render openLink(e, words)}
                         </td>
                       </tr>
                     {/each}
@@ -1057,25 +1086,29 @@
   </button>
 {/snippet}
 
-{#snippet openLink(target: ReturnType<typeof targetOf>)}
-  {#if view.tab === "actions" && target.link}
-    <a class="icon-btn" href={target.href} aria-label="Open {target.text}">
-      <svg
-        viewBox="0 0 16 16"
-        width="16"
-        height="16"
-        aria-hidden="true"
-        focusable="false"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M3 8h10M9 4l4 4-4 4" />
-      </svg>
-    </a>
-  {/if}
+{#snippet openLink(e: ServerEvent, words: ReturnType<typeof eventWords>)}
+  <button
+    type="button"
+    class="icon-btn"
+    aria-haspopup="dialog"
+    aria-label="Open event {words.label} at {formatClock(e.at, zone, true)}"
+    onclick={(ev) => eventDialog?.open(e, ev.currentTarget)}
+  >
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M3 8h10M9 4l4 4-4 4" />
+    </svg>
+  </button>
 {/snippet}
 
 {#snippet foot()}
@@ -1096,6 +1129,15 @@
     {/if}
   </div>
 {/snippet}
+
+<AuditEventDialog
+  bind:this={eventDialog}
+  {zone}
+  heading={(e) => eventWords(e).label}
+  targetOf={(e) => targetOf(e)}
+  copy={(e) => copyText(JSON.stringify(e, null, 2), e.id)}
+  copiedKey={copied}
+/>
 
 <PullRequestDetailsDialog
   bind:this={dialog}
@@ -1407,6 +1449,10 @@
     color: var(--ink-2);
     background: none;
     border: 0;
+    cursor: pointer;
+  }
+  .event-row,
+  .event-card {
     cursor: pointer;
   }
   .icon-btn:hover {
