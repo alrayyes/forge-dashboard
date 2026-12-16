@@ -46,10 +46,19 @@ describe('card header stays in view', () => {
   });
 
   test('a focused control scrolls into view below the header, not under it (WCAG 2.4.11)', () => {
-    expect(rulesFor('html').join(';')).toMatch(/scroll-padding-top:\s*6rem/);
+    expect(rulesFor('html:has(section.board)').join(';')).toMatch(
+      /scroll-padding-top:\s*calc\(var\(--board-head-h, 6rem\) \+ 8px\)/,
+    );
   });
 
-  test('a short viewport releases it', () => {
+  test('a page with no sticky card header keeps the browser default scroll padding', () => {
+    expect(rulesFor('html').join(';')).not.toMatch(/scroll-padding-top/);
+  });
+
+  test('a short viewport releases it and its scroll padding', () => {
+    expect(css).toMatch(
+      /@media \(height <= 480px\)\s*\{\s*html:has\(section\.board\)\s*\{\s*scroll-padding-top:\s*0/,
+    );
     expect(css).toMatch(
       /@media \(height <= 480px\)\s*\{[^@]*?section\.board > \.board-head\s*\{\s*position:\s*static/,
     );
