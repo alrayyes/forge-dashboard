@@ -152,31 +152,23 @@ export function outcomeView(e: OutcomeEvent): OutcomeView {
   return { label, ...VIEWS[tone] };
 }
 
-const INITIATORS: Record<string, string> = {
-  user: 'You',
-  auto_update_branch: 'Auto-update',
-};
+export type ByKind = 'user' | 'automation' | 'server' | 'account';
 
-/** Who asked for the event, in words; `server` marks the server's own. */
+/** Who asked for the event: the owner, automation, the server, or an account. */
 export function byOf(e: {
   type: string;
   actor?: string;
   attrs?: Record<string, string>;
-}): { text: string; server: boolean } {
+}): { text: string; kind: ByKind } {
   if (e.type !== 'forge_call') {
-    return { text: e.actor || 'anonymous', server: false };
+    return { text: e.actor || 'anonymous', kind: 'account' };
   }
   const initiator = e.attrs?.initiator;
-  if (!initiator) return { text: 'Server', server: true };
-  const known = Object.hasOwn(INITIATORS, initiator)
-    ? INITIATORS[initiator]
-    : undefined;
-  if (known) return { text: known, server: false };
-  const words = initiator.replaceAll(/[_-]+/g, ' ').trim();
-  return {
-    text: words.charAt(0).toUpperCase() + words.slice(1),
-    server: false,
-  };
+  if (!initiator) return { text: 'Server', kind: 'server' };
+  if (initiator === 'user') return { text: 'You', kind: 'user' };
+  // auto_merge, auto_update_branch, queued_action and merge_stack, and any
+  // initiator added later: none of them is a person.
+  return { text: 'Automation', kind: 'automation' };
 }
 
 /** "UTC+01:00": the zone's offset at an instant. */

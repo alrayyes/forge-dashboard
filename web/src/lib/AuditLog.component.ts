@@ -90,8 +90,8 @@ test('asks for forge calls by default', async () => {
 test('two selected groups ask for exactly their subjects', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
-  await userEvent.click(pill('Action', 'Merging'));
-  await userEvent.click(pill('Action', 'Close and reopen'));
+  await userEvent.click(pill('Event', 'Merging'));
+  await userEvent.click(pill('Event', 'Close and reopen'));
   await expect
     .poll(() => subjectsOf(urls.at(-1)).toSorted((a, b) => a.localeCompare(b)))
     .toEqual(
@@ -105,8 +105,8 @@ test('two selected groups ask for exactly their subjects', async () => {
 test('Any clears the selected groups', async () => {
   const urls = serve({ events: [], cut: false });
   render(AuditLog);
-  await userEvent.click(pill('Action', 'Merging'));
-  await userEvent.click(pill('Action', 'Any'));
+  await userEvent.click(pill('Event', 'Merging'));
+  await userEvent.click(pill('Event', 'Any'));
   await expect.poll(() => subjectsOf(urls.at(-1))).toEqual([]);
 });
 
@@ -115,7 +115,7 @@ test('the Action filter is hidden for API requests', async () => {
   render(AuditLog);
   await userEvent.click(tab('API requests'));
   await expect
-    .element(page.getByRole('group', { name: 'Action' }))
+    .element(page.getByRole('group', { name: 'Event' }))
     .not.toBeInTheDocument();
 });
 
@@ -177,7 +177,7 @@ test('Clear filters shows only off the default and resets this tab', async () =>
   await expect
     .element(page.getByRole('button', { name: 'Clear filters' }))
     .not.toBeInTheDocument();
-  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(pill('Event', 'Merging'));
   await userEvent.click(
     page.getByRole('button', { name: 'Clear filters' }).first(),
   );
@@ -277,18 +277,34 @@ test('a target with a tracked repo is a link to the item', async () => {
   resetDashboardRead();
 });
 
-test('By says You for the owner and the server otherwise', async () => {
+test('By is a grey pill: You, Automation or Server', async () => {
   serve({
     events: [
       event(1, { attrs: { repo: 'acme/widgets', initiator: 'user' } }),
-      event(2, { attrs: { repo: 'acme/widgets' } }),
+      event(2, { attrs: { repo: 'acme/widgets', initiator: 'auto_merge' } }),
+      event(3, { attrs: { repo: 'acme/widgets' } }),
     ],
     cut: false,
   });
   await page.viewport(1280, 900);
   render(AuditLog);
-  await expect.element(page.getByText('server', { exact: true })).toBeVisible();
-  await expect.element(page.getByText('you', { exact: true })).toBeVisible();
+  const by = page.getByTestId('by-pill');
+  await expect.element(by.filter({ hasText: 'You' })).toBeVisible();
+  await expect.element(by.filter({ hasText: 'Automation' })).toBeVisible();
+  await expect.element(by.filter({ hasText: 'Server' })).toBeVisible();
+});
+
+test('the filters run Outcome, Event, When', async () => {
+  serve({
+    events: [event(1, { attrs: { repo: 'acme/widgets' } })],
+    cut: false,
+  });
+  await page.viewport(1280, 900);
+  render(AuditLog);
+  const heads = [
+    ...document.querySelectorAll('[role="group"] > .filter-group-label'),
+  ].map((l) => l.textContent?.trim());
+  expect(heads).toEqual(['Outcome', 'Event', 'When']);
 });
 
 test('the live pill counts events newer than the ones shown', async () => {
@@ -378,7 +394,7 @@ test('Any is pressed while no group is picked', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
   await expect
-    .element(pill('Action', 'Any'))
+    .element(pill('Event', 'Any'))
     .toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -605,7 +621,7 @@ test('the phone Filters button counts what is on and the pills wait in the sheet
   expect(sheetEl()?.open).toBe(false);
   await userEvent.click(filtersButton());
   expect(sheetEl()?.open).toBe(true);
-  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(pill('Event', 'Merging'));
   await userEvent.click(pill('Outcome', 'Warnings and errors'));
   await userEvent.click(page.getByRole('button', { name: 'Show results' }));
   await expect.poll(() => sheetEl()?.open).toBe(false);
@@ -619,7 +635,7 @@ test('closing the sheet without Show results leaves the list unchanged', async (
   await expect.poll(() => cardTexts().length).toBe(2);
   const reads = urls.length;
   await userEvent.click(filtersButton());
-  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(pill('Event', 'Merging'));
   await userEvent.click(page.getByRole('button', { name: 'Close filters' }));
   await expect.poll(() => sheetEl()?.open).toBe(false);
   expect(urls.length).toBe(reads);
@@ -634,7 +650,7 @@ test('Show results reads once with the chosen filters', async () => {
   await expect.poll(() => cardTexts().length).toBe(2);
   const reads = urls.length;
   await userEvent.click(filtersButton());
-  await userEvent.click(pill('Action', 'Merging'));
+  await userEvent.click(pill('Event', 'Merging'));
   expect(urls.length).toBe(reads);
   await userEvent.click(page.getByRole('button', { name: 'Show results' }));
   await expect.poll(() => urls.length).toBe(reads + 1);
