@@ -57,6 +57,18 @@ export type AutoMergeOffer = {
   press(button: HTMLButtonElement): void;
 };
 
+/** The row's Auto-update switch (#5886): a setting of the pull request. */
+export type AutoUpdateOffer = {
+  /** What the switch shows: the saved choice, or the one just pressed. */
+  on: boolean;
+  /** The words under its name: what it follows, or why it cannot be used. */
+  title?: string;
+  /** Why it cannot be used now. Inert, still focusable. */
+  unavailable?: string;
+  /** Sets it to where the press is taking it. */
+  press(to: boolean): void;
+};
+
 /** The details dialog's switch, with the words it prints under itself. */
 export type DialogAutoMergeOffer = AutoMergeOffer & { note?: string };
 

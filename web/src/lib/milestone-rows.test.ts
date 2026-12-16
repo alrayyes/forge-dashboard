@@ -113,7 +113,7 @@ describe('milestonePart', () => {
     const part = milestonePart(
       issue({ linked: [{ key: 'github:o/api#20', relation: 'closes' }] }),
       { 'github:o/api#20': pr(20) },
-      { forge: false },
+      { forge: false, repo: true },
       handlers,
     );
     expect(part.row.closed).toBe(false);
@@ -122,6 +122,37 @@ describe('milestonePart', () => {
     expect(part.row.pills.flatMap((p) => p.items)).toHaveLength(1);
     expect(part.row.closedBy).toBeUndefined();
   });
+  test('a one-repository milestone drops the repository name, and a row says its state', () => {
+    const one = milestonePart(
+      issue(),
+      {},
+      { forge: false, repo: false },
+      handlers,
+    );
+    expect(one.row.fields.repo).toBe(false);
+    expect(one.row.state).toBe('open');
+    const many = milestonePart(
+      issue(),
+      {},
+      { forge: false, repo: true },
+      handlers,
+    );
+    expect(many.row.fields.repo).toBe(true);
+    const working = milestonePart(
+      issue({ linked: [{ key: 'github:o/api#20', relation: 'closes' }] }),
+      {},
+      { forge: false, repo: true },
+      handlers,
+    );
+    expect(working.row.state).toBe('progress');
+    const done = milestonePart(
+      issue({ state: 'closed' }),
+      {},
+      { forge: false, repo: true },
+      handlers,
+    );
+    expect(done.row.state).toBe('closed');
+  });
   test('its ids are its own, so the page row for the same issue shares none', () => {
     const item = issue({
       linked: [{ key: 'github:o/api#20', relation: 'closes' }],
@@ -129,7 +160,7 @@ describe('milestonePart', () => {
     const part = milestonePart(
       item,
       { 'github:o/api#20': pr(20) },
-      { forge: false },
+      { forge: false, repo: true },
       handlers,
     );
     const key = rowKeyOf(item);
@@ -148,7 +179,7 @@ describe('milestonePart', () => {
         linked: [{ key: 'github:o/api#20', relation: 'closes' }],
       }),
       { 'github:o/api#20': pr(20) },
-      { forge: false },
+      { forge: false, repo: true },
       handlers,
     );
     expect(part.row.closed).toBe(true);
@@ -158,7 +189,7 @@ describe('milestonePart', () => {
     const part = milestonePart(
       issue({ state: 'closed' }),
       {},
-      { forge: false },
+      { forge: false, repo: true },
       handlers,
     );
     expect(part.row.closedBy).toBeUndefined();

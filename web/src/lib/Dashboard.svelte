@@ -38,10 +38,7 @@
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
   import { createBoardReads } from "#lib/board-reads.js";
   import { createPageTeardown } from "#lib/page-teardown.js";
-  import {
-    DashboardStore,
-    type SnapshotPage,
-  } from "#lib/data/dashboard-store.svelte.js";
+  import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import { createIssueRows, createPullRows } from "#lib/data/row-holds.js";
   import PullRequestDetailsDialog, {
     type DetailsChrome,
@@ -254,6 +251,7 @@
     type Board,
   } from "#lib/data/wire.js";
   import { prKey, domSafeId, sameAddress } from "#lib/data/pull-key.js";
+  import { createSnapshotPage } from "#lib/data/snapshot-page.js";
   import { createPopupLinks } from "#lib/popup-links.js";
   import { lookUpPullRequest } from "#lib/data/pull-lookup.js";
   import {
@@ -1351,7 +1349,6 @@
       lists: () => [dashboard.pulls, ...prRows.copies()],
       redraw: redrawAccepted,
     });
-
     const hideActionCells = hideActionCellsIn<PullRequestItem>(
       (item) =>
         readOnlyBecauseRateLimited(locks.proactiveActionLockReason(item)),
@@ -1493,6 +1490,7 @@
       paused: updatesPaused,
       draw: () => renderPRBoard(),
       folds: rowFolds,
+      pillFor: (item, fold) => ciModel(item, fold).model,
       rerunState: reruns.state,
       rerunQueued: reruns.queued,
       sendRerun: reruns.send,
@@ -1501,7 +1499,6 @@
       lockedButton: (label, lock) =>
         locks.lockedActionButton(label, lock, undefined, ""),
     });
-
     // ---- what the lists draw for one item, in features/rows ----
     const { pullPart, issuePart, placeAllNotes } = createRowParts({
       view: () => view,
@@ -1522,6 +1519,7 @@
       rebaseBesideMerge: rowCell.beside,
       rowCancelOffer,
       rowEnableOffer,
+      rowAutoUpdateOffer: autoUpdate.rowOffer,
       rowWaitOf,
       rowRenovateRebase,
       dependabotCommand,
@@ -2076,130 +2074,55 @@
       feedback.notify({ title: "Auto-merge", message, announce: message }),
     );
 
-    // The page's part of the one handler, in the order the store asks.
-    const snapshotPage: SnapshotPage<
-      Forge,
-      PullRequestItem,
-      IssueItem,
-      DashboardSnapshot
-    > = {
+    const snapshotPage = createSnapshotPage({
       kind: () => viewKind,
-      paused: () => updatesPaused(),
-      accept: () => {
-        updating.readWorked();
-        if (!updating.showing()) clearError();
+      paused: updatesPaused,
+      updating,
+      clearError,
+      followReadInterval: feed.followReadInterval,
+      registerForgeCapabilities,
+      refreshForgePills,
+      showHealth: (forges, failure) => {
+        healthForges = forges;
+        sharedFailure = failure;
       },
-      forgesSent(data) {
-        feed.followReadInterval(data.readIntervalSeconds);
-        registerForgeCapabilities(data.forges);
-        refreshForgePills();
-        healthForges = liveFacts(data);
-        sharedFailure = data.sharedFailure;
+      notify: feedback.notify,
+      setFirstRefresh,
+      rateLimitsRead,
+      clearStaleLocksOnSnapshot: locks.clearStaleLocksOnSnapshot,
+      announceAutoMerged,
+      setNavCounts,
+      syncQueuedActions,
+      settleQueuedCancels: queuedCancel.settle,
+      withAutoUpdateChoices: autoUpdate.withChoices,
+      withAutoMergeChoices: autoMergeChoice.withChoices,
+      offerDrafts: (pulls, hidden) =>
+        Filters.offerDrafts(reads.draftsButton, pulls, hidden),
+      syncDraftsToggle: reads.syncDraftsToggle,
+      hiddenPulls,
+      store: dashboard,
+      syncServerRequests: serverRequests.sync,
+      cancelRenovateRebaseState,
+      keepOnlyWaits: waits.keepOnly,
+      followPullChecks: pullChecks.follow,
+      evictReruns: reruns.evict,
+      updateSharedFilterOptions,
+      restoreSharedControls: () => {
+        sharedControlsRestored = true;
+        syncSharedControlsToState();
       },
-      forgesRead(recovered, data) {
-        // A forge that answers again gets its controls back, and one polite
-        // line saying so.
-        for (const f of recovered) {
-          const label = forgeLabelOf(f.forge);
-          feedback.notify({
-            title: "Forge",
-            message: `${label} is reachable again, actions available`,
-            announce: `${label} is reachable again, actions available`,
-          });
-        }
-        // First, so the banner for a forge that is down waits for the first
-        // refresh, and the "updating" one shows in its place (#5739).
-        setFirstRefresh(data.firstRefreshDone);
-        updating.sync();
-        rateLimitsRead();
-
-        // A locked merge/update-branch reason only reflects what the
-        // forge said at the moment of the last attempt — re-derived here
-        // from this fresh snapshot instead of latching indefinitely. A
-        // lock whose root cause is still real reappears right away on the
-        // next render — proactiveActionLockReason already re-checks
-        // dashboard.forges fresh every time from the
-        // values the store just took — while one that's resolved simply
-        // doesn't.
-        locks.clearStaleLocksOnSnapshot();
-        announceAutoMerged(data.autoMerged ?? []);
-        // The nav counts both kinds of pull request from the full list.
-        setNavCounts(
-          data.countsByKind,
-          data.firstRefreshDone,
-          data.mainBranches?.branches,
-          false,
-          data.pullRequests ?? [],
-        );
-      },
-      overlay(pulls, data, startedSeq) {
-        syncQueuedActions(data.queuedActions ?? []);
-        queuedCancel.settle(pulls.map((p) => p.queued?.id));
-        return autoMergeChoice.withChoices(
-          autoUpdate.withChoices(pulls, startedSeq),
-          data.generatedAt,
-        );
-      },
-      counted(pulls) {
-        Filters.offerDrafts(reads.draftsButton, pulls, dashboard.hiddenDrafts);
-        reads.syncDraftsToggle();
-        hiddenPulls.sync(dashboard.hiddenPullRequests);
-      },
-      settle(pulls, startedSeq) {
-        // Only a snapshot that shows the request settled ends a queued bot
-        // rebase or Update branch — not just any snapshot (#706, #982). Cleared before
-        // the row states are consulted below, so a resolved row doesn't also
-        // hold the board back.
-        const botChanged = serverRequests.sync(pulls, startedSeq);
-        settleCancelledIn(
-          cancelRenovateRebaseState,
-          pulls,
-          (p) => !!findAction(p, "cancel_renovate_rebase"),
-          prKey,
-        );
-        return botChanged;
-      },
-      pullsStored() {
-        waits.keepOnly(new Set(dashboard.pulls.map(prKey)));
-        pullChecks.follow();
-        reruns.evict();
-      },
-      draw({
-        data,
-        pulls,
-        userAsked,
-        botChanged,
-        reachabilityChanged,
-        issueSettingsChanged,
-      }) {
-        const issues = dashboard.issues;
-        updateSharedFilterOptions();
-        if (!sharedControlsRestored) {
-          sharedControlsRestored = true;
-          syncSharedControlsToState();
-        }
-        // Compared with what the board shows, then applied, updated in place
-        // or held until nothing is disturbed (data/row-holds.ts).
-        prRows.ingest(pulls, userAsked, botChanged);
-        // Rows that didn't change aren't redrawn, but their controls follow
-        // whether the forge can be reached (#1199).
-        if (reachabilityChanged) renderPRBoard();
-        if (!firstRefreshPending(data.firstRefreshDone))
-          following.openAddressed(pulls);
-        // A bot request changing state (picked up, finished, expired) changes
-        // the row's button, pill and line even when the pull request's own
-        // data didn't, so the board redraws for it (#707).
-        if (botChanged.size > 0) keepFocusAcross(renderPRBoard);
-        if (view === "issues") issueRows.ingest(issues, userAsked);
-        else issueBoard.setItems(issues);
-        followIssueDialog(issues);
-        followReadOnlyPull();
-        if (!firstRefreshPending(data.firstRefreshDone))
-          following.openAddressedIssue(issues);
-        // The kept rows were filtered under the settings of the last page.
-        if (issueSettingsChanged) renderBoth();
-      },
-    };
+      ingestPulls: prRows.ingest,
+      renderPRBoard,
+      keepFocusAcross,
+      openAddressed: following.openAddressed,
+      openAddressedIssue: following.openAddressedIssue,
+      issuesView: () => view === "issues",
+      ingestIssues: issueRows.ingest,
+      setIssueBoardItems: issueBoard.setItems,
+      followIssueDialog,
+      followReadOnlyPull,
+      renderBoth,
+    });
 
     // The last page's rows, before the first answer.
     keptSnapshot.show((data: DashboardSnapshot) =>

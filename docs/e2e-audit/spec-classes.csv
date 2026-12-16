@@ -111,7 +111,7 @@ filter-stale-forge-pick.spec.ts,2.203,6,0,C,,2.2
 first-login-setup.spec.ts,35.751,32,10,C,,24.6
 first-refresh-first-paint.spec.ts,12.641,15,2,C,web/src/lib/first-refresh.test.ts,11.0
 first-refresh-loading.spec.ts,24.069,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.0
-fixed-action-slots.spec.ts,10.268,8,8,A,,0.0
+fixed-action-slots.spec.ts,10.268,10,10,A,,0.0
 focus-ring-consistent.spec.ts,3.36,1,1,A,,0.0
 focusout-closers.spec.ts,4.076,4,4,A,,0.0
 fonts.spec.ts,0.172,1,1,A,,0.0
@@ -317,6 +317,7 @@ review-requested-pill.spec.ts,1.868,2,1,A,,0.9
 revoke-button-phone.spec.ts,3.937,5,3,A,,1.6
 root-font-size.spec.ts,12.005,7,7,A,,0.0
 route-teardown.spec.ts,0.215,1,1,A,,0.0
+row-auto-update-switch.spec.ts,,7,4,A,,0.0
 row-claim-state-pills.spec.ts,6.985,7,1,C,web/src/lib/row-claim.test.ts,6.0
 row-failure-lines.spec.ts,5.542,8,1,C,,4.8
 row-feedback-persistence.spec.ts,1.445,2,0,C,,1.4

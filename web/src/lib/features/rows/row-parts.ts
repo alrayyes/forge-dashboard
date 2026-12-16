@@ -19,6 +19,7 @@ import {
 } from '#lib/linked-pull-requests.js';
 import type {
   AutoMergeOffer,
+  AutoUpdateOffer,
   CloseOffer,
   DependabotCommand,
   DependabotOffer,
@@ -43,7 +44,13 @@ import {
   unlessRetrySaid,
 } from './row-dom.js';
 import type { RowFields } from './row-fields.js';
-import { conflictShown, earlierWhyId, resolveOnForge } from './row-values.js';
+import {
+  autoUpdateHasRoom,
+  conflictShown,
+  earlierWhyId,
+  resolveOnForge,
+  withoutAutoUpdateChip,
+} from './row-values.js';
 
 type Chips = ReturnType<typeof createRowChips>;
 type Item = PullRequestItem;
@@ -94,6 +101,8 @@ export type RowPartsPage = Pick<
     describedby?: string,
   ) => AutoMergeOffer | null;
   rowEnableOffer: (pr: Item) => AutoMergeOffer | null;
+  /** The Auto-update switch, which sits beside Auto-merge (#5886). */
+  rowAutoUpdateOffer: (pr: Item) => AutoUpdateOffer | null;
   rowWaitOf: (pr: Item) => MergeWait | null;
   rowRenovateRebase: (pr: Item) => RenovateOffer | null;
   dependabotCommand: (
@@ -150,6 +159,7 @@ export function createRowParts(page: RowPartsPage) {
     rowCancelOffer,
     rowCells,
     rowCloseOffer,
+    rowAutoUpdateOffer,
     rowEnableOffer,
     rowRenovateRebase,
     rowUpdateBranch,
@@ -365,6 +375,21 @@ export function createRowParts(page: RowPartsPage) {
     };
   }
 
+  // The row's Auto-update switch, where nothing follows it (#5886).
+  function autoUpdateOf(
+    pr: Item,
+    autoMerge: unknown,
+    following: readonly unknown[],
+  ) {
+    return autoUpdateHasRoom({
+      autoMerge,
+      conflictAlone: conflictWarnsAlone(pr),
+      following,
+    })
+      ? rowAutoUpdateOffer(pr)
+      : null;
+  }
+
   // What the pull request list draws for one pull request.
   function pullPart(pr: PullRequestItem): PullRow<ClosingIssue> {
     // Found already merged or closed: the badge replaces Merge, and nothing
@@ -381,6 +406,10 @@ export function createRowParts(page: RowPartsPage) {
     const { armedWait, heldWait, rowWait } = waitsOf(pr);
     const rowCancel = cancelOf(pr, armed, armedWait);
     const rowEnable = enableOf(pr, armed, heldWait);
+    const autoMerge = ifMerging(
+      rowCancel ?? rowEnable,
+      page.mergeState[prKey(pr)],
+    );
     const closeLock = settledRow
       ? null
       : rowCloseLock(pr, closeState[prKey(pr)]);
@@ -389,6 +418,17 @@ export function createRowParts(page: RowPartsPage) {
     const { renovate, dependabot, leading, actions } = barOf(found, cure);
     // An armed row never queues from the row (#4971): that is in the pop-up.
     const queue = armed ? null : queueOffer(pr);
+
+    // Beside Auto-merge, where nothing is behind to update by hand.
+    const autoUpdate = autoUpdateOf(pr, autoMerge, [
+      merge,
+      close,
+      renovate,
+      dependabot,
+      update,
+      leading.length ? leading : null,
+      actions.length ? actions : null,
+    ]);
 
     return {
       row: {
@@ -400,11 +440,11 @@ export function createRowParts(page: RowPartsPage) {
         // chip and one secondary button share the CI pill's line, so the row
         // is no taller than a chipless one (#5064).
         armed: armed || rowEnable !== null,
-        autoMerge: ifMerging(
-          rowCancel ?? rowEnable,
-          page.mergeState[prKey(pr)],
-        ),
-        chips,
+        autoMerge,
+        autoUpdate,
+        // The switch says it, so the row has no Auto-update chip beside it
+        // (#5886). A row with no switch keeps the chip.
+        chips: withoutAutoUpdateChip(chips, autoUpdate !== null),
         status,
         stack: stackLines(pr),
         closeLock,

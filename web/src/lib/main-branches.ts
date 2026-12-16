@@ -31,6 +31,7 @@ import {
 import type { NavCount } from './nav-counts.svelte';
 import type { Check } from './pipeline-checks';
 import { rowClaim } from './row-claim';
+import { type CiPillModel, ciPillModel } from './ui/ci-pill-model';
 
 // The response's shapes, from api/openapi.yaml, which describes the fields.
 export type MainBranchStatus = Schema<'MainBranchStatus'>;
@@ -86,6 +87,15 @@ function filedStatus(
   b: Pick<MainBranch, 'status' | 'queuedOnly'>,
 ): MainBranchStatus | 'queued' {
   return b.status === 'running' && b.queuedOnly === true ? 'queued' : b.status;
+}
+
+// Whether a row's pill may say Queued. A folded job list says so itself
+// (reportsQueued); until one is held the server's queuedOnly stands, so a pill
+// the moment after a merge doesn't read Running and then flip to Queued (#7667).
+export function pillReportsQueued(
+  b: Pick<MainBranch, 'reportsQueued' | 'queuedOnly'>,
+): boolean {
+  return b.reportsQueued ?? b.queuedOnly === true;
 }
 
 // The tally of the rows the page holds. The server sends rows and no counts, so
@@ -313,7 +323,7 @@ export const STATUS_LABEL: Record<MainBranchStatus, string> = {
 // The CI slot draws a running branch as a state and a failed or passed one
 // as an outcome, with the pull request row's classes and glyphs (#1563). A
 // branch with no pipeline is neither, so it has no entry.
-export const CI_SLOT: Partial<
+const CI_SLOT: Partial<
   Record<MainBranchStatus, { cls: string; glyphs: string }>
 > = {
   failed: { cls: 'failure', glyphs: 'failure' },
@@ -330,7 +340,7 @@ export const CI_SLOT: Partial<
 
 // The statuses whose pill says how far the pipeline got (#2074): one that ran,
 // failed, passed or still going. A cancelled or held one has its own word.
-export const SEGMENTED_STATUSES: ReadonlySet<MainBranchStatus> = new Set([
+const SEGMENTED_STATUSES: ReadonlySet<MainBranchStatus> = new Set([
   'failed',
   'running',
   'passed',
@@ -373,6 +383,30 @@ export function branchPill(
   );
 
   return { status, counts, failing, reportsQueued };
+}
+
+// The pill a branch row draws for what it reads, and the pipeline dialog's
+// header for the jobs it lists, so the two say the same. Null for a branch with
+// no pipeline: it draws a plain chip.
+export function branchPillModel(
+  pill: BranchPill,
+  rechecking = false,
+): CiPillModel | null {
+  const slot = CI_SLOT[pill.status];
+  if (!slot) return null;
+
+  return ciPillModel({
+    cls: slot.cls,
+    glyph: slot.glyphs,
+    // The short word fits the track; the whole phrase stays in the name, as on
+    // the pull request rows.
+    word: STATUS_LABEL[pill.status],
+    awaiting: pill.status === 'awaiting_approval',
+    counts: pill.counts,
+    reportsQueued: pill.reportsQueued,
+    segmented: SEGMENTED_STATUSES.has(pill.status),
+    rechecking,
+  });
 }
 
 // A row's identity on the page: the open dialog says which row its jobs are.

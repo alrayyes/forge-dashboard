@@ -333,3 +333,54 @@ test('an unavailable read is left as it is, and the choice kept', async () => {
     source: 'pullRequest',
   });
 });
+
+// The row draws the same switch beside Auto-merge (#5886), as an offer the
+// row's own component draws, so a press is the dialog's write.
+test('the row offer is the switch state, and a press writes it', async () => {
+  const forge = server();
+  const { page, item, update } = setUp();
+  const offer = update.rowOffer(item);
+
+  expect(offer).toMatchObject({ on: false });
+  expect(offer?.unavailable).toBeUndefined();
+  offer?.press(true);
+  expect(forge.sent).toEqual([true]);
+  expect(update.rowOffer(item)?.on).toBe(true);
+
+  forge.answer(204);
+  await vi.waitFor(() => expect(page.redraw).toHaveBeenCalledOnce());
+  expect(update.rowOffer(item)?.on).toBe(true);
+});
+
+test('the row offer follows a choice of the pull request, and the repo otherwise', () => {
+  const { item, update } = setUp(
+    pull({ enabled: true, source: 'pullRequest', unavailable: null }),
+  );
+
+  expect(update.rowOffer(item)?.on).toBe(true);
+  expect(update.rowOffer(pull())?.on).toBe(false);
+});
+
+test('the row has no offer where the dialog has no switch', () => {
+  const { page } = setUp();
+  const update = createAutoUpdate({ ...page, isSettled: () => true });
+  const bare = { ...pull(), autoUpdate: undefined } as PullRequestItem;
+
+  expect(update.rowOffer(pull())).toBeNull();
+  expect(createAutoUpdate(page).rowOffer(bare)).toBeNull();
+});
+
+test('an unavailable row offer is inert and says why', () => {
+  const { item, update } = setUp(
+    pull({
+      enabled: false,
+      source: 'repo',
+      unavailable: { code: 'no_permission', reason: 'Not allowed here.' },
+    }),
+  );
+
+  expect(update.rowOffer(item)).toMatchObject({
+    on: false,
+    unavailable: 'Not allowed here.',
+  });
+});

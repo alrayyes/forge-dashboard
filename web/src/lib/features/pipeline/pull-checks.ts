@@ -10,8 +10,13 @@ import { dialogActionsKey, LockRedraw } from '#lib/lock-redraw.js';
 import type PipelineDialog from '#lib/PipelineDialog.svelte';
 import { type Check, rerunnableCounts } from '#lib/pipeline-checks.js';
 import { pipelineTarget } from '#lib/pipeline-target.js';
-import { foldPullRequest, parseRunAwaitingApproval } from '#lib/pr-fold.js';
+import {
+  foldPullRequest,
+  type PullRequestFold,
+  parseRunAwaitingApproval,
+} from '#lib/pr-fold.js';
 import type { RerunState } from '#lib/rerun-state.js';
+import type { CiPillModel } from '#lib/ui/ci-pill-model.js';
 import { buttonEl, el, isPending, markPending } from '#lib/ui/dom.js';
 import type { createRowFolds } from './row-folds.js';
 
@@ -22,6 +27,8 @@ type ChecksPage = {
   paused: () => boolean;
   draw: () => void;
   folds: ReturnType<typeof createRowFolds>;
+  // The pill a row draws for a fold, from features/rows, which this can't import.
+  pillFor: (item: PullRequestItem, fold: PullRequestFold | null) => CiPillModel;
   rerunState: Record<string, RerunState>;
   rerunQueued: (item: PullRequestItem) => boolean;
   sendRerun: (item: PullRequestItem, announce: boolean) => unknown;
@@ -209,6 +216,19 @@ export function createPullChecks(page: ChecksPage) {
         number: item.number,
       }),
       paused: page.paused,
+      // The row's own pill, read from the jobs the dialog lists, held-for-
+      // approval runs included.
+      pill: (checks, runs) => {
+        const now = pipelineItem ?? item;
+        return page.pillFor(
+          now,
+          foldPullRequest(
+            parseRunAwaitingApproval(now.runAwaitingApproval),
+            checks,
+            runs,
+          ),
+        );
+      },
       controls: (failed, checks, runs) => {
         showLiveFold(item, checks, runs);
         return failed && pipelineItem
